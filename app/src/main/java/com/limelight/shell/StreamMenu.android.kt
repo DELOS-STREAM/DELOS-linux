@@ -191,7 +191,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
     fun show() {
         if (isOpen || game.isFinishing) return
         val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
-        val feedback = this.feedback.also { it.hapticsEnabled = appearance.haptics; it.soundsEnabled = appearance.sounds; it.silenceNextFocus() }
+        val feedback = this.feedback.also { it.hapticsEnabled = appearance.haptics; it.soundsEnabled = appearance.sounds; it.watchKishi(true); it.silenceNextFocus() }
         val stats = game.statsPanel
         val d = object : ComponentDialog(game, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen) {
             private var closing = false

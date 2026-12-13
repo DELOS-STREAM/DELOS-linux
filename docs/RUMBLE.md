@@ -272,12 +272,14 @@ plays Razer's own 30 ms frames. The protocol comes from [Mokomis/rumblebridge](h
   on input report 1. Ten frames in a row without an echo are logged as a silence and the frames go on: the pad pauses by
   itself (after a few changes of its own vibration strength it stops answering everything until a stick moves), and its
   next echo ends the silence. A pad still silent after 10 s of rumble shows "unplug and replug" once per silence.
-- **Android** (`RazerHapticsOutput.kt`): a stream (unless Device rumble is on) and the rumble laboratory watch for a Kishi.
+- **Android** (`RazerHapticsOutput.kt`): one output for the app, held by a stream (unless Device rumble is on), the rumble
+  laboratory and the interface haptics (while the shell or the stream menu is in front and Interface haptics is on, a cue
+  pulses the Kishi like other controllers' motors); it watches for a Kishi while anything holds it.
   Android's USB permission is asked once per plug-in, after a toast that says why; a refusal is not asked again until the
   pad is replugged. Only the haptics interface is claimed; the gamepad keeps working through Android. The interface is
-  released at the end of the stream, when the laboratory closes and on unplug (the pad's own sleep unplugs it too); a
-  replugged pad is opened again. DELOS does not register the Kishi for Android's "open DELOS when connected" prompt, so
-  other Kishi apps keep theirs.
+  released when the last hold goes (the stream ends, the laboratory closes, DELOS goes to the background) and on unplug
+  (the pad's own sleep unplugs it too); a replugged pad is opened again. DELOS does not register the Kishi for
+  Android's "open DELOS when connected" prompt, so other Kishi apps keep theirs.
 - **Routing**: `ControllerHandler` sends the Kishi's rumble through the same `RumblePlayback` as other controllers'
   motors, so the rumble feel and the controller rumble strength apply. PC rumble, a PS5's DualSense rumble and the
   strength of the DualSense haptics (`ps/PsStream.kt` turns them into rumble when no wired DualSense plays them) all

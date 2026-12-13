@@ -23,13 +23,14 @@ import com.limelight.R
 import com.limelight.binding.audio.DualSenseHaptics
 import com.limelight.binding.audio.PcmPlayback
 import com.limelight.binding.audio.VolumeController
+import com.limelight.binding.input.razer.RazerHapticsOutput
 import java.util.concurrent.Executors
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.collect
 
-/** Whether the platform plays UI haptics (the "Haptics" row): Android vibrates the device and a DualSense (desktop: Feedback.kt). */
+/** Whether the platform plays UI haptics (the "Haptics" row): Android vibrates the device and connected controllers (desktop: Feedback.kt). */
 internal const val UI_HAPTICS = true
 
 /**
@@ -37,13 +38,13 @@ internal const val UI_HAPTICS = true
  * intro's sound track and haptics. Created by the activity, released in onDestroy. While a DualSense is plugged in by USB,
  * the sounds stay on the device ([com.limelight.binding.audio.DeviceOutput]), not on the controller's speaker.
  */
-class Feedback(context: Context) {
+class Feedback(private val context: Context) {
     private val appContext = context.applicationContext
     var soundsEnabled = true
         set(value) { field = value; updateHold() }
     var hapticsEnabled: Boolean
         get() = haptics.enabled
-        set(value) { haptics.enabled = value }
+        set(value) { haptics.enabled = value; updateKishi() }
 
     /** The view used for haptic feedback; set by the activity once the content view exists. */
     var view: View? = null
@@ -363,6 +364,7 @@ class Feedback(context: Context) {
         main.removeCallbacks(rerouteLater)
         audioManager?.unregisterAudioDeviceCallback(devices)
         inputManager?.unregisterInputDeviceListener(pads)
+        watchKishi(false)
         closePadHaptics()
         runCatching { cuePlayer.execute { releaseTracks() } }
         releaseHold()
@@ -416,7 +418,7 @@ class Feedback(context: Context) {
     private fun controllerRumblers(): List<Rumbler> {
         val pads = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) emptyList()
             else padRumblers ?: findControllerRumblers().also { padRumblers = it }
-        return pads + listOfNotNull(dualSenseVoiceCoils())
+        return pads + listOfNotNull(dualSenseVoiceCoils(), kishiPulses())
     }
 
     /**
@@ -441,6 +443,34 @@ class Feedback(context: Context) {
         padHaptics?.close()
         padHaptics = null
         padHapticsTried = false
+    }
+
+    /**
+     * A wired Razer Kishi V3 Pro (XL) lists no vibrator: its motors sit behind its own haptics interface
+     * ([RazerHapticsOutput]), which the cues hold while [watchKishi] is on and the haptics are on, so a cue pulses it like
+     * any controller's motors. Held only then: the interface stays free for other apps while DELOS is in the background.
+     */
+    private var kishi: RazerHapticsOutput.Hold? = null
+    private var kishiWanted = false
+
+    /** Whether the cues may hold a Kishi's haptics: on while the screen that plays them is in front. */
+    fun watchKishi(on: Boolean) {
+        kishiWanted = on
+        updateKishi()
+    }
+
+    private fun updateKishi() {
+        if (kishiWanted && haptics.enabled) {
+            if (kishi == null) kishi = RazerHapticsOutput.acquire(context)
+        } else {
+            kishi?.close()
+            kishi = null
+        }
+    }
+
+    private fun kishiPulses(): Rumbler? {
+        val hold = kishi?.takeIf { it.ready } ?: return null
+        return Rumbler { buzz -> hold.pulse(buzz.timings, buzz.amplitudes) }
     }
 
     @RequiresApi(Build.VERSION_CODES.S)

@@ -36,7 +36,7 @@ fun StreamExit.play(game: DelosStreamActivity, quit: Boolean, end: Runnable) {
         else delosColors(appearance, systemAccentHue(game))
     val portal = portal(quit, label, pcName)
     val shown = mutableStateOf<Portal?>(null)
-    val feedback = Feedback(game).also { it.hapticsEnabled = appearance.haptics }
+    val feedback = Feedback(game).also { it.hapticsEnabled = appearance.haptics; it.watchKishi(true) }
     val blur = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && game.getSystemService(WindowManager::class.java).isCrossWindowBlurEnabled
     val dialog = ComponentDialog(game, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen)
     dialog.setCancelable(false)

@@ -129,7 +129,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final SensorManager deviceSensorManager;
     private final SceManager sceManager;
     // Delos: a wired Razer Kishi V3 Pro (XL) rumbles through its own haptics interface; null with "Device rumble" on
-    private final com.limelight.binding.input.razer.RazerHapticsOutput razerHaptics;
+    private final com.limelight.binding.input.razer.RazerHapticsOutput.Hold razerHaptics;
     private final Handler mainThreadHandler;
     private final HandlerThread backgroundHandlerThread;
     private final Handler backgroundThreadHandler;
@@ -186,10 +186,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         this.sceManager = new SceManager(activityContext);
         this.sceManager.start();
         this.razerHaptics = prefConfig.enableDeviceRumble ? null
-                : new com.limelight.binding.input.razer.RazerHapticsOutput(activityContext);
-        if (razerHaptics != null) {
-            razerHaptics.start();
-        }
+                : com.limelight.binding.input.razer.RazerHapticsOutput.acquire(activityContext);
 
         int deadzonePercentage = prefConfig.deadzonePercentage;
 
@@ -536,7 +533,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         LimeLog.info("RumblePlayback teardown: ControllerHandler.stop() cancels the device vibrator single#"
                 + rumbleObject(deviceVibrator));
         deviceVibrator.cancel();
-        // After the playback stop above (which queued the silent frame): release the Kishi's haptics interface
+        // After the playback stop above (which queued the silent frame): give the Kishi back (its interface is released with the
+        // last hold)
         if (razerHaptics != null) {
             razerHaptics.close();
         }

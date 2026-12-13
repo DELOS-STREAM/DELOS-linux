@@ -544,7 +544,9 @@ do not count.
 
 ### 11.2 Hidden badge
 
-A hidden app is only in the row while the side menu's "Show hidden apps" is on. It shows the same icon-only pill.
+A hidden app is only in the row while the side menu's "Show hidden apps" is on. It shows the same icon-only pill. The side
+menu offers that switch only over a loaded PC library (the home screen and the main screens that go back to it) with a
+game hidden or the switch on, never on the start screen, which shows no library (`showsHiddenRow`).
 
 | Element | Value |
 |---|---|
@@ -792,6 +794,7 @@ The name comes from the kinds of cells in the signal report, not from the data n
 | `RowTouchTest` | What a tap does on every kind of row, and which rows have a popup ([7.1](#71-touch)) |
 | `RowPickerLogicTest` | Slider stepping, snapping, typed input (units, rounding, clamping, rejection), the hold's acceleration, and the placement of the card ([7.2](#72-options-list), [7.3](#73-slider-popup)) |
 | `SideMenuSwipeTest` | The side menu drag: start band, exclusion band, claim, progress and rubber band, release by distance and fling, reduced motion ([14](#14-side-menu-by-touch)) |
+| `SideMenuHiddenRowTest` | Where the side menu offers "Show hidden apps": a loaded library with a hidden game or the switch on, never on the start screen ([11.2](#112-hidden-badge)) |
 | `OscOpacityTest` | The opacity row's value: default, range, the value the stream reads ([15](#15-on-screen-controls-opacity)) |
 
 Debug previews:

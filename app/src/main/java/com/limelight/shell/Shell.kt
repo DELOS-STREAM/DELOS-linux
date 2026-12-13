@@ -991,7 +991,7 @@ fun Shell(
                     },
                 ) { first ->
                     val hiddenCount = (library as? Library.Ready)?.hiddenCount ?: 0
-                    val hiddenRow = hiddenCount > 0 || showHidden
+                    val hiddenRow = showsHiddenRow(shell.screen, library, showHidden)
                     val rowKeys = remember(hiddenRow, tv) {
                         // A TV has no look rows here: its look is fixed but for the palette (docs/gui/PERFORMANCE.md)
                         (if (tv) emptyList() else listOf("theme", "material-you", "background")) + listOf("sounds", "haptics") +
@@ -1296,3 +1296,12 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
 
 /** How long after the stream window took over the launch overlay is swapped for the exit background (before the system snapshots the stopped window). */
 private const val HAND_OVER_DELAY_MS = 200L
+
+/**
+ * Whether the side menu shows "Show hidden apps": only over the library it changes (a PC's home screen and the main
+ * screens that go back to it), when that library is loaded and has a hidden game or the switch is on. The start screen
+ * lists the PCs and consoles to connect to and shows no library, even while the last PC's cached list is loaded, so it
+ * has no such row (owner, 2026-12-13).
+ */
+internal fun showsHiddenRow(screen: Screen, library: Library, showHidden: Boolean): Boolean =
+    screen.main && library is Library.Ready && (library.hiddenCount > 0 || showHidden)

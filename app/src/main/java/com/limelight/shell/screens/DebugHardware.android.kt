@@ -96,7 +96,7 @@ internal fun rumble(vibrator: DebugVibrator, strength: Int) {
  * list as a vibrator ([com.limelight.binding.input.razer.RazerHapticsOutput]), so the lab plays on it directly.
  */
 internal class DebugRazer(context: Context, onChange: () -> Unit) {
-    private val output = com.limelight.binding.input.razer.RazerHapticsOutput(context, onChange).also { it.start() }
+    private val output = com.limelight.binding.input.razer.RazerHapticsOutput.acquire(context, onChange)
 
     /** Whether a Kishi's haptics are open and answering. */
     val ready: Boolean get() = output.ready

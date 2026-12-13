@@ -10,9 +10,9 @@ internal fun interface Rumbler {
 
 /**
  * Where the interface haptics of a cue go: every connected game controller that can vibrate ([controllers], asked on each
- * cue: input devices with a vibrator, and a wired DualSense's voice coils), and the device itself ([device]) only when no
- * such controller is there (owner, 2026-11-29: with a controller in hand the player feels the controller, not the
- * handheld). Cues in [NO_HAPTICS] and the haptics switch off play nothing anywhere.
+ * cue: input devices with a vibrator, a wired DualSense's voice coils and a wired Razer Kishi's haptics), and the device
+ * itself ([device]) only when no such controller is there (owner, 2026-11-29: with a controller in hand the player feels
+ * the controller, not the handheld). Cues in [NO_HAPTICS] and the haptics switch off play nothing anywhere.
  */
 internal class CueHaptics(
     private val device: (Cue) -> Unit,

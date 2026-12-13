@@ -356,6 +356,7 @@ class ShellActivity : ComponentActivity() {
             profiles.settings().getBoolean(com.limelight.preferences.PreferenceConfiguration.SOUND_ON_DEVICE_STRING, true))
         feedback.reroute()
         feedback.holdOutput(true)
+        feedback.watchKishi(true)
         watchPads(true)
         languageSettings?.let { AppLanguage.mirror(this, it) }
         profiles.streamProfiles.resume()
@@ -380,6 +381,7 @@ class ShellActivity : ComponentActivity() {
         if (::feedback.isInitialized) {
             feedback.stopIntro()
             feedback.holdOutput(false)
+            feedback.watchKishi(false)
             watchPads(false)
         }
         super.onStop()

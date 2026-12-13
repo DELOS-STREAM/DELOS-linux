@@ -27,32 +27,79 @@ import com.limelight.utils.ToastKind
  * with Android (xpad, which has no rumble for this pad); this output claims only the haptics interface through [UsbManager]
  * and plays DELOS's rumble on it as Razer's 30 ms frames ([RazerHaptics], [RazerHapticsStream]).
  *
- * - A Kishi plugged in before or during [start] asks Android's USB permission once per plug-in, after a toast that says why;
- *   a refusal is not asked again until the pad is replugged.
- * - Writes, the 30 ms clock and opening/closing run on one thread; a reader thread watches the pad's echo.
- * - Unplugging (also the pad's own sleep) releases the interface; plugging it back opens it again. [close] sends the silent
- *   frame if the pad is rumbling and releases the interface, so Android's own HID driver gets it back.
+ * One output for the app, used through [Hold]s ([acquire]): a stream, the rumble laboratory and the interface cues
+ * (`Feedback`) each hold it while they need it, so they never fight over the one interface. It watches for a Kishi while
+ * anything holds it and releases the interface when the last hold closes.
  *
- * [context] should be the activity that shows the stream or the shell: the USB permission prompt reports to it when it is a
- * [UsbDriverService.UsbDriverStateListener]. [onChange] runs (on the output's thread) when a Kishi becomes ready or goes away.
+ * - A Kishi plugged in while it is held asks Android's USB permission once per plug-in, after a toast that says why;
+ *   a refusal is not asked again until the pad is replugged.
+ * - Writes, the 30 ms clock and opening/closing run on one thread for the app's lifetime (so a release and the next
+ *   open never race); a reader thread watches the pad's echo.
+ * - Unplugging (also the pad's own sleep) releases the interface; plugging it back opens it again. The last hold's close
+ *   sends the silent frame if the pad is rumbling and releases the interface, so Android's own HID driver gets it back.
+ *
+ * Toasts and the USB permission prompt report to the newest hold's context, when that is a
+ * [UsbDriverService.UsbDriverStateListener]. A hold's `onChange` runs (on the output's thread) when a Kishi becomes ready
+ * or goes away.
  */
-class RazerHapticsOutput @JvmOverloads constructor(context: Context, private val onChange: () -> Unit = {}) : AutoCloseable {
-    private val context: Context = context
-    private val usb: UsbManager? = context.getSystemService(Context.USB_SERVICE) as UsbManager?
+class RazerHapticsOutput private constructor(context: Context) {
+    private val app: Context = context.applicationContext
+    private val usb: UsbManager? = app.getSystemService(Context.USB_SERVICE) as UsbManager?
     private val thread = HandlerThread("RazerHaptics").apply { start() }
     private val handler = Handler(thread.looper)
-    private val permissionAction = "${context.packageName}.RAZER_HAPTICS_PERMISSION"
-    private var registered = false
-    @Volatile private var closed = false
+    private val permissionAction = "${app.packageName}.RAZER_HAPTICS_PERMISSION"
+    // Under [lock]
+    private val holds = ArrayList<Hold>()
+    @Volatile private var watching = false
     // Output thread only
     private var opened: Opened? = null
 
     /** Whether a Kishi's haptics are open and answering. */
-    @Volatile var ready = false
-        private set
+    @Volatile private var ready = false
 
-    /** This output as a rumble transport for [RumblePlayback] (the rumble feel and strength apply before it). */
-    val motors = RumblePlayback.Motors { low, high, _, _ -> rumble(low, high) }
+    /**
+     * One user's hold on the Kishi output. [rumble] and [pulse] play on the pad; [close] gives the hold back (its rumble
+     * stops; the output closes with the last hold). Closed, it plays nothing.
+     */
+    class Hold internal constructor(private val output: RazerHapticsOutput, internal val context: Context, internal val onChange: () -> Unit) : AutoCloseable {
+        @Volatile private var closed = false
+        /** Whether this hold's last rumble or pulse was not silence, so its close stops it. */
+        @Volatile internal var moving = false
+
+        /** Whether a Kishi's haptics are open and answering. */
+        val ready: Boolean get() = !closed && output.ready
+
+        /** This hold as a rumble transport for [RumblePlayback] (the rumble feel and strength apply before it). */
+        val motors = RumblePlayback.Motors { low, high, _, _ -> rumble(low, high) }
+
+        /**
+         * Plays [low] and [high] (unsigned 16-bit, after the rumble feel and strength) on the Kishi: low on the heavy channel,
+         * high on the light one. False when no Kishi is open, so the caller can try another output.
+         */
+        fun rumble(low: Short, high: Short): Boolean {
+            if (!ready) return false
+            moving = low.toInt() != 0 || high.toInt() != 0
+            output.levels(RazerHaptics.amplitude(low), RazerHaptics.amplitude(high))
+            return true
+        }
+
+        /**
+         * Plays a one-time waveform on both channels: [timings] (ms) of [amplitudes] (0-255), then silence. A new pulse
+         * replaces one still playing. False when no Kishi is open.
+         */
+        fun pulse(timings: LongArray, amplitudes: IntArray): Boolean {
+            if (!ready) return false
+            moving = true
+            output.pulse(timings, amplitudes)
+            return true
+        }
+
+        override fun close() {
+            if (closed) return
+            closed = true
+            output.drop(this)
+        }
+    }
 
     private val receiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
@@ -65,7 +112,7 @@ class RazerHapticsOutput @JvmOverloads constructor(context: Context, private val
                     handler.post { if (opened?.device?.deviceName == device.deviceName) release("unplugged", false) }
                 }
                 permissionAction -> {
-                    (this@RazerHapticsOutput.context as? UsbDriverService.UsbDriverStateListener)?.onUsbPermissionPromptCompleted()
+                    listener()?.onUsbPermissionPromptCompleted()
                     val granted = intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false)
                     LimeLog.info("Razer haptics: USB permission for ${device.deviceName} ${if (granted) "granted" else "refused"}")
                     if (granted) handler.post { attach(device) }
@@ -74,57 +121,76 @@ class RazerHapticsOutput @JvmOverloads constructor(context: Context, private val
         }
     }
 
-    /** Starts watching for a Kishi and opens one that is plugged in. */
-    fun start() {
+    /** The newest hold's context (toasts, the permission prompt's listener), else the application. */
+    private fun front(): Context = synchronized(lock) { holds.lastOrNull()?.context } ?: app
+
+    private fun listener(): UsbDriverService.UsbDriverStateListener? = front() as? UsbDriverService.UsbDriverStateListener
+
+    private fun hold(context: Context, onChange: () -> Unit): Hold = synchronized(lock) {
+        val hold = Hold(this, context, onChange)
+        holds += hold
+        if (holds.size == 1) watch()
+        hold
+    }
+
+    private fun drop(hold: Hold) = synchronized(lock) {
+        if (!holds.remove(hold)) return
+        if (holds.isEmpty()) unwatch() else if (hold.moving) levels(0, 0)
+    }
+
+    // Under [lock]: starts watching for a Kishi and opens one that is plugged in
+    private fun watch() {
         val manager = usb ?: return
-        if (registered || closed) return
-        registered = true
+        watching = true
         val filter = IntentFilter().apply {
             addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
             addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
             addAction(permissionAction)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            app.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
             @Suppress("UnspecifiedRegisterReceiverFlag")
-            context.registerReceiver(receiver, filter)
+            app.registerReceiver(receiver, filter)
         }
         handler.post {
             manager.deviceList.values.filter { RazerHaptics.isKishi(it.vendorId, it.productId) }.forEach { attach(it) }
         }
     }
 
-    /**
-     * Plays [low] and [high] (unsigned 16-bit, after the rumble feel and strength) on the Kishi: low on the heavy channel,
-     * high on the light one. False when no Kishi is open, so the caller can try another output.
-     */
-    fun rumble(low: Short, high: Short): Boolean {
-        if (!ready) return false
-        val left = RazerHaptics.amplitude(low)
-        val right = RazerHaptics.amplitude(high)
-        handler.post { opened?.stream?.setLevels(left, right) }
-        return true
+    // Under [lock]: stops the rumble (silent frame), releases the interface and stops watching
+    private fun unwatch() {
+        if (!watching) return
+        watching = false
+        runCatching { app.unregisterReceiver(receiver) }
+        handler.removeCallbacksAndMessages(PULSE)
+        handler.post { release("closed", true) }
     }
 
-    /** Stops the rumble (silent frame), releases the interface and stops watching. The output cannot be started again. */
-    override fun close() {
-        if (closed) return
-        closed = true
-        if (registered) {
-            registered = false
-            runCatching { context.unregisterReceiver(receiver) }
-        }
-        handler.post {
-            release("closed", true)
-            thread.quitSafely()
-        }
+    private fun levels(left: Int, right: Int) {
+        handler.removeCallbacksAndMessages(PULSE)
+        handler.post { opened?.stream?.setLevels(left, right) }
     }
+
+    private fun pulse(timings: LongArray, amplitudes: IntArray) {
+        handler.removeCallbacksAndMessages(PULSE)
+        val start = SystemClock.uptimeMillis()
+        var at = 0L
+        for (i in timings.indices) {
+            val level = amplitudes.getOrElse(i) { 0 }
+            handler.postAtTime({ opened?.stream?.setLevels(level, level) }, PULSE, start + at)
+            at += timings[i]
+        }
+        handler.postAtTime({ opened?.stream?.setLevels(0, 0) }, PULSE, start + at)
+    }
+
+    // Output thread: tells every hold that a Kishi became ready or went away
+    private fun changed() = synchronized(lock) { holds.toList() }.forEach { it.onChange() }
 
     // Output thread: open the haptics of [device], asking for the USB permission first when needed.
     private fun attach(device: UsbDevice) {
         val manager = usb ?: return
-        if (closed || opened != null) return
+        if (!watching || opened != null) return
         if (!manager.hasPermission(device)) {
             requestPermission(manager, device)
             return
@@ -157,23 +223,25 @@ class RazerHapticsOutput @JvmOverloads constructor(context: Context, private val
         ready = true
         LimeLog.info("Razer haptics: ${device.productName} (${pid(device)}) interface ${intf.id} open, echo "
                 + if (input != null) "watched" else "not available")
-        onChange()
+        changed()
     }
 
     private fun requestPermission(manager: UsbManager, device: UsbDevice) {
         synchronized(asked) { if (!asked.add(device.deviceName)) return }
-        DelosToast.show(context, R.string.razer_haptics_permission_toast, DelosToast.LONG, ToastKind.INFO)
-        (context as? UsbDriverService.UsbDriverStateListener)?.onUsbPermissionPromptStarting()
+        val front = front()
+        DelosToast.show(front, R.string.razer_haptics_permission_toast, DelosToast.LONG, ToastKind.INFO)
+        val listener = front as? UsbDriverService.UsbDriverStateListener
+        listener?.onUsbPermissionPromptStarting()
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
         try {
             // Explicit intent for the unexported receiver (Android 14+); the framework fills in the device and the answer
-            val intent = Intent(permissionAction).setPackage(context.packageName)
-            manager.requestPermission(device, PendingIntent.getBroadcast(context, REQUEST_CODE, intent, flags))
+            val intent = Intent(permissionAction).setPackage(app.packageName)
+            manager.requestPermission(device, PendingIntent.getBroadcast(app, REQUEST_CODE, intent, flags))
             LimeLog.info("Razer haptics: asking USB permission for ${device.deviceName}")
         } catch (e: SecurityException) {
             // Knox/MDM policies throw instead of refusing
-            (context as? UsbDriverService.UsbDriverStateListener)?.onUsbPermissionPromptCompleted()
-            DelosToast.show(context, R.string.error_usb_prohibited, DelosToast.LONG, ToastKind.ERROR)
+            listener?.onUsbPermissionPromptCompleted()
+            DelosToast.show(front, R.string.error_usb_prohibited, DelosToast.LONG, ToastKind.ERROR)
         }
     }
 
@@ -184,7 +252,7 @@ class RazerHapticsOutput @JvmOverloads constructor(context: Context, private val
         ready = false
         current.close(deviceStillThere)
         LimeLog.info("Razer haptics: ${current.device.deviceName} released ($reason)")
-        onChange()
+        changed()
     }
 
     private inner class Opened(
@@ -249,7 +317,7 @@ class RazerHapticsOutput @JvmOverloads constructor(context: Context, private val
 
         override fun dead() {
             LimeLog.warning("Razer haptics: ${device.deviceName} silent through ${RazerHaptics.DEAD_AFTER_UNANSWERED} frames; it may need to be replugged")
-            DelosToast.show(context, R.string.razer_haptics_dead_toast, DelosToast.LONG, ToastKind.WARNING)
+            DelosToast.show(front(), R.string.razer_haptics_dead_toast, DelosToast.LONG, ToastKind.WARNING)
         }
 
         fun close(deviceStillThere: Boolean) {
@@ -265,8 +333,25 @@ class RazerHapticsOutput @JvmOverloads constructor(context: Context, private val
         private const val REQUEST_CODE = 0x1532
         private const val WRITE_TIMEOUT_MS = 100
         private const val READ_TIMEOUT_MS = 100
+        /** The token of a pulse's queued level changes. */
+        private val PULSE = Any()
 
-        /** Device paths whose permission was asked during this plug-in (all outputs share it): one prompt per plug-in. */
+        private val lock = Any()
+        @Volatile private var shared: RazerHapticsOutput? = null
+
+        /**
+         * A hold on the app's Kishi output, made on the first call; it watches for a Kishi until the hold is closed. [context]
+         * should be the activity that shows the stream or the shell (toasts, the USB permission prompt); [onChange] runs (on
+         * the output's thread) when a Kishi becomes ready or goes away.
+         */
+        @JvmStatic
+        @JvmOverloads
+        fun acquire(context: Context, onChange: () -> Unit = {}): Hold {
+            val output = shared ?: synchronized(lock) { shared ?: RazerHapticsOutput(context).also { shared = it } }
+            return output.hold(context, onChange)
+        }
+
+        /** Device paths whose permission was asked during this plug-in: one prompt per plug-in. */
         private val asked = HashSet<String>()
 
         private fun pid(device: UsbDevice) = String.format(java.util.Locale.ROOT, "%04x:%04x", device.vendorId, device.productId)
