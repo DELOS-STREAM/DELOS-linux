@@ -1642,6 +1642,9 @@ public:
              int presentationWidth, int presentationHeight, pl_frame& out) {
         if (stage == nullptr) return false;
         if (!usable()) return false;
+        // Nothing runs: no copy and no wait for the GPU. The turn after one that rendered still runs, so the stage can let go of
+        // what it held (its frame generation) in its own GL context.
+        if (!rendering && idle(stage, user)) return false;
         const int width = static_cast<int>(std::lround(image.crop.x1 - image.crop.x0));
         const int height = static_cast<int>(std::lround(image.crop.y1 - image.crop.y0));
         if (width <= 0 || height <= 0 || presentationWidth <= 0 || presentationHeight <= 0) return false;
@@ -1670,6 +1673,7 @@ public:
         ++timing.runs;
         timing.copyNanos += glStarted - started;
         timing.glNanos += glEnded - glStarted;
+        rendering = rendered;
         if (!rendered) return false;
         if (call.outputWidth <= 0 || call.outputHeight <= 0) return failed("the stage answered no size");
         const bool newResult = texture(result, call.outputWidth, call.outputHeight, resultSerial);
@@ -1717,6 +1721,8 @@ private:
     uint64_t resultSerial = 0;
     int64_t copiedPicture = -1;
     uint64_t deliveredVersion = 0;
+    // Whether the last turn rendered (the next one then runs even when the stage is idle)
+    bool rendering = false;
     bool refusalLogged = false;
     // The stage last called, told when the device goes
     DelosHdrStage called = nullptr;
@@ -1730,6 +1736,12 @@ private:
         if (!refusalLogged) logLine("DELOS output unavailable in the stream window: the device cannot share RGBA16F textures with GL");
         refusalLogged = true;
         return false;
+    }
+
+    static bool idle(DelosHdrStage stage, void* user) {
+        DelosHdrStageCall call{};
+        call.op = DELOS_HDR_STAGE_IDLE;
+        return stage(user, &call);
     }
 
     bool failed(const char* reason) {

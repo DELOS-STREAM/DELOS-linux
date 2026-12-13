@@ -41,6 +41,7 @@ What is not tested on real hardware, and the devices Delos is tested with: [docs
 - **Ambient mode:** The black bars around the game can show a soft background made from the game itself, blurred or glowing. Turn it on in Settings → Appearance or in the stream menu under More → Visuals.
 
 ### Changed
+- **Faster HDR streams on Linux:** With DELOS Pearl and DELOS Tide off, each frame of an HDR stream is drawn about 2 ms sooner, because DELOS no longer prepares a copy that nothing uses.
 - **Steam Deck trackpads on Linux:** The pointer moves smoothly and precisely, a firm press clicks as in Steam, and the left trackpad scrolls like a touch screen. In Game Mode the trackpads also work in DELOS itself.
 - **DELOS Pearl and DELOS Tide only where they fit:** Settings now quickly tests your device's graphics chip and greys out DELOS Pearl or DELOS Tide when it can't keep up at your resolution and frame rate, and tells you why. DELOS Tide is also greyed out when the screen is too slow for extra frames, such as 60 fps on a 90 Hz screen.
 - **Interface haptics with their own feel:** The handheld and your controllers now answer each action in its own way, the same in both hands: a short sharp tick when you move, a firm thunk when you select, a gentle low swell when you go back, a double buzz on an error and a rising sweep when you switch tabs. The feels are a bit stronger and clearly different from each other.

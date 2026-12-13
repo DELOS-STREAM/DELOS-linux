@@ -27,6 +27,13 @@ internal class HdrDelosOutput(private val stage: LinuxDelosOutput, private val p
             present, (1e9 / refreshHz).toLong(), tenBit = true, hdr = hdr)
     }
 
+    /**
+     * Presenter thread, before each picture: true while neither the upscaler nor frame generation runs, so the presenter skips the
+     * picture's copy and its wait for the GPU ([render] would answer null).
+     */
+    @Suppress("unused") // hdr_stage_gl.cpp
+    fun idle(): Boolean = !stage.active
+
     /** Presenter thread, the bridge's GL context current, as the presenter's device goes: the stage frees its GL objects. */
     @Suppress("unused") // hdr_stage_gl.cpp
     fun release() = stage.release()

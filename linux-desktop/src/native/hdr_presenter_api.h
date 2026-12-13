@@ -147,6 +147,11 @@ enum DelosHdrStageOp {
     DELOS_HDR_STAGE_DELIVER = 1,
     /** The device goes: the GL side frees everything it made (its context included). [texture] is unused. */
     DELOS_HDR_STAGE_RELEASE = 2,
+    /**
+     * Whether the stage has nothing to do (no upscaler, no frame generation): true then, and RENDER would answer false, so the
+     * presenter neither copies the picture for it nor waits for the GPU. No GL; [texture] is unused.
+     */
+    DELOS_HDR_STAGE_IDLE = 3,
 };
 
 /** One call of the DELOS output. */

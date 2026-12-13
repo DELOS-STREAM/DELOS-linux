@@ -77,6 +77,7 @@ struct KotlinStage {
     jobject object = nullptr;
     jmethodID render = nullptr;
     jmethodID release = nullptr;
+    jmethodID idle = nullptr;
     jmethodID unavailable = nullptr;
     jfieldID outputTexture = nullptr;
     jfieldID outputWidth = nullptr;
@@ -154,6 +155,11 @@ bool stageCall(void* user, DelosHdrStageCall* call) {
         releaseGl(env, stage);
         return true;
     }
+    if (call->op == DELOS_HDR_STAGE_IDLE) {
+        if (stage.refused) return true;
+        const bool idle = env->CallBooleanMethod(stage.object, stage.idle) == JNI_TRUE;
+        return !cleared(env) && idle;
+    }
     if (stage.refused) return false;
     if (stage.gl.display == nullptr ? !stage.gl.make() : !stage.gl.current()) return refuse(env, stage, "no GL context of its own");
     if (!stage.checked) {
@@ -201,6 +207,7 @@ KotlinStage* stageOf(JNIEnv* env, jobject object) {
     env->GetJavaVM(&stage->vm);
     stage->render = env->GetMethodID(type, "render", "(IIIZIIJJJ)Lcom/limelight/binding/video/LinuxDelosOutput$Output;");
     stage->release = env->GetMethodID(type, "release", "()V");
+    stage->idle = env->GetMethodID(type, "idle", "()Z");
     stage->unavailable = env->GetMethodID(type, "unavailable", "(Ljava/lang/String;)V");
     if (output != nullptr) {
         stage->outputTexture = env->GetFieldID(output, "texture", "I");
@@ -210,7 +217,8 @@ KotlinStage* stageOf(JNIEnv* env, jobject object) {
         env->DeleteLocalRef(output);
     }
     env->DeleteLocalRef(type);
-    if (stage->render == nullptr || stage->release == nullptr || stage->unavailable == nullptr || stage->outputTexture == nullptr ||
+    if (stage->render == nullptr || stage->release == nullptr || stage->unavailable == nullptr || stage->idle == nullptr ||
+        stage->outputTexture == nullptr ||
         stage->outputWidth == nullptr || stage->outputHeight == nullptr || stage->outputVersion == nullptr) {
         env->ExceptionClear();
         delete stage;
