@@ -10,4 +10,6 @@
     <string name="rumble_problem_no_amplitude">此振动马达不支持振幅控制；改用普通振幅</string>
     <string name="rumble_problem_single_vibrator">%1$s 仅支持单个振动马达；改用普通振幅</string>
     <string name="rumble_problem_failed">%1$s 失败：%2$s；改用普通振幅</string>
+    <string name="razer_haptics_permission_toast">Android 询问时请允许 USB 访问，这样 Razer Kishi 才能振动。</string>
+    <string name="razer_haptics_dead_toast">Razer Kishi 已停止振动。请拔下后重新插入。</string>
 </resources>

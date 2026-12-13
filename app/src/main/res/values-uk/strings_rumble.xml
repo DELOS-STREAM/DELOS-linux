@@ -10,4 +10,6 @@
     <string name="rumble_problem_no_amplitude">Цей вібромотор не має керування амплітудою; використовується проста амплітуда</string>
     <string name="rumble_problem_single_vibrator">%1$s працює лише з одним вібромотором; використовується проста амплітуда</string>
     <string name="rumble_problem_failed">%1$s завершився помилкою: %2$s; використовується проста амплітуда</string>
+    <string name="razer_haptics_permission_toast">Коли Android запитає, дозволь доступ до USB, щоб Razer Kishi міг вібрувати.</string>
+    <string name="razer_haptics_dead_toast">Razer Kishi перестав вібрувати. Від’єднай його та підключи знову.</string>
 </resources>

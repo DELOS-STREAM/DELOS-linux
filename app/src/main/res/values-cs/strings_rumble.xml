@@ -10,4 +10,6 @@
     <string name="rumble_problem_no_amplitude">Tento vibrační motor nemá řízení amplitudy; použije se prostá amplituda</string>
     <string name="rumble_problem_single_vibrator">%1$s běží jen na jediném vibračním motoru; použije se prostá amplituda</string>
     <string name="rumble_problem_failed">%1$s selhalo: %2$s; použije se prostá amplituda</string>
+    <string name="razer_haptics_permission_toast">Až se Android zeptá, povol přístup k USB, aby Razer Kishi mohl vibrovat.</string>
+    <string name="razer_haptics_dead_toast">Razer Kishi přestal vibrovat. Odpoj ho a znovu připoj.</string>
 </resources>

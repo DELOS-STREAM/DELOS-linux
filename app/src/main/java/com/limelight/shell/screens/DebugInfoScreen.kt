@@ -190,6 +190,8 @@ fun DebugInfoScreen() {
     val padVibrators = remember { mutableListOf<DebugVibrator>() }
     var devices by remember { mutableIntStateOf(0) }
     val pads = remember(devices) { gamepads() }
+    // A wired Razer Kishi's haptics, claimed only while the screen is in front (a stream claims them itself)
+    var razer by remember { mutableStateOf<DebugRazer?>(null) }
     val preferences = remember(context) { ProfileStore.currentSettings(context) }
     var profile by remember(preferences) { mutableStateOf(RumblePreferences.readProfile(preferences)) }
     var translatorEnabled by remember(preferences) { mutableStateOf(RumblePreferences.isEnabled(preferences)) }
@@ -274,6 +276,7 @@ fun DebugInfoScreen() {
         padVibrators.forEach { it.cancel() }
         padVibrators.clear()
         gamepads().forEach { DeviceVibrator.get(it)?.cancel() }
+        razer?.level(0)
     }
 
     fun stopAll() {
@@ -296,7 +299,8 @@ fun DebugInfoScreen() {
     fun playPattern(pattern: RumblePattern, selectedProfile: RumbleTranslator.Profile) {
         stopAll()
         val vibrator = device?.takeIf { it.hasVibrator() }
-        if (vibrator == null) {
+        val kishi = razer?.takeIf { it.ready }
+        if (vibrator == null && kishi == null) {
             shell.showToast(res.getString(R.string.debug_no_motor_toast), Symbols.INFO)
             return
         }
@@ -306,7 +310,7 @@ fun DebugInfoScreen() {
         playing = pattern
         patternJob = scope.launch {
             try {
-                playRumblePattern(pattern, runPlayback, vibrator)
+                playRumblePattern(pattern, runPlayback, vibrator, kishi)
             } finally {
                 // A cancelled older pattern must never stop its replacement.
                 if (patternRun == run) {
@@ -355,13 +359,22 @@ fun DebugInfoScreen() {
     // Continuous vibration follows the strength while it runs
     LaunchedEffect(deviceContinuous, strength) { if (deviceContinuous) device?.let { rumble(it, strength) } }
     LaunchedEffect(padsContinuous, strength, pads) {
-        if (padsContinuous) pads.mapNotNull { DeviceVibrator.get(it)?.takeIf { v -> v.hasVibrator() } }.forEach {
-            if (it !in padVibrators) padVibrators.add(it)
-            rumble(it, strength)
+        if (padsContinuous) {
+            pads.mapNotNull { DeviceVibrator.get(it)?.takeIf { v -> v.hasVibrator() } }.forEach {
+                if (it !in padVibrators) padVibrators.add(it)
+                rumble(it, strength)
+            }
+            razer?.takeIf { it.ready }?.level(strength)
         }
     }
     // A continuous test repeats until it is cancelled, so it must not go on while the app is in the background
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { stopAll() }
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { if (razer == null) razer = openRazer(context) { devices++ } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) {
+        razer?.close()
+        razer = null
+    }
+    DisposableEffect(Unit) { onDispose { razer?.close() } }
 
     val hasMotor = device?.hasVibrator() == true
     val presetName = activePreset?.label(res) ?: res.getString(R.string.debug_preset_custom)
@@ -518,12 +531,21 @@ fun DebugInfoScreen() {
         } else {
             pads.forEach { pad ->
                 val vibrator = DeviceVibrator.get(pad)
-                val vibrates = vibrator?.hasVibrator() == true
+                val kishi = razer?.takeIf { it.drives(pad) }
+                val vibrates = vibrator?.hasVibrator() == true || kishi != null
                 val sensors = sensors(res, pad)
                 val ids = String.format(Locale.ROOT, "%04x:%04x", pad.vendorId, pad.productId)
                 add(DebugRow("pad_${pad.id}", DebugSection.CONTROLLERS, Symbols.SPORTS_ESPORTS, pad.name, RowValue.Text(ids) {
                     stopAll()
-                    if (vibrates) DeviceVibrator.vibrateOnce(vibrator, 1000) else shell.showToast(res.getString(R.string.debug_pad_no_vibration_toast, pad.name), Symbols.INFO)
+                    when {
+                        kishi != null -> scope.launch {
+                            kishi.level(strength)
+                            delay(1000)
+                            kishi.level(0)
+                        }
+                        vibrates -> DeviceVibrator.vibrateOnce(vibrator, 1000)
+                        else -> shell.showToast(res.getString(R.string.debug_pad_no_vibration_toast, pad.name), Symbols.INFO)
+                    }
                 },
                     res.getString(if (vibrates) R.string.debug_pad_description_vibrates else R.string.debug_pad_description_silent, ids, "${pad.vendorId}_${pad.productId}", sensors),
                     pad.toString()))
@@ -696,10 +718,11 @@ private enum class RumblePattern(val icon: String, @StringRes val label: Int, @S
     FLUTTER(Symbols.PATTERN_FLUTTER, R.string.debug_pattern_flutter_label, R.string.debug_pattern_flutter_description),
 }
 
-private suspend fun playRumblePattern(pattern: RumblePattern, playback: RumblePlayback, vibrator: DebugVibrator) {
+private suspend fun playRumblePattern(pattern: RumblePattern, playback: RumblePlayback, vibrator: DebugVibrator?, kishi: DebugRazer?) {
     suspend fun hold(percent: Int, milliseconds: Long) {
         val raw = (percent * 65535 / 100).toShort()
-        playback.single(vibrator, raw, raw)
+        vibrator?.let { playback.single(it, raw, raw) }
+        kishi?.hold(playback, raw)
         delay(milliseconds)
     }
     when (pattern) {

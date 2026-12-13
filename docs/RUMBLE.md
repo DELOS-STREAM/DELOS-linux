@@ -253,6 +253,41 @@ setting is `checkbox_dualsense_usb`. See [PS_REMOTE_PLAY.md](PS_REMOTE_PLAY.md).
 Hardware behavior across USB controllers, host waveform sources and trigger effects is not verified
 by this document; these statements describe the routing in code.
 
+## Razer Kishi haptics
+
+The Razer Kishi V3 Pro (1532:0724) and V3 Pro XL (1532:0729 on Android and Linux, 1532:0728 on an Apple host) have no
+rumble on their gamepad interface: Android drives the gamepad with `xpad` and lists no vibrator. Their motors sit on a
+separate USB HID interface, "Razer HD Haptics Specifications" (usage page 0x0E; interface 4, or 2 on an Apple host), that
+plays Razer's own 30 ms frames. The protocol comes from [Mokomis/rumblebridge](https://github.com/Mokomis/rumblebridge)
+(MIT) and was checked on the XL on the Odin and on a Mac (2026-12-13).
+
+- **Frame** (`binding/input/razer/RazerHaptics.java`): output report 2, 64 bytes, `02 13 00 01 0E` and a 15-byte
+  bit-packed frame: 30 ms, then per channel four bands of a 6-bit amplitude and a 7-bit frequency index. The host's
+  low-frequency motor plays on the left (heavy) channel at index 10 (about 59 Hz), the high-frequency motor on the right
+  (light) channel at index 35 (about 132 Hz). When only one motor is set, both channels play it, so one-motor games shake
+  both hands.
+- **Device rules** (`RazerHapticsStream.java`): only these frames are ever written (anything else silences the pad until
+  it is replugged); one frame every 30 ms while the rumble is audible, one silent frame when it stops, nothing while idle
+  (idle frames kept the pad awake through its 15-minute sleep and it then stopped vibrating). The pad echoes every frame
+  on input report 1; ten frames in a row without an echo stop the stream and show "unplug and replug" once.
+- **Android** (`RazerHapticsOutput.kt`): a stream (unless Device rumble is on) and the rumble laboratory watch for a Kishi.
+  Android's USB permission is asked once per plug-in, after a toast that says why; a refusal is not asked again until the
+  pad is replugged. Only the haptics interface is claimed; the gamepad keeps working through Android. The interface is
+  released at the end of the stream, when the laboratory closes and on unplug (the pad's own sleep unplugs it too); a
+  replugged pad is opened again. DELOS does not register the Kishi for Android's "open DELOS when connected" prompt, so
+  other Kishi apps keep theirs.
+- **Routing**: `ControllerHandler` sends the Kishi's rumble through the same `RumblePlayback` as other controllers'
+  motors, so the rumble feel and the controller rumble strength apply. PC rumble, a PS5's DualSense rumble and the
+  strength of the DualSense haptics (`ps/PsStream.kt` turns them into rumble when no wired DualSense plays them) all
+  reach it. A Kishi the USB driver claims (Claim all USB devices) is routed the same way. Trigger rumble is ignored: the pad
+  has no trigger motors. The controller reports rumble to the PC.
+- **Laboratory**: patterns and presets play on a connected Kishi too (through the same playback), the Kishi's controller
+  row plays one second, and Continuous controller vibration includes it.
+- **DELOS for Apple**: the macOS app opens the same interface through IOKit (`IOHIDManager`, non-exclusive) with the same
+  encoder and rules, ported 1:1. iPadOS cannot open it without a DriverKit driver (DELOS-apple issue).
+- **DELOS for Linux**: the stream writes the same frames to the interface's `hidraw` node (`RazerHaptics.java` and
+  `RazerHapticsStream.java` are shared sources); the package's udev rule gives the logged-in user access.
+
 ## Known limit: Xbox controller over Bluetooth on the AYN Odin
 
 On the Odin 2 Portal Max (Android 13, checked 2026-11-29) an Xbox Series controller connected by Bluetooth LE does not
@@ -274,13 +309,16 @@ report the controller's vibrator, and DELOS uses it.
 | `binding/input/ControllerHandler.java` | Receives rumble from the stream and calls the playback |
 | `binding/input/driver/DualSenseController.java` | Wired DualSense USB input, motors and adaptive triggers |
 | `binding/audio/DualSenseHaptics.kt`, `binding/audio/VolumeController.kt` | Voice-coil audio output and controller volume |
+| `binding/input/razer/` | Razer Kishi haptics: frame encoder, device rules, Android USB output |
 | `ps/PsStream.kt`, `ps/PsConnection.kt`, `ps/PsPrefs.kt` | PlayStation haptics routing, rumble conversion and fallback defaults |
 | `shell/screens/DebugInfoScreen.kt` | The laboratory |
 
 ## Verification
 
 `RumbleTranslatorTest`, `RumblePlaybackTest`, `RumblePresetsTest` and `RumblePreferencesPresetTest` cover the
-translation, the playback decisions, the presets and their storage. The feel itself is checked in the laboratory
+translation, the playback decisions, the presets and their storage. `RazerHapticsTest` checks the Kishi frames
+against the bytes that vibrated the XL; `RazerHapticsStreamTest` checks the device rules (only frames, silent stop,
+nothing while idle, the echo watchdog). The feel itself is checked in the laboratory
 (Settings → About → Debug info) and in a stream.
 
 ### Not verified
@@ -288,6 +326,8 @@ translation, the playback decisions, the presets and their storage. The feel its
 - No vibration was measured with an instrument. The presets were chosen by feel on one handheld with one
   amplitude-only vibrator.
 - Devices with two or four vibrators and controllers with their own motors have no recorded run.
+- Razer Kishi: the XL's own strongest frequencies (10 and 35 are the non-XL's), the pad's 15-minute sleep and wake, and the
+  non-XL V3 Pro on DELOS itself are not tested.
 
 ## Related
 

@@ -51,3 +51,4 @@ Simple Icons Xbox and PlayStation Guide marks (trademark rights retained) | 11.0
 
 Adapted code
 HowLongToBeat client search flow (from howlongtobeatpy) | 1.0.24 | MIT | howlongtobeatpy.txt
+Razer Kishi haptics frames (from rumblebridge) | Mokomis/rumblebridge ee612c47 | MIT | rumblebridge-MIT.txt

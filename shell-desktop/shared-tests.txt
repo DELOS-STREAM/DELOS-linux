@@ -50,6 +50,8 @@ com/limelight/shell/ui/CircleRowFitTest.kt
 com/limelight/diag/StreamEventsTest.kt
 com/limelight/binding/input/touch/TouchContextsTest.kt
 com/limelight/binding/input/PadArrivalTest.kt
+com/limelight/binding/input/razer/RazerHapticsTest.kt
+com/limelight/binding/input/razer/RazerHapticsStreamTest.kt
 com/limelight/binding/audio/DualSenseSamplesTest.kt
 com/limelight/ps/NalSliceTypeTest.kt
 com/limelight/ps/PsCtrlLoopbackTest.kt

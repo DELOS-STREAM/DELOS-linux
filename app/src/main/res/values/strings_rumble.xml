@@ -15,4 +15,7 @@
     <string name="rumble_problem_single_vibrator">%1$s runs on a single vibrator only; plain amplitude is used</string>
     <!-- %1$s: the technique's code name (PULSE); keep it as it is. %2$s: the error text from Android (English) -->
     <string name="rumble_problem_failed">%1$s failed: %2$s; plain amplitude is used</string>
+    <!-- Razer Kishi V3 Pro / Pro XL haptics (RazerHapticsOutput); same keys as DELOS for Apple -->
+    <string name="razer_haptics_permission_toast">Allow USB access when Android asks, so your Razer Kishi can vibrate.</string>
+    <string name="razer_haptics_dead_toast">The Razer Kishi stopped vibrating. Unplug it and plug it back in.</string>
 </resources>

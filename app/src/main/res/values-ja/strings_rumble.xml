@@ -10,4 +10,6 @@
     <string name="rumble_problem_no_amplitude">この振動モーターは振幅を制御できません。通常の振幅を使います</string>
     <string name="rumble_problem_single_vibrator">%1$sは単一の振動モーターでのみ動作します。通常の振幅を使います</string>
     <string name="rumble_problem_failed">%1$sが失敗しました：%2$s。通常の振幅を使います</string>
+    <string name="razer_haptics_permission_toast">Androidに確認されたらUSBアクセスを許可してください。Razer Kishiが振動できるようになります。</string>
+    <string name="razer_haptics_dead_toast">Razer Kishiの振動が止まりました。いったん抜いて、もう一度接続してください。</string>
 </resources>

@@ -80,3 +80,18 @@ internal fun sensors(res: ShellText, @Suppress("UNUSED_PARAMETER") dev: DebugPad
 
 /** Never called on the desktop: there is no [DebugVibrator]. */
 internal fun rumble(@Suppress("UNUSED_PARAMETER") vibrator: DebugVibrator, @Suppress("UNUSED_PARAMETER") strength: Int) = Unit
+
+/**
+ * A Razer Kishi as the rumble laboratory drives it. The shell drives no pad's rumble on the desktop (the stream does, with the
+ * Kishi's haptics included), so none is ever made: [openRazer] finds none.
+ */
+internal class DebugRazer private constructor() {
+    val ready: Boolean get() = false
+    fun drives(@Suppress("UNUSED_PARAMETER") pad: DebugPad): Boolean = false
+    fun hold(@Suppress("UNUSED_PARAMETER") playback: com.limelight.utils.RumblePlayback, @Suppress("UNUSED_PARAMETER") raw: Short) = Unit
+    fun level(@Suppress("UNUSED_PARAMETER") strength: Int) = Unit
+    fun close() = Unit
+}
+
+/** No Kishi output in the desktop shell (see [DebugRazer]). */
+internal fun openRazer(@Suppress("UNUSED_PARAMETER") context: Context, @Suppress("UNUSED_PARAMETER") onChange: () -> Unit): DebugRazer? = null

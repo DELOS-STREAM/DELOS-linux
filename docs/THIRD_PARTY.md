@@ -113,6 +113,7 @@ The scripts of `cgutman/moonlight-mobile-deps@419349aa` (`build-android.sh` call
 | Vulkan-Headers | `6802bb4733b63ed5efd3adb308a6c885ef180ea1` | vendored with PyroWave | same; original: [KhronosGroup/Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) | Apache-2.0 OR MIT | `Vulkan-Headers.txt` |
 | Snapdragon Game Super Resolution shaders | `d926f074bcb9d714e179f1ce0fcb9ee2eeb5074e` | adapted GLSL in `app/src/main/assets/delos/` and `pyrowave-renderer/shaders/` | [SnapdragonGameStudios/snapdragon-gsr](https://github.com/SnapdragonGameStudios/snapdragon-gsr), see `docs/SGSR2_VIDEO.md` | BSD-3-Clause | `sgsr.txt` |
 | HowLongToBeat search flow | howlongtobeatpy 1.0.24, `4275a452b9ccd230b7c2a82b8d1a5d851285eb14` | adapted code | [ScrappyCocco/HowLongToBeat-PythonAPI](https://github.com/ScrappyCocco/HowLongToBeat-PythonAPI) | MIT | `howlongtobeatpy.txt` |
+| Razer Kishi haptics frames | rumblebridge, `ee612c47cc88427c7e1931466b4f458371142d84` | adapted code (frame layout, bit packer, device rules in `binding/input/razer/`) | [Mokomis/rumblebridge](https://github.com/Mokomis/rumblebridge) | MIT | `rumblebridge-MIT.txt` |
 
 All of it is compiled from source by `ndk-build` (NDK `29.0.14206865`, pinned in `app/build.gradle`).
 

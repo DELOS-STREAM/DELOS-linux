@@ -128,6 +128,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final VibratorManager deviceVibratorManager;
     private final SensorManager deviceSensorManager;
     private final SceManager sceManager;
+    // Delos: a wired Razer Kishi V3 Pro (XL) rumbles through its own haptics interface; null with "Device rumble" on
+    private final com.limelight.binding.input.razer.RazerHapticsOutput razerHaptics;
     private final Handler mainThreadHandler;
     private final HandlerThread backgroundHandlerThread;
     private final Handler backgroundThreadHandler;
@@ -183,6 +185,11 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
         this.sceManager = new SceManager(activityContext);
         this.sceManager.start();
+        this.razerHaptics = prefConfig.enableDeviceRumble ? null
+                : new com.limelight.binding.input.razer.RazerHapticsOutput(activityContext);
+        if (razerHaptics != null) {
+            razerHaptics.start();
+        }
 
         int deadzonePercentage = prefConfig.deadzonePercentage;
 
@@ -529,6 +536,10 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         LimeLog.info("RumblePlayback teardown: ControllerHandler.stop() cancels the device vibrator single#"
                 + rumbleObject(deviceVibrator));
         deviceVibrator.cancel();
+        // After the playback stop above (which queued the silent frame): release the Kishi's haptics interface
+        if (razerHaptics != null) {
+            razerHaptics.close();
+        }
     }
 
     public void destroy() {
@@ -3721,6 +3732,11 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         final com.limelight.utils.RumblePlayback.Motors transportRumble = this::rumbleTransport;
 
         boolean rumbleTransport(short low, short high, short left, short right) {
+            // A Razer Kishi's motors are behind its haptics interface, not the gamepad Android sees
+            if (razerHaptics != null && com.limelight.binding.input.razer.RazerHaptics.isKishi(vendorId, productId)
+                    && razerHaptics.rumble(low, high)) {
+                return true;
+            }
             return sceManager.rumble(inputDevice, low, high);
         }
 
@@ -3961,6 +3977,11 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 }
             }
 
+            // A Razer Kishi rumbles through its haptics interface (RazerHapticsOutput), which Android does not list as a vibrator
+            if (razerHaptics != null && com.limelight.binding.input.razer.RazerHaptics.isKishi(vendorId, productId)) {
+                capabilities |= MoonBridge.LI_CCAP_RUMBLE;
+            }
+
             // Report analog triggers if we have at least one trigger axis
             if (leftTriggerAxis != -1 || rightTriggerAxis != -1) {
                 capabilities |= MoonBridge.LI_CCAP_ANALOG_TRIGGERS;
@@ -4105,7 +4126,10 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
         @Override
         boolean rumbleTransport(short low, short high, short left, short right) {
-            if (!synthesizeRumble(this, low, high)) device.rumble(low, high);
+            // A Kishi the USB driver claims (Claim all USB devices) has its motors behind the haptics interface, not the XInput one
+            boolean kishi = razerHaptics != null && com.limelight.binding.input.razer.RazerHaptics.isKishi(vendorId, productId)
+                    && razerHaptics.rumble(low, high);
+            if (!kishi && !synthesizeRumble(this, low, high)) device.rumble(low, high);
             device.rumbleTriggers(left, right);
             return true;
         }

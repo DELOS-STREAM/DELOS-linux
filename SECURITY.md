@@ -153,6 +153,13 @@ Outbound connections:
 
 Delos has no Delos account, no analytics and no advertising code. PlayStation pairing requires a PSN account.
 
+### USB devices
+
+| Device channel | When | Access | Data |
+|---|---|---|---|
+| Wired DualSense (Sony 054c:0ce6, 054c:0df2) | A stream with the wired DualSense setting on (`binding/input/driver/`) | Android's USB permission, asked once; DELOS claims the controller from Android for the stream | Controller input in, rumble, trigger effects, light bar and voice-coil audio out |
+| Razer Kishi V3 Pro / V3 Pro XL haptics interface (Razer 1532:0724, 1532:0728, 1532:0729) | A stream (unless Device rumble is on) and the rumble laboratory while it is open, when such a pad is plugged in (`binding/input/razer/`) | Android's USB permission, asked once per plug-in after a toast that says why; only the haptics interface is claimed, the gamepad stays with Android, and the interface is released at the end of the stream, on unplug or when the laboratory closes. DELOS for Apple (macOS) opens the same interface non-exclusively through IOKit with the sandbox's USB entitlement; DELOS for Linux opens its hidraw node, which the package's udev rule lets the logged-in user open | Out: only Razer's rumble frames (output report 2, command 0x0E), nothing while idle. In: the pad's echo of each frame, used only to see whether the haptics still answer. No personal data, nothing stored |
+
 ### The metadata service
 
 Genres, themes and native-HDR facts come from IGDB, PCGamingWiki and Steam through a small proxy

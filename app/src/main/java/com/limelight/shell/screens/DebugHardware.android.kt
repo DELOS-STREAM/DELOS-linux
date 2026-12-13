@@ -90,3 +90,34 @@ internal fun sensors(res: ShellText, dev: DebugPad): String {
 internal fun rumble(vibrator: DebugVibrator, strength: Int) {
     vibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(1000), intArrayOf(strength.coerceIn(1, 255)), 0))
 }
+
+/**
+ * A wired Razer Kishi V3 Pro (XL) as the rumble laboratory drives it: its motors sit behind a haptics interface Android does not
+ * list as a vibrator ([com.limelight.binding.input.razer.RazerHapticsOutput]), so the lab plays on it directly.
+ */
+internal class DebugRazer(context: Context, onChange: () -> Unit) {
+    private val output = com.limelight.binding.input.razer.RazerHapticsOutput(context, onChange).also { it.start() }
+
+    /** Whether a Kishi's haptics are open and answering. */
+    val ready: Boolean get() = output.ready
+
+    /** Whether [pad] is the Kishi this output drives. */
+    fun drives(pad: DebugPad): Boolean = ready && com.limelight.binding.input.razer.RazerHaptics.isKishi(pad.vendorId, pad.productId)
+
+    /** Plays [raw] on both motors through [playback] (the rumble feel and its strength, as in a stream). */
+    fun hold(playback: com.limelight.utils.RumblePlayback, raw: Short) {
+        if (ready) playback.motors(output.motors, raw, raw, 0, 0)
+    }
+
+    /** Plays [strength] (0–255, 0 stops) on both motors as it is, until the next call. */
+    fun level(strength: Int) {
+        val raw = (strength.coerceIn(0, 255) * 257).toShort()
+        output.rumble(raw, raw)
+    }
+
+    /** Stops the rumble and releases the haptics interface. */
+    fun close() = output.close()
+}
+
+/** The Kishi output of the rumble laboratory; [onChange] runs when a Kishi becomes ready or goes away. */
+internal fun openRazer(context: Context, onChange: () -> Unit): DebugRazer? = DebugRazer(context, onChange)

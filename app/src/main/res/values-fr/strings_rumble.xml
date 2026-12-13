@@ -10,4 +10,6 @@
     <string name="rumble_problem_no_amplitude">Ce moteur de vibration n’a pas de contrôle d’amplitude ; l’amplitude simple est utilisée</string>
     <string name="rumble_problem_single_vibrator">%1$s ne fonctionne qu’avec un seul moteur de vibration ; l’amplitude simple est utilisée</string>
     <string name="rumble_problem_failed">%1$s a échoué : %2$s ; l’amplitude simple est utilisée</string>
+    <string name="razer_haptics_permission_toast">Autorise l’accès USB quand Android le demande pour que ta Razer Kishi puisse vibrer.</string>
+    <string name="razer_haptics_dead_toast">La Razer Kishi ne vibre plus. Débranche-la puis rebranche-la.</string>
 </resources>
