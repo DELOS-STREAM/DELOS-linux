@@ -5,6 +5,7 @@ import com.limelight.binding.video.AmbientGeometry
 import com.limelight.binding.video.AmbientGlow
 import com.limelight.binding.video.AmbientRect
 import com.limelight.binding.video.AmbientSettings
+import com.limelight.binding.video.LetterboxDetector
 import com.limelight.desktop.nativeapi.NativeHdrPresentation as Hdr
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -16,6 +17,8 @@ class HdrAmbientTest {
     private val sent = mutableListOf<FloatArray>()
     private var serial = 0L
     private var copy: IntArray? = null
+    private var profileSerial = 0L
+    private var profileCopy: IntArray? = null
     private fun hdrAmbient() = HdrAmbient({ now }, { after, pixels, size ->
         val next = copy?.takeIf { serial > after }
         if (next == null) 0L else {
@@ -24,7 +27,15 @@ class HdrAmbientTest {
             size[1] = COPY_HEIGHT
             serial
         }
-    }, { sent += it.copyOf() })
+    }, { sent += it.copyOf() }, { after, pixels, size ->
+        val next = profileCopy?.takeIf { profileSerial > after }
+        if (next == null) 0L else {
+            next.copyInto(pixels)
+            size[0] = PROFILE_WIDTH
+            size[1] = PROFILE_HEIGHT
+            profileSerial
+        }
+    })
     private val ambient = hdrAmbient()
 
     /** A 16:9 picture in a 16:10 window: 40-pixel bars above and below it. */
@@ -70,6 +81,52 @@ class HdrAmbientTest {
         assertEquals(count, sent.size)
     }
 
+    @Test fun removeLetterboxingFillsTheGamesOwnBarsOnceTheyHoldAndGivesThemBackWhenOff() {
+        val on = AmbientSettings(enabled = true, opacity = 60, removeLetterbox = true)
+        // A 4:3 game in the 16:9 picture: black columns at its sides (an eighth of its width each), grey between them
+        profileCopy = IntArray(PROFILE_WIDTH * PROFILE_HEIGHT) { if (it % PROFILE_WIDTH in 80 until 560) 0xFF808080.toInt() else 0xFF000000.toInt() }
+        repeat(LetterboxDetector.SETTLE_SAMPLES) {
+            // Until the cut holds, the fill is only in the window's own bars
+            assertEquals(2f, sent.lastOrNull()?.get(Hdr.AMBIENT_BAR_COUNT) ?: 2f)
+            profileSerial++
+            now += LetterboxDetector.SAMPLE_INTERVAL_MS
+            ambient.update(on, 1280f, 800f, picture, reducedMotion = true)
+        }
+        val trimmed = sent.last()
+        // The presenter makes the copy at the picture's on-screen size, capped
+        assertEquals(listOf(640f, 360f), trimmed.copyOfRange(Hdr.AMBIENT_PROFILE_SIZE, Hdr.AMBIENT_PROFILE_SIZE + 2).toList())
+        // The window's bars and the game's: four rectangles around the 960 × 720 game
+        assertEquals(4f, trimmed[Hdr.AMBIENT_BAR_COUNT])
+        assertEquals(listOf(0f, 0f, 1280f, 40f, 0f, 760f, 1280f, 40f, 0f, 40f, 160f, 720f, 1120f, 40f, 160f, 720f),
+            trimmed.copyOfRange(Hdr.AMBIENT_BARS, Hdr.AMBIENT_BARS + 16).toList())
+        // Blur's crop is taken from the game's part of the copied picture
+        val cropX = trimmed[Hdr.AMBIENT_CROP]
+        val cropWidth = trimmed[Hdr.AMBIENT_CROP + 2]
+        assertTrue(cropX >= .125f - 1e-6f && cropX + cropWidth <= .875f + 1e-6f)
+        // Off: the whole picture again, with only the window's bars and no copy for the detection
+        ambient.update(on.copy(removeLetterbox = false), 1280f, 800f, picture, reducedMotion = true)
+        val whole = sent.last()
+        assertEquals(2f, whole[Hdr.AMBIENT_BAR_COUNT])
+        assertEquals(listOf(0f, 0f, 1280f, 40f, 0f, 760f, 1280f, 40f), whole.copyOfRange(Hdr.AMBIENT_BARS, Hdr.AMBIENT_BARS + 8).toList())
+        assertEquals(0f, whole[Hdr.AMBIENT_PROFILE_SIZE])
+    }
+
+    @Test fun glowFollowsTheTrimInItsViewportAndCopy() {
+        val glow = AmbientSettings(enabled = true, style = AmbientSettings.Style.GLOW, removeLetterbox = true)
+        // A film in the 16:9 picture: black rows above and below it (a tenth of its height each)
+        profileCopy = IntArray(PROFILE_WIDTH * PROFILE_HEIGHT) { if (it / PROFILE_WIDTH in 36 until 324) 0xFF808080.toInt() else 0xFF000000.toInt() }
+        repeat(LetterboxDetector.SETTLE_SAMPLES) {
+            profileSerial++
+            now += LetterboxDetector.SAMPLE_INTERVAL_MS
+            ambient.update(glow, 1280f, 800f, picture, reducedMotion = true)
+        }
+        val values = sent.last()
+        assertEquals(listOf(0f, 112f, 1280f, 576f), values.copyOfRange(Hdr.AMBIENT_VIEWPORT, Hdr.AMBIENT_VIEWPORT + 4).toList())
+        assertEquals(listOf(112f, 112f), values.copyOfRange(Hdr.AMBIENT_BAR_SIZES, Hdr.AMBIENT_BAR_SIZES + 2).toList())
+        // The whole picture is copied so that its kept part has Glow's 256 × 115 pixels
+        assertEquals(listOf(256f, 144f), values.copyOfRange(Hdr.AMBIENT_COPY_SIZE, Hdr.AMBIENT_COPY_SIZE + 2).toList())
+    }
+
     /** A Glow copy green along the top edge, black elsewhere but for a grey square at [frame], so each copy is a new picture. */
     private fun greenTop(frame: Int) = IntArray(COPY_WIDTH * COPY_HEIGHT) { i ->
         val x = i % COPY_WIDTH
@@ -93,5 +150,8 @@ class HdrAmbientTest {
         // AmbientGeometry.glowCopySize for 64 slices along a 16:9 picture
         const val COPY_WIDTH = 256
         const val COPY_HEIGHT = 144
+        // Remove letterboxing's copy of a 1280 × 720 picture
+        const val PROFILE_WIDTH = 640
+        const val PROFILE_HEIGHT = 360
     }
 }

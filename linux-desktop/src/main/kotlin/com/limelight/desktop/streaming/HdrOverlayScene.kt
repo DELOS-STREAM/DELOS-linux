@@ -45,6 +45,8 @@ internal class HdrOverlayScene(
     private val locals: Array<ProvidedValue<*>>,
     private val windowDensity: Density,
     private val displayWidth: Int,
+    /** The interface's reduced motion (Remove letterboxing's trim jumps instead of easing). */
+    private val reducedMotion: () -> Boolean = { false },
 ) {
     private var scene: InterfaceScene? = null
     private var drawn = false
@@ -140,7 +142,7 @@ internal class HdrOverlayScene(
         val mode = stream.prefConfig.videoScaleMode ?: PreferenceConfiguration.ScaleMode.FIT
         val area = VideoPointerMapper.area(drawable.width.toFloat(), drawable.height.toFloat(), picture.width, picture.height, mode, stream.prefConfig.alignDisplayTopCenter)
         ambient.update(stream.ambient, drawable.width.toFloat(), drawable.height.toFloat(),
-            area?.let { com.limelight.binding.video.AmbientRect(it.left, it.top, it.width, it.height) })
+            area?.let { com.limelight.binding.video.AmbientRect(it.left, it.top, it.width, it.height) }, reducedMotion())
     }
 
     // The window's pointer, in the scene's pixels (UI thread)

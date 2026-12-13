@@ -84,10 +84,12 @@ private fun HdrInterface(stream: NativeStream, window: HdrStreamWindow) {
         LocalConfiguration provides LocalConfiguration.current,
         LocalViewConfiguration provides LocalViewConfiguration.current,
         LocalLifecycleOwner provides LocalLifecycleOwner.current,
+        com.limelight.shell.ui.LocalReducedMotion provides com.limelight.shell.ui.LocalReducedMotion.current,
     )
     val density = LocalDensity.current
+    val reducedMotion = androidx.compose.runtime.rememberUpdatedState(com.limelight.shell.ui.LocalReducedMotion.current)
     DisposableEffect(stream, window) {
-        val scene = HdrOverlayScene(stream, window, locals, density, stream.displayWidth())
+        val scene = HdrOverlayScene(stream, window, locals, density, stream.displayWidth()) { reducedMotion.value }
         onDispose { scene.close() }
     }
 }

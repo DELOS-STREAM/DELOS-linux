@@ -494,13 +494,23 @@ and hands each row's and column's brightest luma to the shared `LetterboxDetecto
 `LetterboxTrim` eases the cut over 560 ms (with Reduced motion, which the shell now
 hands to the stream window as `LocalReducedMotion`, it jumps), and `StreamFrames`
 draws on the window's frames while it moves. The fill goes around the kept part.
-The HDR stream window does not cut the game's own bars yet (its presenter draws
-only around the picture).
+In the HDR stream window (presenter API version 11), `HdrAmbient` asks the
+presenter for a readable copy of the whole picture at its on-screen size, capped at
+640 × 360 (`DelosHdrAmbient.profileSize`); the presenter makes it at Ambient mode's
+pace from a new frame, in the interface's colour as Glow's copy, and reads it back
+asynchronously (`letterboxCopy`). Every 100 ms a new copy gives the same detector
+both profiles (each row's and column's brightest of all its pixels: one copy
+instead of Android's two thin ones), and the same trim eases the cut; the bars
+(up to four rectangles: a cut on the other axis than the window's own bars),
+Blur's crop and Glow's copy, viewport and bar sizes follow the kept part.
+`HdrOverlayScene` runs at each display refresh, so the trim eases without new
+frames.
 
 The window reports the fill (`DesktopDecoders.ambientFill`), which shows the
 rows. Checks: `AmbientPassTest` (Blur, Glow, the copy pace, in Skia's raster),
 `HdrAmbientTest` (what the presenter is told) and `hdrSmoke` (the presenter's
-Blur and Glow in the bars).
+Blur and Glow in the bars, Remove letterboxing's copy and its fill over the game's
+own bars).
 
 ## Preview 24 streaming renderer ownership (history)
 

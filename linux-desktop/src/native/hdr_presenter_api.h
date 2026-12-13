@@ -197,9 +197,12 @@ struct DelosHdrAmbient {
     /** Blur's colour lift (CSS saturate()), 1 for Glow; the opacity, 0–1. */
     float saturation;
     float opacity;
-    /** The bars, whole window pixels: [barCount] rectangles of x, y, width, height. */
+    /**
+     * The bars, whole window pixels: [barCount] rectangles of x, y, width, height (up to four: Remove letterboxing's cut on the
+     * other axis than the window's own bars, AmbientBars.rectangles).
+     */
     float barCount;
-    float bars[8];
+    float bars[16];
     /** Glow's shader (Android's): the window's size, the picture's rectangle, bars above and below (1) or beside it (0), slices per edge. */
     float size[2];
     float viewport[4];
@@ -212,9 +215,14 @@ struct DelosHdrAmbient {
     float seeds[2];
     /** AmbientGeometry.sliceData: colour and strength per slice of both edges, then the flares, four to an entry (64 slices at most). */
     float slices[640];
+    /**
+     * Remove letterboxing (DELOS-android #289): the size of the readable copy of the whole picture the caller's letterbox detection
+     * reads ([DelosHdrApi::letterboxCopy]), pixels; 0 for none. Made at Ambient mode's pace from a new frame, also while [enabled] is 0.
+     */
+    float profileSize[2];
 };
 
-#define DELOS_HDR_AMBIENT_FLOATS 677
+#define DELOS_HDR_AMBIENT_FLOATS 687
 
 /** Glow's and Blur's copies are at least this far apart (Android's AmbientRenderer.SAMPLE_INTERVAL_MS). */
 #define DELOS_HDR_AMBIENT_INTERVAL_MS 33
@@ -357,6 +365,11 @@ struct DelosHdrApi {
      * top, at most [capacity]) and its size. Returns its number, 0 when there is none newer.
      */
     uint64_t (*ambientCopy)(uint64_t after, uint32_t* pixels, int capacity, int* width, int* height);
+    /**
+     * Remove letterboxing's newest copy of the whole picture ([DelosHdrAmbient::profileSize]), when it is newer than the copy
+     * numbered [after], as [ambientCopy] hands Glow's over. Returns its number, 0 when there is none newer.
+     */
+    uint64_t (*letterboxCopy)(uint64_t after, uint32_t* pixels, int capacity, int* width, int* height);
     /** The stream's pacing (null: none, no frame is shown), set before frames come and unset after [stop]. */
     void (*setPacing)(DelosHdrPacing pacing, void* user);
     /** Any thread: the stream's pacing has a new frame; the presenter's thread asks it what to draw. */
@@ -382,7 +395,7 @@ struct DelosHdrApi {
                       uint16_t* plain, uint16_t* staged, char* report, int capacity);
 };
 
-#define DELOS_HDR_API_VERSION 10
+#define DELOS_HDR_API_VERSION 11
 
 /** The presenter's table. */
 __attribute__((visibility("default"))) const DelosHdrApi* delos_hdr_api(void);

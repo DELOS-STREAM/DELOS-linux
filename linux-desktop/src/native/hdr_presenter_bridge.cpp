@@ -321,9 +321,9 @@ Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeSetAmbient(JNIE
     api->setAmbient(&ambient);
 }
 
-extern "C" JNIEXPORT jlong JNICALL
-Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeAmbientCopy(JNIEnv* env, jobject, jlong after, jintArray pixels,
-                                                                           jintArray size) {
+/** A copy of the picture from the presenter's [copy] (ambientCopy, letterboxCopy) into [pixels] and its size into [size]. */
+static jlong pictureCopy(JNIEnv* env, uint64_t (*DelosHdrApi::*copy)(uint64_t, uint32_t*, int, int*, int*), jlong after,
+                         jintArray pixels, jintArray size) {
     const DelosHdrApi* api = attached();
     if (api == nullptr || pixels == nullptr || size == nullptr || env->GetArrayLength(size) < 2) return 0;
     const jsize capacity = env->GetArrayLength(pixels);
@@ -332,12 +332,24 @@ Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeAmbientCopy(JNI
     // Written in place: the copy is small and the presenter only holds its lock while copying it
     void* target = env->GetPrimitiveArrayCritical(pixels, nullptr);
     if (target == nullptr) return 0;
-    const uint64_t serial = api->ambientCopy(static_cast<uint64_t>(after), static_cast<uint32_t*>(target), capacity, &width, &height);
+    const uint64_t serial = (api->*copy)(static_cast<uint64_t>(after), static_cast<uint32_t*>(target), capacity, &width, &height);
     env->ReleasePrimitiveArrayCritical(pixels, target, serial == 0 ? JNI_ABORT : 0);
     if (serial == 0) return 0;
     const jint dimensions[2] = {width, height};
     env->SetIntArrayRegion(size, 0, 2, dimensions);
     return static_cast<jlong>(serial);
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeAmbientCopy(JNIEnv* env, jobject, jlong after, jintArray pixels,
+                                                                           jintArray size) {
+    return pictureCopy(env, &DelosHdrApi::ambientCopy, after, pixels, size);
+}
+
+extern "C" JNIEXPORT jlong JNICALL
+Java_com_limelight_desktop_nativeapi_NativeHdrPresentation_nativeLetterboxCopy(JNIEnv* env, jobject, jlong after, jintArray pixels,
+                                                                             jintArray size) {
+    return pictureCopy(env, &DelosHdrApi::letterboxCopy, after, pixels, size);
 }
 
 extern "C" JNIEXPORT jint JNICALL

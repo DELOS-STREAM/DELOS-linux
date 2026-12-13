@@ -647,12 +647,17 @@ constexpr const char* kAmbientCompositeShader = R"(
     color = vec4(rgb * opacity, 1.0);
 )";
 
-/** Glow's copy, read back for the caller's edge sampling. */
-struct AmbientRead {
+/** A copy of the picture read back for the caller (0xAARRGGBB, rows from the top). */
+struct ReadCopy {
     bool copied = false;
     std::vector<uint32_t> pixels;
     int width = 0;
     int height = 0;
+};
+
+/** Glow's copy, read back for the caller's edge sampling, and Remove letterboxing's, for its letterbox detection. */
+struct AmbientRead : ReadCopy {
+    ReadCopy profile;
 };
 
 /**
@@ -676,7 +681,7 @@ public:
     ~Compositor() {
         // A Glow copy on its way back writes into this object: it lands first
         pl_gpu_finish(gpu);
-        for (pl_tex* texture : {&mid, &blurred, &posed, &arrivalSource, &arrivalSpare, &ambientCopy, &ambientRead, &ambientField,
+        for (pl_tex* texture : {&mid, &blurred, &posed, &arrivalSource, &arrivalSpare, &ambientCopy, &ambientRead, &profileRead, &ambientField,
                                 &ambientSpare, &ambientBlurred, &ambientLayer, &pillMid, &pillSpare, &pillTex})
             pl_tex_destroy(gpu, texture);
         for (pl_tex& texture : frameTextures) pl_tex_destroy(gpu, &texture);
@@ -698,7 +703,7 @@ public:
     bool compose(pl_frame* image, const pl_frame& output, const DelosHdrEffect& effect, int scaleMode, const DelosHdrAmbient& ambient,
                  bool copyNow, AmbientRead& read, pl_tex interface, bool staged = false) {
         pl_overlay_part part{};
-        pl_overlay_part ambientParts[2]{};
+        pl_overlay_part ambientParts[4]{};
         pl_overlay_part pillPart{};
         pl_overlay layers[3]{};
         int layerCount = 0;
@@ -707,11 +712,14 @@ public:
         const float height = static_cast<float>(output.planes[0].texture->params.h);
         // The fill follows the picture's place: not while the exit zooms the picture
         const bool placed = !zoomed(effect);
+        if (image != nullptr && placed && ambient.profileSize[0] > 0.5f && ambient.profileSize[1] > 0.5f &&
+            !copyProfile(*image, ambient, copyNow, read.profile))
+            logLine("Remove letterboxing's copy failed");
         if (image != nullptr && ambient.enabled > 0.5f && placed && makeAmbient(*image, ambient, copyNow, read)) {
             const float layerWidth = static_cast<float>(ambientLayer->params.w);
             const float layerHeight = static_cast<float>(ambientLayer->params.h);
             int parts = 0;
-            for (int i = 0; i < std::min(static_cast<int>(ambient.barCount), 2); ++i) {
+            for (int i = 0; i < std::min(static_cast<int>(ambient.barCount), 4); ++i) {
                 const float* bar = &ambient.bars[4 * i];
                 if (bar[2] <= 0 || bar[3] <= 0) continue;
                 // The layer's [crop] lies under the whole window (AmbientRenderer.draw's composite)
@@ -823,17 +831,23 @@ private:
     // Ambient mode: Blur's copy, Glow's readable copy and light field, and the layer's blur and composite
     pl_tex ambientCopy = nullptr;
     pl_tex ambientRead = nullptr;
+    // Remove letterboxing's readable copy of the whole picture (copyProfile)
+    pl_tex profileRead = nullptr;
     pl_tex ambientField = nullptr;
     pl_tex ambientSpare = nullptr;
     pl_tex ambientBlurred = nullptr;
     pl_tex ambientLayer = nullptr;
     bool ambientCopied = false;
-    // Glow's copy on its way back to the CPU (makeAmbient): the bytes, their size, and the transfer's state (the callback's thread)
-    std::vector<uint8_t> glowBytes;
-    int glowBytesWidth = 0;
-    int glowBytesHeight = 0;
-    std::atomic<bool> glowReadPending{false};
-    std::atomic<bool> glowReadDone{false};
+    /** A copy on its way back to the CPU: the bytes, their size, and the transfer's state (the callback's thread). */
+    struct Readback {
+        std::vector<uint8_t> bytes;
+        int width = 0;
+        int height = 0;
+        std::atomic<bool> pending{false};
+        std::atomic<bool> done{false};
+    };
+    Readback glowBack;
+    Readback profileBack;
     bool ambientCopiedGlow = false;
     int ambientCopiedWidth = 0;
     int ambientCopiedHeight = 0;
@@ -852,18 +866,62 @@ private:
         return pl_tex_recreate(gpu, &tex, &params);
     }
 
-    /** Hands a Glow copy that has come back to [read] (R, G, B, A in memory; the edge sampling reads 0xAARRGGBB). */
-    void takeGlowRead(AmbientRead& read) {
-        if (!glowReadDone.exchange(false)) return;
-        read.pixels.resize(static_cast<size_t>(glowBytesWidth) * glowBytesHeight);
+    /** Hands a copy that has come back to [read] (R, G, B, A in memory; the caller reads 0xAARRGGBB). */
+    static void take(Readback& back, ReadCopy& read) {
+        if (!back.done.exchange(false)) return;
+        read.pixels.resize(static_cast<size_t>(back.width) * back.height);
         for (size_t i = 0; i < read.pixels.size(); ++i) {
-            read.pixels[i] = 0xFF000000u | static_cast<uint32_t>(glowBytes[4 * i]) << 16 |
-                static_cast<uint32_t>(glowBytes[4 * i + 1]) << 8 | glowBytes[4 * i + 2];
+            read.pixels[i] = 0xFF000000u | static_cast<uint32_t>(back.bytes[4 * i]) << 16 |
+                static_cast<uint32_t>(back.bytes[4 * i + 1]) << 8 | back.bytes[4 * i + 2];
         }
-        read.width = glowBytesWidth;
-        read.height = glowBytesHeight;
+        read.width = back.width;
+        read.height = back.height;
         read.copied = true;
-        glowReadPending.store(false);
+        back.pending.store(false);
+    }
+
+    /**
+     * Reads [tex] back into [back]: asynchronously where the GPU can (Android's PixelCopy is too), as a blocking download stalled the
+     * frame being drawn for the GPU's whole queue, so the copy reaches the UI thread with the next frame; else at once into [read].
+     */
+    bool download(pl_tex tex, Readback& back, ReadCopy& read) {
+        back.width = tex->params.w;
+        back.height = tex->params.h;
+        back.bytes.resize(static_cast<size_t>(back.width) * back.height * 4);
+        pl_tex_transfer_params transfer{};
+        transfer.tex = tex;
+        transfer.ptr = back.bytes.data();
+        if (gpu->limits.callbacks) {
+            transfer.callback = [](void* priv) { static_cast<Readback*>(priv)->done.store(true); };
+            transfer.priv = &back;
+            back.pending.store(true);
+            if (!pl_tex_download(gpu, &transfer)) {
+                back.pending.store(false);
+                return false;
+            }
+        } else {
+            if (!pl_tex_download(gpu, &transfer)) return false;
+            back.done.store(true);
+            back.pending.store(true);
+            take(back, read);
+        }
+        return true;
+    }
+
+    /**
+     * Remove letterboxing's copy (Android's AmbientRenderer.sampleLetterbox, the DELOS window's AmbientPass.profile): [image] whole
+     * at [DelosHdrAmbient::profileSize] in the interface's colour as Glow's copy is, read back into [read] for the caller's letterbox
+     * detection, when [copyNow] (or never yet) and no copy is still on its way back.
+     */
+    bool copyProfile(const pl_frame& image, const DelosHdrAmbient& ambient, bool copyNow, ReadCopy& read) {
+        take(profileBack, read);
+        if (!(copyNow || profileRead == nullptr) || profileBack.pending.load()) return true;
+        const int w = std::max(1, static_cast<int>(std::lround(ambient.profileSize[0])));
+        const int h = std::max(1, static_cast<int>(std::lround(ambient.profileSize[1])));
+        if (!readable(profileRead, w, h)) return false;
+        pl_frame copy = textureFrame(profileRead, sdrColour());
+        if (!pl_render_image(renderer, &image, &copy, &clippedParams)) return false;
+        return download(profileRead, profileBack, read);
     }
 
     /** An 8-bit texture to render into and read back (Glow's copy, as Android's PixelCopy bitmap). */
@@ -990,9 +1048,9 @@ private:
         const int copyHeight = std::max(1, static_cast<int>(std::lround(ambient.copySize[1])));
         const bool stale = !ambientCopied || ambientCopiedGlow != glow || ambientCopiedWidth != copyWidth ||
             ambientCopiedHeight != copyHeight;
-        takeGlowRead(read);
+        take(glowBack, read);
         // A Glow copy still on its way back waits: its texture is not drawn over before it has been read
-        if ((copyNow || stale) && !(glow && glowReadPending.load())) {
+        if ((copyNow || stale) && !(glow && glowBack.pending.load())) {
             ambientCopied = false;
             pl_tex& into = glow ? ambientRead : ambientCopy;
             if (!(glow ? readable(into, copyWidth, copyHeight) : texture(into, copyWidth, copyHeight))) return false;
@@ -1001,30 +1059,7 @@ private:
             // made them darker and moved Glow's colours)
             pl_frame copy = textureFrame(into, sdrColour());
             if (!pl_render_image(renderer, &image, &copy, &clippedParams)) return false;
-            if (glow) {
-                // Read back asynchronously where the GPU can (Android's PixelCopy is too): a blocking download stalled the frame
-                // being drawn for the GPU's whole queue; the copy reaches the UI thread with the next frame instead
-                glowBytes.resize(static_cast<size_t>(copyWidth) * copyHeight * 4);
-                glowBytesWidth = copyWidth;
-                glowBytesHeight = copyHeight;
-                pl_tex_transfer_params transfer{};
-                transfer.tex = ambientRead;
-                transfer.ptr = glowBytes.data();
-                if (gpu->limits.callbacks) {
-                    transfer.callback = [](void* priv) { static_cast<Compositor*>(priv)->glowReadDone.store(true); };
-                    transfer.priv = this;
-                    glowReadPending.store(true);
-                    if (!pl_tex_download(gpu, &transfer)) {
-                        glowReadPending.store(false);
-                        return false;
-                    }
-                } else {
-                    if (!pl_tex_download(gpu, &transfer)) return false;
-                    glowReadDone.store(true);
-                    glowReadPending.store(true);
-                    takeGlowRead(read);
-                }
-            }
+            if (glow && !download(ambientRead, glowBack, read)) return false;
             ambientCopied = true;
             ambientCopiedGlow = glow;
             ambientCopiedWidth = copyWidth;
@@ -1774,7 +1809,8 @@ public:
         effect = kIdentityEffect;
         ambient = DelosHdrAmbient{};
         ambientDirty = true;
-        glowPixels.clear();
+        glowCopy = Latest{};
+        profileCopy = Latest{};
         this->scaleMode = scaleMode;
         this->fps = std::max(fps, 1);
         revealNanos = static_cast<uint64_t>(std::max(revealMs, 0)) * 1'000'000ULL;
@@ -1863,13 +1899,40 @@ public:
         changed.notify_all();
     }
 
+    /** A copy of the picture read back for the caller (Glow's, Remove letterboxing's), and its number. */
+    struct Latest {
+        std::vector<uint32_t> pixels;
+        int width = 0;
+        int height = 0;
+        uint64_t serial = 0;
+    };
+
     uint64_t ambientCopy(uint64_t after, uint32_t* pixels, int capacity, int* width, int* height) {
+        return handOver(glowCopy, after, pixels, capacity, width, height);
+    }
+
+    uint64_t letterboxCopy(uint64_t after, uint32_t* pixels, int capacity, int* width, int* height) {
+        return handOver(profileCopy, after, pixels, capacity, width, height);
+    }
+
+    /** [latest] when it is newer than copy [after] (ambientCopy, letterboxCopy). */
+    uint64_t handOver(const Latest& latest, uint64_t after, uint32_t* pixels, int capacity, int* width, int* height) {
         std::lock_guard<std::mutex> lock(mutex);
-        if (glowSerial <= after || glowPixels.empty() || static_cast<size_t>(capacity) < glowPixels.size()) return 0;
-        std::copy(glowPixels.begin(), glowPixels.end(), pixels);
-        *width = glowWidth;
-        *height = glowHeight;
-        return glowSerial;
+        if (latest.serial <= after || latest.pixels.empty() || static_cast<size_t>(capacity) < latest.pixels.size()) return 0;
+        std::copy(latest.pixels.begin(), latest.pixels.end(), pixels);
+        *width = latest.width;
+        *height = latest.height;
+        return latest.serial;
+    }
+
+    /** A copy that came back from the compositor ([read]) becomes [latest], numbered on. Presenter thread. */
+    void keep(ReadCopy& read, Latest& latest) {
+        if (!read.copied) return;
+        std::lock_guard<std::mutex> lock(mutex);
+        latest.pixels.swap(read.pixels);
+        latest.width = read.width;
+        latest.height = read.height;
+        ++latest.serial;
     }
 
     /**
@@ -2028,11 +2091,9 @@ private:
     DelosHdrEffect effect = kIdentityEffect;
     DelosHdrAmbient ambient{};
     bool ambientDirty = false;
-    // Glow's newest copy of the picture, read back for the caller, and its number
-    std::vector<uint32_t> glowPixels;
-    int glowWidth = 0;
-    int glowHeight = 0;
-    uint64_t glowSerial = 0;
+    // The newest copies of the picture read back for the caller (Glow's, Remove letterboxing's), and their numbers
+    Latest glowCopy;
+    Latest profileCopy;
     bool captureRequested = false;
     bool captureDone = false;
     std::vector<uint16_t> captureResult;
@@ -2585,21 +2646,17 @@ private:
                 lastSwapchainTransfer = swapchainFrame.color_space.transfer;
                 logLine("swapchain colour: transfer=%s", transferName(lastSwapchainTransfer));
             }
-            // A new frame is copied for Ambient mode at most every DELOS_HDR_AMBIENT_INTERVAL_MS (Android's pace)
-            const bool copyNow = mapped && showsNew && ambientNow.enabled > 0.5f &&
+            // A new frame is copied for Ambient mode and Remove letterboxing at most every DELOS_HDR_AMBIENT_INTERVAL_MS (Android's pace)
+            const bool copyNow = mapped && showsNew && (ambientNow.enabled > 0.5f || ambientNow.profileSize[0] > 0.5f) &&
                 Clock::now() - lastAmbientCopy >= std::chrono::milliseconds(DELOS_HDR_AMBIENT_INTERVAL_MS);
             read.copied = false;
+            read.profile.copied = false;
             if (!compositor.compose(mapped ? (stagedNow ? &staged : &image) : nullptr, output, now, scaleMode, ambientNow, copyNow, read,
                     shown >= 0 ? slots[shown].tex : nullptr, stagedNow))
                 logLine("drawing the window failed");
             if (copyNow) lastAmbientCopy = Clock::now();
-            if (read.copied) {
-                std::lock_guard<std::mutex> lock(mutex);
-                glowPixels.swap(read.pixels);
-                glowWidth = read.width;
-                glowHeight = read.height;
-                ++glowSerial;
-            }
+            keep(read, glowCopy);
+            keep(read.profile, profileCopy);
             const uint64_t composed = nowNanos();
             const bool submitted = pl_swapchain_submit_frame(swapchain);
             // pl_unmap_avframe clears the frame: its colour is read first
@@ -2962,6 +3019,9 @@ const DelosHdrApi api = {
     [](uint64_t after, uint32_t* pixels, int capacity, int* width, int* height) {
         return presenter.ambientCopy(after, pixels, capacity, width, height);
     },
+    [](uint64_t after, uint32_t* pixels, int capacity, int* width, int* height) {
+        return presenter.letterboxCopy(after, pixels, capacity, width, height);
+    },
     [](DelosHdrPacing pacing, void* user) { presenter.setPacing(pacing, user); },
     [] { presenter.framePublished(); },
     [] { presenter.hold(); },
@@ -3322,7 +3382,9 @@ extern "C" __attribute__((visibility("default"))) int delos_hdr_offscreen_check(
             const bool shotTaken = compositor->capturePq(image, shot, shotWidth, shotHeight);
             // 6. Ambient mode (Blur at full opacity): a window twice the picture's height has bars above and below it, filled with the
             //    picture in the interface's colour (the reference grey and the 1000-nit patch both SDR white) and blurred: SDR white;
-            //    the picture between them is untouched
+            //    the picture between them is untouched. Remove letterboxing: two more bars over the picture's own left and right
+            //    eighths (a game's pillarbox cut) get the same fill, over the 1000-nit patch too; the whole picture comes back at
+            //    the copy size asked for its letterbox detection, at SDR white all through (no black row or column)
             DelosHdrAmbient ambient{};
             ambient.enabled = 1;
             ambient.copySize[0] = static_cast<float>(std::max(1, width / 12));
@@ -3333,13 +3395,34 @@ extern "C" __attribute__((visibility("default"))) int delos_hdr_offscreen_check(
             ambient.crop[3] = 1;
             ambient.saturation = 1;
             ambient.opacity = 1;
-            ambient.barCount = 2;
-            const float bars[8] = {0, 0, static_cast<float>(width), height / 2.0f, 0, 1.5f * height, static_cast<float>(width), height / 2.0f};
+            ambient.barCount = 4;
+            const float wide = static_cast<float>(width);
+            const float bars[16] = {0, 0, wide, height / 2.0f, 0, 1.5f * height, wide, height / 2.0f, 0, height / 2.0f, wide / 8,
+                                    static_cast<float>(height), 7 * wide / 8, height / 2.0f, wide / 8, static_cast<float>(height)};
             std::copy(std::begin(bars), std::end(bars), ambient.bars);
+            ambient.profileSize[0] = 64;
+            ambient.profileSize[1] = 36;
+            AmbientRead letterboxRead;
             const bool ambientDrawn = renderAndRead(gpu, width, 2 * height, pl_color_space_hdr10, ambientPixels, [&](const pl_frame& output) {
                 image.crop = full;
-                return compositor->compose(&image, output, kIdentityEffect, 0, ambient, true, read, nullptr);
+                return compositor->compose(&image, output, kIdentityEffect, 0, ambient, true, letterboxRead, nullptr);
             });
+            pl_gpu_finish(gpu);
+            if (!letterboxRead.profile.copied) {
+                std::vector<uint16_t> again;
+                renderAndRead(gpu, width, 2 * height, pl_color_space_hdr10, again, [&](const pl_frame& output) {
+                    image.crop = full;
+                    return compositor->compose(&image, output, kIdentityEffect, 0, ambient, false, letterboxRead, nullptr);
+                });
+            }
+            const ReadCopy& profile = letterboxRead.profile;
+            uint32_t profileDarkest = 255;
+            for (uint32_t pixel : profile.pixels) profileDarkest = std::min(profileDarkest, (pixel >> 8) & 0xFFu);
+            const bool profiled = profile.copied && profile.width == 64 && profile.height == 36 &&
+                profile.pixels.size() == 64u * 36u && profileDarkest >= 200;
+            ambient.barCount = 2;
+            ambient.profileSize[0] = 0;
+            ambient.profileSize[1] = 0;
             // 7. Glow: every slice of the top edge lit green lights the top bar beside the picture; the bottom edge has no light,
             //    so its bar stays black; the copy for the edge sampling comes back at its size
             DelosHdrAmbient glow = ambient;
@@ -3396,18 +3479,20 @@ extern "C" __attribute__((visibility("default"))) int delos_hdr_offscreen_check(
             const auto barTop = ambientDrawn ? pixelAt(ambientPixels, width, width / 8, height / 4) : std::array<float, 3>{};
             const auto barBottom = ambientDrawn ? pixelAt(ambientPixels, width, width / 8, 7 * height / 4) : std::array<float, 3>{};
             const auto between = ambientDrawn ? pixelAt(ambientPixels, width, width / 4, height) : std::array<float, 3>{};
+            const auto gameBar = ambientDrawn ? pixelAt(ambientPixels, width, 15 * width / 16, height) : std::array<float, 3>{};
             const auto lit = glowDrawn ? pixelAt(glowPixels, width, width / 2, height / 2 - 3) : std::array<float, 3>{};
             const auto dark = glowDrawn ? pixelAt(glowPixels, width, width / 2, 3 * height / 2 + 3) : std::array<float, 3>{};
             std::snprintf(text, sizeof(text),
                 "device=%s format=%s dmabuf=%s stream=%s peak=%.0f hdr10=%.3f|%.3f srgb=%.3f|%.3f blurred=%.3f interfaceWhite=%.4f "
                 "interfaceBlack=%.4f interfaceDark=%.4f(%.4f) besideInterface=%.3f capture=%dx%d:%.3f "
-                "ambientBars=%.3f|%.3f ambientPicture=%.3f glowLit=%.3f,%.3f,%.3f glowDark=%.3f glowCopy=%dx%d "
+                "ambientBars=%.3f|%.3f ambientPicture=%.3f gameBar=%.3f letterboxCopy=%dx%d:%u glowLit=%.3f,%.3f,%.3f glowDark=%.3f glowCopy=%dx%d "
                 "menuBlurStripes=%.3f..%.3f menuBlurStep=%.4f menuBlurAtSigma=%.3f(%.3f) menuClosedExact=%s arrival=%.3f|%.3f "
                 "arrivalBar=%.3f arrivalBlurred=%.3f",
                 deviceName(instance, vulkan->phys_device).c_str(), av_get_pix_fmt_name(static_cast<AVPixelFormat>(frame->format)),
                 (gpu->import_caps.tex & PL_HANDLE_DMA_BUF) != 0 ? "yes" : "no", transferName(image.color.transfer),
                 image.color.hdr.max_luma, hl[1], hr[1], sl[1], sr[1], bl[1], ui[1], uiBlack[1], uiDark[1], darkPq, under[1],
-                shotWidth, shotHeight, sh[1], barTop[1], barBottom[1], between[1], lit[0], lit[1], lit[2],
+                shotWidth, shotHeight, sh[1], barTop[1], barBottom[1], between[1], gameBar[1], profile.width, profile.height,
+                profileDarkest, lit[0], lit[1], lit[2],
                 dark[1], glowRead.width, glowRead.height, blurCheck.stripesMin, blurCheck.stripesMax, blurCheck.maxStep,
                 blurCheck.atSigma, blurCheck.expectedAtSigma, closedExact ? "yes" : "no", arrivalGrey[1], arrivalBright[1],
                 arrivalBar[1], arrivalSoft[1]);
@@ -3418,7 +3503,7 @@ extern "C" __attribute__((visibility("default"))) int delos_hdr_offscreen_check(
                 near(under, kSmokeBrightPq) &&
                 shotWidth == width && shotHeight == height && near(sh, kSmokeBrightPq) &&
                 near(barTop, kSmokeSdrWhitePq, 0.01f) && std::fabs(barBottom[1] - barTop[1]) < 0.01f &&
-                near(between, kSmokeGreyPq) &&
+                near(between, kSmokeGreyPq) && near(gameBar, kSmokeSdrWhitePq, 0.01f) && profiled &&
                 lit[1] > 0.2f && lit[1] > lit[0] + 0.1f && lit[1] > lit[2] + 0.1f && dark[1] < 0.05f &&
                 glowRead.copied && glowRead.width == 256 && glowRead.height == static_cast<int>(glow.copySize[1]) &&
                 glowRead.pixels.size() == static_cast<size_t>(glowRead.width) * glowRead.height &&

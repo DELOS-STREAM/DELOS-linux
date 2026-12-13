@@ -193,6 +193,9 @@ object NativeHdrPresentation {
      */
     fun ambientCopy(after: Long, pixels: IntArray, size: IntArray): Long = nativeAmbientCopy(after, pixels, size)
 
+    /** Remove letterboxing's newest copy of the whole picture ([AMBIENT_PROFILE_SIZE]), as [ambientCopy] hands Glow's over. */
+    fun letterboxCopy(after: Long, pixels: IntArray, size: IntArray): Long = nativeLetterboxCopy(after, pixels, size)
+
     /** Waits up to [timeoutMs] for the window's input; [INPUT_FIELDS] ints per event in [events]. -1 when no window runs. */
     fun waitInput(events: IntArray, timeoutMs: Int): Int = nativeWaitInput(events, timeoutMs)
 
@@ -265,7 +268,7 @@ object NativeHdrPresentation {
     const val EFFECT_PILL_SIGMA = 15
     const val EFFECT_PILL_ALPHA = 16
     // DelosHdrAmbient, all floats: its fields' first index
-    const val AMBIENT_FLOATS = 677
+    const val AMBIENT_FLOATS = 687
     const val AMBIENT_ENABLED = 0
     const val AMBIENT_STYLE = 1
     const val AMBIENT_COPY_SIZE = 2
@@ -276,16 +279,18 @@ object NativeHdrPresentation {
     const val AMBIENT_SATURATION = 12
     const val AMBIENT_OPACITY = 13
     const val AMBIENT_BAR_COUNT = 14
+    /** Up to four bars (Remove letterboxing's cut on the other axis than the window's own bars). */
     const val AMBIENT_BARS = 15
-    const val AMBIENT_SIZE = 23
-    const val AMBIENT_VIEWPORT = 25
-    const val AMBIENT_TOP_AND_BOTTOM = 29
-    const val AMBIENT_COUNT = 30
-    const val AMBIENT_TIME = 31
-    const val AMBIENT_MARGIN = 32
-    const val AMBIENT_BAR_SIZES = 33
-    const val AMBIENT_SEEDS = 35
-    const val AMBIENT_SLICES = 37
+    const val AMBIENT_SIZE = 31
+    const val AMBIENT_VIEWPORT = 33
+    const val AMBIENT_TOP_AND_BOTTOM = 37
+    const val AMBIENT_COUNT = 38
+    const val AMBIENT_TIME = 39
+    const val AMBIENT_MARGIN = 40
+    const val AMBIENT_BAR_SIZES = 41
+    const val AMBIENT_SEEDS = 43
+    const val AMBIENT_SLICES = 45
+    const val AMBIENT_PROFILE_SIZE = 685
 
     private external fun nativeAttach(path: String): Boolean
     private external fun nativeProbe(): String?
@@ -316,6 +321,7 @@ object NativeHdrPresentation {
     private external fun nativeCapture(size: IntArray): ShortArray?
     private external fun nativeSetAmbient(values: FloatArray)
     private external fun nativeAmbientCopy(after: Long, pixels: IntArray, size: IntArray): Long
+    private external fun nativeLetterboxCopy(after: Long, pixels: IntArray, size: IntArray): Long
 }
 
 /**
