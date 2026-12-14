@@ -5,12 +5,12 @@
     <string name="title_ignore_gpu_fit">忽略基准测试限制</string>
     <string name="summary_ignore_gpu_fit">即使设备基准测试判定为太慢（红色），也允许开启 DELOS Pearl 和 DELOS Tide。不推荐：在此设备上它们很可能无法流畅运行。</string>
     <string name="help_checkbox_ignore_gpu_fit">即使设备基准测试判定为太慢（红色），也允许开启 DELOS Pearl 和 DELOS Tide。不推荐：在此设备上它们很可能无法流畅运行。</string>
-    <string name="summary_frame_generation">测试版功能。DELOS Tide 是 DELOS 团队自己开发的串流视频插帧：GPU 估计串流中最新两帧之间的运动，并在它们之间显示计算出的帧，使运动看起来更流畅。游戏的每一帧会稍晚显示。最适合 60 fps 的游戏（60 → 120）；30 fps 的游戏会有伪影。需要支持运动估计或帧外推的 Adreno GPU 驱动。</string>
+    <string name="summary_frame_generation">测试版功能。DELOS Tide 是 DELOS 团队自己开发的串流视频插帧：GPU 估计串流中最新两帧之间的运动，并在它们之间显示计算出的帧，使运动看起来更流畅。游戏的每一帧会稍晚显示。最适合 60 fps 的游戏（60 → 120）；30 fps 的游戏会有伪影。需要支持 OpenGL ES 3.1 的图形芯片；在 Snapdragon 上会使用芯片自带的运动估计。</string>
     <string name="frame_generation_off">关闭</string>
     <string name="frame_generation_2x">2×</string>
     <string name="frame_generation_3x">3×</string>
     <string name="frame_generation_4x">4×</string>
-    <string name="help_list_frame_generation">DELOS Tide 是 DELOS 团队自己开发的串流视频插帧。GPU 估算串流中最新两帧之间的运动并计算中间帧，因此运动更流畅；游戏的每一帧会稍晚显示。最适合 60 fps 的游戏；30 fps 时快速运动会有伪影。需要支持运动估算的 Adreno GPU。</string>
+    <string name="help_list_frame_generation">DELOS Tide 是 DELOS 团队自己开发的串流视频插帧。GPU 估算串流中最新两帧之间的运动并计算中间帧，因此运动更流畅；游戏的每一帧会稍晚显示。最适合 60 fps 的游戏；30 fps 时快速运动会有伪影。需要支持 OpenGL ES 3.1 的图形芯片；在 Snapdragon 上会使用芯片自带的运动估算。</string>
     <string name="help_list_frame_generation_1">只显示串流本身的帧。</string>
     <string name="help_list_frame_generation_2">每个游戏帧一个中间帧：60 → 120 fps。</string>
     <string name="help_list_frame_generation_3">每个游戏帧两个中间帧：30 → 90 fps。</string>

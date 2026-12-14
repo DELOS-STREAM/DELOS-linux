@@ -368,6 +368,7 @@ com/limelight/shell/screens/LinkGuidanceRows.kt
 com/limelight/shell/screens/MetadataUi.kt
 com/limelight/shell/screens/NativeSettings.kt
 com/limelight/shell/screens/NativeSettingsHelp.kt
+com/limelight/shell/screens/DeviceBenchmarkScreen.kt
 com/limelight/shell/screens/OscPreviewScreen.kt
 com/limelight/shell/screens/OverviewController.kt
 com/limelight/shell/screens/OverviewDock.kt
@@ -397,6 +398,7 @@ com/limelight/shell/settings/SettingsCapabilities.kt
 com/limelight/shell/settings/SettingsCatalog.kt
 com/limelight/shell/settings/FrameBudgetStore.kt
 com/limelight/shell/settings/GpuFitStore.kt
+com/limelight/shell/settings/DeviceBenchmark.kt
 com/limelight/shell/settings/SettingsHelp.kt
 com/limelight/shell/settings/SettingsImpact.kt
 com/limelight/shell/settings/SettingsLayout.kt

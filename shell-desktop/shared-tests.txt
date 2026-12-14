@@ -10,6 +10,7 @@ com/limelight/binding/video/TideCameraTest.java
 com/limelight/binding/video/TideFlowTest.java
 com/limelight/binding/video/FrameBudgetTest.java
 com/limelight/binding/video/GpuFitTest.java
+com/limelight/shell/settings/DeviceBenchmarkTest.kt
 com/limelight/shell/ui/StagePlannerTest.kt
 com/limelight/shell/ui/MotionTest.kt
 com/limelight/shell/SideMenuSwipeTest.kt

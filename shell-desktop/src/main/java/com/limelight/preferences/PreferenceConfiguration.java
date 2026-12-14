@@ -362,6 +362,8 @@ public class PreferenceConfiguration {
     public int supersamplingLevel;
     /** Frame generation: frames shown per decoded frame (1 = off, 2 to 4); docs/VIDEO_FRAME_GENERATION_RESEARCH.md. */
     public int frameGenMultiplier = 1;
+    /** DELOS Pearl and DELOS Tide run even where the device benchmark found them too slow (owner, 2026-12-14). */
+    public boolean ignoreGpuFitLimits;
     public boolean absoluteMouseMode;
     public boolean enableAudioFx;
     public boolean lowLatencyAudio;
@@ -845,6 +847,7 @@ public class PreferenceConfiguration {
         config.pearlNet = PearlNet.fromValue(prefs.getString("list_pearl_net", PearlNet.DEFAULT.value()));
         config.supersamplingLevel = parseSupersamplingLevel(prefs.getString("list_sgsr_supersampling_level", "1"));
         config.frameGenMultiplier = parseFrameGenMultiplier(prefs.getString("list_frame_generation", "1"));
+        config.ignoreGpuFitLimits = prefs.getBoolean("checkbox_ignore_gpu_fit", false);
         config.preferLowerDelays = getPreferLowerDelays(prefs);
 
 

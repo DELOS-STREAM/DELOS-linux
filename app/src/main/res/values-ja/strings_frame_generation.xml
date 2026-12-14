@@ -5,12 +5,12 @@
     <string name="title_ignore_gpu_fit">ベンチマークの制限を無視</string>
     <string name="summary_ignore_gpu_fit">端末ベンチマークで遅すぎ（赤）と判定された場合でも DELOS Pearl と DELOS Tide をオンにできます。おすすめしません：この端末ではほぼ確実にスムーズに動きません。</string>
     <string name="help_checkbox_ignore_gpu_fit">端末ベンチマークで遅すぎ（赤）と判定された場合でも DELOS Pearl と DELOS Tide をオンにできます。おすすめしません：この端末ではほぼ確実にスムーズに動きません。</string>
-    <string name="summary_frame_generation">ベータ機能です。DELOS Tide は、DELOS チームが独自に開発したストリーム映像用のフレーム補間です。GPU がストリームの最新 2 フレーム間の動きを推定し、その間に計算したフレームを表示するので、動きがより滑らかに見えます。ゲームの各フレームは少し遅れて表示されます。60 fps のゲームで最適です（60 → 120）。30 fps のゲームではアーティファクトが出ます。動き推定またはフレーム外挿に対応した Adreno GPU ドライバーが必要です。</string>
+    <string name="summary_frame_generation">ベータ機能です。DELOS Tide は、DELOS チームが独自に開発したストリーム映像用のフレーム補間です。GPU がストリームの最新 2 フレーム間の動きを推定し、その間に計算したフレームを表示するので、動きがより滑らかに見えます。ゲームの各フレームは少し遅れて表示されます。60 fps のゲームで最適です（60 → 120）。30 fps のゲームではアーティファクトが出ます。OpenGL ES 3.1 に対応したグラフィックチップが必要です。Snapdragon ではチップ自体の動き推定を使います。</string>
     <string name="frame_generation_off">オフ</string>
     <string name="frame_generation_2x">2×</string>
     <string name="frame_generation_3x">3×</string>
     <string name="frame_generation_4x">4×</string>
-    <string name="help_list_frame_generation">DELOS Tide は DELOS チーム独自のストリーム映像用フレーム補間です。GPU がストリームの最新 2 フレーム間の動きを推定して中間のフレームを作るため、動きが滑らかに見えます。ゲームの各フレームは少し遅れて表示されます。60 fps のゲームで最適。30 fps では速い動きにアーティファクトが出ます。動き推定に対応した Adreno GPU が必要です。</string>
+    <string name="help_list_frame_generation">DELOS Tide は DELOS チーム独自のストリーム映像用フレーム補間です。GPU がストリームの最新 2 フレーム間の動きを推定して中間のフレームを作るため、動きが滑らかに見えます。ゲームの各フレームは少し遅れて表示されます。60 fps のゲームで最適。30 fps では速い動きにアーティファクトが出ます。OpenGL ES 3.1 に対応したグラフィックチップが必要です。Snapdragon ではチップ自体の動き推定を使います。</string>
     <string name="help_list_frame_generation_1">ストリームのフレームだけを表示します。</string>
     <string name="help_list_frame_generation_2">ゲームの 1 フレームごとに中間フレーム 1 枚：60 → 120 fps。</string>
     <string name="help_list_frame_generation_3">ゲームの 1 フレームごとに中間フレーム 2 枚：30 → 90 fps。</string>
