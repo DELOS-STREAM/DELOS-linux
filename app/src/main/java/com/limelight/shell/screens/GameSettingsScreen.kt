@@ -305,7 +305,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                 SettingRowList(Modifier.padding(start = listX.px, top = listTop.px, bottom = listBottom.px)
                     .width(listWidth.px).fillMaxHeight().settingListViewport(stage, scroll, if (compact) SettingsLayout.COMPACT_LIST_FADE_TOP else 14f, if (compact) SettingsLayout.COMPACT_LIST_FADE else 70f)) {
                     Column(
-                        modifier = Modifier.fillMaxSize().focusedListBoundary(navigation).verticalScroll(scroll)
+                        modifier = Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(scroll).verticalScroll(scroll)
                             .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = listInnerTop.px, bottom = 140.px),
                         verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px)) {
                         // The global settings' section headings, over the first row of each section

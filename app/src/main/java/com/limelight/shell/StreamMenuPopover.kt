@@ -117,6 +117,7 @@ import com.limelight.shell.ui.MarqueeText
 import com.limelight.shell.ui.ScrollRow
 import com.limelight.shell.ui.focusTrap
 import com.limelight.shell.ui.px
+import com.limelight.shell.ui.smoothWheelScrolling
 import com.limelight.shell.ui.tpx
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -366,6 +367,7 @@ internal fun ColumnScope.PopoverPage(
                 modifier = Modifier
                     .fillMaxWidth()
                     .then(if (scroll.maxValue > 0) Modifier.fadeEdges(stage, top = 26f * topFade, bottom = 64f * bottomFade) else Modifier)
+                    .smoothWheelScrolling(scroll)
                     .verticalScroll(scroll),
                 decoration = { alpha -> rowDecoration.draw(this, colors.accent, alpha) },
             ) {

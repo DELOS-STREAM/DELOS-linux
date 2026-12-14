@@ -108,6 +108,7 @@ import com.limelight.shell.ui.description
 import com.limelight.shell.ui.label
 import com.limelight.shell.ui.text
 import com.limelight.shell.ui.textResources
+import com.limelight.shell.ui.smoothWheelScrolling
 import com.limelight.shell.ui.tpx
 import com.limelight.utils.DeviceVibrator
 import com.limelight.utils.RumbleCapabilities
@@ -588,7 +589,7 @@ fun DebugInfoScreen() {
             // that fade while rows continue behind them), so the ring fades with the rows
             SettingRowList(listModifier.settingListViewport(stage, listState, if (compact) SettingsLayout.COMPACT_LIST_FADE_TOP else 14f, if (compact) SettingsLayout.COMPACT_LIST_FADE else 90f)) {
                 Column(
-                    Modifier.fillMaxSize().focusedListBoundary(navigation).verticalScroll(listState)
+                    Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(listState).verticalScroll(listState)
                         .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = 14.px, bottom = 140.px),
                     verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px),
                 ) {
@@ -673,7 +674,7 @@ private fun DetailsPanel(row: DebugRow?, modifier: Modifier) {
                 true
             } else false
         }.focusEffects(onClick = {}, corner = 34f, focusScale = 1f, clickCue = null, press = false)
-            .clip(shape).glass(colors.surface).border(1.px, colors.line, shape).verticalScroll(scroll).padding(44.px),
+            .clip(shape).glass(colors.surface).border(1.px, colors.line, shape).smoothWheelScrolling(scroll).verticalScroll(scroll).padding(44.px),
         verticalArrangement = Arrangement.spacedBy(18.px),
     ) {
         Box(Modifier.size(120.px).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {

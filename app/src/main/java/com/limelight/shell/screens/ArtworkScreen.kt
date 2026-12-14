@@ -179,6 +179,7 @@ import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import com.limelight.shell.ui.backdropBlur
+import com.limelight.shell.ui.smoothWheelScrolling
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 
@@ -610,7 +611,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
                         LazyVerticalGrid(
                             columns = GridCells.Fixed(art.columns),
                             state = grid,
-                            modifier = Modifier.fillMaxSize().fadeEdges(
+                            modifier = Modifier.fillMaxSize().smoothWheelScrolling(grid).fadeEdges(
                                 stage, top = fadeTop, bottom = fadeBottom,
                                 topPx = { full -> if (grid.firstVisibleItemIndex == 0) grid.firstVisibleItemScrollOffset.toFloat() else full },
                                 bottomPx = { full -> full * fadeEnd },
@@ -1095,7 +1096,7 @@ private fun FilterSheetLayer(
                 Column(
                     // 12 px beside and 8 px above and below the rows: the room of a focused chip's ring inside the scrolling layer. Two rows of chips
                     // keep their focus spacing apart ([ArtworkLayout.SHEET_ROWS])
-                    (if (compactSheet) Modifier.verticalScroll(optionsScroll).padding(horizontal = 12.px, vertical = 8.px) else Modifier),
+                    (if (compactSheet) Modifier.smoothWheelScrolling(optionsScroll).verticalScroll(optionsScroll).padding(horizontal = 12.px, vertical = 8.px) else Modifier),
                     verticalArrangement = Arrangement.spacedBy(ArtworkLayout.SHEET_ROW_SPACING.px),
                 ) {
                     if (ArtFilterRules.hasType(kind)) {

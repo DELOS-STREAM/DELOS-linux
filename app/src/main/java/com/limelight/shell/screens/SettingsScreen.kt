@@ -161,6 +161,7 @@ import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import com.limelight.shell.ui.tpx
 import com.limelight.shell.ui.rowNavGrid
+import com.limelight.shell.ui.smoothWheelScrolling
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -325,7 +326,7 @@ fun SettingsScreen(
                 // One ring glides between the rows; the host carries the list's weight and its viewport (room at the sides for the plate's glow,
                 // edges that fade while rows continue behind them), so the ring fades with the rows
                 com.limelight.shell.ui.SettingRowList(listModifier.settingListViewport(stage, scroll, if (compact) SettingsLayout.COMPACT_LIST_FADE_TOP else 14f, if (compact) SettingsLayout.COMPACT_LIST_FADE else 90f)) {
-                    Column(Modifier.fillMaxSize().focusedListBoundary(navigation).verticalScroll(scroll)
+                    Column(Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(scroll).verticalScroll(scroll)
                         .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = 14.px, bottom = 140.px),
                         verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px)) {
                         var previous = ""
@@ -478,7 +479,7 @@ internal fun Modifier.tabScroll(scroll: ScrollState): Modifier {
     return this.then(
         if (overflow) Modifier.fadeMask(stage, vertical = false, startClear = 0f, startSolid = if (scroll.value > 0) fade else 0f,
             endSolid = if (scroll.value < scroll.maxValue) fade else 0f, endClear = 0f) else Modifier
-    ).horizontalScroll(scroll)
+    ).smoothWheelScrolling(scroll, vertical = false).horizontalScroll(scroll)
 }
 
 /**
@@ -763,7 +764,7 @@ private fun SettingsSearch(all: List<SettingsItem>, scale: Float) {
             CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
                 com.limelight.shell.ui.SettingRowList(Modifier.fillMaxSize().settingListViewport(stage, scroll, if (compact) SettingsLayout.COMPACT_LIST_FADE_TOP else 14f, 40f)) {
                     Column(
-                        Modifier.fillMaxSize().focusedListBoundary(navigation).verticalScroll(scroll)
+                        Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(scroll).verticalScroll(scroll)
                             .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = SettingsLayout.SEARCH_LIST_TOP.px, bottom = 48.px),
                         verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px),
                     ) {
@@ -857,6 +858,7 @@ private fun CompactLetterPicker(keys: String, first: FocusRequester, type: (Char
                 // (on the right the layer ends where the keys' column does, so its fade ends a whole gap before the circles)
                 Modifier.weight(1f).rowNavGrid().padding(end = edge.px).focusRoom(horizontal = edge.px, vertical = LetterPicker.COMPACT_RING_ROOM.px)
                     .fadeMask(stage, vertical = false, startClear = 0f, startSolid = edge, endSolid = edge, endClear = 0f)
+                    .smoothWheelScrolling(scroll, vertical = false)
                     .horizontalScroll(scroll)
                     .padding(horizontal = edge.px, vertical = LetterPicker.COMPACT_RING_ROOM.px),
                 verticalArrangement = Arrangement.spacedBy(LetterPicker.COMPACT_KEYS.gap.px),

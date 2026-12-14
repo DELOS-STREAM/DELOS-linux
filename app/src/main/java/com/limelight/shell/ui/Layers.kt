@@ -304,6 +304,7 @@ fun <K : Any> ColumnScope.SideMenuScroll(navigation: FocusedListNavigation<K>, c
                 Modifier
                     .fillMaxWidth()
                     .focusedListBoundary(navigation)
+                    .smoothWheelScrolling(sideScroll)
                     .verticalScroll(sideScroll)
                     .padding(horizontal = (14f + GLOW_SIDE).px, vertical = (18f + GLOW_VERTICAL).px),
                 verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px),

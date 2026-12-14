@@ -114,6 +114,7 @@ import com.limelight.shell.ui.StageShape
 import com.limelight.shell.ui.cpx
 import com.limelight.shell.ui.tpx
 import com.limelight.shell.ui.rowNavScope
+import com.limelight.shell.ui.smoothWheelScrolling
 import dev.chrisbanes.haze.HazeState
 
 private fun countGames(games: List<GameMetadata?>, entries: (GameMetadata) -> List<GameGenre>): Map<Int, Int> {
@@ -320,6 +321,7 @@ private fun FilterPanel(ready: Library.Ready, open: Boolean, draft: FilterDraft,
         ) {
         Column(
             Modifier
+                .smoothWheelScrolling(chipScroll)
                 .verticalScroll(chipScroll)
                 .padding(start = 12.px, end = 12.px, top = 24.cpx, bottom = 48.cpx),
             verticalArrangement = Arrangement.spacedBy(LibraryFilterLayout.SECTION_GAP.cpx),

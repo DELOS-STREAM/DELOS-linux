@@ -201,6 +201,7 @@ import com.limelight.shell.ui.drawBackdropMirror
 import com.limelight.shell.ui.anchor
 import com.limelight.shell.ui.anchorRowFade
 import com.limelight.shell.ui.overdraw
+import com.limelight.shell.ui.smoothWheelScrolling
 import androidx.compose.ui.unit.dp
 
 /** The page's sides (`.a-page`: padding 0 150px), the header's top and its column gap, the cover's size, in stage pixels. */
@@ -509,6 +510,7 @@ internal fun GameOverview(
                             }
                         }
                         .nestedScroll(pullConnection)
+                        .smoothWheelScrolling(scroll)
                         .verticalScroll(scroll),
                 ) {
                     // The ring draws in a layer of its own over the page: its glide and the carousels scrolling under it redraw
@@ -1291,7 +1293,8 @@ private fun MediaSection(
         LazyRow(
             state = track,
             // Room above and below inside the edge fade's layer for the focus growth and ring
-            modifier = Modifier.fillMaxWidth().padding(top = 24.px, bottom = 30.px).overdraw(0.dp, TRACK_ROOM.px).anchorRowFade(LocalStage.current, track),
+            modifier = Modifier.fillMaxWidth().padding(top = 24.px, bottom = 30.px).overdraw(0.dp, TRACK_ROOM.px).anchorRowFade(LocalStage.current, track)
+                .smoothWheelScrolling(track, vertical = false),
             contentPadding = PaddingValues(start = SIDE.px, end = SIDE.px, top = TRACK_ROOM.px, bottom = TRACK_ROOM.px),
             horizontalArrangement = Arrangement.spacedBy(OverviewGaps.MEDIA.gap.px),
         ) {
@@ -1557,7 +1560,7 @@ private fun SimilarSection(
         LazyRow(
             state = row,
             // The edge fade's layer reaches 8 px further up and down: room for the focus growth (6 %) and the ring of the 260 × 390 covers
-            modifier = Modifier.fillMaxWidth().overdraw(0.dp, 8.px).anchorRowFade(LocalStage.current, row),
+            modifier = Modifier.fillMaxWidth().overdraw(0.dp, 8.px).anchorRowFade(LocalStage.current, row).smoothWheelScrolling(row, vertical = false),
             contentPadding = PaddingValues(start = SIDE.px, end = SIDE.px, top = 24.px, bottom = 38.px),
             horizontalArrangement = Arrangement.spacedBy(OverviewGaps.SIMILAR.gap.px),
         ) {

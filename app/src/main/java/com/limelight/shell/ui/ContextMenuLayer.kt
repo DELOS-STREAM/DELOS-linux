@@ -391,6 +391,7 @@ private fun MenuCard(
                             ) else Modifier
                         )
                         .focusedListBoundary(navigation)
+                        .smoothWheelScrolling(scroll)
                         .verticalScroll(scroll),
                     decoration = { alpha -> decoration.draw(this, plate.value, alpha) },
                 ) {

@@ -596,7 +596,7 @@ private fun CoverRow(lesson: Lesson, scene: SceneState, success: Boolean, comple
                 state = row, userScrollEnabled = lesson.scene == Scene.ROW,
                 contentPadding = PaddingValues(horizontal = (if (lesson.scene == Scene.ROW) 70 else 46).px, vertical = 90.px),
                 horizontalArrangement = Arrangement.spacedBy(gap.px),
-                modifier = if (lesson.scene == Scene.ROW) Modifier.fillMaxWidth() else Modifier.width(three.px),
+                modifier = if (lesson.scene == Scene.ROW) Modifier.fillMaxWidth().smoothWheelScrolling(row, vertical = false) else Modifier.width(three.px),
             ) {
                 itemsIndexed(COVERS) { i, hue ->
                     var drag by remember { mutableFloatStateOf(0f) }

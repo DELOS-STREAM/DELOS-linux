@@ -186,6 +186,7 @@ import com.limelight.shell.ui.EaseOut
 import kotlin.math.abs
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.limelight.shell.ui.backdropBlur
+import com.limelight.shell.ui.smoothWheelScrolling
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
 import kotlin.math.max
@@ -564,7 +565,9 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                 state = rowState,
                 modifier = Modifier
                     .fillMaxSize()
-                    // A mouse's plain wheel scrolls the row too (a trackpad's sideways swipe already does)
+                    // A mouse's plain wheel scrolls the row too (a trackpad's sideways swipe already does): on the desktop on the wheel's
+                    // spring, on Android with a glide
+                    .smoothWheelScrolling(rowState, vertical = false)
                     .wheelScrollsRow(rowState)
                     // The scroll area reaches down to the stage's bottom edge: the focused cover's glow (about 110 px under a 450 px cover) is never cut
                     .padding(top = (if (home != null) home.coverTop - COMPACT_ROW_PAD else HomeStandard.rowTop(uiScale, stage.stageHeight)).px)

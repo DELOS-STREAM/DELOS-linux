@@ -135,6 +135,7 @@ fun CenterColumn(gap: Float, modifier: Modifier = Modifier, minGap: Float = 0f, 
                                 if (scrolls) Modifier.fadeMask(stage, vertical = true, startClear = 0f, startSolid = CENTER_FADE * topFade, endSolid = CENTER_FADE * bottomFade, endClear = 0f)
                                 else Modifier
                             )
+                            .smoothWheelScrolling(scroll)
                             .verticalScroll(scroll)
                             .padding(horizontal = Compact.MARGIN.px, vertical = 24.px),
                         horizontalAlignment = Alignment.CenterHorizontally,
@@ -564,6 +565,7 @@ fun ScrollRow(
                     ) else Modifier
                 )
                 .then(if (arrangement != null) Modifier.fillMaxWidth() else Modifier)
+                .smoothWheelScrolling(scroll, vertical = false)
                 .horizontalScroll(scroll)
                 .padding(horizontal = (if (overflow) scrollPad else minPad).px + bleedX, vertical = padVertical.px + room)
                 // A gap wider than the one the row measures with: the content is that much wider
