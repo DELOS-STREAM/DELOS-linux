@@ -82,6 +82,33 @@ class GpuFitStoreTest {
         assertEquals("1", prefs.getString("list_frame_generation", null))
     }
 
+    @Test fun `Sharpen only stays on when Pearl does not fit, Tide without room turns off before a measurement`() {
+        val prefs = context.getSharedPreferences("gpu_fit_turn_off_sharpen", Context.MODE_PRIVATE)
+        prefs.edit().clear().putString("list_resolution", "1920x1080").putBoolean("checkbox_sgsr", true)
+            .putString("list_sgsr_quality", UpscalerMode.SHARPEN_ONLY.value()).putString("list_frame_generation", "3").commit()
+        val stream = StreamSettingsStore(SettingsCatalog(context)) { prefs }
+        stream.turnOffWhatDoesNotFit(GpuVerdict(pearlFits = false, tideRoom = false, tideFits = false, fps = 120, refreshHz = 120,
+            lines = 1080, measured = false))
+        assertTrue(prefs.getBoolean("checkbox_sgsr", false))
+        assertEquals("1", prefs.getString("list_frame_generation", null))
+    }
+
+    @Test fun `settings without a usable resolution give no verdict, a broken base cost is not kept`() {
+        assertNull(store.verdict(pearlTide + ("list_resolution" to "native")))
+        assertNull(store.verdict(pearlTide - "list_resolution"))
+        store.recordBase(false, Float.NaN)
+        store.recordBase(true, -1f)
+        assertEquals(0f, store.base(false))
+        assertEquals(0f, store.base(true))
+    }
+
+    @Test fun `settings with only a resolution describe a plain 60 fps SDR stream with Pearl's mode and nothing on`() {
+        assertEquals(GpuStream(1280, 720, 60f, hdr = false, pearl = false, pearlMode = true, supersamplingLevel = 1, frameGenMultiplier = 1),
+            GpuStream.of(mapOf("list_resolution" to "1280x720")))
+        assertNull(GpuStream.of(mapOf("list_resolution" to "1280x720x2")))
+        assertNull(GpuStream.of(mapOf("list_resolution" to 720)))
+    }
+
     @Test fun `a stream starts without what does not fit`() {
         measure(pearlTide + ("list_fps" to "60"), GpuFit.Cost(15f, 14f, 2.6f, 1f))
         val config = PreferenceConfiguration().apply {

@@ -161,12 +161,24 @@ public final class PyroWaveRenderer {
     public static final int STAT_PRESENT_MODE = 26;
     public static final int STAT_SWAPCHAIN_IMAGES = 27;
     public static final int STAT_PRE_TRANSFORM = 28;
-    public static final int STAT_COUNT = 29;
+    // The client time of the total latency (#191): frames whose time from complete (common-c's enqueue time) until their
+    // present call returned was measured, and its sum in microseconds
+    public static final int STAT_CLIENT_FRAMES = 29;
+    public static final int STAT_CLIENT_TOTAL_US = 30;
+    public static final int STAT_COUNT = 31;
 
     public long[] takeStats() {
         long[] stats = new long[STAT_COUNT];
         nativeTakeStats(stats);
         return stats;
+    }
+
+    /**
+     * The complete time (System.nanoTime) of the frame the DELOS output stage drew with SurfaceTexture timestamp
+     * {@code timestampNs}, 0 when unknown: the stage's start of the client time (#191).
+     */
+    public static long frameCompleteNs(long timestampNs) {
+        return nativeFrameCompleteNs(timestampNs);
     }
 
     public synchronized void destroy() {
@@ -196,6 +208,7 @@ public final class PyroWaveRenderer {
     private static native boolean nativeHasPresentedFrame(long handle);
 
     private static native void nativeTakeStats(long[] out);
+    private static native long nativeFrameCompleteNs(long timestampNs);
 
     private static native void nativeDestroy(long handle);
 }

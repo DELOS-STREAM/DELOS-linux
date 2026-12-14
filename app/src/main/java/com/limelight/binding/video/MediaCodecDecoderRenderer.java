@@ -225,6 +225,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private int videoFormat;
     private volatile Surface renderTarget;
     private volatile DelosOutput output;
+    // The complete times of the frames released to the output stage, for its client time (#191)
+    private final ReleasedFrames releasedFrames = new ReleasedFrames();
     // DELOS Pearl's bit-rate input (#116): measured from the decode units' sizes, made per stream in setup()
     private volatile PearlQuality pearlQuality;
     // Per-frame stage times for measuring where the render path spends its time; null while not wanted
@@ -1131,6 +1133,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private void configureOutputStage(DelosOutput stage) {
         stage.setLatencyStages(latency);
         stage.setBudgetListener(this::onBudgetWindow);
+        // The client time of the total latency (#191) runs from a frame's complete time, which the stage finds by its timestamp
+        stage.setFrameCompletion(isPyroWaveFormat() ? PyroWaveRenderer::frameCompleteNs : releasedFrames::completeNs);
         // The frame's render timestamp is its refresh with Phase lock and with Balanced's render-time release (#173). PyroWave's
         // frames carry the time they were queued: the stage shows them at once and paces only DELOS Tide's own frames
         stage.setPresentAtFrameTimestamp(!isPyroWaveFormat() && (prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PHASE_LOCK ||
@@ -1738,6 +1742,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         String decoder = "PyroWave (Vulkan)";
         PyroWaveBacklog backlog = new PyroWaveBacklog(stats, seconds);
         logPyroWaveDiag(stats, backlog, seconds, receivedFps, renderedFps, realtimeNetData);
+        // The client part of the total latency (#191), per frame: the complete frame until its present returned, or with the output
+        // stage (DELOS Pearl, Sharpen only, DELOS Tide) until the stage's present of its picture returned. Taken every window
+        long clientFrames = stats[PyroWaveRenderer.STAT_CLIENT_FRAMES];
+        float clientMs = stage != null ? stage.takeClientTimeMs()
+                : clientFrames > 0 ? stats[PyroWaveRenderer.STAT_CLIENT_TOTAL_US] / 1000f / clientFrames : -1f;
         if (!prefs.enablePerfOverlay) return;
 
         StringBuilder sb = new StringBuilder();
@@ -1766,7 +1775,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 frameGenRates != null ? frameGenRates[0] : -1f, frameGenRates != null ? frameGenRates[1] : -1f);
         snapshot.setAudio(com.limelight.binding.audio.SurroundAuto.getReading());
         snapshot.setMeasurements(new com.limelight.shell.StreamMeasurements(
-                gpuFrames > 0 ? gpuFrames / seconds : -1f, -1f, -1f, -1f, -1f, -1f, -1f, -1f,
+                gpuFrames > 0 ? gpuFrames / seconds : -1f, -1f, -1f, -1f, clientMs, -1f, -1f, -1f,
                 streamDisplay().getRefreshRate(), null, null, null, null,
                 stage != null ? stage.getGenerationGpuMs() : null, null, diagBitrateKbps, null));
         perfListener.onPerfStats(snapshot);
@@ -2785,15 +2794,18 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
      * {@code timestampNs}: Pearl's StreamQp learns which picture that timestamp shows, the A/B measures it.
      */
     private void released(long ptsUs, long dequeueNs, long releaseNs, long timestampNs) {
+        // The release call has returned: the frame is handed to the display (or to the output stage)
+        final long handedNs = System.nanoTime();
         PearlQuality quality = pearlQuality;
         if (quality != null) quality.qp().released(ptsUs, timestampNs);
-        abReleased(ptsUs, dequeueNs, releaseNs, timestampNs);
+        if (output != null) releasedFrames.released(ptsUs, timestampNs);
+        abReleased(ptsUs, dequeueNs, releaseNs, handedNs, timestampNs);
     }
 
-    /** The frame was released from {@code releaseNs} until now with render timestamp {@code timestampNs}. */
-    private void abReleased(long ptsUs, long dequeueNs, long releaseNs, long timestampNs) {
+    /** The frame was released from {@code releaseNs} until {@code handedNs} with render timestamp {@code timestampNs}. */
+    private void abReleased(long ptsUs, long dequeueNs, long releaseNs, long handedNs, long timestampNs) {
         AbFrames ab = abFrames;
-        if (ab != null) ab.onReleased(ptsUs, dequeueNs, releaseNs, System.nanoTime(), timestampNs);
+        if (ab != null) ab.onReleased(ptsUs, dequeueNs, releaseNs, handedNs, timestampNs);
     }
 
     private void handleOutputFormatChanged() {
@@ -2920,18 +2932,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     private static float statsAverage(StageSummary stage) {
         return stage != null ? stage.avgMs : -1f;
-    }
-
-
-    /**
-     * The output stage's complete → present (#191): the stage's own display timestamps start at the frame's arrival on its GL
-     * thread, so the codec's part before it (decode, frame wait, hand-off) is added; -1 while any part is unmeasured.
-     */
-    private static float stageCompleteToPresent(AbFrames.Window window, LatencyStages.Summary latency) {
-        StageSummary present = latency != null ? latency.stage(LatencyStages.AVAILABLE_TO_PRESENT) : null;
-        float decode = statsAverage(window.decode), wait = statsAverage(window.frameWait), handOff = statsAverage(window.handOff);
-        if (present == null || decode < 0f || wait < 0f || handOff < 0f) return -1f;
-        return decode + wait + handOff + present.avgMs;
     }
 
     /** Estimate missed frame opportunities from validated presentation intervals, not display refresh repeats. */
@@ -3266,6 +3266,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             if (pacing != null) logPacingWindow(pacing);
             AbFrames frameAb = abFrames;
             AbFrames.Window frameWindow = frameAb != null ? frameAb.drain(System.nanoTime()) : null;
+            // The output stage's client time of this window (#191); taken every window so the next starts empty
+            DelosOutput windowOutput = output;
+            float stageClientMs = windowOutput != null ? windowOutput.takeClientTimeMs() : -1f;
             StreamReceiveWindow.Sample receive = statsReceive.drain(
                     SystemClock.uptimeMillis() - activeWindowVideoStats.measurementStartTimestamp);
             if (prefs.enablePerfOverlay) {
@@ -3369,7 +3372,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                             frameWindow.decoded * 1e9f / frameWindow.durationNs,
                             statsAverage(frameWindow.decode), statsAverage(frameWindow.frameWait),
                             statsAverage(frameWindow.handOff),
-                            presents != null ? stageCompleteToPresent(frameWindow, latencySummary) : statsAverage(frameWindow.completeToPresent),
+                            // The client part of the total latency (#191): the complete frame until its release, or with the
+                            // output stage until the stage's present of its picture, returned
+                            windowOutput != null ? stageClientMs : statsAverage(frameWindow.completeToHandOff),
                             presents != null ? presents.lowFps() : frameAb.presentedOnePercentLowFps(),
                             receive.rateMbps(), receive.jitterMs(),
                             streamDisplay().getRefreshRate(), intervals,

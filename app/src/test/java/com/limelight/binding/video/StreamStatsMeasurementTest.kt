@@ -23,20 +23,20 @@ class StreamStatsMeasurementTest {
         plain.drain(0)
         plain.onReleased(10_000, 11_000_000, 12_000_000, 13_000_000, 14_000_000)
         plain.onPresented(10_000, 14_000_000)
-        assertNull(plain.drain(100_000_000)!!.completeToPresent)
+        assertNull(plain.drain(100_000_000)!!.renderSync)
 
-        // With the compositor's expected presentation of that vsync, the frame counts at that time
+        // With the compositor's expected presentation of that vsync, the frame counts at that time (release start 12 → 20 ms)
         val frames = AbFrames()
         frames.presentEstimate = java.util.function.LongUnaryOperator { handed -> handed + 6_000_000 }
         frames.drain(0)
         frames.onReleased(10_000, 11_000_000, 12_000_000, 13_000_000, 14_000_000)
         frames.onPresented(10_000, 14_000_000)
-        assertEquals(10f, frames.drain(100_000_000)!!.completeToPresent.avgMs, .001f)
+        assertEquals(8f, frames.drain(100_000_000)!!.renderSync.avgMs, .001f)
 
         // A real present time (later than the hand-off) is used as reported
         frames.onReleased(100_000, 101_000_000, 102_000_000, 103_000_000, 104_000_000)
         frames.onPresented(100_000, 106_000_000)
-        assertEquals(6f, frames.drain(200_000_000)!!.completeToPresent.avgMs, .001f)
+        assertEquals(4f, frames.drain(200_000_000)!!.renderSync.avgMs, .001f)
         assertArrayEquals(floatArrayOf(86f), frames.presentIntervals(), .001f)
     }
 

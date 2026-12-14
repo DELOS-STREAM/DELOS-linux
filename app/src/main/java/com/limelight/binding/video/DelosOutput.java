@@ -87,6 +87,12 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
     // the interpolated frame on its refresh; its arrival and draw start wait here meanwhile (0: none)
     private boolean deferTiming;
     private long deferredArrivalNs, deferredDrawStartNs;
+    // The client time of the total latency (#191): a drawn frame's complete time by its SurfaceTexture timestamp (null: not
+    // measured), the complete time of the newest drawn frame whose picture has not been handed to the display yet (GL thread;
+    // 0: none) and the window's per-frame figures. Generated DELOS Tide frames are not samples: the picture's present ends it
+    private volatile java.util.function.LongUnaryOperator frameCompletion;
+    private long pendingCompleteNs;
+    private final ClientTime clientTime = new ClientTime();
     // DELOS Tide's waiting anchor (TideAnchorPacer): how long a new picture's anchor waits; the draw start of the picture whose
     // anchor is being presented (0: none); the planned display of a waiting picture (the steps count from it); the fences that end
     // a prepared picture's work and its waiting anchor's (-1: none), with that picture and the anchor's submission; pictures
@@ -336,6 +342,13 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
      * checks and native calls cost nothing while it is off.
      */
     public void setLatencyStages(LatencyStages stages) { latencyStages = stages; }
+    /**
+     * How a drawn frame's complete time is found from its SurfaceTexture timestamp (0 when unknown): each frame's client time
+     * (#191) then runs from it until the present or swap call of its picture returned.
+     */
+    public void setFrameCompletion(java.util.function.LongUnaryOperator completion) { frameCompletion = completion; }
+    /** The client time of the frames presented since the last call, average in milliseconds; -1 when none was measured. */
+    public float takeClientTimeMs() { return clientTime.takeAverageMs(); }
     /** Phase lock: the codec releases each frame with its target refresh as the buffer timestamp; SDR swaps honour it. */
     public void setPresentAtFrameTimestamp(boolean enabled) { presentAtFrameTimestamp = enabled; }
     /**
@@ -926,6 +939,12 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                 catch (RuntimeException e) { stopFrameGeneration(generator,e); generator = null; kind = Tide.NEW_PICTURE; }
             }
             statsFrameArrivalNs = arrivalNs;
+            // The client time of this frame (#191), unless it repeats a picture DELOS Tide does not show again (a waiting picture's
+            // time stays then): it ends when the picture is handed to the display
+            if (kind != Tide.REPEAT || !generator.paired()) {
+                final java.util.function.LongUnaryOperator completion = frameCompletion;
+                pendingCompleteNs = completion != null ? completion.applyAsLong(texture.getTimestamp()) : 0L;
+            }
             statsDrawStartNs = drawStartNs;
             statsFrameArmed = true;
             if (tenBit && generator != null) pollShown();
@@ -1160,6 +1179,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
             // Phase lock: at its planned time; otherwise as soon as it can, which on this callback is the step's refresh
             int sequence = nativePresentHdr(hdrOutput,hdrActive,scheduled ? target : 0L);
             if (sequence > 0) {
+                if (generator.stepWasPicture()) recordClientTime();
                 trackShown(sequence,vsyncNs);
                 generator.countPresented();
                 frameGenShown++;
@@ -1170,6 +1190,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
             long frameId = timed && sdrTimestamps ? nativeFrameNextId() : -1;
             EGLExt.eglPresentationTimeANDROID(display,window,target);
             require(EGL14.eglSwapBuffers(display,window),"Frame generation swap");
+            if (generator.stepWasPicture()) recordClientTime();
             generator.countPresented();
             frameGenShown++;
             if (frameId >= 0) displayTimestamps.add(frameId, deferredArrivalNs, deferredDrawStartNs);
@@ -1474,6 +1495,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
             // Phase lock: the frame's target refresh, as the SDR path's eglPresentationTimeANDROID; otherwise as soon as possible
             final long desiredNs = presentTimestampNs != 0L ? DelosOutputPacing.presentationTimeNs(presentTimestampNs,submitNs) : 0L;
             int sequence = nativePresentHdr(hdrOutput,hdrActive,desiredNs);
+            if (sequence > 0 && !deferTiming) recordClientTime();
             hdrFrameAcquired = false;
             pictureScheduled = desiredNs != 0L;
             lastPresentTargetNs = desiredNs != 0L ? desiredNs : submitNs;
@@ -1508,6 +1530,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
             EGLExt.eglPresentationTimeANDROID(display,window,presentAtNs);
             lastPresentTargetNs = presentAtNs;
             require(EGL14.eglSwapBuffers(display,window),"DELOS output swap");
+            if (!deferTiming) recordClientTime();
             if (frameId >= 0) displayTimestamps.add(frameId, statsFrameArrivalNs, statsDrawStartNs);
         }
         firstFramePresented = true;
@@ -1516,6 +1539,12 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
             firstPresentListener = null;
             listener.run();
         }
+    }
+
+    /** The pending picture was just handed to the display: its client time ends (#191). */
+    private void recordClientTime() {
+        clientTime.record(pendingCompleteNs,System.nanoTime());
+        pendingCompleteNs = 0L;
     }
 
     /** A drawn picture's presentation into the display timestamps; with interpolation the picture's own step is timed instead. */

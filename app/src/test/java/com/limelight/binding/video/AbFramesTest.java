@@ -66,6 +66,23 @@ public class AbFramesTest {
         assertEquals(2, frames.droppedTotal());
     }
 
+    @Test public void theClientTimeRunsFromTheCompleteFrameUntilItsReleaseReturned() {
+        AbFrames frames = new AbFrames();
+        frames.drain(0);
+        // Complete at 10 ms (its PTS), released 15 to 16 ms and aimed at a refresh at 28 ms: it ends at the release's return,
+        // no display wait is added
+        frames.onReleased(10_000, 14 * MS, 15 * MS, 16 * MS, 28 * MS);
+        frames.onReleased(20_000, 24 * MS, 25 * MS, 30 * MS, 0);
+        // A frame whose complete time is unknown, or later than its decode (another clock), is not measured
+        frames.onReleased(0, 34 * MS, 35 * MS, 36 * MS, 0);
+        frames.onReleased(50_000, 44 * MS, 45 * MS, 56 * MS, 0);
+        AbFrames.Window window = frames.drain(1000 * MS);
+        assertEquals(2, window.completeToHandOff.count);
+        assertEquals(8f, window.completeToHandOff.avgMs, 1e-4f);
+        // The next window starts empty
+        assertNull(frames.drain(2000 * MS).completeToHandOff);
+    }
+
     @Test public void forgottenReleasesAreNotMatchedLater() {
         AbFrames frames = new AbFrames();
         frames.drain(0);

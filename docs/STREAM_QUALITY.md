@@ -243,10 +243,11 @@ period after the previous one and slews the PTS-to-clock mapping slowly. A conso
 therefore stays available for PlayStation streams; it has not been measured in a console stream (no `DelosPacing`
 record of one).
 
-Decode time and total latency in the statistics are stamped when a frame leaves the codec, before any
-pacer wait, so they do not include time spent pacing. The 1% low FPS is measured when frames are handed
-to the display (after `releaseOutputBuffer`), so it reflects submission cadence, not the panel's
-presentation times.
+Decode time in the statistics is stamped when a frame leaves the codec, before any pacer wait, so it does not include
+time spent pacing. The client time of the total latency ends when the frame's release call returns, so a wait in the app
+before the release counts and a render timestamp's wait in the display does not ([STREAM_MENU.md](gui/STREAM_MENU.md)).
+The 1% low FPS is measured when frames are handed to the display (after `releaseOutputBuffer`), so it reflects
+submission cadence, not the panel's presentation times.
 
 **Asynchronous decoding** is an opt-in Stream setting. MediaCodec callbacks feed bounded input/output
 queues instead of polling the codec. The existing submit/render/recovery threads consume those queues.
@@ -776,10 +777,10 @@ Pearl sharpens inside its own detail pass at the stream size (the Sharpness sett
 sharpening, and Off disables reconstruction and sharpening. With Tide on, the stage stays for frame generation
 as a zero-sharpness pass-through.
 
-The statistics overlay includes the measured post-decoding processing time of the upscaler and adds it to total latency:
-the stage's smoothed GPU time around a successful upscaler draw, plus, for PyroWave, its Vulkan conversion and draw
-timestamps. This is processing cost, not a claim of complete
-input-to-photon latency.
+The statistics overlay shows the measured post-decoding processing time of the upscaler: the stage's smoothed GPU time
+around a successful upscaler draw, plus, for PyroWave, its Vulkan conversion and draw timestamps. The total latency does
+not add it separately: its client time already runs per frame until the stage's present of that picture returned
+([STREAM_MENU.md](gui/STREAM_MENU.md)). Neither is a claim of complete input-to-photon latency.
 
 ### Sharpness
 

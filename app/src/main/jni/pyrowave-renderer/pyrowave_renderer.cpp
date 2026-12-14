@@ -2214,6 +2214,7 @@ namespace {
             yuvSubmittedUs[index] = afterAcquire;
 
             const uint64_t frameEnd = nowUs();
+            lastPresentEndUs.store(frameEnd, std::memory_order_relaxed);
             lastFenceWaitUs = uint32_t(afterFence - frameStart);
             lastAcquireWaitUs = uint32_t(afterAcquire - afterFence);
             lastSubmitPresentUs = uint32_t(frameEnd - afterAcquire);
@@ -2713,6 +2714,7 @@ namespace {
             enterStage(STAGE_PRESENT);
             const auto presented = vk.QueuePresentKHR(queue, &presentInfo);
             const uint64_t frameEnd = nowUs();
+            lastPresentEndUs.store(frameEnd, std::memory_order_relaxed);
 
             lastFenceWaitUs = uint32_t(afterFence - frameStart);
             lastAcquireWaitUs = uint32_t(afterAcquire - beforeAcquire);
@@ -2962,6 +2964,9 @@ namespace {
         std::atomic<uint32_t> lastFenceWaitUs{0};
         std::atomic<uint32_t> lastAcquireWaitUs{0};
         std::atomic<uint32_t> lastSubmitPresentUs{0};
+        // When the last present call (vkQueuePresentKHR, or the P010 transaction's apply) returned, on nowUs()'s clock:
+        // the end of the client time of the total latency (#191)
+        std::atomic<uint64_t> lastPresentEndUs{0};
 
     private:
         struct {
@@ -3143,6 +3148,9 @@ namespace {
         uint64_t fenceWaitTotalUs = 0;
         uint64_t acquireWaitTotalUs = 0;
         uint64_t submitPresentTotalUs = 0;
+        // The client time of the total latency (#191): the frame complete (common-c's enqueue time) until its present returned
+        uint32_t clientFrames = 0;
+        uint64_t clientTotalUs = 0;
     };
     std::mutex statsLock;
     WindowStats windowStats;
@@ -3156,6 +3164,14 @@ namespace {
     size_t frameIntervalCount = 0;
     size_t frameIntervalNext = 0;
     uint64_t lastPresentUs = 0;
+
+    // The frames handed over, for the DELOS output stage (nativeFrameCompleteNs): when each submit started and when its frame
+    // was complete (0: unknown), both on CLOCK_MONOTONIC in nanoseconds (System.nanoTime's clock)
+    constexpr size_t SUBMITS = 8;
+    std::mutex submitsLock;
+    uint64_t submitStartNs[SUBMITS] = {};
+    uint64_t submitCompleteNs[SUBMITS] = {};
+    size_t submitNext = 0;
 
     int64_t onePercentLowFpsX100() {
         if (frameIntervalCount < 100) {
@@ -3180,6 +3196,16 @@ int PyroWave_SubmitDecodeUnit(PDECODE_UNIT decodeUnit) try {
     const uint64_t submitStartUs = nowUs();
     // The age of the frame when the renderer starts on it, on common-c's clock (PltGetMicroseconds)
     const uint64_t commonStartUs = PltGetMicroseconds();
+    // The frame was complete (common-c's enqueue time, its last packet in) at this time on nowUs()'s clock: the start of the
+    // client time of the total latency (#191)
+    const uint64_t completeUs = decodeUnit->enqueueTimeUs != 0 && decodeUnit->enqueueTimeUs <= commonStartUs
+            ? submitStartUs - (commonStartUs - decodeUnit->enqueueTimeUs) : 0;
+    {
+        std::lock_guard<std::mutex> lock(submitsLock);
+        submitStartNs[submitNext] = submitStartUs * 1000;
+        submitCompleteNs[submitNext] = completeUs * 1000;
+        submitNext = (submitNext + 1) % SUBMITS;
+    }
     lastFrameUs.store(submitStartUs, std::memory_order_relaxed);
     videoTid.store(pid_t(syscall(SYS_gettid)), std::memory_order_relaxed);
     static thread_local std::vector<uint8_t> frame;
@@ -3206,6 +3232,7 @@ int PyroWave_SubmitDecodeUnit(PDECODE_UNIT decodeUnit) try {
     uint32_t fenceWaitUs = 0;
     uint32_t acquireWaitUs = 0;
     uint32_t submitPresentUs = 0;
+    uint64_t presentEndUs = 0;
     {
         enterStage(STAGE_LOCK);
         std::lock_guard<std::mutex> lock(activeLock);
@@ -3218,6 +3245,7 @@ int PyroWave_SubmitDecodeUnit(PDECODE_UNIT decodeUnit) try {
                 fenceWaitUs = activeRenderer->lastFenceWaitUs;
                 acquireWaitUs = activeRenderer->lastAcquireWaitUs;
                 submitPresentUs = activeRenderer->lastSubmitPresentUs;
+                presentEndUs = activeRenderer->lastPresentEndUs.load(std::memory_order_relaxed);
             }
         }
         enterStage(STAGE_IDLE);
@@ -3258,6 +3286,11 @@ int PyroWave_SubmitDecodeUnit(PDECODE_UNIT decodeUnit) try {
             w.fenceWaitTotalUs += fenceWaitUs;
             w.acquireWaitTotalUs += acquireWaitUs;
             w.submitPresentTotalUs += submitPresentUs;
+            // A frame this submit presented (not one it skipped for want of a P010 buffer)
+            if (completeUs != 0 && presentEndUs >= submitStartUs) {
+                w.clientFrames++;
+                w.clientTotalUs += presentEndUs - completeUs;
+            }
             const uint64_t now = nowUs();
             if (lastPresentUs != 0 && now - lastPresentUs < IDLE_GAP_US) {
                 frameIntervals[frameIntervalNext] = now - lastPresentUs;
@@ -3332,6 +3365,12 @@ Java_com_limelight_binding_video_PyroWaveRenderer_nativeCreate(JNIEnv *env, jcla
         frameIntervalCount = 0;
         frameIntervalNext = 0;
         lastPresentUs = 0;
+    }
+    {
+        std::lock_guard<std::mutex> lock(submitsLock);
+        std::fill(std::begin(submitStartNs), std::end(submitStartNs), 0);
+        std::fill(std::begin(submitCompleteNs), std::end(submitCompleteNs), 0);
+        submitNext = 0;
     }
     std::lock_guard<std::mutex> lock(activeLock);
     activeRenderer = renderer.get();
@@ -3476,10 +3515,32 @@ Java_com_limelight_binding_video_PyroWaveRenderer_nativeTakeStats(JNIEnv *env, j
                             jlong(w.fenceWaitTotalUs), jlong(w.acquireWaitTotalUs), jlong(w.submitPresentTotalUs),
                             jlong(diagPresentMode.load(std::memory_order_relaxed)),
                             jlong(diagSwapchainImages.load(std::memory_order_relaxed)),
-                            jlong(diagPreTransform.load(std::memory_order_relaxed))};
+                            jlong(diagPreTransform.load(std::memory_order_relaxed)),
+                            w.clientFrames, jlong(w.clientTotalUs)};
     env->SetLongArrayRegion(out, 0, std::min<jsize>(env->GetArrayLength(out), jsize(std::size(values))), values);
 } catch (...) {
     logNativeException("nativeTakeStats");
+}
+
+// The complete time (System.nanoTime) of the frame the DELOS output stage drew with SurfaceTexture timestamp [timestampNs]: that
+// timestamp is the frame's queue time inside its present, so the frame is the one whose submit started last before it; 0 when unknown
+JNIEXPORT jlong JNICALL
+Java_com_limelight_binding_video_PyroWaveRenderer_nativeFrameCompleteNs(JNIEnv *, jclass, jlong timestampNs) try {
+    if (timestampNs <= 0) return 0;
+    std::lock_guard<std::mutex> lock(submitsLock);
+    uint64_t start = 0;
+    uint64_t complete = 0;
+    for (size_t i = 0; i < SUBMITS; ++i) {
+        if (submitStartNs[i] != 0 && submitStartNs[i] <= uint64_t(timestampNs) && submitStartNs[i] > start) {
+            start = submitStartNs[i];
+            complete = submitCompleteNs[i];
+        }
+    }
+    // A queue time a second after the newest submit started is not that submit's frame
+    return start != 0 && uint64_t(timestampNs) - start < 1'000'000'000u ? jlong(complete) : 0;
+} catch (...) {
+    logNativeException("nativeFrameCompleteNs");
+    return 0;
 }
 
 JNIEXPORT void JNICALL

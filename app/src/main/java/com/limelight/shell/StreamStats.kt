@@ -115,9 +115,9 @@ class StreamStats @JvmOverloads constructor(
     val shownFps: Float = -1f,
 ) {
     /**
-     * The total latency (#191): from the host sending the frame to this display showing it, as half the network round trip,
-     * the PC's processing when it reports it, and the client's way from the complete frame to its display present (with or
-     * without the output stage and DELOS Tide). Null while the client's part is not measured.
+     * The total latency (#191), measured Moonlight's way and the same on every platform and codec: half the network round trip,
+     * the PC's processing when it reports it, and the client time ([StreamMeasurements.completeToPresentMs]). Null while the
+     * client time is not measured.
      */
     val totalLatencyMs: Float?
         get() {
@@ -141,6 +141,12 @@ data class StreamMeasurements @JvmOverloads constructor(
     val decodeMs: Float,
     val frameWaitMs: Float,
     val handOffMs: Float,
+    /**
+     * The client time of the total latency (#191), averaged per frame over the window: from the frame complete (its last packet
+     * in) until DELOS handed the finished picture to the display, the present or swap call returning (with the output stage,
+     * its present of that picture; DELOS Tide's generated frames are not counted). No display or compositor wait is added.
+     * -1 while unmeasured.
+     */
     val completeToPresentMs: Float,
     val presentedOnePercentLowFps: Float,
     val receiveMbps: Float,

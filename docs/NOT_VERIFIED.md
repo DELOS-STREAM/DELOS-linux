@@ -35,7 +35,7 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | The Android TV launcher banner | The TCL TV runs Google TV, which shows round app icons | Not tested |
 | The TV home screen row of recently played games and its wide cards | Not yet run on a TV | Unit tests against a simulated TV provider and of the cards |
 | The Ethernet icon in the status bar | The test devices are on Wi-Fi | Unit tests |
-| DELOS Tide on graphics chips other than Snapdragon's Adreno (MediaTek, Exynos, Google Tensor) | No such handheld or phone; the TCL TV hides Tide | The own motion on the Android emulator, on the Mac's OpenGL against DELOS for Apple's Metal, and on the Steam Deck (DELOS for Linux) |
+| DELOS Pearl and DELOS Tide on Android graphics chips other than Snapdragon's Adreno (MediaTek's Mali, Exynos, Google Tensor) | No such handheld or phone; the TCL TV (MediaTek, Mali) hides both | The same passes on the Android emulator, on the Mac's OpenGL against DELOS for Apple's Metal, and on the Steam Deck (DELOS for Linux, AMD) |
 | Ambient mode (Blur and Glow) and Remove letterboxing during a stream | Not yet run on a device | Unit tests of the Glow math, the edge sampling, the letterbox detection and the settings |
 | Camera cutout: the stream picture beside a camera hole or notch | No test device has a cutout | The setting and the stream size on an emulator with a punch-hole overlay; unit tests |
 | Kishi V3 Pro XL Sensa HD haptics on Android (PS5 haptics; a PC's DualSense haptics from Vibepollo) | Not yet run with the XL on an Android device; no PC game that sends DualSense haptics to it tested | The same analyser by feel in PS5 games on an iPad (DELOS for Apple) and with a microphone on a Mac; unit tests |
