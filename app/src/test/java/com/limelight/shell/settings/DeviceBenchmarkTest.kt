@@ -59,6 +59,21 @@ class DeviceBenchmarkTest {
         assertEquals(GpuFit.Fit.FITS, rows.single().pearl.fit)
     }
 
+    @Test fun `a result that does not fit names the highest offered frame rate where it would`() {
+        // 144 fps on a 144 Hz screen: Tide has no room until a game frame spans two refreshes (72 fps); Pearl's 9.5 ms fits from 90 fps
+        val rates = DeviceBenchmark.frameRates(144, 144f)
+        assertEquals(listOf(30, 60, 72, 90, 120, 144), rates)
+        val plan = DeviceBenchmark.plan(odin, stream(1920, 1080), emptyList(), "16:9")
+        val row = DeviceBenchmark.row(plan.table.first(), GpuFit.Cost(9f, 1f, 1f, 0.5f), 144f, 144f, 2, 0f, false, rates)
+        assertEquals(GpuFit.Fit.TOO_SLOW, row.pearl.fit)
+        assertEquals(90, row.pearl.maxFps)
+        assertNull(row.tide.ms)
+        assertEquals(72, row.tide.maxFps)
+        // A result that fits names none; the profile's own uncommon rate is offered too, nothing above the screen
+        assertNull(DeviceBenchmark.row(plan.table.first(), GpuFit.Cost(1f, 1f, 1f, 0.5f), 60f, 144f, 2, 0f, false, rates).pearl.maxFps)
+        assertEquals(listOf(30, 60, 100), DeviceBenchmark.frameRates(100, 60f))
+    }
+
     @Test fun `progress follows the steps' run times, each step ending where the next begins`() {
         // 4 sizes: warm-up 3 s, 3.5 s a size, heat check 1 s = 18 s
         assertEquals(0f..(3f / 18f), DeviceBenchmark.span(GpuFit.Step.WARMUP, 0, 4))

@@ -57,6 +57,8 @@ import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.settings.DeviceBenchmark
 import com.limelight.shell.settings.GpuFitStore
 import com.limelight.shell.ui.Compact
+import com.limelight.shell.ui.Cue
+import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.Glyph
 import com.limelight.shell.ui.Hint
@@ -166,7 +168,8 @@ fun DeviceBenchmarkScreen(screen: Screen.DeviceBenchmark) {
         }
         val hints = when (phase) {
             BenchPhase.Running -> listOf(Hint(Glyph.B, res.getString(R.string.device_benchmark_skip), tappable = true))
-            is BenchPhase.Done -> listOf(Hint(Glyph.A, res.getString(R.string.shell_hint_select)), Hint(Glyph.B, res.getString(R.string.device_benchmark_skip), tappable = true))
+            is BenchPhase.Done -> listOf(Hint(Glyph.L1, res.getString(R.string.device_benchmark_frame_rate), pair = Glyph.R1),
+                Hint(Glyph.A, res.getString(R.string.shell_hint_select)), Hint(Glyph.B, res.getString(R.string.device_benchmark_skip), tappable = true))
             BenchPhase.Cannot -> listOf(Hint(Glyph.A, res.getString(R.string.device_benchmark_continue)))
         }
         val note = when (phase) {
@@ -278,12 +281,30 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, onContinue: () -> Unit, on
     val res = textResources()
     val context = LocalContext.current
     val store = remember(context) { GpuFitStore(context) }
-    val fps = outcome.stream?.fps ?: DEFAULT_FPS
-    val multiplier = maxOf(2, outcome.stream?.frameGenMultiplier ?: 2)
-    val rows = remember(outcome) {
-        DeviceBenchmark.rows(outcome.plan, outcome.result.costs, fps, outcome.display.refreshHz, multiplier) { store.base(it) }
+    val shell = LocalShell.current
+    val feedback = LocalFeedback.current
+    // The result at any common frame rate, starting at the profile's (owner, 2026-12-14): the costs are measured once, so switching
+    // only recounts them
+    val ownFps = (outcome.stream?.fps ?: DEFAULT_FPS).roundToInt()
+    val frameRates = remember(outcome) { DeviceBenchmark.frameRates(ownFps, outcome.display.refreshHz) }
+    var shown by remember(outcome) { mutableIntStateOf(ownFps) }
+    DisposableEffect(shell, frameRates) {
+        val handler: (Int) -> Unit = { dir ->
+            val next = frameRates[(frameRates.indexOf(shown) + dir).coerceIn(0, frameRates.lastIndex)]
+            if (next != shown) {
+                shown = next
+                feedback.play(Cue.TAB)
+            }
+        }
+        shell.onShoulder = handler
+        onDispose { if (shell.onShoulder === handler) shell.onShoulder = null }
     }
-    val hdr = remember(outcome) {
+    val fps = shown.toFloat()
+    val multiplier = maxOf(2, outcome.stream?.frameGenMultiplier ?: 2)
+    val rows = remember(outcome, shown) {
+        DeviceBenchmark.rows(outcome.plan, outcome.result.costs, fps, outcome.display.refreshHz, multiplier, frameRates) { store.base(it) }
+    }
+    val hdr = remember(outcome, shown) {
         outcome.plan.hdr?.let { size -> outcome.result.costs[size.key()]?.let { DeviceBenchmark.row(size, it, fps, outcome.display.refreshHz, multiplier, store.base(true), false) } }
     }
     val focus = remember { FocusRequester() }
@@ -296,11 +317,22 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, onContinue: () -> Unit, on
         LogoMark(120f)
         BasicText(res.getString(R.string.device_benchmark_done), Modifier.padding(top = 24.px).staggerEntrance(0, baseDelay = 0, step = ENTRANCE_STEP),
             style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 56.tpx, letterSpacing = (-.01).em, textAlign = TextAlign.Center))
-        BasicText(res.getString(R.string.device_benchmark_done_note, fps.roundToInt(), outcome.display.refreshHz.roundToInt(), "%.1f".format(1000f / fps)),
+        val note = res.getString(R.string.device_benchmark_done_note, shown, outcome.display.refreshHz.roundToInt(), "%.1f".format(1000f / fps))
+        BasicText(if (shown == ownFps) note else note + " " + res.getString(R.string.device_benchmark_your_fps, ownFps),
             Modifier.padding(top = 10.px).staggerEntrance(1, baseDelay = 0, step = ENTRANCE_STEP),
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 24.tpx, textAlign = TextAlign.Center))
+        // The settings' tab row: L1 / R1 badges and the gliding selection (owner, 2026-12-14: the same look as everywhere else)
+        Box(Modifier.padding(top = 22.px).staggerEntrance(2, baseDelay = 0, step = ENTRANCE_STEP)) {
+            TabRow(0f, SettingsLayout.TABS_HEIGHT.px, left = 0f, right = stage.stageWidth) {
+                ShoulderLabel("L1")
+                frameRates.forEach { rate ->
+                    TabPill(null, res.getString(R.string.device_benchmark_fps, rate), rate == shown, Modifier.padding(horizontal = 5.px)) { shown = rate }
+                }
+                ShoulderLabel("R1")
+            }
+        }
         Column(
-            Modifier.padding(top = 34.px).staggerEntrance(2, baseDelay = 0, step = ENTRANCE_STEP).clip(RoundedCornerShape(34.px))
+            Modifier.padding(top = 22.px).staggerEntrance(2, baseDelay = 0, step = ENTRANCE_STEP).clip(RoundedCornerShape(34.px))
                 .glass(colors.surface).border(1.px, colors.line, RoundedCornerShape(34.px))
                 .padding(horizontal = 40.px, vertical = 16.px),
         ) {
@@ -356,7 +388,11 @@ private fun ResultCell(cell: DeviceBenchmark.Cell, width: Float) {
     Row(Modifier.width(width.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
         ToneDot(tone)
         BasicText(word(res, cell), style = TextStyle(color = tone.color(), fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 24.tpx))
-        cell.ms?.let { BasicText(res.getString(R.string.device_benchmark_ms, "%.1f".format(it)), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx)) }
+        cell.ms?.takeIf { cell.fit != GpuFit.Fit.TOO_SLOW || cell.maxFps == null }
+            ?.let { BasicText(res.getString(R.string.device_benchmark_ms, "%.1f".format(it)), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx)) }
+        // What helps: the highest frame rate offered where it fits
+        cell.maxFps?.let { BasicText(res.getString(R.string.device_benchmark_max_fps, it),
+            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 19.tpx), maxLines = 1, softWrap = false) }
     }
 }
 

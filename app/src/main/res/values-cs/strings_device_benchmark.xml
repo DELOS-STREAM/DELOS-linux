@@ -37,4 +37,8 @@
     <string name="device_benchmark_cannot_note">Grafický čip tohoto zařízení neumí to, co DELOS Pearl a DELOS Tide potřebují, takže obojí zůstane vypnuté. Streamování funguje jako obvykle.</string>
     <string name="settings_device_benchmark_title">Znovu spustit benchmark zařízení</string>
     <string name="settings_device_benchmark_description">Znovu změří, jak dobře na tomto zařízení běží DELOS Pearl a DELOS Tide, a aktualizuje, které volby stíhá. Vyplatí se po aktualizaci systému nebo když se streamování zdá pomalejší.</string>
+    <string name="device_benchmark_frame_rate">Snímková frekvence</string>
+    <string name="device_benchmark_fps">%1$d fps</string>
+    <string name="device_benchmark_max_fps">max. %1$d fps</string>
+    <string name="device_benchmark_your_fps">Tvoje nastavení je %1$d fps.</string>
 </resources>

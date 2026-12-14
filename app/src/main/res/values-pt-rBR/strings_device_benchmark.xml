@@ -37,4 +37,8 @@
     <string name="device_benchmark_cannot_note">O chip gráfico deste dispositivo não oferece o que o DELOS Pearl e o DELOS Tide precisam, então os dois ficam desativados. O streaming funciona normalmente.</string>
     <string name="settings_device_benchmark_title">Rodar o benchmark do dispositivo de novo</string>
     <string name="settings_device_benchmark_description">Mede de novo como o DELOS Pearl e o DELOS Tide rodam neste dispositivo e atualiza quais opções cabem. Vale a pena depois de uma atualização do sistema ou se o streaming parecer mais lento.</string>
+    <string name="device_benchmark_frame_rate">Taxa de quadros</string>
+    <string name="device_benchmark_fps">%1$d fps</string>
+    <string name="device_benchmark_max_fps">máx. %1$d fps</string>
+    <string name="device_benchmark_your_fps">Sua configuração é %1$d fps.</string>
 </resources>

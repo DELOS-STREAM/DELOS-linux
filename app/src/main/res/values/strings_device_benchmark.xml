@@ -37,4 +37,8 @@
     <string name="device_benchmark_cannot_note">This device\'s graphics chip doesn\'t offer what DELOS Pearl and DELOS Tide need, so both stay off. Streaming works as usual.</string>
     <string name="settings_device_benchmark_title">Run the device benchmark again</string>
     <string name="settings_device_benchmark_description">Measures again how well DELOS Pearl and DELOS Tide run on this device and updates which options fit. Worth doing after a system update or if streaming feels slower.</string>
+    <string name="device_benchmark_frame_rate">Frame rate</string>
+    <string name="device_benchmark_fps">%1$d fps</string>
+    <string name="device_benchmark_max_fps">max %1$d fps</string>
+    <string name="device_benchmark_your_fps">Your setting is %1$d fps.</string>
 </resources>

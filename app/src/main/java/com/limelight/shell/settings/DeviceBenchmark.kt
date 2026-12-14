@@ -1,6 +1,7 @@
 package com.limelight.shell.settings
 
 import com.limelight.binding.video.GpuFit
+import kotlin.math.roundToInt
 
 /**
  * The device benchmark (owner, 2026-12-14): once after the tutorial, again at a start when [GpuFit.REVISION] changed, and from
@@ -74,8 +75,11 @@ object DeviceBenchmark {
         return start..((before + seconds(step)) / total).coerceIn(start, 1f)
     }
 
-    /** How some work fits a game frame and what it takes of it, in ms; null [ms]: no room (DELOS Tide on a display not fast enough). */
-    data class Cell(val fit: GpuFit.Fit, val ms: Float?)
+    /**
+     * How some work fits a game frame and what it takes of it, in ms; null [ms]: no room (DELOS Tide on a display not fast enough).
+     * [maxFps]: for a cell that does not fit, the highest frame rate offered where it would (null: none, or not asked).
+     */
+    data class Cell(val fit: GpuFit.Fit, val ms: Float?, val maxFps: Int? = null)
 
     /** One size of the result: DELOS Pearl, DELOS Tide alone and both together. */
     data class Row(val size: GpuFit.Size, val own: Boolean, val pearl: Cell, val tide: Cell, val both: Cell)
@@ -85,15 +89,39 @@ object DeviceBenchmark {
      * [refreshHz] display would run them, with the measured [baseMs] of a shown frame; sizes without a cost are left out. The player's
      * own resolution is marked whether it streams in SDR or HDR.
      */
-    fun rows(plan: Plan, costs: Map<String, GpuFit.Cost>, fps: Float, refreshHz: Float, multiplier: Int, baseMs: (Boolean) -> Float): List<Row> =
+    fun rows(plan: Plan, costs: Map<String, GpuFit.Cost>, fps: Float, refreshHz: Float, multiplier: Int, choices: List<Int> = emptyList(),
+             baseMs: (Boolean) -> Float): List<Row> =
         plan.table.mapNotNull { size ->
             val cost = costs[size.key()] ?: return@mapNotNull null
             val own = plan.own?.let { it.streamWidth == size.streamWidth && it.streamHeight == size.streamHeight } ?: false
-            row(size, cost, fps, refreshHz, multiplier, baseMs(size.tenBit), own)
+            row(size, cost, fps, refreshHz, multiplier, baseMs(size.tenBit), own, choices)
         }
 
-    /** One size's [Row]. */
-    fun row(size: GpuFit.Size, cost: GpuFit.Cost, fps: Float, refreshHz: Float, multiplier: Int, baseMs: Float, own: Boolean): Row {
+    /** The stream frame rates the result can be shown for (owner, 2026-12-14): the common ones. */
+    private val FRAME_RATES = listOf(30, 60, 72, 90, 120, 144, 165, 240)
+
+    /**
+     * The frame rates the result offers on a [refreshHz] display for a profile streaming at [own]: the common ones the display can
+     * show, and [own] itself, lowest first. The costs are measured once, so every one of them is shown without measuring again.
+     */
+    fun frameRates(own: Int, refreshHz: Float): List<Int> =
+        (FRAME_RATES.filter { it <= refreshHz.roundToInt() } + own).distinct().sorted()
+
+    /**
+     * One size's [Row]. A cell that does not fit at [fps] carries the highest of [choices] where it would ([Cell.maxFps]), so the
+     * player sees what helps (owner, 2026-12-14: "No room" alone was confusing at 144 fps on a 144 Hz screen).
+     */
+    fun row(size: GpuFit.Size, cost: GpuFit.Cost, fps: Float, refreshHz: Float, multiplier: Int, baseMs: Float, own: Boolean,
+            choices: List<Int> = emptyList()): Row {
+        val row = measuredRow(size, cost, fps, refreshHz, multiplier, baseMs, own)
+        if (choices.isEmpty()) return row
+        val others by lazy { choices.sortedDescending().map { measuredRow(size, cost, it.toFloat(), refreshHz, multiplier, baseMs, own) to it } }
+        fun best(cell: Cell, of: (Row) -> Cell): Cell =
+            if (cell.fit != GpuFit.Fit.TOO_SLOW) cell else cell.copy(maxFps = others.firstOrNull { of(it.first).fit != GpuFit.Fit.TOO_SLOW }?.second)
+        return row.copy(pearl = best(row.pearl) { it.pearl }, tide = best(row.tide) { it.tide }, both = best(row.both) { it.both })
+    }
+
+    private fun measuredRow(size: GpuFit.Size, cost: GpuFit.Cost, fps: Float, refreshHz: Float, multiplier: Int, baseMs: Float, own: Boolean): Row {
         val frameMs = 1000f / fps
         fun cell(load: Float) = if (load.isInfinite()) Cell(GpuFit.Fit.TOO_SLOW, null) else Cell(GpuFit.fit(load), load * frameMs)
         val room = GpuFit.tideRoom(fps, refreshHz)

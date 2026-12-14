@@ -37,4 +37,8 @@
     <string name="device_benchmark_cannot_note">이 기기의 그래픽 칩이 DELOS Pearl과 DELOS Tide에 필요한 기능을 지원하지 않아 둘 다 꺼진 상태로 유지돼요. 스트리밍은 평소처럼 작동해요.</string>
     <string name="settings_device_benchmark_title">기기 벤치마크 다시 실행</string>
     <string name="settings_device_benchmark_description">이 기기에서 DELOS Pearl과 DELOS Tide가 얼마나 잘 돌아가는지 다시 측정하고 사용할 수 있는 옵션을 업데이트해요. 시스템 업데이트 후나 스트리밍이 느려진 것 같을 때 해 보세요.</string>
+    <string name="device_benchmark_frame_rate">프레임 속도</string>
+    <string name="device_benchmark_fps">%1$d fps</string>
+    <string name="device_benchmark_max_fps">최대 %1$d fps</string>
+    <string name="device_benchmark_your_fps">현재 설정은 %1$d fps입니다.</string>
 </resources>

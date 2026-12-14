@@ -37,4 +37,8 @@
     <string name="device_benchmark_cannot_note">この端末のグラフィックチップは DELOS Pearl と DELOS Tide に必要な機能に対応していないため、どちらもオフのままです。ストリーミングは通常どおり使えます。</string>
     <string name="settings_device_benchmark_title">端末ベンチマークを再実行</string>
     <string name="settings_device_benchmark_description">DELOS Pearl と DELOS Tide がこの端末でどれくらい快適に動くかを測り直し、使える選択肢を更新します。システム更新後や、ストリーミングが遅く感じるときにおすすめです。</string>
+    <string name="device_benchmark_frame_rate">フレームレート</string>
+    <string name="device_benchmark_fps">%1$d fps</string>
+    <string name="device_benchmark_max_fps">最大 %1$d fps</string>
+    <string name="device_benchmark_your_fps">現在の設定は %1$d fps です。</string>
 </resources>

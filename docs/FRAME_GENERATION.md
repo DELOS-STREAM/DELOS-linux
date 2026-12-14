@@ -235,7 +235,8 @@ decide on every device.
    has not run or been skipped yet (`GpuFit.REVISION`; we raise it when DELOS Pearl's or DELOS Tide's work changes enough to
    move the verdicts; an app update alone keeps the results), and from Settings → Display ("Run the device benchmark
    again"). Not on a TV. Its ring moves on once per measured size on `Motion.STEP_*` (each move runs to its end and rests),
-   and fills completely before the result shows. It measures the current profile's and both consoles' stream sizes, the
+   and fills completely before the result shows. The result is read for the profile's frame rate; L1 / R1 (or a tap) switch it to the
+   other common rates the screen can show, without measuring again, and a red cell names the highest rate where it would fit. It measures the current profile's and both consoles' stream sizes, the
    resolution classes of the profile's aspect ratio from HD up to the display's lines (at least Full HD, at most 4K) in SDR,
    and Full HD in HDR when the display shows HDR (`DeviceBenchmark.plan`), about 15 to 30 s; B skips and stops it. The result
    shows per size DELOS Pearl, DELOS Tide alone and both together at the profile's frame rate, with the HDR line and whether

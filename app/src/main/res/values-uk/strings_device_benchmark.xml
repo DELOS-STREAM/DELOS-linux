@@ -37,4 +37,8 @@
     <string name="device_benchmark_cannot_note">Графічний чип цього пристрою не підтримує те, що потрібно для DELOS Pearl і DELOS Tide, тож обидва лишаються вимкненими. Стрімінг працює як зазвичай.</string>
     <string name="settings_device_benchmark_title">Запустити тест пристрою знову</string>
     <string name="settings_device_benchmark_description">Знову вимірює, наскільки добре DELOS Pearl і DELOS Tide працюють на цьому пристрої, і оновлює, які параметри встигають. Варто зробити після оновлення системи або якщо стрімінг здається повільнішим.</string>
+    <string name="device_benchmark_frame_rate">Частота кадрів</string>
+    <string name="device_benchmark_fps">%1$d fps</string>
+    <string name="device_benchmark_max_fps">макс. %1$d fps</string>
+    <string name="device_benchmark_your_fps">Твоє налаштування: %1$d fps.</string>
 </resources>

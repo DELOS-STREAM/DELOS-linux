@@ -488,7 +488,7 @@ internal fun Modifier.tabScroll(scroll: ScrollState): Modifier {
  * [DelosColors.text2] when another tab is selected. A tap squeezes the tab for a moment and plays the select cue.
  */
 @Composable
-internal fun TabPill(icon: String, label: String, selected: Boolean, modifier: Modifier, badge: Int = 0, collapse: Boolean = false, changeCue: Cue? = Cue.TAB, onClick: () -> Unit) {
+internal fun TabPill(icon: String?, label: String, selected: Boolean, modifier: Modifier, badge: Int = 0, collapse: Boolean = false, changeCue: Cue? = Cue.TAB, onClick: () -> Unit) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val feedback = LocalFeedback.current
@@ -536,7 +536,8 @@ internal fun TabPill(icon: String, label: String, selected: Boolean, modifier: M
             .height(targetPx(66)).padding(horizontal = (if (collapse && !selected && !focused) 16 else 22).cpx),
         horizontalArrangement = Arrangement.spacedBy(12.px), verticalAlignment = Alignment.CenterVertically
     ) {
-        Symbol(icon, 30.tpx, contentColor, filled = selected || focused)
+        // A tab without an icon is its label alone (the device benchmark's frame rates)
+        if (icon != null) Symbol(icon, 30.tpx, contentColor, filled = selected || focused)
         // A collapsed tab shows its icon alone until it is the selected or focused one
         if (!collapse || selected || focused) BasicText(label, style = TextStyle(color = contentColor,
             fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx))

@@ -37,4 +37,8 @@
     <string name="device_benchmark_cannot_note">Der Grafikchip dieses Geräts bietet nicht, was DELOS Pearl und DELOS Tide brauchen, deshalb bleiben beide aus. Streaming funktioniert wie gewohnt.</string>
     <string name="settings_device_benchmark_title">Geräte-Benchmark erneut ausführen</string>
     <string name="settings_device_benchmark_description">Misst erneut, wie gut DELOS Pearl und DELOS Tide auf diesem Gerät laufen, und aktualisiert, welche Optionen passen. Lohnt sich nach einem Systemupdate oder wenn sich das Streaming langsamer anfühlt.</string>
+    <string name="device_benchmark_frame_rate">Bildrate</string>
+    <string name="device_benchmark_fps">%1$d fps</string>
+    <string name="device_benchmark_max_fps">max. %1$d fps</string>
+    <string name="device_benchmark_your_fps">Deine Einstellung: %1$d fps.</string>
 </resources>

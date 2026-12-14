@@ -37,4 +37,8 @@
     <string name="device_benchmark_cannot_note">此设备的图形芯片不支持 DELOS Pearl 和 DELOS Tide 所需的功能，因此两者都保持关闭。串流照常使用。</string>
     <string name="settings_device_benchmark_title">重新运行设备基准测试</string>
     <string name="settings_device_benchmark_description">重新测量 DELOS Pearl 和 DELOS Tide 在此设备上的运行情况，并更新哪些选项够用。系统更新后或串流变慢时值得运行一次。</string>
+    <string name="device_benchmark_frame_rate">帧率</string>
+    <string name="device_benchmark_fps">%1$d fps</string>
+    <string name="device_benchmark_max_fps">最高 %1$d fps</string>
+    <string name="device_benchmark_your_fps">你的设置为 %1$d fps。</string>
 </resources>
