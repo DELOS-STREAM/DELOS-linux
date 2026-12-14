@@ -134,6 +134,15 @@ public final class GpuBenchmark {
                 float ratio = again / firstPearl;
                 if (ratio > HEAT_NOISE) heat = ratio;
                 LimeLog.info("GPU benchmark heat check: Pearl " + firstPearl + " ms at the start, " + again + " ms warm");
+                if (ratio * HEAT_NOISE < 1f) {
+                    // The start was slower than the warm chip: something else loaded the GPU then (owner, 2026-12-14: one disturbed
+                    // measurement turned Pearl and Tide red together), so the first size is measured again and the second result kept.
+                    String shownKey = first.outputWidth + "x" + first.outputHeight;
+                    GpuFit.Cost cost = measure(context, first, shownPictures.get(shownKey), copy, fb, false, sizes.size() - 1,
+                            sizes.size(), null);
+                    costs.put(first.key(), cost);
+                    LimeLog.info("GPU benchmark " + first.key() + " measured again (disturbed start): " + cost);
+                }
             }
             if (heat > 1f) for (Map.Entry<String, GpuFit.Cost> e : costs.entrySet()) e.setValue(GpuFit.slower(e.getValue(), heat));
             LimeLog.info("GPU benchmark of " + sizes.size() + " sizes in " + (System.nanoTime() - started) / 1_000_000 + " ms");

@@ -30,7 +30,6 @@
     <string name="device_benchmark_too_slow">太慢</string>
     <string name="device_benchmark_no_room">没有余量</string>
     <!-- e.g. "HDR at 1920 × 1080: On the edge" -->
-    <string name="device_benchmark_hdr_line">%1$s 下的 HDR：%2$s</string>
     <string name="device_benchmark_heat_holds">发热后：保持</string>
     <string name="device_benchmark_heat_slower">发热后：慢 %1$d%%</string>
     <string name="device_benchmark_cannot">无法测试此设备</string>

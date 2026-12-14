@@ -18,15 +18,16 @@ object DeviceBenchmark {
 
     /**
      * What a device benchmark measures: [sizes] in the order they run, [table] (the SDR sizes the result shows, smallest first), [own]
-     * (the current profile's stream size, marked in the table when it is one of them) and [hdr] (Full HD in HDR, when the display shows
-     * HDR).
+     * (the current profile's stream size, marked in the table when it is one of them) and [hdrTable] (the same sizes in HDR when the
+     * display shows HDR, else empty).
      */
-    data class Plan(val sizes: List<GpuFit.Size>, val table: List<GpuFit.Size>, val own: GpuFit.Size?, val hdr: GpuFit.Size?)
+    data class Plan(val sizes: List<GpuFit.Size>, val table: List<GpuFit.Size>, val own: GpuFit.Size?, val hdrTable: List<GpuFit.Size>)
 
     /**
      * The plan on [display] for the current profile's stream [own] and the consoles' [others]: those streams' sizes first (the first is
      * the warm-up and the heat check), then the resolution classes of [aspect] from HD up to the display's lines (at least Full HD, at
-     * most 4K) in SDR at [own]'s supersampling, then Full HD in HDR when the display shows HDR. No size twice.
+     * most 4K) in SDR at [own]'s supersampling, then the same classes in HDR when the display shows HDR (owner, 2026-12-14: a first
+     * start measures SDR and HDR at once, so the result never waits for a later measurement). No size twice.
      */
     fun plan(display: GpuDisplay, own: GpuStream?, others: List<GpuStream>, aspect: String): Plan {
         val streams = listOfNotNull(own) + others
@@ -37,9 +38,9 @@ object DeviceBenchmark {
             .mapNotNull { value -> value.split('x').mapNotNull { it.toIntOrNull() }.takeIf { it.size == 2 } }
         val streamSizes = streams.map { it.size(display) }
         val table = classes.map { (w, h) -> GpuFit.Size.of(w, h, display.width, display.height, supersampling, false) }.distinctBy { it.key() }
-        val hdr = if (display.hdr) classes.firstOrNull { (_, h) -> h in 1080..1200 }
-            ?.let { (w, h) -> GpuFit.Size.of(w, h, display.width, display.height, supersampling, true) } else null
-        return Plan((streamSizes + table + listOfNotNull(hdr)).distinctBy { it.key() }, table, own?.size(display), hdr)
+        val hdrTable = if (!display.hdr) emptyList()
+            else classes.map { (w, h) -> GpuFit.Size.of(w, h, display.width, display.height, supersampling, true) }.distinctBy { it.key() }
+        return Plan((streamSizes + table + hdrTable).distinctBy { it.key() }, table, own?.size(display), hdrTable)
     }
 
     /**
@@ -81,20 +82,23 @@ object DeviceBenchmark {
      */
     data class Cell(val fit: GpuFit.Fit, val ms: Float?, val maxFps: Int? = null)
 
-    /** One size of the result: DELOS Pearl, DELOS Tide alone and both together. */
-    data class Row(val size: GpuFit.Size, val own: Boolean, val pearl: Cell, val tide: Cell, val both: Cell)
+    /** One size of the result: DELOS Pearl, DELOS Tide alone and both together, in SDR, and the same in [hdr] when it was measured. */
+    data class Row(val size: GpuFit.Size, val own: Boolean, val pearl: Cell, val tide: Cell, val both: Cell, val hdr: Row? = null)
 
     /**
      * The result's rows for the [table] sizes measured in [costs] (by key), as a stream at [fps] with DELOS Tide at [multiplier] on a
-     * [refreshHz] display would run them, with the measured [baseMs] of a shown frame; sizes without a cost are left out. The player's
-     * own resolution is marked whether it streams in SDR or HDR.
+     * [refreshHz] display would run them, with the measured [baseMs] of a shown frame; sizes without a cost are left out. Each row
+     * carries its size's HDR result ([Row.hdr]) when [Plan.hdrTable] measured it. The player's own resolution is marked whether it
+     * streams in SDR or HDR.
      */
     fun rows(plan: Plan, costs: Map<String, GpuFit.Cost>, fps: Float, refreshHz: Float, multiplier: Int, choices: List<Int> = emptyList(),
              baseMs: (Boolean) -> Float): List<Row> =
         plan.table.mapNotNull { size ->
             val cost = costs[size.key()] ?: return@mapNotNull null
             val own = plan.own?.let { it.streamWidth == size.streamWidth && it.streamHeight == size.streamHeight } ?: false
-            row(size, cost, fps, refreshHz, multiplier, baseMs(size.tenBit), own, choices)
+            val hdr = plan.hdrTable.firstOrNull { it.streamWidth == size.streamWidth && it.streamHeight == size.streamHeight }
+                ?.let { h -> costs[h.key()]?.let { row(h, it, fps, refreshHz, multiplier, baseMs(true), own, choices) } }
+            row(size, cost, fps, refreshHz, multiplier, baseMs(size.tenBit), own, choices).copy(hdr = hdr)
         }
 
     /** The stream frame rates the result can be shown for (owner, 2026-12-14): the common ones. */

@@ -15,13 +15,15 @@ class DeviceBenchmarkTest {
     private fun stream(w: Int, h: Int, fps: Float = 60f, hdr: Boolean = false, supersampling: Int = 1) =
         GpuStream(w, h, fps, hdr, pearl = true, pearlMode = true, supersamplingLevel = supersampling, frameGenMultiplier = 2)
 
-    @Test fun `the player's own stream runs first, then the screen-shaped classes up to the display, then Full HD in HDR`() {
+    @Test fun `the player's own stream runs first, then the screen-shaped classes up to the display, then the same in HDR`() {
         val plan = DeviceBenchmark.plan(ipad, stream(1920, 1200), emptyList(), "16:10")
         assertEquals("1920x1200", "${plan.sizes.first().streamWidth}x${plan.sizes.first().streamHeight}")
         assertEquals(listOf("1280x800", "1920x1200", "2560x1600"), plan.table.map { "${it.streamWidth}x${it.streamHeight}" })
         assertTrue(plan.table.none { it.tenBit })
-        assertEquals("1920x1200", plan.hdr!!.let { "${it.streamWidth}x${it.streamHeight}" })
-        assertTrue(plan.hdr!!.tenBit)
+        assertEquals(plan.table.map { "${it.streamWidth}x${it.streamHeight}" }, plan.hdrTable.map { "${it.streamWidth}x${it.streamHeight}" })
+        assertTrue(plan.hdrTable.all { it.tenBit })
+        // HDR comes after every SDR size, so a first start has both before the result shows
+        assertEquals(plan.hdrTable.map { it.key() }, plan.sizes.takeLast(plan.hdrTable.size).map { it.key() })
         // The own size is not measured twice
         assertEquals(plan.sizes.size, plan.sizes.distinctBy { it.key() }.size)
         assertEquals(plan.own!!.key(), plan.sizes.first().key())
@@ -30,7 +32,7 @@ class DeviceBenchmarkTest {
     @Test fun `a small screen still measures Full HD, an SDR screen no HDR, the consoles' sizes too`() {
         val plan = DeviceBenchmark.plan(GpuDisplay(1280, 720, 60f), null, listOf(stream(2560, 1440)), "16:9")
         assertEquals(listOf("1280x720", "1920x1080"), plan.table.map { "${it.streamWidth}x${it.streamHeight}" })
-        assertNull(plan.hdr)
+        assertTrue(plan.hdrTable.isEmpty())
         assertNull(plan.own)
         assertEquals("2560x1440", plan.sizes.first().let { "${it.streamWidth}x${it.streamHeight}" })
     }
@@ -48,6 +50,21 @@ class DeviceBenchmarkTest {
         assertEquals(10f, row.both.ms!!, 0.01f)
         assertEquals(GpuFit.Fit.FITS, row.both.fit)
         assertEquals(GpuFit.Fit.EDGE, DeviceBenchmark.row(plan.table[1], GpuFit.Cost(9f, 6f, 1f, 0.5f), 60f, 120f, 2, 0f, false).both.fit)
+    }
+
+    @Test fun `each row carries its size's HDR result with HDR's own costs and shown frame`() {
+        val plan = DeviceBenchmark.plan(ipad, stream(1920, 1200, hdr = true), emptyList(), "16:10")
+        val costs = plan.table.associate { it.key() to GpuFit.Cost(5f, 4f, 1f, 0.5f) } +
+            plan.hdrTable.drop(1).associate { it.key() to GpuFit.Cost(7f, 6f, 1f, 0.5f) }
+        val rows = DeviceBenchmark.rows(plan, costs, 60f, 120f, 2) { hdr -> if (hdr) 1f else 0f }
+        // The smallest size's HDR was not measured: no HDR result for it
+        assertNull(rows[0].hdr)
+        val hdr = rows[1].hdr!!
+        assertTrue(hdr.size.tenBit)
+        assertTrue(hdr.own)
+        // HDR reads its own costs and shown frame: 8 ms against SDR's 5.5 ms
+        assertEquals(8f, hdr.pearl.ms!!, 0.01f)
+        assertEquals(5.5f, rows[1].pearl.ms!!, 0.01f)
     }
 
     @Test fun `a screen no faster than the game has no room for Tide, sizes without a result are left out`() {

@@ -30,7 +30,6 @@
     <string name="device_benchmark_too_slow">Příliš pomalé</string>
     <string name="device_benchmark_no_room">Není rezerva</string>
     <!-- e.g. "HDR at 1920 × 1080: On the edge" -->
-    <string name="device_benchmark_hdr_line">HDR při %1$s: %2$s</string>
     <string name="device_benchmark_heat_holds">Po zahřátí: drží</string>
     <string name="device_benchmark_heat_slower">Po zahřátí: o %1$d %% pomalejší</string>
     <string name="device_benchmark_cannot">Toto zařízení nejde otestovat</string>

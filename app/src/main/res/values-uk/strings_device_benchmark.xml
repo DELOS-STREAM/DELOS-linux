@@ -30,7 +30,6 @@
     <string name="device_benchmark_too_slow">Надто повільно</string>
     <string name="device_benchmark_no_room">Немає запасу</string>
     <!-- e.g. "HDR at 1920 × 1080: On the edge" -->
-    <string name="device_benchmark_hdr_line">HDR при %1$s: %2$s</string>
     <string name="device_benchmark_heat_holds">Після нагріву: тримає</string>
     <string name="device_benchmark_heat_slower">Після нагріву: на %1$d %% повільніше</string>
     <string name="device_benchmark_cannot">Цей пристрій не можна протестувати</string>

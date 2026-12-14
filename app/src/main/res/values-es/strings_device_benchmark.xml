@@ -30,7 +30,6 @@
     <string name="device_benchmark_too_slow">Demasiado lento</string>
     <string name="device_benchmark_no_room">Sin margen</string>
     <!-- e.g. "HDR at 1920 × 1080: On the edge" -->
-    <string name="device_benchmark_hdr_line">HDR a %1$s: %2$s</string>
     <string name="device_benchmark_heat_holds">En caliente: se mantiene</string>
     <string name="device_benchmark_heat_slower">En caliente: %1$d %% más lento</string>
     <string name="device_benchmark_cannot">No se puede probar este dispositivo</string>

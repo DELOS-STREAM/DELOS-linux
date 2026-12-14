@@ -30,7 +30,6 @@
     <string name="device_benchmark_too_slow">遅すぎ</string>
     <string name="device_benchmark_no_room">余裕なし</string>
     <!-- e.g. "HDR at 1920 × 1080: On the edge" -->
-    <string name="device_benchmark_hdr_line">%1$s の HDR：%2$s</string>
     <string name="device_benchmark_heat_holds">発熱後：維持</string>
     <string name="device_benchmark_heat_slower">発熱後：%1$d%% 低下</string>
     <string name="device_benchmark_cannot">この端末はベンチマークできません</string>

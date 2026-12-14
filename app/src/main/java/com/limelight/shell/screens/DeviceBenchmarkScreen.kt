@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -304,17 +305,17 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, onContinue: () -> Unit, on
     val rows = remember(outcome, shown) {
         DeviceBenchmark.rows(outcome.plan, outcome.result.costs, fps, outcome.display.refreshHz, multiplier, frameRates) { store.base(it) }
     }
-    val hdr = remember(outcome, shown) {
-        outcome.plan.hdr?.let { size -> outcome.result.costs[size.key()]?.let { DeviceBenchmark.row(size, it, fps, outcome.display.refreshHz, multiplier, store.base(true), false) } }
-    }
+    // Every size in SDR and, when measured, HDR (owner, 2026-12-14, prototype E1: SDR above HDR in each cell)
+    val twoRanges = rows.any { it.hdr != null }
     val focus = remember { FocusRequester() }
     InitialFocus(focus)
     // Wider than the prototype's 300 + 3 × 270 (owner, 2026-12-14: room for the size with its "Your setting" tag, and air); narrower
     // result columns on a compact stage
-    val firstColumn = 380f
-    val column = minOf(290f, (stage.stageWidth - 2f * Compact.SIDE - 80f - firstColumn) / 3f)
+    // Two ranges per cell take a tag each: wider result columns, the size column as narrow as its tag allows
+    val firstColumn = if (twoRanges) 300f else 380f
+    val column = minOf(if (twoRanges) 320f else 290f, (stage.stageWidth - 2f * Compact.SIDE - 80f - firstColumn) / 3f)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        LogoMark(120f)
+        LogoMark(if (twoRanges) 96f else 120f)
         BasicText(res.getString(R.string.device_benchmark_done), Modifier.padding(top = 24.px).staggerEntrance(0, baseDelay = 0, step = ENTRANCE_STEP),
             style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 56.tpx, letterSpacing = (-.01).em, textAlign = TextAlign.Center))
         val note = res.getString(R.string.device_benchmark_done_note, shown, outcome.display.refreshHz.roundToInt(), "%.1f".format(1000f / fps))
@@ -349,25 +350,33 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, onContinue: () -> Unit, on
             }
             rows.forEach { row ->
                 Box(Modifier.width((firstColumn + 3 * column).px).height(1.px).background(colors.line))
-                Row(Modifier.height(80.px), verticalAlignment = Alignment.CenterVertically) {
-                    Row(Modifier.width(firstColumn.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
+                Row(Modifier.height((if (twoRanges) 104f else 80f).px), verticalAlignment = Alignment.CenterVertically) {
+                    // The own tag under the size (owner, 2026-12-14: beside it, it was squeezed against the first result)
+                    Column(Modifier.width(firstColumn.px), verticalArrangement = Arrangement.spacedBy(6.px)) {
                         BasicText("${row.size.streamWidth} × ${row.size.streamHeight}", // l10n-ignore: a resolution's numbers
                             style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx))
-                        if (row.own) BasicText(res.getString(R.string.device_benchmark_your_setting),
-                            Modifier.clip(CircleShape).background(colors.surface3).padding(horizontal = 12.px, vertical = 3.px),
-                            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 16.tpx),
-                            maxLines = 1, softWrap = false)
+                        if (row.own) {
+                            val own = res.getString(R.string.device_benchmark_your_setting)
+                            // The own row names its range when the table shows both
+                            Tag(if (twoRanges && outcome.plan.own?.tenBit == true) "$own · ${res.getString(R.string.device_benchmark_hdr_short)}" else own) // l10n-ignore: a separator
+                        }
                     }
-                    listOf(row.pearl, row.tide, row.both).forEach { cell -> ResultCell(cell, column) }
+                    val hdr = row.hdr
+                    if (hdr == null) listOf(row.pearl, row.tide, row.both).forEach { cell -> ResultCell(cell, column) }
+                    else listOf(row.pearl to hdr.pearl, row.tide to hdr.tide, row.both to hdr.both).forEach { (sdr, high) ->
+                        Column(Modifier.width(column.px), verticalArrangement = Arrangement.spacedBy(8.px)) {
+                            listOf(R.string.device_benchmark_sdr_short to sdr, R.string.device_benchmark_hdr_short to high).forEach { (range, cell) ->
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px)) {
+                                    Tag(res.getString(range), Modifier.widthIn(min = RANGE_TAG.px), small = true)
+                                    ResultCell(cell, column - RANGE_TAG - 10f, small = true)
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }
         Row(Modifier.padding(top = 22.px).staggerEntrance(3, baseDelay = 0, step = ENTRANCE_STEP), horizontalArrangement = Arrangement.spacedBy(40.px)) {
-            if (hdr != null) {
-                val cell = if (GpuFit.tideRoom(fps, outcome.display.refreshHz)) hdr.both else hdr.pearl
-                ExtraLine(cell.fit.tone(), res.getString(R.string.device_benchmark_hdr_line, "${hdr.size.streamWidth} × ${hdr.size.streamHeight}", // l10n-ignore: a resolution's numbers
-                    word(res, cell)))
-            }
             val heat = outcome.result.heat
             if (heat <= DeviceBenchmark.HEAT_HOLDS) ExtraLine(StatusTone.OK, res.getString(R.string.device_benchmark_heat_holds))
             else ExtraLine(StatusTone.WARN, res.getString(R.string.device_benchmark_heat_slower, ((heat - 1f) * 100f).roundToInt()))
@@ -380,19 +389,33 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, onContinue: () -> Unit, on
     }
 }
 
+/** The SDR / HDR tag's least width in a two-range cell (it grows to fit its text). */
+private const val RANGE_TAG = 52f
+
+/** A small pill tag (the own size's "Your setting", a cell's SDR / HDR). */
 @Composable
-private fun ResultCell(cell: DeviceBenchmark.Cell, width: Float) {
+private fun Tag(text: String, modifier: Modifier = Modifier, small: Boolean = false) {
+    val colors = LocalDelosColors.current
+    BasicText(text, modifier.clip(CircleShape).background(colors.surface3).padding(horizontal = (if (small) 8f else 12f).px, vertical = 3.px),
+        style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 16.tpx, textAlign = TextAlign.Center),
+        maxLines = 1, softWrap = false)
+}
+
+@Composable
+private fun ResultCell(cell: DeviceBenchmark.Cell, width: Float, small: Boolean = false) {
     val colors = LocalDelosColors.current
     val res = textResources()
     val tone = cell.fit.tone()
-    Row(Modifier.width(width.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
+    Row(Modifier.width(width.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((if (small) 10f else 14f).px)) {
         ToneDot(tone)
-        BasicText(word(res, cell), style = TextStyle(color = tone.color(), fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 24.tpx))
+        BasicText(word(res, cell), style = TextStyle(color = tone.color(), fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = (if (small) 21 else 24).tpx),
+            maxLines = 1, softWrap = false)
         cell.ms?.takeIf { cell.fit != GpuFit.Fit.TOO_SLOW || cell.maxFps == null }
-            ?.let { BasicText(res.getString(R.string.device_benchmark_ms, "%.1f".format(it)), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx)) }
+            ?.let { BasicText(res.getString(R.string.device_benchmark_ms, "%.1f".format(it)), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = (if (small) 17 else 19).tpx),
+                maxLines = 1, softWrap = false) }
         // What helps: the highest frame rate offered where it fits
         cell.maxFps?.let { BasicText(res.getString(R.string.device_benchmark_max_fps, it),
-            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 19.tpx), maxLines = 1, softWrap = false) }
+            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = (if (small) 17 else 19).tpx), maxLines = 1, softWrap = false) }
     }
 }
 

@@ -30,7 +30,6 @@
     <string name="device_benchmark_too_slow">너무 느림</string>
     <string name="device_benchmark_no_room">여유 없음</string>
     <!-- e.g. "HDR at 1920 × 1080: On the edge" -->
-    <string name="device_benchmark_hdr_line">%1$s HDR: %2$s</string>
     <string name="device_benchmark_heat_holds">발열 후: 유지</string>
     <string name="device_benchmark_heat_slower">발열 후: %1$d%% 느려짐</string>
     <string name="device_benchmark_cannot">이 기기는 벤치마크할 수 없어요</string>
