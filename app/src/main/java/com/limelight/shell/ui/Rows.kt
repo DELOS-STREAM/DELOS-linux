@@ -188,6 +188,8 @@ fun SettingRow(
      * its popup (the menu has both).
      */
     popupReset: (() -> Unit)? = null,
+    /** A risky setting: the custom row's tint and ring in [StatusColors.danger], stronger (owner, 2026-12-14). */
+    danger: Boolean = false,
 ) {
     val colors = LocalDelosColors.current
     val feedback = LocalFeedback.current
@@ -271,7 +273,7 @@ fun SettingRow(
                 }
                 true
             }
-            .rowGlideTarget(focused, press)
+            .rowGlideTarget(focused, press, if (danger) StatusColors.danger else null)
             .focusEffects(
                 onClick = { if (enabled) activate() else feedback.play(Cue.ERROR) },
                 corner = ROW_CORNER,
@@ -303,16 +305,19 @@ fun SettingRow(
                     .then(LocalBackdropHaze.current?.let { Modifier.backdropBlur(it, 8f, colors.surface2) } ?: Modifier.background(colors.surface2))
             )
         }
-        // A game setting that differs from the profile: a violet tint with a faint ring (under the content, over the glide plate)
-        if (override != null) {
+        // A game setting that differs from the profile: a violet tint with a faint ring; a risky setting: the same in red-orange,
+        // stronger (under the content, over the glide plate)
+        if (override != null || danger) {
             val k = stageUnit()
-            val tint = colors.accent3
+            val tint = if (danger) StatusColors.danger else colors.accent3
+            val fill = if (danger) .16f else .20f
+            val rest = if (danger) .06f else .05f
             Box(
                 Modifier.matchParentSize().drawBehind {
-                    drawRect(Brush.horizontalGradient(0f to tint.copy(alpha = .20f), .7f to tint.copy(alpha = .05f), 1f to tint.copy(alpha = .05f)))
-                    val line = 1f * k
+                    drawRect(Brush.horizontalGradient(0f to tint.copy(alpha = fill), .7f to tint.copy(alpha = rest), 1f to tint.copy(alpha = rest)))
+                    val line = (if (danger) 1.5f else 1f) * k
                     drawRoundRect(
-                        tint.copy(alpha = .28f), topLeft = Offset(line / 2f, line / 2f), size = androidx.compose.ui.geometry.Size(size.width - line, size.height - line),
+                        tint.copy(alpha = if (danger) .45f else .28f), topLeft = Offset(line / 2f, line / 2f), size = androidx.compose.ui.geometry.Size(size.width - line, size.height - line),
                         cornerRadius = CornerRadius(ROW_CORNER * k), style = Stroke(line),
                     )
                 }

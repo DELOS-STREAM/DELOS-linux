@@ -65,6 +65,12 @@ object StatusColors {
     val ok = Color(0xFF9FEBBD)
     val warn = Color(0xFFFFD08A)
     val bad = Color(0xFFFFCDD4)
+
+    /**
+     * A setting that is risky to turn on ("Ignore benchmark limits"): the strong red-orange of its row's tint and ring (owner,
+     * 2026-12-14: "clearly bad", like a custom game setting's violet but red). A row's frame only, never text.
+     */
+    val danger = Color(0xFFFF6A4D)
 }
 
 /** CSS-style hsl(): hue in degrees (any value), saturation and lightness in percent. */

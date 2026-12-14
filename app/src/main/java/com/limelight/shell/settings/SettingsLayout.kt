@@ -55,8 +55,8 @@ internal object SettingsLayout {
             "seekbar_sgsr_sharpness",
             "list_sgsr_supersampling_level",
             "list_frame_generation",
-            "checkbox_ignore_gpu_fit",
             "gpu_benchmark_run",
+            "checkbox_ignore_gpu_fit",
         )),
         Section(SettingsTab.DISPLAY, R.string.settings_section_refresh, listOf(
             "list_vrr",

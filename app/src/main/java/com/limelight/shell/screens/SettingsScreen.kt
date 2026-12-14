@@ -399,7 +399,8 @@ private fun SettingsItemRow(item: SettingsItem, modifier: Modifier = Modifier, h
     SettingRow(item.icon, item.label, item.value, modifier,
         description = hint, enabled = item.enabled, onFocused = focused, impact = item.impact,
         beta = com.limelight.shell.settings.isBetaSetting(item.key),
-        subtitle = com.limelight.shell.settings.settingSubtitle(textResources(), item.key), status = item.gpuFit?.takeIf { com.limelight.shell.settings.SettingsHelp.showsGpuFitDot(item.key) }?.state?.tone())
+        subtitle = com.limelight.shell.settings.settingSubtitle(textResources(), item.key), status = item.gpuFit?.takeIf { com.limelight.shell.settings.SettingsHelp.showsGpuFitDot(item.key) }?.state?.tone(),
+        danger = item.key == com.limelight.shell.settings.IGNORE_LIMITS_KEY)
 }
 
 /**
