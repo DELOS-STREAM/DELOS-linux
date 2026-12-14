@@ -198,6 +198,7 @@
     <string name="help_note_gpu_pearl_fits">El chip gráfico de este dispositivo da abasto con DELOS Pearl a %1$s.</string>
     <string name="help_note_gpu_tide_fits">El chip gráfico de este dispositivo da abasto con DELOS Tide a %1$s.</string>
     <string name="settings_gpu_fit_tested">Según la prueba de rendimiento en segundo plano</string>
+    <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
     <string name="help_note_gpu_testing">Probando si el chip gráfico de este dispositivo da abasto a %1$s…</string>
     <string name="settings_gpu_fit_testing">Prueba de rendimiento en segundo plano en curso…</string>
 

@@ -208,6 +208,8 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val linkNote = guidance?.help(res, System.currentTimeMillis(), currentTransport(LocalContext.current))?.let { res.getString(R.string.settings_game_link_note, it) }
     val budget = rememberFrameBudget()
     val gpu = rememberGpuFit(values)
+    // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14)
+    androidx.compose.runtime.LaunchedEffect(gpu) { gpu?.let { stream.turnOffWhatDoesNotFit(it) } }
     val detail = focused?.let {
         gameSettingDetails(res, it, values, caps?.choices(res, it, values) ?: it.choices, budget) +
             if (it.key == "seekbar_bitrate_kbps" && linkNote != null) "\n\n$linkNote" else ""

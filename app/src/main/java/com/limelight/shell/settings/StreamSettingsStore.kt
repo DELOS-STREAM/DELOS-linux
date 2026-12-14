@@ -81,6 +81,21 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
         return dependencyEnabled(spec.dependency, emptySet())
     }
 
+    /**
+     * Turns off a DELOS Pearl (in its Pearl mode) or DELOS Tide that is on but that [gpu] finds too slow for these settings (owner,
+     * 2026-12-14: a higher resolution or frame rate chosen after turning them on must not leave them on); its row is then greyed out.
+     * Only a measurement decides, and Tide without room; turning back to settings that fit leaves them off.
+     */
+    fun turnOffWhatDoesNotFit(gpu: GpuVerdict) {
+        if (state.value["video_format"] == "pyrowave") return
+        val pearlMode = UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.PEARL
+        if (gpu.measured && !gpu.pearlFits && pearlMode && state.value["checkbox_sgsr"] == true)
+            catalog.all.firstOrNull { it.key == "checkbox_sgsr" }?.let { write(it, false) }
+        val tideOn = PreferenceConfiguration.parseFrameGenMultiplier(state.value["list_frame_generation"] as? String ?: "1") > 1
+        if (tideOn && !gpu.tideFits && (gpu.measured || !gpu.tideRoom))
+            catalog.all.firstOrNull { it.key == "list_frame_generation" }?.let { write(it, "1") }
+    }
+
     fun write(spec: SettingSpec, value: Any) {
         val prefs = settings()
         if (spec.key == RumblePreferences.FEEL) {

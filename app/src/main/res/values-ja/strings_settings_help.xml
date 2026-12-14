@@ -199,6 +199,7 @@
     <string name="help_note_gpu_pearl_fits">この端末のグラフィックチップは %1$s で DELOS Pearl に追いつけます。</string>
     <string name="help_note_gpu_tide_fits">この端末のグラフィックチップは %1$s で DELOS Tide に追いつけます。</string>
     <string name="settings_gpu_fit_tested">バックグラウンドのベンチマークに基づく</string>
+    <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
     <string name="help_note_gpu_testing">この端末のグラフィックチップが %1$s で追いつけるかテスト中…</string>
     <string name="settings_gpu_fit_testing">バックグラウンドでベンチマーク中…</string>
 

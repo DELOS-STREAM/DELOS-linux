@@ -323,6 +323,22 @@ internal fun StreamMenuRoot(
     val supersamplingMode by produceState(host.supersamplingMode) {
         while (true) { value = host.supersamplingMode; delay(250) }
     }
+    // A Pearl or Tide that is on but too slow for the stream as it now runs (a higher supersampling, say) is turned off, as in
+    // Settings (StreamSettingsStore.turnOffWhatDoesNotFit; owner, 2026-12-14)
+    val gpuVerdict by produceState(host.gpuVerdict) {
+        while (true) { value = host.gpuVerdict; delay(250) }
+    }
+    LaunchedEffect(gpuVerdict) {
+        val verdict = gpuVerdict ?: return@LaunchedEffect
+        if (verdict.measured && !verdict.pearlFits && host.upscalerRequested && host.upscalerMode == UpscalerMode.PEARL.index()) {
+            host.setUpscalingEnabled(false)
+            changes++
+        }
+        if (host.frameGenMultiplier > 1 && !verdict.tideFits && (verdict.measured || !verdict.tideRoom)) {
+            host.setFrameGenMultiplier(1)
+            changes++
+        }
+    }
     // The level the renderer reports: it follows a press at once, and the poll shows a later correction (the
     // renderer found that 2× does not fit). Reading the level the last frame applied instead made the row
     // show the old value after a press, until the next press redrew it.

@@ -244,8 +244,8 @@ Before a stream, Settings measures whether DELOS Pearl and DELOS Tide fit this d
    the base on every refresh a game frame spans, Pearl's picture when Pearl runs, the first frame of the pair and every
    further step. Tide has no room when a game frame spans fewer than two refreshes (60 fps on 90 Hz).
 4. Pearl that does not fit greys out the upscaler switch and the Neural model row (the Mode row stays open for Sharpen
-   only); Tide without room or that does not fit greys out its row. A row whose feature is already on stays open so it
-   can be turned off; while Sharpen only is on, the Mode row cannot go back to a Pearl that does not fit (turn the
+   only); Tide without room or that does not fit greys out its row. A Pearl or Tide that is on and then stops fitting (a higher resolution, frame rate or supersampling) is
+   turned off by Settings and the stream menu (`StreamSettingsStore.turnOffWhatDoesNotFit`, owner 2026-12-14); while Sharpen only is on, the Mode row cannot go back to a Pearl that does not fit (turn the
    upscaler off first). Once measured, the rows always show the result (owner, 2026-12-13): a green or red status dot
    before the value, and at the top of the help a "Based on the background benchmark" pill with the same dot, then the result
    (`SettingsHelp.gpuFit`: `help_note_gpu_pearl_fits` / `help_note_gpu_pearl`, `help_note_gpu_tide_fits` /

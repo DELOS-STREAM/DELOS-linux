@@ -215,6 +215,7 @@
     <string name="help_note_gpu_pearl_fits">Der Grafikchip dieses Geräts schafft DELOS Pearl bei %1$s.</string>
     <string name="help_note_gpu_tide_fits">Der Grafikchip dieses Geräts schafft DELOS Tide bei %1$s.</string>
     <string name="settings_gpu_fit_tested">Laut Hintergrund-Benchmark</string>
+    <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
     <string name="help_note_gpu_testing">Es wird getestet, ob der Grafikchip dieses Geräts %1$s schafft…</string>
     <string name="settings_gpu_fit_testing">Hintergrund-Benchmark läuft…</string>
 

@@ -66,7 +66,7 @@ object SettingsHelp {
     fun gpuFit(res: ShellText, key: String, values: Map<String, *>, gpu: GpuVerdict?): GpuFitNote? {
         if (gpu == null || values["video_format"] == "pyrowave") return null
         val pearlMode = UpscalerMode.fromValue(values["list_sgsr_quality"] as? String) == UpscalerMode.PEARL
-        val size = "${gpu.lines}p"
+        val size = res.getString(R.string.help_gpu_stream_size, gpu.lines, gpu.fps)
         val testing = GpuFitNote(GpuFitState.TESTING, res.getString(R.string.help_note_gpu_testing, size))
         return when {
             // The Mode row tells Pearl's result in Sharpen only too: it is the choice Pearl's verdict closes

@@ -49,21 +49,37 @@ class GpuFitStoreTest {
     @Test fun `a slow GPU greys Pearl out with the stream's resolution`() {
         measure(pearlTide, GpuFit.Cost(7.92f, 10f, 2.6f, 1f))
         assertFalse(store.verdict(pearlTide)!!.pearlFits)
-        assertEquals(GpuFitNote(GpuFitState.TOO_SLOW, context.getString(R.string.help_note_gpu_pearl, "1080p")), note("checkbox_sgsr", pearlTide))
+        assertEquals(GpuFitNote(GpuFitState.TOO_SLOW, context.getString(R.string.help_note_gpu_pearl, context.getString(R.string.help_gpu_stream_size, 1080, 120))), note("checkbox_sgsr", pearlTide))
         assertNull(note("checkbox_sgsr", pearlTide + ("list_sgsr_quality" to "sharpen")))
     }
 
     @Test fun `a GPU that keeps up says so for Pearl and Tide`() {
         val sixty = pearlTide + ("list_fps" to "60")
         measure(sixty, GpuFit.Cost(0.5f, 1f, 0.5f, 0.2f))
-        assertEquals(GpuFitNote(GpuFitState.FITS, context.getString(R.string.help_note_gpu_pearl_fits, "1080p")), note("checkbox_sgsr", sixty))
-        assertEquals(GpuFitNote(GpuFitState.FITS, context.getString(R.string.help_note_gpu_tide_fits, "1080p")), note("list_frame_generation", sixty))
+        assertEquals(GpuFitNote(GpuFitState.FITS, context.getString(R.string.help_note_gpu_pearl_fits, context.getString(R.string.help_gpu_stream_size, 1080, 60))), note("checkbox_sgsr", sixty))
+        assertEquals(GpuFitNote(GpuFitState.FITS, context.getString(R.string.help_note_gpu_tide_fits, context.getString(R.string.help_gpu_stream_size, 1080, 60))), note("list_frame_generation", sixty))
     }
 
     @Test fun `Tide without room says so whatever the GPU`() {
         val ninety = pearlTide + ("list_fps" to "60")
         store.recordDisplay(GpuDisplay(1920, 1080, 90f))
         assertEquals(GpuFitNote(GpuFitState.TOO_SLOW, context.getString(R.string.help_note_tide_no_room, 60, 90)), note("list_frame_generation", ninety))
+    }
+
+    @Test fun `settings turn off a Pearl and Tide that no longer fit, a fitting one stays on`() {
+        val prefs = context.getSharedPreferences("gpu_fit_turn_off", Context.MODE_PRIVATE)
+        prefs.edit().clear().putString("list_resolution", "1920x1080").putBoolean("checkbox_sgsr", true)
+            .putString("list_sgsr_quality", "pearl").putString("list_frame_generation", "2").commit()
+        val stream = StreamSettingsStore(SettingsCatalog(context)) { prefs }
+        stream.turnOffWhatDoesNotFit(GpuVerdict(pearlFits = true, tideRoom = true, tideFits = true, fps = 60, refreshHz = 120, lines = 1080))
+        assertTrue(prefs.getBoolean("checkbox_sgsr", false))
+        assertEquals("2", prefs.getString("list_frame_generation", null))
+        // Not measured yet: nothing changes, except Tide without room
+        stream.turnOffWhatDoesNotFit(GpuVerdict(pearlFits = true, tideRoom = true, tideFits = true, fps = 60, refreshHz = 120, lines = 1080, measured = false))
+        assertTrue(prefs.getBoolean("checkbox_sgsr", false))
+        stream.turnOffWhatDoesNotFit(GpuVerdict(pearlFits = false, tideRoom = true, tideFits = false, fps = 60, refreshHz = 120, lines = 1440))
+        assertFalse(prefs.getBoolean("checkbox_sgsr", true))
+        assertEquals("1", prefs.getString("list_frame_generation", null))
     }
 
     @Test fun `a stream starts without what does not fit`() {
@@ -114,7 +130,7 @@ class GpuFitStoreTest {
     @Test fun `Tide that does not fit says so, PyroWave and unmeasured rows say nothing`() {
         val slow = GpuVerdict(pearlFits = true, tideRoom = true, tideFits = false, fps = 60, refreshHz = 120, lines = 1440)
         val res = context.resources
-        assertEquals(GpuFitNote(GpuFitState.TOO_SLOW, context.getString(R.string.help_note_gpu_tide, "1440p")), SettingsHelp.gpuFit(res, "list_frame_generation", pearlTide, slow))
+        assertEquals(GpuFitNote(GpuFitState.TOO_SLOW, context.getString(R.string.help_note_gpu_tide, context.getString(R.string.help_gpu_stream_size, 1440, 60))), SettingsHelp.gpuFit(res, "list_frame_generation", pearlTide, slow))
         assertNull(SettingsHelp.gpuFit(res, "list_frame_generation", pearlTide + ("video_format" to "pyrowave"), slow))
         assertNull(SettingsHelp.gpuFit(res, "list_frame_generation", pearlTide, null))
         assertNull(SettingsHelp.gpuFit(res, "list_fps", pearlTide, slow))

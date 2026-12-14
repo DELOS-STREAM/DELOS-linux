@@ -213,6 +213,8 @@ fun SettingsScreen(
     val searchTerms = remember(res) { HashMap<String, String>() }
     val budget = rememberFrameBudget()
     val gpu = rememberGpuFit(values)
+    // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14)
+    LaunchedEffect(gpu) { gpu?.let { stream.turnOffWhatDoesNotFit(it) } }
     val classic = profiles.catalog.visible.filter { spec ->
         spec.key !in (capabilities?.hidden ?: emptySet()) &&
             com.limelight.shell.settings.TouchOnlySettings.shown(spec,

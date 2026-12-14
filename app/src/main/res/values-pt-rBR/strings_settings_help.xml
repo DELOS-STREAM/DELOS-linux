@@ -197,6 +197,7 @@
     <string name="help_note_gpu_pearl_fits">O chip gráfico deste dispositivo acompanha o DELOS Pearl em %1$s.</string>
     <string name="help_note_gpu_tide_fits">O chip gráfico deste dispositivo acompanha o DELOS Tide em %1$s.</string>
     <string name="settings_gpu_fit_tested">Com base no benchmark em segundo plano</string>
+    <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
     <string name="help_note_gpu_testing">Testando se o chip gráfico deste dispositivo acompanha em %1$s…</string>
     <string name="settings_gpu_fit_testing">Benchmark em segundo plano em andamento…</string>
     <string name="stream_help_resume">Fecha este menu e continua o stream.</string>

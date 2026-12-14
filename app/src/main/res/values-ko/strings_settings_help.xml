@@ -199,6 +199,7 @@
     <string name="help_note_gpu_pearl_fits">이 기기의 그래픽 칩은 %1$s에서 DELOS Pearl을 따라갈 수 있어요.</string>
     <string name="help_note_gpu_tide_fits">이 기기의 그래픽 칩은 %1$s에서 DELOS Tide를 따라갈 수 있어요.</string>
     <string name="settings_gpu_fit_tested">백그라운드 벤치마크 기준</string>
+    <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
     <string name="help_note_gpu_testing">이 기기의 그래픽 칩이 %1$s에서 따라갈 수 있는지 테스트 중…</string>
     <string name="settings_gpu_fit_testing">백그라운드 벤치마크 실행 중…</string>
 

@@ -205,6 +205,7 @@
     <string name="help_note_gpu_pearl_fits">此设备的图形芯片在 %1$s 下跟得上 DELOS Pearl。</string>
     <string name="help_note_gpu_tide_fits">此设备的图形芯片在 %1$s 下跟得上 DELOS Tide。</string>
     <string name="settings_gpu_fit_tested">基于后台基准测试</string>
+    <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
     <string name="help_note_gpu_testing">正在测试此设备的图形芯片在 %1$s 下能否跟上…</string>
     <string name="settings_gpu_fit_testing">正在进行后台基准测试…</string>
     <string name="stream_help_resume">关闭此菜单并继续串流。</string>

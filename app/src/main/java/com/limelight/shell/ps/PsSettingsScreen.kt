@@ -230,6 +230,8 @@ private fun psRows(
     val height = (values["list_resolution"] as? String)?.substringAfter('x')?.toIntOrNull() ?: 1080
     val budget = com.limelight.shell.screens.rememberFrameBudget()
     val gpu = com.limelight.shell.screens.rememberGpuFit(values)
+    // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14)
+    androidx.compose.runtime.LaunchedEffect(gpu) { gpu?.let { stream.turnOffWhatDoesNotFit(it) } }
     // A Kishi V3 Pro XL plays the console's DualSense haptics as Sensa HD frames: the Rumble feel row is left out
     val context = com.limelight.shell.platform.LocalContext.current
     val sensa = remember(context) { sensaPadConnected(context) }

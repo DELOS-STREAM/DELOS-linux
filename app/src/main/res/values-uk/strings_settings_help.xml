@@ -198,6 +198,7 @@
     <string name="help_note_gpu_pearl_fits">Графічний чип цього пристрою встигає за DELOS Pearl при %1$s.</string>
     <string name="help_note_gpu_tide_fits">Графічний чип цього пристрою встигає за DELOS Tide при %1$s.</string>
     <string name="settings_gpu_fit_tested">За фоновим тестом продуктивності</string>
+    <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
     <string name="help_note_gpu_testing">Перевіряємо, чи встигає графічний чип цього пристрою при %1$s…</string>
     <string name="settings_gpu_fit_testing">Триває фоновий тест продуктивності…</string>
 
