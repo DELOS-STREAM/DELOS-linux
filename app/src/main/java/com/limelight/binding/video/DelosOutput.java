@@ -206,6 +206,9 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
     private long budgetLate, budgetBusy, budgetShown;
     // A new picture waiting for its slot on the game's grid (0: none), and the latest frame callback's vsync
     private long heldPictureSlotNs, lastCallbackVsyncNs;
+    // HDR without phase lock: the display refresh the newest interpolated picture was planned for, the base of the game's grid
+    // (planHdrPicture; 0: none)
+    private long gridRefreshNs;
     // HDR: the newest picture's present sequence; how long a picture takes from its first callback to the display and a generated
     // image from its callback (smoothed); presented images waiting for their display time; refreshes between shown images (log)
     private int realSeq = -1, lastHdrSequence = -1;
@@ -912,7 +915,9 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                 scheduleArrivalTick();
                 return;
             }
-            // Frame generation keeps this frame (before the final pass, at the size that pass samples) as the newest of its pair
+            // Frame generation keeps this frame (before the final pass, at the size that pass samples) as the newest of its pair.
+            // HDR without phase lock: the planned present time of a new picture (planHdrPicture; 0: as soon as possible)
+            long plannedPictureNs = 0L;
             if (generator != null) {
                 try {
                     if (kind != Tide.REPEAT) {
@@ -921,7 +926,10 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                         final long flushedNs = kind == Tide.NEW_PICTURE && generator.anchorDelay() > 0 && generator.hasStep()
                                 ? flushWaitingPair(generator) : 0L;
                         kind = generator.onRealFrame(kind,cachedSource,cachedSampledWidth,cachedSampledHeight,texture.getTimestamp(),displayPeriodNs);
-                        if (kind == Tide.NEW_PICTURE) planAnchor(generator,texture.getTimestamp(),flushedNs);
+                        if (kind == Tide.NEW_PICTURE) {
+                            plannedPictureNs = planHdrPicture(generator);
+                            planAnchor(generator,texture.getTimestamp(),plannedPictureNs,flushedNs);
+                        }
                     }
                     // Interpolation: the frame shown on this picture's refresh is made now, before its slot is chosen; the
                     // picture's own arrival waits for its step, whose display time is the picture's
@@ -936,7 +944,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                             + frameGenLogFrames + "; changed cells " + generator.recentChangedCells() + "; " + generator.generatedChanged()
                             + shownGaps());
                 }
-                catch (RuntimeException e) { stopFrameGeneration(generator,e); generator = null; kind = Tide.NEW_PICTURE; }
+                catch (RuntimeException e) { stopFrameGeneration(generator,e); generator = null; kind = Tide.NEW_PICTURE; plannedPictureNs = 0L; }
             }
             statsFrameArrivalNs = arrivalNs;
             // The client time of this frame (#191), unless it repeats a picture DELOS Tide does not show again (a waiting picture's
@@ -965,15 +973,16 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
                 watchPrepared(generator.pictures());
                 scheduleFrameGen();
             } else {
-                // HDR: a picture that would show a refresh before its slot on the game's grid waits for it (pictureSlotNs)
-                final long slot = generator != null && kind == Tide.NEW_PICTURE ? pictureSlotNs(generator) : 0L;
+                // HDR without a planned display time: a picture that would show a refresh before its slot on the game's grid
+                // waits for it (pictureSlotNs); a planned one goes out now with its display time
+                final long slot = generator != null && kind == Tide.NEW_PICTURE && plannedPictureNs == 0L ? pictureSlotNs(generator) : 0L;
                 if (slot > 0) {
                     heldPictureSlotNs = slot;
                     heldPictures++;
                     scheduleFrameGen();
                 } else {
                     heldPictureSlotNs = 0L;
-                    presentTimestampNs = presentAtFrameTimestamp ? texture.getTimestamp() : 0L;
+                    presentTimestampNs = presentAtFrameTimestamp ? texture.getTimestamp() : plannedPictureNs;
                     // Generation that failed on the interpolated frame has stopped: the picture itself was shown
                     if (!presentPicture(generator,drawStartNs)) generator = null;
                     presentTimestampNs = 0L;
@@ -1219,15 +1228,43 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
     }
 
     /**
-     * DELOS Tide: how many refreshes a new picture's anchor waits ([TideAnchorPacer]), where the picture has a planned display time
-     * (SDR, or HDR with phase lock); HDR without one keeps today's timing. The anchor must be drawn before the pair's next step, one
-     * refresh after the picture's display; after [flushedNs], the display of a waiting pair's own picture, it comes later still.
+     * HDR without phase lock (a PlayStation stream always, a PC stream with another frame pacing): a new picture that DELOS Tide
+     * interpolates gets a planned display as with phase lock, so the anchor, the steps and the picture itself go out with their
+     * display times (the scheduled path of onFrameGenTick). Presented as soon as possible, each anchor showed one or two refreshes
+     * after the callback the steps are counted from, depending on where in the refresh the network delivered the picture, and a
+     * third of the gaps were 1 or 3 refreshes instead of 2 (PS5 at 30 fps, 2x on the Odin's 120 Hz, 2026-12-14). The planned
+     * refresh is the first a picture presented now reaches (the next callback vsync plus a generated frame's measured latency),
+     * held to its slot on the game's grid (TideDecisions.pictureRefreshNs). Returns the present timestamp, half a refresh before
+     * that refresh, or 0 to present as soon as possible: SDR, phase lock, no interpolation, or nothing measured yet.
      */
-    private void planAnchor(Tide generator, long frameTimestampNs, long flushedNs) {
+    private long planHdrPicture(Tide generator) {
         final long period = displayPeriodNs;
-        if (period <= 0 || tenBit && !presentAtFrameTimestamp) return;
+        if (!tenBit || presentAtFrameTimestamp || period <= 0 || !generator.interpolates() || lastCallbackVsyncNs <= 0
+                || generatedLatencyNs <= 0) {
+            gridRefreshNs = 0L;
+            return 0L;
+        }
+        final long earliest = TideDecisions.nextVsyncNs(System.nanoTime(),lastCallbackVsyncNs,period) + generatedLatencyNs;
+        final long slot = gridRefreshNs > 0 ? gridRefreshNs + (long) generator.plannedRefreshes() * period : 0L;
+        final long refresh = TideDecisions.pictureRefreshNs(earliest,slot,period);
+        if (slot > 0 && refresh == slot && earliest < slot - period / 2) heldPictures++;
+        else if (slot > 0 && refresh > slot && earliest < slot + period * 3 / 2) lateHolds++;
+        gridRefreshNs = refresh;
+        return PhaseLockDriver.releaseTimestampNs(refresh,period);
+    }
+
+    /**
+     * DELOS Tide: how many refreshes a new picture's anchor waits ([TideAnchorPacer]), where the picture has a planned display time
+     * (SDR, HDR with phase lock, or [plannedNs] from planHdrPicture); an HDR picture without one keeps its timing. The anchor must be
+     * drawn before the pair's next step, one refresh after the picture's display; after [flushedNs], the display of a waiting
+     * pair's own picture, it comes later still.
+     */
+    private void planAnchor(Tide generator, long frameTimestampNs, long plannedNs, long flushedNs) {
+        final long period = displayPeriodNs;
+        if (period <= 0 || tenBit && !presentAtFrameTimestamp && plannedNs <= 0) return;
         final long now = System.nanoTime();
-        final long target = presentAtFrameTimestamp ? DelosOutputPacing.presentationTimeNs(frameTimestampNs,now) : now;
+        final long target = presentAtFrameTimestamp ? DelosOutputPacing.presentationTimeNs(frameTimestampNs,now)
+                : tenBit ? DelosOutputPacing.presentationTimeNs(plannedNs,now) : now;
         int asked = anchorPacer.delay(target + period - now,period);
         if (flushedNs > 0 && target + asked * period <= flushedNs) asked = Math.max(asked,1);
         final int delay = generator.delayAnchor(asked);
@@ -1283,29 +1320,21 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
     }
 
     /**
-     * HDR, 2× and more: where a new picture belongs on the game's refresh grid, the previous picture's display plus its planned
+     * HDR, 2× and more, without a planned display time (planHdrPicture had nothing measured yet, or the picture is not
+     * interpolated): where a new picture belongs on the game's refresh grid, the previous picture's display plus its planned
      * refreshes, when presenting it now would show it at least half a refresh before that (the console's frames arrive with network
-     * jitter); 0 to present it now. A picture is held at most about one refresh: the grid gives way to a much earlier one, and to a
-     * later one except with interpolation, where a late picture is held one refresh more to move the grid.
+     * jitter); 0 to present it now (TideDecisions.heldSlotNs).
      */
     private long pictureSlotNs(Tide generator) {
         final long period = displayPeriodNs;
         if (!tenBit || pictureScheduled || period <= 0 || !generator.paired() || refreshesSinceReal <= 0 || pictureLatencyNs <= 0 || generatedLatencyNs <= 0
                 || lastCallbackVsyncNs <= 0) return 0L;
         final long slot = realVsyncNs + pictureLatencyNs + (long) generator.plannedRefreshes() * period;
-        final long now = System.nanoTime();
-        final long nextVsync = lastCallbackVsyncNs + Math.max(0L, (now - lastCallbackVsyncNs + period - 1) / period) * period;
-        final long asap = nextVsync + pictureLatencyNs;
-        if (asap < slot - period / 2 && asap >= slot - period * 3 / 2) return slot;
-        // Interpolation (#171): the first frame of a pair is made before it is shown, a few milliseconds that, with the network's
-        // jitter, often cross a refresh at 60 fps on 120 Hz. Shown a refresh late it would leave one uneven gap, and the next one
-        // on time another; held one refresh more instead, it moves the grid a refresh later, where the following ones arrive in
-        // time and are held to it
-        if (generator.interpolates() && asap >= slot + period / 2 && asap < slot + period * 3 / 2) {
-            lateHolds++;
-            return asap + period;
-        }
-        return 0L;
+        final long asap = TideDecisions.nextVsyncNs(System.nanoTime(),lastCallbackVsyncNs,period) + pictureLatencyNs;
+        final long held = TideDecisions.heldSlotNs(asap,slot,period,generator.interpolates(),generator.plannedRefreshes(),
+                generator.plannedSteps());
+        if (held > slot) lateHolds++;
+        return held;
     }
 
     /** Generation must never take the stream down: it stops for this stream, the decoded frames keep coming. */

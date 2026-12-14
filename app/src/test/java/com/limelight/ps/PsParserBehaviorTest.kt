@@ -93,6 +93,25 @@ class PsParserBehaviorTest {
         } finally { PsSessionPark.closeAny(); first.close(); second.close() }
     }
 
+    @Test fun theShellReturnsIntoAParkedSessionOnceAndOnlyWithTheScreenOnAndUnlocked() {
+        // The screen went off during a stream: the shell resumes again and again while it stays off (Odin, 2026-12-14)
+        val parked = stream()
+        val again = stream()
+        try {
+            PsSessionPark.closeAny()
+            PsSessionPark.park("one", parked, null, PsStreamRequest(), PsStreamInfo(1280, 720, byteArrayOf(1), null), internet = false, network = HOME)
+            repeat(3) { assertNull(PsSessionPark.offerResume(Long.MAX_VALUE, interactive = false, locked = true)) }
+            assertNull(PsSessionPark.offerResume(Long.MAX_VALUE, interactive = true, locked = true))
+            assertEquals("one", PsSessionPark.offerResume(Long.MAX_VALUE, interactive = true, locked = false))
+            // That return ended without a surface: no other one by itself, starting the console still takes the session back
+            assertNull(PsSessionPark.offerResume(Long.MAX_VALUE, interactive = true, locked = false))
+            assertEquals("one", PsSessionPark.waiting(Long.MAX_VALUE))
+            // The stream ran and was left again: a new park returns once more
+            PsSessionPark.park("one", again, null, PsStreamRequest(), PsStreamInfo(1280, 720, byteArrayOf(1), null), internet = false, network = HOME)
+            assertEquals("one", PsSessionPark.offerResume(Long.MAX_VALUE, interactive = true, locked = false))
+        } finally { PsSessionPark.closeAny(); parked.close(); again.close() }
+    }
+
     @Test fun aSessionParkedOnAnotherNetworkIsClosedNotTakenBack() {
         // Streaming over a hotspot, DELOS in the background, the device moves to home Wi-Fi: the old path is gone
         val parked = stream()

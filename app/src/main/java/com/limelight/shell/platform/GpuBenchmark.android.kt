@@ -6,8 +6,12 @@ import com.limelight.binding.video.GpuBenchmark
 import com.limelight.binding.video.GpuFit
 import com.limelight.shell.settings.GpuDisplay
 
-/** DELOS Pearl's and DELOS Tide's benchmark at [size] ([GpuBenchmark]); null when it could not run. Blocks for a few hundred ms. */
-internal fun platformGpuBenchmark(context: Context, size: GpuFit.Size): GpuFit.Cost? = GpuBenchmark.run(context.applicationContext, size)
+/**
+ * DELOS Pearl's and DELOS Tide's benchmark at [size] ([GpuBenchmark]); null when it could not run or [progress] stopped it. Blocks
+ * for a few seconds.
+ */
+internal fun platformGpuBenchmark(context: Context, size: GpuFit.Size, progress: GpuFit.Progress?): GpuFit.Cost? =
+    GpuBenchmark.run(context.applicationContext, size, progress)
 
 /** The device benchmark of [sizes] in one go ([GpuBenchmark.runAll]); null when it could not run. Blocks for many seconds. */
 internal fun platformDeviceBenchmark(context: Context, sizes: List<GpuFit.Size>, progress: GpuFit.Progress?): GpuFit.Result? =

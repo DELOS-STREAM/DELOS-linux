@@ -205,10 +205,17 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
         const val Z_TOAST = 4
         const val Z_VOLUME = 5
 
-        /** The running stream, null when none runs (Android: DelosStreamActivity.instance). */
+        /**
+         * The running stream, null when none runs (Android: DelosStreamActivity.instance). The GPU benchmark waits while one runs
+         * ([com.limelight.shell.settings.GpuBenchmarkGate]).
+         */
         @Volatile
         @JvmStatic
         var instance: StreamSession? = null
+            set(value) {
+                field = value
+                com.limelight.shell.settings.GpuBenchmarkGate.stream(value != null)
+            }
     }
 }
 

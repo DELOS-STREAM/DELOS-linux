@@ -225,6 +225,9 @@ final class Tide implements AutoCloseable {
     /** Refreshes the game's frame interval spans (the plan of the newest pair). */
     int plannedRefreshes() { return refreshes; }
 
+    /** Frames shown per game frame, the picture's included (the plan of the newest pair). */
+    int plannedSteps() { return steps; }
+
     /**
      * The repeat test of a decoded frame in [source], before the output's upscaler (any size: the test reads the same fixed
      * grid of samples, [SAMPLES]): [NEW_PICTURE], an identical repeat of the newest picture ([REPEAT]: nothing to draw for it,

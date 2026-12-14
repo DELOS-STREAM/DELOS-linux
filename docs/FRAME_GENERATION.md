@@ -51,10 +51,21 @@ PyroWave's Vulkan renderer presents into the same stage while Tide or the upscal
    extrapolation, a clear slowdown reduces the extrapolation distance instead of predicting the full previous motion.
 6. `DelosOutput` schedules generated pictures on its GL thread with `Choreographer`. Late steps or steps facing a busy
    GPU are skipped; the display retains its last image. SDR uses presentation timestamps. HDR uses the shared native
-   presentation path and, when needed, present-fence timing to place pictures on the game cadence.
-   With interpolation, a picture whose first frame misses its slot on the game's grid (the frame is made after the picture
-   arrives, which with network jitter at 60 fps on 120 Hz often crosses a refresh) is held one refresh more, moving the grid
-   a refresh later so the following pictures arrive in time; the `Frame generation` log counts these holds.
+   presentation path with desired present times: with phase lock the frame's target refresh; without it (every
+   PlayStation stream, a PC stream with another frame pacing), when Tide interpolates, a planned refresh on the game's grid
+   (`DelosOutput.planHdrPicture`, 2026-12-14). That refresh is the first one a picture presented now reaches (the next
+   callback vsync plus a generated frame's measured latency), held to the picture's slot (the previous picture's planned
+   refresh plus its plan's refreshes) when it is early by up to one and a half refreshes or late by up to half a refresh; a
+   later picture moves the grid to the refresh it reaches (`TideDecisions.pictureRefreshNs`). The anchor, the steps and the
+   picture itself then go out with their own display times, as with phase lock. Presented as soon as possible instead, each
+   anchor showed one or two refreshes after the callback the steps were counted from, depending on where in the refresh the
+   network delivered the picture: a PS5 game at 30 fps with 2× on the Odin's 120 Hz showed only 47–72 % of its gaps at the
+   even 2 refreshes, the rest at 1 and 3. Until a generated frame's latency is measured (the first pairs) or without
+   interpolation, HDR presents as soon as possible and uses present-fence timing to place pictures on the game cadence: a
+   picture whose first frame misses its slot on a plan that shows a frame on every refresh (60 fps at 2× on 120 Hz: the
+   frame is made after the picture arrives, which with network jitter often crosses a refresh) is held one refresh more,
+   moving the grid a refresh later so the following pictures arrive in time (`TideDecisions.heldSlotNs`); the
+   `Frame generation` log counts the pictures held for the grid and the late ones that moved it.
    **The waiting anchor** (`TideAnchorPacer`, ported 1:1 from DELOS for Apple, 2026-12-13): the anchor needs all of a new
    picture's GPU work (Pearl, Tide's luma, the pair's motion, the frame) before the pair's next step, one refresh after the
    picture's display. A GPU that slows its clock down (the iPad Pro M5 at its floor: Pearl 3.5 → 13.5 ms) otherwise shows
@@ -68,7 +79,7 @@ PyroWave's Vulkan renderer presents into the same stage while Tide or the upscal
    and one a refresh late left a refresh with nothing new. On the iPad at 60 fps that state also ran every GPU pass at about
    half speed and never ended (shown 57-82 of 120 against 98-115 without it, 2026-12-13). A new picture arriving while a
    waiting pair still has steps first sends them out for their own times, the pair's own picture always, so no picture is
-   skipped. A GPU that keeps up never waits and nothing changes; HDR without phase lock (no planned display time) keeps its
+   skipped. A GPU that keeps up never waits and nothing changes; an HDR picture without a planned display time keeps its
    timing. `prep=` in the `Frame generation:` log counts pictures prepared without their anchor.
 7. `MediaCodecDecoderRenderer` requests a surface frame rate of the stream's target rate times the selected multiplier.
    This is a request, not a guarantee of a display mode or a measured output rate. The generation plan uses the display
@@ -251,6 +262,9 @@ decide on every device.
    and both consoles' sizes (`prewarmGpuFit`), and in Settings (PC, per-app or PlayStation) any other size once its values
    rest for 600 ms; while a size is being measured its rows show a pulsing yellow dot and the help a "Running the background
    benchmark…" pill.
+   No benchmark runs while a stream runs, PC or PlayStation (`GpuBenchmarkGate`, owner 2026-12-14: its full load beside a
+   stream made the picture stutter): it waits until the stream ended, and a stream that starts stops a running one before
+   its next step; it is then measured again after the stream.
 4. The costs are stored per set of sizes (stream, Pearl's internal size, display, SDR/HDR) with the display's landscape size
    and highest refresh rate (`GpuFitStore`, file `delos_gpu_fit`) until the benchmark revision changes; a device benchmark
    replaces earlier costs.

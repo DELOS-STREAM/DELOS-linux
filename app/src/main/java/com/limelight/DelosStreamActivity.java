@@ -337,6 +337,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         }
 
         instance = this;
+        // The GPU benchmark never runs beside a stream (GpuBenchmarkGate): it waits for this one to end
+        com.limelight.shell.settings.GpuBenchmarkGate.stream(true);
         ActiveKeyboardInput.register(this);
         timerHandler = new Handler(Looper.getMainLooper());
 
@@ -1481,6 +1483,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         // A stream started before this one was destroyed is the instance now: leave it alone
         if (instance == this) {
             instance = null;
+            com.limelight.shell.settings.GpuBenchmarkGate.stream(false);
         }
         ActiveKeyboardInput.unregister(this);
         timerHandler.removeCallbacksAndMessages(null);

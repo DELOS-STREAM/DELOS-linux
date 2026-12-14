@@ -39,9 +39,12 @@ public final class GpuBenchmark {
 
     private GpuBenchmark() {}
 
-    /** The cost at [size] (warm-up included, no heat check), or null when the benchmark could not run (no GL ES 3.1 context, a pass failed). */
-    public static GpuFit.Cost run(Context context, GpuFit.Size size) {
-        GpuFit.Result result = runAll(context, java.util.Collections.singletonList(size), null);
+    /**
+     * The cost at [size] (warm-up included, no heat check), or null when the benchmark could not run (no GL ES 3.1 context, a pass
+     * failed) or [progress] stopped it.
+     */
+    public static GpuFit.Cost run(Context context, GpuFit.Size size, GpuFit.Progress progress) {
+        GpuFit.Result result = runAll(context, java.util.Collections.singletonList(size), progress);
         return result == null ? null : result.costs.get(size.key());
     }
 

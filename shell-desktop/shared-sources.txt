@@ -398,6 +398,7 @@ com/limelight/shell/settings/SettingsCapabilities.kt
 com/limelight/shell/settings/SettingsCatalog.kt
 com/limelight/shell/settings/FrameBudgetStore.kt
 com/limelight/shell/settings/GpuFitStore.kt
+com/limelight/shell/settings/GpuBenchmarkGate.kt
 com/limelight/shell/settings/DeviceBenchmark.kt
 com/limelight/shell/settings/SettingsHelp.kt
 com/limelight/shell/settings/SettingsImpact.kt

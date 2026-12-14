@@ -159,7 +159,9 @@ carry no controller index; multiple-controller support is outside this specifica
     stream) for up to 20 s while the stream screen, decoder and audio stay; only then does the stream end.
 16. Background: leaving the stream activity without leaving the stream (Home, another app) parks the session
     (`PsSessionPark`) for 5 minutes with its heartbeats and acks running. Coming back to Delos opens the stream again by
-    itself (`ShellActivity.onResume`, while the parked session still answers); starting the same console also takes it
+    itself (`ShellActivity.onResume` or the window focus after the keyguard, while the parked session still answers), once
+    per park and only with the screen on and unlocked (`PsSessionPark.offerResume`: with the screen off the shell opened and
+    closed the stream every 0.4 s, 2026-12-14); starting the same console also takes it
     back. Either way there is no wake and no new session, and the picture starts from a keyframe. A parked session is not
     taken back when this device is on another network than when the session opened (its IPv4 address toward the
     internet, `PsRoutes.localAddress`: a hotspot left for home Wi-Fi), or when no packet of it arrives within 2 s; it is

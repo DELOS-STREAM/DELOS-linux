@@ -42,6 +42,6 @@ class GpuBenchmarkPlatformTest {
     }
 
     @Test fun `without a GL context the benchmark reports nothing`() {
-        assertNull(platformGpuBenchmark(context, GpuFit.Size.of(1280, 720, 1920, 1080, 1, false)))
+        assertNull(platformGpuBenchmark(context, GpuFit.Size.of(1280, 720, 1920, 1080, 1, false), null))
     }
 }

@@ -115,13 +115,18 @@ internal fun rememberGpuFit(values: Map<String, *>): com.limelight.shell.setting
 /** How long the settings rest before a benchmark runs, so stepping through resolutions measures only the one chosen. */
 private const val GPU_BENCHMARK_SETTLE_MS = 600L
 
-/** [size]'s cost from [store], or measured now off the main thread (one benchmark at a time) and kept; null when it cannot run. */
+/**
+ * [size]'s cost from [store], or measured off the main thread (one benchmark at a time, never while a stream runs:
+ * [com.limelight.shell.settings.GpuBenchmarkGate]) and kept; null when it cannot run.
+ */
 private suspend fun measureGpuFit(context: com.limelight.shell.platform.Context, store: com.limelight.shell.settings.GpuFitStore,
                                   size: com.limelight.binding.video.GpuFit.Size): com.limelight.binding.video.GpuFit.Cost? =
     kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
         gpuBenchmarkLock.lock()
         try {
-            store.cost(size) ?: platformGpuBenchmark(context, size)?.also { store.record(size, it) }
+            store.cost(size) ?: com.limelight.shell.settings.GpuBenchmarkGate.run { keepGoing ->
+                platformGpuBenchmark(context, size) { _, _, _, _ -> keepGoing() }
+            }?.also { store.record(size, it) }
         } finally {
             gpuBenchmarkLock.unlock()
         }
@@ -155,7 +160,9 @@ internal class DeviceBenchmarkOutcome(
  * The device benchmark ([com.limelight.shell.settings.DeviceBenchmark], owner 2026-12-14): the sizes of the current profile's and both
  * consoles' settings and the resolution classes, measured in one go off the main thread and kept. [onProgress] gets, when a step
  * starts, the share of the whole run it covers (0 to 1, [com.limelight.shell.settings.DeviceBenchmark.span]), the step and its size,
- * on the benchmark's thread, and stops the benchmark by returning false. Null when it could not run or was stopped.
+ * on the benchmark's thread, and stops the benchmark by returning false. It never runs while a stream runs
+ * ([com.limelight.shell.settings.GpuBenchmarkGate]): it waits for the stream to end, and a stream that starts stops it and it runs
+ * again after that stream. Null when it could not run or was stopped.
  */
 internal suspend fun runDeviceBenchmark(
     context: com.limelight.shell.platform.Context,
@@ -173,8 +180,10 @@ internal suspend fun runDeviceBenchmark(
     val plan = com.limelight.shell.settings.DeviceBenchmark.plan(display, own, consoles, aspect)
     gpuBenchmarkLock.lock()
     try {
-        val result = platformDeviceBenchmark(context, plan.sizes) { step, size, index, count ->
-            onProgress(com.limelight.shell.settings.DeviceBenchmark.span(step, index, count), step, size)
+        val result = com.limelight.shell.settings.GpuBenchmarkGate.run { keepGoing ->
+            platformDeviceBenchmark(context, plan.sizes) { step, size, index, count ->
+                keepGoing() && onProgress(com.limelight.shell.settings.DeviceBenchmark.span(step, index, count), step, size)
+            }
         } ?: return@withContext null
         if (result.costs.isEmpty()) return@withContext null
         store.recordDeviceBenchmark(result.costs, result.heat)
