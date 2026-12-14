@@ -90,7 +90,9 @@ internal object LinuxGpuBenchmark {
             var firstPearl: Float? = null
             for ((i, size) in sizes.withIndex()) {
                 if (costs.containsKey(size.key())) continue
-                val shown = shownPictures.getOrPut("${size.outputWidth}x${size.outputHeight}") {
+                // Per size and format: the presentation copies them into a target of the size's format (glCopyImageSubData
+                // needs matching formats, unlike Android's draw)
+                val shown = shownPictures.getOrPut("${size.outputWidth}x${size.outputHeight}-${size.tenBit}") {
                     IntArray(3) { picture(size.outputWidth, size.outputHeight, it * 16, size.tenBit) }
                 }
                 try {
