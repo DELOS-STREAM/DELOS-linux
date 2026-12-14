@@ -33,7 +33,6 @@ internal object LinuxGpuBenchmark {
 
     /** Gives Settings and the device benchmark this benchmark and the display it measures for ([DesktopGpuBenchmark]). */
     fun install() {
-        DesktopGpuBenchmark.run = ::run
         DesktopGpuBenchmark.runAll = ::runAll
         DesktopGpuBenchmark.display = ::display
     }
@@ -47,9 +46,6 @@ internal object LinuxGpuBenchmark {
         GpuDisplay(maxOf(mode.width, mode.height), minOf(mode.width, mode.height), WindowPacingMode.displayRefreshHz().toFloat(),
             DesktopDecoders.hdr10)
     }.getOrNull()?.takeIf { it.width > 0 && it.height > 0 }
-
-    /** The cost at [size] alone (GpuBenchmark.java:43-46), or null when it could not run. */
-    fun run(size: GpuFit.Size): GpuFit.Cost? = runAll(listOf(size), null)?.costs?.get(size.key())
 
     /** [progress] said stop (GpuBenchmark.java:49). */
     private class Stopped : RuntimeException()
