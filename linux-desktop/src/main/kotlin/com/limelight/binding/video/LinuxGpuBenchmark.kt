@@ -5,6 +5,7 @@ import com.limelight.LimeLog
 import com.limelight.desktop.nativeapi.LinuxGl
 import com.limelight.desktop.nativeapi.NativeVideoFrames
 import com.limelight.desktop.nativeapi.WindowPacingMode
+import com.limelight.shell.platform.DesktopDeviceDetails
 import com.limelight.shell.platform.DesktopGpuBenchmark
 import com.limelight.shell.settings.DesktopDecoders
 import com.limelight.shell.settings.GpuDisplay
@@ -31,10 +32,31 @@ internal object LinuxGpuBenchmark {
     /** Linux limit (no fence sync): the GPU is drained every this many passes instead of keeping two in flight. */
     private const val FINISH_EVERY = 4
 
-    /** Gives Settings and the device benchmark this benchmark and the display it measures for ([DesktopGpuBenchmark]). */
+    /** The process's one offscreen GL context (NativeVideoFrames keeps a single one): a benchmark or the GL strings' read at a time. */
+    private val offscreen = Any()
+
+    /**
+     * Gives Settings and the device benchmark this benchmark and the display it measures for ([DesktopGpuBenchmark]), and Device details
+     * the GL strings ([DesktopDeviceDetails]), read once in the background.
+     */
     fun install() {
         DesktopGpuBenchmark.runAll = ::runAll
         DesktopGpuBenchmark.display = ::display
+        Thread(::readGlStrings, "DELOS GL strings").apply { isDaemon = true }.start()
+    }
+
+    /**
+     * GL_RENDERER and GL_VERSION of the offscreen GL the benchmark measures with (the driver the stream draws with: "AMD Custom GPU 0932
+     * (radeonsi, vangogh, …)", "4.6 (Compatibility Profile) Mesa 26.1.2"), once per process; nothing without an X display.
+     */
+    private fun readGlStrings() = synchronized(offscreen) {
+        if (!NativeVideoFrames.makeOffscreenGlCurrent()) return@synchronized
+        try {
+            DesktopDeviceDetails.glVersion = LinuxGl.glGetString(LinuxGl.GL_VERSION)
+            DesktopDeviceDetails.glRenderer = LinuxGl.glGetString(LinuxGl.GL_RENDERER)
+        } finally {
+            NativeVideoFrames.releaseOffscreenGl()
+        }
     }
 
     /**
@@ -58,10 +80,10 @@ internal object LinuxGpuBenchmark {
      * Every size of [sizes] in one context (GpuBenchmark.java:63-94): the warm-up, each size's passes, and with more than one size the
      * heat check; null when no offscreen GL could be made or [progress] stopped it. A size whose passes failed is missing.
      */
-    fun runAll(sizes: List<GpuFit.Size>, progress: GpuFit.Progress?): GpuFit.Result? {
+    fun runAll(sizes: List<GpuFit.Size>, progress: GpuFit.Progress?): GpuFit.Result? = synchronized(offscreen) {
         if (sizes.isEmpty()) return GpuFit.Result(HashMap(), 1f)
         if (!NativeVideoFrames.makeOffscreenGlCurrent()) return null
-        return try {
+        try {
             measureAll(sizes, progress)
         } catch (e: Stopped) {
             LimeLog.info("GPU benchmark stopped")
