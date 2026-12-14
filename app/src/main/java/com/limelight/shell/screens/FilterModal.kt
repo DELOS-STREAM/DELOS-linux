@@ -116,6 +116,7 @@ import com.limelight.shell.ui.tpx
 import com.limelight.shell.ui.rowNavScope
 import com.limelight.shell.ui.smoothWheelScrolling
 import dev.chrisbanes.haze.HazeState
+import com.limelight.shell.ui.contentAreaPadding
 
 private fun countGames(games: List<GameMetadata?>, entries: (GameMetadata) -> List<GameGenre>): Map<Int, Int> {
     val counts = HashMap<Int, Int>()
@@ -211,7 +212,9 @@ fun FilterModalLayer(visible: Boolean, ready: Library.Ready?, draft: FilterDraft
     val open by rememberUpdatedState(visible)
     val enter: EnterTransition = dialogEnter(reducedMotion)
     val exit: ExitTransition = dialogExit(reducedMotion)
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    // Centred in the content area, clear of the status bar and the hint bar (docs/DESIGN_SYSTEM.md L1–L2): a shorter stage gives the
+    // chips less room, a taller one more
+    Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
         AnimatedVisibility(visible, enter = enter, exit = exit) {
             val library = shown ?: return@AnimatedVisibility
             FilterPanel(library, open, draft, haze, onConfirm)
@@ -276,8 +279,6 @@ private fun FilterPanel(ready: Library.Ready, open: Boolean, draft: FilterDraft,
         Modifier
             // 1240 on a stage that has it; the compact one (small panels) keeps the 48 px margin on each side
             .width((if (stage.shape == StageShape.COMPACT) stage.stageWidth - 2f * SettingsLayout.margin(stage) else minOf(1240f, stage.stageWidth - 60f)).px)
-            // 820 at 1080: a taller stage gives the chips more room, a shorter one less (the compact one keeps clear of the bars)
-            .heightIn(max = (stage.stageHeight - (if (stage.shape == StageShape.COMPACT) 220f else 260f)).coerceAtLeast(0f).px)
             // box-shadow: 0 40px 100px -30px rgba(0, 0, 0, .7), like the dialogs
             .dropShadow(shape) {
                 radius = 100f * k

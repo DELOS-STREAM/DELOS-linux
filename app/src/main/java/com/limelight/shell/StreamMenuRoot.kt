@@ -52,7 +52,11 @@ import com.limelight.utils.RumblePresets
 import com.limelight.shell.StreamMenuLayout as L
 import com.limelight.shell.StreamMenuMotion as M
 import com.limelight.shell.ui.EaseSpring
-import com.limelight.shell.ui.AppearingRow
+import com.limelight.shell.ui.InsetGroup
+import com.limelight.shell.ui.InsetGroupState
+import com.limelight.shell.ui.insetRow
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.rememberUpdatedState
 import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.InitialFocus
 import com.limelight.shell.ui.rememberFocusedListNavigation
@@ -78,6 +82,8 @@ import com.limelight.shell.ui.tpx
 import com.limelight.shell.ui.RowNav
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -321,8 +327,28 @@ internal fun StreamMenuRoot(
     val upscalerStatus by produceState(host.upscalerStatus) {
         while (true) { value = host.upscalerStatus; delay(250) }
     }
-    val supersamplingMode by produceState(host.supersamplingMode) {
-        while (true) { value = host.supersamplingMode; delay(250) }
+    val supersamplingPossible by produceState(host.supersamplingPossible) {
+        while (true) { value = host.supersamplingPossible; delay(250) }
+    }
+    // Supersampling as the page, the tile and the toggle's help name it: with the mode, at once (only a mode that scales supersamples)
+    val supersamplingMode = UpscalerMode.fromIndex(host.upscalerMode).scales() && supersamplingPossible
+    // DELOS Pearl's own rows sit in an inset under Mode that opens and closes on one spring; while it moves the card's height comes from
+    // it, so its top edge carries the header, Enabled and Mode as one block and the help stays put (owner's variant D, 2026-12-14)
+    val pearlMode = host.upscalerMode == UpscalerMode.PEARL.index()
+    val pearlInset = remember(session) { InsetGroupState(pearlMode) }
+    LaunchedEffect(pearlInset, pearlMode) { pearlInset.show(pearlMode, reducedMotion) }
+    val upscalerCard by rememberUpdatedState { open: Float ->
+        upscalerCardHeight(open, supersamplingPossible, stageMetrics.textScale, stageMetrics.stageHeight, dock)
+    }
+    LaunchedEffect(pearlInset, contentPage) {
+        if (contentPage != MenuPage.UPSCALER) return@LaunchedEffect
+        try {
+            snapshotFlow { pearlInset.progress.isRunning }.collect { running ->
+                if (running) geo.pin { upscalerCard(pearlInset.progress.value) } else geo.unpin()
+            }
+        } finally {
+            withContext(NonCancellable) { geo.unpin() }
+        }
     }
     // A Pearl or Tide that is on but too slow for the stream as it now runs (a higher supersampling, say) is turned off, as in
     // Settings (StreamSettingsStore.turnOffWhatDoesNotFit; owner, 2026-12-14)
@@ -420,7 +446,7 @@ internal fun StreamMenuRoot(
         geo.place(placement, snap)
     }
     LaunchedEffect(natural, session) {
-        if (natural <= 0f) return@LaunchedEffect
+        if (natural <= 0f || geo.pinned != null) return@LaunchedEffect
         val snap = snapNext || reducedMotion
         geo.fit(natural, snap)
         snapNext = false
@@ -534,7 +560,7 @@ internal fun StreamMenuRoot(
                 // The popover sits above the tile that opened it, its caret pointing down at that tile
                 if (popPresent) {
                     val navigation = key(session, contentPage) {
-                        pageFocusKeys(host, contentPage, supersamplingMode)?.let { keys ->
+                        pageFocusKeys(host, contentPage, supersamplingPossible)?.let { keys ->
                             rememberFocusedListNavigation(listOf(PopoverBackFocusKey) + keys, allowUpExit = false)
                         }
                     }
@@ -566,13 +592,15 @@ internal fun StreamMenuRoot(
                                     },
                                     beta = contentPage == MenuPage.FRAME_GEN || contentPage == MenuPage.UPSCALER,
                                     titleIcon = when (contentPage) { MenuPage.FRAME_GEN -> Symbols.DELOS_TIDE; MenuPage.UPSCALER -> Symbols.DELOS_PEARL; else -> null },
+                                    overflowFade = contentPage == MenuPage.UPSCALER,
+                                    textSwap = if (contentPage == MenuPage.UPSCALER) host.upscalerMode else null,
                                 ) {
                                     val first = remember { FocusRequester() }
                                     InitialFocus(first)
                                     PreviewRow(start, contentPage)
                                     // [changes] redraws the rows after a toggle or a slider step (their values are not state)
                                     PageRows(
-                                        host, contentPage, first, entryRow, supersamplingMode, supersamplingLevel, upscalerStatus, changes,
+                                        host, contentPage, first, entryRow, supersamplingMode, supersamplingPossible, pearlInset, supersamplingLevel, upscalerStatus, changes,
                                         openPage = { openPage(it) },
                                         close = { close(it) },
                                         toggle = { toggle(it) },
@@ -607,8 +635,11 @@ private fun PreviewRow(start: StreamMenuStart, current: MenuPage) {
     }
 }
 
-/** Only genuinely linear pages use ordered navigation; wrapping key/command pills keep spatial 2D moves. */
-internal fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamplingMode: Boolean): List<String>? =
+/**
+ * Only genuinely linear pages use ordered navigation; wrapping key/command pills keep spatial 2D moves. [supersamples]: DELOS Pearl
+ * would supersample the stream ([StreamMenuHost.supersamplingPossible]).
+ */
+internal fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamples: Boolean): List<String>? =
     when (page) {
         MenuPage.MAIN, MenuPage.KEYS, MenuPage.COMMANDS -> null
         MenuPage.MORE -> moreMenuSections(host).map { it.section.key }
@@ -616,10 +647,11 @@ internal fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamplingMo
             moreMenuSections(host).firstOrNull { it.section.page == page }?.rows.orEmpty()
         MenuPage.BRIGHTNESS -> listOf(MenuKey.SCREEN_BRIGHTNESS)
         MenuPage.BITRATE -> listOfNotNull(MenuKey.BITRATE, RECOMMENDED_ROW.takeIf { host.linkGuidance != null }, MenuKey.APPLY)
+        // DELOS Pearl's own rows follow Mode in their inset; a row still fading out of it is no longer in the order
         MenuPage.UPSCALER -> buildList {
             add(MenuKey.ENABLED)
-            if (showsSupersamplingQuality(supersamplingMode, host.upscalerMode)) add(MenuKey.SUPERSAMPLING_QUALITY)
             add(MenuKey.MODE)
+            if (showsSupersamplingQuality(supersamples, host.upscalerMode)) add(MenuKey.SUPERSAMPLING_QUALITY)
             if (host.upscalerMode == UpscalerMode.PEARL.index()) add(MenuKey.NEURAL_MODEL)
             add(MenuKey.SHARPNESS)
         }
@@ -648,6 +680,8 @@ private fun PageRows(
     first: FocusRequester,
     entryRow: String?,
     supersamplingMode: Boolean,
+    supersamples: Boolean,
+    pearlInset: InsetGroupState,
     supersamplingLevel: Int,
     upscalerStatus: UpscalerStatus,
     tick: Int,
@@ -822,18 +856,6 @@ private fun PageRows(
                 changesTick()
             }, Modifier.focusRequester(first), enabled = available && !upscalerStatus.isChanging && !pearlBlocked,
                 help = if (supersamplingMode) MenuKey.SUPERSAMPLING_ON else MenuKey.UPSCALING)
-            // Pearl's own rows open and close as the mode changes, the others gliding (owner, 2026-12-14: nothing jumps)
-            AppearingRow(showsSupersamplingQuality(supersamplingMode, host.upscalerMode)) {
-                val level = supersamplingLevel.coerceIn(1, 2)
-                KeyedRow(Symbols.HIGH_QUALITY, R.string.stream_menu_row_supersampling_quality, MenuKey.SUPERSAMPLING_QUALITY,
-                    RowValue.Choice(if (level == 1) "1.33× (1440p)" else "2× (2160p)", { direction -> // l10n-ignore
-                        host.setSupersamplingLevel(if (direction < 0) 1 else 2)
-                        onLevel(host.supersamplingLevel)
-                    }, options = listOf("1.33× (1440p)", "2× (2160p)"), selected = level - 1, onPick = { i -> // l10n-ignore
-                        host.setSupersamplingLevel(i + 1)
-                        onLevel(host.supersamplingLevel)
-                    }), enabled = available)
-            }
             val upscalerMode = host.upscalerMode
             KeyedRow(Symbols.UPSCALER_MODE, R.string.stream_menu_row_mode, MenuKey.MODE, RowValue.Choice(res.getString(UpscalerMode.fromIndex(upscalerMode).labelRes()), { direction ->
                 host.setUpscalingMode(nextUpscalerMode(upscalerMode, direction))
@@ -842,22 +864,37 @@ private fun PageRows(
                 host.setUpscalingMode(i)
                 changesTick()
             }), enabled = available && !(host.gpuVerdict?.pearlFits == false && host.upscalerRequested && upscalerMode != UpscalerMode.PEARL.index()))
-            // DELOS Pearl's neural model (PearlNet), live and kept like the other upscaler rows; only in its Pearl mode (owner, 2026-12-14)
-            AppearingRow(upscalerMode == UpscalerMode.PEARL.index()) {
-                val net = PearlNet.fromIndex(host.pearlNet)
-                val nets = PearlNet.values().map { it.label() }
-                KeyedRow(Symbols.NEURAL_MODEL, R.string.stream_menu_row_neural_model, MenuKey.NEURAL_MODEL, RowValue.Choice(net.label(), { step ->
-                    host.setPearlNet((net.index() + step).mod(nets.size))
+            // DELOS Pearl's own rows in their inset under Mode, opening and closing with it (owner's variant D, 2026-12-14): the supersampling
+            // quality while the stream can be supersampled, and the neural model (PearlNet), live and kept like the other upscaler rows. The
+            // inset carries the gap to Sharpness, so Sharpness glides with its edge
+            Column {
+                InsetGroup(pearlInset, gapAfter = L.ROW_GAP) {
+                    if (supersamples) {
+                        val level = supersamplingLevel.coerceIn(1, 2)
+                        KeyedRow(Symbols.HIGH_QUALITY, R.string.stream_menu_row_supersampling_quality, MenuKey.SUPERSAMPLING_QUALITY,
+                            RowValue.Choice(if (level == 1) "1.33× (1440p)" else "2× (2160p)", { direction -> // l10n-ignore
+                                host.setSupersamplingLevel(if (direction < 0) 1 else 2)
+                                onLevel(host.supersamplingLevel)
+                            }, options = listOf("1.33× (1440p)", "2× (2160p)"), selected = level - 1, onPick = { i -> // l10n-ignore
+                                host.setSupersamplingLevel(i + 1)
+                                onLevel(host.supersamplingLevel)
+                            }), Modifier.insetRow(pearlInset, 0), enabled = available)
+                    }
+                    val net = PearlNet.fromIndex(host.pearlNet)
+                    val nets = PearlNet.values().map { it.label() }
+                    KeyedRow(Symbols.NEURAL_MODEL, R.string.stream_menu_row_neural_model, MenuKey.NEURAL_MODEL, RowValue.Choice(net.label(), { step ->
+                        host.setPearlNet((net.index() + step).mod(nets.size))
+                        changesTick()
+                    }, options = nets, selected = net.index(), onPick = { i ->
+                        host.setPearlNet(i)
+                        changesTick()
+                    }), Modifier.insetRow(pearlInset, if (supersamples) 1 else 0), enabled = available)
+                }
+                KeyedRow(Symbols.SHARPNESS, R.string.stream_menu_row_sharpness, MenuKey.SHARPNESS, RowValue.Slider(host.upscalerSharpness, 0, 100, 5, " %") {
+                    host.setUpscalingSharpness(it)
                     changesTick()
-                }, options = nets, selected = net.index(), onPick = { i ->
-                    host.setPearlNet(i)
-                    changesTick()
-                }), enabled = available)
+                }, enabled = available)
             }
-            KeyedRow(Symbols.SHARPNESS, R.string.stream_menu_row_sharpness, MenuKey.SHARPNESS, RowValue.Slider(host.upscalerSharpness, 0, 100, 5, " %") {
-                host.setUpscalingSharpness(it)
-                changesTick()
-            }, enabled = available)
         }
         MenuPage.FRAME_GEN -> {
             val available = host.frameGenAvailable

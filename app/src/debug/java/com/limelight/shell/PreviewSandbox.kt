@@ -113,7 +113,16 @@ internal class PreviewContext(base: Context, private val root: File) : ContextWr
     private fun dir(name: String) = File(root, name).apply { mkdirs() }
 
     override fun getApplicationContext(): Context = this
-    override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = synchronized(prefs) { prefs.getOrPut(name.orEmpty()) { MemoryPrefs() } }
+    override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences {
+        val created: Boolean
+        val shared = synchronized(prefs) {
+            created = name.orEmpty() !in prefs
+            prefs.getOrPut(name.orEmpty()) { MemoryPrefs() }
+        }
+        // A preview is a screen the device benchmark has already been seen on, so a start never turns into the benchmark page
+        if (created && name == com.limelight.shell.settings.GpuFitStore.FILE) com.limelight.shell.settings.GpuFitStore(this).markDeviceBenchmarkSeen()
+        return shared
+    }
     override fun deleteSharedPreferences(name: String?): Boolean = synchronized(prefs) { prefs.remove(name.orEmpty()) != null }
     override fun moveSharedPreferencesFrom(sourceContext: Context?, name: String?): Boolean = false
     override fun getFilesDir(): File = dir("files")

@@ -1653,7 +1653,14 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     public boolean isSupersamplingMode() {
         // Sharpen only never scales, so there is nothing to supersample whatever the stream's size
-        if (!prefs.upscalerMode.scales()) return false;
+        return prefs.upscalerMode.scales() && canSupersample();
+    }
+
+    /**
+     * Whether a mode that scales would supersample this stream (it is already doing so, or the stream is the display's size),
+     * whatever the mode is now: the stream menu keeps DELOS Pearl's rows the same while the mode switches.
+     */
+    public boolean canSupersample() {
         DelosOutput current = output;
         if (current != null && current.isSupersampling()) return true;
         if (surfaceHost == null) return false;

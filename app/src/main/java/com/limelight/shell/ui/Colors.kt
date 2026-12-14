@@ -53,6 +53,9 @@ val DelosColors.onAccent3: Color get() = if (dark) onAccent else Color.White
 /** A thin ring around panels and pills ([DelosColors.accent3], faint). */
 val DelosColors.accent3Line: Color get() = accent3.copy(alpha = .34f)
 
+/** The faint fill of a group inside a card ([InsetGroup]): white at 4.5 % on the dark theme, the text colour at 4.5 % on the light one. */
+val DelosColors.insetFill: Color get() = (if (dark) Color.White else text).copy(alpha = .045f)
+
 /** The accent3 for small icons on a dark overlay (a cover's badge), whatever the theme: always the dark theme's light shade. */
 val DelosColors.accent3OnDark: Color get() = hsl(accent3Hue, 85f, 68f)
 

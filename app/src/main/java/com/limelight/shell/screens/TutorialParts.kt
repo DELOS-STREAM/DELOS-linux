@@ -80,6 +80,10 @@ import com.limelight.shell.ui.tpx
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
+import com.limelight.shell.ui.Compact
+import com.limelight.shell.ui.ScreenFooter
+import com.limelight.shell.ui.ScreenHeader
+import com.limelight.shell.ui.contentArea
 
 /** The success green of the tutorial ("Nice!"), the same as the stream menu's good values. */
 internal val TutorialGreen = Color(0xFF6EE7A0)
@@ -139,19 +143,23 @@ internal fun TutorialLessonPage(
             scaleX = s; scaleY = s
         }, stageContent)
     }
+    // The content area (L1–L2): no status bar above, the page's own hint bar (TutorialHints) below
+    val area = stage.contentArea(ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR)
     if (stage.compact) {
-        Column(Modifier.fillMaxSize().padding(horizontal = 48.px, vertical = 110.px), verticalArrangement = Arrangement.spacedBy(36.px)) {
+        Column(Modifier.fillMaxSize().padding(start = Compact.MARGIN.px, end = Compact.MARGIN.px, top = area.top.px, bottom = area.bottom.px),
+            verticalArrangement = Arrangement.spacedBy(36.px)) {
             text()
             lit(Modifier.fillMaxWidth().weight(1f))
             Box(Modifier.graphicsLayer { stagger(entrance(), 300f, 0f) }) { progress() }
         }
     } else Box(Modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxSize().padding(start = 140.px, end = 110.px, top = 120.px, bottom = 150.px), horizontalArrangement = Arrangement.spacedBy(70.px),
-            verticalAlignment = Alignment.CenterVertically) {
+        // The progress stands at the area's bottom, the text and the lit stage above it
+        Row(Modifier.fillMaxSize().padding(start = 140.px, end = 110.px, top = area.top.px, bottom = (area.bottom + LESSON_PROGRESS_ROOM).px),
+            horizontalArrangement = Arrangement.spacedBy(70.px), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.width(700.px)) { text() }
             lit(Modifier.weight(1f).height(720.px))
         }
-        Box(Modifier.align(Alignment.BottomStart).padding(start = 140.px, bottom = 96.px).graphicsLayer { stagger(entrance(), 300f, 0f) }) { progress() }
+        Box(Modifier.align(Alignment.BottomStart).padding(start = 140.px, bottom = area.bottom.px).graphicsLayer { stagger(entrance(), 300f, 0f) }) { progress() }
     }
 }
 
@@ -485,3 +493,6 @@ Canvas(modifier.size(200.px)) {
         }
     }
 }
+
+/** A lesson page on a taller stage: the room its progress takes under the text and the lit stage (the progress and the gap above it). */
+private const val LESSON_PROGRESS_ROOM = 54f

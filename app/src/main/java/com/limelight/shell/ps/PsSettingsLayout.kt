@@ -32,11 +32,12 @@ internal enum class PsSettingsTab(@StringRes val label: Int, val icon: String, v
             com.limelight.shell.settings.CameraCutout.KEY,
         )),
         PsSettingsSection(R.string.settings_section_enhancement, listOf(
+            // The stream menu's Upscaler page order (owner's variant D, 2026-12-14): DELOS Pearl's own rows right under Mode
             "checkbox_sgsr",
             "list_sgsr_quality",
+            "list_sgsr_supersampling_level",
             "list_pearl_net",
             "seekbar_sgsr_sharpness",
-            "list_sgsr_supersampling_level",
             "list_frame_generation",
             // As on PC (owner, 2026-12-14): the device benchmark again, then ignoring its limits
             "gpu_benchmark_run",

@@ -57,7 +57,8 @@ fun DialogLayer(spec: DialogSpec?, haze: HazeState, onDismiss: () -> Unit) {
     var shown by remember { mutableStateOf(spec) }
     if (spec != null) shown = spec
     val open by rememberUpdatedState(spec != null)
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    // Centred in the content area, clear of the status bar and the hint bar (docs/DESIGN_SYSTEM.md L1–L2)
+    Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
         AnimatedVisibility(
             spec != null,
             enter = dialogEnter(reduced),

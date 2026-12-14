@@ -50,6 +50,9 @@ import com.limelight.shell.ui.textResources
 import com.limelight.shell.ui.tpx
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.limelight.shell.ui.FocusSpacing
+import com.limelight.shell.ui.PILL_HEIGHT
+import com.limelight.shell.ui.contentAreaPadding
 
 /** The device's facts ([platformDeviceDetails]), read once off the main thread (a GL context the first time and a few files); null while reading. */
 @Composable
@@ -152,7 +155,8 @@ fun DeviceDetailsScreen() {
     val shell = LocalShell.current
     val res = textResources()
     val details = rememberDeviceDetails()
-    Box(Modifier.fillMaxSize().padding(top = 96.px, bottom = 110.px), contentAlignment = Alignment.Center) {
+    // Centred in the content area (L1–L3), the OK button's focus ring counted
+    Box(Modifier.fillMaxSize().contentAreaPadding(reach = FocusSpacing.PILL.reach(PILL_HEIGHT)), contentAlignment = Alignment.Center) {
         DeviceDetailsPage(res.getString(R.string.device_details_title), res.getString(R.string.device_details_note), details,
             onOk = { shell.navigate(Screen.DeviceDetails.back) })
     }

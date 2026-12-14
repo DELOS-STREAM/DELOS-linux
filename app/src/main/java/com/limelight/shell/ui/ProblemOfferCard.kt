@@ -96,15 +96,11 @@ fun ProblemOfferCard(problem: Problem?, haze: HazeState, reducedMotion: Boolean,
     var shown by remember { mutableStateOf(problem) }
     if (problem != null) shown = problem
     val origin = TransformOrigin.Center
-    // A compact stage centres the card between the status bar and the hint bar, 48 px from the sides, in the width that is left
+    // The card is centred in the content area (clear of the status bar and the hint bar); a compact stage keeps it 48 px from the sides
     val stage = LocalStage.current
     val compact = stage.compact
-    val bars = if (compact) Modifier.padding(
-        top = (Compact.STATUS_BAR * stage.textScale + stage.safe.top).px,
-        bottom = (Compact.HINT_BAR * stage.textScale + stage.safe.bottom).px,
-    ) else Modifier
     OfferScrim(problem != null)
-    Box(Modifier.fillMaxSize().then(bars), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
         AnimatedVisibility(problem != null, enter = popEnter(origin, reducedMotion), exit = popExit(origin, reducedMotion)) {
             val p = shown ?: return@AnimatedVisibility
             val report = remember { FocusRequester() }
@@ -112,7 +108,7 @@ fun ProblemOfferCard(problem: Problem?, haze: HazeState, reducedMotion: Boolean,
             val shape = RoundedCornerShape(38.px)
             val res = textResources()
             Column(
-                Modifier.width((if (compact) minOf(CARD_WIDTH, stage.stageWidth - 2f * 48f) else CARD_WIDTH).px).offerShadow(shape).clip(shape)
+                Modifier.width((if (compact) minOf(CARD_WIDTH, stage.stageWidth - 2f * Compact.MARGIN) else CARD_WIDTH).px).offerShadow(shape).clip(shape)
                     .backdropBlur(haze, 24f, colors.surface).border(1.px, colors.line, shape).padding((if (compact) 38 else 48).px)
                     // The D-pad stays on the card's buttons while it shows; A or B closes it
                     .holdFocus(report, problem != null).focusGroup(),

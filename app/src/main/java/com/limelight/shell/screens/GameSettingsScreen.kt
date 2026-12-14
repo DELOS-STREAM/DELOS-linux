@@ -233,13 +233,13 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     )
     PublishCompanionHelp(help)
     val hideDescription = hidesDescription(companionShowsHelp(), help)
-    val bottom = SettingsLayout.bottom(appearance)
+    val bottom = SettingsLayout.bottom(stage)
     val margin = SettingsLayout.margin(stage)
     // Compact: one header row on a shorter banner (the name, the tabs and Reset all as a circle), the list at full width under it and the
     // description as a dock under the list
-    val headTop = if (compact) GameSettingsLayout.COMPACT_HEAD_TOP else GameSettingsLayout.HEAD_TOP
+    val headTop = GameSettingsLayout.headTop(stage)
     val headHeight = if (compact) GameSettingsLayout.COMPACT_HEAD_HEIGHT else GameSettingsLayout.HEAD_HEIGHT
-    val listTop = if (compact) GameSettingsLayout.COMPACT_LIST_TOP else GameSettingsLayout.LIST_TOP
+    val listTop = GameSettingsLayout.listTop(stage)
     val listInnerTop = if (compact) GameSettingsLayout.COMPACT_LIST_INNER_TOP else GameSettingsLayout.LIST_INNER_TOP
     val listX = if (compact) margin - 18f else GameSettingsLayout.LIST_X
     // The list spans the panel's room too while a companion window shows the description
@@ -294,7 +294,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                     compact = true, clickCue = if (custom.isEmpty()) null else Cue.SELECT)
             }
             // Centred on the stage, like the global settings' tabs
-            TabRow(GameSettingsLayout.TABS_Y, SettingsLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin, content = tabs)
+            TabRow(headTop + GameSettingsLayout.HEAD_TO_TABS, SettingsLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin, content = tabs)
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalEntranceStagger provides rememberEntranceStagger(tab to game)) {
             key(tab, game) {
@@ -355,7 +355,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
         }
         if (!hideDescription) GameSettingsPanel(
             if (compact) Modifier.align(Alignment.BottomCenter).padding(start = margin.px, end = margin.px, bottom = bottom.px).fillMaxWidth().height(dockHeight.px)
-            else Modifier.align(Alignment.TopEnd).padding(top = GameSettingsLayout.PANEL_TOP.px, end = SettingsLayout.TITLE_X.px, bottom = bottom.px)
+            else Modifier.align(Alignment.TopEnd).padding(top = (headTop + GameSettingsLayout.HEAD_TO_PANEL).px, end = SettingsLayout.TITLE_X.px, bottom = bottom.px)
                 .width(520.px).fillMaxHeight(),
             game = screen.app.name, focused = focused, isCustom = focused?.key in custom, touch = touch,
             currentLabel = currentLabel, profileLabel = profileLabel,
@@ -366,18 +366,18 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
 }
 
 /**
- * Where the per-game screen puts its banner, title block, tabs, list and panel (stage px; docs/GUI.md). The persistent status bar
- * (the DELOS logo at the left, Wi-Fi / battery / clock at the right) owns y 0..104, so nothing of the screen starts above [HEAD_TOP];
- * the tabs sit where the global settings' tabs sit ([SettingsLayout.TABS_Y]) and the first row where its first row sits.
+ * Where the per-game screen puts its banner, title block, tabs, list and panel (stage px; docs/GUI.md). The header starts at the
+ * settings family's top ([SettingsLayout.top]: the content area under the status bar); the tabs, the list and the panel keep their
+ * distances under it.
  */
 internal object GameSettingsLayout {
-    const val BANNER_HEIGHT = 290f
-    const val HEAD_TOP = 106f
+    /** The banner reaches this far under the header's top (its art fades out under the tabs). */
+    const val BANNER_BELOW_HEAD = 184f
     const val HEAD_HEIGHT = 92f
-    const val TABS_Y = SettingsLayout.TABS_Y
+    const val HEAD_TO_TABS = 100f
 
-    /** The list's top edge (its top fade is 14 px) and the padding inside it: the first row starts at 326, like the global list's. */
-    const val LIST_TOP = 296f
+    /** The list's top edge under the header's (its top fade is 14 px) and the padding inside it. */
+    const val HEAD_TO_LIST = 190f
     const val LIST_INNER_TOP = 30f
     const val LIST_X = 132f
 
@@ -386,18 +386,26 @@ internal object GameSettingsLayout {
      * It is the panel's 520 px plus the right margin of 150, the gap of 38 and [LIST_X].
      */
     const val LIST_WIDTH_LESS = 840f
-    const val PANEL_TOP = SettingsLayout.LIST_TOP
+    const val HEAD_TO_PANEL = 206f
 
     /**
-     * The compact stage: a shorter banner and ONE header row 20 px under the status bar: the name at the left, the 66 px tabs (64 touch
+     * The compact stage: a shorter banner and ONE header row at the content area's top: the name at the left, the 66 px tabs (64 touch
      * minimum) and the Reset all circle. The list at full width starts where the row ends, its first row [COMPACT_LIST_INNER_TOP] further
      * down: about 30 px under the tabs.
      */
-    const val COMPACT_BANNER_HEIGHT = 220f
-    const val COMPACT_HEAD_TOP = 124f
+    const val COMPACT_BANNER_BELOW_HEAD = 96f
     const val COMPACT_HEAD_HEIGHT = 88f
-    const val COMPACT_LIST_TOP = 212f
     const val COMPACT_LIST_INNER_TOP = 20f
+
+    /** The header's top: the settings family's ([SettingsLayout.top]). */
+    fun headTop(stage: StageMetrics): Float = SettingsLayout.top(stage)
+
+    /** The list's top edge: under the header row (compact) or under the header and the tabs. */
+    fun listTop(stage: StageMetrics): Float = headTop(stage) + if (stage.shape == StageShape.COMPACT) COMPACT_HEAD_HEIGHT else HEAD_TO_LIST
+
+    /** The banner's height: it holds the header (and the tabs on the taller shapes). */
+    fun bannerHeight(stage: StageMetrics): Float =
+        headTop(stage) + if (stage.shape == StageShape.COMPACT) COMPACT_BANNER_BELOW_HEAD else BANNER_BELOW_HEAD
 
     /** The game's name keeps at least this much of the compact header row; the tabs scroll in the rest. */
     const val TITLE_MIN = 240f
@@ -413,7 +421,7 @@ internal fun GameBanner(art: GameArt, image: ImageBitmap?, blurPx: Int) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
     val area = remember(stage.stageWidth, stage.stageHeight) { HeroArea.of(stage) }
-    val bannerHeight = if (stage.shape == StageShape.COMPACT) GameSettingsLayout.COMPACT_BANNER_HEIGHT else GameSettingsLayout.BANNER_HEIGHT
+    val bannerHeight = GameSettingsLayout.bannerHeight(stage)
     Box(Modifier.fillMaxWidth().height(bannerHeight.px)
         .fadeMask(stage, vertical = true, startClear = 0f, startSolid = 1f, endSolid = bannerHeight * .65f, endClear = 0f),
         contentAlignment = Alignment.TopCenter) {

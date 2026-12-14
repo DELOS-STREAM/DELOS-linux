@@ -17,7 +17,6 @@
     <string name="device_benchmark_continue">Weiter</string>
     <string name="device_benchmark_again">Erneut ausführen</string>
     <string name="device_benchmark_note_running">Du kannst ihn überspringen und später unter Einstellungen → Anzeige ausführen.</string>
-    <string name="device_benchmark_note_done">Du kannst den Benchmark jederzeit unter Einstellungen → Anzeige erneut ausführen.</string>
     <string name="device_benchmark_done">Benchmark fertig</string>
     <!-- The stream the result is for: its frame rate, the screen's refresh rate and the time a frame has, e.g. "60 fps on this 120 Hz screen: 16.7 ms per frame" -->
     <string name="device_benchmark_done_note">Gemessen für %1$d fps auf diesem %2$d-Hz-Bildschirm: %3$s ms pro Bild.</string>
@@ -37,6 +36,10 @@
     <string name="settings_device_benchmark_title">Geräte-Benchmark erneut ausführen</string>
     <string name="settings_device_benchmark_description">Misst erneut, wie gut DELOS Pearl und DELOS Tide auf diesem Gerät laufen, und aktualisiert, welche Optionen passen. Lohnt sich nach einem Systemupdate oder wenn sich das Streaming langsamer anfühlt.</string>
     <string name="device_benchmark_frame_rate">Bildrate</string>
+    <string name="device_benchmark_scroll">Scrollen</string>
+    <string name="device_benchmark_size">Größe</string>
+    <string name="device_benchmark_budget">%1$s ms pro Bild · %2$d-Hz-Bildschirm</string>
+    <string name="device_benchmark_results">Ergebnisse</string>
     <string name="device_benchmark_fps">%1$d fps</string>
     <string name="device_benchmark_max_fps">max. %1$d fps</string>
     <string name="device_benchmark_your_fps">Deine Einstellung: %1$d fps.</string>

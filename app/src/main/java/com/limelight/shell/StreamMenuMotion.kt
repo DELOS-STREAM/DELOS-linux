@@ -31,6 +31,18 @@ internal object StreamMenuMotion {
     const val HELP_FIRST_DELAY = 260
     const val HELP_FIRST_DURATION = 400
 
+    // A text that changes with what its row is (DELOS Pearl's mode, owner's variant D, 2026-12-14): the old one fades out, the new one
+    // fades in after it, and a box between two widths follows on the geometry spring
+    const val SWAP_OUT = 140
+    const val SWAP_IN_DELAY = 110
+    const val SWAP_IN = 320
+
+    /** A wider text being made room for shows once its box lacks less than this (stage pixels), fading in over that distance. */
+    const val SWAP_ROOM = 40f
+
+    /** The fade at the clipped end of a text whose box is still growing, stage pixels. */
+    const val SWAP_EDGE = 14f
+
     fun tileDelay(index: Int): Int = Motion.staggerDelay(index, TILE_DELAY, STAGGER_TILE)
 
     fun labelDelay(index: Int): Int = tileDelay(index) + LABEL_EXTRA_DELAY

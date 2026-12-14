@@ -130,6 +130,12 @@ internal interface StreamMenuHost {
     val upscalerRequested: Boolean
     val upscalerStatus: UpscalerStatus
     val supersamplingMode: Boolean
+
+    /**
+     * Whether DELOS Pearl would supersample this stream, whatever the mode is now: the Upscaler page's Pearl rows stay the same while the
+     * mode switches (its Supersampling quality row is there exactly when this is).
+     */
+    val supersamplingPossible: Boolean get() = supersamplingMode
     val supersamplingLevel: Int
 
     /** The position in the Mode row ([com.limelight.preferences.UpscalerMode.index]): 0 = DELOS Pearl, 1 = Sharpen only. */

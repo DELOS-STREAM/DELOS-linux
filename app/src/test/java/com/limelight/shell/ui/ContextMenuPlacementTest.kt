@@ -13,6 +13,10 @@ class ContextMenuPlacementTest {
     private val stageW = 1920f
     private val stageH = 1080f
 
+    /** The content area's limits at 1080 (docs/DESIGN_SYSTEM.md L1): the bars' visible content and the rule's gaps. */
+    private val top = l.area(stageH).top
+    private val bottom = l.area(stageH).bottom
+
     @Test
     fun aTileOnTheLeftGetsTheCardOnItsRightWithTheCaretOnTheCardsLeftPointingAtIt() {
         val tile = Rect(125f, 300f, 425f, 750f)
@@ -37,11 +41,11 @@ class ContextMenuPlacementTest {
     @Test
     fun theCardStaysInsideTheVerticalMarginsAndTheCaretKeepsPointingAtTheTile() {
         val high = placeContextMenu(Rect(125f, 0f, 425f, 100f), 560f, 400f, below = false, stageW, stageH)
-        assertEquals(l.MARGIN_Y, high.y, 0f)
+        assertEquals(top, high.y, 0f)
         assertEquals(l.CARET_INSET, high.caret, 0f)
 
         val low = placeContextMenu(Rect(125f, 900f, 425f, 1050f), 560f, 400f, below = false, stageW, stageH)
-        assertEquals(1080f - l.MARGIN_Y - 400f, low.y, 0f)
+        assertEquals(1080f - bottom - 400f, low.y, 0f)
         assertEquals(400f - l.CARET_INSET, low.caret, 0f)
     }
 
@@ -92,7 +96,7 @@ class ContextMenuPlacementTest {
         val pc = Rect(800f, 150f, 1000f, 950f)
         val p = placeContextMenu(pc, 500f, 700f, below = true, stageW, stageH)
         assertEquals(CaretSide.Top, p.side)
-        assertEquals(1080f - l.MARGIN_Y - 700f, p.y, 0f)
+        assertEquals(1080f - bottom - 700f, p.y, 0f)
     }
 
     @Test
@@ -105,9 +109,9 @@ class ContextMenuPlacementTest {
 
     @Test
     fun theTallestCardFillsTheSpaceBetweenTheMargins() {
-        assertEquals(1080f - 2 * l.MARGIN_Y, l.maxHeight(1080f), 0f)
-        val p = placeContextMenu(Rect(125f, 400f, 425f, 600f), 560f, l.maxHeight(1080f), below = false, stageW, stageH)
-        assertEquals(l.MARGIN_Y, p.y, 0f)
+        assertEquals(1080f - top - bottom, l.maxHeight(1080f, top, bottom), 0f)
+        val p = placeContextMenu(Rect(125f, 400f, 425f, 600f), 560f, l.maxHeight(1080f, top, bottom), below = false, stageW, stageH)
+        assertEquals(top, p.y, 0f)
     }
 
     private val leaf = MenuItem("a", "Leaf")
@@ -149,12 +153,13 @@ class ContextMenuPlacementTest {
     private val compactStages = listOf(1099f to 957f, 1488f to 893f, 1191f to 893f, 1108f to 831f, 1051f to 1051f, 1082f to 722f)
 
     @Test
-    fun aCompactStagesCardStartsBelowTheStatusBarEndsAboveTheHintBarAndKeeps48FromTheSides() {
+    fun aCompactStagesCardStaysInTheContentAreaAndKeeps48FromTheSides() {
         for ((w, h) in compactStages) for (scale in listOf(1f, 1.15f, 1.3f)) {
-            val bottom = l.compactBottomMargin(scale)
-            val top = l.compactTopMargin(scale)
-            assertEquals(92f * scale + 16f, bottom, .001f)
-            assertEquals(104f * scale + 8f, top, .001f)
+            val area = l.area(h, scale)
+            val bottom = area.bottom
+            val top = area.top
+            assertEquals((Compact.HINT_BAR - ScreenInsets.HINT_BAR_INSET) * scale + ScreenInsets.GAP_BOTTOM, bottom, .001f)
+            assertEquals((Compact.STATUS_BAR - ScreenInsets.STATUS_BAR_INSET) * scale + ScreenInsets.GAP_TOP, top, .001f)
             val maxHeight = l.maxHeight(h, top, bottom)
             assertEquals(h - top - bottom, maxHeight, .001f)
             // The game menu: a header and six rows are about 540 high; a card as tall as the room allows, beside every place a cover can be
@@ -163,45 +168,45 @@ class ContextMenuPlacementTest {
                 for (below in listOf(false, true)) {
                     val p = placeContextMenu(anchor, 470f, card, below, w, h, l.COMPACT_MARGIN, top, bottom)
                     val name = "$w x $h at $scale, anchor $anchor, below $below"
-                    // 8 px of air under the status bar, which is 104 px zoomed by the interface scale
-                    assertTrue("$name top ${p.y}", p.y >= 104f * scale + 8f - .01f)
+                    // The rule's gap under the status bar's visible content, zoomed by the interface scale
+                    assertTrue("$name top ${p.y}", p.y >= (Compact.STATUS_BAR - ScreenInsets.STATUS_BAR_INSET) * scale + ScreenInsets.GAP_TOP - .01f)
                     assertTrue("$name left ${p.x}", p.x >= 48f - .01f)
                     assertTrue("$name right", p.x + 470f <= w - 48f + .01f)
-                    // 16 px of air to the hint bar, which is 92 px zoomed by the interface scale
-                    assertTrue("$name bottom ${p.y + card}", p.y + card <= h - 92f * scale - 16f + .01f)
+                    // The rule's gap to the hint glyphs, zoomed by the interface scale
+                    assertTrue("$name bottom ${p.y + card}", p.y + card <= h - (Compact.HINT_BAR - ScreenInsets.HINT_BAR_INSET) * scale - ScreenInsets.GAP_BOTTOM + .01f)
                 }
             }
             assertTrue("$w x $h at $scale leaves a card of at least two and a half rows: $maxHeight", maxHeight >= 110f + 2.5f * 68f)
         }
         // The cutout at the bottom comes on top
-        assertEquals(92f + 20f + 16f, l.compactBottomMargin(1f, 20f), 0f)
+        assertEquals((Compact.HINT_BAR - ScreenInsets.HINT_BAR_INSET) + 20f + ScreenInsets.GAP_BOTTOM, l.area(1080f, 1f, safeBottom = 20f).bottom, 0f)
     }
 
     @Test
     fun aCompactStagesMenuOfACircleGoesBesideItWhenItFitsNeitherUnderNorAbove() {
         // The first PC's circle on the 1051 x 1051 stage: 214 px at 116, 420; a card of 374 fits neither under it (the hint bar) nor above it
         val circle = Rect(116f, 420f, 330f, 634f)
-        val bottom = l.compactBottomMargin(1.15f)
-        val p = placeContextMenu(circle, 470f, 374f, true, 1051f, 1051f, l.COMPACT_MARGIN, l.COMPACT_MARGIN, bottom, besideWhenCramped = true)
+        val area = l.area(1051f, 1.15f)
+        val bottom = area.bottom
+        val p = placeContextMenu(circle, 470f, 374f, true, 1051f, 1051f, l.COMPACT_MARGIN, area.top, bottom, besideWhenCramped = true)
         assertEquals(CaretSide.Left, p.side)
         // right of the circle, the caret's tip on its edge, the circle uncovered
         assertEquals(circle.right + reach, p.x, .01f)
         assertEquals(circle.center.y, p.y + p.caret, .01f)
-        assertTrue(p.y >= 48f && p.y + 374f <= 1051f - bottom + .01f)
+        assertTrue(p.y >= area.top && p.y + 374f <= 1051f - bottom + .01f)
         // Without it (every other shape): under the circle, pushed up from the bottom edge, as before
-        val old = placeContextMenu(circle, 470f, 374f, true, 1051f, 1051f, l.COMPACT_MARGIN, l.COMPACT_MARGIN, bottom)
+        val old = placeContextMenu(circle, 470f, 374f, true, 1051f, 1051f, l.COMPACT_MARGIN, area.top, bottom)
         assertEquals(CaretSide.Top, old.side)
         // A card that fits under its circle stays there
-        val low = placeContextMenu(circle, 470f, 200f, true, 1051f, 1051f, l.COMPACT_MARGIN, l.COMPACT_MARGIN, bottom, besideWhenCramped = true)
+        val low = placeContextMenu(circle, 470f, 200f, true, 1051f, 1051f, l.COMPACT_MARGIN, area.top, bottom, besideWhenCramped = true)
         assertEquals(CaretSide.Top, low.side)
         assertEquals(circle.bottom + reach, low.y, .01f)
     }
 
     @Test
-    fun theOtherShapesKeepOneVerticalMargin() {
-        assertEquals(840f, l.maxHeight(1080f), 0f)
-        assertEquals(l.maxHeight(1080f, 120f), l.maxHeight(1080f, 120f, 120f), 0f)
+    fun theOtherShapesTakeTheContentAreaByDefault() {
+        assertEquals(1080f - top - bottom, l.maxHeight(1080f, top, bottom), 0f)
         val anchor = Rect(150f, 500f, 450f, 950f)
-        assertEquals(placeContextMenu(anchor, 500f, 600f, false, stageW, stageH), placeContextMenu(anchor, 500f, 600f, false, stageW, stageH, l.MARGIN_X, l.MARGIN_Y, l.MARGIN_Y))
+        assertEquals(placeContextMenu(anchor, 500f, 600f, false, stageW, stageH), placeContextMenu(anchor, 500f, 600f, false, stageW, stageH, l.MARGIN_X, top, bottom))
     }
 }

@@ -51,7 +51,7 @@ internal data class FitBudget(
 
 internal object CompanionFit {
     /** Outer margin of the card at every side. */
-    const val MARGIN = 48f
+    const val MARGIN = com.limelight.shell.ui.Compact.MARGIN
 
     /** Padding of the card; a narrow panel (720 wide and less) takes a little less. */
     fun cardPadding(panel: Panel): Float = if (panel.width <= NARROW_WIDTH) 20f else 24f

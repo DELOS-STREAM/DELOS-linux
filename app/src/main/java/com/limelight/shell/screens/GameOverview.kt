@@ -203,10 +203,14 @@ import com.limelight.shell.ui.anchorRowFade
 import com.limelight.shell.ui.overdraw
 import com.limelight.shell.ui.smoothWheelScrolling
 import androidx.compose.ui.unit.dp
+import com.limelight.shell.ui.ScreenFooter
+import com.limelight.shell.ui.ScreenHeader
+import com.limelight.shell.ui.contentArea
 
-/** The page's sides (`.a-page`: padding 0 150px), the header's top and its column gap, the cover's size, in stage pixels. */
+/** The page's sides (`.a-page`: padding 0 150px), its column gap, the cover's size, in stage pixels. The header starts at the content area's top. */
 private const val SIDE = 150f
-private const val HEAD_TOP = 150f
+/** Room under the page's last line beyond the content area's bottom limit (220 from the bottom edge at interface scale 1). */
+private const val END_ROOM = 80f
 private const val COVER_W = 340f
 private const val COVER_H = 510f
 private const val COVER_GAP = 72f
@@ -570,7 +574,8 @@ internal fun GameOverview(
                                 Symbol(Symbols.INFO, 17.tpx, colors.text3)
                                 BasicText(stringResource(R.string.overview_credit), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 17.tpx))
                             }
-                            Spacer(Modifier.height((220f + OverviewScroll.END_PAD).px))
+                            // The last line scrolls up into the content area, clear of the hint bar ([END_ROOM] more than the area's bottom)
+                            Spacer(Modifier.height((stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).bottom + END_ROOM + OverviewScroll.END_PAD).px))
                         }
                     }
                     Spacer(Modifier.matchParentSize().graphicsLayer().drawBehind {
@@ -687,7 +692,8 @@ private fun Header(
         scaleY = s
     }
     Box(Modifier.fillMaxWidth().height((stage.stageHeight - 160f).px).overviewSection(HEAD)) {
-        Row(Modifier.padding(start = SIDE.px, top = HEAD_TOP.px, end = SIDE.px)) {
+        // The header starts at the content area's top, clear of the status bar by the rule's gap (L1)
+        Row(Modifier.padding(start = SIDE.px, top = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).top.px, end = SIDE.px)) {
             // The cover: a frame flying from the card's place and shape into the slot and back ([OverviewMotion.cover]). The picture
             // in it keeps its proportions (one scale, cropped to the frame), and the card as the row drew it ([card]: its own art,
             // a wide card's too, the current frame of its animation) crossfades into it on the way

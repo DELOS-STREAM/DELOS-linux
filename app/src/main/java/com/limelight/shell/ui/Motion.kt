@@ -149,6 +149,18 @@ object Motion {
     const val GEO_STIFFNESS = 190f
     const val GEO_DAMPING = .8f
 
+    /**
+     * An inset group opening and closing (`InsetGroup`; the stream menu's DELOS Pearl rows, owner's variant D, 2026-12-14): the group's
+     * height follows the geometry spring; its rows rise [INSET_RISE] and fade in over [INSET_ROW_IN] on [EaseOut], the first
+     * [INSET_ROW_DELAY] after it starts opening, then [STAGGER_ROW] apart. Closing, they fade out over [INSET_ROW_OUT] on [In] and the
+     * group starts closing [INSET_CLOSE_DELAY] after them.
+     */
+    const val INSET_ROW_DELAY = 110
+    const val INSET_ROW_IN = 340
+    const val INSET_ROW_OUT = 140
+    const val INSET_CLOSE_DELAY = 90
+    const val INSET_RISE = 12f
+
     // A progress that moves on step by step (the device benchmark's ring, owner 2026-12-14): slow, overshooting and settling back, so
     // each step reads as a bounce
     const val STEP_STIFFNESS = 25f

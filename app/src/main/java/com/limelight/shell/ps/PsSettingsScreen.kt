@@ -152,7 +152,9 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance, ps5: Boolea
     PublishCompanionHelp(help)
     val hideDescription = hidesDescription(companionShowsHelp(), help)
     val margin = SettingsLayout.margin(stage)
-    val bottom = SettingsLayout.bottom(appearance)
+    val bottom = SettingsLayout.bottom(stage)
+    val tabsY = SettingsLayout.tabsY(stage)
+    val listTop = SettingsLayout.listTop(stage)
     val tabs: @Composable () -> Unit = {
         ShoulderLabel("L1")
         shownTabs.forEachIndexed { index, next ->
@@ -193,21 +195,21 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance, ps5: Boolea
         FocusTransferTarget(transfer)
         if (compact) {
             // No title on a compact stage: the tabs under the status bar, the list at full width and the description as a dock under it
-            TabRow(SettingsLayout.COMPACT_TABS_Y, SettingsLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin) { tabs() }
-            Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = SettingsLayout.COMPACT_LIST_TOP.px, bottom = bottom.px),
+            TabRow(tabsY, SettingsLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin) { tabs() }
+            Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px),
                 verticalArrangement = Arrangement.spacedBy(HelpDockLayout.LIST_GAP.px)) {
                 list(Modifier.weight(1f).fillMaxWidth())
                 if (!hideDescription) {
-                    val dockHeight = HelpDockLayout.height(stage.stageHeight, SettingsLayout.COMPACT_LIST_TOP + 14f, bottom, SettingsLayout.tallRow(stage))
+                    val dockHeight = HelpDockLayout.height(stage.stageHeight, listTop + 14f, bottom, SettingsLayout.tallRow(stage))
                     PsSettingsPanel(tab, focused, Modifier.fillMaxWidth().height(dockHeight.px), AmbientSettings.read(values), appearance.reducedMotion)
                 }
             }
         } else {
             // "Settings", as on PC (#179): the status bar's badge says which ones
             BasicText(stringResource(R.string.settings_screen_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx),
-                modifier = Modifier.offset(SettingsLayout.TITLE_X.px, SettingsLayout.TITLE_Y.px))
-            TabRow(SettingsLayout.TABS_Y, SettingsLayout.TABS_HEIGHT.px, left = SettingsLayout.TITLE_X, right = stage.stageWidth - SettingsLayout.TITLE_X) { tabs() }
-            Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = SettingsLayout.LIST_TOP.px, bottom = bottom.px),
+                modifier = Modifier.offset(SettingsLayout.TITLE_X.px, SettingsLayout.top(stage).px))
+            TabRow(tabsY, SettingsLayout.TABS_HEIGHT.px, left = SettingsLayout.TITLE_X, right = stage.stageWidth - SettingsLayout.TITLE_X) { tabs() }
+            Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px),
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
                 if (!hideDescription) PsSettingsPanel(tab, focused, Modifier.width(520.px).fillMaxHeight(), AmbientSettings.read(values), appearance.reducedMotion)

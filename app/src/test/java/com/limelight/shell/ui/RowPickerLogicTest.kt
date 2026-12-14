@@ -149,6 +149,10 @@ class RowPickerLogicTest {
     private val w = 1920f
     private val h = 1080f
 
+    /** The content area's limits at 1080 (docs/DESIGN_SYSTEM.md L1): 152 from the top, 140 from the bottom. */
+    private val top = ContextMenuLayout.area(h).top
+    private val bottom = ContextMenuLayout.area(h).bottom
+
     private val d = PickerLayout.CARET_HEIGHT
 
     @Test fun theCardGrowsOutOfItsCaretToTheRightCentredOnTheRow() {
@@ -185,24 +189,24 @@ class RowPickerLogicTest {
 
     @Test fun theCaretStaysClearOfTheCornersWhereTheRowIsNearTheCardsEdge() {
         val high = PickerLayout.value(Rect(700f, 100f, 1860f, 192f), w, h)
-        assertEquals(PickerLayout.TOP_MARGIN, high.y, 0f)
+        assertEquals(top, high.y, 0f)
         assertTrue(high.caretY >= PickerLayout.CORNER + PickerLayout.CARET_WIDTH / 2f)
         assertTrue(high.caretY <= high.height - PickerLayout.CORNER - PickerLayout.CARET_WIDTH / 2f)
     }
 
-    @Test fun theCardStaysBelowTheStatusBarAndAboveTheBottomEdge() {
+    @Test fun theCardStaysInTheContentArea() {
         val high = PickerLayout.options(Rect(700f, 100f, 1860f, 192f), count = 4, selected = 0, stageW = w, stageH = h)
-        assertEquals(PickerLayout.TOP_MARGIN, high.y, 0f)
+        assertEquals(top, high.y, 0f)
         val low = PickerLayout.options(Rect(700f, 994f, 1860f, 1086f), count = 4, selected = 3, stageW = w, stageH = h)
-        assertEquals(h - PickerLayout.BOTTOM_MARGIN, low.y + low.height, .001f)
+        assertEquals(h - bottom, low.y + low.height, .001f)
     }
 
     @Test fun aLongListIsCutToTheRoomAndScrolls() {
         val p = PickerLayout.options(row, count = 40, selected = 20, stageW = w, stageH = h)
-        val room = h - PickerLayout.TOP_MARGIN - PickerLayout.BOTTOM_MARGIN
+        val room = h - top - bottom
         assertEquals(room, p.height, .001f)
         assertEquals(room - PickerLayout.CHROME, p.list, .001f)
-        assertEquals(PickerLayout.TOP_MARGIN, p.y, 0f)
+        assertEquals(top, p.y, 0f)
         assertTrue(p.list < PickerLayout.listHeight(40))
     }
 
@@ -239,6 +243,6 @@ class RowPickerLogicTest {
         assertEquals(row.center.y, p.y + p.height / 2f, .001f)
         // At the bottom it is pushed up, never off the screen
         val low = PickerLayout.value(Rect(700f, 980f, 1860f, 1072f), w, h)
-        assertEquals(h - PickerLayout.BOTTOM_MARGIN, low.y + low.height, .001f)
+        assertEquals(h - bottom, low.y + low.height, .001f)
     }
 }

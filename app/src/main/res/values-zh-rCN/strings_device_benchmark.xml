@@ -17,7 +17,6 @@
     <string name="device_benchmark_continue">继续</string>
     <string name="device_benchmark_again">重新运行</string>
     <string name="device_benchmark_note_running">你可以跳过，稍后在 设置 → 显示 中运行。</string>
-    <string name="device_benchmark_note_done">你可以随时在 设置 → 显示 中重新运行基准测试。</string>
     <string name="device_benchmark_done">基准测试完成</string>
     <!-- The stream the result is for: its frame rate, the screen's refresh rate and the time a frame has, e.g. "60 fps on this 120 Hz screen: 16.7 ms per frame" -->
     <string name="device_benchmark_done_note">按 %1$d fps、此 %2$d Hz 屏幕测量：每帧 %3$s ms。</string>
@@ -37,6 +36,10 @@
     <string name="settings_device_benchmark_title">重新运行设备基准测试</string>
     <string name="settings_device_benchmark_description">重新测量 DELOS Pearl 和 DELOS Tide 在此设备上的运行情况，并更新哪些选项够用。系统更新后或串流变慢时值得运行一次。</string>
     <string name="device_benchmark_frame_rate">帧率</string>
+    <string name="device_benchmark_scroll">滚动</string>
+    <string name="device_benchmark_size">尺寸</string>
+    <string name="device_benchmark_budget">每帧 %1$s ms · %2$d Hz 屏幕</string>
+    <string name="device_benchmark_results">结果</string>
     <string name="device_benchmark_fps">%1$d fps</string>
     <string name="device_benchmark_max_fps">最高 %1$d fps</string>
     <string name="device_benchmark_your_fps">你的设置为 %1$d fps。</string>

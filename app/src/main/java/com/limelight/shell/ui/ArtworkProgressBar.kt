@@ -58,7 +58,8 @@ fun ArtworkProgressBar(progress: ArtworkProgress?, label: String) {
         if (running) delay(SHOW_AFTER_MS)
         shown = running
     }
-    Box(Modifier.fillMaxSize().padding(bottom = 118.px), contentAlignment = Alignment.BottomCenter) {
+    // At the content area's bottom: the rule's gap above the hint bar, which grows with the interface scale and stands on the cutout
+    Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(
             shown,
             enter = fadeIn(tween(300)) + slideInVertically(tween(400, easing = EaseOut)) { it / 2 },

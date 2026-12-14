@@ -159,6 +159,28 @@ internal class PopoverGeometry(initial: PopoverPlacement) {
     suspend fun fit(height: Float, snap: Boolean) {
         if (snap) h.snapTo(height) else h.animateTo(height, follow)
     }
+
+    /**
+     * While set, the page sizes the card itself instead of the card following its content: each frame's layout reads the card's
+     * height from it (so the card and what moves it never lag a frame apart) and measures the content no taller, so the rows'
+     * window takes what the card leaves.
+     */
+    var pinned by mutableStateOf<(() -> Float)?>(null)
+        private set
+
+    fun pin(height: () -> Float) {
+        pinned = height
+    }
+
+    /** The card stays where the pin last put it and follows its content again. */
+    suspend fun unpin() {
+        val height = pinned ?: return
+        h.snapTo(height())
+        pinned = null
+    }
+
+    /** The card's height in this frame. */
+    fun height(): Float = pinned?.invoke() ?: h.value
 }
 
 /**
@@ -181,6 +203,9 @@ internal fun DrawScope.paintPopoverGlass(a: Float, sheen: Color, k: Float) {
 /** A TV's popover card: as opaque as its context menu's (no blur behind it). */
 private const val TV_CARD_ALPHA = .94f
 
+/** Stage pixels of rows under a page's bottom edge over which its [PopoverPage] `overflowFade` grows to its whole 64 px. */
+private const val OVERFLOW_FADE_RAMP = 12f
+
 /** The card's outline on a TV, made again only when its size or caret moves. */
 private class TvCardPath {
     private var key = FloatArray(4) { Float.NaN }
@@ -200,7 +225,8 @@ private class TvCardPath {
  * its box [StreamMenuLayout.POPOVER_BOTTOM] above the stage's bottom edge). It grows from [scale] around the caret's
  * tip ([StreamMenuLayout.POPOVER_HIDDEN_SCALE] to 1) while [alpha] fades the glass and its content in. The card's size
  * is its content's natural size: [onNaturalHeight] reports it (stage pixels, the caret excluded) so the caller can
- * move [geo] to it. While [active] the focus cannot leave it; a tap inside is not "outside". [content] is the page.
+ * move [geo] to it, except while the page sizes the card itself ([PopoverGeometry.pinned]). While [active] the focus cannot
+ * leave it; a tap inside is not "outside". [content] is the page.
  */
 @Composable
 internal fun StreamMenuPopover(
@@ -247,8 +273,10 @@ internal fun StreamMenuPopover(
             }
             .layout { measurable, _ ->
                 val w = (geo.w.value * k).roundToInt().coerceAtLeast(0)
-                val placeable = measurable.measure(Constraints(minWidth = w, maxWidth = w, minHeight = 0, maxHeight = maxHeight))
-                layout(w, ((geo.h.value + L.CARET_HEIGHT) * k).roundToInt().coerceAtLeast(0)) { placeable.place(0, 0) }
+                val card = ((geo.height() + L.CARET_HEIGHT) * k).roundToInt().coerceAtLeast(0)
+                val placeable = measurable.measure(Constraints(minWidth = w, maxWidth = w, minHeight = 0,
+                    maxHeight = if (geo.pinned != null) minOf(maxHeight, card) else maxHeight))
+                layout(w, card) { placeable.place(0, 0) }
             }
             .focusTrap(active)
             .pointerInput(Unit) { detectTapGestures { } },
@@ -291,6 +319,10 @@ internal fun ColumnScope.PopoverPage(
     beta: Boolean = false,
     // An icon before the title (DELOS Tide's own mark)
     titleIcon: String? = null,
+    // The bottom edge's fade grows with what is under it (rows sliding under the edge as the card changes size) instead of fading in
+    overflowFade: Boolean = false,
+    // What the page's rows are (DELOS Pearl's mode): when it changes, the help cross-fades instead of rising anew
+    textSwap: Any? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val colors = LocalDelosColors.current
@@ -336,7 +368,7 @@ internal fun ColumnScope.PopoverPage(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.px),
             ) {
-                BasicText(subtitle, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.fsp))
+                SubtitleSwap(subtitle, TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.fsp))
                 if (beta) com.limelight.shell.ui.BetaBadge()
             }
         }
@@ -344,7 +376,8 @@ internal fun ColumnScope.PopoverPage(
     Spacer(Modifier.height(L.POPOVER_GAP_AFTER_HEAD.px))
     // A list at its top or bottom has nothing beyond that edge: no fade there, so the first or last row is never cut
     val topFade by animateFloatAsState(if (scroll.value > 0) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "fadeTop")
-    val bottomFade by animateFloatAsState(if (scroll.value < scroll.maxValue) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "fadeBottom")
+    val bottomEased by animateFloatAsState(if (scroll.value < scroll.maxValue) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "fadeBottom")
+    val bottomFade = if (overflowFade) ((scroll.maxValue - scroll.value) / (OVERFLOW_FADE_RAMP * k)).coerceIn(0f, 1f) else bottomEased
     CompositionLocalProvider(
         LocalBringIntoViewSpec provides bringIntoView,
         LocalPopoverNavigation provides navigation,
@@ -380,7 +413,71 @@ internal fun ColumnScope.PopoverPage(
         }
     }
     Spacer(Modifier.height(L.POPOVER_HELP_GAP.px))
-    PageHelp(help, Modifier.fillMaxWidth().height(popoverHelpHeight(ts).px))
+    PageHelp(help, textSwap, Modifier.fillMaxWidth().height(popoverHelpHeight(ts).px))
+}
+
+/**
+ * The page's second line ([PopoverPage] subtitle). A new text cross-fades with the old one ([M.SWAP_OUT], [M.SWAP_IN] after
+ * [M.SWAP_IN_DELAY]) while the box goes from the old width to the new on the geometry spring, so what stands after it (the Beta
+ * badge) travels; a wider text shows only once its box lacks less than [M.SWAP_ROOM], its clipped end fading, so it is never drawn
+ * under the badge. Reduced motion only fades.
+ */
+@Composable
+private fun SubtitleSwap(text: String, style: TextStyle) {
+    val rm = LocalReducedMotion.current
+    val k = stageScale()
+    var current by remember { mutableStateOf(text) }
+    var old by remember { mutableStateOf<String?>(null) }
+    val mix = remember { Animatable(1f) }
+    val outA = remember { Animatable(0f) }
+    val inA = remember { Animatable(1f) }
+    // The two texts' widths and the box's, pixels, from the last layout (read while drawing the same frame)
+    val widths = remember { FloatArray(3) }
+    LaunchedEffect(text) {
+        if (text == current) return@LaunchedEffect
+        old = current
+        current = text
+        mix.snapTo(0f)
+        outA.snapTo(1f)
+        inA.snapTo(0f)
+        coroutineScope {
+            launch { if (rm) mix.snapTo(1f) else mix.animateTo(1f, spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS, visibilityThreshold = .001f)) }
+            launch { outA.animateTo(0f, tween(M.SWAP_OUT, easing = Motion.Ease)) }
+            inA.animateTo(1f, tween(M.SWAP_IN, M.SWAP_IN_DELAY, EaseOut))
+        }
+        old = null
+    }
+    // A text wider than the box shows once the box lacks less than SWAP_ROOM
+    fun room(width: Float): Float = if (width <= widths[2] + .5f) 1f else (1f - (width - widths[2]) / (M.SWAP_ROOM * k)).coerceIn(0f, 1f)
+    androidx.compose.ui.layout.Layout(
+        content = {
+            BasicText(current, Modifier.graphicsLayer { alpha = inA.value * room(widths[0]) }, style = style, maxLines = 1, softWrap = false)
+            old?.let { BasicText(it, Modifier.graphicsLayer { alpha = outA.value * room(widths[1]) }, style = style, maxLines = 1, softWrap = false) }
+        },
+        modifier = Modifier
+            .graphicsLayer { clip = true; compositingStrategy = CompositingStrategy.Offscreen }
+            .drawWithContent {
+                drawContent()
+                // The end of a text still wider than its box fades
+                if (widths[0] > size.width + .5f || (old != null && widths[1] > size.width + .5f)) drawRect(
+                    Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - M.SWAP_EDGE * k, endX = size.width),
+                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+                )
+            },
+    ) { measurables, _ ->
+        val loose = Constraints()
+        val now = measurables[0].measure(loose)
+        val before = measurables.getOrNull(1)?.measure(loose)
+        val from = before?.width ?: now.width
+        val width = (from + (now.width - from) * mix.value).roundToInt().coerceAtLeast(0)
+        widths[0] = now.width.toFloat()
+        widths[1] = before?.width?.toFloat() ?: 0f
+        widths[2] = width.toFloat()
+        layout(width, maxOf(now.height, before?.height ?: 0)) {
+            before?.place(0, 0)
+            now.place(0, 0)
+        }
+    }
 }
 
 /**
@@ -388,13 +485,37 @@ internal fun ColumnScope.PopoverPage(
  * waits 260 ms and takes 400, so it arrives after the rows.
  */
 @Composable
-private fun PageHelp(text: String, modifier: Modifier) {
+private fun PageHelp(text: String, swap: Any?, modifier: Modifier) {
     val colors = LocalDelosColors.current
     val rm = LocalReducedMotion.current
     val k = stageScale()
     val show = remember { Animatable(0f) }
     val first = remember { booleanArrayOf(true) }
+    // The [swap] the help was last shown with, and the text leaving while a changed [swap] cross-fades it
+    val shownSwap = remember { arrayOf(swap) }
+    val shownText = remember { arrayOfNulls<String>(1) }
+    var leavingText by remember { mutableStateOf<String?>(null) }
+    val leavingAlpha = remember { Animatable(0f) }
+    // A [swap] that changes while the text stays (no help of its own for it) belongs to the text shown
+    LaunchedEffect(swap) { if (text == shownText[0]) shownSwap[0] = swap }
     LaunchedEffect(text) {
+        val swapped = shownSwap[0] != swap
+        shownSwap[0] = swap
+        if (swapped && !first[0]) {
+            // What the rows are changed (DELOS Pearl's mode): the old help fades out while the new one fades in after it and rises
+            leavingText = shownText[0]
+            leavingAlpha.snapTo(show.value)
+            show.snapTo(0f)
+            shownText[0] = text
+            coroutineScope {
+                launch { leavingAlpha.animateTo(0f, tween(M.SWAP_OUT, easing = Motion.Ease)) }
+                show.animateTo(1f, tween(M.SWAP_IN, M.SWAP_IN_DELAY, EaseOut))
+            }
+            leavingText = null
+            return@LaunchedEffect
+        }
+        shownText[0] = text
+        leavingText = null
         show.snapTo(0f)
         if (first[0]) {
             first[0] = false
@@ -402,22 +523,29 @@ private fun PageHelp(text: String, modifier: Modifier) {
             show.animateTo(1f, tween(M.HELP_FIRST_DURATION, easing = EaseOut))
         } else show.animateTo(1f, tween(M.HELP_DURATION, easing = EaseOut))
     }
-    Box(
-        modifier.graphicsLayer {
-            alpha = show.value
-            translationY = if (rm) 0f else 8f * (1f - show.value) * k
-            compositingStrategy = CompositingStrategy.ModulateAlpha
-        },
-    ) {
-        // A help longer than its box travels through it as the settings help does, and a finger can scroll it (owner, 2026-11-23)
-        com.limelight.shell.ui.AutoScrollingHelp(text, Modifier.matchParentSize(), edgeFade = 14f) {
-            BasicText(
-                text,
-                style = TextStyle(
-                    color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = L.HELP_SIZE.tpx,
-                    lineHeight = L.HELP_LINE_HEIGHT.em, lineHeightStyle = CssLineHeight, lineBreak = LineBreak.Paragraph,
-                ),
-            )
+    val style = TextStyle(
+        color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = L.HELP_SIZE.tpx,
+        lineHeight = L.HELP_LINE_HEIGHT.em, lineHeightStyle = CssLineHeight, lineBreak = LineBreak.Paragraph,
+    )
+    Box(modifier) {
+        leavingText?.let { leaving ->
+            BasicText(leaving, Modifier.matchParentSize().graphicsLayer {
+                alpha = leavingAlpha.value
+                clip = true
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }, style = style)
+        }
+        Box(
+            Modifier.matchParentSize().graphicsLayer {
+                alpha = show.value
+                translationY = if (rm) 0f else 8f * (1f - show.value) * k
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            },
+        ) {
+            // A help longer than its box travels through it as the settings help does, and a finger can scroll it (owner, 2026-11-23)
+            com.limelight.shell.ui.AutoScrollingHelp(text, Modifier.matchParentSize(), edgeFade = 14f) {
+                BasicText(text, style = style)
+            }
         }
     }
 }

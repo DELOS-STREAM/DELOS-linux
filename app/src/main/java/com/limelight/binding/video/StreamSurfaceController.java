@@ -317,6 +317,7 @@ public final class StreamSurfaceController implements StreamSurfaceHost {
     public void setUpscalingSharpness(int value) { decoder.setUpscalingSharpness(value); }
     public void setPearlNet(com.limelight.preferences.PearlNet net) { decoder.setPearlNet(net); }
     public boolean isSupersamplingMode() { return decoder.isSupersamplingMode(); }
+    public boolean canSupersample() { return decoder.canSupersample(); }
     public int getSupersamplingLevel() { return decoder.getSupersamplingLevel(); }
     public void setSupersamplingLevel(int level) { decoder.setSupersamplingLevel(level); }
     public boolean isFrameGenAvailable() { return decoder != null && decoder.isFrameGenAvailable(); }

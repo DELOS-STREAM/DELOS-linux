@@ -30,6 +30,7 @@ fun Glyph.keyCap(): InputCap? = when (this) {
     Glyph.R1 -> InputCap.RIGHT_BRACKET
     Glyph.ADJUST, Glyph.DPAD_HORIZONTAL -> InputCap.ARROWS
     Glyph.DPAD_DOWN -> InputCap.ARROW_DOWN
+    Glyph.DPAD_VERTICAL -> InputCap.ARROWS_VERTICAL
     is Glyph.Cap -> cap
     else -> null
 }

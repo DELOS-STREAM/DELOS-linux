@@ -52,7 +52,7 @@ data class RemoteKeys(val keys: Set<RemoteKey>) {
     }
 
     /** Whether a hint for [role] stays: the remote has a key for it, or it is a D-pad cue. */
-    fun shows(role: GlyphRole): Boolean = forRole(role) != null || role == GlyphRole.DPAD_DOWN || role == GlyphRole.DPAD_HORIZONTAL
+    fun shows(role: GlyphRole): Boolean = forRole(role) != null || role == GlyphRole.DPAD_DOWN || role == GlyphRole.DPAD_HORIZONTAL || role == GlyphRole.DPAD_VERTICAL
 
     private fun first(vararg wanted: RemoteKey): RemoteKey? = wanted.firstOrNull { it in keys }
 

@@ -134,6 +134,7 @@ com/limelight/shell/settings/AppLanguage.kt
 com/limelight/shell/ui/InputKinds.kt
 com/limelight/shell/ui/Type.kt
 com/limelight/shell/ui/Compact.kt
+com/limelight/shell/ui/ContentArea.kt
 com/limelight/shell/ui/CircleRowFit.kt
 com/limelight/shell/ui/FocusSpacing.kt
 com/limelight/shell/ui/Art.kt
@@ -368,6 +369,7 @@ com/limelight/shell/screens/LinkGuidanceRows.kt
 com/limelight/shell/screens/MetadataUi.kt
 com/limelight/shell/screens/NativeSettings.kt
 com/limelight/shell/screens/NativeSettingsHelp.kt
+com/limelight/shell/screens/BenchmarkResultFit.kt
 com/limelight/shell/screens/DeviceBenchmarkScreen.kt
 com/limelight/shell/screens/DeviceDetailsScreen.kt
 com/limelight/shell/screens/OscPreviewScreen.kt
@@ -427,6 +429,7 @@ com/limelight/shell/ui/ControllerGlyphs.kt
 com/limelight/shell/ui/Controls.kt
 com/limelight/shell/ui/CoverColors.kt
 com/limelight/shell/ui/DialogLayer.kt
+com/limelight/shell/ui/DpadScroll.kt
 com/limelight/shell/ui/Focus.kt
 com/limelight/shell/ui/FocusTransfer.kt
 com/limelight/shell/ui/FocusedListNavigation.kt
@@ -439,6 +442,7 @@ com/limelight/shell/ui/HintKinds.kt
 com/limelight/shell/ui/HyperspaceTunnel.kt
 com/limelight/shell/ui/ImeAvoidance.kt
 com/limelight/shell/ui/ImpactChips.kt
+com/limelight/shell/ui/InsetGroup.kt
 com/limelight/shell/ui/InputKindVisibility.kt
 com/limelight/shell/ui/LaunchOverlay.kt
 com/limelight/shell/ui/Layers.kt
@@ -455,6 +459,7 @@ com/limelight/shell/ui/RowPickerLogic.kt
 com/limelight/shell/ui/Rows.kt
 com/limelight/shell/ui/RumbleIcons.kt
 com/limelight/shell/ui/RumbleText.kt
+com/limelight/shell/ui/SegmentedSwitch.kt
 com/limelight/shell/ui/SelectionPill.kt
 com/limelight/shell/ui/Stage.kt
 com/limelight/shell/ui/StatusBarFit.kt

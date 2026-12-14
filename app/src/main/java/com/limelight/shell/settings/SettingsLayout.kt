@@ -49,11 +49,12 @@ internal object SettingsLayout {
             "checkbox_full_range",
         )),
         Section(SettingsTab.DISPLAY, R.string.settings_section_enhancement, listOf(
+            // The stream menu's Upscaler page order (owner's variant D, 2026-12-14): DELOS Pearl's own rows right under Mode
             "checkbox_sgsr",
             "list_sgsr_quality",
+            "list_sgsr_supersampling_level",
             "list_pearl_net",
             "seekbar_sgsr_sharpness",
-            "list_sgsr_supersampling_level",
             "list_frame_generation",
             "gpu_benchmark_run",
             "checkbox_ignore_gpu_fit",

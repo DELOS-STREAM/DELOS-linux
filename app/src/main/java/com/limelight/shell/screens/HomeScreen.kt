@@ -382,7 +382,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         infoGame = focused
     }
     val playtime = rememberPlaytime(profileStore, pc.uuid, infoGame.id, resumes)
-    val standard = remember(uiScale, stage.safe.top, stage.stageHeight) { HomeStandard.layout(uiScale, stage.safe.top, stage.stageHeight) }
+    val standard = remember(uiScale, stage.safe.top, stage.safe.bottom, stage.stageHeight) { HomeStandard.layout(uiScale, stage.safe.top, stage.stageHeight, stage.safe.bottom) }
 
     // The game overview below the dashboard (docs/gui/GAME_INFO.md, "Game overview"): Down, a swipe up on the cover or the hint opens it
     val overview = remember(pc.uuid) { OverviewController(scope) }
@@ -570,7 +570,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                     .smoothWheelScrolling(rowState, vertical = false)
                     .wheelScrollsRow(rowState)
                     // The scroll area reaches down to the stage's bottom edge: the focused cover's glow (about 110 px under a 450 px cover) is never cut
-                    .padding(top = (if (home != null) home.coverTop - COMPACT_ROW_PAD else HomeStandard.rowTop(uiScale, stage.stageHeight)).px)
+                    .padding(top = (if (home != null) home.coverTop - COMPACT_ROW_PAD else HomeStandard.rowTop(uiScale, stage.stageHeight, stage.safe.bottom)).px)
                     .graphicsLayer {
                         alpha = rowAlpha.value
                         translationX = rowBounce.value
@@ -770,7 +770,7 @@ private suspend fun tvHeroBlur(id: String, picture: androidx.compose.ui.graphics
 }
 
 /** A compact stage: the room above the row's covers for the focus scale, the ring, the pulse and the glow (the scroll area would cut them). */
-private const val COMPACT_ROW_PAD = 48f
+private const val COMPACT_ROW_PAD = Compact.MARGIN
 
 /**
  * The size of the covers and where the row starts, stage pixels: a cover is [scale] times the prototype's 300 x 450 (the wide first one

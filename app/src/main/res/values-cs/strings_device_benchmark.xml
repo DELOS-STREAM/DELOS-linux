@@ -17,7 +17,6 @@
     <string name="device_benchmark_continue">Pokračovat</string>
     <string name="device_benchmark_again">Spustit znovu</string>
     <string name="device_benchmark_note_running">Můžeš ho přeskočit a spustit později v Nastavení → Obraz.</string>
-    <string name="device_benchmark_note_done">Benchmark můžeš kdykoli spustit znovu v Nastavení → Obraz.</string>
     <string name="device_benchmark_done">Benchmark hotový</string>
     <!-- The stream the result is for: its frame rate, the screen's refresh rate and the time a frame has, e.g. "60 fps on this 120 Hz screen: 16.7 ms per frame" -->
     <string name="device_benchmark_done_note">Změřeno pro %1$d fps na této obrazovce s %2$d Hz: %3$s ms na snímek.</string>
@@ -37,6 +36,10 @@
     <string name="settings_device_benchmark_title">Znovu spustit benchmark zařízení</string>
     <string name="settings_device_benchmark_description">Znovu změří, jak dobře na tomto zařízení běží DELOS Pearl a DELOS Tide, a aktualizuje, které volby stíhá. Vyplatí se po aktualizaci systému nebo když se streamování zdá pomalejší.</string>
     <string name="device_benchmark_frame_rate">Snímková frekvence</string>
+    <string name="device_benchmark_scroll">Posunout</string>
+    <string name="device_benchmark_size">Velikost</string>
+    <string name="device_benchmark_budget">%1$s ms na snímek · obrazovka %2$d Hz</string>
+    <string name="device_benchmark_results">Výsledky</string>
     <string name="device_benchmark_fps">%1$d fps</string>
     <string name="device_benchmark_max_fps">max. %1$d fps</string>
     <string name="device_benchmark_your_fps">Tvoje nastavení je %1$d fps.</string>

@@ -192,16 +192,18 @@ The geometry is in pure functions with unit tests over the stages 1099 × 957, 1
 
 ### 6.3 Hint bar
 
-`CompactHintBar`, `HintFit.kt`.
+`HintBar`, `HintFit.kt` (the full-size bar is fitted the same way, with whole labels only).
 
 1. The note with its label, then the note alone, stay only while every hint keeps a label.
-2. Otherwise the note goes and the hints degrade one by one.
+2. Otherwise the note goes; then a redundant "A Select" and then Scroll are left out (`HintKeep`), and the hints degrade
+   one by one.
 3. The rank is: A, Back, the screen's own X/Y/adjust, L1/R1, the menu buttons.
 4. The most important hint takes the fullest label that still fits with all the less important ones as bare buttons,
    so the labels of the least important go first.
 5. A hint with a shorter existing word (`Hint.shortLabel`: Reset, Back, Search, Choose) tries it before it loses the
    label.
-6. The buttons alone come last.
+6. The buttons alone come next; while even they do not fit, the secondary hints are left out, the least important first.
+7. The primary action and Back go only when not even their buttons fit: two hints never overlap.
 
 ### 6.4 Centered screens
 
@@ -740,7 +742,7 @@ tools/layout/sheets.sh compare <labelA> <labelB>
 | `CompactLetterPicker` | The two rows of letter keys of the compact Settings search |
 | `ArtworkLayout` | Compact Artwork layout |
 | `CompactStatusBar` in `ui/Bars.kt`, `ui/StatusBarFit.kt` (`fitStatusBar`), `CompactProfileChip`, `LocalStatusBarEdges` | Compact status bar |
-| `CompactHintBar`, `HintFit.kt`, `Hint.shortLabel` | Compact hint bar |
+| `HintBar`, `HintFit.kt`, `Hint.shortLabel`, `Hint.keep` | Compact hint bar |
 | `CenterColumn` | Centered screens |
 | `Circles`, `CircleItem`, `ui/CircleRowFit.kt`, `CircleRowLayout.peekGap` | Circle rows |
 | `screens/HomeCompactLayout.kt` | Compact Home |

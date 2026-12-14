@@ -77,7 +77,9 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
                 .pointerInput(Unit) { detectTapGestures { } }
                 .focusProperties { onExit = { if (open) cancelFocusChange() } }
                 .focusGroup()
-                .rowNavScope(),
+                .rowNavScope()
+                // The result is centred in the content area: the shell's hint bar stays visible under the scrim (L1–L3, the buttons' rings counted)
+                .contentAreaPadding(reach = FocusSpacing.PILL.reach(PILL_HEIGHT)),
             contentAlignment = Alignment.Center,
         ) {
             // A compact stage keeps the card 48 px from the edges and sets the face and the headline smaller

@@ -56,6 +56,7 @@ import kotlin.math.roundToInt
  * - `artwork`: the Artwork screen of Hades, with fixed choices for every kind.
  * - `settings`, `settings_search`, `debug_info`, `device_details`, `profile`: the real Settings (first tab), its search, Debug info,
  *   Device details and Profile screens.
+ * - `benchmark`: the device benchmark's result slides with a fixed result (four sizes in SDR and HDR), nothing measured.
  * - `game_options`: the real per-game settings screen of Hades (`game_settings` is the older component preview).
  * - `devices`: the Devices screen with GAMING-PC (online, connected), LIVING-ROOM-PC (asleep), ATTIC-PC (offline, no MAC address, no known pair state) and a PC with a very long name (online); the
  *   fifth fake PC, STUDY-LAPTOP, is unpaired and therefore not in this list.
@@ -86,6 +87,10 @@ internal object ScreenPreviews {
             "settings_search" -> shellPreview(ShellRoute { Screen.SettingsSearch })
             "debug_info" -> shellPreview(ShellRoute { Screen.DebugInfo })
             "device_details" -> shellPreview(ShellRoute { Screen.DeviceDetails })
+            "benchmark" -> {
+                com.limelight.shell.screens.DeviceBenchmarkPreview.outcome = benchmarkOutcome()
+                shellPreview(ShellRoute { Screen.DeviceBenchmark(back = Screen.Start) })
+            }
             "profile" -> shellPreview(ShellRoute { Screen.Profile })
             "game_options" -> shellPreview(ShellRoute { world -> Screen.GameSettings(world.library.pc, world.library.apps.first { it.name == ARTWORK_GAME }) })
             "start" -> shellPreview(ShellRoute { Screen.Start })
@@ -268,4 +273,19 @@ internal object ScreenPreviews {
             StreamResultLayer(result, haze, reducedMotion = true, onRetry = {}, onBack = {})
         }
     }
+}
+
+/**
+ * The `benchmark` preview's finished result: a 1920 × 1080 120 Hz HDR display, a 1080p 60 fps HDR profile, the four resolution
+ * classes in SDR and HDR, with costs that grow with the pixels (one of them on the edge, one too slow), so every cell state shows.
+ */
+private fun benchmarkOutcome(): com.limelight.shell.screens.DeviceBenchmarkOutcome {
+    val display = com.limelight.shell.settings.GpuDisplay(3840, 2160, 120f, hdr = true)
+    val own = com.limelight.shell.settings.GpuStream(1920, 1080, 60f, hdr = true, pearl = true, pearlMode = true, supersamplingLevel = 1, frameGenMultiplier = 2)
+    val plan = com.limelight.shell.settings.DeviceBenchmark.plan(display, own, emptyList(), "16:9")
+    val costs = plan.sizes.associate { size ->
+        val megapixels = size.outputWidth * size.outputHeight / 1e6f * (if (size.tenBit) 1.2f else 1f)
+        size.key() to com.limelight.binding.video.GpuFit.Cost(1.6f * megapixels, 1.1f * megapixels, .3f * megapixels, .4f)
+    }
+    return com.limelight.shell.screens.DeviceBenchmarkOutcome(plan, display, own, com.limelight.binding.video.GpuFit.Result(costs, 1.04f))
 }

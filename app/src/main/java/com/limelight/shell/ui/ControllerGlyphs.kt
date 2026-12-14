@@ -32,8 +32,8 @@ enum class GlyphRole {
     MENU_RIGHT,
     TOUCHPAD,
     DPAD, GUIDE,
-    /** The D-pad with its down arm pressed (Game info) and with left and right pressed (browse). */
-    DPAD_DOWN, DPAD_HORIZONTAL,
+    /** The D-pad with its down arm pressed (Game info), with left and right pressed (browse) and with up and down pressed (scroll). */
+    DPAD_DOWN, DPAD_HORIZONTAL, DPAD_VERTICAL,
 }
 
 /** Complete, owner-approved button glyph; physical positions never change with the printed label. */
@@ -128,6 +128,13 @@ fun PadFamily.fontSymbol(role: GlyphRole): String = when (role) {
         PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_DPAD_HORIZONTAL
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_DPAD_HORIZONTAL
         // The Joy-Con caps have no left-right cut: the neutral pad
+        PadFamily.NINTENDO -> Symbols.PAD_JOYCON_DPAD_NEUTRAL
+    }
+    GlyphRole.DPAD_VERTICAL -> when (this) {
+        PadFamily.GENERIC, PadFamily.XBOX -> Symbols.PAD_XBOX_DPAD_VERTICAL
+        PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_DPAD_VERTICAL
+        PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_DPAD_VERTICAL
+        // Nor an up-down cut
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_DPAD_NEUTRAL
     }
     GlyphRole.GUIDE -> when (this) {

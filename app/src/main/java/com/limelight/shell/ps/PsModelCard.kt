@@ -55,6 +55,7 @@ import com.limelight.shell.ui.rowNavScope
 import com.limelight.shell.ui.staggerEntrance
 import com.limelight.shell.ui.tpx
 import dev.chrisbanes.haze.HazeState
+import com.limelight.shell.ui.contentAreaPadding
 
 /** The console models whose settings DELOS keeps apart (#180), in the order the card shows them: PS4 left, PS5 right. */
 internal enum class PsModel(val ps5: Boolean, val glyph: String, val fullName: String, val meta: Int) {
@@ -78,7 +79,8 @@ internal fun PsModelLayer(open: Boolean, haze: HazeState, onPick: (PsModel) -> U
     val density = LocalDensity.current.density
     val reduced = LocalReducedMotion.current
     val isOpen by rememberUpdatedState(open)
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    // Centred in the content area, clear of the status bar and the hint bar (docs/DESIGN_SYSTEM.md L1–L2)
+    Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
         AnimatedVisibility(open, enter = dialogEnter(reduced), exit = dialogExit(reduced)) {
             val first = remember { FocusRequester() }
             InitialFocus(first)

@@ -215,11 +215,15 @@ updates, diagnostic tools and provider credits separate. Every declared row occu
   `temporal-quality`, or a value from a newer build) reads as `pearl`. `seekbar_sgsr_sharpness` works in every mode and is the whole effect in Sharpen
   only. `list_sgsr_supersampling_level` is disabled in Sharpen only ("Not used by Sharpen only.") because that
   mode never scales. See [STREAM_QUALITY.md](STREAM_QUALITY.md#sharpen-only-mode).
-- `list_pearl_net` (Neural model; Display tab under the Mode row, also a per-app override, depends on `checkbox_sgsr`)
+- `list_pearl_net` (Neural model; Display tab under Supersampling quality, also a per-app override, depends on `checkbox_sgsr`)
   picks DELOS Pearl's neural network. `PearlNet` is the one definition of the stored values, the names (product
   names, never translated) and the weights each loads; today it has one model, **`nacre-1.2`** (Nacre 1.2). A stored
   value this build does not know reads as the default. The stream menu's upscaler page has the same row before Sharpness
   (live, kept with the other upscaler rows); see [PEARL.md](PEARL.md#nacre).
+- The image enhancement rows follow the stream menu's Upscaler page (owner's variant D, 2026-12-14): `checkbox_sgsr`,
+  `list_sgsr_quality`, then DELOS Pearl's own rows `list_sgsr_supersampling_level` and `list_pearl_net`, then
+  `seekbar_sgsr_sharpness` (`SettingsLayout`, `PsSettingsLayout`). Settings keeps them as plain rows: its list has no
+  group inside a section, so only the order matches the menu's inset group.
 
 ## Performance impact chips (issue #40)
 

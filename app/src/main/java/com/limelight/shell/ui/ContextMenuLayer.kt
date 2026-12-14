@@ -233,9 +233,11 @@ fun ContextMenuLayer(
     val stageW = stage.stageWidth
     val stageH = stage.stageHeight
     val marginX = if (stage.compact) L.COMPACT_MARGIN else L.MARGIN_X
-    val marginY = if (stage.compact) L.compactTopMargin(stage.textScale, stage.safe.top) else L.MARGIN_Y
-    // A compact stage's card ends above the hint bar (it says what A and B do here); a menu taller than that scrolls inside the card
-    val marginBottom = if (stage.compact) L.compactBottomMargin(stage.textScale, stage.safe.bottom) else marginY
+    // The card stays in the content area, clear of the status bar and the hint bar (it says what A and B do here); a menu taller than that
+    // scrolls inside the card
+    val area = L.area(stageH, stage.textScale, stage.safe.top, stage.safe.bottom)
+    val marginY = area.top
+    val marginBottom = area.bottom
     val state = remember(m, stageAnchor, stageW, stageH, marginBottom) {
         MenuPlaceState(
             placeContextMenu(stageAnchor, L.MIN_WIDTH, estimatedHeight(m, stageH, marginY, marginBottom), m?.below == true, stageW, stageH, marginX, marginY, marginBottom, stage.compact),

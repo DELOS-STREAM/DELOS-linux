@@ -48,10 +48,19 @@ The Upscaler page of the stream menu changes a row with one press.
 | Row | Content | Shown |
 |---|---|---|
 | **Enabled** | The on/off toggle for the upscaler and Sharpen only alike. | Always |
-| **Supersampling quality** | The supersampling quality. | Only while the stream matches the display and the mode scales |
 | **Mode** | **Pearl**, **Sharpen only**. | Always |
-| **Neural model** | DELOS Pearl's neural network (`PearlNet`): today only **Nacre 1.2**; future models join the list. | Always; disabled in Sharpen only |
+| **Supersampling quality** | The supersampling quality. | In the Pearl inset, while the stream matches the display |
+| **Neural model** | DELOS Pearl's neural network (`PearlNet`): today only **Nacre 1.2**; future models join the list. | In the Pearl inset |
 | **Sharpness** | The sharpness slider: more detail on top of DELOS Pearl's own look, or Sharpen only's strength above its 50 %. | Always |
+
+- DELOS Pearl's own rows sit in an inset group under Mode (owner's variant D, 2026-12-14): a faint sub-card that opens
+  when Mode switches to Pearl and closes in Sharpen only, on the geometry spring. Its rows rise 12 px and fade in from
+  110 ms, 46 ms apart; closing, they fade out (140 ms) and the inset closes 90 ms later. The card's height follows the
+  inset between the two heights `popoverCardHeight`
+  gives, so its top edge carries the header, Enabled and Mode as one block with the focus plate on them, Sharpness slides
+  under the bottom edge (whose fade grows with what is under it) and the help stays put. Reduced motion snaps the inset
+  and only fades its rows. The focus order is Enabled, Mode, Supersampling quality, Neural model, Sharpness; a row
+  fading out of the inset is no longer in it.
 
 - The supersampling quality, mode and sharpness rows show the value just requested, not the one the renderer applied
   on its last frame. A fallback from 2× to 1× corrects the row afterwards.

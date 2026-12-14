@@ -120,16 +120,16 @@ private fun KindRevealBox(
 }
 
 /**
- * A button glyph on a pill a finger can press ([PillButton]), [before] it the pill's gap: shown for the kinds that have the button
+ * A button glyph on a pill a finger can press ([PillButton], [SegmentedSwitch]), [before] and [after] it its gaps: shown for the kinds that have the button
  * ([Glyph.forKind]: the controller's glyph, a key's cap), else it gives way the same way as [InputKindVisibility].
  */
 @Composable
-fun PillGlyph(glyph: Glyph, size: Int, before: Dp) {
+fun PillGlyph(glyph: Glyph, size: Int, before: Dp, after: Dp = 0.dp) {
     val shown = glyph.forKind(ControllerGlyphs.kind)
     // The glyph shown last stays while it fades out
     val last = remember { arrayOfNulls<Glyph>(1) }
     if (shown != null) last[0] = shown
     val reveal = rememberKindReveal(shown != null)
     val drawn = last[0] ?: return
-    KindRevealBox(reveal, before = before) { GlyphButton(drawn, size) }
+    KindRevealBox(reveal, before = before, after = after) { GlyphButton(drawn, size) }
 }

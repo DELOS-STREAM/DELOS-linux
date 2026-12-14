@@ -750,9 +750,12 @@ fun Shell(
                     }
                 } else if (shell.screen is Screen.Artwork && shell.layer == null && shell.onArtworkSearch != null) shell.onArtworkSearch?.invoke()
                 else if (shell.screen is Screen.GameSettings && shell.layer == null && shell.onGameReset != null) shell.onGameReset?.invoke()
+                else if (shell.layer == null && shell.onScreenX != null) shell.onScreenX?.invoke()
                 else toggleContext()
                 ShellKeys.KEYCODE_BUTTON_L1 -> if (shell.layer == null) shell.onShoulder?.invoke(-1)
                 ShellKeys.KEYCODE_BUTTON_R1 -> if (shell.layer == null) shell.onShoulder?.invoke(1)
+                ShellKeys.KEYCODE_BUTTON_L2 -> if (shell.layer == null) shell.onTrigger?.invoke(-1)
+                ShellKeys.KEYCODE_BUTTON_R2 -> if (shell.layer == null) shell.onTrigger?.invoke(1)
             }
         }
         onDispose {

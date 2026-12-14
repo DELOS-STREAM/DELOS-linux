@@ -169,9 +169,10 @@ private fun PickerSheet(request: RowPopupRequest, layerAt: Offset, haze: HazeSta
     val reduced = LocalReducedMotion.current
     val popup = request.popup
     val anchor = request.anchor?.let { Rect((it.left - layerAt.x) / k, (it.top - layerAt.y) / k, (it.right - layerAt.x) / k, (it.bottom - layerAt.y) / k) }
-    // Below the status bar and above the bottom edge; a compact stage's card ends above its hint bar
-    val top = if (stage.compact) ContextMenuLayout.compactTopMargin(stage.textScale, stage.safe.top) else P.TOP_MARGIN + stage.safe.top
-    val bottom = if (stage.compact) ContextMenuLayout.compactBottomMargin(stage.textScale, stage.safe.bottom) else P.BOTTOM_MARGIN + stage.safe.bottom
+    // In the content area: clear of the status bar and the hint bar by the rule's gap
+    val area = ContextMenuLayout.area(stage.stageHeight, stage.textScale, stage.safe.top, stage.safe.bottom)
+    val top = area.top
+    val bottom = area.bottom
     val place = when (popup) {
         is RowPopup.Options -> P.options(anchor, popup.count, popup.selected, stage.stageWidth, stage.stageHeight, top, bottom)
         is RowPopup.Value -> P.value(anchor, stage.stageWidth, stage.stageHeight, top, bottom)

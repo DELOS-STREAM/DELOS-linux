@@ -527,6 +527,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
         override val upscalerRequested get() = upscaler.isUpscalingRequested
         override val upscalerStatus get() = upscaler.upscalingStatus
         override val supersamplingMode get() = upscaler.isSupersamplingMode
+        override val supersamplingPossible get() = upscaler.canSupersample()
         override val supersamplingLevel get() = upscaler.supersamplingLevel
         override val upscalerMode get() = prefs.upscalerMode.index()
         override val upscalerSharpness get() = prefs.upscalerSharpness

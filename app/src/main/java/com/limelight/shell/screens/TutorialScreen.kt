@@ -77,6 +77,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.limelight.shell.ui.contentAreaPadding
 
 /** The tutorial's three chapters (owner, 2026-11-24): getting around, playing, the PlayStation's own buttons. */
 internal enum class Chapter(val title: Int, val note: Int) {
@@ -420,7 +421,9 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
         }
     }
     if (stage.compact) {
-        Column(Modifier.fillMaxSize().padding(top = 100.px), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        // Centred in the content area (L1–L2): no status bar above, the page's own hint bar below
+        Column(Modifier.fillMaxSize().contentAreaPadding(ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center) {
             kicker()
             Box(Modifier.padding(top = 18.px)) { heading() }
             Box(Modifier.padding(top = 18.px)) { note() }
@@ -443,9 +446,10 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
                 (measurer.measure(t, titleStyle, constraints = limit).size.height + measurer.measure(n, noteStyle, constraints = limit).size.height) / unit + 12f
             }
         }
-        // The content area: no status bar here, the hint bar (TutorialHints: 24 + 92 + the cutout) below, Compact.MARGIN clear of both
-        val top = stage.safe.top + Compact.MARGIN
-        val bottom = 24f + 92f + stage.safe.bottom + Compact.MARGIN
+        // The content area (L1–L2): no status bar here, the page's own hint bar (TutorialHints) below
+        val area = stage.contentArea(ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR)
+        val top = area.top
+        val bottom = area.bottom
         val fit = TutorialInputFit.fit(top, constraints.maxHeight / unit - top - bottom, parts.sumOf { it.height } / unit, ::cardText)
         val row = subcompose("cards") {
             Row(horizontalArrangement = Arrangement.spacedBy(64.px)) { cards(fit.card) }
@@ -855,19 +859,20 @@ private fun Modifier.bottomSwipe(onOpen: () -> Unit): Modifier = pointerInput(Un
     }
 }
 
-/** The hint bar of a page: the lesson's own button and Skip (Y; a tap for a finger). */
+/** The hint bar of a page: the lesson's own button and Skip (Y; a tap for a finger), both essential: a narrow bar keeps them. */
 @Composable
 private fun TutorialHints(page: Page, lesson: Lesson?, touch: Boolean, skip: () -> Unit, modifier: Modifier) {
     val hints = when (page) {
         Page.Intro, Page.End -> return
-        Page.Input -> listOf(Hint(Glyph.A, stringResource(R.string.shell_hint_select)), Hint(Glyph.Y, stringResource(R.string.tutorial_skip_all), tappable = true))
-        is Page.Opening -> listOf(Hint(Glyph.A, stringResource(R.string.tutorial_continue)), Hint(Glyph.Y, stringResource(R.string.tutorial_skip), tappable = true))
+        Page.Input -> listOf(Hint(Glyph.A, stringResource(R.string.shell_hint_select)), Hint(Glyph.Y, stringResource(R.string.tutorial_skip_all), tappable = true, keep = HintKeep.ESSENTIAL))
+        is Page.Opening -> listOf(Hint(Glyph.A, stringResource(R.string.tutorial_continue)), Hint(Glyph.Y, stringResource(R.string.tutorial_skip), tappable = true, keep = HintKeep.ESSENTIAL))
         is Page.Learn -> listOfNotNull(
-            lesson?.takeIf { !touch }?.let { Hint(it.glyphs.first(), stringResource(it.action)) },
-            Hint(Glyph.Y, stringResource(R.string.tutorial_skip), tappable = true),
+            lesson?.takeIf { !touch }?.let { Hint(it.glyphs.first(), stringResource(it.action), keep = HintKeep.ESSENTIAL) },
+            Hint(Glyph.Y, stringResource(R.string.tutorial_skip), tappable = true, keep = HintKeep.ESSENTIAL),
         )
     }.adaptedTo(ControllerGlyphs.kind)
-    HintBar(hints, null, modifier.padding(24.px), onTap = { skip() })
+    // Zoomed by the interface scale like the shell's hint bar, so ScreenFooter.PAGE_HINT_BAR holds its height
+    ZoomedBar(LocalStage.current.textScale) { HintBar(hints, null, modifier.padding(ScreenInsets.PAGE_HINT_LIFT.px), onTap = { skip() }) }
 }
 
 /**

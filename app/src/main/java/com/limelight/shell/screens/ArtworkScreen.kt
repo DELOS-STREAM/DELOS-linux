@@ -138,6 +138,7 @@ import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.LocalStage
+import com.limelight.shell.ui.PILL_HEIGHT
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.fillMaxHeight
 import com.limelight.shell.ui.Motion
@@ -451,12 +452,13 @@ fun ArtworkScreen(screen: Screen.Artwork) {
     val contentWidth = stage.stageWidth - 2 * margin
     // Compact: no title. The game chip and the tabs (flush right) share the first row, the filter strip and the two pills the second; the grid
     // and the info strip follow at full width, and a stage too short for a row of covers above the info strip has none
-    val bottom = SettingsLayout.bottom(stage.textScale)
-    val toolbarY = if (compact) ArtworkLayout.TOOLBAR_Y else ArtworkLayout.WIDE_TOOLBAR_Y
-    val gridY = if (compact) ArtworkLayout.GRID_Y else ArtworkLayout.WIDE_GRID_Y
-    val info = !compact || ArtworkLayout.hasInfo(contentWidth, stage.stageHeight, bottom)
-    val infoY = if (compact) stage.stageHeight - bottom - ArtworkLayout.INFO_HEIGHT else stage.stageHeight - 194f
-    val gridHeight = if (compact) ArtworkLayout.viewport(stage.stageHeight, bottom, info) else (infoY - 10f - gridY).coerceAtLeast(0f)
+    val bottom = SettingsLayout.bottom(stage)
+    val top = ArtworkLayout.top(stage)
+    val toolbarY = ArtworkLayout.toolbarY(stage)
+    val gridY = ArtworkLayout.gridY(stage)
+    val info = !compact || ArtworkLayout.hasInfo(contentWidth, stage)
+    val infoY = stage.stageHeight - bottom - ArtworkLayout.INFO_HEIGHT
+    val gridHeight = if (compact) ArtworkLayout.viewport(stage, info) else (infoY - 10f - gridY).coerceAtLeast(0f)
     // The tiles are what the columns leave of the content's width; the room between them is the focus spacing rule's (every shape)
     val art = if (compact) ArtGridLayout.compact(contentWidth, gridHeight, tab.ratio, tab.compactMin, tab.compactMax)
     else ArtGridLayout.grid(contentWidth, tab.ratio, tab.columnsFor(stage.stageWidth - 200f))
@@ -513,7 +515,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
         FocusTransferTarget(focusTransfer)
         if (compact) {
             Row(
-                Modifier.offset(margin.px, ArtworkLayout.TABS_Y.px).width(contentWidth.px).height(ArtworkLayout.TABS_HEIGHT.px),
+                Modifier.offset(margin.px, top.px).width(contentWidth.px).height(ArtworkLayout.TABS_HEIGHT.px),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 gameChip(Modifier.weight(1f))
@@ -554,7 +556,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
                 filterPill()
             }
         } else {
-            Column(Modifier.offset(margin.px, 104.px).width(560.px)) {
+            Column(Modifier.offset(margin.px, top.px).width(560.px)) {
                 BasicText(
                     stringResource(R.string.artwork_header),
                     style = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx, letterSpacing = .14.em),
@@ -565,7 +567,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
                 )
             }
             // The tabs end exactly at the content's right edge (the Filter pill's, the info strip's), on every stage width
-            TabRow(124f, 66.px, left = margin, right = stage.stageWidth - margin, centred = false, content = tabs)
+            TabRow(top + ArtworkLayout.WIDE_TABS_BELOW_HEAD, ArtworkLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin, centred = false, content = tabs)
             // Toolbar: the matched game, search for another name (X), the filter sheet (Y); the pills keep their focus spacing apart
             Row(
                 Modifier.offset(margin.px, toolbarY.px).width(contentWidth.px).height(ArtworkLayout.TOOLBAR_HEIGHT.px),
@@ -577,7 +579,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
                     filterPill()
                 }
             }
-            strip(Modifier.offset(margin.px, ArtworkLayout.WIDE_STRIP_Y.px).width(contentWidth.px).height(ArtworkLayout.STRIP_HEIGHT.px), false)
+            strip(Modifier.offset(margin.px, (toolbarY + ArtworkLayout.WIDE_STRIP_BELOW_TOOLBAR).px).width(contentWidth.px).height(ArtworkLayout.STRIP_HEIGHT.px), false)
         }
 
         // The grid (or why there is none): from under the filter strip to above the info strip, so a taller stage shows more rows. Its box
@@ -657,7 +659,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
         // toolbar's row (its own count and Done stand in for it), so the options have the room down to the hint bar
         FilterSheetLayer(
             open = sheetOpen, tab = tab, filters = filters, ready = ready, refreshing = refreshing,
-            top = if (compact) ArtworkLayout.TOOLBAR_Y else 280f, bottom = bottom,
+            top = if (compact) toolbarY else toolbarY + ArtworkLayout.TOOLBAR_HEIGHT + ArtworkLayout.WIDE_SHEET_BELOW_TOOLBAR, bottom = bottom,
             onChange = { filtersByTab[tab] = it },
             onReset = ::resetFilters, onClose = ::closeSheet,
         )
@@ -673,6 +675,7 @@ private fun BuiltInArtworkScreen(pc: Pc, app: App) {
     val artwork by rememberArtworkResult(LocalArtwork.current, pc, app, ArtKind.WIDE)
     InitialFocus(first)
     val res = textResources()
+    val stage = LocalStage.current
     PublishCompanionPage(
         remember(app.name, artwork.image) {
             val builtin = ArtLine(res.getString(R.string.companion_art_builtin), res.getString(R.string.companion_art_builtin), ArtTone.MUTED, 100)
@@ -680,7 +683,8 @@ private fun BuiltInArtworkScreen(pc: Pc, app: App) {
         },
     )
     Column(
-        Modifier.fillMaxSize().padding(start = 150.px, end = 150.px, top = 92.px, bottom = 110.px),
+        Modifier.fillMaxSize().padding(start = 150.px, end = 150.px, top = SettingsLayout.area(stage).top.px,
+            bottom = (SettingsLayout.bottom(stage) + FocusSpacing.PILL.reach(PILL_HEIGHT)).px),
         verticalArrangement = Arrangement.spacedBy(24.px),
     ) {
         BasicText(app.name, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx))

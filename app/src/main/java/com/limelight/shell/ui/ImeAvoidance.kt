@@ -41,7 +41,7 @@ object ImeShift {
     const val MARGIN = 24f
 
     /** What is moved keeps at least this far from the window's top edge (a dialog card), in stage pixels, unless the field itself would not be above [EDIT_FLOOR_FRACTION]. */
-    const val TOP_MARGIN = 48f
+    const val TOP_MARGIN = Compact.MARGIN
 
     /** Whatever the margin says, a field being edited ends at or above this fraction of the window height: the field wins over the margin. */
     const val EDIT_FLOOR_FRACTION = .40f

@@ -113,6 +113,9 @@ private class ToastMetrics(stage: StageMetrics, density: Float, val fontScale: F
 
 private const val CARD_RADIUS = 20f
 
+/** A toast stands this far under the status bar (it belongs to the header, like the signal pill, not to the content). */
+private const val TOAST_TOP_GAP = 8f
+
 /**
  * The toast: a console notification at the top right, 112 stage pixels from the top (below the shell's status bar) and 44 from
  * the right edge. A newer toast replaces the one on the stage (never a queue): the old card leaves at once, the new one enters
@@ -129,7 +132,7 @@ fun ToastHost(
     actionPress: Int = 0,
     toastStage: ToastStage = remember { ToastStage() },
     active: Boolean = true,
-    topInset: Float = 112f,
+    topInset: Float? = null,
     rightInset: Float? = null,
 ) {
     val reduced = LocalReducedMotion.current
@@ -161,8 +164,10 @@ fun ToastHost(
     val density = LocalDensity.current
     val metrics = remember(stage, density.density, density.fontScale) { ToastMetrics(stage, density.density, density.fontScale) }
     val colors = LocalDelosColors.current
-    BoxWithConstraints(Modifier.fillMaxSize().padding(top = topInset.px,
-        end = (rightInset ?: if (stage.compact) 48f else 44f).px), contentAlignment = Alignment.TopEnd) {
+    // Under the header: the status bar zoomed by the interface scale, below the cutout ([TOAST_TOP_GAP] apart), unless the host says otherwise
+    val top = topInset ?: (ScreenInsets.header(ScreenHeader.STATUS_BAR, stage.textScale, stage.safe.top) + TOAST_TOP_GAP)
+    BoxWithConstraints(Modifier.fillMaxSize().padding(top = top.px,
+        end = (rightInset ?: if (stage.compact) Compact.MARGIN else 44f).px), contentAlignment = Alignment.TopEnd) {
         val textMaxPx = toastTextMaxWidth(constraints.maxWidth / metrics.pxPerStage + 44f, metrics.scale) * metrics.pxPerStage
         val latest = slots.last()
         slots.forEach { slot ->

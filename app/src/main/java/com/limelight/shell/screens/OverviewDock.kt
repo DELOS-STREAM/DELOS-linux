@@ -87,6 +87,10 @@ import dev.chrisbanes.haze.HazeState
 import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
 import kotlin.math.min
+import com.limelight.shell.ui.FocusLook
+import com.limelight.shell.ui.ScreenFooter
+import com.limelight.shell.ui.ScreenHeader
+import com.limelight.shell.ui.contentArea
 
 /** A stop of the viewer dock's focus (controller and keyboard); docs/gui/GAME_INFO.md §9.4. */
 internal enum class DockSlot { CLOSE, SEEK, PREVIOUS, BACK, PLAY, FORWARD, NEXT, MUTE, VOLUME }
@@ -217,9 +221,11 @@ internal fun ViewerDock(
             .background(Brush.verticalGradient(0f to Color.Transparent, .6f to Color.Black.copy(alpha = .18f), 1f to Color.Black.copy(alpha = .38f))))
         Box(Modifier.fillMaxWidth().height(220.px).graphicsLayer { alpha = overlay() }
             .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .35f), 1f to Color.Transparent)))
-        // Close: a glass button top right
+        // Close: a glass button top right, at the content area's top (no status bar here: the rule's gap under the edge and the cutout, its
+        // focus growth counted)
+        val closeTop = stage.contentArea(ScreenHeader.EDGE, ScreenFooter.EDGE, reach = CLOSE_LOOK.reach(CLOSE_SIZE)).top
         Box(
-            Modifier.align(Alignment.TopEnd).padding(top = 40.px, end = 56.px)
+            Modifier.align(Alignment.TopEnd).padding(top = closeTop.px, end = 56.px)
                 .onGloballyPositioned {
                     val r = it.boundsInWindow().translate(-origin)
                     if (state.close != r) state.close = r
@@ -228,7 +234,7 @@ internal fun ViewerDock(
                 .graphicsLayer { if (!reduced) translationY = -(1f - overlay()) * 14f * k },
         ) {
             DockGlass(haze, 38f, overlay, Modifier.matchParentSize())
-            DockButton(state, DockSlot.CLOSE, Symbols.CLOSE, 76f, stringResource(R.string.shell_hint_close), focused(DockSlot.CLOSE), reduced,
+            DockButton(state, DockSlot.CLOSE, Symbols.CLOSE, CLOSE_SIZE, stringResource(R.string.shell_hint_close), focused(DockSlot.CLOSE), reduced,
                 look = ButtonLook.GLASS, alpha = overlay, onClick = onClose)
         }
         val bottom = 120f + stage.safe.bottom
@@ -771,3 +777,7 @@ internal fun SeekFlash(state: DockState, reduced: Boolean) {
         drawCentered(paint, total, unbounded, 30f * k * stage.textScale, colors.text.copy(alpha = a), centroid = false, at = c + Offset(0f, 33f * k))
     }
 }
+
+/** The viewer's Close button and its focus look ([DockButton]: it grows to 1.08, no ring). */
+private const val CLOSE_SIZE = 76f
+private val CLOSE_LOOK = FocusLook(scale = 1.08f)

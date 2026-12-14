@@ -4,6 +4,8 @@ import com.limelight.shell.ui.FocusGap
 import com.limelight.shell.ui.FocusLook
 import com.limelight.shell.ui.FocusSpacing
 import com.limelight.shell.ui.SETTING_ROWS
+import com.limelight.shell.ui.StageMetrics
+import com.limelight.shell.ui.StageShape
 
 /*
  * The geometry of the settings family (Settings, per-game settings, Debug info, Artwork) that the user's layout rules can be computed for:
@@ -247,15 +249,15 @@ internal object ArtGridLayout {
 
 /**
  * The compact Artwork screen from top to bottom: the game chip and the tabs (flush right) on one row, the filter strip with the Search and
- * Filter pills on the next, the grid, the info strip. A stage too short to show a row of covers above the info strip has none.
+ * Filter pills on the next, the grid, the info strip. A stage too short to show a row of covers above the info strip has none. The first
+ * row (the taller screen's header) starts at the settings family's top ([SettingsLayout.top]); the info strip ends at its bottom.
  */
 internal object ArtworkLayout {
-    const val TABS_Y = SettingsLayout.COMPACT_TABS_Y
     const val TABS_HEIGHT = SettingsLayout.TABS_HEIGHT
 
     /** Between the two rows (the tabs are touch only, the game chip is not focusable): the growth of a focused toolbar pill (64 × 0.08), its ring (8) and 12 px. */
     const val ROW_GAP = 26f
-    const val TOOLBAR_Y = TABS_Y + TABS_HEIGHT + ROW_GAP
+    const val TOOLBAR_BELOW_TABS = TABS_HEIGHT + ROW_GAP
     const val TOOLBAR_HEIGHT = 64f
     val SHEET_HEADER = FocusGap(FocusSpacing.PILL, TOOLBAR_HEIGHT, 32f)
 
@@ -263,15 +265,29 @@ internal object ArtworkLayout {
     fun toolbarGap(widestPill: Float): Float = FocusSpacing.PILL.minGap(widestPill)
 
     /**
-     * The taller (not compact) screen: the toolbar, the filter strip ([STRIP_HEIGHT]) under it, the focus spacing of the toolbar's pills
-     * (the taller ones) apart, and the grid 4 px under the strip, which pads its first row by [WIDE_GRID_PAD].
+     * The taller (not compact) screen: the header with the tabs beside it ([WIDE_TABS_BELOW_HEAD] lower), the toolbar, the filter strip
+     * ([STRIP_HEIGHT]) under it, the focus spacing of the toolbar's pills (the taller ones) apart, and the grid 4 px under the strip, which
+     * pads its first row by [WIDE_GRID_PAD]. Distances from the header's top and the toolbar's top.
      */
-    const val WIDE_TOOLBAR_Y = 206f
+    const val WIDE_TABS_BELOW_HEAD = 20f
+    const val WIDE_TOOLBAR_BELOW_HEAD = 102f
     const val STRIP_HEIGHT = 44f
     val WIDE_STRIP_GAP = FocusGap(FocusSpacing.PILL, TOOLBAR_HEIGHT, 31f)
-    val WIDE_STRIP_Y = WIDE_TOOLBAR_Y + TOOLBAR_HEIGHT + WIDE_STRIP_GAP.gap
-    val WIDE_GRID_Y = WIDE_STRIP_Y + STRIP_HEIGHT + 4f
+    val WIDE_STRIP_BELOW_TOOLBAR = TOOLBAR_HEIGHT + WIDE_STRIP_GAP.gap
+    val WIDE_GRID_BELOW_TOOLBAR = WIDE_STRIP_BELOW_TOOLBAR + STRIP_HEIGHT + 4f
     const val WIDE_GRID_PAD = 46f
+
+    /** The standard filter sheet drops this far under the toolbar's bottom edge. */
+    const val WIDE_SHEET_BELOW_TOOLBAR = 10f
+
+    /** The first row's top (compact: the chip and the tabs; taller: the header). */
+    fun top(stage: StageMetrics): Float = SettingsLayout.top(stage)
+
+    /** The toolbar's top. */
+    fun toolbarY(stage: StageMetrics): Float = top(stage) + if (stage.shape == StageShape.COMPACT) TOOLBAR_BELOW_TABS else WIDE_TOOLBAR_BELOW_HEAD
+
+    /** Where the grid's room starts: the toolbar's bottom edge (compact), or under the filter strip. */
+    fun gridY(stage: StageMetrics): Float = toolbarY(stage) + if (stage.shape == StageShape.COMPACT) TOOLBAR_HEIGHT else WIDE_GRID_BELOW_TOOLBAR
 
     /** The filter sheet's rows of chips: [SHEET_ROW_PAD] above and below each, [SHEET_ROW_SPACING] on both sides of the 1 px line between two. */
     const val SHEET_ROW_PAD = 6f
@@ -279,10 +295,9 @@ internal object ArtworkLayout {
     val SHEET_ROWS = FocusGap(ChipFocus.LOOK, ChipFocus.HEIGHT, 2f * SHEET_ROW_PAD + 2f * SHEET_ROW_SPACING + 1f)
 
     /**
-     * The grid's room starts at the toolbar's bottom edge ([ArtGrid.padTop] is measured from there); its scrolling viewport starts
-     * [GRID_INSET] lower, so rows scrolled away dissolve under the toolbar instead of ending at its pills.
+     * The compact grid's room starts at the toolbar's bottom edge ([gridY]; [ArtGrid.padTop] is measured from there); its scrolling viewport
+     * starts [GRID_INSET] lower, so rows scrolled away dissolve under the toolbar instead of ending at its pills.
      */
-    const val GRID_Y = TOOLBAR_Y + TOOLBAR_HEIGHT
     const val GRID_INSET = 8f
     const val INFO_HEIGHT = 84f
     const val INFO_GAP = 16f
@@ -318,16 +333,16 @@ internal object ArtworkLayout {
     /** The game chip keeps this much of the first row beside the tabs, so its name stays readable (the tabs scroll instead). */
     const val CHIP_MIN = 300f
 
-    /** The grid's height with ([info]) or without the info strip under it; [bottom] is the hint bar's room. */
-    fun viewport(stageHeight: Float, bottom: Float, info: Boolean): Float =
-        (stageHeight - bottom - (if (info) INFO_HEIGHT + INFO_GAP else 0f) - GRID_Y).coerceAtLeast(0f)
+    /** The compact grid's height with ([info]) or without the info strip under it, down to the content area's bottom. */
+    fun viewport(stage: StageMetrics, info: Boolean): Float =
+        (stage.stageHeight - SettingsLayout.bottom(stage) - (if (info) INFO_HEIGHT + INFO_GAP else 0f) - gridY(stage)).coerceAtLeast(0f)
 
     /**
      * Whether the info strip fits: with it, a focused row of the covers (the tallest tiles) still shows whole at their least width the short
      * stages take ([ArtGridLayout.SHORT_SHARE] of [COVER_MIN]).
      */
-    fun hasInfo(width: Float, stageHeight: Float, bottom: Float): Boolean {
-        val viewport = viewport(stageHeight, bottom, info = true)
+    fun hasInfo(width: Float, stage: StageMetrics): Boolean {
+        val viewport = viewport(stage, info = true)
         val grid = ArtGridLayout.compact(width, viewport, COVER_RATIO, COVER_MIN, COVER_MAX)
         return grid.rowRoom <= viewport
     }
