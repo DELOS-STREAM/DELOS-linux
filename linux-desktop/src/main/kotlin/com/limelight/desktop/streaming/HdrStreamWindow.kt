@@ -234,9 +234,10 @@ internal class HdrStreamWindow(
                 renderer.latency.record(LatencyStages.DRAW, render)
                 renderer.drawnFrameTimes.add(submitted)
                 if (estimate != null) {
+                    // The client time ends at the submit's return (the swapchain present), the trace at the refresh after it
                     val started = submitted - render
-                    renderer.presents.presented(samples[at + NativeHdrPresentation.SAMPLE_FRAME_ID], started - wait, started,
-                        estimate.presentAfter(submitted), estimate.completeNanos(samples[at + NativeHdrPresentation.SAMPLE_FRAME_ID]))
+                    val id = samples[at + NativeHdrPresentation.SAMPLE_FRAME_ID]
+                    renderer.presents.presented(id, started - wait, started, estimate.presentAfter(submitted), estimate.completeNanos(id), submitted)
                 }
             }
             if (count * NativeHdrPresentation.SAMPLE_FIELDS < samples.size) break

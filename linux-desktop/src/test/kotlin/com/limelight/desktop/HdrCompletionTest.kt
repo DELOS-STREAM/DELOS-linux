@@ -15,8 +15,9 @@ class HdrCompletionTest {
             assertTrue(pacer.published(0, 100, 10_000_000L))
             assertTrue(pacer.published(1, 200, 30_000_000L))
             val presents = LinuxPresentTimes()
-            presents.presented(2, 34_000_000L, 37_000_000L, 40_000_000L, pacer.completeNanos(2))
-            assertEquals(10f, presents.take()!!.completeToPresentMs, 0.001f)
+            // Submitted at 38 ms, expected on screen at 40 ms: the client time ends at the submit
+            presents.presented(2, 34_000_000L, 37_000_000L, 40_000_000L, pacer.completeNanos(2), 38_000_000L)
+            assertEquals(8f, presents.take()!!.completeToSwapMs, 0.001f)
             assertEquals(10_000_000L, pacer.completeNanos(1))
             assertEquals(0L, pacer.completeNanos(3))
         } finally { pacer.close() }

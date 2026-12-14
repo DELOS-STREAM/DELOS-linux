@@ -48,6 +48,11 @@ uses the same positive frame-number-gap method and includes gaps in totalFrames;
 DELOS loss = gaps/(submitted + gaps). Queue overflow, discontinuities and network
 loss are not separated by this arithmetic. Render + sync here uses an estimated
 next refresh; it is not directly equivalent to every Moonlight rendering metric.
+The total latency's client time does not use that estimate: like Moonlight's
+rendering time it runs from the complete frame (common-c enqueueTimeUs, the PS
+frame's completion) to the return of the window's swap (SDR window: VA-API, CPU
+and PyroWave GPU slot) or of the HDR presenter's swapchain submit, with no
+refresh or compositor wait added (LinuxPresentTimes).
 The Preview 38 decoder forwarded the latest submit's metadata for delayed or
 reordered output. Preview 39 corrects that confirmed correlation defect using
 FFmpeg-owned packet metadata (COPY_OPAQUE) through receive/flush. A software
