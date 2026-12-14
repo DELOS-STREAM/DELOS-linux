@@ -69,7 +69,8 @@ object SettingsHelp {
         val size = "${gpu.lines}p"
         val testing = GpuFitNote(GpuFitState.TESTING, res.getString(R.string.help_note_gpu_testing, size))
         return when {
-            key in PEARL_ROWS && pearlMode -> when {
+            // The Mode row tells Pearl's result in Sharpen only too: it is the choice Pearl's verdict closes
+            key in PEARL_ROWS && (pearlMode || key == "list_sgsr_quality") -> when {
                 gpu.measured -> if (gpu.pearlFits) GpuFitNote(GpuFitState.FITS, res.getString(R.string.help_note_gpu_pearl_fits, size))
                     else GpuFitNote(GpuFitState.TOO_SLOW, res.getString(R.string.help_note_gpu_pearl, size))
                 gpu.testing -> testing

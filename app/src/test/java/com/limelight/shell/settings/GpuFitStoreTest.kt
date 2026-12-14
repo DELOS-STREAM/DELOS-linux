@@ -101,6 +101,12 @@ class GpuFitStoreTest {
         assertTrue(enabled("list_frame_generation", slow))
         prefs.edit().putBoolean("checkbox_sgsr", false).putString("list_sgsr_quality", "sharpen").commit()
         assertTrue(enabled("checkbox_sgsr", slow))
+        assertTrue(enabled("list_sgsr_quality", slow))
+        // Sharpen only on: the Mode row cannot go back to a Pearl that does not fit until the upscaler is off
+        prefs.edit().putBoolean("checkbox_sgsr", true).commit()
+        assertFalse(enabled("list_sgsr_quality", slow))
+        assertTrue(enabled("list_sgsr_quality", null))
+        prefs.edit().putBoolean("checkbox_sgsr", false).commit()
         prefs.edit().putString("list_frame_generation", "1").putString("video_format", "pyrowave").commit()
         assertTrue(enabled("list_frame_generation", slow))
     }

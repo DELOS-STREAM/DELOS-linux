@@ -65,7 +65,9 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
             val pearlMode = UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.PEARL
             val pearlOn = state.value["checkbox_sgsr"] as? Boolean ?: false
             if (!gpu.pearlFits && pearlMode && !pearlOn && spec.key in setOf("checkbox_sgsr", "list_pearl_net")) return false
-            if (!gpu.pearlFits && spec.key == "list_sgsr_quality") return true
+            // The Mode row stays open for Sharpen only, but not back to DELOS Pearl while the upscaler is on: that would turn on a Pearl
+            // that does not fit (owner, 2026-12-14); with the upscaler off it opens again and Pearl's switch is greyed
+            if (!gpu.pearlFits && spec.key == "list_sgsr_quality") return !(pearlOn && !pearlMode)
             val tideOn = PreferenceConfiguration.parseFrameGenMultiplier(state.value["list_frame_generation"] as? String ?: "1") > 1
             if (spec.key == "list_frame_generation" && !gpu.tideFits && !tideOn) return false
         }

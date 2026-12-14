@@ -197,9 +197,9 @@
     <string name="help_note_tide_no_room">No hay hueco para fotogramas extra a %1$d fps en una pantalla de %2$d Hz. DELOS Tide necesita una pantalla al menos el doble de rápida que el juego, como 60 fps a 120 Hz.</string>
     <string name="help_note_gpu_pearl_fits">El chip gráfico de este dispositivo da abasto con DELOS Pearl a %1$s.</string>
     <string name="help_note_gpu_tide_fits">El chip gráfico de este dispositivo da abasto con DELOS Tide a %1$s.</string>
-    <string name="settings_gpu_fit_tested">Probado en este dispositivo</string>
+    <string name="settings_gpu_fit_tested">Según la prueba de rendimiento en segundo plano</string>
     <string name="help_note_gpu_testing">Probando si el chip gráfico de este dispositivo da abasto a %1$s…</string>
-    <string name="settings_gpu_fit_testing">Probando el chip gráfico…</string>
+    <string name="settings_gpu_fit_testing">Prueba de rendimiento en segundo plano en curso…</string>
 
     <string name="stream_help_resume">Cierra este menú y continúa el stream.</string>
     <string name="stream_help_keyboard">Abre o cierra el teclado en pantalla de Delos: la cruceta mueve, %1$s escribe, %2$s cierra. No es el teclado del sistema (Más).</string>

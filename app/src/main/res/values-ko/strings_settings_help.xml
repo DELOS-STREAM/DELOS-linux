@@ -198,9 +198,9 @@
     <string name="help_note_tide_no_room">%2$d Hz 화면에서 %1$d fps로는 추가 프레임을 넣을 여유가 없어요. DELOS Tide는 게임보다 두 배 이상 빠른 화면이 필요해요(예: 120 Hz에서 60 fps).</string>
     <string name="help_note_gpu_pearl_fits">이 기기의 그래픽 칩은 %1$s에서 DELOS Pearl을 따라갈 수 있어요.</string>
     <string name="help_note_gpu_tide_fits">이 기기의 그래픽 칩은 %1$s에서 DELOS Tide를 따라갈 수 있어요.</string>
-    <string name="settings_gpu_fit_tested">이 기기에서 테스트됨</string>
+    <string name="settings_gpu_fit_tested">백그라운드 벤치마크 기준</string>
     <string name="help_note_gpu_testing">이 기기의 그래픽 칩이 %1$s에서 따라갈 수 있는지 테스트 중…</string>
-    <string name="settings_gpu_fit_testing">그래픽 칩 테스트 중…</string>
+    <string name="settings_gpu_fit_testing">백그라운드 벤치마크 실행 중…</string>
 
     <string name="stream_help_resume">이 메뉴를 닫고 스트림을 이어서 진행해요.</string>
     <string name="stream_help_keyboard">Delos 화면 키보드를 열거나 닫아요. 방향 패드로 이동, %1$s로 입력, %2$s로 닫기예요. 시스템 키보드(더보기)와는 달라요.</string>

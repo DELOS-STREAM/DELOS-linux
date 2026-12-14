@@ -232,20 +232,22 @@ Before a stream, Settings measures whether DELOS Pearl and DELOS Tide fit this d
 1. Four seconds after the app starts (not on a TV), the sizes of the current profile's stream settings and of both
    consoles' settings are measured in the background (`prewarmGpuFit`, owner 2026-12-13). Settings (PC, per-app or
    PlayStation) measures any other sizes once its values rest for 600 ms; while a size is being measured its rows show a
-   pulsing yellow dot and the help a "Testing graphics chip…" pill. The benchmark (`GpuBenchmark`, a headless GL ES 3.1
+   pulsing yellow dot and the help a "Running the background benchmark…" pill. The benchmark (`GpuBenchmark`, a headless GL ES 3.1
    context, a few hundred ms, one at a time) runs the real passes on moving synthetic pictures: Pearl's picture from the
    stream to its internal size with every step on, Tide's first frame of a pair and a further step at the display's
    size, and one presentation pass. Each is the median wall time with the GPU drained.
 2. The costs are stored per set of sizes (stream, Pearl's internal size, display, SDR/HDR) with the display's landscape size
    and highest refresh rate (`GpuFitStore`, file `delos_gpu_fit`); a new app version clears them.
 3. The rule (`GpuFit`): per game frame (`1000 / fps` ms) the work may take at most 90 %. Pearl: the base (the presentation
-   pass, or a larger per-frame cost that streams measured, as DELOS for Linux's HDR window) plus one Pearl picture. Tide:
+   pass, or a larger per-frame cost that streams measured, as DELOS for Linux's HDR window without the DELOS output's own
+   turns) plus one Pearl picture. Tide:
    the base on every refresh a game frame spans, Pearl's picture when Pearl runs, the first frame of the pair and every
    further step. Tide has no room when a game frame spans fewer than two refreshes (60 fps on 90 Hz).
 4. Pearl that does not fit greys out the upscaler switch and the Neural model row (the Mode row stays open for Sharpen
    only); Tide without room or that does not fit greys out its row. A row whose feature is already on stays open so it
-   can be turned off. Once measured, the rows always show the result (owner, 2026-12-13): a green or red status dot
-   before the value, and at the top of the help a "Tested on this device" pill with the same dot, then the result
+   can be turned off; while Sharpen only is on, the Mode row cannot go back to a Pearl that does not fit (turn the
+   upscaler off first). Once measured, the rows always show the result (owner, 2026-12-13): a green or red status dot
+   before the value, and at the top of the help a "Based on the background benchmark" pill with the same dot, then the result
    (`SettingsHelp.gpuFit`: `help_note_gpu_pearl_fits` / `help_note_gpu_pearl`, `help_note_gpu_tide_fits` /
    `help_note_gpu_tide`, `help_note_tide_no_room`), then the row's own help. The same in Settings, the PlayStation
    settings and a game's settings. PyroWave streams are not affected.

@@ -204,9 +204,9 @@
     <string name="help_note_tide_no_room">在 %2$d Hz 屏幕上以 %1$d fps 运行时没有插入额外帧的余地。DELOS Tide 需要至少比游戏快一倍的屏幕，例如 120 Hz 上的 60 fps。</string>
     <string name="help_note_gpu_pearl_fits">此设备的图形芯片在 %1$s 下跟得上 DELOS Pearl。</string>
     <string name="help_note_gpu_tide_fits">此设备的图形芯片在 %1$s 下跟得上 DELOS Tide。</string>
-    <string name="settings_gpu_fit_tested">已在此设备上测试</string>
+    <string name="settings_gpu_fit_tested">基于后台基准测试</string>
     <string name="help_note_gpu_testing">正在测试此设备的图形芯片在 %1$s 下能否跟上…</string>
-    <string name="settings_gpu_fit_testing">正在测试图形芯片…</string>
+    <string name="settings_gpu_fit_testing">正在进行后台基准测试…</string>
     <string name="stream_help_resume">关闭此菜单并继续串流。</string>
     <string name="stream_help_keyboard">打开或关闭 Delos 屏幕键盘：方向键移动，%1$s输入，%2$s关闭。不是系统键盘（更多）。</string>
     <string name="stream_help_overlay">在完整统计、精简统计、关闭之间循环切换。1%% Low FPS 涵盖约十秒内最慢的那些帧。</string>

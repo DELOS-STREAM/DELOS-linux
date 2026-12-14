@@ -197,9 +197,9 @@
     <string name="help_note_tide_no_room">При %1$d fps на екрані %2$d Гц немає місця для додаткових кадрів. DELOS Tide потрібен екран щонайменше вдвічі швидший за гру, наприклад 60 fps на 120 Гц.</string>
     <string name="help_note_gpu_pearl_fits">Графічний чип цього пристрою встигає за DELOS Pearl при %1$s.</string>
     <string name="help_note_gpu_tide_fits">Графічний чип цього пристрою встигає за DELOS Tide при %1$s.</string>
-    <string name="settings_gpu_fit_tested">Перевірено на цьому пристрої</string>
+    <string name="settings_gpu_fit_tested">За фоновим тестом продуктивності</string>
     <string name="help_note_gpu_testing">Перевіряємо, чи встигає графічний чип цього пристрою при %1$s…</string>
-    <string name="settings_gpu_fit_testing">Перевірка графічного чипа…</string>
+    <string name="settings_gpu_fit_testing">Триває фоновий тест продуктивності…</string>
 
     <string name="stream_help_resume">Закриває це меню й продовжує стрім.</string>
     <string name="stream_help_keyboard">Відкриває або закриває екранну клавіатуру Delos: хрестовина рухає, %1$s вводить, %2$s закриває. Не системна клавіатура (Ще).</string>

@@ -823,7 +823,7 @@ private fun PageRows(
             }, options = UpscalerMode.values().indices.map { res.getString(UpscalerMode.fromIndex(it).labelRes()) }, selected = upscalerMode, onPick = { i ->
                 host.setUpscalingMode(i)
                 changesTick()
-            }), enabled = available)
+            }), enabled = available && !(host.gpuVerdict?.pearlFits == false && host.upscalerRequested && upscalerMode != UpscalerMode.PEARL.index()))
             // DELOS Pearl's neural model (PearlNet), live and kept like the other upscaler rows
             val net = PearlNet.fromIndex(host.pearlNet)
             val nets = PearlNet.values().map { it.label() }

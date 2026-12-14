@@ -195,9 +195,9 @@
     <string name="help_note_tide_no_room">Pas de place pour des images en plus à %1$d fps sur un écran %2$d Hz. DELOS Tide a besoin d\'un écran au moins deux fois plus rapide que le jeu, comme 60 fps sur 120 Hz.</string>
     <string name="help_note_gpu_pearl_fits">La puce graphique de cet appareil suit DELOS Pearl en %1$s.</string>
     <string name="help_note_gpu_tide_fits">La puce graphique de cet appareil suit DELOS Tide en %1$s.</string>
-    <string name="settings_gpu_fit_tested">Testé sur cet appareil</string>
+    <string name="settings_gpu_fit_tested">D\'après le test de performance en arrière-plan</string>
     <string name="help_note_gpu_testing">Test en cours : la puce graphique de cet appareil suit-elle en %1$s…</string>
-    <string name="settings_gpu_fit_testing">Test de la puce graphique…</string>
+    <string name="settings_gpu_fit_testing">Test de performance en arrière-plan en cours…</string>
     <string name="stream_help_resume">Ferme ce menu et reprend le stream.</string>
     <string name="stream_help_keyboard">Clavier Delos : croix pour déplacer, %1$s saisir, %2$s fermer. Clavier système dans Plus.</string>
     <string name="stream_help_overlay">Alterne stats complètes, compactes, arrêt. FPS 1 %% bas : images les plus lentes sur environ 10 s.</string>

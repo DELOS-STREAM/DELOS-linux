@@ -202,9 +202,9 @@
     <string name="help_note_tide_no_room">Při %1$d fps na obrazovce s %2$d Hz nezbývá místo pro snímky navíc. DELOS Tide potřebuje obrazovku aspoň dvakrát rychlejší než hra, třeba 60 fps na 120 Hz.</string>
     <string name="help_note_gpu_pearl_fits">Grafický čip tohoto zařízení při %1$s DELOS Pearl stíhá.</string>
     <string name="help_note_gpu_tide_fits">Grafický čip tohoto zařízení při %1$s DELOS Tide stíhá.</string>
-    <string name="settings_gpu_fit_tested">Otestováno na tomto zařízení</string>
+    <string name="settings_gpu_fit_tested">Podle benchmarku na pozadí</string>
     <string name="help_note_gpu_testing">Testuje se, jestli grafický čip tohoto zařízení při %1$s stíhá…</string>
-    <string name="settings_gpu_fit_testing">Testuje se grafický čip…</string>
+    <string name="settings_gpu_fit_testing">Běží benchmark na pozadí…</string>
 
     <!-- Stream menu help -->
     <string name="stream_help_resume">Zavře toto menu a pokračuje ve streamu.</string>

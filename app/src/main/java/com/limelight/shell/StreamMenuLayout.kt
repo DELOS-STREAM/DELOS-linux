@@ -896,6 +896,7 @@ internal fun streamMenuHelp(
  */
 internal fun gpuFitNote(res: ShellText, key: String, host: StreamMenuHost): com.limelight.shell.settings.GpuFitNote? {
     val setting = when (key) {
+        MenuKey.MODE -> "list_sgsr_quality"
         MenuKey.UPSCALING, MenuKey.SUPERSAMPLING_ON, MenuKey.NEURAL_MODEL -> "checkbox_sgsr"
         MenuKey.FRAME_GEN_ON -> "list_frame_generation"
         else -> return null

@@ -196,9 +196,9 @@
     <string name="help_note_tide_no_room">Não há espaço para quadros extras a %1$d fps numa tela de %2$d Hz. O DELOS Tide precisa de uma tela pelo menos duas vezes mais rápida que o jogo, como 60 fps em 120 Hz.</string>
     <string name="help_note_gpu_pearl_fits">O chip gráfico deste dispositivo acompanha o DELOS Pearl em %1$s.</string>
     <string name="help_note_gpu_tide_fits">O chip gráfico deste dispositivo acompanha o DELOS Tide em %1$s.</string>
-    <string name="settings_gpu_fit_tested">Testado neste dispositivo</string>
+    <string name="settings_gpu_fit_tested">Com base no benchmark em segundo plano</string>
     <string name="help_note_gpu_testing">Testando se o chip gráfico deste dispositivo acompanha em %1$s…</string>
-    <string name="settings_gpu_fit_testing">Testando o chip gráfico…</string>
+    <string name="settings_gpu_fit_testing">Benchmark em segundo plano em andamento…</string>
     <string name="stream_help_resume">Fecha este menu e continua o stream.</string>
     <string name="stream_help_keyboard">Abre/fecha o teclado do app Delos: direcional move, %1$s digita, %2$s fecha. Teclado do sistema fica em Mais.</string>
     <string name="stream_help_overlay">Alterna estatísticas completas, compactas e desligadas. FPS 1%% inferior resume os quadros mais lentos de cerca de dez segundos.</string>
