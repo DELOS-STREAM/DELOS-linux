@@ -238,14 +238,7 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, onDone: () -> Unit
         Box(Modifier.fillMaxSize().hazeSource(haze)) {
             AnimatedContent(
                 index to touch,
-                transitionSpec = {
-                    if (reduced) fadeIn(tween(Motion.FADE)) togetherWith fadeOut(tween(Motion.FADE))
-                    else {
-                        val dir = if (forward) 1 else -1
-                        (fadeIn(tween(520, 120)) + slideInHorizontally(tween(720, easing = EaseOut)) { dir * it / 6 }) togetherWith
-                            (fadeOut(tween(260)) + slideOutHorizontally(tween(420, easing = Motion.In)) { -dir * it / 8 })
-                    }
-                },
+                transitionSpec = { pageSlide(forward, reduced) },
                 label = "tutorialPage",
             ) { (at, _) ->
                 val shown = list[at.coerceIn(list.indices)]

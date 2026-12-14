@@ -119,11 +119,9 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     var tab by rememberSaveable { mutableIntStateOf(0) }
     // The global settings' rows of this tab, in their sections; without a touchscreen no on-screen controls, as there
     val touchscreen = remember(activity) { activity?.let { hasTouchscreen(it) } != false }
-    val pyroWave = values["video_format"] == "pyrowave"
-    val rows = remember(tab, caps, res, touchscreen, pyroWave) {
-        // PyroWave color detail shows only with the PyroWave codec, as in Settings
-        gameSettingRows(res, profiles.catalog, GameSettingsStore.TABS[tab], caps?.hidden ?: emptySet(), touchscreen)
-            .filter { it.key != "list_pyrowave_chroma" || pyroWave }
+    val shownFor = mapOf("video_format" to values["video_format"], "list_sgsr_quality" to values["list_sgsr_quality"])
+    val rows = remember(tab, caps, res, touchscreen, shownFor) {
+        gameSettingRows(res, profiles.catalog, GameSettingsStore.TABS[tab], caps?.hidden ?: emptySet(), touchscreen, shownFor)
     }
     // Text rows (custom resolution, refresh rate, bitrate) open the global settings' dialog, writing this game's values
     val act = settingsActions(profiles, stream)

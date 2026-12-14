@@ -356,7 +356,7 @@ class StreamMenu(private val game: StreamSession) {
         override val pearlNet get() = prefs.pearlNet.index()
         override fun setPearlNet(net: Int) { upscaler.setPearlNet(net); upscalerChanged() }
         private fun upscalerChanged() = keepSetting(com.limelight.shell.settings.upscalerSaveValues(upscaler.isUpscalingRequested,
-            prefs.upscalerMode.index(), prefs.pearlNet.index(), prefs.upscalerSharpness, upscaler.supersamplingLevel))
+            prefs.upscalerMode.index(), prefs.pearlNet.index(), prefs.upscalerSharpness, upscaler.supersamplingLevel, prefs.parkedSharpness))
 
         override val frameGenAvailable get() = upscaler.isFrameGenAvailable
         override val frameGenMultiplier get() = upscaler.frameGenMultiplier

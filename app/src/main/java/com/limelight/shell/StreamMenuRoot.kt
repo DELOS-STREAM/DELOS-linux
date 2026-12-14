@@ -840,16 +840,18 @@ private fun PageRows(
                 host.setUpscalingMode(i)
                 changesTick()
             }), enabled = available && !(host.gpuVerdict?.pearlFits == false && host.upscalerRequested && upscalerMode != UpscalerMode.PEARL.index()))
-            // DELOS Pearl's neural model (PearlNet), live and kept like the other upscaler rows
-            val net = PearlNet.fromIndex(host.pearlNet)
-            val nets = PearlNet.values().map { it.label() }
-            KeyedRow(Symbols.NEURAL_MODEL, R.string.stream_menu_row_neural_model, MenuKey.NEURAL_MODEL, RowValue.Choice(net.label(), { step ->
-                host.setPearlNet((net.index() + step).mod(nets.size))
-                changesTick()
-            }, options = nets, selected = net.index(), onPick = { i ->
-                host.setPearlNet(i)
-                changesTick()
-            }), enabled = available && upscalerMode == UpscalerMode.PEARL.index())
+            // DELOS Pearl's neural model (PearlNet), live and kept like the other upscaler rows; only in its Pearl mode (owner, 2026-12-14)
+            if (upscalerMode == UpscalerMode.PEARL.index()) {
+                val net = PearlNet.fromIndex(host.pearlNet)
+                val nets = PearlNet.values().map { it.label() }
+                KeyedRow(Symbols.NEURAL_MODEL, R.string.stream_menu_row_neural_model, MenuKey.NEURAL_MODEL, RowValue.Choice(net.label(), { step ->
+                    host.setPearlNet((net.index() + step).mod(nets.size))
+                    changesTick()
+                }, options = nets, selected = net.index(), onPick = { i ->
+                    host.setPearlNet(i)
+                    changesTick()
+                }), enabled = available)
+            }
             KeyedRow(Symbols.SHARPNESS, R.string.stream_menu_row_sharpness, MenuKey.SHARPNESS, RowValue.Slider(host.upscalerSharpness, 0, 100, 5, " %") {
                 host.setUpscalingSharpness(it)
                 changesTick()

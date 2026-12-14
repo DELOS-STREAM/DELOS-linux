@@ -19,6 +19,16 @@ class GameSettingsLabelTest {
     private fun spec(kind: SettingKind, choices: List<SettingChoice> = emptyList(), unit: String = "", divisor: Int = 1, min: Int = 0) =
         SettingSpec("k", "Label", "", "c", "s", SettingsTab.STREAM, kind, null, choices, min = min, unit = unit, divisor = divisor)
 
+    @Test fun aGameShowsPearlsOwnRowsOnlyInPearlMode() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val catalog = com.limelight.shell.settings.SettingsCatalog(context)
+        fun keys(mode: String) = gameSettingRows(res, catalog, SettingsTab.DISPLAY, emptySet(), true, mapOf("list_sgsr_quality" to mode)).map { it.key }
+        val pearlOnly = listOf("list_pearl_net", "list_sgsr_supersampling_level").filter { it in keys("pearl") }
+        assert(pearlOnly.isNotEmpty())
+        assertEquals(emptyList<String>(), pearlOnly.filter { it in keys("sharpen") })
+        assert("seekbar_sgsr_sharpness" in keys("sharpen"))
+    }
+
     @Test fun noOverridesFollowTheProfile() {
         assertEquals("Follows your profile", customSettingsLabel(res, 0))
     }

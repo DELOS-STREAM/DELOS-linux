@@ -400,7 +400,8 @@ class StreamMenu(private val game: DelosStreamActivity) {
 
     /** The live value of [setting] as the stream has it now (read when written, so the last change wins). */
     private fun liveValues(setting: MenuSavedSetting): Map<String, Any> = when (setting) {
-        MenuSavedSetting.UPSCALER -> upscalerSaveValues(upscaler.isUpscalingRequested, game.prefConfig.upscalerMode.index(), game.prefConfig.pearlNet.index(), game.prefConfig.upscalerSharpness, upscaler.supersamplingLevel)
+        MenuSavedSetting.UPSCALER -> upscalerSaveValues(upscaler.isUpscalingRequested, game.prefConfig.upscalerMode.index(), game.prefConfig.pearlNet.index(), game.prefConfig.upscalerSharpness, upscaler.supersamplingLevel,
+            game.prefConfig.parkedSharpness)
         MenuSavedSetting.GYRO_SMOOTHING -> gyroSmoothingSaveValues(game.prefConfig.gyroSmoothing)
         MenuSavedSetting.FRAME_GEN -> frameGenSaveValues(upscaler.frameGenMultiplier)
         MenuSavedSetting.AMBIENT -> game.ambient.values()

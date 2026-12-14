@@ -220,8 +220,8 @@ fun SettingsScreen(
         spec.key !in (capabilities?.hidden ?: emptySet()) &&
             com.limelight.shell.settings.TouchOnlySettings.shown(spec,
                 activity?.let { hasTouchscreen(it) } != false) &&
-            // PyroWave color detail only matters with the PyroWave codec, so it shows only then (owner, 2026-11-29)
-            (spec.key != "list_pyrowave_chroma" || values["video_format"] == "pyrowave")
+            // PyroWave color detail only with the PyroWave codec (owner, 2026-11-29), Pearl's own rows only in its mode
+            com.limelight.shell.settings.rowShownFor(spec.key, values)
     }.map { spec ->
         val current = values[spec.key] ?: spec.default
         val row = when (spec.kind) {

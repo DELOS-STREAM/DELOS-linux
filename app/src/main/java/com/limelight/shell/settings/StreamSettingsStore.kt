@@ -107,6 +107,12 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
             return
         }
         val editor = prefs.edit().putSetting(spec.key, value)
+        // Each upscaler mode keeps its own Sharpness (owner, 2026-12-14): a new mode parks the old one's and brings back its own
+        if (spec.key == "list_sgsr_quality") {
+            sharpnessSwapValues(UpscalerMode.fromValue(prefs.getString(spec.key, UpscalerMode.PEARL.value())), UpscalerMode.fromValue(value as String)) { key ->
+                if (prefs.contains(key)) prefs.getInt(key, 0) else null
+            }.forEach { (key, v) -> editor.putInt(key, v) }
+        }
         // A new aspect ratio keeps the resolution when it is in the ratio's list, else takes the one of nearest height (AspectRatios)
         if (spec.key == AspectRatios.KEY) capabilities?.let { caps ->
             val current = prefs.getString("list_resolution", "1280x720")!!

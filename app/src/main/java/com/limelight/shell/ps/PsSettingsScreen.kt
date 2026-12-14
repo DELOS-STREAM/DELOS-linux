@@ -237,7 +237,8 @@ private fun psRows(
     val context = com.limelight.shell.platform.LocalContext.current
     val sensa = remember(context) { sensaPadConnected(context) }
     val classic = tab.classic.mapNotNull { key -> catalog.all.firstOrNull { it.key == key } }
-        .filter { it.key !in (caps?.hidden ?: emptySet()) && (ps5 || it.key !in PsPrefs.PS5_ONLY) && PsSettingsTab.shows(it.key, sensa) }
+        .filter { it.key !in (caps?.hidden ?: emptySet()) && (ps5 || it.key !in PsPrefs.PS5_ONLY) && PsSettingsTab.shows(it.key, sensa) &&
+            com.limelight.shell.settings.rowShownFor(it.key, values) }
         .flatMap { pcSpec ->
             // The catalog's help speaks of the PC; the console's own wording replaces it where it matters
             val spec = PsSettingsLogic.help[pcSpec.key]?.let { pcSpec.copy(description = res.getString(it)) } ?: pcSpec

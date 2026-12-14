@@ -359,7 +359,22 @@ public class PreferenceConfiguration {
     public boolean upscalerEnabled;
     /** The upscaler's mode; the stream menu changes it per session. Unknown stored values read as Standard. */
     public UpscalerMode upscalerMode = UpscalerMode.PEARL;
+    /** The Sharpness of the current [upscalerMode]; each mode keeps its own (owner, 2026-12-14). */
     public int upscalerSharpness;
+    /**
+     * The Sharpness each mode had when it was left, by {@link UpscalerMode#index()}; -1 when that mode was never left, so it
+     * takes over the current value (the one shared Sharpness of earlier builds).
+     */
+    public final int[] parkedSharpness = {-1, -1};
+
+    /** Switches to [mode]: the current Sharpness is parked as the old mode's and the new mode's parked one becomes current. */
+    public void switchUpscalerMode(UpscalerMode mode) {
+        if (mode == upscalerMode) return;
+        parkedSharpness[upscalerMode.index()] = upscalerSharpness;
+        int parked = parkedSharpness[mode.index()];
+        if (parked >= 0) upscalerSharpness = parked;
+        upscalerMode = mode;
+    }
     /** DELOS Pearl's neural model (Neural model); a stored model this build no longer has reads as the default. */
     public PearlNet pearlNet = PearlNet.DEFAULT;
     /** Native-resolution supersampling level: 1 = 1.33x (1440p), 2 = 2x (2160p) from 1080p. The stored choice; the stream menu changes it per session. */
@@ -856,6 +871,10 @@ public class PreferenceConfiguration {
         config.upscalerEnabled = prefs.getBoolean("checkbox_sgsr", false);
         config.upscalerMode = UpscalerMode.fromValue(prefs.getString("list_sgsr_quality", UpscalerMode.PEARL.value()));
         config.upscalerSharpness = Math.max(0, Math.min(100, prefs.getInt("seekbar_sgsr_sharpness", 0)));
+        for (UpscalerMode mode : UpscalerMode.values()) {
+            int parked = prefs.getInt(mode.parkedSharpnessKey(), -1);
+            config.parkedSharpness[mode.index()] = parked < 0 ? -1 : Math.min(100, parked);
+        }
         config.pearlNet = PearlNet.fromValue(prefs.getString("list_pearl_net", PearlNet.DEFAULT.value()));
         config.supersamplingLevel = parseSupersamplingLevel(prefs.getString("list_sgsr_supersampling_level", "1"));
         config.frameGenMultiplier = parseFrameGenMultiplier(prefs.getString("list_frame_generation", "1"));

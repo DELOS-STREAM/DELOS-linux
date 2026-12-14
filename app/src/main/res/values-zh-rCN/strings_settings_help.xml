@@ -37,7 +37,7 @@
     <string name="help_list_sgsr_quality">Pearl 是我们自己开发的超分，由我们亲自训练的小型神经网络 Nacre 引导：它根据画面的每个部分和码率进行调整，因此能清除压缩痕迹并保持纹理清晰。仅锐化保持串流尺寸，只做锐化，GPU 负载更低。</string>
     <string name="help_list_pearl_net">引导 DELOS Pearl 的神经网络。当前为 Nacre 1.2；新模型会出现在这里供选择。仅在 DELOS Pearl 模式下使用。</string>
     <string name="help_list_pearl_net_nacre_1_2">我们当前的网络。边缘保持锐利、光晕少，并保留表面的细腻纹理。</string>
-    <string name="help_seekbar_sgsr_sharpness">在始终开启的 DELOS Pearl 自带锐化之上再添加锐化。0 不添加；过多会使边缘生硬或产生噪点。在仅锐化模式下，叠加在该模式自带的 50%% 之上。</string>
+    <string name="help_seekbar_sgsr_sharpness">在始终开启的 DELOS Pearl 自带锐化之上再添加锐化。0 不添加；过多会使边缘生硬或产生噪点。在仅锐化模式下，叠加在该模式自带的 50%% 之上。每种模式各自保存数值。</string>
     <string name="help_list_sgsr_supersampling_level">对于已适合屏幕的串流，在本设备上以更大的内部尺寸渲染后再缩小。这可以让边缘更精细，但会占用更多GPU时间和内存；它不会向电脑请求更高分辨率的串流。在串流菜单中的更改会按应用保存。</string>
     <string name="help_list_audio_config">选择向电脑请求的音频声道数。立体声适合大多数掌机和耳机。仅当整个播放链路都支持相应声道时才选择环绕声，否则部分声音可能缺失。</string>
     <string name="help_checkbox_enable_audiofx">允许Android的均衡器和音效处理串流声音。需要这些系统音效时使用；处理可能会增加音频延迟。</string>

@@ -1612,7 +1612,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     public void setUpscalingMode(int index) {
         UpscalerMode mode = UpscalerMode.fromIndex(index);
-        prefs.upscalerMode = mode;
+        prefs.switchUpscalerMode(mode);
         applySharpness();
         DelosOutput current = output;
         if (current == null) return;
