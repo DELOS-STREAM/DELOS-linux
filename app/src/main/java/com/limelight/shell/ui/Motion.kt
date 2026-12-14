@@ -149,6 +149,11 @@ object Motion {
     const val GEO_STIFFNESS = 190f
     const val GEO_DAMPING = .8f
 
+    // A progress that moves on step by step (the device benchmark's ring, owner 2026-12-14): slow, overshooting and settling back, so
+    // each step reads as a bounce
+    const val STEP_STIFFNESS = 25f
+    const val STEP_DAMPING = .65f
+
     /**
      * A box that rolls up to its header and unrolls again (the Full statistics under the stream menu, #162): its second part (the box
      * after the readings sank, or the readings after the box grew) starts this long after the first. The box takes [POP_IN], the readings

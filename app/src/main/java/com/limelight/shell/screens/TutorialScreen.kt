@@ -171,6 +171,8 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, onDone: () -> Unit
     val reduced = LocalReducedMotion.current
     val context = LocalContext.current
     val tutorialStore = remember(context) { TutorialStore(context) }
+    // The first launch goes on to the device benchmark (Shell: deviceBenchmarkDue); the end page says so
+    val benchmarkNext = remember(context) { !screen.replay && com.limelight.shell.deviceBenchmarkDue(context) }
     val profileSettings = remember(context) { ProfileStore.currentSettings(context) }
     val windowsBack = rememberBackGameBarValue(profileSettings).on
     val tv = isTvDevice(context)
@@ -289,7 +291,7 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, onDone: () -> Unit
                             if (ghost != null && !(at == index && success)) GhostFinger(ghost, Modifier.matchParentSize())
                         }
                     }
-                    Page.End -> EndPage(at, screen.replay, onDone)
+                    Page.End -> EndPage(at, screen.replay, benchmarkNext, onDone)
                 }
                 }
             }
@@ -875,9 +877,12 @@ private fun TutorialHints(page: Page, lesson: Lesson?, touch: Boolean, skip: () 
     HintBar(hints, null, modifier.padding(24.px), onTap = { skip() })
 }
 
-/** The end: a ring drawn round a check, sparks, "Pair your first device" and Let's start (a replay: "That's everything" and Done). */
+/**
+ * The end: a ring drawn round a check, sparks, "Pair your first device" and Let's start (a replay: "That's everything" and Done). When
+ * the device benchmark follows ([benchmarkNext], owner 2026-12-14): "One last step", "Let's test your device" and Start the benchmark.
+ */
 @Composable
-private fun EndPage(key: Any, replay: Boolean, onDone: () -> Unit) {
+private fun EndPage(key: Any, replay: Boolean, benchmarkNext: Boolean, onDone: () -> Unit) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
     val entrance = rememberEntrance(key)
@@ -885,13 +890,17 @@ private fun EndPage(key: Any, replay: Boolean, onDone: () -> Unit) {
     InitialFocus(focus)
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         SuccessCheck(entrance)
-        TutorialKicker(stringResource(if (replay) R.string.tutorial_end_replay_kicker else R.string.tutorial_end_kicker), Modifier.padding(top = 40.px).graphicsLayer { stagger(entrance(), 400f) }, TutorialGreen)
-        BasicText(stringResource(if (replay) R.string.tutorial_end_replay else R.string.tutorial_end), Modifier.padding(top = 20.px).graphicsLayer { stagger(entrance(), 480f, 40f) },
+        TutorialKicker(stringResource(when { replay -> R.string.tutorial_end_replay_kicker; benchmarkNext -> R.string.tutorial_end_benchmark_kicker; else -> R.string.tutorial_end_kicker }),
+            Modifier.padding(top = 40.px).graphicsLayer { stagger(entrance(), 400f) }, TutorialGreen)
+        BasicText(stringResource(when { replay -> R.string.tutorial_end_replay; benchmarkNext -> R.string.tutorial_end_benchmark; else -> R.string.tutorial_end }),
+            Modifier.padding(top = 20.px).graphicsLayer { stagger(entrance(), 480f, 40f) },
             style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = (if (stage.compact) 60 else 84).tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
-        BasicText(stringResource(if (replay) R.string.tutorial_end_replay_note else R.string.tutorial_end_note), Modifier.padding(top = 22.px).widthIn(max = 1100.px).graphicsLayer { stagger(entrance(), 560f) },
+        BasicText(stringResource(when { replay -> R.string.tutorial_end_replay_note; benchmarkNext -> R.string.tutorial_end_benchmark_note; else -> R.string.tutorial_end_note }),
+            Modifier.padding(top = 22.px).widthIn(max = 1100.px).graphicsLayer { stagger(entrance(), 560f) },
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 30.tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
         Box(Modifier.padding(top = 60.px).graphicsLayer { stagger(entrance(), 680f, 30f) }) {
-            TutorialStartButton(stringResource(if (replay) R.string.shell_hint_done else R.string.tutorial_start), if (replay) Symbols.CHECK else Symbols.PLAY_ARROW, onDone, focus)
+            TutorialStartButton(stringResource(when { replay -> R.string.shell_hint_done; benchmarkNext -> R.string.tutorial_start_benchmark; else -> R.string.tutorial_start }),
+                when { replay -> Symbols.CHECK; benchmarkNext -> Symbols.SPEED; else -> Symbols.PLAY_ARROW }, onDone, focus)
         }
     }
 }

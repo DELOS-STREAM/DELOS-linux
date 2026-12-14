@@ -230,10 +230,12 @@ Settings measures whether DELOS Pearl and DELOS Tide fit this device's GPU: gree
 frames may drop), red does not fit and is greyed out (owner, 2026-12-13 and 2026-12-14). No device lists: the measured passes
 decide on every device.
 
-1. The device benchmark (`DeviceBenchmarkScreen`, prototype variant A): after the tutorial on the first launch, at a start
-   when this benchmark revision has not run or been skipped yet (`GpuFit.REVISION`; we raise it when DELOS Pearl's or DELOS
-   Tide's work changes enough to move the verdicts; an app update alone keeps the results), and from Settings → Display
-   ("Run the device benchmark again"). Not on a TV. It measures the current profile's and both consoles' stream sizes, the
+1. The device benchmark (`DeviceBenchmarkScreen`, prototype variant A): after the tutorial on the first launch (its end page
+   then says "One last step" and offers Start the benchmark), as the first screen of a start when this benchmark revision
+   has not run or been skipped yet (`GpuFit.REVISION`; we raise it when DELOS Pearl's or DELOS Tide's work changes enough to
+   move the verdicts; an app update alone keeps the results), and from Settings → Display ("Run the device benchmark
+   again"). Not on a TV. Its ring moves on once per measured size on `Motion.STEP_*` (each move runs to its end and rests),
+   and fills completely before the result shows. It measures the current profile's and both consoles' stream sizes, the
    resolution classes of the profile's aspect ratio from HD up to the display's lines (at least Full HD, at most 4K) in SDR,
    and Full HD in HDR when the display shows HDR (`DeviceBenchmark.plan`), about 15 to 30 s; B skips and stops it. The result
    shows per size DELOS Pearl, DELOS Tide alone and both together at the profile's frame rate, with the HDR line and whether

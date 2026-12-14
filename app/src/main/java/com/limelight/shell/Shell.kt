@@ -353,17 +353,19 @@ fun Shell(
         val found = withContext(Dispatchers.IO) { ProblemMonitor.detectAtStart(appContext) }
         if (found != null && shell.problem == null) shell.problem = found
     }
-    // DELOS Pearl's and DELOS Tide's GPU benchmark runs in the background once the start has settled (owner, 2026-12-13), so Settings
-    // shows their result at once. A TV offers neither, so it measures nothing. A start that has not run this benchmark revision yet
-    // (an update that changed DELOS Pearl or DELOS Tide, or the first start with the device benchmark) shows it instead, once
+    // A start that has not run this benchmark revision yet (an update that changed DELOS Pearl or DELOS Tide, or the first start with
+    // the device benchmark) opens on it at once (owner, 2026-12-14; Android picks it as the first screen, a desktop host lands here).
+    // Otherwise DELOS Pearl's and DELOS Tide's GPU benchmark measures the profiles' sizes in the background once the start has settled
+    // (owner, 2026-12-13), so Settings shows their result at once. A TV offers neither, so it measures nothing.
     LaunchedEffect(Unit) {
         if (com.limelight.shell.ui.isTvDevice(appContext)) return@LaunchedEffect
-        delay(GPU_PREWARM_DELAY_MS)
         val screen = shell.screen
         if ((screen == Screen.Start || screen == Screen.Home) && profiles.all.isNotEmpty() && deviceBenchmarkDue(appContext)) {
             shell.navigate(Screen.DeviceBenchmark(back = screen))
             return@LaunchedEffect
         }
+        if (screen is Screen.DeviceBenchmark) return@LaunchedEffect
+        delay(GPU_PREWARM_DELAY_MS)
         com.limelight.shell.screens.prewarmGpuFit(appContext)
     }
     // A failed stream the user got past ("Try again" streamed) is not offered when the shell shows again
@@ -1335,5 +1337,5 @@ internal fun showsHiddenRow(screen: Screen, library: Library, showHidden: Boolea
 private const val GPU_PREWARM_DELAY_MS = 4000L
 
 /** Whether this device should be offered the device benchmark: it has not run or skipped this revision, and it is not a TV (no DELOS Pearl or DELOS Tide there). */
-private fun deviceBenchmarkDue(context: com.limelight.shell.platform.Context): Boolean =
+internal fun deviceBenchmarkDue(context: com.limelight.shell.platform.Context): Boolean =
     !com.limelight.shell.ui.isTvDevice(context) && !com.limelight.shell.settings.GpuFitStore(context).deviceBenchmarkSeen()

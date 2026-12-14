@@ -117,6 +117,11 @@
     <string name="tutorial_end">Associe ton premier appareil</string>
     <string name="tutorial_end_note">Connecte un PC avec Vibepollo, Apollo ou Sunshine, ou ta PlayStation.</string>
     <string name="tutorial_start">Commencer</string>
+    <!-- The end when the device benchmark follows the tutorial (owner, 2026-12-14) -->
+    <string name="tutorial_end_benchmark_kicker">Une dernière étape</string>
+    <string name="tutorial_end_benchmark">Testons ton appareil</string>
+    <string name="tutorial_end_benchmark_note">DELOS vérifie comment DELOS Pearl et DELOS Tide tournent sur cet appareil. Ça prend environ une demi-minute ; ensuite, tu associes ton premier appareil.</string>
+    <string name="tutorial_start_benchmark">Lancer le test</string>
     <string name="tutorial_end_replay_kicker">Terminé</string>
     <string name="tutorial_end_replay">C’est tout</string>
     <string name="tutorial_end_replay_note">Tu peux revoir ce tutoriel à tout moment dans Réglages › À propos.</string>

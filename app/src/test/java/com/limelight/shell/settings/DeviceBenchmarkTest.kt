@@ -59,11 +59,15 @@ class DeviceBenchmarkTest {
         assertEquals(GpuFit.Fit.FITS, rows.single().pearl.fit)
     }
 
-    @Test fun `progress runs through each size in thirds and ends with the heat check`() {
-        assertEquals(0f, DeviceBenchmark.progress(GpuFit.Step.WARMUP, 0, 4), 0.001f)
-        assertEquals(1f / 12f, DeviceBenchmark.progress(GpuFit.Step.TIDE, 0, 4), 0.001f)
-        assertEquals(0.5f, DeviceBenchmark.progress(GpuFit.Step.PEARL, 2, 4), 0.001f)
-        assertEquals(0.975f, DeviceBenchmark.progress(GpuFit.Step.HEAT, 3, 4), 0.001f)
-        assertFalse(DeviceBenchmark.progress(GpuFit.Step.PRESENT, 3, 4) > 1f)
+    @Test fun `progress follows the steps' run times, each step ending where the next begins`() {
+        // 4 sizes: warm-up 3 s, 3.5 s a size, heat check 1 s = 18 s
+        assertEquals(0f..(3f / 18f), DeviceBenchmark.span(GpuFit.Step.WARMUP, 0, 4))
+        assertEquals((3f / 18f)..(4f / 18f), DeviceBenchmark.span(GpuFit.Step.PEARL, 0, 4))
+        assertEquals(DeviceBenchmark.span(GpuFit.Step.TIDE, 1, 4).endInclusive, DeviceBenchmark.span(GpuFit.Step.PRESENT, 1, 4).start, 0.0001f)
+        assertEquals(DeviceBenchmark.span(GpuFit.Step.PRESENT, 3, 4).endInclusive, DeviceBenchmark.span(GpuFit.Step.HEAT, 3, 4).start, 0.0001f)
+        assertEquals(1f, DeviceBenchmark.span(GpuFit.Step.HEAT, 3, 4).endInclusive, 0.0001f)
+        // One size has no heat check: its presentation ends the run
+        assertEquals(1f, DeviceBenchmark.span(GpuFit.Step.PRESENT, 0, 1).endInclusive, 0.0001f)
+        assertFalse(DeviceBenchmark.span(GpuFit.Step.HEAT, 0, 0).endInclusive > 0f)
     }
 }

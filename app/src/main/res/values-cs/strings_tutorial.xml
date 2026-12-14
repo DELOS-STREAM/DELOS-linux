@@ -118,6 +118,11 @@
     <string name="tutorial_end">Spáruj první zařízení</string>
     <string name="tutorial_end_note">Připoj PC s Vibepollo, Apollo nebo Sunshine, případně svůj PlayStation.</string>
     <string name="tutorial_start">Začít</string>
+    <!-- The end when the device benchmark follows the tutorial (owner, 2026-12-14) -->
+    <string name="tutorial_end_benchmark_kicker">Poslední krok</string>
+    <string name="tutorial_end_benchmark">Otestujme tvoje zařízení</string>
+    <string name="tutorial_end_benchmark_note">DELOS zjistí, jak na tomto zařízení běží DELOS Pearl a DELOS Tide. Trvá to asi půl minuty, pak spáruješ první zařízení.</string>
+    <string name="tutorial_start_benchmark">Spustit benchmark</string>
     <string name="tutorial_end_replay_kicker">Hotovo</string>
     <string name="tutorial_end_replay">To je všechno</string>
     <string name="tutorial_end_replay_note">Průvodce si můžeš kdykoli zopakovat v Nastavení › O aplikaci.</string>

@@ -153,13 +153,13 @@ internal class DeviceBenchmarkOutcome(
 
 /**
  * The device benchmark ([com.limelight.shell.settings.DeviceBenchmark], owner 2026-12-14): the sizes of the current profile's and both
- * consoles' settings and the resolution classes, measured in one go off the main thread and kept. [onProgress] gets the share done
- * (0 to 1), the step and its size, on the benchmark's thread, and stops the benchmark by returning false. Null when it could not run
- * or was stopped.
+ * consoles' settings and the resolution classes, measured in one go off the main thread and kept. [onProgress] gets, when a step
+ * starts, the share of the whole run it covers (0 to 1, [com.limelight.shell.settings.DeviceBenchmark.span]), the step and its size,
+ * on the benchmark's thread, and stops the benchmark by returning false. Null when it could not run or was stopped.
  */
 internal suspend fun runDeviceBenchmark(
     context: com.limelight.shell.platform.Context,
-    onProgress: (Float, com.limelight.binding.video.GpuFit.Step, com.limelight.binding.video.GpuFit.Size) -> Boolean,
+    onProgress: (ClosedFloatingPointRange<Float>, com.limelight.binding.video.GpuFit.Step, com.limelight.binding.video.GpuFit.Size) -> Boolean,
 ): DeviceBenchmarkOutcome? = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
     val store = com.limelight.shell.settings.GpuFitStore(context)
     val display = platformGpuDisplay(context)?.also { store.recordDisplay(it) } ?: return@withContext null
@@ -174,7 +174,7 @@ internal suspend fun runDeviceBenchmark(
     gpuBenchmarkLock.lock()
     try {
         val result = platformDeviceBenchmark(context, plan.sizes) { step, size, index, count ->
-            onProgress(com.limelight.shell.settings.DeviceBenchmark.progress(step, index, count), step, size)
+            onProgress(com.limelight.shell.settings.DeviceBenchmark.span(step, index, count), step, size)
         } ?: return@withContext null
         if (result.costs.isEmpty()) return@withContext null
         store.recordDeviceBenchmark(result.costs, result.heat)

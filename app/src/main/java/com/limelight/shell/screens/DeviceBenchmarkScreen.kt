@@ -107,31 +107,43 @@ fun DeviceBenchmarkScreen(screen: Screen.DeviceBenchmark) {
     val store = remember(context) { GpuFitStore(context) }
     var runKey by remember { mutableIntStateOf(0) }
     var phase by remember { mutableStateOf<BenchPhase>(BenchPhase.Running) }
-    var progress by remember { mutableFloatStateOf(0f) }
+    // The share of the run done, moved on a whole size at a time (the ring shows it)
+    var done by remember { mutableFloatStateOf(0f) }
     var label by remember { mutableStateOf("") }
     var secondsLeft by remember { mutableStateOf<Int?>(null) }
+    // A finished run waits here until the ring has filled (owner, 2026-12-14: the result must not cut its last move short)
+    var finished by remember { mutableStateOf<DeviceBenchmarkOutcome?>(null) }
     val stop = remember { AtomicBoolean(false) }
     LaunchedEffect(Unit) { store.markDeviceBenchmarkSeen() }
     LaunchedEffect(runKey) {
         phase = BenchPhase.Running
-        progress = 0f
+        done = 0f
         secondsLeft = null
         stop.set(false)
         val started = System.nanoTime()
-        val outcome = runDeviceBenchmark(context) { done, step, size ->
+        val outcome = runDeviceBenchmark(context) { span, current, size ->
             // Called on the benchmark's thread
-            val line = res.getString(R.string.device_benchmark_step_line, stepName(res, step), size.streamWidth.toString() + " × " + size.streamHeight, // l10n-ignore: a resolution's numbers
+            val line = res.getString(R.string.device_benchmark_step_line, stepName(res, current), size.streamWidth.toString() + " × " + size.streamHeight, // l10n-ignore: a resolution's numbers
                 res.getString(if (size.tenBit) R.string.device_benchmark_hdr_short else R.string.device_benchmark_sdr_short))
-            val elapsed = (System.nanoTime() - started) / 1e9f
+            val now = System.nanoTime()
+            val share = span.start
+            val elapsed = (now - started) / 1e9f
             androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot {
-                progress = done
+                // The ring moves on once a whole size is measured (and after the warm-up and the heat check), so each move has time to
+                // finish and rest before the next (owner, 2026-12-14); the line under it names every step
+                if (current == GpuFit.Step.PEARL || current == GpuFit.Step.HEAT) done = span.start
                 label = line
-                secondsLeft = if (done > .05f) (elapsed / done * (1f - done)).roundToInt() else null
+                secondsLeft = if (share > .05f) (elapsed / share * (1f - share)).roundToInt() else null
             }
             !stop.get()
         }
         if (stop.get()) return@LaunchedEffect
-        phase = if (outcome != null) BenchPhase.Done(outcome) else BenchPhase.Cannot
+        if (outcome == null) {
+            phase = BenchPhase.Cannot
+            return@LaunchedEffect
+        }
+        done = 1f
+        finished = outcome
     }
     DisposableEffect(Unit) { onDispose { stop.set(true) } }
     val leave = {
@@ -142,7 +154,12 @@ fun DeviceBenchmarkScreen(screen: Screen.DeviceBenchmark) {
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().padding(bottom = 110.px), contentAlignment = Alignment.Center) {
             when (val p = phase) {
-                BenchPhase.Running -> RunningPage(progress, label, secondsLeft)
+                BenchPhase.Running -> RunningPage(done, label, secondsLeft) {
+                    finished?.let {
+                        finished = null
+                        phase = BenchPhase.Done(it)
+                    }
+                }
                 is BenchPhase.Done -> DonePage(p.outcome, onContinue = leave, onAgain = { runKey++ })
                 BenchPhase.Cannot -> CannotPage(onContinue = leave)
             }
@@ -172,13 +189,39 @@ private fun stepName(res: com.limelight.shell.platform.ShellText, step: GpuFit.S
 /** The orbit's radius in the 500 px box, as in the prototype. */
 private const val RING_R = 226f
 
+/** After a move the ring rests at least this long before the next one. */
+private const val STEP_REST_MS = 400L
+
+/** The ring's spring ends this close to its target (a share of the ring, well under a pixel). */
+private const val RING_SETTLED = .0001f
+
 /** Measuring: the mark in an orbit ring that fills with the progress, the kicker, the step, a thin bar and the time left. */
 @Composable
-private fun RunningPage(progress: Float, label: String, secondsLeft: Int?) {
+private fun RunningPage(done: Float, label: String, secondsLeft: Int?, onFull: () -> Unit) {
     val colors = LocalDelosColors.current
     val context = LocalContext.current
     val still = LocalReducedMotion.current || remember(context) { isTvDevice(context) }
     val res = textResources()
+    // Step by step, every move animated (owner, 2026-12-14): when a step is done the arc moves on to the share finished so far on the
+    // design system's step spring (Motion.STEP_*), slow, overshooting a little and settling back. A move always runs to its end before
+    // the next one starts (never redirected halfway); steps that finished meanwhile are joined into that next move
+    val current by androidx.compose.runtime.rememberUpdatedState(done)
+    val arc = remember { androidx.compose.animation.core.Animatable(0f, RING_SETTLED) }
+    LaunchedEffect(still) {
+        androidx.compose.runtime.snapshotFlow { current }.collect { target ->
+            if (target <= arc.value) return@collect
+            if (still) arc.snapTo(target)
+            else {
+                // The default Float threshold (0.01) would end the spring a whole percent of the ring early, a visible snap on its way
+                // back from the overshoot: it eases all the way in
+                arc.animateTo(target, androidx.compose.animation.core.spring(com.limelight.shell.ui.Motion.STEP_DAMPING, com.limelight.shell.ui.Motion.STEP_STIFFNESS,
+                    visibilityThreshold = RING_SETTLED))
+                kotlinx.coroutines.delay(STEP_REST_MS)
+            }
+            if (target >= 1f) onFull()
+        }
+    }
+    val progress = arc.value
     val turn = rememberInfiniteTransition(label = "benchOrbit")
     val breathe by turn.animateFloat(1f, if (still) 1f else 1.03f, infiniteRepeatable(tween(BREATHE_MS), RepeatMode.Reverse), label = "benchBreathe")
     val spin by turn.animateFloat(0f, if (still) 0f else 360f, infiniteRepeatable(tween(MOTE_TURN_MS, easing = LinearEasing)), label = "benchMotes")
@@ -245,9 +288,10 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, onContinue: () -> Unit, on
     }
     val focus = remember { FocusRequester() }
     InitialFocus(focus)
-    // The table keeps the prototype's columns, narrower on a compact stage
-    val firstColumn = 300f
-    val column = minOf(270f, (stage.stageWidth - 2f * Compact.SIDE - 80f - firstColumn) / 3f)
+    // Wider than the prototype's 300 + 3 × 270 (owner, 2026-12-14: room for the size with its "Your setting" tag, and air); narrower
+    // result columns on a compact stage
+    val firstColumn = 380f
+    val column = minOf(290f, (stage.stageWidth - 2f * Compact.SIDE - 80f - firstColumn) / 3f)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         LogoMark(120f)
         BasicText(res.getString(R.string.device_benchmark_done), Modifier.padding(top = 24.px).staggerEntrance(0, baseDelay = 0, step = ENTRANCE_STEP),

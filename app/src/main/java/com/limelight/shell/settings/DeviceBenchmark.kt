@@ -41,16 +41,37 @@ object DeviceBenchmark {
         return Plan((streamSizes + table + listOfNotNull(hdr)).distinctBy { it.key() }, table, own?.size(display), hdr)
     }
 
-    /** The share of the benchmark done (0 to 1) when [step] starts at size [index] of [count]: each size's passes in thirds, the heat check last. */
-    fun progress(step: GpuFit.Step, index: Int, count: Int): Float {
-        if (count <= 0) return 0f
-        val within = when (step) {
-            GpuFit.Step.WARMUP, GpuFit.Step.PEARL -> 0f
-            GpuFit.Step.TIDE -> 1f / 3f
-            GpuFit.Step.PRESENT -> 2f / 3f
-            GpuFit.Step.HEAT -> 0.9f
+    /**
+     * How long each step runs, in seconds (GpuBenchmark: the warm-up 3 s, Pearl 1 s, Tide's two passes 1 s each, the presentation
+     * 0.5 s, the heat check's Pearl 1 s): the progress moves in proportion to time, so the page can let it glide through a step.
+     */
+    private fun seconds(step: GpuFit.Step): Float = when (step) {
+        GpuFit.Step.WARMUP -> 3f
+        GpuFit.Step.PEARL -> 1f
+        GpuFit.Step.TIDE -> 2f
+        GpuFit.Step.PRESENT -> .5f
+        GpuFit.Step.HEAT -> 1f
+    }
+
+    private const val SIZE_SECONDS = 3.5f
+
+    /**
+     * The share of the benchmark done (0 to 1) when [step] starts at size [index] of [count], and when it ends: in proportion to the
+     * steps' run times ([seconds]), the warm-up first and the heat check (more than one size) last.
+     */
+    fun span(step: GpuFit.Step, index: Int, count: Int): ClosedFloatingPointRange<Float> {
+        if (count <= 0) return 0f..0f
+        val warmup = seconds(GpuFit.Step.WARMUP)
+        val total = warmup + SIZE_SECONDS * count + if (count > 1) seconds(GpuFit.Step.HEAT) else 0f
+        val before = when (step) {
+            GpuFit.Step.WARMUP -> 0f
+            GpuFit.Step.PEARL -> warmup + SIZE_SECONDS * index
+            GpuFit.Step.TIDE -> warmup + SIZE_SECONDS * index + seconds(GpuFit.Step.PEARL)
+            GpuFit.Step.PRESENT -> warmup + SIZE_SECONDS * index + seconds(GpuFit.Step.PEARL) + seconds(GpuFit.Step.TIDE)
+            GpuFit.Step.HEAT -> warmup + SIZE_SECONDS * count
         }
-        return ((index + within) / count).coerceIn(0f, 1f)
+        val start = (before / total).coerceIn(0f, 1f)
+        return start..((before + seconds(step)) / total).coerceIn(start, 1f)
     }
 
     /** How some work fits a game frame and what it takes of it, in ms; null [ms]: no room (DELOS Tide on a display not fast enough). */
