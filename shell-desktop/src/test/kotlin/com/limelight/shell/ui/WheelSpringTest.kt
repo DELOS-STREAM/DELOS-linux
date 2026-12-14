@@ -55,14 +55,28 @@ class WheelSpringTest {
     fun `a fast spin accelerates and a pause or a turn starts again`() {
         val boost = WheelBoost()
         assertEquals(1.0, boost.notch(1.0, 0.0))
-        // Notches 30 ms apart grow, up to the most
-        val fast = (1..20).map { boost.notch(1.0, it * .03) }
-        assertTrue(fast[0] > 1)
+        // Notches 30 ms apart (33 lines a second) grow evenly, no jump
+        val brisk = (1..20).map { boost.notch(1.0, it * .03) }
+        assertTrue(brisk[0] < 1.5, "first ${brisk[0]}")
+        assertTrue(brisk.zipWithNext().all { (a, b) -> b >= a && b - a < .6 }, "even growth $brisk")
+        assertTrue(brisk.last() > 2.5 && brisk.last() < Motion.WHEEL_BOOST_MAX, "brisk ${brisk.last()}")
+        // A fast spin (15 ms apart) reaches the most
+        val fast = (1..20).map { boost.notch(1.0, .6 + it * .015) }
         assertEquals(Motion.WHEEL_BOOST_MAX, fast.last())
         // A turn of direction is a fine step again
-        assertEquals(1.0, boost.notch(-1.0, .63))
-        boost.notch(-1.0, .66)
+        assertEquals(1.0, boost.notch(-1.0, .93))
+        boost.notch(-1.0, .96)
         // A pause starts again at one
         assertEquals(1.0, boost.notch(-1.0, 2.0))
+    }
+
+    @Test
+    fun `a slow roll stays plain and a driver's split notches do not run away`() {
+        val slow = WheelBoost()
+        // A notch every 120 ms (8 lines a second): plain notches
+        assertTrue((0..6).map { slow.notch(1.0, it * .12) }.all { it == 1.0 })
+        // A smooth-scrolling driver: the same 8 lines a second in tenths of a notch 12 ms apart is no faster
+        val split = WheelBoost()
+        assertTrue((0..60).map { split.notch(.1, it * .012) }.all { it == 1.0 })
     }
 }

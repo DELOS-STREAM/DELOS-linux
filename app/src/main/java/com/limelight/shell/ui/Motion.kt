@@ -156,15 +156,16 @@ object Motion {
 
     // The desktop's mouse wheel (owner, 2026-12-14; the Mac's `Motion.swift` wheelStiffness, wheelDamping, wheelLine, the DELOS
     // website's SCROLL_STIFFNESS / SCROLL_DAMPING): each notch moves the scroll target WHEEL_LINE stage pixels and the content
-    // follows on a spring of this stiffness and damping (mass 1, a little below critical damping). Notches closer than
-    // WHEEL_BOOST_GAP s grow by WHEEL_BOOST_STEP each, up to WHEEL_BOOST_MAX times a notch; a pause of WHEEL_BOOST_RESET s starts
-    // again at one (`WheelSpring`, `WheelBoost` in shell-desktop). Android has no wheel smoothing.
+    // follows on a spring of this stiffness and damping (mass 1, a little below critical damping). The acceleration follows the
+    // wheel's smoothed speed (owner, 2026-12-14: a slow roll was slow and a little faster jumped): up to WHEEL_BOOST_FROM lines a
+    // second a plain notch, every WHEEL_BOOST_PER lines a second more one notch's worth more, up to WHEEL_BOOST_MAX times; a pause
+    // of WHEEL_BOOST_RESET s starts again at one (`WheelSpring`, `WheelBoost` in shell-desktop). Android has no wheel smoothing.
     const val WHEEL_STIFFNESS = 56.0
     const val WHEEL_DAMPING = 12.0
-    const val WHEEL_LINE = 52.0
-    const val WHEEL_BOOST_GAP = .09
-    const val WHEEL_BOOST_STEP = 1.5
-    const val WHEEL_BOOST_MAX = 8.0
+    const val WHEEL_LINE = 64.0
+    const val WHEEL_BOOST_FROM = 10.0
+    const val WHEEL_BOOST_PER = 12.0
+    const val WHEEL_BOOST_MAX = 3.5
     const val WHEEL_BOOST_RESET = .25
 
     /**

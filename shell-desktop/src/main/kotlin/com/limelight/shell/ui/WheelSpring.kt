@@ -59,28 +59,37 @@ class WheelSpring(at: Double) {
 }
 
 /**
- * The wheel's own acceleration (owner, 2026-12-14; the Mac's `WheelBoost`, `WheelScroll.swift:50`): notches that follow each other
- * within [Motion.WHEEL_BOOST_GAP] multiply the next one by [Motion.WHEEL_BOOST_STEP], up to [Motion.WHEEL_BOOST_MAX]; a pause of
- * [Motion.WHEEL_BOOST_RESET] or a turn of direction starts again at one, so a single notch stays a fine step.
+ * The wheel's own acceleration (owner, 2026-12-14; the Mac's `WheelBoost`, `WheelScroll.swift:50`): it follows how fast the wheel
+ * turns, smoothed, not how many events came (a smooth-scrolling mouse driver splits a notch into many), so it grows evenly with the
+ * speed. Up to [Motion.WHEEL_BOOST_FROM] lines a second a notch is a plain notch; every [Motion.WHEEL_BOOST_PER] lines a second more
+ * add one notch's worth, up to [Motion.WHEEL_BOOST_MAX] times. A pause of [Motion.WHEEL_BOOST_RESET] or a turn of direction starts
+ * again at one, so a single notch stays a fine step.
  */
 class WheelBoost {
     var factor = 1.0
         private set
     private var last = Double.NaN
     private var direction = 0.0
+    /** The wheel's speed, lines a second, smoothed over the last notches. */
+    private var rate = 0.0
 
     /** The multiplier for a notch of [lines] at [time] seconds (`WheelScroll.swift:56`). */
     fun notch(lines: Double, time: Double): Double {
         val sign = if (lines < 0) -1.0 else 1.0
-        if (!last.isNaN() && sign == direction) {
-            val gap = time - last
-            if (gap >= Motion.WHEEL_BOOST_RESET) factor = 1.0
-            else if (gap < Motion.WHEEL_BOOST_GAP) factor = minOf(factor * Motion.WHEEL_BOOST_STEP, Motion.WHEEL_BOOST_MAX)
-        } else {
-            factor = 1.0
-        }
+        val gap = time - last
+        rate = if (!last.isNaN() && sign == direction && gap < Motion.WHEEL_BOOST_RESET) {
+            rate * (1 - RATE_WEIGHT) + abs(lines) / maxOf(gap, MIN_GAP) * RATE_WEIGHT
+        } else 0.0
+        factor = 1 + ((rate - Motion.WHEEL_BOOST_FROM) / Motion.WHEEL_BOOST_PER).coerceIn(0.0, Motion.WHEEL_BOOST_MAX - 1)
         last = time
         direction = sign
         return factor
+    }
+
+    private companion object {
+        /** How much a new notch's speed counts against the earlier ones. */
+        const val RATE_WEIGHT = .3
+        /** Events closer than this (a driver's split notch) count as this far apart. */
+        const val MIN_GAP = .008
     }
 }
