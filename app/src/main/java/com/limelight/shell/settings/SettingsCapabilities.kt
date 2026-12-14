@@ -135,6 +135,8 @@ data class SettingsCapabilities(
                 hidden += UPSCALER_KEYS
             }
             if (tv) hidden += "list_frame_generation"
+            // Ignoring the benchmark's limits only means something where DELOS Pearl or DELOS Tide can run
+            if (!delosOutput || tv) hidden += IGNORE_LIMITS_KEY
             // Camera cutout only on a screen that has one (#166)
             if (device.cutoutFree == null) hidden += CameraCutout.KEY
             if (device.shield) hidden += "checkbox_absolute_mouse_mode"

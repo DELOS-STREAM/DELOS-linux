@@ -2,6 +2,9 @@
 <resources>
     <string name="title_frame_generation">DELOS Tide</string>
     <string name="subtitle_frame_generation">Bildgenerierung</string>
+    <string name="title_ignore_gpu_fit">Benchmark-Grenzen ignorieren</string>
+    <string name="summary_ignore_gpu_fit">Lässt dich DELOS Pearl und DELOS Tide auch dort einschalten, wo der Geräte-Benchmark sie als zu langsam (rot) eingestuft hat. Nicht empfohlen: Auf diesem Gerät laufen sie höchstwahrscheinlich nicht flüssig.</string>
+    <string name="help_checkbox_ignore_gpu_fit">Lässt dich DELOS Pearl und DELOS Tide auch dort einschalten, wo der Geräte-Benchmark sie als zu langsam (rot) eingestuft hat. Nicht empfohlen: Auf diesem Gerät laufen sie höchstwahrscheinlich nicht flüssig.</string>
     <string name="summary_frame_generation">Beta. DELOS Tide ist die eigene Bildinterpolation des DELOS-Teams für gestreamtes Video: Die GPU schätzt die Bewegung zwischen den zwei neuesten Bildern des Streams, und DELOS zeigt dazwischen berechnete Bilder, sodass Bewegung flüssiger wirkt. Jedes Spielbild erscheint etwas später. Am besten mit einem Spiel mit 60 fps (60 → 120); ein Spiel mit 30 fps zeigt Artefakte. Braucht einen Adreno-GPU-Treiber mit Bewegungsschätzung oder Bildextrapolation.</string>
     <string name="frame_generation_off">Aus</string>
     <string name="frame_generation_2x">2×</string>

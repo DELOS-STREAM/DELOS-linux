@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The device benchmark (owner, 2026-12-14): DeviceBenchmarkScreen.kt and its row in Settings -->
+<resources>
+    <string name="device_benchmark_title">기기 벤치마크 중</string>
+    <string name="device_benchmark_purpose">DELOS가 이 기기에서 DELOS Pearl과 DELOS Tide가 얼마나 잘 돌아가는지 측정해요.</string>
+    <!-- What is measured now: the step, the stream size and SDR or HDR, e.g. "DELOS Pearl · 1920 × 1080 · SDR" -->
+    <string name="device_benchmark_step_line">%1$s · %2$s · %3$s</string>
+    <string name="device_benchmark_sdr_short">SDR</string>
+    <string name="device_benchmark_hdr_short">HDR</string>
+    <string name="device_benchmark_step_warmup">예열</string>
+    <string name="device_benchmark_step_present">표시</string>
+    <string name="device_benchmark_step_heat">발열 확인</string>
+    <string name="device_benchmark_percent">%1$d%% 완료</string>
+    <string name="device_benchmark_left">약 %1$d초 남음</string>
+    <string name="device_benchmark_finishing">마무리 중</string>
+    <string name="device_benchmark_skip">건너뛰기</string>
+    <string name="device_benchmark_continue">계속</string>
+    <string name="device_benchmark_again">다시 실행</string>
+    <string name="device_benchmark_note_running">건너뛰고 나중에 설정 → 디스플레이에서 실행할 수 있어요.</string>
+    <string name="device_benchmark_note_done">설정 → 디스플레이에서 언제든 벤치마크를 다시 실행할 수 있어요.</string>
+    <string name="device_benchmark_done">벤치마크 완료</string>
+    <!-- The stream the result is for: its frame rate, the screen's refresh rate and the time a frame has, e.g. "60 fps on this 120 Hz screen: 16.7 ms per frame" -->
+    <string name="device_benchmark_done_note">이 %2$d Hz 화면에서 %1$d fps 기준으로 측정: 프레임당 %3$s ms.</string>
+    <string name="device_benchmark_stream_size">스트림 크기</string>
+    <string name="device_benchmark_both">둘 다 함께</string>
+    <string name="device_benchmark_your_setting">내 설정</string>
+    <string name="device_benchmark_ms">%1$s ms</string>
+    <string name="device_benchmark_fits">여유 있음</string>
+    <string name="device_benchmark_edge">아슬아슬</string>
+    <string name="device_benchmark_too_slow">너무 느림</string>
+    <string name="device_benchmark_no_room">여유 없음</string>
+    <!-- e.g. "HDR at 1920 × 1080: On the edge" -->
+    <string name="device_benchmark_hdr_line">%1$s HDR: %2$s</string>
+    <string name="device_benchmark_heat_holds">발열 후: 유지</string>
+    <string name="device_benchmark_heat_slower">발열 후: %1$d%% 느려짐</string>
+    <string name="device_benchmark_cannot">이 기기는 벤치마크할 수 없어요</string>
+    <string name="device_benchmark_cannot_note">이 기기의 그래픽 칩이 DELOS Pearl과 DELOS Tide에 필요한 기능을 지원하지 않아 둘 다 꺼진 상태로 유지돼요. 스트리밍은 평소처럼 작동해요.</string>
+    <string name="settings_device_benchmark_title">기기 벤치마크 다시 실행</string>
+    <string name="settings_device_benchmark_description">이 기기에서 DELOS Pearl과 DELOS Tide가 얼마나 잘 돌아가는지 다시 측정하고 사용할 수 있는 옵션을 업데이트해요. 시스템 업데이트 후나 스트리밍이 느려진 것 같을 때 해 보세요.</string>
+</resources>

@@ -197,7 +197,9 @@
     <string name="help_note_tide_no_room">%2$d Hz 화면에서 %1$d fps로는 추가 프레임을 넣을 여유가 없어요. DELOS Tide는 게임보다 두 배 이상 빠른 화면이 필요해요(예: 120 Hz에서 60 fps).</string>
     <string name="help_note_gpu_pearl_fits">이 기기의 그래픽 칩은 %1$s에서 DELOS Pearl을 따라갈 수 있어요.</string>
     <string name="help_note_gpu_tide_fits">이 기기의 그래픽 칩은 %1$s에서 DELOS Tide를 따라갈 수 있어요.</string>
-    <string name="settings_gpu_fit_tested">백그라운드 벤치마크 기준</string>
+    <string name="help_note_gpu_pearl_edge">이 기기의 그래픽 칩은 %1$s에서 DELOS Pearl이 아슬아슬해요: 돌아가긴 하지만 일부 프레임이 빠질 수 있어요.</string>
+    <string name="help_note_gpu_tide_edge">이 기기의 그래픽 칩은 %1$s에서 DELOS Tide가 아슬아슬해요: 돌아가긴 하지만 일부 프레임이 빠질 수 있어요.</string>
+    <string name="settings_gpu_fit_tested">기기 벤치마크 기준</string>
     <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
     <string name="help_note_gpu_testing">이 기기의 그래픽 칩이 %1$s에서 따라갈 수 있는지 테스트 중…</string>
     <string name="settings_gpu_fit_testing">백그라운드 벤치마크 실행 중…</string>

@@ -2,6 +2,9 @@
 <resources>
     <string name="title_frame_generation">DELOS Tide</string>
     <string name="subtitle_frame_generation">Генерація кадрів</string>
+    <string name="title_ignore_gpu_fit">Ігнорувати межі тесту</string>
+    <string name="summary_ignore_gpu_fit">Дає змогу ввімкнути DELOS Pearl і DELOS Tide там, де тест пристрою визнав їх надто повільними (червоним). Не рекомендовано: на цьому пристрої вони найімовірніше не працюватимуть плавно.</string>
+    <string name="help_checkbox_ignore_gpu_fit">Дає змогу ввімкнути DELOS Pearl і DELOS Tide там, де тест пристрою визнав їх надто повільними (червоним). Не рекомендовано: на цьому пристрої вони найімовірніше не працюватимуть плавно.</string>
     <string name="summary_frame_generation">Бета. DELOS Tide — власна інтерполяція кадрів команди DELOS для трансляції відео: GPU оцінює рух між двома найновішими кадрами трансляції, а DELOS показує між ними обчислені кадри, тож рух виглядає плавнішим. Кожен кадр гри з’являється трохи пізніше. Найкраще з грою на 60 fps (60 → 120); гра на 30 fps має артефакти. Потрібен драйвер GPU Adreno з оцінкою руху або екстраполяцією кадрів.</string>
     <string name="frame_generation_off">Вимкнено</string>
     <string name="frame_generation_2x">2×</string>

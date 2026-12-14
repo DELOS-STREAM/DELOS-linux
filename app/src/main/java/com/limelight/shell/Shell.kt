@@ -354,10 +354,16 @@ fun Shell(
         if (found != null && shell.problem == null) shell.problem = found
     }
     // DELOS Pearl's and DELOS Tide's GPU benchmark runs in the background once the start has settled (owner, 2026-12-13), so Settings
-    // shows their result at once. A TV offers neither, so it measures nothing.
+    // shows their result at once. A TV offers neither, so it measures nothing. A start that has not run this benchmark revision yet
+    // (an update that changed DELOS Pearl or DELOS Tide, or the first start with the device benchmark) shows it instead, once
     LaunchedEffect(Unit) {
         if (com.limelight.shell.ui.isTvDevice(appContext)) return@LaunchedEffect
         delay(GPU_PREWARM_DELAY_MS)
+        val screen = shell.screen
+        if ((screen == Screen.Start || screen == Screen.Home) && profiles.all.isNotEmpty() && deviceBenchmarkDue(appContext)) {
+            shell.navigate(Screen.DeviceBenchmark(back = screen))
+            return@LaunchedEffect
+        }
         com.limelight.shell.screens.prewarmGpuFit(appContext)
     }
     // A failed stream the user got past ("Try again" streamed) is not offered when the shell shows again
@@ -926,8 +932,11 @@ fun Shell(
                         }
                         is Screen.Tutorial -> com.limelight.shell.screens.TutorialScreen(screen, keys) {
                             tutorialStore.markSeen()
-                            shell.navigate(if (screen.replay) screen.back ?: Screen.Settings else if (pcs.any { it.paired }) Screen.Start else Screen.PairPc(back = Screen.Start))
+                            val next = if (screen.replay) screen.back ?: Screen.Settings else if (pcs.any { it.paired }) Screen.Start else Screen.PairPc(back = Screen.Start)
+                            // The first launch measures the device before pairing (owner, 2026-12-14); a TV offers neither DELOS Pearl nor DELOS Tide
+                            shell.navigate(if (!screen.replay && deviceBenchmarkDue(appContext)) Screen.DeviceBenchmark(back = next) else next)
                         }
+                        is Screen.DeviceBenchmark -> com.limelight.shell.screens.DeviceBenchmarkScreen(screen)
                         is Screen.PairPc -> PairPcScreen(screen, pcs, startup.defaultPc)
                         is Screen.PairPs -> com.limelight.shell.ps.PsPairScreen(screen)
                         is Screen.PsSettings -> com.limelight.shell.ps.PsSettingsScreen(profileStore, appearance, screen.ps5, screen.startTab, screen.startRow)
@@ -952,7 +961,8 @@ fun Shell(
                     // The back button (no controller in use) does what B does: the same back dispatch, so a screen's own handler wins as for B
                     val goBack = rememberSystemBack()
                     // The game overview's screenshot viewer covers the whole screen, the status bar too; so do the intro film and the tutorial
-                    val immersive = shell.overviewViewer != null || shell.screen is Screen.Boot || shell.screen is Screen.Tutorial
+                    val immersive = shell.overviewViewer != null || shell.screen is Screen.Boot || shell.screen is Screen.Tutorial ||
+                        shell.screen is Screen.DeviceBenchmark
                     val barAlpha by androidx.compose.animation.core.animateFloatAsState(
                         if (immersive) 0f else 1f, tween(Motion.FADE, easing = Motion.Ease), label = "statusBarUnderViewer",
                     )
@@ -1066,7 +1076,7 @@ fun Shell(
 
             // Not over the intro and the tutorial: they own the whole window
             val artworkProgress = artwork.progress.value
-            val fullWindow = shell.screen is Screen.Boot || shell.screen is Screen.Tutorial
+            val fullWindow = shell.screen is Screen.Boot || shell.screen is Screen.Tutorial || shell.screen is Screen.DeviceBenchmark
             ArtworkProgressBar((artworkProgress ?: metadata.progress.value).takeUnless { fullWindow },
                 label = res.getString(if (artworkProgress != null) R.string.shell_progress_artwork else R.string.shell_progress_metadata))
             ShellHints(shell, library, pcs, tracker, keys, uiScale)
@@ -1288,6 +1298,7 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
             Screen.Start -> listOfNotNull(hint(Glyph.A, R.string.shell_hint_connect), hint(Glyph.MENU_LEFT, R.string.shell_hint_menu), optionsHint)
             is Screen.Boot -> emptyList() // The intro says what to press itself
             is Screen.Tutorial -> emptyList() // Each page owns its input-aware hints
+            is Screen.DeviceBenchmark -> emptyList() // The page owns its hints and its note
             is Screen.CreateProfile -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
             is Screen.PairPc -> listOfNotNull(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back), optionsHint)
             is Screen.PairPs -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
@@ -1322,3 +1333,7 @@ internal fun showsHiddenRow(screen: Screen, library: Library, showHidden: Boolea
 
 /** How long after start the background GPU benchmark waits, so it never competes with the start's own animation. */
 private const val GPU_PREWARM_DELAY_MS = 4000L
+
+/** Whether this device should be offered the device benchmark: it has not run or skipped this revision, and it is not a TV (no DELOS Pearl or DELOS Tide there). */
+private fun deviceBenchmarkDue(context: com.limelight.shell.platform.Context): Boolean =
+    !com.limelight.shell.ui.isTvDevice(context) && !com.limelight.shell.settings.GpuFitStore(context).deviceBenchmarkSeen()

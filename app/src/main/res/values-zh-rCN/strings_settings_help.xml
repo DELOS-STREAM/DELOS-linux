@@ -203,7 +203,9 @@
     <string name="help_note_tide_no_room">在 %2$d Hz 屏幕上以 %1$d fps 运行时没有插入额外帧的余地。DELOS Tide 需要至少比游戏快一倍的屏幕，例如 120 Hz 上的 60 fps。</string>
     <string name="help_note_gpu_pearl_fits">此设备的图形芯片在 %1$s 下跟得上 DELOS Pearl。</string>
     <string name="help_note_gpu_tide_fits">此设备的图形芯片在 %1$s 下跟得上 DELOS Tide。</string>
-    <string name="settings_gpu_fit_tested">基于后台基准测试</string>
+    <string name="help_note_gpu_pearl_edge">此设备的图形芯片在 %1$s 下运行 DELOS Pearl 比较勉强：可以运行，但可能会掉一些帧。</string>
+    <string name="help_note_gpu_tide_edge">此设备的图形芯片在 %1$s 下运行 DELOS Tide 比较勉强：可以运行，但可能会掉一些帧。</string>
+    <string name="settings_gpu_fit_tested">基于设备基准测试</string>
     <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
     <string name="help_note_gpu_testing">正在测试此设备的图形芯片在 %1$s 下能否跟上…</string>
     <string name="settings_gpu_fit_testing">正在进行后台基准测试…</string>

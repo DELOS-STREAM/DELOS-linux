@@ -1,0 +1,69 @@
+package com.limelight.shell.settings
+
+import com.limelight.binding.video.GpuFit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** What the device benchmark measures, in which order, and how its result reads per stream size. */
+class DeviceBenchmarkTest {
+    private val ipad = GpuDisplay(2752, 2064, 120f, hdr = true)
+    private val odin = GpuDisplay(1920, 1080, 60f)
+
+    private fun stream(w: Int, h: Int, fps: Float = 60f, hdr: Boolean = false, supersampling: Int = 1) =
+        GpuStream(w, h, fps, hdr, pearl = true, pearlMode = true, supersamplingLevel = supersampling, frameGenMultiplier = 2)
+
+    @Test fun `the player's own stream runs first, then the screen-shaped classes up to the display, then Full HD in HDR`() {
+        val plan = DeviceBenchmark.plan(ipad, stream(1920, 1200), emptyList(), "16:10")
+        assertEquals("1920x1200", "${plan.sizes.first().streamWidth}x${plan.sizes.first().streamHeight}")
+        assertEquals(listOf("1280x800", "1920x1200", "2560x1600"), plan.table.map { "${it.streamWidth}x${it.streamHeight}" })
+        assertTrue(plan.table.none { it.tenBit })
+        assertEquals("1920x1200", plan.hdr!!.let { "${it.streamWidth}x${it.streamHeight}" })
+        assertTrue(plan.hdr!!.tenBit)
+        // The own size is not measured twice
+        assertEquals(plan.sizes.size, plan.sizes.distinctBy { it.key() }.size)
+        assertEquals(plan.own!!.key(), plan.sizes.first().key())
+    }
+
+    @Test fun `a small screen still measures Full HD, an SDR screen no HDR, the consoles' sizes too`() {
+        val plan = DeviceBenchmark.plan(GpuDisplay(1280, 720, 60f), null, listOf(stream(2560, 1440)), "16:9")
+        assertEquals(listOf("1280x720", "1920x1080"), plan.table.map { "${it.streamWidth}x${it.streamHeight}" })
+        assertNull(plan.hdr)
+        assertNull(plan.own)
+        assertEquals("2560x1440", plan.sizes.first().let { "${it.streamWidth}x${it.streamHeight}" })
+    }
+
+    @Test fun `rows read each size as Pearl, Tide alone and both together, marking the player's own`() {
+        val plan = DeviceBenchmark.plan(ipad, stream(1920, 1200), emptyList(), "16:10")
+        val costs = plan.table.associate { it.key() to GpuFit.Cost(5f, 4f, 1f, 0.5f) }
+        val rows = DeviceBenchmark.rows(plan, costs, 60f, 120f, 2) { 0f }
+        assertEquals(3, rows.size)
+        assertEquals(listOf(false, true, false), rows.map { it.own })
+        val row = rows[1]
+        // Pearl 0.5 + 5 = 5.5 ms; Tide alone 0.5 × 2 + 4 = 5 ms; both 5 + 5 = 10 ms of a 16.7 ms frame
+        assertEquals(5.5f, row.pearl.ms!!, 0.01f)
+        assertEquals(5f, row.tide.ms!!, 0.01f)
+        assertEquals(10f, row.both.ms!!, 0.01f)
+        assertEquals(GpuFit.Fit.FITS, row.both.fit)
+        assertEquals(GpuFit.Fit.EDGE, DeviceBenchmark.row(plan.table[1], GpuFit.Cost(9f, 6f, 1f, 0.5f), 60f, 120f, 2, 0f, false).both.fit)
+    }
+
+    @Test fun `a screen no faster than the game has no room for Tide, sizes without a result are left out`() {
+        val plan = DeviceBenchmark.plan(odin, stream(1920, 1080), emptyList(), "16:9")
+        val rows = DeviceBenchmark.rows(plan, mapOf(plan.table.first().key() to GpuFit.Cost(3f, 4f, 1f, 0.5f)), 60f, 60f, 2) { 0f }
+        assertEquals(1, rows.size)
+        assertNull(rows.single().tide.ms)
+        assertNull(rows.single().both.ms)
+        assertEquals(GpuFit.Fit.FITS, rows.single().pearl.fit)
+    }
+
+    @Test fun `progress runs through each size in thirds and ends with the heat check`() {
+        assertEquals(0f, DeviceBenchmark.progress(GpuFit.Step.WARMUP, 0, 4), 0.001f)
+        assertEquals(1f / 12f, DeviceBenchmark.progress(GpuFit.Step.TIDE, 0, 4), 0.001f)
+        assertEquals(0.5f, DeviceBenchmark.progress(GpuFit.Step.PEARL, 2, 4), 0.001f)
+        assertEquals(0.975f, DeviceBenchmark.progress(GpuFit.Step.HEAT, 3, 4), 0.001f)
+        assertFalse(DeviceBenchmark.progress(GpuFit.Step.PRESENT, 3, 4) > 1f)
+    }
+}

@@ -80,6 +80,9 @@ class TranslucentSurfaceTest {
             Allowed("StatsOverlay.kt", ".background(colors.bg.copy(alpha = .62f))", "Full statistics deliberately leave the stream unblurred"),
             // A TV draws no blur at all (docs/gui/PERFORMANCE.md): the overview's glass is a dense plate there
             Allowed("screens/OverviewParts.kt", "background(tint.copy(alpha = .88f), shape)", "TV: no blur, a dense plate"),
+            // The device benchmark page: the progress bar's 6 px track, and the "Your setting" tag nested in the result's glass card
+            Allowed("screens/DeviceBenchmarkScreen.kt", ".height(6.px).clip(RoundedCornerShape(3.px)).background(colors.surface3)", "a progress track"),
+            Allowed("screens/DeviceBenchmarkScreen.kt", "Modifier.clip(CircleShape).background(colors.surface3).padding(horizontal = 12.px, vertical = 3.px)", "a tag nested in glass"),
             // Full-screen dims and veils (scrims)
             Allowed("ui/ButtonCapture.kt", ".background(colors.scrim)", "full-screen scrim under the card"),
             Allowed("ui/ProblemOfferCard.kt", "Color.Black.copy(alpha = OFFER_SCRIM)", "full-screen dim under the offer cards"),

@@ -69,6 +69,12 @@ sealed interface Screen {
     /** Guided practice after profile creation; replay returns to About without pairing. */
     data class Tutorial(override val back: Screen?, val replay: Boolean) : Screen
 
+    /**
+     * The device benchmark (owner, 2026-12-14): after the tutorial, at a start when this benchmark revision has not run yet, or from
+     * Settings. Continue and B (skip) go [back].
+     */
+    data class DeviceBenchmark(override val back: Screen) : Screen
+
     /** Creating a profile, or choosing another avatar for the current one ([editing]). */
     data class CreateProfile(val editing: Boolean, override val back: Screen?) : Screen
 

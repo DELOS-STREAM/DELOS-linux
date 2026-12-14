@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The device benchmark (owner, 2026-12-14): DeviceBenchmarkScreen.kt and its row in Settings -->
+<resources>
+    <string name="device_benchmark_title">Benchmark zařízení</string>
+    <string name="device_benchmark_purpose">DELOS měří, jak dobře na tomto zařízení běží DELOS Pearl a DELOS Tide.</string>
+    <!-- What is measured now: the step, the stream size and SDR or HDR, e.g. "DELOS Pearl · 1920 × 1080 · SDR" -->
+    <string name="device_benchmark_step_line">%1$s · %2$s · %3$s</string>
+    <string name="device_benchmark_sdr_short">SDR</string>
+    <string name="device_benchmark_hdr_short">HDR</string>
+    <string name="device_benchmark_step_warmup">Zahřátí</string>
+    <string name="device_benchmark_step_present">Zobrazování</string>
+    <string name="device_benchmark_step_heat">Kontrola zahřátí</string>
+    <string name="device_benchmark_percent">Hotovo %1$d %%</string>
+    <string name="device_benchmark_left">Zbývá asi %1$d s</string>
+    <string name="device_benchmark_finishing">Dokončování</string>
+    <string name="device_benchmark_skip">Přeskočit</string>
+    <string name="device_benchmark_continue">Pokračovat</string>
+    <string name="device_benchmark_again">Spustit znovu</string>
+    <string name="device_benchmark_note_running">Můžeš ho přeskočit a spustit později v Nastavení → Obraz.</string>
+    <string name="device_benchmark_note_done">Benchmark můžeš kdykoli spustit znovu v Nastavení → Obraz.</string>
+    <string name="device_benchmark_done">Benchmark hotový</string>
+    <!-- The stream the result is for: its frame rate, the screen's refresh rate and the time a frame has, e.g. "60 fps on this 120 Hz screen: 16.7 ms per frame" -->
+    <string name="device_benchmark_done_note">Změřeno pro %1$d fps na této obrazovce s %2$d Hz: %3$s ms na snímek.</string>
+    <string name="device_benchmark_stream_size">Velikost streamu</string>
+    <string name="device_benchmark_both">Obojí najednou</string>
+    <string name="device_benchmark_your_setting">Tvoje nastavení</string>
+    <string name="device_benchmark_ms">%1$s ms</string>
+    <string name="device_benchmark_fits">Stíhá</string>
+    <string name="device_benchmark_edge">Na hraně</string>
+    <string name="device_benchmark_too_slow">Příliš pomalé</string>
+    <string name="device_benchmark_no_room">Není rezerva</string>
+    <!-- e.g. "HDR at 1920 × 1080: On the edge" -->
+    <string name="device_benchmark_hdr_line">HDR při %1$s: %2$s</string>
+    <string name="device_benchmark_heat_holds">Po zahřátí: drží</string>
+    <string name="device_benchmark_heat_slower">Po zahřátí: o %1$d %% pomalejší</string>
+    <string name="device_benchmark_cannot">Toto zařízení nejde otestovat</string>
+    <string name="device_benchmark_cannot_note">Grafický čip tohoto zařízení neumí to, co DELOS Pearl a DELOS Tide potřebují, takže obojí zůstane vypnuté. Streamování funguje jako obvykle.</string>
+    <string name="settings_device_benchmark_title">Znovu spustit benchmark zařízení</string>
+    <string name="settings_device_benchmark_description">Znovu změří, jak dobře na tomto zařízení běží DELOS Pearl a DELOS Tide, a aktualizuje, které volby stíhá. Vyplatí se po aktualizaci systému nebo když se streamování zdá pomalejší.</string>
+</resources>

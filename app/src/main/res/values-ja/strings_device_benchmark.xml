@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The device benchmark (owner, 2026-12-14): DeviceBenchmarkScreen.kt and its row in Settings -->
+<resources>
+    <string name="device_benchmark_title">端末をベンチマーク中</string>
+    <string name="device_benchmark_purpose">DELOS Pearl と DELOS Tide がこの端末でどれくらい快適に動くかを DELOS が測定します。</string>
+    <!-- What is measured now: the step, the stream size and SDR or HDR, e.g. "DELOS Pearl · 1920 × 1080 · SDR" -->
+    <string name="device_benchmark_step_line">%1$s · %2$s · %3$s</string>
+    <string name="device_benchmark_sdr_short">SDR</string>
+    <string name="device_benchmark_hdr_short">HDR</string>
+    <string name="device_benchmark_step_warmup">ウォームアップ</string>
+    <string name="device_benchmark_step_present">表示</string>
+    <string name="device_benchmark_step_heat">発熱チェック</string>
+    <string name="device_benchmark_percent">%1$d%% 完了</string>
+    <string name="device_benchmark_left">残り約 %1$d 秒</string>
+    <string name="device_benchmark_finishing">仕上げ中</string>
+    <string name="device_benchmark_skip">スキップ</string>
+    <string name="device_benchmark_continue">続ける</string>
+    <string name="device_benchmark_again">もう一度実行</string>
+    <string name="device_benchmark_note_running">スキップして、あとで 設定 → 表示 から実行できます。</string>
+    <string name="device_benchmark_note_done">ベンチマークはいつでも 設定 → 表示 から再実行できます。</string>
+    <string name="device_benchmark_done">ベンチマーク完了</string>
+    <!-- The stream the result is for: its frame rate, the screen's refresh rate and the time a frame has, e.g. "60 fps on this 120 Hz screen: 16.7 ms per frame" -->
+    <string name="device_benchmark_done_note">%2$d Hz のこの画面で %1$d fps として測定：1フレームあたり %3$s ms。</string>
+    <string name="device_benchmark_stream_size">ストリームサイズ</string>
+    <string name="device_benchmark_both">両方同時</string>
+    <string name="device_benchmark_your_setting">現在の設定</string>
+    <string name="device_benchmark_ms">%1$s ms</string>
+    <string name="device_benchmark_fits">OK</string>
+    <string name="device_benchmark_edge">ギリギリ</string>
+    <string name="device_benchmark_too_slow">遅すぎ</string>
+    <string name="device_benchmark_no_room">余裕なし</string>
+    <!-- e.g. "HDR at 1920 × 1080: On the edge" -->
+    <string name="device_benchmark_hdr_line">%1$s の HDR：%2$s</string>
+    <string name="device_benchmark_heat_holds">発熱後：維持</string>
+    <string name="device_benchmark_heat_slower">発熱後：%1$d%% 低下</string>
+    <string name="device_benchmark_cannot">この端末はベンチマークできません</string>
+    <string name="device_benchmark_cannot_note">この端末のグラフィックチップは DELOS Pearl と DELOS Tide に必要な機能に対応していないため、どちらもオフのままです。ストリーミングは通常どおり使えます。</string>
+    <string name="settings_device_benchmark_title">端末ベンチマークを再実行</string>
+    <string name="settings_device_benchmark_description">DELOS Pearl と DELOS Tide がこの端末でどれくらい快適に動くかを測り直し、使える選択肢を更新します。システム更新後や、ストリーミングが遅く感じるときにおすすめです。</string>
+</resources>

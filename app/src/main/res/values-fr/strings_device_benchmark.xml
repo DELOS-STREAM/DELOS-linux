@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The device benchmark (owner, 2026-12-14): DeviceBenchmarkScreen.kt and its row in Settings -->
+<resources>
+    <string name="device_benchmark_title">Test de l’appareil</string>
+    <string name="device_benchmark_purpose">DELOS mesure si DELOS Pearl et DELOS Tide tournent bien sur cet appareil.</string>
+    <!-- What is measured now: the step, the stream size and SDR or HDR, e.g. "DELOS Pearl · 1920 × 1080 · SDR" -->
+    <string name="device_benchmark_step_line">%1$s · %2$s · %3$s</string>
+    <string name="device_benchmark_sdr_short">SDR</string>
+    <string name="device_benchmark_hdr_short">HDR</string>
+    <string name="device_benchmark_step_warmup">Préchauffage</string>
+    <string name="device_benchmark_step_present">Affichage</string>
+    <string name="device_benchmark_step_heat">Test de chauffe</string>
+    <string name="device_benchmark_percent">%1$d %% terminé</string>
+    <string name="device_benchmark_left">Encore environ %1$d s</string>
+    <string name="device_benchmark_finishing">Finalisation</string>
+    <string name="device_benchmark_skip">Passer</string>
+    <string name="device_benchmark_continue">Continuer</string>
+    <string name="device_benchmark_again">Relancer</string>
+    <string name="device_benchmark_note_running">Tu peux le passer et le lancer plus tard dans Réglages → Affichage.</string>
+    <string name="device_benchmark_note_done">Tu peux relancer le test à tout moment dans Réglages → Affichage.</string>
+    <string name="device_benchmark_done">Test terminé</string>
+    <!-- The stream the result is for: its frame rate, the screen's refresh rate and the time a frame has, e.g. "60 fps on this 120 Hz screen: 16.7 ms per frame" -->
+    <string name="device_benchmark_done_note">Mesuré pour %1$d fps sur cet écran à %2$d Hz : %3$s ms par image.</string>
+    <string name="device_benchmark_stream_size">Taille du stream</string>
+    <string name="device_benchmark_both">Les deux ensemble</string>
+    <string name="device_benchmark_your_setting">Ton réglage</string>
+    <string name="device_benchmark_ms">%1$s ms</string>
+    <string name="device_benchmark_fits">Ça passe</string>
+    <string name="device_benchmark_edge">Limite</string>
+    <string name="device_benchmark_too_slow">Trop lent</string>
+    <string name="device_benchmark_no_room">Aucune marge</string>
+    <!-- e.g. "HDR at 1920 × 1080: On the edge" -->
+    <string name="device_benchmark_hdr_line">HDR en %1$s : %2$s</string>
+    <string name="device_benchmark_heat_holds">À chaud : tient</string>
+    <string name="device_benchmark_heat_slower">À chaud : %1$d %% plus lent</string>
+    <string name="device_benchmark_cannot">Impossible de tester cet appareil</string>
+    <string name="device_benchmark_cannot_note">La puce graphique de cet appareil n’offre pas ce dont DELOS Pearl et DELOS Tide ont besoin, donc les deux restent désactivés. Le streaming fonctionne normalement.</string>
+    <string name="settings_device_benchmark_title">Relancer le test de l’appareil</string>
+    <string name="settings_device_benchmark_description">Mesure à nouveau si DELOS Pearl et DELOS Tide tournent bien sur cet appareil et met à jour les options qui passent. Utile après une mise à jour du système ou si le streaming semble plus lent.</string>
+</resources>

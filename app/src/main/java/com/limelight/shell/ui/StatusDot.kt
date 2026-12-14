@@ -102,8 +102,8 @@ fun StatusLine(on: Boolean, label: String, note: String?, modifier: Modifier = M
     }
 }
 
-/** The state a check shows: fine, a problem, or still being checked ([StatusColors] ok / bad / warn). */
-enum class StatusTone { OK, BAD, BUSY }
+/** The state a check shows: fine, on the edge, a problem, or still being checked ([StatusColors] ok / warn / bad / warn pulsing). */
+enum class StatusTone { OK, WARN, BAD, BUSY }
 
 /**
  * A lit [StatusDot] in [tone]'s state colour; while [StatusTone.BUSY] it pulses (a loader that something is being checked), steady
@@ -141,6 +141,6 @@ fun StatusPill(tone: StatusTone, label: String, modifier: Modifier = Modifier) {
 /** [tone]'s text colour (a result sentence beside its [ToneDot]). */
 fun StatusTone.color(): Color = when (this) {
     StatusTone.OK -> StatusColors.ok
+    StatusTone.WARN, StatusTone.BUSY -> StatusColors.warn
     StatusTone.BAD -> StatusColors.bad
-    StatusTone.BUSY -> StatusColors.warn
 }

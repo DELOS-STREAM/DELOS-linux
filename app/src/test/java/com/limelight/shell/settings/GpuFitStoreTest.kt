@@ -71,13 +71,13 @@ class GpuFitStoreTest {
         prefs.edit().clear().putString("list_resolution", "1920x1080").putBoolean("checkbox_sgsr", true)
             .putString("list_sgsr_quality", "pearl").putString("list_frame_generation", "2").commit()
         val stream = StreamSettingsStore(SettingsCatalog(context)) { prefs }
-        stream.turnOffWhatDoesNotFit(GpuVerdict(pearlFits = true, tideRoom = true, tideFits = true, fps = 60, refreshHz = 120, lines = 1080))
+        stream.turnOffWhatDoesNotFit(GpuVerdict(pearl = GpuFit.Fit.FITS, tideRoom = true, tide = GpuFit.Fit.FITS, fps = 60, refreshHz = 120, lines = 1080))
         assertTrue(prefs.getBoolean("checkbox_sgsr", false))
         assertEquals("2", prefs.getString("list_frame_generation", null))
         // Not measured yet: nothing changes, except Tide without room
-        stream.turnOffWhatDoesNotFit(GpuVerdict(pearlFits = true, tideRoom = true, tideFits = true, fps = 60, refreshHz = 120, lines = 1080, measured = false))
+        stream.turnOffWhatDoesNotFit(GpuVerdict(pearl = GpuFit.Fit.FITS, tideRoom = true, tide = GpuFit.Fit.FITS, fps = 60, refreshHz = 120, lines = 1080, measured = false))
         assertTrue(prefs.getBoolean("checkbox_sgsr", false))
-        stream.turnOffWhatDoesNotFit(GpuVerdict(pearlFits = false, tideRoom = true, tideFits = false, fps = 60, refreshHz = 120, lines = 1440))
+        stream.turnOffWhatDoesNotFit(GpuVerdict(pearl = GpuFit.Fit.TOO_SLOW, tideRoom = true, tide = GpuFit.Fit.TOO_SLOW, fps = 60, refreshHz = 120, lines = 1440))
         assertFalse(prefs.getBoolean("checkbox_sgsr", true))
         assertEquals("1", prefs.getString("list_frame_generation", null))
     }
@@ -87,7 +87,7 @@ class GpuFitStoreTest {
         prefs.edit().clear().putString("list_resolution", "1920x1080").putBoolean("checkbox_sgsr", true)
             .putString("list_sgsr_quality", UpscalerMode.SHARPEN_ONLY.value()).putString("list_frame_generation", "3").commit()
         val stream = StreamSettingsStore(SettingsCatalog(context)) { prefs }
-        stream.turnOffWhatDoesNotFit(GpuVerdict(pearlFits = false, tideRoom = false, tideFits = false, fps = 120, refreshHz = 120,
+        stream.turnOffWhatDoesNotFit(GpuVerdict(pearl = GpuFit.Fit.TOO_SLOW, tideRoom = false, tide = GpuFit.Fit.TOO_SLOW, fps = 120, refreshHz = 120,
             lines = 1080, measured = false))
         assertTrue(prefs.getBoolean("checkbox_sgsr", false))
         assertEquals("1", prefs.getString("list_frame_generation", null))
@@ -110,7 +110,7 @@ class GpuFitStoreTest {
     }
 
     @Test fun `a stream starts without what does not fit`() {
-        measure(pearlTide + ("list_fps" to "60"), GpuFit.Cost(15f, 14f, 2.6f, 1f))
+        measure(pearlTide + ("list_fps" to "60"), GpuFit.Cost(16f, 16f, 2.6f, 1f))
         val config = PreferenceConfiguration().apply {
             width = 1920; height = 1080; fps = 60f; upscalerEnabled = true; upscalerMode = UpscalerMode.PEARL
             supersamplingLevel = 1; frameGenMultiplier = 2
@@ -132,7 +132,7 @@ class GpuFitStoreTest {
         val catalog = SettingsCatalog(context)
         val stream = StreamSettingsStore(catalog) { prefs }
         fun enabled(key: String, gpu: GpuVerdict?) = stream.enabled(catalog.all.first { it.key == key }, null, gpu)
-        val slow = GpuVerdict(pearlFits = false, tideRoom = true, tideFits = false, fps = 60, refreshHz = 120, lines = 1080)
+        val slow = GpuVerdict(pearl = GpuFit.Fit.TOO_SLOW, tideRoom = true, tide = GpuFit.Fit.TOO_SLOW, fps = 60, refreshHz = 120, lines = 1080)
         assertFalse(enabled("checkbox_sgsr", slow))
         assertFalse(enabled("list_pearl_net", slow))
         assertTrue(enabled("list_sgsr_quality", slow))
@@ -158,7 +158,7 @@ class GpuFitStoreTest {
     }
 
     @Test fun `Tide that does not fit says so for every codec, unmeasured rows say nothing`() {
-        val slow = GpuVerdict(pearlFits = true, tideRoom = true, tideFits = false, fps = 60, refreshHz = 120, lines = 1440)
+        val slow = GpuVerdict(pearl = GpuFit.Fit.FITS, tideRoom = true, tide = GpuFit.Fit.TOO_SLOW, fps = 60, refreshHz = 120, lines = 1440)
         val res = context.resources
         val tooSlow = GpuFitNote(GpuFitState.TOO_SLOW, context.getString(R.string.help_note_gpu_tide, context.getString(R.string.help_gpu_stream_size, 1440, 60)))
         assertEquals(tooSlow, SettingsHelp.gpuFit(res, "list_frame_generation", pearlTide, slow))
@@ -178,12 +178,62 @@ class GpuFitStoreTest {
         assertTrue(store.verdict(pearlTide + ("list_fps" to "60"))!!.pearlFits)
     }
 
-    @Test fun `a new app version measures again`() {
+    @Test fun `on the edge stays allowed and says so in yellow`() {
+        val sixty = pearlTide + ("list_fps" to "60")
+        // Pearl 1 + 13 ms of a 16.7 ms frame (0.84); Tide alone 1 × 2 + 12 ms (0.84)
+        measure(sixty, GpuFit.Cost(13f, 12f, 1f, 1f))
+        val verdict = store.verdict(sixty)!!
+        assertEquals(GpuFit.Fit.EDGE, verdict.pearl)
+        assertTrue(verdict.pearlFits)
+        val size = context.getString(R.string.help_gpu_stream_size, 1080, 60)
+        assertEquals(GpuFitNote(GpuFitState.EDGE, context.getString(R.string.help_note_gpu_pearl_edge, size)), note("checkbox_sgsr", sixty))
+        val tideAlone = sixty + ("checkbox_sgsr" to false)
+        assertEquals(GpuFitNote(GpuFitState.EDGE, context.getString(R.string.help_note_gpu_tide_edge, size)), note("list_frame_generation", tideAlone))
+    }
+
+    @Test fun `ignoring the limits lets a red Pearl and Tide run, Tide without room still does not`() {
+        val ignoring = pearlTide + (IGNORE_LIMITS_KEY to true)
+        store.recordDisplay(GpuDisplay(1920, 1080, 240f))
+        store.record(GpuStream.of(ignoring)!!.size(GpuDisplay(1920, 1080, 240f)), GpuFit.Cost(7.92f, 10f, 2.6f, 1f))
+        val verdict = store.verdict(ignoring)!!
+        assertEquals(GpuFit.Fit.TOO_SLOW, verdict.pearl)
+        assertTrue(verdict.pearlFits)
+        assertTrue(verdict.tideFits)
+        val config = PreferenceConfiguration().apply {
+            width = 1920; height = 1080; fps = 120f; upscalerEnabled = true; upscalerMode = UpscalerMode.PEARL
+            supersamplingLevel = 1; frameGenMultiplier = 2; ignoreGpuFitLimits = true
+        }
+        store.applyTo(config)
+        assertTrue(config.upscalerEnabled)
+        assertEquals(2, config.frameGenMultiplier)
+        store.recordDisplay(GpuDisplay(1920, 1080, 120f))
+        assertFalse(store.verdict(ignoring)!!.tideFits)
+    }
+
+    @Test fun `the device benchmark replaces earlier costs, its heat slows later single sizes down`() {
+        val size = GpuStream.of(pearlTide)!!.size(display)
+        val small = pearlTide + ("list_resolution" to "1280x720")
+        val smallSize = GpuStream.of(small)!!.size(display)
+        measure(small, GpuFit.Cost(1f, 1f, 1f, 1f))
+        assertFalse(store.deviceBenchmarkRan())
+        store.recordDeviceBenchmark(mapOf(size.key() to GpuFit.Cost(4f, 5f, 1f, 0.5f)), 1.2f)
+        assertTrue(store.deviceBenchmarkRan())
+        assertNull(store.cost(smallSize))
+        assertEquals(4f, store.cost(size)!!.pearlMs, 0.001f)
+        measure(small, GpuFit.Cost(5f, 5f, 1f, 1f))
+        assertEquals(6f, store.cost(smallSize)!!.pearlMs, 0.001f)
+    }
+
+    @Test fun `results outlive an app update, a new benchmark revision measures again and offers the benchmark again`() {
         measure(pearlTide, GpuFit.Cost(7.92f, 10f, 2.6f, 1f))
-        context.getSharedPreferences(GpuFitStore.FILE, Context.MODE_PRIVATE).edit().putInt("version", 1).commit()
+        store.markDeviceBenchmarkSeen()
+        assertTrue(GpuFitStore(context).verdict(pearlTide)!!.measured)
+        assertTrue(GpuFitStore(context).deviceBenchmarkSeen())
+        context.getSharedPreferences(GpuFitStore.FILE, Context.MODE_PRIVATE).edit().putInt("revision", GpuFit.REVISION - 1).commit()
         val fresh = GpuFitStore(context)
         assertNull(fresh.display())
         assertNull(fresh.verdict(pearlTide))
+        assertFalse(fresh.deviceBenchmarkSeen())
     }
 
     @Test fun `settings without a resolution decide nothing`() {

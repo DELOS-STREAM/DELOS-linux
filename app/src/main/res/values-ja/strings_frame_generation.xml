@@ -2,6 +2,9 @@
 <resources>
     <string name="title_frame_generation">DELOS Tide</string>
     <string name="subtitle_frame_generation">フレーム生成</string>
+    <string name="title_ignore_gpu_fit">ベンチマークの制限を無視</string>
+    <string name="summary_ignore_gpu_fit">端末ベンチマークで遅すぎ（赤）と判定された場合でも DELOS Pearl と DELOS Tide をオンにできます。おすすめしません：この端末ではほぼ確実にスムーズに動きません。</string>
+    <string name="help_checkbox_ignore_gpu_fit">端末ベンチマークで遅すぎ（赤）と判定された場合でも DELOS Pearl と DELOS Tide をオンにできます。おすすめしません：この端末ではほぼ確実にスムーズに動きません。</string>
     <string name="summary_frame_generation">ベータ機能です。DELOS Tide は、DELOS チームが独自に開発したストリーム映像用のフレーム補間です。GPU がストリームの最新 2 フレーム間の動きを推定し、その間に計算したフレームを表示するので、動きがより滑らかに見えます。ゲームの各フレームは少し遅れて表示されます。60 fps のゲームで最適です（60 → 120）。30 fps のゲームではアーティファクトが出ます。動き推定またはフレーム外挿に対応した Adreno GPU ドライバーが必要です。</string>
     <string name="frame_generation_off">オフ</string>
     <string name="frame_generation_2x">2×</string>

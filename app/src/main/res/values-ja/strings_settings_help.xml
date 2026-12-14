@@ -197,7 +197,9 @@
     <string name="help_note_tide_no_room">%1$d fps と %2$d Hz の画面では追加フレームの余地がありません。DELOS Tide にはゲームの2倍以上速い画面が必要です（例：120 Hz で 60 fps）。</string>
     <string name="help_note_gpu_pearl_fits">この端末のグラフィックチップは %1$s で DELOS Pearl に追いつけます。</string>
     <string name="help_note_gpu_tide_fits">この端末のグラフィックチップは %1$s で DELOS Tide に追いつけます。</string>
-    <string name="settings_gpu_fit_tested">バックグラウンドのベンチマークに基づく</string>
+    <string name="help_note_gpu_pearl_edge">この端末のグラフィックチップは %1$s で DELOS Pearl がギリギリです：動作しますが、一部のフレームが落ちることがあります。</string>
+    <string name="help_note_gpu_tide_edge">この端末のグラフィックチップは %1$s で DELOS Tide がギリギリです：動作しますが、一部のフレームが落ちることがあります。</string>
+    <string name="settings_gpu_fit_tested">端末ベンチマークに基づく</string>
     <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
     <string name="help_note_gpu_testing">この端末のグラフィックチップが %1$s で追いつけるかテスト中…</string>
     <string name="settings_gpu_fit_testing">バックグラウンドでベンチマーク中…</string>

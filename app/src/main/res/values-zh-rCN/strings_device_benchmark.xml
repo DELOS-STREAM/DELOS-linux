@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The device benchmark (owner, 2026-12-14): DeviceBenchmarkScreen.kt and its row in Settings -->
+<resources>
+    <string name="device_benchmark_title">正在测试设备</string>
+    <string name="device_benchmark_purpose">DELOS 会测量 DELOS Pearl 和 DELOS Tide 在此设备上的运行情况。</string>
+    <!-- What is measured now: the step, the stream size and SDR or HDR, e.g. "DELOS Pearl · 1920 × 1080 · SDR" -->
+    <string name="device_benchmark_step_line">%1$s · %2$s · %3$s</string>
+    <string name="device_benchmark_sdr_short">SDR</string>
+    <string name="device_benchmark_hdr_short">HDR</string>
+    <string name="device_benchmark_step_warmup">预热</string>
+    <string name="device_benchmark_step_present">呈现</string>
+    <string name="device_benchmark_step_heat">发热检查</string>
+    <string name="device_benchmark_percent">已完成 %1$d%%</string>
+    <string name="device_benchmark_left">剩余约 %1$d 秒</string>
+    <string name="device_benchmark_finishing">正在收尾</string>
+    <string name="device_benchmark_skip">跳过</string>
+    <string name="device_benchmark_continue">继续</string>
+    <string name="device_benchmark_again">重新运行</string>
+    <string name="device_benchmark_note_running">你可以跳过，稍后在 设置 → 显示 中运行。</string>
+    <string name="device_benchmark_note_done">你可以随时在 设置 → 显示 中重新运行基准测试。</string>
+    <string name="device_benchmark_done">基准测试完成</string>
+    <!-- The stream the result is for: its frame rate, the screen's refresh rate and the time a frame has, e.g. "60 fps on this 120 Hz screen: 16.7 ms per frame" -->
+    <string name="device_benchmark_done_note">按 %1$d fps、此 %2$d Hz 屏幕测量：每帧 %3$s ms。</string>
+    <string name="device_benchmark_stream_size">串流尺寸</string>
+    <string name="device_benchmark_both">两者同时</string>
+    <string name="device_benchmark_your_setting">你的设置</string>
+    <string name="device_benchmark_ms">%1$s ms</string>
+    <string name="device_benchmark_fits">够用</string>
+    <string name="device_benchmark_edge">勉强</string>
+    <string name="device_benchmark_too_slow">太慢</string>
+    <string name="device_benchmark_no_room">没有余量</string>
+    <!-- e.g. "HDR at 1920 × 1080: On the edge" -->
+    <string name="device_benchmark_hdr_line">%1$s 下的 HDR：%2$s</string>
+    <string name="device_benchmark_heat_holds">发热后：保持</string>
+    <string name="device_benchmark_heat_slower">发热后：慢 %1$d%%</string>
+    <string name="device_benchmark_cannot">无法测试此设备</string>
+    <string name="device_benchmark_cannot_note">此设备的图形芯片不支持 DELOS Pearl 和 DELOS Tide 所需的功能，因此两者都保持关闭。串流照常使用。</string>
+    <string name="settings_device_benchmark_title">重新运行设备基准测试</string>
+    <string name="settings_device_benchmark_description">重新测量 DELOS Pearl 和 DELOS Tide 在此设备上的运行情况，并更新哪些选项够用。系统更新后或串流变慢时值得运行一次。</string>
+</resources>

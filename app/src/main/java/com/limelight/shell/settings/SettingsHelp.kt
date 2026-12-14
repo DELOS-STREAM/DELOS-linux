@@ -2,6 +2,7 @@ package com.limelight.shell.settings
 
 import com.limelight.shell.platform.ShellText
 import com.limelight.R
+import com.limelight.binding.video.GpuFit
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.UpscalerMode
 import java.util.Locale
@@ -71,24 +72,32 @@ object SettingsHelp {
         return when {
             // The Mode row tells Pearl's result in Sharpen only too: it is the choice Pearl's verdict closes
             key in PEARL_ROWS && (pearlMode || key == "list_sgsr_quality") -> when {
-                gpu.measured -> if (gpu.pearlFits) GpuFitNote(GpuFitState.FITS, res.getString(R.string.help_note_gpu_pearl_fits, size))
-                    else GpuFitNote(GpuFitState.TOO_SLOW, res.getString(R.string.help_note_gpu_pearl, size))
+                gpu.measured -> when (gpu.pearl) {
+                    GpuFit.Fit.FITS -> GpuFitNote(GpuFitState.FITS, res.getString(R.string.help_note_gpu_pearl_fits, size))
+                    GpuFit.Fit.EDGE -> GpuFitNote(GpuFitState.EDGE, res.getString(R.string.help_note_gpu_pearl_edge, size))
+                    GpuFit.Fit.TOO_SLOW -> GpuFitNote(GpuFitState.TOO_SLOW, res.getString(R.string.help_note_gpu_pearl, size))
+                }
                 gpu.testing -> testing
                 else -> null
             }
             key != TIDE_ROW -> null
             !gpu.tideRoom -> GpuFitNote(GpuFitState.TOO_SLOW, res.getString(R.string.help_note_tide_no_room, gpu.fps, gpu.refreshHz))
             !gpu.measured -> testing.takeIf { gpu.testing }
-            gpu.tideFits -> GpuFitNote(GpuFitState.FITS, res.getString(R.string.help_note_gpu_tide_fits, size))
+            gpu.tide == GpuFit.Fit.FITS -> GpuFitNote(GpuFitState.FITS, res.getString(R.string.help_note_gpu_tide_fits, size))
+            gpu.tide == GpuFit.Fit.EDGE -> GpuFitNote(GpuFitState.EDGE, res.getString(R.string.help_note_gpu_tide_edge, size))
             else -> GpuFitNote(GpuFitState.TOO_SLOW, res.getString(R.string.help_note_gpu_tide, size))
         }
     }
 
-    private val PEARL_ROWS = setOf("checkbox_sgsr", "list_sgsr_quality", "list_pearl_net")
+    private val PEARL_ROWS = setOf("checkbox_sgsr", "list_sgsr_quality", "list_pearl_net", SUPERSAMPLING_ROW)
     private const val TIDE_ROW = "list_frame_generation"
+    private const val SUPERSAMPLING_ROW = "list_sgsr_supersampling_level"
 
-    /** The rows that show the benchmark's dot: DELOS Pearl's switch and DELOS Tide's row (their other rows only say it in the help). */
-    fun showsGpuFitDot(key: String): Boolean = key == "checkbox_sgsr" || key == TIDE_ROW
+    /**
+     * The rows that show the benchmark's dot: DELOS Pearl's switch, its supersampling (DELOS Pearl's verdict at the chosen level; owner,
+     * 2026-12-14) and DELOS Tide's row (their other rows only say it in the help).
+     */
+    fun showsGpuFitDot(key: String): Boolean = key == "checkbox_sgsr" || key == SUPERSAMPLING_ROW || key == TIDE_ROW
 
     /** Explanations follow the selected value, including resolutions and rates added by the device. */
     fun choice(res: ShellText, key: String, value: String): String = lookup(res, "help_${key}_${slug(value)}") ?: when (key) {

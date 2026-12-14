@@ -2,6 +2,9 @@
 <resources>
     <string name="title_frame_generation">DELOS Tide</string>
     <string name="subtitle_frame_generation">Geração de quadros</string>
+    <string name="title_ignore_gpu_fit">Ignorar limites do benchmark</string>
+    <string name="summary_ignore_gpu_fit">Permite ativar o DELOS Pearl e o DELOS Tide onde o benchmark do dispositivo os achou lentos demais (em vermelho). Não recomendado: neste dispositivo eles provavelmente não vão rodar com fluidez.</string>
+    <string name="help_checkbox_ignore_gpu_fit">Permite ativar o DELOS Pearl e o DELOS Tide onde o benchmark do dispositivo os achou lentos demais (em vermelho). Não recomendado: neste dispositivo eles provavelmente não vão rodar com fluidez.</string>
     <string name="summary_frame_generation">Beta. DELOS Tide é a interpolação de quadros própria da equipe DELOS para vídeo transmitido: a GPU estima o movimento entre os dois quadros mais recentes do stream e o DELOS mostra entre eles quadros calculados, deixando o movimento mais suave. Cada quadro do jogo aparece um pouco depois. Melhor com um jogo a 60 fps (60 → 120); um jogo a 30 fps mostra artefatos. Requer um driver de GPU Adreno com estimativa de movimento ou extrapolação de quadros.</string>
     <string name="frame_generation_off">Desligada</string>
     <string name="frame_generation_2x">2×</string>

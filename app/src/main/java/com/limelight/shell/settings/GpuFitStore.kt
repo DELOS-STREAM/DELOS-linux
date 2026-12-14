@@ -1,14 +1,13 @@
 package com.limelight.shell.settings
 
-import com.limelight.BuildConfig
 import com.limelight.binding.video.GpuFit
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.UpscalerMode
 import com.limelight.shell.platform.Context
 import kotlin.math.roundToInt
 
-/** The display a benchmark measured for: its landscape size and its highest refresh rate. */
-data class GpuDisplay(val width: Int, val height: Int, val refreshHz: Float)
+/** The display a benchmark measured for: its landscape size, its highest refresh rate, and whether it shows HDR. */
+data class GpuDisplay(val width: Int, val height: Int, val refreshHz: Float, val hdr: Boolean = false)
 
 /** What the stream would run with, from the settings or a stream's configuration. */
 data class GpuStream(
@@ -18,6 +17,8 @@ data class GpuStream(
     /** The upscaler's mode is Pearl, whether the upscaler is on or not. */
     val pearlMode: Boolean,
     val supersamplingLevel: Int, val frameGenMultiplier: Int,
+    /** The benchmark's limits are ignored ([IGNORE_LIMITS_KEY]): an option too slow for the device can be turned on anyway. */
+    val ignoreLimits: Boolean = false,
 ) {
     /** The sizes the benchmark runs at for this stream on [display]. */
     fun size(display: GpuDisplay): GpuFit.Size = GpuFit.Size.of(width, height, display.width, display.height, supersamplingLevel, hdr)
@@ -30,37 +31,50 @@ data class GpuStream(
             val upscaler = values["checkbox_sgsr"] as? Boolean ?: false
             return GpuStream(w, h, (values["list_fps"] as? String)?.toFloatOrNull() ?: 60f, values["checkbox_enable_hdr"] as? Boolean ?: false,
                 upscaler && mode, mode, PreferenceConfiguration.parseSupersamplingLevel(values["list_sgsr_supersampling_level"] as? String ?: "1"),
-                PreferenceConfiguration.parseFrameGenMultiplier(values["list_frame_generation"] as? String ?: "1"))
+                PreferenceConfiguration.parseFrameGenMultiplier(values["list_frame_generation"] as? String ?: "1"),
+                values[IGNORE_LIMITS_KEY] as? Boolean ?: false)
         }
 
         /** The stream a configuration starts with. */
         @JvmStatic fun of(config: PreferenceConfiguration): GpuStream = GpuStream(config.width, config.height, config.fps, config.enableHdr,
             config.upscalerEnabled && config.upscalerMode == UpscalerMode.PEARL, config.upscalerMode == UpscalerMode.PEARL,
-            config.supersamplingLevel, config.frameGenMultiplier)
+            config.supersamplingLevel, config.frameGenMultiplier, config.ignoreGpuFitLimits)
     }
 }
 
+/** The setting that ignores the benchmark's limits (owner, 2026-12-14): red options stay red but can be turned on. */
+const val IGNORE_LIMITS_KEY = "checkbox_ignore_gpu_fit"
+
 /**
- * Whether DELOS Pearl and DELOS Tide fit this stream on this device ([GpuFit]). [pearlFits] and [tideFits] are true while nothing was
- * measured for these sizes yet ([measured] false): only a measurement greys an option out.
+ * How well DELOS Pearl and DELOS Tide fit this stream on this device ([GpuFit]): [pearl] and [tide] are FITS while nothing was
+ * measured for these sizes yet ([measured] false). [pearlFits] and [tideFits] say whether the option may run: anything but red, or
+ * red with the limits ignored ([ignoreLimits]); Tide never runs without room.
  */
-data class GpuVerdict(val pearlFits: Boolean, val tideRoom: Boolean, val tideFits: Boolean, val fps: Int, val refreshHz: Int, val lines: Int,
+data class GpuVerdict(val pearl: GpuFit.Fit, val tideRoom: Boolean, val tide: GpuFit.Fit, val fps: Int, val refreshHz: Int, val lines: Int,
                       val measured: Boolean = true,
                       /** Not measured yet and the benchmark for these sizes is running or waiting its turn. */
-                      val testing: Boolean = false) {
+                      val testing: Boolean = false,
+                      val ignoreLimits: Boolean = false) {
+    val pearlFits: Boolean get() = pearl != GpuFit.Fit.TOO_SLOW || ignoreLimits
+    val tideFits: Boolean get() = tideRoom && (tide != GpuFit.Fit.TOO_SLOW || ignoreLimits)
+
     companion object {
         /** The verdict of [stream] on [display] with the benchmark's [cost] (null: not measured yet) and the measured [baseMs]. */
         fun of(stream: GpuStream, display: GpuDisplay, cost: GpuFit.Cost?, baseMs: Float): GpuVerdict {
             val room = GpuFit.tideRoom(stream.fps, display.refreshHz)
-            val pearl = cost == null || GpuFit.pearlFits(cost, baseMs, stream.fps)
-            val tide = cost == null || GpuFit.tideFits(cost, baseMs, stream.fps, display.refreshHz, stream.frameGenMultiplier, stream.pearl && pearl)
-            return GpuVerdict(pearl, room, room && tide, stream.fps.roundToInt(), display.refreshHz.roundToInt(), stream.height, cost != null)
+            val pearl = cost?.let { GpuFit.fit(GpuFit.pearlLoad(it, baseMs, stream.fps)) } ?: GpuFit.Fit.FITS
+            val pearlRuns = stream.pearl && (pearl != GpuFit.Fit.TOO_SLOW || stream.ignoreLimits)
+            val tide = cost?.let {
+                GpuFit.fit(GpuFit.tideLoad(it, baseMs, stream.fps, display.refreshHz, stream.frameGenMultiplier, pearlRuns))
+            } ?: GpuFit.Fit.FITS
+            return GpuVerdict(pearl, room, if (room) tide else GpuFit.Fit.TOO_SLOW, stream.fps.roundToInt(), display.refreshHz.roundToInt(),
+                stream.height, cost != null, ignoreLimits = stream.ignoreLimits)
         }
     }
 }
 
-/** The benchmark's result for a row: it fits, it does not, or the benchmark is still running. */
-enum class GpuFitState { FITS, TOO_SLOW, TESTING }
+/** The benchmark's result for a row: it fits, it is on the edge, it does not, or the benchmark is still running. */
+enum class GpuFitState { FITS, EDGE, TOO_SLOW, TESTING }
 
 /** The benchmark's result as a row and its help show it ([SettingsHelp.gpuFit]): its [state] and the sentence that says so. */
 data class GpuFitNote(val state: GpuFitState, val text: String)
@@ -75,21 +89,47 @@ fun interface GpuFitHistory {
 }
 
 /**
- * This device's benchmark results ([GpuFit]), kept until the app's version changes: the passes' cost per set of sizes, the display
- * they were measured for, and the base cost of a shown frame that streams measured (DELOS for Linux's HDR window). Settings runs
- * the benchmark for sizes it has no cost for ([platformGpuBenchmark]) and greys out what does not fit; a stream starts without it.
+ * This device's benchmark results ([GpuFit]), kept until the benchmark's revision changes ([GpuFit.REVISION]): the passes' cost per
+ * set of sizes, the display they were measured for, the base cost of a shown frame that streams measured (DELOS for Linux's HDR
+ * window), and whether the device benchmark ran or was skipped. Settings runs the benchmark for sizes it has no cost for
+ * ([platformGpuBenchmark]) and greys out what does not fit; a stream starts without it.
  */
 class GpuFitStore(context: Context) : GpuFitHistory {
     private val prefs = context.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE)
 
     init {
-        if (prefs.getInt(VERSION, 0) != BuildConfig.VERSION_CODE) prefs.edit().clear().putInt(VERSION, BuildConfig.VERSION_CODE).apply()
+        if (prefs.getInt(REVISION, 0) != GpuFit.REVISION) prefs.edit().clear().putInt(REVISION, GpuFit.REVISION).apply()
     }
 
     fun cost(size: GpuFit.Size): GpuFit.Cost? = GpuFit.Cost.decode(prefs.getString(COST + size.key(), null))
 
+    /** Keeps [cost] measured at [size], slowed down by the device benchmark's [heat] when a single size was measured on its own. */
     fun record(size: GpuFit.Size, cost: GpuFit.Cost) {
-        prefs.edit().putString(COST + size.key(), cost.encode()).apply()
+        prefs.edit().putString(COST + size.key(), GpuFit.slower(cost, heat()).encode()).apply()
+    }
+
+    /**
+     * Keeps a whole device benchmark ([GpuBenchmark.runAll]): its costs (already slowed down by heat), how much slower the warm chip
+     * was, and that it ran; earlier costs are dropped so every size is measured the same way.
+     */
+    fun recordDeviceBenchmark(costs: Map<String, GpuFit.Cost>, heat: Float) {
+        val edit = prefs.edit()
+        prefs.all.keys.filter { it.startsWith(COST) }.forEach { edit.remove(it) }
+        costs.forEach { (key, cost) -> edit.putString(COST + key, cost.encode()) }
+        edit.putFloat(HEAT, heat.coerceAtLeast(1f)).putBoolean(DEVICE_BENCHMARK, true).putBoolean(DEVICE_BENCHMARK_SEEN, true).apply()
+    }
+
+    /** How much slower the warm chip was in the last device benchmark (1 before one ran). */
+    fun heat(): Float = prefs.getFloat(HEAT, 1f).coerceAtLeast(1f)
+
+    /** Whether the device benchmark ran with this revision. */
+    fun deviceBenchmarkRan(): Boolean = prefs.getBoolean(DEVICE_BENCHMARK, false)
+
+    /** Whether the device benchmark ran or was skipped with this revision: the start does not offer it again. */
+    fun deviceBenchmarkSeen(): Boolean = prefs.getBoolean(DEVICE_BENCHMARK_SEEN, false)
+
+    fun markDeviceBenchmarkSeen() {
+        prefs.edit().putBoolean(DEVICE_BENCHMARK_SEEN, true).apply()
     }
 
     /** The display Settings last measured for, or null. */
@@ -101,7 +141,7 @@ class GpuFitStore(context: Context) : GpuFitHistory {
     }
 
     fun recordDisplay(display: GpuDisplay) {
-        if (display == display()) return
+        if (display.copy(hdr = false) == display()) return
         prefs.edit().putInt(DISPLAY_WIDTH, display.width).putInt(DISPLAY_HEIGHT, display.height).putFloat(DISPLAY_HZ, display.refreshHz).apply()
     }
 
@@ -132,12 +172,15 @@ class GpuFitStore(context: Context) : GpuFitHistory {
 
     companion object {
         const val FILE = "delos_gpu_fit"
-        private const val VERSION = "version"
+        private const val REVISION = "revision"
         private const val COST = "cost:"
         private const val DISPLAY_WIDTH = "display_width"
         private const val DISPLAY_HEIGHT = "display_height"
         private const val DISPLAY_HZ = "display_hz"
         private const val BASE_SDR = "base_sdr"
         private const val BASE_HDR = "base_hdr"
+        private const val HEAT = "heat"
+        private const val DEVICE_BENCHMARK = "device_benchmark"
+        private const val DEVICE_BENCHMARK_SEEN = "device_benchmark_seen"
     }
 }

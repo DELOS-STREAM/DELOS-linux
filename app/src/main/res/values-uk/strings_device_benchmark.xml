@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The device benchmark (owner, 2026-12-14): DeviceBenchmarkScreen.kt and its row in Settings -->
+<resources>
+    <string name="device_benchmark_title">Тест пристрою</string>
+    <string name="device_benchmark_purpose">DELOS вимірює, наскільки добре DELOS Pearl і DELOS Tide працюють на цьому пристрої.</string>
+    <!-- What is measured now: the step, the stream size and SDR or HDR, e.g. "DELOS Pearl · 1920 × 1080 · SDR" -->
+    <string name="device_benchmark_step_line">%1$s · %2$s · %3$s</string>
+    <string name="device_benchmark_sdr_short">SDR</string>
+    <string name="device_benchmark_hdr_short">HDR</string>
+    <string name="device_benchmark_step_warmup">Розігрів</string>
+    <string name="device_benchmark_step_present">Показ</string>
+    <string name="device_benchmark_step_heat">Перевірка нагріву</string>
+    <string name="device_benchmark_percent">Готово %1$d %%</string>
+    <string name="device_benchmark_left">Лишилося близько %1$d с</string>
+    <string name="device_benchmark_finishing">Завершення</string>
+    <string name="device_benchmark_skip">Пропустити</string>
+    <string name="device_benchmark_continue">Продовжити</string>
+    <string name="device_benchmark_again">Запустити знову</string>
+    <string name="device_benchmark_note_running">Можеш пропустити його й запустити пізніше в Налаштування → Екран.</string>
+    <string name="device_benchmark_note_done">Тест можна будь-коли запустити знову в Налаштування → Екран.</string>
+    <string name="device_benchmark_done">Тест завершено</string>
+    <!-- The stream the result is for: its frame rate, the screen's refresh rate and the time a frame has, e.g. "60 fps on this 120 Hz screen: 16.7 ms per frame" -->
+    <string name="device_benchmark_done_note">Виміряно для %1$d fps на цьому екрані %2$d Hz: %3$s ms на кадр.</string>
+    <string name="device_benchmark_stream_size">Розмір стріму</string>
+    <string name="device_benchmark_both">Обидва разом</string>
+    <string name="device_benchmark_your_setting">Твоє налаштування</string>
+    <string name="device_benchmark_ms">%1$s ms</string>
+    <string name="device_benchmark_fits">Встигає</string>
+    <string name="device_benchmark_edge">На межі</string>
+    <string name="device_benchmark_too_slow">Надто повільно</string>
+    <string name="device_benchmark_no_room">Немає запасу</string>
+    <!-- e.g. "HDR at 1920 × 1080: On the edge" -->
+    <string name="device_benchmark_hdr_line">HDR при %1$s: %2$s</string>
+    <string name="device_benchmark_heat_holds">Після нагріву: тримає</string>
+    <string name="device_benchmark_heat_slower">Після нагріву: на %1$d %% повільніше</string>
+    <string name="device_benchmark_cannot">Цей пристрій не можна протестувати</string>
+    <string name="device_benchmark_cannot_note">Графічний чип цього пристрою не підтримує те, що потрібно для DELOS Pearl і DELOS Tide, тож обидва лишаються вимкненими. Стрімінг працює як зазвичай.</string>
+    <string name="settings_device_benchmark_title">Запустити тест пристрою знову</string>
+    <string name="settings_device_benchmark_description">Знову вимірює, наскільки добре DELOS Pearl і DELOS Tide працюють на цьому пристрої, і оновлює, які параметри встигають. Варто зробити після оновлення системи або якщо стрімінг здається повільнішим.</string>
+</resources>
