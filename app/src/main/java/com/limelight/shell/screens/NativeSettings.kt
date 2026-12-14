@@ -472,10 +472,9 @@ internal fun nativeSettings(
     row("about_version", Symbols.VERSION, res.getString(R.string.settings_native_version_title), RowValue.Info(appVersionLabel(res)), res.getString(R.string.settings_native_version_description), tab = SettingsTab.ABOUT, section = delosSection)
     row("about_based", Symbols.ACCOUNT_TREE, res.getString(R.string.settings_native_based_title), RowValue.Info("Artemis · Moonlight"), // l10n-ignore: product names
         res.getString(R.string.settings_native_based_description), tab = SettingsTab.ABOUT, section = delosSection)
-    // What DELOS found on this device (owner, 2026-12-14; prototype build/bench-proto/f.html): its name here, the device page on A; back
-    // on this row
-    val deviceName = rememberDeviceDetails()?.device
-    row("about_device", Symbols.DEVICE_MODEL, res.getString(R.string.device_details_title), RowValue.Text(deviceName.orEmpty()) {
+    // What DELOS found on this device (owner, 2026-12-14; prototype build/bench-proto/f.html): the device page on A, back on this row.
+    // No value on the row: a device's full name does not fit beside the title (the Odin's was cut), the page shows it whole
+    row("about_device", Symbols.DEVICE_MODEL, res.getString(R.string.device_details_title), RowValue.Action {
         shell.settingsFocus = "about_device"
         shell.navigate(Screen.DeviceDetails)
     }, res.getString(R.string.device_details_description), tab = SettingsTab.ABOUT, section = delosSection)
