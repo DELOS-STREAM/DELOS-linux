@@ -165,6 +165,7 @@ internal class NativeStream(
     private val lock = Any()
     private var connection: NativeMoonlightConnection? = null
     private var transport: LinuxGameStreamTransport? = null
+    private val idleInhibitor = StreamIdleInhibitor()
     @Volatile private var finishing = false
     @Volatile private var connecting = false
     @Volatile private var connectedFlag = false
@@ -584,6 +585,7 @@ internal class NativeStream(
     override fun onConnectionStarted() {
         connectedFlag = true
         connectedAtMs = System.currentTimeMillis()
+        idleInhibitor.start()
         DiagLog.i("Stream", "Connection started") // l10n-ignore
         // What the connection encrypts, for the log and the statistics overlay (DelosStreamActivity.connectionStarted)
         if (console == null) serverAppVersion?.let { DiagLog.i("Stream", com.limelight.diag.StreamEncryption.read(it).logLine()) }
@@ -625,6 +627,7 @@ internal class NativeStream(
     }
 
     override fun onConnectionTerminated(errorCode: Int) {
+        idleInhibitor.close()
         val portFlags = MoonBridge.getPortFlagsFromTerminationErrorCode(errorCode)
         runOnUiThread {
             if (endedWithResult || finishing) return@runOnUiThread
@@ -746,6 +749,7 @@ internal class NativeStream(
             transport = null
         }
         connectedFlag = false
+        idleInhibitor.close()
         packetLossKeepAlive.stop()
         logAbSummary()
         // The frame budget measured by the DELOS output becomes the device's result for the Settings notes (FrameBudget); nothing
