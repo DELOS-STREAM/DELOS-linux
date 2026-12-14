@@ -33,7 +33,9 @@ Shared code came with real merges of DELOS-android `main`; the Linux side of eac
 - **GPU fit** (`53c69ea32` Android, `2e268b16c` Linux): a background benchmark in Settings greys out DELOS Pearl and/or Tide
   with a reason when the GPU cannot keep up at the chosen resolution and frame rate, and Tide when the display has no room for
   extra frames (60 fps on 90 Hz). A stream start drops greyed options. On Linux the HDR window's own cost per frame is recorded
-  at the stream's end and counted for HDR streams.
+  at the stream's end and counted for HDR streams. Since 2026-12-14 (Android `594fc86e1`) the device benchmark measures under
+  full load with green, yellow and red (`LinuxGpuBenchmark.runAll`: 3 s warm-up, 1 s per pass, heat check; without fence sync
+  it drains the GPU every 4 passes instead of keeping two in flight). Device run on the Steam Deck still open.
 - **Neural model** (`18bc44239`, `0bda648ee`, `04d52d87d`): one net, "Nacre 1.2", in a Neural model row above Sharpness. The
   debug-only comparison switch (Nacre 2 faithful, gq1) is gone.
 - **DELOS Tide**: plans `floor(ratio + 0.25)` steps, so 60 fps on 90 Hz gets none (`28d3912b9`); never waits when every
