@@ -44,6 +44,7 @@ import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.glass
 import com.limelight.shell.ui.px
+import com.limelight.shell.ui.popEntrance
 import com.limelight.shell.ui.staggerEntrance
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.ui.tpx
@@ -141,7 +142,7 @@ internal fun DeviceDetailsPage(title: String, note: String, details: DeviceDetai
         }
         if (details != null) DeviceDetailsTable(details, Modifier.padding(top = 30.px).staggerEntrance(first + 2, baseDelay = 0, step = ENTRANCE_STEP))
         PillButton(res.getString(R.string.device_details_ok), Symbols.CHECK, onOk,
-            Modifier.padding(top = 36.px).staggerEntrance(first + 3, baseDelay = 0, step = ENTRANCE_STEP).focusRequester(focus), primary = true)
+            Modifier.padding(top = 36.px).popEntrance(first + 3, baseDelay = 0, step = ENTRANCE_STEP).focusRequester(focus), primary = true)
     }
 }
 

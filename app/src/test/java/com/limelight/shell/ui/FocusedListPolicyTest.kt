@@ -62,4 +62,15 @@ class FocusedListPolicyTest {
         assertNull(retainedFocusedListKey(expanded, emptyList(), "gain"))
         assertNull(retainedFocusedListKey(expanded, collapsed, null))
     }
+
+    @Test
+    fun aRowAnimatingOutKeepsARequesterAndStaysOutsideTheList() {
+        // Switching Pearl's mode to Sharpen only drops "Neural model" while its row still animates out (crash, 2026-12-14)
+        val navigation = FocusedListNavigation<String>()
+        navigation.update(listOf("enable", "mode", "model", "sharpness"))
+        navigation.update(listOf("enable", "mode", "sharpness"))
+        navigation.requester("model")
+        assertEquals(androidx.compose.ui.focus.FocusRequester.Cancel, navigation.neighbour("model", 1))
+        assertEquals(navigation.requester("sharpness"), navigation.neighbour("mode", 1))
+    }
 }

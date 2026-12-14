@@ -81,6 +81,7 @@ import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.ToneDot
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.color
+import com.limelight.shell.ui.popEntrance
 import com.limelight.shell.ui.staggerEntrance
 import com.limelight.shell.ui.glass
 import com.limelight.shell.ui.isTvDevice
@@ -432,7 +433,7 @@ private fun ResultSlide(outcome: DeviceBenchmarkOutcome, rows: List<DeviceBenchm
             else ExtraLine(StatusTone.WARN, res.getString(R.string.device_benchmark_heat_slower, ((heat - 1f) * 100f).roundToInt()))
         }
       }
-        Row(Modifier.staggerEntrance(4, baseDelay = 0, step = ENTRANCE_STEP), horizontalArrangement = Arrangement.spacedBy(24.px),
+        Row(Modifier.popEntrance(4, baseDelay = 0, step = ENTRANCE_STEP), horizontalArrangement = Arrangement.spacedBy(24.px),
             verticalAlignment = Alignment.CenterVertically) {
             // No button glyph in the pills (owner, 2026-12-14): the hint bar names A and B
             PillButton(res.getString(R.string.device_benchmark_continue), Symbols.ARROW_FORWARD, onNext, Modifier.focusRequester(focus), primary = true)

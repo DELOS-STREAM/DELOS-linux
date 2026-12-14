@@ -186,11 +186,20 @@ fun Modifier.staggerEntrance(
 fun Modifier.popEntrance(): Modifier {
     val stagger = LocalEntranceStagger.current
     val index = remember { stagger.take() }
+    return popEntrance(index)
+}
+
+/**
+ * [popEntrance] at an explicit place, like [staggerEntrance]'s: buttons that should not rise into place pop in instead (owner,
+ * 2026-12-14: the benchmark slides' buttons rose from below and looked cut off at first).
+ */
+@Composable
+fun Modifier.popEntrance(index: Int, baseDelay: Int = Motion.ROW_DELAY, step: Int = Motion.STAGGER_ROW): Modifier {
     if (index < 0) return this
     val reduced = LocalReducedMotion.current
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay(Motion.staggerDelay(index, Motion.ROW_DELAY, Motion.STAGGER_ROW).toLong())
+        delay(Motion.staggerDelay(index, baseDelay, step).toLong())
         appear.animateTo(1f, tween(Motion.ROW_IN, easing = EaseSpring))
     }
     return Modifier.entranceLayer(progress = { appear.value.coerceIn(0f, 1f) }, rise = 0f)
