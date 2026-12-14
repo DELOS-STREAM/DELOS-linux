@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Device details (owner, 2026-12-14): Settings → About → Device details and the device benchmark's second slide (DeviceDetailsScreen.kt) -->
+<resources>
+    <string name="device_details_title">Detalhes do dispositivo</string>
+    <string name="device_details_note">O que o app Delos encontrou neste dispositivo. Inclua esses detalhes ao relatar um problema.</string>
+    <string name="device_details_description">Mostra o que o app Delos encontrou neste dispositivo: nome, sistema, processador, chip gráfico e driver, tela e memória. Inclua esses detalhes ao relatar um problema.</string>
+    <string name="device_details_device">Dispositivo</string>
+    <string name="device_details_platform">Plataforma</string>
+    <string name="device_details_processor">Processador</string>
+    <string name="device_details_graphics_chip">Chip gráfico</string>
+    <string name="device_details_graphics_driver">Driver gráfico</string>
+    <string name="device_details_display">Tela</string>
+    <string name="device_details_memory">Memória</string>
+    <string name="device_details_gigabytes">%1$d GB</string>
+    <string name="device_details_hertz">%1$d Hz</string>
+    <string name="device_details_ok">OK</string>
+    <string name="device_details_your_device">Seu dispositivo</string>
+    <string name="device_details_benchmark_note">O benchmark rodou neste dispositivo.</string>
+    <string name="device_details_benchmark_footer">Configurações → Sobre → Detalhes do dispositivo mostra isso de novo.</string>
+    <plurals name="device_details_cores">
+        <item quantity="one">%d núcleo</item>
+        <item quantity="many">%d núcleos</item>
+        <item quantity="other">%d núcleos</item>
+    </plurals>
+</resources>

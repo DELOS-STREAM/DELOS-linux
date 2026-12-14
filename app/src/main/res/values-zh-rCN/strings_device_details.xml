@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Device details (owner, 2026-12-14): Settings → About → Device details and the device benchmark's second slide (DeviceDetailsScreen.kt) -->
+<resources>
+    <string name="device_details_title">设备详情</string>
+    <string name="device_details_note">Delos 在此设备上检测到的信息。报告问题时请附上这些信息。</string>
+    <string name="device_details_description">显示 Delos 在此设备上检测到的信息：名称、系统、处理器、图形芯片和驱动程序、显示屏和内存。报告问题时请附上这些信息。</string>
+    <string name="device_details_device">设备</string>
+    <string name="device_details_platform">平台</string>
+    <string name="device_details_processor">处理器</string>
+    <string name="device_details_graphics_chip">图形芯片</string>
+    <string name="device_details_graphics_driver">图形驱动</string>
+    <string name="device_details_display">显示屏</string>
+    <string name="device_details_memory">内存</string>
+    <string name="device_details_gigabytes">%1$d GB</string>
+    <string name="device_details_hertz">%1$d Hz</string>
+    <string name="device_details_ok">确定</string>
+    <string name="device_details_your_device">你的设备</string>
+    <string name="device_details_benchmark_note">基准测试在此设备上运行。</string>
+    <string name="device_details_benchmark_footer">可随时在 设置 → 关于 → 设备详情 中再次查看。</string>
+    <plurals name="device_details_cores">
+        <item quantity="other">%d 核</item>
+    </plurals>
+</resources>

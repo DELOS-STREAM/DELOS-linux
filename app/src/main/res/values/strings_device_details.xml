@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Device details (owner, 2026-12-14): Settings → About → Device details and the device benchmark's second slide (DeviceDetailsScreen.kt) -->
+<resources>
+    <string name="device_details_title">Device details</string>
+    <string name="device_details_note">What Delos found on this device. Include these details when reporting a problem.</string>
+    <string name="device_details_description">Shows what Delos found on this device: its name, system, processor, graphics chip and driver, display and memory. Include these details when reporting a problem.</string>
+    <string name="device_details_device">Device</string>
+    <string name="device_details_platform">Platform</string>
+    <string name="device_details_processor">Processor</string>
+    <string name="device_details_graphics_chip">Graphics chip</string>
+    <string name="device_details_graphics_driver">Graphics driver</string>
+    <string name="device_details_display">Display</string>
+    <string name="device_details_memory">Memory</string>
+    <string name="device_details_gigabytes">%1$d GB</string>
+    <string name="device_details_hertz">%1$d Hz</string>
+    <string name="device_details_ok">OK</string>
+    <string name="device_details_your_device">Your device</string>
+    <string name="device_details_benchmark_note">The benchmark ran on this device.</string>
+    <string name="device_details_benchmark_footer">Settings → About → Device details shows this again.</string>
+    <plurals name="device_details_cores">
+        <item quantity="one">%d core</item>
+        <item quantity="other">%d cores</item>
+    </plurals>
+</resources>

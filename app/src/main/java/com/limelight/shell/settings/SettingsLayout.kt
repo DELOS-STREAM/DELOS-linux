@@ -219,6 +219,7 @@ internal object SettingsLayout {
         Section(SettingsTab.ABOUT, R.string.settings_native_section_delos, listOf(
             "about_version",
             "about_based",
+            "about_device",
             "list_languages",
             "about_welcome",
         )),

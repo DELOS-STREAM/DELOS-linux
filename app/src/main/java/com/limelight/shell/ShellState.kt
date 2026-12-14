@@ -103,6 +103,11 @@ sealed interface Screen {
         override val back: Screen get() = Settings
     }
 
+    /** What DELOS found on this device (Settings → About → Device details), the device benchmark's second slide as a page. */
+    data object DeviceDetails : Screen {
+        override val back: Screen get() = Settings
+    }
+
     /** The on-screen controls without a stream, to look at and edit their layout (Debug info). */
     data object OscPreview : Screen {
         override val back: Screen get() = DebugInfo

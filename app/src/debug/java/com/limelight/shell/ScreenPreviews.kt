@@ -54,7 +54,8 @@ import kotlin.math.roundToInt
  * where `<name>` is one of:
  * - `home`: the real shell on Home, with 12 fake games of GAMING-PC (one running, one last played, two more hidden) whose covers are the placeholder art.
  * - `artwork`: the Artwork screen of Hades, with fixed choices for every kind.
- * - `settings`, `settings_search`, `debug_info`, `profile`: the real Settings (first tab), its search, Debug info and Profile screens.
+ * - `settings`, `settings_search`, `debug_info`, `device_details`, `profile`: the real Settings (first tab), its search, Debug info,
+ *   Device details and Profile screens.
  * - `game_options`: the real per-game settings screen of Hades (`game_settings` is the older component preview).
  * - `devices`: the Devices screen with GAMING-PC (online, connected), LIVING-ROOM-PC (asleep), ATTIC-PC (offline, no MAC address, no known pair state) and a PC with a very long name (online); the
  *   fifth fake PC, STUDY-LAPTOP, is unpaired and therefore not in this list.
@@ -84,6 +85,7 @@ internal object ScreenPreviews {
             "settings" -> shellPreview(ShellRoute { Screen.Settings })
             "settings_search" -> shellPreview(ShellRoute { Screen.SettingsSearch })
             "debug_info" -> shellPreview(ShellRoute { Screen.DebugInfo })
+            "device_details" -> shellPreview(ShellRoute { Screen.DeviceDetails })
             "profile" -> shellPreview(ShellRoute { Screen.Profile })
             "game_options" -> shellPreview(ShellRoute { world -> Screen.GameSettings(world.library.pc, world.library.apps.first { it.name == ARTWORK_GAME }) })
             "start" -> shellPreview(ShellRoute { Screen.Start })

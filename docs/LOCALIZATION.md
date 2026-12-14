@@ -238,6 +238,7 @@ rare. The same file names are used in every language folder (`values-de/strings_
 | `strings_overview.xml` | Game overview and media viewer |
 | `strings_updates.xml` | Update checks, offers and install results |
 | `strings_reports.xml` | Report service, upload and Downloads flows |
+| `strings_device_details.xml` | Device details: Settings → About → Device details and the device benchmark's second slide |
 
 A text that fits no area gets its own area file (and a row here); an unrelated file is not overloaded.
 

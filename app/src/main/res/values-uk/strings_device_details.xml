@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Device details (owner, 2026-12-14): Settings → About → Device details and the device benchmark's second slide (DeviceDetailsScreen.kt) -->
+<resources>
+    <string name="device_details_title">Відомості про пристрій</string>
+    <string name="device_details_note">Що застосунок Delos знайшов на цьому пристрої. Додавайте ці дані до звіту про проблему.</string>
+    <string name="device_details_description">Показує, що застосунок Delos знайшов на цьому пристрої: назву, систему, процесор, графічний чип і драйвер, екран і пам’ять. Додавайте ці дані до звіту про проблему.</string>
+    <string name="device_details_device">Пристрій</string>
+    <string name="device_details_platform">Платформа</string>
+    <string name="device_details_processor">Процесор</string>
+    <string name="device_details_graphics_chip">Графічний чип</string>
+    <string name="device_details_graphics_driver">Графічний драйвер</string>
+    <string name="device_details_display">Екран</string>
+    <string name="device_details_memory">Пам’ять</string>
+    <string name="device_details_gigabytes">%1$d ГБ</string>
+    <string name="device_details_hertz">%1$d Гц</string>
+    <string name="device_details_ok">OK</string>
+    <string name="device_details_your_device">Ваш пристрій</string>
+    <string name="device_details_benchmark_note">Тест виконано на цьому пристрої.</string>
+    <string name="device_details_benchmark_footer">Налаштування → Про застосунок → Відомості про пристрій покаже це знову.</string>
+    <plurals name="device_details_cores">
+        <item quantity="one">%d ядро</item>
+        <item quantity="few">%d ядра</item>
+        <item quantity="many">%d ядер</item>
+        <item quantity="other">%d ядра</item>
+    </plurals>
+</resources>

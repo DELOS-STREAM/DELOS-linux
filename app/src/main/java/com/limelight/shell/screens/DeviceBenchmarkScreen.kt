@@ -36,6 +36,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -97,10 +99,11 @@ private sealed interface BenchPhase {
 
 /**
  * The device benchmark (owner, 2026-12-14; prototype `build/bench-proto/a.html`, variant A): a calm page in the intro's look while
- * DELOS measures DELOS Pearl and DELOS Tide ([runDeviceBenchmark]), then the result per stream size with Continue and Run again. B
- * skips (a run in progress stops); Continue and B go [Screen.DeviceBenchmark.back]. Once shown, the start does not offer it again for
- * this benchmark revision. The page moves little while measuring, so it costs the measured chip next to nothing; a TV or reduced
- * motion shows it still.
+ * DELOS measures DELOS Pearl and DELOS Tide ([runDeviceBenchmark]), then the result in two slides (prototype `f.html`, variant F2): the
+ * result per stream size with Continue and Run again, then "Your device" with OK. Continue goes to the second slide and B there back to
+ * the first; B elsewhere skips (a run in progress stops); OK and B go [Screen.DeviceBenchmark.back]. Once shown, the start does not
+ * offer it again for this benchmark revision. The page moves little while measuring, so it costs the measured chip next to nothing; a
+ * TV or reduced motion shows it still.
  */
 @Composable
 fun DeviceBenchmarkScreen(screen: Screen.DeviceBenchmark) {
@@ -116,10 +119,13 @@ fun DeviceBenchmarkScreen(screen: Screen.DeviceBenchmark) {
     var secondsLeft by remember { mutableStateOf<Int?>(null) }
     // A finished run waits here until the ring has filled (owner, 2026-12-14: the result must not cut its last move short)
     var finished by remember { mutableStateOf<DeviceBenchmarkOutcome?>(null) }
+    // The result's slide: 0 the result, 1 the device it ran on
+    var slide by remember { mutableIntStateOf(0) }
     val stop = remember { AtomicBoolean(false) }
     LaunchedEffect(Unit) { store.markDeviceBenchmarkSeen() }
     LaunchedEffect(runKey) {
         phase = BenchPhase.Running
+        slide = 0
         done = 0f
         secondsLeft = null
         stop.set(false)
@@ -153,7 +159,9 @@ fun DeviceBenchmarkScreen(screen: Screen.DeviceBenchmark) {
         stop.set(true)
         shell.navigate(screen.back)
     }
-    BackHandler { leave() }
+    // B on the device slide comes back to the result (F2)
+    val back: () -> Unit = { if (phase is BenchPhase.Done && slide == 1) slide = 0 else leave() }
+    BackHandler { back() }
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().padding(bottom = 110.px), contentAlignment = Alignment.Center) {
             when (val p = phase) {
@@ -163,22 +171,24 @@ fun DeviceBenchmarkScreen(screen: Screen.DeviceBenchmark) {
                         phase = BenchPhase.Done(it)
                     }
                 }
-                is BenchPhase.Done -> DonePage(p.outcome, onContinue = leave, onAgain = { runKey++ })
+                is BenchPhase.Done -> DonePage(p.outcome, slide, onSlide = { slide = it }, onDone = leave, onAgain = { runKey++ })
                 BenchPhase.Cannot -> CannotPage(onContinue = leave)
             }
         }
         val hints = when (phase) {
             BenchPhase.Running -> listOf(Hint(Glyph.B, res.getString(R.string.device_benchmark_skip), tappable = true))
-            is BenchPhase.Done -> listOf(Hint(Glyph.L1, res.getString(R.string.device_benchmark_frame_rate), pair = Glyph.R1),
+            is BenchPhase.Done -> if (slide == 1) listOf(Hint(Glyph.A, res.getString(R.string.device_details_ok)),
+                Hint(Glyph.B, res.getString(R.string.shell_hint_back), tappable = true))
+            else listOf(Hint(Glyph.L1, res.getString(R.string.device_benchmark_frame_rate), pair = Glyph.R1),
                 Hint(Glyph.A, res.getString(R.string.shell_hint_select)), Hint(Glyph.B, res.getString(R.string.device_benchmark_skip), tappable = true))
             BenchPhase.Cannot -> listOf(Hint(Glyph.A, res.getString(R.string.device_benchmark_continue)))
         }
         val note = when (phase) {
             BenchPhase.Running -> res.getString(R.string.device_benchmark_note_running)
-            is BenchPhase.Done -> res.getString(R.string.device_benchmark_note_done)
+            is BenchPhase.Done -> res.getString(if (slide == 1) R.string.device_details_benchmark_footer else R.string.device_benchmark_note_done)
             BenchPhase.Cannot -> null
         }
-        HintBar(hints, note, Modifier.align(Alignment.BottomCenter).padding(24.px), onTap = { leave() })
+        HintBar(hints, note, Modifier.align(Alignment.BottomCenter).padding(24.px), onTap = { back() })
     }
 }
 
@@ -274,9 +284,12 @@ private fun RunningPage(done: Float, label: String, secondsLeft: Int?, onFull: (
     }
 }
 
-/** The result: the mark, "Benchmark done", the stream it was measured for, a glass table per size, HDR and heat, Continue and Run again. */
+/**
+ * The result in two slides under their page dots (F2). [slide] 0: "Benchmark done", the stream it was measured for, a glass table per
+ * size, HDR and heat, Continue (to slide 1) and Run again. [slide] 1: the device it ran on ([DeviceDetailsPage]) with OK ([onDone]).
+ */
 @Composable
-private fun DonePage(outcome: DeviceBenchmarkOutcome, onContinue: () -> Unit, onAgain: () -> Unit) {
+private fun DonePage(outcome: DeviceBenchmarkOutcome, slide: Int, onSlide: (Int) -> Unit, onDone: () -> Unit, onAgain: () -> Unit) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
     val res = textResources()
@@ -289,7 +302,11 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, onContinue: () -> Unit, on
     val ownFps = (outcome.stream?.fps ?: DEFAULT_FPS).roundToInt()
     val frameRates = remember(outcome) { DeviceBenchmark.frameRates(ownFps, outcome.display.refreshHz) }
     var shown by remember(outcome) { mutableIntStateOf(ownFps) }
-    DisposableEffect(shell, frameRates) {
+    // Read while the result shows, so the device slide has it at once
+    val details = rememberDeviceDetails()
+    // L1 / R1 move the frame rate on the result slide only
+    DisposableEffect(shell, frameRates, slide) {
+        if (slide != 0) return@DisposableEffect onDispose { }
         val handler: (Int) -> Unit = { dir ->
             val next = frameRates[(frameRates.indexOf(shown) + dir).coerceIn(0, frameRates.lastIndex)]
             if (next != shown) {
@@ -308,15 +325,26 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, onContinue: () -> Unit, on
     // Every size in SDR and, when measured, HDR (owner, 2026-12-14, prototype E1: SDR above HDR in each cell)
     val twoRanges = rows.any { it.hdr != null }
     val focus = remember { FocusRequester() }
-    InitialFocus(focus)
+    // Back from the device slide, Continue has the focus again
+    InitialFocus(focus, slide)
+    if (slide == 1) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            SlideDots(1, onSlide)
+            Box(Modifier.padding(top = 22.px)) {
+                DeviceDetailsPage(res.getString(R.string.device_details_your_device), res.getString(R.string.device_details_benchmark_note), details, onDone)
+            }
+        }
+        return
+    }
     // Wider than the prototype's 300 + 3 × 270 (owner, 2026-12-14: room for the size with its "Your setting" tag, and air); narrower
     // result columns on a compact stage
     // Two ranges per cell take a tag each: wider result columns, the size column as narrow as its tag allows
     val firstColumn = if (twoRanges) 300f else 380f
     val column = minOf(if (twoRanges) 320f else 290f, (stage.stageWidth - 2f * Compact.SIDE - 80f - firstColumn) / 3f)
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        LogoMark(if (twoRanges) 96f else 120f)
-        BasicText(res.getString(R.string.device_benchmark_done), Modifier.padding(top = 24.px).staggerEntrance(0, baseDelay = 0, step = ENTRANCE_STEP),
+        // The page dots in place of the mark (F2)
+        SlideDots(0, onSlide)
+        BasicText(res.getString(R.string.device_benchmark_done), Modifier.padding(top = 22.px).staggerEntrance(0, baseDelay = 0, step = ENTRANCE_STEP),
             style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 56.tpx, letterSpacing = (-.01).em, textAlign = TextAlign.Center))
         val note = res.getString(R.string.device_benchmark_done_note, shown, outcome.display.refreshHz.roundToInt(), "%.1f".format(1000f / fps))
         BasicText(if (shown == ownFps) note else note + " " + res.getString(R.string.device_benchmark_your_fps, ownFps),
@@ -383,11 +411,42 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, onContinue: () -> Unit, on
         }
         Row(Modifier.padding(top = 36.px).staggerEntrance(4, baseDelay = 0, step = ENTRANCE_STEP), horizontalArrangement = Arrangement.spacedBy(24.px),
             verticalAlignment = Alignment.CenterVertically) {
-            PillButton(res.getString(R.string.device_benchmark_continue), Symbols.ARROW_FORWARD, onContinue, Modifier.focusRequester(focus), primary = true, glyph = Glyph.A)
+            // No button glyph in the pills (owner, 2026-12-14): the hint bar names A and B
+            PillButton(res.getString(R.string.device_benchmark_continue), Symbols.ARROW_FORWARD, { onSlide(1) }, Modifier.focusRequester(focus), primary = true)
             PillButton(res.getString(R.string.device_benchmark_again), Symbols.REFRESH, onAgain)
         }
     }
 }
+
+/**
+ * The result's two slides as the overview's page dots (prototype F2 `.f-dots`): a glass pill in surface2 with a line, a dot per slide, the
+ * current one a gold bar that widens on a spring; a tap on a dot goes to its slide.
+ */
+@Composable
+private fun SlideDots(slide: Int, onSlide: (Int) -> Unit) {
+    val colors = LocalDelosColors.current
+    val reduced = LocalReducedMotion.current
+    val shape = RoundedCornerShape(28.px)
+    Row(
+        Modifier.height(56.px).clip(shape).glass(colors.surface2).border(1.px, colors.line, shape).padding(horizontal = 21.px),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        repeat(SLIDES) { i ->
+            val on = i == slide
+            val width by androidx.compose.animation.core.animateFloatAsState(if (on) 40f else 12f,
+                if (reduced) tween(0) else androidx.compose.animation.core.spring(dampingRatio = .6f, stiffness = 300f), label = "slideDot")
+            Box(
+                Modifier.height(56.px).width((width + 14f).px).pointerInput(i) { detectTapGestures { if (i != slide) onSlide(i) } },
+                contentAlignment = Alignment.Center,
+            ) {
+                Box(Modifier.height(12.px).width(width.px).clip(RoundedCornerShape(6.px)).background(if (on) colors.accent else colors.text3))
+            }
+        }
+    }
+}
+
+/** The result's slides: the result and the device. */
+private const val SLIDES = 2
 
 /** The SDR / HDR tag's least width in a two-range cell (it grows to fit its text). */
 private const val RANGE_TAG = 52f
@@ -442,7 +501,7 @@ private fun CannotPage(onContinue: () -> Unit) {
         BasicText(res.getString(R.string.device_benchmark_cannot_note), Modifier.padding(top = 14.px).width(1000.px).staggerEntrance(1, baseDelay = 0, step = ENTRANCE_STEP),
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center))
         Box(Modifier.padding(top = 48.px).staggerEntrance(2, baseDelay = 0, step = ENTRANCE_STEP)) {
-            PillButton(res.getString(R.string.device_benchmark_continue), Symbols.ARROW_FORWARD, onContinue, Modifier.focusRequester(focus), primary = true, glyph = Glyph.A)
+            PillButton(res.getString(R.string.device_benchmark_continue), Symbols.ARROW_FORWARD, onContinue, Modifier.focusRequester(focus), primary = true)
         }
     }
 }
