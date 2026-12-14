@@ -136,6 +136,51 @@ class LinuxTideGlTest {
         }
     }
 
+    /**
+     * A picture a refresh early (a PS5 game at 30 fps whose frame the network delivered sooner) waits for its slot on the game's grid
+     * (TideDecisions.pictureRefreshNs): its anchor shows on the slot, two refreshes after the previous picture's step as every
+     * other one, not a refresh early.
+     */
+    @Test fun anEarlyPictureAt30FpsOn120HzWaitsForItsSlotOnTheGamesGrid() {
+        gl()
+        val w = 480
+        val h = 272
+        val pan = 9.0
+        val period = 8_333_333L
+        val prefs = PreferenceConfiguration().apply {
+            upscalerEnabled = false
+            frameGenMultiplier = 2
+        }
+        val stage = LinuxDelosOutput(prefs) {}
+        val pictures = IntArray(5) { picture(w, h, it * pan) }
+        val truth = picture(w, h, 3.5 * pan)
+        val context = NativeVideoFrames.currentGlContext()
+        try {
+            // Refreshes ahead of the draws, so each draw has an estimate of its refresh (the HDR presenter's)
+            val base = System.nanoTime() + 1_000_000_000L
+            var before: LinuxDelosOutput.Output? = null
+            for (k in 0 until 4) {
+                before = assertNotNull(stage.render(pictures[k], w, h, false, w, h, k + 1L, context, k * 33_333_333L, base + k * 4 * period, period))
+            }
+            val slot = base + 16 * period
+            val early = assertNotNull(stage.render(pictures[4], w, h, false, w, h, 5L, context, 4 * 33_333_333L, slot - period, period))
+            assertEquals(LinuxGl.GL_NO_ERROR, LinuxGl.glGetError())
+            // Nothing new on the early refresh; the window draws again for the slot
+            assertEquals(before!!.version, early.version)
+            assertEquals(slot - period + 1_000_000L, stage.nextDrawNanos())
+            val anchor = assertNotNull(stage.render(pictures[4], w, h, false, w, h, 5L, context, 4 * 33_333_333L, slot, period))
+            assertNotEquals(early.version, anchor.version)
+            assertTrue(meanError(read(anchor.texture, w, h), read(truth, w, h), w, h) < meanError(read(pictures[4], w, h), read(truth, w, h), w, h) * 0.5)
+            // The picture itself two refreshes after its anchor
+            assertEquals(slot + period + 1_000_000L, stage.nextDrawNanos())
+            val step = assertNotNull(stage.render(pictures[4], w, h, false, w, h, 5L, context, 4 * 33_333_333L, slot + 2 * period, period))
+            assertEquals(read(pictures[4], w, h).toList(), read(step.texture, w, h).toList())
+        } finally {
+            stage.release()
+            for (t in pictures + truth) LinuxGl.glDeleteTexture(t)
+        }
+    }
+
     /** A stream twice the window's size (1080p on the Steam Deck's 1280 × 800, scaled down): Tide works on, and shows, the window's size. */
     @Test fun aStreamLargerThanTheWindowRunsTideAtTheWindowsSize() {
         gl()

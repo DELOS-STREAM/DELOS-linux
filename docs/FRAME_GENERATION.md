@@ -66,6 +66,12 @@ PyroWave's Vulkan renderer presents into the same stage while Tide or the upscal
    frame is made after the picture arrives, which with network jitter often crosses a refresh) is held one refresh more,
    moving the grid a refresh later so the following pictures arrive in time (`TideDecisions.heldSlotNs`); the
    `Frame generation` log counts the pictures held for the grid and the late ones that moved it.
+   DELOS for Linux plans the same grid in every frame pacing mode, SDR and HDR (`LinuxDelosOutput.planPicture`,
+   2026-12-14): its draws present as soon as possible, and with an estimate of the draw's refresh (the HDR presenter's,
+   or the DELOS window's without vsync) an interpolated picture's anchor is shown on `TideDecisions.pictureRefreshNs`'s
+   refresh. An early picture only prepares its pair and its anchor waits for the slot as the pair's step 0 (`held=` in the
+   log), on top of the waiting anchor's own wait. `heldSlotNs` has no Linux use: Linux shows every interpolated picture through
+   its anchor, and a picture that is not interpolated (one refresh per game frame) has nothing to keep on the grid.
    **The waiting anchor** (`TideAnchorPacer`, ported 1:1 from DELOS for Apple, 2026-12-13): the anchor needs all of a new
    picture's GPU work (Pearl, Tide's luma, the pair's motion, the frame) before the pair's next step, one refresh after the
    picture's display. A GPU that slows its clock down (the iPad Pro M5 at its floor: Pearl 3.5 → 13.5 ms) otherwise shows
