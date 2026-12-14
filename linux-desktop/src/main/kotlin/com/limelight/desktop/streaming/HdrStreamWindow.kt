@@ -126,13 +126,15 @@ internal class HdrStreamWindow(
     val presented: Long get() = stat(NativeHdrPresentation.STAT_PRESENTED)
 
     /**
-     * The mean milliseconds the window took to render a presented frame, the base cost of every shown frame of an HDR stream
-     * (GpuFit); null before [BASE_FRAMES] frames.
+     * The mean milliseconds the window itself took to render a presented frame, without the DELOS output's turns (GpuFit adds DELOS
+     * Pearl's and DELOS Tide's measured cost to it, so counting them here too would count them twice): the base cost of every shown
+     * frame of an HDR stream; null before [BASE_FRAMES] frames.
      */
     val meanRenderMs: Float?
         get() {
             val presented = presented
-            return if (presented < BASE_FRAMES) null else stat(NativeHdrPresentation.STAT_RENDER_NANOS) / presented / 1e6f
+            if (presented < BASE_FRAMES) return null
+            return (stat(NativeHdrPresentation.STAT_RENDER_NANOS) - stat(NativeHdrPresentation.STAT_STAGE_NANOS)).coerceAtLeast(0L) / presented / 1e6f
         }
 
     /** The window has shown its content (it presented a picture after its reveal). Any thread. */

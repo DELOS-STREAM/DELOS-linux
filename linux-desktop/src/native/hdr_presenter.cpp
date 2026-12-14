@@ -1673,6 +1673,7 @@ public:
         ++timing.runs;
         timing.copyNanos += glStarted - started;
         timing.glNanos += glEnded - glStarted;
+        stageNanos += glEnded - started;
         rendering = rendered;
         if (!rendered) return false;
         if (call.outputWidth <= 0 || call.outputHeight <= 0) return failed("the stage answered no size");
@@ -1688,6 +1689,7 @@ public:
             deliveredVersion = call.outputVersion;
             ++timing.deliveries;
             timing.deliverNanos += nowNanos() - glEnded;
+            stageNanos += nowNanos() - glEnded;
         }
         out = textureFrame(result, image.color);
         return true;
@@ -1707,6 +1709,8 @@ public:
     };
 
     Timing timing;
+    /** Every turn's stage time since the link was made, never reset unlike [timing]: the part of a frame's render time that is not the window's own. */
+    uint64_t stageNanos = 0;
 
 private:
     pl_vulkan vulkan;
@@ -2647,6 +2651,7 @@ private:
             }
             // The frame's render time runs from its mapping, as before the mapping moved ahead of the swapchain's frame
             const uint64_t started = nowNanos();
+            const uint64_t stageBefore = link.stageNanos;
             // Mapped before the swapchain's frame: a new colour (the host switching HDR) reaches the swapchain for this very frame
             pl_frame image{};
             const bool mapped = videoWarm && current != nullptr && mapFrame(gpu, current, compositor.frameTextures, image);
@@ -2724,6 +2729,7 @@ private:
             if (pq) counters[DELOS_HDR_STAT_HDR_FRAMES].fetch_add(1, std::memory_order_relaxed);
             counters[DELOS_HDR_STAT_WAIT_NANOS].fetch_add(wait, std::memory_order_relaxed);
             counters[DELOS_HDR_STAT_RENDER_NANOS].fetch_add(done - started, std::memory_order_relaxed);
+            counters[DELOS_HDR_STAT_STAGE_NANOS].fetch_add(link.stageNanos - stageBefore, std::memory_order_relaxed);
             std::lock_guard<std::mutex> lock(samplesMutex);
             if (samples.size() >= kSampleLimit) samples.pop_front();
             samples.push_back({static_cast<int64_t>(done), static_cast<int64_t>(wait), static_cast<int64_t>(done - started), currentId});

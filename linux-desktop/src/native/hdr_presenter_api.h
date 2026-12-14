@@ -289,6 +289,8 @@ enum DelosHdrStat {
     DELOS_HDR_STAT_REFRESH_MILLIHZ,
     /** Time the presenter's thread spent drawing interface pictures, in nanoseconds. */
     DELOS_HDR_STAT_INTERFACE_NANOS,
+    /** The part of DELOS_HDR_STAT_RENDER_NANOS the DELOS output's turns took (its copies, GL passes and waits), in nanoseconds. */
+    DELOS_HDR_STAT_STAGE_NANOS,
     DELOS_HDR_STAT_COUNT,
 };
 
