@@ -78,6 +78,7 @@ when performance degrades; record the time and any deliberate action.
 | Statistics and total latency | Overlay on and off | Overlay on and off | 30 s warmup + 120 s sample; repeat matched A/B/B/A three times; total is an estimate, unavailable sources remain a dash |
 | Top-center alignment | FIT/FILL/STRETCH, setting on/off | Same | Picture, touch/mouse hit points, ambient bars and screenshot crop agree |
 | HDR | OLED capability-dependent | OLED primary acceptance | Known HDR source, HEVC Main10, negotiated 10-bit/HDR indication, colours, UI white, menu, screenshot, launch and exit |
+| Display idle inhibition | Controller only | Controller only | Keep the panel on during gameplay and in the stream menu beyond the configured idle timeout. Check acquire/release diagnostics, then verify idle behavior resumes after exit. |
 | Suspend/resume | Three cycles | Three cycles | Idle, connected stream and open menu; resume, audio/input state, UI return and reconnect without app/host restart |
 | Disconnect/reconnect | Normal and network interruption | Same | No hang, held keys released, settings retained, a new connection can start; record whether automatic or manual |
 | Battery/charging | Plug/unplug while app runs | Same | Charging icon updates; prior owner acceptance does not validate this candidate |
