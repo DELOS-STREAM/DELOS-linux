@@ -153,7 +153,7 @@ last summaries side by side.
 **Phase lock** (`frame_pacing=phase-lock`, persisted mode ID 5) precedes Fast V-Sync in the
 settings, per-app settings and stream-menu lists. The default remains Latency; existing mode IDs
 and stored values are unchanged. Phase lock and Fast V-Sync take precedence over Balanced LFR.
-Neither choice is offered for PyroWave's separate native Vulkan path. PlayStation streams do not offer Phase lock
+Neither choice is offered for PyroWave, whose Vulkan renderer presents each frame as soon as it is decoded. PlayStation streams do not offer Phase lock
 (owner, 2026-12-05): it needs frame timing on the host, which a console has not. The PS settings leave it out
 (`PsPrefs.FRAME_PACING`), a stored Phase lock is reset to the default, Lowest latency (`PsPrefs.prefs`), and a debug
 A/B Phase lock streams with Lowest latency (`PsPrefs.framePacing`).
@@ -258,7 +258,7 @@ The output queue holds 32 frames, above any codec's own buffer count, so the cod
 backpressure as in synchronous decoding. If the renderer stalls long enough to fill it (or the input
 queue), the dropped output frame or left-out input index is counted and logged, not silent.
 
-Both are MediaCodec features (H.264, HEVC, AV1); PyroWave remains on its separate native Vulkan path.
+Both are MediaCodec features (H.264, HEVC, AV1); PyroWave decodes in its own Vulkan renderer.
 These settings also participate in the per-app profile/launch snapshot mechanism.
 
 The callback adapter and pacer are adapted from SicarioGaming/Starwire at
@@ -696,9 +696,9 @@ DELOS for Linux's graphics architecture.
 
 ## Frame generation
 
-[DELOS Tide](FRAME_GENERATION.md) runs in the MediaCodec DELOS output for PC and PlayStation streams;
-PyroWave does not support it. With Tide on and Upscaler Off, the stage remains as a sharpen-only
-pass-through with zero sharpness, not SGSR reconstruction. The Frame generation page saves its choice
+[DELOS Tide](FRAME_GENERATION.md) runs in the DELOS output for PC and PlayStation streams, PyroWave included
+(see [Upscaler: DELOS Pearl](#upscaler-delos-pearl)). With Tide on and Upscaler Off, the stage remains as a sharpen-only
+pass-through with zero sharpness. The Frame generation page saves its choice
 only for the current PC stream; PlayStation saves it in `PsPrefs`. Per-app Settings can store the key.
 See the linked specification for capability
 checks, multipliers and limitations.
@@ -751,7 +751,7 @@ frame; the stream picture never goes black. The replaced stage closes once the n
 picture (the new stage's first present, or the codec's first frame queued after the switch), because an
 HDR stage's child layer covers the window until then; a new HDR stage clears the window under its layer
 after its second picture. A failed switch falls back to the decoder reset.
-PyroWave applies changes at a frame boundary without resetting its decoder. Sharpness updates
+PyroWave moves between the window and the stage between two frames, without resetting its decoder. Sharpness updates
 presentation parameters without restarting either decoder. Live changes are session-only; initial
 defaults remain in Display settings and may be overridden per game. Initialization/runtime failures
 fall back to direct rendering and are exposed in the menu/logs; HDR is not silently converted to SDR.
@@ -762,42 +762,31 @@ sharpness and supersampling level are saved as the running app's own values (see
 [PER_APP_SETTINGS.md](PER_APP_SETTINGS.md#the-stream-menu-saves-to-the-running-app)). Bitrate changes are not written.
 A stream started without its launch identity writes to the profile.
 
-PyroWave uses native Vulkan shaders rather than the GLES stage and has no Pearl yet: while Pearl is chosen it
-upscales with its SGSR 1 (Normal) pass (`MediaCodecDecoderRenderer.getRequestedPyroWaveUpscalingMode`); the
-Vulkan port of Pearl replaces it. All modes retain FP16 intermediates and use the existing HDR/P010 bridge.
-On MediaCodec streams Pearl sharpens inside its own detail pass at the stream size (the Sharpness setting strengthens it);
-PyroWave's independent bounded sharpening runs during presentation. Zero adds no extra sharpening, and Off disables
-reconstruction and sharpening. With Tide on, the MediaCodec stage stays for frame generation
-as a zero-sharpness pass-through. Unsupported GPU-P010 processing reports direct rendering, not a false active mode.
+PyroWave streams run the same stage (since 1.7.0): the PyroWave renderer presents its decoded frames into the stage's
+SurfaceTexture (a Vulkan swapchain on `DelosOutput.getDecoderSurface()`, at the stream's size) while the upscaler or DELOS
+Tide is on, and straight onto the window when both are off, so the lowest-delay path stays as it was. A live change
+moves PyroWave with the same `OutputStageSwitch` (`PyroWaveRenderer.setOutput`, applied between two frames under the
+renderer's frame lock; the replaced stage closes once PyroWave's first frame shows on the window, or after a second
+without one). HDR reaches the stage as ten-bit RGB carrying the PQ values (the HDR10 colour space, or the BT.2020 PQ
+dataspace on a plain ten-bit format), which the stage reads exactly as it reads MediaCodec's P010 frames; the stage's
+own P010 layer presents it, and PyroWave's own P010 layer is used only on the window. The stage shows PyroWave's
+frames as they arrive (no frame timestamp pacing) and paces only DELOS Tide's frames. A stage that fails moves PyroWave
+back to the window with a live switch.
+Pearl sharpens inside its own detail pass at the stream size (the Sharpness setting strengthens it). Zero adds no extra
+sharpening, and Off disables reconstruction and sharpening. With Tide on, the stage stays for frame generation
+as a zero-sharpness pass-through.
 
-The statistics overlay includes the measured post-decoding processing time of the upscaler in
-both renderers and adds it to total latency. MediaCodec uses smoothed wall time around a successful
-upscaler draw; PyroWave uses its Vulkan draw timestamps. This is processing cost, not a claim of complete
+The statistics overlay includes the measured post-decoding processing time of the upscaler and adds it to total latency:
+the stage's smoothed GPU time around a successful upscaler draw, plus, for PyroWave, its Vulkan conversion and draw
+timestamps. This is processing cost, not a claim of complete
 input-to-photon latency.
 
 ### Sharpness
 
-On MediaCodec streams Sharpness strengthens DELOS Pearl's detail pass at the stream size, on top of Pearl's own look: 0
+Sharpness strengthens DELOS Pearl's detail pass at the stream size, on top of Pearl's own look, for every codec: 0
 keeps the net's own strengths, 100 adds 0.3 to its sharpen strength (capped at 1.4) and 0.15 to its clarity at every
 pixel, linear in between ([PEARL.md](PEARL.md#sharpness)); the presentation pass
-after Pearl only resamples. On PyroWave streams it still controls
-the independent final bounded cross filter after the SGSR 1 pass, with the values below from SGSR 1 (see
-[Evidence (2026-11-07): SGSR 1 reconstruction gain and Sharpness](#evidence-2026-11-07-sgsr-1-reconstruction-gain-and-sharpness)).
-
-| Quantity | Value |
-|---|---|
-| Normalized slider `s` | `0..1`, default `0.5` |
-| Effective strength | `0.5*s` |
-| Detail gain | `0.75` |
-| Correction coefficient | `0.375*s` (`0.1875` at 50%, `0.375` at 100%) |
-| Correction limit of each channel | `min(0.06, 0.25*localRange)`, with the local-range and output clamps |
-
-**0 bypasses only the final sharpener: the reconstruction remains active.** Upscaler Off bypasses
-both. The mapping does not change Sharpen only's CAS mapping.
-
-For PyroWave, Native uses its compute intermediate and final presentation/pack pass. The comparison that checks this
-mapping is in
-[SGSR 1 gain and Sharpness device procedure (not run)](#sgsr-1-gain-and-sharpness-device-procedure-not-run).
+after Pearl only resamples. In Sharpen only it adds to that mode's own 50 % (`effectiveSharpness`: 50 + setting / 2).
 
 ### Sharpen only mode
 
@@ -809,8 +798,7 @@ The Enabled toggle, the Mode row and Sharpness work live; the supersampling qual
 the stream menu hides that row and Settings disables it with "Not used by Sharpen only.". The mode is saved and
 restored globally and per game like the others (`list_sgsr_quality=sharpen`);
 
-**Algorithm.** SGSR 1 at a scale factor of 1 is not a plain sharpen (it is an edge-directed resample of the luma with
-a Lanczos kernel), so the mode has its own pass: FidelityFX CAS (contrast adaptive sharpening, AMD, MIT) on the
+**Algorithm.** One pass: FidelityFX CAS (contrast adaptive sharpening, AMD, MIT) on the
 five-sample cross, per color channel, in the encoded domain (SDR gamma or HDR PQ code values, never linearized):
 
 ```
@@ -827,22 +815,19 @@ shaders evaluate the same steps and must be kept in step with it.
 | Pipeline | Where | Passes per frame |
 | --- | --- | --- |
 | OpenGL ES (MediaCodec) | `assets/delos/sharpen_only.frag`, drawn by `DelosOutput` | the existing OES to 2D copy, then the sharpen pass straight into the window or the P010 layer |
-| Vulkan (PyroWave) | `shaders/sgsr_sharpen.glsl` (`contrastAdaptive`) in `sgsr_present.frag` / `sgsr_pack.frag`; mode 5 of `sgsr_spatial.comp` | a YCbCr to RGB compute pass into the existing FP16 image at stream size, then the sharpen present (or P010 pack) pass |
 
-Both are GPU-only and keep FP16 intermediates, the P010/PQ HDR output and the launch arrival pass of the SGSR modes
-(the arrival renders the sharpened frame). The Vulkan side supports 4:2:0 and 4:4:4 planes (the chroma planes are
-sampled at their own size) and SDR, HDR10 swapchain and the HDR P010 bridge.
+It is GPU-only and keeps FP16 intermediates, the P010/PQ HDR output and the launch arrival pass (the arrival renders
+the sharpened frame). PyroWave streams run the same pass in the same stage.
 
 **Surface size.** Sharpen only must not enlarge anything, so the cost stays that of the stream's own pixels. SDR
 MediaCodec output keeps the stream-sized SurfaceView buffers (`StreamSurfaceController.sizeStreamSurfaceForUpscaler`: a scaling mode
 asks for the layout size, Sharpen only and turning the upscaler off for the stream's fixed size) and the HDR child layer is created at the
 stream's size, not the display's; SurfaceFlinger scales the result to the view as it does for direct output.
-PyroWave presents at the stream's size in this mode (`sgsrPresentationWidth/Height` = stream size, no supersampling
-candidate). Because these sizes differ from the scaling modes', switching Mode to or from Sharpen only (or enabling
-with a stored Sharpen only) rebuilds the output stage: a live stage switch like the Enabled toggle, and for
-PyroWave the existing upscaler recreate at a frame boundary. Switching among the other four modes is as before.
+PyroWave streams use the same stage at the same size. Because these sizes differ from the scaling modes', switching Mode
+to or from Sharpen only (or enabling with a stored Sharpen only) rebuilds the output stage: a live stage switch like the
+Enabled toggle.
 
-**Measuring the cost.** Both pipelines publish what the mode costs, for the next stream test:
+**Measuring the cost.** The stage publishes what the mode costs, for every codec, for the next stream test:
 
 - OpenGL ES: once a second, while the mode runs, one debug line under the log tag `DelosSharpen`
   (`adb logcat -s DelosSharpen`), for example
@@ -852,12 +837,6 @@ PyroWave the existing upscaler recreate at a frame boundary. Switching among the
   `timer=cpu-submit` and only the CPU time of submitting the draws is reported. Disjoint GPU events discard the
   affected samples. The full statistics panel shows the row **Sharpen pass** (`0.31 ms avg / 0.62 max · copy 0.18 ms`,
   with `(CPU submit)` when no GPU timer exists).
-- Vulkan: the existing timestamp queries gain a fourth stamp after the reconstruction stage, so the draw time is
-  split into the YCbCr to RGB conversion and the sharpen/pack pass. `DelosPyroDiag` (debug builds) ends with
-  `sharpen pass gpu avg/max .../... ms, conversion avg/max .../... ms (n=...)` (or `sharpen off`), the native 5-second
-  log line `Sharpen only: GPU sharpen pass ... ms, colour conversion ... ms`, and the full panel's **Backlog**
-  section gains **Sharpen pass** (`0.50 ms avg / 0.90 max · conversion 0.25 ms`). The existing "GPU draw" number
-  already covers the whole draw stage in every mode, so the cost against the direct path is the difference in it.
 
 The numbers are what the pass costs; they are not an input-to-photon measurement. Cost on the Odin at 1080p120,
 the visual result, and the shader compile on the Adreno 740 are verified only by a stream test (issue #67).
@@ -880,8 +859,8 @@ stored value reads as 1.33x, and a 2x that does not fit falls back to 1.33x exac
 The sizing policy tolerates a two-pixel Surface aspect-fit difference, checks the GPU texture limit,
 and caps the internal target at 3840x2160. Native 4K therefore never attempts an unsafe 8K target.
 Changing the level live resets only size-dependent upscaler resources, not the
-network stream or decoder. PyroWave recreates those Vulkan resources after its current frame fence and
-falls back from `2x` to `1.33x` if the larger allocation fails. The stream menu row shows the level in
+network stream or decoder, for MediaCodec and PyroWave alike; a `2x` that does not fit falls back to `1.33x`. The
+stream menu row shows the level in
 effect, which is the request at once and `1.33x` after such a fallback, so one D-pad press moves it; it
 does not wait for the renderer's next frame to apply the request. In HDR the P010 output is rebuilt
 with the upscaler: the previous surface control stays on screen with its last picture until the rebuilt
@@ -1026,13 +1005,13 @@ None of the mechanisms changes the picture, adds a setting or touches moonlight-
 |---|---|---|---|
 | 1 | Newest frame only in the DELOS output GL thread | `DelosOutput.draw`, `FrameQueue` | About 0 ms while the output keeps up. When the GPU work per frame exceeds the frame interval (SGSR 2 at 1x or 2x at 120 FPS, 4K supersampling) it removes the 1-3 queued frames, 8-25 ms. The depth depends on the codec's buffer count, which was not read. It costs frames per second only in that overloaded state |
 | 2 | Fast V-Sync aware of the output stage | `NanoPacer.waitAndDrainLatest`, `DelosOutputPacing` | 0 to a few ms: it avoids a missed latch for a share of the frames (up to 8.3 ms each) with Fast V-Sync and the DELOS output. On the SDR path the estimate is CPU submit time and underestimates GPU completion; the cap bounds the damage of a wrong estimate |
-| 3 | HDR output without `glFinish` | `sgsr_hdr_output.cpp` | 0.2-0.5 ms (one wake after the GPU is idle), and the next frame's `updateTexImage` and command recording overlap the previous frame's GPU work |
-| 4 | GPU work in flight bounded to two frames | `GpuInFlight`, `DelosOutput.draw`, `sgsr_frame_timestamps.cpp` | Bounds the 70-140 ms measured with SGSR 2 at 4K to about 20 ms |
+| 3 | HDR output without `glFinish` | `delos_hdr_output.cpp` | 0.2-0.5 ms (one wake after the GPU is idle), and the next frame's `updateTexImage` and command recording overlap the previous frame's GPU work |
+| 4 | GPU work in flight bounded to two frames | `GpuInFlight`, `DelosOutput.draw`, `delos_frame_timestamps.cpp` | Bounds the 70-140 ms measured with SGSR 2 at 4K to about 20 ms |
 | 5 | Honest GPU time | `GpuInFlight`, `DelosOutput` | None; the numbers mean what they say |
 | 6 | Frame budget note | `FrameBudget`, `FrameBudgetStore` | Tells the player in Settings, after a stream, when a combination dropped frames on the device |
 | 7 | GL thread priority and EGL context priority | `DelosOutput` | None |
 | 8 | PyroWave present observability | `pyrowave_renderer.cpp` | None by itself; it shows whether MAILBOX is used and whether the compositor rotates |
-| 9 | Stage timestamps | `LatencyStages`, `DelosOutput`, `sgsr_frame_timestamps.cpp` | None; measurement only |
+| 9 | Stage timestamps | `LatencyStages`, `DelosOutput`, `delos_frame_timestamps.cpp` | None; measurement only |
 
 #### 1. Newest frame only in the DELOS output GL thread
 
@@ -1160,7 +1139,8 @@ ADPF hint sessions are implemented: see
 | `app/src/main/java/com/limelight/binding/video/VrrMode.java`, `DisplayVrr.java` | Variable refresh rate |
 | `app/src/main/java/com/limelight/binding/input/GyroSmoother.java` | Gyro smoothing |
 | `app/src/main/jni/moonlight-core/latency_threads.c`, `callbacks.c` | Thread priorities; the stream configuration, including the encryption request |
-| `app/src/main/jni/pyrowave-renderer/` | The PyroWave Vulkan renderer and its upscalers; `sgsr_hdr_output.cpp` (the HDR P010 output and its fences), `sgsr_frame_timestamps.cpp` (frame fences and stage timestamps), `pyrowave_renderer.cpp` (present logging) |
+| `app/src/main/jni/pyrowave-renderer/` | The PyroWave Vulkan renderer (decode, colour conversion, presentation on the window or into the DELOS output stage, `pyrowave_renderer.cpp` present logging) |
+| `app/src/main/jni/delos-output/` | The DELOS output's native parts: `delos_hdr_output.cpp` (the HDR P010 output and its fences), `delos_frame_timestamps.cpp` (frame fences and stage timestamps), `tide_frame_generation.cpp` (DELOS Tide's driver extensions) |
 
 ## Verification
 
@@ -1169,9 +1149,11 @@ MediaCodec flush/restart generation ordering. Runtime bitrate is host/encoder-de
 acknowledgement alone is not proof that every codec's measured traffic changes as requested.
 
 A device check of this area: start HEVC at 720p with HDR, Fast V-Sync and async decoding, change the runtime
-bitrate, and toggle SGSR/sharpness live. Check image orientation, HDR color/luminance, stable
+bitrate, and toggle DELOS Pearl/sharpness live. Check image orientation, HDR color/luminance, stable
 frames, connection continuity and logs confirming the GPU/P010 path rather than fallback. Repeat with
-SDR, the other pacing modes, async off, repeated toggles and stream reconnect/teardown.
+SDR, the other pacing modes, async off, repeated toggles and stream reconnect/teardown. With PyroWave, toggle DELOS
+Pearl and DELOS Tide live in SDR and HDR: the picture moves between the window and the stage without a black frame
+longer than a moment, and the colours stay the same.
 
 ### Thread scheduling device procedure
 
@@ -1182,17 +1164,6 @@ The procedure needs the device. Compare a session with and without the schedulin
 | Perfetto | `sched` and CPU frequency counters: the receive thread on a gold or prime core, no little-core residency, no long runnable gaps. GPU frequency counters: the hint is expected to keep clocks from dropping between frames |
 | `DelosPyroDiag` per second | Stall max, frame age at submit and receive-to-present p95/p99 are expected to fall. The mean may not move: the expected gain is in the tail. The `DelosLatency` lines of the render-side work in #75 give the same view for the MediaCodec path |
 | logcat | The `DelosThreads` lines (`raised to nice -8: ...`) and the `Delos latency threads:` lines show what was applied |
-
-### SGSR 1 gain and Sharpness device procedure (not run)
-
-No build checks or device acceptance are claimed for the fixed gain and the Sharpness mapping
-([Sharpness](#sharpness)). The procedure:
-
-1. Compare the same scene on a build before the fixed gain (the gains are in
-   [Evidence (2026-11-07): SGSR 1 reconstruction gain and Sharpness](#evidence-2026-11-07-sgsr-1-reconstruction-gain-and-sharpness))
-   and on the current build, at 50% in Standard/HQ for each renderer.
-2. Include HDR, live switching and the launch arrival effect.
-3. Compare 0/50/100% and the sustained processing time.
 
 ### Latency measurement procedure (not run)
 
@@ -1242,7 +1213,7 @@ The procedure was not run: no input-to-photon number and no before/after compari
      `preTransform=`.
 3. **No code needed.**
    - `adb shell dumpsys SurfaceFlinger --latency "<layer>"` for per-frame desired and actual present times. Layer
-     names come from `dumpsys SurfaceFlinger --list`; the HDR child layer is `Delos SGSR HDR`.
+     names come from `dumpsys SurfaceFlinger --list`; the HDR child layer is `Delos HDR`.
    - A Perfetto trace (`sched freq gfx view` categories, with the frame timeline) for GPU and CPU frequencies and
      missed refreshes.
    - `dumpsys SurfaceFlinger` for the composition type of the stream layer (device/overlay or client/GPU).
@@ -1267,8 +1238,6 @@ push p99 over 4 ms (and 0.1 % loss is tight for a phone's receive path), so no s
 - The link test beyond one network: no variance between runs, no second network, no comparison of the
   recommendation with a real stream. The thresholds of the passive hint are not calibrated.
 - The constants of the link guidance for ordinary codecs: judgment, not measurement.
-- SGSR 1 fixed gain and the Sharpness mapping: no build checks or device acceptance; extra GLES storage, bandwidth
-  and GPU cost are not measured.
 - Memory traffic of the temporal modes: not measured.
 - Variable refresh rate on a display that reports adaptive refresh: no such device was available.
 - Gyro smoothing in a game: the numbers are filter numbers from `GyroSmootherTest`.
@@ -1349,9 +1318,8 @@ Before the fixed reconstruction gain of 2.0, GLES used `0.5 + 1.5*s` (`1.25` at 
 used `0.5` plus a separate presentation sharpener. The historical audit is preserved in
 [SGSR2_VIDEO.md](SGSR2_VIDEO.md#evidence-2026-11-07-sgsr-1-fixed-gain-follow-up). From this follow-up on, Sharpness
 controls only the final bounded cross filter; SGSR2-DV/Video Quality and Sharpen only's CAS mapping are unchanged
-by it. No build checks or device acceptance are claimed for this follow-up. The comparison to run is in
-[SGSR 1 gain and Sharpness device procedure (not run)](#sgsr-1-gain-and-sharpness-device-procedure-not-run): the
-same scene on main and this change.
+by it. No build checks or device acceptance were made for this follow-up; the SGSR 1 pass was removed in 1.7.0
+before its comparison was run.
 
 ## Evidence (2026-11-07): link test on the Odin
 

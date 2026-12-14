@@ -436,7 +436,7 @@ The per-language cells are proposals for the reviewer, not final. "Keep" rows mu
 - *game* stays only where a text is about games as content or gaming software:
   - metadata and tags (genre, IGDB, HowLongToBeat, PCGamingWiki, native HDR in games),
   - SteamGridDB's own game database wording,
-  - product names (Snapdragon Game Super Resolution, Xbox Game Bar, Steam Overlay),
+  - product names (Xbox Game Bar, Steam Overlay),
   - gamepad / game controller, rumble,
   - generic gaming advice in touch and mouse help.
 - When Desktop could be the thing meant, the text says app.

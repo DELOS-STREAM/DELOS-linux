@@ -61,10 +61,10 @@ object SettingsHelp {
     /**
      * The background benchmark's result for DELOS Pearl's rows (in its Pearl mode) and DELOS Tide's row with [values] ([gpu], the same
      * verdict [StreamSettingsStore.enabled] greys them out by): whether it fits and the sentence that says so, or why not (no room for
-     * Tide's frames at this frame rate, or the GPU cannot keep up). Null for other rows, PyroWave and sizes not measured yet.
+     * Tide's frames at this frame rate, or the GPU cannot keep up). Null for other rows and sizes not measured yet.
      */
     fun gpuFit(res: ShellText, key: String, values: Map<String, *>, gpu: GpuVerdict?): GpuFitNote? {
-        if (gpu == null || values["video_format"] == "pyrowave") return null
+        if (gpu == null) return null
         val pearlMode = UpscalerMode.fromValue(values["list_sgsr_quality"] as? String) == UpscalerMode.PEARL
         val size = res.getString(R.string.help_gpu_stream_size, gpu.lines, gpu.fps)
         val testing = GpuFitNote(GpuFitState.TESTING, res.getString(R.string.help_note_gpu_testing, size))
@@ -111,12 +111,10 @@ object SettingsHelp {
                 res.getString(R.string.help_note_lfr_balanced)
             key == "frame_pacing" && values["pref_low_latency_frame_balance"] == true && values[key] == "fast-vsync" ->
                 res.getString(R.string.help_note_fast_vsync_lfr)
-            key == "list_pearl_net" && pyro -> res.getString(R.string.help_note_not_with_pyrowave)
             key in setOf("checkbox_async_decode", "checkbox_ultra_low_latency", "pref_low_latency_frame_balance") && pyro ->
                 res.getString(R.string.help_note_not_with_pyrowave)
             key == "list_pyrowave_chroma" && !pyro -> res.getString(R.string.help_note_needs_pyrowave)
             key == "list_pyrowave_chroma" && values["checkbox_enable_hdr"] == true -> res.getString(R.string.help_note_hdr_420)
-            key == "list_sgsr_quality" && pyro -> res.getString(R.string.help_note_pyrowave_modes)
             key in setOf("list_sgsr_supersampling_level", "list_pearl_net") && values["list_sgsr_quality"] == UpscalerMode.SHARPEN_ONLY.value() ->
                 res.getString(R.string.help_note_sharpen_only)
             key == "checkbox_enable_hdr" && platformHdrEdrNote -> res.getString(R.string.help_note_hdr_edr)

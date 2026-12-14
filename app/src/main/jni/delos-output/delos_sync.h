@@ -1,4 +1,4 @@
-// Delos: sync-file helpers shared by the SGSR native outputs. A native fence (EGL_ANDROID_native_fence_sync) is a
+// Delos: sync-file helpers shared by the DELOS output's native parts. A native fence (EGL_ANDROID_native_fence_sync) is a
 // sync file descriptor: poll() with a zero timeout says whether the GPU work has finished, and the kernel records the
 // signal time of each fence in CLOCK_MONOTONIC.
 #pragma once
@@ -9,7 +9,7 @@
 #include <sys/ioctl.h>
 #include <linux/sync_file.h>
 
-namespace sgsr_sync {
+namespace delos_sync {
 // The signal time of a sync file's last fence in CLOCK_MONOTONIC ns, 0 when the kernel does not say.
 inline int64_t fenceSignalNs(int fd) {
     struct sync_file_info info={};

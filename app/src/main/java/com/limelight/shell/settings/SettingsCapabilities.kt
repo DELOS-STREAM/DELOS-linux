@@ -130,7 +130,8 @@ data class SettingsCapabilities(
             val hidden = mutableSetOf<String>()
             // A TV hides the upscaler and frame generation (owner, 2026-11-30): its GPU has no room for them at a TV's resolution
             val tv = com.limelight.shell.ui.isTvDevice(activity)
-            if (!delosOutput && !pyroWave || tv) {
+            // DELOS Pearl and Sharpen only run in the DELOS output stage (OpenGL ES 3.1) for every codec, PyroWave included
+            if (!delosOutput || tv) {
                 hidden += UPSCALER_KEYS
             }
             if (tv) hidden += "list_frame_generation"

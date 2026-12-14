@@ -9,8 +9,8 @@ persistence and statistics.
 
 ## Scope
 
-Tide runs in the MediaCodec output stage for PC and [PlayStation streams](PS_REMOTE_PLAY.md), in SDR and HDR.
-It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md) specifies decoding and frame pacing;
+Tide runs in the DELOS output stage for PC and [PlayStation streams](PS_REMOTE_PLAY.md), in SDR and HDR, with every codec:
+PyroWave's Vulkan renderer presents into the same stage while Tide or the upscaler runs. [STREAM_QUALITY.md](STREAM_QUALITY.md) specifies decoding and frame pacing;
 [PEARL.md](PEARL.md) specifies the upscaler. The earlier
 [frame-generation research](VIDEO_FRAME_GENERATION_RESEARCH.md) is dated evidence, not the shipped specification.
 
@@ -77,7 +77,7 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
    at sharpness 0 and turning it off removes that stage again, both as a live stage switch without a decoder reset or
    IDR (`OutputStageSwitch`, see [STREAM_QUALITY.md](STREAM_QUALITY.md)): the picture stays on screen throughout. With
    a stage running, a new multiplier applies to it directly.
-9. `MediaCodecDecoderRenderer.isFrameGenAvailable` checks that PyroWave is inactive and `DelosOutput.isSupported` succeeds.
+9. `MediaCodecDecoderRenderer.isFrameGenAvailable` checks that `DelosOutput.isSupported` succeeds, for MediaCodec and PyroWave alike.
    Settings and the stream menu therefore offer Tide on every GPU (not on TVs, `SettingsCapabilities`). `Tide.create`
    checks the current GL context: through native initialization at least one of the two QCOM extension strings and its
    loaded entry point selects the driver's way; without either, the own motion is used where the context has GLES 3.1
@@ -250,7 +250,7 @@ Before a stream, Settings measures whether DELOS Pearl and DELOS Tide fit this d
    before the value, and at the top of the help a "Based on the background benchmark" pill with the same dot, then the result
    (`SettingsHelp.gpuFit`: `help_note_gpu_pearl_fits` / `help_note_gpu_pearl`, `help_note_gpu_tide_fits` /
    `help_note_gpu_tide`, `help_note_tide_no_room`), then the row's own help. The same in Settings, the PlayStation
-   settings and a game's settings. PyroWave streams are not affected.
+   settings and a game's settings, for every codec including PyroWave.
 5. The stream menu follows the same verdict (`StreamMenuHost.gpuVerdict`): its DELOS Pearl and DELOS Tide switches do
    not turn on what Settings greys out (on, they can go off), and their help adds the result.
 6. A stream starts with what Settings shows: greyed-out Pearl or Tide does not run (`GpuFitStore.applyTo` in
@@ -298,7 +298,7 @@ Paths are relative to `app/src/main/` unless otherwise stated.
 | `java/com/limelight/binding/video/GpuFit.java`, `GpuBenchmark.java` | The GPU fit rule (shared with DELOS for Linux) and Android's benchmark of the real passes |
 | `java/com/limelight/shell/settings/GpuFitStore.kt` | The device's measured costs per set of sizes, the Settings verdict and the stream-start rule |
 | `java/com/limelight/binding/video/TideCamera.java`, `TideCameraFit.java` | The fast-camera search's GL passes; its constants and robust CPU fit (shared with DELOS for Linux like `TideDecisions`) |
-| `jni/pyrowave-renderer/sgsr_frame_generation.cpp` | Current-context QCOM capability probe, entry-point loading and JNI calls; the directory name does not imply PyroWave support |
+| `jni/delos-output/tide_frame_generation.cpp` | Current-context QCOM capability probe, entry-point loading and JNI calls |
 | `java/com/limelight/binding/video/DelosOutput.java` | GL-thread ownership, generated-step callbacks, SDR/HDR presentation, error handling and rate sampling |
 | `java/com/limelight/binding/video/MediaCodecDecoderRenderer.java` | Stage creation, live multiplier, frame-rate request, availability and statistics forwarding |
 | `java/com/limelight/binding/video/StreamSurfaceController.java` | Stream/menu-facing renderer access |

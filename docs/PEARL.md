@@ -15,9 +15,10 @@ version: a tiny trained network that steers the same filter per pixel ([The net]
 1. The feature is named **DELOS Pearl** everywhere (Settings row, stream menu page, statistics "Pearl"; the stream menu tile says "Upscaler", like Tide's tile),
    with "Upscaler" as the subtitle under the name like DELOS Tide's "Frame Generation"; settings search still finds
    it by "upscaler". Its Mode row offers **Pearl** and Sharpen only, with the Enabled switch, Sharpness and
-   supersampling. A stored value of the removed SGSR modes reads as Pearl.
-2. MediaCodec streams run it (`binding/video/Pearl.java`). PyroWave streams have no Vulkan version yet and upscale
-   with their SGSR 1 (Normal) pass while Pearl is chosen.
+   supersampling. A stored value of the modes removed on 2026-12-06 (`standard`, `high`, `temporal`, `temporal-quality`) reads as Pearl.
+2. Every codec runs it in the DELOS output stage (`binding/video/Pearl.java`): MediaCodec's frames reach the stage's
+   SurfaceTexture directly, PyroWave's Vulkan renderer presents its decoded frames into the same SurfaceTexture while the
+   upscaler or DELOS Tide is on (since 1.7.0; before that PyroWave had an older upscaler of its own).
 3. Pearl has its own look and always sharpens on its own (owner, 2026-12-06 and 2026-12-11): a tiny trained network
    (**Nacre**, since 2026-12-13 Nacre 1.2, see [Nacre](#nacre); before it `gq1` from 2026-12-12 and `g6r`) picks, for every part of the picture, how strongly Pearl deblocks, smooths,
    sharpens and lifts clarity there, behind a noise gate; no setting turns it off. It also follows the stream's measured
@@ -266,7 +267,9 @@ The net's three frame inputs, as it was trained:
 - **on** = clamp(2 · log₂(output height / 1440), −2, 2) (`NacreNet.on`), from the same output height as sn: 1080 →
   −0.83, 1200 → −0.53, 1440 → 0, 1548 → 0.21, 2160 → 1.17.
 
-PyroWave streams do not run the net (see Behavior 2), so they have no bit-rate input.
+PyroWave streams carry no H.264, HEVC or AV1 bitstream: the net's bit-rate input stays at the configured rate (no decode
+unit sizes are counted) and no per-frame quantiser is read ([Stream QP](#stream-qp)), so Pearl runs as before the first
+measured frame of a MediaCodec stream.
 
 ### Stream QP
 

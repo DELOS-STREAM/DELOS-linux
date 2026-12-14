@@ -1,8 +1,8 @@
 package com.limelight.binding.video;
 
 /**
- * Bounds how many frames of GPU work the DELOS output has in flight. Submitting is much cheaper than executing (SGSR 2
- * at a 4K target costs the CPU 4-6 ms and the Adreno about 10 ms), so without a bound the commands pile up inside
+ * Bounds how many frames of GPU work the DELOS output has in flight. Submitting is much cheaper than executing (an
+ * upscaler at a 4K target cost the CPU 4-6 ms and the Adreno about 10 ms), so without a bound the commands pile up inside
  * the driver and a frame is displayed 100 ms or more after it was drawn. Every submitted frame gets a fence; before a
  * new draw the oldest fences are polled without waiting, and when {@value #MAX_IN_FLIGHT} frames are still running the
  * draw is skipped (the caller keeps the newest frame and tries again shortly). Two frames in flight let the CPU record

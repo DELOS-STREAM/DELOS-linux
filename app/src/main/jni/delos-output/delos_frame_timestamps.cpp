@@ -1,6 +1,6 @@
-// Delos: EGL_ANDROID_get_frame_timestamps for the SGSR output on a GLES window surface (the SDR path). It reads
+// Delos: EGL_ANDROID_get_frame_timestamps for the DELOS output on a GLES window surface (the SDR path). It reads
 // when the GPU finished a frame, when SurfaceFlinger latched it and when the display presented it, a few frames
-// after the swap. Everything runs on the SGSR GL thread with its context current; nothing here reads pixels.
+// after the swap. Everything runs on the DELOS output's GL thread with its context current; nothing here reads pixels.
 #include <jni.h>
 #include <EGL/egl.h>
 #include <EGL/eglext.h>
@@ -8,7 +8,7 @@
 #include <cstring>
 #include <unistd.h>
 #include <GLES3/gl3.h>
-#include "sgsr_sync.h"
+#include "delos_sync.h"
 
 namespace {
 PFNEGLGETNEXTFRAMEIDANDROIDPROC nextFrameId=nullptr;
@@ -37,7 +37,7 @@ extern "C" JNIEXPORT jboolean JNICALL Java_com_limelight_binding_video_DelosOutp
         slots[i]=-1;
         if(supported(display,surface,kWanted[i])){names[nameCount]=kWanted[i];slots[i]=nameCount++;}
     }
-    __android_log_print(ANDROID_LOG_INFO,"SGSR","EGL frame timestamps: gpu %d latch %d present %d",slots[0]>=0,slots[1]>=0,slots[2]>=0);
+    __android_log_print(ANDROID_LOG_INFO,"DelosOutput","EGL frame timestamps: gpu %d latch %d present %d",slots[0]>=0,slots[1]>=0,slots[2]>=0);
     return nameCount>0?JNI_TRUE:JNI_FALSE;
 }
 
@@ -87,7 +87,7 @@ extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_DelosOutput_n
         dupFence=reinterpret_cast<PFNEGLDUPNATIVEFENCEFDANDROIDPROC>(eglGetProcAddress("eglDupNativeFenceFDANDROID"));
         fencesAvailable=extensions&&strstr(extensions,"EGL_ANDROID_native_fence_sync")&&strstr(extensions,"EGL_KHR_fence_sync")
                 &&createSync&&destroySync&&dupFence;
-        __android_log_print(ANDROID_LOG_INFO,"SGSR","GPU fences for the in-flight bound: %s",fencesAvailable?"native":"unavailable");
+        __android_log_print(ANDROID_LOG_INFO,"DelosOutput","GPU fences for the in-flight bound: %s",fencesAvailable?"native":"unavailable");
     }
     if(!fencesAvailable) return -1;
     const EGLint attributes[]={EGL_SYNC_NATIVE_FENCE_FD_ANDROID,EGL_NO_NATIVE_FENCE_FD_ANDROID,EGL_NONE};
@@ -102,8 +102,8 @@ extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_DelosOutput_n
 
 // -1 while the fence has not signalled, otherwise its signal time (CLOCK_MONOTONIC ns), 0 when the kernel gives none.
 extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_DelosOutput_nativeGpuFenceStatus(JNIEnv *,jclass,jint fd){
-    if(!sgsr_sync::signalled(fd)) return -1;
-    const int64_t time=sgsr_sync::fenceSignalNs(fd);
+    if(!delos_sync::signalled(fd)) return -1;
+    const int64_t time=delos_sync::fenceSignalNs(fd);
     return time>0?jlong(time):0;
 }
 

@@ -409,7 +409,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
         return "sharpen-only " + width + "x" + height + "->" + outputWidth + "x" + outputHeight
                 + " sharpness=" + sharpness + " p010=" + tenBit + " hdr=" + hdrActive;
     }
-    /** HDR (BT.2020 PQ) or SDR output; no static metadata goes with it (see sgsr_hdr_output.cpp). */
+    /** HDR (BT.2020 PQ) or SDR output; no static metadata goes with it (see delos_hdr_output.cpp). */
     public void setHdrMode(boolean enabled) {
         hdrActive = enabled;
     }
@@ -718,7 +718,7 @@ public final class DelosOutput implements AutoCloseable, OutputStageSwitch.Stage
         try {
             // Everything that queued up while the previous draw ran is consumed, only the newest is drawn: a
             // stale frame is never shown while a newer one is waiting. A skipped frame is simply not drawn, so
-            // SGSR 2's history sees the newest frame's timestamp and resets only if the gap exceeds its limit.
+            // DELOS Tide's pair sees the newest frame's timestamp.
             for (int i=0;i<pending;i++) {
                 texture.updateTexImage();
                 frameQueue.consumeOne();

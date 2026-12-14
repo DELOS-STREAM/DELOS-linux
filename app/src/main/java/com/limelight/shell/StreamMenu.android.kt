@@ -522,7 +522,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
         }
 
         // A TV offers neither the upscaler nor frame generation (SettingsCapabilities hides them in Settings as well)
-        override val upscalerAvailable get() = !com.limelight.shell.ui.isTvDevice(game) && (upscaler.isPyroWave || com.limelight.binding.video.DelosOutput.isSupported(game))
+        override val upscalerAvailable get() = !com.limelight.shell.ui.isTvDevice(game) && com.limelight.binding.video.DelosOutput.isSupported(game)
         override val upscalerRequested get() = upscaler.isUpscalingRequested
         override val upscalerStatus get() = upscaler.upscalingStatus
         override val supersamplingMode get() = upscaler.isSupersamplingMode
@@ -551,7 +551,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
         override fun setFrameGenChoice(multiplier: Int) { frameGenLastChoice = multiplier.coerceIn(2, 4) }
         private val gpuFit by lazy { com.limelight.shell.settings.GpuFitStore(game) }
         // The stream as the menu would run it now: its size and rate, the upscaler's live state and Tide's live or next multiplier
-        override val gpuVerdict get() = if (upscaler.isPyroWave) null else gpuFit.verdict(com.limelight.shell.settings.GpuStream.of(prefs).copy(
+        override val gpuVerdict get() = gpuFit.verdict(com.limelight.shell.settings.GpuStream.of(prefs).copy(
             pearl = upscaler.isUpscalingRequested && prefs.upscalerMode == com.limelight.preferences.UpscalerMode.PEARL,
             supersamplingLevel = upscaler.supersamplingLevel,
             frameGenMultiplier = if (upscaler.frameGenMultiplier > 1) upscaler.frameGenMultiplier else frameGenLastChoice))

@@ -51,17 +51,18 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
         // 4:4:4 is PyroWave-only and is never offered with HDR (the P010 bridge is 4:2:0).
         if (spec.key == "list_pyrowave_chroma" &&
             (state.value["video_format"] != "pyrowave" || state.value["checkbox_enable_hdr"] == true)) return false
-        if (spec.key in UPSCALER_KEYS && caps?.delosOutput == false && state.value["video_format"] != "pyrowave") return false
+        // The upscaler runs in the DELOS output stage (OpenGL ES 3.1) for every codec, PyroWave included
+        if (spec.key in UPSCALER_KEYS && caps?.delosOutput == false) return false
         // Sharpen only never scales, so there is no supersampling quality to choose
         if (spec.key == "list_sgsr_supersampling_level" &&
             UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.SHARPEN_ONLY) return false
-        // The neural model guides DELOS Pearl only: Sharpen only and PyroWave's own upscale do not run it
-        if (spec.key == "list_pearl_net" && (state.value["video_format"] == "pyrowave" ||
-            UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.SHARPEN_ONLY)) return false
+        // The neural model guides DELOS Pearl only: Sharpen only does not run it
+        if (spec.key == "list_pearl_net" &&
+            UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.SHARPEN_ONLY) return false
         if (spec.key == "pref_low_latency_frame_balance" &&
             (state.value["frame_pacing"] == "fast-vsync" || state.value["frame_pacing"] == "phase-lock")) return false
         if (spec.key == "seekbar_gyro_smoothing" && !gyroSourceEnabled(gamepadSensorSdk, state.value)) return false
-        if (gpu != null && state.value["video_format"] != "pyrowave") {
+        if (gpu != null) {
             val pearlMode = UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.PEARL
             val pearlOn = state.value["checkbox_sgsr"] as? Boolean ?: false
             if (!gpu.pearlFits && pearlMode && !pearlOn && spec.key in setOf("checkbox_sgsr", "list_pearl_net")) return false
@@ -87,7 +88,6 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
      * Only a measurement decides, and Tide without room; turning back to settings that fit leaves them off.
      */
     fun turnOffWhatDoesNotFit(gpu: GpuVerdict) {
-        if (state.value["video_format"] == "pyrowave") return
         val pearlMode = UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.PEARL
         if (gpu.measured && !gpu.pearlFits && pearlMode && state.value["checkbox_sgsr"] == true)
             catalog.all.firstOrNull { it.key == "checkbox_sgsr" }?.let { write(it, false) }

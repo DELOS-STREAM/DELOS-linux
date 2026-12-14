@@ -1,6 +1,6 @@
-// Delos: frame generation on the SGSR GL thread (docs/VIDEO_FRAME_GENERATION_RESEARCH.md, phase 1). Two Adreno driver
+// Delos: frame generation on the DELOS output's GL thread (docs/VIDEO_FRAME_GENERATION_RESEARCH.md, phase 1). Two Adreno driver
 // extensions: GL_QCOM_frame_extrapolation predicts a frame from the two newest ones; GL_QCOM_motion_estimation gives block
-// motion vectors for Tide's own warp. Everything runs on the SGSR thread with its context current.
+// motion vectors for Tide's own warp. Everything runs on that thread with its context current.
 #include <jni.h>
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>

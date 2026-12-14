@@ -35,8 +35,8 @@ The shell side:
 | MediaCodec direct, 8-bit SDR | Warm-only temporary `DelosOutput.createArrival`: decoder OES texture, RGB mip pyramid and final GLES pass into the actual SurfaceView window. The upscaler is not enabled. | Release EGL window ownership, return the same codec to its original surface using `setOutputSurface`, then remove temporary GL resources/worker. No codec restart on the healthy path. |
 | MediaCodec direct, 10-bit SDR/HDR | Same temporary path using FP16 RGB, the existing `GL_EXT_YUV_target` P010 pack and fenced SurfaceControl output. Existing SDR/BT.2020-PQ dataspace, mastering/content metadata and child geometry are retained. | Return to the original direct codec output; keep the last HDR child picture during the bounded direct-frame handover window, then remove the child and GL resources. |
 | Upscaler enabled, SDR/ten-bit/HDR | Reuse the existing GL context and reconstructed image. Arrival runs after the selected spatial/temporal reconstruction, preserving the existing upscaler configuration and supersampling. FP16/P010 is retained for ten-bit output. | Present the exact normal DELOS output identity path and delete arrival-only targets/programs/ticks. The existing DELOS output remains because it is the user's selected steady-state renderer. |
-| PyroWave without SGSR, SDR/HDR | Arrival-only FP16 RGB conversion from the actual decoded planes, a live mip pyramid, and Vulkan arrival presentation. HDR retains existing PQ/RGB-HDR10 or GPU P010 packing/bridge, not an eight-bit conversion. | Present the original normal planar output and release transient arrival resources after their fence. |
-| PyroWave with SGSR, SDR/HDR | The actual reconstructed FP16 RGB source feeds the transient arrival mip image; final sampling uses the same shared pose. Existing HDR packing and metadata remain intact. | Resume the original normal SGSR presentation, then release arrival images/pipelines after their fence. |
+| PyroWave on the window (upscaler and DELOS Tide off), SDR/HDR | Arrival-only FP16 RGB conversion from the actual decoded planes, a live mip pyramid, and Vulkan arrival presentation. HDR retains existing PQ/RGB-HDR10 or GPU P010 packing/bridge, not an eight-bit conversion. | Present the original normal planar output and release transient arrival resources after their fence. |
+| PyroWave in the DELOS output stage (upscaler or DELOS Tide on), SDR/HDR | PyroWave presents into the stage's decoder surface; the stage runs the arrival exactly as in the "Upscaler enabled" row. | As in the "Upscaler enabled" row. |
 
 PlayStation feeds the shared MediaCodec renderer through `PsConnection`, so its arrival uses the
 MediaCodec paths above rather than a separate console renderer. With [Tide](FRAME_GENERATION.md)
@@ -85,7 +85,7 @@ Stop, cancellation (`progress < 0`), decoder recovery, surface replacement and s
 
 ## Static/low-FPS video and thread affinity
 
-SGSR uses a cached Choreographer callback on its owning GL thread while arrival is active. Decoder callbacks latch new images separately; animation redraw uses the last valid source and does not call `updateTexImage()` as if a new decoder frame existed. Progress 1 can therefore display identity and signal completion without another host frame.
+The DELOS output uses a cached Choreographer callback on its owning GL thread while arrival is active. Decoder callbacks latch new images separately; animation redraw uses the last valid source and does not call `updateTexImage()` as if a new decoder frame existed. Progress 1 can therefore display identity and signal completion without another host frame.
 
 PyroWave uses an arrival-only native owning worker to keep Vulkan/P010 and the HDR GL bridge on a consistent thread while timed redraws are needed. Native submit remains synchronous, with no copied frame payload. Completion/cancel fences and releases the transient arrival resources, detaches the HDR EGL context and ends the worker even on a static host. The first subsequent normal submit acquires the context once and resumes the original inline path; there is no steady-state CV dispatch queue or arrival timer. JNI arrival controls/status use short lifetime/control locks, not a lock held across GPU waits. Destruction unregisters the handle and moves waiting/teardown off the UI thread while preserving callback lifetime.
 
@@ -94,8 +94,6 @@ A direct codec cannot populate a brand-new OES texture if the host supplies no f
 ## Capabilities and device-only limits
 
 Ten-bit arrival needs the existing renderable/filterable FP16 and GPU P010/HDR output prerequisites. Missing support latches a specific error; the CPU HDR fallback is not advertised as an arrival implementation. PyroWave preparation must precede first decoded submission, as enforced by setup ordering; a late request reports an error rather than migrating a current HDR EGL context from an unrelated thread.
-
-PyroWave's normal SGSR presentation uses a nonlinear five-tap sharpening filter. The temporary arrival sampling is plain prefiltered RGB and the exact normal sharpened path resumes at identity. Whether that endpoint difference is visible is **not verified on a device**; a mathematically identical final filter cannot fit the three-sample arrival limit without an additional reconstruction/preprocessing pass. No extra pass or sample count was added for this unobserved case.
 
 Hardware frame pacing, codec-specific `setOutputSurface` behavior, HDR10/PQ metadata, ten-bit SDR, static-host return-frame retention, external-display crop/rotation, and cancellation/surface loss during each ownership phase need physical-device validation. No device run of this matrix is recorded in this document.
 
@@ -118,7 +116,6 @@ pose curve, the handover states and deadlines, the failure report and the consta
 ### Not verified
 
 - No device run of the matrix in "Capabilities and device-only limits" is recorded in this document.
-- Whether the endpoint difference between the arrival sampling and PyroWave's sharpened SGSR presentation is visible.
 - PlayStation arrival and arrival with DELOS Tide enabled, including their combination, are not verified.
 
 ## Related

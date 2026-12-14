@@ -186,7 +186,6 @@
     <string name="help_note_needs_pyrowave">Cette option s\'applique uniquement quand le codec PyroWave est sélectionné.</string>
     <string name="help_note_hdr_420">Le HDR est activé, PyroWave utilise donc les couleurs 4:2:0 au lieu de 4:4:4.</string>
     <string name="help_note_hdr_edr">Sur le bureau du Steam Deck, KDE ne propose que l\'EDR (plage étendue), pas le HDR complet. Le mode jeu a le HDR complet.</string>
-    <string name="help_note_pyrowave_modes">Avec PyroWave, Pearl utilise l’ancien filtre SGSR 1 jusqu’à ce que DELOS Pearl arrive sur PyroWave.</string>
     <string name="help_note_sharpen_only">Cette option n\'a aucun effet en mode Netteté seule, qui n\'agrandit pas l\'image.</string>
     <string name="help_note_frame_budget">La dernière fois, cet appareil a perdu des images avec ces réglages. Essaie de désactiver DELOS Tide ou DELOS Pearl, ou de baisser la fréquence d\'images.</string>
     <string name="help_note_frame_budget_supersampling">La dernière fois, cet appareil a perdu des images avec ces réglages. Essaie un supersampling plus faible (1,33×) ou désactive DELOS Pearl ou DELOS Tide.</string>

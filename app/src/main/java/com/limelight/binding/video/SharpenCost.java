@@ -3,8 +3,8 @@ package com.limelight.binding.video;
 /**
  * What the Sharpen only mode cost per frame in the last statistics window (about a second), for the full
  * statistics panel and the logs. The pass is the final shader that sharpens and writes the output; the
- * preparation is the work the mode needs before it: the copy of the decoder's frame into a texture (OpenGL
- * ES) or the YCbCr to RGB conversion (PyroWave), which the direct output does not have.
+ * preparation is the work the mode needs before it: the copy of the decoder's frame into a texture, which the
+ * direct output does not have.
  */
 public final class SharpenCost {
     /** True when the times are GPU timestamps, false when only the CPU time of submitting the draw is known. */
@@ -26,17 +26,5 @@ public final class SharpenCost {
         this.prepareMaxMs = prepareMaxMs;
         this.prepareName = prepareName;
         this.samples = samples;
-    }
-
-    /** The cost of a PyroWave window from its native statistics, or null when no frame was sharpened. */
-    public static SharpenCost fromPyroWave(long[] stats) {
-        long frames = stats[PyroWaveRenderer.STAT_SHARPEN_FRAMES];
-        if (frames <= 0) return null;
-        return new SharpenCost(true,
-                stats[PyroWaveRenderer.STAT_SHARPEN_TOTAL_US] / 1000f / frames,
-                stats[PyroWaveRenderer.STAT_SHARPEN_MAX_US] / 1000f,
-                stats[PyroWaveRenderer.STAT_SHARPEN_PREPARE_TOTAL_US] / 1000f / frames,
-                stats[PyroWaveRenderer.STAT_SHARPEN_PREPARE_MAX_US] / 1000f,
-                "conversion", (int) frames);
     }
 }

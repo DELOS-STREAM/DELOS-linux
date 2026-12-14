@@ -1103,8 +1103,8 @@ body { background: var(--page-bg); color: var(--page-fg); overflow: hidden; font
     ]}
   ];
   // Stream menu: the pages of the popover (rows use the settings machinery; their values live in QM)
-  const QM = { qmBright: 70, qmBitrate: 60, qmUpscale: true, qmUpMode: "SGSR2-DV (Normal)", qmSharp: 40, qmZoom: false, qmPad: false, qmTouch: false, qmSaved: false };
-  const QM_MODES = ["SGSR 1 (Normal)", "SGSR 1 (Quality)", "SGSR2-DV (Normal)", "SGSR2-DV (Quality)"];
+  const QM = { qmBright: 70, qmBitrate: 60, qmUpscale: true, qmUpMode: "Pearl", qmSharp: 40, qmZoom: false, qmPad: false, qmTouch: false, qmSaved: false };
+  const QM_MODES = ["Pearl", "Sharpen only"];
   const QM_PAGES = {
     bright: { title: "Brightness", rows: [
       { id: "qmBright", icon: "brightness_medium", label: "Screen brightness", type: "slider", min: 5, max: 100, step: 5, unit: " %", ref: "qm", help: "Changes this device's screen brightness now; the system setting returns afterwards. Not the PC or a monitor." }
@@ -1113,8 +1113,8 @@ body { background: var(--page-bg); color: var(--page-fg); overflow: hidden; font
       { id: "qmBitrate", icon: "network_check", label: "Bitrate", type: "slider", min: 1, max: 150, step: 1, unit: " Mbps", ref: "qm", help: "Requests a new video bitrate without reconnecting. Needs Vibepollo; the host may cap it. Lasts for this stream." },
       { id: "qmApply", icon: "check", label: "Apply", type: "action", help: "Sends the requested bitrate to Vibepollo. The accepted value can be lower. Saved defaults are unchanged." }
     ]},
-    upscaler: { title: "Snapdragon Game Super Resolution", rows: [
-      { id: "qmUpscale", icon: "upscaler", label: "Upscaling", type: "toggle", ref: "qm", help: "Turns SGSR on or off for this stream; the picture may flicker." },
+    upscaler: { title: "DELOS Pearl", rows: [
+      { id: "qmUpscale", icon: "upscaler", label: "Upscaling", type: "toggle", ref: "qm", help: "Turns DELOS Pearl on or off for this stream; the picture may flicker." },
       { id: "qmUpMode", icon: "upscaler_mode", label: "Mode", type: "choice", options: QM_MODES, ref: "qm", help: "Reuses earlier frames; text and fast motion can break it. Applies live." },
       { id: "qmSharp", icon: "sharpness", label: "Sharpness", type: "slider", min: 0, max: 100, step: 5, unit: " %", ref: "qm", help: "Final sharpening pass, separate from the mode. 0 turns sharpening off. Lasts for this stream." },
       { id: "qmSave", icon: "remember", label: "Save for this game", type: "action", help: "Saves the upscaler state, mode, sharpness and supersampling level for this game's future launches." }

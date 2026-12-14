@@ -50,7 +50,7 @@ internal object SearchAliases {
         "checkbox_auto_invert_video_resolution" to "auto invert resolution",
         "checkbox_enable_view_top_center" to "display in top center",
         "checkbox_enable_hdr" to "enable hdr",
-        "checkbox_sgsr" to "snapdragon game super resolution",
+        "checkbox_sgsr" to "upscaler upscaling super resolution",
         "checkbox_enforce_display_mode" to "enforce display mode",
         "checkbox_use_virtual_display" to "use virtual display",
         "checkbox_enable_fullexdisplay" to "fully external display mode",

@@ -4,8 +4,8 @@ import com.limelight.preferences.PearlNet
 import com.limelight.preferences.UpscalerMode
 
 /**
- * The upscaler's settings. They follow the upscaler's availability (OpenGL ES 3.1 for MediaCodec codecs,
- * or PyroWave's own Vulkan decoder), and the stream menu keeps exactly these as they are changed (MenuAutoSave, MenuSaveRule).
+ * The upscaler's settings. They follow the upscaler's availability (the DELOS output stage, OpenGL ES 3.1, for every codec),
+ * and the stream menu keeps exactly these as they are changed (MenuAutoSave, MenuSaveRule).
  */
 val UPSCALER_KEYS = listOf("checkbox_sgsr", "list_sgsr_quality", "list_pearl_net", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level")
 

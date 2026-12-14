@@ -117,7 +117,6 @@ The scripts of `cgutman/moonlight-mobile-deps@419349aa` (`build-android.sh` call
 | Granite (subset) | `b6cffd5ce81f540f0855e6778428483e14763d9b` | vendored with PyroWave | same; original: [Themaister/Granite](https://github.com/Themaister/Granite) | MIT | `Granite-MIT.txt` |
 | volk | `47cddf7ed97b94118a08aacb548a411188e016cc` | vendored with PyroWave | same; original: [zeux/volk](https://github.com/zeux/volk) | MIT | `volk-MIT.txt` |
 | Vulkan-Headers | `6802bb4733b63ed5efd3adb308a6c885ef180ea1` | vendored with PyroWave | same; original: [KhronosGroup/Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) | Apache-2.0 OR MIT | `Vulkan-Headers.txt` |
-| Snapdragon Game Super Resolution shaders | `d926f074bcb9d714e179f1ce0fcb9ee2eeb5074e` | adapted GLSL in `app/src/main/assets/delos/` and `pyrowave-renderer/shaders/` | [SnapdragonGameStudios/snapdragon-gsr](https://github.com/SnapdragonGameStudios/snapdragon-gsr), see `docs/SGSR2_VIDEO.md` | BSD-3-Clause | `sgsr.txt` |
 | HowLongToBeat search flow | howlongtobeatpy 1.0.24, `4275a452b9ccd230b7c2a82b8d1a5d851285eb14` | adapted code | [ScrappyCocco/HowLongToBeat-PythonAPI](https://github.com/ScrappyCocco/HowLongToBeat-PythonAPI) | MIT | `howlongtobeatpy.txt` |
 | Razer Kishi haptics frames | rumblebridge, `ee612c47cc88427c7e1931466b4f458371142d84` | adapted code (frame layout, bit packer, device rules in `binding/input/razer/`) | [Mokomis/rumblebridge](https://github.com/Mokomis/rumblebridge) | MIT | `rumblebridge-MIT.txt` |
 
@@ -150,7 +149,7 @@ hold precompiled SPIR-V of the PyroWave codec as C++ arrays. They run on the dev
 
 ### Generated SPIR-V that can be rebuilt: `shaders_spv.h`
 
-`app/src/main/jni/pyrowave-renderer/shaders_spv.h` holds the 13 SPIR-V modules of Delos' own renderer.
+`app/src/main/jni/pyrowave-renderer/shaders_spv.h` holds the 6 SPIR-V modules of Delos' own renderer.
 
 - Sources: `app/src/main/jni/pyrowave-renderer/shaders/`. Regenerate with
   `GLSLC=$ANDROID_HOME/ndk/29.0.14206865/shader-tools/<host>/glslc ./build.sh` in that directory

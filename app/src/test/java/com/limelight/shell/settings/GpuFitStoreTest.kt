@@ -123,15 +123,19 @@ class GpuFitStoreTest {
         assertFalse(enabled("list_sgsr_quality", slow))
         assertTrue(enabled("list_sgsr_quality", null))
         prefs.edit().putBoolean("checkbox_sgsr", false).commit()
-        prefs.edit().putString("list_frame_generation", "1").putString("video_format", "pyrowave").commit()
-        assertTrue(enabled("list_frame_generation", slow))
+        // PyroWave runs DELOS Pearl and DELOS Tide in the same output stage: the same verdict greys them out
+        prefs.edit().putString("list_frame_generation", "1").putString("list_sgsr_quality", "pearl").putString("video_format", "pyrowave").commit()
+        assertFalse(enabled("list_frame_generation", slow))
+        assertFalse(enabled("checkbox_sgsr", slow))
+        assertFalse(enabled("list_pearl_net", slow))
     }
 
-    @Test fun `Tide that does not fit says so, PyroWave and unmeasured rows say nothing`() {
+    @Test fun `Tide that does not fit says so for every codec, unmeasured rows say nothing`() {
         val slow = GpuVerdict(pearlFits = true, tideRoom = true, tideFits = false, fps = 60, refreshHz = 120, lines = 1440)
         val res = context.resources
-        assertEquals(GpuFitNote(GpuFitState.TOO_SLOW, context.getString(R.string.help_note_gpu_tide, context.getString(R.string.help_gpu_stream_size, 1440, 60))), SettingsHelp.gpuFit(res, "list_frame_generation", pearlTide, slow))
-        assertNull(SettingsHelp.gpuFit(res, "list_frame_generation", pearlTide + ("video_format" to "pyrowave"), slow))
+        val tooSlow = GpuFitNote(GpuFitState.TOO_SLOW, context.getString(R.string.help_note_gpu_tide, context.getString(R.string.help_gpu_stream_size, 1440, 60)))
+        assertEquals(tooSlow, SettingsHelp.gpuFit(res, "list_frame_generation", pearlTide, slow))
+        assertEquals(tooSlow, SettingsHelp.gpuFit(res, "list_frame_generation", pearlTide + ("video_format" to "pyrowave"), slow))
         assertNull(SettingsHelp.gpuFit(res, "list_frame_generation", pearlTide, null))
         assertNull(SettingsHelp.gpuFit(res, "list_fps", pearlTide, slow))
     }

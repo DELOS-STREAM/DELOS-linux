@@ -2,8 +2,8 @@ package com.limelight.binding.video;
 
 /**
  * DELOS for Linux twin of app/src/main/java/com/limelight/binding/video/PyroWaveRenderer.java: only the indices of its
- * frame statistics (same values), which SharpenCost and PyroWaveBacklog read. The renderer itself is Android's (Vulkan on
- * a Surface); DELOS for Linux's stream has its own.
+ * frame statistics (same values), which PyroWaveBacklog reads. The renderer itself is Android's (Vulkan on a Surface);
+ * DELOS for Linux's stream has its own.
  */
 public final class PyroWaveRenderer {
     private PyroWaveRenderer() {}
@@ -35,13 +35,8 @@ public final class PyroWaveRenderer {
     public static final int STAT_FENCE_WAIT_TOTAL_US = 23;
     public static final int STAT_ACQUIRE_WAIT_TOTAL_US = 24;
     public static final int STAT_SUBMIT_PRESENT_TOTAL_US = 25;
-    public static final int STAT_SHARPEN_FRAMES = 26;
-    public static final int STAT_SHARPEN_TOTAL_US = 27;
-    public static final int STAT_SHARPEN_MAX_US = 28;
-    public static final int STAT_SHARPEN_PREPARE_TOTAL_US = 29;
-    public static final int STAT_SHARPEN_PREPARE_MAX_US = 30;
-    public static final int STAT_PRESENT_MODE = 31;
-    public static final int STAT_SWAPCHAIN_IMAGES = 32;
-    public static final int STAT_PRE_TRANSFORM = 33;
-    public static final int STAT_COUNT = 34;
+    public static final int STAT_PRESENT_MODE = 26;
+    public static final int STAT_SWAPCHAIN_IMAGES = 27;
+    public static final int STAT_PRE_TRANSFORM = 28;
+    public static final int STAT_COUNT = 29;
 }

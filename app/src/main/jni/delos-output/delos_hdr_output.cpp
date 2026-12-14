@@ -1,4 +1,4 @@
-// Delos: SGSR's ten-bit P010 output. Reuses the proven PyroWave SurfaceControl/fence ownership model.
+// Delos: the DELOS output's ten-bit P010 output. Reuses the proven PyroWave SurfaceControl/fence ownership model.
 // The caller owns a current GLES context. No Vulkan state or game process is involved.
 #include <jni.h>
 #include <android/native_window_jni.h>
@@ -19,7 +19,7 @@
 #include <type_traits>
 #include <algorithm>
 #include <cstring>
-#include "sgsr_sync.h"
+#include "delos_sync.h"
 
 namespace {
 struct Api {
@@ -64,7 +64,7 @@ struct Api {
     }
 };
 constexpr int64_t kPending=-2,kUnavailable=-1;
-using namespace sgsr_sync;
+using namespace delos_sync;
 // The times of one presented frame, all CLOCK_MONOTONIC ns: when the CPU flushed it, when its GPU work finished (the
 // signal time of the native fence), when SurfaceFlinger latched it and when the display presented it (the present
 // fence). kPending until known, kUnavailable when the platform does not give it. Guarded by Pool::lock.
@@ -153,7 +153,7 @@ struct Output {
         height=targetHeight>0?targetHeight:parentHeight;
         if(width<1||height<1) return false;
         bufferWidth=swapped?height:width; bufferHeight=swapped?width:height; transform=bufferTransform;
-        pool->control=api.create(window,"Delos SGSR HDR");if(!pool->control)return false;
+        pool->control=api.create(window,"Delos HDR");if(!pool->control)return false;
         auto nativeBuffer=reinterpret_cast<PFNEGLGETNATIVECLIENTBUFFERANDROIDPROC>(eglGetProcAddress("eglGetNativeClientBufferANDROID"));
         auto createImage=reinterpret_cast<PFNEGLCREATEIMAGEKHRPROC>(eglGetProcAddress("eglCreateImageKHR"));
         destroyImage=reinterpret_cast<PFNEGLDESTROYIMAGEKHRPROC>(eglGetProcAddress("eglDestroyImageKHR"));
@@ -180,7 +180,7 @@ struct Output {
             if(glCheckFramebufferStatus(GL_FRAMEBUFFER)!=GL_FRAMEBUFFER_COMPLETE)return false;
         }
         glBindFramebuffer(GL_FRAMEBUFFER,0);
-        __android_log_print(ANDROID_LOG_INFO,"SGSR","P010 output ready: %dx%d (stored %dx%d, transform %d), parent: %dx%d",
+        __android_log_print(ANDROID_LOG_INFO,"DelosOutput","P010 output ready: %dx%d (stored %dx%d, transform %d), parent: %dx%d",
                 width,height,bufferWidth,bufferHeight,transform,parentWidth,parentHeight);
         return glGetError()==GL_NO_ERROR;
     }
@@ -259,7 +259,7 @@ struct Output {
 extern "C" JNIEXPORT jlong JNICALL Java_com_limelight_binding_video_DelosOutput_nativeCreateHdr(JNIEnv *env,jclass,jobject surface,jint width,jint height,jboolean swapped,jint transform) try {
     auto output=std::make_unique<Output>();if(!output->create(env,surface,width,height,swapped,transform))return 0;return reinterpret_cast<jlong>(output.release());
 } catch(...) {
-    __android_log_print(ANDROID_LOG_ERROR,"SGSR","P010 output could not be created: native exception");
+    __android_log_print(ANDROID_LOG_ERROR,"DelosOutput","P010 output could not be created: native exception");
     return 0;
 }
 extern "C" JNIEXPORT jint JNICALL Java_com_limelight_binding_video_DelosOutput_nativeAcquireHdr(JNIEnv *,jclass,jlong handle){return reinterpret_cast<Output *>(handle)->acquire();}
