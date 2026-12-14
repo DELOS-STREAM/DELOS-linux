@@ -1160,10 +1160,13 @@ private fun AboutSection(
         SectionHeading(Symbols.OVERVIEW_ABOUT, stringResource(R.string.overview_section_about))
         Row(horizontalArrangement = Arrangement.spacedBy(56.px)) {
             Column(Modifier.weight(1f)) {
+              // The summary and the opened storyline are one text: the focus ring takes both in (owner, 2026-12-14: it framed the
+              // summary alone)
+              Column(if (details.summary != null)
+                  Modifier.part("summary", section, parts, onFocused, onHover, onClick = {}, ring = RingStyle(14f, 18f), corner = 18f) else Modifier) {
                 details.summary?.let { summary ->
                     BasicText(
                         summary,
-                        Modifier.part("summary", section, parts, onFocused, onHover, onClick = {}, ring = RingStyle(14f, 18f), corner = 18f),
                         style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 28.tpx, lineHeight = 1.5.em),
                     )
                 }
@@ -1189,10 +1192,13 @@ private fun AboutSection(
                                 }
                             },
                     ) {
+                        // The text fades in as it opens (owner, 2026-12-14: the cut edge's fade alone ended in a jump to full opacity)
                         AnimatedVisibility(
                             storyOpen,
-                            enter = if (reduced) fadeIn(tween(Motion.FADE)) else expandVertically(tween(600, easing = EaseOut), expandFrom = Alignment.Top),
-                            exit = if (reduced) fadeOut(tween(Motion.FADE)) else shrinkVertically(tween(600, easing = EaseOut), shrinkTowards = Alignment.Top),
+                            enter = if (reduced) fadeIn(tween(Motion.FADE))
+                            else expandVertically(tween(600, easing = EaseOut), expandFrom = Alignment.Top) + fadeIn(tween(600, easing = EaseOut)),
+                            exit = if (reduced) fadeOut(tween(Motion.FADE))
+                            else shrinkVertically(tween(600, easing = EaseOut), shrinkTowards = Alignment.Top) + fadeOut(tween(420, easing = EaseOut)),
                         ) {
                             BasicText(
                                 story, Modifier.onSizeChanged { storyFull[0] = it.height }.padding(top = 22.px),
@@ -1200,6 +1206,9 @@ private fun AboutSection(
                             )
                         }
                     }
+                }
+              }
+                details.storyline?.let {
                     val turn by animateFloatAsState(if (storyOpen) 180f else 0f, tween(500, easing = com.limelight.shell.ui.EaseSpring), label = "storyCaret")
                     var focused by remember { mutableStateOf(false) }
                     Row(

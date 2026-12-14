@@ -39,6 +39,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
@@ -92,6 +96,22 @@ fun pageSlide(forward: Boolean, reduced: Boolean): ContentTransform =
         (fadeIn(tween(520, 120)) + slideInHorizontally(tween(720, easing = EaseOut)) { dir * it / 6 }) togetherWith
             (fadeOut(tween(260)) + slideOutHorizontally(tween(420, easing = Motion.In)) { -dir * it / 8 })
     }
+
+/**
+ * A row that comes and goes with another setting (the stream menu's DELOS Pearl-only rows, owner 2026-12-14): it opens to its height
+ * and fades in, the rows around it gliding to their new places, and closes the same way, faster. Reduced motion only fades.
+ */
+@Composable
+fun AppearingRow(visible: Boolean, content: @Composable () -> Unit) {
+    val reduced = LocalReducedMotion.current
+    AnimatedVisibility(
+        visible,
+        enter = if (reduced) fadeIn(tween(Motion.FADE))
+        else expandVertically(tween(Motion.ROW_IN, easing = EaseOut), expandFrom = Alignment.Top) + fadeIn(tween(Motion.ROW_IN, Motion.ROW_IN / 3)),
+        exit = if (reduced) fadeOut(tween(Motion.FADE))
+        else shrinkVertically(tween(Motion.ROW_IN, easing = EaseOut), shrinkTowards = Alignment.Top) + fadeOut(tween(Motion.EXIT)),
+    ) { content() }
+}
 
 // ---- Entrance ----
 

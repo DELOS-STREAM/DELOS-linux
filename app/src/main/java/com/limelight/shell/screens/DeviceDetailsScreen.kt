@@ -125,16 +125,20 @@ private const val ENTRANCE_STEP = 80
  * device benchmark's second slide and Settings → About → Device details show it alike; [first] is the entrance index of the title.
  */
 @Composable
-internal fun DeviceDetailsPage(title: String, note: String, details: DeviceDetails?, onOk: () -> Unit, first: Int = 0) {
+internal fun DeviceDetailsPage(title: String, note: String, details: DeviceDetails?, onOk: () -> Unit, first: Int = 0, fill: Boolean = false) {
     val colors = LocalDelosColors.current
     val res = textResources()
     val focus = remember { FocusRequester() }
     InitialFocus(focus)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        BasicText(title, Modifier.staggerEntrance(first, baseDelay = 0, step = ENTRANCE_STEP),
-            style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 56.tpx, letterSpacing = (-.01).em, textAlign = TextAlign.Center))
-        BasicText(note, Modifier.padding(top = 10.px).staggerEntrance(first + 1, baseDelay = 0, step = ENTRANCE_STEP),
-            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 24.tpx, textAlign = TextAlign.Center))
+    // [fill]: the heading, the table and OK spread over the whole height (the benchmark's device slide, as tall as its result slide)
+    Column(if (fill) Modifier.fillMaxSize() else Modifier, horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = if (fill) Arrangement.SpaceBetween else Arrangement.Top) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            BasicText(title, Modifier.staggerEntrance(first, baseDelay = 0, step = ENTRANCE_STEP),
+                style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 56.tpx, letterSpacing = (-.01).em, textAlign = TextAlign.Center))
+            BasicText(note, Modifier.padding(top = 10.px).staggerEntrance(first + 1, baseDelay = 0, step = ENTRANCE_STEP),
+                style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 24.tpx, textAlign = TextAlign.Center))
+        }
         if (details != null) DeviceDetailsTable(details, Modifier.padding(top = 30.px).staggerEntrance(first + 2, baseDelay = 0, step = ENTRANCE_STEP))
         PillButton(res.getString(R.string.device_details_ok), Symbols.CHECK, onOk,
             Modifier.padding(top = 36.px).staggerEntrance(first + 3, baseDelay = 0, step = ENTRANCE_STEP).focusRequester(focus), primary = true)

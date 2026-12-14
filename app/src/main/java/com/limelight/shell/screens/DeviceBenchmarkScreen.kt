@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -324,18 +325,25 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, slide: Int, onSlide: (Int)
     }
     // Every size in SDR and, when measured, HDR (owner, 2026-12-14, prototype E1: SDR above HDR in each cell)
     val twoRanges = rows.any { it.hdr != null }
-    // The dots stay; the slides glide between them like the tutorial's pages (owner, 2026-12-14: no plain switch, either way)
+    // The dots stay; the slides glide between them like the tutorial's pages (owner, 2026-12-14: no plain switch, either way). Both
+    // slides fill the same height (owner, 2026-12-14): the dots stay at the top, the titles start at one line and the buttons end at
+    // one line, so nothing jumps; nothing is clipped while they glide
     val reduced = LocalReducedMotion.current
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().padding(top = SLIDES_TOP.px), horizontalAlignment = Alignment.CenterHorizontally) {
         SlideDots(slide, onSlide)
-        AnimatedContent(slide, transitionSpec = { pageSlide(targetState > initialState, reduced) }, contentAlignment = Alignment.TopCenter,
-            label = "benchmarkSlide") { shownSlide ->
-            if (shownSlide == 1) Box(Modifier.padding(top = 22.px)) {
-                DeviceDetailsPage(res.getString(R.string.device_details_your_device), res.getString(R.string.device_details_benchmark_note), details, onDone)
+        AnimatedContent(slide, Modifier.weight(1f).fillMaxWidth().padding(top = 22.px),
+            transitionSpec = { pageSlide(targetState > initialState, reduced) using SizeTransform(clip = false) },
+            contentAlignment = Alignment.TopCenter, label = "benchmarkSlide") { shownSlide ->
+            if (shownSlide == 1) {
+                DeviceDetailsPage(res.getString(R.string.device_details_your_device), res.getString(R.string.device_details_benchmark_note), details, onDone,
+                    fill = true)
             } else ResultSlide(outcome, rows, twoRanges, shown, ownFps, frameRates, { shown = it }, { onSlide(1) }, onAgain)
         }
     }
 }
+
+/** Where the result's page dots stand below the top of the screen. */
+private const val SLIDES_TOP = 40f
 
 /** The result slide: what was measured, the frame rate tabs, the table, heat, Continue ([onNext]) and Run again ([onAgain]). */
 @Composable
@@ -353,8 +361,10 @@ private fun ResultSlide(outcome: DeviceBenchmarkOutcome, rows: List<DeviceBenchm
     // Two ranges per cell take a tag each: wider result columns, the size column as narrow as its tag allows
     val firstColumn = if (twoRanges) 300f else 380f
     val column = minOf(if (twoRanges) 320f else 290f, (stage.stageWidth - 2f * Compact.SIDE - 80f - firstColumn) / 3f)
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        BasicText(res.getString(R.string.device_benchmark_done), Modifier.padding(top = 22.px).staggerEntrance(0, baseDelay = 0, step = ENTRANCE_STEP),
+    // The heading, the table and the buttons spread over the slide's height, like the device slide's (DeviceDetailsPage fill)
+    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
+      Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        BasicText(res.getString(R.string.device_benchmark_done), Modifier.staggerEntrance(0, baseDelay = 0, step = ENTRANCE_STEP),
             style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 56.tpx, letterSpacing = (-.01).em, textAlign = TextAlign.Center))
         val note = res.getString(R.string.device_benchmark_done_note, shown, outcome.display.refreshHz.roundToInt(), "%.1f".format(1000f / fps))
         BasicText(if (shown == ownFps) note else note + " " + res.getString(R.string.device_benchmark_your_fps, ownFps),
@@ -370,8 +380,10 @@ private fun ResultSlide(outcome: DeviceBenchmarkOutcome, rows: List<DeviceBenchm
                 ShoulderLabel("R1")
             }
         }
+      }
+      Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
-            Modifier.padding(top = 22.px).staggerEntrance(2, baseDelay = 0, step = ENTRANCE_STEP).clip(RoundedCornerShape(34.px))
+            Modifier.staggerEntrance(2, baseDelay = 0, step = ENTRANCE_STEP).clip(RoundedCornerShape(34.px))
                 .glass(colors.surface).border(1.px, colors.line, RoundedCornerShape(34.px))
                 .padding(horizontal = 40.px, vertical = 16.px),
         ) {
@@ -419,7 +431,8 @@ private fun ResultSlide(outcome: DeviceBenchmarkOutcome, rows: List<DeviceBenchm
             if (heat <= DeviceBenchmark.HEAT_HOLDS) ExtraLine(StatusTone.OK, res.getString(R.string.device_benchmark_heat_holds))
             else ExtraLine(StatusTone.WARN, res.getString(R.string.device_benchmark_heat_slower, ((heat - 1f) * 100f).roundToInt()))
         }
-        Row(Modifier.padding(top = 36.px).staggerEntrance(4, baseDelay = 0, step = ENTRANCE_STEP), horizontalArrangement = Arrangement.spacedBy(24.px),
+      }
+        Row(Modifier.staggerEntrance(4, baseDelay = 0, step = ENTRANCE_STEP), horizontalArrangement = Arrangement.spacedBy(24.px),
             verticalAlignment = Alignment.CenterVertically) {
             // No button glyph in the pills (owner, 2026-12-14): the hint bar names A and B
             PillButton(res.getString(R.string.device_benchmark_continue), Symbols.ARROW_FORWARD, onNext, Modifier.focusRequester(focus), primary = true)

@@ -52,6 +52,7 @@ import com.limelight.utils.RumblePresets
 import com.limelight.shell.StreamMenuLayout as L
 import com.limelight.shell.StreamMenuMotion as M
 import com.limelight.shell.ui.EaseSpring
+import com.limelight.shell.ui.AppearingRow
 import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.InitialFocus
 import com.limelight.shell.ui.rememberFocusedListNavigation
@@ -619,7 +620,7 @@ internal fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamplingMo
             add(MenuKey.ENABLED)
             if (showsSupersamplingQuality(supersamplingMode, host.upscalerMode)) add(MenuKey.SUPERSAMPLING_QUALITY)
             add(MenuKey.MODE)
-            add(MenuKey.NEURAL_MODEL)
+            if (host.upscalerMode == UpscalerMode.PEARL.index()) add(MenuKey.NEURAL_MODEL)
             add(MenuKey.SHARPNESS)
         }
         MenuPage.FRAME_GEN -> listOf(MenuKey.FRAME_GEN_ON, MenuKey.MULTIPLIER)
@@ -821,7 +822,8 @@ private fun PageRows(
                 changesTick()
             }, Modifier.focusRequester(first), enabled = available && !upscalerStatus.isChanging && !pearlBlocked,
                 help = if (supersamplingMode) MenuKey.SUPERSAMPLING_ON else MenuKey.UPSCALING)
-            if (showsSupersamplingQuality(supersamplingMode, host.upscalerMode)) {
+            // Pearl's own rows open and close as the mode changes, the others gliding (owner, 2026-12-14: nothing jumps)
+            AppearingRow(showsSupersamplingQuality(supersamplingMode, host.upscalerMode)) {
                 val level = supersamplingLevel.coerceIn(1, 2)
                 KeyedRow(Symbols.HIGH_QUALITY, R.string.stream_menu_row_supersampling_quality, MenuKey.SUPERSAMPLING_QUALITY,
                     RowValue.Choice(if (level == 1) "1.33× (1440p)" else "2× (2160p)", { direction -> // l10n-ignore
@@ -841,7 +843,7 @@ private fun PageRows(
                 changesTick()
             }), enabled = available && !(host.gpuVerdict?.pearlFits == false && host.upscalerRequested && upscalerMode != UpscalerMode.PEARL.index()))
             // DELOS Pearl's neural model (PearlNet), live and kept like the other upscaler rows; only in its Pearl mode (owner, 2026-12-14)
-            if (upscalerMode == UpscalerMode.PEARL.index()) {
+            AppearingRow(upscalerMode == UpscalerMode.PEARL.index()) {
                 val net = PearlNet.fromIndex(host.pearlNet)
                 val nets = PearlNet.values().map { it.label() }
                 KeyedRow(Symbols.NEURAL_MODEL, R.string.stream_menu_row_neural_model, MenuKey.NEURAL_MODEL, RowValue.Choice(net.label(), { step ->
