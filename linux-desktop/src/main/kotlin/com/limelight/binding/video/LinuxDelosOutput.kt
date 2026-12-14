@@ -112,7 +112,9 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
 
     fun setUpscalingMode(index: Int) {
         mode = UpscalerMode.fromIndex(index)
-        prefs.upscalerMode = mode
+        // Each mode keeps its own Sharpness (MediaCodecDecoderRenderer.setUpscalingMode, PreferenceConfiguration.switchUpscalerMode)
+        prefs.switchUpscalerMode(mode)
+        sharpnessSetting = prefs.upscalerSharpness
     }
 
     fun setUpscalingSharpness(value: Int) {
