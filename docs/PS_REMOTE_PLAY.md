@@ -343,7 +343,7 @@ Tide verification is specified in [FRAME_GENERATION.md](FRAME_GENERATION.md#veri
 - [Diagnostics](DIAGNOSTICS.md)
 - [Security model](../SECURITY.md)
 - [Remote Play protocol](research/ps-remote-play-protocol.md)
-- [Release record](../CHANGELOG.md#140---2026-11-28)
+- [Release record](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md#140---2026-11-28)
 
 ## Evidence (2026-11-21)
 
@@ -365,7 +365,7 @@ also records an owner judgment of improved picture quality during a 30 fps PS5 g
 
 ## Evidence (2026-11-28)
 
-The [1.4.0 changelog](../CHANGELOG.md#140---2026-11-28) records PS5 streaming tested on the AYN Odin, Tide in SDR and HDR
+The [1.4.0 changelog](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md#140---2026-11-28) records PS5 streaming tested on the AYN Odin, Tide in SDR and HDR
 PC/PlayStation streams, and persistence of upscaler, supersampling and frame-generation choices for console streams.
 It records wired DualSense haptics and adaptive-trigger support for both sources. The explicit named haptics check is
 Returnal with Vibepollo on the AYN Odin; no separate PS5 game/device haptics result is recorded there.

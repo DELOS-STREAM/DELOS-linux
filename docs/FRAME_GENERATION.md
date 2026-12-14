@@ -353,7 +353,7 @@ in Settings above. These instructions do not record a completed device run.
 - [SGSR2-DV video upscaling](SGSR2_VIDEO.md)
 - [Per-app settings](PER_APP_SETTINGS.md)
 - [Frame-generation research](VIDEO_FRAME_GENERATION_RESEARCH.md)
-- [1.4.0 changelog](../CHANGELOG.md#140---2026-11-28)
+- [1.4.0 changelog](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md#140---2026-11-28)
 
 ## Evidence (2026-11-22)
 
@@ -371,6 +371,6 @@ performance guarantee or acceptance of every predictor change described in the r
 
 ## Evidence (2026-11-28)
 
-The [1.4.0 changelog](../CHANGELOG.md#140---2026-11-28) records Tide as beta with 2×/3×/4× choices for PC and
+The [1.4.0 changelog](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md#140---2026-11-28) records Tide as beta with 2×/3×/4× choices for PC and
 PlayStation streams, SDR/HDR support and game/shown frame-rate statistics. It explicitly warns of warping on fast
 camera turns. It does not record a new device measurement.

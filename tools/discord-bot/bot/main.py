@@ -25,6 +25,9 @@ WEBSITE = 'https://delos-stream.com'
 DISCORD_INVITE = 'https://discord.gg/XabhKyw4w6'
 LOGO = 'https://raw.githubusercontent.com/DELOS-STREAM/DELOS-android/main/docs/readme/logo-dark.png'
 OBTAINIUM = 'https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/{repo}'
+# The one shared changelog of every platform; each version has an Android, Linux (later Apple) section
+CHANGELOG_URL = 'https://raw.githubusercontent.com/DELOS-STREAM/.github/main/CHANGELOG.md'
+PLATFORMS = {'android': 'Android', 'apple': 'Apple', 'linux': 'Linux'}
 
 def env(name: str, default: str | None = None) -> str:
     value = os.environ.get(name, default)
@@ -33,10 +36,14 @@ def env(name: str, default: str | None = None) -> str:
     return value
 
 
+def platform_of(repo: str) -> str | None:
+    """The changelog section of a repository: DELOS-STREAM/DELOS-linux -> 'Linux'."""
+    return PLATFORMS.get(repo.split('/')[-1].split('-', 1)[-1].lower())
+
+
 def platform_name(repo: str) -> str:
-    suffix = repo.split('/')[-1].split('-', 1)[-1].lower()
-    return {'android': 'DELOS for Android', 'apple': 'DELOS for Apple', 'linux': 'DELOS for Linux'}.get(
-        suffix, repo.split('/')[-1])
+    platform = platform_of(repo)
+    return f'DELOS for {platform}' if platform else repo.split('/')[-1]
 
 
 class GitHub:
@@ -69,9 +76,11 @@ class GitHub:
             r.raise_for_status()
             return await r.json()
 
-    async def changelog_section(self, repo: str, ref: str, version: str) -> str | None:
-        text = await self.text(f'https://raw.githubusercontent.com/{repo}/{ref}/CHANGELOG.md')
-        return cl.section(text, version) if text else None
+    async def changelog_section(self, repo: str, version: str) -> str | None:
+        """The repository's platform section of the version in the shared changelog, or None."""
+        platform = platform_of(repo)
+        text = await self.text(CHANGELOG_URL) if platform else None
+        return cl.platform_section(text, version, platform) if text else None
 
 
 class DelosBot(ForumLifecycle, discord.Client):
@@ -240,7 +249,7 @@ class DelosBot(ForumLifecycle, discord.Client):
         tag = release['tag_name']
         version = tag.lstrip('v')
         name = platform_name(repo)
-        body = await self.gh.changelog_section(repo, tag, version) or (release.get('body') or '').strip()
+        body = await self.gh.changelog_section(repo, version) or (release.get('body') or '').strip()
         summary = cl.summary_line(body) if body else ''
         apks = [a for a in release.get('assets', []) if a['name'].endswith('.apk')]
         release_kind = cl.kind(tag, release.get('prerelease', False))
@@ -415,19 +424,20 @@ def register_commands(bot: DelosBot):
         embed.set_thumbnail(url=LOGO)
         await interaction.response.send_message(embed=embed)
 
-    @tree.command(name='changelog', description="What's new in a DELOS for Android version")
-    @app_commands.describe(version='For example 1.5.0; empty = the latest')
-    async def changelog_cmd(interaction: discord.Interaction, version: str | None = None):
+    @tree.command(name='changelog', description="What's new in a DELOS version")
+    @app_commands.describe(version='For example 1.5.0; empty = the latest', platform='Android (default) or Linux')
+    @app_commands.choices(platform=[app_commands.Choice(name=p, value=p) for p in ('Android', 'Linux')])
+    async def changelog_cmd(interaction: discord.Interaction, version: str | None = None, platform: str = 'Android'):
         await interaction.response.defer(thinking=True)
-        text = await bot.gh.text(f'https://raw.githubusercontent.com/{ANDROID_REPO}/main/CHANGELOG.md') or ''
-        version = (version or (cl.versions(text) or [''])[0]).lstrip('v')
-        body = cl.section(text, version)
+        text = await bot.gh.text(CHANGELOG_URL) or ''
+        version = (version or (cl.versions(text, platform) or [''])[0]).lstrip('v')
+        body = cl.platform_section(text, version, platform)
         if not body:
-            known = ', '.join(cl.versions(text)[:8])
-            await interaction.followup.send(f'No changelog for {version}. Recent versions: {known}', ephemeral=True)
+            known = ', '.join(cl.versions(text, platform)[:8])
+            await interaction.followup.send(f'No {platform} changelog for {version}. Recent versions: {known}', ephemeral=True)
             return
-        url = f'https://github.com/{ANDROID_REPO}/releases/tag/v{version}'
-        await bot.post_changelog('DELOS for Android', version, body, url, interaction=interaction)
+        url = f'https://github.com/DELOS-STREAM/DELOS-{platform.lower()}/releases/tag/v{version}'
+        await bot.post_changelog(f'DELOS for {platform}', version, body, url, interaction=interaction)
 
     @tree.command(name='faq', description='Answers to the most common questions')
     async def faq(interaction: discord.Interaction):

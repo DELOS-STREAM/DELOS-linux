@@ -20,7 +20,7 @@ Include the Delos version or commit, the device and Android version, the host so
 that show the problem. Remove addresses, PC names and keys from logs.
 
 Delos is maintained by the small DELOS team. A report is answered as soon as the team can; there is no guaranteed
-response time. A fix is published with a note in `CHANGELOG.md`, and the reporter is credited unless they prefer
+response time. A fix is published with a note in the [DELOS changelog](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md), and the reporter is credited unless they prefer
 not to be.
 
 ## Scope

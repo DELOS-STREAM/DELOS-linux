@@ -15,7 +15,7 @@ checked as a living specification only when it is listed there.
 | [../README.md](../README.md) | What Delos is, what it works with, where to get it |
 | [../CONTRIBUTING.md](../CONTRIBUTING.md) | How to report a problem and how to contribute |
 | [../SECURITY.md](../SECURITY.md) | How to report a vulnerability; what Delos encrypts, stores and sends |
-| [../CHANGELOG.md](../CHANGELOG.md) | What changed in each version |
+| [CHANGELOG.md](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md) (shared, DELOS-STREAM/.github) | What changed in each version, per platform |
 | [NOT_VERIFIED.md](NOT_VERIFIED.md) | What is not verified on real hardware, and the test devices and hosts |
 | [BUILDING.md](BUILDING.md) | How to build, test and lint on macOS, Linux and Windows |
 | [ENGINEERING_RULES.md](ENGINEERING_RULES.md) | The permanent rules of the project and the documentation style |

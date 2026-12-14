@@ -189,7 +189,7 @@ once its tests pass, then deleted; `linux-native` and `linux/real-shell` are his
 7. **Measure, never guess.** Use A/B runs with moving content (TestUFO or Lee's moving fixture), same settings on both
    sides; unavailable numbers are recorded as missing, never as zero.
 8. **Verify on the device.** A green build is not proof. Look at the real screen (screenshots), read the logs.
-9. **Docs and changelog** change in the same commit as the behaviour. Changelog lines are short and plain, for players.
+9. **Docs and changelog** change in the same commit as the behaviour. Changelog lines are short and plain, for players, in the shared [DELOS changelog](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md) under Linux.
 10. **Credits:** work taken from a contributor credits them in the commit and the changelog line.
 
 ## 1. What DELOS for Linux is

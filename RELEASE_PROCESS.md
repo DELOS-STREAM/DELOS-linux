@@ -46,6 +46,8 @@ only counts Linux packages of that version.
   GitHub's automatic source archive alone omits submodule contents.
 - Relative-filename SHA256 sidecars for every archive. Verify with
   `sha256sum -c` from each archive directory. Preserve older packages.
+- The version's Linux section in the shared [CHANGELOG.md](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md) (DELOS-STREAM/.github) is complete, and the
+  release text shows it whole.
 - Release notes with scope, known issues, exact automated results and clearly
   pending physical acceptance. Replace stale current-release claims before
   packaging; historical notes are evidence, not instructions to run `clean`.

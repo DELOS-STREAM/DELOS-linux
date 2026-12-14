@@ -11,7 +11,7 @@ Tick what applies; write "n/a" with the reason where a line does not apply. The 
 - [ ] Tests: a bug fix has a regression test, new logic has tests (or the body says `No test: <reason>`)
 - [ ] Tested on a real device (which one and which Android version):
 - [ ] UI change: screenshot attached, and it works with D-pad/stick and A/B/X/Y; no confirmation dialog in a normal flow
-- [ ] Docs: the document of the changed behavior is updated, and `CHANGELOG.md` "Unreleased" for a user-facing change
+- [ ] Docs: the document of the changed behavior is updated, and the "Unreleased" section of the shared [CHANGELOG.md](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md) under its platform for a user-facing change
 - [ ] Claims: any statement about speed, quality, latency or compatibility names its measurement (device, date) or says "not tested"
 - [ ] Strings: new or changed user-visible text exists in all ten languages (`docs/LOCALIZATION.md`)
 - [ ] Binaries and dependencies: no new binary or dependency without its row in `docs/THIRD_PARTY.md` and its checksum
