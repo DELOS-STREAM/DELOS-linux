@@ -22,7 +22,7 @@ class TutorialCoverTitleTest {
     @Test
     fun noWordOfTheDemoCoverTitleIsBroken() {
         val widest = wordEm.values.max()
-        for (scale in listOf(TutorialCovers.ROW, TutorialCovers.STRIP)) for (textScale in listOf(1f, 1.1f, 1.2f, 1.3f)) {
+        for (scale in listOf(TutorialCovers.ROW, TutorialCovers.ROW * .5f / TutorialCovers.ROW)) for (textScale in listOf(1f, 1.1f, 1.2f, 1.3f)) {
             val title = CoverTitle.of(scale)
             val room = HomeCompact.TILE * scale - 2f * title.inset
             val full = title.size * textScale

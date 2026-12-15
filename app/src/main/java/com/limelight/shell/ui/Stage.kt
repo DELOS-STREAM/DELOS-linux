@@ -176,6 +176,12 @@ class MarginBringIntoView internal constructor(
         return 0f
     }
 
+    /** Glides on to the scroll [target] from [current] with the running glide's velocity (a row's fixed start or end). */
+    fun glideTo(target: Float, current: Float) {
+        val distance = target - (current + scroller.remaining)
+        if (distance != 0f) scroller.request(distance)
+    }
+
     companion object {
         /** How far to scroll forward (negative: back) so an element at [offset] of [size] sits inside the margins; 0 when it already does. */
         fun distance(offset: Float, size: Float, containerSize: Float, before: Float, after: Float): Float {

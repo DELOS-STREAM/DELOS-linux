@@ -37,3 +37,7 @@ internal fun dissolveBandEffect(vertical: Boolean, rampFrom: Float, rampTo: Floa
 /** A TV (Steam's Big Picture on a TV, [isTvDevice]) draws the plain fade; Battery Saver has no desktop counterpart. */
 @Suppress("UnusedReceiverParameter")
 internal fun CompositionLocalConsumerModifierNode.dissolveDeviceBlock(): String? = if (DesktopTv.on) "off: TV" else null // l10n-ignore: debug cost line
+
+/** Whether live backdrop blur may run now ([liquidGlass]): not with Skiko's software renderer. */
+@Suppress("UNUSED_PARAMETER")
+internal fun liveBlurAllowed(context: com.limelight.shell.platform.Context): Boolean = dissolveBackend != DissolveBackend.NONE

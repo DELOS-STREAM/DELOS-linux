@@ -12,6 +12,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInParent
 import kotlinx.coroutines.CoroutineScope
 import kotlin.math.abs
 import kotlin.math.max
@@ -100,6 +102,15 @@ object AnchorRow {
 
     /** Frames a long press waits before an item nothing glides takes the place it is drawn at as its resting place. */
     const val MENU_FRAMES = 2
+
+    /**
+     * How far (pixels, forward positive) the row still moves an item from where its last layout placed it ([laidOffset] from the
+     * anchor) until the row rests: what the row has scrolled since that layout ([laidOffset] − [offsetNow], its offset in the row's
+     * scroll state now) and what the glide still has to go ([remaining]). A glide step scrolls after the frame that asked for it has
+     * been laid out and drawn, so between frames an item's bounds are a step behind the scroll state; [remaining] alone leaves that
+     * step out.
+     */
+    fun restShift(laidOffset: Float, offsetNow: Float, remaining: Float): Float = laidOffset - offsetNow + remaining
 }
 
 /** The anchored row an element sits in ([RowAnchor]): a long press opens its context menu where the element comes to rest. */
@@ -126,6 +137,16 @@ class RowAnchor internal constructor(val state: LazyListState, scope: CoroutineS
     /** Focus steps taken so far ([anchor] calls), so a long press can tell that its own step has been taken. Main thread. */
     var steps = 0
         private set
+
+    /**
+     * How far (pixels, forward positive) the row still moves its item [key] from where its last layout placed it ([laid]: the item's
+     * coordinates, a child of the row) until the row rests ([AnchorRow.restShift]); what the glide has left while it is not laid out.
+     */
+    fun restShift(key: Any, laid: LayoutCoordinates): Float {
+        val info = state.layoutInfo
+        val now = info.visibleItemsInfo.firstOrNull { it.key == key }?.offset ?: return remaining
+        return AnchorRow.restShift(laid.positionInParent().x - info.beforeContentPadding, now.toFloat(), remaining)
+    }
 
     /** Brings item [index] to the anchor; with [reducedMotion] at once. A drag, a fling or the wheel takes over and ends the glide. */
     suspend fun anchor(index: Int, reducedMotion: Boolean) {

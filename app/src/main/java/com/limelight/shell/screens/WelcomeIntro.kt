@@ -174,6 +174,14 @@ internal fun WelcomeIntro(onBegin: () -> Unit, onSkip: (() -> Unit)?) {
                 PillButton(stringResource(R.string.firstrun_boot_skip), Symbols.FAST_FORWARD, onSkip, compact = true)
             }
         }
+        // The version, in the info pill of Home's chips, in the bottom right corner 48 px inside the safe area; it rises in with the prompt
+        // (owner, 2026-12-15)
+        val res = com.limelight.shell.ui.textResources()
+        Box(
+            Modifier.align(Alignment.BottomEnd)
+                .padding(end = (48f + stage.safe.right).px, bottom = (48f + stage.safe.bottom).px)
+                .graphicsLayer { IntroTimeline.rise(this, time, IntroTimeline.PROMPT, 14f) },
+        ) { Chip(Symbols.VERSION, appVersionLabel(res)) }
         // A TV's opening: black fading away from the end state, one rectangle whose opacity is read while drawing
         if (tv && !reduced) Canvas(Modifier.fillMaxSize()) { if (blackout.value > 0f) drawRect(Color.Black, alpha = blackout.value) }
     }

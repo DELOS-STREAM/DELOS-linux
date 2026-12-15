@@ -1,5 +1,6 @@
 package com.limelight.shell.screens
 
+import androidx.compose.ui.layout.boundsInWindow
 import com.limelight.shell.ui.breathingItem
 import com.limelight.shell.ui.Breathing
 import com.limelight.shell.ui.BreathAnchor
@@ -108,6 +109,7 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.boundsInRoot
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.pluralStringResource
 import com.limelight.shell.platform.stringResource
@@ -495,6 +497,14 @@ internal fun GameOverview(
         }
     }
     val cueVisible by remember { derivedStateOf { scroll.value < 160f * k } }
+    // Game info's first-use hint (owner, 2026-12-16): over the cue once the page has opened; scrolling down is what it teaches
+    var cueRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val firstUse = com.limelight.shell.rememberFirstUseHint(com.limelight.shell.ui.HintKind.GAME_INFO, ready = controller.settled && cueRect != null,
+        content = com.limelight.shell.gameInfoHint(), place = cueRect?.takeIf { cueVisible && viewer == null && shell.layer == null && !controller.leaving }?.let {
+            // Always over the cue it points at, on every stage: its text says "below" (owner, 2026-12-15: it may cover the buttons, it closes)
+            com.limelight.shell.ui.HintPlace.Above(it)
+        })
+    LaunchedEffect(cueVisible) { if (!cueVisible) firstUse.finish() }
 
     Box(
         Modifier
@@ -576,6 +586,7 @@ internal fun GameOverview(
                             playEffectActive = !controller.leaving && playVisible && viewer == null && shell.layer == null &&
                                 shell.picker == null && shell.portal == null && shell.launch == null && shell.result == null,
                             cueActive = cueVisible && viewer == null && shell.layer == null,
+                            onCue = { cueRect = it },
                         )
                         // Fading out while it closes: its alpha applies to each of its parts as they draw (no offscreen copy of the page)
                         if (sectionsReady) Column(
@@ -710,6 +721,7 @@ private fun Header(
     sections: List<OverviewModel.Section>, ratings: () -> Float, pageMotion: () -> Pair<Float, Float>, playRequester: FocusRequester,
     onPlay: () -> Unit, onSettings: () -> Unit, coverArt: @Composable (App, Modifier) -> Unit, pull: () -> Float,
     register: (String) -> Unit, onFocused: (String) -> Unit, onHover: () -> Unit, playEffectActive: Boolean, cueActive: Boolean,
+    onCue: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
 ) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
@@ -882,7 +894,8 @@ private fun Header(
                 )
             }
             Row(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 18.px).st(5, OverviewMotion.CUE_DELAY),
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 18.px).st(5, OverviewMotion.CUE_DELAY)
+                    .onGloballyPositioned { onCue(it.boundsInRoot()) },
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px),
             ) {
                 Bob(down = true, active = cueActive) { Symbol(Symbols.EXPAND_MORE, 24.tpx, colors.accent, filled = true) }
@@ -1892,7 +1905,7 @@ private class CoverPose {
             val p = controller.flight.value
             // A closing leaves from the cover as a finger let it go (shrunk in its slot) and lands on the card at rest
             val f = if (controller.closing) OverviewMotion.cover(
-                p, OverviewMotion.closingFrom(p, controller.closeStart, from, controller.back ?: from),
+                p, OverviewMotion.closingFrom(p, controller.closeStart, from, controller.rest() ?: from),
                 OverviewMotion.releaseSlot(to, OverviewMotion.pulledScale(pulled / k)), OverviewMotion.ARC * k,
             ) else OverviewMotion.cover(p, from, to, OverviewMotion.ARC * k)
             // Screen pixels in the cover's own (1 unless something above the page scales it)
@@ -2102,3 +2115,4 @@ private fun StreamingParts(stacked: Boolean, modifier: Modifier, content: @Compo
 
 /** Your streaming's stacked parts stand this far apart (stage px). */
 private const val STREAMING_STACK_GAP = 30f
+

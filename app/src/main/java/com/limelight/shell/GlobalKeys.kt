@@ -33,8 +33,12 @@ class GlobalKeys {
      */
     var captureMapped = false
 
+    /** While a first-use hint shows: B (and the system's Back where it is not what the hint teaches) closes it first; true consumes. */
+    var hint: ((KeyEvent) -> Boolean)? = null
+
     /** Returns whether the event was consumed: both edges are, so no fallback key is synthesized. */
     fun dispatch(event: KeyEvent): Boolean {
+        hint?.let { if (it(event)) return true }
         capture?.let { if (it(event)) return true }
         if (event.keyCode == ShellKeys.KEYCODE_BUTTON_Y) {
             val undo = onUndo?.takeIf { canUndo() }
@@ -58,10 +62,11 @@ class GlobalKeys {
 
         /**
          * The shell's keyboard map (docs/GUI.md, "Keyboard and pointer"): the pad button a hardware keyboard's [keyCode] stands for, or
-         * null for a key the shell leaves alone. The arrows are the D-pad already. Return, Enter and Space are A, Esc is B, Tab the left
-         * menu button (the side menu), O and the menu key are X (the context menu, a screen's X action), F is Y (filter, search, Undo),
-         * [ and ] are L1 and R1 (the tabs). While a text field is [typing] only Esc is mapped (letters, Space and Enter are the
-         * field's); a key with Ctrl, Alt or Meta ([modified]) never is.
+         * null for a key the shell leaves alone. The arrows are the D-pad already, and W, A, S, D are the D-pad too (up, left, down,
+         * right: the gamer's standard, owner 2026-12-16). Return, Enter and Space are A, Esc is B, Tab the left menu button (the side
+         * menu), O and the menu key are X (the context menu, a screen's X action), F is Y (filter, search, Undo), [ and ] are L1 and R1
+         * (the tabs). While a text field is [typing] only Esc is mapped (letters, W A S D included, Space and Enter are the field's); a
+         * key with Ctrl, Alt or Meta ([modified]) never is. The stream has its own key handling: none of this reaches a game.
          */
         fun keyboardButton(keyCode: Int, typing: Boolean, modified: Boolean): Int? {
             if (modified) return null
@@ -74,6 +79,10 @@ class GlobalKeys {
                 ShellKeys.KEYCODE_F -> ShellKeys.KEYCODE_BUTTON_Y
                 ShellKeys.KEYCODE_LEFT_BRACKET -> ShellKeys.KEYCODE_BUTTON_L1
                 ShellKeys.KEYCODE_RIGHT_BRACKET -> ShellKeys.KEYCODE_BUTTON_R1
+                ShellKeys.KEYCODE_W -> ShellKeys.KEYCODE_DPAD_UP
+                ShellKeys.KEYCODE_A -> ShellKeys.KEYCODE_DPAD_LEFT
+                ShellKeys.KEYCODE_S -> ShellKeys.KEYCODE_DPAD_DOWN
+                ShellKeys.KEYCODE_D -> ShellKeys.KEYCODE_DPAD_RIGHT
                 else -> null
             }
         }

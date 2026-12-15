@@ -212,7 +212,7 @@ fun Shell(
     var blurSource by remember { mutableStateOf(false) }
     // The glass cards over the screen (the problem offer, the update offer, the button capture) blur what lies under them through the same source as the layers
     var updateGlass by remember { mutableStateOf(false) }
-    val screenGlass = shell.layer != null || shell.portal != null || shell.picker != null || shell.buttonCapture != null || (shell.offerShown && shell.problem != null) || updateGlass
+    val screenGlass = shell.layer != null || shell.hint != null || shell.portal != null || shell.picker != null || shell.buttonCapture != null || (shell.offerShown && shell.problem != null) || updateGlass
     LaunchedEffect(screenGlass) {
         if (screenGlass) {
             blurSource = true
@@ -266,9 +266,11 @@ fun Shell(
 
     // Offer the new tutorial before normal startup; keep automatic connection until its return.
     LaunchedEffect(Unit) {
-        if (previewProfiles == null && TutorialStart.shouldShow(
-                tutorialStore.seen, profiles.all.isNotEmpty(), tutorialDeferred)) {
-            shell.navigate(Screen.Tutorial(back = shell.screen, replay = true))
+        val opened = (shell.screen as? Screen.Tutorial)?.run == com.limelight.shell.screens.TutorialRun.RETURNING
+        if (opened || (previewProfiles == null && TutorialStart.shouldShow(
+                tutorialStore.seen, profiles.all.isNotEmpty(), tutorialDeferred))) {
+            // The activity opens on it where it can (no Start screen first); elsewhere it is offered here
+            if (!opened) shell.navigate(Screen.Tutorial(back = shell.screen, run = com.limelight.shell.screens.TutorialRun.RETURNING))
             snapshotFlow { shell.screen }.first { it !is Screen.Tutorial }
         }
         val start = startupStore.startup.value
@@ -898,6 +900,8 @@ fun Shell(
                     transitionSpec = { screenTransition(appearance.reducedMotion) },
                     label = "screen",
                 ) { screen ->
+                    // A screen that is leaving never takes the focus from the one coming in (owner, 2026-12-15)
+                    CompositionLocalProvider(com.limelight.shell.ui.LocalScreenLeaving provides (screen != shell.screen)) {
                     when (screen) {
                         Screen.Home -> HomeScreen(library, appearance, repo, profileStore, openMetadata)
                         Screen.Settings -> SettingsScreen(appearance, update, startup, startupStore::update, pcs, profileStore)
@@ -930,15 +934,24 @@ fun Shell(
                                 shell.navigate(
                                     when {
                                         screen.back !is Screen.Boot -> screen.back ?: Screen.Start
-                                        else -> Screen.Tutorial(back = null, replay = false)
+                                        else -> Screen.Tutorial(back = null, run = com.limelight.shell.screens.TutorialRun.FIRST)
                                     }
                                 )
                             }
                         }
-                        is Screen.Tutorial -> com.limelight.shell.screens.TutorialScreen(screen, keys) {
+                        is Screen.Tutorial -> com.limelight.shell.screens.TutorialScreen(screen, keys, paired = pcs.any { it.paired }) {
                             tutorialStore.markSeen()
-                            val next = if (screen.replay) screen.back ?: Screen.Settings else if (pcs.any { it.paired }) Screen.Start else Screen.PairPc(back = Screen.Start)
-                            // The first launch measures the device before pairing (owner, 2026-12-14); a TV offers neither DELOS Pearl nor DELOS Tide
+                            // A returning player (1.7.0's tutorial shown once to existing players, owner 2026-12-16) goes back where the
+                            // start was going, and pairs only where nothing is paired yet; the profile and the paired devices stay as they are
+                            val paired = pcs.any { it.paired }
+                            val next = when {
+                                screen.replay -> screen.back ?: Screen.Settings
+                                !paired -> Screen.PairPc(back = Screen.Start)
+                                screen.run == com.limelight.shell.screens.TutorialRun.RETURNING -> screen.back ?: Screen.Start
+                                else -> Screen.Start
+                            }
+                            // The device is measured before pairing (owner, 2026-12-14) where this benchmark has not run yet; a TV offers
+                            // neither DELOS Pearl nor DELOS Tide
                             shell.navigate(if (!screen.replay && deviceBenchmarkDue(appContext)) Screen.DeviceBenchmark(back = next) else next)
                         }
                         is Screen.DeviceBenchmark -> com.limelight.shell.screens.DeviceBenchmarkScreen(screen)
@@ -960,6 +973,7 @@ fun Shell(
                             },
                             onCancel = { shell.navigate(screen.back) },
                         )
+                    }
                     }
                 }
                 // The on-screen controls preview is full screen like a stream
@@ -1114,6 +1128,12 @@ fun Shell(
             com.limelight.shell.companion.PublishCompanionOverlays(
                 launchParameters, ::cancelLaunch, devices::cancelPortal, ::retryStream, ::dismissResult, { reportProblem(ReportMode.UPLOAD) }, ::dismissProblem,
             )
+            // The first-use hint (owner, 2026-12-16): over the screen, under the toast; B closes it first (HintKeys)
+            CompositionLocalProvider(LocalBackdropHaze provides null) {
+                val hint = shell.hint
+                com.limelight.shell.ui.FirstUseHintLayer(hint?.content, hint?.place, haze.takeIf { !tv }) { shell.hint?.close?.invoke() }
+            }
+            HintKeys(shell, keys)
             ToastHost(shell.toast, onHidden = { shell.hideToast(it) }, onAction = { shell.runToastAction() }, actionPress = shell.toastPress)
             // Debug builds: the edge dissolve's cost line (Settings → About → Edge dissolve, "On + cost")
             com.limelight.shell.ui.EdgeDissolveCostOverlay()

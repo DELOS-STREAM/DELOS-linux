@@ -4,26 +4,13 @@ import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.KeyEvent as AndroidKey
 import com.limelight.shell.platform.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyRow
@@ -39,24 +26,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.SubcomposeLayout
-import androidx.compose.ui.platform.LocalDensity
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -64,172 +49,185 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import com.limelight.R
 import com.limelight.shell.*
-import com.limelight.shell.ps.PsModeSwitch
 import com.limelight.shell.ui.*
 import com.limelight.shell.data.ProfileStore
-import com.limelight.shell.settings.rememberBackGameBarValue
+import com.limelight.shell.settings.FirstUseHintStore
 import com.limelight.shell.settings.TutorialStore
+import com.limelight.shell.settings.StreamMenuKeyboard
 import com.limelight.shell.settings.StreamMenuSettings
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import com.limelight.shell.ui.contentAreaPadding
-
-/** The tutorial's three chapters (owner, 2026-11-24): getting around, playing, the PlayStation's own buttons. */
-internal enum class Chapter(val title: Int, val note: Int) {
-    NAVIGATE(R.string.tutorial_chapter_navigate, R.string.tutorial_chapter_navigate_note),
-    PLAY(R.string.tutorial_chapter_play, R.string.tutorial_chapter_play_note),
-    PLAYSTATION(R.string.tutorial_chapter_ps, R.string.tutorial_chapter_ps_note),
-}
-
-/** What a lesson puts on its stage. */
-internal enum class Scene { ROW, COVER, SIDE, SWITCH, NAV, STREAM, HOLD, WINDOWS_BACK, LEAVE, TRACKPAD, OSC, PS_BUTTONS, PS_TOUCH }
 
 /**
- * One thing to learn: its chapter, texts, the button(s) or gesture it asks for, and the scene. Controller lessons name pad glyphs,
- * touch lessons a ghost finger path.
- */
-internal enum class Lesson(
-    val chapter: Chapter, val title: Int, val body: Int, val action: Int, val scene: Scene,
-    val glyphs: List<Glyph> = listOf(Glyph.TAP), val ghost: GhostPath? = null,
-) {
-    MOVE(Chapter.NAVIGATE, R.string.tutorial_move_title, R.string.tutorial_move_body, R.string.tutorial_move_try, Scene.ROW, listOf(Glyph.DPAD_HORIZONTAL)),
-    CHOOSE(Chapter.NAVIGATE, R.string.tutorial_choose_title, R.string.tutorial_choose_body, R.string.tutorial_choose_try, Scene.COVER, listOf(Glyph.A)),
-    BACK(Chapter.NAVIGATE, R.string.tutorial_back_title, R.string.tutorial_back_body, R.string.tutorial_back_try, Scene.COVER, listOf(Glyph.B)),
-    INFO(Chapter.NAVIGATE, R.string.tutorial_info_title, R.string.tutorial_info_body, R.string.tutorial_info_try, Scene.COVER, listOf(Glyph.DPAD_DOWN)),
-    OPTIONS(Chapter.NAVIGATE, R.string.tutorial_options_title, R.string.tutorial_options_body, R.string.tutorial_options_try, Scene.COVER, listOf(Glyph.MENU_RIGHT)),
-    SIDE(Chapter.NAVIGATE, R.string.tutorial_side_title, R.string.tutorial_side_body, R.string.tutorial_side_try, Scene.SIDE, listOf(Glyph.MENU_LEFT)),
-    SWITCH(Chapter.NAVIGATE, R.string.tutorial_switch_title, R.string.tutorial_switch_body, R.string.tutorial_switch_try, Scene.SWITCH, listOf(Glyph.R1)),
-    STREAM(Chapter.PLAY, R.string.tutorial_stream_title, R.string.tutorial_stream_body, R.string.tutorial_stream_try, Scene.STREAM, listOf(BACK_BUTTON, GUIDE)),
-    HOLD_GUIDE(Chapter.PLAY, R.string.tutorial_hold_title, R.string.tutorial_hold_body, R.string.tutorial_hold_try, Scene.HOLD, listOf(BACK_BUTTON, GUIDE)),
-    WINDOWS_BACK(Chapter.PLAY, R.string.tutorial_windows_back_title, R.string.tutorial_windows_back_body, R.string.tutorial_windows_back_try, Scene.WINDOWS_BACK, listOf(Glyph.A)),
-    LEAVE(Chapter.PLAY, R.string.tutorial_leave_title, R.string.tutorial_leave_body, R.string.tutorial_leave_try, Scene.LEAVE, listOf(Glyph.A)),
-    PS_BUTTONS(Chapter.PLAYSTATION, R.string.tutorial_ps_buttons_title, R.string.tutorial_ps_buttons_body, R.string.tutorial_ps_buttons_try, Scene.PS_BUTTONS, listOf(Glyph.MENU_LEFT)),
-
-    SWIPE(Chapter.NAVIGATE, R.string.tutorial_swipe_title, R.string.tutorial_swipe_body, R.string.tutorial_swipe_try, Scene.ROW, ghost = GhostPath.SWIPE_LEFT),
-    TAP(Chapter.NAVIGATE, R.string.tutorial_choose_title, R.string.tutorial_tap_body, R.string.tutorial_tap_try, Scene.COVER, ghost = GhostPath.DOUBLE_TAP),
-    PULL(Chapter.NAVIGATE, R.string.tutorial_info_title, R.string.tutorial_pull_body, R.string.tutorial_pull_try, Scene.COVER, ghost = GhostPath.PULL_UP),
-    HOLD(Chapter.NAVIGATE, R.string.tutorial_options_title, R.string.tutorial_hold_touch_body, R.string.tutorial_hold_touch_try, Scene.COVER, ghost = GhostPath.HOLD),
-    EDGE(Chapter.NAVIGATE, R.string.tutorial_side_title, R.string.tutorial_edge_body, R.string.tutorial_edge_try, Scene.SIDE, ghost = GhostPath.EDGE_RIGHT),
-    NAV(Chapter.NAVIGATE, R.string.tutorial_nav_title, R.string.tutorial_nav_body, R.string.tutorial_nav_try, Scene.NAV, ghost = GhostPath.TAP),
-    STREAM_TOUCH(Chapter.PLAY, R.string.tutorial_stream_title, R.string.tutorial_stream_touch_body, R.string.tutorial_stream_touch_try, Scene.STREAM, ghost = GhostPath.SWIPE_UP_BOTTOM),
-    TRACKPAD(Chapter.PLAY, R.string.tutorial_trackpad_title, R.string.tutorial_trackpad_body, R.string.tutorial_trackpad_try, Scene.TRACKPAD),
-    OSC(Chapter.PLAY, R.string.tutorial_osc_title, R.string.tutorial_osc_body, R.string.tutorial_osc_try, Scene.OSC),
-    LEAVE_TOUCH(Chapter.PLAY, R.string.tutorial_leave_title, R.string.tutorial_leave_body, R.string.tutorial_leave_touch_try, Scene.LEAVE),
-    PS_TOUCH(Chapter.PLAYSTATION, R.string.tutorial_ps_touch_title, R.string.tutorial_ps_touch_body, R.string.tutorial_ps_touch_try, Scene.PS_TOUCH, ghost = GhostPath.TAP),
-}
-
-/** The device's Back button (the Odin's lower right one) and Guide: a tap opens the stream menu, a hold is Guide (GuideTapHold). */
-private val BACK_BUTTON = Glyph.Icon(Symbols.ARROW_BACK)
-private val GUIDE = Glyph.Pad(GlyphRole.GUIDE)
-
-private val PAD_LESSONS = listOf(Lesson.MOVE, Lesson.CHOOSE, Lesson.BACK, Lesson.INFO, Lesson.OPTIONS, Lesson.SIDE, Lesson.SWITCH,
-    Lesson.STREAM, Lesson.HOLD_GUIDE, Lesson.WINDOWS_BACK, Lesson.LEAVE, Lesson.PS_BUTTONS)
-private val TOUCH_LESSONS = listOf(Lesson.SWIPE, Lesson.TAP, Lesson.PULL, Lesson.HOLD, Lesson.EDGE, Lesson.NAV,
-    Lesson.STREAM_TOUCH, Lesson.TRACKPAD, Lesson.OSC, Lesson.LEAVE_TOUCH, Lesson.PS_TOUCH)
-
-internal sealed interface Page {
-    data object Intro : Page
-    data object Input : Page
-    data class Opening(val chapter: Chapter) : Page
-    data class Learn(val lesson: Lesson) : Page
-    data object End : Page
-}
-
-/** The PlayStation's lessons: the PC | PlayStation switch and the PlayStation chapter, left out where the platform has no PlayStation. */
-private val PS_LESSONS = setOf(Lesson.SWITCH, Lesson.PS_BUTTONS, Lesson.PS_TOUCH)
-
-internal fun pages(touch: Boolean, replay: Boolean, tv: Boolean, menuButtons: Set<Int>, playStation: Boolean): List<Page> = buildList {
-    if (replay) add(Page.Intro)
-    add(Page.Input)
-    var chapter: Chapter? = null
-    (if (touch) TOUCH_LESSONS else PAD_LESSONS).forEach { lesson ->
-        if (tv && (lesson == Lesson.HOLD_GUIDE || (lesson == Lesson.STREAM && menuButtons.isEmpty()))) return@forEach
-        if (!playStation && lesson in PS_LESSONS) return@forEach
-        if (lesson.chapter != chapter) { chapter = lesson.chapter; add(Page.Opening(lesson.chapter)) }
-        add(Page.Learn(lesson))
-    }
-    add(Page.End)
-}
-
-/** A page's name for the debug screen previews: intro, input, chapter_<chapter>, lesson_<lesson>, end (lower case). */
-internal fun Page.previewKey(): String = when (this) {
-    Page.Intro -> "intro"
-    Page.Input -> "input"
-    is Page.Opening -> "chapter_" + chapter.name.lowercase()
-    is Page.Learn -> "lesson_" + lesson.name.lowercase()
-    Page.End -> "end"
-}
-
-/**
- * Debug screen previews only (`preview_screen tutorial`): the [page] ([previewKey]) to open on, which then stays (a chapter card does not
- * move on by itself), the touch lessons instead of the pad's ([touch]) and whether the end page names the device benchmark ([benchmarkNext]).
+ * Debug screen previews only (`preview_screen tutorial`): the [page] ([previewKey]) to open on, the [input] the lessons are for
+ * (controller, touch, keyboard, remote) and whether the end page names the device benchmark ([benchmarkNext]).
  */
 internal object TutorialPreview {
     var page: String? = null
-    var touch: Boolean? = null
+    var input: String? = null
     var benchmarkNext: Boolean? = null
 }
 
-/** How long a Back or Guide press must last to be Guide (GuideTapHold.HOLD_MS). */
-private const val HOLD_MS = 500L
+/** What a lesson page shows and has been done on it: its step, success, wrong presses, Continue, and the scene's layers. */
+@Stable
+private class LessonState(menuOpen: Boolean) {
+    var step by mutableIntStateOf(0)
+    var success by mutableStateOf(false)
+    var wrong by mutableIntStateOf(0)
+    var continueShown by mutableStateOf(false)
+    var menu by mutableStateOf(menuOpen)
+    var anchor by mutableStateOf<Rect?>(null)
+    var info by mutableStateOf(false)
+    var launching by mutableStateOf(false)
+    var stream by mutableStateOf(false)
+    /** Guide held since (uptime ms; 0 while up) and whether a hold reached Guide (the "Guide sent" chip, never the lesson). */
+    var guideSince by mutableLongStateOf(0L)
+    var guideSent by mutableStateOf(false)
+    var picked by mutableStateOf<BarItem?>(null)
+}
 
 /**
- * The tutorial (issue #129, owner 2026-11-24): after the intro and the profile, "How do you play?", then one lesson per page with the
- * app's real elements, each waiting for the real input, chapter cards between, and "Pair your first device" at the end. Everything it
- * changes is local except the explicitly labeled Windows Back preference. [onDone]: Let's start (first launch) or Done (replay).
+ * The tutorial (owner, 2026-12-16; prototype `build/tutorial-remaster-proto`, variant A): "How do you play?" with only the inputs the
+ * device has, five short lessons for the input chosen (move and pick, go back, Game info and options, the stream menu, disconnect or
+ * quit), each waiting for the real input with Continue after 6 s or two wrong presses, and today's end page; the rest is taught by
+ * one-time hints where it is first met. Every page has a way out ([TutorialPlan.wayOut]); Back only goes back, except on the page that
+ * teaches it. [paired]: a device is paired already (a returning player's end page names no pairing). [onDone]: the end page's button.
  */
 @Composable
-fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, onDone: () -> Unit) {
+fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, paired: Boolean, onDone: () -> Unit) {
     val shell = LocalShell.current
     val feedback = LocalFeedback.current
     val res = textResources()
-    val reduced = LocalReducedMotion.current
     val context = LocalContext.current
     val tutorialStore = remember(context) { TutorialStore(context) }
-    // The first launch goes on to the device benchmark (Shell: deviceBenchmarkDue); the end page says so
+    val hintStore = remember(context) { FirstUseHintStore(context) }
     val benchmarkNext = remember(context) { TutorialPreview.benchmarkNext ?: (!screen.replay && com.limelight.shell.deviceBenchmarkDue(context)) }
     val profileSettings = remember(context) { ProfileStore.currentSettings(context) }
-    val windowsBack = rememberBackGameBarValue(profileSettings).on
-    val tv = isTvDevice(context)
-    val menuButtons = StreamMenuSettings.buttons(profileSettings, tv)
-    var touch by rememberSaveable { mutableStateOf(TutorialPreview.touch ?: (ControllerGlyphs.kind == InputKind.TOUCH || ControllerGlyphs.kind == InputKind.POINTER)) }
-    val list = remember(touch, screen.replay, tv, menuButtons) {
-        pages(touch, screen.replay, tv, menuButtons, com.limelight.shell.ps.PLAYSTATION_SUPPORTED)
+    val device = rememberTutorialDevice(profileSettings)
+    var input by rememberSaveable {
+        mutableStateOf(TutorialPreview.input?.let { name -> TutorialInput.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } }
+            ?: TutorialPlan.startInput(device, currentTutorialInput()))
     }
+    val list = remember(input, device, screen.run) { TutorialPlan.pages(input, device, screen.run) }
     var index by rememberSaveable { mutableIntStateOf(TutorialPreview.page?.let { key -> list.indexOfFirst { it.previewKey() == key } }?.coerceAtLeast(0) ?: 0) }
     var forward by remember { mutableStateOf(true) }
     val page = list[index.coerceIn(list.indices)]
-    LaunchedEffect(page) { if (page is Page.End) tutorialStore.markSeen() }
+    LaunchedEffect(page) {
+        if (page is Page.End) {
+            tutorialStore.markSeen()
+            // Watching it again shows the first-use hints again too
+            if (screen.replay) hintStore.resetAll()
+        }
+    }
     val go: (Int) -> Unit = { to -> forward = to > index; index = to.coerceIn(list.indices) }
     val next = { go(index + 1) }
-    // Per page: whether the lesson is done, and the bits of state its scene shows
-    var success by remember(index, touch) { mutableStateOf(false) }
-    val lesson = (page as? Page.Learn)?.lesson
-    val complete: () -> Unit = { if (!success) { feedback.play(Cue.COMPLETE); success = true } }
-    LaunchedEffect(index, touch, success) { if (success) { delay(1600); next() } }
-    // A chapter card stays for a moment, then the first lesson follows
-    LaunchedEffect(index, touch) { if (page is Page.Opening && TutorialPreview.page == null) { delay(2600); if (list[index] == page) next() } }
+    val lessonId = (page as? Page.Learn)?.lesson
+    val lesson = remember(lessonId, input, device) { lessonId?.let { TutorialPlan.lesson(it, input, device) } }
+    val control = remember(input, device) { TutorialPlan.streamControl(input, device) }
+    val state = remember(index, input) { LessonState(menuOpen = lessonId == LessonId.BACK) }
+    val step = lesson?.steps?.getOrNull(state.step)
+    val wayOut = TutorialPlan.wayOut(input)
+    var skipFocus by remember { mutableStateOf(false) }
+    var ySince by remember { mutableLongStateOf(0L) }
+    var skipHold by remember { mutableFloatStateOf(0f) }
 
-    val scene = remember(index, touch) { SceneState(lesson?.scene == Scene.COVER && lesson == Lesson.BACK) }
-    val streamShortcut = remember(scene, tv, menuButtons) {
-        if (tv) ButtonShortcut(menuButtons) { scene.stream = true; complete() } else null
-    }
-    val skip: () -> Unit = {
-        feedback.play(Cue.BACK)
-        if (page is Page.Input) {
-            tutorialStore.markSeen()
-            go(list.lastIndex)
+    val complete: () -> Unit = { if (!state.success) { feedback.play(Cue.COMPLETE); state.success = true } }
+    // The next step of the lesson, or the next page
+    val advance: () -> Unit = {
+        val steps = lesson?.steps.orEmpty()
+        if (state.step < steps.lastIndex) {
+            state.step++
+            state.success = false
+            state.wrong = 0
+            state.continueShown = false
+            state.info = false
+            state.launching = false
         } else next()
     }
-
+    LaunchedEffect(index, input, state.step, state.success) { if (state.success) { delay(1600); advance() } }
+    // Rule 1, no dead end: Continue after 6 s without the right input (a step that A itself does never needs it)
+    LaunchedEffect(index, input, state.step) {
+        if (step == null || step.selfConfirming) return@LaunchedEffect
+        delay(TutorialPlan.CONTINUE_AFTER_MS)
+        state.continueShown = true
+    }
+    val wrong: () -> Unit = {
+        state.wrong++
+        if (step != null && !step.selfConfirming && state.wrong >= TutorialPlan.CONTINUE_AFTER_WRONG) state.continueShown = true
+    }
+    val skipAll: () -> Unit = {
+        feedback.play(Cue.BACK)
+        tutorialStore.markSeen()
+        skipFocus = false
+        go(TutorialPlan.end(list))
+    }
+    val skipPage: () -> Unit = {
+        feedback.play(Cue.BACK)
+        if (page is Page.Input) skipAll() else next()
+    }
+    val openStream: () -> Unit = { state.stream = true; complete() }
+    val leave: () -> Unit = { tutorialStore.markSeen(); shell.navigate(screen.back ?: Screen.Settings) }
+    // Back on the first page points at the way out (a first run cannot be left by Back)
+    val nudge: () -> Unit = {
+        when (wayOut) {
+            WayOut.SKIP_PILL -> skipFocus = true
+            WayOut.TAP_PILLS -> feedback.play(Cue.ERROR)
+            WayOut.HOLD_Y -> shell.showToast(res.getString(R.string.tutorial_hold_skip_all), Symbols.INFO)
+        }
+    }
+    // Back: an open layer first, then the lesson where Back is what it teaches, then one page back
+    val back: () -> Unit = {
+        when {
+            skipFocus -> skipFocus = false
+            shell.picker != null -> { feedback.play(Cue.MENU_CLOSE); shell.closePicker() }
+            lessonId == LessonId.BACK && state.menu -> { state.menu = false; feedback.play(Cue.BACK); complete() }
+            state.menu -> state.menu = false
+            page is Page.Intro -> leave()
+            page is Page.End -> Unit
+            else -> {
+                val to = TutorialPlan.backTarget(index)
+                when {
+                    to != null && list[to] !is Page.Intro -> { feedback.play(Cue.BACK); go(to) }
+                    screen.replay -> leave()
+                    else -> nudge()
+                }
+            }
+        }
+    }
+    var tryPill by remember(index, input) { mutableStateOf(false) }
+    val chord = remember(control) { control?.chord?.takeIf { it.isNotEmpty() }?.let { ButtonShortcut(it) { if (lessonId == LessonId.STREAM) openStream() } } }
+    val keyboardCombo = remember { StreamMenuKeyboard.Combo() }
+    val handle by rememberUpdatedState<(AndroidKey) -> Boolean>({ event ->
+        handleKey(event, KeyContext(page, lessonId, step, state, control, chord, keyboardCombo, wayOut, skipFocus, input, device),
+            onSkipFocus = { skipFocus = it }, onY = { down, at -> if (down) { if (ySince == 0L) ySince = at } else { val held = ySince != 0L && at - ySince >= TutorialPlan.SKIP_HOLD_MS; val was = ySince; ySince = 0L; skipHold = 0f; if (was != 0L && !held) skipPage() } },
+            skipAll = skipAll, complete = complete, openStream = openStream, wrong = wrong, advance = advance, back = back)
+    })
+    // A held Y (F) fills its ring; at the hold time the whole tutorial is skipped
+    LaunchedEffect(ySince) {
+        val since = ySince
+        if (since == 0L) return@LaunchedEffect
+        while (ySince == since) {
+            val held = com.limelight.shell.platform.SystemClock.uptimeMillis() - since
+            skipHold = (held / TutorialPlan.SKIP_HOLD_MS.toFloat()).coerceIn(0f, 1f)
+            if (held >= TutorialPlan.SKIP_HOLD_MS) { ySince = 0L; skipHold = 0f; skipAll(); break }
+            withFrameNanos { }
+        }
+    }
+    // Guide held in the stream lesson: at the hold time the PC would get Guide (the chip), not the menu
+    LaunchedEffect(state.guideSince) {
+        val since = state.guideSince
+        if (since == 0L) return@LaunchedEffect
+        while (state.guideSince == since) {
+            if (com.limelight.shell.platform.SystemClock.uptimeMillis() - since >= TUTORIAL_HOLD_MS) { state.guideSent = true; break }
+            withFrameNanos { }
+        }
+    }
     // The pad's global buttons are the tutorial's while it runs: Home's side menu, options and filters must not open behind it
-    val handle by rememberUpdatedState<(AndroidKey) -> Boolean>({ event -> handleKey(event, page, lesson, scene, success, complete, skip, next, windowsBack, streamShortcut, menuButtons) })
     DisposableEffect(keys, shell) {
         val listener = keys.listener
         val capture = keys.capture
@@ -241,206 +239,272 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, onDone: () -> Unit
         shell.onShoulder = null
         onDispose { keys.listener = listener; keys.capture = capture; keys.captureMapped = mapped; shell.onShoulder = shoulder }
     }
-    BackHandler {
-        when {
-            shell.picker != null -> { feedback.play(Cue.MENU_CLOSE); shell.closePicker() }
-            lesson == Lesson.BACK && scene.menu -> { scene.menu = false; feedback.play(Cue.BACK); complete() }
-            lesson == Lesson.STREAM_TOUCH && !success -> { scene.stream = true; complete() }
-            scene.menu -> scene.menu = false
-            scene.side -> scene.side = false
-            page is Page.Intro -> { tutorialStore.markSeen(); shell.navigate(screen.back ?: Screen.Settings) }
-            index > (if (screen.replay) 1 else 0) -> { feedback.play(Cue.BACK); go(index - 1) }
-            screen.replay -> { tutorialStore.markSeen(); shell.navigate(screen.back ?: Screen.Settings) }
-        }
-    }
+    BackHandler(onBack = back)
 
     val haze = rememberHazeState()
+    val reduced = LocalReducedMotion.current
     Box(Modifier.fillMaxSize()) {
         Box(Modifier.fillMaxSize().hazeSource(haze)) {
-            AnimatedContent(
-                index to touch,
-                transitionSpec = { pageSlide(forward, reduced) },
-                label = "tutorialPage",
-            ) { (at, _) ->
-                val shown = list[at.coerceIn(list.indices)]
+            AnimatedContent(index to input, transitionSpec = { pageSlide(forward, reduced) }, label = "tutorialPage") { (at, shownInput) ->
+                val shown = list.getOrNull(at.coerceIn(list.indices)) ?: return@AnimatedContent
                 // Every page holds the focus somewhere (its own element asks after this), or the window would drop the pad's keys
+                // only when the page's own element has not taken it: asking the page box after its card pulls the focus up to the box,
+                // where the D-pad finds nothing to move to. The input page lays its cards out again once it knows its variant, which drops
+                // the focus they had; the box then catches it and hands it on to its first element (owner, 2026-12-15: no focus after a
+                // cold start)
                 val pageFocus = remember { FocusRequester() }
-                InitialFocus(pageFocus)
-                Box(Modifier.fillMaxSize().focusRequester(pageFocus).focusable()) {
-                when (shown) {
-                    Page.Intro -> WelcomeIntro(onBegin = next, onSkip = null)
-                    Page.Input -> InputPage(touch) { pickTouch -> touch = pickTouch; forward = true; index = list.indexOfFirst { it is Page.Opening }.let { if (it < 0) 0 else it } }
-                    is Page.Opening -> {
-                        val count = list.count { it is Page.Learn && it.lesson.chapter == shown.chapter }
-                        TapToContinue(next) {
-                            TutorialChapterCard(at, shown.chapter.ordinal + 1, stringResource(R.string.tutorial_chapter_label, shown.chapter.ordinal + 1),
-                                stringResource(shown.chapter.title), stringResource(shown.chapter.note), res.getQuantityString(R.plurals.tutorial_chapter_lessons, count, count))
-                        }
-                    }
-                    is Page.Learn -> {
-                        val siblings = list.filterIsInstance<Page.Learn>().filter { it.lesson.chapter == shown.lesson.chapter }
-                        val position = siblings.indexOfFirst { it.lesson == shown.lesson }
-                        val guideOnly = windowsBack && shown.lesson in listOf(Lesson.STREAM, Lesson.HOLD_GUIDE)
-                        val tvStream = tv && shown.lesson == Lesson.STREAM
-                        val shortcutLabel = StreamMenuSettings.label(res, menuButtons)
-                        val body = if (guideOnly) {
-                            if (shown.lesson == Lesson.STREAM) R.string.tutorial_stream_guide_only_body else R.string.tutorial_hold_guide_only_body
-                        } else shown.lesson.body
-                        val action = if (guideOnly) {
-                            if (shown.lesson == Lesson.STREAM) R.string.tutorial_stream_guide_only_try else R.string.tutorial_hold_guide_only_try
-                        } else shown.lesson.action
-                        TutorialLessonPage(
-                            at, stringResource(R.string.tutorial_step, stringResource(shown.lesson.chapter.title), position + 1, siblings.size),
-                            stringResource(shown.lesson.title),
-                            (if (tvStream) stringResource(R.string.tutorial_stream_tv_body, shortcutLabel) else stringResource(body)) +
-                                // The stream lessons say how the menu opens: a desktop names its keyboard shortcut too
-                                if (shown.lesson == Lesson.STREAM || shown.lesson == Lesson.STREAM_TOUCH) StreamMenuSettings.keyboardShortcutSentence(res) else "",
-                            if (tvStream) stringResource(R.string.tutorial_stream_tv_try, shortcutLabel) else stringResource(action),
-                            if (tvStream) emptyList() else if (guideOnly) listOf(GUIDE) else shown.lesson.glyphs,
-                            at == index && success, stringResource(R.string.tutorial_success),
-                            scene = sceneNeed(shown.lesson),
-                            progress = { TutorialProgress(position, siblings.size) },
-                        ) {
-                            LessonScene(shown.lesson, scene, at == index && success, complete, profileSettings, windowsBack)
-                            val ghost = shown.lesson.ghost
-                            if (ghost != null && !(at == index && success)) GhostFinger(ghost, Modifier.matchParentSize())
-                        }
-                    }
-                    Page.End -> EndPage(at, screen.replay, benchmarkNext, onDone)
+                var holdsFocus by remember { mutableStateOf(false) }
+                var boxFocused by remember { mutableStateOf(false) }
+                val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
+                val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+                // Within two frames of losing it, so the first card never shows without its focus (owner, 2026-12-15)
+                LaunchedEffect(holdsFocus) {
+                    if (holdsFocus) return@LaunchedEffect
+                    snapshotFlow { windowInfo.isWindowFocused }.first { it }
+                    repeat(2) { withFrameNanos { } }
+                    if (!holdsFocus) runCatching { pageFocus.requestFocus() }
                 }
+                LaunchedEffect(boxFocused) {
+                    // the page's element may not be laid out yet: try each frame while the box still holds the focus
+                    while (boxFocused && !focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Enter)) withFrameNanos { }
+                }
+                Box(Modifier.fillMaxSize().onFocusChanged { holdsFocus = it.hasFocus; boxFocused = it.isFocused }.focusRequester(pageFocus).focusable()) {
+                    when (shown) {
+                        Page.Intro -> WelcomeIntro(onBegin = next, onSkip = null)
+                        Page.Input -> InputPage(TutorialPlan.inputCards(device), shownInput, device) { picked ->
+                            forward = true
+                            input = picked
+                            index = TutorialPlan.firstLesson(TutorialPlan.pages(picked, device, screen.run))
+                        }
+                        is Page.Learn -> {
+                            val text = TutorialPlan.lesson(shown.lesson, shownInput, device)
+                            val current = at == index && shownInput == input
+                            val s = if (current) state else remember { LessonState(shown.lesson == LessonId.BACK) }
+                            val shownStep = text.steps[s.step.coerceIn(text.steps.indices)]
+                            val chordLabel = control?.chord?.takeIf { it.isNotEmpty() }?.let { StreamMenuSettings.label(res, it) }
+                            val arg = chordLabel ?: text.bodyArg
+                            TutorialLessonPage(
+                                at, stringResource(R.string.tutorial_step, stringResource(shown.lesson.group), shown.index + 1, shown.count),
+                                stringResource(text.title),
+                                (if (arg != null) res.getString(text.body, arg) else res.getString(text.body)) + (text.extra?.let { " " + res.getString(it) } ?: ""),
+                                (chordLabel ?: shownStep.arg)?.let { res.getString(shownStep.action, it) } ?: res.getString(shownStep.action),
+                                shownStep.glyphs, if (text.steps.size > 1) "${s.step + 1} / ${text.steps.size}" else null, // l10n-ignore: step count
+                                current && s.success, stringResource(R.string.tutorial_success),
+                                scene = sceneNeed(shown.lesson),
+                                progress = { TutorialProgress(shown.index, shown.count) },
+                                continueShown = current && s.continueShown,
+                                onTryPill = { if (at == index && shownInput == input) tryPill = it },
+                                fitActions = text.steps.mapIndexed { i, candidate ->
+                                    Triple(candidate.glyphs, (chordLabel ?: candidate.arg)?.let { res.getString(candidate.action, it) } ?: res.getString(candidate.action),
+                                        if (text.steps.size > 1) "${i + 1} / ${text.steps.size}" else null) // l10n-ignore: step count
+                                },
+                            ) {
+                                LessonScene(shown.lesson, shownStep.goal, shownInput, s, complete, openStream, wrong)
+                                val ghost = if (shownInput == TutorialInput.TOUCH) ghostFor(shownStep.goal) else null
+                                if (ghost != null && !(current && s.success)) GhostFinger(ghost, Modifier.matchParentSize())
+                            }
+                        }
+                        Page.End -> EndPage(at, endKind(screen.run, benchmarkNext, paired), onDone)
+                    }
                 }
             }
         }
-        // The real layers of the shell, opened by the lessons
-        val anchor = scene.anchor
-        val menu = if (scene.menu) ContextMenu(res.getString(R.string.tutorial_game), listOf(
-            MenuItem(Symbols.PLAY_ARROW, res.getString(R.string.shell_hint_start)) { scene.menu = false },
-            MenuItem(Symbols.IMAGE, res.getString(R.string.tutorial_menu_artwork)) { scene.menu = false },
-            MenuItem(Symbols.TUNE, res.getString(R.string.tutorial_menu_settings)) { scene.menu = false },
-            MenuItem(Symbols.VISIBILITY_OFF, res.getString(R.string.tutorial_menu_hide)) { scene.menu = false },
-        ), MenuHeader(res.getString(R.string.tutorial_menu_status))) else null
-        Scrim(menu != null || scene.side || scene.sideDrag.engaged, light = menu != null, haze = haze,
-            progress = if (scene.sideDrag.engaged) ({ scene.sideDrag.progress }) else null,
-            onDismiss = { if (lesson != Lesson.BACK) scene.menu = false; scene.side = false })
-        ContextMenuLayer(menu, anchor, emptyList(), {}, haze) { if (lesson != Lesson.BACK) scene.menu = false }
-        SideMenuLayer(scene.side || scene.sideDrag.engaged, haze, drag = if (scene.sideDrag.engaged) ({ scene.sideDrag.progress }) else null,
-            header = { Heading(stringResource(R.string.tutorial_side_title), null) }) { first ->
-            SettingRow(Symbols.PALETTE, stringResource(R.string.tutorial_side_theme), RowValue.Action { scene.side = false }, Modifier.focusRequester(first), compact = true)
-            SettingRow(Symbols.SPEAKER, stringResource(R.string.tutorial_side_sounds), RowValue.Action { scene.side = false }, compact = true)
+        // The real layers of the shell, opened by the lessons. One menu object while it is open: the layer keys its card
+        // on it, and a fresh object per recomposition (the cover's anchor arriving recomposes this screen) would rebuild
+        // the card and restart its rows' entrance — an empty shell first, the content popping in afterwards.
+        val menu = remember(state, lessonId, state.menu) {
+            if (state.menu) ContextMenu(res.getString(R.string.tutorial_game), listOf(
+                MenuItem(Symbols.PLAY_ARROW, res.getString(R.string.shell_hint_start)) { menuPick(lessonId, state, wrong) },
+                MenuItem(Symbols.IMAGE, res.getString(R.string.tutorial_menu_artwork)) { menuPick(lessonId, state, wrong) },
+                MenuItem(Symbols.TUNE, res.getString(R.string.tutorial_menu_settings)) { menuPick(lessonId, state, wrong) },
+                MenuItem(Symbols.VISIBILITY_OFF, res.getString(R.string.tutorial_menu_hide)) { menuPick(lessonId, state, wrong) },
+            ), MenuHeader(res.getString(R.string.tutorial_menu_status))) else null
         }
-        TutorialHints(page, lesson, touch, skip, Modifier.align(Alignment.BottomCenter))
+        // A tap beside the menu closes it, as on Home: the Back lesson's way for a finger
+        Scrim(menu != null, light = true, haze = haze) {
+            state.menu = false
+            if (lessonId == LessonId.BACK) { feedback.play(Cue.BACK); complete() }
+        }
+        ContextMenuLayer(menu, state.anchor, emptyList(), {}, haze) { state.menu = false; if (lessonId == LessonId.BACK) complete() }
+        TutorialHints(page, step, state, wayOut, skipFocus, tryPill, { skipHold }, skipPage, skipAll, advance, Modifier.align(Alignment.BottomCenter))
     }
 }
 
-/** What the scenes of one page share with the layers above them and with the keys. */
-@Stable
-private class SceneState(menuOpen: Boolean) {
-    var menu by mutableStateOf(menuOpen)
-    var side by mutableStateOf(false)
-    var stream by mutableStateOf(false)
-    var anchor by mutableStateOf<Rect?>(null)
-    val sideDrag = SideMenuDrag()
-    /** Back or Guide held since (uptime ms), and how far towards Guide (0 to 1). */
-    var holdSince by mutableLongStateOf(0L)
-    var hold by mutableFloatStateOf(0f)
-    var guideSent by mutableStateOf(false)
-    var selectTapped by mutableStateOf(false)
+/** A row of the tutorial's demo menu: the Back lesson teaches closing it, so a row there is a wrong press; elsewhere it closes. */
+private fun menuPick(lesson: LessonId?, state: LessonState, wrong: () -> Unit) {
+    if (lesson == LessonId.BACK) wrong() else state.menu = false
 }
 
-/** The tutorial's own key handling (keys.capture): true consumes the event. */
-private fun handleKey(event: AndroidKey, page: Page, lesson: Lesson?, scene: SceneState, success: Boolean, complete: () -> Unit, skip: () -> Unit, next: () -> Unit, windowsBack: Boolean, streamShortcut: ButtonShortcut?, menuButtons: Set<Int>): Boolean {
+/** The end page's texts: the benchmark next, a replay's "That's everything", a returning player's with devices, or pairing. */
+private enum class EndKind { BENCHMARK, DONE, PAIR }
+
+private fun endKind(run: TutorialRun, benchmarkNext: Boolean, paired: Boolean): EndKind = when {
+    benchmarkNext -> EndKind.BENCHMARK
+    run == TutorialRun.REPLAY || (run == TutorialRun.RETURNING && paired) -> EndKind.DONE
+    else -> EndKind.PAIR
+}
+
+/** The ghost finger's gesture for a touch step. */
+private fun ghostFor(goal: StepGoal): GhostPath? = when (goal) {
+    StepGoal.FOCUS_MOVE -> GhostPath.SWIPE_LEFT
+    StepGoal.SELECT -> GhostPath.DOUBLE_TAP
+    StepGoal.INFO -> GhostPath.PULL_UP
+    StepGoal.OPTIONS -> GhostPath.HOLD
+    StepGoal.STREAM_MENU -> GhostPath.SWIPE_UP_BOTTOM
+    else -> null
+}
+
+/** What [handleKey] reads of the page. */
+private class KeyContext(
+    val page: Page, val lesson: LessonId?, val step: LessonStep?, val state: LessonState, val control: StreamControl?, val chord: ButtonShortcut?,
+    val keyboard: StreamMenuKeyboard.Combo, val wayOut: WayOut, val skipFocus: Boolean, val input: TutorialInput, val device: TutorialDevice,
+)
+
+/**
+ * The tutorial's own key handling (keys.capture, keys as the shell maps them): true consumes the event. The remote's Skip pill first,
+ * then Y's skip (a held Y skips the tutorial), the stream lesson's controls, the options buttons; the other pad buttons count as wrong
+ * presses. D-pad and A go to the focused element; Back goes to [back] through the BackHandler unless it is the stream lesson's control.
+ */
+private fun handleKey(
+    event: AndroidKey, c: KeyContext, onSkipFocus: (Boolean) -> Unit, onY: (down: Boolean, at: Long) -> Unit, skipAll: () -> Unit,
+    complete: () -> Unit, openStream: () -> Unit, wrong: () -> Unit, advance: () -> Unit, back: () -> Unit,
+): Boolean {
     val up = event.action == AndroidKey.ACTION_UP && event.repeatCount == 0 && !event.isCanceled
     val down = event.action == AndroidKey.ACTION_DOWN && event.repeatCount == 0
-    // Capture every shortcut member before the ordinary lesson bindings (including Y for a custom chord).
-    if (lesson == Lesson.STREAM && streamShortcut != null) {
-        if (event.keyCode in menuButtons) {
-            if (!success && !event.isCanceled) streamShortcut.onKey(event.keyCode, event.action, event.repeatCount)
-            return true
+    val learning = c.page is Page.Learn || c.page is Page.Input
+    val confirm = event.keyCode == ShellKeys.KEYCODE_BUTTON_A || event.keyCode == ShellKeys.KEYCODE_ENTER || event.keyCode == ShellKeys.KEYCODE_DPAD_CENTER
+    // The remote's Skip the tutorial pill, reached with Up: OK skips, Down or Back returns to the page
+    if (c.skipFocus) {
+        when {
+            confirm -> if (up) skipAll()
+            event.keyCode == ShellKeys.KEYCODE_DPAD_DOWN || event.keyCode == ShellKeys.KEYCODE_BACK || event.keyCode == ShellKeys.KEYCODE_BUTTON_B -> if (up) onSkipFocus(false)
         }
-        if (event.keyCode == ShellKeys.KEYCODE_BACK || event.keyCode == ShellKeys.KEYCODE_BUTTON_MODE) return true
+        return true
+    }
+    if (c.wayOut == WayOut.SKIP_PILL && learning && event.keyCode == ShellKeys.KEYCODE_DPAD_UP && !(c.lesson == LessonId.BACK && c.state.menu)) {
+        if (down) onSkipFocus(true)
+        return true
+    }
+    // The keyboard's stream menu shortcut: the keyboard's stream lesson, a wrong press anywhere else
+    val combo = c.keyboard.onKey(event.keyCode, event.action, event.repeatCount, event.isCtrlPressed, event.isAltPressed, event.isShiftPressed, event.isMetaPressed)
+    if (combo != StreamMenuKeyboard.Step.PASS) {
+        if (combo == StreamMenuKeyboard.Step.OPEN) {
+            if (c.lesson == LessonId.STREAM && c.input == TutorialInput.KEYBOARD && !c.state.success) openStream() else wrong()
+        }
+        return true
+    }
+    // A TV's stream menu buttons, held together and let go
+    if (c.lesson == LessonId.STREAM && c.chord != null && event.keyCode in c.control!!.chord) {
+        if (!c.state.success && !event.isCanceled) c.chord.onKey(event.keyCode, event.action, event.repeatCount)
+        return true
     }
     when (event.keyCode) {
-        ShellKeys.KEYCODE_BUTTON_Y -> { if (up && page !is Page.Intro && page !is Page.End) skip(); return true }
-        ShellKeys.KEYCODE_BUTTON_SELECT -> {
-            if (up && !success) when (lesson) {
-                Lesson.SIDE -> { scene.side = true; complete() }
-                Lesson.PS_BUTTONS -> { scene.selectTapped = true; complete() }
-                else -> Unit
+        ShellKeys.KEYCODE_BUTTON_Y -> {
+            if (learning && c.wayOut != WayOut.SKIP_PILL) {
+                if (down) onY(true, event.downTime)
+                else if (event.action == AndroidKey.ACTION_UP) onY(false, event.eventTime)
             }
             return true
+        }
+        ShellKeys.KEYCODE_BUTTON_MODE -> {
+            // Guide: a tap opens the stream menu where Guide is the lesson's control; a hold would be Guide on the PC (the chip)
+            if (c.lesson == LessonId.STREAM && !c.device.tv && GUIDE in c.control?.glyphs.orEmpty().flatten()) {
+                if (down) c.state.guideSince = event.downTime
+                else if (event.action == AndroidKey.ACTION_UP) {
+                    val held = event.eventTime - event.downTime
+                    c.state.guideSince = 0L
+                    if (held < TUTORIAL_HOLD_MS && !event.isCanceled && !c.state.success) openStream()
+                }
+            } else if (up) wrong()
+            return true
+        }
+        ShellKeys.KEYCODE_BACK -> {
+            // The system's Back (not B's): the stream lesson's control where it opens the menu (a remote, a handheld, a phone)
+            if (event.flags and AndroidKey.FLAG_FALLBACK != 0) return false
+            if (c.lesson == LessonId.STREAM && c.control?.backIsAction == true) {
+                if (up && !c.state.success) openStream()
+                return true
+            }
+            return false
         }
         ShellKeys.KEYCODE_BUTTON_START, ShellKeys.KEYCODE_BUTTON_X -> {
-            if (up && lesson == Lesson.OPTIONS && !success) { scene.menu = true; complete() }
-            return true
-        }
-        ShellKeys.KEYCODE_BUTTON_L1, ShellKeys.KEYCODE_BUTTON_R1 -> {
-            if (up && lesson == Lesson.SWITCH && !success && event.keyCode == ShellKeys.KEYCODE_BUTTON_R1) complete()
-            return true
-        }
-        ShellKeys.KEYCODE_BACK, ShellKeys.KEYCODE_BUTTON_MODE -> {
-            // The stream lessons take Back and Guide as the stream does: a tap opens the menu, a hold is Guide
-            if (lesson != Lesson.STREAM && lesson != Lesson.HOLD_GUIDE) return false
-            if (windowsBack && event.keyCode == ShellKeys.KEYCODE_BACK) return true
-            if (down) scene.holdSince = event.downTime
             if (up) {
-                val held = event.eventTime - event.downTime
-                scene.holdSince = 0L
-                scene.hold = 0f
-                if (held < HOLD_MS && lesson == Lesson.STREAM && !success) { scene.stream = true; complete() }
+                if (c.lesson == LessonId.INFO && c.step?.goal == StepGoal.OPTIONS && !c.state.success) { c.state.menu = true; complete() }
+                else wrong()
             }
             return true
         }
-        ShellKeys.KEYCODE_BUTTON_A, ShellKeys.KEYCODE_ENTER, ShellKeys.KEYCODE_DPAD_CENTER -> {
-            if (up && page is Page.Opening) { next(); return true }
+        ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_L1, ShellKeys.KEYCODE_BUTTON_R1, ShellKeys.KEYCODE_BUTTON_L2, ShellKeys.KEYCODE_BUTTON_R2 -> {
+            if (up) wrong()
+            return true
         }
+    }
+    // A confirms Continue where the step offers it (a step A itself does goes on to its element)
+    if (confirm && c.state.continueShown && c.step?.selfConfirming == false && !c.state.success && !c.state.menu) {
+        if (up) advance()
+        return true
     }
     return false
 }
 
-/** A page that goes on with A or a tap anywhere (the chapter cards). */
-@Composable
-private fun TapToContinue(onNext: () -> Unit, content: @Composable () -> Unit) {
-    val focus = remember { FocusRequester() }
-    InitialFocus(focus)
-    Box(Modifier.fillMaxSize().focusRequester(focus).focusable().pointerInput(Unit) { detectTapGestures { onNext() } }) { content() }
-}
-
 /**
- * "How do you play?": the kicker, heading and note over the two choice cards, centred in the content area and fitted to it by
- * [TutorialInputFit]: side by side, the cards and their icons scale (text and gaps stay); on a compact stage the cards stack, each
- * icon beside its text ([TutorialInputFit.stack]).
+ * "How do you play?": the kicker, heading and note over the choice cards ([cards]: only the inputs the device has), centred in the
+ * content area and fitted to it by [TutorialInputFit]: side by side, the cards and their icons scale (text and gaps stay); where they do
+ * not fit side by side (a compact stage, three cards on a narrow one) the cards stack, each icon beside its text ([TutorialInputFit.stack]).
  */
 @Composable
-private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
+private fun InputPage(cards: List<TutorialInput>, current: TutorialInput, device: TutorialDevice, onPick: (TutorialInput) -> Unit) {
     val stage = LocalStage.current
     val colors = LocalDelosColors.current
     val entrance = rememberEntrance("input")
-    val pad = remember { FocusRequester() }
-    val finger = remember { FocusRequester() }
-    InitialFocus(if (touch) finger else pad)
-    val padConnected = ControllerGlyphs.kind == InputKind.CONTROLLER
-    val controllerIcon = ControllerGlyphs.remote?.deviceIcon ?: Symbols.SPORTS_ESPORTS
-    val controllerTitle = stringResource(R.string.tutorial_controller)
-    val controllerNote = stringResource(R.string.tutorial_controller_note)
-    val touchTitle = stringResource(R.string.tutorial_touch)
-    val touchNote = stringResource(R.string.tutorial_touch_note)
-    val kicker: @Composable () -> Unit = { TutorialKicker(stringResource(R.string.tutorial_input_kicker), Modifier.graphicsLayer { stagger(entrance(), 0f) }) }
-    val heading: @Composable () -> Unit = {
-        BasicText(stringResource(R.string.tutorial_input), Modifier.graphicsLayer { stagger(entrance(), 80f, 40f) },
-            style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = (if (stage.compact) 60 else 82).tpx))
-    }
-    val note: @Composable () -> Unit = {
-        BasicText(stringResource(R.string.tutorial_input_note), Modifier.widthIn(max = 1100.px).graphicsLayer { stagger(entrance(), 160f) },
-            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 30.tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
-    }
-    val badge = if (padConnected) stringResource(R.string.tutorial_controller_connected) else null
-    // The cards at [scale] side by side with their icons at [iconShare], or stacked as [stack] lays them out
-    val cards: @Composable (Float, Float, List<TutorialInputFit.StackCard>?) -> Unit = { scale, iconShare, stack ->
-        Box(Modifier.graphicsLayer { stagger(entrance(), 260f, 60f) }) {
-            TutorialChoiceCard(controllerTitle, controllerNote, controllerIcon, badge, Modifier, pad, scale, stack?.get(0), iconShare) { onPick(false) }
+    val requesters = remember(cards) { cards.associateWith { FocusRequester() } }
+    // The first card (left or top) always starts with the focus (owner, 2026-12-15)
+    InitialFocus(requesters.getValue(cards.first()))
+    data class Card(val input: TutorialInput, val title: String, val note: String, val icon: String)
+    val choices = cards.map { input ->
+        when (input) {
+            TutorialInput.CONTROLLER -> Card(input, stringResource(R.string.tutorial_controller), stringResource(when {
+                device.tv -> R.string.tutorial_controller_tv_note
+                device.pad == PadKind.DECK -> R.string.tutorial_controller_deck_note
+                else -> R.string.tutorial_controller_note
+            }), Symbols.SPORTS_ESPORTS)
+            TutorialInput.TOUCH -> Card(input, stringResource(R.string.tutorial_touch), stringResource(R.string.tutorial_touch_note), Symbols.TOUCH_APP)
+            TutorialInput.KEYBOARD -> Card(input, stringResource(R.string.tutorial_keyboard), stringResource(R.string.tutorial_keyboard_note), Symbols.KEYBOARD)
+            TutorialInput.REMOTE -> Card(input, stringResource(R.string.tutorial_remote), stringResource(R.string.tutorial_remote_note), Symbols.REMOTE_TV)
         }
-        Box(Modifier.graphicsLayer { stagger(entrance(), 360f, 60f) }) {
-            TutorialChoiceCard(touchTitle, touchNote, Symbols.TOUCH_APP, null, Modifier, finger, scale, stack?.get(1), iconShare) { onPick(true) }
+    }
+    // Every input the device has now wears its badge at once (TutorialPlan.presence)
+    val current = currentTutorialInput()
+    val padConnected = com.limelight.shell.ui.ControllerGlyphs.padConnected
+    val badges = cards.associateWith { input ->
+        when (TutorialPlan.presence(input, device, padConnected, current)) {
+            TutorialPlan.Presence.CONNECTED -> stringResource(if (input == TutorialInput.KEYBOARD) R.string.tutorial_keyboard_connected else R.string.tutorial_controller_connected)
+            TutorialPlan.Presence.AVAILABLE -> stringResource(R.string.tutorial_touch_available)
+            null -> null
+        }
+    }
+    val kickerText = stringResource(R.string.tutorial_input_kicker)
+    val upperKicker = kickerText.uppercase(com.limelight.shell.platform.LocalConfiguration.current.locales[0])
+    val headingText = stringResource(R.string.tutorial_input)
+    val introText = stringResource(R.string.tutorial_input_note)
+    val kickerStyle = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx, letterSpacing = .24.em)
+    val headingStyle = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold,
+        fontSize = (if (stage.compact) TutorialInputFit.COMPACT_HEADING else 82f).tpx)
+    val introStyle = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 30.tpx)
+    val kicker: @Composable () -> Unit = { TutorialKicker(kickerText, Modifier.graphicsLayer { stagger(entrance(), 0f) }) }
+    val heading: @Composable () -> Unit = {
+        BasicText(headingText, Modifier.graphicsLayer { stagger(entrance(), 80f, 40f) }, style = headingStyle)
+    }
+    val note: @Composable (Boolean) -> Unit = { start ->
+        BasicText(introText, Modifier.widthIn(max = 1100.px).graphicsLayer { stagger(entrance(), 160f) },
+            style = introStyle.copy(textAlign = if (start) androidx.compose.ui.text.style.TextAlign.Start else androidx.compose.ui.text.style.TextAlign.Center))
+    }
+    val cardViews: @Composable (Float, Float, List<TutorialInputFit.StackCard>?, Boolean) -> Unit = { scale, iconShare, stack, brief ->
+        choices.forEachIndexed { i, card ->
+            Box(Modifier.graphicsLayer { stagger(entrance(), 260f + 100f * i, 60f) }) {
+                TutorialChoiceCard(card.title, card.note, card.icon, badges[card.input], Modifier, requesters.getValue(card.input),
+                    scale, stack?.get(i), iconShare, brief) { onPick(card.input) }
+            }
         }
     }
     val measurer = rememberTextMeasurer()
@@ -448,288 +512,339 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
     val noteStyle = choiceNoteStyle()
     SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
         val unit = stage.dpPerPx * density
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val parts = listOf(subcompose("kicker", kicker), subcompose("heading", heading), subcompose("note", note)).map { it.first().measure(loose) }
+        val headerWidth = if (stage.compact) constraints.maxWidth - ((2 * Compact.MARGIN + stage.safe.left + stage.safe.right) * unit).toInt() else constraints.maxWidth
+        val loose = constraints.copy(minWidth = 0, minHeight = 0, maxWidth = headerWidth.coerceAtLeast(1))
+        val parts = listOf(subcompose("kicker", kicker), subcompose("heading", heading), subcompose("note") { note(stage.compact) }).map { it.first().measure(loose) }
         val (kick, head, line) = parts
         val text = parts.sumOf { it.height } / unit
         fun limit(width: Float) = Constraints(maxWidth = (width * unit).toInt().coerceAtLeast(1))
         // The content area (L1–L2): no status bar here, the page's own hint bar (TutorialHints) below
         val area = stage.contentArea(ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR)
         val areaHeight = constraints.maxHeight / unit - area.top - area.bottom
+        val areaWidth = constraints.maxWidth / unit - 2 * Compact.MARGIN - stage.safe.left - stage.safe.right
+        val areaCenter = ((stage.safe.left - stage.safe.right) * unit / 2f).toInt()
+        val preferStack = stage.compact && TutorialInputFit.preferStack(stage.stageWidth, stage.stageHeight)
+        val headingWidth = measurer.measure(headingText, headingStyle, maxLines = 1).size.width / unit
+        val kickerWidth = measurer.measure(upperKicker, kickerStyle, maxLines = 1).size.width / unit
+        val introMeasure = measurer.measure(introText.take(TutorialInputFit.INTRO_MEASURE), introStyle, maxLines = 1).size.width / unit
+        fun sideHeaderFits(width: Float): Boolean = !preferStack && TutorialInputFit.headerFits(width, headingWidth, kickerWidth, introMeasure)
+        // The tallest card text (title, 12, note) at a text width in stage pixels: it wraps as the card narrows
+        fun cardText(width: Float): Float = choices.maxOf { card ->
+            (measurer.measure(card.title, titleStyle, constraints = limit(width)).size.height + measurer.measure(card.note, noteStyle, constraints = limit(width)).size.height) / unit +
+                TutorialInputFit.TEXT_GAP
+        }
+        val rowFit = if (stage.compact) null else TutorialInputFit.fit(area.top, areaHeight, text, TutorialInputFit.CARD_ICON * stage.textScale, ::cardText).takeIf { it.block >= 1f }
         val fit: TutorialInputFit.Fit
         val gapCards: Float
-        val row = if (stage.compact) {
+        // A row card's text column must hold each title's widest word (a title never breaks inside a word, CoverTitle): where one
+        // does not fit (Controller, Keyboard at 120 % on 16:9), the cards stack instead (L6)
+        fun rowTitlesFit(fit: TutorialInputFit.Fit): Boolean {
+            val textWidth = TutorialInputFit.CARD_WIDTH * fit.card - 2f * TutorialInputFit.CARD_PADDING * fit.card -
+                TutorialInputFit.CARD_ICON * stage.textScale * fit.icon - TutorialInputFit.ICON_GAP
+            return choices.all { card ->
+                TutorialInputFit.titleFits(card.title, textWidth) { word -> measurer.measure(word, titleStyle, maxLines = 1).size.width / unit }
+            }
+        }
+        val row = if (rowFit == null || !TutorialInputFit.rowFits(choices.size, rowFit.card, areaWidth) || !rowTitlesFit(rowFit)) {
             // The icon is a glyph: it grows with the interface size like text
             val icon = TutorialInputFit.STACK_ICON * stage.textScale
-            val badgeSize = badge?.let { subcompose("badge") { TutorialChoiceBadge(it) }.first().measure(loose) }
-            fun stackText(title: String, note: String, badged: Boolean, width: Float): TutorialInputFit.StackText {
-                val t = measurer.measure(title, titleStyle, constraints = limit(width)).size
-                val n = measurer.measure(note, noteStyle, constraints = limit(width)).size
-                val b = if (badged) badgeSize else null
-                return TutorialInputFit.StackText(t.width / unit, t.height / unit, n.height / unit, (b?.width ?: 0) / unit, (b?.height ?: 0) / unit)
+            val badgeSizes = choices.mapIndexed { i, card -> badges[card.input]?.let { subcompose("badge$i") { TutorialChoiceBadge(it) }.first().measure(loose) } }
+            fun stackText(card: Card, width: Float, brief: Boolean = false): TutorialInputFit.StackText {
+                val t = measurer.measure(card.title, titleStyle, constraints = limit(width)).size
+                val n = measurer.measure(card.note, noteStyle, constraints = limit(width)).size
+                val b = badgeSizes[choices.indexOf(card)]
+                return TutorialInputFit.StackText(t.width / unit, t.height / unit, if (brief) 0f else n.height / unit, (b?.width ?: 0) / unit, (b?.height ?: 0) / unit, brief)
             }
-            val stack = TutorialInputFit.stackFit(area.top, areaHeight, text, TutorialInputFit.stackWidth(constraints.maxWidth / unit, stage.safe.left + stage.safe.right), icon) {
-                listOf(stackText(controllerTitle, controllerNote, true, it), stackText(touchTitle, touchNote, false, it))
+            val stack = TutorialInputFit.stackFit(area.top, areaHeight, text, TutorialInputFit.stackWidth(constraints.maxWidth / unit, stage.safe.left + stage.safe.right), icon) { w ->
+                choices.map { stackText(it, w) }
+            }
+            val wordWidths = HashMap<String, Float>()
+            // A title stays on one line where it can and only ever wraps between words, never inside one (CoverTitle)
+            fun titlesFit(width: Float): Boolean = choices.all { card ->
+                val full = wordWidths.getOrPut(card.title) { measurer.measure(card.title, titleStyle, maxLines = 1).size.width / unit }
+                if (full <= width) return@all true
+                TutorialInputFit.titleFits(card.title, width) { word ->
+                    wordWidths.getOrPut(word) { measurer.measure(word, titleStyle, maxLines = 1).size.width / unit }
+                }
+            }
+            val stackFits = stack.fit.block >= 1f && titlesFit(stack.cards.first().let { it.text.right - it.text.left })
+            val rowGap = TutorialInputFit.STACK_GAP
+            val sideGap = TutorialInputFit.SIDE_GAP
+            fun alternate(width: Float, available: Float, horizontal: Boolean, brief: Boolean = false): Pair<Float, List<TutorialInputFit.StackCard>>? {
+                if (width < 240f) return null
+                for (i in 0..10) {
+                    val scale = 1f - .05f * i
+                    val textWidth = TutorialInputFit.stackTextWidth(width, icon, scale)
+                    if (!titlesFit(textWidth)) continue
+                    val cells = TutorialInputFit.stack(width, icon, choices.map { stackText(it, textWidth, brief) }, scale, centered = !horizontal)
+                    val height = cells.first().height
+                    val reach = TutorialInputFit.LOOK.reach(height)
+                    val block = if (horizontal) height + 2 * reach else cells.size * height + (cells.size - 1) * TutorialInputFit.stackGap(height) + 2 * reach
+                    if (block <= available) return scale to cells
+                }
+                return null
+            }
+            val topText = text + TutorialInputFit.GAP_TITLE + TutorialInputFit.GAP_NOTE
+            val shortWidth = minOf(TutorialInputFit.CARD_WIDTH, (areaWidth - (choices.size - 1) * rowGap) / (choices.size + .1f))
+            val short = if (!preferStack && (!stage.compact || !stackFits)) alternate(shortWidth, areaHeight - topText - TutorialInputFit.STACK_GAP_CARDS, true) else null
+            val side = if (short == null && !stackFits) listOf(.40f, .36f, .32f, .28f, .24f).firstNotNullOfOrNull { fraction ->
+                val headingWidth = areaWidth * fraction
+                if (!sideHeaderFits(headingWidth)) return@firstNotNullOfOrNull null
+                val header = subcompose("side-head$fraction") { kicker(); heading(); note(true) }
+                    .sumOf { it.measure(limit(headingWidth)).height } / unit + TutorialInputFit.GAP_TITLE + TutorialInputFit.GAP_NOTE
+                if (header > areaHeight) null else alternate((areaWidth - headingWidth - sideGap) / 1.1f, areaHeight, false)
+                    ?.let { Triple(headingWidth, it.first, it.second) }
+            } else null
+            if (short != null || side != null) {
+                val variant = subcompose("alternative") {
+                    val bounds = Modifier.fillMaxSize().padding(top = area.top.px, bottom = area.bottom.px,
+                        start = (Compact.MARGIN + stage.safe.left).px, end = (Compact.MARGIN + stage.safe.right).px)
+                    val labels: @Composable ColumnScope.(Boolean) -> Unit = { start ->
+                        kicker()
+                        Spacer(Modifier.height(TutorialInputFit.GAP_TITLE.px))
+                        heading()
+                        Spacer(Modifier.height(TutorialInputFit.GAP_NOTE.px))
+                        note(start)
+                    }
+                    if (short != null) Column(bounds, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        labels(false)
+                        Spacer(Modifier.height(TutorialInputFit.STACK_GAP_CARDS.px))
+                        Row(horizontalArrangement = Arrangement.spacedBy(rowGap.px)) { cardViews(short.first, 1f, short.second, false) }
+                    } else if (side != null) Row(bounds, horizontalArrangement = Arrangement.spacedBy(sideGap.px, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.width(side.first.px)) { labels(true) }
+                        Column(verticalArrangement = Arrangement.spacedBy(TutorialInputFit.stackGap(side.third.first().height).px)) { cardViews(side.second, 1f, side.third, false) }
+                    }
+                }.single().measure(constraints)
+                return@SubcomposeLayout layout(constraints.maxWidth, constraints.maxHeight) { variant.place(0, 0) }
             }
             fit = stack.fit
             gapCards = TutorialInputFit.STACK_GAP_CARDS
+            if (!stackFits) {
+                data class Brief(val trim: Int, val headingWidth: Float?,
+                                 val scale: Float, val cards: List<TutorialInputFit.StackCard>)
+                val briefWidth = stack.cards.first().width
+                val labels: @Composable (Int, Boolean) -> Unit = { trim, start ->
+                    if (trim == 0) { kicker(); Spacer(Modifier.height(TutorialInputFit.GAP_TITLE.px)) }
+                    heading()
+                    if (trim < 2) { Spacer(Modifier.height(TutorialInputFit.GAP_NOTE.px)); note(start) }
+                }
+                val brief = (if (preferStack) 0..0 else 0..2).firstNotNullOfOrNull { trim ->
+                    fun candidate(headingWidth: Float?): Brief? {
+                        if (headingWidth != null && !sideHeaderFits(headingWidth)) return null
+                        val width = headingWidth?.let { (areaWidth - it - sideGap) / 1.1f } ?: briefWidth
+                        val labelHeight = subcompose("brief-labels$trim:$headingWidth") { Column { labels(trim, headingWidth != null) } }.single()
+                            .measure(limit(headingWidth ?: areaWidth)).height / unit
+                        val available = areaHeight - if (headingWidth == null) labelHeight + gapCards else 0f
+                        if (labelHeight > areaHeight) return null
+                        return alternate(width, available, false, brief = true)
+                            ?.let { Brief(trim, headingWidth, it.first, it.second) }
+                    }
+                    candidate(null) ?: listOf(.40f, .36f, .32f, .28f, .24f).firstNotNullOfOrNull { candidate(areaWidth * it) }
+                }
+                val layout = brief ?: Brief(if (preferStack) 0 else 2, null, TutorialInputFit.STACK_MIN_SCALE,
+                    TutorialInputFit.stack(briefWidth, icon, choices.map {
+                        stackText(it, TutorialInputFit.stackTextWidth(briefWidth, icon, TutorialInputFit.STACK_MIN_SCALE), brief = true)
+                    }, TutorialInputFit.STACK_MIN_SCALE))
+                val scroll = subcompose("brief") {
+                    val bounds = Modifier.fillMaxSize().padding(top = area.top.px, bottom = area.bottom.px,
+                        start = (Compact.MARGIN + stage.safe.left).px, end = (Compact.MARGIN + stage.safe.right).px)
+                    val cards: @Composable ColumnScope.() -> Unit = {
+                        val viewport = if (brief == null) Modifier.weight(1f)
+                            .fadeEdges(stage, TutorialInputFit.SCROLL_FADE, TutorialInputFit.SCROLL_FADE)
+                            .verticalScroll(rememberScrollState()) else Modifier
+                        Column(viewport.padding(vertical = TutorialInputFit.LOOK.reach(layout.cards.first().height).px),
+                            verticalArrangement = Arrangement.spacedBy(TutorialInputFit.stackGap(layout.cards.first().height).px)) {
+                            cardViews(layout.scale, 1f, layout.cards, true)
+                        }
+                    }
+                    val sideWidth = layout.headingWidth
+                    if (sideWidth == null) Column(bounds, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                        Column(Modifier.fillMaxWidth()) { labels(layout.trim, stage.compact) }
+                        Spacer(Modifier.height(gapCards.px))
+                        cards()
+                    } else Row(bounds, horizontalArrangement = Arrangement.spacedBy(sideGap.px, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.width(sideWidth.px)) { labels(layout.trim, true) }
+                        Column(content = cards)
+                    }
+                }.single().measure(constraints)
+                return@SubcomposeLayout layout(constraints.maxWidth, constraints.maxHeight) { scroll.place(0, 0) }
+            }
             subcompose("cards") {
-                Column(verticalArrangement = Arrangement.spacedBy(stack.gap.px)) { cards(stack.fit.card, 1f, stack.cards) }
+                Column(verticalArrangement = Arrangement.spacedBy(stack.gap.px)) { cardViews(stack.fit.card, 1f, stack.cards, false) }
             }.first().measure(loose)
         } else {
-            // The tallest card text (title, 12, note) at a text width in stage pixels: it wraps as the card narrows
-            fun cardText(width: Float): Float = listOf(controllerTitle to controllerNote, touchTitle to touchNote).maxOf { (t, n) ->
-                (measurer.measure(t, titleStyle, constraints = limit(width)).size.height + measurer.measure(n, noteStyle, constraints = limit(width)).size.height) / unit +
-                    TutorialInputFit.TEXT_GAP
-            }
-            // The icon is a glyph: it grows with the interface size like text
-            fit = TutorialInputFit.fit(area.top, areaHeight, text, TutorialInputFit.CARD_ICON * stage.textScale, ::cardText)
+            fit = rowFit
             gapCards = TutorialInputFit.GAP_CARDS
             subcompose("cards") {
-                Row(horizontalArrangement = Arrangement.spacedBy(64.px)) { cards(fit.card, fit.icon, null) }
+                Row(horizontalArrangement = Arrangement.spacedBy(TutorialInputFit.GAP_ROW.px)) { cardViews(fit.card, fit.icon, null, false) }
             }.first().measure(loose)
         }
         val offsets = listOf(0f, kick.height / unit + TutorialInputFit.GAP_TITLE, (kick.height + head.height) / unit + TutorialInputFit.GAP_TITLE + TutorialInputFit.GAP_NOTE,
             (kick.height + head.height + line.height) / unit + TutorialInputFit.GAP_TITLE + TutorialInputFit.GAP_NOTE + gapCards)
         layout(constraints.maxWidth, constraints.maxHeight) {
             (parts + row).forEachIndexed { i, p ->
-                val y = ((fit.top + offsets[i] * fit.block) * unit).toInt()
-                if (fit.block < 1f) p.placeWithLayer((constraints.maxWidth - p.width) / 2, y) {
-                    scaleX = fit.block; scaleY = fit.block; transformOrigin = TransformOrigin(.5f, 0f)
-                } else p.place((constraints.maxWidth - p.width) / 2, y)
+                val y = ((fit.top + offsets[i]) * unit).toInt()
+                val x = if (stage.compact && i < parts.size) ((Compact.MARGIN + stage.safe.left) * unit).toInt()
+                    else (constraints.maxWidth - p.width) / 2 + areaCenter
+                p.place(x, y)
             }
         }
     }
 }
 
-/** What the lesson's element needs on a compact lit stage ([lessonFit]); null: the shell's own element, today's page. */
-@Composable
-private fun sceneNeed(lesson: Lesson): SceneNeed? = when (lesson.scene) {
-    Scene.ROW, Scene.COVER -> LessonSize.COVERS
-    Scene.STREAM, Scene.LEAVE -> LessonSize.GAME
-    Scene.HOLD -> LessonSize.HOLD
-    Scene.PS_TOUCH -> LessonSize.TOUCHPAD
-    Scene.PS_BUTTONS -> psButtonsNeed()
-    else -> null
-}
-
-/** The PlayStation rows' heights as Compose measures their labels: one column 780 wide, or two columns at their least width. */
-@Composable
-private fun psButtonsNeed(): SceneNeed {
-    val stage = LocalStage.current
-    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
-    val k = stage.dpPerPx * LocalDensity.current.density
-    val style = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 27.tpx)
-    val labels = listOf(R.string.tutorial_ps_select_tap, R.string.tutorial_ps_select_hold, R.string.tutorial_ps_back_hold).map { stringResource(it) }
-    return remember(labels, k, stage.textScale) {
-        val icons = (30f + 54f) * stage.textScale
-        fun row(width: Float, padX: Float, padY: Float, gap: Float): List<Float> = labels.map {
-            val text = width - 2 * padX - PS_GLYPH - 3 * gap - icons
-            val h = measurer.measure(it, style, constraints = Constraints(maxWidth = (text * k).toInt().coerceAtLeast(1))).size.height / k
-            maxOf(PS_GLYPH, 54f * stage.textScale, h) + 2 * padY
-        }
-        val one = row(PS_ROW_WIDTH, 30f, 22f, 22f)
-        val grid = row(LessonSize.PS_COLUMN_MIN, PS_GRID_PAD_X, PS_GRID_PAD_Y, PS_GRID_ROW_GAP)
-        LessonSize.psRows(one.sum() + 2 * PS_ROW_GAP, maxOf(grid[0], grid[1]) + LessonSize.PS_GRID_GAP + grid[2])
-    }
+/** What the lesson's element needs on its lit stage ([lessonFit], [standardLessonFit]). */
+internal fun sceneNeed(lesson: LessonId): SceneNeed = when (lesson) {
+    LessonId.MOVE, LessonId.BACK, LessonId.INFO -> LessonSize.COVERS
+    LessonId.STREAM, LessonId.LEAVE -> LessonSize.GAME
 }
 
 /** The lesson's element on its stage, wired to the real input. */
 @Composable
-private fun BoxScope.LessonScene(lesson: Lesson, scene: SceneState, success: Boolean, complete: () -> Unit, prefs: com.limelight.shell.platform.SharedPreferences, windowsBack: Boolean) {
-    val stage = LocalStage.current
-    val density = LocalDensity.current
-    val k = stage.dpPerPx * density.density
-    val scope = rememberCoroutineScope()
-    val res = textResources()
-    when (lesson.scene) {
-        Scene.WINDOWS_BACK -> {
-            val focus = remember { FocusRequester() }
-            InitialFocus(focus)
-            val toggle = rememberBackGameBarValue(prefs, complete)
-            Column(Modifier.align(Alignment.Center).fillMaxWidth(.90f).widthIn(max = 1100.px),
-                verticalArrangement = Arrangement.spacedBy(24.px)) {
-                SettingRow(Symbols.DESKTOP_WINDOWS, stringResource(R.string.settings_back_game_bar_title),
-                    toggle, Modifier.focusRequester(focus), description = stringResource(R.string.settings_back_game_bar_description))
-                SettingRow(Symbols.CHECK_CIRCLE, stringResource(R.string.tutorial_windows_back_continue), RowValue.Action(complete))
+private fun BoxScope.LessonScene(lesson: LessonId, goal: StepGoal, input: TutorialInput, state: LessonState, complete: () -> Unit, openStream: () -> Unit, wrong: () -> Unit) {
+    when (lesson) {
+        LessonId.MOVE, LessonId.BACK, LessonId.INFO -> CoverRow(lesson, goal, input, state, complete)
+        LessonId.STREAM -> TutorialGameScreen(Modifier.fillMaxWidth(.94f).aspectRatio(16f / 9f)
+            .then(if (input == TutorialInput.TOUCH) Modifier.bottomSwipe { if (!state.success) openStream() } else Modifier),
+            if (state.stream || state.success) "" else stringResource(R.string.tutorial_game)) {
+            DockIn(state.stream || state.success, Modifier.align(Alignment.BottomCenter))
+            androidx.compose.animation.AnimatedVisibility(state.guideSent && !state.stream, Modifier.align(Alignment.TopCenter).padding(top = 34.px),
+                enter = fadeIn() + slideInVertically { -it }) {
+                TutorialChip(Symbols.CHECK_CIRCLE, stringResource(R.string.tutorial_guide_sent), LocalDelosColors.current.text)
             }
         }
-        Scene.ROW, Scene.COVER -> CoverRow(lesson, scene, success, complete)
-        Scene.SIDE -> {
-            // A strip of covers, as on Home; the side menu itself is the shell's (above the page)
-            Box(Modifier.fillMaxSize().then(if (lesson == Lesson.EDGE) Modifier.edgeSwipe(scene, complete, k) else Modifier), contentAlignment = Alignment.Center) {
-                CoverStrip(dim = scene.side)
-            }
-        }
-        Scene.SWITCH -> {
-            var playStation by remember { mutableStateOf(false) }
-            LaunchedEffect(success) { if (success) playStation = true }
-            Box(Modifier.fillMaxWidth().height(140.px)) { PsModeSwitch(playStation, { if (it && !success) complete() }, 20f) }
-        }
-        Scene.NAV -> TopNav(listOf(
-            NavButton(Symbols.SETTINGS, stringResource(R.string.shell_nav_settings), success) { complete() },
-            NavButton(Symbols.ACCOUNT_CIRCLE, stringResource(R.string.shell_nav_profile), false) { complete() },
-            NavButton(Symbols.DEVICES, stringResource(R.string.shell_nav_devices), false) { complete() },
-        ), Modifier.graphicsLayer { scaleX = 1.7f; scaleY = 1.7f })
-        Scene.STREAM -> TutorialGameScreen(Modifier.fillMaxWidth(.94f).aspectRatio(16f / 9f)
-            .then(if (lesson == Lesson.STREAM_TOUCH) Modifier.bottomSwipe { scene.stream = true; complete() } else Modifier),
-            if (scene.stream || success) "" else stringResource(R.string.tutorial_game)) {
-            DockIn(scene.stream || success, Modifier.align(Alignment.BottomCenter))
-        }
-        Scene.HOLD -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            // Where the game frame would be lower than its least on a compact stage, the ring stands alone (the frame is only scenery)
-            val frame = minOf(maxWidth.value * .94f, maxHeight.value * 16f / 9f) * 9f / 16f / stage.dpPerPx
-            val ringAlone = LocalLessonFit.current.layout != LessonLayout.TODAY && frame < LessonSize.GAME_MIN_HEIGHT
-            val content: @Composable BoxScope.() -> Unit = {
-            // The press fills a ring; at half a second Guide reaches the PC
-            LaunchedEffect(scene.holdSince) {
-                val since = scene.holdSince
-                if (since == 0L) return@LaunchedEffect
-                while (scene.holdSince == since) {
-                    val held = com.limelight.shell.platform.SystemClock.uptimeMillis() - since
-                    scene.hold = (held / HOLD_MS.toFloat()).coerceIn(0f, 1f)
-                    if (held >= HOLD_MS && !success) { scene.guideSent = true; complete() }
-                    withFrameNanos { }
+        LessonId.LEAVE -> TutorialGameScreen(Modifier.fillMaxWidth(.94f).aspectRatio(16f / 9f), "") {
+            LeaveDock(Modifier.align(Alignment.BottomCenter)) { item ->
+                state.picked = item
+                when (item) {
+                    BarItem.DISCONNECT -> complete()
+                    BarItem.QUIT -> Unit
+                    else -> wrong()
                 }
             }
-            HoldRing({ scene.hold }, Modifier.align(Alignment.Center), windowsBack)
-            androidx.compose.animation.AnimatedVisibility(scene.guideSent || success, Modifier.align(Alignment.TopCenter).padding(top = if (ringAlone) 0.px else 40.px),
-                enter = fadeIn() + slideInVertically { -it }) {
-                TutorialChip(Symbols.CHECK_CIRCLE, stringResource(R.string.tutorial_guide_sent), TutorialGreen)
-            }
-            }
-            if (ringAlone) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = content)
-            else TutorialGameScreen(Modifier.fillMaxWidth(.94f).aspectRatio(16f / 9f), stringResource(R.string.tutorial_game), content)
-        }
-        Scene.LEAVE -> TutorialGameScreen(Modifier.fillMaxWidth(.94f).aspectRatio(16f / 9f), "") {
-            var picked by remember { mutableStateOf<BarItem?>(null) }
-            LeaveDock(Modifier.align(Alignment.BottomCenter)) { item ->
-                picked = item
-                if (item == BarItem.DISCONNECT) complete()
-            }
-            androidx.compose.animation.AnimatedVisibility(picked != null, Modifier.align(Alignment.TopCenter).padding(top = 34.px), enter = fadeIn() + slideInVertically { -it }) {
-                if (picked == BarItem.QUIT) TutorialChip(Symbols.POWER_SETTINGS_NEW, stringResource(R.string.tutorial_leave_quit), LocalDelosColors.current.text)
+            androidx.compose.animation.AnimatedVisibility(state.picked == BarItem.DISCONNECT || state.picked == BarItem.QUIT,
+                Modifier.align(Alignment.TopCenter).padding(top = 34.px), enter = fadeIn() + slideInVertically { -it }) {
+                if (state.picked == BarItem.QUIT) TutorialChip(Symbols.POWER_SETTINGS_NEW, stringResource(R.string.tutorial_leave_quit), LocalDelosColors.current.text)
                 else TutorialChip(Symbols.CHECK_CIRCLE, stringResource(R.string.tutorial_leave_disconnect), TutorialGreen)
             }
         }
-        Scene.TRACKPAD -> {
-            val first = remember { FocusRequester() }
-            InitialFocus(first)
-            val choices = remember { res.getStringArray(R.array.mouse_mode_names).toList() }
-            var mode by remember { mutableIntStateOf(0) }
-            val choose: (Int) -> Unit = { mode = it; if (it == 2 || it == 3) complete() }
-            Panel {
-                MenuRow(Symbols.TOUCH_APP, stringResource(R.string.stream_menu_row_touchscreen_mode),
-                    RowValue.Choice(choices[mode], { choose((mode + it + choices.size) % choices.size) }, options = choices, selected = mode, onPick = choose),
-                    Modifier.fillMaxWidth().focusRequester(first))
-            }
-        }
-        Scene.OSC -> {
-            val first = remember { FocusRequester() }
-            InitialFocus(first)
-            var on by remember { mutableStateOf(false) }
-            Panel {
-                MenuRow(Symbols.SPORTS_ESPORTS, stringResource(R.string.stream_menu_row_onscreen_controls), RowValue.Toggle(on) { on = it; if (it) complete() },
-                    Modifier.fillMaxWidth().focusRequester(first))
-            }
-        }
-        Scene.PS_BUTTONS -> PsButtons(scene.selectTapped || success)
-        Scene.PS_TOUCH -> PsTouchpad(complete)
     }
 }
 
-/** Covers at Home's look (placeholder art, the real focus ring, glow, scale and sweep), wired per lesson. */
+/**
+ * Covers at Home's look (placeholder art, the real focus ring, glow, scale and sweep), wired to the lesson's step: another cover focused
+ * (Move; a swipe or a tap on another cover for a finger), the focused one started (Pick: A, Enter, a click, a second tap), the menu
+ * closed (Back, in [TutorialScreen]), Game info (Down, a pull, the wheel) and the options (the menu buttons, a long press, a right click).
+ */
 @Composable
-private fun CoverRow(lesson: Lesson, scene: SceneState, success: Boolean, complete: () -> Unit) {
+private fun CoverRow(lesson: LessonId, goal: StepGoal, input: TutorialInput, state: LessonState, complete: () -> Unit) {
     val stage = LocalStage.current
-    val k = stage.dpPerPx * LocalDensity.current.density
+    val k = stage.dpPerPx * androidx.compose.ui.platform.LocalDensity.current.density
     val scope = rememberCoroutineScope()
-    // On a compact stage the covers scale to the lit stage with their focus reach around them (LessonFit, L7)
+    // The covers scale to the lit stage with their focus reach around them (LessonFit, L7)
     val fit = LocalLessonFit.current
     val scale = TutorialCovers.ROW * fit.elementScale
     val tile = HomeCompact.TILE * scale
     val height = HomeCompact.COVER_HEIGHT * scale
     val row = rememberLazyListState()
     val focus = remember { List(COVERS.size) { FocusRequester() } }
-    val start = if (lesson.scene == Scene.ROW) 0 else 1
+    val scrolling = lesson == LessonId.MOVE
+    val start = if (scrolling) 0 else 1
     InitialFocus(focus[start])
     var selected by remember { mutableIntStateOf(start) }
-    var launching by remember { mutableStateOf(false) }
-    if (lesson == Lesson.SWIPE) LaunchedEffect(row) {
+    val goalNow by rememberUpdatedState(goal)
+    // A finger scrolling the row moves on as a step to another cover does
+    if (scrolling && input == TutorialInput.TOUCH) LaunchedEffect(row) {
         snapshotFlow { row.firstVisibleItemIndex > 0 || row.firstVisibleItemScrollOffset > 90f * k }.first { it }
-        complete()
+        if (goalNow == StepGoal.FOCUS_MOVE) complete()
     }
+    // Game info rises over the row, then goes again for the next step
+    LaunchedEffect(state.info) { if (state.info) { delay(1500); state.info = false } }
+    val openInfo = { if (goalNow == StepGoal.INFO && !state.success) { state.info = true; complete() } }
     val menu = ContextMenu("", emptyList())
-    CompositionLocalProvider(LocalContextMenuOpener provides { _, _ -> if (lesson == Lesson.HOLD || lesson == Lesson.OPTIONS) { scene.menu = true; complete() } }) {
+    CompositionLocalProvider(LocalContextMenuOpener provides { _, _ -> if (goalNow == StepGoal.OPTIONS && !state.success) { state.menu = true; complete() } }) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            // A lesson about one game shows three, centred; the row lessons scroll through all of them
+            // A lesson about one game shows three, centred; the Move lesson scrolls through all of them
             val gap = HomeCompact.coverGap(scale)
             val three = 3f * tile + 2f * gap + 2f * 46f
             LazyRow(
-                state = row, userScrollEnabled = lesson.scene == Scene.ROW,
-                contentPadding = PaddingValues(horizontal = (if (lesson.scene == Scene.ROW) 70 else 46).px,
-                    vertical = (if (fit.layout == LessonLayout.TODAY) 90f else LessonSize.REACH).px),
+                state = row, userScrollEnabled = scrolling,
+                contentPadding = PaddingValues(horizontal = (if (scrolling) 70 else 46).px,
+                    vertical = (if (fit.pill && fit.layout != LessonLayout.C && fit.elementScale >= 1f) 90f else LessonSize.REACH).px),
                 horizontalArrangement = Arrangement.spacedBy(gap.px),
-                modifier = if (lesson.scene == Scene.ROW) Modifier.fillMaxWidth().smoothWheelScrolling(row, vertical = false) else Modifier.width(three.px),
+                modifier = if (scrolling) Modifier.fillMaxWidth().smoothWheelScrolling(row, vertical = false) else Modifier.width(three.px),
             ) {
                 itemsIndexed(COVERS) { i, hue ->
                     var drag by remember { mutableFloatStateOf(0f) }
                     var focused by remember { mutableStateOf(false) }
                     val motion = OverviewMotion.drag(drag, OverviewMotion.dragCap(90f, height))
-                    val opens = lesson == Lesson.INFO || lesson == Lesson.PULL
+                    val start = {
+                        if (goalNow == StepGoal.SELECT && i == selected && !state.success) {
+                            state.launching = true
+                            complete()
+                        }
+                    }
                     Box(
                         Modifier.size(tile.px, height.px)
-                            .onGloballyPositioned { if (i == selected) scene.anchor = it.boundsInRoot() }
+                            .onGloballyPositioned { if (i == selected) state.anchor = it.boundsInRoot() }
                             .graphicsLayer {
                                 translationY = motion.lift * k
-                                if (launching && i == selected) { val s = 1.08f; scaleX = s; scaleY = s }
+                                if (state.launching && i == selected) { val s = 1.08f; scaleX = s; scaleY = s }
                             }
                             .focusRequester(focus[i])
                             .focusEffects(
-                                onClick = {
-                                    when (lesson) {
-                                        Lesson.CHOOSE -> if (i == selected) { launching = true; complete() }
-                                        Lesson.TAP -> if (i == selected) { launching = true; complete() }
-                                        else -> Unit
-                                    }
-                                },
+                                onClick = start,
                                 corner = 26f * scale, focusScale = HomeCompact.FOCUS_SCALE, sweep = true,
-                                contextMenu = if (lesson == Lesson.HOLD || lesson == Lesson.OPTIONS) menu else null,
+                                contextMenu = menu,
                                 onFocusChange = {
                                     if (it) {
+                                        val moved = i != selected
                                         selected = i
-                                        if (lesson == Lesson.MOVE && i > 0) complete()
-                                        scope.launch { row.animateScrollToItem(maxOf(0, i - 1)) }
+                                        if (moved && goalNow == StepGoal.FOCUS_MOVE) complete()
+                                        if (scrolling) scope.launch { row.animateScrollToItem(maxOf(0, i - 1)) }
                                     }
                                 },
                                 onLookChange = { focused = it },
                                 // A finger: the first tap selects, a tap on the selected game starts it
                                 onTouchTap = {
-                                    if (lesson == Lesson.TAP) { if (i == selected) { launching = true; complete() } else selected = i; true } else false
+                                    if (i == selected) start()
+                                    else {
+                                        selected = i
+                                        runCatching { focus[i].requestFocus() }
+                                        if (goalNow == StepGoal.FOCUS_MOVE) complete()
+                                    }
+                                    true
                                 },
                             )
                             .onPreviewKeyEvent { event ->
-                                if (opens && event.type == KeyEventType.KeyUp && event.key == Key.DirectionDown) { if (!success) complete(); true }
-                                else if (opens && event.key == Key.DirectionDown) true else false
+                                if (event.key != Key.DirectionDown) false
+                                else { if (event.type == KeyEventType.KeyUp) openInfo(); true }
                             }
-                            .pointerInput(lesson) {
-                                if (lesson == Lesson.PULL) detectVerticalDragGestures(
-                                    onDragEnd = { if (drag <= -OverviewMotion.DRAG_OPENS && !success) complete(); drag = 0f },
+                            .pointerInput(goal) {
+                                // The mouse wheel down opens Game info, as on Home
+                                awaitEachGesture {
+                                    val e = awaitPointerEvent(PointerEventPass.Initial)
+                                    if (e.type == PointerEventType.Scroll && e.changes.any { it.scrollDelta.y > 0f }) openInfo()
+                                }
+                            }
+                            .pointerInput(goal) {
+                                if (goal == StepGoal.INFO && input == TutorialInput.TOUCH) detectVerticalDragGestures(
+                                    onDragEnd = { if (drag <= -OverviewMotion.DRAG_OPENS) openInfo(); drag = 0f },
                                     onDragCancel = { drag = 0f },
                                     onVerticalDrag = { change, amount -> change.consume(); drag = (drag + amount / k).coerceAtMost(0f) },
                                 )
                             }
                             .clip(RoundedCornerShape((26f * scale).px)),
                     ) {
-                        TutorialCover(hue, scale)
-                        if (focused && opens && !success) GameInfoHint(true, { (-drag / OverviewMotion.DRAG_OPENS).coerceIn(0f, 1f) }, { complete() }, Modifier.align(Alignment.BottomCenter))
+                        // The "Game info" chip sits on the focused cover's lower edge, as on Home: the title is not drawn under it
+                        TutorialCover(hue, scale, title = !(focused && goal == StepGoal.INFO && !state.success))
+                        if (focused && goal == StepGoal.INFO && !state.success) GameInfoHint(true, { (-drag / OverviewMotion.DRAG_OPENS).coerceIn(0f, 1f) }, { openInfo() }, Modifier.align(Alignment.BottomCenter))
                     }
                 }
             }
             // Game info: the overview's opening lines rise over the row
-            if (lesson == Lesson.INFO || lesson == Lesson.PULL) androidx.compose.animation.AnimatedVisibility(success,
+            androidx.compose.animation.AnimatedVisibility(state.info,
                 enter = fadeIn(tween(300)) + slideInVertically(tween(520, easing = EaseOut)) { it / 3 }) { InfoCard() }
-            if (launching) androidx.compose.animation.AnimatedVisibility(true, Modifier.align(Alignment.TopCenter).padding(top = 20.px), enter = fadeIn()) {
+            if (state.launching) androidx.compose.animation.AnimatedVisibility(true, Modifier.align(Alignment.TopCenter).padding(top = 20.px), enter = fadeIn()) {
                 TutorialChip(Symbols.PLAY_ARROW, stringResource(R.string.tutorial_starting), LocalDelosColors.current.accent)
             }
         }
@@ -738,30 +853,17 @@ private fun CoverRow(lesson: Lesson, scene: SceneState, success: Boolean, comple
 
 private val COVERS = listOf(205f, 265f, 320f, 20f, 150f)
 
-/** The demo covers' sizes: [ROW] the lessons' cover row, [STRIP] the small strip behind the menus; fractions of Home's full-size cover. */
+/** The demo covers' size: a fraction of Home's full-size cover. */
 internal object TutorialCovers {
     const val ROW = .78f
-    const val STRIP = .62f
 }
 
 /** A demo cover's placeholder art, its title set as Home's covers set theirs at [scale] ([CoverTitle]): it breaks only between words. */
 @Composable
-private fun TutorialCover(hue: Float, scale: Float) {
-    val title = CoverTitle.of(scale)
-    PlaceholderArt(hue, hue + 40f, Symbols.SPORTS_ESPORTS, Modifier.fillMaxSize(), title = stringResource(R.string.tutorial_game),
-        titleSize = title.size, titleInset = title.inset, titleBottom = title.bottom, titleFit = title.fit)
-}
-
-@Composable
-private fun CoverStrip(dim: Boolean) {
-    val scale = TutorialCovers.STRIP
-    Row(Modifier.graphicsLayer { alpha = if (dim) .5f else 1f }, horizontalArrangement = Arrangement.spacedBy(30.px)) {
-        COVERS.take(4).forEach { hue ->
-            Box(Modifier.size((HomeCompact.TILE * scale).px, (HomeCompact.COVER_HEIGHT * scale).px).clip(RoundedCornerShape(18.px))) {
-                TutorialCover(hue, scale)
-            }
-        }
-    }
+private fun TutorialCover(hue: Float, scale: Float, title: Boolean = true) {
+    val fit = CoverTitle.of(scale)
+    PlaceholderArt(hue, hue + 40f, Symbols.SPORTS_ESPORTS, Modifier.fillMaxSize(), title = if (title) stringResource(R.string.tutorial_game) else null,
+        titleSize = fit.size, titleInset = fit.inset, titleBottom = fit.bottom, titleFit = fit.fit)
 }
 
 /** The overview's head in small: eyebrow, the title, playtime and two tags. */
@@ -770,7 +872,7 @@ private fun InfoCard() {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(30.px)
     Column(Modifier.width(640.px).clip(shape).glass(colors.surface2).border(1.px, colors.line, shape).padding(36.px), verticalArrangement = Arrangement.spacedBy(18.px)) {
-        OverviewEyebrow(stringResource(R.string.tutorial_info_title).uppercase(), colors.accent)
+        OverviewEyebrow(stringResource(R.string.overview_game_info).uppercase(), colors.accent)
         BasicText(stringResource(R.string.tutorial_game), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 44.tpx))
         BasicText(stringResource(R.string.tutorial_info_played), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx))
         Row(horizontalArrangement = Arrangement.spacedBy(12.px)) {
@@ -791,34 +893,7 @@ internal fun TutorialChip(icon: String, text: String, tint: Color) {
     }
 }
 
-@Composable
-private fun Panel(content: @Composable ColumnScope.() -> Unit) {
-    val colors = LocalDelosColors.current
-    val shape = RoundedCornerShape(30.px)
-    Column(Modifier.width(820.px).clip(shape).glass(colors.surface2).border(1.px, colors.line, shape).padding(24.px), content = content)
-}
-
-/** The ring that fills while Back or Guide is held, around the button. */
-@Composable
-private fun HoldRing(hold: () -> Float, modifier: Modifier, guideOnly: Boolean) {
-    val colors = LocalDelosColors.current
-    val stage = LocalStage.current
-    Box(modifier.size(170.px), contentAlignment = Alignment.Center) {
-        Canvas(Modifier.fillMaxSize()) {
-            val w = stagePx(8f, stage)
-            drawCircle(Color.Black.copy(alpha = .35f))
-            drawCircle(Color.White.copy(alpha = .25f), style = Stroke(w), radius = size.minDimension / 2f - w)
-            val p = hold()
-            if (p > 0f) drawArc(colors.accent, -90f, 360f * p, false, topLeft = Offset(w, w), size = androidx.compose.ui.geometry.Size(size.width - 2 * w, size.height - 2 * w), style = Stroke(w))
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(6.px), verticalAlignment = Alignment.CenterVertically) {
-            if (!guideOnly) GlyphButton(BACK_BUTTON, 44)
-            GlyphButton(GUIDE, 44)
-        }
-    }
-}
-
-/** The stream's dock rising from the bottom of the game, as a tap on Back or Guide brings it. */
+/** The stream's dock rising from the bottom of the game, as the stream menu's control brings it. */
 @Composable
 private fun DockIn(visible: Boolean, modifier: Modifier) {
     androidx.compose.animation.AnimatedVisibility(visible, modifier.fillMaxWidth().padding(bottom = 18.px),
@@ -868,109 +943,6 @@ private fun ScaledDock(focus: Boolean, start: BarItem = BarItem.RESUME, onPick: 
     }
 }
 
-/** The PlayStation rows' sizes (stage px): one column of [PS_ROW_WIDTH], or two columns with tighter rows (compact, LessonFit). */
-private const val PS_ROW_WIDTH = 780f
-private const val PS_ROW_GAP = 26f
-private const val PS_GLYPH = 46f
-private const val PS_GRID_PAD_X = 22f
-private const val PS_GRID_PAD_Y = 14f
-private const val PS_GRID_ROW_GAP = 14f
-
-/**
- * A handheld's buttons on a PlayStation stream: Select (tap: touchpad, hold: Create) and Back (hold: PS). On a compact stage the rows
- * narrow to the stage less its reach, or stand in two columns ([LessonFit.psColumns]).
- */
-@Composable
-private fun PsButtons(tapped: Boolean) {
-    val stage = LocalStage.current
-    val fit = LocalLessonFit.current
-    androidx.compose.foundation.layout.BoxWithConstraints(contentAlignment = Alignment.Center) {
-        val room = maxWidth.value / stage.dpPerPx - 2 * LessonSize.REACH
-        val select = @Composable { width: Float, grid: Boolean ->
-            PsButtonRow(Glyph.MENU_LEFT, stringResource(R.string.tutorial_ps_select_tap), Symbols.PAD_DUALSENSE_TOUCHPAD, tapped, width, grid)
-        }
-        val hold = @Composable { width: Float, grid: Boolean ->
-            PsButtonRow(Glyph.MENU_LEFT, stringResource(R.string.tutorial_ps_select_hold), Symbols.PAD_DUALSENSE_CREATE, false, width, grid)
-        }
-        val back = @Composable { width: Float, grid: Boolean ->
-            PsButtonRow(BACK_BUTTON, stringResource(R.string.tutorial_ps_back_hold), Symbols.PAD_DUALSENSE_PS, false, width, grid)
-        }
-        if (fit.psColumns == 2) {
-            val column = (minOf(LessonSize.PS_GRID_MAX, room) - LessonSize.PS_GRID_GAP) / 2f
-            Column(verticalArrangement = Arrangement.spacedBy(LessonSize.PS_GRID_GAP.px)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(LessonSize.PS_GRID_GAP.px)) { select(column, true); hold(column, true) }
-                back(column, true)
-            }
-        } else {
-            val width = if (fit.layout == LessonLayout.TODAY) PS_ROW_WIDTH else minOf(PS_ROW_WIDTH, room)
-            Column(verticalArrangement = Arrangement.spacedBy(PS_ROW_GAP.px)) {
-                select(width, false)
-                hold(width, false)
-                back(width, false)
-            }
-        }
-    }
-}
-
-@Composable
-private fun PsButtonRow(glyph: Glyph, text: String, result: String, lit: Boolean, width: Float, grid: Boolean) {
-    val colors = LocalDelosColors.current
-    val shape = RoundedCornerShape(26.px)
-    val tint = if (lit) TutorialGreen else colors.line
-    Row(Modifier.width(width.px).clip(shape).glass(colors.surface2).border(1.5.px, tint, shape)
-        .padding(horizontal = (if (grid) PS_GRID_PAD_X else 30f).px, vertical = (if (grid) PS_GRID_PAD_Y else 22f).px),
-        horizontalArrangement = Arrangement.spacedBy((if (grid) PS_GRID_ROW_GAP else 22f).px), verticalAlignment = Alignment.CenterVertically) {
-        GlyphButton(glyph, PS_GLYPH.toInt())
-        BasicText(text, Modifier.weight(1f), style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 27.tpx))
-        Symbol(Symbols.ARROW_FORWARD, 30.tpx, colors.text3)
-        Symbol(result, 54.tpx, if (lit) TutorialGreen else colors.accent)
-    }
-}
-
-/** The DualSense touchpad: the screen of a PlayStation stream; fingers leave glowing trails, a tap completes the lesson. */
-@Composable
-private fun PsTouchpad(complete: () -> Unit) {
-    val colors = LocalDelosColors.current
-    val stage = LocalStage.current
-    val trail = remember { mutableStateListOf<Offset>() }
-    val shape = RoundedCornerShape(40.px)
-    // On a compact stage the pad scales to the lit stage (LessonFit, L7)
-    val scale = LocalLessonFit.current.elementScale
-    Box(Modifier.width((LessonSize.TOUCHPAD.width * scale).px).height((LessonSize.TOUCHPAD.height * scale).px).clip(shape).glass(colors.surface2).border(2.px, colors.accent.copy(alpha = .4f), shape)
-        .pointerInput(Unit) {
-            awaitEachGesture {
-                val down = awaitFirstDown()
-                trail.clear(); trail.add(down.position)
-                do {
-                    val event = awaitPointerEvent()
-                    event.changes.forEach { if (it.pressed) { trail.add(it.position); if (trail.size > 40) trail.removeAt(0) } }
-                } while (event.changes.any { it.pressed })
-                complete()
-            }
-        }) {
-        Canvas(Modifier.fillMaxSize()) {
-            trail.forEachIndexed { i, p ->
-                val a = (i + 1f) / trail.size
-                drawCircle(colors.accent.copy(alpha = .5f * a), radius = stagePx(10f + 18f * a, stage), center = p)
-            }
-        }
-        Symbol(Symbols.PAD_DUALSENSE_TOUCHPAD, 120.tpx, colors.text.copy(alpha = .25f), modifier = Modifier.align(Alignment.Center))
-    }
-}
-
-/** The left-edge swipe of Home (the shell's band and thresholds), opening the tutorial's side menu. */
-private fun Modifier.edgeSwipe(scene: SceneState, complete: () -> Unit, k: Float): Modifier = this.sideMenuSwipe(
-    canOpen = { true }, isOpen = { scene.side },
-    onStart = { scene.sideDrag.engaged = true },
-    onMove = { _, travel -> scene.sideDrag.progress = SideMenuSwipe.progress(0f, travel, 680f * k) },
-    onEnd = { _, travel, _ ->
-        val open = SideMenuSwipe.progress(0f, travel, 680f * k) > .4f
-        if (open) { scene.side = true; complete() }
-        scene.sideDrag.engaged = false
-        scene.sideDrag.progress = 0f
-    },
-)
-
 /** A swipe up from the bottom band of the frame, as the stream's own (StreamMenu: up more than sideways, from the bottom fifth). */
 private fun Modifier.bottomSwipe(onOpen: () -> Unit): Modifier = pointerInput(Unit) {
     awaitEachGesture {
@@ -986,48 +958,96 @@ private fun Modifier.bottomSwipe(onOpen: () -> Unit): Modifier = pointerInput(Un
     }
 }
 
-/** The hint bar of a page: the lesson's own button and Skip (Y; a tap for a finger), both essential: a narrow bar keeps them. */
-@Composable
-private fun TutorialHints(page: Page, lesson: Lesson?, touch: Boolean, skip: () -> Unit, modifier: Modifier) {
-    val hints = when (page) {
-        Page.Intro, Page.End -> return
-        Page.Input -> listOf(Hint(Glyph.A, stringResource(R.string.shell_hint_select)), Hint(Glyph.Y, stringResource(R.string.tutorial_skip_all), tappable = true, keep = HintKeep.ESSENTIAL))
-        is Page.Opening -> listOf(Hint(Glyph.A, stringResource(R.string.tutorial_continue)), Hint(Glyph.Y, stringResource(R.string.tutorial_skip), tappable = true, keep = HintKeep.ESSENTIAL))
-        is Page.Learn -> listOfNotNull(
-            lesson?.takeIf { !touch }?.let { Hint(it.glyphs.first(), stringResource(it.action), keep = HintKeep.ESSENTIAL) },
-            Hint(Glyph.Y, stringResource(R.string.tutorial_skip), tappable = true, keep = HintKeep.ESSENTIAL),
-        )
-    }.adaptedTo(ControllerGlyphs.kind)
-    // Zoomed by the interface scale like the shell's hint bar, so ScreenFooter.PAGE_HINT_BAR holds its height
-    ZoomedBar(LocalStage.current.textScale) { HintBar(hints, null, modifier.padding(ScreenInsets.PAGE_HINT_LIFT.px), onTap = { skip() }) }
+private fun StepGoal.shortHint(): Int = when (this) {
+    StepGoal.FOCUS_MOVE -> R.string.tutorial_short_move
+    StepGoal.SELECT -> R.string.tutorial_short_start
+    StepGoal.CLOSE_MENU -> R.string.shell_hint_close
+    StepGoal.INFO -> R.string.tutorial_short_info
+    StepGoal.OPTIONS -> R.string.tutorial_short_options
+    StepGoal.STREAM_MENU -> R.string.tutorial_short_stream
+    StepGoal.DISCONNECT -> R.string.tutorial_short_select
 }
 
 /**
- * The end: a ring drawn round a check, sparks, "Pair your first device" and Let's start (a replay: "That's everything" and Done). When
- * the device benchmark follows ([benchmarkNext], owner 2026-12-14): "One last step", "Let's test your device" and Start the benchmark.
+ * The hint bar of a page: the step's controls and action, Continue once offered, and the way out ([WayOut]): Y Skip and Y held to skip
+ * the tutorial (its ring fills with the hold); a remote's Skip the tutorial pill (focused with Up); a finger's Skip and Skip the tutorial
+ * pills. The way out stays essential; actions already shown on the page are redundant.
  */
 @Composable
-private fun EndPage(key: Any, replay: Boolean, benchmarkNext: Boolean, onDone: () -> Unit) {
+private fun TutorialHints(
+    page: Page, step: LessonStep?, state: LessonState, wayOut: WayOut, skipFocus: Boolean, tryPill: Boolean, skipHold: () -> Float,
+    skipPage: () -> Unit, skipAll: () -> Unit, advance: () -> Unit, modifier: Modifier,
+) {
+    val res = textResources()
+    val skip = stringResource(R.string.tutorial_skip)
+    val skipAllLabel = stringResource(R.string.tutorial_skip_all)
+    val continueLabel = stringResource(R.string.tutorial_continue)
+    // A keyboard player using the mouse gets the pills to click (Y's hints have no click)
+    val kind = ControllerGlyphs.kind
+    val compact = LocalStage.current.compact
+    val shownWay = if (wayOut == WayOut.HOLD_Y && (kind == InputKind.TOUCH || kind == InputKind.POINTER)) WayOut.TAP_PILLS else wayOut
+    val way: List<Hint> = when (shownWay) {
+        WayOut.SKIP_PILL -> listOf(Hint(Glyph.TAP, skipAllLabel, keep = HintKeep.ESSENTIAL, pill = true, focused = skipFocus))
+        WayOut.TAP_PILLS -> listOfNotNull(Hint(Glyph.Y, skip, tappable = true, keep = HintKeep.ESSENTIAL).takeIf { page is Page.Learn },
+            Hint(Glyph.Y, skipAllLabel, tappable = true, keep = HintKeep.ESSENTIAL))
+        WayOut.HOLD_Y -> if (compact && page is Page.Learn) {
+            listOf(Hint(Glyph.Y, stringResource(R.string.tutorial_skip_hold_compact), shortLabel = stringResource(R.string.tutorial_skip_all_short), keep = HintKeep.ESSENTIAL, hold = skipHold))
+        } else listOfNotNull(Hint(Glyph.Y, skip, keep = HintKeep.ESSENTIAL).takeIf { page is Page.Learn },
+            Hint(Glyph.Y, stringResource(R.string.tutorial_hold_skip_all), keep = HintKeep.ESSENTIAL, hold = skipHold))
+    }
+    val hints = when (page) {
+        Page.Intro, Page.End -> return
+        Page.Input -> listOf(Hint(Glyph.A, stringResource(R.string.shell_hint_select))) + way
+        is Page.Learn -> listOfNotNull(
+            step?.takeIf { kind != InputKind.TOUCH }?.let { s ->
+                val chord = s.glyphs.firstOrNull() ?: return@let null
+                // A chord (the keyboard's shortcut) is one key cap with its legend
+                val glyph = if (chord.size > 1) Glyph.Key(StreamMenuKeyboard.legend()) else chord.first()
+                Hint(glyph, s.arg?.let { res.getString(s.action, it) } ?: res.getString(s.action), shortLabel = stringResource(s.goal.shortHint()), keep = if (tryPill) HintKeep.REDUNDANT else HintKeep.ESSENTIAL)
+            },
+            Hint(Glyph.A, continueLabel, keep = HintKeep.REDUNDANT, tappable = true).takeIf { state.continueShown && step?.selfConfirming == false && !state.success },
+        ) + way
+    }
+    // The keyboard's own keys stay as the step names them (Ctrl, Shift, M); the rest is adapted to the input in use
+    val adapted = hints.adaptedTo(ControllerGlyphs.kind)
+    // Zoomed by the interface scale like the shell's hint bar, so ScreenFooter.PAGE_HINT_BAR holds its height
+    ZoomedBar(LocalStage.current.textScale) {
+        HintBar(adapted, null, modifier.padding(ScreenInsets.PAGE_HINT_LIFT.px), onTap = { hint ->
+            when (hint.label) {
+                skipAllLabel -> skipAll()
+                continueLabel -> advance()
+                else -> skipPage()
+            }
+        })
+    }
+}
+
+/**
+ * The end: a ring drawn round a check, sparks, and by [kind]: "Let's test your device" and Start the benchmark (owner 2026-12-14),
+ * "That's everything" and Done (a replay, or a returning player with a device paired), or "Pair your first device" and Let's start.
+ */
+@Composable
+private fun EndPage(key: Any, kind: EndKind, onDone: () -> Unit) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
     val entrance = rememberEntrance(key)
     val focus = remember { FocusRequester() }
     InitialFocus(focus)
-    val kicker = stringResource(when { replay -> R.string.tutorial_end_replay_kicker; benchmarkNext -> R.string.tutorial_end_benchmark_kicker; else -> R.string.tutorial_end_kicker })
-    val title = stringResource(when { replay -> R.string.tutorial_end_replay; benchmarkNext -> R.string.tutorial_end_benchmark; else -> R.string.tutorial_end })
-    val note = stringResource(when { replay -> R.string.tutorial_end_replay_note; benchmarkNext -> R.string.tutorial_end_benchmark_note; else -> R.string.tutorial_end_note })
+    val kicker = stringResource(when (kind) { EndKind.DONE -> R.string.tutorial_end_replay_kicker; EndKind.BENCHMARK -> R.string.tutorial_end_benchmark_kicker; EndKind.PAIR -> R.string.tutorial_end_kicker })
+    val title = stringResource(when (kind) { EndKind.DONE -> R.string.tutorial_end_replay; EndKind.BENCHMARK -> R.string.tutorial_end_benchmark; EndKind.PAIR -> R.string.tutorial_end })
+    val note = stringResource(when (kind) { EndKind.DONE -> R.string.tutorial_end_replay_note; EndKind.BENCHMARK -> R.string.tutorial_end_benchmark_note; EndKind.PAIR -> R.string.tutorial_end_note })
     val kickerStyle = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx, letterSpacing = .24.em)
     val titleStyle = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = (if (stage.compact) 60 else 84).tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     val noteStyle = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 30.tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
     // The content area under and over the edges (audit P1 #22); on a compact stage the Start button's ring counted in place of its 44 px
     // room; the note no wider than the area
     val room = if (stage.compact) 0f else EndSize.BUTTON_ROOM
-    val area = stage.contentArea(ScreenHeader.EDGE, ScreenFooter.EDGE, reach = if (stage.compact) EndSize.BUTTON_REACH else 0f)
+    val area = stage.contentArea(ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR, reach = if (stage.compact) EndSize.BUTTON_REACH else 0f)
     val side = if (stage.compact) Compact.MARGIN else 0f
     val width = stage.stageWidth - 2 * side - stage.safe.left - stage.safe.right
     val noteWidth = minOf(EndSize.NOTE_MAX, width)
     val measurer = rememberTextMeasurer()
-    val k = stage.dpPerPx * LocalDensity.current.density
+    val k = stage.dpPerPx * androidx.compose.ui.platform.LocalDensity.current.density
     val fit = remember(kicker, title, note, k, stage) {
         fun height(text: String, style: TextStyle, w: Float) =
             measurer.measure(text, style, constraints = Constraints(maxWidth = (w * k).toInt().coerceAtLeast(1))).size.height / k
@@ -1052,8 +1072,8 @@ private fun EndPage(key: Any, replay: Boolean, benchmarkNext: Boolean, onDone: (
         BasicText(note, Modifier.padding(top = (EndSize.NOTE_GAP * f).px).widthIn(max = noteWidth.px).graphicsLayer { stagger(entrance(), 560f) }, style = noteStyle)
         val buttonGap = if (small) EndSize.BUTTON_GAP_SMALL else maxOf(EndSize.BUTTON_GAP_MIN, EndSize.BUTTON_GAP * f)
         Box(Modifier.padding(top = buttonGap.px).graphicsLayer { stagger(entrance(), 680f, 30f) }) {
-            TutorialStartButton(stringResource(when { replay -> R.string.shell_hint_done; benchmarkNext -> R.string.tutorial_start_benchmark; else -> R.string.tutorial_start }),
-                when { replay -> Symbols.CHECK; benchmarkNext -> Symbols.SPEED; else -> Symbols.PLAY_ARROW }, onDone, focus, room)
+            TutorialStartButton(stringResource(when (kind) { EndKind.DONE -> R.string.shell_hint_done; EndKind.BENCHMARK -> R.string.tutorial_start_benchmark; EndKind.PAIR -> R.string.tutorial_start }),
+                when (kind) { EndKind.DONE -> Symbols.CHECK; EndKind.BENCHMARK -> Symbols.SPEED; EndKind.PAIR -> Symbols.PLAY_ARROW }, onDone, focus, room)
         }
     }
 }

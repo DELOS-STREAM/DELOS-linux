@@ -1,6 +1,8 @@
 package com.limelight.shell.screens
 
 import androidx.compose.ui.geometry.Rect
+import com.limelight.shell.ui.AnchorRow
+import com.limelight.shell.ui.ListScrollDriver
 import com.limelight.shell.ui.Motion
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -395,11 +397,52 @@ class OverviewNavTest {
         }
     }
 
-    private fun assertRect(expected: Rect, actual: Rect) {
-        assertEquals(expected.left, actual.left, 1e-3f)
-        assertEquals(expected.top, actual.top, 1e-3f)
-        assertEquals(expected.right, actual.right, 1e-3f)
-        assertEquals(expected.bottom, actual.bottom, 1e-3f)
+    private fun assertRect(expected: Rect, actual: Rect, delta: Float = 1e-3f) {
+        assertEquals(expected.left, actual.left, delta)
+        assertEquals(expected.top, actual.top, delta)
+        assertEquals(expected.right, actual.right, delta)
+        assertEquals(expected.bottom, actual.bottom, delta)
+    }
+
+    @Test fun `the closing lands on the fourth cover where the row rests, though Down came mid-glide and B from the page's bottom`() {
+        // The dashboard's row at 16:9, one screen pixel per stage pixel: the anchor 150 px in, the wide first cover, then 300 × 450 covers 46 apart
+        fun start(i: Int) = if (i == 0) 0f else HomeCompact.WIDE + 46f + (i - 1) * 346f
+        fun laidOut(i: Int, scroll: Float) = r(150f + start(i) - scroll, 560f, if (i == 0) HomeCompact.WIDE else 300f, 450f)
+        val driver = ListScrollDriver(1f)
+        // The row's scroll state, and the scroll its covers were last laid out and drawn at
+        var scroll = 0f
+        var laid = 0f
+        // A frame lays the row out and draws it; the glide's step asked in it scrolls only after that (ListScrollDriver.run)
+        fun frame() {
+            laid = scroll
+            scroll += driver.step(1f / 60f)
+        }
+        var focused = 0
+        fun right() {
+            focused++
+            val step = AnchorRow.step(focused, driver.remaining, back = scroll) { i -> Math.round(start(i) - scroll) }
+            driver.retarget((step as AnchorRow.Step.Glide).delta)
+        }
+        // Right three times 150 ms apart, to the fourth cover; Down 100 ms after the last press, between two frames
+        repeat(2) { right(); repeat(9) { frame() } }
+        right()
+        repeat(6) { frame() }
+        assertTrue("the row still glides", driver.active && scroll > laid)
+        fun rest() = OverviewMotion.card(
+            laidOut(3, laid), AnchorRow.restShift(start(3) - laid, start(3) - scroll, driver.remaining), first = false, focus = 1.055f,
+        )
+        val atDown = rest()
+        // The overview stays up (a trailer, the About text, the bottom of the page, Similar games); the row comes to rest under it
+        while (driver.active) frame()
+        frame()
+        // Where the card is: at the anchor, grown about its middle by the focus scale
+        val card = OverviewMotion.card(laidOut(3, scroll), 0f, first = false, focus = 1.055f)
+        assertEquals(150f - 300f * .0275f, card.left, 1f)
+        assertEquals(560f - 450f * .0275f, card.top, 1e-3f)
+        // Asked when Down opened the overview, and again by the flight back after B from the bottom of the page: that card, not the
+        // next cover's side of it (the step the row took after its last layout is part of the way)
+        assertRect(card, atDown, .01f)
+        assertRect(card, rest(), .01f)
     }
 
     @Test fun `a finger's release hands the cover's place and speed to the flight's spring`() {

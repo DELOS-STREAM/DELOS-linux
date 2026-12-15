@@ -67,8 +67,6 @@ class FocusSpacingTest {
 
     /** The breathing pairs (docs/DESIGN_SYSTEM.md, "Breathing row") of the screens that place their parts themselves, by name. */
     private val breathing = mapOf(
-        "top nav" to StatusBarLayout.NAV,
-        "top nav, compact" to StatusBarLayout.NAV_COMPACT,
         "dialog fields" to DIALOG_FIELDS,
         "dialog buttons" to DIALOG_BUTTONS,
         "dialog alternative" to DIALOG_ALTERNATIVE,

@@ -1,5 +1,7 @@
 package com.limelight.shell
 
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import com.limelight.shell.platform.stringResource
 import com.limelight.R
 import androidx.compose.animation.animateColorAsState
@@ -207,6 +209,9 @@ internal fun StreamMenuBackdrop(gradientAlpha: () -> Float, scrimAlpha: () -> Fl
  * the pills and the labels with it. [headHidden] fades the name and the hints out (an open card covers them there); [onHeadWidth]
  * reports how wide they are, stage pixels. [onOutsideTap] is a tap on the row beside the tiles.
  */
+/** Where each dock tile lies on screen (root px), for the stream menu's hint. */
+internal val LocalTileReport = androidx.compose.runtime.staticCompositionLocalOf<(BarItem, androidx.compose.ui.geometry.Rect) -> Unit> { { _, _ -> } }
+
 @Composable
 internal fun StreamMenuDock(
     title: String,
@@ -225,6 +230,7 @@ internal fun StreamMenuDock(
     onHeadWidth: (Float) -> Unit,
     onOutsideTap: () -> Unit,
     modifier: Modifier = Modifier,
+    onTilePlaced: (BarItem, androidx.compose.ui.geometry.Rect) -> Unit = { _, _ -> },
 ) {
     val ts = LocalStage.current.textScale
     val k = stageScale()
@@ -273,14 +279,21 @@ internal fun StreamMenuDock(
                 val wrapRight = if (spec === lastReachable && firstReachable !== spec) requesters.getValue(firstReachable!!.item) else null
                 androidx.compose.runtime.key(spec.item) {
                     val click = remember(spec.item) { { newest.value.firstOrNull { it.item == spec.item }?.onClick?.invoke(); Unit } }
+                    CompositionLocalProvider(LocalTileReport provides onTilePlaced) {
                     TileCell(
                         spec, labelFits[at], click, shadows, spec.item == focusItem, popOpen, requesters.getValue(spec.item), wrapLeft, wrapRight, enter, exit, onCircleFocused,
                         Modifier.offset(tileLeft(spec.item, g).px, 0.px),
                     )
+                    }
                 }
             }
         }
-        if (g.scrolls) DockScroller(scroll, onOutsideTap, tiles) else tiles()
+        if (g.scrolls) {
+            // -1: the focus is on the row's first tile that can take it, 1: on its last
+            val reachable = circles.filter { tileFocusable(it, popOpen) }
+            val edge = when (focusItem) { null -> 0; reachable.firstOrNull()?.item -> -1; reachable.lastOrNull()?.item -> 1; else -> 0 }
+            DockScroller(scroll, edge, onOutsideTap, tiles)
+        } else tiles()
         DockCaption(caption, popOpen, enter, exit, Modifier.offset(((g.width - g.captionWidth) / 2f).px, captionTop(ts, g).px))
     }
 }
@@ -293,12 +306,22 @@ internal fun StreamMenuDock(
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun DockScroller(scroll: ScrollState, onOutsideTap: () -> Unit, content: @Composable () -> Unit) {
+private fun DockScroller(scroll: ScrollState, edge: Int, onOutsideTap: () -> Unit, content: @Composable () -> Unit) {
     val stage = LocalStage.current
     val g = LocalDockGeometry.current
     val k = stageScale()
     val margin = DockGeometry.FOCUS_MARGIN * k
     val bringIntoView = rememberMarginBringIntoView(scroll, before = margin, after = margin, stagePx = k)
+    // The row's ends are fixed: the first and the last tile rest at the row's start and end, COMPACT_SIDE from the edge with their ring,
+    // label and glow whole, whatever the margin measured for them (owner, 2026-12-15: after wrapping round, both ends hung over the edge)
+    androidx.compose.runtime.LaunchedEffect(edge, scroll.maxValue) {
+        // After the focus step's own request (the same frame's bring-into-view): the end only carries that glide on
+        androidx.compose.runtime.withFrameNanos { }
+        when (edge) {
+            -1 -> bringIntoView.glideTo(0f, scroll.value.toFloat())
+            1 -> bringIntoView.glideTo(scroll.maxValue.toFloat(), scroll.value.toFloat())
+        }
+    }
     val more by remember(scroll) { derivedStateOf { (scroll.value > 0) to (scroll.value < scroll.maxValue) } }
     val startFade by animateEdgeFade(more.first, "dockStartFade")
     val endFade by animateEdgeFade(more.second, "dockEndFade")
@@ -558,9 +581,12 @@ private fun TileCell(
     val iconColor by animateColorAsState(if (on) colors.accent else colors.text, tween(Motion.FADE, easing = Motion.Ease), label = "iconColor")
     val labelColor by animateColorAsState(if (focused) colors.accent else colors.text2, tween(Motion.FADE, easing = Motion.Ease), label = "labelColor")
 
+    val report = LocalTileReport.current
     Box(
         modifier
             .size(g.tile.px)
+            // The tile as laid out and drawn, for a hint's caret (measured, never computed)
+            .onGloballyPositioned { report(spec.item, it.boundsInRoot()) }
             // A dimmed tile that opens no page does nothing while a popover is open (and cannot take the focus out of it)
             .focusProperties {
                 canFocus = tileFocusable(spec, popOpen)

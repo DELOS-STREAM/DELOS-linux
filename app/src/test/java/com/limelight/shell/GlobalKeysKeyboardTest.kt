@@ -23,8 +23,22 @@ class GlobalKeysKeyboardTest {
     }
 
     @Test fun `the arrows stay the D-pad and other keys are left alone`() {
-        for (code in listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_1)) {
+        for (code in listOf(KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_Q, KeyEvent.KEYCODE_E, KeyEvent.KEYCODE_1)) {
             assertNull(key(code))
+        }
+    }
+
+    @Test fun `W A S D move the focus like the arrows`() {
+        assertEquals(KeyEvent.KEYCODE_DPAD_UP, key(KeyEvent.KEYCODE_W))
+        assertEquals(KeyEvent.KEYCODE_DPAD_LEFT, key(KeyEvent.KEYCODE_A))
+        assertEquals(KeyEvent.KEYCODE_DPAD_DOWN, key(KeyEvent.KEYCODE_S))
+        assertEquals(KeyEvent.KEYCODE_DPAD_RIGHT, key(KeyEvent.KEYCODE_D))
+    }
+
+    @Test fun `W A S D type in a text field and never move with a modifier`() {
+        for (code in listOf(KeyEvent.KEYCODE_W, KeyEvent.KEYCODE_A, KeyEvent.KEYCODE_S, KeyEvent.KEYCODE_D)) {
+            assertNull(key(code, typing = true))
+            assertNull(key(code, modified = true))
         }
     }
 

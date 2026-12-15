@@ -49,7 +49,9 @@ fun List<Hint>.adaptedTo(kind: InputKind, remote: RemoteKeys? = ControllerGlyphs
     InputKind.KEYBOARD -> {
         val shown = HashSet<InputCap>()
         mapNotNull { hint ->
-            hint.glyph.keyCap()?.takeIf(shown::add)?.let { hint.copy(glyph = Glyph.Cap(it), tappable = false, pair = hint.pair?.keyCap()?.let(Glyph::Cap)) }
+            // A key named by its legend (Ctrl+Shift+M) is the keyboard's already
+            if (hint.glyph is Glyph.Key) hint.copy(tappable = false)
+            else hint.glyph.keyCap()?.takeIf(shown::add)?.let { hint.copy(glyph = Glyph.Cap(it), tappable = false, pair = hint.pair?.keyCap()?.let(Glyph::Cap)) }
         }
     }
     else -> mapNotNull { hint -> if (hint.tappable) hint else hint.glyph.forKind(kind)?.let { hint.copy(glyph = it, pair = hint.pair?.forKind(kind)) } }

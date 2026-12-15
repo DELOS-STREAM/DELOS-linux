@@ -22,6 +22,23 @@ public class TutorialStartTest {
         assertTrue(TutorialStart.shouldShow(false, true, false));
     }
 
+    /** 1.7.0's tutorial (owner, 2026-12-16): a player who finished or skipped the first one sees the new one once. */
+    @Test public void anUpgradeFromTheFirstTutorialShowsTheNewOneOnce() {
+        int upgraded = TutorialStore.Companion.versionOf(0, true);
+        assertTrue(upgraded < TutorialStore.CURRENT);
+        assertTrue(TutorialStart.shouldShow(upgraded >= TutorialStore.CURRENT, true, false));
+        // After it, the stored version is the current one: never again
+        int after = TutorialStore.Companion.versionOf(TutorialStore.CURRENT, true);
+        assertFalse(TutorialStart.shouldShow(after >= TutorialStore.CURRENT, true, false));
+    }
+
+    @Test public void aFreshInstallHasSeenNothingAndKeepsTheFirstRunFlow() {
+        int fresh = TutorialStore.Companion.versionOf(0, false);
+        assertTrue(fresh == 0);
+        // No profile yet: the first run's own flow (intro, profile, tutorial) runs it, not the start offer
+        assertFalse(TutorialStart.shouldShow(false, false, false));
+    }
+
     @Test public void changingProfilesDoesNotReviveACompletedTutorial() {
         assertFalse(TutorialStart.shouldShow(true, false, false));
         assertFalse(TutorialStart.shouldShow(true, true, false));

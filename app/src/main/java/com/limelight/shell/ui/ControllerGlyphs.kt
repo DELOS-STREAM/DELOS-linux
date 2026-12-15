@@ -4,12 +4,14 @@ import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.InputDevice
 import com.limelight.shell.platform.KeyEvent
 import com.limelight.shell.platform.MotionEvent
+import com.limelight.shell.platform.controllerBuiltIn
+import com.limelight.shell.platform.aynHandheld
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 
 /** The family of face-button labels a controller shows: what every hint is drawn with. [GENERIC] (no controller, or an unknown one) is the Xbox lettering. */
-enum class PadFamily { GENERIC, XBOX, DUALSENSE, DUALSHOCK, NINTENDO }
+enum class PadFamily { GENERIC, XBOX, DUALSENSE, DUALSHOCK, NINTENDO, AYN }
 
 /**
  * A button's place on a pad, named by its position, not its label: the same action sits at the same place on every layout (confirm is
@@ -31,114 +33,134 @@ enum class GlyphRole {
     /** The right menu button: Menu, Options, +. */
     MENU_RIGHT,
     TOUCHPAD,
-    DPAD, GUIDE,
+    DPAD, GUIDE, BACK,
     /** The D-pad with its down arm pressed (Game info), with left and right pressed (browse) and with up and down pressed (scroll). */
     DPAD_DOWN, DPAD_HORIZONTAL, DPAD_VERTICAL,
 }
 
 /** Complete, owner-approved button glyph; physical positions never change with the printed label. */
-fun PadFamily.fontSymbol(role: GlyphRole): String = when (role) {
+fun PadFamily.fontSymbol(role: GlyphRole): String =
+    if (this == PadFamily.AYN) aynFontSymbol(role) else standardFontSymbol(role)
+
+private fun aynFontSymbol(role: GlyphRole): String = when (role) {
+    GlyphRole.SOUTH -> Symbols.PAD_AYN_A
+    GlyphRole.EAST -> Symbols.PAD_AYN_B
+    GlyphRole.WEST -> Symbols.PAD_AYN_X
+    GlyphRole.NORTH -> Symbols.PAD_AYN_Y
+    GlyphRole.MENU_LEFT -> Symbols.PAD_AYN_SELECT
+    GlyphRole.MENU_RIGHT -> Symbols.PAD_AYN_MENU
+    GlyphRole.GUIDE -> Symbols.PAD_AYN_HOME
+    GlyphRole.BACK -> Symbols.PAD_AYN_BACK
+    GlyphRole.DPAD -> Symbols.PAD_AYN_DPAD_NEUTRAL
+    GlyphRole.DPAD_DOWN -> Symbols.PAD_AYN_DPAD_DOWN
+    GlyphRole.DPAD_HORIZONTAL -> Symbols.PAD_AYN_DPAD_HORIZONTAL
+    GlyphRole.DPAD_VERTICAL -> Symbols.PAD_AYN_DPAD_VERTICAL
+    else -> PadFamily.XBOX.standardFontSymbol(role)
+}
+
+private fun PadFamily.standardFontSymbol(role: GlyphRole): String = when (role) {
+    GlyphRole.BACK -> Symbols.ARROW_BACK
     GlyphRole.SOUTH -> when (this) {
-        PadFamily.GENERIC, PadFamily.XBOX -> Symbols.PAD_XBOX_A
+        PadFamily.GENERIC, PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_A
         PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_CROSS
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_CROSS
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_B
     }
     GlyphRole.EAST -> when (this) {
-        PadFamily.GENERIC, PadFamily.XBOX -> Symbols.PAD_XBOX_B
+        PadFamily.GENERIC, PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_B
         PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_CIRCLE
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_CIRCLE
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_A
     }
     GlyphRole.WEST -> when (this) {
-        PadFamily.GENERIC, PadFamily.XBOX -> Symbols.PAD_XBOX_X
+        PadFamily.GENERIC, PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_X
         PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_SQUARE
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_SQUARE
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_Y
     }
     GlyphRole.NORTH -> when (this) {
-        PadFamily.GENERIC, PadFamily.XBOX -> Symbols.PAD_XBOX_Y
+        PadFamily.GENERIC, PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_Y
         PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_TRIANGLE
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_TRIANGLE
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_X
     }
     GlyphRole.LEFT_SHOULDER -> when (this) {
         PadFamily.GENERIC, PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_L1
-        PadFamily.XBOX -> Symbols.PAD_XBOX_LB
+        PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_LB
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_L1
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_L
     }
     GlyphRole.RIGHT_SHOULDER -> when (this) {
         PadFamily.GENERIC, PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_R1
-        PadFamily.XBOX -> Symbols.PAD_XBOX_RB
+        PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_RB
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_R1
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_R
     }
     GlyphRole.LEFT_TRIGGER -> when (this) {
         PadFamily.GENERIC, PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_L2
-        PadFamily.XBOX -> Symbols.PAD_XBOX_LT
+        PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_LT
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_L2
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_ZL
     }
     GlyphRole.RIGHT_TRIGGER -> when (this) {
         PadFamily.GENERIC, PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_R2
-        PadFamily.XBOX -> Symbols.PAD_XBOX_RT
+        PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_RT
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_R2
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_ZR
     }
     GlyphRole.LEFT_STICK -> when (this) {
-        PadFamily.GENERIC, PadFamily.XBOX -> Symbols.PAD_XBOX_STICK_L_CLICK
+        PadFamily.GENERIC, PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_STICK_L_CLICK
         PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_STICK_L_CLICK
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_STICK_L_CLICK
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_STICK_L_CLICK
     }
     GlyphRole.RIGHT_STICK -> when (this) {
-        PadFamily.GENERIC, PadFamily.XBOX -> Symbols.PAD_XBOX_STICK_R_CLICK
+        PadFamily.GENERIC, PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_STICK_R_CLICK
         PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_STICK_R_CLICK
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_STICK_R_CLICK
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_STICK_R_CLICK
     }
     GlyphRole.MENU_LEFT -> when (this) {
-        PadFamily.GENERIC, PadFamily.XBOX -> Symbols.PAD_XBOX_VIEW
+        PadFamily.GENERIC, PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_VIEW
         PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_CREATE
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_SHARE
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_MINUS
     }
     GlyphRole.MENU_RIGHT -> when (this) {
-        PadFamily.GENERIC, PadFamily.XBOX -> Symbols.PAD_XBOX_MENU
+        PadFamily.GENERIC, PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_MENU
         PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_OPTIONS
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_OPTIONS
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_PLUS
     }
     GlyphRole.TOUCHPAD -> if (this == PadFamily.DUALSHOCK) Symbols.PAD_DUALSHOCK4_TOUCHPAD else Symbols.PAD_DUALSENSE_TOUCHPAD
     GlyphRole.DPAD -> when (this) {
-        PadFamily.GENERIC, PadFamily.XBOX -> Symbols.PAD_XBOX_DPAD_NEUTRAL
+        PadFamily.GENERIC, PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_DPAD_NEUTRAL
         PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_DPAD_NEUTRAL
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_DPAD_NEUTRAL
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_DPAD_NEUTRAL
     }
     GlyphRole.DPAD_DOWN -> when (this) {
-        PadFamily.GENERIC, PadFamily.XBOX -> Symbols.PAD_XBOX_DPAD_DOWN
+        PadFamily.GENERIC, PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_DPAD_DOWN
         PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_DPAD_DOWN
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_DPAD_DOWN
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_DPAD_DOWN
     }
     GlyphRole.DPAD_HORIZONTAL -> when (this) {
-        PadFamily.GENERIC, PadFamily.XBOX -> Symbols.PAD_XBOX_DPAD_HORIZONTAL
+        PadFamily.GENERIC, PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_DPAD_HORIZONTAL
         PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_DPAD_HORIZONTAL
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_DPAD_HORIZONTAL
         // The Joy-Con caps have no left-right cut: the neutral pad
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_DPAD_NEUTRAL
     }
     GlyphRole.DPAD_VERTICAL -> when (this) {
-        PadFamily.GENERIC, PadFamily.XBOX -> Symbols.PAD_XBOX_DPAD_VERTICAL
+        PadFamily.GENERIC, PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_DPAD_VERTICAL
         PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_DPAD_VERTICAL
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_DPAD_VERTICAL
         // Nor an up-down cut
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_DPAD_NEUTRAL
     }
     GlyphRole.GUIDE -> when (this) {
-        PadFamily.GENERIC, PadFamily.XBOX -> Symbols.PAD_XBOX_GUIDE
+        PadFamily.GENERIC, PadFamily.XBOX, PadFamily.AYN -> Symbols.PAD_XBOX_GUIDE
         PadFamily.DUALSENSE -> Symbols.PAD_DUALSENSE_PS
         PadFamily.DUALSHOCK -> Symbols.PAD_DUALSHOCK4_PS
         PadFamily.NINTENDO -> Symbols.PAD_JOYCON_HOME
@@ -146,10 +168,16 @@ fun PadFamily.fontSymbol(role: GlyphRole): String = when (role) {
 }
 
 /** What Android says about an input device, as far as the glyphs need it (a value, so tests can fake controllers). */
-data class PadDescriptor(val vendorId: Int, val productId: Int, val name: String, val gamepad: Boolean = true) {
+data class PadDescriptor(
+    val vendorId: Int, val productId: Int, val name: String, val gamepad: Boolean = true,
+    val builtIn: Boolean? = null, val aynHost: Boolean = false,
+) {
     /** The glyph family: the vendor first (Sony, Nintendo, Microsoft), then the device name (a pad through a driver or a dongle that reports another vendor). */
     val family: PadFamily
         get() {
+            if (gamepad && (aynHost && (builtIn == true || vendorId == VENDOR_AYN && !forwardedNonXbox()) || builtIn == null && legacyAynPad())) {
+                return PadFamily.AYN
+            }
             when (vendorId) {
                 VENDOR_SONY -> return if (productId in DUALSHOCK_PRODUCTS || name.lowercase().let { "dualshock" in it || "ds4" in it }) PadFamily.DUALSHOCK else PadFamily.DUALSENSE
                 VENDOR_NINTENDO -> return PadFamily.NINTENDO
@@ -166,15 +194,32 @@ data class PadDescriptor(val vendorId: Int, val productId: Int, val name: String
             }
         }
 
+    /** A Sony or Nintendo pad the AYN firmware forwards under its own vendor keeps its name, so it keeps its glyphs. */
+    private fun forwardedNonXbox(): Boolean = name.lowercase().let { n ->
+        listOf("dualsense", "dualshock", "playstation", "nintendo", "joy-con", "pro controller").any { it in n } // l10n-ignore: device names
+    }
+
+    /** Old Android does not report external status; require the known signature, not the vendor alone. */
+    private fun legacyAynPad(): Boolean = vendorId == VENDOR_AYN && (productId == 0x0111 || productId == 0x3001) &&
+        name.trim().startsWith("Odin", ignoreCase = true) // l10n-ignore: hardware device name
+
     companion object {
         const val VENDOR_SONY = 0x054c
         const val VENDOR_NINTENDO = 0x057e
         const val VENDOR_MICROSOFT = 0x045e
 
+        /**
+         * AYN's own USB vendor: on an AYN handheld this is the built-in controller in every firmware mode, also in Xbox mode, where
+         * it is named "Xbox Wireless Controller" (0x2020:0x0112) and reports itself as external (measured on the Odin 2 Portal,
+         * 2026-12-15). A pad plugged into the handheld keeps its own vendor, so it keeps its own glyphs.
+         */
+        const val VENDOR_AYN = 0x2020
+
         /** DualShock 4 (both revisions and the USB wireless adapter); the other Sony pads are DualSense (0x0ce6) and DualSense Edge (0x0df2). */
         private val DUALSHOCK_PRODUCTS = setOf(0x05c4, 0x09cc, 0x0ba0)
 
-        fun of(device: InputDevice) = PadDescriptor(device.vendorId, device.productId, device.name.orEmpty(), isGamepad(device))
+        fun of(device: InputDevice) = PadDescriptor(device.vendorId, device.productId, device.name.orEmpty(), isGamepad(device),
+            controllerBuiltIn(device), aynHandheld())
 
         /** A pad with face buttons to press (not a keyboard, a mouse or a virtual device). */
         fun isGamepad(device: InputDevice): Boolean {
@@ -198,6 +243,10 @@ object ControllerGlyphs {
         private set
 
     var kind by mutableStateOf(InputKind.TOUCH)
+        private set
+
+    /** Whether a gamepad is connected now (a handheld's own controls count): the tutorial's Controller card says so. */
+    var padConnected by mutableStateOf(false)
         private set
 
     /**
@@ -319,7 +368,8 @@ object ControllerGlyphs {
         if (last == null) lastUsed = null
         val pads = devices.map(PadDescriptor::of)
         family = choose(last?.let(PadDescriptor::of), pads)
-        state.controllersChanged(pads.any { it.gamepad })
+        padConnected = pads.any { it.gamepad }
+        state.controllersChanged(padConnected)
         if (tv) {
             // A TV's own input devices can report a gamepad source (TCL's "virtual-search") and a Bluetooth remote a joystick
             // (TCL's "BT_RC833A_B5 Consumer Control"): only a pad connected from outside that is no remote counts

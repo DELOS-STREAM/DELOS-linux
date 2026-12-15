@@ -263,6 +263,13 @@ The design is "Console tiles" (prototype B, approved):
   open or close the menu. Other devices have **none by default** (L3 + R3 was the default until 1.1.0).
   Recorded combinations are kept on every device. The row's list explicitly disables the shortcut (Not set) or records
   new buttons; only an absent saved choice uses the device default.
+- The keyboard's **Ctrl+Shift+M** opens the menu, or closes it when open, on every platform (owner, 2026-12-16;
+  `settings/StreamMenuKeyboard.kt · StreamMenuKeyboard.Combo`, test `StreamMenuKeyboardTest`): the M's press, repeats and
+  release never reach the PC; Ctrl and Shift, pressed before it, are released to the PC as usual. Not Ctrl+Alt: on Czech
+  and other European layouts AltGr is Ctrl+Alt. Ctrl+Alt+Shift+M, the desktop's earlier shortcut, still works and is not
+  named anywhere. Every text that names the shortcut takes it from `StreamMenuKeyboard.label` and its caps from
+  `StreamMenuKeyboard.caps`, both from the one key-name table `ui/KeyNames.kt · KeyNames` (a Mac: Control ⌃, Option ⌥,
+  Shift ⇧, Command ⌘, the label "Control-Shift-M (⌃⇧M)"; Android, Windows, Linux: Ctrl, Alt, Shift, Win, "Ctrl+Shift+M").
 - The 1.1.0 setting Hold Back for Guide is removed: a hold of Back is always Guide now.
 - There is no classic dialog fallback.
 - `GameMenu` remains only as the special-key action helper and storage constants used by the stream menu and keyboard

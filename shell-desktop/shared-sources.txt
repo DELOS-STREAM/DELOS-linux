@@ -401,6 +401,7 @@ com/limelight/shell/screens/StartWorldSwipe.kt
 com/limelight/shell/screens/TutorialInputFit.kt
 com/limelight/shell/screens/TutorialLessonFit.kt
 com/limelight/shell/screens/TutorialParts.kt
+com/limelight/shell/screens/TutorialPress.kt
 com/limelight/shell/screens/TutorialScreen.kt
 com/limelight/shell/screens/WelcomeIntro.kt
 com/limelight/shell/settings/BackGameBarSettings.kt
@@ -495,3 +496,11 @@ com/limelight/shell/settings/AutoAudioChoice.kt
 com/limelight/shell/ui/WheelPages.kt
 com/limelight/shell/ui/TouchDrag.kt
 com/limelight/preferences/PearlNet.java
+com/limelight/shell/settings/StreamMenuKeyboard.kt
+com/limelight/shell/ui/KeyNames.kt
+com/limelight/shell/screens/TutorialPlan.kt
+com/limelight/shell/ui/FirstUseHint.kt
+com/limelight/shell/settings/FirstUseHintStore.kt
+com/limelight/shell/FirstUseHintHost.kt
+com/limelight/shell/FirstUseHintTexts.kt
+com/limelight/shell/ui/GlyphText.kt

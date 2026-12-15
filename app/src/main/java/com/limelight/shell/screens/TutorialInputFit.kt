@@ -19,6 +19,20 @@ import com.limelight.shell.ui.FocusLook
  */
 internal object TutorialInputFit {
     const val CARD_WIDTH = 560f
+    /** The choice cards' title: one calm line, a step under the page heading (owner, 2026-12-15: the 48 titles were needlessly big). */
+    const val TITLE = 36f
+    const val COMPACT_TITLE = 30f
+    const val COMPACT_HEADING = 48f
+    const val INTRO_MEASURE = 14
+
+    fun preferStack(width: Float, height: Float): Boolean = width in (height * .95f)..(height * 1.05f)
+
+    fun headerFits(room: Float, headingWidth: Float, kickerWidth: Float, introMeasure: Float): Boolean =
+        room >= maxOf(headingWidth, kickerWidth, introMeasure)
+
+    /** As in CoverTitle, the widest whole word determines a layout’s minimum title width. */
+    fun titleFits(title: String, room: Float, wordWidth: (String) -> Float): Boolean =
+        title.splitToSequence(' ').all { wordWidth(it) <= room }
     const val CARD_HEIGHT = 440f
     const val CARD_CORNER = 40f
     const val CARD_PADDING = 48f
@@ -46,6 +60,8 @@ internal object TutorialInputFit {
     const val STACK_ICON = 110f
     const val STACK_GAP_CARDS = 50f
     const val STACK_GAP = 48f
+    const val SIDE_GAP = 64f
+    const val SCROLL_FADE = 40f
 
     /** The stacked cards' smallest scale: their padding stays at least [ICON_GAP], the gap between neighbouring blocks. */
     const val STACK_MIN_SCALE = ICON_GAP / CARD_PADDING
@@ -70,8 +86,8 @@ internal object TutorialInputFit {
      * A stacked card's content as measured at [textWidth][stackTextWidth]: its title's width and height, its note's height and its
      * badge's size (0 × 0 without one).
      */
-    data class StackText(val titleWidth: Float, val titleHeight: Float, val noteHeight: Float, val badgeWidth: Float = 0f, val badgeHeight: Float = 0f) {
-        val height: Float get() = titleHeight + TEXT_GAP + noteHeight
+    data class StackText(val titleWidth: Float, val titleHeight: Float, val noteHeight: Float, val badgeWidth: Float = 0f, val badgeHeight: Float = 0f, val brief: Boolean = false) {
+        val height: Float get() = titleHeight + if (brief) 0f else TEXT_GAP + noteHeight
     }
 
     /** A stacked card [width] × [height] and its parts; the title and the note start at [text]'s left and top, [text] as wide as they wrap. */
@@ -94,40 +110,82 @@ internal object TutorialInputFit {
      * the text side by side, [ICON_GAP] apart and centred on each other, at each card's bottom; where the text would come within
      * [ICON_GAP] of the badge, it goes that gap below the badge. Both cards are as tall as the taller one needs.
      */
-    fun stack(width: Float, icon: Float, cards: List<StackText>, scale: Float = 1f): List<StackCard> {
+    fun stack(width: Float, icon: Float, cards: List<StackText>, scale: Float = 1f, centered: Boolean = true): List<StackCard> {
         val pad = CARD_PADDING * scale
         val glyph = icon * scale
         val inset = BADGE_INSET * scale
         val textLeft = pad + glyph + ICON_GAP
-        fun layout(card: StackText, height: Float): StackCard {
-            val row = maxOf(glyph, card.height)
-            val rowTop = height - pad - row
-            val textTop = rowTop + (row - card.height) / 2f
-            val iconTop = rowTop + (row - glyph) / 2f
+        // Every card puts its title on the same line and its icon centred on that line (owner, 2026-12-15: the cards look alike;
+        // a card with a longer note grows downwards, never shifting its title or icon)
+        val tallest = cards.maxOf { maxOf(glyph, it.height) }
+        // The "Connected" badge sits top right; every card starts its row under the badge line when one card has a badge, so the
+        // titles never run into it and all cards stay alike
+        val top = if (centered) pad else cards.maxOf { if (it.badgeWidth > 0f) maxOf(pad, inset + it.badgeHeight + ICON_GAP) else pad }
+        // Cards stacked under each other (owner, 2026-12-15): the icon and the text block sit vertically centred in the card and the
+        // "Connected" badge rides on the title's line at the right, so it belongs to the centred content
+        // The badge rides on the title's line where the title leaves room for it; otherwise it heads the centred block, above the title
+        fun inline(card: StackText) = card.badgeWidth <= 0f ||
+            (textLeft + card.titleWidth + ICON_GAP <= width - pad - card.badgeWidth &&
+                (card.brief || (card.titleHeight - card.badgeHeight) / 2f + TEXT_GAP >= ICON_GAP))
+        // Otherwise the badge keeps the card's top right corner and the centred block starts under it only where the title would run into it
+        fun corner(card: StackText) = Bounds(width - inset - card.badgeWidth, inset, width - inset, inset + card.badgeHeight)
+        fun crowds(card: StackText, textTop: Float) = !inline(card) &&
+            !Bounds(textLeft, textTop, textLeft + card.titleWidth, textTop + card.titleHeight).clear(corner(card), ICON_GAP)
+        fun height(card: StackText): Float {
+            val centred = pad + maxOf(glyph, card.height) + pad
+            val textTop = (centred - card.height) / 2f
+            return if (crowds(card, textTop)) maxOf(centred, inset + card.badgeHeight + ICON_GAP + card.height + pad) else centred
+        }
+        fun centeredLayout(card: StackText, height: Float): StackCard {
+            val centredTop = (height - card.height) / 2f
+            val textTop = if (crowds(card, centredTop)) maxOf(centredTop, inset + card.badgeHeight + ICON_GAP) else centredTop
+            val iconTop = (height - glyph) / 2f
             val title = Bounds(textLeft, textTop, textLeft + card.titleWidth, textTop + card.titleHeight)
-            val noteTop = title.bottom + TEXT_GAP
+            val noteTop = title.bottom + if (card.brief) 0f else TEXT_GAP
+            val note = Bounds(textLeft, noteTop, width - pad, noteTop + card.noteHeight)
+            val badge = when {
+                card.badgeWidth <= 0f -> null
+                inline(card) -> (textTop + (card.titleHeight - card.badgeHeight) / 2f).let { Bounds(width - pad - card.badgeWidth, it, width - pad, it + card.badgeHeight) }
+                else -> corner(card)
+            }
+            return StackCard(width, height, Bounds(pad, iconTop, pad + glyph, iconTop + glyph),
+                Bounds(textLeft, textTop, width - pad, textTop + card.height), title, note, badge)
+        }
+        if (centered) {
+            val height = cards.maxOf { height(it) }
+            return cards.map { centeredLayout(it, height) }
+        }
+        fun layout(card: StackText, height: Float): StackCard {
+            val rowTop = top
+            val textTop = rowTop
+            val iconTop = maxOf(rowTop, textTop + card.titleHeight / 2f - glyph / 2f)
+            val title = Bounds(textLeft, textTop, textLeft + card.titleWidth, textTop + card.titleHeight)
+            val noteTop = title.bottom + if (card.brief) 0f else TEXT_GAP
             val note = Bounds(textLeft, noteTop, width - pad, noteTop + card.noteHeight)
             val badge = if (card.badgeWidth > 0f) Bounds(width - inset - card.badgeWidth, inset, width - inset, inset + card.badgeHeight) else null
             return StackCard(width, height, Bounds(pad, iconTop, pad + glyph, iconTop + glyph),
                 Bounds(textLeft, textTop, width - pad, textTop + card.height), title, note, badge)
         }
-        val height = cards.maxOf { card ->
-            val row = maxOf(glyph, card.height)
-            // The row right under the top padding, unless its text would crowd the badge there: then the text starts the gap below it
-            val high = layout(card, pad + row + pad)
-            val badge = high.badge
-            val rowTop = if (badge == null || (high.title.clear(badge, ICON_GAP) && high.note.clear(badge, ICON_GAP))) pad
-            else maxOf(pad, badge.bottom + ICON_GAP - (row - card.height) / 2f)
-            rowTop + row + pad
-        }
+        val height = top + tallest + pad
         return cards.map { layout(it, height) }
     }
 
     /** The gap between the stacked cards [height] tall: [STACK_GAP], or more where the focused card's reach needs it (L4). */
     fun stackGap(height: Float): Float = maxOf(STACK_GAP, LOOK.minGap(height))
 
-    /** The stacked block's height: the text [text] tall without its gaps over two cards [card] tall, the focused one's reach included. */
-    fun stackHeight(text: Float, card: Float): Float = text + GAP_TITLE + GAP_NOTE + STACK_GAP_CARDS + 2f * card + stackGap(card) + LOOK.reach(card)
+    /** The stacked block's height: the text [text] tall without its gaps over [count] cards [card] tall, the focused one's reach included. */
+    fun stackHeight(text: Float, card: Float, count: Int = 2): Float =
+        text + GAP_TITLE + GAP_NOTE + STACK_GAP_CARDS + count * card + (count - 1) * stackGap(card) + LOOK.reach(card)
+
+    /** The gap between side-by-side cards. */
+    const val GAP_ROW = 64f
+
+    /**
+     * Whether [count] cards side by side at card scale [card] fit a content area [width] wide, the focused one's reach included; where they
+     * do not (three cards on a narrow stage, L6), the cards stack ([stackFit]).
+     */
+    fun rowFits(count: Int, card: Float, width: Float): Boolean =
+        count * CARD_WIDTH * card + (count - 1) * GAP_ROW + 2f * LOOK.reach(CARD_HEIGHT * card) <= width
 
     /**
      * The stacked cards [width] wide with an [icon] that size, fitted to a content area from [areaTop], [areaHeight] tall under the
@@ -136,7 +194,7 @@ internal object TutorialInputFit {
      */
     fun stackFit(areaTop: Float, areaHeight: Float, text: Float, width: Float, icon: Float, measure: (Float) -> List<StackText>): Stack {
         fun at(scale: Float) = stack(width, icon, measure(stackTextWidth(width, icon, scale)), scale)
-        fun fits(cards: List<StackCard>) = stackHeight(text, cards.first().height) <= areaHeight
+        fun fits(cards: List<StackCard>) = stackHeight(text, cards.first().height, cards.size) <= areaHeight
         var scale = 1f
         var cards = at(1f)
         if (!fits(cards)) {
@@ -150,7 +208,7 @@ internal object TutorialInputFit {
             scale = low
             cards = at(scale)
         }
-        return Stack(cards, place(areaTop, areaHeight, stackHeight(text, cards.first().height), scale))
+        return Stack(cards, place(areaTop, areaHeight, stackHeight(text, cards.first().height, cards.size), scale))
     }
 
     /** A block [height] tall centred in the area, scaled down as a whole where it is taller. */

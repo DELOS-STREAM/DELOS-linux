@@ -61,9 +61,10 @@ class StreamMenuSettingsTest {
         assertEquals("Start + Home", StreamMenuSettings.label(res, setOf(KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_MODE)))
     }
 
-    @Test fun theKeyboardSentenceIsOnlyAddedWhereThePlatformHasAShortcut() {
-        assertEquals("", StreamMenuSettings.keyboardShortcutSentence(res, null))
-        assertEquals(" On a keyboard, Ctrl+Alt+Shift+M opens the stream menu.",
-            StreamMenuSettings.keyboardShortcutSentence(res, "Ctrl+Alt+Shift+M"))
+    @Test fun theKeyboardSentenceNamesTheShortcutInThePlatformsKeyNames() {
+        assertEquals(" On a keyboard, Ctrl+Shift+M opens the stream menu.",
+            StreamMenuSettings.keyboardShortcutSentence(res, StreamMenuKeyboard.label(com.limelight.shell.ui.KeyPlatform.PC)))
+        assertEquals(" On a keyboard, Control-Shift-M (\u2303\u21E7M) opens the stream menu.",
+            StreamMenuSettings.keyboardShortcutSentence(res, StreamMenuKeyboard.label(com.limelight.shell.ui.KeyPlatform.MAC)))
     }
 }

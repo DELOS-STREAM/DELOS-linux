@@ -759,3 +759,20 @@ console_ps5 = delos-console-ps5
 console_ps4 = delos-console-ps4
 remote_tv = delos-remote-tv
 playstation_mark = delos-playstation-mark
+
+# AYN handheld controller caps
+pad_ayn_a = delos-pad-ayn-a
+pad_ayn_b = delos-pad-ayn-b
+pad_ayn_back = delos-pad-ayn-back
+pad_ayn_dpad_down = delos-pad-ayn-dpad-down
+pad_ayn_dpad_horizontal = delos-pad-ayn-dpad-horizontal
+pad_ayn_dpad_left = delos-pad-ayn-dpad-left
+pad_ayn_dpad_neutral = delos-pad-ayn-dpad-neutral
+pad_ayn_dpad_right = delos-pad-ayn-dpad-right
+pad_ayn_dpad_up = delos-pad-ayn-dpad-up
+pad_ayn_dpad_vertical = delos-pad-ayn-dpad-vertical
+pad_ayn_home = delos-pad-ayn-home
+pad_ayn_menu = delos-pad-ayn-menu
+pad_ayn_select = delos-pad-ayn-select
+pad_ayn_x = delos-pad-ayn-x
+pad_ayn_y = delos-pad-ayn-y

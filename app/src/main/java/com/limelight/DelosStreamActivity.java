@@ -1975,6 +1975,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                 connected = true;
                 connecting = false;
                 timerHandler.postDelayed(firstFrameDeadline, com.limelight.shell.StreamResultKt.NO_FRAME_MS);
+                // Delos: the stream's first-use hints, once the first picture shows
+                if (streamMenu != null && !isOnExternalDisplay()) streamMenu.streamStarted();
                 if (StreamAb.getArmed() && StreamAb.getSeconds() > 0) {
                     timerHandler.postDelayed(abRunOver, StreamAb.getSeconds() * 1000L);
                 }
@@ -2461,6 +2463,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     public boolean isStreamMenuOpen() {
         return streamMenu != null && streamMenu.isOpen();
+    }
+
+    /** Delos: the stream's first picture is on the screen and the loader gone (the stream's first-use hints wait for it). */
+    public boolean firstPictureShown() {
+        return connected && surfaceController.isLaunchFrameReady() && (loader == null || !loader.getShowing());
     }
 
     /**

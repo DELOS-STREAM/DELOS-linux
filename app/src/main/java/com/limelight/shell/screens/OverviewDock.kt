@@ -8,6 +8,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.EaseOut
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -74,6 +75,7 @@ import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.InputKind
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalStage
+import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.backdropBlur
@@ -93,12 +95,20 @@ import androidx.compose.ui.text.rememberTextMeasurer
 /** A stop of the viewer dock's focus (controller and keyboard); docs/gui/GAME_INFO.md §9.4. */
 internal enum class DockSlot { CLOSE, SEEK, PREVIOUS, BACK, PLAY, FORWARD, NEXT, MUTE, VOLUME }
 
-/** Where the focus starts: the timeline on a video, Next on a screenshot (L1/R1 browse; Left/Right walk previous and next). */
-internal fun dockDefault(video: Boolean): DockSlot = if (video) DockSlot.SEEK else DockSlot.NEXT
+/**
+ * Where the focus starts: Play / Pause on a video (owner, 2026-12-15; the timeline is a step Up), Next on a screenshot (L1/R1 browse;
+ * Left/Right walk previous and next).
+ */
+internal fun dockDefault(video: Boolean): DockSlot = if (video) DockSlot.PLAY else DockSlot.NEXT
 
-/** A morph keeps shared stops; video-only stops hand focus to the nearer transport edge. */
-internal fun dockSurviving(slot: DockSlot, video: Boolean): DockSlot = when {
-    video || slot == DockSlot.CLOSE || slot == DockSlot.PREVIOUS || slot == DockSlot.NEXT -> slot
+/**
+ * The focus once the dock shows another item or comes back ([shown]: the dock stays on screen): a video's dock always starts on
+ * [dockDefault] (Play), as does a dock coming back; a screenshot's keeps the shared stops, and video-only stops hand the focus to
+ * the nearer transport edge.
+ */
+internal fun dockFocus(slot: DockSlot, video: Boolean, shown: Boolean): DockSlot = when {
+    video || !shown -> dockDefault(video)
+    slot == DockSlot.CLOSE || slot == DockSlot.PREVIOUS || slot == DockSlot.NEXT -> slot
     slot == DockSlot.SEEK || slot == DockSlot.BACK -> DockSlot.PREVIOUS
     else -> DockSlot.NEXT
 }
@@ -121,7 +131,7 @@ internal fun dockStep(slot: DockSlot, dx: Int, dy: Int, video: Boolean, muteOnly
         else -> if (video) DockSlot.SEEK else DockSlot.CLOSE
     }
     if (dy > 0) return when (slot) {
-        DockSlot.CLOSE -> dockDefault(video)
+        DockSlot.CLOSE -> if (video) DockSlot.SEEK else dockDefault(false)
         DockSlot.SEEK -> DockSlot.PLAY
         else -> slot
     }
@@ -132,7 +142,17 @@ internal fun dockStep(slot: DockSlot, dx: Int, dy: Int, video: Boolean, muteOnly
     return if (at < 0) dockDefault(video) else row[(at + dx).coerceIn(0, row.lastIndex)]
 }
 
-/** One seek of the viewer: the ± buttons, a double tap at a side, Left and Right on the timeline (seconds; owner, 2026-11-21). */
+/**
+ * Whether Left / Right on a [video] seeks [SEEK_STEP] s at once instead of moving the dock's focus: the dock was [hidden] when the
+ * press came (owner, 2026-12-15), or the key that did so is still [held] (its repeats seek on). Up, Down and A on the hidden dock
+ * act on its first stop (Play) as on the shown dock.
+ */
+internal fun dockSeeksAtOnce(hidden: Boolean, held: Boolean, video: Boolean): Boolean = video && (hidden || held)
+
+/**
+ * One seek of the viewer: the ± buttons, a double tap at a side, Left and Right on the timeline or the hidden dock (seconds; owner,
+ * 2026-11-21).
+ */
 internal const val SEEK_STEP = 5
 
 /** Repeated seeks in one direction within this long add up in the flash (5, 10…). */
@@ -179,9 +199,12 @@ internal class DockState(video: Boolean = false) {
 }
 
 
-/** The rectangle the focus ring hugs for [slot]: buttons grow with their 1.08 focus scale ([dockRingReach]), the sliders keep a margin. */
+/**
+ * The rectangle the focus ring hugs for [slot]: buttons grow with their 1.08 focus scale ([dockRingReach]), the volume slider keeps a
+ * margin; the timeline has none (empty), its knob carries its own ring ([SeekBar]; owner, 2026-12-15).
+ */
 internal fun ringRect(slot: DockSlot, bounds: Rect, k: Float): Rect = when (slot) {
-    DockSlot.SEEK -> bounds.inflate(10f * k)
+    DockSlot.SEEK -> Rect.Zero
     DockSlot.VOLUME -> bounds.inflate(6f * k)
     else -> bounds.inflate(dockRingReach(bounds.width / k) * k)
 }
@@ -605,7 +628,9 @@ private fun SeekRow(state: DockState, player: OverviewVideoPlayer, focused: Bool
 
 /**
  * The seek bar: a tap seeks there, a drag scrubs (seeking on release), the mouse hovering it shows the time under the pointer. It
- * thickens with the focus, a drag or the hover, and shows its knob then (always for a finger).
+ * thickens with the focus, a drag or the hover, and shows its knob then (always for a finger). Focused, the knob alone wears the
+ * dock's gold ring ([DockRing]'s strokes, [KNOB_RING] stage px round), fading in over [Motion.FOCUS_RING_IN] and out over
+ * [Motion.FOCUS_RING_OUT] (owner, 2026-12-15: no ring round the whole bar).
  */
 @Composable
 private fun SeekBar(state: DockState, player: OverviewVideoPlayer, focused: Boolean, modifier: Modifier) {
@@ -617,6 +642,8 @@ private fun SeekBar(state: DockState, player: OverviewVideoPlayer, focused: Bool
     val active = focused || drag != null || hover != null
     val thick by animateFloatAsState(if (active) 16f else 10f, tween(300), label = "seekThick")
     val knob by animateFloatAsState(if (active || touch) 1f else 0f, spring(dampingRatio = .55f, stiffness = 400f), label = "seekKnob")
+    val ring by animateFloatAsState(if (focused) 1f else 0f,
+        tween(if (focused) Motion.FOCUS_RING_IN else Motion.FOCUS_RING_OUT, easing = EaseOut), label = "seekKnobRing")
     Box(
         modifier.height(44.px)
             .semantics { contentDescription = videoTime(player.time) }
@@ -658,6 +685,10 @@ private fun SeekBar(state: DockState, player: OverviewVideoPlayer, focused: Bool
                 val c = Offset(size.width * played, y)
                 drawCircle(Color.Black.copy(alpha = .35f * knob), 14f * k * knob, c + Offset(0f, 2f * k))
                 drawCircle(Color.White, 12f * k * knob, c)
+                if (ring > 0f) {
+                    drawCircle(colors.accent.copy(alpha = .28f * ring), KNOB_RING * k * knob, c, style = Stroke(14f * k))
+                    drawCircle(colors.accent.copy(alpha = ring), KNOB_RING * k * knob, c, style = Stroke(4f * k))
+                }
             }
         }
         hover?.let { at ->
@@ -672,6 +703,9 @@ private fun SeekBar(state: DockState, player: OverviewVideoPlayer, focused: Bool
         }
     }
 }
+
+/** The radius of the timeline knob's focus ring, stage px: the 12 px knob, 4 px of air, then the 4 px ring's middle. */
+private const val KNOB_RING = 18f
 
 /** Places this child with its horizontal centre at [fraction] of the parent's width. */
 private fun Modifier.layoutCentredAt(fraction: Float): Modifier = layout { measurable, constraints ->
@@ -803,7 +837,7 @@ private val NudgeEasing = CubicBezierEasing(.16f, 1f, .3f, 1f)
 
 /**
  * The seek flash: a gold arc on the side of the seek (a 108° stretch of a 300 px ring, its open side towards the middle) over a soft
- * gold glow, with the seek glyph and the running total ("5 s", "10 s"…), centred at 22 % or 78 % of the width and 42 % of the height.
+ * gold glow, with the seek glyph and the signed running total ("+5 s", "−10 s"…), centred at 22 % or 78 % of the width and 42 % of the height.
  * Each press nudges it 26 px outward and lets it settle back; it fades in on the first press, holds while the presses come within
  * [SEEK_FLASH_CHAIN_MS] and then fades out. It shows whether or not the dock does.
  */
@@ -836,7 +870,8 @@ internal fun SeekFlash(state: DockState, reduced: Boolean) {
         )
         val icon = if (side < 0) Symbols.PLAYER_SEEK_BACK else Symbols.PLAYER_SEEK_FORWARD
         drawCentered(paint, icon, regular, 48f * k * stage.textScale, colors.text.copy(alpha = a), centroid = false, at = c + Offset(0f, -22f * k))
-        drawCentered(paint, total, unbounded, 30f * k * stage.textScale, colors.text.copy(alpha = a), centroid = false, at = c + Offset(0f, 33f * k))
+        val sign = if (side > 0) "+" else "\u2212"
+        drawCentered(paint, sign + total, unbounded, 30f * k * stage.textScale, colors.text.copy(alpha = a), centroid = false, at = c + Offset(0f, 33f * k))
     }
 }
 

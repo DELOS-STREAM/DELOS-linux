@@ -33,15 +33,15 @@ object StatusBarLayout {
 
     /**
      * A navigation button on a compact stage (64 elsewhere) and the pill's padding around the buttons. A focused button grows to 1.12
-     * ([NAV_LOOK]; no ring, the transient pill glides to its scaled bounds). The buttons are a breathing row (docs/DESIGN_SYSTEM.md,
-     * "Breathing row"): [NAV] between 64 px buttons and [NAV_COMPACT] between 56 px ones (their gaps before the focus air, 16 and 15) rest
-     * at the focus air and open beside the focused one; the glass breathes along. In every [StatusBarStep].
+     * ([NAV_LOOK]; no ring, the transient pill glides to its scaled bounds). The pill never changes size (owner, 2026-12-16; an approved
+     * exception to the focus air, docs/DESIGN_SYSTEM.md "Focus air"): its buttons ([NAV_SIZE] wide, [NAV_BUTTON] on a compact stage) stay
+     * [NAV_GAP] apart and do not breathe. In every [StatusBarStep].
      */
     const val NAV_BUTTON = 56f
+    const val NAV_SIZE = 64f
+    const val NAV_GAP = 24f
     const val NAV_PADDING = 8f
     val NAV_LOOK = FocusLook(1.12f)
-    val NAV = BreathingPair(NAV_LOOK, 64f, NAV_LOOK, 64f, 16f)
-    val NAV_COMPACT = BreathingPair(NAV_LOOK, NAV_BUTTON, NAV_LOOK, NAV_BUTTON, 15f)
 
     /** The gap between Wi-Fi, battery and clock and the one between the battery and its percentage (normal, tight). */
     const val STATUS_GAP = 28f

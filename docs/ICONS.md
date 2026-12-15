@@ -92,8 +92,8 @@ into the fonts. No company logo or real game wordmark is used in any of them.
 
 ## Controller and Mac input glyph sources
 
-The approved library contains 337 complete control glyph pairs (674 native 256-unit SVGs):
-Xbox 38, DualSense 38, DualShock 4 38, Joy-Con 40 and Mac keyboard/mouse/trackpad 183.
+The library contains 352 complete control glyph pairs (704 native 256-unit SVGs):
+Xbox 38, DualSense 38, DualShock 4 38, Joy-Con 40, AYN 15 and Mac keyboard/mouse/trackpad 183.
 Canonical sources live in `tools/fonts/controller/<family>/{outline,solid}/` and
 `tools/fonts/mac/{outline,solid}/`. Outline maps to Regular and Solid maps to Fill.
 The SVG bytes are preserved from the approved artwork; rejected controller prototypes are not imported.
@@ -106,12 +106,13 @@ the Logo. Allocation checked every Unicode cmap in both complete, SHA-256-pinned
 Phosphor 2.1.2 source fonts, not just the bundled subsets. Keep these assignments stable.
 Local names are `delos-pad-<family>-<name>` and `delos-mac-<name>`.
 Semantic names are `PAD_XBOX_<NAME>`, `PAD_DUALSENSE_<NAME>`,
-`PAD_DUALSHOCK4_<NAME>`, `PAD_JOYCON_<NAME>` and `MAC_<NAME>` (hyphens become underscores).
+`PAD_DUALSHOCK4_<NAME>`, `PAD_JOYCON_<NAME>`, `PAD_AYN_<NAME>` and `MAC_<NAME>` (hyphens become underscores).
 Nintendo physical south/east/west/north remains B/A/Y/X; generic face/menu controls use Xbox
 and generic shoulder/trigger labels retain L1/R1/L2/R2.
 
 The original hardware-informed geometry does not incorporate commercial icon packs or SF Symbols.
-Lettering derives from Figtree Medium and remains OFL-1.1, with notices beside both source sets
+AYN caps derive from photographs of the physical Odin controls (U+F15A–U+F168); other
+lettering derives from Figtree Medium and remains OFL-1.1, with notices beside both source sets
 and in the app's `Figtree-OFL.txt`. Xbox/PlayStation Guide marks derive from Simple Icons 11.0.0
 (CC0-1.0); `controller/brand-marks.json` retains original paths, versioned URLs and source hashes.
 `Simple-Icons-CC0.txt` is kept with the sources and in the app's licence assets.

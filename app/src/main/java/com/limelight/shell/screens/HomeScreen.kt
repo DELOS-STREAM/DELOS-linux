@@ -459,27 +459,26 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
     fun openOverview(app: App, velocityY: Float = 0f) {
         if (overview.app == null && shell.layer == null) {
             val drag = OverviewMotion.drag(lift, dragCap)
-            val r = tileCoordinates[app.id]?.takeIf { it.isAttached }?.rootRect()
-            // The cover's focus scale grows the wide first cover to the left (about its right edge), the others about their middle;
-            // a finger's lift scales the whole item about its middle on top of it (OverviewMotion.drag)
-            fun place(r: Rect, dy: Float, scale: Float): Rect {
-                val f = TILE_FOCUS_SCALE
-                val x0 = if (apps.indexOf(app) == 0) r.right else r.center.x
-                val c = r.center
-                fun x(edge: Float) = c.x + (x0 + (edge - x0) * f - c.x) * (scale / f)
-                fun y(edge: Float) = c.y + (edge - c.y) * scale + dy * k
-                return Rect(x(r.left), y(r.top), x(r.right), y(r.bottom))
+            val position = apps.indexOf(app)
+            // The card as it is drawn, with its focus scale and a finger's lift
+            val from = tileCoordinates[app.id]?.takeIf { it.isAttached }?.let {
+                OverviewMotion.card(it.rootRect(), 0f, position == 0, TILE_FOCUS_SCALE, drag.scale, drag.lift * k)
             }
-            val from = r?.let { place(it, drag.lift, drag.scale) }
-            // The closing lands on the card at rest, where it is once the finger's lift is gone and the row's focus glide has arrived
-            val back = r?.let { place(it.translate(-rowAnchor.remaining, 0f), 0f, TILE_FOCUS_SCALE) }
+            // The closing lands on the card at rest, without the lift, where the row lays it once it has stopped: asked in every frame
+            // of the flight back, so a glide that runs on (its last step not laid out yet when Down came) or a row that moved meanwhile
+            // still has the cover land exactly on the card
+            val rest = {
+                tileCoordinates[app.id]?.takeIf { it.isAttached }?.let {
+                    OverviewMotion.card(it.rootRect(), rowAnchor.restShift(app.id, it), position == 0, TILE_FOCUS_SCALE)
+                }
+            }
             val title = titleProbe.coordinates?.takeIf { it.isAttached }?.let { c -> TitleSource(c.rootRect(), titleProbe.fontSize) }
-            val index = apps.indexOf(app).coerceAtLeast(0)
+            val index = position.coerceAtLeast(0)
             val reduced = appearance.reducedMotion
             feedback.play(Cue.OPEN)
             shell.overviewGame = homeKey(pc, app)
             val distance = rowState.layoutInfo.visibleItemsInfo.maxOfOrNull { abs(it.index - index) } ?: 0
-            overview.open(app, from, title, OverviewMotion.homeTotal(distance, reduced), reduced, back = back, velocityY = velocityY, fromAlpha = drag.alpha)
+            overview.open(app, from, title, OverviewMotion.homeTotal(distance, reduced), reduced, rest = rest, velocityY = velocityY, fromAlpha = drag.alpha)
             if (lift < 0f) scope.launch {
                 // The lifted card stays where the flight leaves it until the overview's cover has taken its place, then rests hidden;
                 // its art settles back on the way
@@ -522,6 +521,14 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
             if (hasOverview(target)) openOverview(target)
         }
     }
+
+    // Home's first-use hint (owner, 2026-12-16): in the hero's free area at the content area's top end, the focused cover lit with it;
+    // Game info or the game's options end it
+    var focusedRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val firstUse = com.limelight.shell.rememberFirstUseHint(com.limelight.shell.ui.HintKind.HOME, ready = apps.isNotEmpty() && focusedRect != null,
+        content = com.limelight.shell.homeHint(),
+        place = focusedRect?.takeIf { overview.app == null && shell.layer == null && shell.launch == null }?.let { com.limelight.shell.ui.HintPlace.AboveEnd(it) })
+    LaunchedEffect(overview.app, shell.layer) { if (overview.app != null || shell.layer is Layer.Context) firstUse.finish() }
 
     // The row reads the focused index through this state, per tile (derivedStateOf below): a move then recomposes the two covers whose
     // focus changed, not every cover on screen (docs/gui/PERFORMANCE.md)
@@ -656,7 +663,11 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                     }
                     Box(
                         Modifier
-                            .onGloballyPositioned { tileCoordinates[app.id] = it }
+                            .onGloballyPositioned {
+                                tileCoordinates[app.id] = it
+                                // The cover as drawn (focus growth and the row's rest shift included), so a hint's spotlight and caret hit it exactly
+                                if (isFocused) focusedRect = OverviewMotion.card(it.rootRect(), rowAnchor.restShift(app.id, it), i == 0, TILE_FOCUS_SCALE)
+                            }
                             .graphicsLayer {
                                 // The other covers lift away one after another as the overview opens; the focused one is the cover that flies
                                 if (overview.app != null && !isFocused) {

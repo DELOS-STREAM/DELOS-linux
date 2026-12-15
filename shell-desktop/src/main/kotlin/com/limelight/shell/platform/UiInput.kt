@@ -137,3 +137,7 @@ class InputDevice(
         }
     }
 }
+
+internal fun controllerBuiltIn(device: InputDevice): Boolean = !device.isExternal
+
+internal fun aynHandheld(): Boolean = false

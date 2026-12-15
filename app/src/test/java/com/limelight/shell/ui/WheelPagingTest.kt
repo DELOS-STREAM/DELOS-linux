@@ -10,104 +10,96 @@ class WheelPagingTest {
     private var now = 0L
     private val moves = ArrayList<Move>()
 
-    private fun scroll(delta: Float, held: Boolean = false, coasting: Boolean = false, touch: Int = 0) {
-        moves += paging.scroll(delta, held, coasting, touch)
+    private fun scroll(delta: Float) {
+        moves += paging.scroll(delta)
     }
 
-    private fun frames(ms: Long, held: Boolean = false, coasting: Boolean = false, touch: Int = 0) {
+    private fun frames(ms: Long) {
         val end = now + ms
         while (now < end) {
-            now += 16
-            moves += paging.frame(now, held, coasting, touch)
+            now += 8
+            moves += paging.frame(now)
         }
     }
 
-    private fun pages() = moves.filterIsInstance<Move.Page>().map { it.direction }
+    /** A pause that ends the swipe: [WheelPaging.QUIET_MS] from the first frame after its last scroll. */
+    private fun pause() = frames(WheelPaging.QUIET_MS + 16)
+
+    /** One fast swipe: [count] scrolls of [delta] notches a frame apart. */
+    private fun burst(delta: Float, count: Int) = repeat(count) {
+        scroll(delta)
+        frames(16)
+    }
+
+    private fun pages() = moves.filterIsInstance<Move.Page>().map { it.direction }.filter { it != 0 }
 
     @Test
-    fun `a trackpad swipe and the wheel's spin after it page exactly once`() {
-        // The Steam Deck's flywheel: small steps while the finger is down, then the spin after the lift
-        repeat(12) {
-            scroll(.15f, held = true, touch = 1)
-            frames(8, held = true, touch = 1)
+    fun `a fast swipe of many scrolls pages exactly once`() {
+        burst(.4f, 80)
+        // The Steam Deck's flywheel on X11: whole notches, thinning out towards the end but never pausing for a whole gap
+        listOf(40L, 80L, 120L, 160L, 200L, WheelPaging.QUIET_MS - 16).forEach { gap ->
+            scroll(1f)
+            frames(gap)
         }
-        repeat(40) {
-            scroll(.3f, coasting = true, touch = 1)
-            frames(16, coasting = true, touch = 1)
-        }
-        frames(300, touch = 1)
+        pause()
         assertEquals(listOf(1), pages())
         assertFalse(paging.active)
     }
 
     @Test
-    fun `the row follows a swipe only a little before it pages`() {
-        scroll(.4f, held = true, touch = 1)
-        scroll(.4f, held = true, touch = 1)
-        val follows = moves.filterIsInstance<Move.Follow>().map { it.pixels }
-        assertEquals(listOf(.4f * STEP * WheelPaging.FOLLOW, .8f * STEP * WheelPaging.FOLLOW), follows)
-        scroll(.4f, held = true, touch = 1)
-        assertEquals(Move.Page(1), moves.last())
-    }
-
-    @Test
-    fun `a lift ends a swipe that has not paged yet`() {
-        scroll(-.5f, held = true, touch = 3)
-        frames(500, held = true, touch = 3)
-        assertEquals(emptyList<Int>(), pages())
-        frames(16, touch = 3)
+    fun `a burst of whole notches pages once`() {
+        burst(-3f, 20)
+        pause()
         assertEquals(listOf(-1), pages())
     }
 
     @Test
-    fun `a touch too short goes back to the item at rest`() {
-        scroll(.1f, held = true, touch = 1)
-        frames(16, touch = 1)
-        assertEquals(listOf(0), pages())
-    }
-
-    @Test
-    fun `a new touch during the spin is a new swipe`() {
-        scroll(1.2f, held = true, touch = 1)
-        scroll(.5f, coasting = true, touch = 1)
-        scroll(1.2f, held = true, touch = 2)
+    fun `two swipes apart by the pause page twice`() {
+        burst(.3f, 30)
+        pause()
+        burst(.3f, 30)
+        pause()
         assertEquals(listOf(1, 1), pages())
     }
 
     @Test
-    fun `without a reported finger a pause ends a swipe and its momentum moves nothing`() {
-        // A touchpad elsewhere: one burst, its momentum fading without a pause
-        var delta = .3f
-        repeat(60) {
-            scroll(delta)
-            frames(16)
-            delta *= .95f
-        }
-        frames(200)
+    fun `a swipe that pauses for less than the gap stays one swipe`() {
+        burst(.3f, 30)
+        frames(WheelPaging.QUIET_MS - 24)
+        burst(.3f, 30)
+        pause()
         assertEquals(listOf(1), pages())
-        scroll(-.3f)
-        frames(200)
-        assertEquals(listOf(1, -1), pages())
     }
 
     @Test
-    fun `each notch of a mouse's tilt wheel pages`() {
-        scroll(1f)
-        scroll(1f)
-        scroll(-1f)
-        assertEquals(listOf(1, 1, -1), pages())
-        assertFalse(paging.active)
-    }
-
-    @Test
-    fun `the spin of a swipe made elsewhere moves nothing`() {
-        repeat(10) {
-            scroll(.5f, coasting = true, touch = 4)
-            frames(16, coasting = true, touch = 4)
-        }
-        frames(200, touch = 4)
+    fun `scroll noise under the threshold moves nothing and the item goes back to rest`() {
+        burst(.1f, 3)
+        burst(-.05f, 2)
+        pause()
         assertEquals(emptyList<Int>(), pages())
+        assertEquals(Move.Page(0), moves.filterIsInstance<Move.Page>().single())
         assertFalse(paging.active)
+    }
+
+    @Test
+    fun `the item follows a swipe only a little before it pages`() {
+        scroll(.4f)
+        scroll(.4f)
+        val follows = moves.filterIsInstance<Move.Follow>().map { it.pixels }
+        assertEquals(listOf(.4f * STEP * WheelPaging.FOLLOW, .8f * STEP * WheelPaging.FOLLOW), follows)
+        scroll(.4f)
+        assertEquals(Move.Page(1), moves.last())
+    }
+
+    @Test
+    fun `each tilt-wheel notch a pause apart pages`() {
+        scroll(1f)
+        pause()
+        scroll(1f)
+        pause()
+        scroll(-1f)
+        pause()
+        assertEquals(listOf(1, 1, -1), pages())
     }
 
     private companion object {

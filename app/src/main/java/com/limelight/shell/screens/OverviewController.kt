@@ -102,8 +102,12 @@ internal class OverviewController(private val scope: CoroutineScope) {
     var from: Rect? = null
         private set
 
-    /** The card's rectangle at rest, where the closing lands ([from] without a finger's lift); null: [from]. */
-    var back: Rect? = null
+    /**
+     * The card's rectangle at rest now (root pixels, [from] without a finger's lift, where its row lays it once it has stopped), where
+     * the closing lands; null: [from]. Read in every frame of the flight back: the row may still glide, or have moved while the overview
+     * was up.
+     */
+    var rest: () -> Rect? = NoRest
         private set
 
     /** The card's opacity when the overview opened (a finger lifting it far fades it, [OverviewMotion.drag]): the flight starts from it. */
@@ -184,14 +188,14 @@ internal class OverviewController(private val scope: CoroutineScope) {
     }
 
     /**
-     * Opens [app]'s overview: the card at [from] flies into the header, landing back at [back] when it closes. [homeTotal] is how long
-     * the dashboard's covers take to lift away ([OverviewMotion.homeTotal]). A finger that let go of the card (at [fromAlpha]) while it
-     * moved [velocityY] screen pixels per second hands that speed to the flight. [instant]: everything in place at once (the overview is
-     * shown again after the app settings).
+     * Opens [app]'s overview: the card at [from] flies into the header, landing back where [rest] says the card is when it closes.
+     * [homeTotal] is how long the dashboard's covers take to lift away ([OverviewMotion.homeTotal]). A finger that let go of the card (at
+     * [fromAlpha]) while it moved [velocityY] screen pixels per second hands that speed to the flight. [instant]: everything in place at
+     * once (the overview is shown again after the app settings).
      */
     fun open(
         app: App, from: Rect?, title: TitleSource?, homeTotal: Int, reduced: Boolean, instant: Boolean = false,
-        back: Rect? = from, velocityY: Float = 0f, fromAlpha: Float = 1f,
+        rest: () -> Rect? = NoRest, velocityY: Float = 0f, fromAlpha: Float = 1f,
     ) {
         if (this.app != null) return
         // Reset before publishing the session: a reopened page must never draw the previous closing clock.
@@ -200,7 +204,7 @@ internal class OverviewController(private val scope: CoroutineScope) {
         flight = Animatable(if (instant) 1f else 0f)
         this.app = app
         this.from = from
-        this.back = back
+        this.rest = rest
         this.fromAlpha = fromAlpha
         this.title = title
         this.reduced = reduced
@@ -285,6 +289,8 @@ internal class OverviewController(private val scope: CoroutineScope) {
     fun openMillis(): Float = if (closing) Float.MAX_VALUE else clock.value
 
     companion object {
+        private val NoRest: () -> Rect? = { null }
+
         /** Reduced motion: the cue's fade (the last part to enter) has ended. */
         fun openTotal(reduced: Boolean): Int =
             if (reduced) OverviewMotion.CUE_DELAY + 5 * OverviewMotion.HEADER_STAGGER + Motion.FADE else OverviewMotion.OPEN_TOTAL

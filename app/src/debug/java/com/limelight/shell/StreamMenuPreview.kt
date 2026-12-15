@@ -42,6 +42,8 @@ import kotlin.math.sin
 internal object StreamMenuPreview {
     fun from(intent: Intent): (@Composable () -> Unit)? {
         if (intent.getStringExtra("preview_screen") != "stream_menu") return null
+        // `--es preview_hint stream_menu`: the stream menu's first-use hint over the open menu, whatever the store says
+        FirstUseHintPreview.kind = intent.getStringExtra("preview_hint")?.let { k -> com.limelight.shell.ui.HintKind.entries.firstOrNull { it.key == k } }
         val page = when (intent.getStringExtra("preview_page")) {
             "more" -> MenuPage.MORE
             "keys" -> MenuPage.KEYS

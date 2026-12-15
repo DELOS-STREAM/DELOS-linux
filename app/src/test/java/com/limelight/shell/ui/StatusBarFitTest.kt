@@ -26,7 +26,7 @@ class StatusBarFitTest {
         40f + (if (barWidth >= Compact.NARROW_STAGE) 18f + 175f else 0f) + if (pc) 18f + 69f else 0f
 
     /** The navigation pill keeps its focus-rule gaps in every step: only the status cluster tightens. */
-    private val navWidth = c.navWidth(3, c.NAV_BUTTON, c.NAV_COMPACT.rest)
+    private val navWidth = c.navWidth(3, c.NAV_BUTTON, c.NAV_GAP)
 
     private fun fit(width: Float, nav: Boolean = true, brand: Boolean = true, safeLeft: Float = 0f, safeRight: Float = 0f): StatusBarFit =
         fitStatusBar(width, c.SIDE + safeLeft, c.SIDE + safeRight, c.MIN_GAP) { step ->
@@ -49,17 +49,12 @@ class StatusBarFitTest {
     }
 
     @Test
-    fun theNavigationIsAPillOfThree56ButtonsThatBreathe() {
-        // The buttons rest at the focus air (their 16 / 15 before it) and open beside the focused one: a 56 px one grows to 1.12 without
-        // a ring, 3.69 px at the spring's top, so its gaps open by 4 px
-        assertEquals(c.NAV_BUTTON, c.NAV_COMPACT.beforeSize, 0f)
-        assertEquals(FocusSpacing.AIR, c.NAV_COMPACT.rest, 0f)
-        assertEquals(FocusSpacing.AIR, c.NAV.rest, 0f)
-        assertEquals(4f, c.NAV_COMPACT.opening(1f, 0f), 0f)
-        assertEquals(232f, c.navWidth(3, c.NAV_BUTTON, c.NAV_COMPACT.rest), 0f)
-        assertEquals(0f, c.navWidth(0, c.NAV_BUTTON, c.NAV_COMPACT.rest), 0f)
+    fun theNavigationIsAFixedPillOfThreeButtons() {
+        // The buttons stay 24 apart and do not breathe: the pill keeps its size
+        assertEquals(232f, c.navWidth(3, c.NAV_BUTTON, c.NAV_GAP), 0f)
+        assertEquals(0f, c.navWidth(0, c.NAV_BUTTON, c.NAV_GAP), 0f)
         // The 16:9 pill: three 64 px buttons
-        assertEquals(256f, c.navWidth(3, c.NAV.beforeSize, c.NAV.rest), 0f)
+        assertEquals(256f, c.navWidth(3, c.NAV_SIZE, c.NAV_GAP), 0f)
     }
 
     @Test

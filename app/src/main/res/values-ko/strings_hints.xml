@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
+    <string name="hint_tip">팁</string>
+    <string name="hint_close">닫기</string>
+    <string name="hint_stream_hand">{BACK} 또는 {GUIDE}를 짧게 누르면 스트림 메뉴가 열려요.</string>
+    <string name="hint_stream_xbox">{GUIDE}을 짧게 누르면 스트림 메뉴가 열려요.</string>
+    <string name="hint_stream_ps">{GUIDE}을 짧게 누르면 스트림 메뉴가 열려요.</string>
+    <string name="hint_stream_guide">{GUIDE}을 짧게 누르면 스트림 메뉴가 열려요.</string>
+    <string name="hint_stream_guide_only">{GUIDE}를 짧게 누르면 스트림 메뉴가 열려요.</string>
+    <string name="hint_stream_deck">**L4**를 짧게 누르면 스트림 메뉴가 열려요.</string>
+    <string name="hint_stream_chord">**%1$s** 키를 함께 누른 뒤 놓으면 스트림 메뉴가 열려요.</string>
+    <string name="hint_stream_touch">아래쪽 가장자리에서 **위로 스와이프**하면 스트림 메뉴가 열려요.</string>
+    <string name="hint_stream_keys">**%1$s** 키를 누르면 스트림 메뉴가 열려요.</string>
+    <string name="hint_stream_remote">{B}를 누르면 스트림 메뉴가 열려요. 플레이하려면 컨트롤러를 연결하세요.</string>
+    <string name="hint_guide_xbox">{GUIDE}을 0.5초간 누르면 PC에 Guide 버튼을 보내 Steam 오버레이나 Game Bar를 열어요.</string>
+    <string name="hint_guide_ps">{GUIDE}을 0.5초간 누르면 PC에 Guide 버튼을 보내 Steam 오버레이나 Game Bar를 열어요.</string>
+    <string name="hint_guide_other">{GUIDE}를 0.5초간 누르면 PC에 Guide 버튼을 보내 Steam 오버레이나 Game Bar를 열어요.</string>
+    <string name="hint_guide_deck">**L4**를 0.5초간 누르면 PC에 Guide 버튼을 보내 Steam 오버레이나 Game Bar를 열어요.</string>
+    <string name="hint_windows_back">Windows에서는 뒤로로 Game Bar와 작업 보기를 보낼 수도 있어요: 설정 › 조작.</string>
+    <string name="hint_pearl_fits">DELOS Pearl은 이 기기에서 잘 작동해요: 최대 %1$dp, %2$d FPS. 업스케일러에서 바꿀 수 있어요.</string>
+    <string name="hint_pearl_slow">이 스트림 크기에서는 DELOS Pearl이 이 기기에 너무 무거워요. 업스케일러에 더 가벼운 모드가 있어요.</string>
+    <string name="hint_game_info_pad">아래로 스크롤하면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. {B}를 누르면 게임 목록으로 돌아가요.</string>
+    <string name="hint_game_info_ps">아래로 스크롤하면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. {B}을 누르면 게임 목록으로 돌아가요.</string>
+    <string name="hint_game_info_touch">**위로 스와이프**하면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. **뒤로 제스처**로 돌아가요.</string>
+    <string name="hint_game_info_keys">스크롤하거나 {DOWN} 키를 누르면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. {B}로 돌아가요.</string>
+    <string name="hint_game_info_remote">{DOWN} 키를 누르면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. {B}를 누르면 돌아가요.</string>
+    <string name="hint_home_pad">게임을 선택하고 {DOWN} 키를 누르면 게임 정보가 열려요. {MENU_R}: 옵션. {B}를 누르면 뒤로 돌아가요.</string>
+    <string name="hint_home_ps">게임을 선택하고 {DOWN} 키를 누르면 게임 정보가 열려요. {MENU_R}: 옵션. {B}를 누르면 뒤로 돌아가요.</string>
+    <string name="hint_home_touch">게임을 위로 **끌어 올리**면 게임 정보가, **길게 터치**하면 옵션이 열려요.</string>
+    <string name="hint_home_keys">{DOWN}나 휠: 게임 정보. 오른쪽 클릭이나 {MENU_R}: 게임 옵션. {B}로 돌아가요.</string>
+    <string name="hint_home_remote">게임을 선택하고 {DOWN} 키를 누르면 게임 정보가 열려요. {A} 길게 누르기: 옵션. {B}를 누르면 뒤로 돌아가요.</string>
+    <string name="hint_ps_title">PlayStation 버튼</string>
+    <string name="hint_ps_ps">PS 버튼</string>
+    <string name="hint_ps_touchpad">터치패드</string>
+    <string name="hint_ps_create">만들기</string>
+    <string name="hint_ps_hold_ps">PS 길게 누르기</string>
+    <string name="hint_ps_hold_guide">Guide 길게 누르기</string>
+    <string name="hint_ps_press_l4">L4 누르기</string>
+    <string name="hint_ps_tap_view">View 짧게 누르기</string>
+    <string name="hint_ps_hold_view">View 길게 누르기</string>
+    <string name="hint_ps_note_pad">컨트롤러에 터치패드나 만들기 버튼이 없어서 이 버튼들이 대신해요.</string>
+    <string name="hint_ps_note_handheld">휴대용 게임기에는 터치패드나 만들기 버튼이 없어서 이 버튼들이 대신해요.</string>
+    <string name="hint_ps_note_deck">Steam Deck에는 PS 버튼, 터치패드, 만들기 버튼이 없어서 이 버튼들이 대신해요.</string>
+    <string name="hint_ps_note_ps">터치패드와 만들기는 PlayStation에서처럼 작동해요. PS를 짧게 누르면 스트림 메뉴가 열려요.</string>
+    <string name="hint_ps_note_tv">Home 버튼은 TV가 사용하므로 PS를 보낼 수 없어요.</string>
+    <string name="hint_ps_remote">PlayStation에서 플레이하려면 컨트롤러를 연결하세요.</string>
+</resources>

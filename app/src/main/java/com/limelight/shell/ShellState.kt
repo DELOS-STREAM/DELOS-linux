@@ -67,7 +67,9 @@ sealed interface Screen {
     data class Boot(override val back: Screen? = null) : Screen
 
     /** Guided practice after profile creation; replay returns to About without pairing. */
-    data class Tutorial(override val back: Screen?, val replay: Boolean) : Screen
+    data class Tutorial(override val back: Screen?, val run: com.limelight.shell.screens.TutorialRun) : Screen {
+        val replay: Boolean get() = run == com.limelight.shell.screens.TutorialRun.REPLAY
+    }
 
     /**
      * The device benchmark (owner, 2026-12-14): after the tutorial, at a start when this benchmark revision has not run yet, or from
@@ -440,6 +442,9 @@ class ShellState(initial: Screen) {
 
     /** While set, the next buttons pressed together are recorded (the stream menu shortcut) and passed here. */
     var buttonCapture by mutableStateOf<((Set<Int>) -> Unit)?>(null)
+
+    /** The first-use hint over the screen (Shell's overlays draw it, B closes it first; [rememberFirstUseHint] sets it). */
+    var hint by mutableStateOf<ShellHint?>(null)
 
     /**
      * Puts the focus back into the current screen when the element that had it is gone (e.g. the home

@@ -44,7 +44,6 @@ class WheelScrollSceneTest {
 
     @BeforeTest
     fun start() {
-        WheelFinger.reset()
         WheelScroller.reset()
         frame()
     }

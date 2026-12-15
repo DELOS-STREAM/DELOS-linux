@@ -171,11 +171,21 @@ class ShellActivity : ComponentActivity() {
         })
         repo = PcRepository(this, profiles::settings)
         val settingsAgain = intent.getBooleanExtra(ShellPlacement.EXTRA_RESTORE_SETTINGS, false) && profiles.profiles.value.all.isNotEmpty()
+        if (savedInstanceState == null) {
+            links.value = ShellLink.from(this, intent)
+            results.value = StreamResult.take(intent)
+        }
+        // A returning player's tutorial (with its intro) is the first screen: opening on Start and moving on showed the animated
+        // background before the intro's film (owner, 2026-12-15)
+        val returningTutorial = savedInstanceState == null && intent.getStringExtra("preview_screen") == null &&
+            com.limelight.shell.settings.TutorialStart.shouldShow(com.limelight.shell.settings.TutorialStore(this).seen,
+                profiles.profiles.value.all.isNotEmpty(), links.value is ShellLink.Launch || results.value != null)
         // A start that has not run this benchmark revision opens on the device benchmark, before the start screen (owner, 2026-12-14)
         val shell = ShellState(when {
             profiles.profiles.value.all.isEmpty() -> Screen.Boot()
             settingsAgain -> Screen.Settings
             deviceBenchmarkDue(this) -> Screen.DeviceBenchmark(back = Screen.Start)
+            returningTutorial -> Screen.Tutorial(back = Screen.Start, run = com.limelight.shell.screens.TutorialRun.RETURNING)
             else -> Screen.Start
         })
         shellState = shell
@@ -208,10 +218,6 @@ class ShellActivity : ComponentActivity() {
         }
         val launcher = GameLauncher(this, repo)
         val setup = PcSetup(this, repo, profiles)
-        if (savedInstanceState == null) {
-            links.value = ShellLink.from(this, intent)
-            results.value = StreamResult.take(intent)
-        }
         // Debug builds only: the stream menu, the Full keyboard, a toast or a screen with fake state instead of the shell (docs/GUI.md, "Stream menu preview", "Full keyboard", "Toasts", "Screen shapes")
         val preview = StreamMenuPreview.from(intent) ?: FullKeyboardPreview.from(intent) ?: ToastPreview.from(intent, shell) ?: SettingsTabsPreview.from(intent) ?: SettingsListPreview.from(intent) ?: GameSettingsPreview.from(intent) ?: TopMenuPreview.from(intent) ?: ContextMenuPreview.from(intent) ?: CompanionPreview.from(intent) ?: ScreenPreviews.from(intent, shell)
         // Debug builds only: draws all of it in a box of another panel's size and density (Debug info menu, or `preview_shape`)

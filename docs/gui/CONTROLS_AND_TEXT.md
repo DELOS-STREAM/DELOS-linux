@@ -146,12 +146,15 @@ A hardware keyboard and a mouse or trackpad are inputs of their own in the shell
 Apple.
 
 - **Key map** (`GlobalKeys.keyboardButton`, applied in `ShellActivity.dispatchKeyEvent` to a physical keyboard with
-  letters): the arrows move (they are the D-pad already); Return, Enter and Space are A; Esc is B; Tab is the left menu
+  letters): the arrows move (they are the D-pad already), and so do W, A, S and D (up, left, down, right; owner, 2026-12-16);
+  Return, Enter and Space are A; Esc is B; Tab is the left menu
   button (the side menu); O and the menu key are X (the context menu, and a screen's own X action: the filters' reset, the
   Artwork search by name, a custom app setting's reset); F is Y (Undo, the library filter, the Settings search, the Artwork
   filter); [ and ] are L1 and R1 (the tabs). While a text field is typed in (`onCheckIsTextEditor`) only Esc is mapped, the
-  letters, Space and Enter are the field's; a key with Ctrl, Alt or Meta is never mapped. A button being recorded
-  (Stream menu buttons) sees the keys as they are.
+  letters (W, A, S, D too), Space and Enter are the field's; a key with Ctrl, Alt or Meta is never mapped. A button being
+  recorded (Stream menu buttons) sees the keys as they are. The map is the shell's only: the stream has its own key handling,
+  and W, A, S, D reach a game as letters. Hints and the tutorial show the arrows for moving (`InputCap.ARROWS`) and name
+  W A S D in the keyboard lessons' text.
 - **Hover focus** (`focusEffects`): moving the pointer over a focus item gives it the focus where it is, so the ring and the
   focus look move with the pointer. Only a move of the pointer itself counts (`PointerFocus.moved`, window coordinates):
   content that scrolls under a pointer at rest takes no focus. The move cue plays at most every 90 ms

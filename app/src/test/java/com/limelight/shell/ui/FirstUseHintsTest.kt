@@ -1,0 +1,47 @@
+package com.limelight.shell.ui
+
+import com.limelight.shell.platform.KeyEvent
+import com.limelight.shell.platform.ShellKeys
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The first-use hints' rules (owner, 2026-12-16): a hint has no timer, it stays until its feature is used or it is closed, and either
+ * ends it for good; B closes a hint first and does nothing else, unless Back is what the hint teaches.
+ */
+class FirstUseHintsTest {
+    @Test
+    fun `a hint shows until it ends, and at most three times when it never does`() {
+        assertTrue(FirstUseHints.eligible(done = false, showings = 0))
+        assertTrue(FirstUseHints.eligible(done = false, showings = FirstUseHints.MAX_SHOWINGS - 1))
+        assertFalse(FirstUseHints.eligible(done = false, showings = FirstUseHints.MAX_SHOWINGS))
+        // Used or closed: never again
+        assertFalse(FirstUseHints.eligible(done = true, showings = 0))
+    }
+
+    @Test
+    fun `B and Esc close the hint and nothing else`() {
+        for (backIsAction in listOf(false, true)) {
+            assertEquals(HintKeyStep.CLOSE, FirstUseHints.key(ShellKeys.KEYCODE_BUTTON_B, 0, backIsAction))
+            assertEquals(HintKeyStep.CLOSE, FirstUseHints.key(ShellKeys.KEYCODE_ESCAPE, 0, backIsAction))
+        }
+    }
+
+    @Test
+    fun `the system's Back closes it too, unless Back is what it teaches`() {
+        assertEquals(HintKeyStep.CLOSE, FirstUseHints.key(ShellKeys.KEYCODE_BACK, 0, backIsAction = false))
+        // A TV remote's stream hint: Back opens the stream menu, which ends the hint
+        assertEquals(HintKeyStep.ACT, FirstUseHints.key(ShellKeys.KEYCODE_BACK, 0, backIsAction = true))
+        // A Back Android made of an unused B is B: it closes
+        assertEquals(HintKeyStep.CLOSE, FirstUseHints.key(ShellKeys.KEYCODE_BACK, KeyEvent.FLAG_FALLBACK, backIsAction = true))
+    }
+
+    @Test
+    fun `other keys pass on to the screen or the game`() {
+        for (code in listOf(ShellKeys.KEYCODE_BUTTON_A, ShellKeys.KEYCODE_DPAD_DOWN, ShellKeys.KEYCODE_BUTTON_MODE, ShellKeys.KEYCODE_BUTTON_Y)) {
+            assertEquals(HintKeyStep.PASS, FirstUseHints.key(code, 0, backIsAction = false))
+        }
+    }
+}

@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
+    <string name="hint_tip">Tip</string>
+    <string name="hint_close">Zavřít</string>
+    <string name="hint_stream_hand">**Krátkým stiskem** {BACK} nebo {GUIDE} otevřeš menu streamu.</string>
+    <string name="hint_stream_xbox">**Krátkým stiskem** {GUIDE} otevřeš menu streamu.</string>
+    <string name="hint_stream_ps">**Krátkým stiskem** {GUIDE} otevřeš menu streamu.</string>
+    <string name="hint_stream_guide">**Krátkým stiskem** {GUIDE} otevřeš menu streamu.</string>
+    <string name="hint_stream_guide_only">**Krátkým stiskem** {GUIDE} otevřeš menu streamu.</string>
+    <string name="hint_stream_deck">Krátkým stiskem **L4** otevřeš menu streamu.</string>
+    <string name="hint_stream_chord">Současným stiskem **%1$s** a puštěním otevřeš menu streamu.</string>
+    <string name="hint_stream_touch">**Přejetím** od spodního okraje nahoru otevřeš menu streamu.</string>
+    <string name="hint_stream_keys">Klávesami **%1$s** otevřeš menu streamu.</string>
+    <string name="hint_stream_remote">Tlačítkem {B} otevřeš menu streamu. Ke hraní připoj gamepad.</string>
+    <string name="hint_guide_xbox">**Podrž** {GUIDE} půl sekundy a do PC se pošle tlačítko **Guide**: otevře Overlay služby Steam nebo Game Bar.</string>
+    <string name="hint_guide_ps">**Podrž** {GUIDE} půl sekundy a do PC se pošle tlačítko **Guide**: otevře Overlay služby Steam nebo Game Bar.</string>
+    <string name="hint_guide_other">**Podrž** {GUIDE} půl sekundy a do PC se pošle tlačítko **Guide**: otevře Overlay služby Steam nebo Game Bar.</string>
+    <string name="hint_guide_deck">**Podrž L4** půl sekundy a do PC se pošle tlačítko **Guide**: otevře Overlay služby Steam nebo Game Bar.</string>
+    <string name="hint_windows_back">Ve Windows může Zpět místo toho posílat Game Bar a Task View: Nastavení › Ovládání.</string>
+    <string name="hint_pearl_fits">DELOS Pearl na tomto zařízení běží dobře: až %1$dp při %2$d FPS. Změníš ho v Upscaleru.</string>
+    <string name="hint_pearl_slow">DELOS Pearl je pro toto zařízení při této velikosti streamu příliš náročný. Upscaler má lehčí režimy.</string>
+    <string name="hint_game_info_pad">**Níž** najdeš příběh, snímky a podobné hry. {B} tě vrátí ke hrám.</string>
+    <string name="hint_game_info_ps">**Níž** najdeš příběh, snímky a podobné hry. {B} tě vrátí ke hrám.</string>
+    <string name="hint_game_info_touch">**Přejetím nahoru** najdeš příběh, snímky a podobné hry. **Gesto Zpět** tě vrátí.</string>
+    <string name="hint_game_info_keys">**Kolečkem** nebo {DOWN} najdeš příběh, snímky a podobné hry. {B} tě vrátí.</string>
+    <string name="hint_game_info_remote">{DOWN} najdeš příběh, snímky a podobné hry. {B} tě vrátí.</string>
+    <string name="hint_home_pad">{DOWN} na hře: Informace o hře. {MENU_R}: její možnosti. {B} vždy vrací zpět.</string>
+    <string name="hint_home_ps">{DOWN} na hře: Informace o hře. {MENU_R}: její možnosti. {B} vždy vrací zpět.</string>
+    <string name="hint_home_touch">**Vytažením** hry nahoru otevřeš Informace o hře, **podržením prstu** její možnosti.</string>
+    <string name="hint_home_keys">{DOWN} nebo **kolečko**: Informace o hře. **Pravé tlačítko** nebo {MENU_R}: možnosti hry. {B} vrací zpět.</string>
+    <string name="hint_home_remote">{DOWN} na hře: Informace o hře. **Podržené** {A}: její možnosti. {B} vždy vrací zpět.</string>
+    <string name="hint_ps_title">Tlačítka tvého PlayStation</string>
+    <string name="hint_ps_ps">Tlačítko PS</string>
+    <string name="hint_ps_touchpad">Touchpad</string>
+    <string name="hint_ps_create">Vytvořit</string>
+    <string name="hint_ps_hold_ps">Podrž PS</string>
+    <string name="hint_ps_hold_guide">Podrž Guide</string>
+    <string name="hint_ps_press_l4">Stiskni L4</string>
+    <string name="hint_ps_tap_view">Krátce stiskni View</string>
+    <string name="hint_ps_hold_view">Podrž View</string>
+    <string name="hint_ps_note_pad">Tvůj gamepad nemá touchpad ani tlačítko Vytvořit, tak je zastoupí tato tlačítka.</string>
+    <string name="hint_ps_note_handheld">Handheld nemá touchpad ani tlačítko Vytvořit, tak je zastoupí tato tlačítka.</string>
+    <string name="hint_ps_note_deck">Steam Deck nemá tlačítko PS, touchpad ani tlačítko Vytvořit, tak je zastoupí tato tlačítka.</string>
+    <string name="hint_ps_note_ps">Touchpad a Vytvořit fungují jako na PlayStation. Krátký stisk PS otevře menu streamu.</string>
+    <string name="hint_ps_note_tv">Tlačítko Home si nechává televize, takže PS poslat nemůže.</string>
+    <string name="hint_ps_remote">Ke hraní na PlayStation připoj gamepad.</string>
+</resources>

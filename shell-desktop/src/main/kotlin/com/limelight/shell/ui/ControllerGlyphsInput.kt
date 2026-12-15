@@ -17,3 +17,22 @@ internal fun noInputKind(context: Context): InputKind = if (hasTouchscreen(conte
 /** Calls [changed] on the UI thread whenever the host adds, changes or removes an input device. */
 @Suppress("UNUSED_PARAMETER")
 internal fun watchInputDevices(context: Context, changed: () -> Unit) = InputDevice.addListener { changed() }
+
+/** Whether a keyboard or a mouse is connected: a computer always has one. */
+@Suppress("UNUSED_PARAMETER")
+internal fun hasKeyboardOrMouse(context: Context): Boolean = true
+
+/** A computer always has its keyboard and mouse. */
+@Suppress("UNUSED_PARAMETER")
+internal fun keyboardOrMouseConnected(context: Context): Boolean = true
+
+/** Whether the computer's own controls are a gamepad: the Steam Deck's ([isSteamDeck]). */
+internal fun hasBuiltInPad(context: Context): Boolean = isSteamDeck(context)
+
+/** Whether this is a Steam Deck (LCD "Jupiter", OLED "Galileo" in its firmware's product name): its L4 is the stream's Guide. */
+@Suppress("UNUSED_PARAMETER")
+internal fun isSteamDeck(context: Context): Boolean = steamDeck
+
+private val steamDeck: Boolean by lazy {
+    runCatching { java.io.File("/sys/class/dmi/id/product_name").readText().trim() }.getOrNull() in setOf("Jupiter", "Galileo")
+}

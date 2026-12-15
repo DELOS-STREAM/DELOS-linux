@@ -91,3 +91,7 @@ com/limelight/shell/screens/TutorialLessonFitTest.kt
 com/limelight/shell/screens/OverviewHeaderFitTest.kt
 com/limelight/shell/ps/PsModelTest.kt
 com/limelight/shell/ui/BreathingTest.kt
+com/limelight/shell/settings/StreamMenuKeyboardTest.kt
+com/limelight/shell/screens/TutorialPlanTest.kt
+com/limelight/shell/ui/FirstUseHintsTest.kt
+com/limelight/shell/screens/TutorialRemasterFitTest.kt

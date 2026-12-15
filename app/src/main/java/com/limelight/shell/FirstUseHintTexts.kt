@@ -1,0 +1,194 @@
+package com.limelight.shell
+
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import com.limelight.R
+import com.limelight.shell.data.ProfileStore
+import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.platform.ShellText
+import com.limelight.shell.screens.BACK_KEY
+import com.limelight.shell.screens.PAD_BACK
+import com.limelight.shell.screens.GUIDE
+import com.limelight.shell.screens.PadKind
+import com.limelight.shell.screens.TutorialDevice
+import com.limelight.shell.screens.TutorialInput
+import com.limelight.shell.screens.TutorialPlan
+import com.limelight.binding.video.GpuFit
+import com.limelight.shell.settings.GpuVerdict
+import com.limelight.shell.settings.StreamMenuSettings
+import com.limelight.shell.settings.rememberBackGameBarValue
+import com.limelight.shell.ui.ControllerGlyphs
+import com.limelight.shell.ui.Glyph
+import com.limelight.shell.ui.HintContent
+import com.limelight.shell.ui.HintRow
+import com.limelight.shell.ui.InputCap
+import com.limelight.shell.ui.InputKind
+import com.limelight.shell.ui.PadFamily
+import com.limelight.shell.ui.Symbols
+import com.limelight.shell.ui.hasBuiltInPad
+import com.limelight.shell.ui.hasKeyboardOrMouse
+import com.limelight.shell.ui.keyboardOrMouseConnected
+import com.limelight.shell.ui.hasTouchscreen
+import com.limelight.shell.ui.isSteamDeck
+import com.limelight.shell.ui.isTvDevice
+import com.limelight.shell.ui.textResources
+
+/** The input in use now, as the tutorial and the hints name it: a TV remote, touch, the keyboard or mouse, or a controller. */
+internal fun currentTutorialInput(): TutorialInput = when (ControllerGlyphs.kind) {
+    InputKind.TOUCH -> TutorialInput.TOUCH
+    InputKind.KEYBOARD, InputKind.POINTER -> TutorialInput.KEYBOARD
+    InputKind.CONTROLLER -> if (ControllerGlyphs.remote != null) TutorialInput.REMOTE else TutorialInput.CONTROLLER
+}
+
+/**
+ * The controller kind for [family] on a device with [deck] (a Steam Deck) or a [builtIn] pad (a handheld): a PlayStation pad is one
+ * wherever it is connected; else the Deck's or the handheld's own controls; else a Nintendo or other pad, or an Xbox-style one.
+ */
+internal fun padKind(family: PadFamily, deck: Boolean, builtIn: Boolean): PadKind = when {
+    family == PadFamily.DUALSENSE || family == PadFamily.DUALSHOCK -> PadKind.PLAYSTATION
+    deck -> PadKind.DECK
+    builtIn -> PadKind.HANDHELD
+    family == PadFamily.NINTENDO -> PadKind.OTHER
+    else -> PadKind.XBOX
+}
+
+/** This device as the tutorial and the hints see it ([TutorialDevice]), for the profile's settings [prefs] and the controller [family] in use. */
+internal fun tutorialDevice(context: com.limelight.shell.platform.Context, prefs: com.limelight.shell.platform.SharedPreferences, family: PadFamily): TutorialDevice {
+    val tv = isTvDevice(context)
+    val deck = isSteamDeck(context)
+    return TutorialDevice(
+        tv = tv, touchscreen = hasTouchscreen(context) && !tv, keyboard = hasKeyboardOrMouse(context) && !tv,
+        keyboardConnected = keyboardOrMouseConnected(context) && !tv,
+        pad = padKind(family, deck, hasBuiltInPad(context)),
+        // A system Back the player can press: a phone's gesture, a handheld's key (not a computer's, not a Deck's)
+        deviceBack = !tv && com.limelight.shell.platform.SYSTEM_BACK && !deck,
+        windowsBack = prefs.getBoolean(com.limelight.preferences.PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING, false),
+        menuButtons = StreamMenuSettings.buttons(prefs, tv),
+    )
+}
+
+/** [tutorialDevice] in a composition: it follows the controller in use and the Windows Back preference. */
+@Composable
+internal fun rememberTutorialDevice(prefs: com.limelight.shell.platform.SharedPreferences): TutorialDevice {
+    val context = LocalContext.current
+    val windowsBack = rememberBackGameBarValue(prefs).on
+    val family = ControllerGlyphs.family
+    return remember(context, prefs, family, windowsBack) { tutorialDevice(context, prefs, family) }
+}
+
+/** The text of [control]'s hint ([StreamControl.hint]) with its argument: the keyboard shortcut or a TV's buttons. */
+private fun ShellText.streamHintText(control: com.limelight.shell.screens.StreamControl): String = when {
+    control.chord.isNotEmpty() -> getString(control.hint, StreamMenuSettings.label(this, control.chord))
+    control.arg != null -> getString(control.hint, control.arg)
+    else -> getString(control.hint)
+}
+
+/** Home's first visit (prototype "First Home"): Game info, options and Back for the input in hand. */
+@Composable
+internal fun homeHint(): HintContent {
+    val res = textResources()
+    val ps = ControllerGlyphs.family == PadFamily.DUALSENSE || ControllerGlyphs.family == PadFamily.DUALSHOCK
+    return HintContent(res.getString(when (currentTutorialInput()) {
+        TutorialInput.TOUCH -> R.string.hint_home_touch
+        TutorialInput.KEYBOARD -> R.string.hint_home_keys
+        TutorialInput.REMOTE -> R.string.hint_home_remote
+        TutorialInput.CONTROLLER -> if (ps) R.string.hint_home_ps else R.string.hint_home_pad
+    }))
+}
+
+/** Game info's first visit (prototype "First Game info"): scroll for more, Back. */
+@Composable
+internal fun gameInfoHint(): HintContent {
+    val res = textResources()
+    val ps = ControllerGlyphs.family == PadFamily.DUALSENSE || ControllerGlyphs.family == PadFamily.DUALSHOCK
+    val input = currentTutorialInput()
+    return HintContent(
+        res.getString(when (input) {
+            TutorialInput.TOUCH -> R.string.hint_game_info_touch
+            TutorialInput.KEYBOARD -> R.string.hint_game_info_keys
+            TutorialInput.REMOTE -> R.string.hint_game_info_remote
+            TutorialInput.CONTROLLER -> if (ps) R.string.hint_game_info_ps else R.string.hint_game_info_pad
+        }),
+        glyphs = when (input) {
+            TutorialInput.TOUCH -> listOf(listOf(Glyph.Icon(Symbols.SWIPE_UP)))
+            TutorialInput.KEYBOARD -> listOf(listOf(Glyph.Cap(InputCap.ARROW_DOWN)), listOf(Glyph.Cap(InputCap.SCROLL_DOWN)))
+            else -> listOf(listOf(Glyph.DPAD_DOWN))
+        },
+    )
+}
+
+/** The first stream (prototype "First stream"): how [input] opens the stream menu on [device]; null where it cannot. */
+internal fun streamHint(res: ShellText, input: TutorialInput, device: TutorialDevice): HintContent? {
+    val control = TutorialPlan.streamControl(input, device) ?: return null
+    return HintContent(res.streamHintText(control), glyphs = control.glyphs, backIsAction = control.backIsAction)
+}
+
+/**
+ * The stream menu's first opening (prototype "First stream menu"): Hold for Guide where the input can send Guide (with the Windows Back
+ * line on a handheld), and DELOS Pearl's verdict from the device benchmark ([verdict]); null where it has neither.
+ */
+internal fun streamMenuHint(res: ShellText, input: TutorialInput, device: TutorialDevice, verdict: GpuVerdict?): HintContent? {
+    val guide: Pair<List<List<Glyph>>, Int>? = if (input != TutorialInput.CONTROLLER || device.tv) null else when (device.pad) {
+        PadKind.DECK -> listOf(listOf(GUIDE)) to R.string.hint_guide_deck
+        PadKind.HANDHELD -> if (device.windowsBack) listOf(listOf(GUIDE)) to R.string.hint_guide_other else listOf(listOf(PAD_BACK), listOf(GUIDE)) to R.string.tutorial_hold_body
+        PadKind.PLAYSTATION -> listOf(listOf(GUIDE)) to R.string.hint_guide_ps
+        PadKind.OTHER -> listOf(listOf(GUIDE)) to R.string.hint_guide_other
+        PadKind.XBOX -> listOf(listOf(GUIDE)) to R.string.hint_guide_xbox
+    }
+    val pearl = verdict?.takeIf { it.measured }?.let {
+        if (it.pearl == GpuFit.Fit.TOO_SLOW) res.getString(R.string.hint_pearl_slow) else res.getString(R.string.hint_pearl_fits, it.lines, it.fps)
+    }
+    val rows = listOfNotNull(guide?.let { HintRow(res.getString(it.second), glyphs = it.first) }, pearl?.let { HintRow(it, icon = Symbols.DELOS_PEARL) })
+    if (rows.isEmpty()) return null
+    return HintContent(res.getString(if (guide != null) R.string.tutorial_hold_title else R.string.stream_menu_tile_upscaler), rows = rows,
+        note = res.getString(R.string.hint_windows_back).takeIf { device.pad == PadKind.HANDHELD && guide != null && !device.windowsBack }, card = true)
+}
+
+/**
+ * The first PlayStation stream (prototype "First PlayStation stream"): the PS button, the touchpad and Create on the input in hand
+ * (owner's device facts, 2026-12-16): a handheld's Select (tap: touchpad, hold: Create) and held Back (PS); the Deck's View (tap, hold)
+ * and L4 (PS); another pad's View and held Guide; a DualSense's own buttons, only its held PS named; a TV keeps Home, so no PS; touch: the
+ * screen is the touchpad; a remote: connect a controller. Null for the keyboard (nothing to show).
+ */
+internal fun playStationHint(res: ShellText, input: TutorialInput, device: TutorialDevice): HintContent? {
+    val icon = Symbols.PLAYSTATION_MARK
+    return when (input) {
+        TutorialInput.KEYBOARD -> null
+        TutorialInput.REMOTE -> HintContent(res.getString(R.string.hint_ps_remote), icon = icon)
+        TutorialInput.TOUCH -> HintContent(res.getString(R.string.tutorial_ps_touch_body), glyphs = listOf(listOf(Glyph.Pad(com.limelight.shell.ui.GlyphRole.TOUCHPAD))), icon = icon, card = true)
+        TutorialInput.CONTROLLER -> {
+            val ps = res.getString(R.string.hint_ps_ps)
+            val touchpad = res.getString(R.string.hint_ps_touchpad)
+            val create = res.getString(R.string.hint_ps_create)
+            val view = listOf(listOf(Glyph.MENU_LEFT))
+            val rows = when {
+                device.pad == PadKind.PLAYSTATION -> if (device.tv) emptyList() else listOf(HintRow(res.getString(R.string.hint_ps_hold_ps), listOf(listOf(GUIDE)), result = ps))
+                device.pad == PadKind.HANDHELD -> listOf(
+                    HintRow(res.getString(R.string.tutorial_ps_back_hold), listOf(listOf(BACK_KEY)), result = ps),
+                    HintRow(res.getString(R.string.tutorial_ps_select_tap), view, result = touchpad),
+                    HintRow(res.getString(R.string.tutorial_ps_select_hold), view, result = create),
+                )
+                else -> listOfNotNull(
+                    when {
+                        device.tv -> null
+                        device.pad == PadKind.DECK -> HintRow(res.getString(R.string.hint_ps_press_l4), listOf(listOf(GUIDE)), result = ps)
+                        else -> HintRow(res.getString(R.string.hint_ps_hold_guide), listOf(listOf(GUIDE)), result = ps)
+                    },
+                    HintRow(res.getString(R.string.hint_ps_tap_view), view, result = touchpad),
+                    HintRow(res.getString(R.string.hint_ps_hold_view), view, result = create),
+                )
+            }
+            val note = res.getString(when {
+                device.tv -> R.string.hint_ps_note_tv
+                device.pad == PadKind.PLAYSTATION -> R.string.hint_ps_note_ps
+                device.pad == PadKind.HANDHELD -> R.string.hint_ps_note_handheld
+                device.pad == PadKind.DECK -> R.string.hint_ps_note_deck
+                else -> R.string.hint_ps_note_pad
+            })
+            HintContent(res.getString(R.string.hint_ps_title), rows = rows, note = note, icon = icon, card = true)
+        }
+    }
+}
+
+/** The profile's settings, for the hints outside the shell (the stream window). */
+internal fun hintPrefs(context: com.limelight.shell.platform.Context) = ProfileStore.currentSettings(context)

@@ -579,6 +579,23 @@ internal object OverviewMotion {
         return if (opening) v.coerceIn(0f, MAX_HANDOFF) else v.coerceIn(-MAX_HANDOFF, 0f)
     }
 
+    /**
+     * The dashboard's focused card on screen whose last layout put it at [laid] (root pixels, without its focus scale), once its row has
+     * moved it on by [shift] pixels (forward positive: the content moves back, [com.limelight.shell.ui.AnchorRow.restShift]): grown by
+     * the focus scale [focus] about its middle (the wide [first] card about its right edge, so it never covers its neighbour), then
+     * scaled [scale] / [focus] about its middle and moved down [dy] screen pixels by a finger's lift ([drag]).
+     */
+    fun card(laid: Rect, shift: Float, first: Boolean, focus: Float, scale: Float = focus, dy: Float = 0f): Rect {
+        val left = laid.left - shift
+        val right = laid.right - shift
+        val cx = (left + right) / 2f
+        val cy = (laid.top + laid.bottom) / 2f
+        val x0 = if (first) right else cx
+        fun x(edge: Float) = cx + (x0 + (edge - x0) * focus - cx) * (scale / focus)
+        fun y(edge: Float) = cy + (edge - cy) * scale + dy
+        return Rect(x(left), y(laid.top), x(right), y(laid.bottom))
+    }
+
     /** Where the closing flight leaves from when a finger let go of the cover shrunk to [scale] about its [slot]'s top-left corner. */
     fun releaseSlot(slot: Rect, scale: Float): Rect =
         if (scale == 1f) slot else Rect(slot.left, slot.top, slot.left + slot.width * scale, slot.top + slot.height * scale)

@@ -104,8 +104,26 @@ class StreamMenu(private val game: DelosStreamActivity) {
 
     val isOpen: Boolean get() = dialog?.isShowing == true
 
-    /** Returns whether the stream (or the open menu) must not see [event] (the shortcut's final button). */
-    fun onKey(event: KeyEvent): Boolean = shortcut.onKey(event.keyCode, event.action, event.repeatCount)
+    /** The stream's first-use hints (how to open this menu, a PlayStation's buttons); B closes them before the game gets it. */
+    private val hints = StreamHints(game)
+
+    /** The stream connected: its hints appear once its first picture shows. */
+    fun streamStarted() = hints.streamStarted()
+
+    /** The keyboard's Ctrl+Shift+M (StreamMenuKeyboard): opens the menu, or closes it when open, as the buttons' shortcut does. */
+    private val keyboardShortcut = com.limelight.shell.settings.StreamMenuKeyboard.Combo()
+
+    /** Returns whether the stream (or the open menu) must not see [event] (the shortcut's final button, the keyboard shortcut's M). */
+    fun onKey(event: KeyEvent): Boolean {
+        if (!isOpen && hints.onKey(event)) return true
+        val step = keyboardShortcut.onKey(event.keyCode, event.action, event.repeatCount,
+            event.isCtrlPressed, event.isAltPressed, event.isShiftPressed, event.isMetaPressed)
+        if (step == com.limelight.shell.settings.StreamMenuKeyboard.Step.OPEN) {
+            if (!isOpen) show() else if (menuReady) requestClose()
+        }
+        if (step != com.limelight.shell.settings.StreamMenuKeyboard.Step.PASS) return true
+        return shortcut.onKey(event.keyCode, event.action, event.repeatCount)
+    }
 
     /**
      * Accepts controller and keyboard input from the activity on the built-in display. Android
@@ -190,6 +208,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
 
     fun show() {
         if (isOpen || game.isFinishing) return
+        hints.menuOpened()
         val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
         val feedback = this.feedback.also { it.hapticsEnabled = appearance.haptics; it.soundsEnabled = appearance.sounds; it.watchKishi(true); it.silenceNextFocus() }
         val stats = game.statsPanel

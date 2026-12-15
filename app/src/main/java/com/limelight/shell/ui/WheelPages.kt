@@ -15,56 +15,16 @@ import com.limelight.shell.platform.ViewConfiguration
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlin.math.abs
-import kotlin.math.round
 import kotlin.math.sign
 
 /**
- * What the platform knows of the finger on the trackpad that turns the wheel. DELOS for Linux reports the Steam Deck's left trackpad,
- * whose wheel spins on after a flick ([down], [up], [stopped]); elsewhere nothing reports it and a pause in the scrolling ends a swipe
- * ([WheelPaging]). Window thread.
- */
-object WheelFinger {
-    /** A finger is on the trackpad. */
-    @Volatile var held = false
-        private set
-
-    /** The finger is off and the wheel still spins on from its flick. */
-    @Volatile var coasting = false
-        private set
-
-    /** Counts the touches: each finger down starts a new swipe. */
-    @Volatile var touch = 0
-        private set
-
-    fun down() {
-        touch++
-        held = true
-        coasting = false
-    }
-
-    /** The finger lifted; [spins] when the wheel spins on from its flick. */
-    fun up(spins: Boolean) {
-        held = false
-        coasting = spins
-    }
-
-    /** The wheel stopped spinning. */
-    fun stopped() {
-        coasting = false
-    }
-
-    internal fun reset() {
-        held = false
-        coasting = false
-        touch = 0
-    }
-}
-
-/**
- * The media viewer's wheel paging (docs/gui/GAME_INFO.md, the viewer): one swipe of a trackpad (or a notch of a mouse's tilt wheel) moves it
- * exactly one item. The item follows the swipe a little ([FOLLOW] of its travel), and once the swipe has gone a notch's [step] (pixels) or
- * ends short of it, it pages; the rest of that swipe, its momentum included, moves nothing. A swipe ends when its finger lifts
- * ([WheelFinger], where the platform reports it) or after a pause of [PAUSE_MS]. Pure state; [wheelPaging] runs it.
+ * The media viewer's wheel paging (docs/gui/GAME_INFO.md, the viewer): one swipe of a trackpad (or one turn of a mouse's tilt wheel)
+ * moves it at most one item, however fast it goes and however many scroll events it sends (owner, 2026-12-15: the Steam Deck's left
+ * trackpad skipped two or more pictures per swipe). A swipe is a run of scrolls without a pause of [QUIET_MS]: the item follows it a
+ * little ([FOLLOW] of its travel), it pages once its scrolls add up to [PAGE_AT] notches, and the rest of it, its momentum included,
+ * moves nothing; a swipe that ends shorter (a stray touch) moves nothing either. The next swipe after the pause pages again. The
+ * scroll events do not say where a swipe ends (Linux hands the Deck's trackpad over as plain wheel scrolling, whole notches or
+ * fractions of one), so the pause alone does. Pure state; [wheelPaging] runs it.
  */
 class WheelPaging(private val step: Float) {
     /** What the item does after an input. */
@@ -81,95 +41,63 @@ class WheelPaging(private val step: Float) {
     private enum class Phase { IDLE, SWIPE, SPENT }
 
     private var phase = Phase.IDLE
+    /** The swipe's travel so far, notches (positive: forward). */
     private var sum = 0f
-    private var held = false
-    private var touch = 0
     private var last = 0L
     private var fresh = false
 
     /** A swipe is going on or its rest is still being swallowed: every scroll belongs to it. */
     val active: Boolean get() = phase != Phase.IDLE
 
-    /**
-     * A scroll of [delta] notches sideways (positive: forward) while the finger is [held] or [coasting] in its touch number [touch]
-     * ([WheelFinger]).
-     */
-    fun scroll(delta: Float, held: Boolean, coasting: Boolean, touch: Int): Move {
+    /** A scroll of [delta] notches sideways (positive: forward). */
+    fun scroll(delta: Float): Move {
         fresh = true
         return when (phase) {
-            Phase.IDLE -> when {
-                // The spin of a swipe made elsewhere
-                coasting -> spend(touch)
-                // A mouse's tilt-wheel notch pages on its own
-                !held && delta != 0f && delta == round(delta) -> Move.Page(sign(delta).toInt())
-                else -> start(delta, held, touch)
+            Phase.IDLE -> {
+                phase = Phase.SWIPE
+                sum = 0f
+                add(delta)
             }
-            Phase.SWIPE -> if (this.held && (!held || touch != this.touch)) release() else add(delta)
-            Phase.SPENT -> if (held && touch != this.touch) start(delta, true, touch) else Move.None
+            Phase.SWIPE -> add(delta)
+            Phase.SPENT -> Move.None
         }
     }
 
-    /** A frame at [now] (milliseconds) with the finger as in [scroll]: ends a swipe whose finger lifted or that paused. */
-    fun frame(now: Long, held: Boolean, coasting: Boolean, touch: Int): Move {
+    /** A frame at [now] (milliseconds): a swipe that has paused for [QUIET_MS] ends; one that never paged goes back to rest. */
+    fun frame(now: Long): Move {
         if (fresh) {
             fresh = false
             last = now
         }
-        val quiet = now - last >= PAUSE_MS
-        return when (phase) {
-            Phase.IDLE -> Move.None
-            Phase.SWIPE -> when {
-                this.held && (!held || touch != this.touch) -> release()
-                !this.held && quiet -> release()
-                else -> Move.None
-            }
-            Phase.SPENT -> {
-                if (quiet && !coasting && !(held && touch == this.touch)) phase = Phase.IDLE
-                Move.None
-            }
-        }
-    }
-
-    private fun start(delta: Float, held: Boolean, touch: Int): Move {
-        phase = Phase.SWIPE
-        this.held = held
-        this.touch = touch
+        if (phase == Phase.IDLE || now - last < QUIET_MS) return Move.None
+        val short = phase == Phase.SWIPE
+        phase = Phase.IDLE
         sum = 0f
-        return add(delta)
+        return if (short) Move.Page(0) else Move.None
     }
 
     private fun add(delta: Float): Move {
-        sum += delta * step
-        if (abs(sum) >= step) {
-            val direction = sign(sum).toInt()
-            spend(touch)
-            return Move.Page(direction)
-        }
-        return Move.Follow(sum * FOLLOW)
-    }
-
-    private fun release(): Move {
-        val direction = if (abs(sum) >= step * MIN) sign(sum).toInt() else 0
-        spend(touch)
-        return Move.Page(direction)
-    }
-
-    private fun spend(touch: Int): Move {
+        sum += delta
+        if (abs(sum) < PAGE_AT) return Move.Follow(sum * step * FOLLOW)
         phase = Phase.SPENT
-        this.touch = touch
-        sum = 0f
-        return Move.None
+        return Move.Page(sign(sum).toInt())
     }
 
     companion object {
         /** How much of a swipe's travel the item follows before it pages. */
         const val FOLLOW = .5f
 
-        /** A swipe that ends shorter than this share of a notch goes back instead of paging. */
-        const val MIN = .2f
+        /**
+         * The travel that pages, notches: one wheel notch, so a tilt wheel's notch pages at once, while a touchpad's smooth scrolling
+         * (fractions of a notch) needs a deliberate swipe and stray noise under it moves nothing.
+         */
+        const val PAGE_AT = 1f
 
-        /** A pause in the scrolling this long ends a swipe where the finger is not reported (milliseconds). */
-        const val PAUSE_MS = 120L
+        /**
+         * A pause in the scrolling this long ends a swipe (milliseconds): longer than the gaps inside one swipe and its spin (the
+         * Deck's flywheel thins out towards its end), shorter than the lift and the new touch of the next swipe.
+         */
+        const val QUIET_MS = 250L
     }
 }
 
@@ -208,11 +136,11 @@ internal fun Modifier.wheelPagingBy(step: Float, onFollow: (Float) -> Unit, onPa
                 val delta = change.scrollDelta
                 if (!paging.active && abs(delta.x) <= abs(delta.y)) continue
                 change.consume()
-                apply(paging.scroll(delta.x, WheelFinger.held, WheelFinger.coasting, WheelFinger.touch))
+                apply(paging.scroll(delta.x))
                 if (paging.active && watcher?.isActive != true) {
                     watcher = scope.launch {
                         while (paging.active) {
-                            withFrameMillis { now -> apply(paging.frame(now, WheelFinger.held, WheelFinger.coasting, WheelFinger.touch)) }
+                            withFrameMillis { now -> apply(paging.frame(now)) }
                         }
                     }
                 }

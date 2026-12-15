@@ -240,7 +240,7 @@ private fun CompactStatusBar(
     val sideRight = ((if (controls != null && !controls.atStart) WindowControls.EDGE else c.SIDE) + safe.right).px
     val minGap = c.MIN_GAP.px
     val buttons = nav?.size ?: 0
-    val navWidth = c.navWidth(buttons, c.NAV_BUTTON, c.NAV_COMPACT.rest).px
+    val navWidth = c.navWidth(buttons, c.NAV_BUTTON, c.NAV_GAP).px
     SubcomposeLayout(modifier.fillMaxWidth().padding(top = safe.top.px).height(104.px)) { constraints ->
         val open = Constraints(maxHeight = constraints.maxHeight)
         val width = constraints.maxWidth
@@ -273,7 +273,7 @@ private fun CompactStatusBar(
         }
         val status = right(fit.step)
         val bar = if (nav != null) subcompose("nav") {
-            TopNav(nav, Modifier, buttonSize = c.NAV_COMPACT.beforeSize, gap = c.NAV_COMPACT.gap)
+            TopNav(nav, Modifier, buttonSize = c.NAV_BUTTON)
         }.first().measure(open) else null
         val statusX = width - sideRight.roundToPx() - status.width
         layout(width, constraints.maxHeight) {
@@ -524,16 +524,14 @@ private fun BadgePill(text: String) {
 private val ONLINE = androidx.compose.ui.graphics.Color(0xFF3DDC84)
 
 /**
- * The top navigation: round buttons [buttonSize] wide in a glass pill, a breathing row resting [gap] apart (at least the focus air; a
- * compact stage's are smaller, see [StatusBarLayout]); the glass breathes along with its outer buttons.
+ * The top navigation: round buttons [buttonSize] wide (a compact stage's are smaller, see [StatusBarLayout]) a fixed
+ * [StatusBarLayout.NAV_GAP] apart in a glass pill that never changes size: focus scales a button, the gaps do not breathe.
  */
 @Composable
-internal fun TopNav(buttons: List<NavButton>, modifier: Modifier, buttonSize: Float = StatusBarLayout.NAV.beforeSize, gap: Float = StatusBarLayout.NAV.gap) {
+internal fun TopNav(buttons: List<NavButton>, modifier: Modifier, buttonSize: Float = StatusBarLayout.NAV_SIZE) {
     val colors = LocalDelosColors.current
     val glass = LocalBackdropHaze.current
     val requesters = remember(buttons.size) { List(buttons.size) { FocusRequester() } }
-    val edges = remember { BreathingEdges() }
-    val k = stageUnit()
     TransientPillHost(
         modifier,
         background = {
@@ -542,14 +540,13 @@ internal fun TopNav(buttons: List<NavButton>, modifier: Modifier, buttonSize: Fl
             Box(
                 Modifier
                     .matchParentSize()
-                    .breathingExtent(edges, k)
                     .clip(CircleShape)
                     .then(if (glass != null) Modifier.backdropBlur(glass, 8f, colors.surface) else Modifier.background(colors.surface))
                     .border(1.px, colors.line, CircleShape),
             )
         },
     ) {
-        FocusRow(StatusBarLayout.NAV_LOOK, gap, Modifier.padding(StatusBarLayout.NAV_PADDING.px), edges = edges) {
+        Row(Modifier.padding(StatusBarLayout.NAV_PADDING.px), horizontalArrangement = Arrangement.spacedBy(StatusBarLayout.NAV_GAP.px)) {
             buttons.forEachIndexed { i, button ->
                 NavButtonView(
                     button, requesters[i],
@@ -581,8 +578,7 @@ private fun NavButtonView(button: NavButton, requester: FocusRequester, wrapLeft
         },
         if (reduced) snap() else tween(Motion.FADE, easing = Motion.Ease), label = "navIcon",
     )
-    // The button with its tooltip is the navigation row's breathing element (the focus is on the inner button)
-    Box(Modifier.breathingItem(StatusBarLayout.NAV_LOOK), contentAlignment = Alignment.TopCenter) {
+    Box(contentAlignment = Alignment.TopCenter) {
         Box(
             Modifier
                 // Left of the first button is the last one, right of the last one the first (cyclic, like the stream menu's tile bar)
@@ -631,9 +627,9 @@ private fun NavButtonView(button: NavButton, requester: FocusRequester, wrapLeft
 /**
  * A complete cap of the keyboard and mouse library in the shared font (`Symbols.MAC_*`): what a keyboard or a mouse does instead of a
  * pad's button (the keys of [com.limelight.shell.GlobalKeys.keyboardButton]). [symbols] are the caps drawn side by side (the arrows are
- * two keys).
+ * two keys); [alternative] are the other keys that do the same, drawn after a slash (W A S D beside the arrows, owner 2026-12-16).
  */
-enum class InputCap(val symbols: List<String>) {
+enum class InputCap(val symbols: List<String>, val alternative: List<String> = emptyList()) {
     RETURN(listOf(Symbols.MAC_RETURN)),
     SPACE(listOf(Symbols.MAC_SPACE)),
     ESCAPE(listOf(Symbols.MAC_ESCAPE)),
@@ -642,11 +638,19 @@ enum class InputCap(val symbols: List<String>) {
     LETTER_O(listOf(Symbols.MAC_LETTER_O)),
     LEFT_BRACKET(listOf(Symbols.MAC_LEFT_BRACKET)),
     RIGHT_BRACKET(listOf(Symbols.MAC_RIGHT_BRACKET)),
-    ARROWS(listOf(Symbols.MAC_ARROW_LEFT, Symbols.MAC_ARROW_RIGHT)),
-    ARROW_DOWN(listOf(Symbols.MAC_ARROW_DOWN)),
-    ARROWS_VERTICAL(listOf(Symbols.MAC_ARROW_UP, Symbols.MAC_ARROW_DOWN)),
+    ARROWS(listOf(Symbols.MAC_ARROW_LEFT, Symbols.MAC_ARROW_RIGHT), listOf(Symbols.MAC_LETTER_A, Symbols.MAC_LETTER_D)),
+    ARROW_DOWN(listOf(Symbols.MAC_ARROW_DOWN), listOf(Symbols.MAC_LETTER_S)),
+    ARROWS_VERTICAL(listOf(Symbols.MAC_ARROW_UP, Symbols.MAC_ARROW_DOWN), listOf(Symbols.MAC_LETTER_W, Symbols.MAC_LETTER_S)),
     CLICK(listOf(Symbols.MAC_MOUSE_CLICK_LEFT)),
     SECONDARY_CLICK(listOf(Symbols.MAC_MOUSE_CLICK_RIGHT)),
+    SCROLL_DOWN(listOf(Symbols.MAC_MOUSE_SCROLL_DOWN)),
+    LETTER_M(listOf(Symbols.MAC_LETTER_M)),
+
+    /** A Mac keyboard's modifiers (`KeyNames.cap` on a Mac); a PC's are [Glyph.Key]s with their names. */
+    CONTROL(listOf(Symbols.MAC_CONTROL)),
+    OPTION(listOf(Symbols.MAC_OPTION)),
+    SHIFT(listOf(Symbols.MAC_SHIFT)),
+    COMMAND(listOf(Symbols.MAC_COMMAND)),
 }
 
 /**
@@ -660,6 +664,9 @@ sealed interface Glyph {
     data class Pad(val role: GlyphRole) : Glyph
 
     data class Cap(val cap: InputCap) : Glyph
+
+    /** A key the font has no cap for, drawn as a key with its [name] (a PC's Ctrl, Alt, Win: `KeyNames.cap`). */
+    data class Key(val name: String) : Glyph
 
     /**
      * [scale] multiplies the 24 px base font size to even out icons that look too big or too small next to
@@ -719,6 +726,11 @@ data class Hint(
     val icon: String? = null,
     val pair: Glyph? = null,
     val keep: HintKeep? = null,
+    /** Always a pill, whatever the input (a TV remote's focusable Skip the tutorial), with the focus ring while [focused]. */
+    val pill: Boolean = false,
+    val focused: Boolean = false,
+    /** A button that does this when held: the ring round its glyph fills with the hold, 0 to 1 (Skip the tutorial on a held Y). */
+    val hold: (() -> Float)? = null,
 )
 
 /**
@@ -804,7 +816,7 @@ private fun HintCell(hint: Hint, detail: HintDetail, onTap: ((Hint) -> Unit)?) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val label = if (detail == HintDetail.SHORT) hint.shortLabel ?: hint.label else hint.label
-    val pill = hint.tappable && onTap != null && ControllerGlyphs.kind != InputKind.CONTROLLER
+    val pill = hint.pill || (hint.tappable && onTap != null && ControllerGlyphs.kind != InputKind.CONTROLLER)
     androidx.compose.animation.Crossfade(
         pill,
         animationSpec = if (reduced) tween(Motion.FADE, easing = Motion.EaseOutCss) else tween(Motion.ROW_IN, easing = EaseOut),
@@ -813,9 +825,19 @@ private fun HintCell(hint: Hint, detail: HintDetail, onTap: ((Hint) -> Unit)?) {
         if (asPill) {
             val tap by rememberUpdatedState(onTap)
             // A button, and it looks like one: the glass pill with its symbol (the filter's funnel) and label
+            val ring = colors.accent
+            val ringStage = LocalStage.current
             Row(
                 Modifier
                     .pointerTap(999f, key = hint) { tap?.invoke(hint) }
+                    .graphicsLayer { val s = if (hint.focused) FocusSpacing.PILL.scale else 1f; scaleX = s; scaleY = s }
+                    .drawBehind {
+                        if (!hint.focused) return@drawBehind
+                        // FocusSpacing.PILL's ring: 4 px out, 4 px wide
+                        val w = stagePx(4f, ringStage)
+                        drawRoundRect(ring, Offset(-2f * w + w / 2f, -2f * w + w / 2f), androidx.compose.ui.geometry.Size(size.width + 3f * w, size.height + 3f * w),
+                            androidx.compose.ui.geometry.CornerRadius(size.height), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
+                    }
                     .clip(CircleShape)
                     .glass(colors.surface)
                     .border(1.px, colors.line, CircleShape)
@@ -832,7 +854,10 @@ private fun HintCell(hint: Hint, detail: HintDetail, onTap: ((Hint) -> Unit)?) {
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.px)) {
-                    GlyphButton(hint.glyph)
+                    Box(contentAlignment = Alignment.Center) {
+                        GlyphButton(hint.glyph)
+                        hint.hold?.let { HoldRing(it) }
+                    }
                     hint.pair?.let { GlyphButton(it) }
                 }
                 if (detail != HintDetail.BARE) BasicText(
@@ -840,6 +865,20 @@ private fun HintCell(hint: Hint, detail: HintDetail, onTap: ((Hint) -> Unit)?) {
                 )
             }
         }
+    }
+}
+
+/** The ring round a held button's glyph: it fills clockwise with the hold ([progress], 0 to 1). */
+@Composable
+private fun HoldRing(progress: () -> Float) {
+    val colors = LocalDelosColors.current
+    val stage = LocalStage.current
+    androidx.compose.foundation.Canvas(Modifier.size(52.px)) {
+        val p = progress()
+        if (p <= 0f) return@Canvas
+        val w = stagePx(3f, stage)
+        drawArc(colors.accent, -90f, 360f * p.coerceAtMost(1f), false, topLeft = Offset(w / 2f, w / 2f),
+            size = androidx.compose.ui.geometry.Size(size.width - w, size.height - w), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
     }
 }
 
@@ -859,8 +898,23 @@ fun GlyphButton(glyph: Glyph, size: Int = 38) {
     }
     when (glyph) {
         // The pressed D-pad reads better in the outline cut, where the pressed arm is the filled one
-        is Glyph.Pad -> FontCap(ControllerGlyphs.family.fontSymbol(glyph.role), size, colors.text, filled = glyph != Glyph.DPAD_DOWN && glyph != Glyph.DPAD_HORIZONTAL && glyph != Glyph.DPAD_VERTICAL)
-        is Glyph.Cap -> Row(verticalAlignment = Alignment.CenterVertically) { glyph.cap.symbols.forEach { FontCap(it, size, colors.text) } }
+        is Glyph.Pad -> if (glyph.role == GlyphRole.BACK && ControllerGlyphs.family != PadFamily.AYN) {
+            GlyphButton(Glyph.Icon(Symbols.ARROW_BACK), size)
+        } else FontCap(ControllerGlyphs.family.fontSymbol(glyph.role), size, colors.text, filled = glyph != Glyph.DPAD_DOWN && glyph != Glyph.DPAD_HORIZONTAL && glyph != Glyph.DPAD_VERTICAL)
+        is Glyph.Cap -> Row(verticalAlignment = Alignment.CenterVertically) {
+            glyph.cap.symbols.forEach { FontCap(it, size, colors.text) }
+            if (glyph.cap.alternative.isNotEmpty()) {
+                BasicText("/", Modifier.padding(horizontal = 4.px), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = (size * .6f).tpx))
+                glyph.cap.alternative.forEach { FontCap(it, size, colors.text) }
+            }
+        }
+        is Glyph.Key -> Box(
+            Modifier.height((size * LocalStage.current.textScale).px).clip(androidx.compose.foundation.shape.RoundedCornerShape((size * .22f).px)).background(colors.text)
+                .padding(horizontal = (size * .22f).px),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(glyph.name, maxLines = 1, style = TextStyle(color = colors.bg, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = (size * .42f).tpx))
+        }
         is Glyph.Icon -> Box(
             Modifier.size(size.px).clip(CircleShape).background(colors.text),
             contentAlignment = Alignment.Center,

@@ -24,16 +24,10 @@ class WheelPagingSceneTest {
     private var time = 0L
 
     @BeforeTest
-    fun start() {
-        WheelFinger.reset()
-        frame()
-    }
+    fun start() = frame()
 
     @AfterTest
-    fun close() {
-        scene.close()
-        WheelFinger.reset()
-    }
+    fun close() = scene.close()
 
     private fun frame() {
         time += 16
@@ -45,36 +39,39 @@ class WheelPagingSceneTest {
         frame()
     }
 
+    /** Frames for [ms] milliseconds without a scroll. */
+    private fun quiet(ms: Long) = repeat((ms / 16 + 2).toInt()) { frame() }
+
     @Test
-    fun `the Steam Deck's swipe and its spin page exactly once`() {
-        WheelFinger.down()
+    fun `the Steam Deck's fast swipe with its spin pages exactly once`() {
+        // The left trackpad as a plain wheel: fractions while the finger moves, then whole notches of the spin, a frame apart
         repeat(12) { scroll(.15f) }
-        WheelFinger.up(spins = true)
-        repeat(60) { scroll(.3f) }
-        WheelFinger.stopped()
-        repeat(30) { frame() }
-        assertEquals(listOf(1), pages)
+        repeat(60) { scroll(1f) }
+        quiet(WheelPaging.QUIET_MS)
+        assertEquals(listOf(1), pages.filter { it != 0 })
         assertTrue(follows.all { it in 0f..STEP * WheelPaging.FOLLOW }, "followed too far: $follows")
     }
 
     @Test
-    fun `a touchpad's momentum without a reported finger pages once`() {
-        var delta = -.3f
-        repeat(60) {
-            scroll(delta)
-            delta *= .95f
-        }
-        repeat(30) { frame() }
-        assertEquals(listOf(-1), pages)
+    fun `two swipes a pause apart page twice and noise moves nothing`() {
+        repeat(20) { scroll(-.3f) }
+        quiet(WheelPaging.QUIET_MS)
+        repeat(3) { scroll(.1f) }
+        quiet(WheelPaging.QUIET_MS)
+        repeat(20) { scroll(-.3f) }
+        quiet(WheelPaging.QUIET_MS)
+        assertEquals(listOf(-1, 0, -1), pages)
     }
 
     @Test
-    fun `each tilt-wheel notch pages and an upright scroll passes by`() {
+    fun `each tilt-wheel notch a pause apart pages and an upright scroll passes by`() {
         scroll(1f)
-        repeat(10) { frame() }
+        quiet(WheelPaging.QUIET_MS)
         scroll(1f)
         scroll(0f, 1f)
-        repeat(30) { frame() }
+        quiet(WheelPaging.QUIET_MS)
+        scroll(0f, 1f)
+        quiet(WheelPaging.QUIET_MS)
         assertEquals(listOf(1, 1), pages)
     }
 

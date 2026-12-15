@@ -1,5 +1,10 @@
 package com.limelight.shell
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.graphics.layer.drawLayer
+import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.draw.drawWithContent
 import com.limelight.shell.platform.shellKeyEvent
 import com.limelight.shell.platform.BackHandler
 import androidx.annotation.StringRes
@@ -498,12 +503,45 @@ internal fun StreamMenuRoot(
         (focusedItem ?: page.barItem())?.let { add(tileRingBox(it, dock, menuStageHeight, rowScroll, cameraShift)) }
         statsBox?.let { add(it.shifted(-dockLeft, 0f)) }
     }
-    val cameraShows = picker == null && screenshotButtonShows(cameraRest.shifted(0f, cameraShift), nearCamera)
+    var menuHint by remember { mutableStateOf<com.limelight.shell.ui.HintContent?>(null) }
+    val cameraShows = picker == null && menuHint == null && screenshotButtonShows(cameraRest.shifted(0f, cameraShift), nearCamera)
+    // The stream menu's first-use hint (owner, 2026-12-16; prototype "First stream menu"): over the dock, its caret on Upscaler, with
+    // Hold for Guide, the Windows Back line and DELOS Pearl's verdict; opening Upscaler or closing it (B) ends it
+    val hintContext = com.limelight.shell.platform.LocalContext.current
+    val hintStore = remember(hintContext) { com.limelight.shell.settings.FirstUseHintStore(hintContext) }
+    LaunchedEffect(Unit) {
+        delay(400)
+        val kind = com.limelight.shell.ui.HintKind.STREAM_MENU
+        val forced = FirstUseHintPreview.kind == kind
+        if (!forced && !hintStore.shows(kind)) return@LaunchedEffect
+        val device = tutorialDevice(hintContext, com.limelight.shell.data.ProfileStore.currentSettings(hintContext), com.limelight.shell.ui.ControllerGlyphs.family)
+        val content = streamMenuHint(res, currentTutorialInput(), device, host.gpuVerdict) ?: return@LaunchedEffect
+        if (!forced) hintStore.shown(kind)
+        menuHint = content
+    }
+    val endMenuHint = {
+        if (menuHint != null) {
+            menuHint = null
+            if (FirstUseHintPreview.kind != com.limelight.shell.ui.HintKind.STREAM_MENU) hintStore.finish(com.limelight.shell.ui.HintKind.STREAM_MENU)
+        }
+    }
+    LaunchedEffect(page) { if (page == MenuPage.UPSCALER) endMenuHint() }
+    // Upscaler's tile as drawn (StreamMenuDock reports every tile), the stream menu hint's anchor
+    var upscalerRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
+    val upscalerAnchor = upscalerRect.takeIf { UPSCALER_TILE in dock.items }
 
+    // The stream menu hint's glass outline (window px): the menu blurs itself under it ([blurUnder]), a real backdrop blur
+    var hintGlass by remember { mutableStateOf<androidx.compose.ui.graphics.Path?>(null) }
     CompositionLocalProvider(
         LocalStreamHelp provides { helpKey = it }, LocalDockGeometry provides dock, LocalRowPicker provides openPicker, LocalImeAvoidance provides imeAvoidance,
     ) {
         Box(Modifier.fillMaxSize().onPreviewKeyEvent {
+            // B (or Back) closes the hint first and does nothing else
+            if (menuHint != null && com.limelight.shell.ui.FirstUseHints.key(it.shellKeyEvent.keyCode, it.shellKeyEvent.flags, false) ==
+                com.limelight.shell.ui.HintKeyStep.CLOSE) {
+                if (it.type == KeyEventType.KeyUp) endMenuHint()
+                return@onPreviewKeyEvent true
+            }
             val from = focusedItem
             if (page == MenuPage.MAIN && !popPresent && picker == null && from != null && it.key == Key.DirectionUp) {
                 if (cameraShows && it.type == KeyEventType.KeyDown && it.shellKeyEvent.repeatCount == 0) {
@@ -517,100 +555,106 @@ internal fun StreamMenuRoot(
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { outsideTap() } })
             // The capture effect bends the copied picture under the menu's gradient (ScreenshotEffect)
             ScreenshotWarp(screenshotFx) { if (host.backdropBlurs) gradient.value * sharp.value * 50f * stageK else 0f }
+            // The menu's backdrop and dock are the hint's blur sources: its glass blurs everything of the menu under it (the window
+            // behind blurs the stream itself where the platform allows it)
             StreamMenuBackdrop(gradientAlpha = { gradient.value }, scrimAlpha = { scrim.value })
 
             // Everything else sits on a 1920-wide box centered on the stage and as high as the real stage, bottom-aligned: the
             // dock and the popover keep their distance from the bottom edge, a taller stage gives the popover more room
             val stageHeight = LocalStage.current.stageHeight
-            Box(Modifier.align(Alignment.BottomCenter).size(dock.width.px, stageHeight.px)) {
-                StreamMenuDock(
-                    title = host.gameName,
-                    circles = circles,
-                    requesters = circleFocus,
-                    focusItem = focusedItem ?: page.barItem() ?: barHelpItem,
-                    firstItem = start.page.barItem() ?: startFocus,
-                    popOpen = popOpen,
-                    caption = helpText(barHelpKey),
-                    enter = { enterClock.value },
-                    exit = { exitClock.value },
-                    dockShift = { dockShift.value },
-                    onCircleFocused = { item, focused ->
-                        if (focused) {
-                            focusedItem = item
-                            barHelpItem = item
-                        } else if (focusedItem == item) focusedItem = null
-                    },
-                    scroll = dockScroll,
-                    headHidden = headHidden,
-                    onHeadWidth = { headWidth = it },
-                    onOutsideTap = ::outsideTap,
-                    modifier = Modifier.offset(0.px, (stageHeight - dock.dockHeight).px),
-                )
-                val cameraOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
-                androidx.compose.animation.AnimatedVisibility(cameraShows,
-                    Modifier.align(Alignment.TopEnd).padding(end = (dock.width - cameraRest.right).px)
-                        .offset { androidx.compose.ui.unit.IntOffset(0, kotlin.math.round((cameraRest.top + dockShift.value) * stageK).toInt()) },
-                    enter = popEnter(cameraOrigin, reducedMotion),
-                    exit = popExit(cameraOrigin, reducedMotion)) {
-                    StreamCamera(cameraFocus, { enterClock.value }, { exitClock.value }, Modifier,
-                        shot = shutter, saved = savedShots, onCenter = { screenshotFx.origin = it },
-                        onDown = { circleFocus.getValue(cameraReturn).requestFocus(); true }) {
-                        shutter++
-                        fxScope.launch { screenshotFx.play() }
-                        host.takeScreenshot({ bitmap, where -> screenshotFx.show(bitmap, where) }) { saved -> if (saved) savedShots++ }
-                    }
-                }
-
-                // The popover sits above the tile that opened it, its caret pointing down at that tile
-                if (popPresent) {
-                    val navigation = key(session, contentPage) {
-                        pageFocusKeys(host, contentPage, supersamplingPossible)?.let { keys ->
-                            rememberFocusedListNavigation(listOf(PopoverBackFocusKey) + keys, allowUpExit = false)
+            // The whole stage, not only the dock's box: the title and its hints reach past it on compact stages
+            Box(Modifier.fillMaxSize().blurUnder({ hintGlass })) {
+                Box(Modifier.align(Alignment.BottomCenter).size(dock.width.px, stageHeight.px)) {
+                    StreamMenuDock(
+                        onTilePlaced = { item, r -> if (item == UPSCALER_TILE) upscalerRect = r },
+                        title = host.gameName,
+                        circles = circles,
+                        requesters = circleFocus,
+                        focusItem = focusedItem ?: page.barItem() ?: barHelpItem,
+                        firstItem = start.page.barItem() ?: startFocus,
+                        popOpen = popOpen,
+                        caption = helpText(barHelpKey),
+                        enter = { enterClock.value },
+                        exit = { exitClock.value },
+                        dockShift = { dockShift.value },
+                        onCircleFocused = { item, focused ->
+                            if (focused) {
+                                focusedItem = item
+                                barHelpItem = item
+                            } else if (focusedItem == item) focusedItem = null
+                        },
+                        scroll = dockScroll,
+                        headHidden = headHidden,
+                        onHeadWidth = { headWidth = it },
+                        onOutsideTap = ::outsideTap,
+                        modifier = Modifier.offset(0.px, (stageHeight - dock.dockHeight).px),
+                    )
+                    val cameraOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
+                    androidx.compose.animation.AnimatedVisibility(cameraShows,
+                        Modifier.align(Alignment.TopEnd).padding(end = (dock.width - cameraRest.right).px)
+                            .offset { androidx.compose.ui.unit.IntOffset(0, kotlin.math.round((cameraRest.top + dockShift.value) * stageK).toInt()) },
+                        enter = popEnter(cameraOrigin, reducedMotion),
+                        exit = popExit(cameraOrigin, reducedMotion)) {
+                        StreamCamera(cameraFocus, { enterClock.value }, { exitClock.value }, Modifier,
+                            shot = shutter, saved = savedShots, onCenter = { screenshotFx.origin = it },
+                            onDown = { circleFocus.getValue(cameraReturn).requestFocus(); true }) {
+                            shutter++
+                            fxScope.launch { screenshotFx.play() }
+                            host.takeScreenshot({ bitmap, where -> screenshotFx.show(bitmap, where) }) { saved -> if (saved) savedShots++ }
                         }
                     }
-                    StreamMenuPopover(
-                        geo = geo,
-                        scale = { popScale.value },
-                        // Nothing shows until the card has its size (the first frames of an opening popover are empty)
-                        alpha = { if (geoReady) popAlpha.value else 0f },
-                        active = popOpen,
-                        navigation = navigation,
-                        onNaturalHeight = { natural = it },
-                        modifier = Modifier.align(Alignment.BottomStart).padding(bottom = dock.popoverBottom.px),
-                    ) {
-                        key(session, contentPage) {
-                            val stagger = remember { EntranceStagger(enabled = navigated) }
-                            CompositionLocalProvider(LocalEntranceStagger provides stagger) {
-                                PopoverPage(
-                                    title = pageTitle(res, contentPage, supersamplingMode),
-                                    help = helpText(helpKey),
-                                    onBack = { back() },
-                                    leaving = leaving,
-                                    titleIn = titleIn,
-                                    navigation = navigation,
-                                    subtitle = when {
-                                        contentPage == MenuPage.FRAME_GEN -> res.getString(R.string.subtitle_frame_generation)
-                                        contentPage == MenuPage.UPSCALER -> res.getString(
-                                            if (supersamplingMode) R.string.stream_menu_tile_supersampling else R.string.subtitle_sgsr)
-                                        else -> null
-                                    },
-                                    beta = contentPage == MenuPage.FRAME_GEN || contentPage == MenuPage.UPSCALER,
-                                    titleIcon = when (contentPage) { MenuPage.FRAME_GEN -> Symbols.DELOS_TIDE; MenuPage.UPSCALER -> Symbols.DELOS_PEARL; else -> null },
-                                    overflowFade = contentPage == MenuPage.UPSCALER,
-                                    textSwap = if (contentPage == MenuPage.UPSCALER) host.upscalerMode else null,
-                                ) {
-                                    val first = remember { FocusRequester() }
-                                    InitialFocus(first)
-                                    PreviewRow(start, contentPage)
-                                    // [changes] redraws the rows after a toggle or a slider step (their values are not state)
-                                    PageRows(
-                                        host, contentPage, first, entryRow, supersamplingMode, supersamplingPossible, pearlInset, supersamplingLevel, upscalerStatus, changes,
-                                        openPage = { openPage(it) },
-                                        close = { close(it) },
-                                        toggle = { toggle(it) },
-                                        onLevel = { supersamplingLevel = it; changes++ },
-                                        changesTick = { changes++ },
-                                    )
+
+                    // The popover sits above the tile that opened it, its caret pointing down at that tile
+                    if (popPresent) {
+                        val navigation = key(session, contentPage) {
+                            pageFocusKeys(host, contentPage, supersamplingPossible)?.let { keys ->
+                                rememberFocusedListNavigation(listOf(PopoverBackFocusKey) + keys, allowUpExit = false)
+                            }
+                        }
+                        StreamMenuPopover(
+                            geo = geo,
+                            scale = { popScale.value },
+                            // Nothing shows until the card has its size (the first frames of an opening popover are empty)
+                            alpha = { if (geoReady) popAlpha.value else 0f },
+                            active = popOpen,
+                            navigation = navigation,
+                            onNaturalHeight = { natural = it },
+                            modifier = Modifier.align(Alignment.BottomStart).padding(bottom = dock.popoverBottom.px),
+                        ) {
+                            key(session, contentPage) {
+                                val stagger = remember { EntranceStagger(enabled = navigated) }
+                                CompositionLocalProvider(LocalEntranceStagger provides stagger) {
+                                    PopoverPage(
+                                        title = pageTitle(res, contentPage, supersamplingMode),
+                                        help = helpText(helpKey),
+                                        onBack = { back() },
+                                        leaving = leaving,
+                                        titleIn = titleIn,
+                                        navigation = navigation,
+                                        subtitle = when {
+                                            contentPage == MenuPage.FRAME_GEN -> res.getString(R.string.subtitle_frame_generation)
+                                            contentPage == MenuPage.UPSCALER -> res.getString(
+                                                if (supersamplingMode) R.string.stream_menu_tile_supersampling else R.string.subtitle_sgsr)
+                                            else -> null
+                                        },
+                                        beta = contentPage == MenuPage.FRAME_GEN || contentPage == MenuPage.UPSCALER,
+                                        titleIcon = when (contentPage) { MenuPage.FRAME_GEN -> Symbols.DELOS_TIDE; MenuPage.UPSCALER -> Symbols.DELOS_PEARL; else -> null },
+                                        overflowFade = contentPage == MenuPage.UPSCALER,
+                                        textSwap = if (contentPage == MenuPage.UPSCALER) host.upscalerMode else null,
+                                    ) {
+                                        val first = remember { FocusRequester() }
+                                        InitialFocus(first)
+                                        PreviewRow(start, contentPage)
+                                        // [changes] redraws the rows after a toggle or a slider step (their values are not state)
+                                        PageRows(
+                                            host, contentPage, first, entryRow, supersamplingMode, supersamplingPossible, pearlInset, supersamplingLevel, upscalerStatus, changes,
+                                            openPage = { openPage(it) },
+                                            close = { close(it) },
+                                            toggle = { toggle(it) },
+                                            onLevel = { supersamplingLevel = it; changes++ },
+                                            changesTick = { changes++ },
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -619,6 +663,12 @@ internal fun StreamMenuRoot(
             }
             // The popup of a choice or slider row (touch, issue #92), over the dock and the card
             RowPickerLayer(picker, haze = null) { picker = null }
+            com.limelight.shell.ui.FirstUseHintLayer(menuHint.takeIf { !popPresent && picker == null }, upscalerAnchor?.let {
+                // Over the Upscaler tile it points at, on every stage (placement by context)
+                com.limelight.shell.ui.HintPlace.Above(it, dock.tileRadius)
+            }
+                ?: com.limelight.shell.ui.HintPlace.Bottom, null, com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE,
+                translucent = true, dim = com.limelight.shell.ui.HintSize.DIM_STREAM, onGlass = { hintGlass = it }) { endMenuHint() }
         }
         // The capture's flash and motes over everything, the menu included
         ScreenshotBurst(screenshotFx)
@@ -965,5 +1015,32 @@ private fun PageRows(
                 )
             }
         }
+    }
+}
+
+/** The dock tile labelled Upscaler: the enum keeps its older slot names (BarItem.BITRATE shows Upscaler, StreamMenuLayout tile labels). */
+private val UPSCALER_TILE = BarItem.BITRATE
+
+/**
+ * Draws the content, then the same content blurred inside [glass] (window px), so whatever lies under a glass drawn above it is
+ * blurred: a backdrop blur without a separate source (owner, 2026-12-15). Where the platform has no RenderEffect (Android before 12) the
+ * denser fill does the work.
+ */
+@Composable
+private fun Modifier.blurUnder(glass: () -> androidx.compose.ui.graphics.Path?): Modifier {
+    val sharp = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val blurred = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val radius = with(androidx.compose.ui.platform.LocalDensity.current) { com.limelight.shell.ui.HintSize.BLUR.px.toPx() }
+    var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    return this.onGloballyPositioned { origin = it.positionInWindow() }.drawWithContent {
+        val path = glass()
+        if (path == null) { drawContent(); return@drawWithContent }
+        sharp.record { this@drawWithContent.drawContent() }
+        blurred.renderEffect = androidx.compose.ui.graphics.BlurEffect(radius, radius, androidx.compose.ui.graphics.TileMode.Clamp)
+        blurred.record { this@drawWithContent.drawContent() }
+        val local = androidx.compose.ui.graphics.Path().apply { addPath(path); translate(-origin) }
+        // Sharp outside the glass, blurred inside it (a blur drawn over the sharp copy would leave the sharp one showing through)
+        clipPath(local, androidx.compose.ui.graphics.ClipOp.Difference) { drawLayer(sharp) }
+        clipPath(local) { drawLayer(blurred) }
     }
 }

@@ -77,6 +77,42 @@ class ControllerGlyphsTest {
         expected.forEach { (family, symbols) -> assertEquals(family.name, symbols, roles.map(family::fontSymbol)) }
     }
 
+    @Test fun `AYN built-in roles and Xbox fallbacks match the physical caps`() {
+        val ayn = PadFamily.AYN
+        assertEquals(listOf(Symbols.PAD_AYN_A, Symbols.PAD_AYN_B, Symbols.PAD_AYN_X, Symbols.PAD_AYN_Y),
+            listOf(GlyphRole.SOUTH, GlyphRole.EAST, GlyphRole.WEST, GlyphRole.NORTH).map(ayn::fontSymbol))
+        assertEquals(listOf(Symbols.PAD_AYN_SELECT, Symbols.PAD_AYN_MENU, Symbols.PAD_AYN_HOME, Symbols.PAD_AYN_BACK),
+            listOf(GlyphRole.MENU_LEFT, GlyphRole.MENU_RIGHT, GlyphRole.GUIDE, GlyphRole.BACK).map(ayn::fontSymbol))
+        assertEquals(Symbols.PAD_AYN_DPAD_VERTICAL, ayn.fontSymbol(GlyphRole.DPAD_VERTICAL))
+        for (role in listOf(GlyphRole.LEFT_SHOULDER, GlyphRole.RIGHT_TRIGGER, GlyphRole.LEFT_STICK, GlyphRole.TOUCHPAD)) {
+            assertEquals(PadFamily.XBOX.fontSymbol(role), ayn.fontSymbol(role))
+        }
+        assertEquals(Symbols.ARROW_BACK, PadFamily.XBOX.fontSymbol(GlyphRole.BACK))
+    }
+
+    @Test fun `AYN firmware forwarded controllers keep their original family`() {
+        assertEquals(PadFamily.AYN, pad(0x2020, 0x0111, "Odin Controller").family)
+        assertEquals(PadFamily.AYN, pad(0x2020, 0x3001, "Odin2 Gamepad").family)
+        assertEquals(PadFamily.XBOX, pad(0x2020, 0x0111, "Xbox Wireless Controller").family)
+        assertEquals(PadFamily.DUALSENSE, pad(0x2020, 0x0111, "DualSense Wireless Controller").family)
+        assertEquals(PadFamily.GENERIC, pad(0x2020, 0x0111, "Odin Controller", gamepad = false).family)
+    }
+
+    @Test fun `built-in AYN detection does not depend on device model or product ID`() {
+        for (name in listOf("Thor Pad", "Odin 3 Controller", "Future handheld pad")) {
+            assertEquals(PadFamily.AYN, pad(0, 0, name).copy(builtIn = true, aynHost = true).family)
+            assertEquals(PadFamily.GENERIC, pad(0, 0, name).copy(builtIn = true).family)
+        }
+        assertEquals(PadFamily.XBOX, pad(PadDescriptor.VENDOR_MICROSOFT, 0, "Xbox Wireless Controller").copy(builtIn = false, aynHost = true).family)
+        assertEquals(PadFamily.DUALSENSE, pad(PadDescriptor.VENDOR_SONY, 0x0ce6, "DualSense").copy(builtIn = false, aynHost = true).family)
+        // The built-in pad keeps AYN's vendor in every firmware mode, even reported as external (Odin 2 Portal in Xbox mode).
+        assertEquals(PadFamily.AYN, pad(0x2020, 0x0111, "Odin Controller").copy(builtIn = false, aynHost = true).family)
+        assertEquals(PadFamily.AYN, pad(0x2020, 0x0112, "Xbox Wireless Controller").copy(builtIn = false, aynHost = true).family)
+        assertEquals(PadFamily.DUALSENSE, pad(0x2020, 0x0111, "DualSense Wireless Controller").copy(builtIn = false, aynHost = true).family)
+        assertEquals(PadFamily.XBOX, pad(0x2020, 0x0112, "Xbox Wireless Controller").copy(builtIn = false).family)
+        assertEquals(PadFamily.GENERIC, pad(0, 0, "Keyboard", gamepad = false).copy(builtIn = true, aynHost = true).family)
+    }
+
     @Test fun `every role on every controller resolves in both bundled fonts`() {
         val fonts = FontCoverageTest()
         for (style in listOf("phosphor_regular", "phosphor_fill")) {

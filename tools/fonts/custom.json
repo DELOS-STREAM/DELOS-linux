@@ -1728,5 +1728,80 @@
     "codepoint": "F159",
     "regular": "neural/neural-model-regular.svg",
     "fill": "neural/neural-model-fill.svg"
+  },
+  "delos-pad-ayn-a": {
+    "codepoint": "F15A",
+    "regular": "controller/ayn/outline/a.svg",
+    "fill": "controller/ayn/solid/a.svg"
+  },
+  "delos-pad-ayn-b": {
+    "codepoint": "F15B",
+    "regular": "controller/ayn/outline/b.svg",
+    "fill": "controller/ayn/solid/b.svg"
+  },
+  "delos-pad-ayn-back": {
+    "codepoint": "F15C",
+    "regular": "controller/ayn/outline/back.svg",
+    "fill": "controller/ayn/solid/back.svg"
+  },
+  "delos-pad-ayn-dpad-down": {
+    "codepoint": "F15D",
+    "regular": "controller/ayn/outline/dpad-down.svg",
+    "fill": "controller/ayn/solid/dpad-down.svg"
+  },
+  "delos-pad-ayn-dpad-horizontal": {
+    "codepoint": "F15E",
+    "regular": "controller/ayn/outline/dpad-horizontal.svg",
+    "fill": "controller/ayn/solid/dpad-horizontal.svg"
+  },
+  "delos-pad-ayn-dpad-left": {
+    "codepoint": "F15F",
+    "regular": "controller/ayn/outline/dpad-left.svg",
+    "fill": "controller/ayn/solid/dpad-left.svg"
+  },
+  "delos-pad-ayn-dpad-neutral": {
+    "codepoint": "F160",
+    "regular": "controller/ayn/outline/dpad-neutral.svg",
+    "fill": "controller/ayn/solid/dpad-neutral.svg"
+  },
+  "delos-pad-ayn-dpad-right": {
+    "codepoint": "F161",
+    "regular": "controller/ayn/outline/dpad-right.svg",
+    "fill": "controller/ayn/solid/dpad-right.svg"
+  },
+  "delos-pad-ayn-dpad-up": {
+    "codepoint": "F162",
+    "regular": "controller/ayn/outline/dpad-up.svg",
+    "fill": "controller/ayn/solid/dpad-up.svg"
+  },
+  "delos-pad-ayn-dpad-vertical": {
+    "codepoint": "F163",
+    "regular": "controller/ayn/outline/dpad-vertical.svg",
+    "fill": "controller/ayn/solid/dpad-vertical.svg"
+  },
+  "delos-pad-ayn-home": {
+    "codepoint": "F164",
+    "regular": "controller/ayn/outline/home.svg",
+    "fill": "controller/ayn/solid/home.svg"
+  },
+  "delos-pad-ayn-menu": {
+    "codepoint": "F165",
+    "regular": "controller/ayn/outline/menu.svg",
+    "fill": "controller/ayn/solid/menu.svg"
+  },
+  "delos-pad-ayn-select": {
+    "codepoint": "F166",
+    "regular": "controller/ayn/outline/select.svg",
+    "fill": "controller/ayn/solid/select.svg"
+  },
+  "delos-pad-ayn-x": {
+    "codepoint": "F167",
+    "regular": "controller/ayn/outline/x.svg",
+    "fill": "controller/ayn/solid/x.svg"
+  },
+  "delos-pad-ayn-y": {
+    "codepoint": "F168",
+    "regular": "controller/ayn/outline/y.svg",
+    "fill": "controller/ayn/solid/y.svg"
   }
 }

@@ -146,7 +146,7 @@ Examples, in stage pixels:
 | Overview screenshots and videos | 520 wide | 1.06, ring 6 out, band 4 | 25.6 | 60 |
 | Overview similar games | 260 wide | 1.06, ring 6 out, band 4 | 17.8 | 44 |
 | Stream menu tiles | 150 wide | 1.12, ring band inside the 186 box | 18 | 44 (label 24 under the tile, sliding 18 down with the focus) |
-| Top navigation | 64 / 56 buttons | 1.12, no ring | 3.8 / 3.4 | 24 at rest, opening 5 / 4 beside the focused button |
+| Top navigation | 64 / 56 buttons | 1.12, no ring | 3.8 / 3.4 | 24, fixed: the pill never changes size (exempt from the focus air, owner 2026-12-16) |
 | Dialog buttons → alternative, card rows | 76 / 64 high pills | 1.08, ring 4 out, band 4 | 11.7 / 11.2 | 30 / 32 at rest, opening 7 / 4 beside a focused pill |
 | Dialog buttons, stream result buttons | 183 wide (Save) | 1.08, ring 4 out, band 4 | 16.0 | 24 at rest, opening 17 beside the focused pill |
 | Settings rows | up to 120 high | 1.02, plate ring band 3 | 4.2 | 18 |

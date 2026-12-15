@@ -96,9 +96,11 @@ import kotlin.math.roundToInt
  *   Start key 3 s after the start. `problem`: Home with the problem report card. `stream_exit`: Home under the exit portal ("Closing Elden Ring").
  * - `boot`, `create_profile` (`--ez preview_editing true`: choosing another avatar for the current profile), `pair_pc`: the first-launch screens,
  *   and the PC pairing list.
- * - `tutorial`: the tutorial (a replay, on its Intro). `--es preview_page input|chapter_<navigate|play|playstation>|lesson_<lesson>|end` opens a
- *   page (lessons by their name, `lesson_move`, `lesson_swipe` …; the touch ones with `--ez preview_touch true`), which stays;
- *   `--ez preview_first true` is the first launch's tutorial, whose end names the device benchmark (`--ez preview_benchmark_next false` drops that).
+ * - `tutorial`: the tutorial (a replay, on its Intro). `--es preview_page input|lesson_<move|back|info|stream|leave>|end` opens a page,
+ *   `--es preview_input controller|touch|keyboard|remote` the lessons of that input; `--es preview_run first|returning|replay` (`--ez preview_first
+ *   true` is `first`): the first launch's end names the device benchmark (`--ez preview_benchmark_next false` drops that).
+ * - Every shell preview takes `--es preview_hint home|game_info`: that first-use hint shows whatever the store says (`home`, `overview`).
+ *   `hint --es preview_hint stream|stream_menu|playstation`: the stream's hints over a game scene, for the input in use.
  * - `stream_stats` (`preview_state` full|compact, `preview_position` TOP_LEFT|TOP_RIGHT|BOTTOM_LEFT|BOTTOM_RIGHT): the real statistics panel over the game scene, with fixed numbers.
  * - `stream_osc`, `stream_video`: the stream's own geometry (the real on-screen controls, the video rectangle), see [StreamShapePreview].
  * - `overview_viewer`: the real viewer with public Hades Steam trailers and screenshots (network required).
@@ -114,6 +116,7 @@ internal object ScreenPreviews {
         PreviewFixtures.pairedPcs = intent.getIntExtra("preview_pcs", 0)
         val name = intent.getStringExtra("preview_screen") ?: return null
         val state = intent.getStringExtra("preview_state")
+        FirstUseHintPreview.kind = intent.getStringExtra("preview_hint")?.let { k -> com.limelight.shell.ui.HintKind.entries.firstOrNull { it.key == k } }
         val menu = if (intent.getBooleanExtra("preview_menu", false)) listOf(KeyEvent.KEYCODE_BUTTON_START) else emptyList()
         fun shellPreview(route: ShellRoute) = shellPreviewOf(ShellRoute(route.layer, route.after, route.presses + menu, route.screen))
         return when (name) {
@@ -183,12 +186,17 @@ internal object ScreenPreviews {
                 else Screen.CreateProfile(editing = false, back = Screen.Boot())
             })
             "tutorial" -> {
-                val first = intent.getBooleanExtra("preview_first", false)
+                val run = intent.getStringExtra("preview_run")?.let { r -> com.limelight.shell.screens.TutorialRun.entries.firstOrNull { it.name.equals(r, ignoreCase = true) } }
+                    ?: if (intent.getBooleanExtra("preview_first", false)) com.limelight.shell.screens.TutorialRun.FIRST else com.limelight.shell.screens.TutorialRun.REPLAY
                 val tutorial = com.limelight.shell.screens.TutorialPreview
                 tutorial.page = intent.getStringExtra("preview_page")
-                if (intent.hasExtra("preview_touch")) tutorial.touch = intent.getBooleanExtra("preview_touch", false)
-                tutorial.benchmarkNext = intent.getBooleanExtra("preview_benchmark_next", first)
-                shellPreview(ShellRoute { Screen.Tutorial(back = if (first) null else Screen.Settings, replay = !first) })
+                tutorial.input = intent.getStringExtra("preview_input")
+                tutorial.benchmarkNext = intent.getBooleanExtra("preview_benchmark_next", run == com.limelight.shell.screens.TutorialRun.FIRST)
+                shellPreview(ShellRoute { Screen.Tutorial(back = if (run == com.limelight.shell.screens.TutorialRun.FIRST) null else Screen.Settings, run = run) })
+            }
+            "hint" -> {
+                val kind = FirstUseHintPreview.kind;
+                { StreamHintPreview(kind ?: com.limelight.shell.ui.HintKind.STREAM) }
             }
             "pair_pc" -> shellPreview(ShellRoute { Screen.PairPc(back = Screen.Start) })
             "loader" -> loaderPreview
@@ -245,9 +253,10 @@ internal object ScreenPreviews {
         }
         com.limelight.shell.screens.TutorialPreview.apply {
             page = null
-            touch = null
+            input = null
             benchmarkNext = null
         }
+        FirstUseHintPreview.kind = null
         com.limelight.shell.ps.PsPairPreview.search = null
     }
 
@@ -441,6 +450,25 @@ internal object ScreenPreviews {
         CompanionOverlayPreview(shell, appearance, formatLaunchStreamParameters(3840, 2160, "HEVC", 60, hdr = true))
         Box(Modifier.fillMaxSize().background(colors.bg)) {
             LaunchScene(card, stage = null, progress = { HANDOFF_PROGRESS }, opening = { 0f }, clock = { LOADER_SECONDS })
+        }
+    }
+
+    /** A stream's first-use hint ([kind]: the first stream, the first stream menu, the first PlayStation stream) over the game scene. */
+    @Composable
+    private fun StreamHintPreview(kind: com.limelight.shell.ui.HintKind) = PreviewTheme { _, _ ->
+        val res = textResources()
+        val context = com.limelight.shell.platform.LocalContext.current
+        val device = rememberTutorialDevice(remember(context) { hintPrefs(context) })
+        val input = currentTutorialInput()
+        val content = when (kind) {
+            com.limelight.shell.ui.HintKind.STREAM_MENU -> streamMenuHint(res, input, device, null)
+            com.limelight.shell.ui.HintKind.PLAYSTATION -> playStationHint(res, input, device)
+            else -> streamHint(res, input, device)
+        }
+        val place = if (kind == com.limelight.shell.ui.HintKind.PLAYSTATION) com.limelight.shell.ui.HintPlace.TopStart else com.limelight.shell.ui.HintPlace.Bottom
+        Box(Modifier.fillMaxSize()) {
+            com.limelight.shell.screens.TutorialGameScreen(Modifier.fillMaxSize(), "")
+            com.limelight.shell.ui.FirstUseHintLayer(content, place, null, com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE) {}
         }
     }
 

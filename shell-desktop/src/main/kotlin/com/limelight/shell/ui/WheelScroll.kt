@@ -137,8 +137,7 @@ internal object WheelScroller {
      * [event] as a mouse wheel's notch, or null when it stays the platform's. The touchpad rule (owner, 2026-12-14): X11, XWayland
      * and Wayland do not say which device scrolls, so a scroll whose deltas are whole notches is a wheel, and one with a fraction of
      * a notch (a touchpad's smooth scrolling and its momentum, a high-resolution wheel through a precise toolkit) is a touchpad's;
-     * [TOUCHPAD_HOLD_MS] after a fraction even a whole one stays the touchpad's, and so does everything while the Steam Deck's wheel
-     * trackpad reports its finger ([WheelFinger]). A scroll with Ctrl, Alt or Meta held is never a notch.
+     * [TOUCHPAD_HOLD_MS] after a fraction even a whole one stays the touchpad's. A scroll with Ctrl, Alt or Meta held is never a notch.
      */
     fun notch(event: PointerEvent): WheelNotch? {
         if (event.type != PointerEventType.Scroll) return null
@@ -152,7 +151,7 @@ internal object WheelScroller {
             fractionAt = change.uptimeMillis
             return null
         }
-        if (WheelFinger.held || WheelFinger.coasting || change.uptimeMillis - fractionAt < TOUCHPAD_HOLD_MS) return null
+        if (change.uptimeMillis - fractionAt < TOUCHPAD_HOLD_MS) return null
         // The event's main axis (Shift turns a wheel sideways, `WheelScroll.swift:158`); down and right are positive
         val sideways = abs(dx) > abs(dy)
         return WheelNotch(change.uptimeMillis, change.id.value, sideways, (if (sideways) dx else dy).toDouble())

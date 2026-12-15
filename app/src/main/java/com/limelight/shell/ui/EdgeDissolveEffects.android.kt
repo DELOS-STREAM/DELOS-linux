@@ -101,3 +101,10 @@ private object DissolveDevice {
         return state.value
     }
 }
+
+/**
+ * Whether live backdrop blur may run now (the first-use hint's glass, [liquidGlass]): Android 12 or later (RenderEffect), not a TV and not
+ * in Battery Saver; elsewhere the glass is its opaque plate.
+ */
+internal fun liveBlurAllowed(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && !DissolveDevice.tv(context) && !DissolveDevice.powerSave(context)

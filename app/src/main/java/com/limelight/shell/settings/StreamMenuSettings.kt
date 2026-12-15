@@ -43,11 +43,11 @@ object StreamMenuSettings {
     @JvmStatic fun swipe(context: Context): Boolean = swipe(ProfileStore.currentSettings(context))
 
     /**
-     * The sentence that names the platform's keyboard shortcut for the menu ([StreamMenuKeyboard]: Ctrl+Alt+Shift+M on a desktop), with
-     * a space before it, for the end of the texts that say how the menu opens; empty where the platform has none (Android).
+     * The sentence that names the keyboard shortcut for the menu ([StreamMenuKeyboard]: Ctrl+Shift+M, in the platform's key names), with
+     * a space before it, for the end of the texts that say how the menu opens.
      */
-    fun keyboardShortcutSentence(res: ShellText, label: String? = StreamMenuKeyboard.label): String =
-        label?.let { " " + res.getString(R.string.stream_menu_keyboard_shortcut, it) }.orEmpty()
+    fun keyboardShortcutSentence(res: ShellText, label: String = StreamMenuKeyboard.label()): String =
+        " " + res.getString(R.string.stream_menu_keyboard_shortcut, label)
 
     /** "L3 + R3", "Start + Select", … (a pad's own legends: the letters, L1/R1/L3/R3 stay as printed, Start/Select/Home are words). */
     fun label(res: ShellText, buttons: Set<Int>): String = buttons.sorted().joinToString(" + ") { buttonName(res, it) }

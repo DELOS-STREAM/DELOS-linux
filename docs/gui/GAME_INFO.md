@@ -564,7 +564,9 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    the card takes the focus again and the hint bar shows the dashboard's hints, the page scrolls to its top (420 ms),
    then everything reverses: the cover flies back into its card on a spring of response 0.55 s, damping 0.78 (2 %
    overshoot; its place passes the card along the way it arrives by 2.5 times that, about 5 % of the distance, capped at
-   40 px, at the card's size; the closing clock runs 700 ms, until it is within 0.2 %), the page sinks
+   40 px, at the card's size; the closing clock runs 700 ms, until it is within 0.2 %) and lands exactly on the card where
+   its row comes to rest, asked again in every frame (`OverviewMotion.card`, `RowAnchor.restShift`: the row may still glide
+   after a quick Down, its last step not yet drawn, or have moved while the overview was up), the page sinks
    120 px and fades (560 ms ease-in-out), the header's parts leave first (240 ms). The dashboard comes back with the
    cover: the other covers and the info row return together on the cover's closing spring and land
    with it. A close during the opening interrupts it: the cover's spring turns back from its current position and
@@ -697,14 +699,17 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    or a screenshot shows; a paused, loading or ended video and a dragged slider hold them; any key, touch or pointer
    movement brings them back. The hint bar and the status bar hide with them, and so does the mouse pointer.
 5. **Controller and keyboard:** a gold ring glides between the stops by a spring (about 560 ms, slight overshoot). On a
-   video the focus starts on the timeline: Left and Right seek 5 s (owner, 2026-11-21), A plays or pauses (from the start once it has
-   ended); Down reaches play, Left and Right walk the transport on to mute and the volume slider (Left/Right change the
-   volume there by 10); Up returns to the timeline and from there to close. On a screenshot the focus starts on next;
+   video the focus starts on Play / Pause whenever the dock appears or the viewer pages onto a video (owner, 2026-12-15): A plays
+   or pauses (from the start once it has ended); Left and Right walk the transport on to mute and the volume slider
+   (Left/Right change the volume there by 10); Up reaches the timeline, where Left and Right seek 5 s (owner, 2026-11-21), and
+   from there close; Down from close reaches the timeline. The focused timeline has no ring round the bar: its knob wears the
+   gold ring (the dock ring's strokes), fading in over 140 ms and out over 110 ms. On a screenshot the focus starts on next;
    Left and Right walk previous and next, Up reaches close. Left/Right never browse: L1 and R1 (keyboard `[` `]`)
    browse screenshots and videos alike; the new picture slides in 160 px from the side of the key while the old one
    leaves 90 px the other way. A selects the focused button, Y mutes (keyboard F or M), B closes (Esc); Return is A,
    Space also selects the focused stop (mapped to A before viewer input). The focus returns to its first stop whenever the dock hides, so a
-   key on the hidden dock acts at once (Left/Right seek, A plays or pauses). Down from the timeline lands on play, not on
+   key on the hidden dock acts at once: Left and Right seek 5 s with the seek flash (6.), and a held one keeps seeking
+   while the dock shows (owner, 2026-12-15); A plays or pauses, Up and Down act on Play. Down from the timeline lands on play, not on
    the row's first button: an owner-approved exception to the row-first focus rule. The hint bar shows Seek 5 s (or
    Volume), Play or Pause (or Select), Mute or Sound on, L1 R1 Browse and Back; on a screenshot Select, L1 R1 Browse and
    Back.
@@ -720,11 +725,12 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    sideways slide wins over its eventual index update; that completion cannot reopen the viewer.
 8. **Mouse and trackpad:** moving shows the dock; a click on the picture shows or hides the dock as a tap does (Play is the dock's button; owner, 2026-11-21); hovering the seek bar shows the
    time under the pointer; buttons light up under it. A horizontal scroll (a trackpad's two-finger swipe, a tilt
-   wheel) moves exactly one item (`wheelPaging`, `WheelPaging`; owner, 2026-12-12): the item follows the swipe a little (half
-   its travel) and the next one slides in once the swipe has gone one wheel notch or ends; the rest of that swipe, its
-   momentum included, moves nothing, and the first and last items stop hard (no follow, no rubber band). Each tilt-wheel
-   notch is one item. A swipe ends when its finger lifts where the platform reports it (`WheelFinger`: the Steam Deck's left
-   trackpad on Linux) or after a 120 ms pause.
+   wheel, the Steam Deck's left trackpad) moves at most one item, however fast the swipe and however many scroll events it
+   sends (`wheelPaging`, `WheelPaging`; owner, 2026-12-12, 2026-12-15): a swipe is a run of scrolls without a 250 ms pause
+   (`QUIET_MS`). The item follows it a little (half its travel) and the next one slides in once the swipe adds up to one
+   wheel notch (`PAGE_AT`); the rest of that swipe, its momentum and the Deck's spin included, moves nothing, and a swipe
+   that ends shorter (stray noise) moves nothing. The next swipe after the pause moves one more. A tilt-wheel turn is one
+   item. The first and last items stop hard (no follow, no rubber band).
 9. **Reduced motion:** fades stay; the rises, the focus scale, the ring's glide, the slides and the flash's nudge go.
 
 **Videos** (`OverviewNativeVideo.kt`, `OverviewVideo.kt`). Videos are Steam trailers only and play only inside the app;

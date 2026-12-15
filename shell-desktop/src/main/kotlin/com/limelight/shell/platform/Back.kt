@@ -39,3 +39,6 @@ fun BackHandler(enabled: Boolean = true, onBack: () -> Unit) {
         onDispose { dispatcher.remove(entry) }
     }
 }
+
+/** Whether the player has a system Back to press outside the app's own keys: a computer has none (Escape and B are the app's). */
+const val SYSTEM_BACK = false

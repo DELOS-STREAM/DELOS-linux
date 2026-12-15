@@ -153,6 +153,7 @@ internal fun PublishCompanionContext(hints: List<com.limelight.shell.ui.Hint>, l
                     is com.limelight.shell.ui.Glyph.Pad -> CompanionHint(null, family.fontSymbol(glyph.role), hint.label, completeButton = true)
                     is com.limelight.shell.ui.Glyph.Cap -> CompanionHint(null, glyph.cap.symbols.joinToString(""), hint.label, completeButton = true)
                     is com.limelight.shell.ui.Glyph.Icon -> CompanionHint(null, glyph.symbol, hint.label)
+                    is com.limelight.shell.ui.Glyph.Key -> CompanionHint(glyph.name, null, hint.label)
                 }
             },
             host = pc?.let { CompanionHostLine(it.name, pcStatusText(res, it), running) },

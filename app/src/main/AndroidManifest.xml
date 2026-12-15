@@ -97,7 +97,9 @@
              in each activity even though it is implied by targeting API 24+ -->
 
         <!-- The Delos UI: the launcher on phones, TVs and in multi-window, and art:// pairing links. Its own
-             task affinity keeps it apart from the stream (DelosStreamActivity), which runs in a task of its own. -->
+             task affinity keeps it apart from the stream (DelosStreamActivity), which runs in a task of its own.
+             No OnBackInvokedCallback: with it Android 13+ takes a device's Back button (the Odin's) before the
+             window and drops its press, so the shell could not time a hold of it (the tutorial's Back lessons). -->
         <activity
             android:name=".shell.ShellActivity"
             android:exported="true"
@@ -106,7 +108,7 @@
             android:theme="@style/Theme.Delos.Shell"
             android:windowSoftInputMode="stateHidden|adjustResize"
             android:resizeableActivity="true"
-            android:enableOnBackInvokedCallback="true"
+            android:enableOnBackInvokedCallback="false"
             android:configChanges="mcc|mnc|locale|touchscreen|keyboard|keyboardHidden|navigation|screenLayout|fontScale|uiMode|orientation|screenSize|smallestScreenSize|layoutDirection">
 
             <meta-data android:name="WindowManagerPreference:FreeformWindowSize" android:value="system-default" />

@@ -1,0 +1,274 @@
+package com.limelight.shell.screens
+
+import com.limelight.R
+import com.limelight.shell.ui.Compact
+import com.limelight.shell.ui.GlyphText
+import com.limelight.shell.ui.HintBox
+import com.limelight.shell.ui.HintCaretOutline
+import com.limelight.shell.ui.HintLayout
+import com.limelight.shell.ui.HintPlace
+import com.limelight.shell.ui.HintSize
+import com.limelight.shell.ui.ScreenFooter
+import com.limelight.shell.ui.ScreenHeader
+import com.limelight.shell.ui.contentArea
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import kotlin.math.ceil
+
+/**
+ * The tutorial remaster's pages and hints in their content areas (owner, 2026-12-16): every lesson page of every input on 16:9, Thor,
+ * 1:1 and a TV at 100 / 120 / 130 % in English, Czech and German stays clear of the header and the page's hint bar (L1), its try pill
+ * takes at most two lines with no lone last word, and every hint stays in its content area and off its anchor. Texts are the app's own
+ * (read from the resources) and wrap as Figtree (≈ .48 em a character) and Unbounded (≈ .7 em) do; a glyph token counts as 1.4 em.
+ */
+class TutorialRemasterFitTest {
+    private class Shape(val name: String, val width: Float, val height: Float, val compact: Boolean)
+
+    private val shapes = listOf(
+        Shape("16:9", 1920f, 1080f, false), Shape("TV", 1920f, 1080f, false),
+        Shape("Thor", 1098.6f, 956.8f, true), Shape("1:1", 1050.7f, 1050.7f, true),
+    )
+    private val scales = listOf(1f, 1.2f, 1.3f)
+    private val languages = listOf("values", "values-cs", "values-de")
+    private val names: Map<Int, String> = R.string::class.java.fields.associate { it.getInt(null) to it.name }
+    private val strings = HashMap<String, Map<String, String>>()
+
+    private fun text(lang: String, id: Int, arg: String? = null): String {
+        val table = strings.getOrPut(lang) {
+            val dir = File("src/main/res/$lang")
+            dir.listFiles { f -> f.name.startsWith("strings") }.orEmpty().flatMap { f ->
+                Regex("""<string name="([a-z0-9_]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL).findAll(f.readText()).map { it.groupValues[1] to it.groupValues[2] }.toList()
+            }.toMap()
+        }
+        val name = names.getValue(id)
+        val raw = table[name] ?: strings.getValue("values")[name] ?: error("no string $name")
+        return GlyphText.plain(raw.replace("%1\$s", arg ?: "Ctrl+Shift+M").replace("\\'", "'")) { "XX" }
+    }
+
+    private fun lines(text: String, em: Float, size: Float, width: Float) = ceil(text.length * em * size / width).coerceAtLeast(1f)
+
+    /** The lesson's text column [width] wide at interface size [s]: kicker, title, body, the try pill, the Continue line. */
+    private fun column(kicker: String, title: String, body: String, pill: Boolean, width: Float, s: Float, compact: Boolean): Float {
+        val gap = if (compact) 16f else 24f
+        val titleSize = (if (compact) 50f else 68f) * s
+        val bodySize = (if (compact) 28f else 31f) * s
+        val head = lines(kicker, .75f, 22f * s, width) * 22f * 1.2f * s
+        val heading = lines(title, .7f, titleSize, width) * titleSize * 1.08f
+        val text = lines(body, .48f, bodySize, width) * bodySize * 1.45f
+        val pillHeight = if (pill) gap + 18f + 32f + 2 * 30f * 1.2f * s + 48f * s else 0f
+        val continueLine = gap + TutorialText.CONTINUE_GAP + maxOf(TutorialText.CONTINUE_GLYPH * s, TutorialText.CONTINUE_SIZE * 1.2f * s)
+        return head + gap + heading + gap + text + pillHeight + continueLine
+    }
+
+    private val inputs = listOf(
+        TutorialInput.CONTROLLER to TutorialDevice(pad = PadKind.XBOX), TutorialInput.CONTROLLER to TutorialDevice(pad = PadKind.PLAYSTATION),
+        TutorialInput.CONTROLLER to TutorialDevice(pad = PadKind.HANDHELD), TutorialInput.CONTROLLER to TutorialDevice(pad = PadKind.DECK, deviceBack = false),
+        TutorialInput.TOUCH to TutorialDevice(), TutorialInput.KEYBOARD to TutorialDevice(keyboard = true, deviceBack = false),
+        TutorialInput.REMOTE to TutorialDevice(tv = true, touchscreen = false),
+        TutorialInput.CONTROLLER to TutorialDevice(tv = true, touchscreen = false, menuButtons = setOf(108, 109)),
+    )
+
+    @Test
+    fun everyLessonPageStaysInItsContentArea() {
+        for (shape in shapes) for (s in scales) for (lang in languages) for ((input, device) in inputs) {
+            val area = contentArea(shape.height, s, 0f, 0f, ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR)
+            val pages = TutorialPlan.pages(input, device, TutorialRun.FIRST).filterIsInstance<Page.Learn>()
+            for (page in pages) {
+                val lesson = TutorialPlan.lesson(page.lesson, input, device)
+                val kicker = text(lang, page.lesson.group) + " · ${page.index + 1} / ${page.count}"
+                val title = text(lang, lesson.title)
+                val body = text(lang, lesson.body, lesson.bodyArg ?: "Select + Start") + (lesson.extra?.let { " " + text(lang, it) } ?: "")
+                val width = if (shape.compact) shape.width - 2 * Compact.MARGIN else shape.width
+                val height = area.height
+                val where = "${shape.name} ${(s * 100).toInt()} % $lang $input ${device.pad} ${page.lesson}"
+                val stacked = if (shape.compact) width else width - 2 * Compact.MARGIN
+                val scene = sceneNeed(page.lesson)
+                val compactChain = {
+                    lessonFit(true, stacked, height, column(kicker, title, body, true, stacked, s, true), column(kicker, title, body, false, stacked, s, true), 8f,
+                        { f -> column(kicker, title, body, false, stacked * f, s, true) }, scene)
+                }
+                val fit = if (shape.compact) compactChain()
+                else standardLessonFit(width, height, { w, pill -> column(kicker, title, body, pill, w, s, false) }, scene, compactChain)
+                when (fit.layout) {
+                    LessonLayout.SIDE -> assertTrue(where, column(kicker, title, body, fit.pill, fit.textWidth, s, false) <= height - LessonSize.PROGRESS_ROOM)
+                    LessonLayout.TODAY -> assertTrue(where, column(kicker, title, body, true, stacked, s, true) + 2 * LessonSize.GAP + 8f + scene.height <= height)
+                    LessonLayout.C -> assertTrue(where, column(kicker, title, body, false, stacked, s, true) + 2 * LessonSize.GAP + 8f + scene.height * scene.minScale <= height)
+                    LessonLayout.A2 -> assertTrue(where, column(kicker, title, body, false, stacked * fit.textFraction, s, true) + LessonSize.GAP + 8f <= height)
+                }
+                // The try pill: at most two balanced lines, never a lone last word
+                for (step in lesson.steps) {
+                    val label = text(lang, step.action, step.arg ?: "Select + Start")
+                    val inner = TryPill.MAX_WIDTH - 52f
+                    val charWidth = .48f * 30f * s
+                    fun wrap(w: Int): List<String> = wrapWords(label, w / charWidth)
+                    val balanced = TryPill.balancedWidth(label, inner.toInt()) { wrap(it).size }
+                    val wrapped = wrap(balanced)
+                    assertTrue("$where pill \"$label\": ${wrapped.size} lines", wrapped.size <= 2)
+                    if (wrapped.size == 2) assertFalse("$where pill \"$label\": lone word ${wrapped.last()}", !wrapped.last().contains(' ') && label.contains(' ') && label.split(' ').size > 2)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun onlyThePillLessLessonCanUseThe960Column() {
+        val attempts = mutableListOf<Pair<Float, Boolean>>()
+        val fit = standardLessonFit(1920f, 830f, { width, pill ->
+            attempts += width to pill
+            if (width == 960f && !pill) 700f else 900f
+        }, LessonSize.COVERS) { error("The widest column fits") }
+        assertEquals(listOf(700f to true, 820f to true, 700f to false, 820f to false, 960f to false), attempts)
+        assertEquals(960f, fit.textWidth, 0f)
+        assertFalse(fit.pill)
+    }
+
+    @Test
+    fun inputAndEndPageKeepTheirContentBetweenTheBars() {
+        for (shape in shapes) for (s in scales) for (lang in listOf("values", "values-cs")) {
+            val area = contentArea(shape.height, s, 0f, 0f, ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR)
+            val width = shape.width - 2 * Compact.MARGIN
+            val headingSize = (if (shape.compact) TutorialInputFit.COMPACT_HEADING else 82f) * s
+            val heading = lines(text(lang, R.string.tutorial_input), .7f, headingSize, width) * headingSize
+            val intro = lines(text(lang, R.string.tutorial_input_note), .48f, 30f * s, width) * 36f * s
+            val kicker = 26.4f * s
+            val cardWidth = TutorialInputFit.stackWidth(shape.width, 0f)
+            val choices = listOf(R.string.tutorial_controller to R.string.tutorial_controller_note,
+                R.string.tutorial_keyboard to R.string.tutorial_keyboard_note, R.string.tutorial_touch to R.string.tutorial_touch_note)
+            val where = "${shape.name} $lang $s"
+            for (count in 2..3) {
+                val fit = TutorialInputFit.stackFit(area.top, area.height, heading + intro + kicker, cardWidth, TutorialInputFit.STACK_ICON * s) { w ->
+                    choices.take(count).map { (title, note) ->
+                        val label = text(lang, title)
+                        TutorialInputFit.StackText(minOf(w, label.length * 22f * s), lines(label, .7f, 36f * s, w) * 42f * s,
+                            lines(text(lang, note), .48f, 24f * s, w) * 29f * s)
+                    }
+                }
+                val card = fit.cards.first().height
+                if (fit.fit.block >= 1f) {
+                    val total = TutorialInputFit.stackHeight(heading + intro + kicker, card, count)
+                    assertTrue(where, fit.fit.top >= area.top)
+                    assertTrue(where, fit.fit.top + total <= shape.height - area.bottom + .01f)
+                } else {
+                    // The clipped viewport must have space for a whole focused row under the heading.
+                    assertTrue(where, heading + card + 2f * TutorialInputFit.LOOK.reach(card) < area.height)
+                }
+            }
+            val endArea = contentArea(shape.height, s, 0f, 0f, ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR,
+                if (shape.compact) EndSize.BUTTON_REACH else 0f)
+            val titleSize = (if (shape.compact) 60f else 84f) * s
+            val title = lines(text(lang, R.string.tutorial_end_benchmark), .7f, titleSize, width) * titleSize * 1.15f
+            val note = lines(text(lang, R.string.tutorial_end_benchmark_note), .48f, 30f * s, minOf(width, EndSize.NOTE_MAX)) * 36f * s
+            val scale = if (shape.compact) (shape.height / 1080f).coerceIn(.62f, 1f) else 1f
+            val room = if (shape.compact) 0f else EndSize.BUTTON_ROOM
+            val end = endPageFit(endArea.height, scale, kicker, title, note, room)
+            assertTrue(where, endPageHeight(end, kicker, title, note, room) <= endArea.height + .01f)
+        }
+    }
+
+    @Test
+    fun compactInputTitlesKeepWholeWordsAtEveryInterfaceSize() {
+        val locales = listOf("values", "values-cs", "values-de", "values-es", "values-fr",
+            "values-ja", "values-ko", "values-pt-rBR", "values-uk", "values-zh-rCN")
+        val choices = listOf(R.string.tutorial_controller, R.string.tutorial_touch, R.string.tutorial_keyboard, R.string.tutorial_remote)
+        for (shape in shapes.filter { it.compact }) for (s in scales) for (lang in locales) {
+            val area = contentArea(shape.height, s, 0f, 0f, ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR)
+            val cardWidth = TutorialInputFit.stackWidth(shape.width, 0f)
+            val scale = TutorialInputFit.STACK_MIN_SCALE
+            val icon = TutorialInputFit.STACK_ICON * s
+            val room = TutorialInputFit.stackTextWidth(cardWidth, icon, scale)
+            val width = shape.width - 2 * Compact.MARGIN
+            val heading = text(lang, R.string.tutorial_input)
+            val kicker = text(lang, R.string.tutorial_input_kicker)
+            val intro = text(lang, R.string.tutorial_input_note)
+            val headingWidth = heading.length * .7f * TutorialInputFit.COMPACT_HEADING * s
+            val kickerWidth = kicker.length * .85f * 22f * s
+            val introWidth = intro.take(TutorialInputFit.INTRO_MEASURE).length * .7f * 30f * s
+            assertTrue(TutorialInputFit.headerFits(width, headingWidth, kickerWidth, introWidth))
+            assertFalse(TutorialInputFit.headerFits(introWidth - 1f, 0f, 0f, introWidth))
+            assertEquals(shape.name == "1:1", TutorialInputFit.preferStack(shape.width, shape.height))
+            fun width(word: String) = word.sumOf { if (it.code >= 0x3000) 1.0 else .7 }.toFloat() * TutorialInputFit.COMPACT_TITLE * s
+            val cards = choices.map { id ->
+                val title = text(lang, id)
+                val where = "${shape.name} $lang $s: $title"
+                val widest = title.split(' ').maxOf(::width)
+                assertTrue(where, width(title) <= room)
+                assertFalse(where, TutorialInputFit.titleFits(title, widest - 1f, ::width))
+                assertTrue(where, TutorialInputFit.titleFits(title, room, ::width))
+                val rows = wrapWords(title, room / (TutorialInputFit.COMPACT_TITLE * s)).size
+                TutorialInputFit.StackText(widest, rows * TutorialInputFit.COMPACT_TITLE * s * 1.2f, 0f, brief = true)
+            }
+            val height = TutorialInputFit.stack(cardWidth, icon, cards, scale).first().height
+            val reach = TutorialInputFit.LOOK.reach(height)
+            val headerHeight = (TutorialInputFit.COMPACT_HEADING * 1.15f + 26.4f) * s +
+                lines(intro, .7f, 30f * s, width) * 36f * s + TutorialInputFit.GAP_TITLE + TutorialInputFit.GAP_NOTE
+            assertTrue("${shape.name} $lang $s", headerHeight + height + 2f * reach + TutorialInputFit.STACK_GAP_CARDS < area.height)
+            assertTrue(TutorialInputFit.stackGap(height) >= reach + 24f)
+        }
+    }
+
+    /** Words of [text] on lines of at most [chars] characters. */
+    private fun wrapWords(text: String, chars: Float): List<String> {
+        val out = mutableListOf<String>()
+        var line = ""
+        for (word in text.split(' ')) {
+            val next = if (line.isEmpty()) word else "$line $word"
+            if (next.length <= chars || line.isEmpty()) line = next else { out += line; line = word }
+        }
+        if (line.isNotEmpty()) out += line
+        return out
+    }
+
+    @Test
+    fun everyHintStaysInItsContentAreaAndOffItsAnchor() {
+        for (shape in shapes) for (s in scales) {
+            val area = contentArea(shape.height, s, 0f, 0f, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
+            val bottom = shape.height - area.bottom
+            // A focused cover at the row's start (Home), the stream menu's Upscaler tile, the Game info cue
+            val anchors = listOf(HintBox(150f, bottom - 360f, 450f, bottom), HintBox(shape.width / 2f - 75f, bottom - 150f, shape.width / 2f + 75f, bottom),
+                HintBox(shape.width / 2f - 200f, bottom - 40f, shape.width / 2f + 200f, bottom))
+            for (place in listOf<HintPlace>(HintPlace.Bottom, HintPlace.TopStart, HintPlace.AboveEnd(androidx.compose.ui.geometry.Rect.Zero),
+                HintPlace.Above(androidx.compose.ui.geometry.Rect.Zero))) for (anchor in anchors) {
+                val width = minOf(HintLayout.width(place, shape.width, 0f, 0f), HintSize.MAX_WIDTH)
+                val height = (2 * 25f * 1.35f + 16f * 1.2f + 34f) * s + 36f + HintSize.CARET / 2f
+                val box = HintLayout.place(place, shape.width, area.top, bottom, 0f, 0f, width, height, anchor)
+                val where = "${shape.name} ${(s * 100).toInt()} % $place"
+                assertTrue(where, box.left >= HintSize.SIDE - .01f && box.right <= shape.width - HintSize.SIDE + .01f)
+                assertTrue(where, box.top >= area.top - .01f && box.bottom <= bottom + .01f)
+                if (place is HintPlace.Above || place is HintPlace.AboveEnd) assertFalse("$where over its anchor", box.overlaps(anchor))
+            }
+        }
+    }
+
+    @Test
+    fun theCaretIsOneOutlineInsideTheHint() {
+        for (caret in listOf(-50f, 0f, 120f, 400f, 2000f)) {
+            val commands = HintCaretOutline.commands(800f, 140f, 34f, caret, 11f)
+            assertEquals("one contour", 1, commands.count { it is HintCaretOutline.Command.Move })
+            val points = commands.flatMap {
+                when (it) {
+                    is HintCaretOutline.Command.Move -> listOf(it.x to it.y)
+                    is HintCaretOutline.Command.Line -> listOf(it.x to it.y)
+                    is HintCaretOutline.Command.Quad -> listOf(it.cx to it.cy, it.x to it.y)
+                }
+            }
+            assertTrue(points.all { (x, y) -> x in 0f..800f && y in 0f..140f })
+            // The tail's tip reaches the bottom away from the corners
+            val tip = points.maxBy { it.second }
+            assertTrue("caret $caret tip ${tip.first}", tip.first in 34f..766f)
+        }
+    }
+
+    @Test
+    fun aButtonTokenIsItsGlyphAndAWordInStarsIsBold() {
+        val parts = GlyphText.parse("{DOWN} on a game: Game info. {B} always goes back, **touch and hold**.")
+        assertEquals(GlyphText.Part.Button(com.limelight.shell.ui.Glyph.DPAD_DOWN), parts[0])
+        assertTrue(parts.contains(GlyphText.Part.Button(com.limelight.shell.ui.Glyph.B)))
+        assertTrue(parts.contains(GlyphText.Part.Bold("touch and hold")))
+        assertFalse(GlyphText.plain("{B} goes back").contains("{"))
+        // An unknown token stays as written
+        assertEquals(listOf(GlyphText.Part.Plain("{NOPE}")), GlyphText.parse("{NOPE}"))
+    }
+}
