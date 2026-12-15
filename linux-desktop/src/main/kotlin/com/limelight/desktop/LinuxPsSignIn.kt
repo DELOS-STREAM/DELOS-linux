@@ -398,7 +398,6 @@ internal object LinuxPsSignIn {
         fun pointer(events: List<TrackpadPointer.SceneEvent>, width: Float, height: Float) {
             if (page !== this) return
             for (event in events) {
-                if (event.kind == TrackpadPointer.Kind.FINGER) continue
                 val x = event.x * view.width / width
                 val y = event.y * view.height / height
                 arrow.layoutX = x
@@ -423,7 +422,6 @@ internal object LinuxPsSignIn {
                         false, false, false, false, false, false, -event.scrollX * WHEEL_NOTCH_PX, -event.scrollY * WHEEL_NOTCH_PX,
                         -event.scrollX * WHEEL_NOTCH_PX, -event.scrollY * WHEEL_NOTCH_PX, ScrollEvent.HorizontalTextScrollUnits.NONE, 0.0,
                         ScrollEvent.VerticalTextScrollUnits.NONE, 0.0, 0, null))
-                    TrackpadPointer.Kind.FINGER -> Unit
                 }
             }
         }

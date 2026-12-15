@@ -33,12 +33,14 @@ class TutorialRemasterFitTest {
     )
     private val scales = listOf(1f, 1.2f, 1.3f)
     private val languages = listOf("values", "values-cs", "values-de")
-    private val names: Map<Int, String> = R.string::class.java.fields.associate { it.getInt(null) to it.name }
+    // Ids only: the desktop's R.string is an object, its INSTANCE field is no id
+    private val names: Map<Int, String> = R.string::class.java.fields.filter { it.type == Int::class.javaPrimitiveType }.associate { it.getInt(null) to it.name }
     private val strings = HashMap<String, Map<String, String>>()
 
     private fun text(lang: String, id: Int, arg: String? = null): String {
         val table = strings.getOrPut(lang) {
-            val dir = File("src/main/res/$lang")
+            // app/ under Gradle's Android tests, the repository's root or linux-desktop/ on the desktop
+            val dir = listOf(File("src/main/res"), File("app/src/main/res"), File("../app/src/main/res")).first { it.isDirectory }.resolve(lang)
             dir.listFiles { f -> f.name.startsWith("strings") }.orEmpty().flatMap { f ->
                 Regex("""<string name="([a-z0-9_]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL).findAll(f.readText()).map { it.groupValues[1] to it.groupValues[2] }.toList()
             }.toMap()

@@ -419,22 +419,18 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         val size = scene.size() ?: return
         // Steam's menus over DELOS have the pads: only a release still reaches the scene, so no button stays down
         val events = trackpadPointer.events(batch, size.x, size.y)
-            .filter { focused() || it.kind == TrackpadPointer.Kind.RELEASE || it.kind == TrackpadPointer.Kind.FINGER }
+            .filter { focused() || it.kind == TrackpadPointer.Kind.RELEASE }
         // Sony's sign-in window (LinuxPsSignIn) has the pointer while it shows; the shell behind it gets none and draws none
         if (LinuxPsSignIn.trackpad(events, size.x, size.y)) {
             TrackpadCursor.hide()
             return
         }
         for (event in events) {
-            if (event.kind == TrackpadPointer.Kind.FINGER) {
-                TrackpadPointer.tellWheelFinger(event.finger)
-                continue
-            }
             val action = when (event.kind) {
                 TrackpadPointer.Kind.MOVE -> if (event.primary || event.secondary) MotionEvent.ACTION_MOVE else MotionEvent.ACTION_HOVER_MOVE
                 TrackpadPointer.Kind.PRESS -> MotionEvent.ACTION_DOWN
                 TrackpadPointer.Kind.SCROLL -> MotionEvent.ACTION_SCROLL
-                TrackpadPointer.Kind.RELEASE, TrackpadPointer.Kind.FINGER -> null
+                TrackpadPointer.Kind.RELEASE -> null
             }
             if (action != null) {
                 shell.pointer(MotionEvent(action, InputDevice.SOURCE_MOUSE, MOUSE_ID, toolTypes = intArrayOf(MotionEvent.TOOL_TYPE_MOUSE)),

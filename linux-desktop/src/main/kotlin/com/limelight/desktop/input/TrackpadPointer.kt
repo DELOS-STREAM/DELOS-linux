@@ -20,7 +20,6 @@ import androidx.compose.ui.platform.LocalDensity
 import com.limelight.shell.platform.SystemClock
 import com.limelight.shell.ui.ControllerGlyphs
 import com.limelight.shell.ui.InputKind
-import com.limelight.shell.ui.WheelFinger
 import kotlinx.coroutines.delay
 
 /**
@@ -40,11 +39,9 @@ internal class TrackpadPointer {
         val button: Button? = null,
         val scrollX: Float = 0f,
         val scrollY: Float = 0f,
-        val finger: Int = 0,
     )
 
-    /** [FINGER]: no mouse event, the wheel's finger ([PadEvent.WheelFinger] state in [SceneEvent.finger]) for [tellWheelFinger]. */
-    enum class Kind { MOVE, PRESS, RELEASE, SCROLL, FINGER }
+    enum class Kind { MOVE, PRESS, RELEASE, SCROLL }
 
     enum class Button { PRIMARY, SECONDARY }
 
@@ -80,10 +77,6 @@ internal class TrackpadPointer {
                 // Compose's wheel: one notch is 1, down and right are positive
                 out += SceneEvent(Kind.SCROLL, x, y, primary, secondary, scrollX = event.right / NOTCH, scrollY = -event.up / NOTCH)
             }
-            is PadEvent.WheelFinger -> {
-                flushMove()
-                out += SceneEvent(Kind.FINGER, x, y, primary, secondary, finger = event.state)
-            }
             is PadEvent.MouseButton -> {
                 flushMove()
                 val button = if (event.button == PadEvent.MouseButton.RIGHT) Button.SECONDARY else Button.PRIMARY
@@ -101,16 +94,6 @@ internal class TrackpadPointer {
     companion object {
         /** The native wheel's units: 120ths of a notch. */
         private const val NOTCH = 120f
-
-        /** The shell's [WheelFinger] hears the wheel trackpad's finger [state] ([PadEvent.WheelFinger]), in order with the wheel's scrolls. */
-        fun tellWheelFinger(state: Int) {
-            when (state) {
-                PadEvent.WheelFinger.DOWN -> WheelFinger.down()
-                PadEvent.WheelFinger.UP_SPINNING -> WheelFinger.up(spins = true)
-                PadEvent.WheelFinger.UP -> WheelFinger.up(spins = false)
-                PadEvent.WheelFinger.STOPPED -> WheelFinger.stopped()
-            }
-        }
     }
 }
 
