@@ -385,8 +385,9 @@ private fun TapToContinue(onNext: () -> Unit, content: @Composable () -> Unit) {
 }
 
 /**
- * "How do you play?": the kicker, heading and note over the two choice cards. On a compact stage the cards stack; otherwise the
- * block is centred in the content area and fits it by [TutorialInputFit] (the cards and their icons scale, text and gaps stay).
+ * "How do you play?": the kicker, heading and note over the two choice cards, centred in the content area and fitted to it by
+ * [TutorialInputFit]: side by side, the cards and their icons scale (text and gaps stay); on a compact stage the cards stack, each
+ * icon beside its text ([TutorialInputFit.stack]).
  */
 @Composable
 private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
@@ -411,25 +412,15 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
         BasicText(stringResource(R.string.tutorial_input_note), Modifier.widthIn(max = 1100.px).graphicsLayer { stagger(entrance(), 160f) },
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 30.tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
     }
-    val cards: @Composable (Float) -> Unit = { scale ->
+    val badge = if (padConnected) stringResource(R.string.tutorial_controller_connected) else null
+    // The cards at [scale] side by side, or stacked as [stack] lays them out
+    val cards: @Composable (Float, List<TutorialInputFit.StackCard>?) -> Unit = { scale, stack ->
         Box(Modifier.graphicsLayer { stagger(entrance(), 260f, 60f) }) {
-            TutorialChoiceCard(controllerTitle, controllerNote, controllerIcon, if (padConnected) stringResource(R.string.tutorial_controller_connected) else null,
-                Modifier, pad, scale) { onPick(false) }
+            TutorialChoiceCard(controllerTitle, controllerNote, controllerIcon, badge, Modifier, pad, scale, stack?.get(0)) { onPick(false) }
         }
         Box(Modifier.graphicsLayer { stagger(entrance(), 360f, 60f) }) {
-            TutorialChoiceCard(touchTitle, touchNote, Symbols.TOUCH_APP, null, Modifier, finger, scale) { onPick(true) }
+            TutorialChoiceCard(touchTitle, touchNote, Symbols.TOUCH_APP, null, Modifier, finger, scale, stack?.get(1)) { onPick(true) }
         }
-    }
-    if (stage.compact) {
-        // Centred in the content area (L1–L2): no status bar above, the page's own hint bar below
-        Column(Modifier.fillMaxSize().contentAreaPadding(ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR), horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center) {
-            kicker()
-            Box(Modifier.padding(top = 18.px)) { heading() }
-            Box(Modifier.padding(top = 18.px)) { note() }
-            Column(Modifier.padding(top = 50.px), verticalArrangement = Arrangement.spacedBy(48.px)) { cards(1f) }
-        }
-        return
     }
     val measurer = rememberTextMeasurer()
     val titleStyle = choiceTitleStyle()
@@ -439,23 +430,45 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
         val loose = constraints.copy(minWidth = 0, minHeight = 0)
         val parts = listOf(subcompose("kicker", kicker), subcompose("heading", heading), subcompose("note", note)).map { it.first().measure(loose) }
         val (kick, head, line) = parts
-        // The tallest card text (title, 12, note) at a text width in stage pixels: it wraps as the card narrows
-        fun cardText(width: Float): Float {
-            val limit = Constraints(maxWidth = (width * unit).toInt().coerceAtLeast(1))
-            return listOf(controllerTitle to controllerNote, touchTitle to touchNote).maxOf { (t, n) ->
-                (measurer.measure(t, titleStyle, constraints = limit).size.height + measurer.measure(n, noteStyle, constraints = limit).size.height) / unit + 12f
-            }
-        }
+        val text = parts.sumOf { it.height } / unit
+        fun limit(width: Float) = Constraints(maxWidth = (width * unit).toInt().coerceAtLeast(1))
         // The content area (L1–L2): no status bar here, the page's own hint bar (TutorialHints) below
         val area = stage.contentArea(ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR)
-        val top = area.top
-        val bottom = area.bottom
-        val fit = TutorialInputFit.fit(top, constraints.maxHeight / unit - top - bottom, parts.sumOf { it.height } / unit, ::cardText)
-        val row = subcompose("cards") {
-            Row(horizontalArrangement = Arrangement.spacedBy(64.px)) { cards(fit.card) }
-        }.first().measure(loose)
+        val areaHeight = constraints.maxHeight / unit - area.top - area.bottom
+        val fit: TutorialInputFit.Fit
+        val gapCards: Float
+        val row = if (stage.compact) {
+            // The icon is a glyph: it grows with the interface size like text
+            val icon = TutorialInputFit.STACK_ICON * stage.textScale
+            val badgeSize = badge?.let { subcompose("badge") { TutorialChoiceBadge(it) }.first().measure(loose) }
+            fun stackText(title: String, note: String, badged: Boolean, width: Float): TutorialInputFit.StackText {
+                val t = measurer.measure(title, titleStyle, constraints = limit(width)).size
+                val n = measurer.measure(note, noteStyle, constraints = limit(width)).size
+                val b = if (badged) badgeSize else null
+                return TutorialInputFit.StackText(t.width / unit, t.height / unit, n.height / unit, (b?.width ?: 0) / unit, (b?.height ?: 0) / unit)
+            }
+            val stack = TutorialInputFit.stackFit(area.top, areaHeight, text, TutorialInputFit.stackWidth(constraints.maxWidth / unit, stage.safe.left + stage.safe.right), icon) {
+                listOf(stackText(controllerTitle, controllerNote, true, it), stackText(touchTitle, touchNote, false, it))
+            }
+            fit = stack.fit
+            gapCards = TutorialInputFit.STACK_GAP_CARDS
+            subcompose("cards") {
+                Column(verticalArrangement = Arrangement.spacedBy(stack.gap.px)) { cards(stack.fit.card, stack.cards) }
+            }.first().measure(loose)
+        } else {
+            // The tallest card text (title, 12, note) at a text width in stage pixels: it wraps as the card narrows
+            fun cardText(width: Float): Float = listOf(controllerTitle to controllerNote, touchTitle to touchNote).maxOf { (t, n) ->
+                (measurer.measure(t, titleStyle, constraints = limit(width)).size.height + measurer.measure(n, noteStyle, constraints = limit(width)).size.height) / unit +
+                    TutorialInputFit.TEXT_GAP
+            }
+            fit = TutorialInputFit.fit(area.top, areaHeight, text, ::cardText)
+            gapCards = TutorialInputFit.GAP_CARDS
+            subcompose("cards") {
+                Row(horizontalArrangement = Arrangement.spacedBy(64.px)) { cards(fit.card, null) }
+            }.first().measure(loose)
+        }
         val offsets = listOf(0f, kick.height / unit + TutorialInputFit.GAP_TITLE, (kick.height + head.height) / unit + TutorialInputFit.GAP_TITLE + TutorialInputFit.GAP_NOTE,
-            (kick.height + head.height + line.height) / unit + TutorialInputFit.GAP_TITLE + TutorialInputFit.GAP_NOTE + TutorialInputFit.GAP_CARDS)
+            (kick.height + head.height + line.height) / unit + TutorialInputFit.GAP_TITLE + TutorialInputFit.GAP_NOTE + gapCards)
         layout(constraints.maxWidth, constraints.maxHeight) {
             (parts + row).forEachIndexed { i, p ->
                 val y = ((fit.top + offsets[i] * fit.block) * unit).toInt()
@@ -570,7 +583,7 @@ private fun CoverRow(lesson: Lesson, scene: SceneState, success: Boolean, comple
     val stage = LocalStage.current
     val k = stage.dpPerPx * LocalDensity.current.density
     val scope = rememberCoroutineScope()
-    val scale = .78f
+    val scale = TutorialCovers.ROW
     val tile = HomeCompact.TILE * scale
     val height = HomeCompact.COVER_HEIGHT * scale
     val row = rememberLazyListState()
@@ -644,7 +657,7 @@ private fun CoverRow(lesson: Lesson, scene: SceneState, success: Boolean, comple
                             }
                             .clip(RoundedCornerShape((26f * scale).px)),
                     ) {
-                        PlaceholderArt(hue, hue + 40f, Symbols.SPORTS_ESPORTS, Modifier.fillMaxSize(), title = stringResource(R.string.tutorial_game))
+                        TutorialCover(hue, scale)
                         if (focused && opens && !success) GameInfoHint(true, { (-drag / OverviewMotion.DRAG_OPENS).coerceIn(0f, 1f) }, { complete() }, Modifier.align(Alignment.BottomCenter))
                     }
                 }
@@ -661,13 +674,27 @@ private fun CoverRow(lesson: Lesson, scene: SceneState, success: Boolean, comple
 
 private val COVERS = listOf(205f, 265f, 320f, 20f, 150f)
 
+/** The demo covers' sizes: [ROW] the lessons' cover row, [STRIP] the small strip behind the menus; fractions of Home's full-size cover. */
+internal object TutorialCovers {
+    const val ROW = .78f
+    const val STRIP = .62f
+}
+
+/** A demo cover's placeholder art, its title set as Home's covers set theirs at [scale] ([CoverTitle]): it breaks only between words. */
+@Composable
+private fun TutorialCover(hue: Float, scale: Float) {
+    val title = CoverTitle.of(scale)
+    PlaceholderArt(hue, hue + 40f, Symbols.SPORTS_ESPORTS, Modifier.fillMaxSize(), title = stringResource(R.string.tutorial_game),
+        titleSize = title.size, titleInset = title.inset, titleBottom = title.bottom, titleFit = title.fit)
+}
+
 @Composable
 private fun CoverStrip(dim: Boolean) {
-    val scale = .62f
+    val scale = TutorialCovers.STRIP
     Row(Modifier.graphicsLayer { alpha = if (dim) .5f else 1f }, horizontalArrangement = Arrangement.spacedBy(30.px)) {
         COVERS.take(4).forEach { hue ->
             Box(Modifier.size((HomeCompact.TILE * scale).px, (HomeCompact.COVER_HEIGHT * scale).px).clip(RoundedCornerShape(18.px))) {
-                PlaceholderArt(hue, hue + 40f, Symbols.SPORTS_ESPORTS, Modifier.fillMaxSize(), title = stringResource(R.string.tutorial_game))
+                TutorialCover(hue, scale)
             }
         }
     }

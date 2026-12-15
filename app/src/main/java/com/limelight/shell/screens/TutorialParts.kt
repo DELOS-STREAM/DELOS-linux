@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -348,36 +349,52 @@ internal fun choiceTitleStyle() = TextStyle(color = LocalDelosColors.current.tex
 @Composable @ReadOnlyComposable
 internal fun choiceNoteStyle() = TextStyle(color = LocalDelosColors.current.text2, fontFamily = Figtree, fontSize = 27.tpx, lineHeight = 1.35.em)
 
+/** The choice card's "Connected" badge, also measured by the stacked cards' layout ([TutorialInputFit.stack]). */
+@Composable
+internal fun TutorialChoiceBadge(text: String, modifier: Modifier = Modifier) {
+    Row(modifier.clip(RoundedCornerShape(30.px)).background(TutorialGreen.copy(alpha = .14f))
+        .padding(horizontal = 16.px, vertical = 8.px), horizontalArrangement = Arrangement.spacedBy(8.px), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(10.px).clip(RoundedCornerShape(5.px)).background(TutorialGreen))
+        BasicText(text, style = TextStyle(color = TutorialGreen, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx))
+    }
+}
+
 /**
  * A big choice card of "How do you play?": a large icon, the title and one line; the usual focus ring, glow and lift.
  * [scale] shrinks the card, its corner, padding and icon to fit a short stage ([TutorialInputFit]); its text keeps its size.
+ * [stack] (a compact stage's stacked cards) sets the card's size and places the icon beside the text ([TutorialInputFit.stack]).
  */
 @Composable
-internal fun TutorialChoiceCard(title: String, note: String, icon: String, badge: String?, modifier: Modifier, requester: FocusRequester, scale: Float = 1f, onClick: () -> Unit) {
+internal fun TutorialChoiceCard(title: String, note: String, icon: String, badge: String?, modifier: Modifier, requester: FocusRequester, scale: Float = 1f,
+    stack: TutorialInputFit.StackCard? = null, onClick: () -> Unit) {
     val colors = LocalDelosColors.current
-    val stage = LocalStage.current
     var focused by remember { mutableStateOf(false) }
     val corner = TutorialInputFit.CARD_CORNER * scale
     val padding = TutorialInputFit.CARD_PADDING * scale
     val shape = RoundedCornerShape(corner.px)
-    Box(modifier.width(if (stage.compact) 760.px else (TutorialInputFit.CARD_WIDTH * scale).px)
-        .height(if (stage.compact) 300.px else (TutorialInputFit.CARD_HEIGHT * scale).px)
+    Box(modifier.width((stack?.width ?: (TutorialInputFit.CARD_WIDTH * scale)).px)
+        .height((stack?.height ?: (TutorialInputFit.CARD_HEIGHT * scale)).px)
         .focusRequester(requester)
         .focusEffects(onClick, corner = corner, focusScale = TutorialInputFit.LOOK.scale, onLookChange = { focused = it })
         .clip(shape).glass(colors.surface).border(1.px, colors.line, shape)) {
         Canvas(Modifier.fillMaxSize()) {
             if (focused) drawRect(Brush.radialGradient(listOf(colors.accent.copy(alpha = .16f), Color.Transparent), center = Offset(size.width * .25f, size.height * .3f), radius = size.maxDimension * .7f))
         }
-        Symbol(icon, if (stage.compact) 110.tpx else (TutorialInputFit.CARD_ICON * scale).tpx, if (focused) colors.accent else colors.text2,
-            modifier = Modifier.padding(padding.px), filled = focused)
-        if (badge != null) Row(Modifier.align(Alignment.TopEnd).padding((44f * scale).px).clip(RoundedCornerShape(30.px)).background(TutorialGreen.copy(alpha = .14f))
-            .padding(horizontal = 16.px, vertical = 8.px), horizontalArrangement = Arrangement.spacedBy(8.px), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.px).clip(RoundedCornerShape(5.px)).background(TutorialGreen))
-            BasicText(badge, style = TextStyle(color = TutorialGreen, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx))
-        }
-        Column(Modifier.align(Alignment.BottomStart).padding(padding.px), verticalArrangement = Arrangement.spacedBy(12.px)) {
-            BasicText(title, style = choiceTitleStyle())
-            BasicText(note, style = choiceNoteStyle())
+        val iconColor = if (focused) colors.accent else colors.text2
+        if (badge != null) TutorialChoiceBadge(badge, Modifier.align(Alignment.TopEnd).padding((TutorialInputFit.BADGE_INSET * scale).px))
+        if (stack != null) {
+            Symbol(icon, (TutorialInputFit.STACK_ICON * scale).tpx, iconColor, modifier = Modifier.offset(stack.icon.left.px, stack.icon.top.px), filled = focused)
+            Column(Modifier.offset(stack.text.left.px, stack.text.top.px).width((stack.text.right - stack.text.left).px),
+                verticalArrangement = Arrangement.spacedBy(TutorialInputFit.TEXT_GAP.px)) {
+                BasicText(title, style = choiceTitleStyle())
+                BasicText(note, style = choiceNoteStyle())
+            }
+        } else {
+            Symbol(icon, (TutorialInputFit.CARD_ICON * scale).tpx, iconColor, modifier = Modifier.padding(padding.px), filled = focused)
+            Column(Modifier.align(Alignment.BottomStart).padding(padding.px), verticalArrangement = Arrangement.spacedBy(TutorialInputFit.TEXT_GAP.px)) {
+                BasicText(title, style = choiceTitleStyle())
+                BasicText(note, style = choiceNoteStyle())
+            }
         }
     }
 }

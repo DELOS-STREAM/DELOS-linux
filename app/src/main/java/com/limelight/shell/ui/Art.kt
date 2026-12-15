@@ -93,7 +93,7 @@ fun PlaceholderArt(
     titleInset: Float = 26f,
     titleBottom: Float = 26f,
     subtitle: String? = null,
-    /** A small cover (a compact stage's): the title is set smaller, down to 0.4 of [titleSize], until its longest word fits a line, so no word is broken. */
+    /** A small cover: the title is set smaller, down to [CoverTitle.MIN_FIT] of [titleSize], until its longest word fits a line, so no word is broken ([CoverTitle]). */
     titleFit: Boolean = false,
 ) {
     BoxWithConstraints(
@@ -120,8 +120,7 @@ fun PlaceholderArt(
             val fitted = if (!titleFit) titleSize else remember(title, titleSize, room, measurer) {
                 val style = TextStyle(fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = fullSize)
                 val widest = title.split(' ').maxOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
-                // 3 % of the room stay free: the word laid out at the smaller size is a pixel or two wider than the measurement scaled down
-                titleSize * (if (widest <= 0) 1f else (room * .97f - 1f) / widest).coerceIn(.4f, 1f)
+                CoverTitle.fitSize(titleSize, room, widest.toFloat())
             }
             Column(Modifier.align(Alignment.BottomStart).padding(start = titleInset.px, end = titleInset.px, bottom = titleBottom.px)) {
                 if (subtitle != null) {

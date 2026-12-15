@@ -7,6 +7,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import kotlin.math.pow
 
 /**
@@ -21,12 +23,19 @@ object Shockwave {
     /** How far past the farthest corner the front runs before it ends, in pixels, so nothing is left at the edge. */
     const val OVERSHOOT = 160f
 
-    /** The window pixels from [center] to its farthest corner plus [OVERSHOOT], for a window of [width] by [height]. */
-    fun reach(width: Float, height: Float): Float =
-        kotlin.math.hypot(maxOf(center.x, width - center.x), maxOf(center.y, height - center.y)) + OVERSHOOT
+    /** The pixels from [c] to the farthest corner of a [width] by [height] box plus [OVERSHOOT]. */
+    fun reach(c: Offset, width: Float, height: Float): Float =
+        kotlin.math.hypot(maxOf(c.x, width - c.x), maxOf(c.y, height - c.y)) + OVERSHOOT
 
-    /** The front's radius in window pixels at [p] (0..1) for a window of [width] by [height]. */
-    fun radius(p: Float, width: Float, height: Float): Float = start + (reach(width, height) - start) * front(p)
+    /** The front's radius at [p] (0..1) from [c] in a [width] by [height] box. */
+    fun radius(p: Float, c: Offset, width: Float, height: Float): Float = start + (reach(c, width, height) - start) * front(p)
+
+    /**
+     * [center] in the coordinates of the layout [coords] belongs to. A layer or canvas that is not at the window's origin (a
+     * letterboxed or simulated stage, a square screen's centred stage) draws in its own pixels: the window pixels would put the
+     * pulse beside the ring.
+     */
+    fun localCenter(coords: LayoutCoordinates?): Offset = coords?.takeIf { it.isAttached }?.windowToLocal(center) ?: center
 
     var progress by mutableFloatStateOf(-1f)
     var center by mutableStateOf(Offset.Zero)
@@ -35,12 +44,16 @@ object Shockwave {
     /** The front's share of the way to the farthest corner at [p] (0..1): a fast start over the first fifth, then a smooth slowing. */
     fun front(p: Float): Float = if (p < .2f) .38f * (p / .2f) else .38f + .62f * (1f - (1f - (p - .2f) / .8f).pow(2.4f))
 
-    /** The warp on a full-window layer while the pulse runs. */
-    fun Modifier.shockwave(): Modifier = graphicsLayer {
-        val p = progress
-        renderEffect = if (p < 0f || p > 1f) null else {
-            val fade = (1f - p).pow(1.4f)
-            shockwaveEffect(center, radius(p, size.width, size.height), lensWidth = 90f + 220f * p, strength = 90f * fade, light = .14f * fade)
+    /** The warp on a full-stage layer while the pulse runs, centred on the ring in the layer's own pixels. */
+    fun Modifier.shockwave(): Modifier {
+        var coords: LayoutCoordinates? = null
+        return onGloballyPositioned { coords = it }.graphicsLayer {
+            val p = progress
+            renderEffect = if (p < 0f || p > 1f) null else {
+                val fade = (1f - p).pow(1.4f)
+                val c = localCenter(coords)
+                shockwaveEffect(c, radius(p, c, size.width, size.height), lensWidth = 90f + 220f * p, strength = 90f * fade, light = .14f * fade)
+            }
         }
     }
 

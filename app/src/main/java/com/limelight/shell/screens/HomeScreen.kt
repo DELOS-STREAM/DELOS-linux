@@ -144,6 +144,7 @@ import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.Compact
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.compact
+import com.limelight.shell.ui.CoverTitle
 import com.limelight.shell.ui.PlaceholderArt
 import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
@@ -1366,6 +1367,8 @@ private fun GameTile(
                 if (img != null) {
                     CoverImage(img, app.name, Modifier.fillMaxSize(), coverFilter)
                 } else {
+                    // A compact stage's small covers set the placeholder's title smaller and fit it to its longest word (CoverTitle)
+                    val coverTitle = CoverTitle.of(geometry.scale, wide)
                     PlaceholderArt(
                         art.hue, art.hue2, art.icon,
                         modifier = Modifier.fillMaxSize(),
@@ -1373,12 +1376,10 @@ private fun GameTile(
                         glyphRight = (if (wide) 40f else -36f) * geometry.scale,
                         glyphTop = if (wide) .04f else .24f,
                         title = app.name,
-                        // A compact stage's small covers set the placeholder's title smaller (the wide one at most 40 % and so that its name stays on
-                        // one line clear of the badge, the others at most 20 % and then fitted to their longest word), with the cover's own inset
-                        titleSize = (if (wide) 72f else 34f) * geometry.scale.coerceAtLeast(if (wide) .6f else .8f).coerceAtMost(1f),
-                        titleInset = (if (wide) 44f else 26f) * geometry.scale,
-                        titleBottom = (if (wide) 40f else 26f) * geometry.scale,
-                        titleFit = geometry.scale < 1f,
+                        titleSize = coverTitle.size,
+                        titleInset = coverTitle.inset,
+                        titleBottom = coverTitle.bottom,
+                        titleFit = coverTitle.fit,
                     )
                 }
             }

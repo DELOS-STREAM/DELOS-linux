@@ -137,6 +137,7 @@ com/limelight/shell/ui/Compact.kt
 com/limelight/shell/ui/ContentArea.kt
 com/limelight/shell/ui/CircleRowFit.kt
 com/limelight/shell/ui/FocusSpacing.kt
+com/limelight/shell/ui/CoverTitle.kt
 com/limelight/shell/ui/Art.kt
 com/limelight/shell/screens/HomeCompactLayout.kt
 com/limelight/shell/screens/HomeStandardInfo.kt

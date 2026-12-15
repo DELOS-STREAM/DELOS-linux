@@ -15,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -129,12 +130,13 @@ internal fun WelcomeIntro(onBegin: () -> Unit, onSkip: (() -> Unit)?) {
     ) {
         // The dust gathers on black (owner, for contrast); the burst's shockwave then opens the shell's animated background, black
         // left only beyond its front, until the front has passed every corner
-        Canvas(Modifier.fillMaxSize()) {
+        var veilCoords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+        Canvas(Modifier.fillMaxSize().onGloballyPositioned { veilCoords = it }) {
             val wave = ((time - IntroTimeline.SHOCK) / Shockwave.DURATION_MS).coerceIn(0f, 1f)
             if (time < IntroTimeline.SHOCK) { drawRect(Color.Black); return@Canvas }
             if (wave >= 1f) return@Canvas
-            val c = Shockwave.center
-            val front = Shockwave.radius(wave, size.width, size.height)
+            val c = Shockwave.localCenter(veilCoords)
+            val front = Shockwave.radius(wave, c, size.width, size.height)
             val edge = 150f
             val outer = front + edge
             drawRect(Brush.radialGradient(0f to Color.Transparent, ((front - edge).coerceAtLeast(0f) / outer) to Color.Transparent, 1f to Color.Black, center = c, radius = outer))
@@ -255,7 +257,7 @@ private fun AnimatedLogo(time: () -> Float, scale: Float) {
             if (front > 0f) {
                 // Carried out by the shockwave, the near motes faster than the far ones, fading on the way
                 val dir = Math.toRadians(targetDeg.toDouble())
-                val out = (Shockwave.radius(wave, window.width.toFloat(), window.height.toFloat()) - radius) * (.4f + .35f * r4 + .6f * z)
+                val out = (Shockwave.radius(wave, Shockwave.center, window.width.toFloat(), window.height.toFloat()) - radius) * (.4f + .35f * r4 + .6f * z)
                 pos += Offset((kotlin.math.cos(dir) * out).toFloat(), (kotlin.math.sin(dir) * out).toFloat())
                 fade *= 1f - ((t - IntroTimeline.SHOCK) / DUST_GONE_MS).coerceIn(0f, 1f)
             }
