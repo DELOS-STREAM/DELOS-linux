@@ -2489,3 +2489,21 @@ bytes) match sealed local SHA256, names/sizes/uploaded states. Evidence:
 packages and rollback artifacts remain preserved. Source/privacy publication gates
 resolved; physical performance/recovery, Deck and HDR still pending. No 1.7 final,
 worker rebuild, system changes or independent AI work. Stop for maintainer tests.
+
+
+## 2026-12-15 — bounded #42 diagnostic fix and physical handoff
+
+Base `c11968fa2fcab611d7b263fd81880adc0d5d086d`; fix `16d922eea733107f2ef8b508791c699187588a16`.
+Official Linux/Android refs fetched; PR #41 merged; no newer Linux main commit.
+Android `2b431ad3411c9fdbd021a67d598128d81f2577dc` reviewed without integration;
+merge-tree dry run flags third_party/CHECKSUMS.sha256. Scope/exclusions:
+[upstream review](UPSTREAM_SYNC.md#2026-12-15--limited-review-no-shared-source-integration).
+`python3 /tmp/run-delos-idle-tests.py`: exit 0, 14/14 JUnit tests, 11.5 s including
+cached Kotlin compilation (JUnit 2.706 s). One fixture-index correction preceded
+the passing run. Real GLib allocations/variants plus controlled bus replies;
+not a live desktop/compositor test. No full suite or application/native/package
+build. Existing original dirty checkout and all artifact directories untouched.
+`git diff --check` passed. No physical streaming/benchmark/classification claimed.
+Current owner for behavior: [BUGS.md](BUGS.md); commands/pending physical checks:
+[acceptance](docs/LINUX_STREAM_ACCEPTANCE.md#limited-physical-gate--2026-12-15).
+No Preview 41, release, tag or main merge; stop for Lee's physical acceptance.

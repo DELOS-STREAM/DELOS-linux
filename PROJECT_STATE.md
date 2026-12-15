@@ -1,5 +1,16 @@
 # Current Linux project state
 
+## 2026-12-15 — limited diagnostics fix, physical gate
+
+Current session: #42 source fix `16d922eea733107f2ef8b508791c699187588a16`, based on
+Linux main `c11968fa2fcab611d7b263fd81880adc0d5d086d`. Fourteen focused tests pass;
+no full suite, application/native build, packaging, Preview 41 or main merge.
+Preview 40 and rollback packages remain untouched. Android parity review and
+outstanding tutorial/glyph/layout changes: [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
+Exact checks/limits and next action: [HANDOVER.md](HANDOVER.md).
+Physical acceptance is pending. Older Preview 39/worker status below is historical.
+
+
 > **Branch rule (owner, 2026-12-12):** all work happens on branches from `main` and is merged into `main`; `linux-native` is frozen, never push to it. [AGENTS.md](AGENTS.md) and [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md) are the rules; older notes here that say otherwise are obsolete.
 
 Preview 39 is published as an experimental pre-release with latest disabled:

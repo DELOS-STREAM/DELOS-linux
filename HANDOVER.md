@@ -1,5 +1,50 @@
 # Linux session handover
 
+## 2026-12-15 — #42 fixed; stop at physical acceptance
+
+Session scope overrides historical release/branch instructions: no Preview 41,
+packaging, release, tag or main merge. Isolated checkout `/tmp/delos-issue42`,
+branch `linux-native`, based on Linux main `c11968fa2fcab611d7b263fd81880adc0d5d086d`.
+The original Preview 32 linux-native checkout and its 21 dirty/untracked paths
+are preserved; no checkout/reset/stash/staging there. All sealed Preview 40,
+held and rollback artifacts are untouched. No worker/native library rebuild.
+
+Fix commit: `16d922eea733107f2ef8b508791c699187588a16` (#42). Capture/log/free
+GError with operation, desktop UTF-8 text, domain/code; retain both ScreenSaver
+paths, Portal fallback and nonfatal streaming. Portal refusal/timeout also logged.
+Fourteen focused JUnit tests passed (11.5 s total compiler/test run): real GLib
+error/variant allocation, error release, fallback, refusal/timeout, release failure
+and five existing async lifecycle cases. The initial fixture callback-index error
+was corrected before the passing run. No full regression, Gradle app/native build,
+packaging, hardware stream or physical acceptance performed.
+
+Exact executed harness: `python3 /tmp/run-delos-idle-tests.py` (cached Kotlin 2.4.21
+K2JVMCompiler, JVM 17 target, 512 MiB compiler/256 MiB test heap; JNA 5.6.0,
+JUnit 4.13.2 and existing Preview 40 JAR only for unchanged DiagLog linkage).
+It compiles only LinuxIdleInhibition/StreamIdleInhibitor and their two test classes,
+then runs JUnitCore. The test source is committed; the temporary harness/output
+stays outside the repository. Standard future focused selection:
+`./linux-desktop/gradlew test --tests '*LinuxIdleInhibitionTest' --tests '*StreamIdleInhibitorTest' --offline --console=plain --no-daemon --max-workers=1`.
+That command was not run here; its normal native prerequisites still apply.
+
+PR #41 is merged at `47de0246e6c6b812e3d401c5d0f433bcf5d89ae2`;
+Linux main has no changes after the supplied checkpoint. Android reviewed through
+`2b431ad3411c9fdbd021a67d598128d81f2577dc`. Tutorial remaster, first-use hints,
+AYN glyphs and new responsive refinements are deferred; benchmark/shared earlier
+layout work is already carried. No Android-owned source/resource edits.
+Merge-tree dry run finds `third_party/CHECKSUMS.sha256` conflict; no merge attempted.
+Details belong to [UPSTREAM_SYNC.md](UPSTREAM_SYNC.md).
+
+**Next action: Lee's physical tests only.** Commands and acceptance steps are in
+[the physical gate](docs/LINUX_STREAM_ACCEPTANCE.md#limited-physical-gate--2026-12-15):
+full timeout/menu hold and post-disconnect sleep, responsive GUI/controller,
+matched HD 630/Moonlight performance, persisted GPU classification, Deck Desktop
+and Gaming Mode. The sealed Preview 40 cannot verify the new #42 diagnostic text.
+Do not infer physical passes or 1.7 readiness from these targeted tests.
+
+Older handover sections below are historical and do not authorize more work.
+
+
 > **Branch rule (owner, 2026-12-12):** all work happens on branches from `main` and is merged into `main`; `linux-native` is frozen, never push to it. [AGENTS.md](AGENTS.md) and [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md) are the rules; older notes here that say otherwise are obsolete.
 
 ## Preview 39 published — maintainer physical acceptance next

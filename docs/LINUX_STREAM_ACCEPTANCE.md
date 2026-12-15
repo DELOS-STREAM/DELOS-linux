@@ -107,6 +107,83 @@ Check application exit with a stream active, then launch DELOS again and verify
 that merely showing the library leaves the idle policy active. Use the installed
 policy for these tests.
 
+### Limited physical gate — 2026-12-15
+
+Use the currently installed/sealed test build; record its source revision/package
+hash before testing. The #42 source fix is not in the sealed Preview 40 artifacts:
+those validate existing behavior only. Retest new diagnostic text when Lee has a
+build containing the fix. No Preview 41 build/package/release is requested here.
+Run commands in the physical desktop's Konsole; disconnect RDP and other remote
+input before each timed interval. Never stream to the same host from two clients.
+
+```sh
+command -v delos-linux-preview
+printf 'session=%s desktop=%s\n' "$XDG_SESSION_TYPE" "$XDG_CURRENT_DESKTOP"
+loginctl show-session "$XDG_SESSION_ID" -p Type -p IdleHint
+lspci -nnk | rg -A3 'VGA|Display'
+pacman -Q mesa libva intel-media-driver 2>/dev/null
+DELOS_HDR=off delos-linux-preview
+```
+
+1. **Idle/sleep:** record KDE's configured display-off timeout and lock policy.
+   Use 720p30 H.264 SDR, 20 Mbps, 100% scale. Play controller-only longer than
+   the full timeout plus 30 s; repeat with the stream menu held open. Observe the
+   physical display. End with Quit game (PC) / Disconnect (PS); leave all input
+   idle for another full timeout plus 30 s and verify normal display sleep/lock.
+   Repeat host-ended connection and app exit while streaming. A fresh library-only
+   launch must not inhibit. A D-Bus list alone is not acceptance.
+2. **GUI/controller:** resize through 1280×800, 1920×1080 and the available narrow
+   window; navigate library, game info, Settings/help, tutorial and stream menu
+   with D-pad/stick/A/B, shoulders, mouse and keyboard. Check clipping, focus
+   visibility/return, scrolling, glyphs, menu exit and fullscreen normal/error
+   return. Record the installed tutorial revision; the remaster is still deferred.
+3. **HD 630:** moving TestUFO/Lee fixture; DELOS and Moonlight Flatpak at matching
+   1080p60 HEVC SDR, 10 Mbps, display rate, pacing, audio and fullscreen. No build
+   or benchmark in parallel. Warm up 30 s, sample 120 s, A/B/B/A, overlay off/on.
+   Record actual decoder/render route, GPU/CPU fallback, delivered/drawn FPS,
+   drops, render/decode/total latency, CPU load, RDP state and slowdown/recovery.
+   A static desktop or synthetic benchmark is insufficient. Never force Pearl/Tide
+   past admission for the baseline. Retain the old rollback packages.
+4. **GPU classification:** Settings → Display → Device benchmark; run once with
+   no stream/build active. Record GPU/driver, display Hz, resolution, warm-up,
+   completion, measured costs and green/yellow/red results. Check Settings dots,
+   reasons and red-option gating with Ignore benchmark limits off; restart and
+   confirm results persist. B must cancel cleanly. Test SDR/HDR only where offered;
+   HD 630's current SDR monitor cannot accept HDR.
+
+Diagnostics (native install; Flatpak uses its own app data directory):
+
+```sh
+rg 'idle inhibition|GPU benchmark|decoder|fallback|A/B native' \
+  ~/.local/share/delos/files/diagnostics/diag-0.log
+journalctl --user --since '-20 min' --no-pager | rg 'DELOS|PowerDevil|portal'
+# Optional read-only desktop-service inspection; service availability varies.
+gdbus introspect --session --dest org.kde.Solid.PowerManagement \
+  --object-path /org/kde/Solid/PowerManagement/PolicyAgent
+```
+
+For each Steam Deck **Desktop and Gaming Mode**, use the existing native Steam
+shortcut or the installed Flatpak identity/branch shown below. No reinstall,
+system override or new package is required. Repeat idle/release and benchmark
+checks independently; Desktop ScreenSaver success does not prove gamescope/Portal
+success. Confirm graceful playback plus useful errors when inhibition is denied.
+
+```sh
+flatpak list --app --columns=application,branch | rg -i delos
+# For an installed preview identity, use its actual branch from the preceding output:
+flatpak run --user --branch=preview-40 io.github.delos_stream.DelosPreview
+# Native alternative:
+delos-linux-preview --fullscreen
+```
+
+In Gaming Mode launch the existing shortcut through Steam. Check built-in pad,
+trackpads, touch, Steam keyboard, R4 menu, focus after Steam overlay, AMD hardware
+decode, 1280×800 60 fps (OLED 90 fps if admitted), reconnect and suspend/resume.
+On OLED test HDR in Gaming Mode only when offered; record Pearl/Tide admission
+and picture/exit behavior separately. End PC tests with Quit game, PS with
+Disconnect. Report package/hash, mode, settings, elapsed timeout, observations
+and diagnostic timestamps; every physical result remains pending until observed.
+
 ## 1.7 preparation release boundary (2026-12-11)
 
 Local Preview 35 package and synthetic regression checks are development evidence,

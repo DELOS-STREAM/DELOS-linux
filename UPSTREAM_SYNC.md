@@ -1,5 +1,37 @@
 # Android upstream synchronization
 
+## 2026-12-15 — limited review, no shared-source integration
+
+Fetched both official remotes (including Android tags/prune). Linux main remains
+`c11968fa2fcab611d7b263fd81880adc0d5d086d`; PR #41 merged as
+`47de0246e6c6b812e3d401c5d0f433bcf5d89ae2`. Android main is
+`2b431ad3411c9fdbd021a67d598128d81f2577dc`: 35 commits beyond the Linux history,
+106 changed app/shell-desktop paths. Common ancestor: `01433ab59d98827841aef260936da6b50600cacc`.
+A git merge-tree dry run reports a conflict in `third_party/CHECKSUMS.sha256`;
+no merge, shared-source copy, conflict resolution or generated-source update occurred.
+
+- Tutorial: existing compact tutorial work is already carried (`c7a2f8cdc`).
+  The five-lesson remaster/first-use hints (`2be4fd1f3`, `3b6be084d`), responsive
+  card/layout refinements (`5b162acc3`, `33b466cbd`, `ad2824284`) and translations
+  remain outstanding. Defer the substantial shared feature as requested.
+- Glyphs: AYN set (`a7c05e606`), built-in detection (`1f4204257`, `5785c29ce`)
+  and handheld Back tutorial glyph (`2b431ad34`) remain outstanding. Keep Android
+  ownership of fonts, strings, ControllerGlyphs and desktop input twins.
+- Responsive layout: Linux already carries tablet/library layout and focus spacing
+  through the reviewed main. Outstanding changes include constant navigation pill
+  (`6ed05c953`), cover placement (`a109add1f`), overview dock/seek and tutorial/hint
+  layouts. Reuse the Android shared-source list/twins when authorized; do not
+  reimplement these locally.
+- GPU benchmark: no diff in GpuBenchmark.java or GpuFit.kt against fetched Android.
+  Full-load revision `594fc86e1` is already carried; LinuxGpuBenchmark includes
+  3 s warm-up, 1 s passes, heat check and green/yellow/red admission. Linux drains
+  every four passes because LinuxGl has no fence sync. Latest Linux adapter commit
+  is `e5a36f01cab248301f491fe772d181456125d9b4`. No duplicate port or benchmark change.
+
+This is a scoped source audit, not complete parity or physical benchmark acceptance.
+Only Linux GIO diagnostics were changed for #42; no Preview 41 or release.
+
+
 ## 2026-12-13 — merge of Android main 18bc44239 (Neural model, one net)
 
 Merged Android `main` through `18bc44239`: DELOS Pearl's net comparison switch became the Neural model setting with one
