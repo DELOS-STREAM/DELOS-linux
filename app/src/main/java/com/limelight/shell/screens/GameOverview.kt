@@ -201,11 +201,16 @@ import com.limelight.shell.ui.drawBackdropMirror
 import com.limelight.shell.ui.anchor
 import com.limelight.shell.ui.anchorRowFade
 import com.limelight.shell.ui.overdraw
+import com.limelight.shell.ui.smoothWheelScrolling
 import androidx.compose.ui.unit.dp
+import com.limelight.shell.ui.ScreenFooter
+import com.limelight.shell.ui.ScreenHeader
+import com.limelight.shell.ui.contentArea
 
-/** The page's sides (`.a-page`: padding 0 150px), the header's top and its column gap, the cover's size, in stage pixels. */
+/** The page's sides (`.a-page`: padding 0 150px), its column gap, the cover's size, in stage pixels. The header starts at the content area's top. */
 private const val SIDE = 150f
-private const val HEAD_TOP = 150f
+/** Room under the page's last line beyond the content area's bottom limit (220 from the bottom edge at interface scale 1). */
+private const val END_ROOM = 80f
 private const val COVER_W = 340f
 private const val COVER_H = 510f
 private const val COVER_GAP = 72f
@@ -509,6 +514,7 @@ internal fun GameOverview(
                             }
                         }
                         .nestedScroll(pullConnection)
+                        .smoothWheelScrolling(scroll)
                         .verticalScroll(scroll),
                 ) {
                     // The ring draws in a layer of its own over the page: its glide and the carousels scrolling under it redraw
@@ -568,7 +574,8 @@ internal fun GameOverview(
                                 Symbol(Symbols.INFO, 17.tpx, colors.text3)
                                 BasicText(stringResource(R.string.overview_credit), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 17.tpx))
                             }
-                            Spacer(Modifier.height((220f + OverviewScroll.END_PAD).px))
+                            // The last line scrolls up into the content area, clear of the hint bar ([END_ROOM] more than the area's bottom)
+                            Spacer(Modifier.height((stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).bottom + END_ROOM + OverviewScroll.END_PAD).px))
                         }
                     }
                     Spacer(Modifier.matchParentSize().graphicsLayer().drawBehind {
@@ -685,7 +692,8 @@ private fun Header(
         scaleY = s
     }
     Box(Modifier.fillMaxWidth().height((stage.stageHeight - 160f).px).overviewSection(HEAD)) {
-        Row(Modifier.padding(start = SIDE.px, top = HEAD_TOP.px, end = SIDE.px)) {
+        // The header starts at the content area's top, clear of the status bar by the rule's gap (L1)
+        Row(Modifier.padding(start = SIDE.px, top = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).top.px, end = SIDE.px)) {
             // The cover: a frame flying from the card's place and shape into the slot and back ([OverviewMotion.cover]). The picture
             // in it keeps its proportions (one scale, cropped to the frame), and the card as the row drew it ([card]: its own art,
             // a wide card's too, the current frame of its animation) crossfades into it on the way
@@ -1158,10 +1166,13 @@ private fun AboutSection(
         SectionHeading(Symbols.OVERVIEW_ABOUT, stringResource(R.string.overview_section_about))
         Row(horizontalArrangement = Arrangement.spacedBy(56.px)) {
             Column(Modifier.weight(1f)) {
+              // The summary and the opened storyline are one text: the focus ring takes both in (owner, 2026-12-14: it framed the
+              // summary alone)
+              Column(if (details.summary != null)
+                  Modifier.part("summary", section, parts, onFocused, onHover, onClick = {}, ring = RingStyle(14f, 18f), corner = 18f) else Modifier) {
                 details.summary?.let { summary ->
                     BasicText(
                         summary,
-                        Modifier.part("summary", section, parts, onFocused, onHover, onClick = {}, ring = RingStyle(14f, 18f), corner = 18f),
                         style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 28.tpx, lineHeight = 1.5.em),
                     )
                 }
@@ -1187,10 +1198,13 @@ private fun AboutSection(
                                 }
                             },
                     ) {
+                        // The text fades in as it opens (owner, 2026-12-14: the cut edge's fade alone ended in a jump to full opacity)
                         AnimatedVisibility(
                             storyOpen,
-                            enter = if (reduced) fadeIn(tween(Motion.FADE)) else expandVertically(tween(600, easing = EaseOut), expandFrom = Alignment.Top),
-                            exit = if (reduced) fadeOut(tween(Motion.FADE)) else shrinkVertically(tween(600, easing = EaseOut), shrinkTowards = Alignment.Top),
+                            enter = if (reduced) fadeIn(tween(Motion.FADE))
+                            else expandVertically(tween(600, easing = EaseOut), expandFrom = Alignment.Top) + fadeIn(tween(600, easing = EaseOut)),
+                            exit = if (reduced) fadeOut(tween(Motion.FADE))
+                            else shrinkVertically(tween(600, easing = EaseOut), shrinkTowards = Alignment.Top) + fadeOut(tween(420, easing = EaseOut)),
                         ) {
                             BasicText(
                                 story, Modifier.onSizeChanged { storyFull[0] = it.height }.padding(top = 22.px),
@@ -1198,6 +1212,9 @@ private fun AboutSection(
                             )
                         }
                     }
+                }
+              }
+                details.storyline?.let {
                     val turn by animateFloatAsState(if (storyOpen) 180f else 0f, tween(500, easing = com.limelight.shell.ui.EaseSpring), label = "storyCaret")
                     var focused by remember { mutableStateOf(false) }
                     Row(
@@ -1291,7 +1308,8 @@ private fun MediaSection(
         LazyRow(
             state = track,
             // Room above and below inside the edge fade's layer for the focus growth and ring
-            modifier = Modifier.fillMaxWidth().padding(top = 24.px, bottom = 30.px).overdraw(0.dp, TRACK_ROOM.px).anchorRowFade(LocalStage.current, track),
+            modifier = Modifier.fillMaxWidth().padding(top = 24.px, bottom = 30.px).overdraw(0.dp, TRACK_ROOM.px).anchorRowFade(LocalStage.current, track)
+                .smoothWheelScrolling(track, vertical = false),
             contentPadding = PaddingValues(start = SIDE.px, end = SIDE.px, top = TRACK_ROOM.px, bottom = TRACK_ROOM.px),
             horizontalArrangement = Arrangement.spacedBy(OverviewGaps.MEDIA.gap.px),
         ) {
@@ -1557,7 +1575,7 @@ private fun SimilarSection(
         LazyRow(
             state = row,
             // The edge fade's layer reaches 8 px further up and down: room for the focus growth (6 %) and the ring of the 260 × 390 covers
-            modifier = Modifier.fillMaxWidth().overdraw(0.dp, 8.px).anchorRowFade(LocalStage.current, row),
+            modifier = Modifier.fillMaxWidth().overdraw(0.dp, 8.px).anchorRowFade(LocalStage.current, row).smoothWheelScrolling(row, vertical = false),
             contentPadding = PaddingValues(start = SIDE.px, end = SIDE.px, top = 24.px, bottom = 38.px),
             horizontalArrangement = Arrangement.spacedBy(OverviewGaps.SIMILAR.gap.px),
         ) {

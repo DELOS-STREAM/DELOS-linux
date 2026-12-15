@@ -1,5 +1,9 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.ui.Compact
+import com.limelight.shell.ui.PILL_HEIGHT
+import com.limelight.shell.ui.ScreenInsets
+import com.limelight.shell.ui.StageInsets
 import com.limelight.shell.ui.StageMetrics
 import com.limelight.shell.ui.FocusSpacing
 import com.limelight.shell.ui.StageShape
@@ -24,10 +28,29 @@ class FamilyLayoutTest {
 
     private fun name(stage: StageMetrics) = "${stage.stageWidth.roundToInt()}x${stage.stageHeight.roundToInt()}"
 
-    /** The hint bar's room at the default interface scale. */
-    private val bottom = SettingsLayout.bottom(1.15f)
-
     // The description dock
+
+    /**
+     * The family's limits are the content area's (docs/DESIGN_SYSTEM.md L1–L3) at every interface size and with a cutout: the title (the compact
+     * tab row) 48 px under the zoomed status bar with the header pills' focus reach, the list and the panel 48 px above the zoomed hint bar.
+     */
+    @Test fun theSettingsFamilyStartsAndEndsAtTheContentArea() {
+        for (scale in listOf(1f, 1.15f, 1.3f)) for (isCompact in listOf(false, true)) {
+            val stage = StageMetrics(dpPerPx = .43f, textScale = scale, stageWidth = if (isCompact) 1099f else 1920f, stageHeight = if (isCompact) 957f else 1080f,
+                shape = if (isCompact) StageShape.COMPACT else StageShape.STANDARD, safe = StageInsets(top = 30f, bottom = 20f))
+            val n = "${name(stage)} at $scale"
+            assertEquals(n, 30f + (Compact.STATUS_BAR - ScreenInsets.STATUS_BAR_INSET) * scale + ScreenInsets.GAP_TOP + FocusSpacing.PILL.reach(PILL_HEIGHT), SettingsLayout.top(stage), .001f)
+            assertEquals(n, 20f + (Compact.HINT_BAR - ScreenInsets.HINT_BAR_INSET) * scale + ScreenInsets.GAP_BOTTOM, SettingsLayout.bottom(stage), .001f)
+            assertTrue(n, SettingsLayout.tabsY(stage) >= SettingsLayout.top(stage))
+            assertTrue(n, SettingsLayout.listTop(stage) > SettingsLayout.tabsY(stage) + SettingsLayout.TABS_HEIGHT)
+            // The per-game header starts where the settings' title does; its banner holds it (and the taller shapes' tabs)
+            assertEquals(n, SettingsLayout.top(stage), GameSettingsLayout.headTop(stage), 0f)
+            val held = if (isCompact) GameSettingsLayout.COMPACT_HEAD_HEIGHT else GameSettingsLayout.HEAD_TO_TABS + SettingsLayout.TABS_HEIGHT
+            assertTrue(n, GameSettingsLayout.bannerHeight(stage) >= GameSettingsLayout.headTop(stage) + held)
+            // The artwork's info strip ends at the content area's bottom, its grid starts under its toolbar
+            assertTrue(n, ArtworkLayout.gridY(stage) > ArtworkLayout.toolbarY(stage) + ArtworkLayout.TOOLBAR_HEIGHT - .01f)
+        }
+    }
 
     @Test fun theDockIsAboutAQuarterOfTheStageAndTallerThanBefore() {
         compact.forEach { stage ->
@@ -47,24 +70,28 @@ class FamilyLayoutTest {
      */
     private class Listing(val screen: String, val rowsTop: Float, val bottom: Float)
 
-    private fun listings() = listOf(
-        Listing("settings", SettingsLayout.COMPACT_LIST_TOP + 14f + SettingsLayout.SECTION_HEADING, bottom),
-        Listing("game", GameSettingsLayout.COMPACT_LIST_TOP + GameSettingsLayout.COMPACT_LIST_INNER_TOP, bottom),
-        Listing("debug", 184f + 14f + SettingsLayout.SECTION_HEADING, bottom),
+    private fun listings(stage: StageMetrics) = listOf(
+        Listing("settings", SettingsLayout.listTop(stage) + 14f + SettingsLayout.SECTION_HEADING, SettingsLayout.bottom(stage)),
+        Listing("game", GameSettingsLayout.listTop(stage) + GameSettingsLayout.COMPACT_LIST_INNER_TOP, SettingsLayout.bottom(stage)),
+        Listing("debug", DebugLayout.compactListTop(stage) + 14f + SettingsLayout.SECTION_HEADING, SettingsLayout.bottom(stage)),
     )
 
     private fun dock(stage: StageMetrics, list: Listing) = HelpDockLayout.height(stage.stageHeight, list.rowsTop, list.bottom, SettingsLayout.tallRow(stage))
 
     private fun rows(stage: StageMetrics, list: Listing) = HelpDockLayout.wholeRows(stage.stageHeight, list.rowsTop, list.bottom, SettingsLayout.tallRow(stage))
 
-    @Test fun theDockIsNeverUnder210AndTheListKeepsThreeWholeRowsWhereTheStageHasTheRoom() {
+    /**
+     * The content area's gaps to the status bar and the hint bar (docs/DESIGN_SYSTEM.md L1) leave the 950 px stages two whole rows above a
+     * 210 px dock at the default interface size; a third needs a layout variant (L6), not a smaller gap.
+     */
+    @Test fun theDockIsNeverUnder210AndTheListKeepsTwoWholeRowsWhereTheStageHasTheRoom() {
         compact.forEach { stage ->
-            listings().forEach {
+            listings(stage).forEach {
                 val dock = dock(stage, it)
                 assertTrue("${name(stage)} ${it.screen} dock $dock", dock >= (if (stage.stageHeight < HelpDockLayout.SHORT_STAGE) 168f else 210f) && dock <= 270f)
                 // The list keeps 16 px to the dock and the dock ends at the hint bar's room
                 assertTrue(stage.stageHeight - it.bottom - dock - HelpDockLayout.LIST_GAP > it.rowsTop)
-                if (stage.stageHeight >= 950f) assertTrue("${name(stage)} ${it.screen} shows ${rows(stage, it)} whole rows", rows(stage, it) >= 3)
+                if (stage.stageHeight >= 950f) assertTrue("${name(stage)} ${it.screen} shows ${rows(stage, it)} whole rows", rows(stage, it) >= 2)
             }
         }
     }
@@ -75,14 +102,14 @@ class FamilyLayoutTest {
      * rows with the next one fading over the dock.
      */
     @Test fun theShortStagesKeepTheDockAt210AndShowWhatRowsFit() {
-        val rowsAt = { stage: StageMetrics -> listings().map { rows(stage, it) } }
-        assertEquals(listOf(2, 2, 2), rowsAt(compact[1]))
-        assertEquals(listOf(2, 2, 2), rowsAt(compact[3]))
-        assertEquals(listOf(1, 1, 1), rowsAt(micro).map { 1 })
-        assertTrue(rowsAt(micro).all { it >= 1 })
-        listings().forEach {
-            assertEquals("${it.screen} dock 831", 210f, dock(compact[3], it), .01f)
-            assertEquals("${it.screen} dock 722", 168f, dock(micro, it), .01f)
+        val rowsAt = { stage: StageMetrics -> listings(stage).map { rows(stage, it) } }
+        // With the content area's gaps (L1) the short stages show one or two whole rows; the Pocket Micro's Settings and Debug info lists
+        // show none above the dock (they scroll under it): those stages need a layout variant (L6)
+        assertEquals(listOf(1, 2, 2), rowsAt(compact[1]))
+        assertEquals(listOf(1, 1, 1), rowsAt(compact[3]))
+        assertEquals(listOf(0, 1, 0), rowsAt(micro))
+        listOf(compact[3] to 210f, micro to 168f).forEach { (stage, expected) ->
+            listings(stage).forEach { assertEquals("${it.screen} dock ${name(stage)}", expected, dock(stage, it), .01f) }
         }
     }
 
@@ -90,7 +117,7 @@ class FamilyLayoutTest {
         // A line of the help: 21 px text at the default interface scale of 1.15 and a line height of 1.45
         val line = 21f * 1.15f * 1.45f
         compact.forEach { stage ->
-            listings().forEach {
+            listings(stage).forEach {
                 val body = HelpDockLayout.bodyHeight(dock(stage, it))
                 assertTrue("${name(stage)} ${it.screen} body $body", body >= 2f * line)
             }
@@ -211,7 +238,7 @@ class FamilyLayoutTest {
 
     private fun compactGrid(stage: StageMetrics, kind: Kind): ArtGrid {
         val width = stage.stageWidth - 2f * SettingsLayout.margin(stage)
-        val viewport = ArtworkLayout.viewport(stage.stageHeight, bottom, ArtworkLayout.hasInfo(width, stage.stageHeight, bottom))
+        val viewport = ArtworkLayout.viewport(stage, ArtworkLayout.hasInfo(width, stage))
         return ArtGridLayout.compact(width, viewport, kind.ratio, kind.compactMin, kind.compactMax)
     }
 
@@ -259,7 +286,7 @@ class FamilyLayoutTest {
         }
         // Not compact: the strip keeps the pills' spacing under the toolbar; the grid starts 4 px under the strip and pads its first row by 46 px
         assertTrue(ArtworkLayout.WIDE_STRIP_GAP.gap >= ArtworkLayout.WIDE_STRIP_GAP.minGap)
-        val stripToRow = ArtworkLayout.WIDE_GRID_Y + ArtworkLayout.WIDE_GRID_PAD - (ArtworkLayout.WIDE_STRIP_Y + ArtworkLayout.STRIP_HEIGHT)
+        val stripToRow = ArtworkLayout.WIDE_GRID_BELOW_TOOLBAR + ArtworkLayout.WIDE_GRID_PAD - (ArtworkLayout.WIDE_STRIP_BELOW_TOOLBAR + ArtworkLayout.STRIP_HEIGHT)
         wide.forEach { stage ->
             kinds.forEach { kind ->
                 val grid = wideGrid(stage, kind)
@@ -283,20 +310,20 @@ class FamilyLayoutTest {
 
     /**
      * The covers are 190 to 210 px wide where the stage's height holds a focused row of them whole (the room left over goes into the gaps):
-     * the 957 and 1051 px stages, and the 1488 x 893 one, which gives up its info strip for them. The shorter ones take smaller ones (1191 x 893:
-     * 190, 722: 169), never under 72 % of 190 and never under the size they had before the focus spacing rule.
+     * under the content area's gaps (L1) the 1051 px stage and the 893 px ones, which give up their info strip for them. The others take
+     * smaller ones (957: 172, 831: 174, 722: 169), never under 72 % of 190.
      */
     @Test fun theCompactCoversAreAboutTwoHundredWideWhereTheStageIsTallEnough() {
-        listOf(compact[0], compact[4]).forEach { stage ->
+        listOf(compact[2], compact[4]).forEach { stage ->
             val grid = compactGrid(stage, kinds[0])
             assertTrue("${name(stage)} cover ${grid.tileWidth}", grid.tileWidth in ArtworkLayout.COVER_MIN..ArtworkLayout.COVER_MAX + .01f)
             assertEquals("${name(stage)} columns", 4, grid.columns)
             // The gaps take what the cap leaves: more than the rule needs, the rows' own spacing under it
             assertTrue("${name(stage)} gap ${grid.gapX}", grid.gapX >= 38f)
         }
-        // The 893 px stages: five columns each (210 px with no info strip, 190 px over it)
-        assertEquals(5, compactGrid(compact[1], kinds[0]).columns)
-        assertEquals(5, compactGrid(compact[2], kinds[0]).columns)
+        // The 1488 x 893 stage: six columns of 201 px; the 957 px one four (five before the 64 / 56 area gave it a taller viewport)
+        assertEquals(6, compactGrid(compact[1], kinds[0]).columns)
+        assertEquals(4, compactGrid(compact[0], kinds[0]).columns)
         compact.forEach { stage ->
             kinds.forEach { kind -> assertTrue("${name(stage)} ${kind.name}", compactGrid(stage, kind).tileWidth >= kind.compactMin * ArtGridLayout.SHORT_SHARE - .01f) }
             assertTrue("${name(stage)} never over the cap", compactGrid(stage, kinds[0]).tileWidth <= ArtworkLayout.COVER_MAX + .01f)
@@ -305,7 +332,7 @@ class FamilyLayoutTest {
 
     /** The rule's gaps never make a compact tile smaller: 1191 x 893 took 6, 4, 3 and 5 columns of 158, 248, 338 and 194 px before them. */
     @Test fun theCompactGridTakesAColumnFewerRatherThanSmallerTiles() {
-        val expected = listOf(5 to 189.9f, 3 to 335.0f, 2 to 519.4f, 4 to 244.0f)
+        val expected = listOf(4 to 210.0f, 3 to 335.0f, 2 to 519.4f, 4 to 244.0f)
         kinds.forEachIndexed { i, kind ->
             val grid = compactGrid(compact[2], kind)
             assertEquals(kind.name, expected[i].first, grid.columns)
@@ -314,28 +341,30 @@ class FamilyLayoutTest {
     }
 
     /**
-     * A focused row shows whole with its ring on every compact stage; with its glow or a peek of the next row under it everywhere but under
-     * the Pocket Micro's covers, whose five columns (the rule's gaps leave no room for six) are too tall for it.
+     * A focused row shows whole with its ring and with its glow or a peek of the next row under it on every compact stage, but for the covers
+     * of the stages under 950 px and every kind on the Pocket Micro: with the content area's gaps (L1) their row has no room for the peek,
+     * and the Pocket Micro's covers not even for the ring. Those stages need a layout variant of the grid (L6).
      */
     @Test fun aFocusedRowShowsWholeWithAPeekOfTheNextOnEveryCompactStage() {
         compact.forEach { stage ->
             val width = stage.stageWidth - 2f * SettingsLayout.margin(stage)
-            val viewport = ArtworkLayout.viewport(stage.stageHeight, bottom, ArtworkLayout.hasInfo(width, stage.stageHeight, bottom))
+            val viewport = ArtworkLayout.viewport(stage, ArtworkLayout.hasInfo(width, stage))
             kinds.forEach { kind ->
                 val grid = compactGrid(stage, kind)
-                assertTrue("${name(stage)} ${kind.name} ring", grid.padTop + grid.tileHeight + grid.ringY <= viewport)
-                if (stage != micro || kind != kinds[0]) assertTrue("${name(stage)} ${kind.name} needs ${grid.rowRoom} of $viewport", grid.rowRoom <= viewport)
+                val covers = kind == kinds[0]
+                if (stage != micro || !covers) assertTrue("${name(stage)} ${kind.name} ring", grid.padTop + grid.tileHeight + grid.ringY <= viewport)
+                if (stage.stageHeight >= 950f || (!covers && stage != micro)) assertTrue("${name(stage)} ${kind.name} needs ${grid.rowRoom} of $viewport", grid.rowRoom <= viewport)
                 assertTrue(grid.rowRoom >= grid.padTop + grid.tileHeight + grid.gapY + ArtGridLayout.PEEK - .01f)
             }
         }
     }
 
-    /** The larger covers leave the 1488 x 893 and 1108 x 831 stages no room for the info strip, besides the Pocket Micro. */
+    /** Under the content area's gaps the stages under 950 px high have no room for the info strip. */
     @Test fun onlyTheShortStagesHaveNoRoomForTheInfoStrip() {
-        val without = setOf(compact[1], compact[3], micro)
+        val without = setOf(compact[0], compact[1], compact[2], compact[3], micro)
         compact.forEach { stage ->
             val width = stage.stageWidth - 2f * SettingsLayout.margin(stage)
-            assertEquals(name(stage), stage !in without, ArtworkLayout.hasInfo(width, stage.stageHeight, bottom))
+            assertEquals(name(stage), stage !in without, ArtworkLayout.hasInfo(width, stage))
         }
     }
 
@@ -384,4 +413,5 @@ class FamilyLayoutTest {
         // Nothing fits (the filter chips scroll): the shortest
         assertEquals(2, ArtToolbarLayout.label(available = 1000f, fixed = 5000f, labels = labels))
     }
+
 }

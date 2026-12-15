@@ -1,0 +1,80 @@
+package com.limelight.shell.screens
+
+import com.limelight.shell.ui.FocusSpacing
+import com.limelight.shell.ui.PILL_HEIGHT
+
+/**
+ * How the device page (Settings → About → Device details, the device benchmark's device slide) fits its content area (owner, 2026-12-15;
+ * prototype `build/layout-protos2/a/p2-device.html`, variant A; docs/DESIGN_SYSTEM.md L4–L6). Each [Layout] in turn is composed as it would
+ * be shown and measured; the first that fits the area is shown ([choose]), else the last one, never squeezed. Today's layout stays wherever
+ * it fits; text never shrinks, so the breakpoints follow the measured page (the fonts, the facts, the interface size). Stage pixels.
+ */
+internal object DeviceDetailsFit {
+    /** The layouts in the order they are tried. [pages]: the table shows its rows a page at a time (D-pad ← →). */
+    enum class Layout(val pages: Boolean) {
+        /** F2: the title, the note on one line, the table and OK, centred. */
+        TODAY(false),
+
+        /** A start-aligned column (the title, the note wrapping in it, OK) left of the unchanged table. */
+        SIDE(false),
+
+        /** The title, the note, the table in pages of [PAGE_ROWS] rows under a strip (‹ position bars ›), OK. */
+        PAGES(true),
+
+        /** [PAGES] with the note beside OK (a low compact stage). */
+        PAGES_FOOT(true),
+    }
+
+    /** The title → note gap, and F2's design gaps: heading → table, table → OK. */
+    const val TITLE_NOTE = 10f
+    const val HEAD = 30f
+    const val FOOT = 36f
+
+    /** The gaps' floors (L4): the heading's own spacing, and above a pill its focus clearance (`2 × reach + 8`). */
+    const val FLOOR_HEAD = 22f
+    val FLOOR_FOOT = FocusSpacing.PILL.minGap(PILL_HEIGHT)
+
+    /** [Layout.SIDE]: between the heading column and the table; the column is at least this wide (else the title's width). */
+    const val SIDE_GAP = 64f
+    const val HEAD_MIN = 460f
+
+    /** [Layout.PAGES_FOOT]: between the note and OK; the row is at least this wide (else the card's width). */
+    const val FOOT_GAP = 48f
+    const val FOOT_MIN = 700f
+
+    /** Rows on a page: the device itself (device, platform, processor, graphics chip), then its graphics and screen. */
+    const val PAGE_ROWS = 4
+
+    /** The pager's strip at the card's top (its arrows and a position bar per page). */
+    const val STRIP = 56f
+
+    /** A layout as measured ([HEAD] / [FOOT] for [Layout.TODAY] and [Layout.SIDE], the floors for the pages): its [width] and [height]. */
+    data class Need(val layout: Layout, val width: Float, val height: Float)
+
+    /** The first of [needs] that fits an area [width] × [height]; when none does, the last one. */
+    fun choose(needs: Sequence<Need>, width: Float, height: Float): Need {
+        var last: Need? = null
+        for (need in needs) {
+            if (need.width <= width + .01f && need.height <= height + .01f) return need
+            last = need
+        }
+        return checkNotNull(last)
+    }
+
+    /**
+     * The gaps heading → table and table → foot of a stacked page that needs [need] with both at their floors, in an area [height] high:
+     * the room left grows them back towards [HEAD] and [FOOT] (half of it to the first), never under the floors.
+     */
+    fun gaps(need: Float, height: Float): Pair<Float, Float> {
+        val extra = (height - need).coerceAtLeast(0f)
+        val head = minOf(HEAD - FLOOR_HEAD, extra / 2f)
+        val foot = minOf(FOOT - FLOOR_FOOT, extra - head)
+        return FLOOR_HEAD + head to FLOOR_FOOT + foot
+    }
+
+    /** The pages of a table of [rows] rows. */
+    fun pageCount(rows: Int): Int = (rows + PAGE_ROWS - 1) / PAGE_ROWS
+
+    /** [Layout.PAGES_FOOT]'s row: as wide as the [card] (at least [FOOT_MIN]), never wider than the [area] less OK's focus [reach] at both ends. */
+    fun footWidth(area: Float, card: Float, reach: Float): Float = minOf(area - 2f * reach, maxOf(card, FOOT_MIN))
+}

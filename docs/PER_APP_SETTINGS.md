@@ -120,8 +120,8 @@ The bitrate's Apply stays live only (it asks the host for a runtime bitrate, whi
 unchanged). Screen brightness, zoom, microphone mute and screenshots are actions, not settings.
 
 The saved values apply to future launches only; the running stream keeps its own (the launch snapshot is fixed). Both
-renderers (the MediaCodec output stage and PyroWave) read the same live values. The supersampling level saved is the one in effect, so a
-2x that PyroWave already fell back from is saved as 1x. The mode is saved by its stored value, so Sharpen only (`sharpen`)
+codecs (MediaCodec and PyroWave, both through the DELOS output stage) read the same live values. The supersampling level saved is the one in effect, so a
+2x that the output stage already fell back from is saved as 1x. The mode is saved by its stored value, so Sharpen only (`sharpen`)
 is saved and restored like DELOS Pearl; the level is still written, but Sharpen only ignores it.
 
 `GameSettingsStore` stores sparse, typed values under `ui_game_<PC hash>_<app ID>_<setting key>` in

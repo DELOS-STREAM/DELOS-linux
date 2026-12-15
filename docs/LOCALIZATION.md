@@ -238,6 +238,7 @@ rare. The same file names are used in every language folder (`values-de/strings_
 | `strings_overview.xml` | Game overview and media viewer |
 | `strings_updates.xml` | Update checks, offers and install results |
 | `strings_reports.xml` | Report service, upload and Downloads flows |
+| `strings_device_details.xml` | Device details: Settings → About → Device details and the device benchmark's second slide |
 
 A text that fits no area gets its own area file (and a row here); an unrelated file is not overloaded.
 
@@ -436,7 +437,7 @@ The per-language cells are proposals for the reviewer, not final. "Keep" rows mu
 - *game* stays only where a text is about games as content or gaming software:
   - metadata and tags (genre, IGDB, HowLongToBeat, PCGamingWiki, native HDR in games),
   - SteamGridDB's own game database wording,
-  - product names (Snapdragon Game Super Resolution, Xbox Game Bar, Steam Overlay),
+  - product names (Xbox Game Bar, Steam Overlay),
   - gamepad / game controller, rumble,
   - generic gaming advice in touch and mouse help.
 - When Desktop could be the thing meant, the text says app.

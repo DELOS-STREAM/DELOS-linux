@@ -43,7 +43,7 @@
     <string name="help_list_sgsr_quality">Pearl ist unser eigener Upscaler, gesteuert von Nacre, einem kleinen neuronalen Netz, das wir selbst trainiert haben: Es passt ihn an jeden Bildbereich und an die Bitrate an, sodass er Kompressionsspuren bereinigt und Texturen scharf hält. „Nur schärfen“ behält die Stream-Größe und schärft nur, mit weniger GPU-Last.</string>
     <string name="help_list_pearl_net">Das neuronale Netz, das DELOS Pearl steuert. Nacre 1.2 ist das aktuelle; neue Modelle erscheinen hier zur Auswahl. Gilt nur im Modus DELOS Pearl.</string>
     <string name="help_list_pearl_net_nacre_1_2">Unser aktuelles Netz. Kanten bleiben scharf mit wenig Halo, feine Oberflächentextur bleibt erhalten.</string>
-    <string name="help_seekbar_sgsr_sharpness">Fügt zusätzliche Schärfe zur eigenen, immer aktiven Schärfe von DELOS Pearl hinzu. 0 fügt nichts hinzu; zu viel kann Kanten hart oder verrauscht wirken lassen. Bei „Nur schärfen“ kommt sie zu den 50 %% des Modus hinzu.</string>
+    <string name="help_seekbar_sgsr_sharpness">Fügt zusätzliche Schärfe zur eigenen, immer aktiven Schärfe von DELOS Pearl hinzu. 0 fügt nichts hinzu; zu viel kann Kanten hart oder verrauscht wirken lassen. Bei „Nur schärfen“ kommt sie zu den 50 %% des Modus hinzu. Jeder Modus behält seinen eigenen Wert.</string>
     <string name="help_list_sgsr_supersampling_level">Rendert einen Stream, der bereits auf den Bildschirm passt, auf diesem Gerät in einer größeren internen Auflösung und verkleinert ihn dann. Das kann Kanten verfeinern, braucht aber mehr GPU-Zeit und Speicher; beim PC wird dabei kein Stream mit höherer Auflösung angefordert. Änderungen im Stream-Menü werden pro App gespeichert.</string>
     <string name="help_list_audio_config">Legt fest, wie viele Audiokanäle beim PC angefordert werden. Stereo passt für die meisten Handhelds und Kopfhörer. Wähle Surround nur, wenn der gesamte Wiedergabeweg diese Kanäle unterstützt, sonst fehlen eventuell manche Töne.</string>
     <string name="help_checkbox_enable_audiofx">Lässt den Equalizer und die Audioeffekte von Android den Stream-Ton bearbeiten. Nutze das, wenn du diese Systemeffekte brauchst; die Verarbeitung kann die Audioverzögerung erhöhen.</string>
@@ -119,7 +119,7 @@
     <string name="help_seekbar_touch_sensitivity_opacity_y">Legt die vertikale Empfindlichkeit für Multi-Touch-Eingaben im Spiel fest. Höhere Werte erzeugen bei gleicher Fingerbewegung mehr vertikale Bewegung oder Drehung, niedrigere erlauben feinere Steuerung.</string>
     <string name="help_seekbar_touchpad_sensitivity_opacity">Legt die horizontale Zeigergeschwindigkeit für Trackpad-Modi des Touchscreens und eigene virtuelle Touchpads fest. Erhöhe sie, um den Desktop mit kürzeren Wischbewegungen zu durchqueren, verringere sie für präzisere Positionierung.</string>
     <string name="help_seekbar_touchpad_sensitivity_y_opacity">Legt die vertikale Zeigergeschwindigkeit für Trackpad-Modi des Touchscreens und eigene virtuelle Touchpads fest. Erhöhe sie für schnellere Auf- und Abbewegungen, verringere sie für präzisere Positionierung.</string>
-    <string name="help_checkbox_enable_perf_overlay">Zeigt Stream-Statistiken wie FPS, 1%% Low FPS, Bitrate, Paketverlust und Latenz. Nutze sie, um ruckelndes Video oder Netzwerkprobleme zu untersuchen. Die Gesamtlatenz ist nicht die volle Verzögerung vom Tastendruck bis zum sichtbaren Ergebnis. Das Stream-Menü wechselt zwischen voll, kompakt und aus.</string>
+    <string name="help_checkbox_enable_perf_overlay">Zeigt Stream-Statistiken wie FPS, 1%% Low FPS, Bitrate, Paketverlust und Latenz. Nutze sie, um ruckelndes Video oder Netzwerkprobleme zu untersuchen. Die Gesamtlatenz ist die halbe Netzwerk-Umlaufzeit, die Verarbeitung im PC und die Zeit vom Eintreffen eines Frames, bis DELOS ihn an das Display übergibt. Controller, Spiel und die eigene Verzögerung des Displays sind nicht enthalten, daher ist sie nicht die volle Verzögerung vom Tastendruck bis zum sichtbaren Ergebnis. Das Stream-Menü wechselt zwischen voll, kompakt und aus.</string>
     <string name="help_checkbox_enable_perf_overlay_lite">Zeigt statt des vollen Panels eine kompakte Statistikzeile oben in der Mitte. Wähle das, damit mehr vom Spiel sichtbar bleibt. Das Stream-Menü wechselt zwischen vollen Statistiken, kompakten Statistiken und aus.</string>
     <string name="help_video_format">Wählt den Codec, mit dem der PC das Video komprimiert. Sowohl der Encoder des PCs als auch der Decoder dieses Geräts müssen ihn unterstützen. Neuere Codecs brauchen oft weniger Bandbreite, aber Kompatibilität und Decodieraufwand variieren je nach Gerät.</string>
     <string name="help_checkbox_unlock_fps">Ergänzt unter Video-Bildrate Werte über der Bildwiederholrate dieses Bildschirms. Zusätzliche Frames erhöhen die Last für PC und Decoder, lassen das Display aber nicht schneller aktualisieren.</string>
@@ -204,11 +204,21 @@
     <string name="help_note_needs_pyrowave">Diese Option gilt nur, wenn der PyroWave-Codec gewählt ist.</string>
     <string name="help_note_hdr_420">HDR ist aktiv, daher nutzt PyroWave 4:2:0-Farbe statt 4:4:4.</string>
     <string name="help_note_hdr_edr">Auf dem Desktop des Steam Deck bietet KDE nur EDR (erweiterter Bereich), kein volles HDR. Der Spielmodus hat volles HDR.</string>
-    <string name="help_note_pyrowave_modes">Mit PyroWave nutzt Pearl den älteren SGSR-1-Filter, bis DELOS Pearl für PyroWave verfügbar ist.</string>
     <!-- Sharpen only: an upscaler mode -->
     <string name="help_note_sharpen_only">Diese Option hat im Modus „Nur schärfen“ keine Wirkung, da das Bild dort nicht hochskaliert wird.</string>
     <string name="help_note_frame_budget">Beim letzten Mal hat dieses Gerät mit diesen Einstellungen Bilder ausgelassen. Schalte DELOS Tide oder DELOS Pearl aus oder wähle eine niedrigere Bildrate.</string>
     <string name="help_note_frame_budget_supersampling">Beim letzten Mal hat dieses Gerät mit diesen Einstellungen Bilder ausgelassen. Versuche weniger Supersampling (1.33×) oder schalte DELOS Pearl oder DELOS Tide aus.</string>
+    <string name="help_note_gpu_pearl">Der Grafikchip dieses Geräts schafft DELOS Pearl bei %1$s nicht. Wähle eine niedrigere Auflösung oder weniger Supersampling, oder „Nur schärfen“.</string>
+    <string name="help_note_gpu_tide">Der Grafikchip dieses Geräts schafft DELOS Tide bei %1$s nicht. Wähle eine niedrigere Auflösung oder Bildrate, oder schalte DELOS Pearl aus.</string>
+    <string name="help_note_tide_no_room">Bei %1$d fps auf einem %2$d-Hz-Bildschirm ist kein Platz für zusätzliche Bilder. DELOS Tide braucht einen Bildschirm, der mindestens doppelt so schnell ist wie das Spiel, etwa 60 fps auf 120 Hz.</string>
+    <string name="help_note_gpu_pearl_fits">Der Grafikchip dieses Geräts schafft DELOS Pearl bei %1$s.</string>
+    <string name="help_note_gpu_tide_fits">Der Grafikchip dieses Geräts schafft DELOS Tide bei %1$s.</string>
+    <string name="help_note_gpu_pearl_edge">Der Grafikchip dieses Geräts schafft DELOS Pearl bei %1$s nur knapp: Es läuft, aber einige Bilder können wegfallen.</string>
+    <string name="help_note_gpu_tide_edge">Der Grafikchip dieses Geräts schafft DELOS Tide bei %1$s nur knapp: Es läuft, aber einige Bilder können wegfallen.</string>
+    <string name="settings_gpu_fit_tested">Laut Geräte-Benchmark</string>
+    <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
+    <string name="help_note_gpu_testing">Es wird getestet, ob der Grafikchip dieses Geräts %1$s schafft…</string>
+    <string name="settings_gpu_fit_testing">Hintergrund-Benchmark läuft…</string>
 
     <!-- Stream menu help: stream_help_<slug of the item key>. The keys are the English item names the menu uses as identifiers. -->
     <string name="stream_help_resume">Schließt das Menü und setzt den Stream fort.</string>

@@ -53,6 +53,9 @@ val DelosColors.onAccent3: Color get() = if (dark) onAccent else Color.White
 /** A thin ring around panels and pills ([DelosColors.accent3], faint). */
 val DelosColors.accent3Line: Color get() = accent3.copy(alpha = .34f)
 
+/** The faint fill of a group inside a card ([InsetGroup]): white at 4.5 % on the dark theme, the text colour at 4.5 % on the light one. */
+val DelosColors.insetFill: Color get() = (if (dark) Color.White else text).copy(alpha = .045f)
+
 /** The accent3 for small icons on a dark overlay (a cover's badge), whatever the theme: always the dark theme's light shade. */
 val DelosColors.accent3OnDark: Color get() = hsl(accent3Hue, 85f, 68f)
 
@@ -65,6 +68,12 @@ object StatusColors {
     val ok = Color(0xFF9FEBBD)
     val warn = Color(0xFFFFD08A)
     val bad = Color(0xFFFFCDD4)
+
+    /**
+     * A setting that is risky to turn on ("Ignore benchmark limits"): the strong red-orange of its row's tint and ring (owner,
+     * 2026-12-14: "clearly bad", like a custom game setting's violet but red). A row's frame only, never text.
+     */
+    val danger = Color(0xFFFF6A4D)
 }
 
 /** CSS-style hsl(): hue in degrees (any value), saturation and lightness in percent. */

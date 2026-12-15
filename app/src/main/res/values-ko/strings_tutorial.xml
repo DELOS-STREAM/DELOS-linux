@@ -115,6 +115,11 @@
     <string name="tutorial_end">첫 기기 페어링하기</string>
     <string name="tutorial_end_note">Vibepollo, Apollo 또는 Sunshine을 실행하는 PC나 PlayStation을 연결하세요.</string>
     <string name="tutorial_start">시작하기</string>
+    <!-- The end when the device benchmark follows the tutorial (owner, 2026-12-14) -->
+    <string name="tutorial_end_benchmark_kicker">마지막 단계</string>
+    <string name="tutorial_end_benchmark">기기를 테스트해 볼게요</string>
+    <string name="tutorial_end_benchmark_note">DELOS가 이 기기에서 DELOS Pearl과 DELOS Tide가 어떻게 돌아가는지 확인해요. 30초 정도 걸리고, 그다음 첫 기기를 페어링해요.</string>
+    <string name="tutorial_start_benchmark">벤치마크 시작</string>
     <string name="tutorial_end_replay_kicker">완료</string>
     <string name="tutorial_end_replay">이제 다 배웠어요</string>
     <string name="tutorial_end_replay_note">설정 › 정보에서 언제든 다시 볼 수 있어요.</string>

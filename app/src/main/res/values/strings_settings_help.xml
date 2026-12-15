@@ -43,7 +43,7 @@
     <string name="help_list_sgsr_quality">Pearl is our own upscaler, guided by Nacre, a small neural network we trained ourselves that adapts it to each part of the picture and to the bitrate, so it cleans up compression and keeps texture sharp. Sharpen only keeps the stream\'s size and only sharpens, for less GPU time.</string>
     <string name="help_list_pearl_net">The neural network that guides DELOS Pearl. Nacre 1.2 is the current one; new models will appear here to choose from. Used only in DELOS Pearl mode.</string>
     <string name="help_list_pearl_net_nacre_1_2">Our current network. Edges stay sharp with little halo, and fine surface texture is kept.</string>
-    <string name="help_seekbar_sgsr_sharpness">Adds extra sharpening on top of DELOS Pearl\'s own, which is always on. 0 adds nothing; too much can make edges look harsh or noisy. In Sharpen only it adds to the mode\'s own 50%%.</string>
+    <string name="help_seekbar_sgsr_sharpness">Adds extra sharpening on top of DELOS Pearl\'s own, which is always on. 0 adds nothing; too much can make edges look harsh or noisy. In Sharpen only it adds to the mode\'s own 50%%. Each mode keeps its own value.</string>
     <string name="help_list_sgsr_supersampling_level">For a stream that already fits the screen, renders it at a larger internal size on this device and then reduces it. This can refine edges but uses more GPU time and memory; it does not ask the PC for a higher-resolution stream. Stream-menu changes are saved per app.</string>
     <string name="help_list_audio_config">Chooses the number of audio channels requested from the PC. Stereo suits most handhelds and headphones. Choose surround only when the complete playback path supports its channels, otherwise some sounds may be missing.</string>
     <string name="help_checkbox_enable_audiofx">Allows Android\'s equalizer and audio effects to process the stream sound. Use it if you need those system effects; processing may add audio delay.</string>
@@ -119,7 +119,7 @@
     <string name="help_seekbar_touch_sensitivity_opacity_y">Sets vertical sensitivity for multi-touch game input. Higher values produce more vertical movement or turning from the same finger movement; lower values allow finer control.</string>
     <string name="help_seekbar_touchpad_sensitivity_opacity">Sets horizontal pointer speed for touchscreen trackpad modes and custom virtual touchpads. Increase it to cross the desktop with shorter swipes; reduce it for more precise positioning.</string>
     <string name="help_seekbar_touchpad_sensitivity_y_opacity">Sets vertical pointer speed for touchscreen trackpad modes and custom virtual touchpads. Increase it for faster up-and-down movement; reduce it for more precise positioning.</string>
-    <string name="help_checkbox_enable_perf_overlay">Shows streaming statistics such as FPS, 1%% low FPS, bitrate, packet loss and latency. Use them to investigate uneven video or network problems. Total latency is not the full delay from pressing a button to seeing the result. The stream menu cycles full, compact and off.</string>
+    <string name="help_checkbox_enable_perf_overlay">Shows streaming statistics such as FPS, 1%% low FPS, bitrate, packet loss and latency. Use them to investigate uneven video or network problems. Total latency is half the network round trip, the PC\'s processing and the time from a frame\'s arrival until DELOS hands it to the display. It leaves out the controller, the game and the display\'s own delay, so it is not the full delay from pressing a button to seeing the result. The stream menu cycles full, compact and off.</string>
     <string name="help_checkbox_enable_perf_overlay_lite">Uses one compact statistics line at the top center instead of the full panel. Choose it to keep more of the game visible. The stream menu cycles between full statistics, compact statistics and off.</string>
     <string name="help_video_format">Chooses the codec the PC uses to compress video. Both the PC encoder and this device\'s decoder must support it. Newer codecs can use less bandwidth, but compatibility and decoding cost vary by device.</string>
     <string name="help_checkbox_unlock_fps">Adds frame-rate choices above this screen\'s refresh rate to Video frame rate. Sending extra frames increases PC and decoder work; it does not make the display refresh faster.</string>
@@ -202,11 +202,21 @@
     <string name="help_note_needs_pyrowave">This option applies only when the PyroWave codec is selected.</string>
     <string name="help_note_hdr_420">HDR is enabled, so PyroWave uses 4:2:0 color instead of 4:4:4.</string>
     <string name="help_note_hdr_edr">On the Steam Deck desktop, KDE offers only EDR (extended range), not full HDR. Game Mode has full HDR.</string>
-    <string name="help_note_pyrowave_modes">With PyroWave, Pearl uses the older SGSR 1 filter until DELOS Pearl comes to PyroWave.</string>
     <!-- Sharpen only: an upscaler mode -->
     <string name="help_note_sharpen_only">This option has no effect in Sharpen only mode, which does not upscale the picture.</string>
     <string name="help_note_frame_budget">Last time, this device dropped frames with these settings. Try turning DELOS Tide or DELOS Pearl off, or a lower frame rate.</string>
     <string name="help_note_frame_budget_supersampling">Last time, this device dropped frames with these settings. Try less supersampling (1.33×), or turn DELOS Pearl or DELOS Tide off.</string>
+    <string name="help_note_gpu_pearl">This device\'s graphics chip can\'t keep up with DELOS Pearl at %1$s. Try a lower resolution or less supersampling, or choose Sharpen only.</string>
+    <string name="help_note_gpu_tide">This device\'s graphics chip can\'t keep up with DELOS Tide at %1$s. Try a lower resolution or frame rate, or turn DELOS Pearl off.</string>
+    <string name="help_note_tide_no_room">No room for extra frames at %1$d fps on a %2$d Hz screen. DELOS Tide needs a screen at least twice as fast as the game, such as 60 fps on 120 Hz.</string>
+    <string name="help_note_gpu_pearl_fits">This device\'s graphics chip keeps up with DELOS Pearl at %1$s.</string>
+    <string name="help_note_gpu_tide_fits">This device\'s graphics chip keeps up with DELOS Tide at %1$s.</string>
+    <string name="help_note_gpu_pearl_edge">DELOS Pearl is on the edge for this device\'s graphics chip at %1$s: it runs, but some frames may drop.</string>
+    <string name="help_note_gpu_tide_edge">DELOS Tide is on the edge for this device\'s graphics chip at %1$s: it runs, but some frames may drop.</string>
+    <string name="settings_gpu_fit_tested">Based on the device benchmark</string>
+    <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
+    <string name="help_note_gpu_testing">Testing whether this device\'s graphics chip keeps up at %1$s…</string>
+    <string name="settings_gpu_fit_testing">Running the background benchmark…</string>
 
     <!-- Stream menu help: fixed-height captions. -->
     <string name="stream_help_resume">Closes this menu and continues the stream.</string>

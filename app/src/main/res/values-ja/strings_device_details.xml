@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Device details (owner, 2026-12-14): Settings → About → Device details and the device benchmark's second slide (DeviceDetailsScreen.kt) -->
+<resources>
+    <string name="device_details_title">端末の詳細</string>
+    <string name="device_details_note">Delos がこの端末で検出した情報です。問題を報告するときはこの情報を含めてください。</string>
+    <string name="device_details_description">Delos がこの端末で検出した情報（名前、システム、プロセッサ、グラフィックチップとドライバー、ディスプレイ、メモリ）を表示します。問題を報告するときはこの情報を含めてください。</string>
+    <string name="device_details_device">端末</string>
+    <string name="device_details_platform">プラットフォーム</string>
+    <string name="device_details_processor">プロセッサ</string>
+    <string name="device_details_graphics_chip">グラフィックチップ</string>
+    <string name="device_details_graphics_driver">グラフィックドライバー</string>
+    <string name="device_details_display">ディスプレイ</string>
+    <string name="device_details_memory">メモリ</string>
+    <string name="device_details_gigabytes">%1$d GB</string>
+    <string name="device_details_hertz">%1$d Hz</string>
+    <string name="device_details_ok">OK</string>
+    <string name="device_details_your_device">この端末</string>
+    <string name="device_details_benchmark_note">ベンチマークはこの端末で実行されました。</string>
+    <string name="device_details_benchmark_footer">設定 → バージョン情報 → 端末の詳細 でいつでも確認できます。</string>
+    <plurals name="device_details_cores">
+        <item quantity="other">%d コア</item>
+    </plurals>
+</resources>

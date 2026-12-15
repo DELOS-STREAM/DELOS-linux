@@ -95,13 +95,18 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
     private var ringStroke: Stroke? = null
     private var gapStroke: Stroke? = null
 
+    /** The focused row's own ring and glow colour (a risky setting's [StatusColors.danger]); null: the palette's accent. */
+    private var tint: Color? = null
+    private var tinted: Pair<DelosColors, DelosColors>? = null
+
     internal fun attach(coordinates: LayoutCoordinates) {
         host = coordinates
         update()
     }
 
     /** The row [key], now at [coordinates], has the focus: the ring glides to it from where it is, or appears on it, and presses with [press]. */
-    internal fun focus(key: Any, coordinates: LayoutCoordinates, visibility: EntranceVisibility?, press: PressPulse?) {
+    internal fun focus(key: Any, coordinates: LayoutCoordinates, visibility: EntranceVisibility?, press: PressPulse?, tint: Color? = null) {
+        this.tint = tint
         // Where the ring is drawn right now, before anything changes
         val glide = placed && RowGlideMotion.glides(alpha.value, reduced) && entranceAlpha == 1f &&
             (visibility?.alphaSince(entranceBoundary) ?: 1f) == 1f
@@ -208,6 +213,10 @@ class RowGlide internal constructor(private val scope: CoroutineScope) {
         // Reading the tick is what redraws the ring when the row's bounds or the carry change; reading the press, while it squeezes
         if (tick == Int.MIN_VALUE) return
         if (!placed) return
+        val colors = tint?.let { t ->
+            tinted?.takeIf { it.first === colors && it.second.accent == t }?.second
+                ?: colors.copy(accent = t, glow = t.copy(alpha = colors.glow.alpha)).also { tinted = colors to it }
+        } ?: colors
         val scale = RowGlideMotion.pressedScale(focusScale, press?.amount ?: 0f)
         val a = alpha.value * entranceAlpha
         if (a <= 0f) return
@@ -352,13 +361,13 @@ fun RowGlideHost(
  * of the layout, not of the focus scale or the press). Does nothing outside a host.
  */
 @Composable
-fun Modifier.rowGlideTarget(focused: Boolean, press: PressPulse?): Modifier {
+fun Modifier.rowGlideTarget(focused: Boolean, press: PressPulse?, tint: Color? = null): Modifier {
     val ring = LocalRowGlide.current ?: return this
     val key = remember { Any() }
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val entrance = remember { arrayOfNulls<EntranceVisibility>(1) }
-    LaunchedEffect(focused, press) {
-        if (focused) coordinates[0]?.let { ring.focus(key, it, entrance[0], press) } else ring.blur(key)
+    LaunchedEffect(focused, press, tint) {
+        if (focused) coordinates[0]?.let { ring.focus(key, it, entrance[0], press, tint) } else ring.blur(key)
     }
     DisposableEffect(ring) { onDispose { ring.release(key) } }
     return modifierLocalConsumer {

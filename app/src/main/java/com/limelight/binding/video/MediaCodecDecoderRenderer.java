@@ -225,6 +225,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private int videoFormat;
     private volatile Surface renderTarget;
     private volatile DelosOutput output;
+    // The complete times of the frames released to the output stage, for its client time (#191)
+    private final ReleasedFrames releasedFrames = new ReleasedFrames();
     // DELOS Pearl's bit-rate input (#116): measured from the decode units' sizes, made per stream in setup()
     private volatile PearlQuality pearlQuality;
     // Per-frame stage times for measuring where the render path spends its time; null while not wanted
@@ -236,7 +238,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     // The live output switch (OutputStageSwitch) and the stage it replaced until the new output shows a picture
     private final OutputStageSwitch<Surface, DelosOutput> outputSwitch = new OutputStageSwitch<>(new OutputSwitchHost());
     private volatile boolean outputHdrActive;
-    // Delos: the Vulkan renderer of a PyroWave stream; MediaCodec stays unused while it exists
+    // Delos: the Vulkan renderer of a PyroWave stream; MediaCodec stays unused while it exists. It presents on the window, or
+    // into the DELOS output stage (output) while DELOS Pearl, Sharpen only or DELOS Tide run, and moves live (OutputStageSwitch)
     // Written by setup() and cleanup(), read by the stream menu, the stats thread and the HDR callback
     private volatile PyroWaveRenderer pyroWave;
     private Thread pyroWaveStatsThread;
@@ -664,10 +667,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     /** A decoded buffer alone is insufficient: the launch aperture waits for presentation. */
     public boolean hasPresentedFrame() {
         if (stopping) return false;
-        PyroWaveRenderer pw = pyroWave;
-        if (pw != null) return pw.hasPresentedFrame();
         DelosOutput current = output;
-        return current != null ? current.hasPresentedFrame() : firstFramePresented;
+        if (current != null) return current.hasPresentedFrame();
+        PyroWaveRenderer pw = pyroWave;
+        return pw != null ? pw.hasPresentedFrame() : firstFramePresented;
     }
 
     public int getStreamWidth() { return initialWidth; }
@@ -690,16 +693,17 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 || launchArrivalError != null || stopping) return;
         PyroWaveRenderer pw = pyroWave;
         DelosOutput current = output;
-        if (pw != null) {
-            if (launchPreparedBackend == pw) return;
-            launchPreparedBackend = pw;
-            pw.prepareLaunchArrival();
-            if (launchArrivalProgress >= 0f) pw.setLaunchArrivalProgress(launchArrivalProgress);
-        } else if (current != null) {
+        // The output stage runs it whenever there is one, PyroWave's or the codec's; PyroWave on the window runs its own
+        if (current != null) {
             if (launchPreparedBackend == current) return;
             launchPreparedBackend = current;
             current.prepareLaunchArrival();
             if (launchArrivalProgress >= 0f) current.setLaunchArrivalProgress(launchArrivalProgress);
+        } else if (pw != null) {
+            if (launchPreparedBackend == pw) return;
+            launchPreparedBackend = pw;
+            pw.prepareLaunchArrival();
+            if (launchArrivalProgress >= 0f) pw.setLaunchArrivalProgress(launchArrivalProgress);
         } else if (directLaunchArrival == null && decoderStarted
                 && renderTarget != null && renderTarget.isValid()) {
             DirectLaunchArrival arrival = new DirectLaunchArrival(this, context, renderTarget,
@@ -712,12 +716,18 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
     }
 
+    /** PyroWave when the arrival runs on its own presentation (no output stage), else null. */
+    private PyroWaveRenderer arrivalPyroWave() {
+        PyroWaveRenderer pw = pyroWave;
+        return pw != null && launchPreparedBackend == pw ? pw : null;
+    }
+
     public boolean isLaunchArrivalReady() {
         if (stopping || getLaunchArrivalError() != null) return false;
         if (launchArrivalReducedMotion) return hasPresentedFrame();
         DirectLaunchArrival arrival = directLaunchArrival;
         if (arrival != null) return arrival.isReady();
-        PyroWaveRenderer pw = pyroWave;
+        PyroWaveRenderer pw = arrivalPyroWave();
         if (pw != null) return pw.isLaunchArrivalReady();
         DelosOutput current = output;
         return current != null && current.isLaunchArrivalReady();
@@ -738,7 +748,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         launchArrivalProgress = Math.min(progress, 1f);
         DirectLaunchArrival arrival = directLaunchArrival;
         if (arrival != null) { arrival.setProgress(launchArrivalProgress); return; }
-        PyroWaveRenderer pw = pyroWave;
+        PyroWaveRenderer pw = arrivalPyroWave();
         if (pw != null) { pw.setLaunchArrivalProgress(launchArrivalProgress); return; }
         DelosOutput current = output;
         if (current != null) current.setLaunchArrivalProgress(launchArrivalProgress);
@@ -748,7 +758,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         if (stopping || getLaunchArrivalError() != null) return false;
         if (launchArrivalComplete) return true;
         if (directLaunchArrival != null) return false;
-        PyroWaveRenderer pw = pyroWave;
+        PyroWaveRenderer pw = arrivalPyroWave();
         if (pw != null) return pw.isLaunchArrivalComplete();
         DelosOutput current = output;
         return current != null && current.isLaunchArrivalComplete();
@@ -758,7 +768,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         if (launchArrivalError != null) return launchArrivalError;
         DirectLaunchArrival arrival = directLaunchArrival;
         if (arrival != null) return arrival.getError();
-        PyroWaveRenderer pw = pyroWave;
+        PyroWaveRenderer pw = arrivalPyroWave();
         if (pw != null) return pw.getLaunchArrivalError();
         DelosOutput current = output;
         if (current == null && launchArrivalRequested && !launchArrivalReducedMotion
@@ -1099,6 +1109,15 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             if (launchArrivalRequested && !launchArrivalReducedMotion) {
                 launchArrivalError = "Stream arrival DELOS output failed";
             }
+            if (isPyroWaveFormat()) {
+                // PyroWave goes back to the window with a live switch, which closes the failed stage (it has no codec to reset)
+                synchronized (codecRecoveryMonitor) {
+                    outputFailed = true;
+                    upscalerRequested = false;
+                    requestOutputSwitch("DELOS output failed");
+                }
+                return;
+            }
             outputFailed = true;
             upscalerRequested = false;
             if (codecRecoveryType.compareAndSet(CR_RECOVERY_TYPE_NONE, CR_RECOVERY_TYPE_RESET)) {
@@ -1107,18 +1126,25 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         });
     }
 
+    private boolean isPyroWaveFormat() {
+        return (videoFormat & MoonBridge.VIDEO_FORMAT_MASK_PYROWAVE) != 0;
+    }
+
     private void configureOutputStage(DelosOutput stage) {
         stage.setLatencyStages(latency);
         stage.setBudgetListener(this::onBudgetWindow);
-        // The frame's render timestamp is its refresh with Phase lock and with Balanced's render-time release (#173)
-        stage.setPresentAtFrameTimestamp(prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PHASE_LOCK ||
-                (prefs.framePacing == PreferenceConfiguration.FRAME_PACING_BALANCED && releasesAtRefresh()));
+        // The client time of the total latency (#191) runs from a frame's complete time, which the stage finds by its timestamp
+        stage.setFrameCompletion(isPyroWaveFormat() ? PyroWaveRenderer::frameCompleteNs : releasedFrames::completeNs);
+        // The frame's render timestamp is its refresh with Phase lock and with Balanced's render-time release (#173). PyroWave's
+        // frames carry the time they were queued: the stage shows them at once and paces only DELOS Tide's own frames
+        stage.setPresentAtFrameTimestamp(!isPyroWaveFormat() && (prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PHASE_LOCK ||
+                (prefs.framePacing == PreferenceConfiguration.FRAME_PACING_BALANCED && releasesAtRefresh())));
         stage.setFrameGeneration(frameGenStage() ? prefs.frameGenMultiplier : 1, this::displayRefreshHz);
     }
 
     /** Queues a live switch to the output stage the settings want now. Under codecRecoveryMonitor. */
     private void requestOutputSwitch(String reason) {
-        if (stopping || videoDecoder == null) return;
+        if (stopping || (videoDecoder == null && pyroWave == null)) return;
         if (outputSwitchExecutor == null) {
             outputSwitchExecutor = java.util.concurrent.Executors.newSingleThreadExecutor(runnable -> {
                 Thread thread = new Thread(runnable, "Video - output switch");
@@ -1130,11 +1156,14 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         outputSwitchExecutor.execute(outputSwitch::apply);
     }
 
-    /** Whether the running codec can move its output now; otherwise the next configure builds the wanted one. Under the monitor. */
+    /** Whether the running decoder can move its output now; otherwise the next configure builds the wanted one. Under the monitor. */
     private boolean canSwitchOutputLive() {
         Surface target = renderTarget;
-        return !stopping && decoderStarted && videoDecoder != null && pyroWave == null && directLaunchArrival == null
-                && codecRecoveryType.get() == CR_RECOVERY_TYPE_NONE && target != null && target.isValid();
+        if (stopping || target == null || !target.isValid()) return false;
+        // PyroWave moves its own presentation (a launch arrival on it is cancelled first and ends on its own); the codec needs a
+        // running decoder without a pending reset or the arrival's temporary output
+        return pyroWave != null || decoderStarted && videoDecoder != null && directLaunchArrival == null
+                && codecRecoveryType.get() == CR_RECOVERY_TYPE_NONE;
     }
 
     private OutputStageSwitch.Action plannedOutputSwitch() {
@@ -1143,7 +1172,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     /**
      * The decoder's side of a live output switch (OutputStageSwitch): the codec keeps decoding and moves its output, so it keeps
-     * its reference frames and needs no IDR, and the window keeps its picture meanwhile. Runs on the output switch thread.
+     * its reference frames and needs no IDR, and the window keeps its picture meanwhile; PyroWave moves its Vulkan presentation.
+     * Runs on the output switch thread.
      */
     private final class OutputSwitchHost implements OutputStageSwitch.Host<Surface, DelosOutput> {
         @Override public OutputStageSwitch.Plan<DelosOutput> plan() {
@@ -1180,6 +1210,14 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         @Override public long moveCodec(Surface surface, DelosOutput next) {
             synchronized (codecRecoveryMonitor) {
+                PyroWaveRenderer pw = pyroWave;
+                if (pw != null) {
+                    if (stopping) throw new IllegalStateException("Stream stopped during the output switch");
+                    if (!pw.setOutput(surface, next != null)) throw new IllegalStateException("PyroWave could not move its output");
+                    output = next;
+                    // Counted after the move, which no frame overlaps: the next count is a frame on the new output
+                    return pw.presentedFrames();
+                }
                 if (stopping || videoDecoder == null || !decoderStarted) {
                     throw new IllegalStateException("Decoder stopped during the output switch");
                 }
@@ -1200,9 +1238,17 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             // With frame generation the display has to refresh at the generated rate, not the stream's
             try { applySurfaceFrameRate(renderTarget, next != null && frameGenStage() ? targetFps * prefs.frameGenMultiplier : targetFps); }
             catch (Throwable t) { LimeLog.warning("applySurfaceFrameRate failed: " + t); }
+            // PyroWave back on the window: its first frame there retires the replaced stage, as the codec's frame callback does
+            if (next == null && pyroWave != null) retireAfterPyroWaveFrame();
         }
 
         @Override public void failed(RuntimeException error, List<DelosOutput> stages) {
+            PyroWaveRenderer pw = pyroWave;
+            if (pw != null) {
+                LimeLog.warning("Live output switch failed; PyroWave returns to the stream window: " + error);
+                recoverPyroWaveOutput(pw, stages);
+                return;
+            }
             LimeLog.warning("Live output switch failed; resetting the decoder: " + error);
             DelosOutput current;
             synchronized (codecRecoveryMonitor) {
@@ -1222,6 +1268,48 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
 
         @Override public void release() { finishLaunchSurfaceChange(); }
+    }
+
+    /**
+     * PyroWave moved back to the window ({@link OutputSwitchHost#switched}): the stage it replaced closes once a frame shows on
+     * the window, or after a second without one (a still picture sends none). Polled on the output switch thread.
+     */
+    private void retireAfterPyroWaveFrame() {
+        java.util.concurrent.ExecutorService executor = outputSwitchExecutor;
+        if (executor == null) return;
+        executor.execute(() -> {
+            final long deadlineNs = System.nanoTime() + 1_000_000_000L;
+            while (outputSwitch.waitsForDirectFrame() && System.nanoTime() < deadlineNs) {
+                PyroWaveRenderer pw = pyroWave;
+                if (pw == null) return;
+                outputSwitch.onDirectFrame(pw.presentedFrames());
+                try { Thread.sleep(2); }
+                catch (InterruptedException e) { return; }
+            }
+            DelosOutput replaced = outputSwitch.takeRetiring();
+            if (replaced != null) replaced.closeAsync();
+        });
+    }
+
+    /**
+     * A PyroWave output switch failed: PyroWave returns to the window and every stage of the switch closes; the upscaler and
+     * frame generation then read as unavailable until they are turned on again. PyroWave leaves a stage before it closes.
+     */
+    private void recoverPyroWaveOutput(PyroWaveRenderer pw, List<DelosOutput> stages) {
+        DelosOutput current;
+        synchronized (codecRecoveryMonitor) {
+            current = output;
+            output = null;
+            outputFailed = true;
+            upscalerRequested = false;
+        }
+        Surface window = renderTarget;
+        boolean restored = !stopping && window != null && pw.setOutput(window, false);
+        if (current != null && !stages.contains(current)) current.close();
+        for (DelosOutput stage : stages) stage.close();
+        // A stage that still held the window has let it go now
+        if (!restored && !stopping && window != null) restored = pw.setOutput(window, false);
+        if (!restored && !stopping) LimeLog.severe("PyroWave could not return to the stream window");
     }
 
     private boolean tryConfigureDecoder(MediaCodecInfo selectedDecoderInfo, MediaFormat format, boolean throwOnCodecError) {
@@ -1365,32 +1453,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         this.refreshRate = redrawRate;
         DiagLog.i("Stream", StreamEvents.INSTANCE.negotiated(format, width, height, targetFps, prefs.bitrate));
 
-        // Delos: PyroWave frames go from moonlight-common-c straight to the native renderer
-        if ((format & MoonBridge.VIDEO_FORMAT_MASK_PYROWAVE) != 0) {
-            android.util.DisplayMetrics metrics = new android.util.DisplayMetrics();
-            android.view.WindowManager windowManager =
-                    (android.view.WindowManager) context.getSystemService(android.content.Context.WINDOW_SERVICE);
-            if (windowManager != null) windowManager.getDefaultDisplay().getRealMetrics(metrics);
-            else metrics.setTo(context.getResources().getDisplayMetrics());
-            pyroWave = PyroWaveRenderer.create(renderTarget, width, height, targetFps,
-                    metrics.widthPixels, metrics.heightPixels,
-                    (format & MoonBridge.VIDEO_FORMAT_MASK_YUV444) != 0, prefs.fullRange, getPreferredColorSpace(),
-                    (format & MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0,
-                    getRequestedPyroWaveUpscalingMode(), prefs.supersamplingLevel, outputSharpness() / 100f);
-            if (pyroWave == null) {
-                LimeLog.severe("Unable to create the PyroWave renderer");
-                return -1;
-            }
-            synchronized (codecRecoveryMonitor) {
-                // Native frame submission may begin as soon as setup returns. Establish the
-                // temporary owning worker now, before any HDR EGL context is used directly.
-                prepareLaunchArrivalBackend();
-            }
-            LimeLog.info("PyroWave renderer created");
-            logPyroWaveStreamStart();
-            return 0;
-        }
-
         // Delos: DELOS output on SDR output draws into window-sized buffers; the surface was sized for the
         // requested HDR, so size it again if the host settled on 8-bit. Sharpen only draws at the stream's size.
         if (upscalerRequested && prefs.upscalerMode.scales() && prefs.enableHdr && (format & MoonBridge.VIDEO_FORMAT_MASK_10BIT) == 0 &&
@@ -1398,7 +1460,54 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             surfaceHost.useLayoutSizedStreamSurface();
         }
 
+        if ((format & MoonBridge.VIDEO_FORMAT_MASK_PYROWAVE) != 0) return setupPyroWave(format, width, height);
+
         return initializeDecoder(false);
+    }
+
+    /**
+     * Delos: PyroWave frames go from moonlight-common-c straight to the native renderer, which presents them on the window or,
+     * while DELOS Pearl, Sharpen only or DELOS Tide run, into the DELOS output stage exactly as MediaCodec's frames.
+     */
+    private int setupPyroWave(int format, int width, int height) {
+        // The renderer decodes the stream's own size, which the output stage takes as well
+        initialWidth = width;
+        initialHeight = height;
+        if ((upscalerRequested || frameGenStage()) && !outputFailed) {
+            output = createOutputStage(false);
+            if (output != null) configureOutputStage(output);
+            else { outputFailed = true; upscalerRequested = false; }
+        }
+        pyroWave = createPyroWave(format, width, height, output);
+        if (pyroWave == null && output != null) {
+            LimeLog.warning("The PyroWave renderer cannot present into the DELOS output stage; it presents on the window");
+            output.close();
+            output = null;
+            outputFailed = true;
+            upscalerRequested = false;
+            pyroWave = createPyroWave(format, width, height, null);
+        }
+        if (pyroWave == null) {
+            LimeLog.severe("Unable to create the PyroWave renderer");
+            return -1;
+        }
+        // With frame generation the display has to refresh at the generated rate, not the stream's
+        try { applySurfaceFrameRate(renderTarget, output != null && frameGenStage() ? targetFps * prefs.frameGenMultiplier : targetFps); }
+        catch (Throwable t) { LimeLog.warning("applySurfaceFrameRate failed: " + t); }
+        synchronized (codecRecoveryMonitor) {
+            // Native frame submission may begin as soon as setup returns. Establish the
+            // temporary owning worker now, before any HDR EGL context is used directly.
+            prepareLaunchArrivalBackend();
+        }
+        LimeLog.info(output != null ? "PyroWave renderer created on the DELOS output stage" : "PyroWave renderer created on the window");
+        logPyroWaveStreamStart();
+        return 0;
+    }
+
+    private PyroWaveRenderer createPyroWave(int format, int width, int height, DelosOutput stage) {
+        return PyroWaveRenderer.create(stage != null ? stage.getDecoderSurface() : renderTarget, stage != null, width, height,
+                targetFps, (format & MoonBridge.VIDEO_FORMAT_MASK_YUV444) != 0, prefs.fullRange, getPreferredColorSpace(),
+                (format & MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0);
     }
 
     public boolean isPyroWave() {
@@ -1409,14 +1518,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     public void setUpscalingEnabled(boolean enabled) {
         synchronized (codecRecoveryMonitor) {
             if (stopping) return;
-            PyroWaveRenderer pw = pyroWave;
-            if (pw != null) {
-                upscalerRequested = enabled;
-                prefs.upscalerEnabled = enabled;
-                pw.setUpscalingMode(getRequestedPyroWaveUpscalingMode());
-                applySharpness();
-                return;
-            }
             if (directLaunchArrival != null
                     && (enabled != upscalerRequested || outputMismatch() || pendingUpscalingAfterArrival != null)) {
                 // The temporary output owns the window: apply this explicit menu change after the direct handover is finished.
@@ -1442,8 +1543,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     /** Frame generation's multiplier for this stream (1 = off). */
     public int getFrameGenMultiplier() { return prefs.frameGenMultiplier; }
 
-    /** Whether frame generation can run here: the GL output stage (not PyroWave's Vulkan one). */
-    public boolean isFrameGenAvailable() { return pyroWave == null && DelosOutput.isSupported(context); }
+    /** Whether frame generation can run here: the GL output stage, for MediaCodec and PyroWave alike. */
+    public boolean isFrameGenAvailable() { return DelosOutput.isSupported(context); }
 
     /**
      * The stream menu's frame generation (1 = off, 2 to 4). A running output stage takes it at once and the surface asks for the new
@@ -1451,7 +1552,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
      */
     public void setFrameGenMultiplier(int multiplier) {
         synchronized (codecRecoveryMonitor) {
-            if (stopping || pyroWave != null) return;
+            if (stopping) return;
             prefs.frameGenMultiplier = Math.max(1, Math.min(4, multiplier));
             DelosOutput current = output;
             if (current != null) {
@@ -1471,14 +1572,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
     }
     public UpscalerStatus getUpscalingStatus() {
-        PyroWaveRenderer pw = pyroWave;
-        if (pw != null) {
-            switch (pw.getUpscalingMode()) {
-                case PyroWaveRenderer.UPSCALING_SGSR1_STANDARD: return UpscalerStatus.on(UpscalerMode.PEARL);
-                case PyroWaveRenderer.UPSCALING_SHARPEN_ONLY: return UpscalerStatus.on(UpscalerMode.SHARPEN_ONLY);
-                default: return upscalerRequested ? UpscalerStatus.UNAVAILABLE : UpscalerStatus.OFF;
-            }
-        }
         if (outputFailed) return UpscalerStatus.UNAVAILABLE;
         if (upscalerRequested && output == null) return UpscalerStatus.STARTING;
         // A stage kept only for frame generation (sharpen only at 0) is no upscaler
@@ -1515,19 +1608,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private void applySharpness() {
         DelosOutput current = output;
         if (current != null) current.setSharpness(outputSharpness());
-        PyroWaveRenderer pw = pyroWave;
-        if (pw != null) pw.setSharpness(outputSharpness() / 100f);
     }
 
     public void setUpscalingMode(int index) {
         UpscalerMode mode = UpscalerMode.fromIndex(index);
-        prefs.upscalerMode = mode;
+        prefs.switchUpscalerMode(mode);
         applySharpness();
-        PyroWaveRenderer pw = pyroWave;
-        if (pw != null) {
-            pw.setUpscalingMode(getRequestedPyroWaveUpscalingMode());
-            return;
-        }
         DelosOutput current = output;
         if (current == null) return;
         if (outputMismatch()) {
@@ -1555,32 +1641,26 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         return prefs.frameGenMultiplier > 1;
     }
 
-    private int getRequestedPyroWaveUpscalingMode() {
-        if (!upscalerRequested) return PyroWaveRenderer.UPSCALING_OFF;
-        // DELOS Pearl has no Vulkan version yet: PyroWave streams upscale with its SGSR 1 pass meanwhile
-        return prefs.upscalerMode == UpscalerMode.SHARPEN_ONLY
-                ? PyroWaveRenderer.UPSCALING_SHARPEN_ONLY : PyroWaveRenderer.UPSCALING_SGSR1_STANDARD;
-    }
-
     public void setSupersamplingLevel(int level) {
         prefs.supersamplingLevel = level >= 2 ? 2 : 1;
         DelosOutput current = output;
         if (current != null) current.setSupersamplingLevel(prefs.supersamplingLevel);
-        PyroWaveRenderer pw = pyroWave;
-        if (pw != null) pw.setSupersamplingLevel(prefs.supersamplingLevel);
     }
 
-    /** The level in effect: the requested one at once, or 1 once PyroWave found that 2 does not fit. */
     public int getSupersamplingLevel() {
-        PyroWaveRenderer pw = pyroWave;
-        return pw != null ? pw.getSupersamplingLevel() : prefs.supersamplingLevel;
+        return prefs.supersamplingLevel;
     }
 
     public boolean isSupersamplingMode() {
         // Sharpen only never scales, so there is nothing to supersample whatever the stream's size
-        if (!prefs.upscalerMode.scales()) return false;
-        PyroWaveRenderer pw = pyroWave;
-        if (pw != null) return pw.isSupersampling();
+        return prefs.upscalerMode.scales() && canSupersample();
+    }
+
+    /**
+     * Whether a mode that scales would supersample this stream (it is already doing so, or the stream is the display's size),
+     * whatever the mode is now: the stream menu keeps DELOS Pearl's rows the same while the mode switches.
+     */
+    public boolean canSupersample() {
         DelosOutput current = output;
         if (current != null && current.isSupersampling()) return true;
         if (surfaceHost == null) return false;
@@ -1659,14 +1739,21 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         long gpuFrames = stats[PyroWaveRenderer.STAT_GPU_DECODE_FRAMES];
         float decodeTimeMs = gpuFrames > 0 ? stats[PyroWaveRenderer.STAT_GPU_DECODE_TOTAL_US] / 1000f / gpuFrames : 0f;
         long drawFrames = stats[PyroWaveRenderer.STAT_GPU_DRAW_FRAMES];
-        float processingTimeMs = drawFrames > 0 ? stats[PyroWaveRenderer.STAT_GPU_DRAW_TOTAL_US] / 1000f / drawFrames : 0f;
+        DelosOutput stage = output;
+        // PyroWave's colour conversion and draw, plus the output stage's work (DELOS Pearl, Sharpen only, DELOS Tide) when it runs
+        float processingTimeMs = (drawFrames > 0 ? stats[PyroWaveRenderer.STAT_GPU_DRAW_TOTAL_US] / 1000f / drawFrames : 0f)
+                + (stage != null ? stage.getGpuTimeMs() : 0f);
         long hostFrames = stats[PyroWaveRenderer.STAT_HOST_LATENCY_FRAMES];
         long rttInfo = this.rttInfo.getAsLong();
         float realtimeNetData = measureNetDataKb();
         String decoder = "PyroWave (Vulkan)";
         PyroWaveBacklog backlog = new PyroWaveBacklog(stats, seconds);
         logPyroWaveDiag(stats, backlog, seconds, receivedFps, renderedFps, realtimeNetData);
-        SharpenCost sharpenCost = SharpenCost.fromPyroWave(stats);
+        // The client part of the total latency (#191), per frame: the complete frame until its present returned, or with the output
+        // stage (DELOS Pearl, Sharpen only, DELOS Tide) until the stage's present of its picture returned. Taken every window
+        long clientFrames = stats[PyroWaveRenderer.STAT_CLIENT_FRAMES];
+        float clientMs = stage != null ? stage.takeClientTimeMs()
+                : clientFrames > 0 ? stats[PyroWaveRenderer.STAT_CLIENT_TOTAL_US] / 1000f / clientFrames : -1f;
         if (!prefs.enablePerfOverlay) return;
 
         StringBuilder sb = new StringBuilder();
@@ -1679,22 +1766,25 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         sb.append(context.getString(R.string.perf_overlay_dectime, decodeTimeMs));
         perfListener.onPerfUpdate(sb.toString());
 
-        PyroWaveRenderer pw = pyroWave;
+        // Frame generation: the game's own rate and the shown one ("60.0 / 120.0 FPS")
+        float[] frameGenRates = stage != null ? stage.takeFrameGenRates() : null;
         com.limelight.shell.StreamStats snapshot = new com.limelight.shell.StreamStats(
                 initialWidth, initialHeight, totalFps, receivedFps, renderedFps,
                 "PyroWave", (videoFormat & MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0, decoder,
-                pw != null ? pw.getScaleDescription() : null, lossPercent,
+                stage != null ? stage.getScaleDescription() : null, lossPercent,
                 (int) (rttInfo >> 32), (int) rttInfo, decodeTimeMs, processingTimeMs,
                 hostFrames > 0 ? stats[PyroWaveRenderer.STAT_HOST_LATENCY_MIN] / 10f : -1f,
                 hostFrames > 0 ? stats[PyroWaveRenderer.STAT_HOST_LATENCY_MAX] / 10f : -1f,
                 hostFrames > 0 ? stats[PyroWaveRenderer.STAT_HOST_LATENCY_TOTAL] / 10f / hostFrames : -1f,
-                realtimeNetData, stats[PyroWaveRenderer.STAT_ONE_PERCENT_LOW_FPS_X100] / 100f, backlog, sharpenCost,
-                linkMonitor.reading(), null, null, vrrActive);
+                realtimeNetData, stats[PyroWaveRenderer.STAT_ONE_PERCENT_LOW_FPS_X100] / 100f, backlog,
+                stage != null ? stage.getSharpenCost() : null, linkMonitor.reading(),
+                stage != null ? stage.getFrameQueueStats() : null, null, vrrActive,
+                frameGenRates != null ? frameGenRates[0] : -1f, frameGenRates != null ? frameGenRates[1] : -1f);
         snapshot.setAudio(com.limelight.binding.audio.SurroundAuto.getReading());
         snapshot.setMeasurements(new com.limelight.shell.StreamMeasurements(
-                gpuFrames > 0 ? gpuFrames / seconds : -1f, -1f, -1f, -1f, -1f, -1f, -1f, -1f,
-                streamDisplay().getRefreshRate(), null, null, null, null, null,
-                sharpenCost != null && sharpenCost.gpuTimed ? sharpenCost.prepareAvgMs : null, diagBitrateKbps, null));
+                gpuFrames > 0 ? gpuFrames / seconds : -1f, -1f, -1f, -1f, clientMs, -1f, -1f, -1f,
+                streamDisplay().getRefreshRate(), null, null, null, null,
+                stage != null ? stage.getGenerationGpuMs() : null, null, diagBitrateKbps, null));
         perfListener.onPerfStats(snapshot);
     }
 
@@ -1780,7 +1870,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 "in=%.1f out=%.1f fps rx=%.0f KB/s bitrate=%d kbps chroma=%s | stall avg/max %.2f/%.2f ms | "
                         + "age@submit avg/max %.2f/%.2f ms | recv->present avg/max %.2f/%.2f ms | "
                         + "partial %.1f/s skipped %.1f/s lostFrames %d | waits prevFrame %.2f acquire %.2f "
-                        + "submit+present %.2f ms | gpuDecode %.2f ms | %s | %s",
+                        + "submit+present %.2f ms | gpuDecode %.2f ms | output %s | %s",
                 receivedFps, renderedFps, netKb, diagBitrateKbps, diagChromaNegotiated(),
                 b.stallAvgMs, b.stallMaxMs, b.submitAgeAvgMs, b.submitAgeMaxMs, b.presentAgeAvgMs, b.presentAgeMaxMs,
                 b.partialPerSecond, b.skippedPerSecond, stats[PyroWaveRenderer.STAT_LOST_FRAMES],
@@ -1788,24 +1878,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 stats[PyroWaveRenderer.STAT_GPU_DECODE_FRAMES] > 0
                         ? stats[PyroWaveRenderer.STAT_GPU_DECODE_TOTAL_US] / 1000f
                                 / stats[PyroWaveRenderer.STAT_GPU_DECODE_FRAMES] : 0f,
-                diagSharpen(stats), PyroWavePresentInfo.describe(stats));
+                output != null ? "DELOS stage" : "window", PyroWavePresentInfo.describe(stats));
         if (BuildConfig.DEBUG) android.util.Log.i(DIAG_TAG, line);
         if (toDiagLog) {
             diagLogLastMs = nowMs;
             DiagLog.i(DIAG_TAG, line);
         }
-    }
-
-    /** The Sharpen only part of the diagnostics line: the pass's GPU time and the conversion before it. */
-    private static String diagSharpen(long[] stats) {
-        long frames = stats[PyroWaveRenderer.STAT_SHARPEN_FRAMES];
-        if (frames <= 0) return "sharpen off";
-        return String.format(java.util.Locale.US,
-                "sharpen pass gpu avg/max %.3f/%.3f ms, conversion avg/max %.3f/%.3f ms (n=%d)",
-                stats[PyroWaveRenderer.STAT_SHARPEN_TOTAL_US] / 1000f / frames,
-                stats[PyroWaveRenderer.STAT_SHARPEN_MAX_US] / 1000f,
-                stats[PyroWaveRenderer.STAT_SHARPEN_PREPARE_TOTAL_US] / 1000f / frames,
-                stats[PyroWaveRenderer.STAT_SHARPEN_PREPARE_MAX_US] / 1000f, frames);
     }
 
     // All streaming input/output/buffer owners must call this function regularly.
@@ -2723,15 +2801,18 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
      * {@code timestampNs}: Pearl's StreamQp learns which picture that timestamp shows, the A/B measures it.
      */
     private void released(long ptsUs, long dequeueNs, long releaseNs, long timestampNs) {
+        // The release call has returned: the frame is handed to the display (or to the output stage)
+        final long handedNs = System.nanoTime();
         PearlQuality quality = pearlQuality;
         if (quality != null) quality.qp().released(ptsUs, timestampNs);
-        abReleased(ptsUs, dequeueNs, releaseNs, timestampNs);
+        if (output != null) releasedFrames.released(ptsUs, timestampNs);
+        abReleased(ptsUs, dequeueNs, releaseNs, handedNs, timestampNs);
     }
 
-    /** The frame was released from {@code releaseNs} until now with render timestamp {@code timestampNs}. */
-    private void abReleased(long ptsUs, long dequeueNs, long releaseNs, long timestampNs) {
+    /** The frame was released from {@code releaseNs} until {@code handedNs} with render timestamp {@code timestampNs}. */
+    private void abReleased(long ptsUs, long dequeueNs, long releaseNs, long handedNs, long timestampNs) {
         AbFrames ab = abFrames;
-        if (ab != null) ab.onReleased(ptsUs, dequeueNs, releaseNs, System.nanoTime(), timestampNs);
+        if (ab != null) ab.onReleased(ptsUs, dequeueNs, releaseNs, handedNs, timestampNs);
     }
 
     private void handleOutputFormatChanged() {
@@ -2858,18 +2939,6 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     private static float statsAverage(StageSummary stage) {
         return stage != null ? stage.avgMs : -1f;
-    }
-
-
-    /**
-     * The output stage's complete → present (#191): the stage's own display timestamps start at the frame's arrival on its GL
-     * thread, so the codec's part before it (decode, frame wait, hand-off) is added; -1 while any part is unmeasured.
-     */
-    private static float stageCompleteToPresent(AbFrames.Window window, LatencyStages.Summary latency) {
-        StageSummary present = latency != null ? latency.stage(LatencyStages.AVAILABLE_TO_PRESENT) : null;
-        float decode = statsAverage(window.decode), wait = statsAverage(window.frameWait), handOff = statsAverage(window.handOff);
-        if (present == null || decode < 0f || wait < 0f || handOff < 0f) return -1f;
-        return decode + wait + handOff + present.avgMs;
     }
 
     /** Estimate missed frame opportunities from validated presentation intervals, not display refresh repeats. */
@@ -3014,15 +3083,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     @Override
     public void cleanup() {
         if (streamCapture != null) { streamCapture.close(); streamCapture = null; }
-        PyroWaveRenderer pw = pyroWave;
-        if (pw != null) {
-            pyroWave = null;
-            pw.destroy();
-            return;
-        }
+        PyroWaveRenderer pw;
         DirectLaunchArrival arrival;
         synchronized (codecRecoveryMonitor) {
             awaitLaunchSurfaceChange();
+            pw = pyroWave;
+            pyroWave = null;
             decoderStarted = false;
             detachAsyncCodec();
             if (videoDecoder != null) {
@@ -3034,6 +3100,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             // A queued switch finds no decoder and ends; one building its stage closes it
             if (outputSwitchExecutor != null) { outputSwitchExecutor.shutdown(); outputSwitchExecutor = null; }
         }
+        if (pw != null) pw.destroy();
         // No UI joins: the worker releases GL/SurfaceTexture/HDR and shuts itself down after
         // codec release, even if preparation was still in flight when the surface disappeared.
         if (arrival != null) arrival.onDecoderReleased();
@@ -3206,6 +3273,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             if (pacing != null) logPacingWindow(pacing);
             AbFrames frameAb = abFrames;
             AbFrames.Window frameWindow = frameAb != null ? frameAb.drain(System.nanoTime()) : null;
+            // The output stage's client time of this window (#191); taken every window so the next starts empty
+            DelosOutput windowOutput = output;
+            float stageClientMs = windowOutput != null ? windowOutput.takeClientTimeMs() : -1f;
             StreamReceiveWindow.Sample receive = statsReceive.drain(
                     SystemClock.uptimeMillis() - activeWindowVideoStats.measurementStartTimestamp);
             if (prefs.enablePerfOverlay) {
@@ -3309,7 +3379,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                             frameWindow.decoded * 1e9f / frameWindow.durationNs,
                             statsAverage(frameWindow.decode), statsAverage(frameWindow.frameWait),
                             statsAverage(frameWindow.handOff),
-                            presents != null ? stageCompleteToPresent(frameWindow, latencySummary) : statsAverage(frameWindow.completeToPresent),
+                            // The client part of the total latency (#191): the complete frame until its release, or with the
+                            // output stage until the stage's present of its picture, returned
+                            windowOutput != null ? stageClientMs : statsAverage(frameWindow.completeToHandOff),
                             presents != null ? presents.lowFps() : frameAb.presentedOnePercentLowFps(),
                             receive.rateMbps(), receive.jitterMs(),
                             streamDisplay().getRefreshRate(), intervals,

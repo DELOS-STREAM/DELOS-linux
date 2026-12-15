@@ -80,6 +80,19 @@ fun stageUnit(): Float = LocalStage.current.dpPerPx * LocalDensity.current.densi
 /** This color at [fraction] of its own opacity. */
 fun Color.fade(fraction: Float): Color = copy(alpha = alpha * fraction)
 
+/**
+ * The move between two pages of one flow (the tutorial's pages, the device benchmark's slides): the new page fades in and glides a sixth
+ * of the width in from the side it comes from, the old one leaves faster an eighth the other way. [forward]: to a later page. Reduced
+ * motion only fades.
+ */
+fun pageSlide(forward: Boolean, reduced: Boolean): ContentTransform =
+    if (reduced) fadeIn(tween(Motion.FADE)) togetherWith fadeOut(tween(Motion.FADE))
+    else {
+        val dir = if (forward) 1 else -1
+        (fadeIn(tween(520, 120)) + slideInHorizontally(tween(720, easing = EaseOut)) { dir * it / 6 }) togetherWith
+            (fadeOut(tween(260)) + slideOutHorizontally(tween(420, easing = Motion.In)) { -dir * it / 8 })
+    }
+
 // ---- Entrance ----
 
 /** The counter of the screen, menu or page that is being composed (see [EntranceStagger]); the default animates nothing. */
@@ -153,11 +166,20 @@ fun Modifier.staggerEntrance(
 fun Modifier.popEntrance(): Modifier {
     val stagger = LocalEntranceStagger.current
     val index = remember { stagger.take() }
+    return popEntrance(index)
+}
+
+/**
+ * [popEntrance] at an explicit place, like [staggerEntrance]'s: buttons that should not rise into place pop in instead (owner,
+ * 2026-12-14: the benchmark slides' buttons rose from below and looked cut off at first).
+ */
+@Composable
+fun Modifier.popEntrance(index: Int, baseDelay: Int = Motion.ROW_DELAY, step: Int = Motion.STAGGER_ROW): Modifier {
     if (index < 0) return this
     val reduced = LocalReducedMotion.current
     val appear = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay(Motion.staggerDelay(index, Motion.ROW_DELAY, Motion.STAGGER_ROW).toLong())
+        delay(Motion.staggerDelay(index, baseDelay, step).toLong())
         appear.animateTo(1f, tween(Motion.ROW_IN, easing = EaseSpring))
     }
     return Modifier.entranceLayer(progress = { appear.value.coerceIn(0f, 1f) }, rise = 0f)

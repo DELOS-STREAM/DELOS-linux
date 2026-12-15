@@ -59,6 +59,65 @@ def test_groups_and_summary():
     assert groups[1][1] == '- **Portal glow**: round again.'
 
 
+SHARED = """# Changelog
+
+## [Unreleased]
+
+### Android
+
+#### Fixed
+- **Pending**: not released.
+
+## [1.7.0] - 2026-12-20
+_Linux arrives._
+
+### Android
+
+#### Added
+- **Ambient mode**: soft background.
+
+### Linux
+
+#### Added
+- **Installer**: one file.
+
+#### Fixed
+- **Deck**: works again.
+
+## [1.6.3] - 2026-12-02
+_TV boxes._
+
+### Android
+
+#### Fixed
+- **Log**: fast.
+
+[1.6.3]: https://github.com/x/y/compare/v1.6.2...v1.6.3
+"""
+
+
+def test_platform_section_gives_theme_and_only_that_platform():
+    body = cl.platform_section(SHARED, 'v1.7.0', 'Linux')
+    summary, groups = cl.split_groups(body)
+    assert cl.summary_line(body) == 'Linux arrives.'
+    assert groups == [('Added', '- **Installer**: one file.'), ('Fixed', '- **Deck**: works again.')]
+    assert 'Ambient' not in body
+    _, android = cl.split_groups(cl.platform_section(SHARED, '1.7.0', 'Android'))
+    assert android == [('Added', '- **Ambient mode**: soft background.')]
+
+
+def test_platform_missing_in_a_version_is_none():
+    assert cl.platform_section(SHARED, '1.6.3', 'Linux') is None    # released for Android only
+    assert cl.platform_section(SHARED, '9.9.9', 'Android') is None
+    assert cl.platform_section(SHARED, '1.6.3', 'android').endswith('- **Log**: fast.')   # case-insensitive, stops at links
+
+
+def test_versions_per_platform():
+    assert cl.versions(SHARED) == ['1.7.0', '1.6.3']
+    assert cl.versions(SHARED, 'Linux') == ['1.7.0']
+    assert cl.versions(SHARED, 'Apple') == []
+
+
 def test_chunks_respect_limit_and_keep_items_whole():
     items = [f'- **Item {i}**: ' + 'word ' * 40 for i in range(60)]
     parts = cl.chunks('\n'.join(items), 1000)

@@ -35,7 +35,7 @@ object CircleRowLayout {
     const val META_MAX = 240f
 
     /** The fade at a cut edge of a compact stage's row, and the air above and below the circles there (the ring next to the headline). */
-    const val EDGE = 48f
+    const val EDGE = Compact.MARGIN
     const val RING_AIR = 16f
 
     /**
@@ -69,7 +69,7 @@ object CircleRowLayout {
     fun gap(sum: Int, count: Int, room: Int, wide: Int, tight: Int): Int = if (sum + wide * (count - 1).coerceAtLeast(0) <= room) wide else tight
 
     /** The outer margin of a compact stage's row (the circle's own edge: its growth and ring come on top, so the ring keeps 48 or more), the least part of the next item (or the one before) that shows at a cut edge, and the widest gap that makes room for it. */
-    const val SIDE = 72f
+    const val SIDE = Compact.SIDE
     const val PEEK = 60f
     const val MAX_GAP = 120f
 

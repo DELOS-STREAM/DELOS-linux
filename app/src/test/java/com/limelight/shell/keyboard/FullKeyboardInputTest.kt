@@ -93,6 +93,41 @@ class FullKeyboardInputTest {
     }
 
     @Test
+    fun inSevenRowsTheDpadReachesEveryKeyFromTheFirstFocus() {
+        val seven = KeyGrid.sevenRows
+        val start = seven.land(seven.find(KeyGrid.FIRST_KEY)!!)
+        val seen = HashSet<NavMove>()
+        val queue = ArrayDeque(listOf(start))
+        while (queue.isNotEmpty()) {
+            val at = queue.removeFirst()
+            if (!seen.add(at)) continue
+            for (direction in MenuDirection.entries) seven.move(at.pos, at.anchorX, direction)?.let(queue::addLast)
+        }
+        val reached = seen.map { it.pos }.toSet()
+        val all = seven.rows.indices.flatMap { r -> seven.rows[r].indices.map { KeyPos(r, it) } }.toSet()
+        assertEquals(80, all.size)
+        assertEquals(all, reached)
+    }
+
+    @Test
+    fun inSevenRowsUpAndDownCrossBothFunctionRowsAlongTheColumn() {
+        val seven = KeyGrid.sevenRows
+        fun at(legend: String) = seven.rows.indices.firstNotNullOf { r -> seven.rows[r].indexOfFirst { it.legend == legend }.takeIf { it >= 0 }?.let { KeyPos(r, it) } }
+        fun go(from: String, vararg directions: MenuDirection): String {
+            var move = seven.land(at(from))
+            for (direction in directions) move = seven.move(move.pos, move.anchorX, direction)!!
+            return seven.key(move.pos).legend
+        }
+        assertEquals("F7", go("~`", MenuDirection.UP))
+        assertEquals("ESC", go("~`", MenuDirection.UP, MenuDirection.UP))
+        assertEquals("PgDn", go("Del", MenuDirection.DOWN))
+        assertEquals("Back", go("Del", MenuDirection.DOWN, MenuDirection.DOWN))
+        assertEquals("Ctrl", go("Shift", MenuDirection.DOWN))
+        assertNull(seven.move(at("F3"), seven.span(at("F3")).center, MenuDirection.UP))
+        assertNull(seven.move(at("\u2192"), seven.span(at("\u2192")).center, MenuDirection.DOWN))
+    }
+
+    @Test
     fun landingOnAKeyMakesItsCenterTheColumn() {
         val q = grid.find(KeyGrid.FIRST_KEY)!!
         assertEquals("Q", legend(q))

@@ -11,6 +11,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.lang.reflect.Proxy
+import com.limelight.preferences.UpscalerMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [33], qualifiers = "en")
@@ -29,6 +30,7 @@ class StreamMenuCategoriesTest {
         brightness: Boolean = true,
         ambient: Boolean = true,
         sensa: Boolean = false,
+        upscalerMode: Int = UpscalerMode.PEARL.index(),
     ): StreamMenuHost = Proxy.newProxyInstance(
         StreamMenuHost::class.java.classLoader, arrayOf(StreamMenuHost::class.java),
     ) { _, method, _ ->
@@ -46,6 +48,7 @@ class StreamMenuCategoriesTest {
             "getScreenBrightnessAvailable" -> brightness
             "getAmbientAvailable" -> ambient
             "getSensaPad" -> sensa
+            "getUpscalerMode" -> upscalerMode
             else -> if (method.returnType == Boolean::class.javaPrimitiveType) false else null
         }
     } as StreamMenuHost
@@ -144,6 +147,16 @@ class StreamMenuCategoriesTest {
         assertEquals(MenuPage.MORE, MenuPage.VISUALS.parent())
         assertEquals(BarItem.MORE, MenuPage.VISUALS.barItem())
         assertEquals(MoreRow.AMBIENT, pageHelpKey(MenuPage.VISUALS))
+    }
+
+    @Test fun theUpscalerPagesFocusOrderPutsPearlsOwnRowsRightAfterMode() {
+        val pearl = host(false, upscalerMode = UpscalerMode.PEARL.index())
+        assertEquals(listOf(MenuKey.ENABLED, MenuKey.MODE, MenuKey.SUPERSAMPLING_QUALITY, MenuKey.NEURAL_MODEL, MenuKey.SHARPNESS),
+            pageFocusKeys(pearl, MenuPage.UPSCALER, true))
+        assertEquals(listOf(MenuKey.ENABLED, MenuKey.MODE, MenuKey.NEURAL_MODEL, MenuKey.SHARPNESS), pageFocusKeys(pearl, MenuPage.UPSCALER, false))
+        // Sharpen only: the inset's rows are out of the order at once, also while they still fade out
+        for (supersamples in listOf(true, false)) assertEquals(listOf(MenuKey.ENABLED, MenuKey.MODE, MenuKey.SHARPNESS),
+            pageFocusKeys(host(false, upscalerMode = UpscalerMode.SHARPEN_ONLY.index()), MenuPage.UPSCALER, supersamples))
     }
 
     @Test fun theStreamShowsSharpOnlyWhileAPageChangesThePicture() {

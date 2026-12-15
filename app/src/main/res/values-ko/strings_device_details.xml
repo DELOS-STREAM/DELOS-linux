@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Device details (owner, 2026-12-14): Settings → About → Device details and the device benchmark's second slide (DeviceDetailsScreen.kt) -->
+<resources>
+    <string name="device_details_title">기기 세부 정보</string>
+    <string name="device_details_note">Delos 가 이 기기에서 찾은 정보예요. 문제를 신고할 때 이 정보를 함께 보내 주세요.</string>
+    <string name="device_details_description">Delos 가 이 기기에서 찾은 정보(이름, 시스템, 프로세서, 그래픽 칩과 드라이버, 디스플레이, 메모리)를 보여줘요. 문제를 신고할 때 이 정보를 함께 보내 주세요.</string>
+    <string name="device_details_device">기기</string>
+    <string name="device_details_platform">플랫폼</string>
+    <string name="device_details_processor">프로세서</string>
+    <string name="device_details_graphics_chip">그래픽 칩</string>
+    <string name="device_details_graphics_driver">그래픽 드라이버</string>
+    <string name="device_details_display">디스플레이</string>
+    <string name="device_details_memory">메모리</string>
+    <string name="device_details_gigabytes">%1$d GB</string>
+    <string name="device_details_hertz">%1$d Hz</string>
+    <string name="device_details_ok">확인</string>
+    <string name="device_details_your_device">내 기기</string>
+    <string name="device_details_benchmark_note">벤치마크는 이 기기에서 실행됐어요.</string>
+    <string name="device_details_benchmark_footer">설정 → 정보 → 기기 세부 정보에서 다시 볼 수 있어요.</string>
+    <plurals name="device_details_cores">
+        <item quantity="other">%d코어</item>
+    </plurals>
+</resources>

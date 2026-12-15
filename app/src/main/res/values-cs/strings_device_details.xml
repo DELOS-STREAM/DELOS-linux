@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Device details (owner, 2026-12-14): Settings → About → Device details and the device benchmark's second slide (DeviceDetailsScreen.kt) -->
+<resources>
+    <string name="device_details_title">Podrobnosti o zařízení</string>
+    <string name="device_details_note">Co aplikace Delos zjistila o tomto zařízení. Při hlášení problému tyto údaje přilož.</string>
+    <string name="device_details_description">Ukazuje, co aplikace Delos zjistila o tomto zařízení: název, systém, procesor, grafický čip a ovladač, displej a paměť. Při hlášení problému tyto údaje přilož.</string>
+    <string name="device_details_device">Zařízení</string>
+    <string name="device_details_platform">Platforma</string>
+    <string name="device_details_processor">Procesor</string>
+    <string name="device_details_graphics_chip">Grafický čip</string>
+    <string name="device_details_graphics_driver">Grafický ovladač</string>
+    <string name="device_details_display">Displej</string>
+    <string name="device_details_memory">Paměť</string>
+    <string name="device_details_gigabytes">%1$d GB</string>
+    <string name="device_details_hertz">%1$d Hz</string>
+    <string name="device_details_ok">OK</string>
+    <string name="device_details_your_device">Tvoje zařízení</string>
+    <string name="device_details_benchmark_note">Benchmark proběhl na tomto zařízení.</string>
+    <string name="device_details_benchmark_footer">Znovu to najdeš v Nastavení → O aplikaci → Podrobnosti o zařízení.</string>
+    <plurals name="device_details_cores">
+        <item quantity="one">%d jádro</item>
+        <item quantity="few">%d jádra</item>
+        <item quantity="many">%d jádra</item>
+        <item quantity="other">%d jader</item>
+    </plurals>
+</resources>

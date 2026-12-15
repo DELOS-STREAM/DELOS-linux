@@ -16,6 +16,8 @@ import java.util.Arrays;
  *     the render timestamp they were given instead of the presentation (the Odin's A/B on 2026-12-05 showed callback
  *     times equal to the render timestamps); a callback time that is not clearly after the hand-over is no
  *     presentation, and the present figures stay unavailable rather than 0.</li>
+ * <li>client time (the client's part of the total latency, #191): from the frame complete (its presentation timestamp) until
+ *     the release call returned, the moment DELOS handed it to the display; Moonlight's way, no display wait added.</li>
  * </ul>
  * Frames dropped before their release are skipped; released frames the display replaced before presenting them are
  * unshown. Rings are preallocated; only {@link #drain} allocates (once a second). Methods are synchronized: the
@@ -35,7 +37,7 @@ public final class AbFrames {
         final long durationNs;
         final int decoded, released, skipped, presented, unshown;
         final StageSummary decode, handOff, frameWait, present, toPresent;
-        StageSummary completeToPresent;
+        StageSummary completeToHandOff;
         StageSummary queue, renderSync;
 
         Window(long durationNs, int decoded, int released, int skipped, int presented, int unshown,
@@ -54,7 +56,7 @@ public final class AbFrames {
         }
     }
 
-    private final Samples completeToPresent = new Samples(), queue = new Samples(), renderSync = new Samples();
+    private final Samples completeToHandOff = new Samples(), queue = new Samples(), renderSync = new Samples();
     private final long[] pendingRenderStart = new long[PENDING];
     private final float[] intervals = new float[42];
     private int intervalHead, intervalCount;
@@ -69,10 +71,8 @@ public final class AbFrames {
     /** Expected presentation of a frame handed to the display at the given time (PresentTimeline); null: no estimate. */
     volatile java.util.function.LongUnaryOperator presentEstimate;
 
-    /** The overlay's figures of one presented frame: complete to present, render and sync, the present cadence. */
-    private void recordShown(long ptsUs, long presentNs, int slot) {
-        long completeNs = ptsUs * 1000L;
-        if (completeNs > 0 && completeNs <= pendingDecoded[slot] && presentNs >= completeNs) completeToPresent.add(presentNs - completeNs);
+    /** The overlay's figures of one presented frame: render and sync, the present cadence. */
+    private void recordShown(long presentNs, int slot) {
         if (presentNs >= pendingRenderStart[slot]) renderSync.add(presentNs - pendingRenderStart[slot]);
         long interval = presentNs - previousPresentNs;
         if (previousPresentNs > 0 && interval > 0 && interval < MAX_DECODE_NS) {
@@ -140,9 +140,14 @@ public final class AbFrames {
     /**
      * The frame with {@code ptsUs} that left the codec at {@code dequeueNs} was released from {@code releaseStartNs}
      * to {@code releaseEndNs} with render timestamp {@code timestampNs} (0 or a past time: show as soon as possible).
+     * Its PTS is the time it was complete, so its client time ends here, at the release's return.
      */
     synchronized void onReleased(long ptsUs, long dequeueNs, long releaseStartNs, long releaseEndNs, long timestampNs) {
         released++;
+        long completeNs = ptsUs * 1000L;
+        if (completeNs > 0 && completeNs <= dequeueNs && releaseEndNs - completeNs < MAX_DECODE_NS) {
+            completeToHandOff.add(releaseEndNs - completeNs);
+        }
         long handedNs = Math.max(releaseStartNs, timestampNs);
         frameWait.add(Math.max(0, handedNs - dequeueNs));
         handOff.add(Math.max(0, releaseEndNs - releaseStartNs));
@@ -180,7 +185,7 @@ public final class AbFrames {
                 java.util.function.LongUnaryOperator estimate = presentEstimate;
                 presentNs = estimate != null ? estimate.applyAsLong(handedNs) : -1;
             }
-            if (presentNs > 0) recordShown(ptsUs, presentNs, slot);
+            if (presentNs > 0) recordShown(presentNs, slot);
             head = (slot + 1) % PENDING;
             pending -= i + 1;
             return;
@@ -207,8 +212,8 @@ public final class AbFrames {
             present.drain(scratch);
             toPresent.drain(scratch);
         }
-        StageSummary completion = completeToPresent.drain(scratch);
-        if (window != null) window.completeToPresent = completion;
+        StageSummary client = completeToHandOff.drain(scratch);
+        if (window != null) window.completeToHandOff = client;
         StageSummary queueStage = queue.drain(scratch), renderStage = renderSync.drain(scratch);
         if (window != null) {
             window.queue = queueStage;

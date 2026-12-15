@@ -84,6 +84,9 @@ internal class KeyGrid(val rows: List<List<KeyDef>>) {
 
         val standard = KeyGrid(FullKeyboardKeys.rows)
 
+        /** The seven rows of a compact stage ([KeyboardArrangement.SEVEN_ROWS]). */
+        val sevenRows = KeyGrid(FullKeyboardKeys.sevenRows)
+
         /**
          * Where the keys of [row] lie in a row [width] wide with [gap] between keys and [sep] for every margin: the weights
          * share what the gaps leave, a margin takes from its own key only (like CSS grid tracks with margins on the items).
@@ -353,16 +356,29 @@ enum class KeyboardAlign {
     }
 }
 
-/** The measures of the keyboard in stage pixels (1080 high), see [keyboardMetrics]. */
-data class KeyboardMetrics(val bodyWidth: Float, val keyHeight: Float) {
+/**
+ * The measures of the keyboard in stage pixels, see [keyboardMetrics] and [KeyboardFit]: the [arrangement] of its rows and, where
+ * [KeyboardFit] laid them out with floors, each key's track width with its margins ([tracks], by row); null: the keys share each row
+ * by their weights.
+ */
+data class KeyboardMetrics(
+    val bodyWidth: Float,
+    val keyHeight: Float,
+    val arrangement: KeyboardArrangement = KeyboardArrangement.SIX_ROWS,
+    val tracks: List<List<Float>>? = null,
+) {
     val fontSize: Float get() = keyHeight * FONT_PER_KEY
-    val barHeight: Float get() = TOP_PAD + ROWS * keyHeight + (ROWS - 1) * GAP + BOTTOM_PAD
+    val barHeight: Float get() = arrangement.rows.size.let { rows -> TOP_PAD + rows * keyHeight + (rows - 1) * GAP + BOTTOM_PAD }
 
     /** Room above the bar for the popup of the top row. */
     val popupRoom: Float get() = keyHeight * 1.2f
 
     companion object {
+        /** The rows of the custom size, whose bar height the setting gives. */
         const val ROWS = 6
+
+        /** The most rows an arrangement has ([KeyboardArrangement.SEVEN_ROWS]). */
+        const val MAX_ROWS = 7
         const val GAP = 6f
         const val SEP = 12f
 

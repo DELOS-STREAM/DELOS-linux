@@ -2,6 +2,7 @@ package com.limelight.shell.settings
 
 import com.limelight.shell.platform.ShellText
 import com.limelight.R
+import com.limelight.binding.video.GpuFit
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.UpscalerMode
 import java.util.Locale
@@ -39,6 +40,7 @@ object SettingsHelp {
      * The selected value's own help: its label, its text and the notes and dynamic hints. A setting without values, or a value without a
      * text of its own, shows the setting's description instead; a stored value the device cannot offer adds the notice. The upscaler,
      * supersampling and DELOS Tide rows add the frame budget note while [budget] holds a miss for these settings ([frameBudgetNote]).
+     * DELOS Pearl's and DELOS Tide's benchmark result is not part of it: the help shows it as its own badge ([gpuFit]).
      */
     fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice> = spec.choices,
                 budget: FrameBudgetHistory = FrameBudgetHistory.NONE): String {
@@ -56,6 +58,46 @@ object SettingsHelp {
             },
         ).joinToString("\n")
     }
+
+    /**
+     * The background benchmark's result for DELOS Pearl's rows (in its Pearl mode) and DELOS Tide's row with [values] ([gpu], the same
+     * verdict [StreamSettingsStore.enabled] greys them out by): whether it fits and the sentence that says so, or why not (no room for
+     * Tide's frames at this frame rate, or the GPU cannot keep up). Null for other rows and sizes not measured yet.
+     */
+    fun gpuFit(res: ShellText, key: String, values: Map<String, *>, gpu: GpuVerdict?): GpuFitNote? {
+        if (gpu == null) return null
+        val pearlMode = UpscalerMode.fromValue(values["list_sgsr_quality"] as? String) == UpscalerMode.PEARL
+        val size = res.getString(R.string.help_gpu_stream_size, gpu.lines, gpu.fps)
+        val testing = GpuFitNote(GpuFitState.TESTING, res.getString(R.string.help_note_gpu_testing, size))
+        return when {
+            // The Mode row tells Pearl's result in Sharpen only too: it is the choice Pearl's verdict closes
+            key in PEARL_ROWS && (pearlMode || key == "list_sgsr_quality") -> when {
+                gpu.measured -> when (gpu.pearl) {
+                    GpuFit.Fit.FITS -> GpuFitNote(GpuFitState.FITS, res.getString(R.string.help_note_gpu_pearl_fits, size))
+                    GpuFit.Fit.EDGE -> GpuFitNote(GpuFitState.EDGE, res.getString(R.string.help_note_gpu_pearl_edge, size))
+                    GpuFit.Fit.TOO_SLOW -> GpuFitNote(GpuFitState.TOO_SLOW, res.getString(R.string.help_note_gpu_pearl, size))
+                }
+                gpu.testing -> testing
+                else -> null
+            }
+            key != TIDE_ROW -> null
+            !gpu.tideRoom -> GpuFitNote(GpuFitState.TOO_SLOW, res.getString(R.string.help_note_tide_no_room, gpu.fps, gpu.refreshHz))
+            !gpu.measured -> testing.takeIf { gpu.testing }
+            gpu.tide == GpuFit.Fit.FITS -> GpuFitNote(GpuFitState.FITS, res.getString(R.string.help_note_gpu_tide_fits, size))
+            gpu.tide == GpuFit.Fit.EDGE -> GpuFitNote(GpuFitState.EDGE, res.getString(R.string.help_note_gpu_tide_edge, size))
+            else -> GpuFitNote(GpuFitState.TOO_SLOW, res.getString(R.string.help_note_gpu_tide, size))
+        }
+    }
+
+    private val PEARL_ROWS = setOf("checkbox_sgsr", "list_sgsr_quality", "list_pearl_net", SUPERSAMPLING_ROW)
+    private const val TIDE_ROW = "list_frame_generation"
+    private const val SUPERSAMPLING_ROW = "list_sgsr_supersampling_level"
+
+    /**
+     * The rows that show the benchmark's dot: DELOS Pearl's switch, its supersampling (DELOS Pearl's verdict at the chosen level; owner,
+     * 2026-12-14) and DELOS Tide's row (their other rows only say it in the help).
+     */
+    fun showsGpuFitDot(key: String): Boolean = key == "checkbox_sgsr" || key == SUPERSAMPLING_ROW || key == TIDE_ROW
 
     /** Explanations follow the selected value, including resolutions and rates added by the device. */
     fun choice(res: ShellText, key: String, value: String): String = lookup(res, "help_${key}_${slug(value)}") ?: when (key) {
@@ -78,12 +120,10 @@ object SettingsHelp {
                 res.getString(R.string.help_note_lfr_balanced)
             key == "frame_pacing" && values["pref_low_latency_frame_balance"] == true && values[key] == "fast-vsync" ->
                 res.getString(R.string.help_note_fast_vsync_lfr)
-            key == "list_pearl_net" && pyro -> res.getString(R.string.help_note_not_with_pyrowave)
             key in setOf("checkbox_async_decode", "checkbox_ultra_low_latency", "pref_low_latency_frame_balance") && pyro ->
                 res.getString(R.string.help_note_not_with_pyrowave)
             key == "list_pyrowave_chroma" && !pyro -> res.getString(R.string.help_note_needs_pyrowave)
             key == "list_pyrowave_chroma" && values["checkbox_enable_hdr"] == true -> res.getString(R.string.help_note_hdr_420)
-            key == "list_sgsr_quality" && pyro -> res.getString(R.string.help_note_pyrowave_modes)
             key in setOf("list_sgsr_supersampling_level", "list_pearl_net") && values["list_sgsr_quality"] == UpscalerMode.SHARPEN_ONLY.value() ->
                 res.getString(R.string.help_note_sharpen_only)
             key == "checkbox_enable_hdr" && platformHdrEdrNote -> res.getString(R.string.help_note_hdr_edr)

@@ -47,7 +47,11 @@ class KeyPopup(val code: Int, val text: String)
  */
 @Stable
 class FullKeyboardState(private val host: FullKeyboardHost) {
-    private val grid = KeyGrid.standard
+    /** The rows the keys are in now, as [KeyboardFit] arranged them for the window ([arrange]). */
+    var arrangement by mutableStateOf(KeyboardArrangement.SIX_ROWS)
+        private set
+
+    internal val grid: KeyGrid get() = arrangement.grid
     private val latch = ModifierLatch()
     private val handler = Handler(Looper.getMainLooper())
     private val analog = DirectionalRepeater()
@@ -148,6 +152,14 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
         handler.removeCallbacks(hidePopup)
         popupOn = false
         handler.postDelayed(leave, Motion.EXIT + LEAVE_MARGIN_MS)
+    }
+
+    /** The keys move to [next]'s rows (the window changed); the focus stays on its key. */
+    fun arrange(next: KeyboardArrangement) {
+        if (next == arrangement) return
+        val code = focus?.let { grid.key(it).code }
+        arrangement = next
+        if (code != null) focusAt(grid.find(code)!!)
     }
 
     /** The first controller focus (Q) and the ring, once the keys are in. */

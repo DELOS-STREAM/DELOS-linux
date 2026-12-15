@@ -38,7 +38,8 @@ internal fun customSummary(res: ShellText, counts: List<Int>): String =
  * rows this device hides ([hidden], the capability rules) and, without a touchscreen, the touch-only rows ([TouchOnlySettings]). Two rows are the global
  * screen's own rows rather than catalog rows: the on-screen controls' opacity (its native row's title and range) and the statistics corner.
  */
-internal fun gameSettingRows(res: ShellText, catalog: SettingsCatalog, tab: SettingsTab, hidden: Set<String>, touchscreen: Boolean): List<SettingSpec> =
+internal fun gameSettingRows(res: ShellText, catalog: SettingsCatalog, tab: SettingsTab, hidden: Set<String>, touchscreen: Boolean,
+                             values: Map<String, *> = emptyMap<String, Any>()): List<SettingSpec> =
     GameSettingsStore.rowKeys(tab).mapNotNull { key ->
         when (key) {
             StatsPosition.KEY -> SettingSpec(key, res.getString(R.string.settings_native_stats_position_title),
@@ -51,7 +52,8 @@ internal fun gameSettingRows(res: ShellText, catalog: SettingsCatalog, tab: Sett
             }
         }
     }.filter { spec ->
-        spec.key !in hidden && TouchOnlySettings.shown(spec, touchscreen)
+        // Rows that only apply to another codec or upscaler mode are left out, as in Settings
+        spec.key !in hidden && TouchOnlySettings.shown(spec, touchscreen) && com.limelight.shell.settings.rowShownFor(spec.key, values)
     }
 
 /** The focused row's help: the global settings' details; the statistics corner explains its choice like its native row (its own text alone). */

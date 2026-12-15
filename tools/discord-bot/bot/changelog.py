@@ -1,4 +1,8 @@
-"""Changelog parsing and Discord-sized chunking. Pure functions, no network."""
+"""Changelog parsing and Discord-sized chunking. Pure functions, no network.
+
+The changelog is the shared DELOS changelog (DELOS-STREAM/.github): every `## [X.Y.Z]` version holds one `### Android`,
+`### Linux` or `### Apple` section, and each of them the Keep a Changelog groups as `#### Added`, `#### Fixed`, ...
+"""
 import re
 
 EMBED_LIMIT = 4096   # embed description
@@ -28,13 +32,28 @@ def section(changelog: str, version: str) -> str | None:
     return text or None
 
 
-def versions(changelog: str) -> list[str]:
-    """Released versions in file order (newest first), without Unreleased."""
+def platform_section(changelog: str, version: str, platform: str) -> str | None:
+    """The theme of `## [version]` and its `### platform` section, with the platform's `####` groups as `###` headings
+    (the shape split_groups reads), or None when the version or the platform section is missing."""
+    body = section(changelog, version)
+    if body is None:
+        return None
+    summary, sections = split_groups(body)
+    groups = next((text for heading, text in sections if heading.lower() == platform.lower()), None)
+    if not groups:
+        return None
+    groups = re.sub(r'^####(\s)', r'###\1', groups, flags=re.M)
+    return f'{summary}\n\n{groups}'.strip()
+
+
+def versions(changelog: str, platform: str | None = None) -> list[str]:
+    """Released versions in file order (newest first), without Unreleased; with a platform, only those that have its section."""
     out = []
     for line in changelog.splitlines():
         m = _VERSION_HEADING.match(line)
         if m and m.group('version').lower() != 'unreleased':
-            out.append(m.group('version'))
+            if platform is None or platform_section(changelog, m.group('version'), platform):
+                out.append(m.group('version'))
     return out
 
 

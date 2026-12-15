@@ -85,7 +85,8 @@ fun ButtonCaptureLayer(visible: Boolean, keys: GlobalKeys, haze: HazeState, onDo
             }
         }
         Box(
-            Modifier.fillMaxSize().background(colors.scrim).pointerTap { onDone(null) },
+            // The card is centred in the content area, clear of the status bar and the hint bar (L1–L2)
+            Modifier.fillMaxSize().background(colors.scrim).pointerTap { onDone(null) }.contentAreaPadding(),
             contentAlignment = Alignment.Center,
         ) {
             Column(

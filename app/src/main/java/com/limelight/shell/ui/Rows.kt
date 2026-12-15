@@ -44,6 +44,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.CornerRadius
@@ -154,6 +155,13 @@ internal fun rowTouch(value: RowValue, wasFocused: Boolean, enabled: Boolean, ca
 }
 
 /**
+ * Rows on two lines: a [SettingRow] under this puts its value under its name (the name's line, then the value's), so the row fits a
+ * narrow list; a switch and an action's chevron stay at the right. The settings family provides it while its help panel stands beside
+ * a compact list (`screens/SettingsFit.kt`, variant BESIDE).
+ */
+val LocalRowValueUnder = staticCompositionLocalOf { false }
+
+/**
  * A settings row (`.row`): icon, label with an optional description, and the value. Used by the side
  * menu and the settings screen. Choice and slider rows are adjusted with left/right instead of moving
  * the focus, like in the prototype. [impact] (cost-bearing settings only) adds three small GPU / latency / network chips
@@ -178,10 +186,17 @@ fun SettingRow(
     /** A second line under the name, in the description's style: what a product name stands for ("DELOS Tide" → "Frame Generation"). */
     subtitle: String? = null,
     /**
+     * A checked state of this device (the GPU benchmark's verdict for DELOS Pearl and DELOS Tide): its [ToneDot] before the value,
+     * pulsing while it is being checked; null draws none. It keeps its colour on a greyed-out row.
+     */
+    status: StatusTone? = null,
+    /**
      * A custom game setting's reset: its choice popup ends with "Reset to profile value"; a custom slider's Options opens [contextMenu] instead of
      * its popup (the menu has both).
      */
     popupReset: (() -> Unit)? = null,
+    /** A risky setting: the custom row's tint and ring in [StatusColors.danger], stronger (owner, 2026-12-14). */
+    danger: Boolean = false,
 ) {
     val colors = LocalDelosColors.current
     val feedback = LocalFeedback.current
@@ -265,7 +280,7 @@ fun SettingRow(
                 }
                 true
             }
-            .rowGlideTarget(focused, press)
+            .rowGlideTarget(focused, press, if (danger) StatusColors.danger else null)
             .focusEffects(
                 onClick = { if (enabled) activate() else feedback.play(Cue.ERROR) },
                 corner = ROW_CORNER,
@@ -297,77 +312,115 @@ fun SettingRow(
                     .then(LocalBackdropHaze.current?.let { Modifier.backdropBlur(it, 8f, colors.surface2) } ?: Modifier.background(colors.surface2))
             )
         }
-        // A game setting that differs from the profile: a violet tint with a faint ring (under the content, over the glide plate)
-        if (override != null) {
+        // A game setting that differs from the profile: a violet tint with a faint ring; a risky setting: the same in red-orange,
+        // stronger (under the content, over the glide plate)
+        if (override != null || danger) {
             val k = stageUnit()
-            val tint = colors.accent3
+            val tint = if (danger) StatusColors.danger else colors.accent3
+            val fill = if (danger) .16f else .20f
+            val rest = if (danger) .06f else .05f
             Box(
                 Modifier.matchParentSize().drawBehind {
-                    drawRect(Brush.horizontalGradient(0f to tint.copy(alpha = .20f), .7f to tint.copy(alpha = .05f), 1f to tint.copy(alpha = .05f)))
-                    val line = 1f * k
+                    drawRect(Brush.horizontalGradient(0f to tint.copy(alpha = fill), .7f to tint.copy(alpha = rest), 1f to tint.copy(alpha = rest)))
+                    val line = (if (danger) 1.5f else 1f) * k
                     drawRoundRect(
-                        tint.copy(alpha = .28f), topLeft = Offset(line / 2f, line / 2f), size = androidx.compose.ui.geometry.Size(size.width - line, size.height - line),
+                        tint.copy(alpha = if (danger) .45f else .28f), topLeft = Offset(line / 2f, line / 2f), size = androidx.compose.ui.geometry.Size(size.width - line, size.height - line),
                         cornerRadius = CornerRadius(ROW_CORNER * k), style = Stroke(line),
                     )
                 }
             )
         }
-        Row(
-            Modifier.fillMaxWidth()
-                .defaultMinSize(minHeight = targetPx(if (compact) 80 else if (impact != null) IMPACT_ROW_MIN_HEIGHT else 92))
-                .padding(horizontal = 26.cpx, vertical = 14.cpx)
-                .alpha(if (enabled) 1f else .45f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(22.cpx),
-        ) {
-            Box(Modifier.width((if (compact) 44 else 52).cpx), contentAlignment = Alignment.CenterStart) {
-                RowIcon(icon, focused, calm)
-            }
-            Column(Modifier.weight(1f)) {
-                // Cost-bearing rows: the chips on their own line above the title, on the same left edge; the title keeps the full width
-                if (impact != null) ImpactChips(impact, focused, Modifier.padding(bottom = 2.px))
-                MarqueeText(label, active = focused, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx))
-                if (subtitle != null) BasicText(
-                    subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx, lineHeight = 1.35.em),
-                    modifier = Modifier.padding(top = 2.px),
-                )
-                if (beta) BetaBadge(Modifier.padding(top = 6.px))
-                if (override != null) {
-                    Row(Modifier.padding(top = 4.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px)) {
-                        CustomBadge()
-                        BasicText(
-                            override.profileLine, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                            style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx, lineHeight = 1.35.em),
-                        )
-                    }
-                } else if (description != null) {
+        // A row that cannot be changed: faded AND without colour (owner, 2026-12-13), except its status dot, which says why
+        val greyed = if (enabled) Modifier else Modifier.alpha(.45f).desaturated()
+        // In a narrow list the value goes under the name (LocalRowValueUnder); a switch and an action's chevron stay at the right
+        val valueUnder = LocalRowValueUnder.current && value !is RowValue.Toggle && value !is RowValue.Action
+        val name: @Composable () -> Unit = {
+            // Cost-bearing rows: the chips on their own line above the title, on the same left edge; the title keeps the full width
+            if (impact != null) ImpactChips(impact, focused, Modifier.padding(bottom = 2.px))
+            MarqueeText(label, active = focused, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx))
+            if (subtitle != null) BasicText(
+                subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx, lineHeight = 1.35.em),
+                modifier = Modifier.padding(top = 2.px),
+            )
+        }
+        val notes: @Composable () -> Unit = {
+            if (beta) BetaBadge(Modifier.padding(top = 6.px))
+            if (override != null) {
+                Row(Modifier.padding(top = 4.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px)) {
+                    CustomBadge()
                     BasicText(
-                        description,
-                        style = TextStyle(color = descriptionColor ?: colors.text3, fontFamily = Figtree, fontSize = 19.tpx, lineHeight = 1.35.em),
-                        modifier = Modifier.padding(top = 4.px),
+                        override.profileLine, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx, lineHeight = 1.35.em),
                     )
                 }
+            } else if (description != null) {
+                BasicText(
+                    description,
+                    style = TextStyle(color = descriptionColor ?: colors.text3, fontFamily = Figtree, fontSize = 19.tpx, lineHeight = 1.35.em),
+                    modifier = Modifier.padding(top = 4.px),
+                )
             }
+        }
+        val valueGroup: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.cpx)) {
+                if (status != null) ToneDot(status)
                 // Touch: a round button that is always there and always takes its room (52 px + the gap)
                 if (override != null && override.touch) RowResetButton(override, focused && enabled)
-                Box {
-                    RowValueView(value, focused, choice, calm, onPart = { dir ->
+                Box(greyed) {
+                    RowValueView(value, focused, choice, calm, under = valueUnder, onPart = { dir ->
                         partTap { if (value is RowValue.Toggle) activate() else adjust?.invoke(dir) }
                     })
-                    // Controller: the pill takes no room at all. It is drawn over the free space left of the value, only while the row is focused,
-                    // so the title column never changes its width (and never re-wraps) when focus arrives
+                    // Controller: the pill takes no room at all. It is drawn over the free space left of the value (right of it when the value
+                    // is under the name), only while the row is focused, so the title column never changes its width (and never re-wraps)
+                    // when focus arrives
                     if (override != null && !override.touch) {
                         val resetGap = 14.px
-                        Box(Modifier.align(Alignment.CenterStart).layout { measurable, constraints ->
+                        Box(Modifier.align(if (valueUnder) Alignment.CenterEnd else Alignment.CenterStart).layout { measurable, constraints ->
                             val pill = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
-                            layout(0, pill.height) { pill.place(-pill.width - resetGap.roundToPx(), 0) }
+                            layout(0, pill.height) { pill.place(if (valueUnder) resetGap.roundToPx() else -pill.width - resetGap.roundToPx(), 0) }
                         }) { RowResetButton(override, focused && enabled) }
                     }
                 }
             }
         }
+        Row(
+            Modifier.fillMaxWidth()
+                .defaultMinSize(minHeight = targetPx(if (compact) 80 else if (impact != null) IMPACT_ROW_MIN_HEIGHT else 92))
+                .padding(horizontal = 26.cpx, vertical = 14.cpx),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(22.cpx),
+        ) {
+            Box(greyed.width((if (compact) 44 else 52).cpx), contentAlignment = Alignment.CenterStart) {
+                RowIcon(icon, focused, calm)
+            }
+            if (valueUnder) {
+                // The name's line, the value's line 6 px under it, then the notes; the value keeps its colour rules (a status dot stays in colour)
+                Column(Modifier.weight(1f)) {
+                    Column(greyed) { name() }
+                    Box(Modifier.padding(top = 6.px)) { valueGroup() }
+                    Column(greyed) { notes() }
+                }
+            } else {
+                Column(greyed.weight(1f)) {
+                    name()
+                    notes()
+                }
+                valueGroup()
+            }
+        }
+    }
+}
+
+/** Draws the content without any colour (saturation 0), in a layer of its own: a greyed-out row ([SettingRow]). */
+internal fun Modifier.desaturated(): Modifier = drawWithContent {
+    val paint = androidx.compose.ui.graphics.Paint().apply {
+        colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(androidx.compose.ui.graphics.ColorMatrix().apply { setToSaturation(0f) })
+    }
+    drawIntoCanvas { canvas ->
+        canvas.saveLayer(androidx.compose.ui.geometry.Rect(androidx.compose.ui.geometry.Offset.Zero, size), paint)
+        drawContent()
+        canvas.restore()
     }
 }
 
@@ -495,7 +548,7 @@ private fun RowIcon(icon: String, focused: Boolean, calm: Boolean) {
 }
 
 @Composable
-private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion, calm: Boolean, onPart: (direction: Int) -> Unit = {}) {
+private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion, calm: Boolean, under: Boolean = false, onPart: (direction: Int) -> Unit = {}) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val tight = LocalStage.current.shape == StageShape.COMPACT
@@ -513,9 +566,10 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
             val arrows by arrowColor
             Symbol(Symbols.CHEVRON_LEFT, 30.tpx, arrows, Modifier.chevronBump(choice, -1).partTap(-1))
             // A new value slides in from the side the key came from
-            Row(Modifier.valueSlide(choice), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
+            // Under the name the value takes the row's width (both arrows kept), beside it at most 260 / 360 px
+            Row((if (under) Modifier.weight(1f, fill = false) else Modifier).valueSlide(choice), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
                 if (value.swatch != null) Box(Modifier.size(26.px).clip(CircleShape).background(value.swatch))
-                MarqueeText(value.label, style = text, active = focused, modifier = Modifier.widthIn(max = (if (tight) 260 else 360).px))
+                MarqueeText(value.label, style = text, active = focused, modifier = if (under) Modifier.weight(1f, fill = false) else Modifier.widthIn(max = (if (tight) 260 else 360).px))
             }
             // The glyph has empty space on its right; shift it so its visible edge lines up with switches and values
             Symbol(Symbols.CHEVRON_RIGHT, 30.tpx, arrows, Modifier.offset(x = 9.px).chevronBump(choice, 1).partTap(1))

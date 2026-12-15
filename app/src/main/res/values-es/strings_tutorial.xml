@@ -117,6 +117,11 @@
     <string name="tutorial_end">Empareja tu primer dispositivo</string>
     <string name="tutorial_end_note">Conecta un PC con Vibepollo, Apollo o Sunshine, o tu PlayStation.</string>
     <string name="tutorial_start">Empezar</string>
+    <!-- The end when the device benchmark follows the tutorial (owner, 2026-12-14) -->
+    <string name="tutorial_end_benchmark_kicker">Un último paso</string>
+    <string name="tutorial_end_benchmark">Probemos tu dispositivo</string>
+    <string name="tutorial_end_benchmark_note">DELOS comprueba cómo funcionan DELOS Pearl y DELOS Tide en este dispositivo. Tarda alrededor de medio minuto; después emparejas tu primer dispositivo.</string>
+    <string name="tutorial_start_benchmark">Iniciar la prueba</string>
     <string name="tutorial_end_replay_kicker">Todo listo</string>
     <string name="tutorial_end_replay">Eso es todo</string>
     <string name="tutorial_end_replay_note">Puedes repetir este tutorial cuando quieras en Ajustes › Acerca de.</string>

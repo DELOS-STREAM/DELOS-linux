@@ -167,4 +167,21 @@ object FullKeyboardKeys {
             keyOf(ShellKeys.KEYCODE_DPAD_LEFT, "\u2190", 100), keyOf(ShellKeys.KEYCODE_DPAD_DOWN, "\u2193", 100), keyOf(ShellKeys.KEYCODE_DPAD_RIGHT, "\u2192", 100),
         ),
     )
+
+    /**
+     * The same 80 keys in seven rows, for a compact stage where the function row does not fit ([KeyboardFit], variant C of the
+     * layout prototype): the function row's halves stacked, Esc F1–F6 Ins Del over F7–F12 Home End PgUp PgDn (Home takes the margin
+     * Ins has in its row), then rows 2–5 as they are, and the bottom row without Home…PgDn: Ctrl Win Alt Space ← ↓ →. Weights stay.
+     */
+    val sevenRows: List<List<KeyDef>> = run {
+        val function = rows[0]
+        val bottom = rows[5]
+        val navigation = bottom.filter { it.small }
+        listOf(
+            function.take(7) + function.takeLast(2),
+            function.subList(7, 13) + navigation.first().copy(marginStart = true) + navigation.drop(1),
+            rows[1], rows[2], rows[3], rows[4],
+            bottom.filterNot { it.small },
+        )
+    }
 }

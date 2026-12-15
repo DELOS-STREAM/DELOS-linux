@@ -33,6 +33,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -57,13 +58,17 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
+import androidx.compose.ui.unit.sp
 import com.limelight.shell.MenuDirection
 import com.limelight.shell.ui.EaseOut
 import com.limelight.shell.ui.EaseSpring
@@ -86,7 +91,6 @@ import com.limelight.shell.ui.tpx
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlin.math.min
 import kotlin.math.roundToInt
 
 /*
@@ -113,17 +117,37 @@ private const val POPUP_FADE_MS = 75
 /**
  * The keyboard. [state] says what it shows; it is laid out in the width it is given and as tall as it needs, with room
  * above for the popup of the top row. It lays out on the 1080-high stage like the rest of the new UI (the keys of a 21:9 or
- * 4:3 screen are what [keyboardMetrics] makes of its width). While [FullKeyboardState.present] is false it takes no room.
+ * 4:3 screen are what [keyboardMetrics] makes of its width); on a compact stage [KeyboardFit] lays out the 16:9 keys on the
+ * shell's stage, in seven rows where six do not fit. While [FullKeyboardState.present] is false it takes no room.
  */
 @Composable
 fun FullKeyboard(state: FullKeyboardState) {
+    val measurer = rememberTextMeasurer()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val dpPerPx = min(maxWidth.value / 1920f, maxHeight.value / 1080f)
+        val prefs = state.prefs
+        val stage = remember(maxWidth, maxHeight, prefs, measurer) {
+            KeyboardFit.stage(maxWidth.value, maxHeight.value, prefs) { text, size, hide -> measureLegend(measurer, text, size, hide) }
+        }
+        SideEffect { state.arrange(stage.metrics.arrangement) }
         val screenHeight = with(LocalDensity.current) { maxHeight.toPx() }
-        CompositionLocalProvider(LocalStage provides StageMetrics(dpPerPx)) {
-            KeyboardLayer(state, keyboardMetrics(maxWidth.value / dpPerPx, state.prefs, dpPerPx), screenHeight)
+        CompositionLocalProvider(LocalStage provides StageMetrics(stage.dpPerPx)) {
+            KeyboardLayer(state, stage.metrics, screenHeight)
         }
     }
+}
+
+/** Text is measured at 1 px per sp, so a legend of size stage px measures in stage px. */
+private val StagePxDensity = Density(1f, 1f)
+
+/** The width in stage px of [text] in the legend face (the Hide key's when [hide]) at [size] stage px. */
+private fun measureLegend(measurer: TextMeasurer, text: String, size: Float, hide: Boolean): Float {
+    val style = TextStyle(
+        fontSize = size.sp,
+        fontFamily = Figtree,
+        fontWeight = if (hide) FontWeight.Bold else FontWeight.SemiBold,
+        letterSpacing = if (hide) .1.em else .01.em,
+    )
+    return measurer.measure(text, style, maxLines = 1, softWrap = false, density = StagePxDensity).size.width.toFloat()
 }
 
 @Composable
@@ -134,7 +158,7 @@ private fun KeyboardLayer(state: FullKeyboardState, metrics: KeyboardMetrics, sc
     val open = state.open
     // The bar's glass fades in with the card's fade and out with every exit; the rows rise one after the other
     val barFade = remember { Animatable(0f) }
-    val rows = remember { List(KeyboardMetrics.ROWS) { Animatable(0f) } }
+    val rows = remember { List(KeyboardMetrics.MAX_ROWS) { Animatable(0f) } }
     LaunchedEffect(open) {
         coroutineScope {
             launch { barFade.animateTo(if (open) 1f else 0f, tween(if (open) Motion.CARD_FADE_IN else Motion.EXIT, easing = Motion.Ease)) }
@@ -267,7 +291,7 @@ private fun KeyRows(state: FullKeyboardState, metrics: KeyboardMetrics, palette:
     val k = stageUnit()
     // The ring squeezes with the key under it
     val focus = state.focus
-    val focusedPressed = state.focusVisible && focus != null && KeyGrid.standard.key(focus).code in state.pressed
+    val focusedPressed = state.focusVisible && focus != null && state.grid.key(focus).code in state.pressed
     val ringScale = animatePressScale(focusedPressed, label = "keyRingScale")
     // At the edge of the keyboard the ring bumps against it and returns (the chevron nudge of the choices)
     val nudge = remember { Animatable(0f) }
@@ -295,13 +319,22 @@ private fun KeyRows(state: FullKeyboardState, metrics: KeyboardMetrics, palette:
         },
     ) {
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(KeyboardMetrics.GAP.px)) {
-            KeyGrid.standard.rows.forEachIndexed { r, row -> KeyRow(r, row, state, metrics, palette, rows[r]) }
+            metrics.arrangement.rows.forEachIndexed { r, row -> KeyRow(r, row, metrics.tracks?.get(r), state, metrics, palette, rows[r]) }
         }
     }
 }
 
+/** One row of keys: by [tracks] (widths with margins, stage px) where [KeyboardFit] laid it out, else by the keys' weights. */
 @Composable
-private fun KeyRow(row: Int, keys: List<KeyDef>, state: FullKeyboardState, metrics: KeyboardMetrics, palette: KeyboardPalette, progress: Animatable<Float, *>) {
+private fun KeyRow(
+    row: Int,
+    keys: List<KeyDef>,
+    tracks: List<Float>?,
+    state: FullKeyboardState,
+    metrics: KeyboardMetrics,
+    palette: KeyboardPalette,
+    progress: Animatable<Float, *>,
+) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -312,7 +345,7 @@ private fun KeyRow(row: Int, keys: List<KeyDef>, state: FullKeyboardState, metri
         keys.forEachIndexed { col, key ->
             Box(
                 Modifier
-                    .weight(key.weight)
+                    .then(if (tracks == null) Modifier.weight(key.weight) else Modifier.width(tracks[col].px))
                     .fillMaxHeight()
                     .padding(start = if (key.marginStart) KeyboardMetrics.SEP.px else 0.dp, end = if (key.marginEnd) KeyboardMetrics.SEP.px else 0.dp),
             ) {
@@ -382,7 +415,7 @@ private fun KeyCap(key: KeyDef, pos: KeyPos, state: FullKeyboardState, metrics: 
             )
             KeyGlyph.HIDE -> Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy((fontSize * .1f).px)) {
                 Symbol(Symbols.CLOSE, (fontSize * 1.05f).tpx, if (pressed) content else palette.hideIcon, filled = focused, fadeMillis = Motion.FADE)
-                BasicText("HIDE", style = legendStyle(fontSize * .52f, content, FontWeight.Bold, .1.em))
+                BasicText(KeyboardFit.HIDE_LABEL, style = legendStyle(fontSize * .52f, content, FontWeight.Bold, .1.em))
             }
         }
         // A latched modifier carries a bar under its legend: the state never relies on color alone

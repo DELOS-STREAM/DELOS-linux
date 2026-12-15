@@ -5,7 +5,7 @@ The bot of the DELOS Discord server. It runs 24/7 as a container (linux/arm64 or
 | Feature | Where | How |
 |---|---|---|
 | Release announcement | `📣・announcements` | A new published release of a watched repository: an embed with the summary line of its changelog section, download links (release page, APKs, Obtainium, website, in-app update for Android), published to followers of the news channel |
-| Full changelog | `📝・changelog` | The `## [X.Y.Z]` section of the repository's `CHANGELOG.md` at the tag (else the release text), one embed per heading, split at list items to fit Discord's limits |
+| Full changelog | `📝・changelog` | The repository's platform section (Android, Linux, Apple) of `## [X.Y.Z]` in the shared DELOS changelog ([DELOS-STREAM/.github `CHANGELOG.md`](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md), else the release text), one embed per heading, split at list items to fit Discord's limits |
 | General release ping | `general` | One `@everyone` notice after the announcement and changelog, linking both channels. Skipped if the bot cannot see `general`; betas and release candidates never ping |
 | Beta | `🧪・beta-testing` | A beta (`vX.Y.Z-beta.N`) goes only there, mentioning the Tester role; skipped when the bot cannot see that channel. A release candidate (`vX.Y.Z-rc.N`) only checks that the release build passes and is not announced anywhere |
 | GitHub issues and pull requests | `🐙・github-issues` | Every new one in a watched repository. The bot creates the channel in the DEVELOPMENT category when it is missing: everyone reads, only the bot writes |
@@ -18,7 +18,7 @@ The bot of the DELOS Discord server. It runs 24/7 as a container (linux/arm64 or
 | Polls | Text channels and threads | Moderators use `/poll create question options [duration] [multiple]` or `/poll ideas [duration]`. The bot posts native polls, then reports finalized winners or ties once, linking the winning ideas. Durations are in hours (1–168; default 24) |
 | Bot emotes | Across the server | Uses the DELOS emotes when available, with Unicode fallbacks; reaction controls remain 🐙 / `:delosGitHub:` and ✅ |
 | DELOS enjoyer | `👋・welcome` | The bot creates the self-assigned role `🎮 DELOS enjoyer` and posts one button that gives or drops it |
-| Slash commands | anywhere | `/download`, `/changelog [version]`, `/faq`, `/enjoyer`, `/status` (moderators: last checks and problems) |
+| Slash commands | anywhere | `/download`, `/changelog [version] [platform]` (Android or Linux, from the shared changelog), `/faq`, `/enjoyer`, `/status` (moderators: last checks and problems) |
 
 The first run remembers existing releases and issues and posts none of them. The bot does not backfill old forum greetings. SQLite in the `delos-bot-data` volume preserves links, split issues, lifecycle states, release ordering, and solved prompts across upgrades.
 

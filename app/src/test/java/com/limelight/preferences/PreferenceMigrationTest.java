@@ -288,12 +288,31 @@ public class PreferenceMigrationTest {
 
     @Test
     public void outOfRangeStoredValuesAreClamped() {
-        prefs.edit().putInt("seekbar_sgsr_sharpness", 500).putInt("seekbar_gyro_smoothing", -3).commit();
+        prefs.edit().putInt("seekbar_sgsr_sharpness", 500).putInt("seekbar_gyro_smoothing", -3)
+                .putInt(UpscalerMode.SHARPEN_ONLY.parkedSharpnessKey(), 300).commit();
 
         PreferenceConfiguration config = read();
 
         assertEquals(100, config.upscalerSharpness);
         assertEquals(0, config.gyroSmoothing);
+        assertEquals(100, config.parkedSharpness[UpscalerMode.SHARPEN_ONLY.index()]);
+        assertEquals(-1, config.parkedSharpness[UpscalerMode.PEARL.index()]);
+    }
+
+    @Test
+    public void eachUpscalerModeKeepsItsOwnSharpness() {
+        prefs.edit().putInt("seekbar_sgsr_sharpness", 40).commit();
+        PreferenceConfiguration config = read();
+        // Choosing the current mode changes nothing; a mode never left takes over the current value
+        config.switchUpscalerMode(UpscalerMode.PEARL);
+        assertEquals(40, config.upscalerSharpness);
+        config.switchUpscalerMode(UpscalerMode.SHARPEN_ONLY);
+        assertEquals(40, config.upscalerSharpness);
+        config.upscalerSharpness = 90;
+        config.switchUpscalerMode(UpscalerMode.PEARL);
+        assertEquals(40, config.upscalerSharpness);
+        config.switchUpscalerMode(UpscalerMode.SHARPEN_ONLY);
+        assertEquals(90, config.upscalerSharpness);
     }
 
     @Test

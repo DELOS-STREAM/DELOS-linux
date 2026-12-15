@@ -150,6 +150,37 @@ object Motion {
     const val GEO_DAMPING = .8f
 
     /**
+     * An inset group opening and closing (`InsetGroup`; the stream menu's DELOS Pearl rows, owner's variant D, 2026-12-14): the group's
+     * height follows the geometry spring; its rows rise [INSET_RISE] and fade in over [INSET_ROW_IN] on [EaseOut], the first
+     * [INSET_ROW_DELAY] after it starts opening, then [STAGGER_ROW] apart. Closing, they fade out over [INSET_ROW_OUT] on [In] and the
+     * group starts closing [INSET_CLOSE_DELAY] after them.
+     */
+    const val INSET_ROW_DELAY = 110
+    const val INSET_ROW_IN = 340
+    const val INSET_ROW_OUT = 140
+    const val INSET_CLOSE_DELAY = 90
+    const val INSET_RISE = 12f
+
+    // A progress that moves on step by step (the device benchmark's ring, owner 2026-12-14): slow, overshooting and settling back, so
+    // each step reads as a bounce
+    const val STEP_STIFFNESS = 25f
+    const val STEP_DAMPING = .65f
+
+    // The desktop's mouse wheel (owner, 2026-12-14; the Mac's `Motion.swift` wheelStiffness, wheelDamping, wheelLine, the DELOS
+    // website's SCROLL_STIFFNESS / SCROLL_DAMPING): each notch moves the scroll target WHEEL_LINE stage pixels and the content
+    // follows on a spring of this stiffness and damping (mass 1, a little below critical damping). The acceleration follows the
+    // wheel's smoothed speed (owner, 2026-12-14: a slow roll was slow and a little faster jumped): up to WHEEL_BOOST_FROM lines a
+    // second a plain notch, every WHEEL_BOOST_PER lines a second more one notch's worth more, up to WHEEL_BOOST_MAX times; a pause
+    // of WHEEL_BOOST_RESET s starts again at one (`WheelSpring`, `WheelBoost` in shell-desktop). Android has no wheel smoothing.
+    const val WHEEL_STIFFNESS = 56.0
+    const val WHEEL_DAMPING = 12.0
+    const val WHEEL_LINE = 64.0
+    const val WHEEL_BOOST_FROM = 10.0
+    const val WHEEL_BOOST_PER = 12.0
+    const val WHEEL_BOOST_MAX = 3.5
+    const val WHEEL_BOOST_RESET = .25
+
+    /**
      * A box that rolls up to its header and unrolls again (the Full statistics under the stream menu, #162): its second part (the box
      * after the readings sank, or the readings after the box grew) starts this long after the first. The box takes [POP_IN], the readings
      * [ROW_IN] [STAGGER_ROW] apart, all on [EaseSpring].

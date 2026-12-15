@@ -191,6 +191,22 @@ class StreamMenuLayoutTest {
     }
 
     @Test
+    fun theUpscalerCardFollowsItsPearlInsetBetweenItsTwoHeights() {
+        // The Odin (16:9, text scale 1.2): Sharpen only's card, and Pearl's capped at the shared limit (its rows scroll)
+        val closed = popoverCardHeight(3, 1.2f, 1080f, subtitle = true)
+        val open = popoverCardHeight(3, 1.2f, 1080f, subtitle = true, insetRows = 2)
+        assertEquals(524.88f, closed, .01f)
+        assertEquals(popoverMaxHeight(1080f), open, 0f)
+        assertEquals(closed, upscalerCardHeight(0f, true, 1.2f, 1080f), 0f)
+        assertEquals(open, upscalerCardHeight(1f, true, 1.2f, 1080f), 0f)
+        assertEquals((closed + open) / 2f, upscalerCardHeight(.5f, true, 1.2f, 1080f), .01f)
+        // The spring passing its end never takes the card past the shared limit
+        assertEquals(popoverMaxHeight(1080f), upscalerCardHeight(1.02f, true, 1.2f, 1080f), 0f)
+        // Uncapped (no supersampling, text scale 1.0), the open inset adds the list's gap and its Neural model row inside its 6 px padding
+        assertEquals(8f + 6f + 72f + 6f, upscalerCardHeight(1f, false, 1f, 1080f) - upscalerCardHeight(0f, false, 1f, 1080f), .01f)
+    }
+
+    @Test
     fun everyPageKeepsItsNaturalHeightUpToOneSharedLimitAndTheRowsScrollBeyondIt() {
         // A five-row page (the Upscaler page had one more row once) is 601.6 tall at
         // text scale 1.0 and fits the limit without scrolling, also at 1.15 (610.8); at 1.3 the three-line help

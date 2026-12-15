@@ -77,7 +77,9 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
                 .pointerInput(Unit) { detectTapGestures { } }
                 .focusProperties { onExit = { if (open) cancelFocusChange() } }
                 .focusGroup()
-                .rowNavScope(),
+                .rowNavScope()
+                // The result is centred in the content area: the shell's hint bar stays visible under the scrim (L1–L3, the buttons' rings counted)
+                .contentAreaPadding(reach = FocusSpacing.PILL.reach(PILL_HEIGHT)),
             contentAlignment = Alignment.Center,
         ) {
             // A compact stage keeps the card 48 px from the edges and sets the face and the headline smaller
@@ -106,6 +108,7 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
                     DetailsToggle(expanded, Modifier.padding(top = (RESULT_DETAILS.gap - RESULT_GAP).px)) { expanded = !expanded }
                     AnimatedVisibility(expanded, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) {
                         val shape = RoundedCornerShape(28.px)
+                        val detailsScroll = rememberScrollState()
                         BasicText(
                             details,
                             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 22.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Start),
@@ -115,7 +118,8 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
                                 .clip(shape)
                                 .background(colors.surface)
                                 .border(1.px, colors.line, shape)
-                                .verticalScroll(rememberScrollState())
+                                .smoothWheelScrolling(detailsScroll)
+                                .verticalScroll(detailsScroll)
                                 .padding(horizontal = 32.px, vertical = 22.px),
                         )
                     }

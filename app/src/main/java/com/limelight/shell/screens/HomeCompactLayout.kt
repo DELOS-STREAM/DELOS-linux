@@ -3,12 +3,15 @@ package com.limelight.shell.screens
 import com.limelight.shell.ui.Compact
 import com.limelight.shell.ui.FocusGap
 import com.limelight.shell.ui.FocusSpacing
+import com.limelight.shell.ui.ScreenFooter
+import com.limelight.shell.ui.ScreenHeader
+import com.limelight.shell.ui.ScreenInsets
 
 /**
  * Home on a compact stage, laid out top-down (issue #9), stage pixels from the stage's top: the status bar, the title (or logo) box,
  * the info row (the badges, scrolling, with the streaming-time block at its right end; the block stands above the badges on a very narrow
  * stage), the covers and the hint bar, with the gaps between them. The title box is centred between the status bar and the info row:
- * [statusGap] and [titleGap] are equal. [HomeCompact.layout] computes it; pure, covered by `HomeCompactLayoutTest` on every compact stage.
+ * [statusGap] and [titleGap] are equal while the stage has the room. [HomeCompact.layout] computes it; pure, covered by `HomeCompactLayoutTest` on every compact stage.
  */
 internal class HomeCompactLayout(
     /** The covers' scale against the prototype's 300 x 450 (the wide first one 988 x 450). */
@@ -54,11 +57,15 @@ internal object HomeCompact {
     val COVER = FocusGap(FocusSpacing.TILE, TILE, 46f)
     val FOCUS_SCALE = COVER.look.scale
 
-    /** The least gaps: status bar to title, title to the info row (the same, the title is centred), info row to the focused cover's ring, ring to hint bar. */
-    const val GAP_STATUS = 16f
+    /**
+     * The least gaps: status bar to title, title to the info row, info row to the focused cover's ring, ring to hint bar. The two at the bars
+     * are the content area's ([ScreenInsets.GAP_TOP] and [ScreenInsets.GAP_BOTTOM] from the bars' visible content, docs/DESIGN_SYSTEM.md
+     * L1) and never give way.
+     */
+    const val GAP_STATUS = ScreenInsets.GAP_TOP
     const val GAP_TITLE = 16f
     const val GAP_CHIPS = 24f
-    const val GAP_HINT = 28f
+    const val GAP_HINT = ScreenInsets.GAP_BOTTOM
 
     /**
      * The info row: the streaming-time block (docs/GUI.md) at its start, and the badges, which is an eyebrow line of 14 over a value line
@@ -99,7 +106,7 @@ internal object HomeCompact {
 
     /** The gaps above and under the covers that a stage with room to spare gives them before the covers grow further. */
     const val COMFORT_CHIPS = 40f
-    const val COMFORT_HINT = 44f
+    const val COMFORT_HINT = GAP_HINT
 
     /**
      * A cover is at most this share of the stage's height. It takes what the comfortable gaps leave and is never under [FLOOR] (where that does
@@ -165,8 +172,9 @@ internal object HomeCompact {
      * title box (up to [TITLE_BOX_MAX]) and is shared between the gaps by [SHARE_STATUS] (above and under the title, each) : [SHARE_CHIPS] : [SHARE_HINT].
      */
     fun layout(stageWidth: Float, stageHeight: Float, scale: Float = 1f, safeTop: Float = 0f, safeBottom: Float = 0f): HomeCompactLayout {
-        val statusBottom = safeTop + Compact.STATUS_BAR * scale
-        val hintTop = stageHeight - safeBottom - Compact.HINT_BAR * scale
+        // The bars' visible content, which the gaps are measured from
+        val statusBottom = ScreenInsets.headerContent(ScreenHeader.STATUS_BAR, scale, safeTop)
+        val hintTop = stageHeight - ScreenInsets.footerContent(ScreenFooter.HINT_BAR, scale, safeBottom)
         val room = hintTop - statusBottom
         val above = blockAbove(stageWidth - 2f * Compact.SIDE, scale)
         val info = infoHeight(scale, above)
@@ -200,18 +208,15 @@ internal object HomeCompact {
             chipsGap += left * SHARE_CHIPS / shares
             hintGap += left * SHARE_HINT / shares
         } else if (left < 0f) {
-            // Not even the floor fits (a tiny stage at a large interface scale): the gaps give way, the one above the hint bar first,
-            // then the two round the title together, then the one above the covers
+            // Not even the floor fits (a tiny stage at a large interface scale): the gaps inside the block give way, the one under the
+            // title first, then the one above the covers. The gaps to the bars stay (L1): what still does not fit needs a layout variant (L6)
             var over = -left
             fun give(gap: Float): Float {
                 val cut = minOf(over, gap)
                 over -= cut
                 return gap - cut
             }
-            hintGap = give(hintGap)
-            val pair = give(statusGap + titleGap) / 2f
-            statusGap = pair
-            titleGap = pair
+            titleGap = give(titleGap)
             chipsGap = give(chipsGap)
         }
         val titleTop = statusBottom + statusGap

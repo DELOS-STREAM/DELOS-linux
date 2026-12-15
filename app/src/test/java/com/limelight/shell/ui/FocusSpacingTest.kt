@@ -4,7 +4,7 @@ import com.limelight.shell.StreamMenuLayout
 import com.limelight.shell.keyboard.KeyboardMetrics
 import com.limelight.shell.screens.ArtGridLayout
 import com.limelight.shell.screens.ArtworkLayout
-import com.limelight.shell.screens.CREATE_PROFILE
+import com.limelight.shell.screens.CreateProfileFit
 import com.limelight.shell.screens.HomeCompact
 import com.limelight.shell.screens.ChipFocus
 import com.limelight.shell.screens.LibraryFilterLayout
@@ -25,7 +25,7 @@ class FocusSpacingTest {
         "top nav" to StatusBarLayout.NAV,
         "top nav, compact" to StatusBarLayout.NAV_COMPACT,
         "circles" to CircleRowLayout.GAP,
-        "create profile" to CREATE_PROFILE,
+        "create profile" to CreateProfileFit.GAP,
         "dialog fields" to DIALOG_FIELDS,
         "dialog buttons" to DIALOG_BUTTONS,
         "stream result details" to RESULT_DETAILS,

@@ -167,7 +167,7 @@ class ShellSettingsTest {
         assertTrue(nano.contains(context.getString(com.limelight.R.string.help_note_fast_vsync_lfr)))
     }
 
-    @Test fun pyroWaveExposesItsNativeUpscalerButNotMediaCodecOnlyControls() {
+    @Test fun pyroWaveRunsTheUpscalerButNotMediaCodecOnlyControls() {
         val prefs = context.getSharedPreferences("help_pyrowave", Context.MODE_PRIVATE)
         prefs.edit().clear().putString("video_format", "pyrowave").putBoolean("checkbox_sgsr", true).commit()
         val stream = StreamSettingsStore(catalog) { prefs }
@@ -177,7 +177,10 @@ class ShellSettingsTest {
         listOf("checkbox_async_decode", "checkbox_ultra_low_latency", "pref_low_latency_frame_balance").forEach {
             assertFalse("Should not apply to PyroWave: $it", stream.enabled(spec(it), null))
         }
-        assertTrue(SettingsHelp.details(context.resources, spec("list_sgsr_quality"), prefs.all).contains(context.getString(com.limelight.R.string.help_note_pyrowave_modes)))
+        // DELOS Pearl runs on PyroWave as on every codec: its neural model is a live choice there too
+        assertTrue(stream.enabled(spec("list_pearl_net"), null))
+        assertFalse(SettingsHelp.details(context.resources, spec("list_pearl_net"), prefs.all)
+            .contains(context.getString(com.limelight.R.string.help_note_not_with_pyrowave)))
         prefs.edit().putBoolean("checkbox_sgsr", false).commit()
         assertFalse(stream.enabled(spec("list_sgsr_quality"), null))
         prefs.edit().putString("video_format", "forceav1").putBoolean("checkbox_sgsr", true).commit()
@@ -605,7 +608,7 @@ class ShellSettingsTest {
         profiles.streamProfiles.close()
     }
 
-    @Test fun upscalerOptionsNeedPyroWaveOrOpenGlEs31() {
+    @Test fun upscalerOptionsNeedOpenGlEs31ForEveryCodec() {
         val prefs = context.getSharedPreferences("test-delos-output", Context.MODE_PRIVATE)
         prefs.edit().clear().putString("video_format", "forceh265").putBoolean("checkbox_sgsr", true).commit()
         val stream = StreamSettingsStore(catalog) { prefs }
@@ -615,7 +618,7 @@ class ShellSettingsTest {
             assertTrue(stream.enabled(spec(it), withoutGles31.copy(delosOutput = true)))
         }
         prefs.edit().putString("video_format", "pyrowave").commit()
-        assertTrue(stream.enabled(spec("checkbox_sgsr"), withoutGles31))
+        assertFalse(stream.enabled(spec("checkbox_sgsr"), withoutGles31))
         stream.close()
     }
 

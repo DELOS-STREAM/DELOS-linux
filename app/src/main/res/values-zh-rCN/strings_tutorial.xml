@@ -115,6 +115,11 @@
     <string name="tutorial_end">配对你的第一台设备</string>
     <string name="tutorial_end_note">连接运行 Vibepollo、Apollo 或 Sunshine 的 PC，或你的 PlayStation。</string>
     <string name="tutorial_start">开始吧</string>
+    <!-- The end when the device benchmark follows the tutorial (owner, 2026-12-14) -->
+    <string name="tutorial_end_benchmark_kicker">最后一步</string>
+    <string name="tutorial_end_benchmark">来测试一下你的设备</string>
+    <string name="tutorial_end_benchmark_note">DELOS 会检查 DELOS Pearl 和 DELOS Tide 在此设备上的运行情况。大约需要半分钟，之后你就可以配对第一台设备。</string>
+    <string name="tutorial_start_benchmark">开始基准测试</string>
     <string name="tutorial_end_replay_kicker">完成</string>
     <string name="tutorial_end_replay">这就是全部内容</string>
     <string name="tutorial_end_replay_note">你可以随时在设置 › 关于中重新观看教程。</string>

@@ -42,7 +42,11 @@ class FocusedListNavigation<K : Any> internal constructor() {
         return restore
     }
 
-    fun requester(key: K): FocusRequester = requesters.getValue(key)
+    /**
+     * A row that is animating out is still composed after [update] dropped its key; it gets its own
+     * requester until the next update, and [neighbour] already treats it as outside the list.
+     */
+    fun requester(key: K): FocusRequester = requesters.getOrPut(key) { FocusRequester() }
 
     internal fun neighbour(key: K, direction: Int): FocusRequester {
         val index = keys.indexOf(key)

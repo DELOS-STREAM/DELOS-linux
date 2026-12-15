@@ -159,7 +159,9 @@ carry no controller index; multiple-controller support is outside this specifica
     stream) for up to 20 s while the stream screen, decoder and audio stay; only then does the stream end.
 16. Background: leaving the stream activity without leaving the stream (Home, another app) parks the session
     (`PsSessionPark`) for 5 minutes with its heartbeats and acks running. Coming back to Delos opens the stream again by
-    itself (`ShellActivity.onResume`, while the parked session still answers); starting the same console also takes it
+    itself (`ShellActivity.onResume` or the window focus after the keyguard, while the parked session still answers), once
+    per park and only with the screen on and unlocked (`PsSessionPark.offerResume`: with the screen off the shell opened and
+    closed the stream every 0.4 s, 2026-12-14); starting the same console also takes it
     back. Either way there is no wake and no new session, and the picture starts from a keyframe. A parked session is not
     taken back when this device is on another network than when the session opened (its IPv4 address toward the
     internet, `PsRoutes.localAddress`: a hotspot left for home Wi-Fi), or when no packet of it arrives within 2 s; it is
@@ -343,7 +345,7 @@ Tide verification is specified in [FRAME_GENERATION.md](FRAME_GENERATION.md#veri
 - [Diagnostics](DIAGNOSTICS.md)
 - [Security model](../SECURITY.md)
 - [Remote Play protocol](research/ps-remote-play-protocol.md)
-- [Release record](../CHANGELOG.md#140---2026-11-28)
+- [Release record](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md#140---2026-11-28)
 
 ## Evidence (2026-11-21)
 
@@ -365,7 +367,7 @@ also records an owner judgment of improved picture quality during a 30 fps PS5 g
 
 ## Evidence (2026-11-28)
 
-The [1.4.0 changelog](../CHANGELOG.md#140---2026-11-28) records PS5 streaming tested on the AYN Odin, Tide in SDR and HDR
+The [1.4.0 changelog](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md#140---2026-11-28) records PS5 streaming tested on the AYN Odin, Tide in SDR and HDR
 PC/PlayStation streams, and persistence of upscaler, supersampling and frame-generation choices for console streams.
 It records wired DualSense haptics and adaptive-trigger support for both sources. The explicit named haptics check is
 Returnal with Vibepollo on the AYN Odin; no separate PS5 game/device haptics result is recorded there.

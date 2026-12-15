@@ -7,7 +7,7 @@ Delos stands on the work of many people. All credit for the streaming core goes 
 - **Low-latency audio:** based on the AAudio approach proposed by [@olibols](https://github.com/olibols) in [Artemis #567](https://github.com/ClassicOldSong/moonlight-android/pull/567) (GPL-3.0).
 - **[Sunshine](https://github.com/LizardByte/Sunshine)**: LizardByte and contributors. **[Vibepollo](https://github.com/Nonary/Vibepollo)**: Nonary and contributors.
 - Features that other Moonlight forks pioneered are credited to their authors: Moonlight V+ (qiin2333), Artemide (derflacco), Moonlight X (MoreOrLessSoftware), Moonlit Artemis (4had45), Moonlight X Turnip (NoCrypt) with libadrenotools (bylaws), and Axixi2233. The feature list was compared with [Starwire](https://github.com/SicarioGaming/Starwire) (SicarioGaming, GPL-3.0); this records inspiration, not a claim that its code was copied.
-- **Video and upscaling:** [PyroWave](https://github.com/Themaister/pyrowave) and [Granite](https://github.com/Themaister/Granite) (Hans-Kristian Arntzen, MIT), [volk](https://github.com/zeux/volk) (MIT), and Qualcomm Snapdragon Game Super Resolution (see `app/src/main/assets/licenses/`).
+- **Video and upscaling:** [PyroWave](https://github.com/Themaister/pyrowave) and [Granite](https://github.com/Themaister/Granite) (Hans-Kristian Arntzen, MIT) and [volk](https://github.com/zeux/volk) (MIT); licenses in `app/src/main/assets/licenses/`.
 - **Fonts and icons:** [Unbounded](https://github.com/googlefonts/unbounded) and [Figtree](https://github.com/erikdkennedy/figtree) (SIL Open Font License), [Phosphor Icons](https://phosphoricons.com/) (MIT), and [Simple Icons](https://github.com/simple-icons/simple-icons/tree/11.0.0) (CC0-1.0) for Xbox and PlayStation marks; trademark rights remain with their owners.
 - **Sounds:** the interface sounds are synthesized for DELOS with [Csound](https://csound.com/) (`tools/sounds/`); the intro's sound track is made for DELOS by Meitoncz.
 - **Game information and artwork:** [IGDB](https://www.igdb.com/), [PCGamingWiki](https://www.pcgamingwiki.com/) (data under [CC BY-NC-SA 3.0](https://creativecommons.org/licenses/by-nc-sa/3.0/) unless otherwise noted), [SteamGridDB](https://www.steamgriddb.com/) (artwork belongs to its authors), Steam store user tags, and [HowLongToBeat](https://howlongtobeat.com/) through an unofficial client adapted from [howlongtobeatpy](https://github.com/ScrappyCocco/HowLongToBeat-PythonAPI) (MIT, Copyright (c) 2018 Michele). Provider terms are separate from this project's license; provider credentials live only in the metadata service, never in the app or this repository.
@@ -31,7 +31,6 @@ listed in its `INDEX.txt`.
 | [nanors](https://github.com/sleepybishop/nanors) | Reed-Solomon error correction | MIT |
 | [PyroWave](https://github.com/Themaister/pyrowave), [Granite](https://github.com/Themaister/Granite), [volk](https://github.com/zeux/volk) | The PyroWave video decoder | MIT |
 | [Vulkan-Headers](https://github.com/KhronosGroup/Vulkan-Headers) | Vulkan declarations for PyroWave | Apache-2.0 OR MIT |
-| [Snapdragon Game Super Resolution](https://github.com/SnapdragonGameStudios/snapdragon-gsr) shaders | Upscaling | BSD-3-Clause |
 
 ### Java and Kotlin libraries
 

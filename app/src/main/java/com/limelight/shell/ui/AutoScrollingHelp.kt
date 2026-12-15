@@ -83,6 +83,7 @@ fun AutoScrollingHelp(
             if (edgeFade != null) Modifier.fadeEdges(stage, scroll, top = edgeFade, bottom = edgeFade)
             else Modifier.fadeEdges(stage, top = if (overflow) inset else 0f, bottom = if (overflow) inset else 0f)
         )
+        .smoothWheelScrolling(scroll)
         .verticalScroll(scroll)
         // The first and last lines can rest fully outside the fades at the two endpoints.
         .padding(vertical = (if (edgeFade != null) 0f else inset).px), verticalArrangement = Arrangement.spacedBy(spacing.px), content = content)

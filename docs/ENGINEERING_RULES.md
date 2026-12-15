@@ -70,7 +70,7 @@ and the texts of the app. A rule changes only by a change of this file that the 
 
 | # | Rule | Why | Check |
 |---|---|---|---|
-| D1 | A change of behavior updates its document in the same commit, and `CHANGELOG.md` "Unreleased" when users can see it. | A specification that lags the code misleads. | PR "Docs" |
+| D1 | A change of behavior updates its document in the same commit, and the "Unreleased" section of the shared [CHANGELOG.md](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md) under its platform when users can see it. | A specification that lags the code misleads. | PR "Docs" |
 | D2 | Living specifications and dated evidence are separate: evidence sits in sections named `Evidence (YYYY-MM-DD)` or in an evidence document, and is not edited later. | A reader must know whether a sentence is true now or was true on one day. | `tools/docs/check_links.py` (structure warnings); review |
 | D3 | No internal notes, local paths, task queues or work logs in tracked documents. Open work is a GitHub issue. | They are noise for readers and leak private context. | PR "No personal data or secrets"; review |
 | D4 | Every relative link and anchor of the tracked Markdown files resolves, and none points to an untracked file. | A broken link is a broken promise. | CI "Markdown links and anchors": `tools/docs/check_links.py` |
@@ -82,11 +82,11 @@ and the texts of the app. A rule changes only by a change of this file that the 
 | # | Rule | Why | Check |
 |---|---|---|---|
 | R1 | A release, a version bump and a tag happen only when the owner announces a release. | The version number is a public statement. | Review |
-| R2 | The release page shows the complete changelog section of its version. | Users read the release page, not the repository. | Release checklist in [VERSIONING.md](VERSIONING.md) |
+| R2 | The release page shows the complete changelog of its version for its platform: the theme line and the platform's section. | Users read the release page, not the repository. | Release checklist in [VERSIONING.md](VERSIONING.md) |
 | R3 | The release build is built, linted and smoke-tested on a device before the tag. | Minification and signing only run in the release variant. | CI "Build release APKs"; release checklist |
 | R4 | Versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html) against the public API declared in [VERSIONING.md](VERSIONING.md#public-api). | A version number that follows no rule tells the user nothing about an update. | Release checklist |
-| R5 | `CHANGELOG.md` follows [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.0.0/): `[Unreleased]` on top, versions newest first with ISO dates, only the headings Added, Changed, Deprecated, Removed, Fixed and Security, a comparison link per version. | Users read one predictable list per version. | Review; release checklist |
-| R6 | A changelog entry is short and plain, for players who are not technical (owner, 2026-12-01, supersedes 2026-11-21): a bold topic, then one or two simple sentences saying what changed for the player; no internal names, codecs, chips or numbers the player does not need; small related changes may share one line. Every user-visible change is still listed. | Most players are not technical; long entries were not read. | Review; release checklist |
+| R5 | The one shared DELOS changelog, [CHANGELOG.md in DELOS-STREAM/.github](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md), follows [Keep a Changelog 1.0.0](https://keepachangelog.com/en/1.0.0/): `[Unreleased]` on top, versions newest first with ISO dates, inside every version one section per platform (`### Android`, `### Linux`, later `### Apple`) with only the headings Added, Changed, Deprecated, Removed, Fixed and Security as `####`, a comparison link per released version. The `CHANGELOG.md` of each platform repository only points to it (owner, 2026-12-14). | Users read one predictable list per version. | Review; release checklist |
+| R6 | A changelog entry is short and plain, for players who are not technical (owner, 2026-12-01, supersedes 2026-11-21): a bold topic, then one or two simple sentences saying what changed for the player; no internal names, codecs, chips or numbers the player does not need; small related changes may share one line. Every user-visible change is still listed. The entry goes into the shared changelog under the platform it changes; a change on Android and Linux is listed under both. | Most players are not technical; long entries were not read. | Review; release checklist |
 
 ## 8. Code
 
@@ -239,5 +239,5 @@ The headings appear in this order. A part that has nothing to say is left out, e
 ### Exceptions
 
 - `README.md` is the project's front page and keeps its own layout.
-- `CHANGELOG.md` follows Keep a Changelog.
+- The shared `CHANGELOG.md` (DELOS-STREAM/.github) follows Keep a Changelog, with one section per platform in every version.
 - [DECODER_ERRATA.md](DECODER_ERRATA.md) and the vendored third-party documents are upstream text and stay as they are.

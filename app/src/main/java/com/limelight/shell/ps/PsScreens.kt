@@ -91,6 +91,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.InetAddress
+import com.limelight.shell.ui.contentAreaPadding
 
 /**
  * The PlayStation pairing flow (prototype F, variant A's three steps), and [InternetSignIn]: internet play's sign-in from the
@@ -428,7 +429,9 @@ private fun PinStep(screen: Screen.PairPs, step: PsPairStep.Pin) {
     val side = if (stage.compact) Compact.SIDE else 120f
     Row(
         Modifier.fillMaxSize()
-            .padding(start = (side + stage.safe.left).px, end = (side + stage.safe.right).px, top = (if (stage.compact) 120f else 150f).px, bottom = 110.px)
+            // The content area (L1–L2) holds the steps, the boxes and the pad, centred between the status bar and the hint bar
+            .contentAreaPadding()
+            .padding(start = (side + stage.safe.left).px, end = (side + stage.safe.right).px)
             // Digits typed on a keyboard go into the boxes too
             .onPreviewKeyEvent { e ->
                 val code = e.shellKeyEvent.keyCode

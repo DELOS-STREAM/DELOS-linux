@@ -107,6 +107,39 @@ final class TideDecisions {
         return Math.max(0, refreshes - offset(steps - 1, refreshes, steps));
     }
 
+    /** The first frame-callback vsync at or after [nowNs] on the grid of [callbackVsyncNs], one per [periodNs]. */
+    static long nextVsyncNs(long nowNs, long callbackVsyncNs, long periodNs) {
+        return callbackVsyncNs + Math.max(0L, (nowNs - callbackVsyncNs + periodNs - 1) / periodNs) * periodNs;
+    }
+
+    /**
+     * HDR without phase lock: the display refresh a new interpolated picture is planned for. [earliestNs] is the first refresh it can
+     * reach, [slotNs] its slot on the game's grid (the previous picture's planned refresh plus its plan's refreshes; 0: none). A
+     * picture that can make its slot, or is early by up to one and a half refreshes (network jitter), is held to it; a much earlier
+     * one starts a new grid (the game's rate changed); a late one takes the first refresh of the grid it reaches, half a refresh of
+     * slack included, which moves the grid that far, so the following pictures arrive in time for it.
+     */
+    static long pictureRefreshNs(long earliestNs, long slotNs, long periodNs) {
+        if (slotNs <= 0 || earliestNs < slotNs - periodNs * 3 / 2) return earliestNs;
+        if (earliestNs <= slotNs + periodNs / 2) return slotNs;
+        return slotNs + (earliestNs - slotNs - periodNs / 2 + periodNs - 1) / periodNs * periodNs;
+    }
+
+    /**
+     * HDR without a planned display time: the slot a new picture is held for (0: present it now). [asapNs] is when it would show if
+     * presented now, [slotNs] its slot on the game's grid. One that would show half a refresh to one and a half early waits for the
+     * slot. With interpolation at a plan that shows a frame on every refresh ([refreshes] == [steps], 60 fps at 2x on 120 Hz) a
+     * late one is held one refresh more to move the grid (#171); on a plan with free refreshes between the frames (30 fps at 2x)
+     * that extra refresh only made a 3-refresh gap, so a late picture goes out at once there.
+     */
+    static long heldSlotNs(long asapNs, long slotNs, long periodNs, boolean interpolates, int refreshes, int steps) {
+        if (asapNs < slotNs - periodNs / 2 && asapNs >= slotNs - periodNs * 3 / 2) return slotNs;
+        if (interpolates && refreshes == steps && asapNs >= slotNs + periodNs / 2 && asapNs < slotNs + periodNs * 3 / 2) {
+            return asapNs + periodNs;
+        }
+        return 0L;
+    }
+
     /** The wait a picture's anchor gets for [delay] asked: none without interpolation, at most [maximumAnchorDelay]. */
     static int anchorDelay(int delay, boolean interpolates, int refreshes, int steps) {
         return interpolates ? Math.min(Math.max(delay, 0), maximumAnchorDelay(refreshes, steps)) : 0;

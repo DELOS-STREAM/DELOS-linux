@@ -35,7 +35,7 @@
     <string name="help_list_sgsr_quality">Pearl은 저희가 직접 만든 업스케일러로, 저희가 직접 학습시킨 작은 신경망 Nacre가 이끌어요. Nacre가 화면의 각 부분과 비트레이트에 맞춰 조정해 압축 흔적은 정리하고 질감은 선명하게 지켜요. 선명화만은 스트림 크기를 유지하고 선명하게만 해서 GPU를 덜 써요.</string>
     <string name="help_list_pearl_net">DELOS Pearl을 이끄는 신경망이에요. 지금은 Nacre 1.2예요. 새 모델이 나오면 여기서 고를 수 있어요. DELOS Pearl 모드에서만 쓰여요.</string>
     <string name="help_list_pearl_net_nacre_1_2">지금 쓰는 신경망이에요. 윤곽은 헤일로 없이 선명하게, 표면의 섬세한 질감은 그대로 지켜요.</string>
-    <string name="help_seekbar_sgsr_sharpness">항상 켜져 있는 DELOS Pearl 자체 선명도에 추가 선명도를 더해요. 0이면 더하지 않아요. 너무 높으면 가장자리가 거칠거나 노이즈가 생길 수 있어요. 선명화만에서는 모드 자체의 50%%에 더해져요.</string>
+    <string name="help_seekbar_sgsr_sharpness">항상 켜져 있는 DELOS Pearl 자체 선명도에 추가 선명도를 더해요. 0이면 더하지 않아요. 너무 높으면 가장자리가 거칠거나 노이즈가 생길 수 있어요. 선명화만에서는 모드 자체의 50%%에 더해져요. 모드마다 값이 따로 저장돼요.</string>
     <string name="help_list_sgsr_supersampling_level">이미 화면에 맞는 스트림을 이 기기에서 더 큰 내부 크기로 렌더링한 뒤 축소해요. 가장자리가 더 매끄러워질 수 있지만 GPU 시간과 메모리를 더 사용해요. PC에 더 높은 해상도의 스트림을 요청하지는 않아요. 스트림 메뉴에서 변경한 내용은 앱별로 저장돼요.</string>
     <string name="help_list_audio_config">PC에 요청할 오디오 채널 수를 선택해요. 대부분의 휴대용 기기와 헤드폰에는 스테레오가 적합해요. 전체 재생 경로가 해당 채널을 지원할 때만 서라운드를 선택하세요. 그렇지 않으면 일부 소리가 들리지 않을 수 있어요.</string>
     <string name="help_checkbox_enable_audiofx">Android의 이퀄라이저와 오디오 효과가 스트림 사운드를 처리하도록 허용해요. 이런 시스템 효과가 필요할 때 사용하세요. 처리 과정에서 오디오 지연이 생길 수 있어요.</string>
@@ -111,7 +111,7 @@
     <string name="help_seekbar_touch_sensitivity_opacity_y">멀티 터치 게임 입력의 세로 감도를 설정해요. 값이 높을수록 같은 손가락 움직임으로 더 많이 세로 이동하거나 회전하고, 낮을수록 더 세밀하게 조작할 수 있어요.</string>
     <string name="help_seekbar_touchpad_sensitivity_opacity">터치스크린 트랙패드 모드와 사용자 지정 가상 터치패드의 가로 포인터 속도를 설정해요. 높이면 짧은 스와이프로 데스크톱을 가로지르고, 낮추면 더 정확하게 위치를 잡을 수 있어요.</string>
     <string name="help_seekbar_touchpad_sensitivity_y_opacity">터치스크린 트랙패드 모드와 사용자 지정 가상 터치패드의 세로 포인터 속도를 설정해요. 높이면 위아래로 더 빠르게 움직이고, 낮추면 더 정확하게 위치를 잡을 수 있어요.</string>
-    <string name="help_checkbox_enable_perf_overlay">FPS, 1%% 최저 FPS, 비트레이트, 패킷 손실, 지연 시간 같은 스트리밍 통계를 표시해요. 고르지 않은 영상이나 네트워크 문제를 살펴볼 때 사용하세요. 총 지연 시간은 버튼을 누른 뒤 결과가 보일 때까지의 전체 지연이 아니에요. 스트림 메뉴에서 전체, 간단히, 꺼짐을 전환해요.</string>
+    <string name="help_checkbox_enable_perf_overlay">FPS, 1%% 최저 FPS, 비트레이트, 패킷 손실, 지연 시간 같은 스트리밍 통계를 표시해요. 고르지 않은 영상이나 네트워크 문제를 살펴볼 때 사용하세요. 총 지연 시간은 네트워크 왕복 시간의 절반, PC의 처리 시간, 그리고 프레임이 도착한 뒤 DELOS가 디스플레이에 넘길 때까지의 시간을 더한 값이에요. 컨트롤러, 게임, 디스플레이 자체의 지연은 포함하지 않으므로 버튼을 누른 뒤 결과가 보일 때까지의 전체 지연이 아니에요. 스트림 메뉴에서 전체, 간단히, 꺼짐을 전환해요.</string>
     <string name="help_checkbox_enable_perf_overlay_lite">전체 패널 대신 상단 중앙에 간단한 통계 한 줄을 사용해요. 게임 화면을 더 많이 보고 싶을 때 선택하세요. 스트림 메뉴에서 전체 통계, 간단한 통계, 꺼짐을 전환해요.</string>
     <string name="help_video_format">PC가 영상을 압축할 때 사용할 코덱을 선택해요. PC 인코더와 이 기기의 디코더가 모두 지원해야 해요. 최신 코덱은 대역폭을 덜 쓸 수 있지만 호환성과 디코딩 부담은 기기마다 달라요.</string>
     <string name="help_checkbox_unlock_fps">이 화면의 주사율보다 높은 프레임 레이트 선택지를 영상 프레임 레이트에 추가해요. 추가 프레임을 보내면 PC와 디코더의 작업이 늘어나지만 디스플레이가 더 빨리 새로 고쳐지지는 않아요.</string>
@@ -189,10 +189,20 @@
     <string name="help_note_needs_pyrowave">이 옵션은 PyroWave 코덱을 선택했을 때만 적용돼요.</string>
     <string name="help_note_hdr_420">HDR이 켜져 있어 PyroWave는 4:4:4 대신 4:2:0 색상을 사용해요.</string>
     <string name="help_note_hdr_edr">Steam Deck 데스크톱에서 KDE는 완전한 HDR이 아닌 EDR(확장 범위)만 제공해요. 게임 모드에서는 완전한 HDR을 쓸 수 있어요.</string>
-    <string name="help_note_pyrowave_modes">PyroWave에서는 DELOS Pearl이 PyroWave를 지원할 때까지 Pearl이 이전 SGSR 1 필터를 써요.</string>
     <string name="help_note_sharpen_only">선명화 전용 모드에서는 화면을 업스케일하지 않으므로 이 옵션이 적용되지 않아요.</string>
     <string name="help_note_frame_budget">지난번에 이 기기는 이 설정에서 프레임을 놓쳤어요. DELOS Tide나 DELOS Pearl을 끄거나 프레임 레이트를 낮춰 보세요.</string>
     <string name="help_note_frame_budget_supersampling">지난번에 이 기기는 이 설정에서 프레임을 놓쳤어요. 슈퍼샘플링을 낮추거나(1.33×) DELOS Pearl이나 DELOS Tide를 꺼 보세요.</string>
+    <string name="help_note_gpu_pearl">이 기기의 그래픽 칩은 %1$s에서 DELOS Pearl을 따라가지 못해요. 해상도나 슈퍼샘플링을 낮추거나 선명화 전용을 골라 보세요.</string>
+    <string name="help_note_gpu_tide">이 기기의 그래픽 칩은 %1$s에서 DELOS Tide를 따라가지 못해요. 해상도나 프레임 레이트를 낮추거나 DELOS Pearl을 꺼 보세요.</string>
+    <string name="help_note_tide_no_room">%2$d Hz 화면에서 %1$d fps로는 추가 프레임을 넣을 여유가 없어요. DELOS Tide는 게임보다 두 배 이상 빠른 화면이 필요해요(예: 120 Hz에서 60 fps).</string>
+    <string name="help_note_gpu_pearl_fits">이 기기의 그래픽 칩은 %1$s에서 DELOS Pearl을 따라갈 수 있어요.</string>
+    <string name="help_note_gpu_tide_fits">이 기기의 그래픽 칩은 %1$s에서 DELOS Tide를 따라갈 수 있어요.</string>
+    <string name="help_note_gpu_pearl_edge">이 기기의 그래픽 칩은 %1$s에서 DELOS Pearl이 아슬아슬해요: 돌아가긴 하지만 일부 프레임이 빠질 수 있어요.</string>
+    <string name="help_note_gpu_tide_edge">이 기기의 그래픽 칩은 %1$s에서 DELOS Tide가 아슬아슬해요: 돌아가긴 하지만 일부 프레임이 빠질 수 있어요.</string>
+    <string name="settings_gpu_fit_tested">기기 벤치마크 기준</string>
+    <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
+    <string name="help_note_gpu_testing">이 기기의 그래픽 칩이 %1$s에서 따라갈 수 있는지 테스트 중…</string>
+    <string name="settings_gpu_fit_testing">백그라운드 벤치마크 실행 중…</string>
 
     <string name="stream_help_resume">이 메뉴를 닫고 스트림을 이어서 진행해요.</string>
     <string name="stream_help_keyboard">Delos 화면 키보드를 열거나 닫아요. 방향 패드로 이동, %1$s로 입력, %2$s로 닫기예요. 시스템 키보드(더보기)와는 달라요.</string>

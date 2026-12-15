@@ -5,11 +5,11 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
-import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -37,11 +37,6 @@ import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onPreviewKeyEvent
-import androidx.compose.ui.input.key.type
 import com.limelight.shell.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -88,6 +83,7 @@ import com.limelight.shell.ui.rememberFocusedListNavigation
 import com.limelight.shell.ui.focusedListBoundary
 import com.limelight.shell.ui.focusedListRow
 import com.limelight.shell.ui.RowValue
+import com.limelight.shell.ui.LocalRowValueUnder
 import com.limelight.shell.ui.SettingRow
 import com.limelight.shell.ui.SettingRowList
 import com.limelight.shell.ui.Symbol
@@ -108,6 +104,8 @@ import com.limelight.shell.ui.description
 import com.limelight.shell.ui.label
 import com.limelight.shell.ui.text
 import com.limelight.shell.ui.textResources
+import com.limelight.shell.ui.dpadScroll
+import com.limelight.shell.ui.smoothWheelScrolling
 import com.limelight.shell.ui.tpx
 import com.limelight.utils.DeviceVibrator
 import com.limelight.utils.RumbleCapabilities
@@ -570,15 +568,6 @@ fun DebugInfoScreen() {
     val k = stage.dpPerPx * LocalDensity.current.density
     val listState = rememberScrollState()
     val compact = stage.shape == StageShape.COMPACT
-    // The list is laid out in another parent when the stage turns compact or back (the shape simulator does it live): put the focus back on its row
-    var compactSeen by remember { mutableStateOf(compact) }
-    LaunchedEffect(compact) {
-        if (compact == compactSeen) return@LaunchedEffect
-        compactSeen = compact
-        withFrameNanos { }
-        withFrameNanos { }
-        focusedKey?.let { runCatching { navigation.requester(it).requestFocus() } }
-    }
     val bringIntoView = rememberMarginBringIntoView(listState, before = 72f * k, after = (if (compact) SettingsLayout.COMPACT_LIST_AFTER else 110f) * k, stagePx = k)
 
     val margin = SettingsLayout.margin(stage)
@@ -588,7 +577,7 @@ fun DebugInfoScreen() {
             // that fade while rows continue behind them), so the ring fades with the rows
             SettingRowList(listModifier.settingListViewport(stage, listState, if (compact) SettingsLayout.COMPACT_LIST_FADE_TOP else 14f, if (compact) SettingsLayout.COMPACT_LIST_FADE else 90f)) {
                 Column(
-                    Modifier.fillMaxSize().focusedListBoundary(navigation).verticalScroll(listState)
+                    Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(listState).verticalScroll(listState)
                         .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = 14.px, bottom = 140.px),
                     verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px),
                 ) {
@@ -603,8 +592,9 @@ fun DebugInfoScreen() {
                             previous = section
                         }
                         key(row.key) {
+                            // Rows on two lines (the panel beside a compact list) leave their description to the panel
                             SettingRow(row.icon, row.label, row.value, Modifier.focusedListRow(navigation, row.key),
-                                description = row.description.takeIf { it.length <= 100 }, onFocused = { focusedKey = row.key })
+                                description = row.description.takeIf { it.length <= 100 && !LocalRowValueUnder.current }, onFocused = { focusedKey = row.key })
                         }
                     }
                 }
@@ -625,16 +615,47 @@ fun DebugInfoScreen() {
     )
     PublishCompanionHelp(help)
     val hideDescription = hidesDescription(companionShowsHelp(), help)
+    // The settings family's limits: the title at the content area's top, the list and the details above its bottom
+    val top = SettingsLayout.area(stage).top
+    val bottom = SettingsLayout.bottom(stage)
+    val listTop = DebugLayout.compactListTop(stage)
+    val rowsTop = listTop + 14f + SettingsLayout.SECTION_HEADING
+    // Compact: where the dock would leave fewer than three whole rows the details stand beside the list instead, the rows on two lines
+    val beside = compact && !hideDescription && SettingsFit.variant(stage, rowsTop) == SettingsFit.Variant.BESIDE
+    // The list is laid out in another parent when the arrangement changes (the shape simulator or the interface size does it live): put the
+    // focus back on its row
+    val arrangement = when {
+        !compact -> SettingsFit.Variant.WIDE
+        beside -> SettingsFit.Variant.BESIDE
+        else -> SettingsFit.Variant.DOCK
+    }
+    var arrangementSeen by remember { mutableStateOf(arrangement) }
+    LaunchedEffect(arrangement) {
+        if (arrangement == arrangementSeen) return@LaunchedEffect
+        arrangementSeen = arrangement
+        withFrameNanos { }
+        withFrameNanos { }
+        focusedKey?.let { runCatching { navigation.requester(it).requestFocus() } }
+    }
     Box(Modifier.fillMaxSize()) {
-        if (compact) {
+        if (beside) {
+            // Compact, the details beside the list as on 16:9 (narrower, to the content area's bottom), the rows on two lines
+            BasicText(stringResource(R.string.debug_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx),
+                modifier = Modifier.offset(margin.px, top.px))
+            Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px),
+                horizontalArrangement = Arrangement.spacedBy(SettingsFit.PANEL_GAP.px)) {
+                CompositionLocalProvider(LocalRowValueUnder provides true) { list(Modifier.weight(1f)) }
+                DetailsPanel(focused, Modifier.width(SettingsFit.panelWidth(stage).px).fillMaxHeight())
+            }
+        } else if (compact) {
             // Compact: the title is smaller and sits under the status bar, the list takes the full width, the details are a dock under it
             BasicText(stringResource(R.string.debug_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx),
-                modifier = Modifier.offset(margin.px, 108.px))
-            Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = 184.px, bottom = SettingsLayout.bottom(stage.textScale).px),
+                modifier = Modifier.offset(margin.px, top.px))
+            Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px),
                 verticalArrangement = Arrangement.spacedBy(HelpDockLayout.LIST_GAP.px)) {
                 list(Modifier.weight(1f).fillMaxWidth())
                 if (!hideDescription) {
-                    val dockHeight = HelpDockLayout.height(stage.stageHeight, 184f + 14f + SettingsLayout.SECTION_HEADING, SettingsLayout.bottom(stage.textScale), SettingsLayout.tallRow(stage))
+                    val dockHeight = HelpDockLayout.height(stage.stageHeight, rowsTop, bottom, SettingsLayout.tallRow(stage))
                     HelpDock(Modifier.fillMaxWidth().height(dockHeight.px), focused?.icon ?: Symbols.INFO, focused?.label ?: stringResource(R.string.debug_title), focused?.key, false) {
                         BasicText(focused?.description ?: stringResource(R.string.debug_panel_default),
                             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.45.em))
@@ -646,8 +667,8 @@ fun DebugInfoScreen() {
             }
         } else {
             BasicText(stringResource(R.string.debug_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx),
-                modifier = Modifier.offset(150.px, 124.px))
-            Row(Modifier.fillMaxSize().padding(start = 150.px, end = 150.px, top = 230.px, bottom = 110.px), horizontalArrangement = Arrangement.spacedBy(56.px)) {
+                modifier = Modifier.offset(150.px, top.px))
+            Row(Modifier.fillMaxSize().padding(start = 150.px, end = 150.px, top = (top + DebugLayout.TITLE_TO_LIST).px, bottom = bottom.px), horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
                 if (!hideDescription) DetailsPanel(focused, Modifier.width(520.px))
             }
@@ -661,24 +682,13 @@ private fun DetailsPanel(row: DebugRow?, modifier: Modifier) {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(34.px)
     val scroll = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val k = LocalStage.current.dpPerPx * LocalDensity.current.density
     LaunchedEffect(row?.key) { scroll.scrollTo(0) }
     Column(
-        modifier.onPreviewKeyEvent { event ->
-            val direction = when (event.key) { Key.DirectionDown -> 1; Key.DirectionUp -> -1; else -> 0 }
-            val canScroll = if (direction > 0) scroll.canScrollForward else scroll.canScrollBackward
-            if (direction != 0 && canScroll) {
-                if (event.type == KeyEventType.KeyDown) scope.launch { scroll.animateScrollBy(direction * 130f * k) }
-                true
-            } else false
-        }.focusEffects(onClick = {}, corner = 34f, focusScale = 1f, clickCue = null, press = false)
-            .clip(shape).glass(colors.surface).border(1.px, colors.line, shape).verticalScroll(scroll).padding(44.px),
+        modifier.dpadScroll(scroll).focusEffects(onClick = {}, corner = 34f, focusScale = 1f, clickCue = null, press = false)
+            .clip(shape).glass(colors.surface).border(1.px, colors.line, shape).smoothWheelScrolling(scroll).verticalScroll(scroll).settingsPanelPadding(),
         verticalArrangement = Arrangement.spacedBy(18.px),
     ) {
-        Box(Modifier.size(120.px).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
-            Symbol(row?.icon ?: Symbols.INFO, 64.tpx, colors.onAccent, filled = true)
-        }
+        SettingsPanelDisc(row?.icon ?: Symbols.INFO)
         BasicText(row?.label ?: stringResource(R.string.debug_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 30.tpx), modifier = Modifier.padding(top = 8.px))
         BasicText(row?.description ?: stringResource(R.string.debug_panel_default),
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 22.tpx, lineHeight = 1.45.em))
@@ -775,3 +785,12 @@ private fun panelLine(plan: PanelPair?, displayId: Int, dim: CompanionDim.Policy
 /** The technical line with the idle dimming of the companion screen as the user set it in Settings > Display. */
 internal fun companionDimLine(dim: CompanionDim.Policy): String =
     if (dim.enabled) "\ncompanion dimming: On, after ${dim.minutes} min" else "\ncompanion dimming: Off" // l10n-ignore
+
+/** Where Debug info puts its list under the title, which starts at the settings family's content area top ([SettingsLayout.area]). */
+internal object DebugLayout {
+    const val TITLE_TO_LIST = 106f
+    const val COMPACT_TITLE_TO_LIST = 76f
+
+    /** The compact list's top edge. */
+    fun compactListTop(stage: com.limelight.shell.ui.StageMetrics): Float = SettingsLayout.area(stage).top + COMPACT_TITLE_TO_LIST
+}

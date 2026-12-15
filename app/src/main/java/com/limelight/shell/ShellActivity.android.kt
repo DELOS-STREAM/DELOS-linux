@@ -162,7 +162,13 @@ class ShellActivity : ComponentActivity() {
         })
         repo = PcRepository(this, profiles::settings)
         val settingsAgain = intent.getBooleanExtra(ShellPlacement.EXTRA_RESTORE_SETTINGS, false) && profiles.profiles.value.all.isNotEmpty()
-        val shell = ShellState(if (profiles.profiles.value.all.isEmpty()) Screen.Boot() else if (settingsAgain) Screen.Settings else Screen.Start)
+        // A start that has not run this benchmark revision opens on the device benchmark, before the start screen (owner, 2026-12-14)
+        val shell = ShellState(when {
+            profiles.profiles.value.all.isEmpty() -> Screen.Boot()
+            settingsAgain -> Screen.Settings
+            deviceBenchmarkDue(this) -> Screen.DeviceBenchmark(back = Screen.Start)
+            else -> Screen.Start
+        })
         shellState = shell
         if (settingsAgain) shell.settingsTab = SettingsTab.DISPLAY
         DelosToast.register(this, show = { text, durationMs, kind -> shell.showToast(text, durationMs = durationMs, kind = kind) })
@@ -367,10 +373,14 @@ class ShellActivity : ComponentActivity() {
 
     /**
      * Coming back to DELOS after leaving a PlayStation stream for another app (the home screen, the screen off): the session was kept
-     * (PsSessionPark), so its stream opens again at once. A stream the user left himself is never parked, so nothing opens then.
+     * (PsSessionPark), so its stream opens again at once. A stream the user left himself is never parked, so nothing opens then. Only
+     * with the screen on and unlocked, once per park: the shell also resumes while the screen is off, and the keyguard's dismissal
+     * brings the window focus (onWindowFocusChanged) rather than another resume.
      */
     private fun resumeParkedConsole() {
-        val id = com.limelight.ps.PsConnection.parkedConsole() ?: return
+        val interactive = getSystemService(android.os.PowerManager::class.java)?.isInteractive == true
+        val locked = getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked == true
+        val id = com.limelight.ps.PsConnection.resumableConsole(interactive, locked) ?: return
         val console = com.limelight.shell.ps.PsConsoleStore.get(this).consoles.value.firstOrNull { it.id == id } ?: return
         com.limelight.shell.ps.startPsStream(this, console.id, console.name, null, resumed = true)
     }
@@ -391,6 +401,7 @@ class ShellActivity : ComponentActivity() {
         super.onWindowFocusChanged(hasFocus)
         // The system shows the bars again after the notification shade or a dialog
         if (hasFocus) hideSystemBars()
+        if (hasFocus && !movedToMain) resumeParkedConsole()
     }
 
     // Delos draws its own status bar; the system bars only appear temporarily after an edge swipe

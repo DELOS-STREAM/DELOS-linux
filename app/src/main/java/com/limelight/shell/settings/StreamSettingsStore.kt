@@ -37,7 +37,13 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
 
     fun value(spec: SettingSpec): Any? = state.value[spec.key] ?: spec.default
 
-    fun enabled(spec: SettingSpec, caps: SettingsCapabilities?): Boolean {
+    /**
+     * Whether [spec]'s row can be changed. [gpu]: this device's GPU verdict for these settings ([GpuFitStore]): DELOS Pearl's switch (in
+     * its Pearl mode) and its neural model grey out when Pearl does not fit, the Mode row then stays open for Sharpen only, and
+     * DELOS Tide's row greys out when Tide has no room or does not fit (owner, 2026-12-13; [SettingsHelp.gpuFit] says why). A row
+     * whose feature is on stays open, so it can be turned off (a stream starts without it anyway, [GpuFitStore.applyTo]).
+     */
+    fun enabled(spec: SettingSpec, caps: SettingsCapabilities?, gpu: GpuVerdict? = null): Boolean {
         if (spec.key == "checkbox_enable_hdr" && caps?.brokenHdr == true) return false
         // PyroWave has its own Vulkan decoder; MediaCodec-only options do not apply.
         if (spec.key in setOf("checkbox_async_decode", "checkbox_ultra_low_latency", "pref_low_latency_frame_balance") &&
@@ -45,16 +51,27 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
         // 4:4:4 is PyroWave-only and is never offered with HDR (the P010 bridge is 4:2:0).
         if (spec.key == "list_pyrowave_chroma" &&
             (state.value["video_format"] != "pyrowave" || state.value["checkbox_enable_hdr"] == true)) return false
-        if (spec.key in UPSCALER_KEYS && caps?.delosOutput == false && state.value["video_format"] != "pyrowave") return false
+        // The upscaler runs in the DELOS output stage (OpenGL ES 3.1) for every codec, PyroWave included
+        if (spec.key in UPSCALER_KEYS && caps?.delosOutput == false) return false
         // Sharpen only never scales, so there is no supersampling quality to choose
         if (spec.key == "list_sgsr_supersampling_level" &&
             UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.SHARPEN_ONLY) return false
-        // The neural model guides DELOS Pearl only: Sharpen only and PyroWave's own upscale do not run it
-        if (spec.key == "list_pearl_net" && (state.value["video_format"] == "pyrowave" ||
-            UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.SHARPEN_ONLY)) return false
+        // The neural model guides DELOS Pearl only: Sharpen only does not run it
+        if (spec.key == "list_pearl_net" &&
+            UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.SHARPEN_ONLY) return false
         if (spec.key == "pref_low_latency_frame_balance" &&
             (state.value["frame_pacing"] == "fast-vsync" || state.value["frame_pacing"] == "phase-lock")) return false
         if (spec.key == "seekbar_gyro_smoothing" && !gyroSourceEnabled(gamepadSensorSdk, state.value)) return false
+        if (gpu != null) {
+            val pearlMode = UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.PEARL
+            val pearlOn = state.value["checkbox_sgsr"] as? Boolean ?: false
+            if (!gpu.pearlFits && pearlMode && !pearlOn && spec.key in setOf("checkbox_sgsr", "list_pearl_net")) return false
+            // The Mode row stays open for Sharpen only, but not back to DELOS Pearl while the upscaler is on: that would turn on a Pearl
+            // that does not fit (owner, 2026-12-14); with the upscaler off it opens again and Pearl's switch is greyed
+            if (!gpu.pearlFits && spec.key == "list_sgsr_quality") return !(pearlOn && !pearlMode)
+            val tideOn = PreferenceConfiguration.parseFrameGenMultiplier(state.value["list_frame_generation"] as? String ?: "1") > 1
+            if (spec.key == "list_frame_generation" && !gpu.tideFits && !tideOn) return false
+        }
         fun dependencyEnabled(key: String?, seen: Set<String>): Boolean {
             if (key == null) return true
             if (key in seen) return false
@@ -63,6 +80,20 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
             return v != false && v != "" && dependencyEnabled(parent.dependency, seen + key)
         }
         return dependencyEnabled(spec.dependency, emptySet())
+    }
+
+    /**
+     * Turns off a DELOS Pearl (in its Pearl mode) or DELOS Tide that is on but that [gpu] finds too slow for these settings (owner,
+     * 2026-12-14: a higher resolution or frame rate chosen after turning them on must not leave them on); its row is then greyed out.
+     * Only a measurement decides, and Tide without room; turning back to settings that fit leaves them off.
+     */
+    fun turnOffWhatDoesNotFit(gpu: GpuVerdict) {
+        val pearlMode = UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.PEARL
+        if (gpu.measured && !gpu.pearlFits && pearlMode && state.value["checkbox_sgsr"] == true)
+            catalog.all.firstOrNull { it.key == "checkbox_sgsr" }?.let { write(it, false) }
+        val tideOn = PreferenceConfiguration.parseFrameGenMultiplier(state.value["list_frame_generation"] as? String ?: "1") > 1
+        if (tideOn && !gpu.tideFits && (gpu.measured || !gpu.tideRoom))
+            catalog.all.firstOrNull { it.key == "list_frame_generation" }?.let { write(it, "1") }
     }
 
     fun write(spec: SettingSpec, value: Any) {
@@ -76,6 +107,12 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
             return
         }
         val editor = prefs.edit().putSetting(spec.key, value)
+        // Each upscaler mode keeps its own Sharpness (owner, 2026-12-14): a new mode parks the old one's and brings back its own
+        if (spec.key == "list_sgsr_quality") {
+            sharpnessSwapValues(UpscalerMode.fromValue(prefs.getString(spec.key, UpscalerMode.PEARL.value())), UpscalerMode.fromValue(value as String)) { key ->
+                if (prefs.contains(key)) prefs.getInt(key, 0) else null
+            }.forEach { (key, v) -> editor.putInt(key, v) }
+        }
         // A new aspect ratio keeps the resolution when it is in the ratio's list, else takes the one of nearest height (AspectRatios)
         if (spec.key == AspectRatios.KEY) capabilities?.let { caps ->
             val current = prefs.getString("list_resolution", "1280x720")!!
@@ -158,6 +195,13 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
             }
         }
         if (caps.brokenHdr) catalog.all.firstOrNull { it.key == "checkbox_enable_hdr" }?.let { write(it, false) }
+        // A mode from before DELOS Pearl (the old SGSR presets, e.g. "high", "temporal-quality") already runs as DELOS Pearl
+        // ([UpscalerMode.fromValue]): it is stored as that, the profile's and every game's own, so the Mode row names it
+        val modes = catalog.all.firstOrNull { it.key == "list_sgsr_quality" }?.choices?.map { it.value }.orEmpty()
+        val legacy = settings().all.filter { (key, value) -> key.endsWith("list_sgsr_quality") && value is String && value !in modes }
+        if (modes.isNotEmpty() && legacy.isNotEmpty()) settings().edit().apply {
+            legacy.forEach { (key, value) -> putString(key, UpscalerMode.fromValue(value as String).value()) }
+        }.apply()
     }
 
     /**

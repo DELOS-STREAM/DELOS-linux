@@ -53,7 +53,7 @@ class GlobalKeys {
     companion object {
         val KEYS = setOf(
             ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_START, ShellKeys.KEYCODE_BUTTON_X,
-            ShellKeys.KEYCODE_BUTTON_L1, ShellKeys.KEYCODE_BUTTON_R1,
+            ShellKeys.KEYCODE_BUTTON_L1, ShellKeys.KEYCODE_BUTTON_R1, ShellKeys.KEYCODE_BUTTON_L2, ShellKeys.KEYCODE_BUTTON_R2,
         )
 
         /**

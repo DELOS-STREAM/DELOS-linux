@@ -77,6 +77,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import com.limelight.shell.ui.contentAreaPadding
 
 /** The tutorial's three chapters (owner, 2026-11-24): getting around, playing, the PlayStation's own buttons. */
 internal enum class Chapter(val title: Int, val note: Int) {
@@ -171,6 +172,8 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, onDone: () -> Unit
     val reduced = LocalReducedMotion.current
     val context = LocalContext.current
     val tutorialStore = remember(context) { TutorialStore(context) }
+    // The first launch goes on to the device benchmark (Shell: deviceBenchmarkDue); the end page says so
+    val benchmarkNext = remember(context) { !screen.replay && com.limelight.shell.deviceBenchmarkDue(context) }
     val profileSettings = remember(context) { ProfileStore.currentSettings(context) }
     val windowsBack = rememberBackGameBarValue(profileSettings).on
     val tv = isTvDevice(context)
@@ -236,14 +239,7 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, onDone: () -> Unit
         Box(Modifier.fillMaxSize().hazeSource(haze)) {
             AnimatedContent(
                 index to touch,
-                transitionSpec = {
-                    if (reduced) fadeIn(tween(Motion.FADE)) togetherWith fadeOut(tween(Motion.FADE))
-                    else {
-                        val dir = if (forward) 1 else -1
-                        (fadeIn(tween(520, 120)) + slideInHorizontally(tween(720, easing = EaseOut)) { dir * it / 6 }) togetherWith
-                            (fadeOut(tween(260)) + slideOutHorizontally(tween(420, easing = Motion.In)) { -dir * it / 8 })
-                    }
-                },
+                transitionSpec = { pageSlide(forward, reduced) },
                 label = "tutorialPage",
             ) { (at, _) ->
                 val shown = list[at.coerceIn(list.indices)]
@@ -289,7 +285,7 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, onDone: () -> Unit
                             if (ghost != null && !(at == index && success)) GhostFinger(ghost, Modifier.matchParentSize())
                         }
                     }
-                    Page.End -> EndPage(at, screen.replay, onDone)
+                    Page.End -> EndPage(at, screen.replay, benchmarkNext, onDone)
                 }
                 }
             }
@@ -425,7 +421,9 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
         }
     }
     if (stage.compact) {
-        Column(Modifier.fillMaxSize().padding(top = 100.px), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        // Centred in the content area (L1–L2): no status bar above, the page's own hint bar below
+        Column(Modifier.fillMaxSize().contentAreaPadding(ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR), horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center) {
             kicker()
             Box(Modifier.padding(top = 18.px)) { heading() }
             Box(Modifier.padding(top = 18.px)) { note() }
@@ -448,9 +446,10 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
                 (measurer.measure(t, titleStyle, constraints = limit).size.height + measurer.measure(n, noteStyle, constraints = limit).size.height) / unit + 12f
             }
         }
-        // The content area: no status bar here, the hint bar (TutorialHints: 24 + 92 + the cutout) below, Compact.MARGIN clear of both
-        val top = stage.safe.top + Compact.MARGIN
-        val bottom = 24f + 92f + stage.safe.bottom + Compact.MARGIN
+        // The content area (L1–L2): no status bar here, the page's own hint bar (TutorialHints) below
+        val area = stage.contentArea(ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR)
+        val top = area.top
+        val bottom = area.bottom
         val fit = TutorialInputFit.fit(top, constraints.maxHeight / unit - top - bottom, parts.sumOf { it.height } / unit, ::cardText)
         val row = subcompose("cards") {
             Row(horizontalArrangement = Arrangement.spacedBy(64.px)) { cards(fit.card) }
@@ -594,7 +593,7 @@ private fun CoverRow(lesson: Lesson, scene: SceneState, success: Boolean, comple
                 state = row, userScrollEnabled = lesson.scene == Scene.ROW,
                 contentPadding = PaddingValues(horizontal = (if (lesson.scene == Scene.ROW) 70 else 46).px, vertical = 90.px),
                 horizontalArrangement = Arrangement.spacedBy(gap.px),
-                modifier = if (lesson.scene == Scene.ROW) Modifier.fillMaxWidth() else Modifier.width(three.px),
+                modifier = if (lesson.scene == Scene.ROW) Modifier.fillMaxWidth().smoothWheelScrolling(row, vertical = false) else Modifier.width(three.px),
             ) {
                 itemsIndexed(COVERS) { i, hue ->
                     var drag by remember { mutableFloatStateOf(0f) }
@@ -860,24 +859,28 @@ private fun Modifier.bottomSwipe(onOpen: () -> Unit): Modifier = pointerInput(Un
     }
 }
 
-/** The hint bar of a page: the lesson's own button and Skip (Y; a tap for a finger). */
+/** The hint bar of a page: the lesson's own button and Skip (Y; a tap for a finger), both essential: a narrow bar keeps them. */
 @Composable
 private fun TutorialHints(page: Page, lesson: Lesson?, touch: Boolean, skip: () -> Unit, modifier: Modifier) {
     val hints = when (page) {
         Page.Intro, Page.End -> return
-        Page.Input -> listOf(Hint(Glyph.A, stringResource(R.string.shell_hint_select)), Hint(Glyph.Y, stringResource(R.string.tutorial_skip_all), tappable = true))
-        is Page.Opening -> listOf(Hint(Glyph.A, stringResource(R.string.tutorial_continue)), Hint(Glyph.Y, stringResource(R.string.tutorial_skip), tappable = true))
+        Page.Input -> listOf(Hint(Glyph.A, stringResource(R.string.shell_hint_select)), Hint(Glyph.Y, stringResource(R.string.tutorial_skip_all), tappable = true, keep = HintKeep.ESSENTIAL))
+        is Page.Opening -> listOf(Hint(Glyph.A, stringResource(R.string.tutorial_continue)), Hint(Glyph.Y, stringResource(R.string.tutorial_skip), tappable = true, keep = HintKeep.ESSENTIAL))
         is Page.Learn -> listOfNotNull(
-            lesson?.takeIf { !touch }?.let { Hint(it.glyphs.first(), stringResource(it.action)) },
-            Hint(Glyph.Y, stringResource(R.string.tutorial_skip), tappable = true),
+            lesson?.takeIf { !touch }?.let { Hint(it.glyphs.first(), stringResource(it.action), keep = HintKeep.ESSENTIAL) },
+            Hint(Glyph.Y, stringResource(R.string.tutorial_skip), tappable = true, keep = HintKeep.ESSENTIAL),
         )
     }.adaptedTo(ControllerGlyphs.kind)
-    HintBar(hints, null, modifier.padding(24.px), onTap = { skip() })
+    // Zoomed by the interface scale like the shell's hint bar, so ScreenFooter.PAGE_HINT_BAR holds its height
+    ZoomedBar(LocalStage.current.textScale) { HintBar(hints, null, modifier.padding(ScreenInsets.PAGE_HINT_LIFT.px), onTap = { skip() }) }
 }
 
-/** The end: a ring drawn round a check, sparks, "Pair your first device" and Let's start (a replay: "That's everything" and Done). */
+/**
+ * The end: a ring drawn round a check, sparks, "Pair your first device" and Let's start (a replay: "That's everything" and Done). When
+ * the device benchmark follows ([benchmarkNext], owner 2026-12-14): "One last step", "Let's test your device" and Start the benchmark.
+ */
 @Composable
-private fun EndPage(key: Any, replay: Boolean, onDone: () -> Unit) {
+private fun EndPage(key: Any, replay: Boolean, benchmarkNext: Boolean, onDone: () -> Unit) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
     val entrance = rememberEntrance(key)
@@ -885,13 +888,17 @@ private fun EndPage(key: Any, replay: Boolean, onDone: () -> Unit) {
     InitialFocus(focus)
     Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         SuccessCheck(entrance)
-        TutorialKicker(stringResource(if (replay) R.string.tutorial_end_replay_kicker else R.string.tutorial_end_kicker), Modifier.padding(top = 40.px).graphicsLayer { stagger(entrance(), 400f) }, TutorialGreen)
-        BasicText(stringResource(if (replay) R.string.tutorial_end_replay else R.string.tutorial_end), Modifier.padding(top = 20.px).graphicsLayer { stagger(entrance(), 480f, 40f) },
+        TutorialKicker(stringResource(when { replay -> R.string.tutorial_end_replay_kicker; benchmarkNext -> R.string.tutorial_end_benchmark_kicker; else -> R.string.tutorial_end_kicker }),
+            Modifier.padding(top = 40.px).graphicsLayer { stagger(entrance(), 400f) }, TutorialGreen)
+        BasicText(stringResource(when { replay -> R.string.tutorial_end_replay; benchmarkNext -> R.string.tutorial_end_benchmark; else -> R.string.tutorial_end }),
+            Modifier.padding(top = 20.px).graphicsLayer { stagger(entrance(), 480f, 40f) },
             style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = (if (stage.compact) 60 else 84).tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
-        BasicText(stringResource(if (replay) R.string.tutorial_end_replay_note else R.string.tutorial_end_note), Modifier.padding(top = 22.px).widthIn(max = 1100.px).graphicsLayer { stagger(entrance(), 560f) },
+        BasicText(stringResource(when { replay -> R.string.tutorial_end_replay_note; benchmarkNext -> R.string.tutorial_end_benchmark_note; else -> R.string.tutorial_end_note }),
+            Modifier.padding(top = 22.px).widthIn(max = 1100.px).graphicsLayer { stagger(entrance(), 560f) },
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 30.tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
         Box(Modifier.padding(top = 60.px).graphicsLayer { stagger(entrance(), 680f, 30f) }) {
-            TutorialStartButton(stringResource(if (replay) R.string.shell_hint_done else R.string.tutorial_start), if (replay) Symbols.CHECK else Symbols.PLAY_ARROW, onDone, focus)
+            TutorialStartButton(stringResource(when { replay -> R.string.shell_hint_done; benchmarkNext -> R.string.tutorial_start_benchmark; else -> R.string.tutorial_start }),
+                when { replay -> Symbols.CHECK; benchmarkNext -> Symbols.SPEED; else -> Symbols.PLAY_ARROW }, onDone, focus)
         }
     }
 }

@@ -9,14 +9,17 @@ internal class PsStreamInfo(val width: Int, val height: Int, val videoHeader: By
 /**
  * A PlayStation session kept alive while the stream activity is in the background (#121): the Takion stream keeps its heartbeats,
  * acks and controller state, the ctrl connection answers its heartbeats, and pictures and sound are dropped. Coming back to DELOS
- * opens the stream again by itself ([waiting], ShellActivity.onResume); starting the same
+ * opens the stream again by itself, once per park ([offerResume], ShellActivity.onResume); starting the same
  * console again within [KEEP_MS] takes the session back without waking the console or a new session; after that, when a
  * session for another console starts, or when this device is on another network now (a hotspot left for home Wi-Fi: the
  * session's path is gone, a new one takes the LAN first), the parked one is closed. One session at most.
  */
 internal object PsSessionPark {
     private class Parked(val consoleId: String, val stream: PsStream, val ctrl: PsCtrl?, val request: PsStreamRequest, val info: PsStreamInfo,
-                         val internet: Boolean, val network: String?, val at: Long)
+                         val internet: Boolean, val network: String?, val at: Long) {
+        // Whether the shell already returned into this session's stream by itself ([offerResume])
+        var offered = false
+    }
 
     /** What [take] gives back: the session, and whether it runs over the internet. */
     class Taken(val stream: PsStream, val ctrl: PsCtrl?, val request: PsStreamRequest, val info: PsStreamInfo, val internet: Boolean)
@@ -63,9 +66,25 @@ internal object PsSessionPark {
     /** Whether a session opened at the address [parked] still has its path at [now]: the same address, and one at all. */
     fun sameNetwork(parked: String?, now: String?): Boolean = parked != null && parked == now
 
-    /** The console whose parked session still answers (packets within [quietLimitMs]), so the shell can return into its stream; null otherwise. */
+    /** The console whose parked session still answers (packets within [quietLimitMs]); null otherwise. */
     @Synchronized
     fun waiting(quietLimitMs: Long): String? = parked?.takeIf { it.stream.alive && it.stream.quietMs <= quietLimitMs }?.consoleId
+
+    /**
+     * The console the shell returns into by itself: the one [waiting], once per park, and only while the screen is on
+     * ([interactive]) and unlocked ([locked]: the keyguard shows). With the screen off the stream activity the shell starts stops at
+     * once without a surface and the shell resumes again: it opened and closed the stream every 0.4 s for as long as the screen
+     * stayed off (Odin, 2026-12-14, 500 launches in 210 s). A return that ends without a surface is not tried again; starting the
+     * console takes the session back as usual.
+     */
+    @Synchronized
+    fun offerResume(quietLimitMs: Long, interactive: Boolean, locked: Boolean): String? {
+        if (!interactive || locked) return null
+        val p = parked ?: return null
+        if (p.offered || waiting(quietLimitMs) == null) return null
+        p.offered = true
+        return p.consoleId
+    }
 
     @Synchronized
     private fun drop(stream: PsStream) { if (parked?.stream === stream) closeParked() }

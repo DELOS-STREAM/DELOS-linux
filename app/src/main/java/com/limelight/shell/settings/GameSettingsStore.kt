@@ -107,6 +107,7 @@ class GameSettingsStore(private val base: SharedPreferences, pc: String, appId: 
             "display_second_role", "display_main_screen", "display_companion_dim", "display_companion_dim_minutes",
             "checkbox_enable_fullexdisplay", "checkbox_usb_bind_all",
             "link_test", "link_use_recommended", "import_special_button_file", "option_help_custom_keys", "option_reset_osc_preference",
+            "gpu_benchmark_run",
         ) + (PhoneOnlySettings.KEYS - OscOpacity.KEY)
 
         /** The tabs a game can override, in the order of the global settings; Appearance, Covers, Devices and About stay app-wide. */
@@ -129,11 +130,19 @@ class GameSettingsStore(private val base: SharedPreferences, pc: String, appId: 
             RumblePreferences.PULSE_ON_MS, RumblePreferences.PULSE_OFF_MS, RumblePreferences.PRESET,
         )
 
-        /** The stored keys behind a row. */
-        fun storedKeys(row: String): List<String> = if (row == RumblePreferences.FEEL) RUMBLE_FEEL_KEYS else listOf(row)
+        /** The stored keys behind a row. Sharpness keeps each upscaler mode's own value ([UpscalerMode.parkedSharpnessKey]). */
+        fun storedKeys(row: String): List<String> = when (row) {
+            RumblePreferences.FEEL -> RUMBLE_FEEL_KEYS
+            SHARPNESS_KEY -> SHARPNESS_KEYS
+            else -> listOf(row)
+        }
 
         /** The row a stored key belongs to. */
-        fun rowOf(key: String): String = if (key in RUMBLE_FEEL_KEYS) RumblePreferences.FEEL else key
+        fun rowOf(key: String): String = when (key) {
+            in RUMBLE_FEEL_KEYS -> RumblePreferences.FEEL
+            in SHARPNESS_KEYS -> SHARPNESS_KEY
+            else -> key
+        }
 
         /** Every stored per-game key: what the store keeps, the launch snapshot carries and the stream reads through [overlay]. */
         val KEYS: Set<String> = ROW_KEYS.flatMapTo(LinkedHashSet(), ::storedKeys)

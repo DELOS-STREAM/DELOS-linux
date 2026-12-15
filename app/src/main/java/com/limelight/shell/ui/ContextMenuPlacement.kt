@@ -29,30 +29,20 @@ internal object ContextMenuLayout {
      */
     const val TIP_GAP = -5f
 
-    /** The card keeps the stream popover's margin from the top and bottom of the stage, and a smaller one from its sides. */
-    const val MARGIN_Y = StreamMenuLayout.POPOVER_MARGIN
+    /** The card keeps this far from the stage's sides; a compact stage [COMPACT_MARGIN] (its stage is too small for 60). */
     const val MARGIN_X = 60f
-
-    /** The tallest card: the stage's height between the two vertical margins ([marginBottom] is [marginY] unless the bottom has its own). */
-    fun maxHeight(stageHeight: Float, marginY: Float = MARGIN_Y, marginBottom: Float = marginY): Float = stageHeight - marginY - marginBottom
-
-    /** A compact stage keeps the card 48 stage pixels from the top and the sides (its stage is too small for the 120 and 60 above and below / beside). */
-    const val COMPACT_MARGIN = 48f
-
-    /** A compact stage's card ends this far above the hint bar (which shows what A and B do in the menu); a taller menu scrolls inside the card. */
-    const val HINT_BAR_GAP = 16f
+    const val COMPACT_MARGIN = Compact.MARGIN
 
     /**
-     * The bottom margin of a compact stage's card: the hint bar ([Compact.HINT_BAR], zoomed by the interface scale [textScale], above the
-     * cutout [safeBottom]) and [HINT_BAR_GAP].
+     * The card's top and bottom limits: the content area (docs/DESIGN_SYSTEM.md L1–L2) of a stage [stageHeight] high at interface scale
+     * [textScale] with the cutout [safeTop] / [safeBottom]: the rule's gap under the status bar and above the hint bar (which shows what A and
+     * B do in the menu). A taller menu scrolls inside the card.
      */
-    fun compactBottomMargin(textScale: Float, safeBottom: Float = 0f): Float = Compact.HINT_BAR * textScale + safeBottom + HINT_BAR_GAP
+    fun area(stageHeight: Float, textScale: Float = 1f, safeTop: Float = 0f, safeBottom: Float = 0f): ContentArea =
+        contentArea(stageHeight, textScale, safeTop, safeBottom, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
 
-    /** A compact stage's card starts this far below the status bar (which the card must not cover). */
-    const val STATUS_BAR_GAP = 8f
-
-    /** The top margin of a compact stage's card: the status bar ([Compact.STATUS_BAR] zoomed by the interface scale [textScale], below the cutout [safeTop]) and [STATUS_BAR_GAP]. */
-    fun compactTopMargin(textScale: Float, safeTop: Float = 0f): Float = Compact.STATUS_BAR * textScale + safeTop + STATUS_BAR_GAP
+    /** The tallest card: the stage's height between its top limit [marginY] and its bottom one [marginBottom]. */
+    fun maxHeight(stageHeight: Float, marginY: Float, marginBottom: Float): Float = stageHeight - marginY - marginBottom
 
     /** The room of a focused row's glow around the rows' scroll area (the plate's glow is a 20 px blur drawn 6 px inside the row: about 14 px). */
     const val ROW_GLOW = 16f
@@ -87,7 +77,8 @@ data class MenuPlacement(val x: Float, val y: Float, val side: CaretSide, val ca
  */
 fun placeContextMenu(
     anchor: Rect?, w: Float, h: Float, below: Boolean, stageW: Float, stageH: Float,
-    marginX: Float = ContextMenuLayout.MARGIN_X, marginY: Float = ContextMenuLayout.MARGIN_Y, marginBottom: Float = marginY,
+    marginX: Float = ContextMenuLayout.MARGIN_X, marginY: Float = ContextMenuLayout.area(stageH).top,
+    marginBottom: Float = ContextMenuLayout.area(stageH).bottom,
     besideWhenCramped: Boolean = false,
 ): MenuPlacement {
     val l = ContextMenuLayout

@@ -42,6 +42,8 @@ visibility rules, settings and the debug preview.
 ### Key rows
 
 The keyboard has 80 keys in six rows, each key with a weight. `FullKeyboardKeysTest` pins the keys, rows and weights.
+On a compact stage where the six rows do not fit (1:1, the Thor's lower screen) the same keys go in seven rows, see
+[Compact stages](#compact-stages).
 
 | Row | Keys |
 |---|---|
@@ -154,6 +156,31 @@ Sizes in this section are in stage px. The design is laid out on the 1080-high s
 | 16:9 | A bar of about half the screen (532 of 1080) |
 | 21:9 | A centered keyboard of the same width |
 | 4:3 | Smaller keys instead of a taller keyboard |
+
+### Compact stages
+
+On a compact stage ([SCREEN_SHAPES.md](SCREEN_SHAPES.md)) the default fit would shrink the 16:9 keyboard (to 0.57 on the
+Thor's lower screen, legends 14.6 px). There the keyboard lays out on the shell's floored stage with the 16:9 key instead
+(`KeyboardFit`, layout prototype `layout-protos2/b/p4-keyboard.html`, variant C, approved 2026-12-15).
+
+| Element | Value |
+|---|---|
+| Key height | 67.16 (1840 × 3.65 %), legends 25.5 |
+| Least key width | 64 (`Compact.MIN_TARGET`), and the legend 11 clear of both edges |
+| Row | The keys at least that wide, the rest by their weights |
+| Rows | Six where every row fits so, else seven |
+
+| Row (seven rows) | Keys |
+|---|---|
+| 1 | Esc, F1–F6, Ins, Del |
+| 2 | F7–F12, Home, End, PgUp, PgDn |
+| 3–6 | Rows 2–5 of the six |
+| 7 | Ctrl Win Alt Space ← ↓ → |
+
+1. Nothing is hidden and nothing new is added; the D-pad moves as in six rows (two rows to cross to F1).
+2. The Thor's lower screen and the 1:1 stage take seven rows: a bar of 606 of 957 on the Thor.
+3. The keyboard keeps its fixed size: it does not follow the interface size (lead's decision 2026-12-15, the owner may veto).
+4. The custom size keeps its own rule and six rows.
 
 ### Custom size
 
@@ -351,6 +378,7 @@ adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellAc
 | `FullKeyboardState` | The state of the keyboard. |
 | `FullKeyboardKeys` | The key table. |
 | `FullKeyboardInput` | The pure logic. |
+| `KeyboardFit` | The stage, key size and rows for a window (pure, tested). |
 | `keyLabel` | What a key shows (US layout). |
 | `KeyGrid` | The row-aware focus moves. |
 | `DpadTracker` | Turns the hat axes into moves (pure, tested). |
@@ -371,8 +399,9 @@ adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellAc
 
 | Test | What it enforces |
 |---|---|
-| `FullKeyboardKeysTest` | Pins the 80 keys, six rows and weights. |
-| `FullKeyboardInputTest` | The row-aware focus moves of `KeyGrid`. |
+| `FullKeyboardKeysTest` | Pins the 80 keys, six rows and weights, and the seven rows. |
+| `FullKeyboardInputTest` | The row-aware focus moves of `KeyGrid`; every key reachable in seven rows. |
+| `KeyboardFitTest` | Six or seven rows per stage shape; key and legend floors. |
 
 `DpadTracker` is pure and tested.
 

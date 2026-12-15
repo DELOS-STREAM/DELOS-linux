@@ -1,8 +1,8 @@
 # SGSR2-DV
 
 > **Removed on 2026-12-06.** DELOS Pearl ([PEARL.md](PEARL.md)) replaced every SGSR mode in the MediaCodec
-> stage; this page stays as the record of SGSR2-DV's design and measurements. PyroWave's Vulkan SGSR passes go
-> with the Pearl port to Vulkan.
+> stage; this page stays as the record of SGSR2-DV's design and measurements. PyroWave's Vulkan SGSR passes were
+> removed in 1.7.0, when PyroWave streams moved to the DELOS output stage (DELOS Pearl, Sharpen only, DELOS Tide).
 
 ## Purpose
 

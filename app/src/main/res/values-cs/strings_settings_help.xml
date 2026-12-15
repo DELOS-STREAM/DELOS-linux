@@ -36,7 +36,7 @@
     <string name="help_list_sgsr_quality">Pearl je náš vlastní upscaler, který řídí Nacre, malá neuronová síť, kterou jsme sami natrénovali: přizpůsobí ho každé části obrazu i bitrate, takže vyčistí kompresi a textury nechá ostré. Jen zostření ponechá velikost streamu a jen zostří, s menší zátěží GPU.</string>
     <string name="help_list_pearl_net">Neuronová síť, která řídí DELOS Pearl. Nacre 1.2 je ta současná; nové modely se tu objeví na výběr. Platí jen v režimu DELOS Pearl.</string>
     <string name="help_list_pearl_net_nacre_1_2">Naše současná síť. Hrany zůstanou ostré s malým halem a jemná textura povrchů se zachová.</string>
-    <string name="help_seekbar_sgsr_sharpness">Přidá zostření navíc k vlastnímu zostření DELOS Pearl, které je vždy zapnuté. 0 nepřidá nic; příliš mnoho může udělat hrany ostré nebo zrnité. U režimu Jen zostření se přičte k jeho vlastním 50 %%.</string>
+    <string name="help_seekbar_sgsr_sharpness">Přidá zostření navíc k vlastnímu zostření DELOS Pearl, které je vždy zapnuté. 0 nepřidá nic; příliš mnoho může udělat hrany ostré nebo zrnité. U režimu Jen zostření se přičte k jeho vlastním 50 %%. Každý režim si pamatuje vlastní hodnotu.</string>
     <string name="help_list_sgsr_supersampling_level">U streamu, který už odpovídá obrazovce, ho na tomto zařízení vykreslí ve větší vnitřní velikosti a pak zmenší. Může to zjemnit hrany, ale spotřebuje víc času GPU a paměti; od PC se nežádá stream s vyšším rozlišením. Změny z menu streamu se ukládají pro každou aplikaci.</string>
     <string name="help_list_audio_config">Určuje počet zvukových kanálů, které se od PC vyžádají. Stereo vyhovuje většině handheldů a sluchátek. Prostorový zvuk vyber, jen když jeho kanály podporuje celá cesta přehrávání, jinak mohou některé zvuky chybět.</string>
     <string name="help_checkbox_enable_audiofx">Umožní ekvalizéru a zvukovým efektům systému Android zpracovávat zvuk streamu. Použij to, pokud tyto systémové efekty potřebuješ; zpracování může přidat zpoždění zvuku.</string>
@@ -112,7 +112,7 @@
     <string name="help_seekbar_touch_sensitivity_opacity_y">Nastaví svislou citlivost pro herní vstup více prsty. Vyšší hodnoty dají při stejném pohybu prstu větší svislý pohyb nebo otočení; nižší umožní jemnější ovládání.</string>
     <string name="help_seekbar_touchpad_sensitivity_opacity">Nastaví vodorovnou rychlost ukazatele pro režimy trackpadu na dotykové obrazovce a vlastní virtuální touchpady. Zvyš ji, abys přejel plochu kratšími tahy; sniž ji pro přesnější umístění.</string>
     <string name="help_seekbar_touchpad_sensitivity_y_opacity">Nastaví svislou rychlost ukazatele pro režimy trackpadu na dotykové obrazovce a vlastní virtuální touchpady. Zvyš ji pro rychlejší pohyb nahoru a dolů; sniž ji pro přesnější umístění.</string>
-    <string name="help_checkbox_enable_perf_overlay">Zobrazí statistiky streamování, jako jsou FPS, 1%% low FPS, bitrate, ztráta paketů a latence. Použij je k prošetření nerovnoměrného obrazu nebo problémů se sítí. Celková latence není celé zpoždění od stisku tlačítka po zobrazení výsledku. Menu streamu přepíná plné, kompaktní a vypnuté.</string>
+    <string name="help_checkbox_enable_perf_overlay">Zobrazí statistiky streamování, jako jsou FPS, 1%% low FPS, bitrate, ztráta paketů a latence. Použij je k prošetření nerovnoměrného obrazu nebo problémů se sítí. Celková latence je polovina doby cesty po síti tam a zpět, zpracování v PC a čas od příchodu snímku, než ho DELOS předá displeji. Nezahrnuje gamepad, hru ani vlastní zpoždění displeje, takže to není celé zpoždění od stisku tlačítka po zobrazení výsledku. Menu streamu přepíná plné, kompaktní a vypnuté.</string>
     <string name="help_checkbox_enable_perf_overlay_lite">Místo plného panelu použije jeden kompaktní řádek statistik nahoře uprostřed. Vyber ho, aby ze hry bylo vidět víc. Menu streamu přepíná mezi plnými statistikami, kompaktními statistikami a vypnutím.</string>
     <string name="help_video_format">Vybere kodek, kterým PC komprimuje video. Musí ho podporovat kodér v PC i dekodér tohoto zařízení. Novější kodeky mohou potřebovat menší šířku pásma, ale kompatibilita a náročnost dekódování se liší podle zařízení.</string>
     <string name="help_checkbox_unlock_fps">Přidá do „Snímková frekvence videa“ volby nad obnovovací frekvencí této obrazovky. Odesílání snímků navíc zvyšuje zátěž PC a dekodéru; displej se tím rychleji neobnovuje.</string>
@@ -193,10 +193,20 @@
     <string name="help_note_needs_pyrowave">Tato volba platí jen při vybraném kodeku PyroWave.</string>
     <string name="help_note_hdr_420">HDR je zapnuté, proto PyroWave používá barvy 4:2:0 místo 4:4:4.</string>
     <string name="help_note_hdr_edr">Na ploše Steam Decku nabízí KDE jen EDR (rozšířený rozsah), ne plné HDR. Herní režim má plné HDR.</string>
-    <string name="help_note_pyrowave_modes">S PyroWave používá Pearl starší filtr SGSR 1, dokud DELOS Pearl nebude i pro PyroWave.</string>
     <string name="help_note_sharpen_only">Tato volba nemá žádný vliv v režimu Jen zostření, který obraz nezvětšuje.</string>
     <string name="help_note_frame_budget">Minule toto zařízení s tímto nastavením vynechávalo snímky. Zkus vypnout DELOS Tide nebo DELOS Pearl, nebo sniž snímkovou frekvenci.</string>
     <string name="help_note_frame_budget_supersampling">Minule toto zařízení s tímto nastavením vynechávalo snímky. Zkus slabší supersampling (1,33×), nebo vypni DELOS Pearl či DELOS Tide.</string>
+    <string name="help_note_gpu_pearl">Grafický čip tohoto zařízení při %1$s nestíhá DELOS Pearl. Zkus nižší rozlišení nebo menší supersampling, nebo zvol Jen zostření.</string>
+    <string name="help_note_gpu_tide">Grafický čip tohoto zařízení při %1$s nestíhá DELOS Tide. Zkus nižší rozlišení nebo snímkovou frekvenci, nebo vypni DELOS Pearl.</string>
+    <string name="help_note_tide_no_room">Při %1$d fps na obrazovce s %2$d Hz nezbývá místo pro snímky navíc. DELOS Tide potřebuje obrazovku aspoň dvakrát rychlejší než hra, třeba 60 fps na 120 Hz.</string>
+    <string name="help_note_gpu_pearl_fits">Grafický čip tohoto zařízení při %1$s DELOS Pearl stíhá.</string>
+    <string name="help_note_gpu_tide_fits">Grafický čip tohoto zařízení při %1$s DELOS Tide stíhá.</string>
+    <string name="help_note_gpu_pearl_edge">Grafický čip tohoto zařízení je při %1$s s DELOS Pearl na hraně: běží, ale některé snímky mohou vypadnout.</string>
+    <string name="help_note_gpu_tide_edge">Grafický čip tohoto zařízení je při %1$s s DELOS Tide na hraně: běží, ale některé snímky mohou vypadnout.</string>
+    <string name="settings_gpu_fit_tested">Podle benchmarku zařízení</string>
+    <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
+    <string name="help_note_gpu_testing">Testuje se, jestli grafický čip tohoto zařízení při %1$s stíhá…</string>
+    <string name="settings_gpu_fit_testing">Běží benchmark na pozadí…</string>
 
     <!-- Stream menu help -->
     <string name="stream_help_resume">Zavře toto menu a pokračuje ve streamu.</string>

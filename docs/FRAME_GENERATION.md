@@ -9,8 +9,8 @@ persistence and statistics.
 
 ## Scope
 
-Tide runs in the MediaCodec output stage for PC and [PlayStation streams](PS_REMOTE_PLAY.md), in SDR and HDR.
-It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md) specifies decoding and frame pacing;
+Tide runs in the DELOS output stage for PC and [PlayStation streams](PS_REMOTE_PLAY.md), in SDR and HDR, with every codec:
+PyroWave's Vulkan renderer presents into the same stage while Tide or the upscaler runs. [STREAM_QUALITY.md](STREAM_QUALITY.md) specifies decoding and frame pacing;
 [PEARL.md](PEARL.md) specifies the upscaler. The earlier
 [frame-generation research](VIDEO_FRAME_GENERATION_RESEARCH.md) is dated evidence, not the shipped specification.
 
@@ -51,10 +51,21 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
    extrapolation, a clear slowdown reduces the extrapolation distance instead of predicting the full previous motion.
 6. `DelosOutput` schedules generated pictures on its GL thread with `Choreographer`. Late steps or steps facing a busy
    GPU are skipped; the display retains its last image. SDR uses presentation timestamps. HDR uses the shared native
-   presentation path and, when needed, present-fence timing to place pictures on the game cadence.
-   With interpolation, a picture whose first frame misses its slot on the game's grid (the frame is made after the picture
-   arrives, which with network jitter at 60 fps on 120 Hz often crosses a refresh) is held one refresh more, moving the grid
-   a refresh later so the following pictures arrive in time; the `Frame generation` log counts these holds.
+   presentation path with desired present times: with phase lock the frame's target refresh; without it (every
+   PlayStation stream, a PC stream with another frame pacing), when Tide interpolates, a planned refresh on the game's grid
+   (`DelosOutput.planHdrPicture`, 2026-12-14). That refresh is the first one a picture presented now reaches (the next
+   callback vsync plus a generated frame's measured latency), held to the picture's slot (the previous picture's planned
+   refresh plus its plan's refreshes) when it is early by up to one and a half refreshes or late by up to half a refresh; a
+   later picture moves the grid to the refresh it reaches (`TideDecisions.pictureRefreshNs`). The anchor, the steps and the
+   picture itself then go out with their own display times, as with phase lock. Presented as soon as possible instead, each
+   anchor showed one or two refreshes after the callback the steps were counted from, depending on where in the refresh the
+   network delivered the picture: a PS5 game at 30 fps with 2× on the Odin's 120 Hz showed only 47–72 % of its gaps at the
+   even 2 refreshes, the rest at 1 and 3. Until a generated frame's latency is measured (the first pairs) or without
+   interpolation, HDR presents as soon as possible and uses present-fence timing to place pictures on the game cadence: a
+   picture whose first frame misses its slot on a plan that shows a frame on every refresh (60 fps at 2× on 120 Hz: the
+   frame is made after the picture arrives, which with network jitter often crosses a refresh) is held one refresh more,
+   moving the grid a refresh later so the following pictures arrive in time (`TideDecisions.heldSlotNs`); the
+   `Frame generation` log counts the pictures held for the grid and the late ones that moved it.
    **The waiting anchor** (`TideAnchorPacer`, ported 1:1 from DELOS for Apple, 2026-12-13): the anchor needs all of a new
    picture's GPU work (Pearl, Tide's luma, the pair's motion, the frame) before the pair's next step, one refresh after the
    picture's display. A GPU that slows its clock down (the iPad Pro M5 at its floor: Pearl 3.5 → 13.5 ms) otherwise shows
@@ -68,7 +79,7 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
    and one a refresh late left a refresh with nothing new. On the iPad at 60 fps that state also ran every GPU pass at about
    half speed and never ended (shown 57-82 of 120 against 98-115 without it, 2026-12-13). A new picture arriving while a
    waiting pair still has steps first sends them out for their own times, the pair's own picture always, so no picture is
-   skipped. A GPU that keeps up never waits and nothing changes; HDR without phase lock (no planned display time) keeps its
+   skipped. A GPU that keeps up never waits and nothing changes; an HDR picture without a planned display time keeps its
    timing. `prep=` in the `Frame generation:` log counts pictures prepared without their anchor.
 7. `MediaCodecDecoderRenderer` requests a surface frame rate of the stream's target rate times the selected multiplier.
    This is a request, not a guarantee of a display mode or a measured output rate. The generation plan uses the display
@@ -77,7 +88,7 @@ It does not run on PyroWave's Vulkan path. [STREAM_QUALITY.md](STREAM_QUALITY.md
    at sharpness 0 and turning it off removes that stage again, both as a live stage switch without a decoder reset or
    IDR (`OutputStageSwitch`, see [STREAM_QUALITY.md](STREAM_QUALITY.md)): the picture stays on screen throughout. With
    a stage running, a new multiplier applies to it directly.
-9. `MediaCodecDecoderRenderer.isFrameGenAvailable` checks that PyroWave is inactive and `DelosOutput.isSupported` succeeds.
+9. `MediaCodecDecoderRenderer.isFrameGenAvailable` checks that `DelosOutput.isSupported` succeeds, for MediaCodec and PyroWave alike.
    Settings and the stream menu therefore offer Tide on every GPU (not on TVs, `SettingsCapabilities`). `Tide.create`
    checks the current GL context: through native initialization at least one of the two QCOM extension strings and its
    loaded entry point selects the driver's way; without either, the own motion is used where the context has GLES 3.1
@@ -224,6 +235,62 @@ Android, DELOS for Linux and DELOS for Apple (`FrameBudget.java`):
 5. The GPU time per frame is not part of the rule: it read above the refresh interval on a device that showed every frame.
    A GPU that really cannot keep up drops frames, and those are counted.
 
+### GPU fit (2026-12-13; device benchmark and three levels 2026-12-14)
+
+Settings measures whether DELOS Pearl and DELOS Tide fit this device's GPU: green fits, yellow is on the edge (it can run,
+frames may drop), red does not fit and is greyed out (owner, 2026-12-13 and 2026-12-14). No device lists: the measured passes
+decide on every device.
+
+1. The device benchmark (`DeviceBenchmarkScreen`, prototype variant A): after the tutorial on the first launch (its end page
+   then says "One last step" and offers Start the benchmark), as the first screen of a start when this benchmark revision
+   has not run or been skipped yet (`GpuFit.REVISION`; we raise it when DELOS Pearl's or DELOS Tide's work changes enough to
+   move the verdicts; an app update alone keeps the results), and from Settings → Display ("Run the device benchmark
+   again"). Not on a TV. Its ring moves on once per measured size on `Motion.STEP_*` (each move runs to its end and rests),
+   and fills completely before the result shows. The result is read for the profile's frame rate; L1 / R1 (or a tap) switch it to the
+   other common rates the screen can show, without measuring again, and a red cell names the highest rate where it would fit. It measures the current profile's and both consoles' stream sizes, the
+   resolution classes of the profile's aspect ratio from HD up to the display's lines (at least Full HD, at most 4K) in SDR,
+   and Full HD in HDR when the display shows HDR (`DeviceBenchmark.plan`), about 15 to 30 s; B skips and stops it. The result
+   shows per size DELOS Pearl, DELOS Tide alone and both together at the profile's frame rate, with the HDR line and whether
+   the chip held its speed once warm.
+2. The measurement (`GpuBenchmark`, a headless GL ES 3.1 context) loads the chip as a stream does: Pearl flat out for 3 s
+   first so its clocks are up, then each pass back to back for 1 s (0.5 s for the presentation) with two queued and never
+   drained in between, its cost the wall time per pass: Pearl's picture from the stream to its internal size with every
+   step on, Tide's first frame of a pair (the new picture, motion estimation and its frame) and a further step at the
+   display's size, and one presentation pass. The heat check measures Pearl at the first size again at the end; a chip more
+   than 5 % slower then has every cost scaled by that (and so does every single size Settings measures later).
+3. Sizes not in the device benchmark are measured on their own: four seconds after the app starts the current profile's
+   and both consoles' sizes (`prewarmGpuFit`), and in Settings (PC, per-app or PlayStation) any other size once its values
+   rest for 600 ms; while a size is being measured its rows show a pulsing yellow dot and the help a "Running the background
+   benchmark…" pill.
+   No benchmark runs while a stream runs, PC or PlayStation (`GpuBenchmarkGate`, owner 2026-12-14: its full load beside a
+   stream made the picture stutter): it waits until the stream ended, and a stream that starts stops a running one before
+   its next step; it is then measured again after the stream.
+4. The costs are stored per set of sizes (stream, Pearl's internal size, display, SDR/HDR) with the display's landscape size
+   and highest refresh rate (`GpuFitStore`, file `delos_gpu_fit`) until the benchmark revision changes; a device benchmark
+   replaces earlier costs.
+5. The rule (`GpuFit`): the work's share of a game frame (`1000 / fps` ms). Up to 80 % it fits (green), up to 100 % it is on
+   the edge (yellow), above it does not fit (red). Pearl: the base (the presentation pass, or a larger per-frame cost that
+   streams measured, as DELOS for Linux's HDR window without the DELOS output's own turns) plus one Pearl picture. Tide:
+   the base on every refresh a game frame spans, Pearl's picture when Pearl runs, the first frame of the pair and every
+   further step. Tide has no room when a game frame spans fewer than two refreshes (60 fps on 90 Hz).
+6. Red Pearl greys out the upscaler switch and the Neural model row (the Mode row stays open for Sharpen only); red Tide or
+   Tide without room greys out its row. Yellow stays open. A Pearl or Tide that is on and then turns red (a higher
+   resolution, frame rate or supersampling) is turned off by Settings and the stream menu
+   (`StreamSettingsStore.turnOffWhatDoesNotFit`, owner 2026-12-14); while Sharpen only is on, the Mode row cannot go back
+   to a red Pearl (turn the upscaler off first). "Ignore benchmark limits" (`checkbox_ignore_gpu_fit`, off; Display →
+   Image enhancement; hidden on a TV and where DELOS Pearl cannot run) unlocks red options: they keep their red dot but can
+   be turned on, and a stream starts with them; Tide without room still does not run. Once measured, the rows always show
+   the result: a green, yellow or red status dot before the value of DELOS Pearl, its supersampling (Pearl's verdict at the
+   chosen level) and DELOS Tide, and at the top of the help a "Based on the device benchmark" pill with the same dot, then
+   the result (`SettingsHelp.gpuFit`: `help_note_gpu_pearl_fits` / `_edge` / `help_note_gpu_pearl`,
+   `help_note_gpu_tide_fits` / `_edge` / `help_note_gpu_tide`, `help_note_tide_no_room`), then the row's own help. The
+   same in Settings, the PlayStation settings and a game's settings, for every codec including PyroWave.
+7. The stream menu follows the same verdict (`StreamMenuHost.gpuVerdict`): its DELOS Pearl and DELOS Tide switches do
+   not turn on what Settings greys out (on, they can go off), and their help adds the result.
+8. A stream starts with what Settings shows: red Pearl or Tide does not run unless the limits are ignored
+   (`GpuFitStore.applyTo` in `DelosStreamActivity.onCreate`). Until a measurement exists nothing is greyed out except Tide
+   without room.
+
 ## Settings
 
 `res/xml/preferences.xml`, `res/values/arrays.xml` and `PreferenceConfiguration.parseFrameGenMultiplier` define the
@@ -263,8 +330,10 @@ Paths are relative to `app/src/main/` unless otherwise stated.
 | `java/com/limelight/binding/video/TideMotionSwitch.kt` | Debug builds' hidden `tide_motion` switch forcing the own motion |
 | `java/com/limelight/binding/video/FrameBudget.java` | The frame budget rule: combination key, per-stream tally and verdicts (shared with DELOS for Linux) |
 | `java/com/limelight/shell/settings/FrameBudgetStore.kt` | The device's stored misses and the Settings note of the Pearl, supersampling and Tide rows |
+| `java/com/limelight/binding/video/GpuFit.java`, `GpuBenchmark.java` | The GPU fit rule (shared with DELOS for Linux) and Android's benchmark of the real passes |
+| `java/com/limelight/shell/settings/GpuFitStore.kt` | The device's measured costs per set of sizes, the Settings verdict and the stream-start rule |
 | `java/com/limelight/binding/video/TideCamera.java`, `TideCameraFit.java` | The fast-camera search's GL passes; its constants and robust CPU fit (shared with DELOS for Linux like `TideDecisions`) |
-| `jni/pyrowave-renderer/sgsr_frame_generation.cpp` | Current-context QCOM capability probe, entry-point loading and JNI calls; the directory name does not imply PyroWave support |
+| `jni/delos-output/tide_frame_generation.cpp` | Current-context QCOM capability probe, entry-point loading and JNI calls |
 | `java/com/limelight/binding/video/DelosOutput.java` | GL-thread ownership, generated-step callbacks, SDR/HDR presentation, error handling and rate sampling |
 | `java/com/limelight/binding/video/MediaCodecDecoderRenderer.java` | Stage creation, live multiplier, frame-rate request, availability and statistics forwarding |
 | `java/com/limelight/binding/video/StreamSurfaceController.java` | Stream/menu-facing renderer access |
@@ -319,7 +388,7 @@ in Settings above. These instructions do not record a completed device run.
 - [SGSR2-DV video upscaling](SGSR2_VIDEO.md)
 - [Per-app settings](PER_APP_SETTINGS.md)
 - [Frame-generation research](VIDEO_FRAME_GENERATION_RESEARCH.md)
-- [1.4.0 changelog](../CHANGELOG.md#140---2026-11-28)
+- [1.4.0 changelog](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md#140---2026-11-28)
 
 ## Evidence (2026-11-22)
 
@@ -337,6 +406,6 @@ performance guarantee or acceptance of every predictor change described in the r
 
 ## Evidence (2026-11-28)
 
-The [1.4.0 changelog](../CHANGELOG.md#140---2026-11-28) records Tide as beta with 2×/3×/4× choices for PC and
+The [1.4.0 changelog](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md#140---2026-11-28) records Tide as beta with 2×/3×/4× choices for PC and
 PlayStation streams, SDR/HDR support and game/shown frame-rate statistics. It explicitly warns of warping on fast
 camera turns. It does not record a new device measurement.

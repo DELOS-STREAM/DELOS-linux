@@ -214,6 +214,12 @@
             android:entries="@array/frame_generation_names"
             android:entryValues="@array/frame_generation_values"
             app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="checkbox_ignore_gpu_fit"
+            android:title="@string/title_ignore_gpu_fit"
+            android:summary="@string/summary_ignore_gpu_fit"
+            app:iconSpaceReserved="false" />
         <ListPreference
             android:defaultValue="auto"
             android:entries="@array/vrr_names"

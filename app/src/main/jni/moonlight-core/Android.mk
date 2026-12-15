@@ -61,7 +61,7 @@ endif
 
 LOCAL_LDLIBS := -llog -landroid -ldl -lEGL -lGLESv3 -laaudio
 LOCAL_SRC_FILES += aaudio_renderer.c
-LOCAL_SRC_FILES += ../pyrowave-renderer/sgsr_hdr_output.cpp ../pyrowave-renderer/sgsr_frame_timestamps.cpp ../pyrowave-renderer/sgsr_frame_generation.cpp
+LOCAL_SRC_FILES += ../delos-output/delos_hdr_output.cpp ../delos-output/delos_frame_timestamps.cpp ../delos-output/tide_frame_generation.cpp
 LOCAL_CPPFLAGS += -std=c++17 -fexceptions -frtti
 
 LOCAL_STATIC_LIBRARIES := libopus libcrypto cpufeatures
@@ -71,9 +71,6 @@ LOCAL_STATIC_LIBRARIES := libopus libcrypto cpufeatures
 ifneq ($(filter arm64-v8a x86_64,$(TARGET_ARCH_ABI)),)
 LOCAL_SRC_FILES += ../pyrowave-renderer/pyrowave_renderer.cpp                    ../pyrowave-renderer/pyrowaveframing.cpp \
                    ../pyrowave-renderer/pyrowave_yuv_gl.cpp
-ifeq ($(NDK_DEBUG),1)
-LOCAL_SRC_FILES += ../pyrowave-renderer/pyrowave_upscale_probe.cpp
-endif
 LOCAL_CFLAGS += -DDELOS_PYROWAVE
 LOCAL_STATIC_LIBRARIES += pyrowave
 LOCAL_LDLIBS += -landroid -ldl -lEGL -lGLESv3

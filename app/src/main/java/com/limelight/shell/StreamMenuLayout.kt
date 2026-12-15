@@ -9,6 +9,7 @@ import com.limelight.shell.settings.SettingsHelp
 import com.limelight.shell.settings.StreamMenuHelp
 import kotlin.math.floor
 import com.limelight.shell.ui.FocusGap
+import com.limelight.shell.ui.InsetGroupLayout
 import com.limelight.shell.ui.FocusLook
 
 /**
@@ -561,7 +562,7 @@ internal class DockGeometry(
         }
 
         /** A compact stage: the popover's margin, which is also the least margin of everything else. */
-        const val COMPACT_MARGIN = 48f
+        const val COMPACT_MARGIN = com.limelight.shell.ui.Compact.MARGIN
 
         /**
          * A compact stage: the first tile's distance from the left edge with the row at its start (and the last one's from the right edge
@@ -753,12 +754,35 @@ internal fun popoverCardBottom(stageHeight: Float, g: DockGeometry = DockGeometr
 /** The tallest card on a stage [stageHeight] high: from its bottom edge up to the [StreamMenuLayout.POPOVER_MARGIN] below the stage's top. */
 internal fun popoverMaxHeight(stageHeight: Float, g: DockGeometry = DockGeometry.Standard): Float = popoverCardBottom(stageHeight, g) - g.margin
 
-/** The card's height with [rows] rows at [textScale] when nothing scrolls, caret excluded; capped at [popoverMaxHeight], the one height every page shares as its limit. */
-internal fun popoverCardHeight(rows: Int, textScale: Float, stageHeight: Float, g: DockGeometry = DockGeometry.Standard): Float {
+/**
+ * The card's height with [rows] rows at [textScale] when nothing scrolls, caret excluded; capped at [popoverMaxHeight], the one height
+ * every page shares as its limit. [subtitle]: the title has a second line (DELOS Pearl, DELOS Tide); [insetRows]: that many more rows
+ * in an open inset group after the others' gap ([com.limelight.shell.ui.InsetGroup]).
+ */
+internal fun popoverCardHeight(
+    rows: Int, textScale: Float, stageHeight: Float, g: DockGeometry = DockGeometry.Standard, subtitle: Boolean = false, insetRows: Int = 0,
+): Float {
     val c = StreamMenuLayout
-    val natural = c.POPOVER_PADDING_Y + c.POPOVER_HEAD_HEIGHT + c.POPOVER_GAP_AFTER_HEAD + rowsHeight(rows) + c.POPOVER_HELP_GAP + popoverHelpHeight(textScale) + c.POPOVER_PADDING_BOTTOM
+    val inset = if (insetRows > 0) c.ROW_GAP + InsetGroupLayout.height(insetRows, c.ROW_HEIGHT) else 0f
+    val natural = c.POPOVER_PADDING_Y + c.POPOVER_HEAD_HEIGHT + (if (subtitle) c.POPOVER_SUBTITLE_EXTRA else 0f) + c.POPOVER_GAP_AFTER_HEAD +
+        rowsHeight(rows) + inset + c.POPOVER_HELP_GAP + popoverHelpHeight(textScale) + c.POPOVER_PADDING_BOTTOM
     return minOf(natural, popoverMaxHeight(stageHeight, g))
 }
+
+/**
+ * The Upscaler page's card height while its DELOS Pearl inset is [open] (0 closed, 1 open, past either end while the spring settles):
+ * between the two cards [popoverCardHeight] gives, so the card's top edge carries the header and the rows above the inset as one
+ * block while the help stays at the bottom (owner's variant D, 2026-12-14). Never above [popoverMaxHeight]. The inset holds the
+ * Neural model row, and the Supersampling quality row while the stream [supersamples].
+ */
+internal fun upscalerCardHeight(open: Float, supersamples: Boolean, textScale: Float, stageHeight: Float, g: DockGeometry = DockGeometry.Standard): Float {
+    val closed = popoverCardHeight(UPSCALER_BASE_ROWS, textScale, stageHeight, g, subtitle = true)
+    val opened = popoverCardHeight(UPSCALER_BASE_ROWS, textScale, stageHeight, g, subtitle = true, insetRows = if (supersamples) 2 else 1)
+    return minOf(closed + (opened - closed) * open, popoverMaxHeight(stageHeight, g))
+}
+
+/** The Upscaler page's rows outside the DELOS Pearl inset: Enabled, Mode, Sharpness. */
+private const val UPSCALER_BASE_ROWS = 3
 
 /** True when a page of [rows] rows needs no scrolling at [textScale]. */
 internal fun popoverFits(rows: Int, textScale: Float, stageHeight: Float): Boolean {
@@ -888,6 +912,20 @@ internal fun streamMenuHelp(
         "\n\n" + StreamMenuHelp.description(res, key)
     MenuKey.UPSCALER, MenuKey.UPSCALING, MenuKey.SUPERSAMPLING, MenuKey.SUPERSAMPLING_ON -> "${upscalerStatus.statusText(res)}\n\n${StreamMenuHelp.description(res, key)}"
     else -> StreamMenuHelp.description(res, key)
+}
+
+/**
+ * The background benchmark's result for the help of DELOS Pearl's switch (in its Pearl mode) and DELOS Tide's switch, in Settings'
+ * words ([SettingsHelp.gpuFit] with the menu's [StreamMenuHost.gpuVerdict]); null for other rows or without a verdict.
+ */
+internal fun gpuFitNote(res: ShellText, key: String, host: StreamMenuHost): com.limelight.shell.settings.GpuFitNote? {
+    val setting = when (key) {
+        MenuKey.MODE -> "list_sgsr_quality"
+        MenuKey.UPSCALING, MenuKey.SUPERSAMPLING_ON, MenuKey.NEURAL_MODEL -> "checkbox_sgsr"
+        MenuKey.FRAME_GEN_ON -> "list_frame_generation"
+        else -> return null
+    }
+    return SettingsHelp.gpuFit(res, setting, mapOf("list_sgsr_quality" to UpscalerMode.fromIndex(host.upscalerMode).value()), host.gpuVerdict)
 }
 
 /** The Bitrate page's recommendation row (PyroWave): its focus key and help key; its label is the changing recommendation line. */

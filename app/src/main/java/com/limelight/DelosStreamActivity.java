@@ -337,6 +337,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         }
 
         instance = this;
+        // The GPU benchmark never runs beside a stream (GpuBenchmarkGate): it waits for this one to end
+        com.limelight.shell.settings.GpuBenchmarkGate.stream(true);
         ActiveKeyboardInput.register(this);
         timerHandler = new Handler(Looper.getMainLooper());
 
@@ -353,6 +355,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         // A console has no host-side frame timing for Phase lock: an A/B Phase lock streams with the default (PsPrefs.prefs
         // already reset a stored one)
         if (psConsoleId != null) prefConfig.framePacing = PsPrefs.INSTANCE.framePacing(prefConfig.framePacing);
+        // DELOS Pearl or DELOS Tide that Settings shows greyed out for this device's GPU does not run (GpuFitStore)
+        new com.limelight.shell.settings.GpuFitStore(this).applyTo(prefConfig);
         tombstonePrefs = DelosStreamActivity.this.getSharedPreferences("DecoderTombstone", 0);
         windowController = new StreamWindowController(this, prefConfig, new WindowHost());
         surfaceController = new StreamSurfaceController(this::runOnUiThread, prefConfig, new SurfaceHost());
@@ -1479,6 +1483,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         // A stream started before this one was destroyed is the instance now: leave it alone
         if (instance == this) {
             instance = null;
+            com.limelight.shell.settings.GpuBenchmarkGate.stream(false);
         }
         ActiveKeyboardInput.unregister(this);
         timerHandler.removeCallbacksAndMessages(null);

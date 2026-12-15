@@ -104,10 +104,8 @@ internal object PickerLayout {
     /** The caret's tip stays this far inside the row's edges. */
     const val TIP_INSET = 120f
 
-    /** The card keeps this far from the stage's sides, and below the status bar / above the bottom edge by the margins the shell passes in. */
+    /** The card keeps this far from the stage's sides, and inside the content area ([ContextMenuLayout.area]) or the limits the shell passes in. */
     const val SIDE_MARGIN = 24f
-    const val TOP_MARGIN = 104f
-    const val BOTTOM_MARGIN = 24f
 
     /** What the card has besides its options: padding above and below, the title and the gap under it. */
     const val CHROME = 2 * PAD + TITLE + GAP
@@ -130,14 +128,20 @@ internal object PickerLayout {
     fun listHeight(count: Int): Float = if (count <= 0) 0f else count * OPTION + (count - 1) * OPTIONS.gap + 2 * LIST_ROOM
 
     /** The card of an options list: [selected] lies over the row ([anchor], stage pixels; null: centred on the stage). */
-    fun options(anchor: Rect?, count: Int, selected: Int, stageW: Float, stageH: Float, top: Float = TOP_MARGIN, bottom: Float = BOTTOM_MARGIN): PickerPlacement {
+    fun options(
+        anchor: Rect?, count: Int, selected: Int, stageW: Float, stageH: Float,
+        top: Float = ContextMenuLayout.area(stageH).top, bottom: Float = ContextMenuLayout.area(stageH).bottom,
+    ): PickerPlacement {
         val room = (stageH - top - bottom - CHROME).coerceAtLeast(OPTION)
         val list = listHeight(count).coerceAtMost(room)
         return card(anchor, CHROME + list, list, OPTIONS_WIDTH, stageW, stageH, top, bottom)
     }
 
     /** The card of the slider popup, its middle over the row. */
-    fun value(anchor: Rect?, stageW: Float, stageH: Float, top: Float = TOP_MARGIN, bottom: Float = BOTTOM_MARGIN): PickerPlacement =
+    fun value(
+        anchor: Rect?, stageW: Float, stageH: Float,
+        top: Float = ContextMenuLayout.area(stageH).top, bottom: Float = ContextMenuLayout.area(stageH).bottom,
+    ): PickerPlacement =
         card(anchor, VALUE_HEIGHT, 0f, VALUE_WIDTH, stageW, stageH, top, bottom)
 
     /**

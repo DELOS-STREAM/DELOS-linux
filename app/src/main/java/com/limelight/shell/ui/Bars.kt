@@ -637,6 +637,7 @@ enum class InputCap(val symbols: List<String>) {
     RIGHT_BRACKET(listOf(Symbols.MAC_RIGHT_BRACKET)),
     ARROWS(listOf(Symbols.MAC_ARROW_LEFT, Symbols.MAC_ARROW_RIGHT)),
     ARROW_DOWN(listOf(Symbols.MAC_ARROW_DOWN)),
+    ARROWS_VERTICAL(listOf(Symbols.MAC_ARROW_UP, Symbols.MAC_ARROW_DOWN)),
     CLICK(listOf(Symbols.MAC_MOUSE_CLICK_LEFT)),
     SECONDARY_CLICK(listOf(Symbols.MAC_MOUSE_CLICK_RIGHT)),
 }
@@ -669,12 +670,17 @@ sealed interface Glyph {
         val Y = Pad(GlyphRole.NORTH)
         val L1 = Pad(GlyphRole.LEFT_SHOULDER)
         val R1 = Pad(GlyphRole.RIGHT_SHOULDER)
+        val L2 = Pad(GlyphRole.LEFT_TRIGGER)
+        val R2 = Pad(GlyphRole.RIGHT_TRIGGER)
         val MENU_LEFT = Pad(GlyphRole.MENU_LEFT)
         val MENU_RIGHT = Pad(GlyphRole.MENU_RIGHT)
 
         /** Down on the D-pad (the game overview) and left-right (browsing its screenshots): drawn in the outline cut, the pressed arm filled. */
         val DPAD_DOWN = Pad(GlyphRole.DPAD_DOWN)
         val DPAD_HORIZONTAL = Pad(GlyphRole.DPAD_HORIZONTAL)
+
+        /** Up and down on the D-pad (scrolling the benchmark result's table), in the same cut. */
+        val DPAD_VERTICAL = Pad(GlyphRole.DPAD_VERTICAL)
 
         /** Material swap_horiz 0.827 x 0.661 em vs Phosphor arrows-left-right 0.6875 x 0.6875 em -> area-equivalent 1.075 (17.7 px). */
         val ADJUST = Icon(Symbols.SWAP_HORIZ, scale = 1.075f)
@@ -694,7 +700,8 @@ sealed interface Glyph {
  * [shortLabel] is the label a cramped (compact) bar uses before it drops the label altogether. [tappable]: a finger, a mouse or a
  * keyboard can press it in the bar (the library's Filter): while no controller is the input it is a glyphless pill that runs the bar's
  * `onTap`; a controller has the button itself, and the hint stays a hint (`Hint.tappable` of DELOS for Apple). [pair]: a second button
- * drawn right after [glyph] for the opposite direction of the same action (L1 and R1: Browse).
+ * drawn right after [glyph] for the opposite direction of the same action (L1 and R1: Browse). [keep]: when a bar too narrow for all its
+ * hints may leave this one out, null for the default of its button ([hintKeep]).
  */
 @Immutable
 data class Hint(
@@ -704,44 +711,21 @@ data class Hint(
     val tappable: Boolean = false,
     val icon: String? = null,
     val pair: Glyph? = null,
+    val keep: HintKeep? = null,
 )
 
-/** The bottom bar: an optional note on the left, the button hints on the right; [onTap] runs a [Hint.tappable] hint's pill. */
-@Composable
-fun HintBar(hints: List<Hint>, note: String?, modifier: Modifier = Modifier, noteLabel: String? = null, onTap: ((Hint) -> Unit)? = null) {
-    val colors = LocalDelosColors.current
-    val stage = LocalStage.current
-    if (stage.compact) {
-        CompactHintBar(hints, note, noteLabel, modifier, onTap)
-        return
-    }
-    val safe = stage.safe
-    Row(
-        modifier.fillMaxWidth().padding(bottom = safe.bottom.px).height(92.px).padding(start = 72.px + safe.left.px, end = 72.px + safe.right.px),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(34.px),
-    ) {
-        if (note != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.px)) {
-            if (noteLabel != null) BasicText(noteLabel, style = TextStyle(color = colors.accent3,
-                fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx, letterSpacing = .14.em),
-                modifier = Modifier.alignByBaseline())
-            BasicText(note, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 21.tpx),
-                modifier = Modifier.alignByBaseline())
-        }
-        Spacer(Modifier.weight(1f))
-        hints.forEach { hint -> HintCell(hint, HintDetail.FULL, onTap) }
-    }
-}
-
 /**
- * The hint bar of a compact stage: the same note and hints, but only as much of them as the width holds ([fitHintBar]). The hints are the
- * bar, so they are never cut and never overlap the note; the note (with its "Library" label, or alone) stays only while every hint keeps
- * a label. When the labels do not all fit, the least important hints lose theirs first (a shorter label before none at all), the
- * most important (A, then Back) keep theirs longest.
+ * The bottom bar: an optional note on the left, the button hints on the right; [onTap] runs a [Hint.tappable] hint's pill. It shows only
+ * as much as the width holds ([fitHintBar]): the hints are the bar, so they are never cut and never overlap the note or each other. The
+ * note (with its "Library" label, then alone) goes first, then hints are left out by [HintKeep]; a compact stage also shortens the labels
+ * (the least important hints lose theirs first, a shorter label before none at all) before it leaves out a secondary hint. Where all of
+ * it fits, the bar is the plain row: the note at the left, the hints at the right, 34 apart (28 between a compact bar's hints).
  */
 @Composable
-private fun CompactHintBar(hints: List<Hint>, note: String?, noteLabel: String?, modifier: Modifier, onTap: ((Hint) -> Unit)?) {
-    val safe = LocalStage.current.safe
+fun HintBar(hints: List<Hint>, note: String?, modifier: Modifier = Modifier, noteLabel: String? = null, onTap: ((Hint) -> Unit)? = null) {
+    val stage = LocalStage.current
+    val compact = stage.compact
+    val safe = stage.safe
     val noteVariants = remember(note, noteLabel) {
         buildList {
             if (note != null && noteLabel != null) add(true)
@@ -749,7 +733,7 @@ private fun CompactHintBar(hints: List<Hint>, note: String?, noteLabel: String?,
         }
     }
     val noteGap = 34.px
-    val hintGap = 28.px
+    val hintGap = (if (compact) 28 else 34).px
     SubcomposeLayout(
         modifier.fillMaxWidth().padding(bottom = safe.bottom.px).height(92.px).padding(start = 72.px + safe.left.px, end = 72.px + safe.right.px),
     ) { constraints ->
@@ -757,27 +741,34 @@ private fun CompactHintBar(hints: List<Hint>, note: String?, noteLabel: String?,
         val notes = noteVariants.mapIndexed { i, withLabel ->
             subcompose("note$i") { HintNote(note!!, if (withLabel) noteLabel else null) }.map { it.measure(open) }
         }
-        val cells = hints.mapIndexed { i, hint ->
-            fun cell(detail: HintDetail) = subcompose("hint$i${detail.name}") { HintCell(hint, detail, onTap) }.map { it.measure(open) }
-            val full = cell(HintDetail.FULL)
-            val short = if (hint.shortLabel != null) cell(HintDetail.SHORT) else null
-            val bare = cell(HintDetail.BARE)
-            mapOf(HintDetail.FULL to full, HintDetail.SHORT to (short ?: full), HintDetail.BARE to bare)
-        }
         fun width(placeables: List<Placeable>) = placeables.sumOf { it.width }
-        val items = hints.mapIndexed { i, hint ->
+        fun cell(i: Int, detail: HintDetail) = subcompose("hint$i${detail.name}") { HintCell(hints[i], detail, onTap) }.map { it.measure(open) }
+        val cells = hints.indices.map { i -> mutableMapOf(HintDetail.FULL to cell(i, HintDetail.FULL)) }
+        // The shorter cells are composed only where they can be drawn: always on a compact bar, on a full-size one only when even the
+        // essential hints do not fit with their labels
+        fun item(i: Int, detailed: Boolean): HintFitItem {
+            val hint = hints[i]
             val full = width(cells[i].getValue(HintDetail.FULL))
-            val short = if (hint.shortLabel != null) width(cells[i].getValue(HintDetail.SHORT)).takeIf { it < full } else null
-            HintFitItem(hintRank(hint.glyph), width(cells[i].getValue(HintDetail.BARE)), short, full, hintGroup(hint.glyph))
+            val short = if (detailed && hint.shortLabel != null) width(cells[i].getOrPut(HintDetail.SHORT) { cell(i, HintDetail.SHORT) }).takeIf { it < full } else null
+            val bare = if (detailed) width(cells[i].getOrPut(HintDetail.BARE) { cell(i, HintDetail.BARE) }) else full
+            return HintFitItem(hintRank(hint.glyph), bare, short, full, hintGroup(hint.glyph), hintKeep(hint))
         }
-        val fit = fitHintBar(notes.map { width(it) }, noteGap.roundToPx(), items, hintGap.roundToPx(), constraints.maxWidth)
+        fun fitWith(detailed: Boolean): Pair<List<HintFitItem>, HintBarFit> {
+            val items = hints.indices.map { item(it, detailed) }
+            return items to fitHintBar(notes.map { width(it) }, noteGap.roundToPx(), items, hintGap.roundToPx(), constraints.maxWidth, shortenLabels = compact)
+        }
+        val fit = fitWith(detailed = compact).let { (items, first) ->
+            val essentialLeftOut = first.details.indices.any { first.details[it] == null && items[it].keep == HintKeep.ESSENTIAL }
+            if (!compact && essentialLeftOut) fitWith(detailed = true).second else first
+        }
         layout(constraints.maxWidth, constraints.maxHeight) {
-            fit.note?.let { notes[it].forEach { p -> p.placeRelative(0, (constraints.maxHeight - p.height) / 2) } }
+            fun place(cell: List<Placeable>, x: Int) = cell.forEach { p -> p.placeRelative(x, Alignment.CenterVertically.align(p.height, constraints.maxHeight)) }
+            fit.note?.let { place(notes[it], 0) }
             val gap = hintGap.roundToPx()
-            val placed = fit.details.mapIndexed { i, detail -> cells[i].getValue(detail) }
+            val placed = fit.details.mapIndexedNotNull { i, detail -> detail?.let { cells[i].getValue(if (it == HintDetail.SHORT && HintDetail.SHORT !in cells[i]) HintDetail.FULL else it) } }
             var x = constraints.maxWidth - placed.sumOf { width(it) } - gap * (placed.size - 1).coerceAtLeast(0)
             placed.forEach { cell ->
-                cell.forEach { p -> p.placeRelative(x, (constraints.maxHeight - p.height) / 2) }
+                place(cell, x)
                 x += width(cell) + gap
             }
         }
@@ -861,7 +852,7 @@ fun GlyphButton(glyph: Glyph, size: Int = 38) {
     }
     when (glyph) {
         // The pressed D-pad reads better in the outline cut, where the pressed arm is the filled one
-        is Glyph.Pad -> FontCap(ControllerGlyphs.family.fontSymbol(glyph.role), size, colors.text, filled = glyph != Glyph.DPAD_DOWN && glyph != Glyph.DPAD_HORIZONTAL)
+        is Glyph.Pad -> FontCap(ControllerGlyphs.family.fontSymbol(glyph.role), size, colors.text, filled = glyph != Glyph.DPAD_DOWN && glyph != Glyph.DPAD_HORIZONTAL && glyph != Glyph.DPAD_VERTICAL)
         is Glyph.Cap -> Row(verticalAlignment = Alignment.CenterVertically) { glyph.cap.symbols.forEach { FontCap(it, size, colors.text) } }
         is Glyph.Icon -> Box(
             Modifier.size(size.px).clip(CircleShape).background(colors.text),

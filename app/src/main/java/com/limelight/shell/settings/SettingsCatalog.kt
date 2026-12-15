@@ -178,6 +178,7 @@ fun settingIcon(key: String): String? = when (key) {
     "list_onscreen_keyboard_align_mode" -> Symbols.ALIGNMENT
     "checkbox_enable_sticky_modifier_key_virtual_keyboard" -> Symbols.STICKY_KEYS
     "checkbox_disable_warnings" -> Symbols.WARNING
+    "checkbox_ignore_gpu_fit" -> Symbols.WARNING
     // Ambient mode: the same glyphs as DELOS for Apple's rows and the stream menu's More → Visuals
     "checkbox_ambient_mode" -> Symbols.SCREEN_SHARE
     "list_ambient_style" -> Symbols.MAGIC_WAND
@@ -304,7 +305,7 @@ class SettingsCatalog(context: Context) {
             key == "checkbox_host_audio" || category == "category_audio_settings" -> SettingsTab.AUDIO
             key == "checkbox_use_virtual_display" -> SettingsTab.DISPLAY
             category == "category_video_settings" -> if (key in setOf(
-                    "checkbox_sgsr", "list_sgsr_quality", "list_pearl_net", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation", "checkbox_auto_orientation", "checkbox_auto_invert_video_resolution", "checkbox_enable_view_top_center",
+                    "checkbox_sgsr", "list_sgsr_quality", "list_pearl_net", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level", "list_frame_generation", "checkbox_ignore_gpu_fit", "checkbox_auto_orientation", "checkbox_auto_invert_video_resolution", "checkbox_enable_view_top_center",
                     "seekbar_resolution_scale_factor", "list_video_scale_mode", "list_vrr", "checkbox_enforce_display_mode", "checkbox_enable_fullexdisplay",
                 )) SettingsTab.DISPLAY else SettingsTab.STREAM
             category == "category_advanced_settings" -> if (key in setOf("checkbox_full_range", "checkbox_reduce_refresh_rate")) SettingsTab.DISPLAY else SettingsTab.STREAM

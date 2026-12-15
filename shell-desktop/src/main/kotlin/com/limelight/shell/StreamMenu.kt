@@ -356,7 +356,7 @@ class StreamMenu(private val game: StreamSession) {
         override val pearlNet get() = prefs.pearlNet.index()
         override fun setPearlNet(net: Int) { upscaler.setPearlNet(net); upscalerChanged() }
         private fun upscalerChanged() = keepSetting(com.limelight.shell.settings.upscalerSaveValues(upscaler.isUpscalingRequested,
-            prefs.upscalerMode.index(), prefs.pearlNet.index(), prefs.upscalerSharpness, upscaler.supersamplingLevel))
+            prefs.upscalerMode.index(), prefs.pearlNet.index(), prefs.upscalerSharpness, upscaler.supersamplingLevel, prefs.parkedSharpness))
 
         override val frameGenAvailable get() = upscaler.isFrameGenAvailable
         override val frameGenMultiplier get() = upscaler.frameGenMultiplier
@@ -369,6 +369,12 @@ class StreamMenu(private val game: StreamSession) {
             keepSetting(com.limelight.shell.settings.frameGenSaveValues(upscaler.frameGenMultiplier))
         }
         override fun setFrameGenChoice(multiplier: Int) { frameGenLastChoice = multiplier.coerceIn(2, 4) }
+        // The same GPU fit verdict Settings greys DELOS Pearl and DELOS Tide out by (StreamMenu.android.kt:552-557)
+        private val gpuFit by lazy { com.limelight.shell.settings.GpuFitStore(game) }
+        override val gpuVerdict get() = gpuFit.verdict(com.limelight.shell.settings.GpuStream.of(prefs).copy(
+                pearl = upscaler.isUpscalingRequested && prefs.upscalerMode == com.limelight.preferences.UpscalerMode.PEARL,
+                supersamplingLevel = upscaler.supersamplingLevel,
+                frameGenMultiplier = if (upscaler.frameGenMultiplier > 1) upscaler.frameGenMultiplier else frameGenChoice))
 
         override fun sendClipboard() { game.sendClipboard(true) }
         override fun getClipboard() { game.getClipboard(0) }

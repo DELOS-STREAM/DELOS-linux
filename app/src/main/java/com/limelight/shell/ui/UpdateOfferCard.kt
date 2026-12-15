@@ -81,15 +81,11 @@ fun UpdateOfferCard(
     var shown by remember { mutableStateOf(state) }
     if (state != null) shown = state
     val origin = TransformOrigin.Center
-    // A compact stage centres the card between the status bar and the hint bar, 48 px from the sides, as the problem card
+    // The card is centred in the content area (clear of the status bar and the hint bar); a compact stage keeps it 48 px from the sides, as the problem card
     val stage = LocalStage.current
     val compact = stage.compact
-    val bars = if (compact) Modifier.padding(
-        top = (Compact.STATUS_BAR * stage.textScale + stage.safe.top).px,
-        bottom = (Compact.HINT_BAR * stage.textScale + stage.safe.bottom).px,
-    ) else Modifier
     OfferScrim(state != null)
-    Box(Modifier.fillMaxSize().then(bars), contentAlignment = Alignment.Center) {
+    Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
         AnimatedVisibility(state != null, enter = popEnter(origin, reducedMotion), exit = popExit(origin, reducedMotion)) {
             val s = shown ?: return@AnimatedVisibility
             val candidate = when (s) {
@@ -107,7 +103,7 @@ fun UpdateOfferCard(
             val shape = RoundedCornerShape(38.px)
             val res = textResources()
             Column(
-                Modifier.width((if (compact) minOf(UPDATE_CARD_WIDTH, stage.stageWidth - 2f * 48f) else UPDATE_CARD_WIDTH).px).offerShadow(shape).clip(shape)
+                Modifier.width((if (compact) minOf(UPDATE_CARD_WIDTH, stage.stageWidth - 2f * Compact.MARGIN) else UPDATE_CARD_WIDTH).px).offerShadow(shape).clip(shape)
                     .backdropBlur(haze, 24f, colors.surface).border(1.px, colors.line, shape).padding((if (compact) 38 else 48).px)
                     // The D-pad stays on the card's buttons while it shows; A or B closes it
                     .holdFocus(first, state != null).focusGroup(),

@@ -28,6 +28,20 @@ class FullKeyboardKeysTest {
     }
 
     @Test
+    fun sevenRowsHaveTheSameKeysWithTheFunctionRowSplitAndTheNavigationKeysBesideF7ToF12() {
+        val seven = FullKeyboardKeys.sevenRows
+        assertEquals(listOf(9, 10, 14, 14, 13, 13, 7), seven.map { it.size })
+        assertEquals(rows.flatten().map { it.code }.toSet(), seven.flatten().map { it.code }.toSet())
+        assertEquals(listOf("ESC", "F1", "F2", "F3", "F4", "F5", "F6", "Ins", "Del"), seven[0].map { it.legend })
+        assertEquals(listOf("F7", "F8", "F9", "F10", "F11", "F12", "Home", "End", "PgUp", "PgDn"), seven[1].map { it.legend })
+        assertEquals(rows.subList(1, 5), seven.subList(2, 6))
+        assertEquals(listOf("Ctrl", "Win", "Alt", "___", "\u2190", "\u2193", "\u2192"), seven[6].map { it.legend })
+        // Home takes the margin Ins has in its row; weights stay
+        assertTrue(seven[1][6].marginStart && seven[1][6].small)
+        assertEquals(rows.flatten().associate { it.code to it.weight }, seven.flatten().associate { it.code to it.weight })
+    }
+
+    @Test
     fun everyKeyHasItsOwnAndroidKeyCodeAndOnlyHideHasNone() {
         val codes = rows.flatten().map { it.code }
         assertEquals(codes.size, codes.toSet().size)

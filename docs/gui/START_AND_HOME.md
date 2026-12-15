@@ -171,12 +171,17 @@ The picker on the create/change-avatar screen shows all sixteen at once, with th
 | Width of a row | 1696 px of the 1920 px stage |
 | Margin a row keeps on each side | 52 px: 48 px outer margin plus the 4 px a focused edge circle's ring reaches beyond its cell |
 | Layout on a compact stage | **4 columns** in 4 rows |
+| Where that does not fit the content area | **One row of all sixteen** that scrolls sideways (owner, 2026-12-15): it runs to the stage's edges, its cut edges fade over 52 px, the focused avatar stays 150 px from a cut edge; on a compact stage cells of 176 px, 24 px apart. The name and Change name, then Create / Save, under it; where even that is too tall, all three on one line |
+
+The two rows stay on 16:10 and 4:3; 16:9, 20:9, 1:1 and the Thor's lower screen show the one row (`CreateProfileFit`).
 
 Navigation:
 
 1. D-pad moves spatially. A selects.
 2. Left at the start of a row and right at its end continue in the previous/next row and wrap.
 3. Up/down move to the avatar in the same column of the other row.
+4. In the one row: left and right wrap at its ends, down goes to Change name, up from Change name (and in the one-line form from
+   Create / Save) goes back to the avatar the focus came from, right from Change name goes to Create / Save.
 
 Each row is a `ScrollRow`. Its behavior depends on the stage width:
 
@@ -582,6 +587,11 @@ No handheld stage is that narrow. The 480-wide stress stage is.
 3. The info row ends 44 px above the focused cover's ring (`HomeStandard.INFO_RING_GAP`). At least 24 is required.
 4. The title box of 200 (the logo 180 high with 10 px of air) is centered between the status bar and the row.
 5. The logo keeps its full 180 px at every scale. The build before this layout drew it 157 at 1.15 and 115 at 1.3.
+6. Where the title box is lower than the title needs (the ink of the 84 px title font at the interface scale and 10 px above
+   and below, `HomeStandard.titleNeed`: 16:9 at 1.2 and 1.3, a 20:9 phone at every scale), the title and the info row
+   share one band instead (variant B, owner 2026-12-15): the title box (up to 200) on the left, the info row's two-line form
+   (the streaming time over the badges) 48 px right of it, centred on each other between the content area's top and the
+   44 px above the focused ring. The covers' row and the hint bar do not move.
 
 | Interface scale | Title box starts at | Free above and under the title box | Logo to bar and to row | Ring clearance |
 |---|---|---|---|---|

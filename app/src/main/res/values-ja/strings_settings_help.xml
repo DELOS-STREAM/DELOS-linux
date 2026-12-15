@@ -35,7 +35,7 @@
     <string name="help_list_sgsr_quality">Pearl は私たち独自のアップスケーラーで、私たちが自ら学習させた小さなニューラルネットワーク Nacre が導きます。Nacre が映像の各部分とビットレートに合わせて調整し、圧縮ノイズを取り除きながら質感をシャープに保ちます。シャープのみはストリームのサイズのままシャープにするだけで、GPU 負荷が少なくなります。</string>
     <string name="help_list_pearl_net">DELOS Pearl を導くニューラルネットワークです。現在は Nacre 1.2 です。新しいモデルはここで選べるようになります。DELOS Pearl モードでのみ使われます。</string>
     <string name="help_list_pearl_net_nacre_1_2">現在のネットワークです。輪郭はハローが少なくシャープなまま、表面の細かな質感も保ちます。</string>
-    <string name="help_seekbar_sgsr_sharpness">常にオンの DELOS Pearl 自身のシャープに、さらにシャープを追加します。0 では何も追加しません。強すぎると輪郭が硬く、ノイズっぽく見えることがあります。 シャープのみでは、モード自体の 50%% に加算されます。</string>
+    <string name="help_seekbar_sgsr_sharpness">常にオンの DELOS Pearl 自身のシャープに、さらにシャープを追加します。0 では何も追加しません。強すぎると輪郭が硬く、ノイズっぽく見えることがあります。 シャープのみでは、モード自体の 50%% に加算されます。 モードごとに値が保存されます。</string>
     <string name="help_list_sgsr_supersampling_level">すでに画面に収まっているストリームを、このデバイス上でより大きな内部サイズでレンダリングしてから縮小します。輪郭が滑らかになることがありますが、GPU時間とメモリを多く使います。PCにより高解像度のストリームを要求するわけではありません。ストリームメニューでの変更はアプリごとに保存されます。</string>
     <string name="help_list_audio_config">PCに要求するオーディオチャンネル数を選びます。ほとんどの携帯機やヘッドホンにはステレオが適しています。サラウンドは再生経路全体がそのチャンネル数に対応している場合のみ選んでください。そうでないと一部の音が聞こえないことがあります。</string>
     <string name="help_checkbox_enable_audiofx">Android のイコライザーやオーディオエフェクトでストリームの音声を処理できるようにします。これらのシステムエフェクトが必要な場合に使用してください。処理により音声の遅延が増えることがあります。</string>
@@ -111,7 +111,7 @@
     <string name="help_seekbar_touch_sensitivity_opacity_y">マルチタッチによるゲーム入力の縦方向の感度を設定します。値を高くすると同じ指の動きで縦方向の移動や回転が大きくなり、低くするとより細かく操作できます。</string>
     <string name="help_seekbar_touchpad_sensitivity_opacity">タッチスクリーンのトラックパッドモードとカスタム仮想タッチパッドで、ポインターの横方向の速度を設定します。上げると短いスワイプでデスクトップを横切れ、下げるとより正確に位置を合わせられます。</string>
     <string name="help_seekbar_touchpad_sensitivity_y_opacity">タッチスクリーンのトラックパッドモードとカスタム仮想タッチパッドで、ポインターの縦方向の速度を設定します。上げると上下の移動が速くなり、下げるとより正確に位置を合わせられます。</string>
-    <string name="help_checkbox_enable_perf_overlay">FPS、1%%低FPS、ビットレート、パケットロス、遅延などのストリーミング統計を表示します。映像の不安定さやネットワークの問題を調べるのに役立ちます。合計遅延は、ボタンを押してから結果が見えるまでの遅延全体ではありません。ストリームメニューで、フル、コンパクト、オフを切り替えられます。</string>
+    <string name="help_checkbox_enable_perf_overlay">FPS、1%%低FPS、ビットレート、パケットロス、遅延などのストリーミング統計を表示します。映像の不安定さやネットワークの問題を調べるのに役立ちます。合計遅延は、ネットワーク往復時間の半分、PCでの処理時間、そしてフレームが届いてから DELOS がディスプレイに渡すまでの時間の合計です。コントローラー、ゲーム、ディスプレイ自体の遅延は含まないため、ボタンを押してから結果が見えるまでの遅延全体ではありません。ストリームメニューで、フル、コンパクト、オフを切り替えられます。</string>
     <string name="help_checkbox_enable_perf_overlay_lite">フルパネルの代わりに、画面上部中央に1行のコンパクトな統計を表示します。ゲーム画面をより多く見せたい場合に選んでください。ストリームメニューで、フル統計、コンパクト統計、オフを切り替えられます。</string>
     <string name="help_video_format">PCが映像の圧縮に使うコーデックを選択します。PCのエンコーダーとこのデバイスのデコーダーの両方が対応している必要があります。新しいコーデックは帯域を節約できますが、互換性やデコードの負荷はデバイスによって異なります。</string>
     <string name="help_checkbox_unlock_fps">この画面のリフレッシュレートを超えるフレームレートを「映像のフレームレート」の選択肢に追加します。余分なフレームを送るとPCとデコーダーの負荷が増えますが、ディスプレイのリフレッシュが速くなるわけではありません。</string>
@@ -189,10 +189,20 @@
     <string name="help_note_needs_pyrowave">このオプションはPyroWaveコーデックが選択されている場合にのみ適用されます。</string>
     <string name="help_note_hdr_420">HDRが有効なため、PyroWaveは4:4:4ではなく4:2:0カラーを使用します。</string>
     <string name="help_note_hdr_edr">Steam DeckのデスクトップではKDEはEDR（拡張レンジ）のみに対応し、完全なHDRには対応していません。ゲームモードでは完全なHDRを使えます。</string>
-    <string name="help_note_pyrowave_modes">PyroWave では、DELOS Pearl が PyroWave に対応するまで Pearl は従来の SGSR 1 フィルターを使います。</string>
     <string name="help_note_sharpen_only">シャープ化のみモードでは画像をアップスケールしないため、このオプションは効果がありません。</string>
     <string name="help_note_frame_budget">前回、この端末はこの設定でフレームを落としました。DELOS Tide または DELOS Pearl をオフにするか、フレームレートを下げてください。</string>
     <string name="help_note_frame_budget_supersampling">前回、この端末はこの設定でフレームを落としました。スーパーサンプリングを下げる（1.33×）か、DELOS Pearl または DELOS Tide をオフにしてください。</string>
+    <string name="help_note_gpu_pearl">この端末のグラフィックチップは %1$s では DELOS Pearl に追いつけません。解像度やスーパーサンプリングを下げるか、シャープ化のみを選んでください。</string>
+    <string name="help_note_gpu_tide">この端末のグラフィックチップは %1$s では DELOS Tide に追いつけません。解像度やフレームレートを下げるか、DELOS Pearl をオフにしてください。</string>
+    <string name="help_note_tide_no_room">%1$d fps と %2$d Hz の画面では追加フレームの余地がありません。DELOS Tide にはゲームの2倍以上速い画面が必要です（例：120 Hz で 60 fps）。</string>
+    <string name="help_note_gpu_pearl_fits">この端末のグラフィックチップは %1$s で DELOS Pearl に追いつけます。</string>
+    <string name="help_note_gpu_tide_fits">この端末のグラフィックチップは %1$s で DELOS Tide に追いつけます。</string>
+    <string name="help_note_gpu_pearl_edge">この端末のグラフィックチップは %1$s で DELOS Pearl がギリギリです：動作しますが、一部のフレームが落ちることがあります。</string>
+    <string name="help_note_gpu_tide_edge">この端末のグラフィックチップは %1$s で DELOS Tide がギリギリです：動作しますが、一部のフレームが落ちることがあります。</string>
+    <string name="settings_gpu_fit_tested">端末ベンチマークに基づく</string>
+    <string name="help_gpu_stream_size" formatted="true">%1$dp, %2$d fps</string>
+    <string name="help_note_gpu_testing">この端末のグラフィックチップが %1$s で追いつけるかテスト中…</string>
+    <string name="settings_gpu_fit_testing">バックグラウンドでベンチマーク中…</string>
 
     <string name="stream_help_resume">このメニューを閉じて、ストリームを続けます。</string>
     <string name="stream_help_keyboard">Delos の画面キーボードを開閉します：十字キーで移動、%1$sで入力、%2$sで閉じます。システムキーボードではありません（その他）。</string>

@@ -1140,8 +1140,11 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         @JvmStatic
         fun closeParkedSession() = PsSessionPark.closeAny()
 
-        /** The console whose session waits in the background and still answers: the shell returns into its stream (#121). */
-        fun parkedConsole(): String? = PsSessionPark.waiting(PARK_QUIET_MS)
+        /**
+         * The console whose session waits in the background and still answers: the shell returns into its stream (#121), once per
+         * park and only with the screen on and unlocked (PsSessionPark.offerResume).
+         */
+        fun resumableConsole(interactive: Boolean, locked: Boolean): String? = PsSessionPark.offerResume(PARK_QUIET_MS, interactive, locked)
         /** Audio: this long without any unit is a real gap, after which the jitter buffer fills to its start depth again. */
         private const val AUDIO_GAP_MS = 200L
         /** Senkusha's result per console id, for this process. */

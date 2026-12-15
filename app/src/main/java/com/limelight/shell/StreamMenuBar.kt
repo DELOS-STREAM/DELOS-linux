@@ -90,6 +90,7 @@ import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.px
+import com.limelight.shell.ui.smoothWheelScrolling
 import com.limelight.shell.ui.tpx
 import kotlin.math.roundToInt
 
@@ -279,6 +280,7 @@ private fun DockScroller(scroll: ScrollState, onOutsideTap: () -> Unit, content:
             .size(g.width.px, (top + g.dockHeight).px)
             .fadeMask(stage, vertical = false, startClear = 0f, startSolid = DockGeometry.FADE * startFade, endSolid = DockGeometry.FADE * endFade, endClear = 0f)
             .pointerInput(Unit) { detectTapGestures { onOutsideTap() } }
+            .smoothWheelScrolling(scroll, vertical = false)
             .horizontalScroll(scroll),
     ) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {

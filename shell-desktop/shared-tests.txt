@@ -9,6 +9,10 @@ com/limelight/binding/video/TideAnchorPacerTest.java
 com/limelight/binding/video/TideCameraTest.java
 com/limelight/binding/video/TideFlowTest.java
 com/limelight/binding/video/FrameBudgetTest.java
+com/limelight/binding/video/GpuFitTest.java
+com/limelight/shell/settings/DeviceBenchmarkTest.kt
+com/limelight/shell/settings/DeviceDetailsTest.kt
+com/limelight/shell/settings/GpuBenchmarkGateTest.kt
 com/limelight/shell/ui/StagePlannerTest.kt
 com/limelight/shell/ui/MotionTest.kt
 com/limelight/shell/SideMenuSwipeTest.kt
@@ -49,6 +53,10 @@ com/limelight/shell/settings/AppLanguageTest.kt
 com/limelight/shell/screens/HomeCompactLayoutTest.kt
 com/limelight/shell/screens/HomeStandardInfoTest.kt
 com/limelight/shell/ui/CircleRowFitTest.kt
+com/limelight/shell/ui/ContentAreaTest.kt
+com/limelight/shell/screens/BenchmarkResultFitTest.kt
+com/limelight/shell/screens/DeviceDetailsFitTest.kt
+com/limelight/shell/screens/CreateProfileFitTest.kt
 com/limelight/diag/StreamEventsTest.kt
 com/limelight/binding/input/touch/TouchContextsTest.kt
 com/limelight/binding/input/PadArrivalTest.kt

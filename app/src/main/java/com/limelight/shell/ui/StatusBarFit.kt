@@ -13,7 +13,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
  */
 object StatusBarLayout {
     /** The bar's side margin (the display cutout comes on top) and the least air between the navigation and either cluster. */
-    const val SIDE = 72f
+    const val SIDE = Compact.SIDE
     const val MIN_GAP = 24f
 
     /**

@@ -8,6 +8,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -95,18 +97,22 @@ internal fun ImpactChip(glyph: String, level: ImpactLevel, glyphColor: Color, mo
  * [sentence] false leaves out the explanation (the compact dock sets it apart, see [ImpactLegendSentence]).
  */
 @Composable
-internal fun ImpactLegend(modifier: Modifier = Modifier, sentence: Boolean = true) {
+@OptIn(ExperimentalLayoutApi::class)
+internal fun ImpactLegend(modifier: Modifier = Modifier, sentence: Boolean = true, wrap: Boolean = false) {
     val colors = LocalDelosColors.current
     val small = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx)
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.px)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(20.px), verticalAlignment = Alignment.CenterVertically) {
-            IMPACT_AXES.forEach { (name, glyph) ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.px), verticalAlignment = Alignment.CenterVertically) {
-                    Symbol(glyph, 22.tpx, colors.text2)
-                    BasicText(stringResource(name), style = small, maxLines = 1)
-                }
+    val axes: @Composable () -> Unit = {
+        IMPACT_AXES.forEach { (name, glyph) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(6.px), verticalAlignment = Alignment.CenterVertically) {
+                Symbol(glyph, 22.tpx, colors.text2)
+                BasicText(stringResource(name), style = small, maxLines = 1)
             }
         }
+    }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.px)) {
+        // [wrap]: a narrow panel (the compact settings' panel beside the list) breaks the three names onto more lines instead of cutting them
+        if (wrap) FlowRow(horizontalArrangement = Arrangement.spacedBy(20.px), verticalArrangement = Arrangement.spacedBy(6.px)) { axes() }
+        else Row(horizontalArrangement = Arrangement.spacedBy(20.px), verticalAlignment = Alignment.CenterVertically) { axes() }
         if (sentence) ImpactLegendSentence()
     }
 }

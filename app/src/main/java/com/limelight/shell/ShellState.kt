@@ -69,6 +69,12 @@ sealed interface Screen {
     /** Guided practice after profile creation; replay returns to About without pairing. */
     data class Tutorial(override val back: Screen?, val replay: Boolean) : Screen
 
+    /**
+     * The device benchmark (owner, 2026-12-14): after the tutorial, at a start when this benchmark revision has not run yet, or from
+     * Settings. Continue and B (skip) go [back].
+     */
+    data class DeviceBenchmark(override val back: Screen) : Screen
+
     /** Creating a profile, or choosing another avatar for the current one ([editing]). */
     data class CreateProfile(val editing: Boolean, override val back: Screen?) : Screen
 
@@ -94,6 +100,11 @@ sealed interface Screen {
 
     /** Debug info: the device, a vibration test and the connected controllers (Settings → About). */
     data object DebugInfo : Screen {
+        override val back: Screen get() = Settings
+    }
+
+    /** What DELOS found on this device (Settings → About → Device details), the device benchmark's second slide as a page. */
+    data object DeviceDetails : Screen {
         override val back: Screen get() = Settings
     }
 
@@ -407,6 +418,12 @@ class ShellState(initial: Screen) {
     /** L1 / R1 handler of the current screen (settings tabs), -1 / +1. */
     var onShoulder: ((Int) -> Unit)? = null
 
+    /** L2 / R2 handler of the current screen (the benchmark result's frame rate), -1 / +1. */
+    var onTrigger: ((Int) -> Unit)? = null
+
+    /** X handler of the current screen (the benchmark result's SDR / HDR switch); while set, X does nothing else there. */
+    var onScreenX: (() -> Unit)? = null
+
     /** The artwork page's Y (filter sheet) and X (search for another name, or reset filters while the sheet is open), and whether its sheet is open. */
     var onArtworkFilter: (() -> Unit)? = null
     var onArtworkSearch: (() -> Unit)? = null
@@ -414,6 +431,9 @@ class ShellState(initial: Screen) {
     var settingsTab by mutableStateOf(SettingsTab.STREAM)
     var settingsFocus by mutableStateOf<String?>(null)
     var onSettingsSearch: (() -> Unit)? = null
+
+    /** Settings → About → Device details shows its facts in pages (DeviceDetailsFit): the hint bar names D-pad ← →. */
+    var deviceDetailsPages by mutableStateOf(false)
 
     /** X on the per-game settings: resets the focused custom row to the profile value. Set only while such a row is focused. */
     var onGameReset by mutableStateOf<(() -> Unit)?>(null)

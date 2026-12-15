@@ -155,4 +155,52 @@ public class TideDecisionsTest {
         assertEquals(.6f, TideDecisions.damping(0, 100), 0f);
         assertEquals(1f, TideDecisions.damping(120, 100), 0f);
     }
+
+    private static final long P = 8_333_333L;
+
+    @Test public void nextVsyncStaysOnTheCallbackGrid() {
+        long vsync = 1_000_000_000L;
+        assertEquals(vsync, TideDecisions.nextVsyncNs(vsync, vsync, P));
+        assertEquals(vsync + P, TideDecisions.nextVsyncNs(vsync + 1, vsync, P));
+        assertEquals(vsync + P, TideDecisions.nextVsyncNs(vsync + P, vsync, P));
+        // A grid seconds old still gives a refresh of the same phase
+        assertEquals(vsync + 120 * P, TideDecisions.nextVsyncNs(vsync + 119 * P + 3_000_000L, vsync, P));
+        // A callback newer than now is the next vsync itself
+        assertEquals(vsync, TideDecisions.nextVsyncNs(vsync - 2_000_000L, vsync, P));
+    }
+
+    @Test public void jitteredPicturesOf30FpsKeepEvenRefreshesOnThe120HzGrid() {
+        // PS5 at 30 fps on the Odin's 120 Hz: each picture's slot is 4 refreshes after the previous one; the network moves the
+        // first refresh a picture can reach by up to a refresh either way, and every one of them still lands on its slot
+        long grid = 5_000_000_000L;
+        long[] jitter = {0L, -P + 1_000_000L, P / 2, -P, 3_000_000L, -P / 2 - 1_000_000L};
+        for (long early : jitter) {
+            long slot = grid + 4 * P;
+            grid = TideDecisions.pictureRefreshNs(slot + early, slot, P);
+            assertEquals(slot, grid);
+        }
+    }
+
+    @Test public void latePictureMovesTheGridByWhatItMissedAndAMuchEarlierOneStartsANewGrid() {
+        long slot = 7_000_000_000L;
+        assertEquals("no grid yet", slot + 123, TideDecisions.pictureRefreshNs(slot + 123, 0L, P));
+        assertEquals(slot + P, TideDecisions.pictureRefreshNs(slot + P / 2 + 1, slot, P));
+        assertEquals(slot + P, TideDecisions.pictureRefreshNs(slot + P, slot, P));
+        assertEquals(slot + P, TideDecisions.pictureRefreshNs(slot + P + P / 2, slot, P));
+        assertEquals(slot + 2 * P, TideDecisions.pictureRefreshNs(slot + P + P / 2 + 1, slot, P));
+        // The game's rate rose (30 -> 60 fps): two refreshes early is not jitter
+        assertEquals(slot - 2 * P, TideDecisions.pictureRefreshNs(slot - 2 * P, slot, P));
+    }
+
+    @Test public void lateHoldMovesTheGridOnlyWhenEveryRefreshShowsAFrame() {
+        long slot = 9_000_000_000L;
+        assertEquals(slot, TideDecisions.heldSlotNs(slot - P, slot, P, true, 4, 2));
+        assertEquals(0L, TideDecisions.heldSlotNs(slot - 2 * P, slot, P, true, 4, 2));
+        assertEquals(0L, TideDecisions.heldSlotNs(slot, slot, P, true, 4, 2));
+        // 60 fps at 2x on 120 Hz: a late picture waits one refresh more (#171)
+        assertEquals(slot + 2 * P, TideDecisions.heldSlotNs(slot + P, slot, P, true, 2, 2));
+        // 30 fps at 2x on 120 Hz: the extra refresh would leave a 3-refresh gap, so it goes out at once
+        assertEquals(0L, TideDecisions.heldSlotNs(slot + P, slot, P, true, 4, 2));
+        assertEquals(0L, TideDecisions.heldSlotNs(slot + P, slot, P, false, 2, 2));
+    }
 }
