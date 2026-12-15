@@ -603,17 +603,17 @@ The hero banner is `GameBanner`; its geometry is in `GameSettingsLayout`.
 |---|---|
 | Persistent status bar: the DELOS logo at the left, cellular signal (devices with a modem, section 16) / network (Wi-Fi bars; the Ethernet glyph when the default network is a cable; Wi-Fi off without a network) / battery / clock at the right | y 0..104 |
 | Header block, on the banner | y 106..198 at interface size 1; taller where its two scaled lines need it (`GameSettingsLayout.headHeight`), and everything under it moves down by as much |
-| Stream / Display `SelectionPillHost` tabs | y 206..272, exactly where the global settings' tabs are |
-| Shared `SettingRowList` (gliding plate, `FocusScroller`, entrance rise) | Starts at y 296 |
+| Stream / Display `SelectionPillHost` tabs | 24 px under the header block (the focus air; a TV's focused tab opens the gap, `GameSettingsLayout.HEAD_TABS`) |
+| Shared `SettingRowList` (gliding plate, `FocusScroller`, entrance rise) | Starts 90 px under the tabs' top |
 | Top fade of the list | 90 px while rows are scrolled away above it (`SettingsLayout.listFade`, compact 40 px) |
 | Padding inside the list | 30 px |
-| First row | Begins at y 326 like the global list's, so its ring and scale are fully visible |
+| First row | Begins 30 px into the list, so its ring and scale are fully visible |
 | List width | 1080 |
 | Rows | From x 150 as the title |
 | List height | 688 px |
 | Bottom fade of the list | 90 px while rows continue below it, as the top's |
 | Rows that fit with the 120 px rows of the impact chips | About five (688 px list height minus the 90 px bottom fade) |
-| Description panel | Starts at y 312 like the global one |
+| Description panel | Starts 106 px under the tabs' top, like the global one |
 
 ### 12.3 Header block
 
@@ -621,8 +621,8 @@ The hero banner is `GameBanner`; its geometry is in `GameSettingsLayout`.
 |---|---|
 | Eyebrow | `APP SETTINGS · <PC>` |
 | App's name | Unbounded 46, 1.35 line height so descenders are never cut; the block is never shorter than the eyebrow's and the name's scaled lines |
-| Shared `Chip` | "N custom settings" / "Follows your profile" |
-| `PillButton` | Reset all |
+| Shared `Chip` | "N custom settings" / "Follows your profile", 24 px before Reset all; it gives way toward the name while Reset all has the focus |
+| `PillButton` | Reset all, centred on the header block, so it stays 38 px or more above the tabs |
 
 ### 12.4 Tabs and description panel
 

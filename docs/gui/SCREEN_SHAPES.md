@@ -88,10 +88,10 @@ Applies to `TabRow`, `TabRowLayout`.
 | Screen | Placement of the tab row |
 |---|---|
 | Settings | Centered |
-| Compact Settings | Centered, or flush against the search circle when it would run into it |
+| Compact Settings | Centered, or flush against the search circle when it would run into it (30.5 px before it); it gives way toward the start while the circle has the focus |
 | Per-app | Centered under the banner |
-| Per-app, compact | Centered while the name leaves the room, else flush against the Reset all circle |
-| Artwork | The R1 badge ends on the content's right edge (the earlier layout ended 65 px short of it) |
+| Per-app, compact | Centered while the name leaves the room, else flush against the Reset all circle (as the search circle's) |
+| Artwork | The R1 badge ends on the content's right edge (the earlier layout ended 65 px short of it); 24 px over the toolbar, moving up while a toolbar pill has the focus |
 
 ### 4.2 Focus room in scrolling layers
 

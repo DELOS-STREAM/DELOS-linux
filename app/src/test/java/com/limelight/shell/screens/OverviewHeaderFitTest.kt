@@ -1,5 +1,9 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.ui.BreathingPair
+import com.limelight.shell.ui.BreathingTest
+import com.limelight.shell.ui.FocusSpacing
+import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.ScreenFooter
 import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.contentArea
@@ -131,5 +135,31 @@ class OverviewHeaderFitTest {
         // Your streaming: a part under 420 stacks them (every compact shape and 4:3 @369)
         for (shape in listOf(fourThree, square, thor, micro, retroid)) assertTrue(overviewStreamingStacked(shape.width - 144f))
         assertFalse(overviewStreamingStacked(1920f - 300f))
+    }
+
+    @Test
+    fun theButtonsBreathWithTheFocusAirInEveryFrameAndTheHeaderHasRoomForIt() {
+        // Play or App settings focused (86 px high, the overview button's look) opens the 24 px gaps above and below them: their lit edge
+        // keeps the focus air from the ratings, tags or title above and the stats below in every frame (BreathingTest's model)
+        val button = BreathingTest.Case("overview button", OverviewGaps.BUTTONS, Motion.FOCUS_RING_IN, Motion.FOCUS_RING_OUT, listOf(OverviewGaps.BUTTON_H))
+        val above = BreathingPair(null, 0f, OverviewGaps.BUTTONS, OverviewGaps.BUTTON_H, OverviewGaps.HEADER_GAP)
+        val below = BreathingPair(OverviewGaps.BUTTONS, OverviewGaps.BUTTON_H, null, 0f, OverviewGaps.HEADER_GAP)
+        assertEquals(24f, above.rest, 0f)
+        assertTrue(OverviewGaps.HEADER_BREATH > 0f)
+        assertTrue(BreathingTest.leastAir(above, null, button) >= FocusSpacing.AIR - 1e-3f)
+        assertTrue(BreathingTest.leastAir(below, button, null) >= FocusSpacing.AIR - 1e-3f)
+        // 16:9, Thor and 1:1 at 100 / 120 / 130 %: the open column (today both gaps, C and C2 the one above the buttons) stays above the cue
+        val breath = OverviewGaps.HEADER_BREATH
+        for (shape in listOf(standard[0], thor, square)) for (s in scales) {
+            val f = fit(shape, s)
+            val n = need(s)
+            val area = area(shape, s)
+            val name = "${shape.width} × ${shape.height} $s ${f.layout}"
+            when (f.layout) {
+                OverviewHeaderLayout.TODAY -> assertTrue(name, maxOf(OverviewSize.COVER_H, n.headerToday + 2 * breath) + n.cue <= area)
+                OverviewHeaderLayout.C -> assertTrue(name, maxOf(f.coverHeight, n.columnC(f.column) + breath) + n.cue <= area + .5f)
+                OverviewHeaderLayout.C2 -> assertTrue(name, maxOf(f.coverHeight, n.columnC2(f.column) + breath) <= area + .5f)
+            }
+        }
     }
 }

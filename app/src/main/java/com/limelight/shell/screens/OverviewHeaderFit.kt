@@ -74,11 +74,13 @@ internal object OverviewSize {
 /**
  * The header on a stage [stageWidth] wide in a content area [areaHeight] high (stage px) for [need]: today while its column (the stage
  * less the sides, the cover and the gap) holds the buttons, the ratings row and the title's longest word and its header fits the area;
- * else C, then C2 (with the round App settings where Play and App settings do not fit side by side).
+ * else C, then C2 (with the round App settings where Play and App settings do not fit side by side). The column fits with the gaps
+ * around the focused buttons open ([OverviewGaps.HEADER_BREATH]: today above and below them, in C and C2 above them, the column's last part).
  */
 internal fun overviewHeaderFit(stageWidth: Float, areaHeight: Float, need: OverviewHeaderNeed): OverviewHeaderFit = with(OverviewSize) {
     val todayColumn = stageWidth - 2 * SIDE - COVER_W - COVER_GAP
-    if (todayColumn >= max(need.buttons, max(need.ratings, need.titleWord)) && max(COVER_H, need.headerToday) + need.cue <= areaHeight) {
+    val breath = OverviewGaps.HEADER_BREATH
+    if (todayColumn >= max(need.buttons, max(need.ratings, need.titleWord)) && max(COVER_H, need.headerToday + 2 * breath) + need.cue <= areaHeight) {
         return OverviewHeaderFit.Today.copy(column = todayColumn)
     }
     val width = stageWidth - 2 * COMPACT_SIDE
@@ -93,7 +95,7 @@ internal fun overviewHeaderFit(stageWidth: Float, areaHeight: Float, need: Overv
         val coverHeight = max(COVER_H * COVER_MIN, min(coverWidth * COVER_H / COVER_W, columnHeight))
         val round = c2 && column < need.buttons
         val buttonsFit = column >= (if (round) need.buttonsRoundSettings else need.buttons)
-        val fits = max(coverHeight, columnHeight) + cueRoom <= areaHeight + .5f && buttonsFit
+        val fits = max(coverHeight, columnHeight + breath) + cueRoom <= areaHeight + .5f && buttonsFit
         return OverviewHeaderFit(layout, COMPACT_SIDE, coverHeight * COVER_W / COVER_H, coverHeight, column, round) to fits
     }
     val c = build(OverviewHeaderLayout.C)

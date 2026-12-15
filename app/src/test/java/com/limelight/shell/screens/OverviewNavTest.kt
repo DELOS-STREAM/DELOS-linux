@@ -352,6 +352,22 @@ class OverviewNavTest {
         assertEquals(1f, faded, 1e-4f)
     }
 
+    @Test fun `the focus ring shows on Play from the frame Play shows, long before the opening settles`() {
+        for (reduced in listOf(false, true)) {
+            val total = OverviewController.openTotal(reduced)
+            var whole = -1
+            for (t in 0..total) {
+                val play = OverviewMotion.rise(t.toFloat(), OverviewMotion.HEADER_DELAY, OverviewMotion.BUTTONS_PART, reduced).second
+                val ring = OverviewMotion.buttonsRing(t.toFloat(), opening = true, reduced)
+                // Never a ring around a Play that is not there yet, never a Play without its ring
+                assertEquals("$t ms reduced $reduced", play > 0f, ring > 0f)
+                if (whole < 0 && ring >= 1f) whole = t
+            }
+            assertTrue("reduced $reduced: whole at $whole of $total ms", whole in 0 until total - 200)
+            assertEquals(1f, OverviewMotion.buttonsRing(0f, opening = false, reduced), 0f)
+        }
+    }
+
     @Test fun `a cover dragged up follows on a rubber band, at most 60 percent of the finger and never past its cap`() {
         val cap = OverviewMotion.dragCap(90f, 450f)
         assertEquals(90f - 450f * (OverviewMotion.DRAG_GROW + HomeCompact.FOCUS_SCALE - 1f) / 2f - OverviewMotion.DRAG_MARGIN, cap, 1e-3f)

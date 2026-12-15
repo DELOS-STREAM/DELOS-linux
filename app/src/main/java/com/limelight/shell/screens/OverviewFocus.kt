@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import com.limelight.shell.ui.Breathing
 import com.limelight.shell.ui.FocusGap
 import com.limelight.shell.ui.FocusLook
 import com.limelight.shell.ui.FocusSpacing
@@ -45,6 +46,14 @@ internal object OverviewGaps {
      */
     val BUTTONS = FocusLook(scale = 1.06f, outset = 7f, band = 4f)
     const val BUTTONS_GAP = 20f
+    const val BUTTON_H = 86f
+
+    /**
+     * The header's column (a breathing `FocusColumn`): its parts [HEADER_GAP] apart at rest; the gaps above and below the buttons open
+     * by [HEADER_BREATH] while one of them has the focus, so the ratings, tags or title above and the stats below keep the focus air.
+     */
+    const val HEADER_GAP = 24f
+    val HEADER_BREATH = Breathing.target(BUTTONS, BUTTON_H, Breathing.rest(HEADER_GAP))
 
     /** Static labels inside a focusable group: use the same clear gap between wrapped rows. */
     const val TAG_GAP = 10f
@@ -110,7 +119,7 @@ internal class OverviewFocus(private val scope: CoroutineScope) {
     private var shownRect: Rect? = null
     private var shownCorner = 0f
 
-    /** The ring's opacity (0 while the overview enters or leaves, with touch, or with no focus). */
+    /** The ring's opacity: it fades in as the overview appears and out as it leaves. */
     val alpha = Animatable(0f)
 
     fun focus(id: String, glide: Boolean, k: Float) {
@@ -159,9 +168,12 @@ internal class OverviewFocus(private val scope: CoroutineScope) {
         }
     }
 
-    /** Draws the ring (call from the host's draw phase): a 4 px accent band and its soft glow (`box-shadow: 0 0 0 4px, 0 0 34px -4px`). */
-    fun DrawScope.drawRing(colors: DelosColors, k: Float) {
-        val a = alpha.value
+    /**
+     * Draws the ring (call from the host's draw phase): a 4 px accent band and its soft glow (`box-shadow: 0 0 0 4px, 0 0 34px -4px`),
+     * [shown] of its [alpha] (with the part it is on as that rises in, [OverviewMotion.buttonsRing]).
+     */
+    fun DrawScope.drawRing(colors: DelosColors, k: Float, shown: Float) {
+        val a = alpha.value * shown
         val target = focused?.let { targets[it] }
         val now = target?.let { bounds(it, k) }
         if (now == null) {

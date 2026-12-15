@@ -89,6 +89,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.limelight.shell.ui.animateFocusScale
+import com.limelight.shell.ui.FocusColumn
 import com.limelight.shell.ui.FocusRow
 import com.limelight.shell.ui.rememberPressPulse
 import com.limelight.shell.ui.pressInput
@@ -390,9 +391,11 @@ internal fun GameOverview(
     val viewerMedia = remember(viewer != null) { media }
     fun carouselIndex(index: Int): Int = viewerMedia.getOrNull(index)?.let { media.indexOf(it) } ?: -1
 
-    // The ring shows once the overview has settled, for a finger too: a first tap only focuses (focus first), and the ring shows it did
-    LaunchedEffect(controller.settled) {
-        focus.alpha.animateTo(if (controller.settled) 1f else 0f, tween(200, easing = Motion.Ease))
+    // The ring is on Play from the overview's first frame, for a finger too (a first tap only focuses: focus first). It fades in with
+    // the breathing gaps around the buttons (Breathing.OPEN), so Play's edge keeps the focus air in every frame; while the overview
+    // opens it shows with the buttons as they rise in ([OverviewMotion.buttonsRing]), never waiting for the opening to settle
+    LaunchedEffect(Unit) {
+        focus.alpha.animateTo(1f, if (reduced) snap() else tween(Motion.FOCUS_RING_IN, easing = EaseOut))
     }
 
     // The rings fill on their springs and count up 285 ms after the opening began (or as soon as the details arrive later): this is
@@ -422,10 +425,9 @@ internal fun GameOverview(
         }
     }
 
-    // Play takes the focus from the overview's first frame
+    // Play takes the focus in the overview's first frame: its requester is attached once this composition is applied
     val playRequester = remember { FocusRequester() }
     LaunchedEffect(app.id) {
-        withFrameNanos { }
         feedback.silenceNextFocus()
         runCatching { playRequester.requestFocus() }
     }
@@ -571,7 +573,7 @@ internal fun GameOverview(
                             art, cover, card, playtime, resumes, sections, ratings::value, pageMotion, playRequester,
                             onPlay, onSettings, coverArt, pull = { pull },
                             register = { id -> parts[id] = PartFocus(HEAD) }, onFocused = onPartFocused, onHover = { hovered = true },
-                            playEffectActive = controller.settled && playVisible && viewer == null && shell.layer == null &&
+                            playEffectActive = !controller.leaving && playVisible && viewer == null && shell.layer == null &&
                                 shell.picker == null && shell.portal == null && shell.launch == null && shell.result == null,
                             cueActive = cueVisible && viewer == null && shell.layer == null,
                         )
@@ -626,7 +628,7 @@ internal fun GameOverview(
                     Spacer(Modifier.matchParentSize().graphicsLayer().drawBehind {
                         // The carousels scroll under the ring: reading their state redraws it with them
                         track.firstVisibleItemScrollOffset; similarRow.firstVisibleItemScrollOffset
-                        with(focus) { drawRing(colors, k) }
+                        with(focus) { drawRing(colors, k, OverviewMotion.buttonsRing(controller.clock.value, controller.opening, controller.reduced)) }
                     })
                     }
                 }
@@ -839,8 +841,10 @@ private fun Header(
             Spacer(Modifier.width((if (fit.compact) OverviewSize.COMPACT_COVER_GAP else OverviewSize.COVER_GAP).px))
             // A compact header (C, C2) keeps the eyebrow, the title, the tags (C) and the buttons; the ratings and the stat row open the page
             // as the glance strip ([GlanceSection])
-            Column(Modifier.zIndex(1f).padding(top = 4.px).then(if (fit.compact) Modifier.width(fit.column.px) else Modifier),
-                verticalArrangement = Arrangement.spacedBy(24.px)) {
+            // A breathing column (Patterns): the gaps above and below Play and App settings open while either has the focus, so the
+            // ratings, tags or title above and the stats below keep the focus air from them; its top stays
+            FocusColumn(OverviewGaps.HEADER_GAP, Modifier.zIndex(1f).padding(top = 4.px).then(if (fit.compact) Modifier.width(fit.column.px) else Modifier),
+                horizontalAlignment = Alignment.Start) {
                 val year = details?.firstReleaseDate?.let(OverviewModel::year) ?: candidate?.year
                 val developers = details?.let(OverviewModel::developers).orEmpty()
                 val eyebrow = listOfNotNull(year?.toString(), developers.joinToString(", ").takeIf { it.isNotEmpty() })
@@ -854,8 +858,10 @@ private fun Header(
                 }
                 if (!fit.compact) HeaderRatings(details, ratings, controller.reduced, Modifier.st(2))
                 // The gap grows with the wider button, so Play's sweep band never reaches App settings (FocusSpacing)
-                FocusRow(OverviewGaps.BUTTONS, OverviewGaps.BUTTONS_GAP, Modifier.st(3), anchor = BreathAnchor.START) {
-                    OverviewButton("play", Symbols.PLAY_ARROW, stringResource(R.string.overview_play), primary = true, playRequester, onPlay, register, onFocused, onHover, playEffectActive)
+                FocusRow(OverviewGaps.BUTTONS, OverviewGaps.BUTTONS_GAP, Modifier.st(OverviewMotion.BUTTONS_PART), anchor = BreathAnchor.START) {
+                    // Play's sweep turns once the opening has settled; its halo and band show with its focus at once
+                    OverviewButton("play", Symbols.PLAY_ARROW, stringResource(R.string.overview_play), primary = true, playRequester, onPlay, register, onFocused, onHover,
+                        playEffectActive, effectRunning = controller.settled)
                     OverviewButton("settings", Symbols.SETTINGS, stringResource(R.string.home_menu_settings), primary = false, remember { FocusRequester() }, onSettings, register, onFocused, onHover,
                         round = fit.roundSettings)
                 }
@@ -1188,7 +1194,8 @@ internal fun Bob(down: Boolean, active: Boolean, content: @Composable () -> Unit
 @Composable
 private fun OverviewButton(
     id: String, icon: String, label: String, primary: Boolean, requester: FocusRequester, onClick: () -> Unit,
-    register: (String) -> Unit, onFocused: (String) -> Unit, onHover: () -> Unit, effectActive: Boolean = false, round: Boolean = false,
+    register: (String) -> Unit, onFocused: (String) -> Unit, onHover: () -> Unit, effectActive: Boolean = false, effectRunning: Boolean = true,
+    round: Boolean = false,
 ) {
     val colors = LocalDelosColors.current
     LaunchedEffect(id) { register(id) }
@@ -1227,11 +1234,11 @@ private fun OverviewButton(
             .overviewTarget(id, requester, HEAD, group = "buttons", locked = true, ring = RingStyle(2f, 999f),
                 visualMotion = { scale.value + pulse.amount }),
     ) {
-        if (primary) PlayEffect(effectShown, effectShown && foreground && window.isWindowFocused, reduced)
+        if (primary) PlayEffect(effectShown, effectShown && effectRunning && foreground && window.isWindowFocused, reduced)
         // [round]: the icon alone in an 86 px circle, its label read out (C2 where Play and App settings do not fit side by side)
         Row(
             Modifier
-                .height(86.px)
+                .height(OverviewGaps.BUTTON_H.px)
                 .then(if (round) Modifier.width(OverviewSize.ROUND_SETTINGS.px).semantics { contentDescription = label } else Modifier)
                 .clip(CircleShape)
                 .then(if (primary) Modifier.background(colors.accent) else Modifier.glass(colors.surface))

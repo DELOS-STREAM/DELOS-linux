@@ -103,7 +103,7 @@ internal object GameSettingsPreview {
             CompositionLocalProvider(LocalFocusTracker provides remember { FocusTracker() }) {
                 GameBanner(GameArt("preview", 210f, 245f, Symbols.SPORTS_ESPORTS), null, 0)
                 GameHeader("Gaming PC", "Elden Ring", 2, Modifier.offset(SettingsLayout.TITLE_X.px, headTop.px)
-                    .width((LocalStage.current.stageWidth - 2 * SettingsLayout.TITLE_X).px).height(GameSettingsLayout.headHeight(stage).px)) {
+                    .width((LocalStage.current.stageWidth - 2 * SettingsLayout.TITLE_X).px).height(GameSettingsLayout.headHeight(stage).px), chipGive = { 0f }) {
                     PillButton("Reset all", Symbols.RESET, {}, compact = true)
                 }
                 SelectionPillHost(Modifier.offset(y = GameSettingsLayout.tabsTop(stage).px).fillMaxWidth().height(SettingsLayout.TABS_HEIGHT.px)) {

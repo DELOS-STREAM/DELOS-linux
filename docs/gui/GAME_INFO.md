@@ -549,13 +549,15 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
      1.6 s in. The number does not overshoot: it counts up to the score on a plain ease-out over 1.1 s. The age
      rating's badge pops in from 0.9 after the second ring (90 ms later, response 0.5 s, damping 0.7).
 
-   The opening counts as over (the ring appears, the sections below compose) after 1340 ms: the cue's 500 ms plus five
-   46 ms steps plus 610 ms of its settle.
-5. Nothing delays a control: Play has the focus from the first frame and the page takes input while it enters. The
-   gold ring appears once the opening is over, for every input: a finger's first tap only focuses (focus first), so
-   the focused part shows its ring and its focus growth after a tap too. The sections below the header compose once
-   the opening is over and fade in (280 ms): during the flight only the top of the first one would peek in at the
-   bottom edge, and Down reaches them from then on.
+   The opening counts as over (Play's sweep starts turning, the sections below compose) after 1340 ms: the cue's
+   500 ms plus five 46 ms steps plus 610 ms of its settle.
+5. Nothing delays a control: Play has the focus in the overview's first frame and the page takes input while it
+   enters. The gold ring and Play's halo and sweep band show with Play as it rises in, never waiting for the opening
+   to be over (owner, 2026-12-15), for every input: a finger's first tap only focuses (focus first), so the focused
+   part shows its ring and its focus growth after a tap too. Shown again without the flight (back from App settings),
+   the ring fades in over 140 ms with the gaps around the buttons. The sections below the header compose once the
+   opening is over and fade in (280 ms): during the flight only the top of the first one would peek in at the bottom
+   edge, and Down reaches them from then on.
    Shell menus and pickers take Back before the overview or viewer; Select and the edge swipe do not open the side
    menu while an overview is present. If a focused part disappears, the next D-pad step restores focus to Play.
 6. **Closing** (B, Esc, Back, Up from the header, the round back button, or pulling the page down 150 px at its top):
@@ -592,7 +594,10 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    genre and theme tags (two each, as on the dashboard) and the HDR badge; the critics' and players' rings (104 px) with
    the age rating of the device's region; **Play** and **App settings** (86 px pills, 54 px at their sides); the
    streaming time, last streamed
-   and HowLongToBeat.
+   and HowLongToBeat. The column breathes (owner, 2026-12-15): while Play or App settings has the focus, the gaps above
+   and below them open (140 ms, closing 420 ms), so the ratings, tags or title above and the stats below keep 24 px from
+   the focused button's edge in every frame; its top stays (`OverviewGaps.HEADER_BREATH`; the header's fit counts the
+   open gaps).
    At the header's bottom a cue names the sections below ("About · Media · Details · Similar games") with a bobbing
    caret.
 3. **Sections**, 70 px apart, each with a 30 px Unbounded heading and its icon:

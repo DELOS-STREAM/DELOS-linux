@@ -1,5 +1,7 @@
 package com.limelight.shell.screens
 
+import androidx.compose.ui.unit.IntOffset
+import com.limelight.shell.ui.BreathingPair
 import com.limelight.shell.ui.FocusColumn
 import com.limelight.shell.ui.BreathAnchor
 import com.limelight.shell.ui.breathingItem
@@ -371,6 +373,9 @@ fun SettingsScreen(
     val help = settingsHelp(tab, focused, appearance, backgroundPreview)
     PublishCompanionHelp(help)
     val hideDescription = hidesDescription(companionShowsHelp(), help)
+    // The header breathes (docs/DESIGN_SYSTEM.md, "Breathing row"): the tab row gives way while the Search pill or circle (or a TV's tab) has the focus
+    val searchBreath = remember { FocusBreath() }
+    val tabsBreath = remember { FocusBreath() }
     Box(Modifier.fillMaxSize()) {
         FocusTransferTarget(focusTransfer)
         if (compact) {
@@ -383,9 +388,11 @@ fun SettingsScreen(
             val listTop = SettingsLayout.listTop(stage)
             val bottom = SettingsLayout.bottom(stage)
             val rowsTop = listTop + 14f + SettingsLayout.SECTION_HEADING
-            TabRow(tabsY, SettingsLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin - searchSize - SettingsLayout.SEARCH_GAP) { tabs() }
+            TabRow(tabsY, SettingsLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin - searchSize - SettingsLayout.SEARCH_GAP,
+                give = { room -> SettingsLayout.circleGive(searchSize, room + SettingsLayout.SEARCH_GAP, searchBreath.progress) }) { tabs() }
             CircleIconButton(Symbols.SEARCH, stringResource(R.string.settings_screen_search),
-                Modifier.offset((stage.stageWidth - margin - searchSize).px, (tabsY + (SettingsLayout.TABS_HEIGHT - searchSize) / 2f).px).size(searchSize.px)) { shell.onSettingsSearch?.invoke() }
+                Modifier.offset((stage.stageWidth - margin - searchSize).px, (tabsY + (SettingsLayout.TABS_HEIGHT - searchSize) / 2f).px).size(searchSize.px)
+                    .breathingItem(FocusSpacing.PILL, breath = searchBreath)) { shell.onSettingsSearch?.invoke() }
             if (!hideDescription && SettingsFit.variant(stage, rowsTop) == SettingsFit.Variant.BESIDE) {
                 Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px),
                     horizontalArrangement = Arrangement.spacedBy(SettingsFit.PANEL_GAP.px)) {
@@ -405,8 +412,10 @@ fun SettingsScreen(
             BasicText(stringResource(R.string.settings_screen_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx),
                 modifier = Modifier.offset(SettingsLayout.TITLE_X.px, SettingsLayout.top(stage).px))
             // Kept the same distance from the right edge as at 1920 (x 1530), so a wider or narrower stage moves it with the edge; level with the title
-            PillButton(stringResource(R.string.settings_screen_search), Symbols.SEARCH, { shell.onSettingsSearch?.invoke() }, Modifier.offset((stage.stageWidth - 390f).px, SettingsLayout.top(stage).px), clickCue = null)
-            TabRow(SettingsLayout.tabsY(stage), SettingsLayout.TABS_HEIGHT.px, left = SettingsLayout.TITLE_X, right = stage.stageWidth - SettingsLayout.TITLE_X) { tabs() }
+            PillButton(stringResource(R.string.settings_screen_search), Symbols.SEARCH, { shell.onSettingsSearch?.invoke() },
+                Modifier.offset((stage.stageWidth - 390f).px, SettingsLayout.top(stage).px).breathingItem(FocusSpacing.PILL, breath = searchBreath), clickCue = null)
+            TabRow(SettingsLayout.tabsY(stage), SettingsLayout.TABS_HEIGHT.px, left = SettingsLayout.TITLE_X, right = stage.stageWidth - SettingsLayout.TITLE_X,
+                drop = { SettingsLayout.HEADER_TABS.opening(searchBreath.progress, tabsBreath.progress) }, breath = tabsBreath) { tabs() }
             Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = SettingsLayout.listTop(stage).px, bottom = SettingsLayout.bottom(stage).px),
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
@@ -481,18 +490,27 @@ internal const val SHOULDER_OUTSET = 10f
  * shape: exactly centred on the stage, or, when [centred] is false or the centred row would leave [left]..[right] (stage px: the content's
  * edges, less what a title or a button beside the row takes), with the R1 badge's edge exactly at [right]. A row wider than that room
  * scrolls inside it ([tabScroll]); no tab changes its size or its gaps.
+ *
+ * A row in a breathing group (docs/DESIGN_SYSTEM.md, "Breathing row") moves while its neighbour or one of its tabs has the focus, read each
+ * frame while placing: [drop] stage px down (negative: up) from [y], and [give] stage px toward the start, given the room its visible end
+ * leaves before [right] (a compact circle beside it). [breath] follows the focus of its tabs (a TV's).
  */
 @Composable
-internal fun TabRow(y: Float, height: Dp, left: Float, right: Float, centred: Boolean = true, content: @Composable () -> Unit) {
+internal fun TabRow(
+    y: Float, height: Dp, left: Float, right: Float, centred: Boolean = true, drop: (() -> Float)? = null, give: ((Float) -> Float)? = null,
+    breath: FocusBreath? = null, content: @Composable () -> Unit,
+) {
     val stage = LocalStage.current
     val scroll = rememberScrollState()
-    com.limelight.shell.ui.SelectionPillHost(Modifier.offset(y = y.px).layout { measurable, constraints ->
+    com.limelight.shell.ui.SelectionPillHost(Modifier.offset { IntOffset(0, ((y + (drop?.invoke() ?: 0f)) * stage.dpPerPx * density).roundToInt()) }.layout { measurable, constraints ->
         val k = stage.dpPerPx * density
         val natural = measurable.maxIntrinsicWidth(constraints.maxHeight).toFloat()
         val placement = TabRowLayout.place(constraints.maxWidth.toFloat(), natural, SHOULDER_OUTSET * k, left * k, right * k, centred, spill = stage.shape != com.limelight.shell.ui.StageShape.COMPACT)
         val row = measurable.measure(constraints.copy(minWidth = 0, maxWidth = placement.width.roundToInt().coerceAtMost(constraints.maxWidth)))
-        layout(constraints.maxWidth, row.height) { row.place(placement.x.roundToInt(), 0) }
-    }.height(height).tabScroll(scroll), content = content)
+        // What the visible end leaves before [right], for a row that gives way at its end; read while placing, so a breath only places
+        val room = (right * k - (placement.x + placement.width - SHOULDER_OUTSET * k)) / k
+        layout(constraints.maxWidth, row.height) { row.place((placement.x - (give?.invoke(room) ?: 0f) * k).roundToInt(), 0) }
+    }.height(height).tabScroll(scroll).then(if (breath != null) Modifier.breathingItem(TabFocus.LOOK, breath = breath) else Modifier), content = content)
 }
 
 /**
@@ -1091,8 +1109,16 @@ internal object SettingsLayout {
     const val TITLE_X = 150f
     const val TABS_HEIGHT = 66f
 
-    /** From the title's top to the tab row's, and from the tab row's top to the list's (the list's own top padding of 14 px is the room to the tabs). */
-    const val TITLE_TO_TABS = 82f
+    /**
+     * The header line (the title and the Search pill, 76 px, level with its top; the title's line is 57 to 74 px at 100 to 130 %) over the tab
+     * row: a breathing gap (docs/DESIGN_SYSTEM.md, "Breathing row"; owner, 2026-12-15, variant A) resting at the focus air under the pill and
+     * opening while the pill (or a TV's focused tab) has the focus; the tab row moves down, the title and the pill stay at the content area's
+     * top. The PlayStation settings have the title alone over the same row.
+     */
+    val HEADER_TABS = BreathingPair(FocusSpacing.PILL, PILL_HEIGHT, TabFocus.LOOK, TABS_HEIGHT, FocusSpacing.AIR)
+
+    /** From the title's top to the tab row's (the header line and [HEADER_TABS] at rest), and from the tab row's top to the list's (the list's own top padding of 14 px is the room to the tabs). */
+    val TITLE_TO_TABS: Float = PILL_HEIGHT + HEADER_TABS.rest
     const val TABS_TO_LIST = 106f
 
     /** Under this stage width the eight labelled tabs (about 1650 px with both badges) do not fit: only the selected tab keeps its label. */
@@ -1148,8 +1174,18 @@ internal object SettingsLayout {
     /** The search results' room above their first row, inside their scrolling list. */
     const val SEARCH_LIST_TOP = 14f
 
-    /** Between the R1 badge and the compact search circle: the circle's focus growth (64 × 0.08), its ring (8) and 12 px. */
-    const val SEARCH_GAP = 26f
+    /**
+     * Between the R1 badge and the compact search circle (and per game Reset all) at rest: the focus air and what a centred row may overhang
+     * its room ([TabRowLayout.OVERHANG] / 2 and its rounding). While the circle has the focus the row gives way toward the start ([circleGive]).
+     */
+    const val SEARCH_GAP = FocusSpacing.AIR + TabRowLayout.OVERHANG / 2f + TabRowLayout.ROUNDING
+
+    /**
+     * How far a tab row whose visible end rests [gap] stage px before a compact circle [size] across slides toward the start while the circle
+     * has the focus ([progress], its [FocusBreath]): a breathing gap along the row (docs/DESIGN_SYSTEM.md, "Breathing row"), so the circle's
+     * focus edge keeps the focus air from the R1 badge in every frame.
+     */
+    fun circleGive(size: Float, gap: Float, progress: Float): Float = progress * Breathing.target(FocusSpacing.PILL, size, gap)
 
     /** What the compact search keeps at the right of its field for the count of the results: a focused field grows 28 px towards it. */
     const val SEARCH_COUNT_ROOM = 300f

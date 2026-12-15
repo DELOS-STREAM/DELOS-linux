@@ -360,6 +360,8 @@ fun ArtworkScreen(screen: Screen.Artwork) {
     val toolbarBreath = remember { FocusBreath() }
     val searchBreath = remember { FocusBreath() }
     val stripBreath = remember { FocusBreath() }
+    // The tabs give way to the toolbar's focused pills, and on a TV the toolbar's row to a focused tab (ArtworkLayout.COMPACT_ROWS, WIDE_TABS)
+    val tabsBreath = remember { FocusBreath() }
     var searchWidth by remember { mutableFloatStateOf(0f) }
     val beforeToolbar = { -toolbarEdges.start + searchBreath.progress * Breathing.target(FocusSpacing.PILL, searchWidth, ArtworkLayout.TOOLBAR_GAP) }
     val grid = rememberLazyGridState()
@@ -536,7 +538,12 @@ fun ArtworkScreen(screen: Screen.Artwork) {
         FocusTransferTarget(focusTransfer)
         if (compact) {
             Row(
-                Modifier.offset(margin.px, top.px).width(contentWidth.px).height(ArtworkLayout.TABS_HEIGHT.px),
+                Modifier
+                    .offset {
+                        val up = ArtworkLayout.COMPACT_ROWS.opening(0f, toolbarBreath.progress)
+                        IntOffset((margin * stagePx).roundToInt(), ((top - up) * stagePx).roundToInt())
+                    }
+                    .width(contentWidth.px).height(ArtworkLayout.TABS_HEIGHT.px),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 gameChip(Modifier.weight(1f))
@@ -573,7 +580,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(Modifier.weight(1f).fillMaxHeight().breathingSpace(stagePx, space = beforeToolbar)) { strip(Modifier.fillMaxSize(), true) }
-                FocusRow(FocusSpacing.PILL, ArtworkLayout.TOOLBAR_GAP, anchor = BreathAnchor.END, edges = toolbarEdges) {
+                FocusRow(FocusSpacing.PILL, ArtworkLayout.TOOLBAR_GAP, anchor = BreathAnchor.END, breath = toolbarBreath, edges = toolbarEdges) {
                     searchPill(labels[choice])
                     filterPill()
                 }
@@ -590,7 +597,8 @@ fun ArtworkScreen(screen: Screen.Artwork) {
                 )
             }
             // The tabs end exactly at the content's right edge (the Filter pill's, the info strip's), on every stage width
-            TabRow(top + ArtworkLayout.WIDE_TABS_BELOW_HEAD, ArtworkLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin, centred = false, content = tabs)
+            TabRow(top + ArtworkLayout.WIDE_TABS_BELOW_HEAD, ArtworkLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin, centred = false,
+                drop = { -ArtworkLayout.WIDE_TABS.opening(tabsBreath.progress, toolbarBreath.progress) }, breath = tabsBreath, content = tabs)
             // Toolbar: the matched game, search for another name (X), the filter sheet (Y); the pills keep their focus spacing apart
             Row(
                 Modifier.offset(margin.px, toolbarY.px).width(contentWidth.px).height(ArtworkLayout.TOOLBAR_HEIGHT.px),

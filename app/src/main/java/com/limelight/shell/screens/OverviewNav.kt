@@ -246,6 +246,9 @@ internal object OverviewMotion {
     const val CUE_DELAY = 500
     const val HEADER_STAGGER = 46
 
+    /** Play and App settings are the header's fourth staggered part ([rise]'s index). */
+    const val BUTTONS_PART = 3
+
     /** A cover flies [ARC] stage pixels above the straight line at its midpoint, [MID_SCALE] times as big. */
     const val ARC = 30f
     const val MID_SCALE = 1.04f
@@ -424,6 +427,14 @@ internal object OverviewMotion {
         val s = settle(millis - start)
         return Motion.RISE * (1f - s) to s.coerceIn(0f, 1f)
     }
+
+    /**
+     * How much of the focus ring shows [millis] into the overview's life: while it is [opening], the ring is on a header button (Play
+     * takes the focus in the first frame, the sections are not there yet) and shows with that button as it rises in, never waiting for
+     * the opening to settle; after it, whole.
+     */
+    fun buttonsRing(millis: Float, opening: Boolean, reduced: Boolean): Float =
+        if (opening) rise(millis, HEADER_DELAY, BUTTONS_PART, reduced).second else 1f
 
     /** A staggered part leaving while the overview closes, from opacity [from] (where the opening left it): it fades and sinks a little. */
     fun leave(millis: Float, reduced: Boolean, from: Float = 1f): Pair<Float, Float> {

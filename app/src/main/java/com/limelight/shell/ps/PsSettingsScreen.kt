@@ -227,7 +227,10 @@ fun PsSettingsScreen(
             // "Settings", as on PC (#179): the status bar's badge says which ones
             BasicText(stringResource(R.string.settings_screen_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx),
                 modifier = Modifier.offset(SettingsLayout.TITLE_X.px, SettingsLayout.top(stage).px))
-            TabRow(tabsY, SettingsLayout.TABS_HEIGHT.px, left = SettingsLayout.TITLE_X, right = stage.stageWidth - SettingsLayout.TITLE_X) { tabs() }
+            // The tab row under the title breathes like the global settings' (no Search pill here: only a TV's focused tab opens it)
+            val tabsBreath = remember { com.limelight.shell.ui.FocusBreath() }
+            TabRow(tabsY, SettingsLayout.TABS_HEIGHT.px, left = SettingsLayout.TITLE_X, right = stage.stageWidth - SettingsLayout.TITLE_X,
+                drop = { SettingsLayout.HEADER_TABS.opening(0f, tabsBreath.progress) }, breath = tabsBreath) { tabs() }
             Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px),
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))

@@ -40,6 +40,7 @@ import com.limelight.shell.ui.ControllerGlyphs
 import com.limelight.shell.ui.InputKind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Constraints
 import kotlin.math.roundToInt
 import com.limelight.shell.platform.LocalContext
@@ -255,8 +256,15 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     }
     val dockHeight = HelpDockLayout.height(stage.stageHeight, listTop + listInnerTop, bottom, SettingsLayout.tallRow(stage))
     val listBottom = if (compact && !hideDescription && !beside) bottom + dockHeight + HelpDockLayout.LIST_GAP else bottom
+    // The header breathes (docs/DESIGN_SYSTEM.md, "Breathing row"): the custom-settings chip (and the compact tabs) give way to a focused
+    // Reset all, the tab row to a TV's focused tab
+    val resetBreath = remember { FocusBreath() }
+    val tabsBreath = remember { FocusBreath() }
+    val stagePx = stageUnit()
+    var resetWidth by remember { mutableFloatStateOf(0f) }
     // Nothing to reset: dimmed and skipped. Down returns to the row last focused, not the nearest one
-    val resetModifier = Modifier.alpha(if (custom.isEmpty()) .4f else 1f)
+    val resetModifier = Modifier.onSizeChanged { resetWidth = it.width / stagePx }.breathingItem(FocusSpacing.PILL, breath = resetBreath)
+        .alpha(if (custom.isEmpty()) .4f else 1f)
         .onFocusChanged { onBanner = it.hasFocus }
         .focusProperties {
             canFocus = custom.isNotEmpty()
@@ -277,7 +285,8 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
             // The eyebrow and the game's name, the tabs (centred on the stage while the name leaves them the room, else flush against the
             // circle) and Reset all, which is flush with the content's right edge like the global settings' search
             // The count of the game's custom settings (the chip of the 16:9 header) is the accent badge on the circle
-            CompactGameHeader(screen.pc.name, screen.app.name, headTop, headHeight, tabs) {
+            CompactGameHeader(screen.pc.name, screen.app.name, headTop, headHeight, tabs,
+                give = { gap -> SettingsLayout.circleGive(SettingsLayout.searchSize(stage), gap, resetBreath.progress) }) {
                 val searchSize = SettingsLayout.searchSize(stage)
                 Box(Modifier.size(searchSize.px)) {
                     CircleIconButton(Symbols.RESET, stringResource(R.string.settings_game_reset_all) + " · " + customSettingsLabel(res, custom.size),
@@ -294,12 +303,14 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
         } else {
             // The eyebrow, the game's name, the custom-settings chip and Reset all, on the banner
             GameHeader(screen.pc.name, screen.app.name, custom.size, Modifier.offset(margin.px, headTop.px)
-                .width((stage.stageWidth - 2 * margin).px).height(headHeight.px)) {
+                .width((stage.stageWidth - 2 * margin).px).height(headHeight.px),
+                chipGive = { resetBreath.progress * Breathing.target(FocusSpacing.PILL, resetWidth, GameSettingsLayout.CHIP_TO_RESET) }) {
                 PillButton(stringResource(R.string.settings_game_reset_all), Symbols.RESET, resetAll, resetModifier,
                     compact = true, clickCue = if (custom.isEmpty()) null else Cue.SELECT)
             }
             // Centred on the stage, like the global settings' tabs
-            TabRow(GameSettingsLayout.tabsTop(stage), SettingsLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin, content = tabs)
+            TabRow(GameSettingsLayout.tabsTop(stage), SettingsLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin,
+                drop = { GameSettingsLayout.HEAD_TABS.opening(0f, tabsBreath.progress) }, breath = tabsBreath, content = tabs)
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalEntranceStagger provides rememberEntranceStagger(tab to game), LocalRowValueUnder provides beside) {
             key(tab, game) {
@@ -381,12 +392,25 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
  * it moves down by as much.
  */
 internal object GameSettingsLayout {
-    /** The banner reaches this far under the header's top (its art fades out under the tabs). */
-    const val BANNER_BELOW_HEAD = 184f
-
     /** The header's height at interface size 1 (16:9); taller where the title block needs it ([headHeight]). */
     const val HEAD_HEIGHT = 92f
-    const val HEAD_TO_TABS = 100f
+
+    /**
+     * The header over the tab row: a breathing gap (docs/DESIGN_SYSTEM.md, "Breathing row") resting at the focus air under the title block,
+     * opening while a TV's tab has the focus (the tab row moves down). Reset all is centred on the header, at least 14 px inside its bottom,
+     * so its focus edge keeps the focus air from the tabs without opening it (GameSettingsHeaderTest).
+     */
+    val HEAD_TABS = BreathingPair(null, 0f, TabFocus.LOOK, SettingsLayout.TABS_HEIGHT, FocusSpacing.AIR)
+    val HEAD_TO_TABS: Float = HEAD_HEIGHT + HEAD_TABS.rest
+
+    /** The banner reaches this far under the header's top (its art fades out under the tabs, 84 px under their top). */
+    val BANNER_BELOW_HEAD: Float = HEAD_TO_TABS + 84f
+
+    /**
+     * The custom-settings chip beside Reset all at rest, a breathing gap along the header: the chip gives way toward the name while Reset
+     * all has the focus.
+     */
+    const val CHIP_TO_RESET = FocusSpacing.AIR
 
     /** The title block: the eyebrow (Figtree at its own line, 1.2 em: figtree.ttf hhea), [TITLE_GAP] and the game's name (Unbounded). */
     const val EYEBROW_SIZE = 16f
@@ -395,8 +419,8 @@ internal object GameSettingsLayout {
     const val NAME_SIZE = 46f
     const val NAME_LINE = 1.35f
 
-    /** The list's top edge under the header's (its top fade is 14 px) and the padding inside it. */
-    const val HEAD_TO_LIST = 190f
+    /** The list's top edge under the header's (90 px under the tabs' top; its top fade is 14 px) and the padding inside it. */
+    val HEAD_TO_LIST: Float = HEAD_TO_TABS + 90f
     const val LIST_INNER_TOP = 30f
     const val LIST_X = 132f
 
@@ -405,7 +429,7 @@ internal object GameSettingsLayout {
      * It is the panel's 520 px plus the right margin of 150, the gap of 38 and [LIST_X].
      */
     const val LIST_WIDTH_LESS = 840f
-    const val HEAD_TO_PANEL = 206f
+    val HEAD_TO_PANEL: Float = HEAD_TO_TABS + 106f
 
     /**
      * The compact stage: a shorter banner and ONE header row at the content area's top: the name at the left, the 66 px tabs (64 touch
@@ -489,12 +513,17 @@ internal fun GameBanner(art: GameArt, image: ImageBitmap?, blurPx: Int) {
 
 /** The title block on the banner: the eyebrow, the game's name and, on the right, the custom-settings chip and [action] (Reset all). */
 @Composable
-internal fun GameHeader(pc: String, game: String, customCount: Int, modifier: Modifier, action: @Composable () -> Unit) {
+internal fun GameHeader(pc: String, game: String, customCount: Int, modifier: Modifier, chipGive: () -> Float, action: @Composable () -> Unit) {
     val colors = LocalDelosColors.current
     val res = textResources()
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.px)) {
+    val k = stageUnit()
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         GameTitle(pc, game, Modifier.weight(1f))
-        Chip(if (customCount == 0) Symbols.CHECK_CIRCLE else Symbols.TUNE, customSettingsLabel(res, customCount), if (customCount == 0) null else colors.accent3)
+        Spacer(Modifier.width(16.px))
+        // [GameSettingsLayout.CHIP_TO_RESET] before Reset all, more while it has the focus: the name gives up the room
+        Box(Modifier.breathingSpace(k) { GameSettingsLayout.CHIP_TO_RESET + chipGive() }) {
+            Chip(if (customCount == 0) Symbols.CHECK_CIRCLE else Symbols.TUNE, customSettingsLabel(res, customCount), if (customCount == 0) null else colors.accent3)
+        }
         action()
     }
 }
@@ -521,7 +550,9 @@ private fun GameTitle(pc: String, game: String, modifier: Modifier) {
  * sits [SettingsLayout.SEARCH_GAP] before the circle; the name has what is left of them and ends in an ellipsis when that is too little.
  */
 @Composable
-private fun CompactGameHeader(pc: String, game: String, y: Float, height: Float, tabs: @Composable () -> Unit, action: @Composable () -> Unit) {
+private fun CompactGameHeader(
+    pc: String, game: String, y: Float, height: Float, tabs: @Composable () -> Unit, give: (Float) -> Float, action: @Composable () -> Unit,
+) {
     val stage = LocalStage.current
     val margin = SettingsLayout.margin(stage)
     val scroll = rememberScrollState()
@@ -550,9 +581,11 @@ private fun CompactGameHeader(pc: String, game: String, y: Float, height: Float,
         val row = measurables[1].measure(Constraints(maxWidth = placement.width.roundToInt(), maxHeight = rowHeight))
         val x = placement.x
         val title = measurables[0].measure(Constraints(maxWidth = (x + outset - gap - edge).roundToInt().coerceAtLeast(0), maxHeight = rowHeight))
+        // The circle's focus keeps the focus air from the R1 badge: the tabs give way toward the start (SettingsLayout.circleGive)
+        val circleGap = (width - edge - button.width - (x + placement.width - outset)) / k
         layout(width, rowHeight) {
             title.place(edge.roundToInt(), (rowHeight - title.height) / 2)
-            row.place(x.roundToInt(), (rowHeight - row.height) / 2)
+            row.place((x - give(circleGap) * k).roundToInt(), (rowHeight - row.height) / 2)
             button.place((width - edge).roundToInt() - button.width, (rowHeight - button.height) / 2)
         }
     }

@@ -122,7 +122,7 @@ internal object TabRowLayout {
     const val OVERHANG = 12f
 
     /** Half a pixel of the row's own rounding does not push a centred row out of the content. */
-    private const val ROUNDING = .5f
+    const val ROUNDING = .5f
 
     /** Where a row goes: its [x], the [width] it is given (the room between the edges when it [scrolls]). */
     data class Placement(val x: Float, val width: Float, val scrolls: Boolean)
@@ -290,10 +290,16 @@ internal object ArtGridLayout {
 internal object ArtworkLayout {
     const val TABS_HEIGHT = SettingsLayout.TABS_HEIGHT
 
-    /** Between the two rows (the tabs are touch only, the game chip is not focusable): the growth of a focused toolbar pill (64 × 0.08), its ring (8) and 12 px. */
-    const val ROW_GAP = 26f
-    const val TOOLBAR_BELOW_TABS = TABS_HEIGHT + ROW_GAP
     const val TOOLBAR_HEIGHT = 64f
+
+    /**
+     * Compact: the first row (the game chip and the tabs, touch only: a TV's full screen is never a compact stage) over the toolbar, a
+     * breathing gap (docs/DESIGN_SYSTEM.md, "Breathing row"): while a toolbar pill has the focus the first row moves up by the opening
+     * (it rests at the settings family's top, which keeps that room above it), so the toolbar and the grid under it stay.
+     */
+    val COMPACT_ROWS = BreathingPair(null, 0f, FocusSpacing.PILL, TOOLBAR_HEIGHT, 26f)
+    val ROW_GAP: Float = COMPACT_ROWS.rest
+    val TOOLBAR_BELOW_TABS: Float = TABS_HEIGHT + ROW_GAP
 
     /**
      * The filter sheet's header (its pills) over its options at rest, a breathing gap (docs/DESIGN_SYSTEM.md, "Breathing row"): it opens
@@ -313,9 +319,16 @@ internal object ArtworkLayout {
      * ([STRIP_HEIGHT]) under it, the focus spacing of the toolbar's pills (the taller ones) apart, and the grid 4 px under the strip, which
      * pads its first row by [WIDE_GRID_PAD]. Distances from the header's top and the toolbar's top.
      */
-    const val WIDE_TABS_BELOW_HEAD = 20f
     const val WIDE_TOOLBAR_BELOW_HEAD = 102f
     const val STRIP_HEIGHT = 44f
+
+    /**
+     * The taller screen's tabs (flush right) over the toolbar's pills, a breathing gap resting at the focus air: it opens while a pill or a
+     * TV's tab has the focus, and the tabs move up (the toolbar, the strip and the grid stay; the tabs rest [WIDE_TABS_BELOW_HEAD] under
+     * the family's top, which holds the opening and a focused tab's ring).
+     */
+    val WIDE_TABS = BreathingPair(TabFocus.LOOK, TABS_HEIGHT, FocusSpacing.PILL, TOOLBAR_HEIGHT, FocusSpacing.AIR)
+    val WIDE_TABS_BELOW_HEAD: Float = WIDE_TOOLBAR_BELOW_HEAD - TABS_HEIGHT - WIDE_TABS.rest
 
     /** The toolbar over the filter strip at rest; it opens under the focused pills (the strip moves down) and over a focused strip chip. */
     val WIDE_STRIP_GAP = BreathingPair(FocusSpacing.PILL, TOOLBAR_HEIGHT, ChipFocus.LOOK, STRIP_HEIGHT, 31f)
