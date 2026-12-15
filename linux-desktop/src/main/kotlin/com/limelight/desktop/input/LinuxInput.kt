@@ -5,6 +5,8 @@ import com.limelight.desktop.LinuxPsSignIn
 import com.limelight.desktop.LinuxShell
 import com.limelight.diag.DiagLog
 import com.limelight.shell.VolumeHud
+import com.limelight.desktop.streaming.PadMenuButtons
+import com.limelight.shell.ui.WheelTouch
 import com.limelight.shell.platform.InputDevice
 import com.limelight.shell.platform.KeyEvent
 import com.limelight.shell.platform.MotionEvent
@@ -416,6 +418,10 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
      */
     private fun onTrackpad(batch: List<PadEvent>) {
         val scene = trackpadScene ?: return
+        // The wheel trackpad's finger: the viewer's paging starts a swipe on a touch and ends it on the lift (WheelTouch)
+        for (event in batch) if (event is PadEvent.WheelFinger && event.state != PadEvent.WheelFinger.STOPPED && focused()) {
+            WheelTouch.finger(event.state == PadEvent.WheelFinger.DOWN)
+        }
         val size = scene.size() ?: return
         // Steam's menus over DELOS have the pads: only a release still reaches the scene, so no button stays down
         val events = trackpadPointer.events(batch, size.x, size.y)
@@ -489,12 +495,33 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                 val stream = shell.streams.active
                 if (stream != null) stream.input.onPadKey(output.event) else shell.dispatchKey(output.event, typing())?.let { deliver(it, null) }
             }
-            // The Steam Deck's back buttons matter to a stream only (its menu): from the focused window as the other keys (the HDR
-            // stream window's too, else R4 never opened its menu), and a release always reaches it so no press stays decided
-            is PadInput.Output.Paddle -> if (paddleReachesStream(output.down, if (inGamescope) GamescopeFocus.focused else window.isFocused, !inGamescope && hdrWindowFocused())) {
-                shell.streams.active?.input?.onPaddle(output.deviceId, output.index, output.down)
+            // The Steam Deck's back buttons drive a stream (its menu): from the focused window as the other keys (the HDR stream
+            // window's too, else R4 never opened its menu), and a release always reaches it so no press stays decided
+            is PadInput.Output.Paddle -> {
+                val stream = shell.streams.active
+                if (stream != null) {
+                    if (paddleReachesStream(output.down, if (inGamescope) GamescopeFocus.focused else window.isFocused, !inGamescope && hdrWindowFocused())) {
+                        stream.input.onPaddle(output.deviceId, output.index, output.down)
+                    }
+                } else if (PadMenuButtons.DECK_BACK_BUTTONS[output.index] == PadMenuButtons.DeckShortcut.GUIDE) {
+                    // Outside a stream the shell hears L4 as the Guide it is in one: the tutorial's stream menu lesson waits for it (owner,
+                    // 2026-12-16: L4 did nothing there)
+                    shellGuide(output.deviceId, output.down)
+                }
             }
         }
+    }
+
+    private var guideDownTime = 0L
+
+    /** The Deck's L4 outside a stream: Guide's key ([ShellKeys.KEYCODE_BUTTON_MODE]) to the shell, as a pad's Guide button sends it. */
+    private fun shellGuide(deviceId: Int, down: Boolean) {
+        if (LinuxPsSignIn.showing || (down && !focused())) return
+        val now = SystemClock.uptimeMillis()
+        if (down) guideDownTime = now
+        val event = KeyEvent(guideDownTime, now, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, ShellKeys.KEYCODE_BUTTON_MODE, 0,
+            deviceId = deviceId, source = InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_KEYBOARD)
+        shell.dispatchKey(event, typing())?.let { deliver(it, null) }
     }
 
     private fun focused() = if (inGamescope) GamescopeFocus.focused else window.isFocused || hdrWindowFocused()
