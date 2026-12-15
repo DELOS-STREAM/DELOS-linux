@@ -726,11 +726,12 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
 8. **Mouse and trackpad:** moving shows the dock; a click on the picture shows or hides the dock as a tap does (Play is the dock's button; owner, 2026-11-21); hovering the seek bar shows the
    time under the pointer; buttons light up under it. A horizontal scroll (a trackpad's two-finger swipe, a tilt
    wheel, the Steam Deck's left trackpad) moves at most one item, however fast the swipe and however many scroll events it
-   sends (`wheelPaging`, `WheelPaging`; owner, 2026-12-12, 2026-12-15): a swipe is a run of scrolls without a 250 ms pause
-   (`QUIET_MS`). The item follows it a little (half its travel) and the next one slides in once the swipe adds up to one
-   wheel notch (`PAGE_AT`); the rest of that swipe, its momentum and the Deck's spin included, moves nothing, and a swipe
-   that ends shorter (stray noise) moves nothing. The next swipe after the pause moves one more. A tilt-wheel turn is one
-   item. The first and last items stop hard (no follow, no rubber band).
+   sends (`wheelPaging`, `WheelPaging`; owner, 2026-12-12, 2026-12-15, 2026-12-16): a swipe is a run of scrolls without a
+   250 ms pause (`QUIET_MS`). The item follows the finger: five notches (`SWIPE`, about a calm swipe across the Deck's whole
+   left trackpad) move it one whole item and the next one is in; a swipe that ends between pages if it got 40 % of the way
+   (`COMMIT`), else the item goes back. The rest of a swipe that paged, its momentum and the Deck's spin included, moves
+   nothing; the next swipe after the pause moves one more. A tilt-wheel turn of two notches or more is one item. The first
+   and last items stop hard (no follow, no rubber band).
 9. **Reduced motion:** fades stay; the rises, the focus scale, the ring's glide, the slides and the flash's nudge go.
 
 **Videos** (`OverviewNativeVideo.kt`, `OverviewVideo.kt`). Videos are Steam trailers only and play only inside the app;

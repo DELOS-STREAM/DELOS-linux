@@ -35,6 +35,9 @@ internal interface StreamMenuHost {
      */
     fun setBackdrop(amount: Float) = Unit
 
+    /** The live stream for glass drawn over it (the hint's); null where the host has no picture to copy (the debug preview). */
+    val liveBackdrop: LiveBackdrop? get() = null
+
     /** Whether [setBackdrop] really blurs the stream (window blur on); the capture effect then blurs its copy the same way. */
     val backdropBlurs: Boolean get() = false
 

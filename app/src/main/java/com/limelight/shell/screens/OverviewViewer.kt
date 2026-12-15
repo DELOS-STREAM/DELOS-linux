@@ -503,10 +503,10 @@ internal fun OverviewViewer(
                     }
                 }
             }
-            // A horizontal scroll (a trackpad's two-finger swipe, a mouse's tilt wheel) moves exactly one item: the item follows the
-            // swipe a little, then the next one slides in; the swipe's momentum moves nothing, and the first and last items stop hard
+            // A horizontal scroll (a trackpad's two-finger swipe, a mouse's tilt wheel) moves at most one item: the item follows the
+            // finger, a swipe across the trackpad brings the next one; the swipe's momentum moves nothing, the first and last stop hard
             .wheelPaging(
-                onFollow = { forward -> follow(OverviewViewerDecisions.wheelFollow(shown, media.size, -forward)) },
+                onFollow = { part -> follow(OverviewViewerDecisions.wheelFollow(shown, media.size, -part * fit.width * k)) },
                 onPage = { direction ->
                     slideTo(OverviewViewerDecisions.wheelTarget(shown, media.size, direction, currentRequest.closing), direction)
                 },

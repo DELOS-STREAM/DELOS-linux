@@ -555,15 +555,20 @@ internal fun StreamMenuRoot(
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { outsideTap() } })
             // The capture effect bends the copied picture under the menu's gradient (ScreenshotEffect)
             ScreenshotWarp(screenshotFx) { if (host.backdropBlurs) gradient.value * sharp.value * 50f * stageK else 0f }
-            // The menu's backdrop and dock are the hint's blur sources: its glass blurs everything of the menu under it (the window
-            // behind blurs the stream itself where the platform allows it)
-            StreamMenuBackdrop(gradientAlpha = { gradient.value }, scrimAlpha = { scrim.value })
-
             // Everything else sits on a 1920-wide box centered on the stage and as high as the real stage, bottom-aligned: the
             // dock and the popover keep their distance from the bottom edge, a taller stage gives the popover more room
             val stageHeight = LocalStage.current.stageHeight
+            // The hint's glass blurs the live stream (a copy of it, the picture is another window's) and, over it, the menu's
+            // backdrop and dock: everything under it, as liquid glass does
+            val backdrop = host.liveBackdrop
+            val glassShown = hintGlass != null
+            androidx.compose.runtime.DisposableEffect(backdrop, glassShown) {
+                backdrop?.run(glassShown)
+                onDispose { backdrop?.run(false) }
+            }
             // The whole stage, not only the dock's box: the title and its hints reach past it on compact stages
-            Box(Modifier.fillMaxSize().blurUnder({ hintGlass })) {
+            Box(Modifier.fillMaxSize().blurUnder({ hintGlass }, backdrop)) {
+                StreamMenuBackdrop(gradientAlpha = { gradient.value }, scrimAlpha = { scrim.value })
                 Box(Modifier.align(Alignment.BottomCenter).size(dock.width.px, stageHeight.px)) {
                     StreamMenuDock(
                         onTilePlaced = { item, r -> if (item == UPSCALER_TILE) upscalerRect = r },
@@ -1027,20 +1032,37 @@ private val UPSCALER_TILE = BarItem.BITRATE
  * denser fill does the work.
  */
 @Composable
-private fun Modifier.blurUnder(glass: () -> androidx.compose.ui.graphics.Path?): Modifier {
+private fun Modifier.blurUnder(glass: () -> androidx.compose.ui.graphics.Path?, backdrop: LiveBackdrop?): Modifier {
     val sharp = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val blurred = androidx.compose.ui.graphics.rememberGraphicsLayer()
+    val stream = androidx.compose.ui.graphics.rememberGraphicsLayer()
     val radius = with(androidx.compose.ui.platform.LocalDensity.current) { com.limelight.shell.ui.HintSize.BLUR.px.toPx() }
     var origin by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+    // As every hint's glass colours what it blurs (Haze's colour effect there)
+    val tint = remember { com.limelight.shell.ui.hintGlassFilter() }
     return this.onGloballyPositioned { origin = it.positionInWindow() }.drawWithContent {
         val path = glass()
         if (path == null) { drawContent(); return@drawWithContent }
         sharp.record { this@drawWithContent.drawContent() }
         blurred.renderEffect = androidx.compose.ui.graphics.BlurEffect(radius, radius, androidx.compose.ui.graphics.TileMode.Clamp)
+        blurred.colorFilter = tint
         blurred.record { this@drawWithContent.drawContent() }
         val local = androidx.compose.ui.graphics.Path().apply { addPath(path); translate(-origin) }
         // Sharp outside the glass, blurred inside it (a blur drawn over the sharp copy would leave the sharp one showing through)
         clipPath(local, androidx.compose.ui.graphics.ClipOp.Difference) { drawLayer(sharp) }
-        clipPath(local) { drawLayer(blurred) }
+        clipPath(local) {
+            // The live stream first, blurred as the menu is, then the menu's own blurred layers over it
+            backdrop?.frame?.let { f ->
+                stream.renderEffect = androidx.compose.ui.graphics.BlurEffect(radius, radius, androidx.compose.ui.graphics.TileMode.Clamp)
+                stream.colorFilter = tint
+                stream.record {
+                    drawImage(f.image, dstOffset = androidx.compose.ui.unit.IntOffset((f.bounds.left - origin.x).roundToInt(), (f.bounds.top - origin.y).roundToInt()),
+                        dstSize = androidx.compose.ui.unit.IntSize(f.bounds.width.roundToInt(), f.bounds.height.roundToInt()),
+                        filterQuality = androidx.compose.ui.graphics.FilterQuality.Low)
+                }
+                drawLayer(stream)
+            }
+            drawLayer(blurred)
+        }
     }
 }

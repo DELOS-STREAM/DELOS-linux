@@ -14,12 +14,12 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** The media viewer's wheel paging ([wheelPagingBy]) fed real scroll events: one swipe with all its momentum is one page. */
+/** The media viewer's wheel paging ([wheelPaging]) fed real scroll events: one swipe with all its momentum is one page. */
 class WheelPagingSceneTest {
     private val pages = ArrayList<Int>()
     private val follows = ArrayList<Float>()
     private val scene = ImageComposeScene(400, 300, Density(1f)) {
-        Box(Modifier.fillMaxSize().wheelPagingBy(STEP, onFollow = { follows += it }, onPage = { pages += it }))
+        Box(Modifier.fillMaxSize().wheelPaging(onFollow = { follows += it }, onPage = { pages += it }))
     }
     private var time = 0L
 
@@ -49,7 +49,7 @@ class WheelPagingSceneTest {
         repeat(60) { scroll(1f) }
         quiet(WheelPaging.QUIET_MS)
         assertEquals(listOf(1), pages.filter { it != 0 })
-        assertTrue(follows.all { it in 0f..STEP * WheelPaging.FOLLOW }, "followed too far: $follows")
+        assertTrue(follows.all { it in 0f..1f }, "followed too far: $follows")
     }
 
     @Test
@@ -64,18 +64,11 @@ class WheelPagingSceneTest {
     }
 
     @Test
-    fun `each tilt-wheel notch a pause apart pages and an upright scroll passes by`() {
-        scroll(1f)
-        quiet(WheelPaging.QUIET_MS)
-        scroll(1f)
-        scroll(0f, 1f)
+    fun `a tilt-wheel turn pages and an upright scroll passes by`() {
+        repeat(3) { scroll(1f) }
         quiet(WheelPaging.QUIET_MS)
         scroll(0f, 1f)
         quiet(WheelPaging.QUIET_MS)
-        assertEquals(listOf(1, 1), pages)
-    }
-
-    private companion object {
-        const val STEP = 64f
+        assertEquals(listOf(1), pages)
     }
 }

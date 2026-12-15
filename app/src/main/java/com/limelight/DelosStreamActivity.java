@@ -2391,6 +2391,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         return key != LoaderKey.NONE;
     }
 
+    /** The stream's picture view, null before the stream has one: the stream menu's glass copies it (StreamPictureCopy). */
+    public android.view.SurfaceView streamPictureView() {
+        return streamContainer == null ? null : streamContainer.getSurfaceView();
+    }
+
     /** Saves the stream picture; [onPicture] gets the copy and the video's place in the window (the capture effect). */
     public void captureScreenshot(java.util.function.BiConsumer<android.graphics.Bitmap, android.graphics.Rect> onPicture,
                                   java.util.function.Consumer<Boolean> onResult) {
