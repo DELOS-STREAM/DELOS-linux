@@ -369,7 +369,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
     fun resumeParkedConsole() {
         if (streams.active != null || !com.limelight.desktop.input.GamescopeFocus.focused) return
         if ((streams.window as? java.awt.Frame)?.let { it.extendedState and java.awt.Frame.ICONIFIED != 0 } == true) return
-        val id = com.limelight.ps.PsConnection.parkedConsole() ?: return
+        val id = com.limelight.ps.PsConnection.resumableConsole(interactive = true, locked = false) ?: return
         val console = com.limelight.shell.ps.PsConsoleStore.get(app).consoles.value.firstOrNull { it.id == id } ?: return
         com.limelight.shell.ps.startPsStream(app, console.id, console.name, null, resumed = true)
     }
