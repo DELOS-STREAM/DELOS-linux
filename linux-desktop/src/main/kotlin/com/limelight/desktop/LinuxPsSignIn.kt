@@ -112,7 +112,7 @@ internal object LinuxPsSignIn {
     /**
      * The loading screen while Sony's page loads ([loading]), over the whole DELOS window: the PlayStation tab's animated background
      * (the shell's Backdrop in the PlayStation colours, the player's appearance), sharp as on the tab, under DELOS's connecting loader
-     * (the shell's PortalOverlay without its blur and darkening: the PlayStation mark in the orb, "Sign in to PlayStation Network" and
+     * (the shell's PortalOverlay without its blur and darkening: the DELOS mark in the orb, "Sign in to PlayStation Network" and
      * "Opening Sony's sign-in page…", Cancel while a finger, a mouse or a keyboard is the input). It fades in and out as the shell's
      * overlays do and takes every pointer event; the pads and fingers go to the sign-in meanwhile (B cancels it).
      */
@@ -123,7 +123,8 @@ internal object LinuxPsSignIn {
             val colors = com.limelight.shell.ps.playStationColors()
             com.limelight.shell.ShellTheme(store, feedback) { look ->
                 androidx.compose.runtime.CompositionLocalProvider(com.limelight.shell.ui.LocalDelosColors provides colors) {
-                    val portal = com.limelight.shell.Portal(LOADING_PORTAL, com.limelight.shell.ui.Symbols.PLAYSTATION_MARK,
+                    // The orb shows the DELOS mark (brand), never the portal's icon
+                    val portal = com.limelight.shell.Portal(LOADING_PORTAL, "",
                         stringResource(com.limelight.R.string.ps_sign_in_button), stringResource(com.limelight.R.string.ps_sign_in_opening), cancellable = true)
                     androidx.compose.foundation.layout.Box(
                         androidx.compose.ui.Modifier.fillMaxSize().background(colors.bg).pointerInput(Unit) {
@@ -131,7 +132,7 @@ internal object LinuxPsSignIn {
                         },
                     ) {
                         com.limelight.shell.ui.Backdrop(look, colors, hero = null)
-                        com.limelight.shell.ui.PortalOverlay(portal, burst = false, haze = null, reducedMotion = look.reducedMotion, veil = false, onCancel = ::cancel)
+                        com.limelight.shell.ui.PortalOverlay(portal, burst = false, haze = null, reducedMotion = look.reducedMotion, veil = false, brand = true, onCancel = ::cancel)
                     }
                 }
             }
@@ -170,11 +171,12 @@ internal object LinuxPsSignIn {
     @Volatile var touchWindow: ((Long) -> Unit)? = null
 
     /**
-     * A finger on the screen while the sign-in shows ([touch], X's root pixels): it presses Sony's page there as a mouse does, never
-     * the shell behind it. True when the window took it. Any thread.
+     * A finger on the screen while the sign-in shows Sony's page ([touch], X's root pixels): it presses the page there as a mouse does,
+     * never the shell behind it. While the page loads, fingers stay with the DELOS window's loading screen (its Cancel). True when the
+     * window took it. Any thread.
      */
     fun touch(touch: com.limelight.desktop.input.XTouch): Boolean {
-        if (page == null) return false
+        if (page?.revealed != true) return false
         Platform.runLater { page?.finger(touch) }
         return true
     }
@@ -229,7 +231,8 @@ internal object LinuxPsSignIn {
         val stage = Stage()
         private var veiled = false
         /** Whether the window shows the page; until then it is fully transparent and DELOS's window shows [LoadingScreen]. */
-        private var revealed = false
+        @Volatile var revealed = false
+            private set
         /** The window's X window, null when Glass gave none. */
         private var xid: Long? = null
         private val colors = com.limelight.shell.ps.playStationColors()

@@ -65,7 +65,10 @@ unavailable until it is switched again (Android's direct-output fallback).
 
 **HDR streams (DELOS-linux#29).** The HDR stream window (below) runs the same stage, the same passes and constants, on the PQ code
 values, as Android does (docs/PEARL.md "HDR"): ten-bit pictures in RGBA16F (`LinuxPearl(tenBit)`, the stage's own picture and the
-display-size copy for Tide too), the net told the picture is HDR. The presenter's thread first copies each decoded frame at its own
+display-size copy for Tide too), the net told the picture is HDR. While neither the upscaler nor frame generation runs, the presenter
+asks the stage first (`DELOS_HDR_STAGE_IDLE`, `HdrDelosOutput.idle`) and skips the copy and its waits below; on the Steam Deck OLED
+(1280×800 HEVC HDR) that copy and its wait cost 1.7–1.9 ms of every draw. The draw after one that ran the stage still runs it, so the
+stage frees its frame generation in its own GL context. Otherwise the presenter's thread first copies each decoded frame at its own
 size into an RGBA16F texture in the frame's own colour (libplacebo draws it with the same colour space on both sides, so the BT.2020
 PQ code values stay PQ code values: only the planes become RGB, Android's stream copy). It lends that texture, a Vulkan image whose
 memory is a dedicated allocation exported as OPAQUE_FD, to a GL context of the bridge's own on the same thread (a pbuffer on its own X

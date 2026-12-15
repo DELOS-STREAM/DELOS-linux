@@ -113,4 +113,7 @@ Rule documents (all arrive with merges of Android `main`; the copy on DELOS-andr
 
 - Precise, direct, structured; no narrative of how work went and no agent work logs in tracked docs
   (Engineering rules, Documentation style).
-- Update the living spec of what you change in the same commit. Changelog entries are short and plain, for players.
+- Update the living spec of what you change in the same commit. Changelog entries are short and plain, for players,
+  and go into the shared [DELOS changelog](https://github.com/DELOS-STREAM/.github/blob/main/CHANGELOG.md) (DELOS-STREAM/.github) under the Linux section of
+  "Unreleased"; a change that Android ships too is also listed under Android. `CHANGELOG.md` here only points there and is
+  identical to DELOS-android's, so a merge of Android `main` keeps it; on a conflict, keep this repository's pointer.

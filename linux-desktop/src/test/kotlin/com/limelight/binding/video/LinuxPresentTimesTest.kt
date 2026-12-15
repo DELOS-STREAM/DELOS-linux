@@ -43,25 +43,34 @@ class LinuxPresentTimesTest {
         assertNull(LinuxPresentTimes.judderPerSecond(floatArrayOf(10f), 100))
         assertNull(LinuxPresentTimes.judderPerSecond(floatArrayOf(10f, 10f), 0))
     }
-    @Test fun completeToPresentIncludesDecodeQueueAndRenderAndCountsAPictureOnce() {
+    @Test fun clientTimeRunsFromTheCompleteFrameToTheSwapAndCountsAPictureOnce() {
         val presents = LinuxPresentTimes().apply { estimate = refreshEvery10Ms() }
         presents.swapped(1, 14 * ms, 17 * ms, 18 * ms, 10 * ms)
-        // Ten ms from completed unit to expected refresh, not the six ms from decoded availability.
-        assertEquals(10f, presents.take()!!.completeToPresentMs, 0.001f)
+        // Eight ms from the completed unit to the swap's return: neither the six ms from decoded availability nor the refresh at 20 ms
+        assertEquals(8f, presents.take()!!.completeToSwapMs, 0.001f)
         presents.swapped(1, 14 * ms, 27 * ms, 28 * ms, 10 * ms)
-        assertEquals(-1f, presents.take()!!.completeToPresentMs, 0f)
+        assertEquals(-1f, presents.take()!!.completeToSwapMs, 0f)
         presents.swapped(2, 34 * ms, 37 * ms, 38 * ms, 30 * ms)
-        assertEquals(10f, presents.take()!!.completeToPresentMs, 0.001f)
+        assertEquals(8f, presents.take()!!.completeToSwapMs, 0.001f)
+    }
+
+    @Test fun aVsyncSwapWithoutAnEstimateStillEndsTheClientTimeButLeavesNoTrace() {
+        val presents = LinuxPresentTimes()
+        presents.swapped(1, 14 * ms, 17 * ms, 25 * ms, 10 * ms)
+        val window = presents.take()!!
+        assertEquals(15f, window.completeToSwapMs, 0.001f)
+        assertEquals(0, window.intervalsMs.size)
+        assertEquals(-1f, window.renderMs)
     }
 
     @Test fun missingAndImpossibleCompletionTimesStayUnavailableForSdrAndHdr() {
         for (complete in listOf(0L, -1L, 18 * ms, 30 * ms)) {
             val presents = LinuxPresentTimes()
-            presents.presented(1, 14 * ms, 17 * ms, 20 * ms, complete)
-            assertEquals(-1f, presents.take()!!.completeToPresentMs, 0f)
+            presents.presented(1, 14 * ms, 17 * ms, 20 * ms, complete, 19 * ms)
+            assertEquals(-1f, presents.take()!!.completeToSwapMs, 0f)
         }
         val hdr = LinuxPresentTimes()
-        hdr.presented(1, 14 * ms, 17 * ms, 20 * ms, 10 * ms)
-        assertEquals(10f, hdr.take()!!.completeToPresentMs, 0.001f)
+        hdr.presented(1, 14 * ms, 17 * ms, 20 * ms, 10 * ms, 19 * ms)
+        assertEquals(9f, hdr.take()!!.completeToSwapMs, 0.001f)
     }
 }

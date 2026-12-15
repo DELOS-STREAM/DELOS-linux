@@ -64,7 +64,7 @@ Android one, so the platforms stay alike. Linux adds its own video, HDR, audio, 
 | 🎮 | **PlayStation Remote Play** | Your PS5 next to your PCs, in the same stream screen; the session waits five minutes in the background. |
 | 🖼️ | **Everything else** | The library, artwork, per-app settings, Ambient mode, the volume dial, screenshots (saved to Pictures/DELOS), ten languages: the Android features. |
 
-Not on Linux yet: Remove letterboxing in Ambient mode. Android-only: Camera cutout and the Android TV home screen row. DELOS
+Android-only: Camera cutout and the Android TV home screen row. DELOS
 for Linux tells you about a newer preview and opens its release page; the installer installs it. The full list of gaps:
 [#10](https://github.com/DELOS-STREAM/DELOS-linux/issues/10).
 

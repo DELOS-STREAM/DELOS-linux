@@ -211,12 +211,13 @@ internal class LinuxTide(@Volatile private var multiplier: Int) : AutoCloseable 
     }
 
     /**
-     * Tide.delayAnchor: the newest picture's anchor waits [delay] refreshes ([TideAnchorPacer]), at most until the picture's own step
-     * falls on the refresh the next picture is due at; without interpolation there is no anchor to wait. The picture's refresh then
-     * only prepares the pair ([prepareAnchor], nothing new shown), the anchor becomes the pair's step 0 and every step moves as far.
+     * Tide.delayAnchor: the newest picture's anchor waits [hold] refreshes for its slot on the game's grid (LinuxDelosOutput's
+     * planPicture) and [delay] more ([TideAnchorPacer]), the latter at most until the picture's own step falls on the refresh the
+     * next picture is due at; without interpolation there is no anchor to wait. The picture's refresh then only prepares the pair
+     * ([prepareAnchor], nothing new shown), the anchor becomes the pair's step 0 and every step moves as far.
      */
-    fun delayAnchor(delay: Int): Int {
-        anchorDelay = TideDecisions.anchorDelay(delay, interpolates(), refreshes, steps)
+    fun delayAnchor(delay: Int, hold: Int = 0): Int {
+        anchorDelay = if (interpolates()) hold + TideDecisions.anchorDelay(delay, true, refreshes, steps) else 0
         if (anchorDelay > 0) nextStep = 0
         return anchorDelay
     }

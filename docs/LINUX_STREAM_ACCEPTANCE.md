@@ -78,6 +78,35 @@ scenes and unavailable GPU presentation are recorded separately. Physical
 acceptance requires observed results, not completion of this procedure document.
 
 
+## Display idle inhibition
+
+The Linux stream acquires a session idle inhibitor on connection. The lease
+remains active during gameplay and while the stream menu is open. The desktop
+ScreenSaver service is preferred, with the XDG Desktop Portal's idle-only
+request as fallback. A private session bus connection owns the lease so desktop
+cleanup also applies if the application exits unexpectedly. Failure to acquire
+the lease leaves streaming available and is recorded in the client log.
+Support depends on the running desktop or compositor. SteamOS Gaming Mode
+requires a separate check from Desktop Mode.
+
+On CachyOS, use the physical monitor with KDE Remote Desktop disconnected.
+Record the configured display idle timeout and automatic locking policy. Start
+a 720p30 H.264 SDR stream at 20 Mbps and 100% scale. Leave GPU admission enabled
+and use Pearl only if admitted. Use the Xbox controller exclusively and play
+past the display timeout by at least 30 seconds. Open the stream menu with the
+controller and leave it open past the same timeout in a separate interval.
+Check that the physical display stays on and lock does not activate on a session
+where idle locking is enabled.
+
+Capture the application's acquisition and release log lines. With a separate
+local session that does not generate desktop input, KDE's PowerDevil PolicyAgent
+`ActiveInhibitions` property can corroborate acquisition, menu hold and release.
+Confirm the inhibitor disappears and the normal idle policy takes effect after
+Quit game, Disconnect and a supported way to end the connection from the host.
+Check application exit with a stream active, then launch DELOS again and verify
+that merely showing the library leaves the idle policy active. Use the installed
+policy for these tests.
+
 ## 1.7 preparation release boundary (2026-12-11)
 
 Local Preview 35 package and synthetic regression checks are development evidence,

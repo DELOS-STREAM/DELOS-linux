@@ -120,8 +120,10 @@ internal class X11TouchScreen private constructor(
     /** An X window of DELOS's window (AWT's), 0 before it shows. */
     @Volatile private var window = 0L
     /**
-     * The PSN sign-in window's X window (LinuxPsSignIn), 0 when none shows: its touches are DELOS's too while it shows. X made pointer
-     * events of them that never pressed anything in JavaFX's page under gamescope; taken as touches, DELOS presses the page itself.
+     * The PSN sign-in window's X window (LinuxPsSignIn), 0 when none shows: its touches are DELOS's too while it shows. Another client
+     * (GTK's) holds that window's touch selection, which only one X client may have, so a selection here failed and a finger reached
+     * nothing (Steam Deck, 2026-12-13). This watch grabs the window's touches instead ([grabSignIn]; a grab comes before any selection),
+     * and DELOS presses the page itself.
      */
     @Volatile var signInWindow = 0L
         set(value) {
@@ -136,6 +138,8 @@ internal class X11TouchScreen private constructor(
     private val owned = HashSet<Long>()
     private var lastScan = 0L
     private var linesLogged = 0
+    /** The sign-in's top-level X window whose touches this watch grabs, 0 for none (this thread only). */
+    private var grabbed = 0L
 
     init {
         Thread(::watch, "DELOS touch").apply { isDaemon = true; start() }
@@ -193,6 +197,11 @@ internal class X11TouchScreen private constructor(
             linesLogged++
             DiagLog.i(TAG, "X touch event $type: device ${data.getInt(EVENT_DEVICE)}, source ${data.getInt(EVENT_SOURCE)}, touch $id") // l10n-ignore
         }
+        val target = data.getNativeLong(EVENT_WINDOW).toLong()
+        // A touch the grab brought: DELOS takes it, so X sends it to no one else (GTK's selection) and makes no pointer of it
+        if (type == XI_TOUCH_BEGIN && grabbed != 0L && target == grabbed) {
+            xi.XIAllowTouchEvents(display, data.getInt(EVENT_DEVICE), id, NativeLong(target), XI_ACCEPT_TOUCH)
+        }
         val kind = when (type) {
             XI_TOUCH_BEGIN -> XTouch.BEGIN
             XI_TOUCH_UPDATE -> XTouch.UPDATE
@@ -205,14 +214,13 @@ internal class X11TouchScreen private constructor(
 
     /**
      * Selects the touch events on DELOS's top-level X window ([xid]) and every window in it (AWT's content and the drawing surface; X
-     * gives a touch to the deepest window under the finger that selected touch or pointer events), and on the sign-in window's
-     * ([signIn], 0 for none) the same way, or none when not [owning].
+     * gives a touch to the deepest window under the finger that selected touch or pointer events), or none when not [owning]; grabs
+     * the sign-in window's ([signIn], 0 for none).
      */
     private fun claim(xid: Long, signIn: Long) {
         val top = topLevel(xid) ?: return
         val windows = LinkedHashSet<Long>()
         collect(top, windows, 0)
-        if (signIn != 0L) topLevel(signIn)?.let { collect(it, windows, 0) }
         val own = owning
         val first = owned.isEmpty() && own
         if (own) {
@@ -222,8 +230,28 @@ internal class X11TouchScreen private constructor(
             for (w in owned) xi.XISelectEvents(display, NativeLong(w), noMask, 1)
             owned.clear()
         }
+        grabSignIn(signIn)
         x.XFlush(display)
         if (first && owned.isNotEmpty()) DiagLog.i(TAG, "Touches of the window come as touch (${owned.size} X windows)") // l10n-ignore
+    }
+
+    /**
+     * A passive grab of every touch that begins on the sign-in window [signIn] (its top level), whatever modifier is held; none when 0.
+     * The window's grab ends with the window, which every sign-in creates anew, so a gone sign-in needs no ungrab (one on a window
+     * already destroyed would be an X error).
+     */
+    private fun grabSignIn(signIn: Long) {
+        val top = if (signIn != 0L) topLevel(signIn) ?: 0L else 0L
+        if (top == grabbed) return
+        grabbed = top
+        if (top == 0L) return
+        val modifiers = Memory(GRAB_MODIFIERS_SIZE).apply {
+            setInt(0, XI_ANY_MODIFIER)
+            setInt(4, 0)
+        }
+        val failed = xi.XIGrabTouchBegin(display, XI_ALL_MASTER_DEVICES, NativeLong(top), 0, touchMask, 1, modifiers)
+        DiagLog.i(TAG, "Sign-in window 0x${top.toString(16)}: its touches " + // l10n-ignore
+            if (failed == 0) "are grabbed" else "cannot be grabbed (status ${modifiers.getInt(4)})") // l10n-ignore
     }
 
     private fun topLevel(xid: Long): Long? {
@@ -277,6 +305,9 @@ internal class X11TouchScreen private constructor(
     internal interface Xi : Library {
         fun XIQueryVersion(display: Pointer, major: IntByReference, minor: IntByReference): Int
         fun XISelectEvents(display: Pointer, window: NativeLong, masks: Pointer, count: Int): Int
+        fun XIGrabTouchBegin(display: Pointer, device: Int, window: NativeLong, ownerEvents: Int, mask: Pointer, modifierCount: Int,
+                             modifiers: Pointer): Int
+        fun XIAllowTouchEvents(display: Pointer, device: Int, touch: Int, window: NativeLong, mode: Int): Int
     }
 
     internal interface LibC : Library {
@@ -348,6 +379,12 @@ internal class X11TouchScreen private constructor(
         private const val XI_TOUCH_BEGIN = 18
         private const val XI_TOUCH_UPDATE = 19
         private const val XI_TOUCH_END = 20
+        /** XIAllowTouchEvents' XIAcceptTouch: the grabbing client owns the touch, no other listener gets it. */
+        private const val XI_ACCEPT_TOUCH = 6
+        /** XIAnyModifier (1U << 31): a grab whatever modifier keys are held. */
+        private const val XI_ANY_MODIFIER = Int.MIN_VALUE
+        /** XIGrabModifiers: int modifiers, int status. */
+        private const val GRAB_MODIFIERS_SIZE = 8L
         /** XIMaskLen(XI_TouchEnd): the mask's bytes up to the last event type selected. */
         private const val MASK_LEN = (XI_TOUCH_END shr 3) + 1
         private const val GENERIC_EVENT = 35
@@ -363,6 +400,7 @@ internal class X11TouchScreen private constructor(
         private const val EVENT_DEVICE = 48L
         private const val EVENT_SOURCE = 52L
         private const val EVENT_DETAIL = 56L
+        private const val EVENT_WINDOW = 72L
         private const val EVENT_ROOT_X = 88L
         private const val EVENT_ROOT_Y = 96L
 

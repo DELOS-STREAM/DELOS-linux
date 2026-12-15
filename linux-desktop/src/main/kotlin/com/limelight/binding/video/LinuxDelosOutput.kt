@@ -112,7 +112,9 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
 
     fun setUpscalingMode(index: Int) {
         mode = UpscalerMode.fromIndex(index)
-        prefs.upscalerMode = mode
+        // Each mode keeps its own Sharpness (MediaCodecDecoderRenderer.setUpscalingMode, PreferenceConfiguration.switchUpscalerMode)
+        prefs.switchUpscalerMode(mode)
+        sharpnessSetting = prefs.upscalerSharpness
     }
 
     fun setUpscalingSharpness(value: Int) {
@@ -240,6 +242,10 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
     private var rateGenerated = 0L
     private var late = 0L
     private var tideFrames = 0L
+    // The game's grid (TideDecisions.pictureRefreshNs, Android DelosOutput.planHdrPicture): the refresh the newest interpolated
+    // picture's anchor was planned for (0: none), and the pictures held to their slot (held= in the log)
+    private var gridRefreshNanos = 0L
+    private var heldPictures = 0L
     // DELOS Tide's waiting anchor (TideAnchorPacer, Android DelosOutput): how long a new picture's anchor waits; the GPU timestamps
     // that end a picture's work (and start a waiting anchor's), read back in order; System.nanoTime less the GPU's clock; when this
     // draw started; a new picture held for the refresh of a waiting pair's own picture (its number and repeat test result); pictures
@@ -499,14 +505,17 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
             val step = if (newPicture && generator.anchorDelay() > 0) pictureStep(generator, offset, base) else null
             val kind = if (classified == LinuxTide.REPEAT) classified
                 else generator.onRealFrame(classified, base.texture, base.width, base.height, timestampNs, refreshNanos)
-            if (++tideFrames % 600 == 0L) log("Frame generation: $late late, prep=$prepared; ${generator.summary()}")
+            if (++tideFrames % 600 == 0L) log("Frame generation: $late late, prep=$prepared, held=$heldPictures; ${generator.summary()}")
             if (kind == LinuxTide.NEW_PICTURE) {
                 pictureRefreshNanos = presentNanos
                 sampleGpuClock()
                 // The draw's refresh is an estimate only when the window swaps without vsync (or the HDR presenter's MAILBOX);
-                // without one the draw's own time stands in and no wait is planned
+                // without one the draw's own time stands in and neither a wait nor the game's grid is planned
                 val lead = (presentNanos - renderStartNanos).takeIf { it > 0L } ?: -1L
-                val delay = generator.delayAnchor(anchorPacer.delay(lead, refreshNanos))
+                // The anchor shows on the picture's refresh on the game's grid, which an early picture waits for (planPicture)
+                val anchorRefresh = planPicture(generator, presentNanos, lead > 0L)
+                val hold = if (periodNanos > 0L) ((anchorRefresh - presentNanos + periodNanos / 2) / periodNanos).toInt().coerceAtLeast(0) else 0
+                val delay = generator.delayAnchor(anchorPacer.delay(if (lead > 0L) lead + hold * periodNanos else lead, refreshNanos), hold)
                 if (delay > 0) {
                     prepared++
                     generator.prepareAnchor()
@@ -546,6 +555,26 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         }
         schedule(generator)
         return shown ?: base
+    }
+
+    /**
+     * The refresh a new picture's anchor shows on (Android DelosOutput.planHdrPicture, d45850fad): with interpolation and an estimate
+     * of the draw's refresh ([planned]), the picture's slot on the game's grid (the previous picture's planned refresh plus its
+     * plan's refreshes, TideDecisions.pictureRefreshNs), which a picture early by up to one and a half refreshes waits for and one
+     * late by more than half a refresh moves. Presented as soon as possible, where the network delivered a picture within the refresh
+     * decided whether its anchor came one, two or three refreshes after the previous picture (a PS5 game at 30 fps with 2x on 90 or
+     * 120 Hz); now every pair keeps its planned gaps. Otherwise [presentNanos], the draw's own refresh.
+     */
+    private fun planPicture(generator: LinuxTide, presentNanos: Long, planned: Boolean): Long {
+        if (!planned || periodNanos <= 0L || !generator.interpolates()) {
+            gridRefreshNanos = 0L
+            return presentNanos
+        }
+        val slot = if (gridRefreshNanos > 0L) gridRefreshNanos + generator.plannedRefreshes() * periodNanos else 0L
+        val refresh = TideDecisions.pictureRefreshNs(presentNanos, slot, periodNanos)
+        if (refresh - presentNanos >= periodNanos / 2) heldPictures++
+        gridRefreshNanos = refresh
+        return refresh
     }
 
     /**
@@ -676,6 +705,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         tide = null
         shown = null
         lastPicture = -1L
+        gridRefreshNanos = 0L
         heldPicture = -1L
         nextStepNanos = 0L
         releaseGenerationTarget()
@@ -926,6 +956,7 @@ internal class LinuxDelosOutput(private val prefs: PreferenceConfiguration, priv
         shown = null
         lastPicture = -1L
         heldPicture = -1L
+        gridRefreshNanos = 0L
         anchorTimes.clear()
         nextStepNanos = 0L
         generationTexture = 0

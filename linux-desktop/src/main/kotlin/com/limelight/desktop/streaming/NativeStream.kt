@@ -165,6 +165,7 @@ internal class NativeStream(
     private val lock = Any()
     private var connection: NativeMoonlightConnection? = null
     private var transport: LinuxGameStreamTransport? = null
+    private val idleInhibitor = StreamIdleInhibitor()
     @Volatile private var finishing = false
     @Volatile private var connecting = false
     @Volatile private var connectedFlag = false
@@ -584,6 +585,7 @@ internal class NativeStream(
     override fun onConnectionStarted() {
         connectedFlag = true
         connectedAtMs = System.currentTimeMillis()
+        idleInhibitor.start()
         DiagLog.i("Stream", "Connection started") // l10n-ignore
         // What the connection encrypts, for the log and the statistics overlay (DelosStreamActivity.connectionStarted)
         if (console == null) serverAppVersion?.let { DiagLog.i("Stream", com.limelight.diag.StreamEncryption.read(it).logLine()) }
@@ -625,6 +627,7 @@ internal class NativeStream(
     }
 
     override fun onConnectionTerminated(errorCode: Int) {
+        idleInhibitor.close()
         val portFlags = MoonBridge.getPortFlagsFromTerminationErrorCode(errorCode)
         runOnUiThread {
             if (endedWithResult || finishing) return@runOnUiThread
@@ -746,11 +749,14 @@ internal class NativeStream(
             transport = null
         }
         connectedFlag = false
+        idleInhibitor.close()
         packetLossKeepAlive.stop()
         logAbSummary()
         // The frame budget measured by the DELOS output becomes the device's result for the Settings notes (FrameBudget); nothing
         // was shown during the stream
         renderer.delosOutput?.recordFrameBudget(app)
+        // What the HDR window took per shown frame is the base cost Settings counts for HDR streams (GpuFit)
+        hdrWindow?.meanRenderMs?.let { com.limelight.shell.settings.GpuFitStore(app).recordBase(true, it) }
         // The HDR stream window keeps its last picture until the DELOS window under it shows what follows the stream, then goes clear
         // and leaves (the reverse of its opening); it closes on the stop thread, after the connection (its frames stop)
         val closingHdrWindow = synchronized(lock) { hdrWindow.also { hdrWindow = null } }
@@ -1245,7 +1251,7 @@ internal class NativeStream(
             // (decoded and handed over until the window began drawing it), the engine's hand-off, and from the presents the trace,
             // the presented 1 % low, judder and Render + sync; what Linux does not measure stays unavailable
             it.measurements = StreamMeasurements(
-                window.incomingFps, window.decodeMs ?: -1f, -1f, window.handOffMs ?: -1f, presents?.completeToPresentMs ?: -1f, presents?.lowFps ?: -1f,
+                window.incomingFps, window.decodeMs ?: -1f, -1f, window.handOffMs ?: -1f, presents?.completeToSwapMs ?: -1f, presents?.lowFps ?: -1f,
                 window.receiveMbps ?: -1f, window.jitterMs ?: -1f, refreshHz, presents?.intervalsMs,
                 LinuxPresentTimes.judderPerSecond(presents?.intervalsMs, frameGenRates?.get(0)?.takeIf { r -> r > 0f }?.let { r -> Math.round(r) } ?: Math.round(prefConfig.fps)), latency?.avgMs,
                 presents?.renderMs?.takeIf { r -> r >= 0f }, null, null, requestedBitrateKbps ?: prefConfig.bitrate, null,

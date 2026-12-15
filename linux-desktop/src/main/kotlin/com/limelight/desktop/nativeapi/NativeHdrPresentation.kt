@@ -240,8 +240,10 @@ object NativeHdrPresentation {
     const val STAT_REFRESH_MILLIHZ = 13
     /** Time the presenter's thread spent drawing interface pictures, in nanoseconds. */
     const val STAT_INTERFACE_NANOS = 14
+    /** The part of [STAT_RENDER_NANOS] the DELOS output's turns took (DELOS Pearl, Sharpen only, DELOS Tide with their copies). */
+    const val STAT_STAGE_NANOS = 15
     /** How many numbers [stats] returns (DELOS_HDR_STAT_COUNT). */
-    const val STAT_COUNT = 15
+    const val STAT_COUNT = 16
     const val SAMPLE_FIELDS = 4
     const val SAMPLE_PRESENTED_AT = 0
     const val SAMPLE_WAIT_NANOS = 1
