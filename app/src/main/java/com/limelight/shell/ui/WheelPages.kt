@@ -1,5 +1,6 @@
 package com.limelight.shell.ui
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -46,6 +47,24 @@ class WheelPaging {
 
     /** A swipe is going on or its rest is still being swallowed: every scroll belongs to it. */
     val active: Boolean get() = phase != Phase.IDLE
+
+    /**
+     * The finger on the trackpad, where the platform reports it ([WheelTouch]: the Steam Deck's left trackpad on Linux): a new touch
+     * starts a new swipe at once, also while the last one's spin is still being swallowed (owner, 2026-12-16: the next swipe had to
+     * wait for the spin to stop); a lift ends the swipe there, paging if it got [COMMIT] of the way, and the spin after it moves nothing.
+     */
+    fun touch(down: Boolean): Move {
+        if (down) {
+            phase = Phase.IDLE
+            sum = 0f
+            return Move.None
+        }
+        if (phase != Phase.SWIPE) return Move.None
+        val part = sum / SWIPE
+        phase = Phase.SPENT
+        sum = 0f
+        return Move.Page(if (abs(part) >= COMMIT) sign(part).toInt() else 0)
+    }
 
     /** A scroll of [delta] notches sideways (positive: forward). */
     fun scroll(delta: Float): Move {
@@ -104,6 +123,18 @@ class WheelPaging {
 }
 
 /**
+ * The wheel trackpad's finger where the platform reports it (Linux: the Steam Deck's left trackpad, sdl_controller.cpp's
+ * EVENT_WHEEL_FINGER), for the [wheelPaging] on screen: [finger] down or lifted, on the UI thread and in order with the scrolls.
+ */
+object WheelTouch {
+    internal var listener: ((Boolean) -> Unit)? = null
+
+    fun finger(down: Boolean) {
+        listener?.invoke(down)
+    }
+}
+
+/**
  * The pointer's sideways scrolling over this element pages with [WheelPaging] (the full-screen media viewer): [onFollow] while a
  * swipe goes on (the share of an item's width to stand off it, forward positive), [onPage] once it pages (1 forward, -1 back, 0 back
  * to the item). A scroll that is mostly vertical while no swipe is going on passes by.
@@ -113,15 +144,20 @@ fun Modifier.wheelPaging(onFollow: (Float) -> Unit, onPage: (Int) -> Unit): Modi
     val follow by rememberUpdatedState(onFollow)
     val page by rememberUpdatedState(onPage)
     val scope = rememberCoroutineScope()
+    fun apply(move: WheelPaging.Move) {
+        when (move) {
+            is WheelPaging.Move.Follow -> follow(move.part)
+            is WheelPaging.Move.Page -> page(move.direction)
+            WheelPaging.Move.None -> Unit
+        }
+    }
+    DisposableEffect(paging) {
+        val listener: (Boolean) -> Unit = { down -> apply(paging.touch(down)) }
+        WheelTouch.listener = listener
+        onDispose { if (WheelTouch.listener === listener) WheelTouch.listener = null }
+    }
     pointerInput(paging) {
         var watcher: Job? = null
-        fun apply(move: WheelPaging.Move) {
-            when (move) {
-                is WheelPaging.Move.Follow -> follow(move.part)
-                is WheelPaging.Move.Page -> page(move.direction)
-                WheelPaging.Move.None -> Unit
-            }
-        }
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)

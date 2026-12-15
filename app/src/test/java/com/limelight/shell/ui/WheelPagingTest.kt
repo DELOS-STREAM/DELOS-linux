@@ -89,6 +89,30 @@ class WheelPagingTest {
     }
 
     @Test
+    fun `a new touch swipes again at once while the last swipe still spins`() {
+        moves += paging.touch(true)
+        burst(.5f, 12)
+        // The Deck's spin goes on after the page: swallowed, until the finger comes back
+        burst(1f, 5)
+        moves += paging.touch(false)
+        moves += paging.touch(true)
+        burst(.5f, 12)
+        assertEquals(listOf(1, 1), pages())
+    }
+
+    @Test
+    fun `a lift ends the swipe there and its spin moves nothing`() {
+        moves += paging.touch(true)
+        burst(.25f, 10)
+        moves += paging.touch(false)
+        // past the commit share: it pages at the lift, not after the pause
+        assertEquals(listOf(1), pages())
+        burst(1f, 10)
+        pause()
+        assertEquals(listOf(1), pages())
+    }
+
+    @Test
     fun `a single tilt-wheel notch does not page, a turn of several does`() {
         scroll(1f)
         pause()
