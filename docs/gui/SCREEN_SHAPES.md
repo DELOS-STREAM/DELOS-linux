@@ -103,7 +103,9 @@ Owner's rule.
    row).
 3. The Artwork grid is the stage's width.
 4. Their edges fade only while content continues behind them (`fadeEdges(stage, scroll, …)`), so nothing is dimmed at
-   the first and at the last row.
+   the first and at the last row. A settings list fades alike at its top and bottom (`SettingsLayout.listFade`: 90 px,
+   compact 40 px; owner, 2026-12-15), and the focused row keeps `SettingsLayout.listRoom` (110 px, compact 90 px) to both
+   ends, clear of the fades (`SettingsListFadeTest`).
 
 ### 4.3 A focus is never cut
 
@@ -209,7 +211,9 @@ The geometry is in pure functions with unit tests over the stages 1099 × 957, 1
 
 1. Centered screens (`CenterColumn`) keep clear of both bars and scroll when still too tall.
 2. Headlines are 48 (not 64) and at most the stage's width less 2 × 72. A long one, "Enter this PIN on <PC>", wraps.
-3. The avatar picker has 4 columns where they fit; else all sixteen avatars in one row that scrolls sideways (`CreateProfileFit`).
+3. The avatar picker has 4 columns where they fit; else all sixteen avatars in one row that scrolls sideways, lined up with
+   the status bar like the start screen's beside row (`CreateProfileFit`, `LogoRow`); on Thor's lower screen at 130 % the
+   heading drops its note.
 
 ### 6.5 Circle rows
 
@@ -232,7 +236,13 @@ The geometry is in pure functions with unit tests over the stages 1099 × 957, 1
    circles on.
 3. In a compact row, what does not fit inside the outer margin scrolls with the peek gap, so there is always a visible
    hint that the row goes on.
-4. `--ei preview_pcs <n>` gives the previews n PCs.
+4. A row of circles beside their labels (the start screen) and the avatar picker's row scroll as a `LogoRow` on every
+   shape instead: the focused circle glides to where its ring's outer edge meets the DELOS logo's left edge, and the row
+   stops with its last item at the clock's right edge (`CircleRowLayout.logoStart/clockEnd`).
+5. A focused circle's label slides 8 px away from its grown ring (under it down, beside it to the right;
+   `CircleRowLayout.LABEL_SLIDE`) to keep 24 stage px of focus air at every interface size, in the focus duration with the
+   ease-out.
+6. `--ei preview_pcs <n>` gives the previews n PCs.
 
 ### 6.6 Home
 
@@ -301,6 +311,26 @@ only at an edge with more to scroll to.
 | Fade | 80 px, only at an edge where the row goes on |
 | Popover card | Keeps 48 px from the sides and the top and scrolls inside |
 | Dock | Sits 48 px above the bottom |
+
+### 6.11 Compact layout variants
+
+Owner-approved variants (2026-12-15, prototypes in `build/audit-protos/`). Each screen keeps today's layout wherever it fits; a pure fit
+function picks the variant from measured text sizes where it does not.
+
+**PlayStation PIN step** (`ps/PinStepFit.kt · pinStepFit`, prototype `ps-pin` B with fallback C):
+
+| Layout | When | What |
+|---|---|---|
+| Today | The column beside the pad holds the 702 px of boxes and the area holds everything (16:9, 16:10, 20:9, 4:3) | Steps, eyebrow, title, note, eight boxes, hint line; the 3 × 4 pad right |
+| One column | It fits with keys at least 80 high, or 64 with the title beside the steps (1:1 and Thor at every size, Retroid Mini 100 %) | Compact steps (done steps as ✓ discs, only the current labelled), eyebrow, title, note at full width; the boxes in one row (the line beside them where 300 px are left); the pad as two rows of six (1–5 Clear, 6–0 ⌫), keys (width − 5 gaps) / 6 wide, at most 136 |
+| Scrolling text | Everywhere else (Pocket Micro, Retroid Mini 120 / 130 %) | The 3 × 4 pad right, keys as high as the area allows (136:92, 64–92); the text left scrolls under a 40 px fade: steps, title, boxes (2 × 4 where the column is under 702), the line, the note, the eyebrow; the steps go to the end where the boxes would leave the first view; the boxes are brought into view at each digit |
+
+Preview: `pair_ps --es preview_state pin` or `pin_typed`.
+
+**Device benchmark running page** (`screens/BenchmarkResultFit.kt · runningOrbitScale`, prototype `benchmark` A): the orbit and the mark scale
+0.5–1 so the rest of the column (kicker, step row, bar, percentage; 6 / 22 / 28 / 14 apart) keeps its size in the content area.
+Pocket Micro 0.61 / 0.54 / 0.50, Retroid Mini 0.82 / 0.76 / 0.72, Thor 130 % 0.97; every other shape and size keeps the full orbit.
+Preview: `benchmark --es preview_state running`.
 
 ### 6.10 Problem card and toast
 
@@ -657,40 +687,46 @@ adb shell am start -S -n io.github.meitoncz.delos.debug/com.limelight.shell.Shel
 Screen previews with fake data run in debug builds (`ScreenPreviews` in `src/debug`) and need no PC or network. The
 extra is:
 
-`--es preview_screen <home|artwork|devices|start|pair|filter|dialog|loader|loader_ps|result|settings|settings_search|debug_info|profile|game_options|side_menu|home_context|problem|stream_exit|boot|create_profile|tutorial|pair_pc|stream_stats|stream_osc|stream_video|overview_viewer>`
+`--es preview_screen <name>`; `tools/layout/screens.txt` lists every name with the extras of each state the sweep covers.
 
 | `preview_screen` | Note |
 |---|---|
-| `home` | |
-| `artwork` | |
-| `devices` | |
-| `start` | |
-| `pair` | |
-| `filter` | |
-| `dialog` | |
-| `loader` | |
-| `result` | |
-| `settings` | The real screen |
-| `settings_search` | The real screen |
-| `debug_info` | The real screen |
-| `profile` | The real screen |
-| `game_options` | The real screen |
-| `side_menu` | |
+| `home` | `--es preview_state <loading\|no_pc\|offline>`: Home's messages |
+| `overview` | Home with the game overview (D-pad Down 3 s after the start). `--es preview_section <about\|media\|details\|streaming\|links\|similar>` focuses a section, `--ez preview_story true` opens the story |
+| `artwork`, `artwork_filter` | The Artwork screen; `artwork_filter` opens its filter sheet (Y) |
+| `devices`, `start`, `pair_pc` | `start --ez preview_ps true` is the PlayStation side with three consoles (`--es preview_state empty`: none) |
+| `ps_model` | "Which console?" over the PlayStation side |
+| `pair` | `--es preview_state otp`: a one-time code |
+| `pair_ps` | `--es preview_state <searching\|none\|found\|sign_in\|internet\|pin\|pin_typed\|done>` |
+| `ps_settings` | `--es preview_tab <stream\|picture\|network\|controller\|audio\|appearance>`, `--ez preview_ps4 true` |
+| `settings` | The real screen; `--es preview_tab <stream\|display\|audio\|controls\|appearance\|covers\|devices\|about>` |
+| `row_picker` | Settings with a row's popup (`--es preview_state <options\|slider>`), opened by Start 3 s after the start |
+| `button_capture` | Settings → Controls recording the menu buttons |
+| `settings_search`, `debug_info`, `device_details`, `profile`, `game_options`, `phone_key`, `osc_preview` | The real screens |
+| `filter`, `side_menu`, `problem` | Layers over Home |
+| `dialog` | `--es preview_state <field\|password\|alternative\|search>`: the dialogs with fields |
 | `home_context` | The game menu opened by the Start key 3 s after the start |
-| `problem` | |
-| `stream_exit` | |
-| `boot` | |
-| `create_profile` | |
-| `pair_pc` | |
-| `stream_stats` | Takes `--es preview_state <full|compact>` and `--es preview_position <TOP_LEFT|…>` |
-| `stream_osc` | Draws the stream's own geometry ([section 9](#9-the-stream-on-other-shapes)) |
-| `stream_video` | Draws the stream's own geometry ([section 9](#9-the-stream-on-other-shapes)) |
-| `tutorial` | Replays the tutorial with Settings as its return screen |
-| `loader_ps` | PlayStation loader |
+| `portal` | `--es preview_state <wake\|link\|connect>` over Start |
+| `stream_exit` | Home under the exit portal |
+| `artwork_progress` | `--es preview_state <artwork\|metadata>`: the download progress bar over Home |
+| `boot`, `create_profile` | `create_profile --ez preview_editing true`: another avatar for the current profile |
+| `tutorial` | Replays the tutorial with Settings as its return screen. `--es preview_page <input\|chapter_…\|lesson_…\|end>` opens a page, `--ez preview_touch`, `--ez preview_first true` (the first launch's end page) |
+| `benchmark` | `--es preview_state <result\|device\|running\|cannot>` |
+| `loader`, `loader_ps` | The launch scene, the PlayStation loader |
+| `launch` | The launch overlay with its cancel; `--ez preview_reduced true` is the calm scene |
+| `result` | `--es preview_state lost --ez preview_details true`: a lost connection with its details open |
+| `update` | `--es preview_state <offer\|offer_page\|permission\|downloading\|downloading_unknown\|verified\|installing\|failed_…>` |
+| `stream_stats` | Takes `--es preview_state <full\|compact>` and `--es preview_position <TOP_LEFT\|…>` |
+| `stream_osc`, `stream_video` | Draw the stream's own geometry ([section 9](#9-the-stream-on-other-shapes)) |
+| `volume_hud` | `--es preview_state <speaker\|headphones\|bluetooth\|muted>`, `--ez preview_ps true` |
+| `stream_toast` | The stream window's toast host over the game |
+| `stream_exit_window` | `--es preview_state <quit\|disconnect>`: the background and portal the stream's exit settles on |
 | `overview_viewer` | Game overview media viewer |
 
 1. They run next to the older previews: `context_menu`, `top_menu`, `settings_tabs`, `settings_list`, `game_settings`,
    `stream_menu`, `full_keyboard`, `toast`, `companion`.
+   `context_menu --es preview_state <…>` also draws the app's other menus with their real items (profiles, a console,
+   metadata and its matches, the artwork search, a per-game row's reset).
 2. `game_settings` is the older component preview of the per-app list.
 3. The preview tells the settings capability probe there is no PyroWave, because its native Vulkan probe dies on the
    emulator's SwiftShader.
@@ -698,6 +734,10 @@ extra is:
    not set in a preview.
 5. `adb shell input keyevent 103` switches a previewed screen's tab and `100` opens its filter sheet, next to the
    D-pad keys (19 to 23).
+6. A few previews press keys themselves 3 s after the start, as a pad would (`home_context`, `overview`, `row_picker`,
+   `artwork_filter`); `--ez preview_menu true` on any shell preview presses Start (the focused element's context menu).
+7. Only a real stream shows the stream window's exit itself (its blur of the video and its fade), the quiet black loader of a
+   return into a kept console session, and the screenshot effect.
 
 Other extras of the previews:
 
@@ -707,6 +747,8 @@ Other extras of the previews:
 | `--es preview_saved_from <W>x<H>` | `stream_osc` | [Saved layouts](#92-saved-layouts) |
 | `--es preview_state <fit|fill|stretch>`, `--es preview_video <W>x<H>` | `stream_video` | [Video rectangle](#95-video-rectangle) |
 | `--es preview_shape`, `--es preview_cutout` | Every preview | [Adb extras](#103-adb-extras) |
+| `--ei preview_ui_scale <100\|115\|120\|130>` | Every preview: the interface size instead of the profile's | [Contact sheets](#12-contact-sheets) |
+| `--es preview_locale <tag>` | Every preview: the app language (`cs`, `de`, `es`, `fr`, `ja`, `ko`, `pt-BR`, `uk`, `zh-CN`, `en`) for this window only, nothing saved | [Contact sheets](#12-contact-sheets) |
 
 ## 12. Contact sheets
 
@@ -732,7 +774,11 @@ tools/layout/sheets.sh compare <labelA> <labelB>
 
 1. `sheets.sh` takes a screenshot first and refuses to run when the gate reports a stream. The gate is asked again
    before every launch.
-2. It starts previews by intent only and never presses anything.
+2. It starts previews by intent only and never presses anything (the previews that press keys do it inside the app).
+   The run is shapes × interface sizes × languages: `--ui-scales ",120"` and `--locales ",de,ja"` (`""` = the profile's
+   size, the device's language) add `--ei preview_ui_scale` and `--es preview_locale` to every line of `screens.txt`,
+   which stays one line per screen. A variant lands in `<shape>~s120-de/` (`native~…` for `baseline`), so the contact
+   sheets show it as a shape of its own. `crashcheck.sh <serial> "100,120" "cs,de"` loops the same axes.
 3. It starts the normal shell again at the end.
 4. Contact sheets land in `<label>/sheets/by-screen/` and `by-shape/`.
 5. `compare` ignores the status bar's Wi-Fi, battery and clock by default. `--mask none` compares everything.

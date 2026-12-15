@@ -25,7 +25,7 @@ fun createFullKeyboardView(context: Context, state: FullKeyboardState): ComposeV
         descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         setContent {
             com.limelight.shell.ui.NoSystemSounds()
-            CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides appearance.reducedMotion) {
+            CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides appearance.reducedMotion, com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma) {
                 FullKeyboard(state)
             }
         }

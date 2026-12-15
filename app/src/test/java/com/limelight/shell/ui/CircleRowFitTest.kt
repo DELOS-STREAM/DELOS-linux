@@ -131,20 +131,55 @@ class CircleRowFitTest {
     }
 
     @Test
-    fun theAvatarPickerKeepsItsMarginAndRoomWhenItScrollsInsteadOfShrinking() {
-        // Eight 184 px cells with 32 px gaps are 1696 px; 52 px of margin on each side (cell edge) make 1800, the width from which it needs no scroll
-        val cell = 184f
-        val diameter = 144f
-        val margin = 52f
-        assertEquals(1800f, 8 * cell + 7 * 32f + 2 * margin, 0f)
-        // The focused edge circle's ring (its growth and ring beyond the circle) keeps the 48 px outer margin of the stage from the edge
-        val ringFromEdge = margin + (cell - diameter) / 2f - c.LOOK.reach(diameter)
-        assertTrue("ring ${ringFromEdge}", ringFromEdge >= 48f)
-        // The scroll area has room for the circle's glow and growth on every side, and the focused circle keeps clear of the fade
-        val glowReach = (diameter / 2f + c.GLOW_SPREAD + c.GLOW_BLUR) * c.FOCUS_SCALE - diameter / 2f
-        assertTrue(glowReach <= c.GLOW_ROOM)
-        assertTrue(c.FOCUS_MARGIN - glowReach >= margin)
-        // Even the narrowest stage that is not compact (1500 px) only scrolls the row by 300 px: nothing shrinks
-        assertEquals(300f, 8 * cell + 7 * 32f + 2 * margin - StagePlanner.COMPACT_STAGE_WIDTH, 0f)
+    fun theAvatarRowLinesUpWithTheStatusBarAndGlidesTheFocusToTheLogo() {
+        // Owner on the Odin (16:9, 120 %, 2026-12-15): the first, focused avatar's ring stood 50 px from the screen's edge, left of the
+        // DELOS logo (86.4), and the 9th avatar was cut at the right edge. Now, as the start screen's row: each focus step glides the
+        // focused avatar to where its ring's outer edge meets the logo's left edge (the bar's 72 px zoomed with the interface size), and
+        // the row stops where the last ring meets the clock's right edge; a row that fits between those ends stands centred
+        assertEquals(86.4f, StatusBarLayout.edge(1.2f, 0f), .001f)
+        for ((width, height, compact) in listOf(Triple(1920f, 1080f, false), Triple(1098.6f, 956.8f, true), Triple(1050.7f, 1050.7f, true))) {
+            for (s in listOf(1f, 1.2f, 1.3f)) {
+                val case = "$width at $s"
+                val side = 144f * if (compact) scale(height) else 1f
+                val cell = c.cellWidth(184f, side, compact)
+                val gap = if (compact) 24f else 32f
+                val inset = (cell - side) / 2f
+                val reach = c.LOOK.reach(side)
+                val logo = StatusBarLayout.edge(s, 0f)
+                val clock = width - logo
+                val start = c.logoStart(s, 0f, side, inset)
+                val end = c.clockEnd(s, 0f, reach - inset)
+                val content = 16 * cell + 15 * gap
+                assertTrue("$case: sixteen avatars scroll", content + 2f * start > width)
+                val max = start + content + end - width
+                for (i in 0 until 16) {
+                    val x = start + i * (cell + gap)
+                    val scroll = (x - start).coerceIn(0f, max)
+                    val ring = x - scroll + inset - reach
+                    if (scroll < max) assertEquals("$case avatar $i: the focused ring at the logo", logo, ring, .01f)
+                    else assertTrue("$case avatar $i: ring $ring left of the logo", ring >= logo - .01f)
+                    assertTrue("$case avatar $i: ring past the clock", ring + side + 2f * reach <= clock + .01f)
+                }
+                // At the end the last ring meets the clock
+                assertEquals(case, clock, start + content - max - inset + reach, .01f)
+                // The start fade ends before the focused ring
+                assertTrue(case, c.logoStartFade(s, 0f) <= logo)
+            }
+        }
+    }
+
+    @Test
+    fun aFocusedCirclesOwnLabelGetsTheFocusAirByItsSlide() {
+        // At rest a label stands the circle's reach and 16 px under (or beside) it; the focused circle's label slides away by what makes it
+        // the focus air (L11: 24 stage px from the grown ring), from the smallest avatar to the big circle
+        assertEquals(8f, c.LABEL_SLIDE, 0f)
+        for (side in listOf(144f * Compact.MIN_SCALE, 127.6f, 144f, 176f, 220f)) {
+            assertEquals("rest $side", 16f, c.labelGap(side) - c.LOOK.reach(side), .001f)
+            assertEquals("focused $side", FocusSpacing.AIR, c.labelGap(side) + c.LABEL_SLIDE - c.LOOK.reach(side), .001f)
+        }
+        // A compact cell is at most 176 wide (its label may run over), never narrower than its circle
+        assertEquals(176f, c.cellWidth(184f, 127.6f, compact = true), 0f)
+        assertEquals(184f, c.cellWidth(184f, 144f, compact = false), 0f)
+        assertEquals(200f, c.cellWidth(184f, 200f, compact = true), 0f)
     }
 }

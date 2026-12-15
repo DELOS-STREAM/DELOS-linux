@@ -1,10 +1,15 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.ui.Breathing
+import com.limelight.shell.ui.BreathingPair
 import com.limelight.shell.ui.FocusGap
 import com.limelight.shell.ui.FocusLook
 import com.limelight.shell.ui.FocusRing
 import com.limelight.shell.ui.FocusSpacing
+import com.limelight.shell.ui.PILL_HEIGHT
 import com.limelight.shell.ui.SETTING_ROWS
+import kotlin.math.ceil
+import kotlin.math.floor
 import java.text.Normalizer
 import java.util.Locale
 
@@ -100,7 +105,7 @@ internal object LetterPicker {
     const val MAX_ROWS = 6
     const val KEY = 74
     const val GAP = 12
-    private const val WIDTH = 820
+    const val WIDTH = 820
 
     const val COMPACT_ROWS = 2
     const val COMPACT_KEY = 64
@@ -121,25 +126,94 @@ internal object LetterPicker {
     private val FIELD_LOOK = FocusLook(1.05f, outset = 4f, band = 4f)
     private const val FIELD_HEIGHT = 84f
 
-    /** Under the field to the keys: 18 + 16 px on the 16:9 stage, the room of the field's growth and ring on the compact one. */
-    val FIELD_TO_KEYS = FocusGap(FIELD_LOOK, FIELD_HEIGHT, 34f)
-    val COMPACT_FIELD_TO_KEYS = FocusGap(FIELD_LOOK, FIELD_HEIGHT, 29f)
+    /**
+     * Under the field to the keys (18 + 16 px on the 16:9 stage, 29 on the compact one): the gap breathes, it opens under the focused field
+     * (docs/DESIGN_SYSTEM.md, "Breathing row"); a key's look reaches nothing, so the keys never open it.
+     */
+    val FIELD_TO_KEYS = BreathingPair(FIELD_LOOK, FIELD_HEIGHT, KEY_LOOK, KEY.toFloat(), 34f)
+    val COMPACT_FIELD_TO_KEYS = BreathingPair(FIELD_LOOK, FIELD_HEIGHT, KEY_LOOK, COMPACT_KEY.toFloat(), 29f)
 
-    /** From the last row of keys down to the 76 px Space / Delete / Clear pills (16:9). */
-    val KEYS_TO_PILLS = FocusGap(FocusSpacing.PILL, 76f, 32f)
+    /** From the last row of keys down to the 76 px Space / Delete / Clear pills (16:9); it opens over the focused pills. */
+    val KEYS_TO_PILLS = BreathingPair(KEY_LOOK, KEY.toFloat(), FocusSpacing.PILL, 76f, 32f)
 
-    /** Between the pills (side by side; [com.limelight.shell.ui.FocusRow] widens it for a long label), and between the compact Delete / Clear circles. */
+    /**
+     * Between the pills (side by side, a breathing [com.limelight.shell.ui.FocusRow] resting at the focus air), and between the compact
+     * Delete / Clear circles (a breathing column).
+     */
     const val PILL_GAP = 14f
-    val COMPACT_CIRCLES = FocusGap(FocusSpacing.PILL, COMPACT_KEY.toFloat(), 31f)
+    val COMPACT_CIRCLES = BreathingPair(FocusSpacing.PILL, COMPACT_KEY.toFloat(), FocusSpacing.PILL, COMPACT_KEY.toFloat(), 31f)
 
-    /** From the compact keys down to the first result row (a [SETTING_ROWS] row): 10 px and the list's own 14 px at its top. */
-    val COMPACT_KEYS_TO_RESULTS = FocusGap(SETTING_ROWS.look, SETTING_ROWS.size, 24f)
+    /**
+     * The most the column opens, under the focused field ([FIELD_BREATH]; beside the field it has no pills) or over the focused pills
+     * (never both: the keys stand between them): room it keeps for its breath, so it never runs past its area.
+     */
+    val FIELD_BREATH: Float = Breathing.target(FIELD_LOOK, FIELD_HEIGHT, FIELD_TO_KEYS.rest)
+    val BREATH_ROOM: Float = maxOf(FIELD_BREATH, Breathing.target(FocusSpacing.PILL, 76f, KEYS_TO_PILLS.rest))
+
+    /** From the compact keys down to the first result row (a [SETTING_ROWS] row): 15 px and the list's own 14 px at its top. */
+    val COMPACT_KEYS_TO_RESULTS = FocusGap(SETTING_ROWS.look, SETTING_ROWS.size, 29f)
 
     /** The faded ends of the compact picker's scrolling layer, and its room above and below the keys (the layer never ends on a key). */
     const val COMPACT_EDGE = 24f
     const val COMPACT_RING_ROOM = 12f
 
     fun columns(keys: Int): Int = if (keys <= COLUMNS * MAX_ROWS) COLUMNS else (keys + MAX_ROWS - 1) / MAX_ROWS
+
+    /**
+     * How the picker's column fits the height its row leaves it on a non-compact stage (owner, 2026-12-15; prototype
+     * `build/audit-protos/search/index.html`, "B, then C"): [Mode.TODAY] while the field, the keys and the Space / Delete / Clear pills fit
+     * (with the pills' focus reach); else Delete and Clear stand as circles beside the field, Space is the last key and the keys take
+     * what the height allows down to the [MIN_KEY] target ([Mode.BESIDE]); below that today's keys scroll up and down in a box of whole
+     * rows and a [PEEK] of the next, the pills under it ([Mode.SCROLL]). The compact stage keeps its own picker.
+     */
+    enum class Mode { TODAY, BESIDE, SCROLL }
+
+    /** A [Mode] with its [key] edge, its [rows] of keys (Space's own row included), the [visible] rows of a scrolling box and whether Space has a row of its own. */
+    data class Fit(val mode: Mode, val key: Int, val rows: Int, val visible: Int, val spaceRow: Boolean) {
+        /** The height of the keys' box: all rows, or the visible ones and the peek of the next when they scroll. */
+        val keysHeight: Float get() = if (mode == Mode.SCROLL && visible < rows) visible * (key + GAP) - GAP + PEEK else rows * (key + GAP) - GAP.toFloat()
+    }
+
+    /** The least key (a touch target), the padding at both ends of a wide key's word (Space). */
+    const val MIN_KEY = 64
+    const val WIDE_PADDING = 24f
+
+    /** [Mode.BESIDE]: the Delete and Clear circles (the pills' height), their gaps to the field and to each other (both focus reaches and 8 px), the narrower field. */
+    const val CIRCLE = 76f
+    const val CIRCLE_TO_FIELD = 48f
+    const val CIRCLE_GAP = 32f
+    const val BESIDE_FIELD = WIDTH - 2f * CIRCLE - CIRCLE_TO_FIELD - CIRCLE_GAP
+
+    /** [Mode.SCROLL]: the part of the next row that shows under the last whole one, and the fade at a cut edge. */
+    const val PEEK = 30f
+    const val SCROLL_FADE = 24f
+
+    /** The Space / Delete / Clear pills' focus reach under the column. */
+    private val PILL_REACH = FocusSpacing.PILL.reach(PILL_HEIGHT)
+
+    /** Today's column: the field, [rows] of keys [key] high, the pills, their focus reach and the room of the column's breath. */
+    fun columnHeight(rows: Int, key: Int): Float =
+        FIELD_HEIGHT + FIELD_TO_KEYS.rest + rows * key + (rows - 1) * GAP + KEYS_TO_PILLS.rest + PILL_HEIGHT + PILL_REACH + BREATH_ROOM
+
+    /** The picker for [keys] keys in a column [height] stage px high, whose Space key's word and padding are [space] wide. */
+    fun fit(keys: Int, height: Float, space: Float): Fit {
+        val columns = columns(keys)
+        val key = keySize(columns)
+        val rows = (keys + columns - 1) / columns
+        if (columnHeight(rows, key) <= height + .5f) return Fit(Mode.TODAY, key, rows, rows, false)
+        // Space follows the last letter, or starts a row of its own when the last row has no room for it
+        val last = keys - (rows - 1) * columns
+        fun spaceRow(k: Int): Boolean = last + ceil((maxOf(space, k.toFloat()) + GAP) / (k + GAP)).toInt() > columns
+        fun keyFor(r: Int): Int = floor((height - FIELD_HEIGHT - FIELD_TO_KEYS.rest - FIELD_BREATH - (r - 1) * GAP) / r).toInt()
+        var own = spaceRow(key)
+        var k = minOf(key, keyFor(rows + if (own) 1 else 0))
+        own = spaceRow(maxOf(k, MIN_KEY))
+        k = minOf(key, keyFor(rows + if (own) 1 else 0))
+        if (k >= MIN_KEY) return Fit(Mode.BESIDE, k, rows + if (own) 1 else 0, rows + if (own) 1 else 0, own)
+        val box = height - FIELD_HEIGHT - FIELD_TO_KEYS.rest - KEYS_TO_PILLS.rest - PILL_HEIGHT - PILL_REACH - BREATH_ROOM
+        val visible = floor((box - PEEK + GAP) / (key + GAP)).toInt().coerceIn(1, rows)
+        return Fit(Mode.SCROLL, key, rows, visible, false)
+    }
 
     /** The key edge in stage px: [KEY] up to nine columns, else what fits the 820 px of the picker. */
     fun keySize(columns: Int): Int = ((WIDTH - GAP * (columns - 1)) / columns).coerceAtMost(KEY)

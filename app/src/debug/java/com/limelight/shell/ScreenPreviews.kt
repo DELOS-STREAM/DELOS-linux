@@ -1,6 +1,7 @@
 package com.limelight.shell
 
 import android.content.Intent
+import android.view.InputDevice
 import android.view.KeyEvent
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.background
@@ -16,18 +17,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.os.SystemClock
 import android.util.Log
 import com.limelight.R
 import com.limelight.binding.video.PyroWaveRenderer
 import com.limelight.diag.Problem
 import com.limelight.diag.ProblemKind
+import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.shell.companion.PublishCompanionOverlays
+import com.limelight.shell.data.ArtworkProgress
 import com.limelight.shell.data.LocalArtwork
 import com.limelight.shell.data.LocalBoxArt
 import com.limelight.shell.data.LocalGameMetadata
 import com.limelight.shell.data.LocalIgdbImages
+import com.limelight.shell.ps.PsPairStep
 import com.limelight.shell.screens.appArt
 import com.limelight.shell.settings.Appearance
+import com.limelight.shell.settings.SettingsTab
 import com.limelight.shell.ui.Backdrop
 import com.limelight.shell.ui.DelosColors
 import com.limelight.shell.ui.HANDOFF_PROGRESS
@@ -36,6 +42,7 @@ import com.limelight.shell.ui.LaunchScene
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.LocalStage
+import com.limelight.shell.ui.Stage
 import com.limelight.shell.ui.StreamResultLayer
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.delosColors
@@ -43,79 +50,295 @@ import com.limelight.shell.ui.formatLaunchStreamParameters
 import com.limelight.shell.ui.textResources
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlin.math.roundToInt
 
 /**
  * Debug builds only: the app's screens with fixed fake data (no network, no paired PC, nothing written to the user's profile data), for the
- * layout script that screenshots every screen in many window shapes. Started with
+ * layout script that screenshots every screen in many window shapes (`tools/layout/screens.txt` lists every id with its extras). Started with
  * `adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellActivity --es preview_screen <name> [--es preview_state <variant>]`
  * where `<name>` is one of:
  * - `home`: the real shell on Home, with 12 fake games of GAMING-PC (one running, one last played, two more hidden) whose covers are the placeholder art.
- * - `artwork`: the Artwork screen of Hades, with fixed choices for every kind.
- * - `settings`, `settings_search`, `debug_info`, `device_details`, `profile`: the real Settings (first tab), its search, Debug info,
- *   Device details and Profile screens.
- * - `benchmark`: the device benchmark's result slides with a fixed result (four sizes in SDR and HDR), nothing measured.
+ *   `--es preview_state loading|no_pc|offline`: Home's messages instead of the games (GAMING-PC's list not read yet, no PC paired, the PC offline).
+ * - `overview`: Home with the game overview of Hades (the focused, last played game; its story is long), opened by the D-pad Down 3 s after the
+ *   start. `--es preview_section about|media|details|streaming|links|similar` focuses that section once it has settled (the page scrolls to it);
+ *   `--ez preview_story true` opens About's story.
+ * - `artwork`: the Artwork screen of Hades, with fixed choices for every kind. `artwork_filter`: the same with its filter sheet (Y 3 s after the start).
+ * - `settings` (`--es preview_tab stream|display|audio|controls|appearance|covers|devices|about`), `settings_search`, `debug_info`,
+ *   `device_details`, `profile`: the real Settings (on that tab), its search, Debug info, Device details and Profile screens.
+ * - `row_picker`: Settings with the popup of a row (`--es preview_state options`: the resolution's list; `slider`: the bitrate's slider),
+ *   opened by Options (Start) 3 s after the start, as a tap opens it. `button_capture`: Settings → Controls recording the menu buttons.
+ * - `benchmark` (`--es preview_state result|device|running|cannot`): the device benchmark with a fixed result (four sizes in SDR and HDR) on
+ *   its result or device slide, the running page held at 60 %, or the page of a device that cannot run it; nothing is measured.
  * - `game_options`: the real per-game settings screen of Hades (`game_settings` is the older component preview).
  * - `devices`: the Devices screen with GAMING-PC (online, connected), LIVING-ROOM-PC (asleep), ATTIC-PC (offline, no MAC address, no known pair state) and a PC with a very long name (online); the
  *   fifth fake PC, STUDY-LAPTOP, is unpaired and therefore not in this list.
- * - `start`: the start screen with three profiles and GAMING-PC as the default PC.
+ * - `start`: the start screen with three profiles and GAMING-PC as the default PC. `--ez preview_ps true`: its PlayStation side with three
+ *   paired consoles (`--es preview_state empty`: none). `ps_model`: the PlayStation side under "Which console?".
  *   `--ei preview_pcs <n>` gives `start`, `devices` and `pair_pc` n paired PCs instead of three (the circle rows that scroll).
- * - `pair`: the pairing screen of STUDY-LAPTOP showing the PIN 4826 and waiting for it to be entered.
+ * - `pair`: the pairing screen of STUDY-LAPTOP showing the PIN 4826 and waiting for it to be entered (`--es preview_state otp`: a one-time code from Vibepollo).
+ * - `pair_ps --es preview_state searching|none|found|sign_in|internet|pin|pin_typed|done`: the PlayStation pairing's steps with fake consoles
+ *   (Find while it searches, with none and with three found; Sign in; internet play's sign-in; the PIN, empty or with five digits typed; Done).
+ * - `ps_settings --es preview_tab stream|picture|network|controller|audio|appearance` (`--ez preview_ps4 true` for a PS4): the PlayStation settings.
+ * - `phone_key`: the SteamGridDB key from a phone (its QR code, a local page on this device). `osc_preview`: the on-screen controls preview.
  * - `filter`: the filter modal open over Home, with the genres and themes of the fake library.
- * - `dialog`: a dialog layer (title, message, Pair and Cancel) over Home.
+ * - `dialog`: a dialog layer (title, message, Pair and Cancel) over Home; `--es preview_state field|password|alternative|search`: the rename
+ *   dialog (one field), the one-time code (a PIN and a passphrase), the SteamGridDB key (a password with the phone as the alternative) and the
+ *   metadata search.
+ * - `portal --es preview_state wake|link|connect`: Start under the portal of waking a PC or testing its link (both cancel with B) or of connecting.
+ * - `artwork_progress --es preview_state artwork|metadata`: Home with the download progress bar.
  * - `loader`: the stream launch scene of Hades at a fixed progress and a fixed scene time (no launch); a real second display shows the loader page of a launch in progress.
  * - `result`: the stream result card of a stream that could not start, over the plain background; a real second display shows the problem page of it.
+ *   `--es preview_state lost`: a stream whose connection was lost, with blocked ports; `--ez preview_details true` opens its details.
  * - `side_menu`: the side menu open over Home. `home_context`: Home with the game menu of the focused game, opened by the
  *   Start key 3 s after the start. `problem`: Home with the problem report card. `stream_exit`: Home under the exit portal ("Closing Elden Ring").
- * - `boot`, `create_profile`, `pair_pc`: the first-launch screens, and the PC pairing list.
+ * - `boot`, `create_profile` (`--ez preview_editing true`: choosing another avatar for the current profile), `pair_pc`: the first-launch screens,
+ *   and the PC pairing list.
+ * - `tutorial`: the tutorial (a replay, on its Intro). `--es preview_page input|chapter_<navigate|play|playstation>|lesson_<lesson>|end` opens a
+ *   page (lessons by their name, `lesson_move`, `lesson_swipe` …; the touch ones with `--ez preview_touch true`), which stays;
+ *   `--ez preview_first true` is the first launch's tutorial, whose end names the device benchmark (`--ez preview_benchmark_next false` drops that).
  * - `stream_stats` (`preview_state` full|compact, `preview_position` TOP_LEFT|TOP_RIGHT|BOTTOM_LEFT|BOTTOM_RIGHT): the real statistics panel over the game scene, with fixed numbers.
  * - `stream_osc`, `stream_video`: the stream's own geometry (the real on-screen controls, the video rectangle), see [StreamShapePreview].
  * - `overview_viewer`: the real viewer with public Hades Steam trailers and screenshots (network required).
- * All of them but `loader`, `result`, `stream_stats`, `stream_osc` and `stream_video` run the real `Shell` in a [PreviewWorld] (docs/GUI.md, "Screen previews"); `loader`,
- * `result` and `stream_stats` draw `LaunchScene`, `StreamResultLayer` and `StreamStatsPanel` alone. Any other name is not handled here.
+ * - `update`, `launch`, `volume_hud`, `stream_toast`, `stream_exit_window`: single layers over a background, see [LayerPreviews].
+ * Every shell preview takes `--ez preview_menu true`: Options (Start) 3 s after the start, the focused element's context menu (a PC's, a console's).
+ * All of them but `loader`, `result`, the stream ones and [LayerPreviews] run the real `Shell` in a [PreviewWorld] (docs/GUI.md, "Screen previews");
+ * `loader`, `result` and `stream_stats` draw `LaunchScene`, `StreamResultLayer` and `StreamStatsPanel` alone. Any other name is not handled here.
+ * Every preview of `ShellActivity` takes `--ei preview_ui_scale 100|115|120|130` and `--es preview_locale <tag>` ([Variant]).
  */
 internal object ScreenPreviews {
     fun from(intent: Intent, @Suppress("UNUSED_PARAMETER") shell: ShellState): (@Composable () -> Unit)? {
+        resetHooks()
         PreviewFixtures.pairedPcs = intent.getIntExtra("preview_pcs", 0)
-        return when (intent.getStringExtra("preview_screen")) {
-            "home" -> shellPreview(ShellRoute { Screen.Home })
-            "artwork" -> shellPreview(ShellRoute { world -> Screen.Artwork(world.library.pc, world.library.apps.first { it.name == ARTWORK_GAME }) })
+        val name = intent.getStringExtra("preview_screen") ?: return null
+        val state = intent.getStringExtra("preview_state")
+        val menu = if (intent.getBooleanExtra("preview_menu", false)) listOf(KeyEvent.KEYCODE_BUTTON_START) else emptyList()
+        fun shellPreview(route: ShellRoute) = shellPreviewOf(ShellRoute(route.layer, route.after, route.presses + menu, route.screen))
+        return when (name) {
+            "home" -> shellPreview(ShellRoute(after = homeState(state)) { Screen.Home })
+            "overview" -> {
+                com.limelight.shell.screens.OverviewPreview.section = intent.getStringExtra("preview_section")
+                    ?.let { s -> com.limelight.shell.screens.OverviewModel.Section.entries.firstOrNull { it.name.equals(s, ignoreCase = true) } }
+                com.limelight.shell.screens.OverviewPreview.storyOpen = intent.getBooleanExtra("preview_story", false)
+                shellPreview(ShellRoute(presses = listOf(KeyEvent.KEYCODE_DPAD_DOWN)) { Screen.Home })
+            }
+            "artwork" -> shellPreview(ShellRoute { world -> artworkScreen(world) })
+            "artwork_filter" -> shellPreview(ShellRoute(presses = listOf(KeyEvent.KEYCODE_BUTTON_Y)) { world -> artworkScreen(world) })
             "devices" -> shellPreview(ShellRoute { Screen.Devices })
-            "settings" -> shellPreview(ShellRoute { Screen.Settings })
+            "settings" -> shellPreview(ShellRoute(after = settingsTab(intent)) { Screen.Settings })
+            "row_picker" -> shellPreview(ShellRoute(after = {
+                it.shell.settingsTab = SettingsTab.STREAM
+                it.shell.settingsFocus = if (state == "slider") "seekbar_bitrate_kbps" else "list_resolution"
+            }, presses = listOf(KeyEvent.KEYCODE_BUTTON_START)) { Screen.Settings })
+            "button_capture" -> shellPreview(ShellRoute(after = {
+                it.shell.settingsTab = SettingsTab.CONTROLS
+                it.shell.buttonCapture = { buttons -> Log.i("ScreenPreviews", "captured $buttons") }
+            }) { Screen.Settings })
             "settings_search" -> shellPreview(ShellRoute { Screen.SettingsSearch })
             "debug_info" -> shellPreview(ShellRoute { Screen.DebugInfo })
             "device_details" -> shellPreview(ShellRoute { Screen.DeviceDetails })
             "benchmark" -> {
-                com.limelight.shell.screens.DeviceBenchmarkPreview.outcome = benchmarkOutcome()
+                val preview = com.limelight.shell.screens.DeviceBenchmarkPreview
+                when (state) {
+                    "running" -> preview.running = .6f
+                    "cannot" -> preview.cannot = true
+                    else -> {
+                        preview.outcome = benchmarkOutcome()
+                        preview.slide = if (state == "device") 1 else 0
+                    }
+                }
                 shellPreview(ShellRoute { Screen.DeviceBenchmark(back = Screen.Start) })
             }
             "profile" -> shellPreview(ShellRoute { Screen.Profile })
             "game_options" -> shellPreview(ShellRoute { world -> Screen.GameSettings(world.library.pc, world.library.apps.first { it.name == ARTWORK_GAME }) })
-            "start" -> shellPreview(ShellRoute { Screen.Start })
-            "pair" -> shellPreview(ShellRoute { Screen.Pin(PreviewFixtures.STUDY_PC, PreviewFixtures.host(PreviewFixtures.STUDY_PC).name, null, Screen.Start) })
+            "start" -> if (intent.getBooleanExtra("preview_ps", false)) shellPreview(ShellRoute(after = playStation(consoles = state != "empty")) { Screen.Start })
+                else shellPreview(ShellRoute { Screen.Start })
+            "ps_model" -> shellPreview(ShellRoute(layer = Layer.PsModel, after = playStation(consoles = true)) { Screen.Start })
+            "pair" -> shellPreview(ShellRoute {
+                val otp = if (state == "otp") Otp("7395", "correct-horse-battery") else null
+                Screen.Pin(PreviewFixtures.STUDY_PC, PreviewFixtures.host(PreviewFixtures.STUDY_PC).name, otp, Screen.Start)
+            })
+            "pair_ps" -> pairPs(state)
+            "ps_settings" -> {
+                val tab = intent.getStringExtra("preview_tab")?.uppercase()
+                shellPreview(ShellRoute(after = playStation(consoles = true)) { Screen.PsSettings(ps5 = !intent.getBooleanExtra("preview_ps4", false), startTab = tab) })
+            }
+            "phone_key" -> shellPreview(ShellRoute(after = { it.shell.settingsTab = SettingsTab.COVERS }) { Screen.PhoneKey })
+            "osc_preview" -> shellPreview(ShellRoute { Screen.OscPreview })
             "filter" -> shellPreview(ShellRoute(layer = Layer.Filters) { Screen.Home })
-            "dialog" -> shellPreview(ShellRoute(layer = Layer.Dialog(DIALOG)) { Screen.Home })
+            "dialog" -> shellPreview(ShellRoute(after = { it.shell.openLayer(Layer.Dialog(dialog(it, state)), FocusTracker()) }) { Screen.Home })
             "side_menu" -> shellPreview(ShellRoute(layer = Layer.Side) { Screen.Home })
-            "home_context" -> shellPreview(ShellRoute(press = KeyEvent.KEYCODE_BUTTON_START) { Screen.Home })
+            "home_context" -> shellPreview(ShellRoute(presses = listOf(KeyEvent.KEYCODE_BUTTON_START)) { Screen.Home })
             "problem" -> shellPreview(ShellRoute(after = { it.shell.problem = PROBLEM }) { Screen.Home })
             "stream_exit" -> shellPreview(ShellRoute(after = { it.shell.portal = PORTAL }) { Screen.Home })
+            "portal" -> shellPreview(ShellRoute(after = { it.shell.portal = portal(it, state) }) { Screen.Start })
+            "artwork_progress" -> shellPreview(ShellRoute(after = {
+                if (state == "metadata") it.metadata.progress.value = ArtworkProgress(3, 14) else it.artwork.progress.value = ArtworkProgress(7, 14)
+            }) { Screen.Home })
             "boot" -> shellPreview(ShellRoute { Screen.Boot() })
-            "create_profile" -> shellPreview(ShellRoute { Screen.CreateProfile(editing = false, back = Screen.Boot()) })
-            "tutorial" -> shellPreview(ShellRoute { Screen.Tutorial(back = Screen.Settings, replay = true) })
+            "create_profile" -> shellPreview(ShellRoute {
+                if (intent.getBooleanExtra("preview_editing", false)) Screen.CreateProfile(editing = true, back = Screen.Profile)
+                else Screen.CreateProfile(editing = false, back = Screen.Boot())
+            })
+            "tutorial" -> {
+                val first = intent.getBooleanExtra("preview_first", false)
+                val tutorial = com.limelight.shell.screens.TutorialPreview
+                tutorial.page = intent.getStringExtra("preview_page")
+                if (intent.hasExtra("preview_touch")) tutorial.touch = intent.getBooleanExtra("preview_touch", false)
+                tutorial.benchmarkNext = intent.getBooleanExtra("preview_benchmark_next", first)
+                shellPreview(ShellRoute { Screen.Tutorial(back = if (first) null else Screen.Settings, replay = !first) })
+            }
             "pair_pc" -> shellPreview(ShellRoute { Screen.PairPc(back = Screen.Start) })
             "loader" -> loaderPreview
             "loader_ps" -> { { PlayStationLoaderPreview() } }
-            "result" -> resultPreview
+            "result" -> {
+                val lost = state == "lost"
+                val details = intent.getBooleanExtra("preview_details", false)
+                ({ ResultPreview(lost, details) })
+            }
             "stream_stats" -> StatsPreview.from(intent)
             "stream_osc", "stream_video" -> StreamShapePreview.from(intent)
             "overview_viewer" -> { { PreviewTheme { _, _ -> OverviewViewerPreview(intent, shell) } } }
-            else -> null
+            else -> LayerPreviews.from(intent)
         }
     }
 
+    /**
+     * Draws [content] at the interface size of `--ei preview_ui_scale 100|115|120|130` (any value, kept within the setting's 100 to 130 %)
+     * instead of the profile's (a stage of its own inside the window's, which the previews read their scale from), and in the app
+     * language of `--es preview_locale <tag>` (`cs`, `de`, `es`, `fr`, `ja`, `ko`, `pt-BR`, `uk`, `zh-CN`, `en`) instead of the chosen one:
+     * the activity's context with resources of that locale, for this window only; nothing is saved.
+     */
+    @Composable
+    fun Variant(intent: Intent, content: @Composable () -> Unit) {
+        val scale = intent.getIntExtra("preview_ui_scale", 0)
+        val scaled: @Composable () -> Unit = { if (scale <= 0) content() else Stage(textScale = scale.coerceIn(100, 130) / 100f, content) }
+        val tag = intent.getStringExtra("preview_locale")?.takeIf { it.isNotBlank() } ?: return scaled()
+        val base = LocalContext.current
+        val current = androidx.compose.ui.platform.LocalConfiguration.current
+        val localized = remember(base, current, tag) {
+            val configuration = android.content.res.Configuration(current).apply { setLocales(android.os.LocaleList.forLanguageTags(tag)) }
+            val resources = base.createConfigurationContext(configuration).resources
+            object : android.content.ContextWrapper(base) {
+                override fun getResources(): android.content.res.Resources = resources
+            }
+        }
+        CompositionLocalProvider(
+            LocalContext provides localized, androidx.compose.ui.platform.LocalConfiguration provides localized.resources.configuration,
+            androidx.compose.ui.platform.LocalResources provides localized.resources,
+        ) { scaled() }
+    }
+
+    /** The debug hooks of the real screens back to their defaults: each start chooses its own (a normal start none). */
+    private fun resetHooks() {
+        com.limelight.shell.screens.DeviceBenchmarkPreview.apply {
+            outcome = null
+            slide = 0
+            running = null
+            cannot = false
+        }
+        com.limelight.shell.screens.OverviewPreview.apply {
+            section = null
+            storyOpen = false
+        }
+        com.limelight.shell.screens.TutorialPreview.apply {
+            page = null
+            touch = null
+            benchmarkNext = null
+        }
+        com.limelight.shell.ps.PsPairPreview.search = null
+    }
+
     private const val ARTWORK_GAME = "Hades"
+
+    private fun artworkScreen(world: PreviewWorld) = Screen.Artwork(world.library.pc, world.library.apps.first { it.name == ARTWORK_GAME })
+
+    /** Home's states besides the games: GAMING-PC's list not read yet (the PC with the long name, online, has none), no PC, the PC offline. */
+    private fun homeState(state: String?): (PreviewWorld) -> Unit = { world ->
+        when (state) {
+            "loading" -> world.repo.selectPc("preview-pc-workstation")
+            "offline" -> world.repo.selectPc("preview-pc-living")
+            "no_pc" -> world.forgetPcs()
+        }
+    }
+
+    private fun settingsTab(intent: Intent): (PreviewWorld) -> Unit = { world ->
+        intent.getStringExtra("preview_tab")?.let { tab -> SettingsTab.entries.firstOrNull { it.name.equals(tab, ignoreCase = true) } }
+            ?.let { world.shell.settingsTab = it }
+    }
+
+    /** The PlayStation side of the start screen (PlayStation colours), with the fake consoles paired or none. */
+    private fun playStation(consoles: Boolean): (PreviewWorld) -> Unit = { world ->
+        if (consoles) world.pairConsoles()
+        com.limelight.shell.ps.PsMode.set(true)
+    }
+
+    private fun pairPs(state: String?): @Composable () -> Unit {
+        val ps5 = PreviewFixtures.PS_HOSTS.first()
+        val step = when (state) {
+            "sign_in" -> PsPairStep.SignIn(ps5)
+            "internet" -> PsPairStep.InternetSignIn
+            "pin", "pin_typed" -> PsPairStep.Pin(ps5, "AAAAAAAAAAA=")
+            "done" -> PsPairStep.Done(PreviewFixtures.PS_HOSTS.last().name!!, "020000005003")
+            else -> PsPairStep.Find
+        }
+        com.limelight.shell.ps.PsPairPreview.search = when (state) {
+            "none" -> ({ emptyList() })
+            "found" -> ({ PreviewFixtures.PS_HOSTS })
+            else -> ({ awaitCancellation() })
+        }
+        // Digits typed on a keyboard go into the PIN's boxes; five of the eight, so it does not pair
+        val presses = if (state == "pin_typed") listOf(KeyEvent.KEYCODE_4, KeyEvent.KEYCODE_8, KeyEvent.KEYCODE_2, KeyEvent.KEYCODE_6, KeyEvent.KEYCODE_1) else emptyList()
+        return shellPreviewOf(ShellRoute(after = playStation(consoles = false), presses = presses) {
+            Screen.PairPs(step, back = if (step is PsPairStep.InternetSignIn) Screen.PsSettings(ps5 = true, startTab = "NETWORK") else Screen.Start)
+        })
+    }
+
+    /** The dialogs with fields, as the screens open them (the same titles, notes, fields and buttons). */
+    private fun dialog(world: PreviewWorld, state: String?): DialogSpec {
+        val res = world.context.resources
+        val longName = PreviewFixtures.HOSTS.first { it.uuid == "preview-pc-workstation" }.name
+        return when (state) {
+            "field" -> DialogSpec(
+                res.getString(R.string.devices_rename_title), res.getString(R.string.devices_rename_note, longName),
+                listOf(DialogField(Symbols.EDIT, initial = longName.take(24), maxLength = 24)), res.getString(R.string.devices_rename_action),
+            ) { true }
+            "password" -> DialogSpec(
+                res.getString(R.string.pairing_otp_title), res.getString(R.string.pairing_otp_note),
+                listOf(
+                    DialogField(Symbols.DIALPAD, placeholder = res.getString(R.string.pairing_otp_pin_hint), keyboard = androidx.compose.ui.text.input.KeyboardType.NumberPassword, maxLength = 4),
+                    DialogField(Symbols.PASSWORD, placeholder = res.getString(R.string.pairing_otp_passphrase_hint), password = true, maxLength = 64),
+                ),
+                res.getString(R.string.pairing_otp_action),
+            ) { true }
+            "alternative" -> DialogSpec(
+                res.getString(R.string.settings_native_sgdb_key_title), res.getString(R.string.settings_native_sgdb_key_note),
+                listOf(DialogField(Symbols.KEY, "0123456789abcdef0123456789abcdef", res.getString(R.string.settings_native_sgdb_key_placeholder), password = true, maxLength = 64)),
+                res.getString(R.string.settings_native_sgdb_key_save),
+                DialogAlternative(Symbols.QR_CODE, res.getString(R.string.phone_key_action)) {},
+            ) { true }
+            "search" -> DialogSpec(
+                res.getString(R.string.metadata_search_title), res.getString(R.string.metadata_search_note),
+                listOf(DialogField(Symbols.SEARCH, "The Witcher 3: Wild Hunt – Game of the Year Edition", res.getString(R.string.metadata_search_hint), maxLength = 100)),
+                res.getString(R.string.metadata_search_action),
+            ) { true }
+            else -> DIALOG
+        }
+    }
+
+    /** The portals of a PC: waking it and testing its link cancel with B; connecting does not. The PC has the long name. */
+    private fun portal(world: PreviewWorld, state: String?): Portal {
+        val res = world.context.resources
+        val pc = PreviewFixtures.HOSTS.first { it.uuid == "preview-pc-workstation" }.name
+        return when (state) {
+            "wake" -> Portal(2, Symbols.WAKE, res.getString(R.string.devices_portal_waking_title, pc), res.getString(R.string.devices_portal_waking_note, "B"), cancellable = true)
+            "link" -> Portal(2, Symbols.LINK_TEST, res.getString(R.string.devices_link_portal_title, pc),
+                res.getString(R.string.devices_link_portal_start, com.limelight.shell.link.LinkTransport.WIFI.label(res), "B"), cancellable = true)
+            else -> Portal(2, Symbols.DESKTOP_WINDOWS, res.getString(R.string.devices_portal_connecting_title, pc), res.getString(R.string.devices_portal_connecting_note), cancellable = false)
+        }
+    }
 
     private val DIALOG = DialogSpec(
         "Pair with GAMING-PC?",
@@ -127,7 +350,7 @@ internal object ScreenPreviews {
 
     private val PORTAL = Portal(1, Symbols.POWER_SETTINGS_NEW, "Closing Elden Ring", "GAMING-PC", cancellable = false)
 
-    private fun shellPreview(route: ShellRoute): @Composable () -> Unit = {
+    private fun shellPreviewOf(route: ShellRoute): @Composable () -> Unit = {
         // The native Vulkan probe behind Settings' capabilities dies with SIGILL on the layout emulator (SwiftShader): say "no PyroWave" up front
         remember {
             runCatching { PyroWaveRenderer::class.java.getDeclaredField("available").apply { isAccessible = true }.set(null, false) }
@@ -136,10 +359,17 @@ internal object ScreenPreviews {
     }
 
     private val loaderPreview: @Composable () -> Unit = { LoaderPreview() }
-    private val resultPreview: @Composable () -> Unit = { ResultPreview() }
 
     /** The scene time of the launch scene: where its tunnel has settled into the cruise. */
     private const val LOADER_SECONDS = 3f
+
+    /** A key pressed and released by a pad ([code] a digit: by a keyboard), as the activity receives it from the system. */
+    private fun press(activity: android.app.Activity, code: Int) {
+        val source = if (code in KeyEvent.KEYCODE_0..KeyEvent.KEYCODE_9) InputDevice.SOURCE_KEYBOARD else InputDevice.SOURCE_GAMEPAD
+        val now = SystemClock.uptimeMillis()
+        activity.dispatchKeyEvent(KeyEvent(now, now, KeyEvent.ACTION_DOWN, code, 0, 0, -1, 0, 0, source))
+        activity.dispatchKeyEvent(KeyEvent(now, now + 60, KeyEvent.ACTION_UP, code, 0, 0, -1, 0, 0, source))
+    }
 
     /** The real shell, fed by a [PreviewWorld]: its repository, stores, appearance and profiles, and a [ShellState] that starts on the route. */
     @Composable
@@ -160,14 +390,20 @@ internal object ScreenPreviews {
             }
         }
         LaunchedEffect(world) {
-            val key = route.press ?: return@LaunchedEffect
+            if (route.presses.isEmpty()) return@LaunchedEffect
             delay(3000)
-            world.keys.dispatch(KeyEvent(KeyEvent.ACTION_UP, key))
+            route.presses.forEach { code ->
+                press(activity, code)
+                delay(500)
+            }
         }
         val appearance by world.appearanceStore.appearance.collectAsStateWithLifecycle()
-        val colors = remember(appearance) { delosColors(appearance, null) }
+        // The PlayStation side and its screens are in the PlayStation colours, as the activity's theme draws them
+        val playStation = com.limelight.shell.ps.PsMode.preview
+        val colors = remember(appearance, playStation) { if (playStation) com.limelight.shell.ps.playStationColors() else delosColors(appearance, null) }
         CompositionLocalProvider(
             LocalContext provides world.context, LocalDelosColors provides colors, LocalReducedMotion provides appearance.reducedMotion,
+            com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma,
             LocalBoxArt provides world.boxArt, LocalArtwork provides world.artwork, LocalGameMetadata provides world.metadata,
             LocalIgdbImages provides world.igdbImages,
         ) {
@@ -184,7 +420,7 @@ internal object ScreenPreviews {
 
     /** The defaults, dark, at the interface scale of the window, and the palette they give: what the previews without a world draw in. */
     @Composable
-    private fun PreviewTheme(content: @Composable (Appearance, DelosColors) -> Unit) {
+    internal fun PreviewTheme(content: @Composable (Appearance, DelosColors) -> Unit) {
         val textScale = LocalStage.current.textScale
         val appearance = remember(textScale) { Appearance(dark = true, uiScale = (textScale * 100f).roundToInt().coerceIn(100, 130)) }
         val colors = remember(appearance) { delosColors(appearance, null) }
@@ -219,11 +455,9 @@ internal object ScreenPreviews {
                 null, null, formatLaunchStreamParameters(1920, 1080, "HEVC", 60, hdr = false), playStation = true)
         }
         CompositionLocalProvider(com.limelight.shell.ui.LocalDelosColors provides com.limelight.shell.ps.playStationColors()) {
-            com.limelight.shell.ui.Stage(textScale = 1f) {
-                Box(Modifier.fillMaxSize().background(com.limelight.shell.ps.playStationColors().bg)) {
-                    LaunchScene(card, stage = res.getStringArray(com.limelight.R.array.stream_loader_lines_ps_wake)[0].format("PS5-113"),
-                        progress = { HANDOFF_PROGRESS }, opening = { 0f }, clock = clock)
-                }
+            Box(Modifier.fillMaxSize().background(com.limelight.shell.ps.playStationColors().bg)) {
+                LaunchScene(card, stage = res.getStringArray(com.limelight.R.array.stream_loader_lines_ps_wake)[0].format("PS5-113"),
+                    progress = { HANDOFF_PROGRESS }, opening = { 0f }, clock = clock)
             }
         }
     }
@@ -253,13 +487,17 @@ internal object ScreenPreviews {
         }
     }
 
+    /** A stream that could not start, or ([lost]) whose connection was lost with blocked ports; [details] opens its details. */
     @Composable
-    private fun ResultPreview() = PreviewTheme { appearance, colors ->
+    private fun ResultPreview(lost: Boolean, details: Boolean) = PreviewTheme { appearance, colors ->
         val res = textResources()
         val haze = rememberHazeState()
         val host = remember { PreviewFixtures.host(PreviewFixtures.ACTIVE_PC) }
         val result = remember(res) {
-            StreamResult(
+            if (lost) {
+                val text = describeStreamFailure(res, null, MoonBridge.ML_ERROR_NO_VIDEO_TRAFFIC, "UDP 47998\nUDP 47999\nUDP 48000\nUDP 48010", portsBlocked = true)
+                StreamResult(StreamResultKind.CONNECTION_LOST, text.title, text.sentence, text.details, host.uuid, host.name, PreviewFixtures.game(ARTWORK_GAME).id, ARTWORK_GAME, id = 1L)
+            } else StreamResult(
                 StreamResultKind.FAILED_TO_START, res.getString(R.string.stream_result_start_title), res.getString(R.string.stream_result_timeout),
                 res.getString(R.string.stream_result_failed_stage, "video stream", 5003) + "\n\n" + res.getString(R.string.stream_result_timeout_details),
                 host.uuid, host.name, PreviewFixtures.game(ARTWORK_GAME).id, ARTWORK_GAME, id = 1L,
@@ -270,7 +508,7 @@ internal object ScreenPreviews {
         Box(Modifier.fillMaxSize()) {
             Box(Modifier.fillMaxSize().hazeSource(haze)) { Backdrop(appearance, colors, hero = null, animate = false) }
             // The face's float is the one motion that never settles: the preview holds it still, as with reduced motion
-            StreamResultLayer(result, haze, reducedMotion = true, onRetry = {}, onBack = {})
+            StreamResultLayer(result, haze, reducedMotion = true, onRetry = {}, onBack = {}, detailsOpen = details)
         }
     }
 }

@@ -568,14 +568,15 @@ fun DebugInfoScreen() {
     val k = stage.dpPerPx * LocalDensity.current.density
     val listState = rememberScrollState()
     val compact = stage.shape == StageShape.COMPACT
-    val bringIntoView = rememberMarginBringIntoView(listState, before = 72f * k, after = (if (compact) SettingsLayout.COMPACT_LIST_AFTER else 110f) * k, stagePx = k)
+    val room = SettingsLayout.listRoom(compact) * k
+    val bringIntoView = rememberMarginBringIntoView(listState, before = room, after = room, stagePx = k)
 
     val margin = SettingsLayout.margin(stage)
     val list: @Composable (Modifier) -> Unit = { listModifier ->
         CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, com.limelight.shell.ui.LocalEntranceStagger provides com.limelight.shell.ui.rememberEntranceStagger()) {
             // One ring glides between the rows; the host carries the list's weight and viewport (room at the sides for the plate's glow, edges
             // that fade while rows continue behind them), so the ring fades with the rows
-            SettingRowList(listModifier.settingListViewport(stage, listState, if (compact) SettingsLayout.COMPACT_LIST_FADE_TOP else 14f, if (compact) SettingsLayout.COMPACT_LIST_FADE else 90f)) {
+            SettingRowList(listModifier.settingListViewport(stage, listState, SettingsLayout.listFade(compact))) {
                 Column(
                     Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(listState).verticalScroll(listState)
                         .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = 14.px, bottom = 140.px),

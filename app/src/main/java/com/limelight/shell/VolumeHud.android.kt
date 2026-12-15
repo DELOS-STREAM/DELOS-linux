@@ -105,7 +105,7 @@ class VolumeHud(
                 // Recomposes on the shell's PC <-> PS switch while the dial shows; the supplier says which palette applies
                 com.limelight.shell.ps.PsMode.active.collectAsState().value
                 CompositionLocalProvider(LocalStage provides metrics,
-                    LocalReducedMotion provides look.reducedMotion) {
+                    LocalReducedMotion provides look.reducedMotion, com.limelight.shell.ui.LocalEdgeBlur provides look.edgeBlur.sigma) {
                     VolumeDial(state.level, initial, state.route, playStation.asBoolean) { top, bottom -> glass.colors = intArrayOf(top, bottom) }
                 }
             }

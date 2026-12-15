@@ -108,6 +108,9 @@ import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.fadeEdges
+import com.limelight.shell.ui.animateEdgeFade
+import com.limelight.shell.ui.FadeSpec
+import com.limelight.shell.ui.edgeFade
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.FocusedListNavigation
 import com.limelight.shell.ui.RowGlideHost
@@ -375,8 +378,8 @@ internal fun ColumnScope.PopoverPage(
     }
     Spacer(Modifier.height(L.POPOVER_GAP_AFTER_HEAD.px))
     // A list at its top or bottom has nothing beyond that edge: no fade there, so the first or last row is never cut
-    val topFade by animateFloatAsState(if (scroll.value > 0) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "fadeTop")
-    val bottomEased by animateFloatAsState(if (scroll.value < scroll.maxValue) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "fadeBottom")
+    val topFade by animateEdgeFade(scroll.value > 0, "fadeTop")
+    val bottomEased by animateEdgeFade(scroll.value < scroll.maxValue, "fadeBottom")
     val bottomFade = if (overflowFade) ((scroll.maxValue - scroll.value) / (OVERFLOW_FADE_RAMP * k)).coerceIn(0f, 1f) else bottomEased
     CompositionLocalProvider(
         LocalBringIntoViewSpec provides bringIntoView,
@@ -431,8 +434,9 @@ private fun SubtitleSwap(text: String, style: TextStyle) {
     val mix = remember { Animatable(1f) }
     val outA = remember { Animatable(0f) }
     val inA = remember { Animatable(1f) }
-    // The two texts' widths and the box's, pixels, from the last layout (read while drawing the same frame)
-    val widths = remember { FloatArray(3) }
+    // The two texts' widths, the box's and the box's as drawn (within the constraints), pixels, from the last layout (read while drawing
+    // the same frame)
+    val widths = remember { FloatArray(4) }
     LaunchedEffect(text) {
         if (text == current) return@LaunchedEffect
         old = current
@@ -456,15 +460,15 @@ private fun SubtitleSwap(text: String, style: TextStyle) {
         },
         modifier = Modifier
             .graphicsLayer { clip = true; compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                // The end of a text still wider than its box fades
-                if (widths[0] > size.width + .5f || (old != null && widths[1] > size.width + .5f)) drawRect(
-                    Brush.horizontalGradient(listOf(Color.Black, Color.Transparent), startX = size.width - M.SWAP_EDGE * k, endX = size.width),
-                    blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
-                )
-            },
-    ) { measurables, _ ->
+            // The end of a text still wider than its box as drawn fades (the shared edge fade; a plain fade, as it always was)
+            .edgeFade(
+                LocalStage.current, vertical = false,
+                FadeSpec.Live(0f, M.SWAP_EDGE, startPx = { 0f }, endPx = { full ->
+                    if (widths[0] > widths[3] + .5f || (old != null && widths[1] > widths[3] + .5f)) full else 0f
+                }),
+                dissolve = false,
+            ),
+    ) { measurables, constraints ->
         val loose = Constraints()
         val now = measurables[0].measure(loose)
         val before = measurables.getOrNull(1)?.measure(loose)
@@ -473,6 +477,7 @@ private fun SubtitleSwap(text: String, style: TextStyle) {
         widths[0] = now.width.toFloat()
         widths[1] = before?.width?.toFloat() ?: 0f
         widths[2] = width.toFloat()
+        widths[3] = width.coerceIn(constraints.minWidth, constraints.maxWidth).toFloat()
         layout(width, maxOf(now.height, before?.height ?: 0)) {
             before?.place(0, 0)
             now.place(0, 0)

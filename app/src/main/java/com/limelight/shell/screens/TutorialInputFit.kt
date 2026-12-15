@@ -10,7 +10,9 @@ import com.limelight.shell.ui.FocusLook
  *
  * It fits by scaling only the cards and their icons by one factor ([Fit.card]); the text and the gaps keep their size. The cards
  * stop shrinking where a card's title would come closer than [ICON_GAP] to its icon; when the block still does not fit, the whole
- * block scales by [Fit.block] (text included). All sizes in stage pixels.
+ * block scales by [Fit.block] (text included). The icon is a glyph and grows with the interface size like the text; where the
+ * full-size card's text then comes within [ICON_GAP] of it (16:9 at 120 %), only the icon gives way ([Fit.icon], down to
+ * [CARD_ICON_MIN], docs/DESIGN_SYSTEM.md L7). All sizes in stage pixels.
  *
  * A compact stage stacks the cards ([stack]): each card's icon stands beside its text, [ICON_GAP] apart, the text clear of the
  * "Connected" badge by the same gap, and the card as tall as its tallest content; the block then fits by [stackFit].
@@ -21,6 +23,9 @@ internal object TutorialInputFit {
     const val CARD_CORNER = 40f
     const val CARD_PADDING = 48f
     const val CARD_ICON = 150f
+
+    /** The least a side-by-side card's icon gives way to its text at card scale 1: half its size at interface size 1. */
+    const val CARD_ICON_MIN = CARD_ICON / 2f
 
     /** Heading under the kicker, note under the heading, cards under the note. */
     const val GAP_TITLE = 18f
@@ -48,8 +53,11 @@ internal object TutorialInputFit {
     /** TutorialChoiceCard's focus look: focusEffects' ring at a 1.05 scale. */
     val LOOK = FocusLook(scale = 1.05f, outset = 5f, band = 5f)
 
-    /** [card] scales the cards and their icons; [block] the whole block; [top] is where the block starts. */
-    data class Fit(val card: Float, val block: Float, val top: Float)
+    /**
+     * [card] scales the cards and their icons; [block] the whole block; [top] is where the block starts; [icon] is the side-by-side
+     * card's icon at card scale 1 as a share of its full size (`CARD_ICON` × the interface size), under 1 where the card's text needs the room.
+     */
+    data class Fit(val card: Float, val block: Float, val top: Float, val icon: Float = 1f)
 
     /** A part of a card, from its top-left corner. */
     data class Bounds(val left: Float, val top: Float, val right: Float, val bottom: Float) {
@@ -157,10 +165,13 @@ internal object TutorialInputFit {
 
     /**
      * The fit for a content area from [areaTop], [areaHeight] tall. [cardText] is the tallest card's title and note at a text width
-     * (the card's inner width); it grows as the width shrinks, so the icon gap shrinks with the card scale.
+     * (the card's inner width); it grows as the width shrinks, so the icon gap shrinks with the card scale. [icon] is the icon as drawn
+     * at card scale 1 ([CARD_ICON] × the interface size): where the full-size card's text comes within [ICON_GAP] of it, it gives
+     * way first, down to [CARD_ICON_MIN].
      */
-    fun fit(areaTop: Float, areaHeight: Float, text: Float, cardText: (Float) -> Float): Fit {
-        fun iconGap(card: Float) = (CARD_HEIGHT - 2f * CARD_PADDING - CARD_ICON) * card - cardText((CARD_WIDTH - 2f * CARD_PADDING) * card)
+    fun fit(areaTop: Float, areaHeight: Float, text: Float, icon: Float, cardText: (Float) -> Float): Fit {
+        val glyph = minOf(icon, CARD_HEIGHT - 2f * CARD_PADDING - cardText(CARD_WIDTH - 2f * CARD_PADDING) - ICON_GAP).coerceAtLeast(minOf(icon, CARD_ICON_MIN))
+        fun iconGap(card: Float) = (CARD_HEIGHT - 2f * CARD_PADDING - glyph) * card - cardText((CARD_WIDTH - 2f * CARD_PADDING) * card)
         // The block grows linearly with the card scale: the ring's fixed part plus the card and its growth per unit of scale
         val ring = LOOK.reach(0f)
         var card = ((areaHeight - text - GAP_TITLE - GAP_NOTE - GAP_CARDS - ring) / (CARD_HEIGHT + LOOK.reach(CARD_HEIGHT) - ring)).coerceAtMost(1f)
@@ -174,6 +185,6 @@ internal object TutorialInputFit {
             }
             card = high
         }
-        return place(areaTop, areaHeight, blockHeight(text, card), card)
+        return place(areaTop, areaHeight, blockHeight(text, card), card).copy(icon = glyph / icon)
     }
 }

@@ -1,43 +1,232 @@
 # Debug previews the layout sheets drive (all start `io.github.meitoncz.delos.debug/com.limelight.shell.ShellActivity` by intent only).
 # One per line:  <id> | <extras passed to am start> | <seconds to wait before the screenshot>
 # Previews are deterministic and finite; the entrance animations and the delays of the preview itself (context menu 700 ms,
-# toast 400 ms) must have finished by then. Blank lines and # comments are ignored.
+# toast 400 ms, the keys a shell preview presses 3 s after the start, 500 ms apart) must have finished by then. Blank lines and # comments
+# are ignored. One line per screen: the interface sizes and languages are the tools' loop (shapes × sizes × languages), e.g.
+# `sheets.sh --ui-scales ",120" --locales ",de,ja"` adds `--ei preview_ui_scale 120` / `--es preview_locale de` to every line.
+
+# Home and its layers
 home           | --es preview_screen home                           | 5
-artwork        | --es preview_screen artwork                        | 5
-devices        | --es preview_screen devices                        | 4
-start          | --es preview_screen start                          | 4
-pair           | --es preview_screen pair                           | 4
-filter         | --es preview_screen filter                         | 5
-dialog         | --es preview_screen dialog                         | 4
-loader         | --es preview_screen loader                         | 4
-result         | --es preview_screen result                         | 4
+home-loading   | --es preview_screen home --es preview_state loading | 5
+home-no-pc     | --es preview_screen home --es preview_state no_pc  | 5
+home-offline   | --es preview_screen home --es preview_state offline | 5
 home-context   | --es preview_screen home_context                   | 6
+filter         | --es preview_screen filter                         | 5
 side-menu      | --es preview_screen side_menu                      | 4
 problem        | --es preview_screen problem                        | 4
-stream-exit    | --es preview_screen stream_exit                    | 4
-boot           | --es preview_screen boot                           | 4
-create-profile | --es preview_screen create_profile                 | 4
+artwork-progress | --es preview_screen artwork_progress --es preview_state artwork | 5
+metadata-progress | --es preview_screen artwork_progress --es preview_state metadata | 5
+dialog         | --es preview_screen dialog                         | 4
+dialog-field   | --es preview_screen dialog --es preview_state field | 4
+dialog-password | --es preview_screen dialog --es preview_state password | 4
+dialog-alternative | --es preview_screen dialog --es preview_state alternative | 4
+dialog-search  | --es preview_screen dialog --es preview_state search | 4
+
+# Game overview (D-pad Down 3 s after the start, then the section's first part takes the focus)
+overview       | --es preview_screen overview                       | 7
+overview-about | --es preview_screen overview --es preview_section about --ez preview_story true | 9
+overview-media | --es preview_screen overview --es preview_section media | 9
+overview-details | --es preview_screen overview --es preview_section details | 9
+overview-streaming | --es preview_screen overview --es preview_section streaming | 9
+overview-links | --es preview_screen overview --es preview_section links | 9
+overview-similar | --es preview_screen overview --es preview_section similar | 9
+overview-viewer | --es preview_screen overview_viewer                | 6
+
+# Artwork
+artwork        | --es preview_screen artwork                        | 5
+artwork-filter | --es preview_screen artwork_filter                 | 6
+
+# Start, devices, pairing
+start          | --es preview_screen start                          | 4
+start-many     | --es preview_screen start --ei preview_pcs 9       | 4
+start-pc-menu  | --es preview_screen start --ez preview_menu true   | 6
+start-ps       | --es preview_screen start --ez preview_ps true     | 4
+start-ps-empty | --es preview_screen start --ez preview_ps true --es preview_state empty | 4
+start-ps-menu  | --es preview_screen start --ez preview_ps true --ez preview_menu true | 6
+ps-model       | --es preview_screen ps_model                       | 4
+devices        | --es preview_screen devices                        | 4
+devices-many   | --es preview_screen devices --ei preview_pcs 9     | 4
+devices-menu   | --es preview_screen devices --ez preview_menu true | 6
+portal-wake    | --es preview_screen portal --es preview_state wake | 4
+portal-link    | --es preview_screen portal --es preview_state link | 4
+portal-connect | --es preview_screen portal --es preview_state connect | 4
+pair           | --es preview_screen pair                           | 4
+pair-otp       | --es preview_screen pair --es preview_state otp    | 4
 pair-pc        | --es preview_screen pair_pc                        | 4
-stream-stats-full    | --es preview_screen stream_stats --es preview_state full    | 3
-stream-stats-compact | --es preview_screen stream_stats --es preview_state compact | 3
-stream-menu-upscaler | --es preview_screen stream_menu --es preview_page upscaler | 4
-stream-menu-bitrate  | --es preview_screen stream_menu --es preview_page bitrate  | 4
-stream-menu-more     | --es preview_screen stream_menu --es preview_page more     | 4
-toast-long     | --es preview_screen toast --ei preview_long 1      | 3
-context-menu   | --es preview_screen context_menu                   | 3
-top-menu       | --es preview_screen top_menu                       | 3
-settings-tabs  | --es preview_screen settings_tabs                  | 3
-settings-list  | --es preview_screen settings_list                  | 3
-game-settings  | --es preview_screen game_settings                  | 4
+pair-pc-many   | --es preview_screen pair_pc --ei preview_pcs 9     | 4
+pair-ps-searching | --es preview_screen pair_ps --es preview_state searching | 4
+pair-ps-none   | --es preview_screen pair_ps --es preview_state none | 4
+pair-ps-found  | --es preview_screen pair_ps --es preview_state found | 4
+pair-ps-sign-in | --es preview_screen pair_ps --es preview_state sign_in | 4
+pair-ps-internet | --es preview_screen pair_ps --es preview_state internet | 4
+pair-ps-pin    | --es preview_screen pair_ps --es preview_state pin  | 4
+pair-ps-pin-typed | --es preview_screen pair_ps --es preview_state pin_typed | 7
+pair-ps-done   | --es preview_screen pair_ps --es preview_state done | 4
+
+# Settings and their pages
 settings       | --es preview_screen settings                       | 5
+settings-display | --es preview_screen settings --es preview_tab display | 5
+settings-audio | --es preview_screen settings --es preview_tab audio | 5
+settings-controls | --es preview_screen settings --es preview_tab controls | 5
+settings-appearance | --es preview_screen settings --es preview_tab appearance | 5
+settings-covers | --es preview_screen settings --es preview_tab covers | 5
+settings-devices | --es preview_screen settings --es preview_tab devices | 5
+settings-about | --es preview_screen settings --es preview_tab about | 5
 settings-search | --es preview_screen settings_search               | 5
+row-picker-options | --es preview_screen row_picker --es preview_state options | 5
+row-picker-slider | --es preview_screen row_picker --es preview_state slider | 5
+button-capture | --es preview_screen button_capture                 | 5
+phone-key      | --es preview_screen phone_key                      | 5
 debug-info     | --es preview_screen debug_info                     | 4
+device-details | --es preview_screen device_details                 | 4
+osc-preview    | --es preview_screen osc_preview                    | 4
+ps-settings-stream | --es preview_screen ps_settings --es preview_tab stream | 5
+ps-settings-picture | --es preview_screen ps_settings --es preview_tab picture | 5
+ps-settings-network | --es preview_screen ps_settings --es preview_tab network | 5
+ps-settings-controller | --es preview_screen ps_settings --es preview_tab controller | 5
+ps-settings-audio | --es preview_screen ps_settings --es preview_tab audio | 5
+ps-settings-appearance | --es preview_screen ps_settings --es preview_tab appearance | 5
+ps4-settings-stream | --es preview_screen ps_settings --es preview_tab stream --ez preview_ps4 true | 5
 profile        | --es preview_screen profile                        | 4
 game-options   | --es preview_screen game_options                   | 5
-stream-menu    | --es preview_screen stream_menu --es preview_page main | 4
-full-keyboard  | --es preview_screen full_keyboard                  | 3
+game-settings  | --es preview_screen game_settings                  | 4
+game-settings-touch | --es preview_screen game_settings --ez preview_touch true | 4
+settings-tabs  | --es preview_screen settings_tabs                  | 3
+settings-list  | --es preview_screen settings_list                  | 3
+top-menu       | --es preview_screen top_menu                       | 3
+
+# First launch, tutorial, benchmark
+boot           | --es preview_screen boot                           | 4
+create-profile | --es preview_screen create_profile                 | 4
+create-profile-editing | --es preview_screen create_profile --ez preview_editing true | 4
+tutorial       | --es preview_screen tutorial                       | 4
+tutorial-input | --es preview_screen tutorial --es preview_page input | 4
+tutorial-chapter-navigate | --es preview_screen tutorial --es preview_page chapter_navigate | 4
+tutorial-chapter-play | --es preview_screen tutorial --es preview_page chapter_play | 4
+tutorial-chapter-playstation | --es preview_screen tutorial --es preview_page chapter_playstation | 4
+tutorial-move  | --es preview_screen tutorial --es preview_page lesson_move --ez preview_touch false | 4
+tutorial-choose | --es preview_screen tutorial --es preview_page lesson_choose --ez preview_touch false | 4
+tutorial-back  | --es preview_screen tutorial --es preview_page lesson_back --ez preview_touch false | 4
+tutorial-info  | --es preview_screen tutorial --es preview_page lesson_info --ez preview_touch false | 4
+tutorial-options | --es preview_screen tutorial --es preview_page lesson_options --ez preview_touch false | 4
+tutorial-side  | --es preview_screen tutorial --es preview_page lesson_side --ez preview_touch false | 4
+tutorial-switch | --es preview_screen tutorial --es preview_page lesson_switch --ez preview_touch false | 4
+tutorial-stream | --es preview_screen tutorial --es preview_page lesson_stream --ez preview_touch false | 4
+tutorial-hold-guide | --es preview_screen tutorial --es preview_page lesson_hold_guide --ez preview_touch false | 4
+tutorial-windows-back | --es preview_screen tutorial --es preview_page lesson_windows_back --ez preview_touch false | 4
+tutorial-leave | --es preview_screen tutorial --es preview_page lesson_leave --ez preview_touch false | 4
+tutorial-ps-buttons | --es preview_screen tutorial --es preview_page lesson_ps_buttons --ez preview_touch false | 4
+tutorial-swipe | --es preview_screen tutorial --es preview_page lesson_swipe --ez preview_touch true | 4
+tutorial-tap   | --es preview_screen tutorial --es preview_page lesson_tap --ez preview_touch true | 4
+tutorial-pull  | --es preview_screen tutorial --es preview_page lesson_pull --ez preview_touch true | 4
+tutorial-hold  | --es preview_screen tutorial --es preview_page lesson_hold --ez preview_touch true | 4
+tutorial-edge  | --es preview_screen tutorial --es preview_page lesson_edge --ez preview_touch true | 4
+tutorial-nav   | --es preview_screen tutorial --es preview_page lesson_nav --ez preview_touch true | 4
+tutorial-stream-touch | --es preview_screen tutorial --es preview_page lesson_stream_touch --ez preview_touch true | 4
+tutorial-trackpad | --es preview_screen tutorial --es preview_page lesson_trackpad --ez preview_touch true | 4
+tutorial-osc   | --es preview_screen tutorial --es preview_page lesson_osc --ez preview_touch true | 4
+tutorial-leave-touch | --es preview_screen tutorial --es preview_page lesson_leave_touch --ez preview_touch true | 4
+tutorial-ps-touch | --es preview_screen tutorial --es preview_page lesson_ps_touch --ez preview_touch true | 4
+tutorial-end-benchmark | --es preview_screen tutorial --es preview_page end --ez preview_first true | 4
+tutorial-end-replay | --es preview_screen tutorial --es preview_page end  | 4
+benchmark      | --es preview_screen benchmark                      | 4
+benchmark-device | --es preview_screen benchmark --es preview_state device | 4
+benchmark-running | --es preview_screen benchmark --es preview_state running | 4
+benchmark-cannot | --es preview_screen benchmark --es preview_state cannot | 4
+
+# Launch, stream result, update
+loader         | --es preview_screen loader                         | 4
+loader-ps      | --es preview_screen loader_ps                      | 4
+launch         | --es preview_screen launch                         | 4
+launch-calm    | --es preview_screen launch --ez preview_reduced true | 4
+result         | --es preview_screen result                         | 4
+result-lost-details | --es preview_screen result --es preview_state lost --ez preview_details true | 4
+stream-exit    | --es preview_screen stream_exit                    | 4
+update-offer   | --es preview_screen update --es preview_state offer | 4
+update-offer-page | --es preview_screen update --es preview_state offer_page | 4
+update-permission | --es preview_screen update --es preview_state permission | 4
+update-downloading | --es preview_screen update --es preview_state downloading | 4
+update-downloading-unknown | --es preview_screen update --es preview_state downloading_unknown | 4
+update-verified | --es preview_screen update --es preview_state verified | 4
+update-installing | --es preview_screen update --es preview_state installing | 4
+update-failed  | --es preview_screen update --es preview_state failed_download | 4
+update-failed-signature | --es preview_screen update --es preview_state failed_signature | 4
+
+# Context menus (the made-up game menus and the app's other menus with their real items)
+context-menu   | --es preview_screen context_menu                   | 3
+context-menu-running | --es preview_screen context_menu --es preview_state running | 3
+context-menu-other | --es preview_screen context_menu --es preview_state other | 3
+context-menu-options | --es preview_screen context_menu --es preview_state options | 3
+context-menu-long | --es preview_screen context_menu --es preview_state long | 3
+context-menu-pc | --es preview_screen context_menu --es preview_state pc | 3
+context-menu-profiles | --es preview_screen context_menu --es preview_state profiles | 3
+context-menu-ps-console | --es preview_screen context_menu --es preview_state ps_console | 3
+context-menu-metadata | --es preview_screen context_menu --es preview_state metadata | 3
+context-menu-metadata-matches | --es preview_screen context_menu --es preview_state metadata_matches | 3
+context-menu-metadata-more | --es preview_screen context_menu --es preview_state metadata_matches_more | 3
+context-menu-metadata-none | --es preview_screen context_menu --es preview_state metadata_none | 3
+context-menu-artwork-found | --es preview_screen context_menu --es preview_state artwork_found | 3
+context-menu-artwork-none | --es preview_screen context_menu --es preview_state artwork_none | 3
+context-menu-game-reset | --es preview_screen context_menu --es preview_state game_reset | 3
+
+# Toasts
 toast          | --es preview_screen toast                          | 3
+toast-long     | --es preview_screen toast --ei preview_long 1      | 3
+toast-success  | --es preview_screen toast --es preview_kind success | 3
+toast-warning  | --es preview_screen toast --es preview_kind warning | 3
+toast-error    | --es preview_screen toast --es preview_kind error  | 3
+toast-action   | --es preview_screen toast --es preview_kind action | 3
+
+# Stream surfaces
+stream-menu    | --es preview_screen stream_menu --es preview_page main | 4
+stream-menu-quit | --es preview_screen stream_menu --es preview_page main --ei preview_focus 8 | 4
+stream-menu-ps | --es preview_screen stream_menu --es preview_page main --ez preview_ps true | 4
+stream-menu-brightness | --es preview_screen stream_menu --es preview_page brightness --ez preview_ps true | 4
+stream-menu-bitrate  | --es preview_screen stream_menu --es preview_page bitrate  | 4
+stream-menu-upscaler | --es preview_screen stream_menu --es preview_page upscaler | 4
+stream-menu-frame-gen | --es preview_screen stream_menu --es preview_page frame_gen | 4
+stream-menu-more     | --es preview_screen stream_menu --es preview_page more     | 4
+stream-menu-more-ps  | --es preview_screen stream_menu --es preview_page more --ez preview_ps true | 4
+stream-menu-input | --es preview_screen stream_menu --es preview_page input | 4
+stream-menu-controller | --es preview_screen stream_menu --es preview_page controller | 4
+stream-menu-display | --es preview_screen stream_menu --es preview_page display | 4
+stream-menu-visuals | --es preview_screen stream_menu --es preview_page visuals | 4
+stream-menu-pc | --es preview_screen stream_menu --es preview_page pc       | 4
+stream-menu-console | --es preview_screen stream_menu --es preview_page console --ez preview_ps true | 4
+stream-menu-keys | --es preview_screen stream_menu --es preview_page keys   | 4
+stream-menu-commands | --es preview_screen stream_menu --es preview_page commands | 4
+stream-menu-mouse | --es preview_screen stream_menu --es preview_page mouse | 4
+stream-menu-rumble | --es preview_screen stream_menu --es preview_page rumble | 4
+full-keyboard  | --es preview_screen full_keyboard                  | 3
+full-keyboard-small | --es preview_screen full_keyboard --ez preview_custom_size true --ei preview_height 140 --ei preview_width 600 --es preview_align left | 3
+stream-stats-full    | --es preview_screen stream_stats --es preview_state full    | 3
+stream-stats-compact | --es preview_screen stream_stats --es preview_state compact | 3
+stream-stats-full-br | --es preview_screen stream_stats --es preview_state full --es preview_position BOTTOM_RIGHT | 3
+stream-stats-compact-tr | --es preview_screen stream_stats --es preview_state compact --es preview_position TOP_RIGHT | 3
 stream-osc     | --es preview_screen stream_osc                     | 3
+stream-osc-ps  | --es preview_screen stream_osc --es preview_state ps | 3
 stream-osc-saved | --es preview_screen stream_osc --es preview_saved_from 1920x1080 | 3
 stream-video-fit  | --es preview_screen stream_video --es preview_state fit  | 3
 stream-video-fill | --es preview_screen stream_video --es preview_state fill | 3
+stream-video-stretch | --es preview_screen stream_video --es preview_state stretch | 3
+stream-video-4x3 | --es preview_screen stream_video --es preview_state fit --es preview_video 1440x1080 | 3
+volume-hud     | --es preview_screen volume_hud --es preview_state speaker | 3
+volume-hud-muted | --es preview_screen volume_hud --es preview_state muted | 3
+volume-hud-ps  | --es preview_screen volume_hud --es preview_state headphones --ez preview_ps true | 3
+stream-toast   | --es preview_screen stream_toast                   | 3
+stream-toast-long | --es preview_screen stream_toast --es preview_kind error --ei preview_long 1 | 3
+stream-exit-window | --es preview_screen stream_exit_window --es preview_state quit | 4
+stream-exit-window-ps | --es preview_screen stream_exit_window --es preview_state disconnect --ez preview_ps true | 4
+
+# Second display (the companion pages drawn in the main window)
+companion      | --es preview_screen companion --es preview_state shell | 3
+companion-running | --es preview_screen companion --es preview_state shell_running | 3
+companion-genres | --es preview_screen companion --es preview_state worst_genres | 3
+companion-idle | --es preview_screen companion --es preview_state idle | 3
+companion-help | --es preview_screen companion --es preview_state help_long | 3
+companion-help-worst | --es preview_screen companion --es preview_state worst_help | 3
+companion-stream | --es preview_screen companion --es preview_state stream | 3
+companion-stream-ps | --es preview_screen companion --es preview_state stream_ps | 3
+companion-typing | --es preview_screen companion --es preview_state typing | 3
+companion-upscaler | --es preview_screen companion --es preview_state stream --es preview_sheet upscaler | 3
+companion-keys | --es preview_screen companion --es preview_state stream --es preview_sheet keys | 3

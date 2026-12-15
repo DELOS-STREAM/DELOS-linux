@@ -34,8 +34,9 @@ own components (`GameSettingsScreen.kt`). The numbers below repeat the constants
   and a tap; never focusable), each with the number of its custom settings.
 - **List** (from y=296, 1080 wide at a 1920 stage): the shared rows with the gliding plate. **Panel** on the
   right: the global settings panel (520 wide) with the focused option's icon, name, a source box (**Custom for
-  this app** with the profile's value, or **From profile** with the current value), its help (scrolling) and
-  the note "Saved automatically · applies next stream". Nothing focused: how many settings are custom.
+  this app** with the profile's value, or **From profile** with the current value), its help and the note
+  "Saved automatically · applies next stream"; under the icon it all scrolls as one area when it is longer than
+  the panel. Nothing focused: how many settings are custom.
 - L1/R1 change tabs, left/right adjust choices and sliders, A changes a value, B returns to the home screen.
   Touch uses the same controls.
 

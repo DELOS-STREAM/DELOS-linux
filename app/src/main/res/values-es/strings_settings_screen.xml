@@ -76,6 +76,11 @@
     <string name="settings_native_hero_background_description">Muestra ilustraciones de la app seleccionada detrás de la biblioteca en la pantalla de inicio. Desactívalo si prefieres el fondo de la interfaz sin ilustraciones de apps.</string>
     <string name="settings_native_hero_blur_title">Desenfoque del fondo de la app</string>
     <string name="settings_native_hero_blur_description">Suaviza las ilustraciones de la app detrás de la biblioteca para que sus detalles distraigan menos. Un desenfoque mayor hace la imagen menos reconocible. Requiere Fondo de app.</string>
+    <string name="settings_native_edge_blur_title">Desenfoque de bordes</string>
+    <string name="settings_native_edge_blur_description">Las filas, listas y menús que continúan más allá de su borde se desenfocan suavemente al desvanecerse. Siempre desactivado con Ahorro de batería, con Animaciones en Reducidas y en Android 11 o anterior.</string>
+    <string name="settings_option_edge_blur_off">Desactivado</string>
+    <string name="settings_option_edge_blur_soft">Suave</string>
+    <string name="settings_option_edge_blur_strong">Intenso</string>
     <string name="settings_native_hero_opacity_title">Opacidad del fondo de la app</string>
     <string name="settings_native_hero_opacity_description">Controla la intensidad con la que se ven las ilustraciones de la app seleccionada detrás de la biblioteca. Los valores bajos las hacen más sutiles; los altos las muestran con más claridad. Requiere Fondo de app.</string>
     <string name="settings_native_scale_title">Escala de la interfaz</string>

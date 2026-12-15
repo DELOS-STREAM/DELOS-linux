@@ -1,10 +1,13 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.ui.Breathing
+import com.limelight.shell.ui.BreathingPair
 import com.limelight.shell.ui.FocusGap
 import com.limelight.shell.ui.FocusLook
 import com.limelight.shell.ui.FocusSpacing
 import com.limelight.shell.ui.SETTING_ROWS
 import com.limelight.shell.ui.StageMetrics
+import com.limelight.shell.ui.compactScale
 import com.limelight.shell.ui.StageShape
 
 /*
@@ -74,6 +77,35 @@ internal object HelpDockLayout {
     /** Whether the legend sits at the right of the name ([innerWidth]: the dock's width less its padding); otherwise it goes into the body. */
     fun legendInHeader(innerWidth: Float, titleWidth: Float, legendWidth: Float): Boolean =
         DISC + TITLE_GAP + titleWidth + LEGEND_GAP + legendWidth <= innerWidth
+}
+
+/**
+ * The description panel beside a list ([SettingsHelpPanel]: 16:9's 520 px panel, a compact stage's BESIDE column): [PAD] inside it (scaled with
+ * the stage on a compact one, [COMPACT_PAD_X] at its sides), the [DISC] at the top, [GAP] under it and then the ONE area that scrolls: the
+ * benchmark's result, the name, the per-game source box, the help, the chips' legend and the autosave note, in that order.
+ */
+internal object SettingsPanelLayout {
+    const val PAD = 44f
+    const val COMPACT_PAD_X = 36f
+    const val DISC = 120f
+
+    /** Between the panel's blocks. */
+    const val GAP = 18f
+
+    /** How far the scrolling area fades at an edge it continues behind (the panel's help faded as far before). */
+    const val FADE = 24f
+
+    /** The panel's help rests 3 s before it starts to travel, as before. */
+    const val FIRST_PAUSE_MS = 3000L
+
+    /** Above the help, beyond [GAP]: it starts as far under the name (or the source box) as it did. */
+    const val HELP_TOP = 24f
+
+    /** The least room above the legend and the note (the help's old bottom inset and [GAP]); while everything fits they rest at the bottom. */
+    const val FOOT_GAP = 42f
+
+    /** The scrolling area's height in a panel [panelHeight] high: all of it but the padding and the disc. */
+    fun scrollHeight(stage: StageMetrics, panelHeight: Float): Float = panelHeight - 2f * PAD * stage.compactScale - DISC * stage.compactScale - GAP
 }
 
 /**
@@ -205,10 +237,12 @@ internal object ArtGridLayout {
     /** The tile width that [columns] tiles fill [width] with, the rule's [gap] between them. */
     fun fitWidth(width: Float, columns: Int): Float {
         if (columns <= 1) return width
-        // The rule's gap grows linearly with the tile
-        val fixed = LOOK.minGap(0f)
-        val share = LOOK.minGap(1f) - fixed
-        val byRule = (width - (columns - 1) * fixed) / (columns + (columns - 1) * share)
+        // The rule's gap is the larger of two lines in the tile (twice the reach and the clear space, the reach and the focus air):
+        // the row is as wide as the larger of the two, so the tile is the smaller of the two that fill the width
+        val base = LOOK.reach(0f)
+        val slope = LOOK.reach(1f) - base
+        fun filling(fixed: Float, share: Float) = (width - (columns - 1) * fixed) / (columns + (columns - 1) * share)
+        val byRule = minOf(filling(2f * base + FocusSpacing.CLEAR, 2f * slope), filling(base + FocusSpacing.AIR, slope))
         return if (gap(byRule) > MIN_GAP) byRule else (width - (columns - 1) * MIN_GAP) / columns
     }
 
@@ -242,7 +276,8 @@ internal object ArtGridLayout {
         while (tileWidth(width, columns + 1) >= minTile) columns++
         while (grid(width, ratio, columns, maxTile).rowRoom > viewport && tileWidth(width, columns + 1) >= minTile * SHORT_SHARE) columns++
         val least = minOf(tileWidth(width, columns), maxTile)
-        while (columns > 1 && minOf(fitWidth(width, columns), maxTile) < least - .01f) columns--
+        // Less than a stage pixel smaller is the same tile (the 1:1 stage's covers lose 0.3 px to the focus air, not a column)
+        while (columns > 1 && minOf(fitWidth(width, columns), maxTile) < least - 1f) columns--
         return fitted(width, ratio, columns, maxTile)
     }
 }
@@ -259,10 +294,19 @@ internal object ArtworkLayout {
     const val ROW_GAP = 26f
     const val TOOLBAR_BELOW_TABS = TABS_HEIGHT + ROW_GAP
     const val TOOLBAR_HEIGHT = 64f
-    val SHEET_HEADER = FocusGap(FocusSpacing.PILL, TOOLBAR_HEIGHT, 32f)
 
-    /** Between the strip and the two toolbar pills, and between the pills: the focus spacing of the wider pill ([widestPill] stage px). */
-    fun toolbarGap(widestPill: Float): Float = FocusSpacing.PILL.minGap(widestPill)
+    /**
+     * The filter sheet's header (its pills) over its options at rest, a breathing gap (docs/DESIGN_SYSTEM.md, "Breathing row"): it opens
+     * by up to [SHEET_HEADER_BREATH] under the focused pill, room the sheet keeps for it.
+     */
+    val SHEET_HEADER = BreathingPair(FocusSpacing.PILL, TOOLBAR_HEIGHT, ChipFocus.LOOK, ChipFocus.HEIGHT, 32f)
+    val SHEET_HEADER_BREATH: Float = Breathing.target(FocusSpacing.PILL, TOOLBAR_HEIGHT, SHEET_HEADER.rest)
+
+    /**
+     * Between the strip or the game chip and the two toolbar pills, and between the pills, at rest: the focus air; the pills breathe
+     * apart and the row keeps its end ([com.limelight.shell.ui.BreathAnchor.END]).
+     */
+    const val TOOLBAR_GAP = FocusSpacing.AIR
 
     /**
      * The taller (not compact) screen: the header with the tabs beside it ([WIDE_TABS_BELOW_HEAD] lower), the toolbar, the filter strip
@@ -272,8 +316,10 @@ internal object ArtworkLayout {
     const val WIDE_TABS_BELOW_HEAD = 20f
     const val WIDE_TOOLBAR_BELOW_HEAD = 102f
     const val STRIP_HEIGHT = 44f
-    val WIDE_STRIP_GAP = FocusGap(FocusSpacing.PILL, TOOLBAR_HEIGHT, 31f)
-    val WIDE_STRIP_BELOW_TOOLBAR = TOOLBAR_HEIGHT + WIDE_STRIP_GAP.gap
+
+    /** The toolbar over the filter strip at rest; it opens under the focused pills (the strip moves down) and over a focused strip chip. */
+    val WIDE_STRIP_GAP = BreathingPair(FocusSpacing.PILL, TOOLBAR_HEIGHT, ChipFocus.LOOK, STRIP_HEIGHT, 31f)
+    val WIDE_STRIP_BELOW_TOOLBAR = TOOLBAR_HEIGHT + WIDE_STRIP_GAP.rest
     val WIDE_GRID_BELOW_TOOLBAR = WIDE_STRIP_BELOW_TOOLBAR + STRIP_HEIGHT + 4f
     const val WIDE_GRID_PAD = 46f
 

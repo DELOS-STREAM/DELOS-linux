@@ -29,6 +29,8 @@
     <string name="stats_overlay_rtt">Ping</string>
     <string name="stats_overlay_variation">Коливання пінгу</string>
     <string name="stats_overlay_loss">Втрата кадрів</string>
+    <string name="stats_overlay_total_short">Затримка</string>
+    <string name="stats_overlay_loss_short">Втрати</string>
     <string name="stats_overlay_target">Цільовий бітрейт</string>
     <string name="stats_overlay_rate">Швидкість приймання</string>
     <string name="stats_overlay_repairs">Відновлення FEC</string>

@@ -245,12 +245,17 @@ Submenus are `MenuItem.children`; the path is in `ShellState.menuPath`.
 
 `MarginBringIntoView` / `FocusScroller` are in `ui/Stage.kt`; `ListScrollMotion` and `ListScrollDriver` are in
 `ui/Motion.kt`. Settings, per-app settings, artwork, debug info, filter, stream-menu popover and `Layers` lists share
-them.
+them, and so do the anchored rows (the Home cover row, Game info's carousel and Similar games) through
+`ui/AnchorRow.kt · RowAnchor` off a TV.
 
 1. Moving focus scrolls only when the row would leave the safe margin.
    In Settings, per-app settings and the PlayStation settings (`toEnds`) a scroll that would stop less than the before /
    after margin short of the list's start or end goes on to it, in the direction it travels: the first and last rows,
    their plate and glow are never left half under the faded edge (owner, 2026-12-13).
+   The settings lists (Settings and its search results, per-app settings, the PlayStation settings, debug info) fade alike
+   at the top and the bottom while rows continue behind that edge (`SettingsLayout.listFade`: 90 px, compact 40 px; owner,
+   2026-12-15: the top as the bottom), and the focused row keeps the same margin to both ends (`SettingsLayout.listRoom`:
+   110 px, compact 90 px), 20 / 50 px clear of the fade.
 2. Foundation 1.12 ignores a custom `BringIntoViewSpec.scrollAnimationSpec`. The spec therefore measures and returns
    zero framework distance while `FocusScroller` drives the scroll.
 3. The scroll is a critically damped spring.
@@ -427,8 +432,9 @@ See [FRAME_GENERATION.md](../FRAME_GENERATION.md).
 
 ### 8.4 Legend
 
-While a row with chips is focused, the description panel shows a legend under the scrolling help, outside the scroll
-area. The legend holds the three glyphs with their names and "Cost of the current value: 1 bar low, 2 medium, 3 high".
+While a row with chips is focused, the description panel shows a legend under the help: at the panel's bottom while
+everything fits, else right after the help, inside the panel's one scrolling area (a compact stage's narrow panel puts it
+right under the help). The legend holds the three glyphs with their names and "Cost of the current value: 1 bar low, 2 medium, 3 high".
 
 ## 9. Settings tabs
 
@@ -440,10 +446,17 @@ when their last applicable row is absent. Search uses the same section titles an
 Chinese letter pickers include readings for the localized headings. Grouping never changes dependency or visibility
 rules; a dependent row stays after its parent. Apple must port this grouping 1:1, not infer groups from legacy XML categories.
 
+On a full-size stage the search's letter picker keeps four rows of keys and the Space / Delete / Clear pills under them.
+An alphabet with more rows (Czech, Korean, Japanese, Ukrainian) moves Delete and Clear into circles beside the field and
+Space to the end of the keys, the keys as large as the room allows down to the 64 px target; where even that is too
+small, the keys keep their size and scroll up and down in their box (owner, 2026-12-15, prototype `build/audit-protos/search`,
+"B, then C"; `LetterPicker.fit`). The compact picker (two rows scrolling sideways) is unchanged.
+
 ### PlayStation settings tabs
 
 `shell/ps/PsSettingsScreen.kt` reuses `TabPill`, the shared gliding plate and the help panel.
-Its tabs are Stream, Picture, Network, Controls and Audio; L1/R1 switch them.
+Its tabs are Stream, Picture, Network, Controls, Audio and Appearance (Ambient mode, and Edge blur: the profile's one value, the
+same row as in Settings → Appearance); L1/R1 switch them.
 Its rows use the same localized, non-focusable section heading as global Settings; the ordered sections are in
 [Settings](../SETTINGS.md#playstation-settings). `PsSettingsLayout.kt` gives every classic, automatic-bitrate and
 console-only row exactly one section. Hidden and unavailable rows keep their existing rules.
@@ -589,17 +602,17 @@ The hero banner is `GameBanner`; its geometry is in `GameSettingsLayout`.
 | Element | Position or size |
 |---|---|
 | Persistent status bar: the DELOS logo at the left, cellular signal (devices with a modem, section 16) / network (Wi-Fi bars; the Ethernet glyph when the default network is a cable; Wi-Fi off without a network) / battery / clock at the right | y 0..104 |
-| Header block, on the banner | y 106..198 |
+| Header block, on the banner | y 106..198 at interface size 1; taller where its two scaled lines need it (`GameSettingsLayout.headHeight`), and everything under it moves down by as much |
 | Stream / Display `SelectionPillHost` tabs | y 206..272, exactly where the global settings' tabs are |
 | Shared `SettingRowList` (gliding plate, `FocusScroller`, entrance rise) | Starts at y 296 |
-| Top fade of the list | 14 px |
+| Top fade of the list | 90 px while rows are scrolled away above it (`SettingsLayout.listFade`, compact 40 px) |
 | Padding inside the list | 30 px |
 | First row | Begins at y 326 like the global list's, so its ring and scale are fully visible |
 | List width | 1080 |
 | Rows | From x 150 as the title |
 | List height | 688 px |
-| Bottom fade of the list | 70 px |
-| Rows that fit with the 120 px rows of the impact chips | About five (688 px list height minus the 70 px bottom fade) |
+| Bottom fade of the list | 90 px while rows continue below it, as the top's |
+| Rows that fit with the 120 px rows of the impact chips | About five (688 px list height minus the 90 px bottom fade) |
 | Description panel | Starts at y 312 like the global one |
 
 ### 12.3 Header block
@@ -607,7 +620,7 @@ The hero banner is `GameBanner`; its geometry is in `GameSettingsLayout`.
 | Element | Value |
 |---|---|
 | Eyebrow | `APP SETTINGS · <PC>` |
-| App's name | Unbounded 46, 1.35 line height so descenders are never cut |
+| App's name | Unbounded 46, 1.35 line height so descenders are never cut; the block is never shorter than the eyebrow's and the name's scaled lines |
 | Shared `Chip` | "N custom settings" / "Follows your profile" |
 | `PillButton` | Reset all |
 
@@ -622,6 +635,7 @@ The hero banner is `GameBanner`; its geometry is in `GameSettingsLayout`.
 | Padding | 44 |
 | Radius | 34 |
 | Icon | 120 px |
+| Scrolling | Only the icon stays put; the benchmark's result, the name, the source box, the help, the legend and the note scroll as one area (`SettingsHelpPanel`) |
 
 ### 12.5 Custom rows and reset
 

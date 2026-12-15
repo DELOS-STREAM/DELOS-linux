@@ -36,6 +36,10 @@ data class Pc(
     val details: ComputerDetails,
 )
 
+/** The paired PCs as the start screen's PC tab shows them (owner, 2026-12-15): the online ones first, each group by name. */
+fun startOrder(pcs: List<Pc>): List<Pc> =
+    pcs.filter { it.paired }.sortedWith(compareBy<Pc> { !it.online }.thenBy { it.name.lowercase() })
+
 /** An app or game of the active PC. */
 @Immutable
 data class App(val id: Int, val name: String, val hdr: Boolean, val running: Boolean, val nvApp: NvApp)

@@ -298,11 +298,14 @@ internal fun OverviewViewer(
             DockSlot.MUTE, DockSlot.VOLUME -> video?.let { feedback.play(Cue.SELECT); it.toggleMute() }
         }
     }
+    // On a narrow stage the volume folds into Mute (DockFit): Left / Right on Mute change it
+    val muteOnly = dockMuteOnly(stage.stageWidth)
     fun step(dx: Int, dy: Int) {
-        val next = dockStep(dock.slot, dx, dy, video != null)
+        val next = dockStep(dock.slot, dx, dy, video != null, muteOnly)
         when {
             next == null && dock.slot == DockSlot.SEEK -> seek(dx)
-            next == null && dock.slot == DockSlot.VOLUME -> video?.let { it.changeVolume((if (it.muted) 0 else it.volume) + 10 * dx) }
+            next == null && (dock.slot == DockSlot.VOLUME || dock.slot == DockSlot.MUTE) ->
+                video?.let { it.changeVolume((if (it.muted) 0 else it.volume) + 10 * dx) }
             next != null && next != dock.slot -> { feedback.play(Cue.MOVE); dock.slot = next }
         }
     }
@@ -312,6 +315,7 @@ internal fun OverviewViewer(
             DockSlot.SEEK -> ViewerHintTarget.SEEK
             DockSlot.PLAY -> ViewerHintTarget.PLAY
             DockSlot.VOLUME -> ViewerHintTarget.VOLUME
+            DockSlot.MUTE -> if (muteOnly) ViewerHintTarget.VOLUME else ViewerHintTarget.BUTTON
             else -> ViewerHintTarget.BUTTON
         },
     )

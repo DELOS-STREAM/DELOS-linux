@@ -29,6 +29,8 @@
     <string name="stats_overlay_rtt">Ping</string>
     <string name="stats_overlay_variation">Ping variation</string>
     <string name="stats_overlay_loss">Frame loss</string>
+    <string name="stats_overlay_total_short">Latency</string>
+    <string name="stats_overlay_loss_short">Loss</string>
     <string name="stats_overlay_target">Target bitrate</string>
     <string name="stats_overlay_rate">Receive rate</string>
     <string name="stats_overlay_repairs">FEC repairs</string>

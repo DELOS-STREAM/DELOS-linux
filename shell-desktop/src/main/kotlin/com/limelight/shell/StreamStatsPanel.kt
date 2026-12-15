@@ -85,8 +85,15 @@ class StreamStatsPanel internal constructor(
         arrived.value = true
     }
 
-    /** Full in the top-left corner stays over the open menu, rolled up to its header (owner, 2026-12-05). */
-    private val fullStaysInMenu: Boolean get() = position.top && position.start
+    /**
+     * Full in the top-left corner stays over the open menu, rolled up to its header (owner, 2026-12-05), where the header touches no
+     * part of the menu ([fullStatsClearOfMenu]).
+     */
+    private fun fullStaysInMenu(): Boolean {
+        val plan = plan ?: return false
+        if (!(position.top && position.start)) return false
+        return fullStatsClearOfMenu(StageInsets(), plan.stageWidth, plan.stageHeight, appearance.uiScale / 100f, DockGeometry.forStage(stageFor(plan)))
+    }
 
     private fun stageFor(plan: StagePlan) =
         StageMetrics(plan.dpPerPx, appearance.uiScale / 100f, plan.stageWidth, plan.stageHeight, plan.shape, StageInsets())
@@ -98,7 +105,7 @@ class StreamStatsPanel internal constructor(
     }
 
     /** Whether the panel as it is now (Full or Compact) stays over the open menu. */
-    private fun staysInMenu(): Boolean = if (content.compactState.value) compactStaysInMenu() else fullStaysInMenu
+    private fun staysInMenu(): Boolean = if (content.compactState.value) compactStaysInMenu() else fullStaysInMenu()
 
     /**
      * Where the statistics that stay over the open menu lie, stage pixels; null while none do. The menu's Screenshot button keeps clear
@@ -154,6 +161,7 @@ class StreamStatsPanel internal constructor(
         CompositionLocalProvider(
             LocalStage provides stageFor(current),
             LocalReducedMotion provides appearance.reducedMotion,
+            com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma,
             LocalDelosColors provides colors,
         ) {
             val show = wanted()

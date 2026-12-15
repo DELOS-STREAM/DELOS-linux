@@ -84,6 +84,7 @@ Not yet run on a TV ([NOT_VERIFIED.md](../NOT_VERIFIED.md)).
      On Android TV, the stream-menu lesson instead names the saved button combination (Select + Start by default) and completes only after all buttons were held together and released. It explains that Guide/Home belongs to Android and omits the hold-for-Guide lesson. If the shortcut was explicitly disabled, its lesson is omitted too; touch and non-TV lessons are unchanged.
    - Touch: swipe the row, tap a selected game, pull a game up = game info, touch and hold = options, swipe in from the left edge = side menu, the top bar, swipe up from the bottom or the Back gesture = stream menu, Touchscreen mode Trackpad, On-screen controls, Disconnect or Quit app, the screen as the DualSense touchpad.
 5. The end page draws a check in a ring and offers one button: **Let's start** opens pairing ("Pair your first device"), or Start when a PC is paired already. **Settings › About › Replay the welcome** plays the intro and the tutorial again and ends with **Done**, back to Settings.
+   **Compact stages** (`TutorialLessonFit.kt`, prototype `build/audit-protos/tutorial`, owner 2026-12-15): a lesson keeps today's stacked page wherever its element gets its own size on the lit stage. Else (C) the try pill goes (the hint bar names the lesson's button and action; "Nice!" shows as a chip on the stage) and the element scales to the stage within its focus reach (24 px): covers down to 0.5 of Home's, the touchpad to half, the game frame to 220 px high (the hold lesson's ring stands alone under that), the PlayStation rows narrow to the stage or stand in two columns (each at least 380). Where that is still too small (the Pocket Micro, the Retroid Mini at 130 %), the text stands left (46–70 % of the width, the narrowest that keeps the kicker on one line and the title's longest word whole) and the stage right (A2). The PlayStation rows on the Pocket Micro at 130 % fit no arrangement and are clipped in the stage. Lessons whose element is the shell's own (side menu, tabs, top bar, menus) keep today's page. The end page is centred in the content area: its check and gaps scale with the stage's height (177 px on Thor at 100 %), the note no wider than the area; where the block is still too tall the check shrinks to 100 px, then (C) a 64 px check stands in the kicker's row.
    Existing users see the intro and tutorial once after updating, tracked device-wide on completion or skip (including Back from the intro); shortcut stream launches, stream results and active portals defer it to the next plain start.
 6. Logging in to a PC plays the main **portal** animation. The same kind of animation is used when connecting to a remote device elsewhere in the UI.
 
@@ -251,6 +252,11 @@ The start screen is shown on every launch.
    `ps/PsInternetIndicator.kt · PsInternetLine`): on, the green status dot with its glow and "Internet play on"; off, the
    dim dot with a shadow and "Internet play off · Optional, turn it on in PlayStation settings". It is a plain line: no
    focus, no action. It follows the switch live; a platform without internet play and the PC side leave the line empty.
+   Where this column does not fit (16:9 and 3:2 at 120 / 130 %, compact stages; owner, 2026-12-15, prototype
+   `build/audit-protos/start`, variant B) each circle's name and status stand beside it instead of under it: 176 px
+   circles, then 144 px ones with tighter gaps, then the notice beside the pill; only where even that is too tall does
+   the column scroll (Thor's lower screen at 120–130 %, 1:1 at 130 %). Both sides always take the same layout
+   (`screens/StartFit.kt`, the catalog row "Start screen layouts" in [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md)).
 2. The **current / last used profile** sits at the bottom-left, on the hint bar's line (`ProfileChip`,
    `Alignment.BottomStart` in `screens/DeviceScreens.kt`), with profile switching and creation.
 3. The settings hold a **"Default device to connect to automatically"** picker and a switch to **skip the start
@@ -276,7 +282,12 @@ The start screen is shown on every launch.
 2. Games are laid out as **one horizontally scrolling row of portrait covers** with the logo, hero background and info
    above it.
 3. The **first game is wide** (landscape SteamGridDB cover).
-4. The focused game stays near the left edge and the row fades out at the edges.
+4. The focused game stays near the left edge and the row fades out at the edges. A focus step glides the row with the
+   library filter's momentum (owner, 2026-12-15; `ui/AnchorRow.kt · RowAnchor`): a held D-pad glides on at a steady pace,
+   the row slows down softly and the focused cover lands exactly on its place; toward the last games the row aims at its
+   end and lands there. A TV keeps the 200 ms easeOutCubic glide, reduced motion jumps. A touch drag and fling, a
+   trackpad and the mouse wheel keep their own scrolling and stop the glide. A long press on a cover that is not focused
+   opens its menu at once where the cover will come to rest, and the cover glides in under it.
 5. A **top center bar** holds icons for **settings, profile and devices** (e.g. renaming a PC on the client side).
 6. On the **right**, separately: **battery, Wi-Fi** and other status. Delos draws its own status bar; the system bars
    are hidden.
@@ -588,10 +599,21 @@ No handheld stage is that narrow. The 480-wide stress stage is.
 4. The title box of 200 (the logo 180 high with 10 px of air) is centered between the status bar and the row.
 5. The logo keeps its full 180 px at every scale. The build before this layout drew it 157 at 1.15 and 115 at 1.3.
 6. Where the title box is lower than the title needs (the ink of the 84 px title font at the interface scale and 10 px above
-   and below, `HomeStandard.titleNeed`: 16:9 at 1.2 and 1.3, a 20:9 phone at every scale), the title and the info row
-   share one band instead (variant B, owner 2026-12-15): the title box (up to 200) on the left, the info row's two-line form
-   (the streaming time over the badges) 48 px right of it, centred on each other between the content area's top and the
-   44 px above the focused ring. The covers' row and the hint bar do not move.
+   and below, `HomeStandard.titleNeed`: 16:9 at 1.2 and 1.3, a 20:9 phone at every scale), the gap under the title gives way
+   first (U2, owner 2026-12-15, prototype `build/home-info-proto`): the box grows to what the full-size title needs, stays
+   64 px under the status bar, its text centred by the ink, and the gap to the info row shrinks, never under 16 (16:9 at
+   1.2: 49.9, at 1.3: 20.7; 20:9 at 1: 33.3). The info row and the covers stay where they are; the title never shrinks.
+7. Only where even 16 px is not enough (20:9 at 1.2 and 1.3) the title and the info row share one band (B+): the title box
+   (up to 200) on the left, the info row's two-line form (the streaming time over the badges) 48 px right of it, centred on
+   each other between the content area's top and the 44 px above the focused ring. The covers' row and the hint bar do
+   not move.
+8. When the focus moves to another game the streaming time and the badges fade through (the old ones out in 120 ms, the
+   new ones in over 280 ms from 80 ms); the badges glide to their new x and, in B+, the title box's width and the info row
+   beside it on the geometry spring (190 / 0.8). Along with the fade the info row slides 32 px in the direction of the move
+   (owner, 2026-12-15): to the next cover the old row slides left as it fades out and the new one comes in from the right,
+   to the previous cover mirrored; the title enters from the same side, both on the title's curve (cubic-bezier .3, 0, .2, 1,
+   800 ms, no overshoot; the old row's slide takes its 120 ms fade). Reduced motion keeps only the fades; a TV keeps the fade
+   for the info row and the title's entrance from the right.
 
 | Interface scale | Title box starts at | Free above and under the title box | Logo to bar and to row | Ring clearance |
 |---|---|---|---|---|
@@ -644,7 +666,7 @@ automatically"** picker and the switch to skip the start screen.
 | `tools/avatars/generate.py` | Procedural fallback illustrations of the first twelve avatars |
 | `tools/avatars/test_import.py` | Unit test of the importer |
 | `HeroBitmap.dominantHues` | Dominant-hue detection shared with the cover colors of the game tiles |
-| `ScrollRow` | A row of the avatar picker |
+| `LogoRow` | A row of the avatar picker, lined up with the status bar |
 | `shell/ui/HyperspaceConfig.kt` | Native constants of the hyperspace tunnel |
 | `HyperspaceTunnel.kt` | The tunnel and its shader |
 | `docs/prototype/delos-gui.html` | Holds an older launch-loader drawing that does not show the tunnel |

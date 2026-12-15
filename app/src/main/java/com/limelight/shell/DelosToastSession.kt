@@ -40,7 +40,7 @@ internal class ToastSession(val state: ShellState) {
  */
 @Composable
 internal fun ToastOverlayContent(session: ToastSession, appearance: Appearance, colors: DelosColors, window: Any?) {
-    CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides appearance.reducedMotion) {
+    CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides appearance.reducedMotion, com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma) {
         Stage(textScale = appearance.uiScale / 100f) {
             ToastHost(
                 session.state.toast, onHidden = session.state::hideToast, onAction = {},

@@ -29,6 +29,8 @@
     <string name="stats_overlay_rtt">Ping</string>
     <string name="stats_overlay_variation">Ping 波动</string>
     <string name="stats_overlay_loss">帧丢失</string>
+    <string name="stats_overlay_total_short">延迟</string>
+    <string name="stats_overlay_loss_short">丢帧</string>
     <string name="stats_overlay_target">目标码率</string>
     <string name="stats_overlay_rate">接收速率</string>
     <string name="stats_overlay_repairs">FEC 修复</string>

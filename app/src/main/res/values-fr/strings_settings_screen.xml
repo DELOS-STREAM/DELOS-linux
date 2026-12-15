@@ -71,6 +71,11 @@
     <string name="settings_native_hero_background_description">Affiche les visuels de l\'appli sélectionnée derrière la bibliothèque de l\'écran d\'accueil. Désactive-le si tu préfères l\'arrière-plan de l\'interface sans visuels d\'appli.</string>
     <string name="settings_native_hero_blur_title">Flou de l’arrière-plan de l’appli</string>
     <string name="settings_native_hero_blur_description">Adoucit les visuels de l\'appli derrière la bibliothèque pour que leurs détails distraient moins. Un flou plus fort rend l\'image moins reconnaissable. Nécessite Arrière-plan de l\'appli.</string>
+    <string name="settings_native_edge_blur_title">Flou des bords</string>
+    <string name="settings_native_edge_blur_description">Les rangées, listes et menus qui continuent au-delà de leur bord deviennent doucement flous en s’estompant. Toujours désactivé avec l’Économiseur de batterie, avec Animations sur Réduites et sous Android 11 ou antérieur.</string>
+    <string name="settings_option_edge_blur_off">Désactivé</string>
+    <string name="settings_option_edge_blur_soft">Doux</string>
+    <string name="settings_option_edge_blur_strong">Fort</string>
     <string name="settings_native_hero_opacity_title">Opacité de l’arrière-plan de l’appli</string>
     <string name="settings_native_hero_opacity_description">Règle l\'intensité des visuels de l\'appli sélectionnée derrière la bibliothèque. Des valeurs basses les rendent plus discrets ; des valeurs hautes les montrent plus nettement. Nécessite Arrière-plan de l\'appli.</string>
     <string name="settings_native_scale_title">Échelle de l’interface</string>

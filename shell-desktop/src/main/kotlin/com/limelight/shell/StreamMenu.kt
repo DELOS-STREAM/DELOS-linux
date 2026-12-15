@@ -157,6 +157,7 @@ class StreamMenu(private val game: StreamSession) {
             val window = LocalWindowInfo.current.containerSize
             host.blurRadius = 50f * minOf(window.width / 1920f, window.height / 1080f)
             CompositionLocalProvider(LocalDelosColors provides colors, LocalFeedback provides feedback, LocalFocusTracker provides remember { FocusTracker() }, LocalReducedMotion provides appearance.reducedMotion,
+                com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma,
                 com.limelight.shell.ui.LocalAmbientMotion provides (!appearance.reducedMotion && !com.limelight.shell.ui.isTvDevice(game))) {
                 Stage(textScale = appearance.uiScale / 100f) { StreamMenuRoot(host, externalActions, closeRequests) }
             }

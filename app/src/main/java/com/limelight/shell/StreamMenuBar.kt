@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.requiredHeight
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -73,6 +74,8 @@ import androidx.compose.ui.unit.em
 import com.limelight.shell.StreamMenuLayout as L
 import com.limelight.shell.StreamMenuMotion as M
 import com.limelight.shell.ui.EaseOut
+import com.limelight.shell.ui.animateLabelSlide
+import com.limelight.shell.ui.animateEdgeFade
 import com.limelight.shell.ui.EaseSpring
 import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.ControllerGlyphs
@@ -126,6 +129,31 @@ internal class BarCircleSpec(
 
 /** The shadow of a tile at rest and of the focused tile (its deeper shadow and its glow), each blurred once and shared by all tiles. */
 internal class TileShadows(val rest: androidx.compose.ui.graphics.ImageBitmap, val focused: androidx.compose.ui.graphics.ImageBitmap)
+
+/** The tiles' label text as it is measured and drawn: Figtree SemiBold at the label's size and the interface scale. */
+@Composable
+private fun dockLabelStyle() = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = L.LABEL_SIZE.tpx)
+
+/** How each of [labels] (the row's, in order) is set under its tile, measured with the label's font ([DockLabels.fit]). */
+@Composable
+internal fun rememberDockLabelFits(labels: List<String>): List<DockLabelFit> {
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val style = dockLabelStyle()
+    val k = stageScale()
+    return remember(labels, style, k) {
+        val width = { text: String -> measurer.measure(text, style, softWrap = false, maxLines = 1).size.width / k }
+        DockLabels.fit(labels.map(width), labels.map { DockLabels.twoLineWidth(it, width) })
+    }
+}
+
+/** The lines the labels of a row of [items] take with either name of the DELOS Pearl tile (Upscaler or Supersampling). */
+@Composable
+internal fun rememberDockLabelLines(items: List<BarItem>, playStation: Boolean): Int {
+    val res = com.limelight.shell.ui.textResources()
+    val upscaler = rememberDockLabelFits(items.map { res.getString(DockLabels.labelRes(it, playStation, supersampling = false)) })
+    val supersampling = rememberDockLabelFits(items.map { res.getString(DockLabels.labelRes(it, playStation, supersampling = true)) })
+    return maxOf(DockLabels.lines(upscaler), DockLabels.lines(supersampling))
+}
 
 /** A dimmed tile that opens no page does nothing while a popover is open (and cannot take the focus out of it). */
 private fun tileFocusable(spec: BarCircleSpec, popOpen: Boolean): Boolean = !(popOpen && !spec.opensPage)
@@ -239,13 +267,14 @@ internal fun StreamMenuDock(
             }
             // A tile whose spec is unchanged is skipped when the menu recomposes, so its click goes through the newest list
             val newest = androidx.compose.runtime.rememberUpdatedState(circles)
-            circles.forEach { spec ->
+            val labelFits = rememberDockLabelFits(circles.map { it.label })
+            circles.forEachIndexed { at, spec ->
                 val wrapLeft = if (spec === firstReachable && lastReachable !== spec) requesters.getValue(lastReachable!!.item) else null
                 val wrapRight = if (spec === lastReachable && firstReachable !== spec) requesters.getValue(firstReachable!!.item) else null
                 androidx.compose.runtime.key(spec.item) {
                     val click = remember(spec.item) { { newest.value.firstOrNull { it.item == spec.item }?.onClick?.invoke(); Unit } }
                     TileCell(
-                        spec, click, shadows, spec.item == focusItem, popOpen, requesters.getValue(spec.item), wrapLeft, wrapRight, enter, exit, onCircleFocused,
+                        spec, labelFits[at], click, shadows, spec.item == focusItem, popOpen, requesters.getValue(spec.item), wrapLeft, wrapRight, enter, exit, onCircleFocused,
                         Modifier.offset(tileLeft(spec.item, g).px, 0.px),
                     )
                 }
@@ -271,8 +300,8 @@ private fun DockScroller(scroll: ScrollState, onOutsideTap: () -> Unit, content:
     val margin = DockGeometry.FOCUS_MARGIN * k
     val bringIntoView = rememberMarginBringIntoView(scroll, before = margin, after = margin, stagePx = k)
     val more by remember(scroll) { derivedStateOf { (scroll.value > 0) to (scroll.value < scroll.maxValue) } }
-    val startFade by animateFloatAsState(if (more.first) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "dockStartFade")
-    val endFade by animateFloatAsState(if (more.second) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "dockEndFade")
+    val startFade by animateEdgeFade(more.first, "dockStartFade")
+    val endFade by animateEdgeFade(more.second, "dockEndFade")
     val top = DockGeometry.ROOM_TOP
     Box(
         Modifier
@@ -494,6 +523,7 @@ private fun TileRing(target: BarItem, enter: () -> Float, exit: () -> Float) {
 @Composable
 private fun TileCell(
     spec: BarCircleSpec,
+    labelFit: DockLabelFit,
     onClick: () -> Unit,
     shadows: TileShadows?,
     focused: Boolean,
@@ -518,7 +548,7 @@ private fun TileCell(
     val press = rememberPressPulse()
     val scale by animateFocusScale(focused, press.pressed, L.FOCUS_SCALE, label = "tileScale")
     val iconScale by animateFloatAsState(if (focused) L.ICON_FOCUS_SCALE else 1f, if (rm) snap() else tween(Motion.FOCUS, easing = EaseSpring), label = "iconScale")
-    val labelShift by animateFloatAsState(if (focused) L.LABEL_FOCUS_SHIFT else 0f, if (rm) snap() else tween(Motion.FOCUS, easing = EaseSpring), label = "labelShift")
+    val labelShift by animateLabelSlide(focused, L.labelFocusShift(g.tile, g.ring), label = "labelShift")
     val focusFill by animateFloatAsState(if (focused) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "focusFill")
     val onFill by animateFloatAsState(if (on) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "onFill")
     val lift by animateFloatAsState(if (focused) 1f else 0f, tween(Motion.FOCUS, easing = EaseOut), label = "tileLift")
@@ -597,17 +627,23 @@ private fun TileCell(
                 }
             }
         }
+        // One line where the neighbours' labels leave room; else two, at the width the row's fit gave it (DockLabels)
+        val oneLine = labelFit.lines == 1
         BasicText(
             spec.label,
-            style = TextStyle(
-                color = labelColor, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = L.LABEL_SIZE.tpx,
-                lineHeight = L.LABEL_LINE_HEIGHT.em, lineHeightStyle = CssLineHeight, textAlign = TextAlign.Center, shadow = menuTextShadow(k, 2f, 12f, .6f),
+            style = dockLabelStyle().copy(
+                color = labelColor, lineHeight = L.LABEL_LINE_HEIGHT.em, lineHeightStyle = CssLineHeight, textAlign = TextAlign.Center,
+                shadow = menuTextShadow(k, 2f, 12f, .6f),
+                hyphens = if (labelFit.broken) androidx.compose.ui.text.style.Hyphens.Auto else androidx.compose.ui.text.style.Hyphens.Unspecified,
             ),
-            maxLines = 1,
-            softWrap = false,
+            maxLines = labelFit.lines,
+            softWrap = !oneLine,
+            overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .align(Alignment.TopCenter)
                 .wrapContentWidth(unbounded = true)
+                // A wrapped label's box: its fitted width and a pixel for rounding
+                .then(if (oneLine) Modifier else Modifier.width((labelFit.width + 1f).px))
                 .graphicsLayer {
                     val e = Motion.progress(enter(), M.labelDelay(index), M.LABEL_DURATION, Motion.EaseOutCss)
                     alpha = e * (1f - Motion.linear(exit(), 0, Motion.EXIT)) * labelAlpha

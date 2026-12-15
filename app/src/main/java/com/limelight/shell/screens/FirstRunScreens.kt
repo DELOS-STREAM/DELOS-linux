@@ -9,6 +9,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -64,6 +65,7 @@ import androidx.compose.ui.focus.focusProperties
 import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.FocusGlow
 import com.limelight.shell.ui.FocusRing
+import com.limelight.shell.ui.FocusRow
 import com.limelight.shell.ui.FocusSpacing
 import com.limelight.shell.ui.Heading
 import com.limelight.shell.ui.InitialFocus
@@ -73,7 +75,7 @@ import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.PILL_HEIGHT
 import com.limelight.shell.ui.PillButton
 import com.limelight.shell.ui.RowGlideHost
-import com.limelight.shell.ui.ScrollRow
+import com.limelight.shell.ui.LogoRow
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.ValuePill
 import com.limelight.shell.ui.Unbounded
@@ -156,20 +158,21 @@ fun CreateProfileScreen(editing: Boolean, initial: Profile?, onDone: (name: Stri
             onFocused = { lastAvatar = i },
         )
     }
-    val namePill: @Composable () -> Unit = { ValuePill(nameLabel, name, Symbols.BADGE, placeholder = namePlaceholder) }
+    // The name pill narrows where its row is wider than the area (CreateProfileFit.namePill; its value ellipsizes)
+    val namePill: @Composable (Float) -> Unit = { width -> ValuePill(nameLabel, name, Symbols.BADGE, placeholder = namePlaceholder, width = width) }
     val changeButton: @Composable (Modifier) -> Unit = { modifier -> PillButton(changeLabel, Symbols.EDIT, askName, modifier) }
     val createButton: @Composable (Modifier) -> Unit = { modifier -> PillButton(createLabel, Symbols.CHECK, submit, modifier, primary = true) }
     // The name as it is (not an input) and the button that opens the dialog; D-pad: avatars, Change name, Create / Save
-    val nameRow: @Composable (Modifier) -> Unit = { change ->
-        Row(horizontalArrangement = Arrangement.spacedBy(buttonGap.px), verticalAlignment = Alignment.CenterVertically) {
-            namePill()
+    val nameRow: @Composable (Modifier, Float) -> Unit = { change, pill ->
+        FocusRow(FocusSpacing.PILL, buttonGap) {
+            namePill(pill)
             changeButton(change)
         }
     }
     // The name, Change name and Create / Save on one line (the buttons keep the focus rule's gap)
-    val actionRow: @Composable (Modifier, Modifier) -> Unit = { change, made ->
-        Row(horizontalArrangement = Arrangement.spacedBy(maxOf(buttonGap, CreateProfileFit.FLOOR).px), verticalAlignment = Alignment.CenterVertically) {
-            namePill()
+    val actionRow: @Composable (Modifier, Modifier, Float) -> Unit = { change, made, pill ->
+        FocusRow(FocusSpacing.PILL, buttonGap) {
+            namePill(pill)
             changeButton(change)
             createButton(made)
         }
@@ -182,14 +185,16 @@ fun CreateProfileScreen(editing: Boolean, initial: Profile?, onDone: (name: Stri
         val probes = subcompose(CreateSlot.PROBE) {
             CompositionLocalProvider(LocalEntranceStagger provides remember { EntranceStagger(enabled = false) }) {
                 Heading(title, note)
+                Heading(title)
                 CircleItem(AVATARS[0].icon, stringResource(AVATARS[0].label), onClick = {}, avatar = AVATARS[0], diameter = AVATAR_DIAMETER, width = AVATAR_CELL)
-                nameRow(Modifier)
+                nameRow(Modifier, CreateProfileFit.NAME_PILL)
                 createButton(Modifier)
-                actionRow(Modifier, Modifier)
+                actionRow(Modifier, Modifier, CreateProfileFit.NAME_PILL)
             }
         }.map { it.measure(Constraints(maxWidth = constraints.maxWidth)) }
-        val parts = CreateProfileFit.Parts(heading = probes[0].height / k, avatar = probes[1].height / k, name = probes[2].height / k,
-            nameWidth = probes[2].width / k, create = probes[3].height / k, actions = probes[4].height / k, actionsWidth = probes[4].width / k)
+        val parts = CreateProfileFit.Parts(heading = probes[0].height / k, title = probes[1].height / k, avatar = probes[2].height / k,
+            name = probes[3].height / k, nameWidth = probes[3].width / k, create = probes[4].height / k, actions = probes[5].height / k,
+            actionsWidth = probes[5].width / k)
         val fitStage = CreateProfileFit.Stage(
             compact = stage.compact, compactScale = stage.compactScale, compactRowGap = compactRowGap(stage),
             areaToday = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).height,
@@ -199,7 +204,7 @@ fun CreateProfileScreen(editing: Boolean, initial: Profile?, onDone: (name: Stri
         val fit = CreateProfileFit.choose(parts, fitStage)
         val shown = subcompose(CreateSlot.SHOWN) {
             when (fit.layout) {
-                CreateProfileFit.Layout.TODAY -> TodayColumn(title, note, cell, avatarFocus, rowsScroll, nameRow, createButton, changeName, create)
+                CreateProfileFit.Layout.TODAY -> TodayColumn(fit, title, note, cell, avatarFocus, rowsScroll, nameRow, createButton, changeName, create)
                 else -> OneRow(fit, title, note, cell, avatarFocus, { lastAvatar }, rowsScroll, nameRow, actionRow, createButton, changeName, create)
             }
         }.single().measure(Constraints.fixed(constraints.maxWidth, constraints.maxHeight))
@@ -212,19 +217,38 @@ private enum class CreateSlot { PROBE, SHOWN }
 
 /** The gap between a compact stage's rows of avatars: a focused avatar's ring stays off the name of the avatar above it. */
 private fun compactRowGap(stage: StageMetrics): Float =
-    maxOf(CreateProfileFit.ROW_GAP * stage.compactScale, CircleRowLayout.rowGap(AVATAR_DIAMETER * stage.compactScale))
+    CreateProfileFit.rowGap(AVATAR_DIAMETER * stage.compactScale)
+
+/**
+ * The row of avatars lined up with the status bar ([LogoRow]; owner, 2026-12-15): the focused avatar's ring at the DELOS logo's left
+ * edge, the last one's at the clock's right edge; rows that scroll together share [scroll].
+ */
+@Composable
+private fun AvatarRow(scroll: ScrollState, content: @Composable RowScope.() -> Unit) {
+    val stage = LocalStage.current
+    val c = CircleRowLayout
+    val side = AVATAR_DIAMETER * stage.compactScale
+    // The circle stands centred in its cell: its ring reaches this much less past the cell's edge
+    val inset = (c.cellWidth(AVATAR_CELL, side, stage.compact) - side) / 2f
+    LogoRow(
+        start = c.logoStart(stage.textScale, stage.safe.left, side, inset),
+        end = c.clockEnd(stage.textScale, stage.safe.right, c.LOOK.reach(side) - inset),
+        gap = if (stage.compact) COMPACT_AVATAR_GAP else AVATAR_GAP, scroll = scroll, verticalAlignment = Alignment.Top, content = content,
+    )
+}
 
 /**
  * Today's layout ([CreateProfileFit.Layout.TODAY]): the avatars in rows of [CreateProfileFit.COLUMNS] (a compact stage
- * [CreateProfileFit.COMPACT_COLUMNS], its column scrolling), the name row and Create / Save, centred.
+ * [CreateProfileFit.COMPACT_COLUMNS], its column scrolling), the name row and Create / Save, centred; [fit]'s heading gap above the avatars.
  */
 @Composable
 private fun TodayColumn(
-    title: String, note: String, cell: @Composable (Int, Avatar, Modifier) -> Unit, avatarFocus: List<FocusRequester>, rowsScroll: ScrollState,
-    nameRow: @Composable (Modifier) -> Unit, createButton: @Composable (Modifier) -> Unit, changeName: FocusRequester, create: FocusRequester,
+    fit: CreateProfileFit.Fit, title: String, note: String, cell: @Composable (Int, Avatar, Modifier) -> Unit, avatarFocus: List<FocusRequester>,
+    rowsScroll: ScrollState, nameRow: @Composable (Modifier, Float) -> Unit, createButton: @Composable (Modifier) -> Unit, changeName: FocusRequester,
+    create: FocusRequester,
 ) {
     // A compact stage is too narrow for eight avatars across: four, in more rows (the column scrolls). A stage that is not compact but
-    // narrower than the row (1500 to 1800 px) keeps the sizes and scrolls the two rows of eight sideways together, with an edge fade
+    // narrower than the row keeps the sizes and scrolls the two rows of eight sideways together, lined up with the status bar
     val stage = LocalStage.current
     val columns = if (stage.compact) CreateProfileFit.COMPACT_COLUMNS else CreateProfileFit.COLUMNS
     CenterColumn(gap = CreateProfileFit.GAP.gap, minGap = CreateProfileFit.GAP.minGap) {
@@ -232,6 +256,7 @@ private fun TodayColumn(
         // All avatars in rows of [columns]. Up and down move spatially; left at the start of a row and
         // right at its end continue in the previous and the next row (and wrap from the first to the last).
         RowGlideHost(
+            modifier = Modifier.padding(top = (fit.headGap - fit.gap).px),
             ring = FocusRing(5f, 5f), corner = 999f, focusScale = 1.16f,
             fill = null, glow = FocusGlow(26f, 70f, -16f),
         ) {
@@ -248,35 +273,32 @@ private fun TodayColumn(
             Column(Modifier.rowNavGrid(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(rowGap.px)) {
                 AVATARS.withIndex().chunked(columns).forEach { row ->
                     if (stage.compact) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(24.px), verticalAlignment = Alignment.Top) { cells(row) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(COMPACT_AVATAR_GAP.px), verticalAlignment = Alignment.Top) { cells(row) }
                     } else {
-                        // Both rows share one scroll state, so a column stays a column; the row keeps AVATAR_MARGIN at both ends whether it scrolls or not
-                        ScrollRow(
-                            Modifier.fillMaxWidth(), gap = AVATAR_GAP, centered = true, edge = AVATAR_MARGIN, focusMargin = CircleRowLayout.FOCUS_MARGIN,
-                            bleed = CircleRowLayout.GLOW_ROOM, minPad = AVATAR_MARGIN, scroll = rowsScroll,
-                        ) { cells(row) }
+                        // Both rows share one scroll state, so a column stays a column
+                        AvatarRow(rowsScroll) { cells(row) }
                     }
                 }
             }
         }
-        nameRow(Modifier.focusRequester(changeName))
+        nameRow(Modifier.focusRequester(changeName), fit.namePill)
         createButton(Modifier.focusRequester(create))
     }
 }
 
 /**
- * The one-row layouts ([CreateProfileFit.Layout.ROW], [CreateProfileFit.Layout.ROW_LINE]; owner, 2026-12-15): the heading, all avatars in
- * one [ScrollRow] (the focused one kept [CircleRowLayout.FOCUS_MARGIN] from a cut edge, the cut edges fading; ← → wrap at the ends), then the
- * name row and Create / Save, or all three on one line; [fit]'s gap between them, centred in the content area with the buttons' focus reach.
- * Up from the name row goes back to the avatar the focus came from ([lastAvatar]).
+ * The one-row layouts ([CreateProfileFit.Layout.ROW], [CreateProfileFit.Layout.ROW_LINE]; owner, 2026-12-15): the heading (without its
+ * note where [fit] says so), all avatars in one [AvatarRow] (← → wrap at the ends), then the name row and Create / Save, or all three on one
+ * line; [fit]'s gaps between them, centred in the content area with the buttons' focus reach. Up from the name row goes back to the avatar
+ * the focus came from ([lastAvatar]).
  */
 @Composable
 private fun OneRow(
     fit: CreateProfileFit.Fit, title: String, note: String, cell: @Composable (Int, Avatar, Modifier) -> Unit, avatarFocus: List<FocusRequester>,
-    lastAvatar: () -> Int, rowsScroll: ScrollState, nameRow: @Composable (Modifier) -> Unit, actionRow: @Composable (Modifier, Modifier) -> Unit,
-    createButton: @Composable (Modifier) -> Unit, changeName: FocusRequester, create: FocusRequester,
+    lastAvatar: () -> Int, rowsScroll: ScrollState, nameRow: @Composable (Modifier, Float) -> Unit,
+    actionRow: @Composable (Modifier, Modifier, Float) -> Unit, createButton: @Composable (Modifier) -> Unit, changeName: FocusRequester,
+    create: FocusRequester,
 ) {
-    val stage = LocalStage.current
     // Read when the focus moves, so a newly focused avatar recomposes nothing
     val back = { avatarFocus[lastAvatar().coerceIn(AVATARS.indices)] }
     val line = fit.layout == CreateProfileFit.Layout.ROW_LINE
@@ -286,17 +308,14 @@ private fun OneRow(
             // Measured at its full height: a block taller than the area overflows visibly instead of clipping its children
             Column(Modifier.wrapContentHeight(unbounded = true), horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(fit.gap.px)) {
-                Heading(title, note)
+                // Thor's lower screen at 130 %: the title alone (owner, 2026-12-15, prototype `build/focus-air-protos/profile`, C)
+                Heading(title, note.takeIf { fit.note })
                 RowGlideHost(
+                    modifier = Modifier.padding(top = (fit.headGap - fit.gap).px),
                     ring = FocusRing(5f, 5f), corner = 999f, focusScale = 1.16f,
                     fill = null, glow = FocusGlow(26f, 70f, -16f),
                 ) {
-                    // The row reaches the stage's edges; it keeps its end room whether it scrolls or not
-                    ScrollRow(
-                        Modifier.fillMaxWidth(), gap = if (stage.compact) COMPACT_AVATAR_GAP else AVATAR_GAP, centered = true, edge = AVATAR_MARGIN,
-                        focusMargin = CircleRowLayout.FOCUS_MARGIN, bleed = CircleRowLayout.GLOW_ROOM,
-                        minPad = if (stage.compact) Compact.MARGIN else AVATAR_MARGIN, scroll = rowsScroll,
-                    ) {
+                    AvatarRow(rowsScroll) {
                         AVATARS.forEachIndexed { i, a ->
                             cell(i, a, Modifier.focusProperties {
                                 if (i == 0) left = avatarFocus[AVATARS.lastIndex]
@@ -308,13 +327,13 @@ private fun OneRow(
                 }
                 if (line) {
                     actionRow(Modifier.focusRequester(changeName).focusProperties { up = back() },
-                        Modifier.focusRequester(create).focusProperties { up = back() })
+                        Modifier.focusRequester(create).focusProperties { up = back() }, fit.namePill)
                 } else {
                     // Right from Change name goes on to Create / Save under it, as down does
                     nameRow(Modifier.focusRequester(changeName).focusProperties {
                         up = back()
                         right = create
-                    })
+                    }, fit.namePill)
                     createButton(Modifier.focusRequester(create).focusProperties { up = changeName })
                 }
             }
@@ -324,13 +343,11 @@ private fun OneRow(
 
 /**
  * The avatar picker: 144 px circles in 184 px cells (a compact stage's at most 176) with 32 px between them (a compact stage 24). In today's
- * layout 8 columns, 2 rows of the 16 avatars (eight cells and seven gaps are 1696 px of the 1920 px stage). A row keeps [AVATAR_MARGIN] on
- * each side (48 px, and the 4 px a focused edge circle's ring reaches beyond its cell), so a stage narrower than 1800 px does not shrink
- * anything: both rows become a [ScrollRow] that share one scroll state (a column stays a column), with an edge fade where more avatars
- * continue and the focused avatar scrolled into view with the next one peeking in. A compact stage takes 4 columns instead.
+ * layout 8 columns, 2 rows of the 16 avatars. A row that does not fit between the status bar's ends does not shrink anything: it scrolls
+ * sideways ([AvatarRow]; both rows of today's layout share one scroll state, so a column stays a column), the focused avatar lined up with
+ * the DELOS logo and the cut ends fading. A compact stage takes 4 columns instead.
  */
 private const val AVATAR_GAP = 32f
 private const val COMPACT_AVATAR_GAP = 24f
-private const val AVATAR_MARGIN = 52f
-private const val AVATAR_DIAMETER = 144f
+private const val AVATAR_DIAMETER = CreateProfileFit.AVATAR
 private const val AVATAR_CELL = 184f

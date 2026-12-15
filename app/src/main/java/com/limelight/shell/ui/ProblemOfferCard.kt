@@ -107,12 +107,14 @@ fun ProblemOfferCard(problem: Problem?, haze: HazeState, reducedMotion: Boolean,
             InitialFocus(report, p.id)
             val shape = RoundedCornerShape(38.px)
             val res = textResources()
-            Column(
+            // Its buttons breathe apart around the focused one (docs/DESIGN_SYSTEM.md, "Breathing row")
+            FocusColumn(
+                CARD_GAP,
                 Modifier.width((if (compact) minOf(CARD_WIDTH, stage.stageWidth - 2f * Compact.MARGIN) else CARD_WIDTH).px).offerShadow(shape).clip(shape)
                     .backdropBlur(haze, 24f, colors.surface).border(1.px, colors.line, shape).padding((if (compact) 38 else 48).px)
                     // The D-pad stays on the card's buttons while it shows; A or B closes it
                     .holdFocus(report, problem != null).focusGroup(),
-                verticalArrangement = Arrangement.spacedBy(CARD_GAP.px),
+                horizontalAlignment = Alignment.Start,
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(28.px), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(84.px).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
@@ -129,12 +131,12 @@ fun ProblemOfferCard(problem: Problem?, haze: HazeState, reducedMotion: Boolean,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 BasicText(stringResource(if (uploads) R.string.shell_problem_note_upload else R.string.shell_problem_note), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.5.em))
-                FocusRow(FocusSpacing.PILL, gap = if (compact) Compact.BUTTON_GAP else 18f, Modifier.padding(top = 8.px)) {
+                FocusRow(FocusSpacing.PILL, gap = if (compact) Compact.BUTTON_GAP else 18f, Modifier.gapBefore(CARD_GAP + 8f), anchor = BreathAnchor.START) {
                     PillButton(stringResource(R.string.shell_problem_report), Symbols.REPORT_ISSUE, onReport, Modifier.focusRequester(report), primary = true, compact = true)
                     PillButton(stringResource(R.string.shell_problem_dismiss), Symbols.CLOSE, onDismiss, compact = true, clickCue = Cue.BACK)
                 }
                 if (uploads) PillButton(
-                    stringResource(R.string.report_save_downloads), Symbols.DOWNLOAD, onSaveToDownloads, Modifier.padding(top = (PROBLEM_ROWS.gap - CARD_GAP).px), compact = true,
+                    stringResource(R.string.report_save_downloads), Symbols.DOWNLOAD, onSaveToDownloads, Modifier.gapBefore(PROBLEM_ROWS.gap), compact = true,
                 )
             }
         }
@@ -147,8 +149,8 @@ private const val CARD_WIDTH = 936f
 /** The gap between the parts of the card. */
 private const val CARD_GAP = 24f
 
-/** Between the row of Report and Dismiss and the Save to Downloads pill under it (toolbar-size pills). */
-internal val PROBLEM_ROWS = FocusGap(FocusSpacing.PILL, PILL_HEIGHT_COMPACT, 32f)
+/** Between the row of Report and Dismiss and the Save to Downloads pill under it (toolbar-size pills) at rest; the gap breathes. */
+internal val PROBLEM_ROWS = BreathingPair(FocusSpacing.PILL, PILL_HEIGHT_COMPACT, FocusSpacing.PILL, PILL_HEIGHT_COMPACT, 32f)
 
 /**
  * Dims the screen behind an offer card (problem, update) a little, so the card stands out; it fades in and out with the card.

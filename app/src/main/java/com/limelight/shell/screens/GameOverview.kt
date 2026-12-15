@@ -1,5 +1,8 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.ui.breathingItem
+import com.limelight.shell.ui.Breathing
+import com.limelight.shell.ui.BreathAnchor
 import com.limelight.shell.platform.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -65,13 +68,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
@@ -116,6 +117,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.ReadOnlyComposable
+import com.limelight.shell.ui.compactScale
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.em
 import com.limelight.R
@@ -143,7 +148,9 @@ import com.limelight.shell.ui.InputKind
 import com.limelight.shell.ui.LocalBackdropHaze
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalFeedback
+import com.limelight.shell.ui.FadeSpec
 import com.limelight.shell.ui.LocalStage
+import com.limelight.shell.ui.edgeFade
 import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.backdropBlur
 import com.limelight.shell.ui.glass
@@ -198,7 +205,8 @@ import com.limelight.shell.data.rememberArtworkResult
 import com.limelight.shell.ui.AnimatedArtLayer
 import com.limelight.shell.ui.LocalBackdropMirror
 import com.limelight.shell.ui.drawBackdropMirror
-import com.limelight.shell.ui.anchor
+import com.limelight.shell.ui.RowAnchor
+import com.limelight.shell.ui.rememberRowAnchor
 import com.limelight.shell.ui.anchorRowFade
 import com.limelight.shell.ui.overdraw
 import com.limelight.shell.ui.smoothWheelScrolling
@@ -207,14 +215,25 @@ import com.limelight.shell.ui.ScreenFooter
 import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.contentArea
 
-/** The page's sides (`.a-page`: padding 0 150px), its column gap, the cover's size, in stage pixels. The header starts at the content area's top. */
-private const val SIDE = 150f
 /** Room under the page's last line beyond the content area's bottom limit (220 from the bottom edge at interface scale 1). */
 private const val END_ROOM = 80f
-private const val COVER_W = 340f
-private const val COVER_H = 510f
-private const val COVER_GAP = 72f
 private const val TITLE_SIZE = 68f
+
+/**
+ * The header's layout ([overviewHeaderFit], audit P1 #9): the page's sides (`.a-page`: 150 px, 72 on a compact layout), the cover's size
+ * and the compact sections. The header starts at the content area's top.
+ */
+internal val LocalOverviewLayout = compositionLocalOf { OverviewHeaderFit.Today }
+
+/** The page's sides (stage px). */
+@Composable
+@ReadOnlyComposable
+private fun side(): Float = LocalOverviewLayout.current.side
+
+/** The carousels' pictures (screenshots, similar covers) scale with the stage on a compact layout (L7). */
+@Composable
+@ReadOnlyComposable
+private fun pictureScale(): Float = if (LocalOverviewLayout.current.compact) LocalStage.current.compactScale else 1f
 
 /** The header's logo box: as tall as two lines of the title, and of the dashboard's logo box proportions (900 × 180), so it flies at one scale. */
 private const val LOGO_H = 140f
@@ -231,7 +250,16 @@ private object OverviewNoAutoScroll : BringIntoViewSpec {
 }
 
 /** What a part does when it takes the focus: [header], its page section and whether it sits in a carousel. */
-private class PartFocus(val section: String, val track: LazyListState? = null, val index: Int = 0)
+private class PartFocus(val section: String, val track: RowAnchor? = null, val index: Int = 0)
+
+/**
+ * Debug screen previews only (`preview_screen overview`): the [section] whose first part takes the focus once the overview has settled
+ * (the page scrolls to it as for a pad), and whether About's story starts open ([storyOpen]).
+ */
+internal object OverviewPreview {
+    var section: OverviewModel.Section? = null
+    var storyOpen = false
+}
 
 /**
  * The game overview, variant A · Descent (docs/gui/GAME_INFO.md, "Game overview"; issue #107): one vertical page that continues
@@ -284,6 +312,8 @@ internal fun GameOverview(
     val scroll = rememberScrollState()
     val track = rememberLazyListState()
     val similarRow = rememberLazyListState()
+    val trackAnchor = rememberRowAnchor(track)
+    val similarAnchor = rememberRowAnchor(similarRow)
     // The shell's background haze: this page is a source over the background in it (z 1), so the top bar and the screenshot viewer,
     // which float over the page, blur what lies under them now (the background, the page as it scrolls and moves), not a picture
     // of the dashboard
@@ -299,7 +329,7 @@ internal fun GameOverview(
             shell.overviewViewerControlsVisible = true
         }
     }
-    var storyOpen by remember(app.id) { mutableStateOf(false) }
+    var storyOpen by remember(app.id) { mutableStateOf(OverviewPreview.storyOpen) }
     var hovered by remember { mutableStateOf(false) }
     var root by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val kind = ControllerGlyphs.kind
@@ -318,6 +348,11 @@ internal fun GameOverview(
     }
     val links = remember(details, candidate) { details?.let { OverviewModel.links(it, candidate?.steamAppIds.orEmpty()) }.orEmpty() }
     val sections = remember(details, links, media) { OverviewModel.sections(details, links, media) }
+    // The header's layout (C / C2 on a compact stage: the ratings and stats open the page as the glance strip)
+    val headerFit = rememberOverviewHeaderFit(pc, app, details, candidate, data?.hdr?.support)
+    val shownSections = if (headerFit.compact) listOf(OverviewModel.Section.GLANCE) + sections else sections
+    // A section comes to rest at the content area's top, never in the gap under the status bar
+    val anchor = overviewSectionAnchor(stage.stageHeight, stage.textScale, stage.safe.top, stage.safe.bottom)
 
     // The sections below the header compose once the opening has landed (until then only the top of the first one would peek in at
     // the bottom edge), so the flight's frames carry only the header; an overview shown again at once has them from its first frame.
@@ -380,7 +415,7 @@ internal fun GameOverview(
         hovered = false
         focus.focus(id, glide = !reduced, k = k)
         if (part != null && !hover && ControllerGlyphs.kind != InputKind.POINTER && ControllerGlyphs.kind != InputKind.TOUCH) {
-            scope.launch { revealPart(focus, id, part, scroll, k, reduced) }
+            scope.launch { revealPart(focus, id, part, scroll, k, reduced, anchor) }
         }
         if (part?.section == OverviewModel.Section.STREAMING.name && streaming.value < 1f) {
             scope.launch { delay(200); streaming.animateTo(1f, tween(OverviewMotion.COUNT_UP, easing = LinearEasing)) }
@@ -393,6 +428,19 @@ internal fun GameOverview(
         withFrameNanos { }
         feedback.silenceNextFocus()
         runCatching { playRequester.requestFocus() }
+    }
+    // A debug screen preview focuses a section's first part (in page order) once the sections are there
+    LaunchedEffect(app.id) {
+        val wanted = OverviewPreview.section?.name ?: return@LaunchedEffect
+        snapshotFlow { sectionsReady && controller.settled }.first { it }
+        repeat(120) {
+            withFrameNanos { }
+            val target = focus.targets.values.firstOrNull { it.section == wanted }
+            if (target != null) {
+                runCatching { target.requester.requestFocus() }
+                return@LaunchedEffect
+            }
+        }
     }
 
     // Pulling the page down at its top ([pull], declared above) follows the finger; far enough closes, the cover flying on from where the finger left it
@@ -469,9 +517,9 @@ internal fun GameOverview(
                 val row = part?.track
                 if (!direction.vertical && row != null) {
                     val nextIndex = part.index + if (direction == NavDirection.RIGHT) 1 else -1
-                    val count = if (row === track) media.size else details?.similarGames?.size ?: 0
+                    val count = if (row === trackAnchor) media.size else details?.similarGames?.size ?: 0
                     if (nextIndex in 0 until count) {
-                        val nextId = if (row === track) "shot$nextIndex" else "similar$nextIndex"
+                        val nextId = if (row === trackAnchor) "shot$nextIndex" else "similar$nextIndex"
                         val destination = focus.targets[nextId]
                         if (destination != null) runCatching { destination.requester.requestFocus() }
                         else scope.launch {
@@ -494,25 +542,18 @@ internal fun GameOverview(
             // The page's glass is tinted, not blurred: its backdrop is blurred already, and a blur of it per pill, chip and card
             // rendered the playing hero again for each of them every frame (#113). The top bar, over the sharp contour lines, keeps
             // its blur (the shell's own source, outside this provider).
-            CompositionLocalProvider(LocalOverviewFocus provides focus, LocalBackdropHaze provides null, LocalBringIntoViewSpec provides OverviewNoAutoScroll) {
+            CompositionLocalProvider(LocalOverviewFocus provides focus, LocalBackdropHaze provides null, LocalBringIntoViewSpec provides OverviewNoAutoScroll,
+                LocalOverviewLayout provides headerFit) {
                 Box(
                     Modifier
                         .fillMaxSize()
                         // The page fades in under the status bar (`.a-view` mask: clear to 70 px, solid from 140 px, clear again at the
                         // bottom). The mask needs an offscreen copy of the page: while the sections are not there yet (the opening),
                         // nothing of the page reaches the masked bands (the header starts 150 px down), so the flight draws without it
+                        // A whole-screen scroll: a plain fade, no edge dissolve (EdgeDissolve; owner, 2026-12-15). On a compact layout the
+                        // bottom fades out between the content area's bottom and the hint glyphs' top, so nothing runs behind the hint labels
                         .graphicsLayer { compositingStrategy = if (sectionsReady && !tv) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
-                        .drawWithCache {
-                            val h = size.height
-                            val mask = Brush.verticalGradient(
-                                0f to Color.Transparent, 70f * k / h to Color.Transparent, 140f * k / h to Color.Black,
-                                1f - 60f * k / h to Color.Black, 1f to Color.Transparent,
-                            )
-                            onDrawWithContent {
-                                drawContent()
-                                if (sectionsReady && !tv) drawRect(mask, blendMode = BlendMode.DstIn)
-                            }
-                        }
+                        .then(if (sectionsReady && !tv) Modifier.edgeFade(stage, vertical = true, pageFade(stage, headerFit.compact), dissolve = false) else Modifier)
                         .nestedScroll(pullConnection)
                         .smoothWheelScrolling(scroll)
                         .verticalScroll(scroll),
@@ -546,11 +587,15 @@ internal fun GameOverview(
                             if (details == null) {
                                 DetailsStatus(entry.detailsLoading || data?.detailsUpdatedAt == 0L && data.detailsFailedAt == 0L)
                             }
-                            for (section in sections) {
+                            for (section in shownSections) {
                                 Spacer(Modifier.height(SECTION_GAP.px))
                                 when (section) {
+                                    OverviewModel.Section.GLANCE -> GlanceSection(
+                                        pc, app, details, candidate, data?.hdr?.support, data?.completion?.seconds, playtime, resumes,
+                                        ratings::value, controller.reduced, parts, onPartFocused, { hovered = true },
+                                    )
                                     OverviewModel.Section.ABOUT -> AboutSection(details!!, storyOpen, { storyOpen = it }, parts, onPartFocused, { hovered = true })
-                                    OverviewModel.Section.MEDIA -> MediaSection(media, track, parts, onPartFocused, { hovered = true }) { index, rect ->
+                                    OverviewModel.Section.MEDIA -> MediaSection(media, trackAnchor, parts, onPartFocused, { hovered = true }) { index, rect ->
                                         viewer = ViewerRequest(index, rect)
                                     }
                                     OverviewModel.Section.DETAILS -> DetailsSection(details!!, candidate, parts, onPartFocused, { hovered = true })
@@ -558,7 +603,7 @@ internal fun GameOverview(
                                     OverviewModel.Section.LINKS -> LinksSection(links, parts, onPartFocused, { hovered = true }) { url ->
                                         runCatching { openUrl(context, url, newTask = true) }
                                     }
-                                    OverviewModel.Section.SIMILAR -> SimilarSection(details!!, pc, library, similarRow, parts, onPartFocused, { hovered = true }, coverArt) { owned, name ->
+                                    OverviewModel.Section.SIMILAR -> SimilarSection(details!!, pc, library, similarAnchor, parts, onPartFocused, { hovered = true }, coverArt) { owned, name ->
                                         if (owned != null) {
                                             currentClose(0f)
                                             onJump(owned)
@@ -568,7 +613,7 @@ internal fun GameOverview(
                                 }
                             }
                             Row(
-                                Modifier.padding(start = SIDE.px, top = 80.px, end = SIDE.px),
+                                Modifier.padding(start = side().px, top = 80.px, end = side().px),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px),
                             ) {
                                 Symbol(Symbols.INFO, 17.tpx, colors.text3)
@@ -593,7 +638,7 @@ internal fun GameOverview(
                 thumbRect = { index -> carouselIndex(index).takeIf { it >= 0 }?.let { thumbRect(focus, it, root) } },
                 onIndex = { index ->
                     viewer = viewer?.copy(index = index)
-                    carouselIndex(index).takeIf { it >= 0 }?.let { scope.launch { track.anchor(it, reducedMotion) } }
+                    carouselIndex(index).takeIf { it >= 0 }?.let { scope.launch { trackAnchor.anchor(it, reducedMotion) } }
                 },
                 onClosed = {
                     val index = carouselIndex(viewer?.index ?: request.index).coerceAtLeast(0)
@@ -616,7 +661,9 @@ private fun thumbRect(focus: OverviewFocus, index: Int, root: LayoutCoordinates?
 }
 
 /** Scrolls the page (and a carousel) to a part that took the focus ([OverviewScroll]). */
-private suspend fun revealPart(focus: OverviewFocus, id: String, part: PartFocus, scroll: androidx.compose.foundation.ScrollState, k: Float, reduced: Boolean) {
+private suspend fun revealPart(
+    focus: OverviewFocus, id: String, part: PartFocus, scroll: androidx.compose.foundation.ScrollState, k: Float, reduced: Boolean, anchor: Float,
+) {
     val host = focus.host ?: return
     val target = focus.targets[id]?.coordinates ?: return
     val section = focus.sections[part.section]
@@ -626,7 +673,7 @@ private suspend fun revealPart(focus: OverviewFocus, id: String, part: PartFocus
     val sectionRect = section?.takeIf { it.isAttached }?.let { host.localBoundingBoxOf(it, clipBounds = false) } ?: element
     val to = OverviewScroll.page(
         scroll.value / k, part.section == HEAD, element.top / k, element.bottom / k, sectionRect.top / k, sectionRect.bottom / k,
-        view, scroll.maxValue / k,
+        view, scroll.maxValue / k, anchor,
     )
     // A carousel scrolls like the dashboard's cover row: the focused item glides to the row's start
     part.track?.anchor(part.index, reduced)
@@ -640,7 +687,7 @@ private suspend fun revealPart(focus: OverviewFocus, id: String, part: PartFocus
 @Composable
 private fun DetailsStatus(loading: Boolean) {
     val colors = LocalDelosColors.current
-    Row(Modifier.padding(start = SIDE.px, top = SECTION_GAP.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
+    Row(Modifier.padding(start = side().px, top = SECTION_GAP.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
         if (loading) com.limelight.shell.ui.Spinner(28f) else Symbol(Symbols.INFO, 26.tpx, colors.text3)
         BasicText(
             stringResource(if (loading) R.string.overview_loading else R.string.overview_unavailable),
@@ -691,16 +738,17 @@ private fun Header(
         scaleX = s
         scaleY = s
     }
-    Box(Modifier.fillMaxWidth().height((stage.stageHeight - 160f).px).overviewSection(HEAD)) {
+    val fit = LocalOverviewLayout.current
+    Box(Modifier.fillMaxWidth().height((stage.stageHeight - OverviewSize.HEADER_ROOM).px).overviewSection(HEAD)) {
         // The header starts at the content area's top, clear of the status bar by the rule's gap (L1)
-        Row(Modifier.padding(start = SIDE.px, top = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).top.px, end = SIDE.px)) {
+        Row(Modifier.padding(start = fit.side.px, top = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).top.px, end = fit.side.px)) {
             // The cover: a frame flying from the card's place and shape into the slot and back ([OverviewMotion.cover]). The picture
             // in it keeps its proportions (one scale, cropped to the frame), and the card as the row drew it ([card]: its own art,
             // a wide card's too, the current frame of its animation) crossfades into it on the way
             val pose = remember { CoverPose() }
             Box(
                 Modifier
-                    .size(COVER_W.px, COVER_H.px)
+                    .size(fit.cover.px, fit.coverHeight.px)
                     // Where the slot is on screen with the page at rest: it does not move while the cover flies (the page is at its top,
                     // nothing lays out). A finger's pull moves it by the page's translation, which the closing adds itself. Known, the
                     // flight takes over from the dashboard's card
@@ -759,7 +807,7 @@ private fun Header(
                 val animation by rememberAnimatedArtwork(artwork, pc, app, ArtKind.COVER)
                 if (animatedArt != null && animation != null && cover != null) {
                     AnimatedArtLayer(
-                        animation, animatedArt.motionOn, animatedArt.ticker, (COVER_W * k).roundToInt(), (COVER_H * k).roundToInt(),
+                        animation, animatedArt.motionOn, animatedArt.ticker, (fit.cover * k).roundToInt(), (fit.coverHeight * k).roundToInt(),
                         Modifier.fillMaxSize(), stamp = artwork.version.intValue,
                     )
                 }
@@ -788,87 +836,35 @@ private fun Header(
                         .border(1.px, Color.White.copy(alpha = .08f), RoundedCornerShape(OverviewMotion.TO_CORNER.px)),
                 )
             }
-            Spacer(Modifier.width(COVER_GAP.px))
-            Column(Modifier.zIndex(1f).padding(top = 4.px), verticalArrangement = Arrangement.spacedBy(24.px)) {
+            Spacer(Modifier.width((if (fit.compact) OverviewSize.COMPACT_COVER_GAP else OverviewSize.COVER_GAP).px))
+            // A compact header (C, C2) keeps the eyebrow, the title, the tags (C) and the buttons; the ratings and the stat row open the page
+            // as the glance strip ([GlanceSection])
+            Column(Modifier.zIndex(1f).padding(top = 4.px).then(if (fit.compact) Modifier.width(fit.column.px) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(24.px)) {
                 val year = details?.firstReleaseDate?.let(OverviewModel::year) ?: candidate?.year
                 val developers = details?.let(OverviewModel::developers).orEmpty()
                 val eyebrow = listOfNotNull(year?.toString(), developers.joinToString(", ").takeIf { it.isNotEmpty() })
                     .reduceOrNull { a, b -> res.getString(R.string.home_meta_join, a, b) }
                 OverviewEyebrow(eyebrow ?: "\u00a0", colors.accent, Modifier.st(0))
                 Title(controller, pc, app, hue, pageMotion)
-                // Up to two genres and two themes (as on the dashboard), then HDR
-                val genres = remember(metadata) { topGenres(candidate?.genres.orEmpty(), metadata?.steamTags.orEmpty()) }
-                val themes = remember(metadata) { topThemes(candidate?.themes.orEmpty(), metadata?.steamTags.orEmpty()) }
-                FlowRow(Modifier.st(1), horizontalArrangement = Arrangement.spacedBy(OverviewGaps.TAG_GAP.px), verticalArrangement = Arrangement.spacedBy(OverviewGaps.TAG_GAP.px)) {
-                    // Each chip pops in as its row rises, one after another
-                    val tagsStart = OverviewMotion.HEADER_DELAY + OverviewMotion.HEADER_STAGGER
-                    var chip = 0
-                    fun next() = Modifier.pop(tagsStart + chip++ * OverviewMotion.HEADER_STAGGER)
-                    genres.forEach { Box(next()) { OverviewTag(genreIcon(it.id), genreName(res, it), TagLook.GENRE, hue) } }
-                    themes.forEach { Box(next()) { OverviewTag(themeIcon(it.id), themeName(res, it)) } }
-                    when (hdr) {
-                        NativeHdr.HDR -> Box(next()) { NativeHdrChip() }
-                        NativeHdr.SDR -> Box(next()) { Chip(Symbols.SDR, "SDR") }
-                        NativeHdr.UNKNOWN -> Box(next()) { Chip(Symbols.HDR_UNKNOWN, stringResource(R.string.metadata_hdr_unverified)) }
-                        null -> Unit
-                    }
+                // Up to two genres and two themes (as on the dashboard), then HDR; each chip pops in as its row rises, one after another
+                val tagsStart = OverviewMotion.HEADER_DELAY + OverviewMotion.HEADER_STAGGER
+                if (fit.layout != OverviewHeaderLayout.C2) HeaderTags(pc, app, candidate, hdr, hue, Modifier.st(1)) { chip ->
+                    Modifier.pop(tagsStart + chip * OverviewMotion.HEADER_STAGGER)
                 }
-                Row(Modifier.st(2), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(46.px)) {
-                    val locale = PlaytimeFormat.localeOf(res)
-                    val count = NumberFormat.getIntegerInstance(locale)
-                    RatingRing(
-                        details?.criticRating, stringResource(R.string.overview_critics),
-                        if (details?.criticRating == null) stringResource(R.string.overview_no_critics)
-                        else pluralStringResource(R.plurals.overview_reviews, details.criticRatingCount, count.format(details.criticRatingCount)),
-                        colors.accent, ratings, index = 0, reduced = controller.reduced,
-                    )
-                    RatingRing(
-                        details?.rating, stringResource(R.string.overview_players),
-                        when {
-                            details?.rating == null -> stringResource(R.string.overview_not_rated_yet)
-                            details.ratingCount < OverviewModel.FEW_RATINGS -> pluralStringResource(R.plurals.overview_ratings_few, details.ratingCount, count.format(details.ratingCount))
-                            else -> pluralStringResource(R.plurals.overview_ratings, details.ratingCount, count.format(details.ratingCount))
-                        },
-                        colors.accent2, ratings, index = 1, reduced = controller.reduced,
-                    )
-                    if (details != null) {
-                        val country = com.limelight.shell.platform.LocalConfiguration.current.locales[0].country
-                        AgeRatingView(
-                            OverviewModel.ageRatings(details.ageRatings, country).firstOrNull(),
-                            stringResource(R.string.overview_not_rated), stringResource(R.string.overview_no_age_rating), stringResource(R.string.overview_no_descriptors),
-                            // Its badge pops in after the two rings, on their clock
-                            badgeScale = { OverviewMotion.chip(ratings() - 2 * OverviewMotion.RING_STAGGER, controller.reduced) },
-                        )
-                    }
-                }
+                if (!fit.compact) HeaderRatings(details, ratings, controller.reduced, Modifier.st(2))
                 // The gap grows with the wider button, so Play's sweep band never reaches App settings (FocusSpacing)
-                FocusRow(OverviewGaps.BUTTONS, OverviewGaps.BUTTONS_GAP, Modifier.st(3)) {
+                FocusRow(OverviewGaps.BUTTONS, OverviewGaps.BUTTONS_GAP, Modifier.st(3), anchor = BreathAnchor.START) {
                     OverviewButton("play", Symbols.PLAY_ARROW, stringResource(R.string.overview_play), primary = true, playRequester, onPlay, register, onFocused, onHover, playEffectActive)
-                    OverviewButton("settings", Symbols.SETTINGS, stringResource(R.string.home_menu_settings), primary = false, remember { FocusRequester() }, onSettings, register, onFocused, onHover)
+                    OverviewButton("settings", Symbols.SETTINGS, stringResource(R.string.home_menu_settings), primary = false, remember { FocusRequester() }, onSettings, register, onFocused, onHover,
+                        round = fit.roundSettings)
                 }
-                Row(Modifier.st(4), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(36.px)) {
-                    val texts = rememberPlaytimeTexts(playtime, resumes)
-                    // As tall as the home's info row at this interface scale: the texts grow with it
-                    StatRow(texts, PlaytimeFit.FULL, HomeCompact.blockHeight(LocalStage.current.textScale).px)
-                    if (hltbSeconds != null && hltbSeconds > 0) {
-                        Box(Modifier.width(2.px).height(38.px).background(Color(133, 146, 168).copy(alpha = .4f)))
-                        Column {
-                            BasicText(
-                                stringResource(R.string.overview_hltb).uppercase(PlaytimeFormat.localeOf(res)),
-                                style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 13.tpx, letterSpacing = .16.em, shadow = headerShadow()),
-                            )
-                            BasicText(
-                                completionText(res, hltbSeconds),
-                                style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 23.tpx, shadow = headerShadow()),
-                            )
-                        }
-                    }
-                }
+                if (!fit.compact) HeaderStats(playtime, resumes, hltbSeconds, Modifier.st(4))
             }
         }
-        // The cue: the sections below, with a bobbing caret
+        // The cue: the sections below, with a bobbing caret (none on the shortest stages, C2)
         val cue = OverviewModel.cue(sections)
-        if (cue.isNotEmpty()) {
+        if (cue.isNotEmpty() && fit.layout != OverviewHeaderLayout.C2) {
             val names = cue.map {
                 stringResource(
                     when (it) {
@@ -891,6 +887,196 @@ private fun Header(
             }
         }
     }
+}
+
+/** The header's tags: up to two genres and two themes (as on the dashboard), then HDR. [chip] gives each chip's modifier by its index. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun HeaderTags(pc: Pc, app: App, candidate: com.limelight.shell.data.MetadataCandidate?, hdr: NativeHdr?, hue: Float, modifier: Modifier,
+                       chip: (Int) -> Modifier = { Modifier }) {
+    val res = textResources()
+    val metadata = LocalGameMetadata.current.entry(pc, app).data
+    val genres = remember(metadata) { topGenres(candidate?.genres.orEmpty(), metadata?.steamTags.orEmpty()) }
+    val themes = remember(metadata) { topThemes(candidate?.themes.orEmpty(), metadata?.steamTags.orEmpty()) }
+    FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(OverviewGaps.TAG_GAP.px), verticalArrangement = Arrangement.spacedBy(OverviewGaps.TAG_GAP.px)) {
+        var index = 0
+        fun next() = chip(index++)
+        genres.forEach { Box(next()) { OverviewTag(genreIcon(it.id), genreName(res, it), TagLook.GENRE, hue) } }
+        themes.forEach { Box(next()) { OverviewTag(themeIcon(it.id), themeName(res, it)) } }
+        when (hdr) {
+            NativeHdr.HDR -> Box(next()) { NativeHdrChip() }
+            NativeHdr.SDR -> Box(next()) { Chip(Symbols.SDR, "SDR") }
+            NativeHdr.UNKNOWN -> Box(next()) { Chip(Symbols.HDR_UNKNOWN, stringResource(R.string.metadata_hdr_unverified)) }
+            null -> Unit
+        }
+    }
+}
+
+/** The critics' and players' rings and the age rating, each at its own width: what does not fit beside the others goes on the next line. */
+@Composable
+private fun HeaderRatings(details: GameDetails?, ratings: () -> Float, reduced: Boolean, modifier: Modifier) {
+    val colors = LocalDelosColors.current
+    val res = textResources()
+    RatingsFlow(modifier) {
+        val locale = PlaytimeFormat.localeOf(res)
+        val count = NumberFormat.getIntegerInstance(locale)
+        RatingRing(
+            details?.criticRating, stringResource(R.string.overview_critics),
+            if (details?.criticRating == null) stringResource(R.string.overview_no_critics)
+            else pluralStringResource(R.plurals.overview_reviews, details.criticRatingCount, count.format(details.criticRatingCount)),
+            colors.accent, ratings, index = 0, reduced = reduced,
+        )
+        RatingRing(
+            details?.rating, stringResource(R.string.overview_players),
+            when {
+                details?.rating == null -> stringResource(R.string.overview_not_rated_yet)
+                details.ratingCount < OverviewModel.FEW_RATINGS -> pluralStringResource(R.plurals.overview_ratings_few, details.ratingCount, count.format(details.ratingCount))
+                else -> pluralStringResource(R.plurals.overview_ratings, details.ratingCount, count.format(details.ratingCount))
+            },
+            colors.accent2, ratings, index = 1, reduced = reduced,
+        )
+        if (details != null) {
+            val country = com.limelight.shell.platform.LocalConfiguration.current.locales[0].country
+            AgeRatingView(
+                OverviewModel.ageRatings(details.ageRatings, country).firstOrNull(),
+                stringResource(R.string.overview_not_rated), stringResource(R.string.overview_no_age_rating), stringResource(R.string.overview_no_descriptors),
+                // Its badge pops in after the two rings, on their clock
+                badgeScale = { OverviewMotion.chip(ratings() - 2 * OverviewMotion.RING_STAGGER, reduced) },
+            )
+        }
+    }
+}
+
+/** The streaming stats (as the home's info row) and HowLongToBeat. */
+@Composable
+private fun HeaderStats(playtime: Playtime, resumes: Int, hltbSeconds: Long?, modifier: Modifier) {
+    val colors = LocalDelosColors.current
+    val res = textResources()
+    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(36.px)) {
+        val texts = rememberPlaytimeTexts(playtime, resumes)
+        // As tall as the home's info row at this interface scale: the texts grow with it
+        StatRow(texts, PlaytimeFit.FULL, HomeCompact.blockHeight(LocalStage.current.textScale).px)
+        if (hltbSeconds != null && hltbSeconds > 0) {
+            Box(Modifier.width(2.px).height(38.px).background(Color(133, 146, 168).copy(alpha = .4f)))
+            Column {
+                BasicText(
+                    stringResource(R.string.overview_hltb).uppercase(PlaytimeFormat.localeOf(res)),
+                    style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 13.tpx, letterSpacing = .16.em, shadow = headerShadow()),
+                )
+                BasicText(
+                    completionText(res, hltbSeconds),
+                    style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 23.tpx, shadow = headerShadow()),
+                )
+            }
+        }
+    }
+}
+
+/**
+ * The glance strip under a compact header (C, C2; audit P1 #9): the ratings and the stat row, the tags too on the shortest stages (C2).
+ * The ratings are its focus stop, so the D-pad passes through it on the way from Play to About.
+ */
+@Composable
+private fun GlanceSection(
+    pc: Pc, app: App, details: GameDetails?, candidate: com.limelight.shell.data.MetadataCandidate?, hdr: NativeHdr?, hltbSeconds: Long?,
+    playtime: Playtime, resumes: Int, ratings: () -> Float, reduced: Boolean,
+    parts: HashMap<String, PartFocus>, onFocused: (String) -> Unit, onHover: () -> Unit,
+) {
+    val colors = LocalDelosColors.current
+    val section = OverviewModel.Section.GLANCE
+    Column(Modifier.padding(horizontal = side().px).overviewSection(section.name), verticalArrangement = Arrangement.spacedBy(24.px)) {
+        if (LocalOverviewLayout.current.layout == OverviewHeaderLayout.C2) HeaderTags(pc, app, candidate, hdr, colors.accentHue, Modifier)
+        HeaderRatings(details, ratings, reduced,
+            Modifier.part("glance", section, parts, onFocused, onHover, onClick = {}, ring = RingStyle(14f, 18f), corner = 18f))
+        HeaderStats(playtime, resumes, hltbSeconds, Modifier)
+    }
+}
+
+/**
+ * The header's layout for this stage ([overviewHeaderFit]) from its rows as Compose measures their texts: the buttons (54 px padding, a
+ * 32 px icon, 14, the label), the rings' and the age rating's texts, the title's longest word, the eyebrow, the title and the tags
+ * (40 px chips: 16 px padding, a 22 px icon, 8, the label) wrapped at a column width.
+ */
+@Composable
+private fun rememberOverviewHeaderFit(
+    pc: Pc, app: App, details: GameDetails?, candidate: com.limelight.shell.data.MetadataCandidate?, hdr: NativeHdr?,
+): OverviewHeaderFit {
+    val stage = LocalStage.current
+    val res = textResources()
+    val k = stageUnit()
+    val measurer = rememberTextMeasurer()
+    val metadata = LocalGameMetadata.current.entry(pc, app).data
+    val play = stringResource(R.string.overview_play)
+    val settings = stringResource(R.string.home_menu_settings)
+    val country = com.limelight.shell.platform.LocalConfiguration.current.locales[0].country
+    val count = NumberFormat.getIntegerInstance(PlaytimeFormat.localeOf(res))
+    val ringTexts = listOf(
+        stringResource(R.string.overview_critics) to if (details?.criticRating == null) stringResource(R.string.overview_no_critics)
+            else pluralStringResource(R.plurals.overview_reviews, details.criticRatingCount, count.format(details.criticRatingCount)),
+        stringResource(R.string.overview_players) to if (details?.rating == null) stringResource(R.string.overview_not_rated_yet)
+            else pluralStringResource(R.plurals.overview_ratings, details.ratingCount, count.format(details.ratingCount)),
+    )
+    val age = details?.let { OverviewModel.ageRatings(it.ageRatings, country).firstOrNull() }
+    val ageTexts = if (details == null) null else age?.let { "${it.organization} ${it.rating}" to it.descriptors.joinToString(", ").ifEmpty { stringResource(R.string.overview_no_descriptors) } }
+        ?: (stringResource(R.string.overview_not_rated) to stringResource(R.string.overview_no_age_rating))
+    val tags = remember(metadata, candidate) {
+        topGenres(candidate?.genres.orEmpty(), metadata?.steamTags.orEmpty()).map { genreName(res, it) } +
+            topThemes(candidate?.themes.orEmpty(), metadata?.steamTags.orEmpty()).map { themeName(res, it) }
+    }
+    val year = details?.firstReleaseDate?.let(OverviewModel::year) ?: candidate?.year
+    val area = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
+    val buttonStyle = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 26.tpx)
+    val titleStyle = TextStyle(fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = TITLE_SIZE.tpx, lineHeight = 1.06.em, letterSpacing = (-.01).em)
+    val label = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 22.tpx)
+    val sub = TextStyle(fontFamily = Figtree, fontSize = 18.tpx)
+    val descriptors = TextStyle(fontFamily = Figtree, fontSize = 16.tpx)
+    val tagStyle = TextStyle(fontFamily = Figtree, fontSize = 19.tpx)
+    return remember(stage, k, play, settings, app.name, ringTexts, ageTexts, tags, hdr, year) {
+        val s = stage.textScale
+        fun width(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1).size.width / k
+        fun height(text: String, style: TextStyle, w: Float) =
+            measurer.measure(text, style, constraints = Constraints(maxWidth = (w * k).toInt().coerceAtLeast(1))).size.height / k
+        fun button(label: String) = 2 * 54f + 32f * s + 14f + width(label, buttonStyle)
+        val playWidth = button(play)
+        val settingsWidth = button(settings)
+        // Play and App settings breathe apart: at rest the focus air
+        val gap = Breathing.rest(OverviewGaps.BUTTONS_GAP)
+        val rings = ringTexts.sumOf { (l, d) -> (104f + 18f + maxOf(width(l, label), width(d, sub))).toDouble() }.toFloat()
+        val ageWidth = ageTexts?.let { (l, d) -> 54f + 12f + maxOf(width(l, label), minOf(520f, width(d, descriptors))) }
+        val ratings = rings + OverviewRatingsFit.GAP + (ageWidth?.let { it + OverviewRatingsFit.GAP } ?: 0f)
+        val eyebrow = 15f * 1.2f * s
+        val chips = tags.map { 2 * 16f + 22f * s + 8f + width(it, tagStyle) } + listOfNotNull(hdr?.let { 120f * s })
+        fun tagsHeight(column: Float): Float {
+            if (chips.isEmpty()) return 0f
+            var rows = 1
+            var x = 0f
+            chips.forEach { w -> if (x > 0f && x + OverviewGaps.TAG_GAP + w > column) { rows++; x = w } else x += (if (x > 0f) OverviewGaps.TAG_GAP else 0f) + w }
+            return rows * 40f + (rows - 1) * OverviewGaps.TAG_GAP + 24f
+        }
+        fun title(column: Float) = height(app.name, titleStyle, column)
+        val todayColumn = stage.stageWidth - 2 * OverviewSize.SIDE - OverviewSize.COVER_W - OverviewSize.COVER_GAP
+        val today = 4f + eyebrow + 24f + title(todayColumn) + tagsHeight(todayColumn) + 24f + 104f + 24f + 86f + 24f + HomeCompact.blockHeight(s)
+        overviewHeaderFit(stage.stageWidth, area.height, OverviewHeaderNeed(
+            buttons = playWidth + gap + settingsWidth,
+            ratings = ratings,
+            titleWord = app.name.split(' ').maxOf { width(it, titleStyle) },
+            headerToday = today,
+            columnC = { 4f + eyebrow + 24f + title(it) + tagsHeight(it) + 24f + 86f },
+            columnC2 = { 4f + eyebrow + 24f + title(it) + 24f + 86f },
+            buttonsRoundSettings = playWidth + gap + OverviewSize.ROUND_SETTINGS,
+            cue = 24f + 19f * 1.2f * s + 18f + 24f,
+        ))
+    }
+}
+
+/**
+ * The page's fade under the status bar and at the bottom: clear to 70 px, solid from 140; at the bottom solid until 60 px from the edge,
+ * or on a [compact] layout until the content area's bottom, clear at the hint glyphs' top.
+ */
+private fun pageFade(stage: com.limelight.shell.ui.StageMetrics, compact: Boolean): FadeSpec.Fixed {
+    if (!compact) return FadeSpec.Fixed(70f, 140f, 60f, 0f)
+    val bottom = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).bottom
+    return FadeSpec.Fixed(70f, 140f, bottom, com.limelight.shell.ui.ScreenInsets.footerContent(ScreenFooter.HINT_BAR, stage.textScale, stage.safe.bottom))
 }
 
 /**
@@ -1002,7 +1188,7 @@ internal fun Bob(down: Boolean, active: Boolean, content: @Composable () -> Unit
 @Composable
 private fun OverviewButton(
     id: String, icon: String, label: String, primary: Boolean, requester: FocusRequester, onClick: () -> Unit,
-    register: (String) -> Unit, onFocused: (String) -> Unit, onHover: () -> Unit, effectActive: Boolean = false,
+    register: (String) -> Unit, onFocused: (String) -> Unit, onHover: () -> Unit, effectActive: Boolean = false, round: Boolean = false,
 ) {
     val colors = LocalDelosColors.current
     LaunchedEffect(id) { register(id) }
@@ -1021,6 +1207,8 @@ private fun OverviewButton(
     val effectShown = primary && focused && effectActive
     Box(
         Modifier
+            // Its own growth and the shared ring are drawn below, not by focusEffects: the breathing row takes its look from here
+            .breathingItem(OverviewGaps.BUTTONS)
             .hoverFocus(requester, onHover)
             .focusEffects(
                 // The growth and the shared ring are drawn below, for every input (a finger's first tap only focuses: focus first)
@@ -1040,18 +1228,20 @@ private fun OverviewButton(
                 visualMotion = { scale.value + pulse.amount }),
     ) {
         if (primary) PlayEffect(effectShown, effectShown && foreground && window.isWindowFocused, reduced)
+        // [round]: the icon alone in an 86 px circle, its label read out (C2 where Play and App settings do not fit side by side)
         Row(
             Modifier
                 .height(86.px)
+                .then(if (round) Modifier.width(OverviewSize.ROUND_SETTINGS.px).semantics { contentDescription = label } else Modifier)
                 .clip(CircleShape)
                 .then(if (primary) Modifier.background(colors.accent) else Modifier.glass(colors.surface))
                 .then(if (primary) Modifier else Modifier.border(1.px, colors.line, CircleShape))
-                .padding(horizontal = 54.px),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px),
+                .then(if (round) Modifier else Modifier.padding(horizontal = 54.px)),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px, Alignment.CenterHorizontally),
         ) {
             val ink = if (primary) colors.onAccent else colors.text
             Symbol(icon, 32.tpx, ink, filled = focused)
-            BasicText(label, maxLines = 1, style = TextStyle(color = ink, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 26.tpx))
+            if (!round) BasicText(label, maxLines = 1, style = TextStyle(color = ink, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 26.tpx))
         }
     }
 }
@@ -1127,7 +1317,7 @@ private const val PLAY_SWEEP_MS = 5800
 private fun Modifier.part(
     id: String, section: OverviewModel.Section, parts: HashMap<String, PartFocus>, onFocused: (String) -> Unit, onHover: () -> Unit,
     onClick: () -> Unit, ring: RingStyle, corner: Float, focusScale: Float = 1f, group: String? = null, locked: Boolean = false,
-    track: LazyListState? = null, index: Int = 0, onFocusChange: (Boolean) -> Unit = {},
+    track: RowAnchor? = null, index: Int = 0, onFocusChange: (Boolean) -> Unit = {},
 ): Modifier {
     val requester = remember(id) { FocusRequester() }
     LaunchedEffect(id, track, index) { parts[id] = PartFocus(section.name, track, index) }
@@ -1162,10 +1352,13 @@ private fun AboutSection(
     val section = OverviewModel.Section.ABOUT
     val scope = rememberCoroutineScope()
     val k = stageUnit()
-    Column(Modifier.padding(horizontal = SIDE.px).overviewSection(section.name)) {
+    Column(Modifier.padding(horizontal = side().px).overviewSection(section.name)) {
         SectionHeading(Symbols.OVERVIEW_ABOUT, stringResource(R.string.overview_section_about))
-        Row(horizontalArrangement = Arrangement.spacedBy(56.px)) {
-            Column(Modifier.weight(1f)) {
+        // On a compact layout the facts card goes under the summary where the summary would be narrower than 640 beside it
+        val stage = LocalStage.current
+        val stacked = LocalOverviewLayout.current.compact && overviewAboutStacked(stage.stageWidth - 2 * side())
+        AboutRow(stacked) {
+            Column {
               // The summary and the opened storyline are one text: the focus ring takes both in (owner, 2026-12-14: it framed the
               // summary alone)
               Column(if (details.summary != null)
@@ -1180,23 +1373,20 @@ private fun AboutSection(
                     // While the storyline opens or closes, the edge that cuts it (its bottom: the text continues below) fades out
                     // over up to STORY_FADE instead of a hard cut; the mask needs an offscreen copy only while it is cut
                     val storyFull = remember { IntArray(1) }
+                    val storyHeight = remember { IntArray(1) }
                     var storyCut by remember { mutableStateOf(false) }
                     Column(
                         Modifier
-                            .onSizeChanged { storyCut = it.height > 0 && storyFull[0] - it.height > 1 }
+                            .onSizeChanged {
+                                storyHeight[0] = it.height
+                                storyCut = it.height > 0 && storyFull[0] - it.height > 1
+                            }
                             .graphicsLayer { compositingStrategy = if (storyCut) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
-                            .drawWithContent {
-                                drawContent()
-                                val hidden = storyFull[0] - size.height
-                                if (storyCut && hidden > 1f) {
-                                    val fade = min(hidden, STORY_FADE * k)
-                                    val top = size.height - fade
-                                    drawRect(
-                                        Brush.verticalGradient(0f to Color.Black, 1f to Color.Transparent, startY = top, endY = size.height),
-                                        topLeft = Offset(0f, top), size = Size(size.width, fade), blendMode = BlendMode.DstIn,
-                                    )
-                                }
-                            },
+                            // A box inside the page: its edge dissolves (EdgeDissolve)
+                            .edgeFade(LocalStage.current, vertical = true, FadeSpec.Live(0f, STORY_FADE, { 0f }) { full ->
+                                val hidden = (storyFull[0] - storyHeight[0]).toFloat()
+                                if (storyCut && hidden > 1f) min(hidden, full) else 0f
+                            }),
                     ) {
                         // The text fades in as it opens (owner, 2026-12-14: the cut edge's fade alone ended in a jump to full opacity)
                         AnimatedVisibility(
@@ -1267,7 +1457,6 @@ private fun AboutSection(
                         }
                     },
                     modifier = Modifier
-                        .width(560.px)
                         .part("facts", section, parts, onFocused, onHover, onClick = {}, ring = RingStyle(8f, 34f), corner = 34f)
                         .overviewGlass(LocalBackdropHaze.current, 34f)
                         .padding(horizontal = 40.px, vertical = 36.px),
@@ -1297,20 +1486,23 @@ private fun AboutSection(
 /** Screenshots and videos: the carousel, full width, its pictures moving a little against it. */
 @Composable
 private fun MediaSection(
-    media: List<OverviewModel.Media>, track: LazyListState, parts: HashMap<String, PartFocus>,
+    media: List<OverviewModel.Media>, track: RowAnchor, parts: HashMap<String, PartFocus>,
     onFocused: (String) -> Unit, onHover: () -> Unit, onOpen: (Int, Rect?) -> Unit,
 ) {
     val colors = LocalDelosColors.current
     val section = OverviewModel.Section.MEDIA
     val k = stageUnit()
+    // The pictures scale with the stage on a compact layout (L7); the gaps keep their size
+    val mediaW = OverviewGaps.MEDIA_W * pictureScale()
+    val mediaH = OverviewGaps.MEDIA_H * pictureScale()
     Column(Modifier.overviewSection(section.name)) {
-        Box(Modifier.padding(horizontal = SIDE.px)) { SectionHeading(Symbols.OVERVIEW_MEDIA, stringResource(R.string.overview_section_media), media.size) }
+        Box(Modifier.padding(horizontal = side().px)) { SectionHeading(Symbols.OVERVIEW_MEDIA, stringResource(R.string.overview_section_media), media.size) }
         LazyRow(
-            state = track,
+            state = track.state,
             // Room above and below inside the edge fade's layer for the focus growth and ring
-            modifier = Modifier.fillMaxWidth().padding(top = 24.px, bottom = 30.px).overdraw(0.dp, TRACK_ROOM.px).anchorRowFade(LocalStage.current, track)
-                .smoothWheelScrolling(track, vertical = false),
-            contentPadding = PaddingValues(start = SIDE.px, end = SIDE.px, top = TRACK_ROOM.px, bottom = TRACK_ROOM.px),
+            modifier = Modifier.fillMaxWidth().padding(top = 24.px, bottom = 30.px).overdraw(0.dp, TRACK_ROOM.px).anchorRowFade(LocalStage.current, track.state)
+                .smoothWheelScrolling(track.state, vertical = false),
+            contentPadding = PaddingValues(start = side().px, end = side().px, top = TRACK_ROOM.px, bottom = TRACK_ROOM.px),
             horizontalArrangement = Arrangement.spacedBy(OverviewGaps.MEDIA.gap.px),
         ) {
             itemsIndexed(media, key = { _, item -> item.kind.name + item.id }) { index, item ->
@@ -1323,11 +1515,11 @@ private fun MediaSection(
                             ring = RingStyle(OverviewGaps.MEDIA_PAD, 28f - OverviewGaps.MEDIA_PAD), corner = 22f, focusScale = OverviewGaps.MEDIA_SCALE,
                             group = "track", locked = true, track = track, index = index,
                         )
-                        .size(OverviewGaps.MEDIA_W.px, OverviewGaps.MEDIA_H.px)
+                        .size(mediaW.px, mediaH.px)
                         .clip(RoundedCornerShape(22.px))
                         .background(colors.surface2),
                 ) {
-                    val width = (OverviewGaps.MEDIA_W * OverviewGaps.MEDIA_SCALE * k * OverviewGaps.MEDIA_OVERSCAN).toInt()
+                    val width = (mediaW * OverviewGaps.MEDIA_SCALE * k * OverviewGaps.MEDIA_OVERSCAN).toInt()
                     val poster by rememberIgdbImage(item.thumb, width)
                     // A Steam trailer shows its own still (a frame a sixth of the way in); while it is being made the tile shows a
                     // spinner and no picture, and only a still that cannot be made falls back to the shared poster
@@ -1337,12 +1529,12 @@ private fun MediaSection(
                             bitmap, null, contentScale = ContentScale.Crop,
                             modifier = Modifier
                                 // 16:9 like the tile: the picture is enlarged evenly for the parallax, so nothing is cut from it but a thin rim
-                                .requiredSize((OverviewGaps.MEDIA_W * OverviewGaps.MEDIA_OVERSCAN).px, (OverviewGaps.MEDIA_H * OverviewGaps.MEDIA_OVERSCAN).px)
+                                .requiredSize((mediaW * OverviewGaps.MEDIA_OVERSCAN).px, (mediaH * OverviewGaps.MEDIA_OVERSCAN).px)
                                 .then(if (com.limelight.shell.ui.rememberTv()) Modifier else Modifier.hazeSource(tileHaze))
                                 .graphicsLayer {
                                     // Parallax: the picture lags behind the carousel by 10 % of its distance from the middle, at most its rim
-                                    val info = track.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-                                    val width = track.layoutInfo.viewportSize.width
+                                    val info = track.state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                                    val width = track.state.layoutInfo.viewportSize.width
                                     if (info != null && width > 0) {
                                         val c = info.offset + info.size / 2f - width / 2f
                                         val rim = size.width * (1f - 1f / OverviewGaps.MEDIA_OVERSCAN) / 2f
@@ -1426,7 +1618,7 @@ private fun DetailsSection(
         })
         if (details.keywords.isNotEmpty()) add(R.string.overview_detail_keywords to { details.keywords.take(OverviewModel.KEYWORDS).forEach { OverviewTag(null, it) } })
     }
-    Column(Modifier.padding(horizontal = SIDE.px).overviewSection(section.name)) {
+    Column(Modifier.padding(horizontal = side().px).overviewSection(section.name)) {
         SectionHeading(Symbols.OVERVIEW_DETAILS, stringResource(R.string.overview_section_details))
         Column(
             Modifier
@@ -1436,8 +1628,11 @@ private fun DetailsSection(
                 .padding(horizontal = 40.px, vertical = 36.px),
             verticalArrangement = Arrangement.spacedBy(30.px),
         ) {
-            items.chunked(2).forEach { pair ->
-                Row(horizontalArrangement = Arrangement.spacedBy(64.px)) {
+            // Two columns while each keeps 380 inside the card (a compact layout), else one
+            val stage = LocalStage.current
+            val columns = if (LocalOverviewLayout.current.compact) overviewDetailsColumns(stage.stageWidth - 2 * side()) else 2
+            items.chunked(columns).forEach { pair ->
+                Row(horizontalArrangement = Arrangement.spacedBy(OverviewSize.DETAILS_GAP.px)) {
                     pair.forEach { (label, content) ->
                         Column(Modifier.weight(1f)) {
                             OverviewEyebrow(stringResource(label), colors.text3, Modifier.padding(bottom = 12.px))
@@ -1445,7 +1640,7 @@ private fun DetailsSection(
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(gap.px), verticalArrangement = Arrangement.spacedBy(gap.px)) { content() }
                         }
                     }
-                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                    if (pair.size < columns) Spacer(Modifier.weight(1f))
                 }
             }
         }
@@ -1465,17 +1660,20 @@ private fun StreamingSection(
     val texts = rememberPlaytimeTexts(playtime, resumes)
     val bigStyle = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 54.tpx)
     val noteStyle = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx)
-    Column(Modifier.padding(horizontal = SIDE.px).overviewSection(section.name)) {
+    Column(Modifier.padding(horizontal = side().px).overviewSection(section.name)) {
         SectionHeading(Symbols.OVERVIEW_STREAMING, stringResource(R.string.overview_section_streaming))
-        Row(
+        // On a compact layout the three parts stack where one would be narrower than 420
+        val stage = LocalStage.current
+        val stacked = LocalOverviewLayout.current.compact && overviewStreamingStacked(stage.stageWidth - 2 * side())
+        StreamingParts(
+            stacked,
             Modifier
                 .fillMaxWidth()
                 .part("streaming", section, parts, onFocused, onHover, onClick = {}, ring = RingStyle(8f, 34f), corner = 34f)
                 .overviewGlass(LocalBackdropHaze.current, 34f)
                 .padding(horizontal = 40.px, vertical = 36.px),
-            verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(48.px),
         ) {
-            Column(Modifier.weight(1f)) {
+            Column {
                 OverviewEyebrow(texts.eyebrowTime, colors.accent)
                 Row(verticalAlignment = Alignment.Bottom) {
                     val amount = PlaytimeFormat.amount(playtime.totalMillis)
@@ -1488,14 +1686,15 @@ private fun StreamingSection(
                 }
                 BasicText(stringResource(R.string.overview_streaming_note), Modifier.padding(top = 14.px), style = noteStyle)
             }
-            Column(Modifier.weight(1f)) {
+            Column {
                 OverviewEyebrow(texts.eyebrowLast, colors.text3)
-                BasicText(texts.last, maxLines = 1, style = bigStyle.copy(fontSize = 40.tpx))
+                // One line, an ellipsis where a localized "3 weeks ago" is wider than a third of the card (never cut after a word)
+                BasicText(texts.last, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = bigStyle.copy(fontSize = 40.tpx))
                 BasicText(if (app.running) stringResource(R.string.overview_running_on, pc.name) else "\u00a0", Modifier.padding(top = 14.px), style = noteStyle)
             }
-            if (hltbSeconds != null && hltbSeconds > 0) Column(Modifier.weight(1f)) {
+            if (hltbSeconds != null && hltbSeconds > 0) Column {
                 OverviewEyebrow(stringResource(R.string.overview_hltb_all), colors.text3)
-                BasicText(completionText(res, hltbSeconds), maxLines = 1, style = bigStyle.copy(fontSize = 40.tpx))
+                BasicText(completionText(res, hltbSeconds), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis, style = bigStyle.copy(fontSize = 40.tpx))
                 val share = OverviewModel.hltbShare(playtime.totalMillis, hltbSeconds) ?: 0
                 val accent = colors.accent
                 val accent2 = colors.accent2
@@ -1526,7 +1725,7 @@ private fun LinksSection(
 ) {
     val colors = LocalDelosColors.current
     val section = OverviewModel.Section.LINKS
-    Column(Modifier.padding(horizontal = SIDE.px).overviewSection(section.name)) {
+    Column(Modifier.padding(horizontal = side().px).overviewSection(section.name)) {
         SectionHeading(Symbols.OVERVIEW_LINKS, stringResource(R.string.overview_section_links))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(OverviewGaps.LINKS_ACROSS.gap.px),
@@ -1563,7 +1762,7 @@ private fun LinksSection(
 /** Similar games: the library card for one the user owns (it opens its own overview), IGDB's cover for the others. */
 @Composable
 private fun SimilarSection(
-    details: GameDetails, pc: Pc, library: List<App>, row: LazyListState, parts: HashMap<String, PartFocus>,
+    details: GameDetails, pc: Pc, library: List<App>, row: RowAnchor, parts: HashMap<String, PartFocus>,
     onFocused: (String) -> Unit, onHover: () -> Unit, coverArt: @Composable (App, Modifier) -> Unit, onOpen: (App?, String) -> Unit,
 ) {
     val colors = LocalDelosColors.current
@@ -1571,12 +1770,12 @@ private fun SimilarSection(
     val section = OverviewModel.Section.SIMILAR
     val k = stageUnit()
     Column(Modifier.overviewSection(section.name)) {
-        Box(Modifier.padding(horizontal = SIDE.px)) { SectionHeading(Symbols.OVERVIEW_SIMILAR, stringResource(R.string.overview_section_similar)) }
+        Box(Modifier.padding(horizontal = side().px)) { SectionHeading(Symbols.OVERVIEW_SIMILAR, stringResource(R.string.overview_section_similar)) }
         LazyRow(
-            state = row,
+            state = row.state,
             // The edge fade's layer reaches 8 px further up and down: room for the focus growth (6 %) and the ring of the 260 × 390 covers
-            modifier = Modifier.fillMaxWidth().overdraw(0.dp, 8.px).anchorRowFade(LocalStage.current, row).smoothWheelScrolling(row, vertical = false),
-            contentPadding = PaddingValues(start = SIDE.px, end = SIDE.px, top = 24.px, bottom = 38.px),
+            modifier = Modifier.fillMaxWidth().overdraw(0.dp, 8.px).anchorRowFade(LocalStage.current, row.state).smoothWheelScrolling(row.state, vertical = false),
+            contentPadding = PaddingValues(start = side().px, end = side().px, top = 24.px, bottom = 38.px),
             horizontalArrangement = Arrangement.spacedBy(OverviewGaps.SIMILAR.gap.px),
         ) {
             itemsIndexed(details.similarGames, key = { _, game -> game.id }) { index, game ->
@@ -1590,7 +1789,7 @@ private fun SimilarSection(
                             ring = RingStyle(OverviewGaps.SIMILAR_PAD, SIMILAR_CORNER), corner = SIMILAR_CORNER, focusScale = OverviewGaps.SIMILAR_SCALE,
                             group = "similar", locked = true, track = row, index = index,
                         )
-                        .size(OverviewGaps.SIMILAR_W.px, OverviewGaps.SIMILAR_H.px)
+                        .size((OverviewGaps.SIMILAR_W * pictureScale()).px, (OverviewGaps.SIMILAR_H * pictureScale()).px)
                         .clip(RoundedCornerShape(SIMILAR_CORNER.px))
                         .background(colors.surface2),
                 ) {
@@ -1599,7 +1798,7 @@ private fun SimilarSection(
                     Box(Modifier.matchParentSize().then(if (com.limelight.shell.ui.rememberTv()) Modifier else Modifier.hazeSource(art))) {
                         if (owned != null) coverArt(owned, Modifier.fillMaxSize())
                         else {
-                            val image by rememberIgdbImage(game.coverImageId?.let { IgdbImageUrls.image(it, IgdbImageSize.COVER_BIG) }, (OverviewGaps.SIMILAR_W * OverviewGaps.SIMILAR_SCALE * k).toInt())
+                            val image by rememberIgdbImage(game.coverImageId?.let { IgdbImageUrls.image(it, IgdbImageSize.COVER_BIG) }, (OverviewGaps.SIMILAR_W * pictureScale() * OverviewGaps.SIMILAR_SCALE * k).toInt())
                             val bitmap = image
                             if (bitmap != null) Image(bitmap, game.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                             else {
@@ -1833,3 +2032,66 @@ private val DeepFilter = ColorFilter.colorMatrix(ColorMatrix().apply {
     setToSaturation(1.35f)
     timesAssign(ColorMatrix(floatArrayOf(.62f, 0f, 0f, 0f, 0f, 0f, .62f, 0f, 0f, 0f, 0f, 0f, .62f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
 })
+
+/** About's summary and facts card: side by side (the card 560 wide, 56 apart), or [stacked] (the card under it, at most 760 wide). */
+@Composable
+private fun AboutRow(stacked: Boolean, content: @Composable () -> Unit) {
+    val k = stageUnit()
+    Layout(content) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val summary = measurables[0]
+        val facts = measurables.getOrNull(1)
+        if (facts == null) {
+            val p = summary.measure(Constraints.fixedWidth(width))
+            return@Layout layout(width, p.height) { p.place(0, 0) }
+        }
+        if (stacked) {
+            val gap = (OverviewGaps.ABOUT.gap * k).roundToInt()
+            val s = summary.measure(Constraints.fixedWidth(width))
+            val f = facts.measure(Constraints.fixedWidth(minOf(width, (OverviewSize.FACTS_STACKED_MAX * k).roundToInt())))
+            layout(width, s.height + gap + f.height) {
+                s.place(0, 0)
+                f.place(0, s.height + gap)
+            }
+        } else {
+            val factsWidth = (OverviewSize.FACTS_W * k).roundToInt()
+            val s = summary.measure(Constraints.fixedWidth((width - factsWidth - (OverviewSize.ABOUT_GAP * k).roundToInt()).coerceAtLeast(0)))
+            val f = facts.measure(Constraints.fixedWidth(factsWidth))
+            layout(width, maxOf(s.height, f.height)) {
+                s.place(0, 0)
+                f.place(width - factsWidth, 0)
+            }
+        }
+    }
+}
+
+/**
+ * Your streaming's parts: side by side, equal widths 48 apart, aligned at the bottom; or [stacked] (a compact layout where one would be
+ * narrower than [OverviewSize.STREAMING_PART_MIN]), full width, 30 apart.
+ */
+@Composable
+private fun StreamingParts(stacked: Boolean, modifier: Modifier, content: @Composable () -> Unit) {
+    val k = stageUnit()
+    Layout(content, modifier) { measurables, constraints ->
+        val width = constraints.maxWidth
+        if (stacked) {
+            val gap = (STREAMING_STACK_GAP * k).roundToInt()
+            val placeables = measurables.map { it.measure(Constraints.fixedWidth(width)) }
+            layout(width, placeables.sumOf { it.height } + gap * (placeables.size - 1).coerceAtLeast(0)) {
+                var y = 0
+                placeables.forEach { it.place(0, y); y += it.height + gap }
+            }
+        } else {
+            val gap = (OverviewSize.STREAMING_GAP * k).roundToInt()
+            val part = ((width - gap * (measurables.size - 1)) / measurables.size.coerceAtLeast(1)).coerceAtLeast(0)
+            val placeables = measurables.map { it.measure(Constraints.fixedWidth(part)) }
+            val height = placeables.maxOfOrNull { it.height } ?: 0
+            layout(width, height) {
+                placeables.forEachIndexed { i, p -> p.place(i * (part + gap), height - p.height) }
+            }
+        }
+    }
+}
+
+/** Your streaming's stacked parts stand this far apart (stage px). */
+private const val STREAMING_STACK_GAP = 30f

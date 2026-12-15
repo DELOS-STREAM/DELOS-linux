@@ -84,12 +84,13 @@ class AmbientSettingTest {
         assertTrue(AmbientSettings.KEYS.none { it in GameSettingsStore.KEYS })
     }
 
-    @Test fun aPlatformWithoutTheFillHidesTheRowsAndTheConsolesAppearanceTab() {
+    @Test fun aPlatformWithoutTheFillHidesTheRowsAndKeepsTheConsolesAppearanceTabForEdgeBlur() {
         assertEquals(emptySet<String>(), SettingsCapabilities.ambientHiddenKeys(true))
         val hidden = SettingsCapabilities.ambientHiddenKeys(false)
         assertEquals(AmbientSettings.KEYS.toSet(), hidden)
         assertTrue(PsSettingsTab.APPEARANCE in PsSettingsTab.visible(emptySet()))
-        assertFalse(PsSettingsTab.APPEARANCE in PsSettingsTab.visible(hidden))
-        assertEquals(PsSettingsTab.entries - PsSettingsTab.APPEARANCE, PsSettingsTab.visible(hidden))
+        // Edge blur stays (DELOS for Linux); without it too (a TV that draws no fill) the tab goes
+        assertTrue(PsSettingsTab.APPEARANCE in PsSettingsTab.visible(hidden))
+        assertEquals(PsSettingsTab.entries - PsSettingsTab.APPEARANCE, PsSettingsTab.visible(hidden + com.limelight.shell.ps.EDGE_BLUR_KEY))
     }
 }

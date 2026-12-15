@@ -75,6 +75,11 @@
     <string name="settings_native_hero_background_description">ホーム画面のライブラリの背後に、選択中のアプリのアートワークを表示します。アプリのアートワークなしでインターフェースの背景を使いたい場合はオフにしてください。</string>
     <string name="settings_native_hero_blur_title">アプリ背景のぼかし</string>
     <string name="settings_native_hero_blur_description">ライブラリの背後にあるアプリのアートワークをぼかし、細部が気にならないようにします。ぼかしを強くするほど画像は判別しにくくなります。アプリの背景が必要です。</string>
+    <string name="settings_native_edge_blur_title">端のぼかし</string>
+    <string name="settings_native_edge_blur_description">端の先へ続く行、リスト、メニューは、消えていくときにやわらかくぼけます。バッテリー セーバー使用中、アニメーションが「控えめ」のとき、Android 11 以前では常にオフです。</string>
+    <string name="settings_option_edge_blur_off">オフ</string>
+    <string name="settings_option_edge_blur_soft">弱</string>
+    <string name="settings_option_edge_blur_strong">強</string>
     <string name="settings_native_hero_opacity_title">アプリ背景の不透明度</string>
     <string name="settings_native_hero_opacity_description">選択中のアプリのアートワークをライブラリの背後にどの程度はっきり表示するかを調整します。低い値では控えめに、高い値ではよりはっきり表示されます。アプリの背景が必要です。</string>
     <string name="settings_native_scale_title">インターフェースの拡大率</string>

@@ -66,6 +66,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /*
  * The building blocks of the motion language (docs/GUI.md, "Motion"): modifiers, state holders, a switch, the gliding
@@ -92,6 +93,21 @@ fun pageSlide(forward: Boolean, reduced: Boolean): ContentTransform =
         (fadeIn(tween(520, 120)) + slideInHorizontally(tween(720, easing = EaseOut)) { dir * it / 6 }) togetherWith
             (fadeOut(tween(260)) + slideOutHorizontally(tween(420, easing = Motion.In)) { -dir * it / 8 })
     }
+
+/**
+ * Directional fade-through (docs/DESIGN_SYSTEM.md, Patterns; Home's info row): the old content fades out over [Motion.INFO_OUT] while the
+ * new one fades in over [Motion.FADE] from [Motion.INFO_IN_DELAY], both on [Motion.Ease], and, unless [travel] is 0, both slide
+ * [Motion.INFO_SLIDE] stage px along the move on [Motion.TitleEase]: the new one in from the side the focus went to ([travel], from
+ * [Motion.infoTravel]: +1 right, −1 left) over [Motion.TITLE_IN], the old one out against it over [Motion.INFO_OUT]. [stagePx]: raw px
+ * per stage px. Pass `travel = 0` for reduced motion and a TV: the fade alone.
+ */
+fun directionalFadeThrough(travel: Int, stagePx: Float): ContentTransform {
+    val fade = fadeIn(tween(Motion.FADE, Motion.INFO_IN_DELAY, Motion.Ease)) togetherWith fadeOut(tween(Motion.INFO_OUT, easing = Motion.Ease))
+    val slide = (Motion.INFO_SLIDE * stagePx).roundToInt() * travel
+    if (slide == 0) return fade
+    return (fade.targetContentEnter + slideInHorizontally(tween(Motion.TITLE_IN, easing = Motion.TitleEase)) { slide }) togetherWith
+        (fade.initialContentExit + slideOutHorizontally(tween(Motion.INFO_OUT, easing = Motion.TitleEase)) { -slide })
+}
 
 // ---- Entrance ----
 

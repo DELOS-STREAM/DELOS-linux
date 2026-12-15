@@ -1,5 +1,6 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.ui.BreathAnchor
 import androidx.compose.animation.AnimatedVisibility
 import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
@@ -231,7 +232,9 @@ private fun FilterPanel(ready: Library.Ready, open: Boolean, draft: FilterDraft,
     val k = stage.dpPerPx * LocalDensity.current.density
     val shape = RoundedCornerShape(34.px)
     val chipScroll = rememberScrollState()
-    val bringIntoView = rememberMarginBringIntoView(chipScroll, before = 150f * k, after = 56f * k, stagePx = k)
+    // The margins follow the chips' viewport: a short one (the Pocket Micro) cannot keep 150 px above the focused chip
+    val margins = LibraryFilterLayout.bringMargins(chipScroll.viewportSize / k)
+    val bringIntoView = rememberMarginBringIntoView(chipScroll, before = margins.first * k, after = margins.second * k, stagePx = k)
     val filters = draft.value
     val apps = ready.apps
 
@@ -318,7 +321,7 @@ private fun FilterPanel(ready: Library.Ready, open: Boolean, draft: FilterDraft,
             ring = FocusRing(ChipFocus.LOOK.band, ChipFocus.LOOK.outset), corner = 999f, focusScale = ChipFocus.LOOK.scale,
             fill = null, glow = null,
             // The edges fade only while chips continue behind them, so the ring of a chip in the first or the last row is not dimmed
-            modifier = Modifier.weight(1f, fill = false).fadeEdges(stage, chipScroll, 20f, 40f),
+            modifier = Modifier.weight(1f, fill = false).fadeEdges(stage, chipScroll, LibraryFilterLayout.FADE_TOP, LibraryFilterLayout.FADE_BOTTOM),
         ) {
         Column(
             Modifier
@@ -392,7 +395,7 @@ private fun FilterPanel(ready: Library.Ready, open: Boolean, draft: FilterDraft,
         }
         }
         // The pills keep their focus spacing apart, more for a long label
-        Box(Modifier.fillMaxWidth().padding(top = 30.cpx, start = 12.px, end = 12.px), contentAlignment = Alignment.CenterEnd) { FocusRow(FocusSpacing.PILL, 24f) {
+        Box(Modifier.fillMaxWidth().padding(top = 30.cpx, start = 12.px, end = 12.px), contentAlignment = Alignment.CenterEnd) { FocusRow(FocusSpacing.PILL, 24f, anchor = BreathAnchor.END) {
             val active = filters.active
             PillButton(
                 stringResource(R.string.filters_reset), Symbols.RESET, { draft.reset() },
@@ -444,6 +447,26 @@ internal object LibraryFilterLayout {
     const val SECTION_GAP = 34f
     const val HEADING_GAP = 22f
     const val HEADING_HEIGHT = 60f
+
+    /** The chips' scroll area fades its edges this far while chips continue behind them. */
+    const val FADE_TOP = 20f
+    const val FADE_BOTTOM = 40f
+
+    /** The focused chip's distance from the scroll area's edges where it has the room: its section's heading shows above it. */
+    const val BRING_BEFORE = 150f
+    const val BRING_AFTER = 56f
+
+    /**
+     * The distances a focused chip keeps from the top and the bottom of a scroll area [viewport] tall (stage pixels): [BRING_BEFORE] and
+     * [BRING_AFTER] where they fit with the chip, else less, but never into the fades with its ring (the fade and the chip's reach).
+     */
+    fun bringMargins(viewport: Float): Pair<Float, Float> {
+        val reach = ChipFocus.LOOK.reach(ChipFocus.HEIGHT)
+        val minBefore = FADE_TOP + reach
+        val spare = viewport - ChipFocus.HEIGHT
+        val after = minOf(BRING_AFTER, maxOf(FADE_BOTTOM + reach, spare - minBefore))
+        return (spare - after).coerceIn(minBefore, BRING_BEFORE) to after
+    }
 }
 
 /**
@@ -452,7 +475,7 @@ internal object LibraryFilterLayout {
  */
 @Composable
 internal fun ChipRow(content: @Composable () -> Unit) {
-    ScrollRow(gap = 0f, ringRoom = ChipFocus.ROW_ROOM) { FocusRow(ChipFocus.LOOK, ChipFocus.BASE_GAP, content = content) }
+    ScrollRow(gap = 0f, ringRoom = ChipFocus.ROW_ROOM) { FocusRow(ChipFocus.LOOK, ChipFocus.BASE_GAP, anchor = BreathAnchor.START, content = content) }
 }
 
 /**

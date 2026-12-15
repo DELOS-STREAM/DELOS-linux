@@ -55,6 +55,7 @@ internal fun CompactStatsGlass(grown: () -> Float, content: @Composable () -> Un
     val paint = remember { Paint() }
     val backdrop = LocalBackdropBlur.current
     val place = remember { mutableStateOf(Offset.Zero) }
+    val corner = with(LocalDensity.current) { rememberCompactStatsFit().radius.px.toPx() }
     DisposableEffect(filter) { onDispose { filter.close() } }
     DisposableEffect(paint) { onDispose { paint.close() } }
     DisposableEffect(backdrop) { onDispose { backdrop?.report(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f) } }
@@ -72,9 +73,9 @@ internal fun CompactStatsGlass(grown: () -> Float, content: @Composable () -> Un
             val shift = -(1f - presence.coerceAtMost(1f)) * size.height
             val width = size.width
             val height = size.height
-            // CompactNotchShape: bottom corners half the height. The rounded rectangle reaches [radius] above the notch, off the
-            // window, so only its two bottom corners are round
-            val radius = height / 2f
+            // compactNotchShape: bottom corners half the height for one line, CompactStatsFit.radius for two. The rounded rectangle
+            // reaches [radius] above the notch, off the window, so only its two bottom corners are round
+            val radius = corner
             if (backdrop != null) {
                 val at = place.value
                 backdrop.report(at.x, at.y + shift - radius, width, height + radius, radius, radius, sigma, 1f)

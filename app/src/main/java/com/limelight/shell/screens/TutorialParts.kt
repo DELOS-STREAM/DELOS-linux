@@ -78,6 +78,12 @@ import androidx.compose.ui.graphics.toArgb
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.stagePx
 import com.limelight.shell.ui.tpx
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
@@ -114,51 +120,93 @@ internal fun TutorialKicker(text: String, modifier: Modifier = Modifier, color: 
         style = TextStyle(color = color, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx, letterSpacing = .24.em))
 }
 
+/** The compact lesson page's layout ([lessonFit]) for the scene on its lit stage: the element's scale and arrangement. */
+internal val LocalLessonFit = compositionLocalOf { LessonFit.Today }
+
 /**
  * One lesson: what it teaches at the left (kicker, title, two sentences, the try pill), the real element on its lit stage at the right.
- * A compact stage stacks them. [progress] is the dots of the chapter's lessons.
+ * A compact stage stacks them; where the element would not get its room there ([lessonFit] for [scene], audit P1 #18), the try pill
+ * goes (the hint bar names the action, "Nice!" shows on the stage) and the element scales (C), else the text stands left of the stage
+ * (A2). [progress] is the dots of the chapter's lessons.
  */
 @Composable
 internal fun TutorialLessonPage(
     key: Any, kicker: String, title: String, body: String, action: String, glyphs: List<Glyph>, success: Boolean, successText: String,
-    progress: @Composable () -> Unit, stageContent: @Composable BoxScope.() -> Unit,
+    scene: SceneNeed?, progress: @Composable () -> Unit, stageContent: @Composable BoxScope.() -> Unit,
 ) {
     val stage = LocalStage.current
     val colors = LocalDelosColors.current
     val entrance = rememberEntrance(key)
-    val text: @Composable () -> Unit = {
+    val kickerStyle = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx, letterSpacing = .24.em)
+    val titleStyle = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = (if (stage.compact) 50 else 68).tpx, lineHeight = 1.08.em)
+    val text: @Composable (Boolean) -> Unit = { pill ->
         Column(verticalArrangement = Arrangement.spacedBy((if (stage.compact) 16 else 24).px)) {
             TutorialKicker(kicker, Modifier.graphicsLayer { stagger(entrance(), 0f) })
-            BasicText(title, Modifier.graphicsLayer { stagger(entrance(), 70f) },
-                style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = (if (stage.compact) 50 else 68).tpx, lineHeight = 1.08.em))
+            BasicText(title, Modifier.graphicsLayer { stagger(entrance(), 70f) }, style = titleStyle)
             BasicText(body, Modifier.graphicsLayer { stagger(entrance(), 140f) },
                 style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (stage.compact) 28 else 31).tpx, lineHeight = 1.45.em))
-            Box(Modifier.padding(top = 18.px).graphicsLayer { stagger(entrance(), 220f) }) { TutorialTryPill(glyphs, action, success, successText) }
+            if (pill) Box(Modifier.padding(top = 18.px).graphicsLayer { stagger(entrance(), 220f) }) { TutorialTryPill(glyphs, action, success, successText) }
         }
     }
-    val lit: @Composable (Modifier) -> Unit = { modifier ->
+    val lit: @Composable (Modifier, LessonFit) -> Unit = { modifier, fit ->
         TutorialStageCard(success, modifier.graphicsLayer {
             val p = EaseSpring.transform(((entrance() * 1100f - 120f) / 760f).coerceIn(0f, 1f))
             alpha = p.coerceIn(0f, 1f)
             val s = .9f + .1f * p
             scaleX = s; scaleY = s
-        }, stageContent)
+        }) {
+            CompositionLocalProvider(LocalLessonFit provides fit) { stageContent() }
+            // Without the try pill the success shows on the stage
+            if (fit.layout != LessonLayout.TODAY) androidx.compose.animation.AnimatedVisibility(success, Modifier.align(Alignment.BottomCenter).padding(bottom = 20.px),
+                enter = fadeIn() + androidx.compose.animation.slideInVertically { it }) {
+                TutorialChip(Symbols.CHECK_CIRCLE, successText, TutorialGreen)
+            }
+        }
     }
     // The content area (L1–L2): no status bar above, the page's own hint bar (TutorialHints) below
     val area = stage.contentArea(ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR)
     if (stage.compact) {
-        Column(Modifier.fillMaxSize().padding(start = Compact.MARGIN.px, end = Compact.MARGIN.px, top = area.top.px, bottom = area.bottom.px),
-            verticalArrangement = Arrangement.spacedBy(36.px)) {
-            text()
-            lit(Modifier.fillMaxWidth().weight(1f))
-            Box(Modifier.graphicsLayer { stagger(entrance(), 300f, 0f) }) { progress() }
+        val measurer = rememberTextMeasurer()
+        val upperKicker = kicker.uppercase(LocalConfiguration.current.locales[0])
+        val longestWord = remember(title) { title.split(' ').maxByOrNull { it.length }.orEmpty() }
+        SubcomposeLayout(Modifier.fillMaxSize().padding(start = Compact.MARGIN.px, end = Compact.MARGIN.px, top = area.top.px, bottom = area.bottom.px)) { constraints ->
+            val k = stage.dpPerPx * density
+            val width = constraints.maxWidth / k
+            val height = constraints.maxHeight / k
+            fun textHeight(slot: Any, pill: Boolean, w: Float) =
+                subcompose(slot) { text(pill) }.single().measure(Constraints(maxWidth = (w * k).toInt().coerceAtLeast(1))).height / k
+            val kickerWidth = measurer.measure(upperKicker, kickerStyle, maxLines = 1).size.width / k
+            val wordWidth = measurer.measure(longestWord, titleStyle, maxLines = 1).size.width / k
+            val progressHeight = subcompose("progress") { progress() }.single().measure(Constraints()).height / k
+            val fit = lessonFit(true, width, height, textHeight("pill", true, width), textHeight("text", false, width), progressHeight, { fraction ->
+                val column = width * fraction
+                if (kickerWidth > column || wordWidth > column) null else textHeight("side$fraction", false, column)
+            }, scene)
+            val page = subcompose("page") {
+                when (fit.layout) {
+                    LessonLayout.TODAY, LessonLayout.C -> Column(verticalArrangement = Arrangement.spacedBy(LessonSize.GAP.px)) {
+                        text(fit.layout == LessonLayout.TODAY)
+                        lit(Modifier.fillMaxWidth().weight(1f), fit)
+                        Box(Modifier.graphicsLayer { stagger(entrance(), 300f, 0f) }) { progress() }
+                    }
+                    // Side by side (A2): the text and the progress left, the lit stage right
+                    LessonLayout.A2 -> Row(horizontalArrangement = Arrangement.spacedBy(LessonSize.SIDE_GAP.px)) {
+                        Column(Modifier.width((width * fit.textFraction).px).fillMaxHeight(), verticalArrangement = Arrangement.SpaceBetween) {
+                            text(false)
+                            Box(Modifier.graphicsLayer { stagger(entrance(), 300f, 0f) }) { progress() }
+                        }
+                        lit(Modifier.weight(1f).fillMaxHeight(), fit)
+                    }
+                }
+            }.single().measure(Constraints.fixed(constraints.maxWidth, constraints.maxHeight))
+            layout(constraints.maxWidth, constraints.maxHeight) { page.place(0, 0) }
         }
     } else Box(Modifier.fillMaxSize()) {
         // The progress stands at the area's bottom, the text and the lit stage above it
         Row(Modifier.fillMaxSize().padding(start = 140.px, end = 110.px, top = area.top.px, bottom = (area.bottom + LESSON_PROGRESS_ROOM).px),
             horizontalArrangement = Arrangement.spacedBy(70.px), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.width(700.px)) { text() }
-            lit(Modifier.weight(1f).height(720.px))
+            Box(Modifier.width(700.px)) { text(true) }
+            lit(Modifier.weight(1f).height(720.px), LessonFit.Today)
         }
         Box(Modifier.align(Alignment.BottomStart).padding(start = 140.px, bottom = area.bottom.px).graphicsLayer { stagger(entrance(), 300f, 0f) }) { progress() }
     }
@@ -258,15 +306,16 @@ private fun Burst(modifier: Modifier) {
  * lift and press squeeze, the overview's ring (a 4 px accent band 2 px out with its soft glow) and Play's living gold sweep.
  */
 @Composable
-internal fun TutorialStartButton(label: String, icon: String, onClick: () -> Unit, requester: FocusRequester) {
+internal fun TutorialStartButton(label: String, icon: String, onClick: () -> Unit, requester: FocusRequester, room: Float = 44f) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val stage = LocalStage.current
     var focused by remember { mutableStateOf(false) }
     val pulse = rememberPressPulse()
     val scale = animateFocusScale(focused, pulse.pressed, 1.06f)
-    // Room round the capsule for the ring, its glow, the halo and the sweep (they reach ~40 px out)
-    Box(Modifier.padding(44.px)) {
+    // Room round the capsule for the ring, its glow, the halo and the sweep (they reach ~40 px out; [room] 0: the caller's content area
+    // counts the ring's reach)
+    Box(Modifier.padding(room.px)) {
         Box(
             Modifier
                 .focusEffects(
@@ -363,10 +412,11 @@ internal fun TutorialChoiceBadge(text: String, modifier: Modifier = Modifier) {
  * A big choice card of "How do you play?": a large icon, the title and one line; the usual focus ring, glow and lift.
  * [scale] shrinks the card, its corner, padding and icon to fit a short stage ([TutorialInputFit]); its text keeps its size.
  * [stack] (a compact stage's stacked cards) sets the card's size and places the icon beside the text ([TutorialInputFit.stack]).
+ * [iconShare] is the side-by-side icon's share of its full size where the card's text needs its room ([TutorialInputFit.Fit.icon]).
  */
 @Composable
 internal fun TutorialChoiceCard(title: String, note: String, icon: String, badge: String?, modifier: Modifier, requester: FocusRequester, scale: Float = 1f,
-    stack: TutorialInputFit.StackCard? = null, onClick: () -> Unit) {
+    stack: TutorialInputFit.StackCard? = null, iconShare: Float = 1f, onClick: () -> Unit) {
     val colors = LocalDelosColors.current
     var focused by remember { mutableStateOf(false) }
     val corner = TutorialInputFit.CARD_CORNER * scale
@@ -390,7 +440,7 @@ internal fun TutorialChoiceCard(title: String, note: String, icon: String, badge
                 BasicText(note, style = choiceNoteStyle())
             }
         } else {
-            Symbol(icon, (TutorialInputFit.CARD_ICON * scale).tpx, iconColor, modifier = Modifier.padding(padding.px), filled = focused)
+            Symbol(icon, (TutorialInputFit.CARD_ICON * scale * iconShare).tpx, iconColor, modifier = Modifier.padding(padding.px), filled = focused)
             Column(Modifier.align(Alignment.BottomStart).padding(padding.px), verticalArrangement = Arrangement.spacedBy(TutorialInputFit.TEXT_GAP.px)) {
                 BasicText(title, style = choiceTitleStyle())
                 BasicText(note, style = choiceNoteStyle())
@@ -482,10 +532,10 @@ internal fun TutorialGameScreen(modifier: Modifier, label: String, content: @Com
  * accent and green dots, all driven by [entrance] (0 to 1, [rememberEntrance]).
  */
 @Composable
-internal fun SuccessCheck(entrance: () -> Float, modifier: Modifier = Modifier) {
+internal fun SuccessCheck(entrance: () -> Float, modifier: Modifier = Modifier, diameter: Float = 200f) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
-Canvas(modifier.size(200.px)) {
+    Canvas(modifier.size(diameter.px)) {
         val p = EaseOut.transform((entrance() / .7f).coerceIn(0f, 1f))
         val w = stagePx(8f, stage)
         drawCircle(Brush.radialGradient(listOf(TutorialGreen.copy(alpha = .3f * p), Color.Transparent)), radius = size.minDimension * .9f)

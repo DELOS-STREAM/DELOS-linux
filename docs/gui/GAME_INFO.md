@@ -626,8 +626,18 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    The text's dim layers use 70 % of their former opacity; the full-screen viewer keeps its own blurred still.
 7. The header's cover plays its animated artwork as the card does (the art-motion setting and reduced motion apply); it
    stops when the overview leaves.
-8. The page is a blur source over the shell's background: the top bar's glass and the screenshot viewer blur what lies
-   under them now (the background and the page as it scrolls), not the dashboard behind the page.
+. **Compact stages** (`OverviewHeaderFit.kt · overviewHeaderFit`, prototype `build/audit-protos/overview` variant C with C2, owner
+   2026-12-15). Today's header stays wherever its column (the stage less 712 px) holds Play + App settings, the ratings row and the
+   title's longest word and the header fits the content area (16:9, 16:10, 20:9, Retroid 5). Else **C**: sides 72; the cover (L7,
+   0.45–1 of 340 × 510, as tall as the first screen allows and the column needs; 293 × 440 on Thor at 120 %) 40 px beside the
+   eyebrow, the title, the tags and Play + App settings; the whole header and the cue stay in the first screen; the ratings and
+   the stat row open the page as the **glance** strip (its ratings are a focus stop between Play and About). **C2** on the
+   shortest stages (Pocket Micro, Retroid Mini at 120 / 130 %): the tags move into the glance strip too, no cue; where Play
+   and App settings still do not fit side by side (German at 120 % on the Pocket Micro), App settings is a round 86 px button
+   with its label read out. With C or C2 the sections go compact: sides 72; About's facts card goes under the summary where
+   the summary would be narrower than 640; Details keeps two columns while each has 380; Your streaming stacks its three
+   parts where one would be narrower than 420; the screenshots and similar covers scale with the stage's height (L7); the page
+   fades out between the content area's bottom and the hint glyphs' top (a plain fade, as a whole-screen scroll).
 
 ### 9.3 Navigation
 
@@ -635,9 +645,10 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    games are rows the focus does not leave sideways. The nearest element in the direction wins (sideways distance
    weighs 2.2 times), and going back the way one came returns to where one came from (`OverviewNavigator`).
 2. Up from the header goes back to the dashboard, the natural reverse of Down.
-3. The focused section scrolls to 132 px under the top (620 ms ease-out); in a section taller than the view the
+3. The focused section scrolls to the content area's top (the status bar zoomed by the interface size and 64 px under it: 158 / 176.8 / 186.2 px at 100 / 120 / 130 %; 620 ms ease-out), so a heading never sits in the gap under the status bar; in a section taller than the view the
    element comes into view with 160 px around it; the header scrolls to the top. The carousel keeps 150 px beside the
-   focused item.
+   focused item. The carousel and Similar games glide like the Home cover row ([START_AND_HOME.md](START_AND_HOME.md#5-home), 4): the
+   library filter's momentum, a TV's 200 ms glide, a jump with reduced motion.
 4. One gold ring glides between the elements (560 ms, slight overshoot) in the page's coordinates, so it scrolls with
    the page and rides along with a scrolling carousel. A finger sees it and the focused part's growth too: its first
    tap only focuses, and the ring shows that it did.
@@ -655,7 +666,7 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    picture fills the stage (a screenshot keeps its aspect ratio, letterboxed); the thumbnail stays until the full picture
    (Steam's 1920 × 1080; IGDB's `screenshot_huge`, `1080p` on a 4:3 stage) is decoded. The page behind is blurred (40 px,
    a dark tint).
-2. **The dock:** a tall glass dock 64 px from the sides and 28 px above the hint bar (corner 46 px, padding 24/44/30 px):
+2. **The dock:** a tall glass dock 64 px from the sides on the content area above the hint bar (corner 46 px, padding 24/44/30 px):
    a tint of 0.20 over a real 40 px backdrop blur, a top highlight and a hairline. On a video its first row is the
    timeline: the elapsed time, the seek bar (10 px; buffered in white, played in gold; 16 px with its knob when focused,
    dragged or hovered) and the remaining time. The second row has the count and the title left ("3 / 11 · Launch
@@ -664,6 +675,15 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    a 170 px volume slider). On a screenshot the timeline and the sound go and the transport is previous, a page indicator
    (a dot per item, videos as rings, the current one a 40 px gold bar) and next. A glass close button (76 px) sits top
    right. Previous and next are dimmed at the ends.
+   **Where it sits:** the dock's bottom is the content area's (the hint glyphs, 56 px, and Play's ring reach); Close's top is the
+   content area's under the top edge with its 1.08 growth and ring counted (64 + 7 px), so neither ring enters the rule's gaps.
+   **Compact stages** (`DockFit.kt · dockFit`, prototype `build/audit-protos/viewer-dock` variant B, owner 2026-12-15): where Forward
+   would come within 27.4 px of the sound or the name would keep less than 120 px beside the count (1:1, Thor, Pocket Micro, Retroid
+   Mini, a split half), the count and the name move out of the dock into a glass caption at the top left in Close's row (76 px high,
+   up to 24 px from Close; it fades and rises with Close), and the volume folds into Mute: Mute stands alone at the dock's right, and
+   while it is focused a small volume bar (150 × 44) shows above it and Left / Right change the volume. The dock keeps its height, the
+   seek row and the centred transport, so the morph between a screenshot and a trailer is unchanged. 16:9, 20:9, Retroid 5 and 4:3
+   keep today's dock.
 3. **Icons are centred by their ink:** `CenteredGlyph` measures each glyph once (drawn into a bitmap) and places its ink
    bounds' centre on the button's centre; the play triangle uses its ink centroid instead (the usual optical nudge to
    the right). The ±5 s arrows (`arrow-counter-clockwise`, `arrow-clockwise`) carry a "5" centred the same way.

@@ -61,6 +61,7 @@ import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -156,6 +157,25 @@ internal fun pages(touch: Boolean, replay: Boolean, tv: Boolean, menuButtons: Se
     add(Page.End)
 }
 
+/** A page's name for the debug screen previews: intro, input, chapter_<chapter>, lesson_<lesson>, end (lower case). */
+internal fun Page.previewKey(): String = when (this) {
+    Page.Intro -> "intro"
+    Page.Input -> "input"
+    is Page.Opening -> "chapter_" + chapter.name.lowercase()
+    is Page.Learn -> "lesson_" + lesson.name.lowercase()
+    Page.End -> "end"
+}
+
+/**
+ * Debug screen previews only (`preview_screen tutorial`): the [page] ([previewKey]) to open on, which then stays (a chapter card does not
+ * move on by itself), the touch lessons instead of the pad's ([touch]) and whether the end page names the device benchmark ([benchmarkNext]).
+ */
+internal object TutorialPreview {
+    var page: String? = null
+    var touch: Boolean? = null
+    var benchmarkNext: Boolean? = null
+}
+
 /** How long a Back or Guide press must last to be Guide (GuideTapHold.HOLD_MS). */
 private const val HOLD_MS = 500L
 
@@ -173,17 +193,17 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, onDone: () -> Unit
     val context = LocalContext.current
     val tutorialStore = remember(context) { TutorialStore(context) }
     // The first launch goes on to the device benchmark (Shell: deviceBenchmarkDue); the end page says so
-    val benchmarkNext = remember(context) { !screen.replay && com.limelight.shell.deviceBenchmarkDue(context) }
+    val benchmarkNext = remember(context) { TutorialPreview.benchmarkNext ?: (!screen.replay && com.limelight.shell.deviceBenchmarkDue(context)) }
     val profileSettings = remember(context) { ProfileStore.currentSettings(context) }
     val windowsBack = rememberBackGameBarValue(profileSettings).on
     val tv = isTvDevice(context)
     val menuButtons = StreamMenuSettings.buttons(profileSettings, tv)
-    var touch by rememberSaveable { mutableStateOf(ControllerGlyphs.kind == InputKind.TOUCH || ControllerGlyphs.kind == InputKind.POINTER) }
-    var index by rememberSaveable { mutableIntStateOf(0) }
-    var forward by remember { mutableStateOf(true) }
+    var touch by rememberSaveable { mutableStateOf(TutorialPreview.touch ?: (ControllerGlyphs.kind == InputKind.TOUCH || ControllerGlyphs.kind == InputKind.POINTER)) }
     val list = remember(touch, screen.replay, tv, menuButtons) {
         pages(touch, screen.replay, tv, menuButtons, com.limelight.shell.ps.PLAYSTATION_SUPPORTED)
     }
+    var index by rememberSaveable { mutableIntStateOf(TutorialPreview.page?.let { key -> list.indexOfFirst { it.previewKey() == key } }?.coerceAtLeast(0) ?: 0) }
+    var forward by remember { mutableStateOf(true) }
     val page = list[index.coerceIn(list.indices)]
     LaunchedEffect(page) { if (page is Page.End) tutorialStore.markSeen() }
     val go: (Int) -> Unit = { to -> forward = to > index; index = to.coerceIn(list.indices) }
@@ -194,7 +214,7 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, onDone: () -> Unit
     val complete: () -> Unit = { if (!success) { feedback.play(Cue.COMPLETE); success = true } }
     LaunchedEffect(index, touch, success) { if (success) { delay(1600); next() } }
     // A chapter card stays for a moment, then the first lesson follows
-    LaunchedEffect(index, touch) { if (page is Page.Opening) { delay(2600); if (list[index] == page) next() } }
+    LaunchedEffect(index, touch) { if (page is Page.Opening && TutorialPreview.page == null) { delay(2600); if (list[index] == page) next() } }
 
     val scene = remember(index, touch) { SceneState(lesson?.scene == Scene.COVER && lesson == Lesson.BACK) }
     val streamShortcut = remember(scene, tv, menuButtons) {
@@ -278,6 +298,7 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, onDone: () -> Unit
                             if (tvStream) stringResource(R.string.tutorial_stream_tv_try, shortcutLabel) else stringResource(action),
                             if (tvStream) emptyList() else if (guideOnly) listOf(GUIDE) else shown.lesson.glyphs,
                             at == index && success, stringResource(R.string.tutorial_success),
+                            scene = sceneNeed(shown.lesson),
                             progress = { TutorialProgress(position, siblings.size) },
                         ) {
                             LessonScene(shown.lesson, scene, at == index && success, complete, profileSettings, windowsBack)
@@ -413,13 +434,13 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 30.tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
     }
     val badge = if (padConnected) stringResource(R.string.tutorial_controller_connected) else null
-    // The cards at [scale] side by side, or stacked as [stack] lays them out
-    val cards: @Composable (Float, List<TutorialInputFit.StackCard>?) -> Unit = { scale, stack ->
+    // The cards at [scale] side by side with their icons at [iconShare], or stacked as [stack] lays them out
+    val cards: @Composable (Float, Float, List<TutorialInputFit.StackCard>?) -> Unit = { scale, iconShare, stack ->
         Box(Modifier.graphicsLayer { stagger(entrance(), 260f, 60f) }) {
-            TutorialChoiceCard(controllerTitle, controllerNote, controllerIcon, badge, Modifier, pad, scale, stack?.get(0)) { onPick(false) }
+            TutorialChoiceCard(controllerTitle, controllerNote, controllerIcon, badge, Modifier, pad, scale, stack?.get(0), iconShare) { onPick(false) }
         }
         Box(Modifier.graphicsLayer { stagger(entrance(), 360f, 60f) }) {
-            TutorialChoiceCard(touchTitle, touchNote, Symbols.TOUCH_APP, null, Modifier, finger, scale, stack?.get(1)) { onPick(true) }
+            TutorialChoiceCard(touchTitle, touchNote, Symbols.TOUCH_APP, null, Modifier, finger, scale, stack?.get(1), iconShare) { onPick(true) }
         }
     }
     val measurer = rememberTextMeasurer()
@@ -453,7 +474,7 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
             fit = stack.fit
             gapCards = TutorialInputFit.STACK_GAP_CARDS
             subcompose("cards") {
-                Column(verticalArrangement = Arrangement.spacedBy(stack.gap.px)) { cards(stack.fit.card, stack.cards) }
+                Column(verticalArrangement = Arrangement.spacedBy(stack.gap.px)) { cards(stack.fit.card, 1f, stack.cards) }
             }.first().measure(loose)
         } else {
             // The tallest card text (title, 12, note) at a text width in stage pixels: it wraps as the card narrows
@@ -461,10 +482,11 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
                 (measurer.measure(t, titleStyle, constraints = limit(width)).size.height + measurer.measure(n, noteStyle, constraints = limit(width)).size.height) / unit +
                     TutorialInputFit.TEXT_GAP
             }
-            fit = TutorialInputFit.fit(area.top, areaHeight, text, ::cardText)
+            // The icon is a glyph: it grows with the interface size like text
+            fit = TutorialInputFit.fit(area.top, areaHeight, text, TutorialInputFit.CARD_ICON * stage.textScale, ::cardText)
             gapCards = TutorialInputFit.GAP_CARDS
             subcompose("cards") {
-                Row(horizontalArrangement = Arrangement.spacedBy(64.px)) { cards(fit.card, null) }
+                Row(horizontalArrangement = Arrangement.spacedBy(64.px)) { cards(fit.card, fit.icon, null) }
             }.first().measure(loose)
         }
         val offsets = listOf(0f, kick.height / unit + TutorialInputFit.GAP_TITLE, (kick.height + head.height) / unit + TutorialInputFit.GAP_TITLE + TutorialInputFit.GAP_NOTE,
@@ -477,6 +499,38 @@ private fun InputPage(touch: Boolean, onPick: (Boolean) -> Unit) {
                 } else p.place((constraints.maxWidth - p.width) / 2, y)
             }
         }
+    }
+}
+
+/** What the lesson's element needs on a compact lit stage ([lessonFit]); null: the shell's own element, today's page. */
+@Composable
+private fun sceneNeed(lesson: Lesson): SceneNeed? = when (lesson.scene) {
+    Scene.ROW, Scene.COVER -> LessonSize.COVERS
+    Scene.STREAM, Scene.LEAVE -> LessonSize.GAME
+    Scene.HOLD -> LessonSize.HOLD
+    Scene.PS_TOUCH -> LessonSize.TOUCHPAD
+    Scene.PS_BUTTONS -> psButtonsNeed()
+    else -> null
+}
+
+/** The PlayStation rows' heights as Compose measures their labels: one column 780 wide, or two columns at their least width. */
+@Composable
+private fun psButtonsNeed(): SceneNeed {
+    val stage = LocalStage.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val k = stage.dpPerPx * LocalDensity.current.density
+    val style = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 27.tpx)
+    val labels = listOf(R.string.tutorial_ps_select_tap, R.string.tutorial_ps_select_hold, R.string.tutorial_ps_back_hold).map { stringResource(it) }
+    return remember(labels, k, stage.textScale) {
+        val icons = (30f + 54f) * stage.textScale
+        fun row(width: Float, padX: Float, padY: Float, gap: Float): List<Float> = labels.map {
+            val text = width - 2 * padX - PS_GLYPH - 3 * gap - icons
+            val h = measurer.measure(it, style, constraints = Constraints(maxWidth = (text * k).toInt().coerceAtLeast(1))).size.height / k
+            maxOf(PS_GLYPH, 54f * stage.textScale, h) + 2 * padY
+        }
+        val one = row(PS_ROW_WIDTH, 30f, 22f, 22f)
+        val grid = row(LessonSize.PS_COLUMN_MIN, PS_GRID_PAD_X, PS_GRID_PAD_Y, PS_GRID_ROW_GAP)
+        LessonSize.psRows(one.sum() + 2 * PS_ROW_GAP, maxOf(grid[0], grid[1]) + LessonSize.PS_GRID_GAP + grid[2])
     }
 }
 
@@ -522,7 +576,11 @@ private fun BoxScope.LessonScene(lesson: Lesson, scene: SceneState, success: Boo
             if (scene.stream || success) "" else stringResource(R.string.tutorial_game)) {
             DockIn(scene.stream || success, Modifier.align(Alignment.BottomCenter))
         }
-        Scene.HOLD -> TutorialGameScreen(Modifier.fillMaxWidth(.94f).aspectRatio(16f / 9f), stringResource(R.string.tutorial_game)) {
+        Scene.HOLD -> androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            // Where the game frame would be lower than its least on a compact stage, the ring stands alone (the frame is only scenery)
+            val frame = minOf(maxWidth.value * .94f, maxHeight.value * 16f / 9f) * 9f / 16f / stage.dpPerPx
+            val ringAlone = LocalLessonFit.current.layout != LessonLayout.TODAY && frame < LessonSize.GAME_MIN_HEIGHT
+            val content: @Composable BoxScope.() -> Unit = {
             // The press fills a ring; at half a second Guide reaches the PC
             LaunchedEffect(scene.holdSince) {
                 val since = scene.holdSince
@@ -535,10 +593,13 @@ private fun BoxScope.LessonScene(lesson: Lesson, scene: SceneState, success: Boo
                 }
             }
             HoldRing({ scene.hold }, Modifier.align(Alignment.Center), windowsBack)
-            androidx.compose.animation.AnimatedVisibility(scene.guideSent || success, Modifier.align(Alignment.TopCenter).padding(top = 40.px),
+            androidx.compose.animation.AnimatedVisibility(scene.guideSent || success, Modifier.align(Alignment.TopCenter).padding(top = if (ringAlone) 0.px else 40.px),
                 enter = fadeIn() + slideInVertically { -it }) {
-                Chip(Symbols.CHECK_CIRCLE, stringResource(R.string.tutorial_guide_sent), TutorialGreen)
+                TutorialChip(Symbols.CHECK_CIRCLE, stringResource(R.string.tutorial_guide_sent), TutorialGreen)
             }
+            }
+            if (ringAlone) Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center, content = content)
+            else TutorialGameScreen(Modifier.fillMaxWidth(.94f).aspectRatio(16f / 9f), stringResource(R.string.tutorial_game), content)
         }
         Scene.LEAVE -> TutorialGameScreen(Modifier.fillMaxWidth(.94f).aspectRatio(16f / 9f), "") {
             var picked by remember { mutableStateOf<BarItem?>(null) }
@@ -547,8 +608,8 @@ private fun BoxScope.LessonScene(lesson: Lesson, scene: SceneState, success: Boo
                 if (item == BarItem.DISCONNECT) complete()
             }
             androidx.compose.animation.AnimatedVisibility(picked != null, Modifier.align(Alignment.TopCenter).padding(top = 34.px), enter = fadeIn() + slideInVertically { -it }) {
-                if (picked == BarItem.QUIT) Chip(Symbols.POWER_SETTINGS_NEW, stringResource(R.string.tutorial_leave_quit), LocalDelosColors.current.text)
-                else Chip(Symbols.CHECK_CIRCLE, stringResource(R.string.tutorial_leave_disconnect), TutorialGreen)
+                if (picked == BarItem.QUIT) TutorialChip(Symbols.POWER_SETTINGS_NEW, stringResource(R.string.tutorial_leave_quit), LocalDelosColors.current.text)
+                else TutorialChip(Symbols.CHECK_CIRCLE, stringResource(R.string.tutorial_leave_disconnect), TutorialGreen)
             }
         }
         Scene.TRACKPAD -> {
@@ -583,7 +644,9 @@ private fun CoverRow(lesson: Lesson, scene: SceneState, success: Boolean, comple
     val stage = LocalStage.current
     val k = stage.dpPerPx * LocalDensity.current.density
     val scope = rememberCoroutineScope()
-    val scale = TutorialCovers.ROW
+    // On a compact stage the covers scale to the lit stage with their focus reach around them (LessonFit, L7)
+    val fit = LocalLessonFit.current
+    val scale = TutorialCovers.ROW * fit.elementScale
     val tile = HomeCompact.TILE * scale
     val height = HomeCompact.COVER_HEIGHT * scale
     val row = rememberLazyListState()
@@ -604,7 +667,8 @@ private fun CoverRow(lesson: Lesson, scene: SceneState, success: Boolean, comple
             val three = 3f * tile + 2f * gap + 2f * 46f
             LazyRow(
                 state = row, userScrollEnabled = lesson.scene == Scene.ROW,
-                contentPadding = PaddingValues(horizontal = (if (lesson.scene == Scene.ROW) 70 else 46).px, vertical = 90.px),
+                contentPadding = PaddingValues(horizontal = (if (lesson.scene == Scene.ROW) 70 else 46).px,
+                    vertical = (if (fit.layout == LessonLayout.TODAY) 90f else LessonSize.REACH).px),
                 horizontalArrangement = Arrangement.spacedBy(gap.px),
                 modifier = if (lesson.scene == Scene.ROW) Modifier.fillMaxWidth().smoothWheelScrolling(row, vertical = false) else Modifier.width(three.px),
             ) {
@@ -666,7 +730,7 @@ private fun CoverRow(lesson: Lesson, scene: SceneState, success: Boolean, comple
             if (lesson == Lesson.INFO || lesson == Lesson.PULL) androidx.compose.animation.AnimatedVisibility(success,
                 enter = fadeIn(tween(300)) + slideInVertically(tween(520, easing = EaseOut)) { it / 3 }) { InfoCard() }
             if (launching) androidx.compose.animation.AnimatedVisibility(true, Modifier.align(Alignment.TopCenter).padding(top = 20.px), enter = fadeIn()) {
-                Chip(Symbols.PLAY_ARROW, stringResource(R.string.tutorial_starting), LocalDelosColors.current.accent)
+                TutorialChip(Symbols.PLAY_ARROW, stringResource(R.string.tutorial_starting), LocalDelosColors.current.accent)
             }
         }
     }
@@ -717,7 +781,7 @@ private fun InfoCard() {
 }
 
 @Composable
-private fun Chip(icon: String, text: String, tint: Color) {
+internal fun TutorialChip(icon: String, text: String, tint: Color) {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(40.px)
     Row(Modifier.clip(shape).glass(colors.surface2).border(1.px, tint.copy(alpha = .5f), shape).padding(horizontal = 26.px, vertical = 14.px),
@@ -774,17 +838,17 @@ private fun LeaveDock(modifier: Modifier, onPick: (BarItem) -> Unit) {
 private fun ScaledDock(focus: Boolean, start: BarItem = BarItem.RESUME, onPick: (BarItem) -> Unit) {
     val stage = LocalStage.current
     val items = BarItem.entries
-    val geometry = remember(stage) {
+    val labels = items.map { stringResource(DockLabels.labelRes(it, playStation = false, supersampling = false)) }
+    val labelLines = DockLabels.lines(rememberDockLabelFits(labels))
+    val geometry = remember(stage, labelLines) {
         val tiles = DockGeometry(stage.stageWidth, 48f, false, stage.textScale, stage.stageHeight, items).tilesWidth
-        DockGeometry(tiles + 2f * 56f, 48f, false, stage.textScale, stage.stageHeight, items)
+        DockGeometry(tiles + 2f * 56f, 48f, false, stage.textScale, stage.stageHeight, items, labelLines)
     }
     val requesters = remember { items.associateWith { FocusRequester() } }
     var focused by remember { mutableStateOf(start) }
-    val labels = listOf(R.string.stream_menu_tile_resume, R.string.stream_menu_tile_keyboard, R.string.stream_menu_tile_overlay, R.string.stream_menu_tile_bitrate,
-        R.string.stream_menu_tile_upscaler, R.string.stream_menu_tile_frame_gen, R.string.stream_menu_tile_more, R.string.stream_menu_tile_disconnect, R.string.stream_menu_tile_quit)
     val icons = listOf(Symbols.RESUME, Symbols.KEYBOARD, Symbols.OVERLAY, Symbols.NETWORK_CHECK, Symbols.DELOS_PEARL, Symbols.DELOS_TIDE, Symbols.MORE_HORIZ,
         Symbols.LOGOUT, Symbols.POWER_SETTINGS_NEW)
-    val circles = items.mapIndexed { i, item -> BarCircleSpec(item, icons[i], stringResource(labels[i])) { onPick(item) } }
+    val circles = items.mapIndexed { i, item -> BarCircleSpec(item, icons[i], labels[i]) { onPick(item) } }
     if (focus) InitialFocus(requesters.getValue(start))
     CompositionLocalProvider(LocalDockGeometry provides geometry) {
         androidx.compose.ui.layout.Layout({
@@ -804,25 +868,59 @@ private fun ScaledDock(focus: Boolean, start: BarItem = BarItem.RESUME, onPick: 
     }
 }
 
-/** A handheld's buttons on a PlayStation stream: Select (tap: touchpad, hold: Create) and Back (hold: PS). */
+/** The PlayStation rows' sizes (stage px): one column of [PS_ROW_WIDTH], or two columns with tighter rows (compact, LessonFit). */
+private const val PS_ROW_WIDTH = 780f
+private const val PS_ROW_GAP = 26f
+private const val PS_GLYPH = 46f
+private const val PS_GRID_PAD_X = 22f
+private const val PS_GRID_PAD_Y = 14f
+private const val PS_GRID_ROW_GAP = 14f
+
+/**
+ * A handheld's buttons on a PlayStation stream: Select (tap: touchpad, hold: Create) and Back (hold: PS). On a compact stage the rows
+ * narrow to the stage less its reach, or stand in two columns ([LessonFit.psColumns]).
+ */
 @Composable
 private fun PsButtons(tapped: Boolean) {
-    val colors = LocalDelosColors.current
-    Column(verticalArrangement = Arrangement.spacedBy(26.px)) {
-        PsButtonRow(Glyph.MENU_LEFT, stringResource(R.string.tutorial_ps_select_tap), Symbols.PAD_DUALSENSE_TOUCHPAD, tapped)
-        PsButtonRow(Glyph.MENU_LEFT, stringResource(R.string.tutorial_ps_select_hold), Symbols.PAD_DUALSENSE_CREATE, false)
-        PsButtonRow(BACK_BUTTON, stringResource(R.string.tutorial_ps_back_hold), Symbols.PAD_DUALSENSE_PS, false)
+    val stage = LocalStage.current
+    val fit = LocalLessonFit.current
+    androidx.compose.foundation.layout.BoxWithConstraints(contentAlignment = Alignment.Center) {
+        val room = maxWidth.value / stage.dpPerPx - 2 * LessonSize.REACH
+        val select = @Composable { width: Float, grid: Boolean ->
+            PsButtonRow(Glyph.MENU_LEFT, stringResource(R.string.tutorial_ps_select_tap), Symbols.PAD_DUALSENSE_TOUCHPAD, tapped, width, grid)
+        }
+        val hold = @Composable { width: Float, grid: Boolean ->
+            PsButtonRow(Glyph.MENU_LEFT, stringResource(R.string.tutorial_ps_select_hold), Symbols.PAD_DUALSENSE_CREATE, false, width, grid)
+        }
+        val back = @Composable { width: Float, grid: Boolean ->
+            PsButtonRow(BACK_BUTTON, stringResource(R.string.tutorial_ps_back_hold), Symbols.PAD_DUALSENSE_PS, false, width, grid)
+        }
+        if (fit.psColumns == 2) {
+            val column = (minOf(LessonSize.PS_GRID_MAX, room) - LessonSize.PS_GRID_GAP) / 2f
+            Column(verticalArrangement = Arrangement.spacedBy(LessonSize.PS_GRID_GAP.px)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(LessonSize.PS_GRID_GAP.px)) { select(column, true); hold(column, true) }
+                back(column, true)
+            }
+        } else {
+            val width = if (fit.layout == LessonLayout.TODAY) PS_ROW_WIDTH else minOf(PS_ROW_WIDTH, room)
+            Column(verticalArrangement = Arrangement.spacedBy(PS_ROW_GAP.px)) {
+                select(width, false)
+                hold(width, false)
+                back(width, false)
+            }
+        }
     }
 }
 
 @Composable
-private fun PsButtonRow(glyph: Glyph, text: String, result: String, lit: Boolean) {
+private fun PsButtonRow(glyph: Glyph, text: String, result: String, lit: Boolean, width: Float, grid: Boolean) {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(26.px)
     val tint = if (lit) TutorialGreen else colors.line
-    Row(Modifier.width(780.px).clip(shape).glass(colors.surface2).border(1.5.px, tint, shape).padding(horizontal = 30.px, vertical = 22.px),
-        horizontalArrangement = Arrangement.spacedBy(22.px), verticalAlignment = Alignment.CenterVertically) {
-        GlyphButton(glyph, 46)
+    Row(Modifier.width(width.px).clip(shape).glass(colors.surface2).border(1.5.px, tint, shape)
+        .padding(horizontal = (if (grid) PS_GRID_PAD_X else 30f).px, vertical = (if (grid) PS_GRID_PAD_Y else 22f).px),
+        horizontalArrangement = Arrangement.spacedBy((if (grid) PS_GRID_ROW_GAP else 22f).px), verticalAlignment = Alignment.CenterVertically) {
+        GlyphButton(glyph, PS_GLYPH.toInt())
         BasicText(text, Modifier.weight(1f), style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 27.tpx))
         Symbol(Symbols.ARROW_FORWARD, 30.tpx, colors.text3)
         Symbol(result, 54.tpx, if (lit) TutorialGreen else colors.accent)
@@ -836,7 +934,9 @@ private fun PsTouchpad(complete: () -> Unit) {
     val stage = LocalStage.current
     val trail = remember { mutableStateListOf<Offset>() }
     val shape = RoundedCornerShape(40.px)
-    Box(Modifier.width(800.px).height(440.px).clip(shape).glass(colors.surface2).border(2.px, colors.accent.copy(alpha = .4f), shape)
+    // On a compact stage the pad scales to the lit stage (LessonFit, L7)
+    val scale = LocalLessonFit.current.elementScale
+    Box(Modifier.width((LessonSize.TOUCHPAD.width * scale).px).height((LessonSize.TOUCHPAD.height * scale).px).clip(shape).glass(colors.surface2).border(2.px, colors.accent.copy(alpha = .4f), shape)
         .pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown()
@@ -913,19 +1013,47 @@ private fun EndPage(key: Any, replay: Boolean, benchmarkNext: Boolean, onDone: (
     val entrance = rememberEntrance(key)
     val focus = remember { FocusRequester() }
     InitialFocus(focus)
-    Column(Modifier.fillMaxSize(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        SuccessCheck(entrance)
-        TutorialKicker(stringResource(when { replay -> R.string.tutorial_end_replay_kicker; benchmarkNext -> R.string.tutorial_end_benchmark_kicker; else -> R.string.tutorial_end_kicker }),
-            Modifier.padding(top = 40.px).graphicsLayer { stagger(entrance(), 400f) }, TutorialGreen)
-        BasicText(stringResource(when { replay -> R.string.tutorial_end_replay; benchmarkNext -> R.string.tutorial_end_benchmark; else -> R.string.tutorial_end }),
-            Modifier.padding(top = 20.px).graphicsLayer { stagger(entrance(), 480f, 40f) },
-            style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = (if (stage.compact) 60 else 84).tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
-        BasicText(stringResource(when { replay -> R.string.tutorial_end_replay_note; benchmarkNext -> R.string.tutorial_end_benchmark_note; else -> R.string.tutorial_end_note }),
-            Modifier.padding(top = 22.px).widthIn(max = 1100.px).graphicsLayer { stagger(entrance(), 560f) },
-            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 30.tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center))
-        Box(Modifier.padding(top = 60.px).graphicsLayer { stagger(entrance(), 680f, 30f) }) {
+    val kicker = stringResource(when { replay -> R.string.tutorial_end_replay_kicker; benchmarkNext -> R.string.tutorial_end_benchmark_kicker; else -> R.string.tutorial_end_kicker })
+    val title = stringResource(when { replay -> R.string.tutorial_end_replay; benchmarkNext -> R.string.tutorial_end_benchmark; else -> R.string.tutorial_end })
+    val note = stringResource(when { replay -> R.string.tutorial_end_replay_note; benchmarkNext -> R.string.tutorial_end_benchmark_note; else -> R.string.tutorial_end_note })
+    val kickerStyle = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx, letterSpacing = .24.em)
+    val titleStyle = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = (if (stage.compact) 60 else 84).tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    val noteStyle = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 30.tpx, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    // The content area under and over the edges (audit P1 #22); on a compact stage the Start button's ring counted in place of its 44 px
+    // room; the note no wider than the area
+    val room = if (stage.compact) 0f else EndSize.BUTTON_ROOM
+    val area = stage.contentArea(ScreenHeader.EDGE, ScreenFooter.EDGE, reach = if (stage.compact) EndSize.BUTTON_REACH else 0f)
+    val side = if (stage.compact) Compact.MARGIN else 0f
+    val width = stage.stageWidth - 2 * side - stage.safe.left - stage.safe.right
+    val noteWidth = minOf(EndSize.NOTE_MAX, width)
+    val measurer = rememberTextMeasurer()
+    val k = stage.dpPerPx * LocalDensity.current.density
+    val fit = remember(kicker, title, note, k, stage) {
+        fun height(text: String, style: TextStyle, w: Float) =
+            measurer.measure(text, style, constraints = Constraints(maxWidth = (w * k).toInt().coerceAtLeast(1))).size.height / k
+        endPageFit(area.height, stage.compactScale, height(kicker.uppercase(), kickerStyle, width), height(title, titleStyle, width), height(note, noteStyle, noteWidth), room)
+    }
+    val f = fit.gapScale
+    val small = fit.layout == EndLayout.C
+    Column(Modifier.fillMaxSize().padding(top = area.top.px, bottom = area.bottom.px, start = (side + stage.safe.left).px, end = (side + stage.safe.right).px),
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        val kickerText = @Composable { modifier: Modifier -> TutorialKicker(kicker, modifier.graphicsLayer { stagger(entrance(), 400f) }, TutorialGreen) }
+        if (small) {
+            // C: the check in the kicker's row
+            Row(horizontalArrangement = Arrangement.spacedBy(EndSize.SMALL_ROW_GAP.px), verticalAlignment = Alignment.CenterVertically) {
+                SuccessCheck(entrance, diameter = EndSize.CHECK_SMALL)
+                kickerText(Modifier)
+            }
+        } else {
+            SuccessCheck(entrance, diameter = fit.check)
+            kickerText(Modifier.padding(top = (EndSize.KICKER_GAP * f).px))
+        }
+        BasicText(title, Modifier.padding(top = (EndSize.TITLE_GAP * f).px).graphicsLayer { stagger(entrance(), 480f, 40f) }, style = titleStyle)
+        BasicText(note, Modifier.padding(top = (EndSize.NOTE_GAP * f).px).widthIn(max = noteWidth.px).graphicsLayer { stagger(entrance(), 560f) }, style = noteStyle)
+        val buttonGap = if (small) EndSize.BUTTON_GAP_SMALL else maxOf(EndSize.BUTTON_GAP_MIN, EndSize.BUTTON_GAP * f)
+        Box(Modifier.padding(top = buttonGap.px).graphicsLayer { stagger(entrance(), 680f, 30f) }) {
             TutorialStartButton(stringResource(when { replay -> R.string.shell_hint_done; benchmarkNext -> R.string.tutorial_start_benchmark; else -> R.string.tutorial_start }),
-                when { replay -> Symbols.CHECK; benchmarkNext -> Symbols.SPEED; else -> Symbols.PLAY_ARROW }, onDone, focus)
+                when { replay -> Symbols.CHECK; benchmarkNext -> Symbols.SPEED; else -> Symbols.PLAY_ARROW }, onDone, focus, room)
         }
     }
 }

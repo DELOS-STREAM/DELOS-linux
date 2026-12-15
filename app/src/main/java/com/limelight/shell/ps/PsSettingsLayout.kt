@@ -6,6 +6,9 @@ import com.limelight.shell.ui.Symbols
 
 internal data class PsSettingsSection(@StringRes val title: Int, val keys: List<String>)
 
+/** Settings → Appearance → Edge blur ([com.limelight.shell.settings.EdgeBlur]): the profile's one value, a row on both settings screens. */
+internal const val EDGE_BLUR_KEY = "ui_edge_blur"
+
 /** Presentation only: console settings retain their own stores, capabilities and dependencies. */
 internal enum class PsSettingsTab(@StringRes val label: Int, val icon: String, val sections: List<PsSettingsSection>) {
     STREAM(R.string.settings_tab_stream, Symbols.CAST, listOf(
@@ -95,14 +98,17 @@ internal enum class PsSettingsTab(@StringRes val label: Int, val icon: String, v
             "ps_microphone",
         )),
     )),
-    // The last tab, named and drawn as the PC settings' Appearance tab, holds only Ambient mode (#174, as DELOS for Apple); the
-    // console keeps its own values, which its stream's More → Visuals reads and writes
+    // The last tab, named and drawn as the PC settings' Appearance tab, holds Ambient mode (#174, as DELOS for Apple; the console keeps
+    // its own values, which its stream's More → Visuals reads and writes) and Edge blur (owner, 2026-12-15: the profile's one value, the
+    // same as the PC settings' Appearance → Interface row; not on a TV)
     APPEARANCE(R.string.settings_tab_appearance, Symbols.APPEARANCE, listOf(
         PsSettingsSection(R.string.title_ambient_mode, com.limelight.binding.video.AmbientSettings.KEYS),
+        PsSettingsSection(R.string.settings_native_section_interface, listOf(EDGE_BLUR_KEY)),
     ));
 
     private val keys = sections.flatMap { it.keys }
-    val classic: List<String> = keys.filterNot { it.startsWith("ps_") }
+    /** The catalog's rows of this tab (the console's own `ps_` rows and the profile's Edge blur are built apart). */
+    val classic: List<String> = keys.filterNot { it.startsWith("ps_") || it == EDGE_BLUR_KEY }
     private val byKey = sections.flatMap { section -> section.keys.map { it to section.title } }.toMap()
     private val positions = keys.withIndex().associate { it.value to it.index }
 

@@ -161,6 +161,28 @@ internal object PreviewFixtures {
         repeat(2) { hosts().forEach { repo.onComputerUpdated(details(it)) } }
     }
 
+    /** The game whose overview tells a long story (the `overview` preview opens it: it is the last played one, focused on Home). */
+    const val LONG_STORY_GAME = "Hades"
+
+    /** Consoles that answer the PlayStation pairing's search: a PS5 that is on, a PS4 in rest mode and a PS5 with a long name. */
+    val PS_HOSTS = listOf(
+        psHost(21, ps5 = true, awake = true, "PS5-113"),
+        psHost(22, ps5 = false, awake = false, "PS4-Pro"),
+        psHost(23, ps5 = true, awake = true, "Living Room PlayStation 5 Digital Edition"),
+    )
+
+    private fun psHost(n: Int, ps5: Boolean, awake: Boolean, name: String) = com.limelight.ps.PsHost(
+        java.net.InetAddress.getByAddress(byteArrayOf(192.toByte(), 0, 2, n.toByte())), ps5, if (awake) 200 else 620, "0123456789AB%04X".format(n), name,
+        if (ps5) "07601010" else "11008001", if (ps5) com.limelight.ps.PsDiscovery.PS5_PROTOCOL else com.limelight.ps.PsDiscovery.PS4_PROTOCOL, 997, null,
+    )
+
+    /** The paired consoles of the PlayStation start screen (registration bytes are zeros: nothing can connect with them). */
+    fun psConsoles(): List<Triple<String, String, com.limelight.ps.PsRegisteredConsole>> = PS_HOSTS.mapIndexed { i, h ->
+        Triple(h.name!!, h.address.hostAddress!!, com.limelight.ps.PsRegisteredConsole(
+            h.target, ByteArray(16), ByteArray(16), byteArrayOf(2, 0, 0, 0, 0x50, (i + 1).toByte()), h.name, null,
+        ))
+    }
+
     fun candidate(game: Game) = MetadataCandidate(
         id = 5000L + game.id, name = game.name, year = game.year, steamAppIds = listOf(9000L + game.id),
         genres = game.genres.map { GameGenre(it, GENRES.getValue(it)) }, summary = "A fixed fake summary of ${game.name}.",
@@ -198,7 +220,12 @@ internal object PreviewMetadataProviders : MetadataProviders {
                 "takes place and what the player does, long enough to wrap over a few lines.",
             "storyline" to "The first paragraph of a fake storyline sets the scene and introduces the hero.\n\n" +
                 "A second paragraph raises the stakes: an old promise, a broken city and a road that leads further than planned.\n\n" +
-                "The third paragraph stops before the ending, as storylines on IGDB usually do.",
+                "The third paragraph stops before the ending, as storylines on IGDB usually do." +
+                if (game.name != PreviewFixtures.LONG_STORY_GAME) "" else "\n\n" + List(6) { n ->
+                    "A further paragraph (${n + 4} of 9) of the long fake storyline: the hero crosses another realm, meets an old friend who is " +
+                        "not what they seem, loses something on the way and learns why the road was built, all in sentences long enough to " +
+                        "wrap over several lines on a narrow screen and to make the story box scroll when it is open."
+                }.joinToString("\n\n"),
             "firstReleaseDate" to released,
             "releaseDates" to listOf(
                 mapOf("platform" to "PC", "date" to released, "human" to "Mar 15, ${game.year}"),

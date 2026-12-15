@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 class AppearanceDefaultsTest {
     private val firstRun = Appearance(
         dark = true, materialYou = false, palette = Palette.DELOS, background = BackgroundKind.CONTOUR,
-        matchGameColors = true, heroBackground = true, heroBlur = 5, heroOpacity = 80, uiScale = 100,
+        matchGameColors = true, heroBackground = true, heroBlur = 5, heroOpacity = 80, uiScale = 100, edgeBlur = EdgeBlur.SOFT,
     )
 
     private fun freshProfile() = ApplicationProvider.getApplicationContext<Context>()

@@ -77,6 +77,11 @@
     <string name="settings_native_hero_background_description">Показує графіку вибраного застосунку за бібліотекою на головному екрані. Вимкни, якщо надаєш перевагу тлу інтерфейсу без графіки застосунків.</string>
     <string name="settings_native_hero_blur_title">Розмиття тла застосунку</string>
     <string name="settings_native_hero_blur_description">Розмиває графіку застосунку за бібліотекою, щоб деталі менше відволікали. Сильніше розмиття робить зображення менш упізнаваним. Потрібне тло застосунку.</string>
+    <string name="settings_native_edge_blur_title">Розмиття країв</string>
+    <string name="settings_native_edge_blur_description">Рядки, списки й меню, що тягнуться за свій край, м’яко розмиваються, зникаючи. Завжди вимкнено в режимі енергозбереження, коли анімації «Зменшені», та в Android 11 або старіших.</string>
+    <string name="settings_option_edge_blur_off">Вимкнено</string>
+    <string name="settings_option_edge_blur_soft">М’яке</string>
+    <string name="settings_option_edge_blur_strong">Сильне</string>
     <string name="settings_native_hero_opacity_title">Непрозорість тла застосунку</string>
     <string name="settings_native_hero_opacity_description">Визначає, наскільки помітна графіка вибраного застосунку за бібліотекою. Менші значення роблять її ледь помітною, більші — чіткішою. Потрібне тло застосунку.</string>
     <string name="settings_native_scale_title">Масштаб інтерфейсу</string>

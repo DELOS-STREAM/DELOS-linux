@@ -32,7 +32,8 @@ import kotlin.math.sin
 /**
  * Debug builds only: the real stream menu on a drawn game scene with fake state, started with
  * `adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellActivity --es preview_screen stream_menu`
- * and optionally `--es preview_page <main|upscaler|bitrate|brightness|more|keys|commands|mouse|rumble|frame_gen>`,
+ * and optionally `--es preview_page <main|upscaler|bitrate|brightness|more|keys|commands|mouse|rumble|frame_gen>` or a More category
+ * `<input|controller|display|visuals|pc|console>` (`console` with `--ez preview_ps true`),
  * `--ei preview_focus <tile 0..8>`, `--ei preview_row <row of the page to focus>`, `--ei preview_upscaler_mode <0..4, the Mode
  * row's position; 4 = Sharpen only>`, `--ez preview_ps true` (a PlayStation stream's menu) and `--ez preview_animate true` (plays
  * the entrance; without it the menu is already open). Handled by `ShellActivity`
@@ -51,6 +52,12 @@ internal object StreamMenuPreview {
             "mouse" -> MenuPage.MOUSE
             "rumble" -> MenuPage.RUMBLE
             "frame_gen" -> MenuPage.FRAME_GEN
+            "input" -> MenuPage.INPUT
+            "controller" -> MenuPage.CONTROLLER
+            "display" -> MenuPage.DISPLAY
+            "visuals" -> MenuPage.VISUALS
+            "pc" -> MenuPage.PC
+            "console" -> MenuPage.CONSOLE
             else -> MenuPage.MAIN
         }
         val focus = BarItem.entries.getOrElse(intent.getIntExtra("preview_focus", 0)) { BarItem.RESUME }

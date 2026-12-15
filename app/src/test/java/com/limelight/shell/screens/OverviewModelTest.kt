@@ -145,7 +145,7 @@ class OverviewModelTest {
         assertEquals(listOf(OverviewModel.Section.STREAMING), OverviewModel.sections(null, emptyList(), emptyList()))
         val full = details(similar = listOf(SimilarGame(1, "Ashfall Protocol", "co1")))
         val sections = OverviewModel.sections(full, OverviewModel.links(full, listOf(1L)), OverviewModel.media(full))
-        assertEquals(OverviewModel.Section.entries.toList(), sections)
+        assertEquals(OverviewModel.Section.entries.toList() - OverviewModel.Section.GLANCE, sections)
         assertEquals(
             listOf(OverviewModel.Section.ABOUT, OverviewModel.Section.MEDIA, OverviewModel.Section.DETAILS, OverviewModel.Section.SIMILAR),
             OverviewModel.cue(sections),

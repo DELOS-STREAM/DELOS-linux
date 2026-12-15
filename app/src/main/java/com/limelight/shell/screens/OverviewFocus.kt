@@ -39,7 +39,10 @@ internal data class RingStyle(val pad: Float = 6f, val corner: Float = 999f)
  * outside a part's scaled bounds ([FocusSpacing.overview]); the size is the longest part along the axis.
  */
 internal object OverviewGaps {
-    /** Play and App settings (`FocusRow`): 1.06, and Play's sweep band at 7..11 px outside the pill, inside its scaled layer. */
+    /**
+     * Play and App settings (a breathing `FocusRow`, [BUTTONS_GAP] resting at the focus air): 1.06, and Play's sweep band at 7..11 px
+     * outside the pill, inside its scaled layer.
+     */
     val BUTTONS = FocusLook(scale = 1.06f, outset = 7f, band = 4f)
     const val BUTTONS_GAP = 20f
 

@@ -36,6 +36,8 @@ internal object SearchAliases {
         "ui_hero_blur" to "game",
         "ui_hero_opacity" to "game",
         "covers_sgdb_choose" to "game",
+        // Edge blur: what a fading, blurring scroll edge goes by
+        "ui_edge_blur" to "edge fade dissolve scroll blur",
         LINK_TEST_ROW to "bandwidth probe measure speed network wifi",
         LINK_USE_ROW to "recommended bitrate link",
         // Earlier English titles of the rows renamed in the settings text review (2026-11-29), so old names still find them.

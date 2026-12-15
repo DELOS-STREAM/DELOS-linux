@@ -25,8 +25,8 @@ object Compact {
     const val MARGIN = 48f
 
     /**
-     * The least gap between two pill buttons side by side (24 elsewhere), kept from before the focus rule; a [FocusRow] widens it to
-     * [FocusSpacing.PILL]'s gap for the widest of them (59 between 420 px buttons).
+     * The gap between two pill buttons side by side at rest (24 elsewhere): room for touch on a small screen (lead, 2026-12-15); a
+     * breathing [FocusRow] opens it beside the focused one.
      */
     const val BUTTON_GAP = 44f
 

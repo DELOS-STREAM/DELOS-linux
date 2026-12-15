@@ -297,6 +297,8 @@ com/limelight/shell/StreamMenuRoot.kt
 com/limelight/shell/StreamResult.kt
 com/limelight/shell/StreamStats.kt
 com/limelight/shell/StatsMetric.kt
+com/limelight/shell/CompactStatsFit.kt
+com/limelight/shell/ps/PinStepFit.kt
 com/limelight/shell/StatsOverlay.kt
 com/limelight/shell/companion/CompanionArtworkPage.kt
 com/limelight/shell/companion/CompanionContentPages.kt
@@ -361,6 +363,7 @@ com/limelight/shell/screens/FamilyLayout.kt
 com/limelight/shell/screens/FilterModal.kt
 com/limelight/shell/screens/FirstRunScreens.kt
 com/limelight/shell/screens/GameOverview.kt
+com/limelight/shell/screens/OverviewHeaderFit.kt
 com/limelight/shell/screens/GameSettingsLogic.kt
 com/limelight/shell/screens/GameSettingsScreen.kt
 com/limelight/shell/screens/HdrBadge.kt
@@ -374,11 +377,13 @@ com/limelight/shell/screens/NativeSettingsHelp.kt
 com/limelight/shell/screens/BenchmarkResultFit.kt
 com/limelight/shell/screens/DeviceDetailsFit.kt
 com/limelight/shell/screens/CreateProfileFit.kt
+com/limelight/shell/screens/StartFit.kt
 com/limelight/shell/screens/DeviceBenchmarkScreen.kt
 com/limelight/shell/screens/DeviceDetailsScreen.kt
 com/limelight/shell/screens/OscPreviewScreen.kt
 com/limelight/shell/screens/OverviewController.kt
 com/limelight/shell/screens/OverviewDock.kt
+com/limelight/shell/screens/DockFit.kt
 com/limelight/shell/screens/OverviewParts.kt
 com/limelight/shell/screens/OverviewVideo.kt
 com/limelight/shell/screens/OverviewViewer.kt
@@ -394,6 +399,7 @@ com/limelight/shell/screens/SettingsSearchText.kt
 com/limelight/shell/screens/SideMenuHeader.kt
 com/limelight/shell/screens/StartWorldSwipe.kt
 com/limelight/shell/screens/TutorialInputFit.kt
+com/limelight/shell/screens/TutorialLessonFit.kt
 com/limelight/shell/screens/TutorialParts.kt
 com/limelight/shell/screens/TutorialScreen.kt
 com/limelight/shell/screens/WelcomeIntro.kt
@@ -435,6 +441,7 @@ com/limelight/shell/ui/Controls.kt
 com/limelight/shell/ui/CoverColors.kt
 com/limelight/shell/ui/DialogLayer.kt
 com/limelight/shell/ui/DpadScroll.kt
+com/limelight/shell/ui/EdgeDissolve.kt
 com/limelight/shell/ui/Focus.kt
 com/limelight/shell/ui/FocusTransfer.kt
 com/limelight/shell/ui/FocusedListNavigation.kt
@@ -453,6 +460,7 @@ com/limelight/shell/ui/LaunchOverlay.kt
 com/limelight/shell/ui/Layers.kt
 com/limelight/shell/ui/MarqueeText.kt
 com/limelight/shell/ui/MotionKit.kt
+com/limelight/shell/ui/Breathing.kt
 com/limelight/shell/ui/PointerLook.kt
 com/limelight/shell/ui/PortalOverlay.kt
 com/limelight/shell/ui/ProblemOfferCard.kt

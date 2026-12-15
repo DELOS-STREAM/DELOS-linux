@@ -34,10 +34,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.animation.core.spring
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
-import com.limelight.shell.ui.stagePx
+import com.limelight.shell.ui.FadeSpec
+import com.limelight.shell.ui.edgeFade
 import kotlin.math.abs
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -174,9 +173,21 @@ fun DeviceBenchmarkScreen(screen: Screen.DeviceBenchmark) {
     val stop = remember { AtomicBoolean(false) }
     LaunchedEffect(Unit) { store.markDeviceBenchmarkSeen() }
     LaunchedEffect(runKey) {
-        // Debug screen previews show a fixed result instead of measuring (the layout sweep, docs/DESIGN_SYSTEM.md L8)
+        // Debug screen previews show a fixed page instead of measuring (the layout sweep, docs/DESIGN_SYSTEM.md L8)
+        if (DeviceBenchmarkPreview.cannot) {
+            phase = BenchPhase.Cannot
+            return@LaunchedEffect
+        }
+        DeviceBenchmarkPreview.running?.let { share ->
+            done = share
+            label = res.getString(R.string.device_benchmark_step_line, stepName(res, GpuFit.Step.PEARL), "2560 × 1440", // l10n-ignore: a resolution's numbers
+                res.getString(R.string.device_benchmark_hdr_short))
+            secondsLeft = 42
+            return@LaunchedEffect
+        }
         DeviceBenchmarkPreview.outcome?.let {
             phase = BenchPhase.Done(it)
+            slide = DeviceBenchmarkPreview.slide
             return@LaunchedEffect
         }
         phase = BenchPhase.Running
@@ -224,7 +235,7 @@ fun DeviceBenchmarkScreen(screen: Screen.DeviceBenchmark) {
         val area = stage.contentArea(ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR, reach = FocusSpacing.PILL.reach(PILL_HEIGHT))
         Box(Modifier.fillMaxSize().padding(top = area.top.px, bottom = area.bottom.px), contentAlignment = Alignment.Center) {
             when (val p = phase) {
-                BenchPhase.Running -> RunningPage(done, label, secondsLeft) {
+                BenchPhase.Running -> RunningPage(done, label, secondsLeft, area.height) {
                     finished?.let {
                         finished = null
                         phase = BenchPhase.Done(it)
@@ -281,9 +292,12 @@ private const val STEP_REST_MS = 400L
 /** The ring's spring ends this close to its target (a share of the ring, well under a pixel). */
 private const val RING_SETTLED = .0001f
 
-/** Measuring: the mark in an orbit ring that fills with the progress, the kicker, the step, a thin bar and the time left. */
+/**
+ * Measuring: the mark in an orbit ring that fills with the progress, the kicker, the step, a thin bar and the time left. The orbit and
+ * the mark scale to leave the rest its size in a content area [areaHeight] high (`runningOrbitScale`).
+ */
 @Composable
-private fun RunningPage(done: Float, label: String, secondsLeft: Int?, onFull: () -> Unit) {
+private fun RunningPage(done: Float, label: String, secondsLeft: Int?, areaHeight: Float, onFull: () -> Unit) {
     val colors = LocalDelosColors.current
     val context = LocalContext.current
     val still = LocalReducedMotion.current || remember(context) { isTvDevice(context) }
@@ -311,8 +325,21 @@ private fun RunningPage(done: Float, label: String, secondsLeft: Int?, onFull: (
     val turn = rememberInfiniteTransition(label = "benchOrbit")
     val breathe by turn.animateFloat(1f, if (still) 1f else 1.03f, infiniteRepeatable(tween(BREATHE_MS), RepeatMode.Reverse), label = "benchBreathe")
     val spin by turn.animateFloat(0f, if (still) 0f else 360f, infiniteRepeatable(tween(MOTE_TURN_MS, easing = LinearEasing)), label = "benchMotes")
+    val kickerStyle = TextStyle(color = colors.accent, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .32.em)
+    val stepStyle = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 32.tpx)
+    val meta = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx)
+    val kicker = res.getString(R.string.device_benchmark_title).uppercase()
+    // The orbit's scale from the column's measured texts (prototype A, audit P1 #19)
+    val stage = LocalStage.current
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val k = androidx.compose.ui.platform.LocalDensity.current.density * stage.dpPerPx
+    val scale = remember(areaHeight, k, kicker, stage.textScale) {
+        fun height(style: TextStyle) = measurer.measure("0", style, maxLines = 1).size.height / k
+        runningOrbitScale(areaHeight, BenchmarkRunning.rest(height(kickerStyle), height(stepStyle), height(meta)))
+    }
+    val gaps = BenchmarkRunning.GAPS
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.size(500.px).offset(y = (-40).px), contentAlignment = Alignment.Center) {
+        Box(Modifier.size((BenchmarkRunning.ORBIT * scale).px), contentAlignment = Alignment.Center) {
             Canvas(Modifier.fillMaxSize()) {
                 val k = size.minDimension / 500f
                 val r = RING_R * k
@@ -336,20 +363,20 @@ private fun RunningPage(done: Float, label: String, secondsLeft: Int?, onFull: (
                 drawCircle(colors.accent2.copy(alpha = .25f), 16f * k, at)
                 drawCircle(Color.White, 6f * k, at)
             }
-            Box(Modifier.graphicsLayer { scaleX = breathe; scaleY = breathe }) { LogoMark(240f) }
+            Box(Modifier.graphicsLayer { scaleX = breathe; scaleY = breathe }) { LogoMark(240f * scale) }
         }
-        BasicText(res.getString(R.string.device_benchmark_title).uppercase(), Modifier.offset(y = (-34).px),
-            style = TextStyle(color = colors.accent, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .32.em))
-        Row(Modifier.offset(y = (-12).px).height(44.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.px)) {
+        // Real spacing (no drawn offsets): the column measures what it draws
+        BasicText(kicker, Modifier.padding(top = gaps[0].px), style = kickerStyle)
+        Row(Modifier.padding(top = gaps[1].px).heightIn(min = BenchmarkRunning.STEP_ROW.px), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.px)) {
             ToneDot(StatusTone.BUSY)
-            BasicText(label, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 32.tpx))
+            BasicText(label, style = stepStyle)
         }
-        Box(Modifier.offset(y = 16.px).width(640.px).height(6.px).clip(RoundedCornerShape(3.px)).background(colors.surface3)) {
-            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(6.px).clip(RoundedCornerShape(3.px))
+        Box(Modifier.padding(top = gaps[2].px).width(640.px).height(BenchmarkRunning.BAR.px).clip(RoundedCornerShape(3.px)).background(colors.surface3)) {
+            Box(Modifier.fillMaxWidth(progress.coerceIn(0f, 1f)).height(BenchmarkRunning.BAR.px).clip(RoundedCornerShape(3.px))
                 .background(Brush.horizontalGradient(listOf(colors.accent, colors.accent2))))
         }
-        Row(Modifier.offset(y = 30.px).width(640.px), horizontalArrangement = Arrangement.SpaceBetween) {
-            val meta = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx)
+        Row(Modifier.padding(top = gaps[3].px).width(640.px), horizontalArrangement = Arrangement.SpaceBetween) {
             BasicText(res.getString(R.string.device_benchmark_percent, (progress * 100f).roundToInt()), style = meta)
             BasicText(secondsLeft?.let { if (it > 0) res.getString(R.string.device_benchmark_left, it) else res.getString(R.string.device_benchmark_finishing) } ?: "", style = meta)
         }
@@ -444,9 +471,15 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, slide: Int, rangeSwitch: B
     }
 }
 
-/** Debug screen previews only (`preview_screen benchmark`): a finished result to show instead of running the benchmark. */
+/**
+ * Debug screen previews only (`preview_screen benchmark`): the page to show instead of running the benchmark: the Cannot page ([cannot]),
+ * the running page held at a share done ([running]), or a finished result ([outcome]) on its [slide] (0 the result, 1 the device).
+ */
 internal object DeviceBenchmarkPreview {
     var outcome: DeviceBenchmarkOutcome? = null
+    var slide = 0
+    var running: Float? = null
+    var cannot = false
 }
 
 /**
@@ -923,15 +956,10 @@ private const val PAGER_EDGE_FADE = 72f
  */
 internal fun Modifier.pagerClip(turn: PagerTurn, stage: com.limelight.shell.ui.StageMetrics): Modifier = clipToBounds()
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        val fade = stagePx(PAGER_EDGE_FADE, stage) * turn.moving()
-        if (fade > .5f) {
-            val edge = (fade / size.width).coerceAtMost(.5f)
-            drawRect(Brush.horizontalGradient(0f to Color.Transparent, edge to Color.Black, 1f - edge to Color.Black, 1f to Color.Transparent),
-                blendMode = BlendMode.DstIn)
-        }
-    }
+    .edgeFade(stage, vertical = false, FadeSpec.Live(PAGER_EDGE_FADE, PAGER_EDGE_FADE, { pagerFade(turn, it) }, { pagerFade(turn, it) }))
+
+/** How much of a pager edge's [full] fade shows while it [turn]s (none under half a pixel). */
+private fun pagerFade(turn: PagerTurn, full: Float): Float = (full * turn.moving()).let { if (it > .5f) it else 0f }
 
 /** The pager's corner: its arrows, the gap around the position bars and the bars (each [PAGER_BAR] × 6, [PAGER_BAR_GAP] apart). */
 private const val PAGER_ARROW = 44f

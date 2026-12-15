@@ -171,8 +171,11 @@ internal object OverviewModel {
         return coop.takeIf { it.onlineCoopMax > 0 || it.onlineMax > 0 || it.splitscreen || it.offlineCoopMax > 0 || it.lanCoop }
     }
 
-    /** The sections of the page below the header, in order; a section without anything to show does not exist. */
-    enum class Section { ABOUT, MEDIA, DETAILS, STREAMING, LINKS, SIMILAR }
+    /**
+     * The sections of the page below the header, in order; a section without anything to show does not exist. [GLANCE]: the ratings and
+     * the stat row under a compact header ([OverviewHeaderFit.compact]), shown by the page, never listed by [sections].
+     */
+    enum class Section { GLANCE, ABOUT, MEDIA, DETAILS, STREAMING, LINKS, SIMILAR }
 
     fun sections(details: GameDetails?, links: List<Link>, media: List<Media>): List<Section> = buildList {
         if (details != null && (details.summary != null || details.storyline != null || facts(details).isNotEmpty())) add(Section.ABOUT)

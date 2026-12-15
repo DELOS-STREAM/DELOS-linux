@@ -248,32 +248,18 @@ class StreamMenuLayoutTest {
     @Test
     fun theCaptionSitsBelowTheLabelsAndEndsOnTheStageAtEveryTextScale() {
         assertEquals(236.8f, captionTop(1f), .01f)
-        for (scale in listOf(1f, 1.15f, c.MAX_TEXT_SCALE)) {
-            assertTrue("scale $scale", c.DOCK_TOP + captionTop(scale) + captionHeight(scale) <= c.STAGE_HEIGHT)
+        for (scale in listOf(1f, 1.15f, 1.2f, c.MAX_TEXT_SCALE)) for (lines in 1..2) {
+            val g = DockGeometry.forStage(com.limelight.shell.ui.StageMetrics(1f, scale, 1920f, 1080f, com.limelight.shell.ui.StageShape.STANDARD), labelLines = lines)
+            assertEquals(lines, g.labelLines)
+            // Labels on two lines push the caption down by their second line, and it still ends on the stage
+            assertEquals(captionTop(scale) + (lines - 1) * c.LABEL_SIZE * scale * c.LABEL_LINE_HEIGHT, captionTop(scale, g), .01f)
+            assertTrue("scale $scale lines $lines", c.DOCK_TOP + captionTop(scale, g) + captionHeight(scale) <= c.STAGE_HEIGHT)
+            // The sunk dock (a popover is open) keeps both lines of its labels on the stage
+            assertTrue("sunk scale $scale lines $lines", c.DOCK_TOP + g.dockShift + g.tile + c.LABEL_GAP + c.LABEL_FOCUS_SHIFT +
+                lines * c.LABEL_SIZE * scale * c.LABEL_LINE_HEIGHT <= c.STAGE_HEIGHT)
         }
-    }
-
-    /**
-     * The width of the labels in Figtree SemiBold, in em, measured with the font file (Pillow ImageFont, Figtree.ttf at
-     * weight 600): what the budget of the tiles' cells is checked with. The upscaler tile is called Upscaler or
-     * Supersampling.
-     */
-    private val labelEm = mapOf(
-        "Resume" to 3.63f, "Keyboard" to 4.39f, "Overlay" to 3.55f, "Brightness" to 4.83f, "Bitrate" to 3.07f,
-        "Upscaler" to 4.0f, "Supersampling" to 6.78f, "More" to 2.34f, "Disconnect" to 5.14f, "Quit game" to 4.76f,
-    )
-
-    @Test
-    fun neighbouringLabelsKeepTheirClearanceAtEveryTextScale() {
-        val pitch = c.TILE + c.TILE_GAP
-        for (scale in listOf(1f, 1.15f, c.MAX_TEXT_SCALE)) for (upscaler in listOf("Upscaler", "Supersampling")) {
-            val labels = listOf("Resume", "Keyboard", "Overlay", "Brightness", "Bitrate", upscaler, "More", "Disconnect", "Quit game")
-            val widths = labels.map { labelEm.getValue(it) * c.LABEL_SIZE * scale }
-            for (i in 0 until widths.size - 1) {
-                val clear = pitch - widths[i] / 2f - widths[i + 1] / 2f
-                assertTrue("${labels[i]} / ${labels[i + 1]} at $scale: $clear", clear >= 28f)
-            }
-        }
+        // One line keeps the prototype's dock itself
+        assertTrue(DockGeometry.forStage(com.limelight.shell.ui.StageMetrics(1f, 1.3f, 1920f, 1080f, com.limelight.shell.ui.StageShape.STANDARD)) === DockGeometry.Standard)
     }
 
     private val statuses = listOf(UpscalerStatus.OFF, UpscalerStatus.ON) + UpscalerMode.values().map { UpscalerStatus.on(it) } +

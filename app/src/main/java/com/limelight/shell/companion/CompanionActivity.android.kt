@@ -121,7 +121,7 @@ internal fun CompanionTheme(appearance: () -> StateFlow<Appearance>, content: @C
     val window = (context as? Activity)?.window
     val windowBackground = colors.bg.toArgb()
     SideEffect { window?.setBackgroundDrawable(ColorDrawable(windowBackground)) }
-    CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides current.reducedMotion) {
+    CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides current.reducedMotion, com.limelight.shell.ui.LocalEdgeBlur provides current.edgeBlur.sigma) {
         Stage(textScale = current.uiScale / 100f, content = content)
     }
 }

@@ -193,7 +193,7 @@ fun Modifier.focusEffects(
     // Hosted rows never draw an independent ring or glow.
     val ringAlpha by animateFloatAsState(
         if (look) 1f else 0f,
-        if (reduced || entering) snap() else tween(if (look) 140 else 110, easing = EaseOut), label = "focusRing",
+        if (reduced || entering) snap() else tween(if (look) Motion.FOCUS_RING_IN else Motion.FOCUS_RING_OUT, easing = EaseOut), label = "focusRing",
     )
     val k = stage.dpPerPx * LocalDensity.current.density
     // A round corner (500 or more) is half the element's short side: the shape of a pill or a circle
@@ -221,6 +221,10 @@ fun Modifier.focusEffects(
     }
     val interaction = remember { MutableInteractionSource() }
     val position = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    // The anchored row the element sits in, and what it still glided and how many focus steps it had taken at the element's last layout
+    val row = LocalAnchoredRow.current
+    val laidRest = remember { FloatArray(1) }
+    val laidStep = remember { IntArray(1) }
     // A key or the pad activates at once; a tap or a click squeezes first and acts once the squeeze has landed
     val activate = { pointer: Boolean ->
         clickCue?.let(feedback::play)
@@ -254,6 +258,8 @@ fun Modifier.focusEffects(
     // a focus change would otherwise rebuild both affected elements on every frame of the animation
     this
         .modifierLocalConsumer { entrance = ModifierLocalEntrance.current }
+        // In a breathing row or column (FocusRow, FocusColumn) the gaps beside it open while it looks focused
+        .breathingItem(FocusLook(focusScale, outset = ring?.gap ?: 0f, band = ring?.width ?: 0f), lit = look)
         .then(if (plate != null) Modifier.rowGlideTarget(look, if (press) pulse else null) else Modifier)
         // The focused element is drawn above its neighbours, so its ring and scale are never covered
         .zIndex(if (look) 1f else 0f)
@@ -291,6 +297,11 @@ fun Modifier.focusEffects(
         }
         .onGloballyPositioned {
             position[0] = it
+            // What the element's anchored row still glides at this layout, which these coordinates are of (a long press's menu)
+            row?.let { r ->
+                laidRest[0] = r.remaining
+                laidStep[0] = r.steps
+            }
             if (focused) tracker.moved(requester, it)
         }
         .onFocusChanged {
@@ -353,17 +364,38 @@ fun Modifier.focusEffects(
                 val menu = currentMenu
                 if (menu != null && open != null) {
                     val hadFocus = focused
+                    val stepsBefore = row?.steps ?: 0
                     requester.requestFocus()
                     fun bounds() = position[0]?.takeIf { it.isAttached }?.boundsInRoot()
                     if (hadFocus) {
                         open(menu, bounds())
+                    } else if (row != null) {
+                        // In an anchored row the focus glides the cover to its place (RowAnchor): the menu opens at once where the cover
+                        // will rest, its bounds at the last layout moved back by what the row still glides from there, and the cover lands
+                        // under it. MENU_SETTLE_MAX_MS only guards against a step that never comes
+                        menuScope.launch {
+                            var frames = 0
+                            val end = System.nanoTime() + MENU_SETTLE_MAX_MS * 1_000_000L
+                            while (true) {
+                                val rest = AnchorRow.menuRest(
+                                    asked = row.steps > stepsBefore, laidOut = laidStep[0] > stepsBefore,
+                                    restAtLayout = laidRest[0], restNow = row.remaining, frames = frames,
+                                )
+                                if (rest != null || System.nanoTime() >= end) {
+                                    open(menu, bounds()?.translate(-(rest ?: 0f), 0f))
+                                    break
+                                }
+                                withFrameNanos { }
+                                frames++
+                            }
+                        }
                     } else {
-                        // The focus scrolls the element into view first (the library row glides the cover to its place): the menu opens
-                        // where the element comes to rest, not where it was pressed (at most 0.9 s, 4 still frames in a row)
+                        // The focus scrolls the element into view first (a list's margin scroll): the menu opens where the element comes
+                        // to rest, not where it was pressed (at most MENU_STILL_MAX_MS, 4 still frames in a row)
                         menuScope.launch {
                             var last = bounds()
                             var still = 0
-                            val end = System.nanoTime() + 900_000_000L
+                            val end = System.nanoTime() + MENU_STILL_MAX_MS * 1_000_000L
                             while (still < 4 && System.nanoTime() < end) {
                                 withFrameNanos { }
                                 val now = bounds()
@@ -386,6 +418,15 @@ fun Modifier.focusEffects(
             onClick { activate(false); true }
         }
 }
+
+/** A long press outside an anchored row: the longest it waits for its element to stand still before its menu opens, milliseconds. */
+private const val MENU_STILL_MAX_MS = 900L
+
+/**
+ * A long press in an anchored row: the longest it waits for the row's focus step before its menu opens where the element is,
+ * milliseconds; a safety net past the longest glide to rest (about 1.85 s across the whole screen, [ListScrollDriver]).
+ */
+private const val MENU_SETTLE_MAX_MS = 2_200L
 
 /** A on the gamepad, Enter, numpad Enter and D-pad center activate the focused element. */
 private val ACTIVATE_KEYS = setOf(Key.ButtonA, Key.Enter, Key.NumPadEnter, Key.DirectionCenter)

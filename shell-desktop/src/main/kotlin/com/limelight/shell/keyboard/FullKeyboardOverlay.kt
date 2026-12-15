@@ -28,7 +28,7 @@ fun FullKeyboardOverlay(context: Context, state: FullKeyboardState, onHeight: (I
     val appearance = remember(context) { AppearanceStore { ProfileStore.currentSettings(context) } }.appearance.value
     val colors = remember(appearance) { delosColors(appearance, systemAccentHue(context)) }
     NoSystemSounds()
-    CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides appearance.reducedMotion) {
+    CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides appearance.reducedMotion, com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             Box(Modifier.fillMaxWidth().onSizeChanged { onHeight(it.height) }) { FullKeyboard(state) }
         }

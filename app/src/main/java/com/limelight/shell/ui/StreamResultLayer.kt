@@ -18,7 +18,6 @@ import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -55,18 +54,18 @@ import dev.chrisbanes.haze.HazeState
 /**
  * What the player sees after a stream failed or its connection was lost (docs/GUI.md, "Stream exits"): a
  * calm full-screen glass layer over Home with a sad face, what happened in one sentence, and Try again /
- * Back to library. The technical text is behind Details (never open by default). The focus starts on
- * Try again and stays inside; B is [onBack] (wired by the shell), like the second button.
+ * Back to library. The technical text is behind Details (never open by default; [detailsOpen] is for the debug screen previews). The
+ * focus starts on Try again and stays inside; B is [onBack] (wired by the shell), like the second button.
  */
 @Composable
-fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boolean, onRetry: () -> Unit, onBack: () -> Unit) {
+fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boolean, onRetry: () -> Unit, onBack: () -> Unit, detailsOpen: Boolean = false) {
     val colors = LocalDelosColors.current
     var shown by remember { mutableStateOf(result) }
     if (result != null) shown = result
     val open by rememberUpdatedState(result != null)
     AnimatedVisibility(result != null, enter = fadeIn(tween(350)), exit = fadeOut(tween(350))) {
         val r = shown ?: return@AnimatedVisibility
-        var expanded by remember(r.id) { mutableStateOf(false) }
+        var expanded by remember(r.id) { mutableStateOf(detailsOpen) }
         val retry = remember { FocusRequester() }
         InitialFocus(retry, r.id)
         Box(
@@ -85,10 +84,8 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
             // A compact stage keeps the card 48 px from the edges and sets the face and the headline smaller
             val stage = LocalStage.current
             val compact = stage.compact
-            Column(
-                Modifier.then(if (compact) Modifier.padding(horizontal = Compact.MARGIN.px) else Modifier),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(RESULT_GAP.px),
-            ) {
+            // The actions and Details breathe apart around the focused one (docs/DESIGN_SYSTEM.md, "Breathing row")
+            FocusColumn(RESULT_GAP, Modifier.then(if (compact) Modifier.padding(horizontal = Compact.MARGIN.px) else Modifier)) {
                 FaceBadge(r.id, reducedMotion)
                 BasicText(
                     r.title,
@@ -100,12 +97,12 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
                     style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 28.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center),
                     modifier = Modifier.widthIn(max = 1000.px),
                 )
-                FocusRow(FocusSpacing.PILL, gap = if (compact) Compact.BUTTON_GAP else 24f, Modifier.padding(top = 12.px)) {
+                FocusRow(FocusSpacing.PILL, gap = if (compact) Compact.BUTTON_GAP else 24f, Modifier.gapBefore(RESULT_GAP + 12f)) {
                     PillButton(stringResource(R.string.stream_result_try_again), Symbols.REFRESH, onRetry, Modifier.focusRequester(retry), primary = true)
                     PillButton(stringResource(R.string.stream_result_back_to_library), Symbols.LIBRARY, onBack, clickCue = Cue.BACK)
                 }
                 r.details?.takeIf { it.isNotBlank() }?.let { details ->
-                    DetailsToggle(expanded, Modifier.padding(top = (RESULT_DETAILS.gap - RESULT_GAP).px)) { expanded = !expanded }
+                    DetailsToggle(expanded, Modifier.gapBefore(RESULT_DETAILS.gap)) { expanded = !expanded }
                     AnimatedVisibility(expanded, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) {
                         val shape = RoundedCornerShape(28.px)
                         val detailsScroll = rememberScrollState()
@@ -168,7 +165,7 @@ private fun DetailsToggle(expanded: Boolean, modifier: Modifier, onClick: () -> 
     val colors = LocalDelosColors.current
     Row(
         modifier
-            .focusEffects(onClick = onClick, corner = 999f, focusScale = 1.06f, ring = FocusRing(3f, 3f), glow = null)
+            .focusEffects(onClick = onClick, corner = 999f, focusScale = DETAILS_LOOK.scale, ring = FocusRing(DETAILS_LOOK.band, DETAILS_LOOK.outset), glow = null)
             .clip(CircleShape)
             .padding(horizontal = 26.px, vertical = 12.px),
         verticalAlignment = Alignment.CenterVertically,
@@ -182,5 +179,9 @@ private fun DetailsToggle(expanded: Boolean, modifier: Modifier, onClick: () -> 
 /** The gap between the parts of the result (the face, the texts, the actions). */
 private const val RESULT_GAP = 24f
 
-/** From the actions (pills) to the Details toggle, whose own reach (1.06, a 3 px ring 3 px out) is the smaller. */
-internal val RESULT_DETAILS = FocusGap(FocusSpacing.PILL, PILL_HEIGHT, 32f)
+/** The Details toggle's focus look: 1.06, a 3 px ring 3 px out, no glow; about [DETAILS_HEIGHT] tall (12 + 12 around its 22 px line). */
+internal val DETAILS_LOOK = FocusLook(1.06f, outset = 3f, band = 3f)
+internal const val DETAILS_HEIGHT = 51f
+
+/** From the actions (pills) to the Details toggle at rest, its value before the focus air; the gap breathes (docs/DESIGN_SYSTEM.md, "Breathing row"). */
+internal val RESULT_DETAILS = BreathingPair(FocusSpacing.PILL, PILL_HEIGHT, DETAILS_LOOK, DETAILS_HEIGHT, 32f)

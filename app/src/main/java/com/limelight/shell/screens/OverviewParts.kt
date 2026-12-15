@@ -181,8 +181,63 @@ internal fun RatingRing(
                 },
         )
         Column(verticalArrangement = Arrangement.spacedBy(4.px)) {
-            BasicText(label, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 22.tpx))
-            BasicText(sub, maxLines = 1, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
+            BasicText(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 22.tpx))
+            BasicText(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
+        }
+    }
+}
+
+/**
+ * The header's ratings row (the two rings and the age rating): the items in order, [GAP] apart, each at its own width; one that does
+ * not fit beside the ones before it starts a new line [LINE_GAP] below, so nothing is squeezed to the room that is left (a text
+ * column a few pixels wide that breaks a word letter by letter). An item wider than the whole line has a line of its own and its
+ * texts end in an ellipsis.
+ */
+internal object OverviewRatingsFit {
+    const val GAP = 46f
+    const val LINE_GAP = 24f
+
+    /** The items of each line, by their [widths] in a row [width] wide with [gap] between neighbours (all in one unit). */
+    fun lines(width: Float, widths: List<Float>, gap: Float = GAP): List<IntRange> {
+        val lines = ArrayList<IntRange>()
+        var start = 0
+        var used = 0f
+        for (i in widths.indices) {
+            if (i > start && used + gap + widths[i] > width) {
+                lines += start until i
+                start = i
+                used = widths[i]
+            } else used = if (i == start) widths[i] else used + gap + widths[i]
+        }
+        if (widths.isNotEmpty()) lines += start until widths.size
+        return lines
+    }
+}
+
+/** Lays out [content] (the ratings) in lines as [OverviewRatingsFit.lines] breaks them, each item centred on its line's height. */
+@Composable
+internal fun RatingsFlow(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val gap = OverviewRatingsFit.GAP.px
+    val lineGap = OverviewRatingsFit.LINE_GAP.px
+    androidx.compose.ui.layout.Layout(content, modifier) { measurables, constraints ->
+        val width = constraints.maxWidth
+        val placeables = measurables.map { it.measure(androidx.compose.ui.unit.Constraints(maxWidth = width)) }
+        val gapPx = gap.roundToPx()
+        val lineGapPx = lineGap.roundToPx()
+        val lines = OverviewRatingsFit.lines(width.toFloat(), placeables.map { it.width.toFloat() }, gapPx.toFloat())
+        val heights = lines.map { line -> line.maxOf { placeables[it].height } }
+        val height = heights.sum() + lineGapPx * (lines.size - 1).coerceAtLeast(0)
+        val used = lines.maxOfOrNull { line -> line.sumOf { placeables[it].width } + gapPx * (line.count() - 1) } ?: 0
+        layout(used.coerceAtMost(width), height) {
+            var y = 0
+            lines.forEachIndexed { n, line ->
+                var x = 0
+                for (i in line) {
+                    placeables[i].place(x, y + (heights[n] - placeables[i].height) / 2)
+                    x += placeables[i].width + gapPx
+                }
+                y += heights[n] + lineGapPx
+            }
         }
     }
 }
@@ -216,8 +271,8 @@ internal fun AgeRatingView(rating: DetailAgeRating?, notRated: String, noRating:
                 BasicText("\u2014", style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
             }
             Column {
-                BasicText(notRated, style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 22.tpx))
-                BasicText(noRating, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 16.tpx, lineHeight = 1.3.em))
+                BasicText(notRated, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 22.tpx))
+                BasicText(noRating, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 16.tpx, lineHeight = 1.3.em))
             }
             return@Row
         }
@@ -230,7 +285,7 @@ internal fun AgeRatingView(rating: DetailAgeRating?, notRated: String, noRating:
             BasicText(rating.rating, maxLines = 1, style = TextStyle(color = ink, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 22.tpx))
         }
         Column(Modifier.widthIn(max = 520.px)) {
-            BasicText("${rating.organization} ${rating.rating}", style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 22.tpx))
+            BasicText("${rating.organization} ${rating.rating}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 22.tpx))
             BasicText(
                 rating.descriptors.joinToString(", ").ifEmpty { noDescriptors }, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 16.tpx, lineHeight = 1.3.em),

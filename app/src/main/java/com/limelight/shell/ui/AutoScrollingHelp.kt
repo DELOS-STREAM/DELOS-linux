@@ -36,8 +36,9 @@ val LocalAmbientMotion = staticCompositionLocalOf { true }
  * any time; when it lets go the text rests a moment and then travels on from where it was (owner, 2026-11-23). With reduced
  * motion it stays still and is scrolled by touch only.
  *
- * [edgeFade] (stage px) is the compact dock's look: no padding above or below, and each edge fades only as far as the content
- * continues behind it (nothing at rest at the top, growing with the first pixels scrolled), so the area is clipped clean at both ends.
+ * [edgeFade] (stage px) is the compact dock's and the description panel's look: no padding above or below, and each edge fades only as far
+ * as the content continues behind it (nothing at rest at the top, growing with the first pixels scrolled), so the area is clipped clean at
+ * both ends.
  */
 @Composable
 fun AutoScrollingHelp(
@@ -48,6 +49,8 @@ fun AutoScrollingHelp(
     /** The room between the paragraphs (stage px). */
     spacing: Float = 18f,
     edgeFade: Float? = null,
+    /** The rest before the first travel: the compact dock's long one (time to read it whole, nothing half-cut under its header), else 3 s. */
+    firstPause: Long = if (edgeFade != null) 8000L else 3000L,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val reducedMotion = LocalReducedMotion.current
@@ -60,14 +63,13 @@ fun AutoScrollingHelp(
     // A new text starts at the top and has not been touched yet
     val touched = remember(identity) { booleanArrayOf(false) }
     LaunchedEffect(identity) { scroll.scrollTo(0) }
-    LaunchedEffect(identity, maximum, pixelsPerStagePixel, reducedMotion, dragged) {
+    LaunchedEffect(identity, maximum, pixelsPerStagePixel, reducedMotion, dragged, firstPause) {
         if (dragged) { touched[0] = true; return@LaunchedEffect }
         if (!overflow || reducedMotion) return@LaunchedEffect
         // Constant reading speed: 20 stage px a second over whatever distance is left
         fun travel(to: Int) = (kotlin.math.abs(to - scroll.value) * 1000f / (20f * pixelsPerStagePixel)).roundToInt().coerceIn(300, 120000)
-        // The compact dock gives the text a long first pause (time to read it whole, nothing half-cut under the header); the panel
-        // keeps 3 s; after a finger let go, 2.5 s
-        var pause = if (touched[0]) 2500L else if (edgeFade != null) 8000L else 3000L
+        // After a finger let go, 2.5 s
+        var pause = if (touched[0]) 2500L else firstPause
         // Down first, unless the finger left it at the bottom
         var down = scroll.value < maximum
         while (isActive) {

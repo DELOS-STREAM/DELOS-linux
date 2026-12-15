@@ -29,6 +29,8 @@
     <string name="stats_overlay_rtt">Ping</string>
     <string name="stats_overlay_variation">Variación del ping</string>
     <string name="stats_overlay_loss">Pérdida de fotogramas</string>
+    <string name="stats_overlay_total_short">Latencia</string>
+    <string name="stats_overlay_loss_short">Pérdida</string>
     <string name="stats_overlay_target">Tasa objetivo</string>
     <string name="stats_overlay_rate">Tasa de recepción</string>
     <string name="stats_overlay_repairs">Reparaciones FEC</string>

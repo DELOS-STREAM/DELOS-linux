@@ -75,6 +75,11 @@
     <string name="settings_native_hero_background_description">홈 화면 라이브러리 뒤에 선택한 앱의 아트워크를 표시해요. 앱 아트워크 없이 인터페이스 배경만 보고 싶다면 꺼 주세요.</string>
     <string name="settings_native_hero_blur_title">앱 배경 블러</string>
     <string name="settings_native_hero_blur_description">라이브러리 뒤의 앱 아트워크를 흐리게 해서 세부 요소가 덜 거슬리게 해요. 흐림이 강할수록 이미지를 알아보기 어려워져요. 앱 배경이 켜져 있어야 해요.</string>
+    <string name="settings_native_edge_blur_title">가장자리 블러</string>
+    <string name="settings_native_edge_blur_description">가장자리 너머로 이어지는 행, 목록, 메뉴가 사라질 때 부드럽게 흐려집니다. 절전 모드, 애니메이션이 “줄이기”일 때, Android 11 이하에서는 항상 꺼집니다.</string>
+    <string name="settings_option_edge_blur_off">끄기</string>
+    <string name="settings_option_edge_blur_soft">약하게</string>
+    <string name="settings_option_edge_blur_strong">강하게</string>
     <string name="settings_native_hero_opacity_title">앱 배경 투명도</string>
     <string name="settings_native_hero_opacity_description">선택한 앱의 아트워크가 라이브러리 뒤에 얼마나 진하게 보일지 조절해요. 값이 낮을수록 은은하게, 높을수록 선명하게 보여요. 앱 배경이 켜져 있어야 해요.</string>
     <string name="settings_native_scale_title">인터페이스 크기</string>

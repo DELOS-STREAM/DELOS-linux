@@ -12,11 +12,17 @@
 # build/layout-sheets/<label>/sheets/by-screen/<screen>.png and by-shape/<shape>.png, and _before.png (the screen as it was found).
 #
 # Safety: the first thing a capture run does is take a screenshot, then ask the gate; it refuses to go on when a stream exists and asks
-# again before every launch. Previews are started by intent only (`am start`), nothing is ever pressed or tapped. At the end (also after
-# an error) the normal shell is started again. A run that was refused because of a stream touches nothing.
+# again before every launch. Previews are started by intent only (`am start`); this script never presses or taps anything (a few
+# previews press keys inside the app themselves, ScreenPreviews' ShellRoute). At the end (also after an error) the normal shell is
+# started again. A run that was refused because of a stream touches nothing.
 #
 # Options: --screens "id,id"  only these screens (ids from screens.txt)      --only-shapes "name,name"  only these shapes (shapes mode)
 #          --shapes-file F    --screens-file F                               --wait-extra SECONDS  added to every wait (slow device)
+#          --ui-scales "N,N"  interface sizes in % (100, 115, 120, 130) instead of the profile's (--ei preview_ui_scale)
+#          --locales "t,t"    app languages (cs, de, es, fr, ja, ko, pt-BR, uk, zh-CN, en) instead of the device's (--es preview_locale)
+#                             The run is shapes × scales × locales: every combination other than the plain one lands in
+#                             <shape>~s<scale>-<locale>/ (native~… in baseline mode), next to the plain <shape>/ when "" is in a list
+#                             (e.g. --ui-scales ",120" adds 120 % to the profile's size). screens.txt stays one line per screen.
 #          --tolerance N      (compare) per-channel difference that still counts as equal, default 0
 #          --mask x0,y0,x1,y1 (compare) ignore this rectangle, fractions of the image (default 0.78,0,1,0.1 = the status bar's Wi-Fi, battery and clock;
 #                              "none" compares everything)
@@ -35,6 +41,8 @@ SCREENS_FILE="$HERE/screens.txt"
 ONLY_SCREENS=""
 ONLY_SHAPES=""
 WAIT_EXTRA=0
+UI_SCALES=""
+LOCALES=""
 TOLERANCE=0
 MASK="0.78,0,1,0.1"
 MODE=""
@@ -51,6 +59,8 @@ while [ $# -gt 0 ]; do
     --screens) ONLY_SCREENS="${2:-}"; shift 2 ;;
     --only-shapes) ONLY_SHAPES="${2:-}"; shift 2 ;;
     --wait-extra) WAIT_EXTRA="${2:-0}"; shift 2 ;;
+    --ui-scales) UI_SCALES="${2:-}"; shift 2 ;;
+    --locales) LOCALES="${2:-}"; shift 2 ;;
     --tolerance) TOLERANCE="${2:-0}"; shift 2 ;;
     --mask) MASK="${2:-}"; shift 2 ;;
     -h|--help) sed -n '2,/^set -u/p' "$0" | sed '$d'; exit 0 ;;
@@ -135,7 +145,7 @@ capture() {
   fi
   TOUCHED=1
   # -S: stop a running instance first, so the extras are read by a fresh onCreate; -W: wait for the launch
-  "$ADB" shell am start -S -W -n "$COMPONENT" "$@" >/dev/null 2>&1 </dev/null || { echo "  start failed: $*" >&2; return 1; }
+  "$ADB" shell am start -S -W -n "$COMPONENT" "$@" $VARIANT_EXTRAS >/dev/null 2>&1 </dev/null || { echo "  start failed: $*" >&2; return 1; }
   sleep "$(awk -v w="$wait" -v e="$WAIT_EXTRA" 'BEGIN { printf "%.1f", w + e }')"
   mkdir -p "$(dirname "$file")"
   if ! "$ADB" exec-out screencap -p > "$file" 2>/dev/null </dev/null || [ "$(wc -c < "$file")" -lt 1000 ]; then
@@ -161,26 +171,50 @@ read_screens() { # prints "id|extras|wait" lines that pass the --screens filter
 SCREENS="$(read_screens)"
 [ -n "$SCREENS" ] || die "no screens selected"
 
-if [ "$MODE" = "baseline" ]; then
-  echo "baseline '$LABEL': every screen natively (no preview_shape)"
-  while IFS='|' read -r id extras wait; do
-    # shellcheck disable=SC2086
-    capture "$DIR/native/$id.png" "$wait" $extras || FAILED=$((FAILED + 1))
-  done <<< "$SCREENS"
-else
-  echo "shapes '$LABEL': every screen in every shape of $SHAPES_FILE"
-  while IFS= read -r line || [ -n "$line" ]; do
-    line="${line%%#*}"; [ -n "$(trim "$line")" ] || continue
-    name="" spec="" cutout=""
-    read -r name spec cutout <<< "$line"
-    if [ -n "$ONLY_SHAPES" ] && ! csv_has "$ONLY_SHAPES" "$name"; then continue; fi
-    echo "shape $name ($spec${cutout:+ cutout $cutout})"
+# The variants: every interface size × every language ("" = the profile's / the device's); "|" alone is the plain run
+VARIANTS=()
+IFS=',' read -r -a SCALE_LIST <<< "${UI_SCALES:-}"; [ "${#SCALE_LIST[@]}" -gt 0 ] || SCALE_LIST=("")
+IFS=',' read -r -a LOCALE_LIST <<< "${LOCALES:-}"; [ "${#LOCALE_LIST[@]}" -gt 0 ] || LOCALE_LIST=("")
+# A trailing comma ("100,") leaves read without the last empty field
+case "$UI_SCALES" in *,) SCALE_LIST+=("") ;; esac
+case "$LOCALES" in *,) LOCALE_LIST+=("") ;; esac
+for scale in "${SCALE_LIST[@]}"; do
+  for locale in "${LOCALE_LIST[@]}"; do
+    scale="$(trim "$scale")"; locale="$(trim "$locale")"
+    case "$scale" in ""|[0-9]*) ;; *) die "bad --ui-scales value '$scale'" ;; esac
+    case "$locale" in */*|.*) die "bad --locales value '$locale'" ;; esac
+    VARIANTS+=("$scale|$locale")
+  done
+done
+
+VARIANT_EXTRAS=""
+for variant in "${VARIANTS[@]}"; do
+  IFS='|' read -r scale locale <<< "$variant"
+  VARIANT_EXTRAS="${scale:+--ei preview_ui_scale $scale}${scale:+${locale:+ }}${locale:+--es preview_locale $locale}"
+  suffix=""
+  if [ -n "$scale$locale" ]; then suffix="~${scale:+s$scale}${scale:+${locale:+-}}$locale"; fi
+  [ -z "$suffix" ] || echo "variant ${suffix#\~}: $VARIANT_EXTRAS"
+  if [ "$MODE" = "baseline" ]; then
+    echo "baseline '$LABEL': every screen natively (no preview_shape)"
     while IFS='|' read -r id extras wait; do
       # shellcheck disable=SC2086
-      capture "$DIR/$name/$id.png" "$wait" $extras --es preview_shape "$spec" ${cutout:+--es preview_cutout "$cutout"} || FAILED=$((FAILED + 1))
+      capture "$DIR/native$suffix/$id.png" "$wait" $extras || FAILED=$((FAILED + 1))
     done <<< "$SCREENS"
-  done < "$SHAPES_FILE"
-fi
+  else
+    echo "shapes '$LABEL': every screen in every shape of $SHAPES_FILE"
+    while IFS= read -r line || [ -n "$line" ]; do
+      line="${line%%#*}"; [ -n "$(trim "$line")" ] || continue
+      name="" spec="" cutout=""
+      read -r name spec cutout <<< "$line"
+      if [ -n "$ONLY_SHAPES" ] && ! csv_has "$ONLY_SHAPES" "$name"; then continue; fi
+      echo "shape $name ($spec${cutout:+ cutout $cutout})"
+      while IFS='|' read -r id extras wait; do
+        # shellcheck disable=SC2086
+        capture "$DIR/$name$suffix/$id.png" "$wait" $extras --es preview_shape "$spec" ${cutout:+--es preview_cutout "$cutout"} || FAILED=$((FAILED + 1))
+      done <<< "$SCREENS"
+    done < "$SHAPES_FILE"
+  fi
+done
 
 python3 "$HERE/sheets.py" sheets "$DIR" || FAILED=$((FAILED + 1))
 echo "done: $DIR/sheets ($FAILED failures)"

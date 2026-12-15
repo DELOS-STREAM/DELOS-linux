@@ -95,13 +95,17 @@ class WheelScrollSceneTest {
 
     @Test
     fun `fast notches add up and accelerate`() {
+        // The notches' own boost (WheelBoost, tested in WheelSpringTest) for the same times: the spring runs all of it
+        val boost = WheelBoost()
+        var lines = 0.0
         repeat(4) {
+            lines += boost.notch(1.0, time / 1000.0)
             scroll(Offset(200f, 50f), 1f)
             time += 14
         }
         settle()
-        // 1 + 1.5 + 2.25 + 3.375 lines
-        assertTrue(kotlin.math.abs(page.value - 8.125 * Motion.WHEEL_LINE) <= 1, "${page.value}")
+        assertTrue(lines > 4.5, "notches 30 ms apart accelerate: $lines lines")
+        assertTrue(kotlin.math.abs(page.value - lines * Motion.WHEEL_LINE) <= 1, "${page.value}")
     }
 
     @Test
@@ -115,7 +119,8 @@ class WheelScrollSceneTest {
         val rest = page.value
         scroll(Offset(200f, 50f), 1f)
         settle()
-        assertEquals(rest + Motion.WHEEL_LINE.toInt(), page.value)
+        // The page's whole pixels: the touchpad's scroll can leave it a fraction of one
+        assertTrue(kotlin.math.abs(page.value - (rest + Motion.WHEEL_LINE.toInt())) <= 1, "${page.value} from $rest")
     }
 
     @Test

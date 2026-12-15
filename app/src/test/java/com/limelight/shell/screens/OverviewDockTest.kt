@@ -23,6 +23,14 @@ class OverviewDockTest {
         assertEquals(DockSlot.PREVIOUS, dockStep(DockSlot.PREVIOUS, -1, 0, video = true))
     }
 
+    @Test fun `with the volume folded into Mute, Left and Right change it on Mute and the row has no slider`() {
+        assertNull(dockStep(DockSlot.MUTE, 1, 0, video = true, muteOnly = true))
+        assertNull(dockStep(DockSlot.MUTE, -1, 0, video = true, muteOnly = true))
+        assertEquals(DockSlot.MUTE, dockStep(DockSlot.NEXT, 1, 0, video = true, muteOnly = true))
+        assertFalse(DockSlot.VOLUME in dockRow(video = true, muteOnly = true))
+        assertEquals(DockSlot.SEEK, dockStep(DockSlot.MUTE, 0, -1, video = true, muteOnly = true))
+    }
+
     @Test fun `a screenshot never browses with Left and Right`() {
         assertEquals(DockSlot.NEXT, dockDefault(video = false))
         assertEquals(DockSlot.PREVIOUS, dockStep(DockSlot.NEXT, -1, 0, video = false))

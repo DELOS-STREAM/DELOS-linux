@@ -17,6 +17,12 @@ object StatusBarLayout {
     const val MIN_GAP = 24f
 
     /**
+     * How far a full-size bar's content (the logo's left edge, the clock's right edge) stands from the screen's edge in the screen's stage
+     * pixels: [SIDE] zoomed with the interface size like the whole bar ([ZoomedBar]) and the cutout on that side.
+     */
+    fun edge(textScale: Float, safe: Float): Float = SIDE * textScale + safe
+
+    /**
      * The back button at the start of the bar (`BackButton` of DELOS for Apple): its circle, its arrow and the gap after it, which goes
      * with it. It is for fingers, pointers and keyboards; a controller's B goes back ([BACK_RULE]).
      */
@@ -27,14 +33,15 @@ object StatusBarLayout {
 
     /**
      * A navigation button on a compact stage (64 elsewhere) and the pill's padding around the buttons. A focused button grows to 1.12
-     * ([NAV_LOOK]; no ring, the transient pill glides to its scaled bounds), so the prototype's 14 px between the buttons grew to the
-     * focus rule's: [NAV] between 64 px buttons, [NAV_COMPACT] between 56 px ones, in every [StatusBarStep].
+     * ([NAV_LOOK]; no ring, the transient pill glides to its scaled bounds). The buttons are a breathing row (docs/DESIGN_SYSTEM.md,
+     * "Breathing row"): [NAV] between 64 px buttons and [NAV_COMPACT] between 56 px ones (their gaps before the focus air, 16 and 15) rest
+     * at the focus air and open beside the focused one; the glass breathes along. In every [StatusBarStep].
      */
     const val NAV_BUTTON = 56f
     const val NAV_PADDING = 8f
     val NAV_LOOK = FocusLook(1.12f)
-    val NAV = FocusGap(NAV_LOOK, 64f, 16f)
-    val NAV_COMPACT = FocusGap(NAV_LOOK, NAV_BUTTON, 15f)
+    val NAV = BreathingPair(NAV_LOOK, 64f, NAV_LOOK, 64f, 16f)
+    val NAV_COMPACT = BreathingPair(NAV_LOOK, NAV_BUTTON, NAV_LOOK, NAV_BUTTON, 15f)
 
     /** The gap between Wi-Fi, battery and clock and the one between the battery and its percentage (normal, tight). */
     const val STATUS_GAP = 28f

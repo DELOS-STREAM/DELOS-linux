@@ -140,9 +140,13 @@ class HomeCompactLayoutTest {
             assertTrue("scale $s gap ${c.coverGap(s)}", c.coverGap(s) >= c.COVER.look.minGap(c.TILE * s) - .001f)
             assertTrue("scale $s never under the prototype's gap scaled", c.coverGap(s) >= c.COVER.gap * s)
         }
-        // The prototype's size: 46; at 0.6 the ring, which does not shrink with the cover, sets it (46 scaled would be 27.6)
+        // The prototype's size: 46; at 0.6 the ring, which does not shrink with the cover, and the focus air set it (46 scaled would be
+        // 27.6): 15.5 reach and 24
         assertEquals(46f, c.coverGap(1f), .001f)
-        assertEquals(39f, c.coverGap(.6f), .01f)
+        assertEquals(39.5f, c.coverGap(.6f), .01f)
+        for (s in listOf(.3f, .45f, .6f, .8f, 1f)) {
+            assertTrue("scale $s air", c.COVER.look.air(c.TILE * s, c.coverGap(s)) >= FocusSpacing.AIR - .001f)
+        }
     }
 
     @Test

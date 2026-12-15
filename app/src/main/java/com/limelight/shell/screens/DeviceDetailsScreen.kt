@@ -60,6 +60,8 @@ import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.InitialFocus
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalStage
+import com.limelight.shell.ui.compact
+import com.limelight.shell.ui.headingSize
 import com.limelight.shell.ui.PillButton
 import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
@@ -216,9 +218,11 @@ private fun DetailsPager(rows: List<Pair<DeviceDetails.Row, String>>, page: Int,
 /** The parts rise in one after another, 80 ms apart, like the benchmark result. */
 private const val ENTRANCE_STEP = 80
 
+/** The title: 56, or [small] the size of the small heading ([headingSize]: the benchmark's result slide on a low stage). */
 @Composable
-private fun titleStyle(start: Boolean) = TextStyle(color = LocalDelosColors.current.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold,
-    fontSize = 56.tpx, letterSpacing = (-.01).em, textAlign = if (start) TextAlign.Start else TextAlign.Center)
+private fun titleStyle(start: Boolean, small: Boolean = false) = TextStyle(color = LocalDelosColors.current.text, fontFamily = Unbounded,
+    fontWeight = FontWeight.SemiBold, fontSize = (if (small) headingSize(small = true, compact = LocalStage.current.compact) else 56f).tpx,
+    letterSpacing = (-.01).em, textAlign = if (start) TextAlign.Start else TextAlign.Center)
 
 @Composable
 private fun noteStyle(start: Boolean) = TextStyle(color = LocalDelosColors.current.text2, fontFamily = Figtree, fontSize = 24.tpx,
@@ -234,7 +238,8 @@ private enum class DetailsSlot { TITLE, SHOWN }
  *
  * Its layout is the first of [DeviceDetailsFit.Layout] that fits the page's area (owner, 2026-12-15; prototype `p2-device.html`, A): F2
  * where it fits, else the heading beside the table, else the table in pages (D-pad ← → while OK keeps the focus; [onPages] tells whether
- * it pages, for the hint bar), else the pages with the note beside OK. Each is composed as it would be shown and measured.
+ * it pages, for the hint bar), else the pages with the note beside OK, else that with the small title. Each is composed as it would be
+ * shown and measured.
  */
 @Composable
 internal fun DeviceDetailsPage(title: String, note: String, details: DeviceDetails?, onOk: () -> Unit, first: Int = 0, fill: Boolean = false,
@@ -306,7 +311,11 @@ private fun DetailsLayout(layout: DeviceDetailsFit.Layout, parts: DetailsParts, 
     val count = DeviceDetailsFit.pageCount(parts.rows.size)
     if (focus != null) InitialFocus(focus, key = layout)
     val enter: @Composable Modifier.(Int) -> Modifier = { if (measuring) this else staggerEntrance(parts.first + it, baseDelay = 0, step = ENTRANCE_STEP) }
-    val titleText: @Composable (Boolean) -> Unit = { start -> BasicText(parts.title, Modifier.enter(0), style = titleStyle(start)) }
+    // The paged layouts keep a title wider than the area inside it (it wraps; cs at 120 / 130 %)
+    val titleText: @Composable (Boolean) -> Unit = { start ->
+        BasicText(parts.title, Modifier.enter(0).then(if (layout.pages) Modifier.widthIn(max = parts.areaWidth.px) else Modifier),
+            style = titleStyle(start, small = layout == DeviceDetailsFit.Layout.PAGES_SMALL))
+    }
     val noteText: @Composable (Modifier, Boolean) -> Unit = { modifier, start -> BasicText(parts.note, modifier.enter(1), style = noteStyle(start)) }
     // While the facts are read the table keeps its place, unseen; it enters once they are there
     val table: @Composable (Modifier) -> Unit = { modifier ->
@@ -355,8 +364,8 @@ private fun DetailsLayout(layout: DeviceDetailsFit.Layout, parts: DetailsParts, 
             table(Modifier.padding(top = head.px))
             ok(Modifier.padding(top = foot.px))
         }
-        // The note beside OK, the row as wide as the card (at least FOOT_MIN), inside the area with OK's reach
-        DeviceDetailsFit.Layout.PAGES_FOOT -> Column(spread, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = arrangement) {
+        // The note beside OK, the row as wide as the card (at least FOOT_MIN), inside the area with OK's reach; PAGES_SMALL with the small title
+        DeviceDetailsFit.Layout.PAGES_FOOT, DeviceDetailsFit.Layout.PAGES_SMALL -> Column(spread, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = arrangement) {
             titleText(false)
             table(Modifier.padding(top = head.px))
             val card = 2f * CARD_PADDING_X + LABEL_COLUMN + valueColumn(stage)

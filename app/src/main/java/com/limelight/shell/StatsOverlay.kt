@@ -9,7 +9,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -130,7 +130,8 @@ internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosit
 
     Box(placement, contentAlignment = if (compact) Alignment.Center else if (position.start) Alignment.CenterStart else Alignment.CenterEnd) {
         if (compact) {
-            val shape = CompactNotchShape
+            val fit = rememberCompactStatsFit()
+            val shape = compactNotchShape(fit)
             val wash = Brush.horizontalGradient(0f to colors.accent.copy(alpha = STATS_WASH_ALPHA), .42f to Color.Transparent)
             // Appearing, the notch slides down out of the top edge on the popover spring (no overshoot past its place: it stays on the
             // edge), then its readings slide in after it, fading; going, the reverse. In its own blurred window the window itself
@@ -139,8 +140,8 @@ internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosit
                     if (!windowGlass) translationY = -(1f - presence.pill.value.coerceAtMost(1f)) * size.height
                 }
                 .clip(shape).let { if (windowGlass) it else it.glass(colors.bg.copy(alpha = .72f)) }
-                .background(wash).notchBorder(colors.line)
-            CompactStrip(plate, s, values, names, shown, colors, locale, ticker) { presence.readings.value }
+                .background(wash).notchBorder(shape, colors.line)
+            CompactStrip(plate, fit, s, values, names, shown, colors, locale, ticker) { presence.readings.value }
         } else {
             val shape = RoundedCornerShape(18.spx)
             val plate = Modifier.graphicsLayer { alpha = presence.pill.value.coerceIn(0f, 1f) }
@@ -155,11 +156,36 @@ internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosit
 /** The Compact notch: square where it meets the top edge, fully round below (owner, 2026-12-06). */
 internal val CompactNotchShape = RoundedCornerShape(topStartPercent = 0, topEndPercent = 0, bottomEndPercent = 50, bottomStartPercent = 50)
 
+/** The notch's shape for its [fit]: [CompactNotchShape] for one line; two lines keep their bottom corners at [CompactStatsFit.radius]. */
+@Composable
+internal fun compactNotchShape(fit: CompactStatsFit) = if (!fit.twoLines) CompactNotchShape
+    else RoundedCornerShape(topStart = 0.px, topEnd = 0.px, bottomEnd = fit.radius.px, bottomStart = fit.radius.px)
+
+/**
+ * The Compact notch's layout on this stage ([compactStatsFit]): the notch is the stage less [StreamMenuLayout.STATS_EDGE_INSET] and
+ * the safe inset on each side. The overlay, its blurred window and the desktop's backdrop all read it, so they agree on its size.
+ */
+@Composable
+internal fun rememberCompactStatsFit(): CompactStatsFit {
+    val stage = LocalStage.current
+    val width = stage.stageWidth - 2 * StreamMenuLayout.STATS_EDGE_INSET - stage.safe.left - stage.safe.right
+    val sign = stringResource(R.string.stats_overlay_sign)
+    val long = StatsMetric.pins.map { stringResource(labels[it.ordinal]) }
+    val short = compactPinShortLabels()
+    return remember(width, sign, long, short) { compactStatsFit(width, sign, long, short) }
+}
+
+/** The pins' short labels ([StatsMetric.pins] order) for the two-line notch where the long ones do not fit. */
+@Composable
+private fun compactPinShortLabels() = listOf("FPS", // l10n-ignore: FPS is the same in every language
+    stringResource(R.string.stats_overlay_rtt), stringResource(R.string.stats_overlay_total_short),
+    stringResource(R.string.stats_overlay_loss_short))
+
 /** The notch's outline along its sides and bottom: none where it meets the top edge. */
-private fun Modifier.notchBorder(color: Color): Modifier = drawWithContent {
+private fun Modifier.notchBorder(shape: Shape, color: Color): Modifier = drawWithContent {
     drawContent()
     val width = 1f.coerceAtLeast(density)
-    val outline = CompactNotchShape.createOutline(size, layoutDirection, this)
+    val outline = shape.createOutline(size, layoutDirection, this)
     clipRect(top = width) { drawOutline(outline, color, style = Stroke(width)) }
 }
 
@@ -331,10 +357,12 @@ private const val STATS_ROW_SLACK_NS = 2_000_000L
  * The F capsule at its fixed stage size: a 64 px pill, labels 16 px, readings 22 px and the four pinned readings 24 px, each
  * reading 8 px after its label and 32 px (pins 20 px) before the next. Every other reading the stream can have runs in one endless row to the left, faded at both ends
  * (owner, 2026-12-10, instead of the five-second pages); a swipe moves it either way, and it runs on [STATS_ROW_HOLD_NS] after.
+ * Where the row would keep less than [COMPACT_STATS_MIN_RUN] ([fit]), the notch takes two lines: the sign and the pins (short labels
+ * where the long ones do not fit), the running row under them across the full width (audit P1 #24, owner 2026-12-15).
  */
 @Composable
-private fun CompactStrip(modifier: Modifier, s: StreamStats, values: List<String>, names: List<String>, shown: Set<StatsMetric>,
-                         colors: DelosColors, locale: Locale, ticker: StatsTicker, readings: () -> Float) {
+private fun CompactStrip(modifier: Modifier, fit: CompactStatsFit, s: StreamStats, values: List<String>, names: List<String>,
+                         shown: Set<StatsMetric>, colors: DelosColors, locale: Locale, ticker: StatsTicker, readings: () -> Float) {
     val density = LocalDensity.current
     val stagePx = with(density) { 1.px.toPx() }
     val reduceMotion = LocalReducedMotion.current
@@ -342,8 +370,10 @@ private fun CompactStrip(modifier: Modifier, s: StreamStats, values: List<String
     val reading = label.copy(fontSize = 22.fpx, fontWeight = FontWeight(650))
     val pinned = reading.copy(fontSize = 24.fpx)
 
+    val short = if (fit.shortPins) compactPinShortLabels() else null
+
     @Composable
-    fun Datum(metric: StatsMetric, pin: Boolean) {
+    fun Datum(metric: StatsMetric, pin: Boolean, shortLabel: String? = null) {
         // With DELOS Tide the drawn pin reads the game's rate and the shown one, "FPS 60 / 120" (owner, 2026-12-10)
         val tide = pin && metric == StatsMetric.DRAWN && s.gameFps >= 0f && s.shownFps >= 0f
         val text = if (tide) "${statsNumber(s.gameFps, 0, 999, "", locale)} / ${statsNumber(s.shownFps, 0, 999, "", locale)}"
@@ -352,7 +382,7 @@ private fun CompactStrip(modifier: Modifier, s: StreamStats, values: List<String
         val style = if (pin) pinned else reading
         Row(Modifier.let { row -> if (pin) row else row.onPlaced { ticker.placed(metric.ordinal, (it.positionInParent().x + it.size.width) / stagePx) } },
             horizontalArrangement = Arrangement.spacedBy(8.px), verticalAlignment = Alignment.CenterVertically) {
-            BasicText(if (tide) "FPS" else names[metric.ordinal], // l10n-ignore: FPS is the same in every language
+            BasicText(if (tide) "FPS" else shortLabel ?: names[metric.ordinal], // l10n-ignore: FPS is the same in every language
                 style = label.copy(color = if (pin) colors.accent else colors.text2), maxLines = 1, softWrap = false)
             // Every reading takes its own width: 8 px after its label, 32 px before the next one (owner, 2026-12-10). It keeps the
             // widest it has been, right-aligned in it, so a value that changes length each update never jerks the row (StatsTicker.slot)
@@ -388,24 +418,28 @@ private fun CompactStrip(modifier: Modifier, s: StreamStats, values: List<String
         }
     }
     val rise = with(density) { Motion.RISE.px.toPx() }
-    Row(modifier.fillMaxWidth().heightIn(min = StreamMenuLayout.STATS_COMPACT_HEIGHT.px).padding(horizontal = 28.px)
-            .graphicsLayer {
-                val shown = readings()
-                alpha = shown.coerceIn(0f, 1f)
-                translationY = -(1f - shown.coerceAtMost(1f)) * rise
-            },
-        horizontalArrangement = Arrangement.spacedBy(20.px), verticalAlignment = Alignment.CenterVertically) {
+    val layer = Modifier.graphicsLayer {
+        val shown = readings()
+        alpha = shown.coerceIn(0f, 1f)
+        translationY = -(1f - shown.coerceAtMost(1f)) * rise
+    }
+
+    @Composable
+    fun SignAndPins() {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px)) {
             Symbol(Symbols.OVERLAY, 24.fpx, colors.accent)
             BasicText(stringResource(R.string.stats_overlay_sign), style = signStyle.copy(color = colors.accent), maxLines = 1)
         }
         Divider()
         Row(horizontalArrangement = Arrangement.spacedBy(20.px), verticalAlignment = Alignment.CenterVertically) {
-            StatsMetric.pins.forEach { Datum(it, pin = true) }
+            StatsMetric.pins.forEachIndexed { i, metric -> Datum(metric, pin = true, shortLabel = short?.get(i)) }
         }
-        Divider()
-        val fade = STATS_ROW_FADE * stagePx
-        Box(Modifier.weight(1f).height(StreamMenuLayout.STATS_COMPACT_HEIGHT.px).clipToBounds()
+    }
+
+    @Composable
+    fun RunningRow(place: Modifier) {
+        val stage = LocalStage.current
+        Box(place.clipToBounds()
                 .onSizeChanged { windowWidth = it.width }
                 .pointerInput(ticker) {
                     detectHorizontalDragGestures(
@@ -417,12 +451,9 @@ private fun CompactStrip(modifier: Modifier, s: StreamStats, values: List<String
                         ticker.drag(amount / stagePx)
                     }
                 }
-                .let { box -> if (!runs) box else box.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
-                    drawContent()
-                    val edge = (fade / size.width).coerceAtMost(.5f)
-                    drawRect(Brush.horizontalGradient(*blockSafeStops(0f to Color.Transparent, edge to Color.Black, 1f - edge to Color.Black,
-                        1f to Color.Transparent)), blendMode = BlendMode.DstIn)
-                } },
+                // Both ends of the running ticker fade (and dissolve, EdgeDissolve) over STATS_ROW_FADE
+                .let { box -> if (!runs) box else box.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .edgeFade(stage, vertical = false, FadeSpec.Live(STATS_ROW_FADE, STATS_ROW_FADE, { it }, { it })) },
             contentAlignment = Alignment.CenterStart) {
             Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true).graphicsLayer {
                     if (runs) {
@@ -442,6 +473,23 @@ private fun CompactStrip(modifier: Modifier, s: StreamStats, values: List<String
                     }
                 }
             }
+        }
+    }
+
+    if (fit.twoLines) {
+        // B: 6 above, the sign and the pins on a 52 px line, the running row on the next 52 px line, 4 below (prototype stats-notch)
+        Column(modifier.fillMaxWidth().height(fit.height.px).padding(start = 28.px, end = 28.px, top = 6.px, bottom = 4.px).then(layer)) {
+            Row(Modifier.height(52.px), horizontalArrangement = Arrangement.spacedBy(20.px), verticalAlignment = Alignment.CenterVertically) {
+                SignAndPins()
+            }
+            RunningRow(Modifier.fillMaxWidth().height(52.px))
+        }
+    } else {
+        Row(modifier.fillMaxWidth().heightIn(min = StreamMenuLayout.STATS_COMPACT_HEIGHT.px).padding(horizontal = 28.px).then(layer),
+            horizontalArrangement = Arrangement.spacedBy(20.px), verticalAlignment = Alignment.CenterVertically) {
+            SignAndPins()
+            Divider()
+            RunningRow(Modifier.weight(1f).height(StreamMenuLayout.STATS_COMPACT_HEIGHT.px))
         }
     }
 }

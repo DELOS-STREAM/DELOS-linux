@@ -114,9 +114,10 @@ internal fun PhoneKeyScreen(onBack: () -> Unit) {
     InitialFocus(action)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val stacked = maxWidth < 1412.px
-        CenterColumn(gap = 36f) {
-            // A smaller title than the shared Heading: the QR code and the steps are the point of this screen, and the title stays clear of the status bar
-            Column(Modifier.padding(top = 56.px).staggerEntrance(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.px)) {
+        CenterColumn(gap = PhoneKeyLayout.GAP) {
+            // A smaller title than the shared Heading: the QR code and the steps are the point of this screen. The content area keeps it
+            // clear of the status bar (docs/DESIGN_SYSTEM.md L2: no inset of its own)
+            Column(Modifier.staggerEntrance(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PhoneKeyLayout.HEAD_GAP.px)) {
                 BasicText(res.getString(R.string.phone_key_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 42.tpx, textAlign = TextAlign.Center))
                 BasicText(res.getString(R.string.phone_key_note), Modifier.widthIn(max = 1100.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 24.tpx, textAlign = TextAlign.Center))
             }
@@ -125,10 +126,10 @@ internal fun PhoneKeyScreen(onBack: () -> Unit) {
                 QrCard(url, liveCode)
                 val card = RoundedCornerShape(32.px)
                 Column(
-                    // As tall as the QR card beside it
-                    Modifier.width(900.px).height(360.px).clip(card).glass(colors.surface).border(1.px, colors.line, card)
-                        .padding(horizontal = 52.px, vertical = 44.px),
-                    verticalArrangement = Arrangement.spacedBy(26.px, Alignment.CenterVertically),
+                    // At least as tall as the QR card beside it, taller where its steps need it (a longer translation, a larger interface)
+                    Modifier.width(PhoneKeyLayout.STEPS_WIDTH.px).heightIn(min = PhoneKeyLayout.QR.px).clip(card).glass(colors.surface).border(1.px, colors.line, card)
+                        .padding(horizontal = PhoneKeyLayout.STEPS_PAD_H.px, vertical = PhoneKeyLayout.STEPS_PAD_V.px),
+                    verticalArrangement = Arrangement.spacedBy(PhoneKeyLayout.STEP_GAP.px, Alignment.CenterVertically),
                 ) {
                     PhoneStep(1, res.getString(R.string.phone_key_step_open), url)
                     PhoneStep(2, res.getString(R.string.phone_key_step_paste))
@@ -184,7 +185,7 @@ private fun PhoneStep(number: Int, text: String, url: String? = null) {
 private fun QrCard(url: String?, active: Boolean) {
     val code = remember(url) { url?.let(::phoneKeyQr) }
     val shape = RoundedCornerShape(32.px)
-    Canvas(Modifier.size(360.px).alpha(if (active) 1f else .25f).clip(shape).background(Color(0xFFF4F1EA)).padding(26.px)) {
+    Canvas(Modifier.size(PhoneKeyLayout.QR.px).alpha(if (active) 1f else .25f).clip(shape).background(Color(0xFFF4F1EA)).padding(26.px)) {
         if (code != null) {
             val cell = floor(size.minDimension / code.width).coerceAtLeast(1f)
             val inset = floor((size.minDimension - code.width * cell) / 2f)
@@ -193,6 +194,27 @@ private fun QrCard(url: String?, active: Boolean) {
             }
         }
     }
+}
+
+/**
+ * The phone key screen's column on a full-size stage (stage pixels): the title and its note, the QR card beside the steps card, the
+ * status lines and the pill, [GAP] apart, centred in the content area. The steps card is at least as tall as the QR card and grows
+ * with its steps ([stepsHeight]); nothing in it is cut.
+ */
+internal object PhoneKeyLayout {
+    const val GAP = 36f
+    const val HEAD_GAP = 14f
+    const val QR = 360f
+    const val STEPS_WIDTH = 900f
+    const val STEPS_PAD_H = 52f
+    const val STEPS_PAD_V = 44f
+    const val STEP_GAP = 26f
+
+    /** The steps card's height for steps [steps] tall together (their gaps included). */
+    fun stepsHeight(steps: Float): Float = maxOf(QR, steps + 2f * STEPS_PAD_V)
+
+    /** The column's height: the title and note [head] tall, the cards with steps [steps] tall, the status lines [status] tall and the pill. */
+    fun blockHeight(head: Float, steps: Float, status: Float): Float = head + GAP + stepsHeight(steps) + GAP + status + GAP + PILL_HEIGHT
 }
 
 /** How long the saved tick stays before the screen goes back to Settings. */

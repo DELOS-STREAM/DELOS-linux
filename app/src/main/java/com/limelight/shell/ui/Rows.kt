@@ -528,11 +528,11 @@ const val SETTING_LIST_ROOM = 30f
 
 /**
  * The viewport of a scrolling [SettingRowList], after the list's size: its layer is [SETTING_LIST_ROOM] wider on each side than the list
- * (nothing moves; pad the rows by that much more), and the top and bottom edges fade ([fadeTop] / [fadeBottom] stage px) only while
- * [scroll] has rows behind them, so the first and the last row's ring and glow are never dimmed.
+ * (nothing moves; pad the rows by that much more), and the top and bottom edges fade alike ([fade] stage px,
+ * `SettingsLayout.listFade`) only while [scroll] has rows behind them, so the first and the last row's ring and glow are never dimmed.
  */
-fun Modifier.settingListViewport(stage: StageMetrics, scroll: ScrollState, fadeTop: Float, fadeBottom: Float): Modifier =
-    focusRoom(horizontal = (SETTING_LIST_ROOM * stage.dpPerPx).dp).fadeEdges(stage, scroll, fadeTop, fadeBottom)
+fun Modifier.settingListViewport(stage: StageMetrics, scroll: ScrollState, fade: Float): Modifier =
+    focusRoom(horizontal = (SETTING_LIST_ROOM * stage.dpPerPx).dp).fadeEdges(stage, scroll, fade, fade)
 
 /** The row's icon: full accent on the focused row, softer on the others; the color cross-fades with the row's other focus effects while [calm]. */
 @Composable

@@ -147,7 +147,8 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val stage = LocalStage.current
     val k = stage.dpPerPx * LocalDensity.current.density
     val compact = stage.shape == StageShape.COMPACT
-    val bringIntoView = rememberMarginBringIntoView(scroll, before = 72f * k, after = (if (compact) SettingsLayout.COMPACT_LIST_AFTER else 110f) * k, stagePx = k, toEnds = true)
+    val room = SettingsLayout.listRoom(compact) * k
+    val bringIntoView = rememberMarginBringIntoView(scroll, before = room, after = room, stagePx = k, toEnds = true)
     fun changeTab(next: Int) {
         if (next == tab) return
         transfer.request()
@@ -238,7 +239,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     // Compact: one header row on a shorter banner (the name, the tabs and Reset all as a circle), the list at full width under it and the
     // description as a dock under the list
     val headTop = GameSettingsLayout.headTop(stage)
-    val headHeight = if (compact) GameSettingsLayout.COMPACT_HEAD_HEIGHT else GameSettingsLayout.HEAD_HEIGHT
+    val headHeight = GameSettingsLayout.headHeight(stage)
     val listTop = GameSettingsLayout.listTop(stage)
     val listInnerTop = if (compact) GameSettingsLayout.COMPACT_LIST_INNER_TOP else GameSettingsLayout.LIST_INNER_TOP
     val listX = if (compact) margin - 18f else GameSettingsLayout.LIST_X
@@ -298,14 +299,14 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                     compact = true, clickCue = if (custom.isEmpty()) null else Cue.SELECT)
             }
             // Centred on the stage, like the global settings' tabs
-            TabRow(headTop + GameSettingsLayout.HEAD_TO_TABS, SettingsLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin, content = tabs)
+            TabRow(GameSettingsLayout.tabsTop(stage), SettingsLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin, content = tabs)
         }
         CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalEntranceStagger provides rememberEntranceStagger(tab to game), LocalRowValueUnder provides beside) {
             key(tab, game) {
                 // One ring glides between the rows; the host carries the list's size and viewport (room at the sides for the plate's glow, edges
                 // that fade while rows continue behind them), so the ring fades with the rows
                 SettingRowList(Modifier.padding(start = listX.px, top = listTop.px, bottom = listBottom.px)
-                    .width(listWidth.px).fillMaxHeight().settingListViewport(stage, scroll, if (compact) SettingsLayout.COMPACT_LIST_FADE_TOP else 14f, if (compact) SettingsLayout.COMPACT_LIST_FADE else 70f)) {
+                    .width(listWidth.px).fillMaxHeight().settingListViewport(stage, scroll, SettingsLayout.listFade(compact))) {
                     Column(
                         modifier = Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(scroll).verticalScroll(scroll)
                             .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = listInnerTop.px, bottom = 140.px),
@@ -361,7 +362,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
             when {
                 beside -> Modifier.align(Alignment.TopEnd).padding(top = listTop.px, end = margin.px, bottom = bottom.px).width(panelWidth.px).fillMaxHeight()
                 compact -> Modifier.align(Alignment.BottomCenter).padding(start = margin.px, end = margin.px, bottom = bottom.px).fillMaxWidth().height(dockHeight.px)
-                else -> Modifier.align(Alignment.TopEnd).padding(top = (headTop + GameSettingsLayout.HEAD_TO_PANEL).px, end = SettingsLayout.TITLE_X.px, bottom = bottom.px)
+                else -> Modifier.align(Alignment.TopEnd).padding(top = GameSettingsLayout.panelTop(stage).px, end = SettingsLayout.TITLE_X.px, bottom = bottom.px)
                     .width(520.px).fillMaxHeight()
             },
             game = screen.app.name, focused = focused, isCustom = focused?.key in custom, touch = touch,
@@ -376,13 +377,23 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
 /**
  * Where the per-game screen puts its banner, title block, tabs, list and panel (stage px; docs/GUI.md). The header starts at the
  * settings family's top ([SettingsLayout.top]: the content area under the status bar); the tabs, the list and the panel keep their
- * distances under it.
+ * distances under it. The header grows with the interface size where its two lines no longer fit ([headHeight]), and everything under
+ * it moves down by as much.
  */
 internal object GameSettingsLayout {
     /** The banner reaches this far under the header's top (its art fades out under the tabs). */
     const val BANNER_BELOW_HEAD = 184f
+
+    /** The header's height at interface size 1 (16:9); taller where the title block needs it ([headHeight]). */
     const val HEAD_HEIGHT = 92f
     const val HEAD_TO_TABS = 100f
+
+    /** The title block: the eyebrow (Figtree at its own line, 1.2 em: figtree.ttf hhea), [TITLE_GAP] and the game's name (Unbounded). */
+    const val EYEBROW_SIZE = 16f
+    const val EYEBROW_LINE = 1.2f
+    const val TITLE_GAP = 4f
+    const val NAME_SIZE = 46f
+    const val NAME_LINE = 1.35f
 
     /** The list's top edge under the header's (its top fade is 14 px) and the padding inside it. */
     const val HEAD_TO_LIST = 190f
@@ -408,12 +419,29 @@ internal object GameSettingsLayout {
     /** The header's top: the settings family's ([SettingsLayout.top]). */
     fun headTop(stage: StageMetrics): Float = SettingsLayout.top(stage)
 
+    /** The title block's height at [textScale]: the eyebrow's line, the gap and the name's line, both lines zoomed with the interface size. */
+    fun titleHeight(textScale: Float): Float = (EYEBROW_SIZE * EYEBROW_LINE + NAME_SIZE * NAME_LINE) * textScale + TITLE_GAP
+
+    /** The header's height: [HEAD_HEIGHT] (compact [COMPACT_HEAD_HEIGHT]) or the title block's where that is taller. */
+    fun headHeight(stage: StageMetrics): Float =
+        maxOf(if (stage.shape == StageShape.COMPACT) COMPACT_HEAD_HEIGHT else HEAD_HEIGHT, titleHeight(stage.textScale))
+
+    /** How far the header grew past its base height; the tabs, the list, the panel and the banner move down by as much. */
+    private fun growth(stage: StageMetrics): Float =
+        headHeight(stage) - if (stage.shape == StageShape.COMPACT) COMPACT_HEAD_HEIGHT else HEAD_HEIGHT
+
+    /** The tab row's top on the taller shapes (compact: the tabs are in the header row). */
+    fun tabsTop(stage: StageMetrics): Float = headTop(stage) + HEAD_TO_TABS + growth(stage)
+
+    /** The 520 px panel's top on the taller shapes. */
+    fun panelTop(stage: StageMetrics): Float = headTop(stage) + HEAD_TO_PANEL + growth(stage)
+
     /** The list's top edge: under the header row (compact) or under the header and the tabs. */
-    fun listTop(stage: StageMetrics): Float = headTop(stage) + if (stage.shape == StageShape.COMPACT) COMPACT_HEAD_HEIGHT else HEAD_TO_LIST
+    fun listTop(stage: StageMetrics): Float = headTop(stage) + growth(stage) + if (stage.shape == StageShape.COMPACT) COMPACT_HEAD_HEIGHT else HEAD_TO_LIST
 
     /** The banner's height: it holds the header (and the tabs on the taller shapes). */
     fun bannerHeight(stage: StageMetrics): Float =
-        headTop(stage) + if (stage.shape == StageShape.COMPACT) COMPACT_BANNER_BELOW_HEAD else BANNER_BELOW_HEAD
+        headTop(stage) + growth(stage) + if (stage.shape == StageShape.COMPACT) COMPACT_BANNER_BELOW_HEAD else BANNER_BELOW_HEAD
 
     /** The game's name keeps at least this much of the compact header row; the tabs scroll in the rest. */
     const val TITLE_MIN = 240f
@@ -431,7 +459,8 @@ internal fun GameBanner(art: GameArt, image: ImageBitmap?, blurPx: Int) {
     val area = remember(stage.stageWidth, stage.stageHeight) { HeroArea.of(stage) }
     val bannerHeight = GameSettingsLayout.bannerHeight(stage)
     Box(Modifier.fillMaxWidth().height(bannerHeight.px)
-        .fadeMask(stage, vertical = true, startClear = 0f, startSolid = 1f, endSolid = bannerHeight * .65f, endClear = 0f),
+        // The picture fading into the page is no scroll edge: no dissolve
+        .fadeMask(stage, vertical = true, startClear = 0f, startSolid = 1f, endSolid = bannerHeight * .65f, endClear = 0f, dissolve = false),
         contentAlignment = Alignment.TopCenter) {
         PlaceholderArt(art.hue, art.hue2, art.icon, Modifier.fillMaxSize(), glyphSize = 420f, glyphRight = 84f, glyphTop = -.14f, glyphAlpha = .14f)
         if (image != null) {
@@ -477,11 +506,12 @@ private fun GameTitle(pc: String, game: String, modifier: Modifier) {
     val k = stageUnit()
     // The prototype's text shadows (0 2 10 and 0 4 24) keep the text legible on a bright hero
     val shadow = if (colors.dark) Shadow(Color.Black.copy(alpha = .5f), Offset(0f, 3f * k), 12f * k) else null
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.px)) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(GameSettingsLayout.TITLE_GAP.px)) {
         BasicText(stringResource(R.string.settings_game_eyebrow, pc).uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx, letterSpacing = .14.em, shadow = shadow))
+            style = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = GameSettingsLayout.EYEBROW_SIZE.tpx, letterSpacing = .14.em, shadow = shadow))
         MarqueeText(game,
-            style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx, lineHeight = 1.35.em, shadow = shadow))
+            style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = GameSettingsLayout.NAME_SIZE.tpx,
+                lineHeight = GameSettingsLayout.NAME_LINE.em, shadow = shadow))
     }
 }
 
@@ -529,7 +559,7 @@ private fun CompactGameHeader(pc: String, game: String, y: Float, height: Float,
 }
 
 /**
- * The description panel of the global settings (520 px, [SettingsPanelFrame]) for a game: the focused option's icon, name, where its
+ * The description panel of the global settings (520 px, [SettingsHelpPanel]) for a game: the focused option's icon, name, where its
  * value comes from (custom for this game, with the profile's value, or the profile's), its help and the autosave note. With nothing
  * focused it sums up how many settings this game customises.
  */
@@ -554,7 +584,7 @@ internal fun GameSettingsPanel(
         BasicText(detail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.settings_game_only_this_game, game),
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (dock) 21 else 22).tpx, lineHeight = 1.45.em))
     }
-    val savedNote: @Composable () -> Unit = {
+    val savedNote: @Composable ColumnScope.() -> Unit = {
         Row(Modifier.padding(top = (if (dock) 0 else 10).px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
             Symbol(Symbols.CHECK_CIRCLE, 20.tpx, colors.text3)
             BasicText(stringResource(R.string.settings_game_saved_note), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 17.tpx))
@@ -564,27 +594,30 @@ internal fun GameSettingsPanel(
         // One scrolling body under the header: where the value comes from (custom for this game, with the profile's value, or the profile's)
         // first, then the help, what the impact chips mean and the autosave note
         HelpDock(modifier, focused?.icon ?: Symbols.TUNE, focused?.label ?: stringResource(R.string.settings_game_panel_title), focused?.key to detail,
-            showImpactLegend, footer = { savedNote() }) {
+            showImpactLegend, footer = savedNote) {
             source()
             help()
         }
         return
     }
-    SettingsPanelFrame(modifier) {
-        SettingsPanelDisc(focused?.icon ?: Symbols.TUNE)
-        // The benchmark's result between the icon and the name (prototype variant A, owner 2026-12-13), clear of the icon
-        gpuFit?.let { GpuFitHelp(it, Modifier.padding(top = GPU_FIT_HELP_GAP.px)) }
-        BasicText(focused?.label ?: stringResource(R.string.settings_game_panel_title), style = TextStyle(color = colors.text, fontFamily = Unbounded,
-            fontWeight = FontWeight.SemiBold, fontSize = 30.tpx), modifier = Modifier.padding(top = 8.px))
-        source()
-        // A compact stage's narrow panel keeps the chips' legend in the help's scroll
-        AutoScrollingHelp(focused?.key to detail, Modifier.weight(1f)) {
+    SettingsHelpPanel(modifier, focused?.icon ?: Symbols.TUNE, focused?.key to detail,
+        head = {
+            // The benchmark's result between the icon and the name (prototype variant A, owner 2026-12-13), clear of the icon
+            gpuFit?.let { GpuFitHelp(it, Modifier.padding(top = GPU_FIT_HELP_GAP.px)) }
+            BasicText(focused?.label ?: stringResource(R.string.settings_game_panel_title), style = TextStyle(color = colors.text, fontFamily = Unbounded,
+                fontWeight = FontWeight.SemiBold, fontSize = 30.tpx), modifier = Modifier.padding(top = 8.px))
+            source()
+        },
+        body = {
             help()
+            // A compact stage's narrow panel keeps the chips' legend right under the help
             if (compact && showImpactLegend) ImpactLegend(wrap = true)
-        }
-        if (!compact && showImpactLegend) ImpactLegend()
-        savedNote()
-    }
+        },
+        foot = {
+            if (!compact && showImpactLegend) ImpactLegend()
+            savedNote()
+        },
+    )
 }
 
 /**

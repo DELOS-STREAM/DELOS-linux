@@ -90,7 +90,7 @@ internal class WheelContainer(val state: ScrollableState, val vertical: Boolean)
     fun back(): Float = when {
         !state.canScrollBackward -> 0f
         state is ScrollState -> state.value.toFloat()
-        state is LazyListState -> if (state.firstVisibleItemIndex == 0) state.firstVisibleItemScrollOffset.toFloat() else FAR
+        state is LazyListState -> state.roomBack() ?: FAR
         state is LazyGridState -> if (state.firstVisibleItemIndex == 0) state.firstVisibleItemScrollOffset.toFloat() else FAR
         else -> FAR
     }
@@ -99,11 +99,7 @@ internal class WheelContainer(val state: ScrollableState, val vertical: Boolean)
     fun forward(): Float = when {
         !state.canScrollForward -> 0f
         state is ScrollState -> (state.maxValue - state.value).toFloat()
-        state is LazyListState -> state.layoutInfo.let { info ->
-            val last = info.visibleItemsInfo.lastOrNull()
-            if (last == null || last.index != info.totalItemsCount - 1) FAR
-            else maxOf(0, last.offset + last.size + info.afterContentPadding - info.viewportEndOffset).toFloat()
-        }
+        state is LazyListState -> state.roomForward() ?: FAR
         state is LazyGridState -> state.layoutInfo.let { info ->
             val items = info.visibleItemsInfo
             if (items.isEmpty() || items.last().index != info.totalItemsCount - 1) FAR

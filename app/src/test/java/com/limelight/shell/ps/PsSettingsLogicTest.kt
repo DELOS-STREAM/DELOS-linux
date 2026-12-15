@@ -65,7 +65,7 @@ class PsSettingsLogicTest {
             PsSettingsTab.NETWORK to listOf(R.string.settings_section_network, R.string.ps_settings_section_internet),
             PsSettingsTab.CONTROLLER to listOf(R.string.settings_section_controllers, R.string.settings_section_rumble, R.string.settings_section_motion),
             PsSettingsTab.AUDIO to listOf(R.string.settings_section_stream_audio),
-            PsSettingsTab.APPEARANCE to listOf(R.string.title_ambient_mode),
+            PsSettingsTab.APPEARANCE to listOf(R.string.title_ambient_mode, R.string.settings_native_section_interface),
         )
         assertEquals(PsSettingsTab.entries.toSet(), expected.keys)
         expected.forEach { (tab, titles) -> assertEquals(tab.name, titles, tab.sections.map { it.title }) }
@@ -83,17 +83,18 @@ class PsSettingsLogicTest {
             "ps_sound_on_device", "ps_audio_buffer", "ps_swap_channels", "ps_microphone", "ps_dualsense_usb",
             "ps_touchscreen_touchpad", "ps_gyro_aim", "ps_gyro_aim_h", "ps_gyro_aim_v",
             "checkbox_ambient_mode", "list_ambient_style", "seekbar_ambient_opacity", "seekbar_ambient_blur",
-            "checkbox_ambient_remove_letterbox",
+            "checkbox_ambient_remove_letterbox", EDGE_BLUR_KEY,
         ), keys.toSet())
         PsSettingsTab.entries.forEach { tab ->
-            assertEquals(tab.sections.flatMap { it.keys }.filterNot { it.startsWith("ps_") }, tab.classic)
+            assertEquals(tab.sections.flatMap { it.keys }.filterNot { it.startsWith("ps_") || it == EDGE_BLUR_KEY }, tab.classic)
             tab.sections.forEach { section ->
                 section.keys.forEach { assertEquals(section.title, tab.section(it)) }
             }
         }
         val singleton = PsSettingsTab.entries.flatMap { tab -> tab.sections.filter { it.keys.size == 1 }.map { tab to it.title } }
         assertEquals(listOf(PsSettingsTab.STREAM to R.string.settings_section_timing,
-            PsSettingsTab.PICTURE to R.string.settings_native_section_displays), singleton)
+            PsSettingsTab.PICTURE to R.string.settings_native_section_displays,
+            PsSettingsTab.APPEARANCE to R.string.settings_native_section_interface), singleton)
     }
 
     @Test fun `console dependent rows follow their parent and window modes share Displays`() {

@@ -63,7 +63,9 @@ private fun CompactStatsBlurWindow(alpha: () -> Float, fallback: @Composable () 
     val right = (inset + stage.safe.right).px
     // The window blur rounds all four corners alike (the decor reads one corner radius from its background), so the window reaches
     // [overhang] above the notch's top, off the screen: its round top corners are cut by the screen's edge and only the bottom ones show
-    val overhang = (StreamMenuLayout.STATS_COMPACT_HEIGHT / 2f).px
+    // (the notch's bottom corner radius: half its height for one line, CompactStatsFit.radius for two)
+    val fit = rememberCompactStatsFit()
+    val overhang = fit.radius.px
     val width = stage.stageWidth.px - left - right
     if (!enabled || width.value <= 0f) {
         fallback()
@@ -103,7 +105,7 @@ private fun CompactStatsBlurWindow(alpha: () -> Float, fallback: @Composable () 
     }
     // Every frame of the notch's entrance and exit: the window slides down out of the top edge (its height above its place, at most
     // its place: no overshoot off the edge) and is shown only while any of it is in
-    val slide = with(density) { StreamMenuLayout.STATS_COMPACT_HEIGHT.px.toPx() }
+    val slide = with(density) { fit.height.px.toPx() }
     fun placeY(shown: Float) = offsetY - ((1f - shown.coerceIn(0f, 1f)) * slide).roundToInt()
     LaunchedEffect(dialog) {
         snapshotFlow { alpha() }.collect { shown ->

@@ -78,10 +78,11 @@ class TranslucentSurfaceTest {
         val ALLOWED = listOf(
             // Over the stream's video (a SurfaceView): nothing can blur it, the documented fallback is the darker tint
             Allowed("StatsOverlay.kt", ".background(colors.bg.copy(alpha = .62f))", "Full statistics deliberately leave the stream unblurred"),
+            Allowed("ui/EdgeDissolve.kt", ".background(Color(0xCC000000))", "Debug-only cost line; a blur would add the cost it measures"),
             // A TV draws no blur at all (docs/gui/PERFORMANCE.md): the overview's glass is a dense plate there
             Allowed("screens/OverviewParts.kt", "background(tint.copy(alpha = .88f), shape)", "TV: no blur, a dense plate"),
             // The device benchmark page: the progress bar's 6 px track, and the "Your setting" tag nested in the result's glass card
-            Allowed("screens/DeviceBenchmarkScreen.kt", ".height(6.px).clip(RoundedCornerShape(3.px)).background(colors.surface3)", "a progress track"),
+            Allowed("screens/DeviceBenchmarkScreen.kt", ".height(BenchmarkRunning.BAR.px).clip(RoundedCornerShape(3.px)).background(colors.surface3)", "a progress track"),
             Allowed("screens/DeviceBenchmarkScreen.kt", "modifier.clip(CircleShape).background(colors.surface3).padding(horizontal = (if (small) 8f else 12f).px", "a tag nested in glass"),
             // C2's scroll thumb, nested in the result's glass card
             Allowed("screens/DeviceBenchmarkScreen.kt", ".background(colors.text3.copy(alpha = .7f))", "a scroll thumb"),

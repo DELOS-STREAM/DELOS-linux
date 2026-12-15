@@ -42,7 +42,6 @@ import com.limelight.shell.screens.SectionHeading
 import com.limelight.shell.screens.HelpDockLayout
 import com.limelight.shell.screens.SettingsLayout
 import com.limelight.shell.screens.SettingsFit
-import com.limelight.shell.screens.SettingsPanelFrame
 import com.limelight.shell.screens.ShoulderLabel
 import com.limelight.shell.screens.TabPill
 import com.limelight.shell.screens.TabRow
@@ -76,7 +75,10 @@ private class PsRow(
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance, ps5: Boolean, startTab: String? = null, startRow: String? = null) {
+fun PsSettingsScreen(
+    profiles: ProfileStore, appearance: Appearance, updateAppearance: ((Appearance) -> Appearance) -> Unit, ps5: Boolean,
+    startTab: String? = null, startRow: String? = null,
+) {
     val shell = LocalShell.current
     val context = LocalContext.current
     val res = textResources()
@@ -97,10 +99,18 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance, ps5: Boolea
         if (activity != null) caps = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }
     }
     var tabIndex by rememberSaveable { mutableIntStateOf(PsSettingsTab.visible(emptySet()).indexOfFirst { it.name == startTab }.coerceAtLeast(0)) }
-    // A device that hides every row of a tab (Ambient mode on DELOS for Linux) does not show the tab
-    val shownTabs = remember(caps) { PsSettingsTab.visible(caps?.hidden.orEmpty()) }
+    // A device that hides every row of a tab (Ambient mode on DELOS for Linux and Edge blur on a TV) does not show the tab
+    val tv = remember(context) { com.limelight.shell.ui.isTvDevice(context) }
+    val shownTabs = remember(caps, tv) { PsSettingsTab.visible(caps?.hidden.orEmpty() + if (tv) setOf(EDGE_BLUR_KEY) else emptySet()) }
     val tab = shownTabs[tabIndex.coerceIn(0, shownTabs.lastIndex)]
-    val rows = psRows(tab, profiles.catalog, stream, controllerSettings, values, caps, prefs, ps5)
+    val consoleRows = psRows(tab, profiles.catalog, stream, controllerSettings, values, caps, prefs, ps5)
+    // Edge blur: the profile's one value, the same as the PC settings' Appearance row (a TV always draws the plain fade: no row)
+    val rows = if (tab != PsSettingsTab.APPEARANCE || tv) consoleRows else {
+        val description = res.getString(R.string.settings_native_edge_blur_description)
+        val value = com.limelight.shell.screens.edgeBlurValue(res, appearance, updateAppearance)
+        (consoleRows + PsRow(EDGE_BLUR_KEY, com.limelight.shell.ui.Symbols.BLUR_ON, res.getString(R.string.settings_native_edge_blur_title),
+            description, com.limelight.shell.screens.NativeSettingsHelp.details(description, value, ""), value)).sortedBy { tab.order(it.key) }
+    }
     // Back from a screen opened here (internet play's sign-in): its tab and row again
     var landing by remember { mutableStateOf(startRow) }
     var focusedKey by remember(tab) { mutableStateOf<String?>(null) }
@@ -112,7 +122,8 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance, ps5: Boolea
     val stage = LocalStage.current
     val k = stage.dpPerPx * LocalDensity.current.density
     val compact = stage.shape == StageShape.COMPACT
-    val bringIntoView = rememberMarginBringIntoView(scroll, before = 72f * k, after = (if (compact) SettingsLayout.COMPACT_LIST_AFTER else 110f) * k, stagePx = k, toEnds = true)
+    val room = SettingsLayout.listRoom(compact) * k
+    val bringIntoView = rememberMarginBringIntoView(scroll, before = room, after = room, stagePx = k, toEnds = true)
     fun changeTab(next: Int) {
         if (next == tabIndex) return
         transfer.request()
@@ -169,7 +180,7 @@ fun PsSettingsScreen(profiles: ProfileStore, appearance: Appearance, ps5: Boolea
         CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalEntranceStagger provides rememberEntranceStagger(tab)) {
             key(tab) {
                 // One ring glides between the rows; the host carries the list's viewport, so the ring fades with the rows
-                SettingRowList(listModifier.settingListViewport(stage, scroll, if (compact) SettingsLayout.COMPACT_LIST_FADE_TOP else 14f, if (compact) SettingsLayout.COMPACT_LIST_FADE else 90f)) {
+                SettingRowList(listModifier.settingListViewport(stage, scroll, SettingsLayout.listFade(compact))) {
                     Column(Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(scroll).verticalScroll(scroll)
                         .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = 14.px, bottom = 140.px),
                         verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px)) {
@@ -517,20 +528,23 @@ private fun PsSettingsPanel(
         HelpDock(modifier, icon, title, focused?.key to detail, focused?.impact != null, footer = savedNote, body = body)
         return
     }
-    SettingsPanelFrame(modifier) {
-        com.limelight.shell.screens.SettingsPanelDisc(icon)
-        // The benchmark's result between the icon and the name (prototype variant A, owner 2026-12-13), clear of the icon
-        focused?.gpuFit?.let { com.limelight.shell.screens.GpuFitHelp(it, Modifier.padding(top = com.limelight.shell.screens.GPU_FIT_HELP_GAP.px)) }
-        BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 30.tpx),
-            modifier = Modifier.padding(top = 8.px))
-        // A compact stage's narrow panel keeps the chips' legend in the help's scroll
-        AutoScrollingHelp(focused?.key to detail, Modifier.weight(1f)) {
+    com.limelight.shell.screens.SettingsHelpPanel(modifier, icon, focused?.key to detail,
+        head = {
+            // The benchmark's result between the icon and the name (prototype variant A, owner 2026-12-13), clear of the icon
+            focused?.gpuFit?.let { com.limelight.shell.screens.GpuFitHelp(it, Modifier.padding(top = com.limelight.shell.screens.GPU_FIT_HELP_GAP.px)) }
+            BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 30.tpx),
+                modifier = Modifier.padding(top = 8.px))
+        },
+        body = {
             body()
+            // A compact stage's narrow panel keeps the chips' legend right under the help
             if (compact && focused?.impact != null) ImpactLegend(wrap = true)
-        }
-        if (!compact && focused?.impact != null) ImpactLegend()
-        savedNote()
-    }
+        },
+        foot = {
+            if (!compact && focused?.impact != null) ImpactLegend()
+            savedNote()
+        },
+    )
 }
 
 /** Console-independent row values used by the screen for both PS4 and PS5. */

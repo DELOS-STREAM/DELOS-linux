@@ -5,12 +5,14 @@ import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.ScreenInsets
 
 /**
- * Where the 16:9 home's title box and info row stand, stage pixels. Over the row (![beside]): the title box is centred between the status
- * bar and the info row, [titleTop] is [titleGap] under the bar and the row starts [titleGap] under the box. [beside] (variant B): the title
- * box and, [HomeStandard.BESIDE_GAP] right of it, the info row's two-line form ([infoHeight] high) centred on each other, their block
- * starting at [titleTop].
+ * Where the 16:9 home's title box and info row stand, stage pixels. Over the row (![beside]): the title box under the status bar and the
+ * info row [titleGap] under the box; [titleTop] is where the box starts. [inkCentred] (U2): the box is exactly as tall as the title needs, so
+ * the text title's ink, not its taller line, is centred on it. [beside] (B+): the title box and, [HomeStandard.BESIDE_GAP] right of it,
+ * the info row's two-line form ([infoHeight] high) centred on each other, their block starting at [titleTop].
  */
-internal class StandardInfo(val titleTop: Float, val titleBox: Float, val titleGap: Float, val infoHeight: Float, val beside: Boolean = false)
+internal class StandardInfo(
+    val titleTop: Float, val titleBox: Float, val titleGap: Float, val infoHeight: Float, val beside: Boolean = false, val inkCentred: Boolean = beside,
+)
 
 /**
  * The 16:9 home (and the wide and tall shapes, which share its numbers), interface scale [scale] zooming the texts and the bars: the covers'
@@ -19,11 +21,30 @@ internal class StandardInfo(val titleTop: Float, val titleBox: Float, val titleG
  * the focused cover's ring, and the title box of up to [TITLE_BOX] (a logo of [LOGO_HEIGHT] with 10 px of air) centred in the room
  * between the status bar's visible content and the row, at least [ScreenInsets.GAP_TOP] from both. There is no label.
  *
- * Where that box is lower than the title needs ([titleNeed]: a low wide stage, a large interface size), the title and the info row share
- * one band instead (owner, 2026-12-15; prototype `build/layout-protos2/a/p1-home.html`, variant B): the title left, the info row in its
- * two-line form (the streaming time over the badges) beside it. Nothing shrinks; only where the title and the info row stand changes.
+ * Where that box is lower than the title needs ([titleNeed]: a low wide stage, a large interface size), the gap under the title gives way
+ * first (U2, owner 2026-12-15; prototype `build/home-info-proto`): the box grows to what the title needs at its full size, stays
+ * [ScreenInsets.GAP_TOP] under the bar, and the gap to the info row shrinks down to [HomeCompact.GAP_TITLE]; the info row and the covers
+ * stay where they are (16:9 at 120 and 130 %, 20:9 at 100 %). Only where even that floor leaves too little room the title and the info row
+ * share one band (B+, 20:9 at 120 and 130 %): the title left, the info row in its two-line form (the streaming time over the badges) beside
+ * it. The title never shrinks.
  */
 internal object HomeStandard {
+    /**
+     * Where the title and the info row start, and how far the title and the badges stay from the right edge: a title over the info row has
+     * the stage's width less both (1620 on 16:9), so a long name stays whole.
+     */
+    const val SIDE = 150f
+
+    /** The widest a logo gets, and a text title beside the info row (B+). */
+    const val TITLE_MAX_BESIDE = 900f
+
+    /** The text title's size at interface scale 1: a name over 13 letters is smaller, over 22 smaller still (a compact stage's set is smaller). */
+    fun titleSize(name: String, compact: Boolean): Int = when {
+        name.length > 22 -> if (compact) 44 else 56
+        name.length > 13 -> if (compact) 50 else 68
+        else -> if (compact) 60 else TITLE_SIZE.toInt()
+    }
+
     /** The row's padding above the covers (room for the focused cover's growth, ring and glow). */
     const val ROW_PAD = 90f
 
@@ -44,11 +65,11 @@ internal object HomeStandard {
 
     /**
      * How far a title line centred on its box sits lower than its ink centred there, per pixel of its size: the line's middle (ascent
-     * 0.995, descent 0.245) is 0.0805 under the ink's (0.770 / 0.181). Variant B lifts the line by it, so the ink is centred.
+     * 0.995, descent 0.245) is 0.0805 under the ink's (0.770 / 0.181). U2 and B+ lift the line by it, so the ink is centred.
      */
     const val TITLE_INK_SHIFT = .0805f
 
-    /** Variant B: between the title and the info row beside it. */
+    /** B+: between the title and the info row beside it. */
     const val BESIDE_GAP = 48f
 
     /** What a title box must hold at [scale]: the title font's ink and a logo's [LOGO_PAD] above and below it. */
@@ -93,11 +114,15 @@ internal object HomeStandard {
         // The box keeps its size unless the room is smaller than it and the content area's gap on both sides (L1); a smaller box shrinks the
         // logo (L7). Today's layout stays wherever its box holds the title (L6)
         val box = minOf(TITLE_BOX, room - 2f * ScreenInsets.GAP_TOP).coerceAtLeast(0f)
-        if (box >= titleNeed(scale) - .01f) {
+        val need = titleNeed(scale)
+        if (box >= need - .01f) {
             val gap = (room - box) / 2f
             return StandardInfo(statusBottom + gap, box, gap, height)
         }
-        // B: the title box as tall as the band (up to TITLE_BOX) and centred in it, the two-line info row centred on the box
+        // U2: the box as tall as the full-size title needs, the content area's gap above it; the gap under it gives way down to its floor
+        val under = room - ScreenInsets.GAP_TOP - need
+        if (under >= HomeCompact.GAP_TITLE - .01f) return StandardInfo(statusBottom + ScreenInsets.GAP_TOP, need, under, height, inkCentred = true)
+        // B+: the title box as tall as the band (up to TITLE_BOX) and centred in it, the two-line info row centred on the box
         val band = band(scale, safeTop, stageHeight, safeBottom)
         val beside = minOf(TITLE_BOX, band).coerceAtLeast(0f)
         val info = HomeCompact.infoHeight(scale, above = true)

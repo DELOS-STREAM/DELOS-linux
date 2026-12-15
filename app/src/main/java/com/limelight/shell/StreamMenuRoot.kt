@@ -124,8 +124,12 @@ internal fun StreamMenuRoot(
     val ps = host.playStation
     val upscaler = host.upscalerAvailable
     val frameGen = host.frameGenAvailable
-    val dock = remember(stageMetrics.stageWidth, stageMetrics.stageHeight, stageMetrics.shape, stageMetrics.textScale, ps, upscaler, frameGen) {
-        DockGeometry.forStage(stageMetrics, ps, DockGeometry.items(ps, upscaler, frameGen))
+    val dockItems = remember(ps, upscaler, frameGen) { DockGeometry.items(ps, upscaler, frameGen) }
+    // The lines the tiles' labels take (two where neighbours would touch), with either name of the DELOS Pearl tile: switching to
+    // Supersampling never moves the caption
+    val labelLines = rememberDockLabelLines(dockItems, ps)
+    val dock = remember(stageMetrics.stageWidth, stageMetrics.stageHeight, stageMetrics.shape, stageMetrics.textScale, ps, dockItems, labelLines) {
+        DockGeometry.forStage(stageMetrics, ps, dockItems, labelLines)
     }
     val stagePixel = stageScale()
     // The tile the menu opens on: the first one where the row does not have the asked one
@@ -378,31 +382,31 @@ internal fun StreamMenuRoot(
     // Composed already visible-bound, so the dock's first tile exists when the focus is requested
     if (start.page == MenuPage.MAIN) InitialFocus(circleFocus.getValue(startFocus))
 
+    fun label(item: BarItem) = res.getString(DockLabels.labelRes(item, ps, supersamplingMode))
     val circles = listOfNotNull(
-        BarCircleSpec(BarItem.RESUME, Symbols.RESUME, res.getString(R.string.stream_menu_tile_resume)) { close() },
+        BarCircleSpec(BarItem.RESUME, Symbols.RESUME, label(BarItem.RESUME)) { close() },
         // The Delos keyboard takes the controller, so the menu closes first. A toggle without a state word: only the accent shows it.
         // A console takes no keyboard: its row has no such tile
-        if (ps) null else BarCircleSpec(BarItem.KEYBOARD, Symbols.KEYBOARD, res.getString(R.string.stream_menu_tile_keyboard), on = host.fullKeyboardOn, showState = false) {
+        if (ps) null else BarCircleSpec(BarItem.KEYBOARD, Symbols.KEYBOARD, label(BarItem.KEYBOARD), on = host.fullKeyboardOn, showState = false) {
             close { host.toggleFullKeyboard() }
         },
-        BarCircleSpec(BarItem.OVERLAY, Symbols.OVERLAY, res.getString(R.string.stream_menu_tile_overlay), on = host.overlayOn,
+        BarCircleSpec(BarItem.OVERLAY, Symbols.OVERLAY, label(BarItem.OVERLAY), on = host.overlayOn,
             state = res.getString(if (!host.overlayOn) R.string.common_off else if (host.overlayCompact) R.string.stream_menu_overlay_compact else R.string.common_on)) {
             toggle { host.toggleOverlay() }
         },
         // The Brightness slot: a console keeps its bitrate for the session, so it stays Brightness there; on a PC it holds the Bitrate
         // and brightness is a More row. The Bitrate slot holds the Upscaler, the Upscaler slot Frame generation (owner, 2026-11-22)
-        if (ps) BarCircleSpec(BarItem.BRIGHTNESS, Symbols.BRIGHTNESS_MEDIUM, res.getString(R.string.stream_menu_tile_brightness), opensPage = true) { openPage(MenuPage.BRIGHTNESS) }
-        else BarCircleSpec(BarItem.BRIGHTNESS, Symbols.NETWORK_CHECK, res.getString(R.string.stream_menu_tile_bitrate), opensPage = true) { openPage(MenuPage.BITRATE) },
-        BarCircleSpec(BarItem.BITRATE, Symbols.DELOS_PEARL, res.getString(if (supersamplingMode) R.string.stream_menu_tile_supersampling else R.string.stream_menu_tile_upscaler),
+        if (ps) BarCircleSpec(BarItem.BRIGHTNESS, Symbols.BRIGHTNESS_MEDIUM, label(BarItem.BRIGHTNESS), opensPage = true) { openPage(MenuPage.BRIGHTNESS) }
+        else BarCircleSpec(BarItem.BRIGHTNESS, Symbols.NETWORK_CHECK, label(BarItem.BRIGHTNESS), opensPage = true) { openPage(MenuPage.BITRATE) },
+        BarCircleSpec(BarItem.BITRATE, Symbols.DELOS_PEARL, label(BarItem.BITRATE),
             on = host.upscalerRequested, state = upscalerStatus.pillText(res), opensPage = true) { openPage(MenuPage.UPSCALER) },
-        BarCircleSpec(BarItem.UPSCALER, Symbols.DELOS_TIDE, res.getString(R.string.stream_menu_tile_frame_gen), on = host.frameGenMultiplier > 1,
+        BarCircleSpec(BarItem.UPSCALER, Symbols.DELOS_TIDE, label(BarItem.UPSCALER), on = host.frameGenMultiplier > 1,
             state = if (host.frameGenMultiplier > 1) "${host.frameGenMultiplier}×" else res.getString(R.string.common_off), opensPage = true) { // l10n-ignore
             openPage(MenuPage.FRAME_GEN)
         },
-        BarCircleSpec(BarItem.MORE, Symbols.MORE_HORIZ, res.getString(R.string.stream_menu_tile_more), opensPage = true) { openPage(MenuPage.MORE) },
-        BarCircleSpec(BarItem.DISCONNECT, Symbols.LOGOUT, res.getString(R.string.stream_menu_tile_disconnect)) { close { host.leave(quit = false) } },
-        BarCircleSpec(BarItem.QUIT, if (host.playStation) Symbols.DARK_MODE else Symbols.POWER_SETTINGS_NEW,
-            res.getString(if (host.playStation) R.string.ps_menu_rest else R.string.stream_menu_tile_quit)) { close { host.leave(quit = true) } },
+        BarCircleSpec(BarItem.MORE, Symbols.MORE_HORIZ, label(BarItem.MORE), opensPage = true) { openPage(MenuPage.MORE) },
+        BarCircleSpec(BarItem.DISCONNECT, Symbols.LOGOUT, label(BarItem.DISCONNECT)) { close { host.leave(quit = false) } },
+        BarCircleSpec(BarItem.QUIT, if (host.playStation) Symbols.DARK_MODE else Symbols.POWER_SETTINGS_NEW, label(BarItem.QUIT)) { close { host.leave(quit = true) } },
     ).filter { it.item in dock.items }
     // A rumble preset the device cannot run, or whose technique failed in the stream, says so in its help line; a console's own tiles
     // say what they do on the console

@@ -103,10 +103,10 @@ internal object GameSettingsPreview {
             CompositionLocalProvider(LocalFocusTracker provides remember { FocusTracker() }) {
                 GameBanner(GameArt("preview", 210f, 245f, Symbols.SPORTS_ESPORTS), null, 0)
                 GameHeader("Gaming PC", "Elden Ring", 2, Modifier.offset(SettingsLayout.TITLE_X.px, headTop.px)
-                    .width((LocalStage.current.stageWidth - 2 * SettingsLayout.TITLE_X).px).height(GameSettingsLayout.HEAD_HEIGHT.px)) {
+                    .width((LocalStage.current.stageWidth - 2 * SettingsLayout.TITLE_X).px).height(GameSettingsLayout.headHeight(stage).px)) {
                     PillButton("Reset all", Symbols.RESET, {}, compact = true)
                 }
-                SelectionPillHost(Modifier.offset(y = (headTop + GameSettingsLayout.HEAD_TO_TABS).px).fillMaxWidth().height(SettingsLayout.TABS_HEIGHT.px)) {
+                SelectionPillHost(Modifier.offset(y = GameSettingsLayout.tabsTop(stage).px).fillMaxWidth().height(SettingsLayout.TABS_HEIGHT.px)) {
                     ShoulderLabel("L1")
                     TabPill(Symbols.CAST, "Stream", true, Modifier.padding(horizontal = 5.px), 2) {}
                     TabPill(Symbols.MONITOR, "Display", false, Modifier.padding(horizontal = 5.px), 0) {}
@@ -129,7 +129,7 @@ internal object GameSettingsPreview {
                 ZoomedBar(1f) { StatusBar(null, null, false, WifiStatus(3), BatteryStatus(.8f, false), "21:08") }
                 val row = rows[focused]
                 GameSettingsPanel(
-                    Modifier.align(Alignment.TopEnd).padding(top = (headTop + GameSettingsLayout.HEAD_TO_PANEL).px, end = SettingsLayout.TITLE_X.px, bottom = bottom.px)
+                    Modifier.align(Alignment.TopEnd).padding(top = GameSettingsLayout.panelTop(stage).px, end = SettingsLayout.TITLE_X.px, bottom = bottom.px)
                         .width(520.px).fillMaxHeight(),
                     game = "Elden Ring", focused = row.spec, isCustom = row.profile != null, touch = touch,
                     currentLabel = "60 FPS", profileLabel = row.profile, detail = row.spec.description, tabCustom = listOf(2, 0, 0, 0), dock = false,

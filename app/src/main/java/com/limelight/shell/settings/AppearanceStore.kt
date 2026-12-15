@@ -54,6 +54,19 @@ enum class Palette(
     fun label(res: ShellText): String = res.getString(labelRes)
 }
 
+/**
+ * Settings → Appearance → Edge blur (owner, 2026-12-15): how strongly a scrolling edge's content blurs as it fades out
+ * ([com.limelight.shell.ui.EdgeDissolve]). [sigma] is the blur at the fade's outer end in stage px (Gaussian σ); [OFF] draws the
+ * plain fade. The row shows the words only, never the numbers (owner).
+ */
+enum class EdgeBlur(@StringRes val labelRes: Int, val sigma: Float) {
+    OFF(R.string.settings_option_edge_blur_off, 0f),
+    SOFT(R.string.settings_option_edge_blur_soft, 8f),
+    STRONG(R.string.settings_option_edge_blur_strong, 16f);
+
+    fun label(res: ShellText): String = res.getString(labelRes)
+}
+
 /** How the status bar shows the time. */
 enum class ClockFormat(@StringRes val labelRes: Int) {
     SYSTEM(R.string.settings_option_clock_system), H12(R.string.settings_option_clock_12), H24(R.string.settings_option_clock_24);
@@ -82,6 +95,8 @@ data class Appearance(
     /** Interface scale in percent (100–130). */
     val uiScale: Int = 100,
     val reducedMotion: Boolean = false,
+    /** The blur of scrolling edges (Soft for a new profile; owner, 2026-12-15). */
+    val edgeBlur: EdgeBlur = EdgeBlur.SOFT,
     val sounds: Boolean = true,
     val haptics: Boolean = true,
 )
@@ -123,6 +138,7 @@ class AppearanceStore(private val settings: () -> SharedPreferences) {
             heroOpacity = prefs.getInt(KEY_HERO_OPACITY, defaults.heroOpacity).coerceIn(0, 100),
             uiScale = prefs.getInt(KEY_UI_SCALE, defaults.uiScale).coerceIn(100, 130),
             reducedMotion = prefs.getBoolean(KEY_REDUCED_MOTION, defaults.reducedMotion),
+            edgeBlur = enumOr(prefs.getString(KEY_EDGE_BLUR, null), defaults.edgeBlur),
             sounds = prefs.getBoolean(KEY_SOUNDS, defaults.sounds),
             haptics = prefs.getBoolean(KEY_HAPTICS, defaults.haptics),
         )
@@ -141,6 +157,7 @@ class AppearanceStore(private val settings: () -> SharedPreferences) {
             .putInt(KEY_HERO_OPACITY, a.heroOpacity)
             .putInt(KEY_UI_SCALE, a.uiScale)
             .putBoolean(KEY_REDUCED_MOTION, a.reducedMotion)
+            .putString(KEY_EDGE_BLUR, a.edgeBlur.name)
             .putBoolean(KEY_SOUNDS, a.sounds)
             .putBoolean(KEY_HAPTICS, a.haptics)
             .apply()
@@ -173,6 +190,7 @@ class AppearanceStore(private val settings: () -> SharedPreferences) {
         private const val KEY_HERO_OPACITY = "ui_hero_opacity"
         private const val KEY_UI_SCALE = "ui_scale"
         private const val KEY_REDUCED_MOTION = "ui_reduced_motion"
+        private const val KEY_EDGE_BLUR = "ui_edge_blur"
         private const val KEY_SOUNDS = "ui_sounds"
         private const val KEY_HAPTICS = "ui_haptics"
     }

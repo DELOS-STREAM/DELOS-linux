@@ -52,6 +52,12 @@ import kotlinx.coroutines.delay
  * menu below the PC card). The menu opens 700 ms after the start with its entrance and stays; a tap outside closes it. The items are the home
  * game menu's (`gameMenu` in `HomeScreen.kt`); Options shows the submenu mechanism, which no real menu uses yet. Handled by
  * `ShellActivity` before the shell (docs/GUI.md, "Context menu").
+ *
+ * The other menus of the app, with their real titles and items (the same strings and symbols as the code that opens them):
+ * `profiles` (the profile switcher, `profilesMenu`), `ps_console` (a PlayStation console's, `PsStartContent`; both below their card),
+ * `metadata` (a game's metadata menu), `metadata_matches` (six IGDB matches and More), `metadata_matches_more` (their second page),
+ * `metadata_none` (no match; all three `MetadataUi.kt`), `artwork_found` (the games SteamGridDB found), `artwork_none` (none found; both
+ * `ArtworkScreen.kt`) and `game_reset` (a custom slider row of the per-game settings, `GameSettingsScreen.kt`).
  */
 internal object ContextMenuPreview {
     fun from(intent: Intent): (@Composable () -> Unit)? {
@@ -67,6 +73,66 @@ internal object ContextMenuPreview {
         Tile("Death's Door", 212f, 250f, Symbols.SPORTS_ESPORTS), Tile("DAVE THE DIVER", 176f, 200f, Symbols.SPORTS_ESPORTS),
         Tile("Cairn", 30f, 50f, Symbols.PUBLIC),
     )
+
+    /** The games a search for "Elden Ring" finds, with their years. */
+    private val FOUND = listOf(
+        "Elden Ring" to 2022, "Elden Ring Nightreign" to 2025, "Elden Ring: Shadow of the Erdtree" to 2024, "Ring of Elysium" to 2018,
+        "Elden Ring: Tarnished Edition" to 2026, "Elden: Path of the Forgotten" to 2015, "The Elder Scrolls Online" to 2014, "Eldest Souls" to 2021,
+        "Ring Fit Adventure" to 2019,
+    )
+
+    /** The menus [buildMenu] does not make up: the app's own titles and items for [state], null for the made-up ones. */
+    private fun appMenu(state: String, res: android.content.res.Resources): ContextMenu? {
+        val term = "Elden Ring"
+        fun candidates(from: Int, count: Int, year: Int) = FOUND.drop(from).take(count).map { (name, y) ->
+            MenuItem(Symbols.SPORTS_ESPORTS, res.getString(year, name, y)) {}
+        }
+        val metadataOther = MenuItem(Symbols.SEARCH_NAME, res.getString(com.limelight.R.string.metadata_search_other)) {}
+        val artworkOther = MenuItem(Symbols.SEARCH_NAME, res.getString(com.limelight.R.string.artwork_search_other)) {}
+        return when (state) {
+            "profiles" -> ContextMenu(
+                res.getString(com.limelight.R.string.profile_menu_title), below = true,
+                items = PreviewFixtures.profiles().let { p -> p.all.map { MenuItem(if (it.id == p.current?.id) Symbols.CHECK else Symbols.ACCOUNT_CIRCLE, it.name) {} } } +
+                    MenuItem(Symbols.PERSON_ADD, res.getString(com.limelight.R.string.profile_new)) {},
+            )
+            "ps_console" -> ContextMenu(
+                PreviewFixtures.PS_HOSTS.last().name!!, below = true,
+                items = listOf(
+                    MenuItem(Symbols.EDIT, res.getString(com.limelight.R.string.devices_menu_rename)) {},
+                    MenuItem(Symbols.CLOSE, res.getString(com.limelight.R.string.ps_console_remove)) {},
+                ),
+            )
+            "metadata" -> ContextMenu(
+                res.getString(com.limelight.R.string.metadata_menu_title, "The Witcher 3: Wild Hunt"), listOf(
+                    MenuItem(Symbols.SEARCH, res.getString(com.limelight.R.string.metadata_menu_search)) {},
+                    MenuItem(Symbols.REFRESH, res.getString(com.limelight.R.string.metadata_menu_refresh)) {},
+                    MenuItem(Symbols.RESET, res.getString(com.limelight.R.string.metadata_menu_reset)) {},
+                ),
+            )
+            "metadata_matches" -> ContextMenu(
+                res.getString(com.limelight.R.string.metadata_matches_title),
+                candidates(0, 6, com.limelight.R.string.metadata_candidate_with_year) +
+                    MenuItem(Symbols.ARROW_FORWARD, res.getString(com.limelight.R.string.metadata_matches_more)) {} + metadataOther,
+            )
+            "metadata_matches_more" -> ContextMenu(
+                res.getString(com.limelight.R.string.metadata_matches_title),
+                candidates(6, 6, com.limelight.R.string.metadata_candidate_with_year) +
+                    MenuItem(Symbols.ARROW_BACK, res.getString(com.limelight.R.string.metadata_matches_previous)) {} + metadataOther,
+            )
+            "metadata_none" -> ContextMenu(res.getString(com.limelight.R.string.metadata_matches_none, term), listOf(metadataOther))
+            "artwork_found" -> ContextMenu(
+                res.getString(com.limelight.R.string.artwork_found_title), candidates(0, 8, com.limelight.R.string.artwork_game_with_year) + artworkOther,
+            )
+            "artwork_none" -> ContextMenu(res.getString(com.limelight.R.string.artwork_found_none, term), listOf(artworkOther))
+            "game_reset" -> ContextMenu(
+                res.getString(com.limelight.R.string.title_seekbar_bitrate), listOf(
+                    MenuItem(Symbols.TUNE, res.getString(com.limelight.R.string.shell_hint_adjust)) {},
+                    MenuItem(Symbols.RESET, res.getString(com.limelight.R.string.settings_game_reset_menu)) {},
+                ),
+            )
+            else -> null
+        }
+    }
 
     private fun buildMenu(state: String): ContextMenu {
         val tile = if (state == "running") Tile("Returnal", 176f, 150f, Symbols.PUBLIC) else TILES[0]
@@ -120,7 +186,8 @@ internal object ContextMenuPreview {
         val colors = LocalDelosColors.current
         val k = LocalStage.current.dpPerPx * LocalDensity.current.density
         val haze = rememberHazeState()
-        val menu = remember(state) { buildMenu(state) }
+        val res = com.limelight.shell.ui.textResources()
+        val menu = remember(state, res) { appMenu(state, res) ?: buildMenu(state) }
         var anchor by remember { mutableStateOf<Rect?>(null) }
         var open by remember { mutableStateOf(false) }
         var path by remember { mutableStateOf(if (state == "options") listOf(2) else emptyList()) }
@@ -149,7 +216,7 @@ internal object ContextMenuPreview {
                         "LAST PLAYED", style = TextStyle(color = colors.accent, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx),
                         modifier = Modifier.offset(150.px, 118.px).graphicsLayer { alpha = dim },
                     )
-                    if (state == "pc") {
+                    if (menu.below) {
                         // The PC card the menu belongs to
                         Box(
                             Modifier.offset(150.px, 236.px).size(380.px, 220.px).onGloballyPositioned { anchor = it.boundsInRoot() }

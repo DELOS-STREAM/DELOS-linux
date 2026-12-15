@@ -53,6 +53,45 @@ class DockGeometryTest {
         assertEquals(163.4f, headHeight(g), .01f)
     }
 
+    /**
+     * Standard and tall stages narrower than the prototype's 1920 (docs/HANDHELD_DEVICES.md, ShapeCatalog): the floor of 0.43 dp per
+     * stage pixel makes the Retroid Pocket 5 1786 across, the Odin 2 Mini 1624 and the Retroid Pocket 4 Pro 1504.
+     */
+    private fun narrowStandard(textScale: Float = 1f) = listOf(
+        "rp5" to stage(1920f, 1080f, 400f, textScale), "odin 2 mini" to stage(1920f, 1080f, 440f, textScale),
+        "rp4 pro" to stage(1334f, 750f, 330f, textScale),
+    )
+
+    @Test
+    fun aStandardStageNarrowerThan1920ScrollsItsRowInsteadOfCuttingIt() {
+        for (textScale in listOf(1f, 1.2f, 1.3f)) for ((name, s) in narrowStandard(textScale)) {
+            assertTrue("$name shape ${s.shape}", s.shape != StageShape.COMPACT)
+            assertTrue("$name width ${s.stageWidth}", s.stageWidth < c.STAGE_WIDTH)
+            for (items in listOf(DockGeometry.items(false), DockGeometry.items(true), DockGeometry.items(false, upscaler = false, frameGen = false))) {
+                val g = DockGeometry.forStage(s, items = items)
+                // The dock is the stage's width, so its box is not clamped off-centre
+                assertEquals("$name dock width", s.stageWidth, g.width, 0f)
+                for (item in items) {
+                    // Every tile with its ring lies on the stage where the focus brings it, from either end of the row
+                    for (from in listOf(0f, g.scrollMax)) {
+                        val scroll = dockScrollFor(item, from, g)
+                        val left = tileLeft(item, g) - scroll
+                        assertTrue("$name $item ring left ${left - 18f}", left - 18f >= 0f)
+                        assertTrue("$name $item ring right ${left + g.tile + 18f} of ${s.stageWidth}", left + g.tile + 18f <= s.stageWidth)
+                    }
+                }
+                // Every page's card lies on the stage, its margin from both sides
+                for (page in MenuPage.entries.filter { it.barItem() in items }) {
+                    val p = popoverPlacement(page, g, dockScrollFor(page.barItem()!!, 0f, g))!!
+                    assertTrue("$name $page left ${p.left}", p.left >= g.margin - .01f)
+                    assertTrue("$name $page right ${p.left + p.width}", p.left + p.width <= s.stageWidth - g.margin + .01f)
+                }
+            }
+            // The nine tiles (1702) and the two side margins need 1862: the row scrolls on every one of them
+            assertTrue("$name scrolls", DockGeometry.forStage(s).scrolls)
+        }
+    }
+
     @Test
     fun aCompactDockKeepsThePrototypesTilesAndScrolls() {
         for ((name, s) in panels()) {
@@ -148,8 +187,8 @@ class DockGeometryTest {
 
     @Test
     fun thePopoverFollowsItsTileAndKeepsItsMargins() {
-        for (textScale in listOf(1f, 1.15f, 1.3f)) for ((name, s) in panels(textScale)) {
-            val g = DockGeometry.forStage(s)
+        for (textScale in listOf(1f, 1.15f, 1.3f)) for ((name, s) in panels(textScale)) for (lines in 1..2) {
+            val g = DockGeometry.forStage(s, labelLines = lines)
             for (page in MenuPage.entries.filter { it != MenuPage.MAIN }) {
                 // The page opens from its focused tile: the row is where the focus put it, coming from either end
                 for (from in listOf(0f, g.scrollMax)) {
@@ -165,7 +204,7 @@ class DockGeometryTest {
             // The sunk dock keeps its tiles and their label above the bottom margin, and the caption its three lines above it
             // (a stage under 800 high sinks the tiles without their labels, which fade out, for a card of three rows instead of two)
             assertEquals("$name sunk labels", s.stageHeight >= 800f, g.sunkLabels)
-            val sunkLabel = if (g.sunkLabels) 24f + 24f * textScale * 1.2f else 0f
+            val sunkLabel = if (g.sunkLabels) 24f + lines * 24f * textScale * 1.2f else 0f
             assertEquals("$name sunk dock", g.tile + sunkLabel + g.margin, g.dockHeight - g.dockShift, .01f)
             // The card's rows: at least two and a half are in view at the default interface scale
             val chrome = c.POPOVER_PADDING_Y + c.POPOVER_HEAD_HEIGHT + c.POPOVER_GAP_AFTER_HEAD + c.POPOVER_HELP_GAP + popoverHelpHeight(textScale) + c.POPOVER_PADDING_BOTTOM

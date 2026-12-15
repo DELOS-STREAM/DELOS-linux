@@ -198,6 +198,7 @@ internal object SettingsLayout {
         Section(SettingsTab.APPEARANCE, R.string.settings_native_section_interface, listOf(
             "ui_scale",
             "ui_reduced_motion",
+            "ui_edge_blur",
             "ui_clock",
             "checkbox_disable_warnings",
         )),

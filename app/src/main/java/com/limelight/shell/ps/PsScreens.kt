@@ -1,6 +1,9 @@
 package com.limelight.shell.ps
 
-import com.limelight.shell.platform.ShellKeys
+import com.limelight.shell.ui.BreathingPair
+import com.limelight.shell.ui.breathingItem
+import com.limelight.shell.ui.breathingSpace
+import com.limelight.shell.ui.FocusBreath
 import com.limelight.shell.platform.shellKeyEvent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
@@ -70,6 +73,11 @@ import com.limelight.shell.ui.compact
 import com.limelight.shell.ui.Cue
 import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.FocusGap
+import com.limelight.shell.ui.FocusRow
+import com.limelight.shell.ui.FocusSpacing
+import com.limelight.shell.ui.stageUnit
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.layout.onSizeChanged
 import com.limelight.shell.ui.Heading
 import com.limelight.shell.ui.InitialFocus
 import com.limelight.shell.ui.LocalDelosColors
@@ -92,6 +100,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.net.InetAddress
 import com.limelight.shell.ui.contentAreaPadding
+import com.limelight.shell.ui.contentArea
+import com.limelight.shell.ui.fadeEdges
+import com.limelight.shell.ui.ScreenFooter
+import com.limelight.shell.ui.ScreenHeader
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
 
 /**
  * The PlayStation pairing flow (prototype F, variant A's three steps), and [InternetSignIn]: internet play's sign-in from the
@@ -120,9 +141,33 @@ fun PsModeSwitch(playStation: Boolean, onPick: (Boolean) -> Unit, y: Float) {
     }
 }
 
-/** The PlayStation world of the start screen: the paired consoles in circles and "Pair a PlayStation". */
+/**
+ * The PlayStation side's texts for the start screen's fit ([com.limelight.shell.screens.StartColumn]): the paired consoles and "Add
+ * console", the heading's note and internet play's state line (while a PS5 is paired, owner 2026-12-12), the settings pill and the notice.
+ */
 @Composable
-fun PsStartContent(profileName: String?, requestFocus: Boolean = true) {
+internal fun psStartSide(): com.limelight.shell.screens.StartSide {
+    val context = LocalContext.current
+    val store = remember { PsConsoleStore.get(context) }
+    val consoles by store.consoles.collectAsStateWithLifecycle()
+    val internetPlay = PsRoutes.internet?.takeIf { PsInternetIndicator.shown(consoles) }
+    return com.limelight.shell.screens.StartSide(
+        sub = stringResource(if (consoles.isEmpty()) R.string.ps_start_pair_note else R.string.ps_start_choose_note),
+        // The model comes from the console's target, never a fixed one (#180): the names are not translated
+        items = consoles.map { c -> com.limelight.shell.screens.StartItem(c.name, stringResource(R.string.ps_console_meta, if (c.console.target.ps5) "PS5" else "PS4")) } + // l10n-ignore
+            com.limelight.shell.screens.StartItem(stringResource(R.string.ps_pair_new), stringResource(R.string.ps_pair_new_meta)),
+        pill = stringResource(R.string.ps_settings_title),
+        notice = stringResource(R.string.ps_notice),
+        status = internetPlay?.let { play -> { PsInternetLine(play) } },
+    )
+}
+
+/**
+ * The PlayStation world of the start screen: the paired consoles in circles and "Add console", under [title]. [sides] are both sides'
+ * texts (the last is this side's, [psStartSide]): the column takes the layout both fit in.
+ */
+@Composable
+internal fun PsStartContent(title: String, sides: List<com.limelight.shell.screens.StartSide>, requestFocus: Boolean = true) {
     val context = LocalContext.current
     val shell = LocalShell.current
     val res = textResources()
@@ -158,23 +203,19 @@ fun PsStartContent(profileName: String?, requestFocus: Boolean = true) {
     val lastFocus = remember { mutableStateOf<String?>(null) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { lastFocus.value?.let { StartFocus.console = it } } }
     // Internet play's state at a glance under the heading (owner, 2026-12-12), while a PS5 is paired
-    val internetPlay = PsRoutes.internet?.takeIf { PsInternetIndicator.shown(consoles) }
-    CenterColumn(gap = 48f, com.limelight.shell.screens.StartLift) {
-        com.limelight.shell.screens.StartHeading(
-            if (profileName != null) stringResource(R.string.devices_start_greeting, profileName) else stringResource(R.string.devices_start_welcome),
-            stringResource(if (consoles.isEmpty()) R.string.ps_start_pair_note else R.string.ps_start_choose_note),
-            status = internetPlay?.let { play -> { PsInternetLine(play) } },
-        )
-        Circles {
+    val side = sides.last()
+    com.limelight.shell.screens.StartColumn(title, sides, heading = { plan ->
+        com.limelight.shell.screens.StartHeading(title, side.sub, status = side.status, statusRoom = plan.fit.statusRoom)
+    }, circles = { plan ->
+        Circles(beside = plan.fit.side.takeIf { plan.fit.beside }) {
             consoles.forEachIndexed { i, c ->
                 CircleItem(
                     if (c.console.target.ps5) Symbols.CONSOLE_PS5 else Symbols.CONSOLE_PS4, c.name,
                     onClick = { startPsStream(context, c.id, c.name, feedback) },
                     modifier = if (c.id == focusKey) Modifier.focusRequester(first) else Modifier,
                     onFocused = { lastFocus.value = c.id },
-                    // The model comes from the console's target, never a fixed one (#180): the names are not translated
-                    meta = stringResource(R.string.ps_console_meta, if (c.console.target.ps5) "PS5" else "PS4"), // l10n-ignore
-                    big = true, selected = i == 0,
+                    meta = side.items.getOrNull(i)?.meta,
+                    big = true, selected = i == 0, scale = plan.scale, beside = plan.fit.beside,
                     contextMenu = ContextMenu(c.name, below = true, items = listOf(
                         MenuItem(Symbols.EDIT, res.getString(R.string.devices_menu_rename)) { rename(c) },
                         MenuItem(Symbols.CLOSE, res.getString(R.string.ps_console_remove)) {
@@ -188,21 +229,23 @@ fun PsStartContent(profileName: String?, requestFocus: Boolean = true) {
                     )),
                 )
             }
+            val add = side.items.last()
             CircleItem(
-                Symbols.ADD_DEVICE, stringResource(R.string.ps_pair_new), { shell.navigate(Screen.PairPs(PsPairStep.Find, back = Screen.Start)) },
+                Symbols.ADD_DEVICE, add.label, { shell.navigate(Screen.PairPs(PsPairStep.Find, back = Screen.Start)) },
                 modifier = if (focusKey == StartFocus.ADD) Modifier.focusRequester(first) else Modifier,
-                meta = stringResource(R.string.ps_pair_new_meta), big = true,
+                meta = add.meta, big = true, scale = plan.scale, beside = plan.fit.beside,
                 onFocused = { lastFocus.value = StartFocus.ADD },
             )
         }
+    }, pill = { plan ->
         // Under the circles, centred: Down from a console reaches it. The trademark and non-affiliation notice (docs/THIRD_PARTY.md,
-        // section 7) is the quiet text under it (StartPill)
-        com.limelight.shell.screens.StartPill(stringResource(R.string.ps_notice)) {
-            PillButton(stringResource(R.string.ps_settings_title), Symbols.SETTINGS, { shell.openLayer(com.limelight.shell.Layer.PsModel, tracker) },
+        // section 7) is the quiet text under it or beside it (StartPill)
+        com.limelight.shell.screens.StartPill(side.notice, plan) {
+            PillButton(side.pill, Symbols.SETTINGS, { shell.openLayer(com.limelight.shell.Layer.PsModel, tracker) },
                 Modifier.popEntrance().then(if (focusKey == StartFocus.SETTINGS) Modifier.focusRequester(first) else Modifier)
                     .onFocusChanged { if (it.isFocused) lastFocus.value = StartFocus.SETTINGS })
         }
-    }
+    })
 }
 
 /**
@@ -215,11 +258,14 @@ internal fun startPsStream(context: com.limelight.shell.platform.Context, consol
     launchPsStream(context, consoleId, name, feedback, resumed)
 }
 
-/** The three-step progress line of the pairing flow (variant A). */
+/**
+ * The three-step progress line of the pairing flow (variant A). [mini]: the compact line of the PIN step's compact layouts (done steps
+ * as ✓ discs, only the current one labelled, 14 apart).
+ */
 @Composable
-private fun Steps(current: Int) {
+private fun Steps(current: Int, mini: Boolean = false) {
     val colors = LocalDelosColors.current
-    Row(horizontalArrangement = Arrangement.spacedBy(28.px), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy((if (mini) 14 else 28).px), verticalAlignment = Alignment.CenterVertically) {
         listOf(R.string.ps_step_find, R.string.ps_step_sign_in, R.string.ps_step_pin).forEachIndexed { i, label ->
             val n = i + 1
             val on = n == current
@@ -231,7 +277,7 @@ private fun Steps(current: Int) {
                 ) {
                     BasicText(if (done) "✓" else n.toString(), style = TextStyle(color = if (on) colors.onAccent else if (done) colors.accent2 else colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 21.tpx))
                 }
-                BasicText(stringResource(label), style = TextStyle(color = if (on) colors.text else if (done) colors.accent2 else colors.text3, fontFamily = Figtree, fontSize = 23.tpx))
+                if (!mini || on) BasicText(stringResource(label), style = TextStyle(color = if (on) colors.text else if (done) colors.accent2 else colors.text3, fontFamily = Figtree, fontSize = 23.tpx))
             }
         }
     }
@@ -258,7 +304,9 @@ private fun FindStep(screen: Screen.PairPs) {
     var round by remember { mutableStateOf(0) }
     LaunchedEffect(round) {
         hosts = null
-        hosts = withContext(Dispatchers.IO) { runCatching { PsDiscovery.search(InetAddress.getByName("255.255.255.255"), 2500) }.getOrDefault(emptyList()) }
+        val preview = PsPairPreview.search
+        hosts = if (preview != null) preview()
+            else withContext(Dispatchers.IO) { runCatching { PsDiscovery.search(InetAddress.getByName("255.255.255.255"), 2500) }.getOrDefault(emptyList()) }
     }
     val first = remember { FocusRequester() }
     InitialFocus(first, hosts?.size)
@@ -285,6 +333,11 @@ private fun FindStep(screen: Screen.PairPs) {
             )
         }
     }
+}
+
+/** Debug screen previews only (`preview_screen pair_ps`): what the Find step's search answers instead of the network (it may never answer). */
+internal object PsPairPreview {
+    var search: (suspend () -> List<PsHost>)? = null
 }
 
 /**
@@ -377,6 +430,13 @@ private fun SignInPrompt(
     // The account the "Continue" pill shows while it gives way; the pills stand 36 px apart (owner, 2026-12-12: more room)
     var shownSaved by remember { mutableStateOf(saved) }
     if (saved != null) shownSaved = saved
+    // The two pills rest 36 apart and breathe apart around the focused one (docs/DESIGN_SYSTEM.md, "Breathing row"); the gap is the Keep
+    // pill's end padding, so it gives way with the pill
+    val k = stageUnit()
+    var keepWidth by remember { mutableFloatStateOf(0f) }
+    var signInWidth by remember { mutableFloatStateOf(0f) }
+    val keepBreath = remember { FocusBreath() }
+    val signInBreath = remember { FocusBreath() }
     CenterColumn(gap = 44f) {
         if (step != null) Steps(step)
         Heading(stringResource(R.string.ps_sign_in_title), error ?: stringResource(psSignInNote))
@@ -388,10 +448,16 @@ private fun SignInPrompt(
             ) {
                 val account = shownSaved
                 if (account != null) PillButton(stringResource(R.string.ps_sign_in_keep), Symbols.CHECK, { onKeep(account) },
-                    Modifier.padding(end = 36.px).then(if (saved != null) Modifier.focusRequester(first) else Modifier), primary = true)
+                    Modifier
+                        .breathingSpace(k) { PsPills.signIn(keepWidth, signInWidth).opening(keepBreath.progress, signInBreath.progress) }
+                        .padding(end = PsPills.SIGN_IN_GAP.px)
+                        .onSizeChanged { keepWidth = it.width / k }
+                        .breathingItem(FocusSpacing.PILL, breath = keepBreath)
+                        .then(if (saved != null) Modifier.focusRequester(first) else Modifier), primary = true)
             }
             PillButton(stringResource(R.string.ps_sign_in_button), Symbols.PLAYSTATION_MARK, { error = null; signIn() },
-                if (saved == null) Modifier.focusRequester(first) else Modifier, primary = saved == null)
+                Modifier.onSizeChanged { signInWidth = it.width / k }.breathingItem(FocusSpacing.PILL, breath = signInBreath)
+                    .then(if (saved == null) Modifier.focusRequester(first) else Modifier), primary = saved == null)
         }
         option?.invoke()
     }
@@ -404,98 +470,187 @@ private fun PinStep(screen: Screen.PairPs, step: PsPairStep.Pin) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
     val res = textResources()
-    var pin by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+    // What is typed, whether it pairs and why it failed ([PinEntry])
+    var entry by remember { mutableStateOf(PinEntry()) }
+    val pin = entry.pin
+    val busy = entry.busy
+    val error = entry.error
     val first = remember { FocusRequester() }
     InitialFocus(first)
     val name = step.host.name ?: "PlayStation"
-    fun type(digit: Char) { if (!busy && pin.length < 8) { error = null; pin += digit } }
-    fun erase() { if (!busy) pin = pin.dropLast(1) }
+    fun type(digit: Char) { entry = entry.type(digit) }
+    fun erase() { entry = entry.erase() }
     // The eighth digit pairs at once (prototype F); a wrong PIN empties the boxes and says why
     LaunchedEffect(pin) {
-        if (pin.length != 8 || busy) return@LaunchedEffect
-        busy = true
+        if (!entry.complete) return@LaunchedEffect
+        val typed = entry.pin
+        entry = entry.pairing()
         val account = PsAccountId.fromBase64(step.accountId)
         val result = withContext(Dispatchers.IO) {
-            runCatching { PsRegistrationClient.register(step.host.address, PS_PORT, step.host.target, account!!, pin.toInt()) }
+            runCatching { PsRegistrationClient.register(step.host.address, PS_PORT, step.host.target, account!!, typed.toInt()) }
         }
-        busy = false
+        entry = entry.paired()
         result.onSuccess { c ->
             PsConsoleStore.get(context).add(c.nickname ?: name, step.host.address.hostAddress.orEmpty(), c)
             shell.navigate(Screen.PairPs(PsPairStep.Done(c.nickname ?: name, PsHexId.of(c.mac)), back = Screen.Start))
-        }.onFailure { error = res.getString(R.string.ps_pin_failed, it.message ?: ""); pin = "" }
+        }.onFailure { entry = entry.failed(res.getString(R.string.ps_pin_failed, it.message ?: "")) }
     }
     val side = if (stage.compact) Compact.SIDE else 120f
-    Row(
-        Modifier.fillMaxSize()
-            // The content area (L1–L2) holds the steps, the boxes and the pad, centred between the status bar and the hint bar
-            .contentAreaPadding()
-            .padding(start = (side + stage.safe.left).px, end = (side + stage.safe.right).px)
-            // Digits typed on a keyboard go into the boxes too
-            .onPreviewKeyEvent { e ->
-                val code = e.shellKeyEvent.keyCode
-                when {
-                    e.type != KeyEventType.KeyDown -> false
-                    code in ShellKeys.KEYCODE_0..ShellKeys.KEYCODE_9 -> { type('0' + (code - ShellKeys.KEYCODE_0)); true }
-                    code == ShellKeys.KEYCODE_DEL -> { erase(); true }
-                    else -> false
-                }
-            },
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(80.px),
-    ) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(26.px)) {
-            Steps(3)
-            BasicText(stringResource(R.string.ps_pin_eyebrow, name).uppercase(), style = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 20.tpx, letterSpacing = .08.em),
-                modifier = Modifier.padding(top = 18.px))
-            BasicText(stringResource(R.string.ps_pin_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (if (stage.compact) 40 else 48).tpx, letterSpacing = (-.01).em))
-            BasicText(stringResource(R.string.ps_pin_note), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx))
-            // Eight boxes in two groups of four; the next one to fill is outlined in the accent
-            Row(Modifier.padding(top = 10.px), horizontalArrangement = Arrangement.spacedBy(14.px), verticalAlignment = Alignment.CenterVertically) {
-                for (i in 0 until 8) {
-                    if (i == 4) Box(Modifier.width(14.px))
-                    val shape = RoundedCornerShape(18.px)
-                    val next = i == pin.length && !busy
-                    Box(
-                        Modifier.size(72.px, 92.px).clip(shape).glass(colors.surface2).border(if (next) 2.px else 1.px, if (next) colors.accent else colors.line, shape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        BasicText(pin.getOrNull(i)?.toString() ?: "–", style = TextStyle(color = if (i < pin.length) colors.text else colors.text3, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 40.tpx, textAlign = TextAlign.Center))
-                    }
-                }
-            }
-            BasicText(
-                error ?: stringResource(if (busy) R.string.ps_pin_pairing else R.string.ps_pin_hint),
-                style = TextStyle(color = if (error != null) colors.text else colors.text3, fontFamily = Figtree, fontSize = 22.tpx),
-            )
+    val pinTitle = stringResource(R.string.ps_pin_title)
+    val pinNote = stringResource(R.string.ps_pin_note)
+    val eyebrow = stringResource(R.string.ps_pin_eyebrow, name).uppercase()
+    val line = error ?: stringResource(if (busy) R.string.ps_pin_pairing else R.string.ps_pin_hint)
+    val stepLabels = listOf(R.string.ps_step_find, R.string.ps_step_sign_in, R.string.ps_step_pin).map { stringResource(it) }
+    val titleStyle = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (if (stage.compact) 40 else 48).tpx, letterSpacing = (-.01).em)
+    val noteStyle = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx)
+    val lineStyle = TextStyle(color = if (error != null) colors.text else colors.text3, fontFamily = Figtree, fontSize = 22.tpx)
+    val eyebrowStyle = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 20.tpx, letterSpacing = .08.em)
+    val stepStyle = TextStyle(fontFamily = Figtree, fontSize = 23.tpx)
+    // The layout (PinStepFit) from the texts as Compose measures them at the content area's width
+    val measurer = rememberTextMeasurer()
+    val k = LocalDensity.current.density * stage.dpPerPx
+    val area = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
+    val width = stage.stageWidth - 2 * side - stage.safe.left - stage.safe.right
+    val fit = remember(stage, k, pinTitle, pinNote, eyebrow, line, busy, error != null) {
+        fun height(text: String, style: TextStyle, w: Float) =
+            measurer.measure(text, style, constraints = Constraints(maxWidth = (w * k).toInt().coerceAtLeast(1))).size.height / k
+        fun lineWidth(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1).size.width / k
+        val labels = stepLabels.map { lineWidth(it, stepStyle) }
+        pinStepFit(width, area.height, PinTexts(
+            stepsWidth = 3 * (PinStepSize.STEP_DISC + 12f) + labels.sum() + 2 * 28f,
+            stepsMiniWidth = 3 * PinStepSize.STEP_DISC + 2 * 14f + 12f + labels[2],
+            eyebrow = height(eyebrow, eyebrowStyle, width),
+            title = { height(pinTitle, titleStyle, it) },
+            note = { height(pinNote, noteStyle, it) },
+            line = { height(line, lineStyle, it) },
+            status = busy || error != null,
+        ))
+    }
+    val host = Modifier.fillMaxSize()
+        // The content area (L1–L2) holds the steps, the boxes and the pad, centred between the status bar and the hint bar
+        .contentAreaPadding()
+        .padding(start = (side + stage.safe.left).px, end = (side + stage.safe.right).px)
+        // Digits typed on a keyboard go into the boxes too
+        .onPreviewKeyEvent { e ->
+            if (e.type != KeyEventType.KeyDown) false
+            else entry.key(e.shellKeyEvent.keyCode)?.let { entry = it; true } ?: false
         }
-        PinPad(first, ::type, ::erase) { if (!busy) { error = null; pin = "" } }
+    val clear = { entry = entry.clear() }
+    @Composable fun Eyebrow(top: Boolean = true) = BasicText(eyebrow, style = eyebrowStyle, modifier = if (top) Modifier.padding(top = PinStepSize.EYEBROW_TOP.px) else Modifier)
+    @Composable fun Title(modifier: Modifier = Modifier) = BasicText(pinTitle, modifier, style = titleStyle)
+    @Composable fun Note() = BasicText(pinNote, style = noteStyle)
+    @Composable fun Line(modifier: Modifier = Modifier) = BasicText(line, modifier, style = lineStyle)
+    when (fit.layout) {
+        PinLayout.TODAY -> Row(host, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PinStepSize.TODAY_SPLIT.px)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(PinStepSize.TODAY_GAP.px)) {
+                Steps(3)
+                Eyebrow()
+                Title()
+                Note()
+                PinBoxes(pin, busy, grid = false)
+                Line()
+            }
+            PinPad(first, ::type, ::erase, clear)
+        }
+        // One column (prototype B): the text at full width, the boxes in one row, the pad as two rows of six keys
+        PinLayout.ONE_COLUMN -> Column(host, verticalArrangement = Arrangement.spacedBy(PinStepSize.ONE_COLUMN_GAP.px, Alignment.CenterVertically)) {
+            if (fit.titleBesideSteps) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(PinStepSize.BESIDE_GAP.px), verticalAlignment = Alignment.CenterVertically) {
+                    Title(Modifier.weight(1f))
+                    Steps(3, mini = true)
+                }
+            } else {
+                Steps(3, mini = true)
+                Eyebrow()
+                Title()
+            }
+            Note()
+            Row(horizontalArrangement = Arrangement.spacedBy(PinStepSize.BESIDE_GAP.px), verticalAlignment = Alignment.CenterVertically) {
+                PinBoxes(pin, busy, grid = false)
+                if (fit.lineBeside) Line(Modifier.padding(top = PinStepSize.BOX_TOP.px))
+            }
+            if (!fit.lineBeside && (busy || error != null)) Line()
+            PinPad(first, ::type, ::erase, clear, Modifier.align(Alignment.CenterHorizontally), columns = 6, fit.keyWidth, fit.keyHeight)
+        }
+        // The pad right, sized to the area; the text scrolls beside it (prototype C), the boxes kept in view
+        PinLayout.SCROLL -> Row(host, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(PinStepSize.SCROLL_SPLIT.px)) {
+            val scroll = rememberScrollState()
+            val boxes = remember { BringIntoViewRequester() }
+            LaunchedEffect(pin, busy, error) { boxes.bringIntoView() }
+            Column(
+                Modifier.weight(1f).fillMaxHeight().fadeEdges(stage, scroll, PinStepSize.SCROLL_FADE, PinStepSize.SCROLL_FADE).verticalScroll(scroll)
+                    .padding(bottom = PinStepSize.SCROLL_FADE.px),
+                verticalArrangement = Arrangement.spacedBy(PinStepSize.SCROLL_GAP.px),
+            ) {
+                if (!fit.stepsAtEnd) Steps(3, mini = true)
+                Title()
+                PinBoxes(pin, busy, grid = fit.boxGrid, Modifier.bringIntoViewRequester(boxes))
+                Line()
+                Note()
+                if (fit.stepsAtEnd) Steps(3, mini = true)
+                Eyebrow(top = false)
+            }
+            PinPad(first, ::type, ::erase, clear, columns = 3, keyWidth = fit.keyWidth, keyHeight = fit.keyHeight)
+        }
+    }
+}
+
+/** The eight PIN boxes in two groups of four (one row), or in 2 × 4 ([grid]); the next one to fill is outlined in the accent. */
+@Composable
+private fun PinBoxes(pin: String, busy: Boolean, grid: Boolean, modifier: Modifier = Modifier) {
+    val colors = LocalDelosColors.current
+    @Composable fun Digit(i: Int) {
+        val shape = RoundedCornerShape(18.px)
+        val next = i == pin.length && !busy
+        Box(
+            Modifier.size(PinStepSize.BOX_W.px, PinStepSize.BOX_H.px).clip(shape).glass(colors.surface2).border(if (next) 2.px else 1.px, if (next) colors.accent else colors.line, shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            BasicText(pin.getOrNull(i)?.toString() ?: "–", style = TextStyle(color = if (i < pin.length) colors.text else colors.text3, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 40.tpx, textAlign = TextAlign.Center))
+        }
+    }
+    val gap = Arrangement.spacedBy(PinStepSize.BOX_GAP.px)
+    if (grid) {
+        Column(modifier.padding(top = PinStepSize.BOX_TOP.px), verticalArrangement = gap) {
+            for (row in 0 until 2) Row(horizontalArrangement = gap) { for (i in 0 until 4) Digit(row * 4 + i) }
+        }
+    } else {
+        Row(modifier.padding(top = PinStepSize.BOX_TOP.px), horizontalArrangement = gap, verticalAlignment = Alignment.CenterVertically) {
+            for (i in 0 until 8) {
+                if (i == 4) Box(Modifier.width(PinStepSize.BOX_GAP.px))
+                Digit(i)
+            }
+        }
     }
 }
 
 /**
- * The PIN pad (prototype F): 1–9, then Clear, 0 and erase, in a glass panel. Every key is a raised tile, lighter than the panel and
- * outlined, so the grid reads at a glance; the two function keys are a step darker. A focused key fills with the accent like the
- * prototype's and keeps the letter picker's inner ring (no growth: the grid is dense). The D-pad moves, A types.
+ * The PIN pad (prototype F): 1–9, then Clear, 0 and erase, in a glass panel ([columns] 3); or two rows of six, 1–5 Clear and 6–0 erase
+ * ([columns] 6, the PIN step's one-column layout). Keys [keyWidth] × [keyHeight] (PinStepFit). Every key is a raised tile, lighter than
+ * the panel and outlined, so the grid reads at a glance; the two function keys are a step darker. A focused key fills with the accent
+ * like the prototype's and keeps the letter picker's inner ring (no growth: the grid is dense). The D-pad moves, A types.
  */
 @Composable
-private fun PinPad(first: FocusRequester, type: (Char) -> Unit, erase: () -> Unit, clear: () -> Unit) {
+private fun PinPad(
+    first: FocusRequester, type: (Char) -> Unit, erase: () -> Unit, clear: () -> Unit, modifier: Modifier = Modifier,
+    columns: Int = 3, keyWidth: Float = PinKey.WIDTH, keyHeight: Float = PinKey.HEIGHT,
+) {
     val colors = LocalDelosColors.current
     val panel = RoundedCornerShape(36.px)
     Column(
-        Modifier.clip(panel).glass(colors.surface).border(1.px, colors.line, panel).padding(PinKey.PAD.px),
+        modifier.clip(panel).glass(colors.surface).border(1.px, colors.line, panel).padding(PinKey.PAD.px),
         verticalArrangement = Arrangement.spacedBy(PinKey.KEYS.gap.px),
     ) {
-        listOf("123", "456", "789").forEach { row ->
+        pinPadKeys(columns).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(PinKey.KEYS.gap.px)) {
-                row.forEach { d -> PinKey(if (d == '1') Modifier.focusRequester(first) else Modifier, { type(d) }) { lit -> PinLabel(d.toString(), lit, 42) } }
+                row.forEach { d ->
+                    when (d) {
+                        'C' -> PinKey(Modifier, clear, Cue.BACK, function = true, keyWidth, keyHeight) { lit -> PinLabel(stringResource(R.string.ps_clear), lit, 26) }
+                        '⌫' -> PinKey(Modifier, erase, Cue.BACK, function = true, keyWidth, keyHeight) { lit -> Symbol(Symbols.BACKSPACE, 38.tpx, if (lit) colors.onAccent else colors.text, filled = lit) }
+                        else -> PinKey(if (d == '1') Modifier.focusRequester(first) else Modifier, { type(d) }, width = keyWidth, height = keyHeight) { lit -> PinLabel(d.toString(), lit, 42) }
+                    }
+                }
             }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(PinKey.KEYS.gap.px)) {
-            PinKey(Modifier, clear, Cue.BACK, function = true) { lit -> PinLabel(stringResource(R.string.ps_clear), lit, 26) }
-            PinKey(Modifier, { type('0') }) { lit -> PinLabel("0", lit, 42) }
-            PinKey(Modifier, erase, Cue.BACK, function = true) { lit -> Symbol(Symbols.BACKSPACE, 38.tpx, if (lit) colors.onAccent else colors.text, filled = lit) }
         }
     }
 }
@@ -508,17 +663,32 @@ private fun PinLabel(text: String, lit: Boolean, size: Int) {
 
 /** One key of the [PinPad]; [content] gets whether the key is focused. [function]: Clear and erase, a step darker than the digits. */
 @Composable
-private fun PinKey(modifier: Modifier, onClick: () -> Unit, cue: Cue = Cue.SELECT, function: Boolean = false, content: @Composable (Boolean) -> Unit) {
+private fun PinKey(
+    modifier: Modifier, onClick: () -> Unit, cue: Cue = Cue.SELECT, function: Boolean = false, width: Float = PinKey.WIDTH,
+    height: Float = PinKey.HEIGHT, content: @Composable (Boolean) -> Unit,
+) {
     val colors = LocalDelosColors.current
     var focused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(PinKey.CORNER.px)
     val fill by animateColorAsState(if (focused) colors.accent else if (function) colors.surface2 else colors.surface3, tween(Motion.FADE), label = "pinKey")
     Box(
-        modifier.size(PinKey.WIDTH.px, PinKey.HEIGHT.px)
+        modifier.size(width.px, height.px)
             .focusEffects(onClick, corner = PinKey.CORNER, focusScale = LetterPicker.KEY_LOOK.scale, ring = LetterPicker.KEY_RING, glow = null, clickCue = cue, onFocusChange = { focused = it })
             .clip(shape).background(fill).border(1.px, colors.line, shape),
         contentAlignment = Alignment.Center,
     ) { content(focused) }
+}
+
+/** The gaps between the PlayStation screens' pills at rest (stage px); both breathe (docs/DESIGN_SYSTEM.md, "Breathing row"). */
+internal object PsPills {
+    /** Sign-in: Keep (the saved account) and Sign in, the design's 36 (owner, 2026-12-12: more room). */
+    const val SIGN_IN_GAP = 36f
+
+    /** Paired: Play now and Back to start, the design's 18; a [FocusRow] rests it at the focus air. */
+    const val DONE_GAP = 18f
+
+    /** The sign-in pills, [keep] and [signIn] stage px wide, as a breathing pair. */
+    fun signIn(keep: Float, signIn: Float) = BreathingPair(FocusSpacing.PILL, keep, FocusSpacing.PILL, signIn, SIGN_IN_GAP)
 }
 
 /** The [PinPad]'s keys and their gap (stage px); the gap follows the focus spacing rule for the letter picker's look. */
@@ -539,7 +709,7 @@ private fun DoneStep(step: PsPairStep.Done) {
     InitialFocus(first)
     CenterColumn(gap = 48f) {
         Heading(stringResource(R.string.ps_paired_title, step.name), stringResource(R.string.ps_paired_note))
-        Row(horizontalArrangement = Arrangement.spacedBy(18.px)) {
+        FocusRow(FocusSpacing.PILL, PsPills.DONE_GAP) {
             PillButton(stringResource(R.string.ps_play_now), Symbols.PLAY_ARROW, {
                 shell.navigate(Screen.Start)
                 startPsStream(context, step.consoleId, step.name, feedback)

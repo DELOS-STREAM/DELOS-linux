@@ -3,7 +3,6 @@ package com.limelight.shell.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -296,8 +295,8 @@ fun <K : Any> ColumnScope.SideMenuScroll(navigation: FocusedListNavigation<K>, c
     val k = stage.dpPerPx * LocalDensity.current.density
     val sideScroll = rememberScrollState()
     val bringIntoView = rememberMarginBringIntoView(sideScroll, before = (40f + GLOW_VERTICAL) * k, after = (56f + GLOW_VERTICAL) * k, stagePx = k)
-    val topFade by animateFloatAsState(if (sideScroll.canScrollBackward) 1f else 0f, tween(300), label = "sideTopFade")
-    val bottomFade by animateFloatAsState(if (sideScroll.canScrollForward) 1f else 0f, tween(300), label = "sideBottomFade")
+    val topFade by animateEdgeFade(sideScroll.canScrollBackward, "sideTopFade", EdgeFadeShow.ROW)
+    val bottomFade by animateEdgeFade(sideScroll.canScrollForward, "sideBottomFade", EdgeFadeShow.ROW)
     CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
         SettingRowList(
             Modifier.weight(1f).overdraw(GLOW_SIDE.px, GLOW_VERTICAL.px).fadeMask(

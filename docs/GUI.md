@@ -111,19 +111,32 @@ chips, keyboard keys and the stream menu tiles.
   - The size is the longest element of the group along the axis toward the neighbour.
 - Two focusable siblings are at least **2 · reach + 8** stage pixels apart. The 8 px stay clear even while the ring
   glides to the neighbour. The glow is a soft shadow and counts only through this clear space.
+- **Focus air** (owner, 2026-12-15; docs/DESIGN_SYSTEM.md L11): the focused element's outer focus edge also keeps at least
+  **24** stage pixels from a neighbour at rest and from its own label, in every frame of the focus motion. Where a
+  label sits closer, it slides away with the focus (same timing as the grow, no overshoot). Lists whose rows share one
+  gliding plate and grids of keys are exempt and keep only the 8 px.
+- **Breathing rows** (owner, 2026-12-15; docs/DESIGN_SYSTEM.md, "Breathing row"): rows and stacks of controls do not
+  widen their resting gap for the focus air. They rest at their own gap, never under 24, and the gaps beside the
+  focused element open while it has the focus: by `ceil(peak reach + 24 − rest)`, the reach taken at the focus
+  spring's top. The row splits at the opened gaps and keeps its centre (a column its top, an end-aligned row its end).
+  A gap opens in 140 ms on the ease-out, with the ring's fade-in and ahead of the grow, and closes in 420 ms on the
+  ease-in-out, behind the shrink; neither overshoots. Moving the focus to the neighbour keeps the shared gap open.
 - Gaps grow. Elements never shrink to make room. A layout that runs out of room scrolls, peeks less or shows one
   column fewer.
 - **Dense grids** use the inner-ring variant: the letter picker of the settings search and the Full keyboard. Their
   keys do not lift and draw the ring inside the key. The reach is then zero or negative, and the existing gaps
   already hold the 8 px of clear space.
-- **Rows of labelled pills** (buttons, chips) are as wide as their label, so a fixed gap cannot hold the rule. Such
-  a row (`FocusRow`) widens its gap to the rule for its widest pill.
+- **Rows of labelled pills** (buttons, chips) are as wide as their label, so their focus reach differs from pill to
+  pill. A breathing row (`FocusRow`) opens each gap by the focused pill's own reach; its resting gap never depends on
+  the label.
 - **Wrapped rows** use their group's named horizontal gap vertically too, including overview tags, badges and links.
   Filter rows count their heading and focus padding as part of the physical vertical clearance; the artwork sheet
   splits one shared chip gap around each divider. Larger gaps reduce the scroll viewport, never the controls.
-- In code, `ui/FocusSpacing.kt` holds the looks (`FocusLook`) and the fixed groups (`FocusGap`). Each screen takes
-  its gap from a named `FocusGap` or computes it with `FocusLook.minGap`. `FocusSpacingTest` checks every group
-  against its look.
+- In code, `ui/FocusSpacing.kt` holds the looks (`FocusLook`) and the fixed groups (`FocusGap`); `ui/Breathing.kt`
+  holds the breathing rows and columns (`FocusRow`, `FocusColumn`) and the pairs of a screen that places its parts
+  itself (`BreathingPair`, `FocusBreath`). A fixed group takes its gap from a named `FocusGap` or computes it with
+  `FocusLook.minGap`. `FocusSpacingTest` checks every group against its look; `BreathingTest` checks the focus air of
+  the breathing groups millisecond by millisecond with the app's own curves.
 
 Examples, in stage pixels:
 
@@ -132,7 +145,10 @@ Examples, in stage pixels:
 | Home covers | 300 wide | 1.055, ring 5 out, band 5 | 18.8 | 46 |
 | Overview screenshots and videos | 520 wide | 1.06, ring 6 out, band 4 | 25.6 | 60 |
 | Overview similar games | 260 wide | 1.06, ring 6 out, band 4 | 17.8 | 44 |
-| Stream menu tiles | 150 wide | 1.12, ring band inside the 186 box | 18 | 44 |
+| Stream menu tiles | 150 wide | 1.12, ring band inside the 186 box | 18 | 44 (label 24 under the tile, sliding 18 down with the focus) |
+| Top navigation | 64 / 56 buttons | 1.12, no ring | 3.8 / 3.4 | 24 at rest, opening 5 / 4 beside the focused button |
+| Dialog buttons → alternative, card rows | 76 / 64 high pills | 1.08, ring 4 out, band 4 | 11.7 / 11.2 | 30 / 32 at rest, opening 7 / 4 beside a focused pill |
+| Dialog buttons, stream result buttons | 183 wide (Save) | 1.08, ring 4 out, band 4 | 16.0 | 24 at rest, opening 17 beside the focused pill |
 | Settings rows | up to 120 high | 1.02, plate ring band 3 | 4.2 | 18 |
 | Full keyboard keys | any | no lift, band 4 at 1 px inside | −1 | 6 |
 

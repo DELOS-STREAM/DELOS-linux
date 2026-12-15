@@ -5,9 +5,10 @@ import com.limelight.shell.ui.PILL_HEIGHT
 
 /**
  * How the device page (Settings → About → Device details, the device benchmark's device slide) fits its content area (owner, 2026-12-15;
- * prototype `build/layout-protos2/a/p2-device.html`, variant A; docs/DESIGN_SYSTEM.md L4–L6). Each [Layout] in turn is composed as it would
- * be shown and measured; the first that fits the area is shown ([choose]), else the last one, never squeezed. Today's layout stays wherever
- * it fits; text never shrinks, so the breakpoints follow the measured page (the fonts, the facts, the interface size). Stage pixels.
+ * prototypes `build/layout-protos2/a/p2-device.html`, variant A, and `build/focus-air-protos/details`, variant B; docs/DESIGN_SYSTEM.md
+ * L4–L6, L11). Each [Layout] in turn is composed as it would be shown and measured; the first that fits the area is shown ([choose]), else
+ * the last one, never squeezed. Today's layout stays wherever it fits; text never shrinks, so the breakpoints follow the measured page
+ * (the fonts, the facts, the interface size). Stage pixels.
  */
 internal object DeviceDetailsFit {
     /** The layouts in the order they are tried. [pages]: the table shows its rows a page at a time (D-pad ← →). */
@@ -23,6 +24,12 @@ internal object DeviceDetailsFit {
 
         /** [PAGES] with the note beside OK (a low compact stage). */
         PAGES_FOOT(true),
+
+        /**
+         * [PAGES_FOOT] with the small title (`Heading(small = true)`'s size, as the benchmark's result slide on the same stage; owner,
+         * 2026-12-15, prototype `build/focus-air-protos/details`, B): Thor's lower screen at 130 %, and a title too wide for one line.
+         */
+        PAGES_SMALL(true),
     }
 
     /** The title → note gap, and F2's design gaps: heading → table, table → OK. */
@@ -30,7 +37,7 @@ internal object DeviceDetailsFit {
     const val HEAD = 30f
     const val FOOT = 36f
 
-    /** The gaps' floors (L4): the heading's own spacing, and above a pill its focus clearance (`2 × reach + 8`). */
+    /** The gaps' floors (L4): the heading's own spacing, and above a pill its focus clearance with the focus air (L11, `reach + 24`). */
     const val FLOOR_HEAD = 22f
     val FLOOR_FOOT = FocusSpacing.PILL.minGap(PILL_HEIGHT)
 

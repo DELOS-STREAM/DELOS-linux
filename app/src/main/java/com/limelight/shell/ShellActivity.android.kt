@@ -157,6 +157,15 @@ class ShellActivity : ComponentActivity() {
         profiles = ProfileStore(this)
         bindLanguage()
         appearance = AppearanceStore(profiles::settings)
+        // Debug builds only: `--es debug_edge_blur OFF|SOFT|STRONG` sets Appearance → Edge blur of the current profile, as its row does,
+        // and `--ez debug_edge_blur_cost true` shows the cost line (an adb repro and screenshot without navigating to the rows)
+        if (com.limelight.BuildConfig.DEBUG) {
+            intent.getStringExtra("debug_edge_blur")?.let { name ->
+                com.limelight.shell.settings.EdgeBlur.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                    ?.let { blur -> appearance.update { it.copy(edgeBlur = blur) } }
+            }
+            if (intent.getBooleanExtra("debug_edge_blur_cost", false)) com.limelight.shell.ui.EdgeDissolve.costLine = true
+        }
         volumeHud = VolumeHud(this, { appearance.appearance.value }, {
             profiles.settings().getBoolean(com.limelight.preferences.PreferenceConfiguration.SOUND_ON_DEVICE_STRING, true)
         })
@@ -211,8 +220,11 @@ class ShellActivity : ComponentActivity() {
             com.limelight.shell.ui.QuietAccessibility()
             val screen: @Composable () -> Unit = {
                 if (preview != null) ShellTheme(appearance, feedback) {
-                    preview()
-                    com.limelight.shell.ui.ToastHost(shell.toast, shell::hideToast, shell::runToastAction, shell.toastPress)
+                    // Debug builds only: `preview_ui_scale` and `preview_locale` draw the preview at another interface size and language
+                    ScreenPreviews.Variant(intent) {
+                        preview()
+                        com.limelight.shell.ui.ToastHost(shell.toast, shell::hideToast, shell::runToastAction, shell.toastPress)
+                    }
                 }
                 else ShellRoot(appearance, feedback, keys, repo, boxArt, artwork, metadata, igdbImages, launcher, profiles, startup, setup, links, results, shell)
             }

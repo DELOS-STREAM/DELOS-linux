@@ -50,6 +50,10 @@ object Motion {
     /** Focus: the spring of a scale, a ring, a knob, a lifted element. */
     const val FOCUS = 420
 
+    /** A focused element's ring and glow fade in over [FOCUS_RING_IN] and out over [FOCUS_RING_OUT] ([EaseOut]; ui/Focus.kt · focusEffects). */
+    const val FOCUS_RING_IN = 140
+    const val FOCUS_RING_OUT = 110
+
     /**
      * The press of an activation (A, Enter, a tap, a click): the element's lift (focus, hover) drops to 1 and it squeezes to [PRESS_SCALE]
      * of its size at rest in [PRESS] ms on the spring, stays [PRESS_HOLD] ms and springs back in the focus's [FOCUS] ms, while its glow's
@@ -62,6 +66,33 @@ object Motion {
 
     /** Colors and opacities (`ease`). */
     const val FADE = 280
+
+    /**
+     * Home's info row changing to another game (owner, 2026-12-15; prototype `build/home-info-proto`): a fade-through on [Ease], the old
+     * streaming time and badges leave in [INFO_OUT], the new ones fade in over [FADE] from [INFO_IN_DELAY] (two texts at half strength
+     * would read as one garbled line). What moves (the badges' x, the title box's width) follows the geometry spring.
+     */
+    const val INFO_OUT = 120
+    const val INFO_IN_DELAY = 80
+
+    /**
+     * Along with that fade-through the info row and the title slide [INFO_SLIDE] stage pixels in the direction of the move (owner,
+     * 2026-12-15): to the next cover the old row leaves sliding left and the new one (and the title) arrive from the right, to the previous
+     * one mirrored ([infoTravel]); on [TitleEase], the title's own entrance curve (it settles over [TITLE_IN]). Reduced motion and a TV
+     * keep the fade only.
+     */
+    const val INFO_SLIDE = 32f
+    const val TITLE_IN = 800
+
+    /** The title's and the info row's slide: ease-out without overshoot, a long soft landing. */
+    val TitleEase: Easing = CubicBezierEasing(.3f, 0f, .2f, 1f)
+
+    /**
+     * Which way Home's title and info row slide when the focus goes from cover [from] to cover [to] (their places in the row; -1:
+     * unknown): 1 the new one comes in from the right (a cover further on), -1 from the left, 0 no slide (the same cover, an unknown
+     * one, or no [slides]: reduced motion, a TV).
+     */
+    fun infoTravel(from: Int, to: Int, slides: Boolean): Int = if (!slides || from < 0 || to < 0) 0 else Integer.signum(to - from)
 
     /** The focus ring gliding to the next element. */
     const val RING = 560
@@ -375,14 +406,17 @@ class ListScrollDriver(private val stagePx: Float) {
 
     /**
      * Runs until at rest: each frame [nextFrameNanos] gives the frame time and [scrollBy] applies the step and returns what
-     * it consumed (less than asked: the end of the list, the scroll stops there).
+     * it consumed (less than asked: the end of the list, the scroll stops there). [aim], when it knows better each frame, says
+     * how far the target really is now (an anchored row's item that was out of layout when it was aimed at, its place
+     * estimated): the glide carries on towards it with the velocity it has, so the correction is a change of course, never a jump.
      */
-    suspend fun run(scrollBy: (Float) -> Float, nextFrameNanos: suspend () -> Long) {
+    suspend fun run(scrollBy: (Float) -> Float, nextFrameNanos: suspend () -> Long, aim: (() -> Float?)? = null) {
         var last = nextFrameNanos()
         while (active) {
             val now = nextFrameNanos()
             val seconds = ((now - last) / 1e9f).coerceIn(0f, MAX_FRAME_SECONDS)
             last = now
+            aim?.invoke()?.let { if (kotlin.math.abs(it - remaining) > AIM_SLACK_PX) remaining = it }
             val asked = step(seconds)
             if (asked == 0f) continue
             if (kotlin.math.abs(asked - scrollBy(asked)) > REST_PX) stop()
@@ -398,6 +432,9 @@ class ListScrollDriver(private val stagePx: Float) {
 
         /** A long frame (a hitch) advances the spring by at most this much. */
         const val MAX_FRAME_SECONDS = .05f
+
+        /** An [run] aim this close to what is left (device pixels: a lazy list's whole-pixel offsets) changes nothing. */
+        const val AIM_SLACK_PX = 1f
     }
 }
 

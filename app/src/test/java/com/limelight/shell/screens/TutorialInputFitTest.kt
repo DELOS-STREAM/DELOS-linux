@@ -29,7 +29,7 @@ class TutorialInputFitTest {
 
     @Test
     fun theOdinKeepsFullSizeCardsCentredClearOfTheHintBar() {
-        val fit = TutorialInputFit.fit(48f, area(1080f), text, ::cardText)
+        val fit = TutorialInputFit.fit(48f, area(1080f), text, CARD_ICON, ::cardText)
         assertEquals(1f, fit.card, 0f)
         assertEquals(1f, fit.block, 0f)
         val height = TutorialInputFit.blockHeight(text, 1f)
@@ -40,7 +40,7 @@ class TutorialInputFitTest {
     @Test
     fun aHighDensityPhoneShrinksOnlyTheCards() {
         // 2340 × 1080 at 420 dpi: the legibility floor leaves a stage 957 tall
-        val fit = TutorialInputFit.fit(48f, area(957f), text, ::cardText)
+        val fit = TutorialInputFit.fit(48f, area(957f), text, CARD_ICON, ::cardText)
         assertTrue(fit.card < 1f)
         assertEquals(1f, fit.block, 0f)
         assertEquals(area(957f), TutorialInputFit.blockHeight(text, fit.card), .01f)
@@ -51,7 +51,7 @@ class TutorialInputFitTest {
     @Test
     fun belowTheIconGapTheWholeBlockScales() {
         // 2400 × 1080 at 480 dpi: a stage 837 tall
-        val fit = TutorialInputFit.fit(48f, area(837f), text, ::cardText)
+        val fit = TutorialInputFit.fit(48f, area(837f), text, CARD_ICON, ::cardText)
         assertTrue(iconGap(fit.card) >= ICON_GAP)
         assertTrue(iconGap(fit.card - .01f) < ICON_GAP)
         assertTrue(fit.block < 1f)
@@ -128,10 +128,76 @@ class TutorialInputFitTest {
     }
 
     @Test
-    fun aCardTextThatCrowdsTheIconAtFullSizeKeepsTheCardsWhole() {
+    fun aCardTextThatCrowdsTheIconAtFullSizeShrinksTheIconNotTheGap() {
         val long = { width: Float -> 58f + 12f + ceil(1600f / width) * 36.45f }
-        val fit = TutorialInputFit.fit(48f, area(957f), text, long)
-        assertEquals(1f, fit.card, 0f)
-        assertEquals(area(957f), TutorialInputFit.blockHeight(text, 1f) * fit.block, .01f)
+        val fit = TutorialInputFit.fit(48f, area(957f), text, CARD_ICON, long)
+        assertTrue(fit.icon < 1f)
+        assertTrue(drawnGap(fit, CARD_ICON, long) >= ICON_GAP - .01f)
+    }
+
+    /** A card's title (Unbounded Bold) and note (Figtree): the em widths of their words, measured with the bundled font files (fontTools). */
+    private class Card(val title: FloatArray, val note: FloatArray)
+
+    /** Both cards of a language and its kicker, heading and note together at interface size 1, 1.2 and 1.3 (wrapped at 1100 by the same widths). */
+    private class Page(val cards: List<Card>, val text: FloatArray)
+
+    private val pages = mapOf(
+        "en" to Page(listOf(
+            Card(floatArrayOf(6.384f), floatArrayOf(.677f, 4.407f, .918f, 1.482f, 3.181f, 3.661f, .949f, .510f, 4.122f)),
+            Card(floatArrayOf(3.928f), floatArrayOf(1.917f, 2.002f, 3.096f, 1.138f, 1.482f, 2.995f)),
+        ), floatArrayOf(200.1f, 240.1f, 260.1f)),
+        "cs" to Page(listOf(
+            Card(floatArrayOf(6.201f), floatArrayOf(4.354f, 2.270f, 4.592f, 3.714f, 4.680f)),
+            Card(floatArrayOf(3.841f), floatArrayOf(1.619f, 2.299f, 1.068f, 4.692f)),
+        ), floatArrayOf(200.1f, 240.1f, 260.1f)),
+        "de" to Page(listOf(
+            Card(floatArrayOf(6.384f), floatArrayOf(1.382f, 4.354f, 2.050f, 1.364f, 5.605f, 3.010f, 2.348f, 4.781f)),
+            Card(floatArrayOf(3.928f), floatArrayOf(1.670f, 1.461f, 1.690f, 3.362f, 1.437f, 1.983f, 4.635f)),
+        ), floatArrayOf(200.1f, 240.1f, 260.1f)),
+        "fr" to Page(listOf(
+            Card(floatArrayOf(5.525f), floatArrayOf(1.811f, 3.767f, 1.138f, 1.232f, 5.489f, 4.199f, 2.429f, 3.491f, 3.749f)),
+            Card(floatArrayOf(4.377f), floatArrayOf(2.463f, 1.390f, 2.829f, 1.362f, 2.895f)),
+        ), floatArrayOf(200.1f, 283.3f, 306.9f)),
+    )
+
+    /** The lines [words] take at [size] px in [width] px, broken between words (a space is .248 em in both fonts). */
+    private fun lines(words: FloatArray, size: Float, width: Float): Int {
+        var count = 1
+        var line = -1f
+        for (word in words) {
+            val next = if (line < 0f) word else line + .248f + word
+            if (line >= 0f && next * size > width) { count++; line = word } else line = next
+        }
+        return count
+    }
+
+    /** The tallest card text at a text width: the title at 48 (line 1.24), 12, the note at 27 (line 1.35), all zoomed by [textScale]. */
+    private fun measuredText(page: Page, textScale: Float) = { width: Float ->
+        page.cards.maxOf { card ->
+            lines(card.title, 48f * textScale, width) * 48f * textScale * 1.24f + TutorialInputFit.TEXT_GAP +
+                lines(card.note, 27f * textScale, width) * 27f * textScale * 1.35f
+        }
+    }
+
+    /** The clear space between the icon as drawn (its glyph box) and the card's text, at the fit's card scale. */
+    private fun drawnGap(fit: TutorialInputFit.Fit, icon: Float, cardText: (Float) -> Float): Float =
+        (CARD_HEIGHT - 2f * CARD_PADDING) * fit.card - icon * fit.icon * fit.card - cardText((CARD_WIDTH - 2f * CARD_PADDING) * fit.card)
+
+    @Test
+    fun theDrawnIconStaysClearOfTheTitleAtEveryInterfaceSize() {
+        // Fable's audit (2026-12-15): the icon is drawn CARD_ICON × the interface size, but the fit counted 150 and checked the gap only
+        // below card scale 1, so on 16:9 at 120 % the icon overlapped the title (en −7, de −51)
+        for ((language, page) in pages) for ((i, textScale) in listOf(1f, 1.2f, 1.3f).withIndex()) for (stageHeight in listOf(1080f, 1200f)) {
+            val area = com.limelight.shell.ui.contentArea(stageHeight, textScale, 0f, 0f, com.limelight.shell.ui.ScreenHeader.EDGE,
+                com.limelight.shell.ui.ScreenFooter.PAGE_HINT_BAR)
+            val icon = CARD_ICON * textScale
+            val cardText = measuredText(page, textScale)
+            val fit = TutorialInputFit.fit(area.top, area.height, page.text[i], icon, cardText)
+            val name = "$language at $textScale on $stageHeight"
+            assertTrue("$name gap ${drawnGap(fit, icon, cardText)}", drawnGap(fit, icon, cardText) >= ICON_GAP - .01f)
+            assertTrue("$name icon ${icon * fit.icon}", icon * fit.icon >= TutorialInputFit.CARD_ICON_MIN - .01f)
+            // Where the room is there, the icon keeps its full size
+            if (textScale == 1f) assertEquals(name, 1f, fit.icon, 0f)
+        }
     }
 }

@@ -117,4 +117,16 @@ class MotionTest {
         assertEquals(-1, stagger.take())
         assertEquals(-1, stagger.take())
     }
+
+    @Test
+    fun `Home's info slides the way the focus moved, and not without motion`() {
+        // To a cover further on the new info comes in from the right, back from the left, also across many covers (a wrap's jump)
+        assertEquals(1, Motion.infoTravel(3, 4, slides = true))
+        assertEquals(-1, Motion.infoTravel(4, 3, slides = true))
+        assertEquals(-1, Motion.infoTravel(30, 0, slides = true))
+        // The same cover (its streaming time changed), an unknown one, reduced motion or a TV: the fade alone
+        assertEquals(0, Motion.infoTravel(4, 4, slides = true))
+        assertEquals(0, Motion.infoTravel(-1, 4, slides = true))
+        assertEquals(0, Motion.infoTravel(3, 4, slides = false))
+    }
 }

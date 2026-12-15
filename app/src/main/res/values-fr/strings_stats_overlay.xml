@@ -29,6 +29,8 @@
     <string name="stats_overlay_rtt">Ping</string>
     <string name="stats_overlay_variation">Variation du ping</string>
     <string name="stats_overlay_loss">Perte d’images</string>
+    <string name="stats_overlay_total_short">Latence</string>
+    <string name="stats_overlay_loss_short">Perte</string>
     <string name="stats_overlay_target">Débit cible</string>
     <string name="stats_overlay_rate">Débit reçu</string>
     <string name="stats_overlay_repairs">Corrections FEC</string>

@@ -29,6 +29,8 @@
     <string name="stats_overlay_rtt">Ping</string>
     <string name="stats_overlay_variation">Kolísání pingu</string>
     <string name="stats_overlay_loss">Ztráta snímků</string>
+    <string name="stats_overlay_total_short">Latence</string>
+    <string name="stats_overlay_loss_short">Ztráty</string>
     <string name="stats_overlay_target">Cílový datový tok</string>
     <string name="stats_overlay_rate">Rychlost příjmu</string>
     <string name="stats_overlay_repairs">Obnovy FEC</string>

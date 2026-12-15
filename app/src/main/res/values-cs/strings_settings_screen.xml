@@ -85,6 +85,11 @@
     <string name="settings_native_hero_background_description">Zobrazí obrázek vybrané aplikace za knihovnou na domovské obrazovce. Vypni to, pokud chceš pozadí rozhraní bez obrázků aplikací.</string>
     <string name="settings_native_hero_blur_title">Rozostření pozadí aplikace</string>
     <string name="settings_native_hero_blur_description">Změkčí obrázek aplikace za knihovnou, aby jeho detaily méně rozptylovaly. Silnější rozmazání obrázek hůř rozpoznatelný. Vyžaduje „Pozadí aplikace“.</string>
+    <string name="settings_native_edge_blur_title">Rozostření okrajů</string>
+    <string name="settings_native_edge_blur_description">Řádky, seznamy a nabídky, které pokračují za svůj okraj, se při mizení jemně rozostří. Vždy vypnuto se spořičem baterie, s animacemi nastavenými na Omezené a v Androidu 11 a starším.</string>
+    <string name="settings_option_edge_blur_off">Vypnuto</string>
+    <string name="settings_option_edge_blur_soft">Jemné</string>
+    <string name="settings_option_edge_blur_strong">Silné</string>
     <string name="settings_native_hero_opacity_title">Neprůhlednost pozadí aplikace</string>
     <string name="settings_native_hero_opacity_description">Určuje, jak výrazně je obrázek vybrané aplikace vidět za knihovnou. Nižší hodnoty ho zjemní, vyšší ho ukážou zřetelněji. Vyžaduje „Pozadí aplikace“.</string>
     <string name="settings_native_scale_title">Velikost rozhraní</string>

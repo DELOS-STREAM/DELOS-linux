@@ -148,14 +148,15 @@ internal class PreviewSetup(context: Context, repo: PcRepository, profiles: Prof
 }
 
 /**
- * What a shell preview opens: the [screen] (it gets the world, to pick a fake PC or game), a [layer] over it and the Home [layout]. [after]
- * sets more state on the shell once it exists (a problem to offer, a portal); [press] is a global key (a `KeyEvent` code such as the Start
- * button) the preview sends 3 s after the start, to open what that key opens (the context menu).
+ * What a shell preview opens: the [screen] (it gets the world, to pick a fake PC or game) and a [layer] over it. [after] sets more state
+ * on the shell once it exists (a problem to offer, a portal, a settings tab); [presses] are keys (`KeyEvent` codes such as the Start
+ * button or the D-pad) the preview presses through the activity 3 s after the start, 500 ms apart, as a controller would: to open what
+ * they open (the context menu, the game overview, a row's popup).
  */
 internal class ShellRoute(
     val layer: Layer? = null,
     val after: (PreviewWorld) -> Unit = {},
-    val press: Int? = null,
+    val presses: List<Int> = emptyList(),
     val screen: (PreviewWorld) -> Screen,
 )
 
@@ -192,7 +193,16 @@ internal class PreviewWorld(base: Context, activity: Activity, route: ShellRoute
     val previewProfiles: Profiles = PreviewFixtures.profiles()
     val shell: ShellState
 
+    /**
+     * The paired PlayStation consoles of the screens: a store of the sandbox, put in place of the app's one (the screens ask
+     * `PsConsoleStore.get`) while the world lives, so a preview never shows or changes the user's consoles. It starts empty.
+     */
+    val psConsoles = com.limelight.shell.ps.PsConsoleStore(context)
+    private val psInstance = com.limelight.shell.ps.PsConsoleStore::class.java.getDeclaredField("instance").apply { isAccessible = true }
+    private val appPsConsoles = psInstance.get(null)
+
     init {
+        psInstance.set(null, psConsoles)
         // The shell offers a report for a crash of an earlier run, once per process: that was this call, so no card covers a preview
         runCatching { ProblemMonitor.detectAtStart(context) }
         appearanceStore.update { it.copy(dark = true, uiScale = (textScale * 100f).roundToInt().coerceIn(100, 130)) }
@@ -207,7 +217,20 @@ internal class PreviewWorld(base: Context, activity: Activity, route: ShellRoute
     /** The games of the active fake PC, once the repository has parsed them. */
     val library: Library.Ready get() = repo.library.value as Library.Ready
 
+    /** Adds the fake consoles of [PreviewFixtures.psConsoles] to [psConsoles]. */
+    fun pairConsoles() {
+        PreviewFixtures.psConsoles().forEach { (name, address, console) -> psConsoles.add(name, address, console) }
+    }
+
+    /** The service has reported every PC and none is paired: Home's "no PC" state (the repository waits for that report). */
+    fun forgetPcs() {
+        PcRepository::class.java.getDeclaredField("everyPcReported").apply { isAccessible = true }.setBoolean(repo, true)
+        repo.pcs.value.forEach { repo.forget(it.uuid) }
+    }
+
     fun close() {
         profiles.streamProfiles.close()
+        if (psInstance.get(null) === psConsoles) psInstance.set(null, appPsConsoles)
+        com.limelight.shell.ps.PsMode.set(false)
     }
 }

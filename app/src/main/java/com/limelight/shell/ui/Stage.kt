@@ -16,10 +16,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.layout.layout
@@ -94,23 +90,13 @@ fun Modifier.fadeEdges(stage: StageMetrics, top: Float, bottom: Float): Modifier
 /**
  * A CSS-like mask-image gradient along one axis, distances in stage pixels from each edge: transparent
  * up to [startClear], opaque from [startSolid] until [endSolid] before the end, transparent again from
- * [endClear] before the end.
+ * [endClear] before the end. The faded content dissolves ([EdgeDissolve]) unless [dissolve] is false: a whole-screen scroll or a picture fading into the page (inside elements yes, whole-screen scroll no).
  */
-fun Modifier.fadeMask(stage: StageMetrics, vertical: Boolean, startClear: Float, startSolid: Float, endSolid: Float, endClear: Float): Modifier =
+fun Modifier.fadeMask(
+    stage: StageMetrics, vertical: Boolean, startClear: Float, startSolid: Float, endSolid: Float, endClear: Float, dissolve: Boolean = true,
+): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            val length = if (vertical) size.height else size.width
-            fun at(px: Float) = (stagePx(px, stage) / length).coerceIn(0f, 1f)
-            val stops = arrayOf(
-                0f to Color.Transparent, at(startClear) to Color.Transparent, at(startSolid) to Color.Black,
-                (1f - at(endSolid)) to Color.Black, (1f - at(endClear)) to Color.Transparent, 1f to Color.Transparent,
-            )
-            drawRect(
-                if (vertical) Brush.verticalGradient(*stops) else Brush.horizontalGradient(*stops),
-                blendMode = BlendMode.DstIn,
-            )
-        }
+        .edgeFade(stage, vertical, FadeSpec.Fixed(startClear, startSolid, endSolid, endClear), dissolve)
 
 /**
  * Makes what follows (a scroll area, a layer with a fade) [horizontal] and [vertical] larger than its place on each side without moving
@@ -140,22 +126,7 @@ fun Modifier.overdraw(horizontal: Dp, vertical: Dp): Modifier = layout { measura
  */
 fun Modifier.fadeEdges(stage: StageMetrics, top: Float, bottom: Float, topPx: (Float) -> Float, bottomPx: (Float) -> Float): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .drawWithContent {
-            drawContent()
-            val height = size.height.coerceAtLeast(1f)
-            val fullTop = stagePx(top, stage)
-            val fullBottom = stagePx(bottom, stage)
-            val start = topPx(fullTop).coerceIn(0f, fullTop)
-            val end = bottomPx(fullBottom).coerceIn(0f, fullBottom)
-            if (start <= 0f && end <= 0f) return@drawWithContent
-            drawRect(
-                Brush.verticalGradient(
-                    0f to if (start > 0f) Color.Transparent else Color.Black, (start / height).coerceIn(0f, .5f) to Color.Black,
-                    (1f - end / height).coerceIn(.5f, 1f) to Color.Black, 1f to if (end > 0f) Color.Transparent else Color.Black,
-                ),
-                blendMode = BlendMode.DstIn,
-            )
-        }
+        .edgeFade(stage, vertical = true, FadeSpec.Live(top, bottom, topPx, bottomPx))
 
 /** [fadeEdges] following [scroll]: each fade grows with the first pixels scrolled away behind its edge and is gone at that end of the content. */
 fun Modifier.fadeEdges(stage: StageMetrics, scroll: ScrollState, top: Float, bottom: Float): Modifier =
@@ -241,13 +212,14 @@ class MarginBringIntoView internal constructor(
  * Runs the scrolls of a [MarginBringIntoView] on [state]: one [ListScrollDriver] spring per list, started by the first
  * request and fed by later ones (a new focus move adds its distance to what is left and keeps the velocity, so there is
  * no restart and holding the D-pad glides). A drag or any other scroll of [state] takes over and ends it.
- * With [reducedMotion] the scroll is applied at once.
+ * With [reducedMotion] the scroll is applied at once. [aim]: see [ListScrollDriver.run].
  */
 class FocusScroller(
     private val state: ScrollableState,
     private val scope: CoroutineScope,
     stagePx: Float,
     private val reducedMotion: Boolean,
+    private val aim: (() -> Float?)? = null,
 ) {
     private val driver = ListScrollDriver(stagePx)
     private var running = false
@@ -274,7 +246,7 @@ class FocusScroller(
         running = true
         scope.launch {
             try {
-                state.scroll { driver.run({ scrollBy(it) }, { withFrameNanos { it } }) }
+                state.scroll { driver.run({ scrollBy(it) }, { withFrameNanos { it } }, aim) }
             } finally {
                 driver.stop()
                 running = false

@@ -87,10 +87,8 @@ import dev.chrisbanes.haze.HazeState
 import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
 import kotlin.math.min
-import com.limelight.shell.ui.FocusLook
-import com.limelight.shell.ui.ScreenFooter
-import com.limelight.shell.ui.ScreenHeader
-import com.limelight.shell.ui.contentArea
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.text.rememberTextMeasurer
 
 /** A stop of the viewer dock's focus (controller and keyboard); docs/gui/GAME_INFO.md §9.4. */
 internal enum class DockSlot { CLOSE, SEEK, PREVIOUS, BACK, PLAY, FORWARD, NEXT, MUTE, VOLUME }
@@ -105,16 +103,19 @@ internal fun dockSurviving(slot: DockSlot, video: Boolean): DockSlot = when {
     else -> DockSlot.NEXT
 }
 
-/** The dock's lower row, left to right: the transport, then the sound. */
-internal fun dockRow(video: Boolean): List<DockSlot> =
-    if (video) listOf(DockSlot.PREVIOUS, DockSlot.BACK, DockSlot.PLAY, DockSlot.FORWARD, DockSlot.NEXT, DockSlot.MUTE, DockSlot.VOLUME)
-    else listOf(DockSlot.PREVIOUS, DockSlot.NEXT)
+/** The dock's lower row, left to right: the transport, then the sound ([muteOnly]: Mute alone, the volume folded into it). */
+internal fun dockRow(video: Boolean, muteOnly: Boolean = false): List<DockSlot> = when {
+    !video -> listOf(DockSlot.PREVIOUS, DockSlot.NEXT)
+    muteOnly -> listOf(DockSlot.PREVIOUS, DockSlot.BACK, DockSlot.PLAY, DockSlot.FORWARD, DockSlot.NEXT, DockSlot.MUTE)
+    else -> listOf(DockSlot.PREVIOUS, DockSlot.BACK, DockSlot.PLAY, DockSlot.FORWARD, DockSlot.NEXT, DockSlot.MUTE, DockSlot.VOLUME)
+}
 
 /**
  * The stop a D-pad step ([dx] or [dy], −1 or 1) from [slot] reaches; null: the step acts on [slot] itself (Left/Right seek on the
- * timeline and change the volume on its slider). Up from the timeline reaches close, Down reaches play; the row is walked sideways.
+ * timeline and change the volume on its slider, or on Mute where the volume folds into it, [muteOnly]). Up from the timeline reaches
+ * close, Down reaches play; the row is walked sideways.
  */
-internal fun dockStep(slot: DockSlot, dx: Int, dy: Int, video: Boolean): DockSlot? {
+internal fun dockStep(slot: DockSlot, dx: Int, dy: Int, video: Boolean, muteOnly: Boolean = false): DockSlot? {
     if (dy < 0) return when (slot) {
         DockSlot.CLOSE, DockSlot.SEEK -> DockSlot.CLOSE
         else -> if (video) DockSlot.SEEK else DockSlot.CLOSE
@@ -125,8 +126,8 @@ internal fun dockStep(slot: DockSlot, dx: Int, dy: Int, video: Boolean): DockSlo
         else -> slot
     }
     if (dx == 0 || slot == DockSlot.CLOSE) return slot
-    if (slot == DockSlot.SEEK || slot == DockSlot.VOLUME) return null
-    val row = dockRow(video)
+    if (slot == DockSlot.SEEK || slot == DockSlot.VOLUME || (muteOnly && slot == DockSlot.MUTE)) return null
+    val row = dockRow(video, muteOnly)
     val at = row.indexOf(slot)
     return if (at < 0) dockDefault(video) else row[(at + dx).coerceIn(0, row.lastIndex)]
 }
@@ -178,18 +179,20 @@ internal class DockState(video: Boolean = false) {
 }
 
 
-/** The rectangle the focus ring hugs for [slot]: buttons grow with their 1.08 focus scale, the sliders keep a margin. */
+/** The rectangle the focus ring hugs for [slot]: buttons grow with their 1.08 focus scale ([dockRingReach]), the sliders keep a margin. */
 internal fun ringRect(slot: DockSlot, bounds: Rect, k: Float): Rect = when (slot) {
     DockSlot.SEEK -> bounds.inflate(10f * k)
     DockSlot.VOLUME -> bounds.inflate(6f * k)
-    else -> bounds.inflate(bounds.width * .04f + 4f * k)
+    else -> bounds.inflate(dockRingReach(bounds.width / k) * k)
 }
 
 /**
  * The viewer's overlay, variant A · Dock (build/player-proto/a.html): a tall translucent glass dock along the bottom with the timeline
  * (elapsed, buffered and played, remaining), then the count and title left, the transport centred and the sound right; on a screenshot
  * the transport is previous, a page indicator and next. A glass close button sits top right. [overlay] is the overlay's visibility
- * (0–1, read in draw and layer blocks only). A Steam trailer plays in the viewer's own tree, so the glass blurs it too.
+ * (0–1, read in draw and layer blocks only). A Steam trailer plays in the viewer's own tree, so the glass blurs it too. Where the dock's
+ * title column or its sound do not fit ([dockFit], audit P1 #10 variant B), the count and the name move into a glass caption in Close's
+ * row and the volume folds into Mute.
  */
 @Composable
 internal fun ViewerDock(
@@ -221,9 +224,51 @@ internal fun ViewerDock(
             .background(Brush.verticalGradient(0f to Color.Transparent, .6f to Color.Black.copy(alpha = .18f), 1f to Color.Black.copy(alpha = .38f))))
         Box(Modifier.fillMaxWidth().height(220.px).graphicsLayer { alpha = overlay() }
             .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .35f), 1f to Color.Transparent)))
+        // The layout (DockFit): the title's room from the count as Compose measures it
+        val numberStyle = TextStyle(color = colors.accent, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 34.tpx)
+        val titleStyle = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 28.tpx)
+        val number = (shown + 1).toString()
+        val count = stringResource(R.string.overview_viewer_count, media.size, "").trimEnd()
+        val measurer = rememberTextMeasurer()
+        val countWidth = remember(number, count, k, stage.textScale) {
+            (measurer.measure(number, numberStyle, maxLines = 1).size.width + measurer.measure(count, titleStyle, maxLines = 1).size.width) / k + 10f
+        }
         // Close: a glass button top right, at the content area's top (no status bar here: the rule's gap under the edge and the cutout, its
-        // focus growth counted)
-        val closeTop = stage.contentArea(ScreenHeader.EDGE, ScreenFooter.EDGE, reach = CLOSE_LOOK.reach(CLOSE_SIZE)).top
+        // focus growth and ring counted)
+        val fit = dockFit(
+            stage.stageWidth,
+            bottom = dockBottom(stage.stageHeight, stage.textScale, stage.safe.top, stage.safe.bottom),
+            closeTop = dockCloseTop(stage.stageHeight, stage.textScale, stage.safe.top, stage.safe.bottom, CLOSE_SIZE),
+            forwardToSound = dockForwardToSound(stage.stageWidth),
+            nameRoom = dockTitleColumn(stage.stageWidth, media.size) - countWidth - 10f,
+        )
+        val caption = fit.layout == DockLayout.CAPTION
+        val closeTop = fit.closeTop
+        @Composable fun TitleRow(modifier: Modifier) {
+            Row(modifier, verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.px)) {
+                BasicText(number, Modifier.alignByBaseline(), style = numberStyle)
+                val name = when {
+                    item == null -> ""
+                    item.kind == OverviewModel.MediaKind.VIDEO -> item.name ?: stringResource(R.string.overview_video)
+                    else -> stringResource(R.string.overview_screenshot, item.number)
+                }
+                // The count stays put ("/ 12 ·"); only a title too long for the column scrolls
+                BasicText(count, Modifier.alignByBaseline(), style = titleStyle, maxLines = 1, softWrap = false)
+                com.limelight.shell.ui.MarqueeContent(name, Modifier.weight(1f, fill = !caption).alignByBaseline(), active = !reduced, bounce = true) {
+                    BasicText(name, style = titleStyle, maxLines = 1, softWrap = false)
+                }
+            }
+        }
+        // The caption (variant B): the count and the name in a glass pill in Close's row, as wide as the row allows
+        if (caption) Box(
+            Modifier.padding(top = closeTop.px, start = 56.px)
+                .widthIn(max = (stage.stageWidth - 56f - CLOSE_SIZE - 24f - 56f).px).height(CLOSE_SIZE.px)
+                .graphicsLayer { if (!reduced) translationY = -(1f - overlay()) * 14f * k },
+            contentAlignment = Alignment.CenterStart,
+        ) {
+            DockGlass(haze, CLOSE_SIZE / 2f, overlay, Modifier.matchParentSize())
+            TitleRow(Modifier.padding(horizontal = 30.px).graphicsLayer { alpha = overlay() })
+        }
         Box(
             Modifier.align(Alignment.TopEnd).padding(top = closeTop.px, end = 56.px)
                 .onGloballyPositioned {
@@ -237,7 +282,8 @@ internal fun ViewerDock(
             DockButton(state, DockSlot.CLOSE, Symbols.CLOSE, CLOSE_SIZE, stringResource(R.string.shell_hint_close), focused(DockSlot.CLOSE), reduced,
                 look = ButtonLook.GLASS, alpha = overlay, onClick = onClose)
         }
-        val bottom = 120f + stage.safe.bottom
+        val bottom = fit.bottom
+        val muteOnly = fit.muteOnly
         // Measure both endpoints once. Only these layer blocks read the spring; the one exception is the glass, which takes
         // the morph's size itself (a scaled glass would squash its rounded corners) inside the video frame's box.
         Layout(
@@ -259,22 +305,7 @@ internal fun ViewerDock(
                         DockGlass(haze, 46f, overlay, Modifier.matchParentSize())
                     }
                 }
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(10.px)) {
-                    BasicText((shown + 1).toString(), Modifier.alignByBaseline(),
-                        style = TextStyle(color = colors.accent, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 34.tpx))
-                    val name = when {
-                        item == null -> ""
-                        item.kind == OverviewModel.MediaKind.VIDEO -> item.name ?: stringResource(R.string.overview_video)
-                        else -> stringResource(R.string.overview_screenshot, item.number)
-                    }
-                    // The count stays put ("/ 12 ·"); only a title too long for the column scrolls
-                    val titleStyle = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 28.tpx)
-                    BasicText(stringResource(R.string.overview_viewer_count, media.size, "").trimEnd(), Modifier.alignByBaseline(),
-                        style = titleStyle, maxLines = 1, softWrap = false)
-                    com.limelight.shell.ui.MarqueeContent(name, Modifier.weight(1f).alignByBaseline(), active = !reduced, bounce = true) {
-                        BasicText(name, style = titleStyle, maxLines = 1, softWrap = false)
-                    }
-                }
+                Box { if (!caption) TitleRow(Modifier.fillMaxSize()) }
                 Box { retained?.let { SeekRow(state, it, focused(DockSlot.SEEK)) } }
                 Box {
                     retained?.let {
@@ -304,10 +335,17 @@ internal fun ViewerDock(
                                 p.volume < 50 -> Symbols.PLAYER_VOLUME_LOW
                                 else -> Symbols.PLAYER_SOUND
                             }
-                            DockButton(state, DockSlot.MUTE, icon, 72f,
-                                stringResource(if (p.muted) R.string.overview_hint_unmute else R.string.overview_hint_mute),
-                                focused(DockSlot.MUTE), reduced, enabled = video) { onActivate(DockSlot.MUTE) }
-                            VolumeSlider(state, p, focused(DockSlot.VOLUME))
+                            Box {
+                                DockButton(state, DockSlot.MUTE, icon, 72f,
+                                    stringResource(if (p.muted) R.string.overview_hint_unmute else R.string.overview_hint_mute),
+                                    focused(DockSlot.MUTE), reduced, enabled = video) { onActivate(DockSlot.MUTE) }
+                                // Mute alone: while it is focused a small volume bar shows above it, Left / Right change the volume
+                                if (muteOnly && focused(DockSlot.MUTE)) VolumePop(p, haze, overlay, Modifier.layout { measurable, _ ->
+                                    val pop = measurable.measure(Constraints())
+                                    layout(0, 0) { pop.place(((72f / 2f - VOLUME_POP_WIDTH / 2f) * k).roundToInt(), (-58f * k).roundToInt()) }
+                                })
+                            }
+                            if (!muteOnly) VolumeSlider(state, p, focused(DockSlot.VOLUME))
                         }
                     }
                 }
@@ -335,7 +373,7 @@ internal fun ViewerDock(
                 rect(center - 180f * k, base - 140f * k, 92f * k, 92f * k),
                 rect(center - 62f * k, base - 156f * k, 124f * k, 124f * k),
                 rect(center + 88f * k, base - 140f * k, 92f * k, 92f * k),
-                rect(w - 364f * k, base - 130f * k, 256f * k, 72f * k),
+                if (muteOnly) rect(w - 180f * k, base - 130f * k, 72f * k, 72f * k) else rect(w - 364f * k, base - 130f * k, 256f * k, 72f * k),
                 rect(center - dots / 2f, base - 132f * k, dots, 76f * k),
                 rect(center - 282f * k, base - 132f * k, 76f * k, 76f * k),
                 rect(center + 206f * k, base - 132f * k, 76f * k, 76f * k),
@@ -364,7 +402,8 @@ internal fun ViewerDock(
             bounds(DockSlot.FORWARD, 5)
             state.bounds[DockSlot.SEEK] = target[2].let { Rect(it.left + 126f * k, it.top + 14f * k, it.right - 126f * k, it.bottom - 14f * k) }
             state.bounds[DockSlot.MUTE] = target[6].let { Rect(it.left, it.top, it.left + 72f * k, it.bottom) }
-            state.bounds[DockSlot.VOLUME] = target[6].let { Rect(it.left + 86f * k, it.top + 18f * k, it.right, it.bottom - 18f * k) }
+            if (muteOnly) state.bounds.remove(DockSlot.VOLUME)
+            else state.bounds[DockSlot.VOLUME] = target[6].let { Rect(it.left + 86f * k, it.top + 18f * k, it.right, it.bottom - 18f * k) }
             layout(constraints.maxWidth, constraints.maxHeight) {
                 places.forEachIndexed { index, placeable ->
                     val from = compactFrames[index]
@@ -675,6 +714,29 @@ private fun VolumeSlider(state: DockState, player: OverviewVideoPlayer, focused:
     }
 }
 
+/** The width of [VolumePop], stage px. */
+private const val VOLUME_POP_WIDTH = 150f
+
+/**
+ * Mute-only sound's volume: a small bar above Mute while it is focused (Left / Right change it), in the dock's own glass ([DockGlass]:
+ * the real blur of the picture under it, its highlight and hairline, fading with the overlay).
+ */
+@Composable
+private fun VolumePop(player: OverviewVideoPlayer, haze: HazeState, overlay: () -> Float, modifier: Modifier) {
+    val colors = LocalDelosColors.current
+    val k = stageUnit()
+    Box(modifier.size(VOLUME_POP_WIDTH.px, 44.px)) {
+        DockGlass(haze, 22f, overlay, Modifier.matchParentSize())
+        Canvas(Modifier.fillMaxSize().padding(horizontal = 18.px)) {
+            val t = 8f * k
+            val y = size.height / 2f
+            val v = if (player.muted) 0f else player.volume / 100f
+            drawRoundRect(Color.White.copy(alpha = .18f), Offset(0f, y - t / 2f), Size(size.width, t), CornerRadius(t / 2f))
+            if (v > 0f) drawRoundRect(colors.text, Offset(0f, y - t / 2f), Size(size.width * v, t), CornerRadius(t / 2f))
+        }
+    }
+}
+
 /** At most this many page dots: a longer gallery shows a window of them around the current item. */
 internal const val PAGE_DOTS = 9
 
@@ -778,6 +840,5 @@ internal fun SeekFlash(state: DockState, reduced: Boolean) {
     }
 }
 
-/** The viewer's Close button and its focus look ([DockButton]: it grows to 1.08, no ring). */
+/** The viewer's Close button and its focus look ([DockButton]: it grows to 1.08; the controller's ring, [DockRing], reaches [dockRingReach]). */
 private const val CLOSE_SIZE = 76f
-private val CLOSE_LOOK = FocusLook(scale = 1.08f)

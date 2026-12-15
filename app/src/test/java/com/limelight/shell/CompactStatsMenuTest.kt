@@ -70,6 +70,31 @@ class CompactStatsMenuTest {
     }
 
     @Test
+    fun fullStatsStayOverTheMenuOnlyWhereTheirHeaderEndsAboveTheTallestCard() {
+        val none = com.limelight.shell.ui.StageInsets()
+        for (textScale in scales) {
+            // Every dock shape: the header (46 + 56 x the interface scale, 118.8 at 130 %) ends above the card's 120 margin
+            for ((name, s) in dockShapes(textScale)) {
+                val g = DockGeometry.forStage(s)
+                assertTrue("$name at $textScale", fullStatsClearOfMenu(none, s.stageWidth, s.stageHeight, textScale, g))
+            }
+            // A compact stage's card and the narrow standard stages' (Retroid Pocket 5, Odin 2 Mini, Retroid Pocket 4 Pro) reach 48 px
+            // from the top: the header would lie over the card's back button and title, so Full hides
+            val narrow = listOf("rp5" to stage(1920f, 1080f, 400f, textScale), "odin 2 mini" to stage(1920f, 1080f, 440f, textScale),
+                "rp4 pro" to stage(1334f, 750f, 330f, textScale))
+            for ((name, s) in compactShapes(textScale) + narrow) {
+                val g = DockGeometry.forStage(s)
+                val header = statsMenuBox(compact = false, none, s.stageWidth, textScale)
+                assertTrue("$name card top", popoverCardBottom(s.stageHeight, g) - popoverMaxHeight(s.stageHeight, g) < header.bottom)
+                assertFalse("$name at $textScale", fullStatsClearOfMenu(none, s.stageWidth, s.stageHeight, textScale, g))
+            }
+        }
+        // A cutout at the top moves the header down with it: on the 16:9 dock at 130 % 1.2 px is all it has
+        assertTrue(fullStatsClearOfMenu(com.limelight.shell.ui.StageInsets(top = 1f), 1920f, 1080f, 1.3f, DockGeometry.Standard))
+        assertFalse(fullStatsClearOfMenu(com.limelight.shell.ui.StageInsets(top = 2f), 1920f, 1080f, 1.3f, DockGeometry.Standard))
+    }
+
+    @Test
     fun theHeadTopFollowsTheDock() {
         // 16:9: tiles at 628, the head's bottom 46 above them, a one-line name (41.4), the gap and the two stacked hints
         assertEquals(628f - 46f - 163.4f, dockHeadTop(1080f, DockGeometry.Standard), .01f)

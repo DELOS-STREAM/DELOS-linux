@@ -272,18 +272,66 @@ private fun Tile(label: String, icon: String, onClick: () -> Unit, modifier: Mod
 /**
  * A page over the tiles: the same card as every page, on the page color so the tiles do not show through, with the sheet's title, [extra] (a control
  * that lives in the header: the upscaler's switch) and the Close button in one row; a tap beside the card closes it too. [content] fills the rest of the card.
+ * Where the title would not fit beside [extra] on one line, [extra] goes on its own row under the title and Close ([SheetHeaderFit]).
  */
 @Composable
 private fun SheetFrame(title: String, icon: String, onClose: () -> Unit, extra: (@Composable () -> Unit)? = null, content: @Composable FitScope.(FitContext) -> Unit) {
     val colors = LocalDelosColors.current
     Box(Modifier.fillMaxSize().background(colors.bg).pointerInput(Unit) { detectTapGestures { onClose() } }) {
         PageCard(Modifier.pointerInput(Unit) { detectTapGestures { } }) { fit ->
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.px), verticalAlignment = Alignment.CenterVertically) {
-                PageHeading(icon, title, null, Modifier.weight(1f))
-                extra?.invoke()
-                CompanionButton(stringResource(R.string.companion_close), onClose, Modifier.height(MIN_TARGET.px), icon = Symbols.CLOSE, textSize = MIN_TEXT)
-            }
+            val close = @Composable { CompanionButton(stringResource(R.string.companion_close), onClose, Modifier.height(MIN_TARGET.px), icon = Symbols.CLOSE, textSize = MIN_TEXT) }
+            if (extra == null) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(SheetHeaderFit.GAP.px), verticalAlignment = Alignment.CenterVertically) {
+                    PageHeading(icon, title, null, Modifier.weight(1f))
+                    close()
+                }
+            } else SheetHeader(CompanionFit.gap(fit.panel), { PageHeading(icon, title) }, extra, close)
             content(fit)
+        }
+    }
+}
+
+/** The header of a sheet with a switch: the heading and Close at the ends of its first row, the switch between them or on a row of its own under them. */
+internal object SheetHeaderFit {
+    /** The gap between the heading, the switch and Close in a row. */
+    const val GAP = 12f
+
+    /**
+     * Whether the switch goes on its own row: the heading ([headingWidth]: its disc, the gap and the title on one line), the switch and
+     * Close side by side are wider than the card's [rowWidth], so the title would be cut with an ellipsis.
+     */
+    fun switchOwnRow(rowWidth: Float, headingWidth: Float, switchWidth: Float, closeWidth: Float): Boolean =
+        headingWidth + GAP + switchWidth + GAP + closeWidth > rowWidth
+}
+
+/**
+ * Lays out [heading], [extra] and [close] as [SheetHeaderFit] decides, by their measured widths. Once the switch has gone to its own row it
+ * stays there while the sheet is open, so switching it on or off (a label of another width) does not move it back and forth.
+ */
+@Composable
+private fun SheetHeader(rowGap: Float, heading: @Composable () -> Unit, extra: @Composable () -> Unit, close: @Composable () -> Unit) {
+    val stacked = remember { booleanArrayOf(false) }
+    val gapDp = SheetHeaderFit.GAP.px
+    val rowGapDp = rowGap.px
+    androidx.compose.ui.layout.Layout({ heading(); extra(); close() }, Modifier.fillMaxWidth()) { (h, e, c), constraints ->
+        val width = constraints.maxWidth
+        val gap = gapDp.roundToPx()
+        val closeW = c.maxIntrinsicWidth(constraints.maxHeight)
+        val extraW = e.maxIntrinsicWidth(constraints.maxHeight)
+        val headingW = h.maxIntrinsicWidth(constraints.maxHeight)
+        if (!stacked[0] && SheetHeaderFit.switchOwnRow(width.toFloat(), headingW.toFloat(), extraW.toFloat(), closeW.toFloat())) stacked[0] = true
+        val loose = androidx.compose.ui.unit.Constraints(maxWidth = width)
+        val closeP = c.measure(loose)
+        val extraP = e.measure(loose)
+        val headingRoom = (width - closeP.width - gap - if (stacked[0]) 0 else extraP.width + gap).coerceAtLeast(0)
+        val headingP = h.measure(androidx.compose.ui.unit.Constraints.fixedWidth(headingRoom))
+        val firstH = maxOf(headingP.height, closeP.height, if (stacked[0]) 0 else extraP.height)
+        val height = if (stacked[0]) firstH + rowGapDp.roundToPx() + extraP.height else firstH
+        layout(width, height) {
+            headingP.place(0, (firstH - headingP.height) / 2)
+            closeP.place(width - closeP.width, (firstH - closeP.height) / 2)
+            if (stacked[0]) extraP.place(0, height - extraP.height)
+            else extraP.place(width - closeP.width - gap - extraP.width, (firstH - extraP.height) / 2)
         }
     }
 }

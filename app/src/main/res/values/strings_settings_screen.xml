@@ -100,6 +100,11 @@
     <string name="settings_native_hero_background_description">Shows artwork for the selected app behind the home-screen library. Turn it off if you prefer the interface background without app artwork.</string>
     <string name="settings_native_hero_blur_title">App background blur</string>
     <string name="settings_native_hero_blur_description">Softens the app artwork behind the library so its details are less distracting. Higher blur makes the image less recognizable. Requires App background.</string>
+    <string name="settings_native_edge_blur_title">Edge blur</string>
+    <string name="settings_native_edge_blur_description">Rows, lists and menus that continue past their edge blur softly as they fade out. Always off in Battery Saver, with Animations set to Reduced and on Android 11 or older.</string>
+    <string name="settings_option_edge_blur_off">Off</string>
+    <string name="settings_option_edge_blur_soft">Soft</string>
+    <string name="settings_option_edge_blur_strong">Strong</string>
     <string name="settings_native_hero_opacity_title">App background opacity</string>
     <string name="settings_native_hero_opacity_description">Controls how strongly the selected app\'s artwork shows behind the library. Lower values make it subtler; higher values show it more clearly. Requires App background.</string>
     <string name="settings_native_scale_title">Interface scale</string>

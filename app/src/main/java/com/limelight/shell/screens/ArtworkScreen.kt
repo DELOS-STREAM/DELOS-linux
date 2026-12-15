@@ -1,5 +1,16 @@
 package com.limelight.shell.screens
 
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableFloatStateOf
+import com.limelight.shell.ui.FocusColumn
+import com.limelight.shell.ui.breathingItem
+import com.limelight.shell.ui.BreathAnchor
+import com.limelight.shell.ui.breathingSpace
+import com.limelight.shell.ui.Breathing
+import com.limelight.shell.ui.FocusBreath
+import com.limelight.shell.ui.BreathingEdges
+import com.limelight.shell.ui.stageUnit
 import com.limelight.shell.platform.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -342,6 +353,15 @@ fun ArtworkScreen(screen: Screen.Artwork) {
     val focusTransfer = rememberFocusTransfer()
     val first = remember { FocusRequester() }
     val searchRequester = remember { FocusRequester() }
+    // The toolbar's pills breathe apart (docs/DESIGN_SYSTEM.md, "Breathing row"): the row keeps its end, so what it opens toward the game
+    // chip or the strip is the room the chip or the strip gives up at its end; the strip under the taller screen's toolbar moves down
+    val stagePx = stageUnit()
+    val toolbarEdges = remember { BreathingEdges() }
+    val toolbarBreath = remember { FocusBreath() }
+    val searchBreath = remember { FocusBreath() }
+    val stripBreath = remember { FocusBreath() }
+    var searchWidth by remember { mutableFloatStateOf(0f) }
+    val beforeToolbar = { -toolbarEdges.start + searchBreath.progress * Breathing.target(FocusSpacing.PILL, searchWidth, ArtworkLayout.TOOLBAR_GAP) }
     val grid = rememberLazyGridState()
     val window = LocalWindowInfo.current
     val currentChoices by rememberUpdatedState(choices)
@@ -480,7 +500,8 @@ fun ArtworkScreen(screen: Screen.Artwork) {
         val searchEnabled = store.enabled
         PillButton(
             label, Symbols.SEARCH_NAME, { openSearch() },
-            Modifier.focusRequester(searchRequester).alpha(if (searchEnabled) 1f else .4f)
+            Modifier.onSizeChanged { searchWidth = it.width / stagePx }.breathingItem(FocusSpacing.PILL, breath = searchBreath)
+                .focusRequester(searchRequester).alpha(if (searchEnabled) 1f else .4f)
                 .then(if (searchEnabled) Modifier else Modifier.focusProperties { canFocus = false }),
             clickCue = Cue.OPEN, compact = true, glyph = Glyph.X,
         )
@@ -545,15 +566,17 @@ fun ArtworkScreen(screen: Screen.Artwork) {
             }
             // Each Search label with the row's two gaps, which grow with the wider pill to its focus spacing
             val searchWidths = labels.map { pillChrome + width(it, pillText) }
-            val choice = ArtToolbarLayout.label(contentWidth, stripWidth + filterWidth, searchWidths.map { it + 2 * ArtworkLayout.toolbarGap(maxOf(it, filterWidth)) })
+            val choice = ArtToolbarLayout.label(contentWidth, stripWidth + filterWidth, searchWidths.map { it + 2 * ArtworkLayout.TOOLBAR_GAP })
             Row(
                 Modifier.offset(margin.px, toolbarY.px).width(contentWidth.px).height(ArtworkLayout.TOOLBAR_HEIGHT.px),
-                horizontalArrangement = Arrangement.spacedBy(ArtworkLayout.toolbarGap(maxOf(searchWidths[choice], filterWidth)).px),
+                horizontalArrangement = Arrangement.spacedBy(ArtworkLayout.TOOLBAR_GAP.px),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Box(Modifier.weight(1f).fillMaxHeight()) { strip(Modifier.fillMaxSize(), true) }
-                searchPill(labels[choice])
-                filterPill()
+                Box(Modifier.weight(1f).fillMaxHeight().breathingSpace(stagePx, space = beforeToolbar)) { strip(Modifier.fillMaxSize(), true) }
+                FocusRow(FocusSpacing.PILL, ArtworkLayout.TOOLBAR_GAP, anchor = BreathAnchor.END, edges = toolbarEdges) {
+                    searchPill(labels[choice])
+                    filterPill()
+                }
             }
         } else {
             Column(Modifier.offset(margin.px, top.px).width(560.px)) {
@@ -571,15 +594,23 @@ fun ArtworkScreen(screen: Screen.Artwork) {
             // Toolbar: the matched game, search for another name (X), the filter sheet (Y); the pills keep their focus spacing apart
             Row(
                 Modifier.offset(margin.px, toolbarY.px).width(contentWidth.px).height(ArtworkLayout.TOOLBAR_HEIGHT.px),
-                horizontalArrangement = Arrangement.spacedBy(16.px), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(ArtworkLayout.TOOLBAR_GAP.px), verticalAlignment = Alignment.CenterVertically,
             ) {
-                gameChip(Modifier.weight(1f))
-                FocusRow(FocusSpacing.PILL, 16f) {
+                gameChip(Modifier.weight(1f).breathingSpace(stagePx, space = beforeToolbar))
+                FocusRow(FocusSpacing.PILL, ArtworkLayout.TOOLBAR_GAP, anchor = BreathAnchor.END, breath = toolbarBreath, edges = toolbarEdges) {
                     searchPill(stringResource(R.string.artwork_search_other))
                     filterPill()
                 }
             }
-            strip(Modifier.offset(margin.px, (toolbarY + ArtworkLayout.WIDE_STRIP_BELOW_TOOLBAR).px).width(contentWidth.px).height(ArtworkLayout.STRIP_HEIGHT.px), false)
+            strip(
+                Modifier
+                    .offset {
+                        val open = ArtworkLayout.WIDE_STRIP_GAP.opening(toolbarBreath.progress, stripBreath.progress)
+                        IntOffset((margin * stagePx).roundToInt(), ((toolbarY + ArtworkLayout.WIDE_STRIP_BELOW_TOOLBAR + open) * stagePx).roundToInt())
+                    }
+                    .width(contentWidth.px).height(ArtworkLayout.STRIP_HEIGHT.px).breathingItem(ChipFocus.LOOK, breath = stripBreath),
+                false,
+            )
         }
 
         // The grid (or why there is none): from under the filter strip to above the info strip, so a taller stage shows more rows. Its box
@@ -868,7 +899,7 @@ private fun FilterStrip(
                 BasicText(stringResource(filters.sort.first), centred, style = FilterStripMetrics.sortStyle().copy(color = colors.text3))
             } else {
                 // The chips keep their focus spacing apart, more for a long label
-                FocusRow(ChipFocus.LOOK, 12f, centred) {
+                FocusRow(ChipFocus.LOOK, 12f, centred, anchor = BreathAnchor.START) {
                     ArtFilterRules.chips(filters).forEach { chip ->
                         FilterStripChip(chip.label(res), Symbols.CLOSE, Modifier) { onClear(chip) }
                     }
@@ -1049,7 +1080,8 @@ private fun FilterSheetLayer(
             }
             wasActive = filters.active
         }
-        Column(
+        FocusColumn(
+            ArtworkLayout.SHEET_HEADER.gap,
             Modifier
                 .width((stage.stageWidth - 2 * margin).px)
                 .clip(shape).glass(colors.surface3).border(1.px, colors.line, shape)
@@ -1058,7 +1090,8 @@ private fun FilterSheetLayer(
                 .focusProperties { onExit = { if (open) cancelFocusChange() } }
                 .focusGroup()
                 .rowNavScope(),
-            verticalArrangement = Arrangement.spacedBy(ArtworkLayout.SHEET_HEADER.gap.px),
+            // The header's pills and the options breathe apart (docs/DESIGN_SYSTEM.md, "Breathing row")
+            horizontalAlignment = Alignment.Start,
         ) {
             val live: @Composable () -> Unit = {
                 if (ready != null) {
@@ -1070,12 +1103,15 @@ private fun FilterSheetLayer(
                 }
             }
             // Compact: the live count stands where the title would not fit beside the two pills, which keep their focus spacing apart
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.px)) {
+            Row(
+                Modifier.fillMaxWidth().padding(bottom = 8.px).breathingItem(FocusSpacing.PILL),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.px),
+            ) {
                 if (!compactSheet) BasicText(stringResource(R.string.filters_art_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 34.tpx))
                 live()
                 if (refreshing) Spinner(30f)
                 Spacer(Modifier.weight(1f))
-                FocusRow(FocusSpacing.PILL, 24f) {
+                FocusRow(FocusSpacing.PILL, 24f, anchor = BreathAnchor.END) {
                     val active = filters.active
                     PillButton(
                         stringResource(R.string.filters_art_reset), Symbols.RESET, onReset,
@@ -1088,7 +1124,8 @@ private fun FilterSheetLayer(
             // The compact sheet may be taller than the page leaves it: its options scroll, fading at an edge they continue behind. The header
             // above them is the padding, the 64 px pills and 16 px
             val optionsScroll = rememberScrollState()
-            val optionsMax = (stage.stageHeight - top - bottom - ArtworkLayout.SHEET_HEADER.gap - padTop - 64f - 16f - padBottom).coerceAtLeast(120f)
+            val optionsMax = (stage.stageHeight - top - bottom - ArtworkLayout.SHEET_HEADER.rest - ArtworkLayout.SHEET_HEADER_BREATH - padTop - 64f - 16f - padBottom)
+                .coerceAtLeast(120f)
             // A focused option of the scrolling sheet stays clear of the faded edges
             val k = stage.dpPerPx * LocalDensity.current.density
             val optionsIntoView = rememberMarginBringIntoView(optionsScroll, before = 24f * k, after = 40f * k, stagePx = k)

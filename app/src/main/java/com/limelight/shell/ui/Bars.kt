@@ -139,8 +139,8 @@ fun StatusBar(
     val safe = stage.safe
     // On the side of the desktop window's buttons the bar reaches closer to the edge (WindowControls.EDGE)
     val controls = LocalWindowControls.current
-    val start = if (controls?.atStart == true) WindowControls.EDGE else 72f
-    val end = if (controls != null && !controls.atStart) WindowControls.EDGE else 72f
+    val start = if (controls?.atStart == true) WindowControls.EDGE else StatusBarLayout.SIDE
+    val end = if (controls != null && !controls.atStart) WindowControls.EDGE else StatusBarLayout.SIDE
     Box(modifier.fillMaxWidth().padding(top = safe.top.px).height(104.px).padding(start = start.px + safe.left.px, end = end.px + safe.right.px)) {
         Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
             WindowControlsAtStart()
@@ -240,7 +240,7 @@ private fun CompactStatusBar(
     val sideRight = ((if (controls != null && !controls.atStart) WindowControls.EDGE else c.SIDE) + safe.right).px
     val minGap = c.MIN_GAP.px
     val buttons = nav?.size ?: 0
-    val navWidth = c.navWidth(buttons, c.NAV_BUTTON, c.NAV_COMPACT.gap).px
+    val navWidth = c.navWidth(buttons, c.NAV_BUTTON, c.NAV_COMPACT.rest).px
     SubcomposeLayout(modifier.fillMaxWidth().padding(top = safe.top.px).height(104.px)) { constraints ->
         val open = Constraints(maxHeight = constraints.maxHeight)
         val width = constraints.maxWidth
@@ -273,7 +273,7 @@ private fun CompactStatusBar(
         }
         val status = right(fit.step)
         val bar = if (nav != null) subcompose("nav") {
-            TopNav(nav, Modifier, buttonSize = c.NAV_COMPACT.size, gap = c.NAV_COMPACT.gap)
+            TopNav(nav, Modifier, buttonSize = c.NAV_COMPACT.beforeSize, gap = c.NAV_COMPACT.gap)
         }.first().measure(open) else null
         val statusX = width - sideRight.roundToPx() - status.width
         layout(width, constraints.maxHeight) {
@@ -523,12 +523,17 @@ private fun BadgePill(text: String) {
 
 private val ONLINE = androidx.compose.ui.graphics.Color(0xFF3DDC84)
 
-/** The top navigation: round buttons [buttonSize] wide and [gap] apart in a glass pill (64 and 16; a compact stage's are smaller, see [StatusBarLayout]). */
+/**
+ * The top navigation: round buttons [buttonSize] wide in a glass pill, a breathing row resting [gap] apart (at least the focus air; a
+ * compact stage's are smaller, see [StatusBarLayout]); the glass breathes along with its outer buttons.
+ */
 @Composable
-internal fun TopNav(buttons: List<NavButton>, modifier: Modifier, buttonSize: Float = StatusBarLayout.NAV.size, gap: Float = StatusBarLayout.NAV.gap) {
+internal fun TopNav(buttons: List<NavButton>, modifier: Modifier, buttonSize: Float = StatusBarLayout.NAV.beforeSize, gap: Float = StatusBarLayout.NAV.gap) {
     val colors = LocalDelosColors.current
     val glass = LocalBackdropHaze.current
     val requesters = remember(buttons.size) { List(buttons.size) { FocusRequester() } }
+    val edges = remember { BreathingEdges() }
+    val k = stageUnit()
     TransientPillHost(
         modifier,
         background = {
@@ -537,13 +542,14 @@ internal fun TopNav(buttons: List<NavButton>, modifier: Modifier, buttonSize: Fl
             Box(
                 Modifier
                     .matchParentSize()
+                    .breathingExtent(edges, k)
                     .clip(CircleShape)
                     .then(if (glass != null) Modifier.backdropBlur(glass, 8f, colors.surface) else Modifier.background(colors.surface))
                     .border(1.px, colors.line, CircleShape),
             )
         },
     ) {
-        Row(Modifier.padding(StatusBarLayout.NAV_PADDING.px), horizontalArrangement = Arrangement.spacedBy(gap.px)) {
+        FocusRow(StatusBarLayout.NAV_LOOK, gap, Modifier.padding(StatusBarLayout.NAV_PADDING.px), edges = edges) {
             buttons.forEachIndexed { i, button ->
                 NavButtonView(
                     button, requesters[i],
@@ -575,7 +581,8 @@ private fun NavButtonView(button: NavButton, requester: FocusRequester, wrapLeft
         },
         if (reduced) snap() else tween(Motion.FADE, easing = Motion.Ease), label = "navIcon",
     )
-    Box(contentAlignment = Alignment.TopCenter) {
+    // The button with its tooltip is the navigation row's breathing element (the focus is on the inner button)
+    Box(Modifier.breathingItem(StatusBarLayout.NAV_LOOK), contentAlignment = Alignment.TopCenter) {
         Box(
             Modifier
                 // Left of the first button is the last one, right of the last one the first (cyclic, like the stream menu's tile bar)
