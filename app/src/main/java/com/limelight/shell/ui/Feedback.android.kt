@@ -293,8 +293,19 @@ class Feedback(private val context: Context) {
         focusSilenced = true
     }
 
+    private var focusQuietUntil = 0L
+
+    /**
+     * Every focus change for the next [ms] is not announced: a screen's first focus settling (a layout that tries its variants
+     * moves the focus several times before it rests; owner, 2026-12-16: the tutorial buzzed ten times on opening).
+     */
+    fun silenceFocusFor(ms: Long) {
+        focusQuietUntil = android.os.SystemClock.uptimeMillis() + ms
+    }
+
     /** Called whenever an element gains focus. */
     fun focusMoved() {
+        if (android.os.SystemClock.uptimeMillis() < focusQuietUntil) { focusSilenced = false; return }
         if (focusSilenced) focusSilenced = false else play(Cue.MOVE)
     }
 

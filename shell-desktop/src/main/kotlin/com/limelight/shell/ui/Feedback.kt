@@ -95,7 +95,15 @@ class Feedback {
 
     fun silenceNextFocus() { focusSilenced = true }
 
-    fun focusMoved() { if (focusSilenced) focusSilenced = false else play(Cue.MOVE) }
+    private var focusQuietUntil = 0L
+
+    /** Every focus change for the next [ms] is not announced (Android's Feedback: a screen's first focus settling). */
+    fun silenceFocusFor(ms: Long) { focusQuietUntil = System.nanoTime() / 1_000_000 + ms }
+
+    fun focusMoved() {
+        if (System.nanoTime() / 1_000_000 < focusQuietUntil) { focusSilenced = false; return }
+        if (focusSilenced) focusSilenced = false else play(Cue.MOVE)
+    }
 
     fun play(cue: Cue) {
         val now = System.nanoTime() / 1_000_000

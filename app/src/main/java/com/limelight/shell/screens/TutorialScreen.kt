@@ -257,16 +257,19 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, paired: Boolean, o
                 var boxFocused by remember { mutableStateOf(false) }
                 val windowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
                 val focusManager = androidx.compose.ui.platform.LocalFocusManager.current
+                // Only the page coming in keeps the focus: the leaving one asking it back while both are on screen tossed it between
+                // them every frame of the slide, a buzz each time (owner, 2026-12-16)
+                val incoming = at == index && shownInput == input
                 // Within two frames of losing it, so the first card never shows without its focus (owner, 2026-12-15)
-                LaunchedEffect(holdsFocus) {
-                    if (holdsFocus) return@LaunchedEffect
+                LaunchedEffect(holdsFocus, incoming) {
+                    if (holdsFocus || !incoming) return@LaunchedEffect
                     snapshotFlow { windowInfo.isWindowFocused }.first { it }
                     repeat(2) { withFrameNanos { } }
                     if (!holdsFocus) runCatching { pageFocus.requestFocus() }
                 }
-                LaunchedEffect(boxFocused) {
+                LaunchedEffect(boxFocused, incoming) {
                     // the page's element may not be laid out yet: try each frame while the box still holds the focus
-                    while (boxFocused && !focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Enter)) withFrameNanos { }
+                    while (incoming && boxFocused && !focusManager.moveFocus(androidx.compose.ui.focus.FocusDirection.Enter)) withFrameNanos { }
                 }
                 Box(Modifier.fillMaxSize().onFocusChanged { holdsFocus = it.hasFocus; boxFocused = it.isFocused }.focusRequester(pageFocus).focusable()) {
                     when (shown) {

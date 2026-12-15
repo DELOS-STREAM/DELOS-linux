@@ -21,6 +21,9 @@ import kotlinx.coroutines.flow.first
  * Focuses [requester] silently when a screen or layer appears (like the prototype's showScreen and
  * openLayer). Waits until the window has focus: requests before that are lost.
  */
+/** How long a screen's first focus is silent while it settles (milliseconds): a few frames of a layout trying its variants. */
+private const val FOCUS_SETTLE_MS = 400L
+
 /** True inside a screen that is leaving (the shell's screen transition): it must not take the focus from the screen coming in. */
 val LocalScreenLeaving = compositionLocalOf { false }
 
@@ -31,11 +34,12 @@ fun InitialFocus(requester: FocusRequester, key: Any? = Unit) {
     val leaving = rememberUpdatedState(LocalScreenLeaving.current)
     LaunchedEffect(key) {
         snapshotFlow { windowInfo.isWindowFocused }.first { it }
-        feedback.silenceNextFocus()
         // A target composed during layout (a SubcomposeLayout picking its variant, the tutorial's input cards) is attached a frame or
         // two later, or after a page entrance: keep asking (up to two seconds) until it is, so the controller always has a focus to start from (owner, 2026-12-15)
         repeat(120) {
             if (leaving.value) return@LaunchedEffect
+            // Silent while it settles: a layout trying its variants moves the focus between their copies of the target
+            feedback.silenceFocusFor(FOCUS_SETTLE_MS)
             if (runCatching { requester.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
             androidx.compose.runtime.withFrameNanos { }
         }
