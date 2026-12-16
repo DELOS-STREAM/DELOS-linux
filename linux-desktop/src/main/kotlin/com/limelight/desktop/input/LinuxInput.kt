@@ -420,7 +420,9 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         val scene = trackpadScene ?: return
         // The wheel trackpad's finger: the viewer's paging starts a swipe on a touch and ends it on the lift (WheelTouch)
         for (event in batch) if (event is PadEvent.WheelFinger && event.state != PadEvent.WheelFinger.STOPPED && focused()) {
-            WheelTouch.finger(event.state == PadEvent.WheelFinger.DOWN)
+            // Compose's wheel: right is forward, as TrackpadPointer turns the native wheel
+            if (event.state == PadEvent.WheelFinger.MOVE) WheelTouch.travel(event.travel / 1000f)
+            else WheelTouch.finger(event.state == PadEvent.WheelFinger.DOWN)
         }
         val size = scene.size() ?: return
         // Steam's menus over DELOS have the pads: only a release still reaches the scene, so no button stays down

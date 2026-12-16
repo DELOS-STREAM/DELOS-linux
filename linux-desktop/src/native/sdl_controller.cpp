@@ -119,6 +119,9 @@ constexpr jint WHEEL_FINGER_DOWN = 0;
 constexpr jint WHEEL_FINGER_UP_SPINNING = 1;
 constexpr jint WHEEL_FINGER_UP = 2;
 constexpr jint WHEEL_FINGER_STOPPED = 3;
+// The finger moved sideways, unaccelerated (the viewer's paging follows it 1:1): thousandths of a notch right, a stroke across the
+// pad TRACKPAD_SCROLL_UNITS
+constexpr jint WHEEL_FINGER_MOVE = 4;
 // SDL's joystick (0x600) and game controller (0x650) events share one page of event types, up to 0x6FF.
 constexpr Uint32 PAD_EVENTS_FIRST = SDL_JOYAXISMOTION;
 constexpr Uint32 PAD_EVENTS_LAST = SDL_JOYAXISMOTION + 0xFF;
@@ -188,6 +191,8 @@ struct ControllerState {
 struct TrackpadFinger {
     int finger = -1;
     float x = 0, y = 0, restX = 0, restY = 0, speed = 0, vx = 0, vy = 0, gain = 0;
+    // The unaccelerated sideways travel not yet sent as WHEEL_FINGER_MOVE (thousandths of a notch)
+    float travelRest = 0;
     Uint32 at = 0;
 };
 
@@ -1453,9 +1458,20 @@ void handleTouchpad(const SDL_ControllerTouchpadEvent& touch, Uint32 type) {
         trackpadUnits(pad.touchpads, use, unitsX, unitsY);
         TrackpadFinger& tracked = pad.trackpadFingers[touch.touchpad];
         const bool wasDown = tracked.finger >= 0;
+        const float wasX = tracked.x;
         short x = 0, y = 0;
         const bool moved = trackpadReport(tracked, pad.glides[touch.touchpad], mouse, type == SDL_CONTROLLERTOUCHPADDOWN,
             type == SDL_CONTROLLERTOUCHPADUP, touch.finger, touch.x, touch.y, touch.timestamp, unitsX, unitsY, x, y);
+        // The shell's viewer follows the wheel's finger itself, unaccelerated (WheelTouch.travel): the accelerated wheel paged a
+        // picture after a short flick (owner, 2026-12-16)
+        if (shell && !mouse && wasDown && tracked.finger >= 0 && type == SDL_CONTROLLERTOUCHPADMOTION) {
+            tracked.travelRest += (tracked.x - wasX) * unitsX * 1000 / 120;
+            const jint travel = static_cast<jint>(tracked.travelRest);
+            if (travel != 0) {
+                tracked.travelRest -= static_cast<float>(travel);
+                pushEvent(EVENT_WHEEL_FINGER, pad.instance, WHEEL_FINGER_MOVE, travel);
+            }
+        }
         if (wasDown != (tracked.finger >= 0)) {
             noteTrackpadFinger(mouse ? 0 : 1, !wasDown, steadyMs());
             // The shell hears the wheel's finger come and go: a swipe over a carousel ends at the lift (WheelFinger)

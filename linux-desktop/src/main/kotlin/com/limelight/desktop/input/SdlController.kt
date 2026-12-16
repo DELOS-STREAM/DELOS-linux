@@ -48,14 +48,18 @@ sealed interface PadEvent {
     /** The shell's wheel turned by a trackpad: [up] and [right] in 120ths of a notch. */
     data class Wheel(override val instance: Int, val up: Int, val right: Int) : PadEvent
 
-    /** The finger on the trackpad that turns the shell's wheel: [state] is [DOWN], [UP_SPINNING], [UP] or [STOPPED] (its spin). */
-    data class WheelFinger(override val instance: Int, val state: Int) : PadEvent {
+    /**
+     * The finger on the trackpad that turns the shell's wheel: [state] is [DOWN], [UP_SPINNING], [UP], [STOPPED] (its spin) or
+     * [MOVE], then [travel] thousandths of a notch right, unaccelerated.
+     */
+    data class WheelFinger(override val instance: Int, val state: Int, val travel: Int = 0) : PadEvent {
         companion object {
             /** sdl_controller.cpp's WHEEL_FINGER_* states. */
             const val DOWN = 0
             const val UP_SPINNING = 1
             const val UP = 2
             const val STOPPED = 3
+            const val MOVE = 4
         }
     }
 
@@ -116,7 +120,7 @@ object SdlController {
                 7 -> events += PadEvent.Pointer(instance, first, second)
                 8 -> events += PadEvent.Wheel(instance, first, second)
                 9 -> events += PadEvent.MouseButton(instance, first, second != 0)
-                10 -> events += PadEvent.WheelFinger(instance, first)
+                10 -> events += PadEvent.WheelFinger(instance, first, second)
             }
             i += 4
         }
