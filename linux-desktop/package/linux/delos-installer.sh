@@ -206,8 +206,8 @@ choose() {
         shift 2
     done
     case $backend in
-        kdialog) kdialog --title DELOS --radiolist "$text" "${arguments[@]}" || cancelled ;;
-        zenity) zenity --list --radiolist --title=DELOS --width=640 --height=320 --text="$text" \
+        kdialog) kdialog --title DELOS --ok-label Next --cancel-label Quit --radiolist "$text" "${arguments[@]}" || cancelled ;;
+        zenity) zenity --list --radiolist --title=DELOS --width=640 --height=320 --ok-label=Next --cancel-label=Quit --text="$text" \
             --column= --column=key --column=Package --hide-column=2 --print-column=2 "${arguments[@]}" || cancelled ;;
         terminal)
             printf '%s\n' "$text" >/dev/tty
@@ -220,16 +220,36 @@ choose() {
     esac
 }
 
-# option TEXT LABEL: a checkbox, on by default; 0 when ticked
-option() {
-    local answer
+# extras TEXT KEY LABEL ON|OFF [KEY LABEL ON|OFF]...: one checklist of optional extras; prints the ticked keys.
+# Unticking skips an extra; the dialog's buttons say Install and Quit, so nobody quits the installer to skip one (owner, 2026-12-16).
+extras() {
+    local text=$1 answer arguments=() key label state
+    shift
     case $backend in
-        kdialog) answer=$(kdialog --title DELOS --checklist "$1" option "$2" on) || cancelled; [[ $answer == *option* ]] ;;
-        zenity) answer=$(zenity --list --checklist --title=DELOS --width=640 --height=240 --text="$1" \
-            --column= --column=key --column=Option --hide-column=2 --print-column=2 TRUE option "$2") || cancelled
-            [[ $answer == *option* ]] ;;
-        terminal) read -r -p "$2? [Y/n] " answer </dev/tty || cancelled; [[ -z $answer || $answer == [yY]* ]] ;;
-        *) return 1 ;;
+        kdialog|zenity)
+            while (( $# )); do
+                if [[ $backend == kdialog ]]; then arguments+=("$1" "$2" "$(tr '[:upper:]' '[:lower:]' <<<"$3")")
+                else arguments+=("$([[ $3 == ON ]] && echo TRUE || echo FALSE)" "$1" "$2"); fi
+                shift 3
+            done
+            if [[ $backend == kdialog ]]; then
+                answer=$(kdialog --title DELOS --ok-label Install --cancel-label Quit --checklist "$text" "${arguments[@]}") || cancelled
+            else
+                answer=$(zenity --list --checklist --title=DELOS --width=640 --height=320 --ok-label=Install --cancel-label=Quit \
+                    --text="$text" --column= --column=key --column=Extra --hide-column=2 --print-column=2 --separator=' ' \
+                    "${arguments[@]}") || cancelled
+            fi
+            tr -d '"' <<<"$answer" ;;
+        terminal)
+            printf '%s\n' "$text" >/dev/tty
+            while (( $# )); do
+                key=$1 label=$2 state=$3
+                shift 3
+                read -r -p "  $label? $([[ $state == ON ]] && echo '[Y/n]' || echo '[y/N]') " answer </dev/tty || cancelled
+                if [[ $answer == [yY]* || ( -z $answer && $state == ON ) ]]; then printf '%s ' "$key"; fi
+            done
+            printf '\n' ;;
+        *) while (( $# )); do if [[ $3 == ON ]]; then printf '%s ' "$1"; fi; shift 3; done; printf '\n' ;;
     esac
 }
 
@@ -684,21 +704,23 @@ install_delos() {
         pacman) pacman_available "$system" || fail "The Arch package needs an Arch-based system with pacman and a writable system." ;;
     esac
     { [[ -n $(steam_users) ]] || command -v steam >/dev/null 2>&1 || steam_flatpak_installed; } && steam_found=1
+    local offered=() chosen
     if [[ $steam == ask ]]; then
         steam=no
-        if (( steam_found )) &&
-            option "DELOS shows in Steam's library, Big Picture and Game Mode." \
-                "Add DELOS to Steam with its artwork (Steam closes for a moment and starts again)"; then
-            steam=yes
+        if (( steam_found )); then
+            offered+=(steam "Add DELOS to Steam with its artwork: it shows in the library, Big Picture and Game Mode (Steam closes for a moment and starts again)" ON)
         fi
     fi
-
     if [[ $kishi == ask ]]; then
         kishi=no
-        if [[ $mode != pacman ]] && ! kishi_rule_installed &&
-            ask "Do you play with a Razer Kishi V3 Pro or Pro XL plugged in by cable?"$'\n\n'"DELOS can make it vibrate after it adds a small device rule. Your password is asked for that."; then
-            kishi=yes
+        if [[ $mode != pacman ]] && ! kishi_rule_installed; then
+            offered+=(kishi "Razer Kishi V3 Pro or Pro XL by cable: let DELOS make it vibrate (adds a small device rule; asks for your password)" OFF)
         fi
+    fi
+    if (( ${#offered[@]} )); then
+        chosen=" $(extras "Optional extras: untick what you do not want, then Install." "${offered[@]}") "
+        if [[ $chosen == *" steam "* ]]; then steam=yes; fi
+        if [[ $chosen == *" kishi "* ]]; then kishi=yes; fi
     fi
 
     progress_begin "Installing DELOS"

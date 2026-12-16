@@ -66,6 +66,10 @@ expect "--no-kishi" no "$(kishi '--no-kishi')"
 expect "installer's Kishi rule is the package's file" \
     "$(cat "$(dirname -- "$installer")/70-delos-razer-kishi.rules")" "$(installer_shell kishi_rule)"
 
+# --- Optional extras: one checklist; without dialogs the ticked-by-default ones are taken ---------------------------
+expect "extras without dialogs take the ticked ones" "steam " \
+    "$(installer_shell "backend=none; extras 'x' steam 'Add to Steam' ON kishi 'Kishi rule' OFF")"
+
 # --- Uninstall: the PSN sign-in goes, settings and paired consoles stay ---------------------------------------------
 home="$fixtures/home"
 for dir in "$home/.local/share/delos" "$home/.var/app/io.github.delos_stream.Delos/data/delos" "$fixtures/xdg/delos"; do
