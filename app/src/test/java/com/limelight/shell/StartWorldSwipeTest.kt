@@ -11,16 +11,17 @@ import org.junit.Test
 class StartWorldSwipeTest {
     @After fun resetMode() { PsMode.endSwipe(); PsMode.set(false) }
 
-    @Test fun slowReleaseSelectsNearestPageIncludingHalfway() {
-        assertFalse(StartWorldSwipe.target(.4999f, 0f, 50f))
-        assertTrue(StartWorldSwipe.target(.5f, 0f, 50f))
-        assertTrue(StartWorldSwipe.target(.9f, 49f, 50f))
-        assertFalse(StartWorldSwipe.target(.1f, -50f, 50f))
+    @Test fun slowDragTurnsFromAFifthOfAPageEitherWay() {
+        assertFalse(StartWorldSwipe.target(false, .19f, 0f, 1000f))
+        assertTrue(StartWorldSwipe.target(false, .2f, 0f, 1000f))
+        assertTrue(StartWorldSwipe.target(true, .81f, 0f, 1000f))
+        assertFalse(StartWorldSwipe.target(true, .8f, 0f, 1000f))
     }
 
-    @Test fun flingDirectionWinsRegardlessOfPosition() {
-        assertTrue(StartWorldSwipe.target(-.1f, -51f, 50f))
-        assertFalse(StartWorldSwipe.target(1.1f, 51f, 50f))
+    @Test fun flickTurnsInItsDirectionRegardlessOfPosition() {
+        assertTrue(StartWorldSwipe.target(false, .02f, -301f, 1000f))
+        assertFalse(StartWorldSwipe.target(true, .98f, 301f, 1000f))
+        assertFalse(StartWorldSwipe.target(false, .1f, -299f, 1000f))
     }
 
     @Test fun travelIsOneToOneWithinPagesAndQuarterSpeedBeyondBothEnds() {

@@ -44,13 +44,22 @@ internal object StartWorldSwipe {
 
     fun playStation(position: Float): Boolean = position >= .5f
 
+    /** A drag of this share of a page turns it, without a flick (owner, 2026-12-16: half a page was far too much). */
+    const val COMMIT = .2f
+
+    /** A flick turns the page when the finger still moves this share of a page per second ([target]'s [pageWidth]). */
+    const val FLING = .3f
+
     /**
-     * The page a let-go swipe settles on: the nearer one, or where a fling carries it. A fling is a finger still fast enough to
-     * cover half a page more in the half second the motion would coast ([flingThreshold] is the page width, in the velocity's
-     * units per second), the same prediction as DELOS for Apple's `predictedEndTranslation`; slower drags settle by position.
+     * The page (true: the second) a let-go swipe that began on [from] settles on: a flick ([velocity] faster than [FLING] pages
+     * a second, in the units of [pageWidth]) goes its way; otherwise a drag of [COMMIT] of a page turns it, a shorter one goes
+     * back. The same rule as DELOS for Apple's `WorldSwipe.target`.
      */
-    fun target(position: Float, velocity: Float, flingThreshold: Float): Boolean =
-        if (abs(velocity) > flingThreshold) velocity < 0f else playStation(position)
+    fun target(from: Boolean, position: Float, velocity: Float, pageWidth: Float): Boolean {
+        if (abs(velocity) > pageWidth * FLING) return velocity < 0f
+        val moved = position - (if (from) 1f else 0f)
+        return if (abs(moved) >= COMMIT - 1e-5f) moved > 0f else from
+    }
 }
 
 /** Only translations and the backdrop read position each frame; the shell observes the halfway crossing only. */
@@ -111,7 +120,7 @@ internal fun StartWorldPager(
                 }
                 if (claimed) {
                     val target = if (cancelled) PsMode.active.value else
-                        StartWorldSwipe.target(PsMode.swipePosition, tracker.calculateVelocity().x, width.toFloat())
+                        StartWorldSwipe.target(start >= .5f, PsMode.swipePosition, tracker.calculateVelocity().x, width.toFloat())
                     settling[0] = scope.launch {
                         val from = PsMode.swipePosition
                         val to = if (target) 1f else 0f

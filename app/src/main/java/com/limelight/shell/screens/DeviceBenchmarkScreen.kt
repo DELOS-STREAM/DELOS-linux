@@ -1328,7 +1328,7 @@ private val MOTES: List<Mote> = run {
 
 /**
  * The touch drag between the benchmark result's two slides, on the whole screen: [position] follows the finger like the start screen's
- * PC | PlayStation swipe (owner, 2026-12-16), rubber-banded past the ends, and a let-go drag settles by StartWorldSwipe.target (half a
+ * PC | PlayStation swipe (owner, 2026-12-16), rubber-banded past the ends, and a let-go drag settles by StartWorldSwipe.target (a fifth of a
  * slide or a flick), calling [onTurn] when it lands on the other slide. Read in the Main pass after the children, so the size pager
  * and the scrolling table keep their own drags, and before the shell's edge swipes, which then see it consumed.
  */
@@ -1367,7 +1367,7 @@ internal fun Modifier.benchSlideSwipe(position: Animatable<Float, AnimationVecto
             }
             if (!claimed) return@awaitEachGesture
             val now = slide()
-            val target = if (StartWorldSwipe.target(position.value, tracker.calculateVelocity().x, width)) 1 else 0
+            val target = if (StartWorldSwipe.target(now == 1, position.value, tracker.calculateVelocity().x, width)) 1 else 0
             scope.launch {
                 val spec: AnimationSpec<Float> = when {
                     reduced -> tween(100, easing = EaseOut)
