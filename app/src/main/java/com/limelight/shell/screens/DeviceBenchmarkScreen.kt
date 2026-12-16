@@ -51,6 +51,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import com.limelight.shell.ui.EaseOut
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -458,12 +465,27 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, slide: Int, rangeSwitch: B
         // The slides reach SLIDE_OVERFLOW further down than their place, so the layer a slide fades in holds the buttons' ring and glow;
         // the slide's content keeps its place (it pads that much at the bottom)
         val overflow = SLIDE_OVERFLOW.px
-        // Touch: a sideways swipe moves between the two slides, as on the start screen (owner, 2026-12-16; the controller has L1 / R1):
-        // once the finger has gone a quarter of the slide sideways, or flicks, the slides glide with the same page slide as L1 / R1.
-        // Read after the slide (Final pass), so the size pager and the scrolling table keep their own drags.
+        // The two slides lie side by side and [position] (in slides: 0 the result, 1 the device) places them. Touch drags it with the
+        // finger like the start screen's PC | PlayStation swipe (owner, 2026-12-16: the slide follows the finger), rubber-banded past
+        // the ends, and a let-go swipe settles by StartWorldSwipe.target (half a slide or a flick); L1 / R1 and the dots glide it on
+        // the gallery's 260 ms curve. The drag is read after the slide (Final pass), so the size pager and the table keep their own.
+        val position = remember { Animatable(slide.toFloat()) }
+        val scope = rememberCoroutineScope()
+        var dragging by remember { mutableStateOf(false) }
         val slideNow by rememberUpdatedState(slide)
         val turn by rememberUpdatedState(onSlide)
-        AnimatedContent(slide, Modifier.weight(1f).fillMaxWidth().padding(top = BenchmarkResultFit.DOTS_GAP.px)
+        val reducedNow by rememberUpdatedState(reduced)
+        LaunchedEffect(slide) {
+            if (!dragging && position.value != slide.toFloat())
+                position.animateTo(slide.toFloat(), if (reduced) tween(100, easing = EaseOut) else tween(260, easing = EaseOut))
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = BenchmarkResultFit.DOTS_GAP.px)
+            .layout { measurable, constraints ->
+                val extra = overflow.roundToPx()
+                val placeable = measurable.measure(constraints.copy(minHeight = constraints.minHeight + extra, maxHeight = constraints.maxHeight + extra))
+                layout(placeable.width, placeable.height - extra) { placeable.place(0, 0) }
+            }
+            .clipToBounds()
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
@@ -471,6 +493,7 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, slide: Int, rangeSwitch: B
                     val width = size.width.coerceAtLeast(1).toFloat()
                     val tracker = VelocityTracker()
                     tracker.addPosition(down.uptimeMillis, down.position)
+                    var start = slideNow.toFloat()
                     var travel = 0f
                     var vertical = 0f
                     var claimed = false
@@ -484,39 +507,47 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, slide: Int, rangeSwitch: B
                         if (!claimed && maxOf(abs(travel), abs(vertical)) > viewConfiguration.touchSlop) {
                             if (abs(vertical) >= abs(travel)) return@awaitEachGesture
                             claimed = true
+                            dragging = true
+                            start = position.value
                         }
-                        if (claimed) change.consume()
+                        if (claimed) {
+                            change.consume()
+                            val to = StartWorldSwipe.rubberBand(start - travel / width)
+                            scope.launch { position.snapTo(to) }
+                        }
                         if (!change.pressed) break
                     }
                     if (!claimed) return@awaitEachGesture
-                    // finger to the left (negative) moves on to the device slide; a quarter of the slide or a flick turns it
-                    val velocity = tracker.calculateVelocity().x
-                    val dir = when {
-                        travel < -width / 4 || velocity < -width -> 1
-                        travel > width / 4 || velocity > width -> -1
-                        else -> 0
+                    val target = if (StartWorldSwipe.target(position.value, tracker.calculateVelocity().x, width)) 1 else 0
+                    scope.launch {
+                        val spec: AnimationSpec<Float> = when {
+                            reducedNow -> tween(100, easing = EaseOut)
+                            target == slideNow -> ViewerSpring
+                            else -> tween(260, easing = EaseOut)
+                        }
+                        position.animateTo(target.toFloat(), spec)
+                        dragging = false
                     }
-                    val next = (slideNow + dir).coerceIn(0, SLIDES - 1)
-                    if (next != slideNow) {
-                        turn(next)
+                    if (target != slideNow) {
+                        turn(target)
                         feedback.play(Cue.TAB)
                     }
                 }
-            }
-            .layout { measurable, constraints ->
-                val extra = overflow.roundToPx()
-                val placeable = measurable.measure(constraints.copy(minHeight = constraints.minHeight + extra, maxHeight = constraints.maxHeight + extra))
-                layout(placeable.width, placeable.height - extra) { placeable.place(0, 0) }
-            },
-            transitionSpec = { pageSlide(targetState > initialState, reduced) using SizeTransform(clip = false) },
-            contentAlignment = Alignment.TopCenter, label = "benchmarkSlide") { shownSlide ->
-            // While a slide fades it is drawn in its own layer, which cuts whatever reaches past its edge: the buttons stand on the
-            // bottom edge, so their focus ring and glow need room inside the slide (owner, 2026-12-14: the button looked cut off)
-            Box(Modifier.fillMaxSize().padding(bottom = SLIDE_OVERFLOW.px)) {
-                if (shownSlide == 1) {
-                    DeviceDetailsPage(res.getString(R.string.device_details_your_device), res.getString(R.string.device_details_benchmark_note), details, onDone,
-                        fill = true, onPages = onDevicePages)
-                } else ResultSlide(outcome, rows, twoRanges, hdr, { hdr = it }, onControls, shown, ownFps, frameRates, { shown = it }, onAgain)
+            }) {
+            val width = constraints.maxWidth.toFloat()
+            for (index in 0 until SLIDES) {
+                // Only the slides in view are composed: the one shown, and its neighbour while the slides move
+                val visible = abs(index - position.value) < 1f
+                if (visible) key(index) {
+                    // The buttons stand on the slide's bottom edge: the slide reaches SLIDE_OVERFLOW further down, so their focus ring
+                    // and glow stay whole (owner, 2026-12-14: the button looked cut off)
+                    Box(Modifier.fillMaxSize().graphicsLayer { translationX = (index - position.value) * width }.padding(bottom = SLIDE_OVERFLOW.px)) {
+                        if (index == 1) {
+                            DeviceDetailsPage(res.getString(R.string.device_details_your_device), res.getString(R.string.device_details_benchmark_note), details, onDone,
+                                fill = true, onPages = onDevicePages)
+                        } else ResultSlide(outcome, rows, twoRanges, hdr, { hdr = it }, onControls, shown, ownFps, frameRates, { shown = it }, onAgain)
+                    }
+                }
             }
         }
     }

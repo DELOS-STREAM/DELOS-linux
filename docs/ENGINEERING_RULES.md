@@ -64,7 +64,7 @@ and the texts of the app. A rule changes only by a change of this file that the 
 | C1 | README, changelog, release notes, app texts and the website state only what was tested. The evidence is in `docs/` with device, Android version, host and version, date, and the number or observation. Anything else says "not tested" in the same sentence. | A claim that turns out untrue costs more trust than a feature gains. | PR "Claims"; release checklist in [VERSIONING.md](VERSIONING.md) |
 | C2 | No performance number without a recorded measurement. | A number without a measurement is a guess. | PR "Claims"; review |
 | C3 | A comparison with other apps names the date of the check and is repeated before each release. | Other projects change weekly. | Release checklist |
-| C4 | The in-app text of a feature that was not tested on real hardware says so. | The app is where the user switches the feature on. | Review; release checklist |
+| C4 | A feature not tested on real hardware is named as such in the changelog and in NOT_VERIFIED.md; its in-app text describes it as it is meant to work and does not say "not tested" (owner, 2026-12-16, supersedes the in-app note). | The app should read as a working product; users report what fails, and the changelog keeps the honesty. | Review; release checklist |
 
 ## 6. Documentation
 

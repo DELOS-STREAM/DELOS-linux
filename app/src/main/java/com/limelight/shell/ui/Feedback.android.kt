@@ -508,7 +508,8 @@ class Feedback(private val context: Context) {
     }
 
     private fun kishiPulses(): Rumbler? {
-        val hold = kishi?.takeIf { it.ready } ?: return null
+        val hold = kishi
+        if (hold == null || !hold.ready) return null
         return Rumbler { haptic -> hold.click(CueHaptics.kishiClicks(haptic, hold.playsWaveform)) }
     }
 
