@@ -210,18 +210,24 @@ class GpuFitStoreTest {
         assertFalse(store.verdict(ignoring)!!.tideFits)
     }
 
-    @Test fun `the device benchmark replaces earlier costs, its heat slows later single sizes down`() {
+    @Test fun `the device benchmark replaces earlier costs and keeps its slow-down, which later single sizes are judged with`() {
         val size = GpuStream.of(pearlTide)!!.size(display)
         val small = pearlTide + ("list_resolution" to "1280x720")
         val smallSize = GpuStream.of(small)!!.size(display)
         measure(small, GpuFit.Cost(1f, 1f, 1f, 1f))
         assertFalse(store.deviceBenchmarkRan())
-        store.recordDeviceBenchmark(mapOf(size.key() to GpuFit.Cost(4f, 5f, 1f, 0.5f)), 1.2f)
+        val slowdown = GpuFit.Slowdown(2.2f, 1.5f, 1.6f, 1.5f)
+        store.recordDeviceBenchmark(mapOf(size.key() to GpuFit.Cost(4f, 5f, 1f, 0.5f)), slowdown)
         assertTrue(store.deviceBenchmarkRan())
+        assertEquals(slowdown, GpuFitStore(context).slowdown())
         assertNull(store.cost(smallSize))
         assertEquals(4f, store.cost(size)!!.pearlMs, 0.001f)
-        measure(small, GpuFit.Cost(5f, 5f, 1f, 1f))
-        assertEquals(6f, store.cost(smallSize)!!.pearlMs, 0.001f)
+        // Pearl 1 + 4 ms of an 8.3 ms frame (120 fps) fits at full speed; slowed (1.5 + 8.8 ms) it does not: yellow, still allowed to run
+        measure(small, GpuFit.Cost(4f, 5f, 1f, 1f))
+        assertEquals(4f, store.cost(smallSize)!!.pearlMs, 0.001f)
+        val verdict = store.verdict(small)!!
+        assertEquals(GpuFit.Fit.EDGE, verdict.pearl)
+        assertTrue(verdict.pearlFits)
     }
 
     @Test fun `results outlive an app update, a new benchmark revision measures again and offers the benchmark again`() {

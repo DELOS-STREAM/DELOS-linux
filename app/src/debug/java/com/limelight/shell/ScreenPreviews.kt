@@ -553,5 +553,5 @@ private fun benchmarkOutcome(): com.limelight.shell.screens.DeviceBenchmarkOutco
         val megapixels = size.outputWidth * size.outputHeight / 1e6f * (if (size.tenBit) 1.2f else 1f)
         size.key() to com.limelight.binding.video.GpuFit.Cost(1.6f * megapixels, 1.1f * megapixels, .3f * megapixels, .4f)
     }
-    return com.limelight.shell.screens.DeviceBenchmarkOutcome(plan, display, own, com.limelight.binding.video.GpuFit.Result(costs, 1.04f))
+    return com.limelight.shell.screens.DeviceBenchmarkOutcome(plan, display, own, com.limelight.binding.video.GpuFit.Result(costs, com.limelight.binding.video.GpuFit.Slowdown(1.04f, 1.04f, 1.04f, 1.04f)))
 }

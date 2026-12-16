@@ -1393,6 +1393,14 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         }
     }
 
+    /**
+     * Whether [keyCode] is a gamepad's Select that the Shield TV ([model]) reports as Back (#293): only Back, only on the Shield, only
+     * from a gamepad ([fromGamepad]); the Shield remote's Back stays Back.
+     */
+    static boolean isShieldGamepadSelect(int keyCode, String model, boolean fromGamepad) {
+        return keyCode == KeyEvent.KEYCODE_BACK && fromGamepad && "SHIELD Android TV".equalsIgnoreCase(model);
+    }
+
     private static boolean areBatteryCapacitiesEqual(float first, float second) {
         // With no NaNs involved, it is a simple equality comparison.
         if (!Float.isNaN(first) && !Float.isNaN(second)) {
@@ -2009,8 +2017,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
         // Shield TV can report gamepad Select as Back. Normalize both edges before
         // tap/hold handling, after remote filtering and controller-specific overrides.
-        if (keyCode == KeyEvent.KEYCODE_BACK && "SHIELD Android TV".equalsIgnoreCase(Build.MODEL)
-                && (context.hasJoystickAxes || event.isFromSource(InputDevice.SOURCE_GAMEPAD))) {
+        if (isShieldGamepadSelect(keyCode, Build.MODEL, context.hasJoystickAxes || event.isFromSource(InputDevice.SOURCE_GAMEPAD))) {
             return KeyEvent.KEYCODE_BUTTON_SELECT;
         }
 

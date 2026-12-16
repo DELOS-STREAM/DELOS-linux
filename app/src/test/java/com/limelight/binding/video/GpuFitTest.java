@@ -55,12 +55,27 @@ public class GpuFitTest {
         assertEquals(GpuFit.Fit.TOO_SLOW, tide(new GpuFit.Cost(1f, -1f, -1f, 0.1f), 30f, 120f, 2, false));
     }
 
-    @Test public void aChipThatSlowsDownWhenWarmCostsMoreButNeverLess() {
-        GpuFit.Cost warm = GpuFit.slower(ODIN, 1.25f);
-        assertEquals(9.9f, warm.pearlMs, 0.001f);
-        assertEquals(1.25f, warm.presentMs, 0.001f);
-        assertEquals(ODIN.pearlMs, GpuFit.slower(ODIN, 0.8f).pearlMs, 0.001f);
-        assertEquals(-1f, GpuFit.slower(new GpuFit.Cost(1f, -1f, -1f, 0.1f), 2f).tideFirstMs, 0.001f);
+    @Test public void aChipThatSlowsDownCostsMorePerPassButNeverLess() {
+        GpuFit.Slowdown slowdown = GpuFit.Slowdown.of(ODIN, new GpuFit.Cost(9.9f, 15f, 2.6f, 0.8f));
+        assertEquals(1.25f, slowdown.pearl, 0.001f);
+        assertEquals(1.5f, slowdown.tideFirst, 0.001f);
+        assertEquals(1f, slowdown.tideStep, 0.001f);
+        assertEquals(1f, slowdown.present, 0.001f);
+        GpuFit.Cost slowed = slowdown.apply(ODIN);
+        assertEquals(9.9f, slowed.pearlMs, 0.001f);
+        assertEquals(15f, slowed.tideFirstMs, 0.001f);
+        // Below the noise a pass keeps its speed; Tide that cannot run stays unable
+        assertEquals(1f, new GpuFit.Slowdown(1.04f, 1f, 1f, 1f).pearl, 0.001f);
+        assertEquals(-1f, slowdown.apply(new GpuFit.Cost(1f, -1f, -1f, 0.1f)).tideFirstMs, 0.001f);
+        assertEquals(slowdown, GpuFit.Slowdown.decode(slowdown.encode()));
+        assertEquals(GpuFit.Slowdown.NONE, GpuFit.Slowdown.decode(null));
+    }
+
+    @Test public void slowedWorkIsGreenOnlyWhenItFitsSlowedAndRedOnlyWhenNotEvenAtFullSpeed() {
+        assertEquals(GpuFit.Fit.FITS, GpuFit.fit(0.5f, 0.8f));
+        assertEquals(GpuFit.Fit.EDGE, GpuFit.fit(0.5f, 1.4f));
+        assertEquals(GpuFit.Fit.EDGE, GpuFit.fit(1f, 2f));
+        assertEquals(GpuFit.Fit.TOO_SLOW, GpuFit.fit(1.1f, 2.4f));
     }
 
     @Test public void costsSurviveTheirStoredForm() {

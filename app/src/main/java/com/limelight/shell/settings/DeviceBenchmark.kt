@@ -44,18 +44,21 @@ object DeviceBenchmark {
     }
 
     /**
-     * How long each step runs, in seconds (GpuBenchmark: the warm-up 3 s, Pearl 1 s, Tide's two passes 1 s each, the presentation
-     * 0.5 s, the heat check's Pearl 1 s): the progress moves in proportion to time, so the page can let it glide through a step.
+     * How long each step runs, in seconds (GpuBenchmark: the warm-up 1 s, Pearl 1 s, Tide's two passes 1 s each, the presentation
+     * 0.5 s, the sustained check's passes 3.5 s; rests and the hold of a chip that slows down come on top): the progress moves in
+     * proportion to time, so the page can let it glide through a step.
      */
     private fun seconds(step: GpuFit.Step): Float = when (step) {
-        GpuFit.Step.WARMUP -> 3f
+        GpuFit.Step.WARMUP -> 1f
         GpuFit.Step.PEARL -> 1f
         GpuFit.Step.TIDE -> 2f
         GpuFit.Step.PRESENT -> .5f
-        GpuFit.Step.HEAT -> 1f
+        GpuFit.Step.HEAT -> 3.5f
     }
 
     private const val SIZE_SECONDS = 3.5f
+    /** GpuBenchmark's `SUSTAIN_NS`: full load the run holds before its sustained check (rests come on top). */
+    private const val SUSTAIN_SECONDS = 25f
 
     /**
      * The share of the benchmark done (0 to 1) when [step] starts at size [index] of [count], and when it ends: in proportion to the
@@ -64,7 +67,9 @@ object DeviceBenchmark {
     fun span(step: GpuFit.Step, index: Int, count: Int): ClosedFloatingPointRange<Float> {
         if (count <= 0) return 0f..0f
         val warmup = seconds(GpuFit.Step.WARMUP)
-        val total = warmup + SIZE_SECONDS * count + if (count > 1) seconds(GpuFit.Step.HEAT) else 0f
+        // The sustained check holds full load until SUSTAIN_SECONDS of it, then measures its passes
+        val sustained = maxOf(0f, SUSTAIN_SECONDS - warmup - SIZE_SECONDS * count) + seconds(GpuFit.Step.HEAT)
+        val total = warmup + SIZE_SECONDS * count + if (count > 1) sustained else 0f
         val before = when (step) {
             GpuFit.Step.WARMUP -> 0f
             GpuFit.Step.PEARL -> warmup + SIZE_SECONDS * index
@@ -73,7 +78,7 @@ object DeviceBenchmark {
             GpuFit.Step.HEAT -> warmup + SIZE_SECONDS * count
         }
         val start = (before / total).coerceIn(0f, 1f)
-        return start..((before + seconds(step)) / total).coerceIn(start, 1f)
+        return start..((before + if (step == GpuFit.Step.HEAT) sustained else seconds(step)) / total).coerceIn(start, 1f)
     }
 
     /**
@@ -86,19 +91,20 @@ object DeviceBenchmark {
     data class Row(val size: GpuFit.Size, val own: Boolean, val pearl: Cell, val tide: Cell, val both: Cell, val hdr: Row? = null)
 
     /**
-     * The result's rows for the [table] sizes measured in [costs] (by key), as a stream at [fps] with DELOS Tide at [multiplier] on a
-     * [refreshHz] display would run them, with the measured [baseMs] of a shown frame; sizes without a cost are left out. Each row
+     * The result's rows for the [table] sizes measured in [costs] (by key, at full speed, the chip slowing down by [slowdown] under
+     * sustained load), as a stream at [fps] with DELOS Tide at [multiplier] on a [refreshHz] display would run them, with the measured
+     * [baseMs] of a shown frame; sizes without a cost are left out. Each row
      * carries its size's HDR result ([Row.hdr]) when [Plan.hdrTable] measured it. The player's own resolution is marked whether it
      * streams in SDR or HDR.
      */
-    fun rows(plan: Plan, costs: Map<String, GpuFit.Cost>, fps: Float, refreshHz: Float, multiplier: Int, choices: List<Int> = emptyList(),
-             baseMs: (Boolean) -> Float): List<Row> =
+    fun rows(plan: Plan, costs: Map<String, GpuFit.Cost>, slowdown: GpuFit.Slowdown, fps: Float, refreshHz: Float, multiplier: Int,
+             choices: List<Int> = emptyList(), baseMs: (Boolean) -> Float): List<Row> =
         plan.table.mapNotNull { size ->
             val cost = costs[size.key()] ?: return@mapNotNull null
             val own = plan.own?.let { it.streamWidth == size.streamWidth && it.streamHeight == size.streamHeight } ?: false
             val hdr = plan.hdrTable.firstOrNull { it.streamWidth == size.streamWidth && it.streamHeight == size.streamHeight }
-                ?.let { h -> costs[h.key()]?.let { row(h, it, fps, refreshHz, multiplier, baseMs(true), own, choices) } }
-            row(size, cost, fps, refreshHz, multiplier, baseMs(size.tenBit), own, choices).copy(hdr = hdr)
+                ?.let { h -> costs[h.key()]?.let { row(h, it, slowdown, fps, refreshHz, multiplier, baseMs(true), own, choices) } }
+            row(size, cost, slowdown, fps, refreshHz, multiplier, baseMs(size.tenBit), own, choices).copy(hdr = hdr)
         }
 
     /** The stream frame rates the result can be shown for (owner, 2026-12-14): the common ones. */
@@ -115,23 +121,31 @@ object DeviceBenchmark {
      * One size's [Row]. A cell that does not fit at [fps] carries the highest of [choices] where it would ([Cell.maxFps]), so the
      * player sees what helps (owner, 2026-12-14: "No room" alone was confusing at 144 fps on a 144 Hz screen).
      */
-    fun row(size: GpuFit.Size, cost: GpuFit.Cost, fps: Float, refreshHz: Float, multiplier: Int, baseMs: Float, own: Boolean,
-            choices: List<Int> = emptyList()): Row {
-        val row = measuredRow(size, cost, fps, refreshHz, multiplier, baseMs, own)
+    fun row(size: GpuFit.Size, cost: GpuFit.Cost, slowdown: GpuFit.Slowdown, fps: Float, refreshHz: Float, multiplier: Int, baseMs: Float,
+            own: Boolean, choices: List<Int> = emptyList()): Row {
+        val row = measuredRow(size, cost, slowdown, fps, refreshHz, multiplier, baseMs, own)
         if (choices.isEmpty()) return row
-        val others by lazy { choices.sortedDescending().map { measuredRow(size, cost, it.toFloat(), refreshHz, multiplier, baseMs, own) to it } }
+        val others by lazy {
+            choices.sortedDescending().map { measuredRow(size, cost, slowdown, it.toFloat(), refreshHz, multiplier, baseMs, own) to it }
+        }
         fun best(cell: Cell, of: (Row) -> Cell): Cell =
             if (cell.fit != GpuFit.Fit.TOO_SLOW) cell else cell.copy(maxFps = others.firstOrNull { of(it.first).fit != GpuFit.Fit.TOO_SLOW }?.second)
         return row.copy(pearl = best(row.pearl) { it.pearl }, tide = best(row.tide) { it.tide }, both = best(row.both) { it.both })
     }
 
-    private fun measuredRow(size: GpuFit.Size, cost: GpuFit.Cost, fps: Float, refreshHz: Float, multiplier: Int, baseMs: Float, own: Boolean): Row {
+    /** The cells at [fps]: their level from both speeds ([GpuFit.fit]), their ms at full speed (what the level's limits compare). */
+    private fun measuredRow(size: GpuFit.Size, cost: GpuFit.Cost, slowdown: GpuFit.Slowdown, fps: Float, refreshHz: Float, multiplier: Int,
+                            baseMs: Float, own: Boolean): Row {
         val frameMs = 1000f / fps
-        fun cell(load: Float) = if (load.isInfinite()) Cell(GpuFit.Fit.TOO_SLOW, null) else Cell(GpuFit.fit(load), load * frameMs)
+        val slowed = slowdown.apply(cost)
+        fun cell(load: (GpuFit.Cost) -> Float): Cell {
+            val full = load(cost)
+            return if (full.isInfinite()) Cell(GpuFit.Fit.TOO_SLOW, null) else Cell(GpuFit.fit(full, load(slowed)), full * frameMs)
+        }
         val room = GpuFit.tideRoom(fps, refreshHz)
-        val pearl = cell(GpuFit.pearlLoad(cost, baseMs, fps))
-        val tide = if (room) cell(GpuFit.tideLoad(cost, baseMs, fps, refreshHz, multiplier, false)) else Cell(GpuFit.Fit.TOO_SLOW, null)
-        val both = if (room) cell(GpuFit.tideLoad(cost, baseMs, fps, refreshHz, multiplier, true)) else Cell(GpuFit.Fit.TOO_SLOW, null)
+        val pearl = cell { GpuFit.pearlLoad(it, baseMs, fps) }
+        val tide = if (room) cell { GpuFit.tideLoad(it, baseMs, fps, refreshHz, multiplier, false) } else Cell(GpuFit.Fit.TOO_SLOW, null)
+        val both = if (room) cell { GpuFit.tideLoad(it, baseMs, fps, refreshHz, multiplier, true) } else Cell(GpuFit.Fit.TOO_SLOW, null)
         return Row(size, own, pearl, tide, both)
     }
 }

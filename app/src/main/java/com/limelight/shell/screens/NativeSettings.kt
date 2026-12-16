@@ -110,7 +110,7 @@ internal fun rememberGpuFit(values: Map<String, *>): com.limelight.shell.setting
         cost = measureGpuFit(context, store, size)
         testing = false
     }
-    return com.limelight.shell.settings.GpuVerdict.of(stream, display, cost, store.base(stream.hdr)).copy(testing = testing && cost == null)
+    return com.limelight.shell.settings.GpuVerdict.of(stream, display, cost, store.slowdown(), store.base(stream.hdr)).copy(testing = testing && cost == null)
 }
 
 /** How long the settings rest before a benchmark runs, so stepping through resolutions measures only the one chosen. */
@@ -187,7 +187,7 @@ internal suspend fun runDeviceBenchmark(
             }
         } ?: return@withContext null
         if (result.costs.isEmpty()) return@withContext null
-        store.recordDeviceBenchmark(result.costs, result.heat)
+        store.recordDeviceBenchmark(result.costs, result.slowdown)
         DeviceBenchmarkOutcome(plan, display, own, result)
     } finally {
         gpuBenchmarkLock.unlock()

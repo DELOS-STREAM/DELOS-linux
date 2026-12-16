@@ -454,7 +454,8 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, slide: Int, rangeSwitch: B
     val fps = shown.toFloat()
     val multiplier = maxOf(2, outcome.stream?.frameGenMultiplier ?: 2)
     val rows = remember(outcome, shown) {
-        DeviceBenchmark.rows(outcome.plan, outcome.result.costs, fps, outcome.display.refreshHz, multiplier, frameRates) { store.base(it) }
+        DeviceBenchmark.rows(outcome.plan, outcome.result.costs, outcome.result.slowdown, fps, outcome.display.refreshHz, multiplier,
+            frameRates) { store.base(it) }
     }
     // Every size in SDR and, when measured, HDR (owner, 2026-12-14, prototype E1: SDR above HDR in each cell)
     val twoRanges = rows.any { it.hdr != null }
@@ -570,7 +571,8 @@ private fun ResultSlide(outcome: DeviceBenchmarkOutcome, rows: List<DeviceBenchm
     val switch: (@Composable (Boolean) -> Unit)? = if (!twoRanges) null else { measuring ->
         SegmentedSwitch(texts.ranges, if (hdr) 1 else 0, { onRange(it == 1) }, glyph = Glyph.X, keepGlyphRoom = measuring)
     }
-    val heat = outcome.result.heat
+    // Pearl's slow-down under sustained load: the line under the table
+    val heat = outcome.result.slowdown.pearl
     DisposableEffect(Unit) { onDispose { onControls(ResultControls.NONE) } }
     SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
         // Stage px → layout px

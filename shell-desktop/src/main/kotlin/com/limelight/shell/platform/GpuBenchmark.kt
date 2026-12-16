@@ -8,7 +8,7 @@ import com.limelight.shell.settings.GpuDisplay
  * without them Settings greys nothing out for the GPU.
  */
 object DesktopGpuBenchmark {
-    /** The benchmark of one or several sizes in one go with its warm-up and heat check (Android `GpuBenchmark.runAll`). */
+    /** The benchmark of one or several sizes in one go with its warm-up and sustained check (Android `GpuBenchmark.runAll`). */
     @Volatile var runAll: ((List<GpuFit.Size>, GpuFit.Progress?) -> GpuFit.Result?)? = null
     @Volatile var display: (() -> GpuDisplay?)? = null
 }
