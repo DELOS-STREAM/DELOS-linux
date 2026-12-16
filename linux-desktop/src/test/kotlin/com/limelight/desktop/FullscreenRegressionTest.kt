@@ -55,7 +55,7 @@ class FullscreenRegressionTest {
 
     @Test fun ewmhMessageRequestsAnExplicitStateWithTheNativeXlibLayout() {
         for (enabled in listOf(true, false)) {
-            val event = X11Fullscreen.message(X11.Window(42), X11.Atom(43), X11.Atom(44), enabled)
+            val event = X11Fullscreen.message(X11.Window(42), X11.Atom(43), X11.Atom(44), null, enabled)
             event.read()
             val client = event.xclient
             client.data.setType(Array<NativeLong>::class.java)
@@ -66,6 +66,15 @@ class FullscreenRegressionTest {
             assertEquals(32, client.format)
             assertEquals(listOf(if (enabled) 1L else 0L, 44L, 0L, 1L, 0L), client.data.l.map { it.toLong() })
         }
+    }
+
+    @Test fun ewmhMessageCarriesTwoStatesForUnmaximising() {
+        val event = X11Fullscreen.message(X11.Window(42), X11.Atom(43), X11.Atom(45), X11.Atom(46), false)
+        event.read()
+        val client = event.xclient
+        client.data.setType(Array<NativeLong>::class.java)
+        client.data.read()
+        assertEquals(listOf(0L, 45L, 46L, 1L, 0L), client.data.l.map { it.toLong() })
     }
 
     private class FakeWindow : WindowModePeer {
