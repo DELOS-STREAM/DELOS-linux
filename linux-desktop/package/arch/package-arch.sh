@@ -3,15 +3,14 @@ set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
 repo_root=$(cd -- "$script_dir/../../.." && pwd)
-# DELOS's one version: Android's versionName (app/build.gradle) and the preview number (linux-desktop/build.gradle.kts)
+# DELOS's one version: Android's versionName (app/build.gradle)
 version_part() { sed -n "s/^ *def $1 = \([0-9]*\).*/\1/p" "$repo_root/app/build.gradle" | head -n1; }
 export DELOS_APP_VERSION="$(version_part versionMajor).$(version_part versionMinor).$(version_part versionPatch)"
-export DELOS_PREVIEW=$(sed -n 's/^val previewVersion = "\([0-9]*\)"/\1/p' "$repo_root/linux-desktop/build.gradle.kts")
-archive=${1:-"$repo_root/linux-desktop/build/distributions/delos-linux-$DELOS_APP_VERSION-preview-$DELOS_PREVIEW-x86_64.tar.gz"}
+archive=${1:-"$repo_root/linux-desktop/build/distributions/delos-linux-$DELOS_APP_VERSION-x86_64.tar.gz"}
 archive=$(realpath -- "$archive")
 checksum_file="$archive.sha256"
 if [[ ! -f "$archive" || ! -f "$checksum_file" ]]; then
-    printf 'Expected the preview tarball with its .sha256 sidecar. Build it with writeLinuxTarChecksum.\n' >&2
+    printf 'Expected the release tarball with its .sha256 sidecar. Build it with writeLinuxTarChecksum.\n' >&2
     exit 2
 fi
 (cd -- "$(dirname -- "$archive")" && sha256sum -c "$(basename -- "$checksum_file")")

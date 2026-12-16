@@ -98,7 +98,7 @@ case $1 in
 esac
 FLATPAK
 chmod +x "$stand_in/flatpak"
-bundle=delos-linux-1.7.0-preview-39-x86_64.flatpak
+bundle=delos-linux-1.7.0-x86_64.flatpak
 printf 'bundle' > "$fixtures/from/$bundle"
 (cd "$fixtures/from" && sha256sum "$bundle" > "$bundle.sha256")
 FLATPAK_CALLS="$fixtures/flatpak-calls" PATH="$stand_in:$PATH" HOME="$home" \

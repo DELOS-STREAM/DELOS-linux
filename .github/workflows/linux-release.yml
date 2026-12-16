@@ -1,4 +1,4 @@
-# DELOS for Linux release packages (DELOS-STREAM/DELOS-linux#18, #5). Runs for a pushed preview-*/v* tag or by hand, never on
+# DELOS for Linux release packages (DELOS-STREAM/DELOS-linux#18, #5). Runs for a pushed v* tag or by hand, never on
 # every push. Builds:
 #   - the portable package (tarball): natives built in Valve's Steam Runtime 3 "sniper" SDK with their own newest OpenSSL,
 #     FFmpeg (VA-API, dav1d) and libplacebo beside them (RUNPATH $ORIGIN); for SteamOS and every distribution with sniper's
@@ -11,11 +11,11 @@ name: Linux release
 
 on:
   push:
-    tags: ['preview-*', 'v*']
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       release_tag:
-        description: Tag the installer downloads from (default preview-N from linux-desktop/build.gradle.kts)
+        description: Tag the installer downloads from (default vX.Y.Z from app/build.gradle)
         required: false
         default: ''
 
@@ -248,7 +248,8 @@ jobs:
         run: |
           tag=$INPUT_TAG
           if [ -z "$tag" ]; then
-            tag="preview-$(sed -n 's/^val previewVersion = "\([0-9]*\)"/\1/p' linux-desktop/build.gradle.kts)"
+            part() { sed -n "s/^ *def $1 = \([0-9]*\).*/\1/p" app/build.gradle | head -n1; }
+            tag="v$(part versionMajor).$(part versionMinor).$(part versionPatch)"
           fi
           mkdir -p release
           cp artifacts/portable/* artifacts/arch-and-flatpak/* release/

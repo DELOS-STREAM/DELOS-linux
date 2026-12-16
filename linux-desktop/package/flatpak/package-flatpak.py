@@ -13,7 +13,9 @@ import subprocess
 import tarfile
 import zipfile
 
+# The ID and branch stay from the previews: a release's bundle replaces the installed one of the same ref (delos-installer.sh)
 APP_ID = 'io.github.delos_stream.DelosPreview'
+BRANCH = 'preview-39'
 RUNTIME = 'org.freedesktop.Platform/x86_64/26.08'
 # libc and the graphics/driver ABI come from the Flatpak runtime and its GPU extensions.
 RUNTIME_LIBRARY = re.compile(r'^(?:ld-linux|lib(?:c|m|mvec|dl|pthread|rt|util|resolv|anl|BrokenLocale|stdc\+\+|gcc_s|nss_[^.]*)\.so(?:\.|$)|lib(?:EGL|GL|GLX|GLdispatch|GLESv[12]|OpenGL|vulkan|drm[^.]*|va(?:-drm|-x11)?|gbm|wayland[^.]*|X[^.]*|xcb[^.]*)\.so(?:\.|$))')
@@ -29,10 +31,10 @@ def verify_archive(archive):
     digest, name = text.split(maxsplit=1)
     if name != archive.name or digest != sha256(archive):
         raise ValueError('Portable archive checksum or relative sidecar name does not match')
-    match = re.fullmatch(r'delos-linux-(\d+\.\d+\.\d+)-preview-(\d+)-x86_64.tar.gz', archive.name)
+    match = re.fullmatch(r'delos-linux-(\d+\.\d+\.\d+)-x86_64.tar.gz', archive.name)
     if not match:
         raise ValueError('Expected a uniquely versioned x86_64 portable archive')
-    return match.groups()
+    return match[1]
 
 
 def linked_libraries(text):
@@ -173,7 +175,7 @@ def verified_source_replacements(directory, libraries):
 
 
 def prepare(archive, work, revision, dependency_notices=None, source_replacements=None):
-    app_version, preview = verify_archive(archive)
+    app_version = verify_archive(archive)
     verify_revision(revision)
     work.mkdir(parents=True, exist_ok=False)
     files = work / 'files'
@@ -245,13 +247,13 @@ def prepare(archive, work, revision, dependency_notices=None, source_replacement
         copy_verified_notices(dependency_notices, license_root / 'rust-components')
     (license_root / 'README.txt').write_text('Native dependency identities, license declarations and hashes are recorded in native-dependencies.json.\n'
         'Distribution-built libraries and any reviewed DELOS source replacements are distinguished in that manifest.\n'
-        'Exact source archives, patches, recipes and source-built replacement instructions accompany Preview 39 at:\n'
-        'https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-39\n'
+        f'Exact source archives, patches, recipes and source-built replacement instructions accompany DELOS {app_version} at:\n'
+        f'https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/v{app_version}\n'
         'The native-source and gcc-source assets form one corresponding-source collection; rust-source contains locked static crates.\n'
         'The openjdk17-source asset covers Java; the recursive DELOS source asset contains application/native engine sources and build controls.\n'
         'libpsl incorporates Public Suffix List data under MPL-2.0. Exact data and original license are in native-source/publicsuffix-list.\n'
         'Standard license texts are in spdx; package-specific copyright/exception notices and static Rust notices are retained here.\n'
-        'This is an experimental SteamOS testing bundle, not a Flathub or stable release.\n')
+        'This bundle is distributed with the GitHub release, not through Flathub.\n')
     bin_dir = files / 'bin'
     bin_dir.mkdir()
     launcher = bin_dir / 'delos-linux-preview'
@@ -261,7 +263,7 @@ def prepare(archive, work, revision, dependency_notices=None, source_replacement
     share = files / 'share'
     desktop = share / 'applications' / f'{APP_ID}.desktop'
     desktop.parent.mkdir(parents=True)
-    desktop.write_text('[Desktop Entry]\nType=Application\nName=DELOS Linux Preview\n'
+    desktop.write_text('[Desktop Entry]\nType=Application\nName=DELOS\n'
         f'Exec=delos-linux-preview %u\nIcon={APP_ID}\nTerminal=false\nCategories=Game;Network;\nMimeType=x-scheme-handler/art;\n')
     icon_source = app / 'lib/delos-linux-preview.png'
     header = icon_source.read_bytes()[:24]
@@ -298,8 +300,7 @@ def prepare(archive, work, revision, dependency_notices=None, source_replacement
     finally:
         probe.unlink(missing_ok=True)
         probe.parent.rmdir()
-    print(f'Prepared {APP_ID} preview-{preview}: {len(manifest)} recorded non-graphics libraries', flush=True)
-    return preview
+    print(f'Prepared {APP_ID} {app_version}: {len(manifest)} recorded non-graphics libraries', flush=True)
 
 
 def main():
@@ -313,16 +314,16 @@ def main():
     args = parser.parse_args()
     output = args.output.resolve()
     if output.exists() or Path(str(output) + '.sha256').exists():
-        parser.error('Preserve existing bundles: use a new preview name')
-    preview = prepare(args.portable.resolve(), args.work_dir.resolve(), args.revision, args.dependency_notices, args.source_replacements)
+        parser.error('Preserve existing bundles: build a new version')
+    prepare(args.portable.resolve(), args.work_dir.resolve(), args.revision, args.dependency_notices, args.source_replacements)
     repo = args.work_dir.resolve() / 'repository'
-    run('flatpak', 'build-export', repo, args.work_dir.resolve(), 'preview-' + preview)
+    run('flatpak', 'build-export', repo, args.work_dir.resolve(), BRANCH)
     temporary = output.with_name(output.name + '.partial')
     if temporary.exists():
         parser.error('Existing partial bundle needs inspection; do not overwrite it')
     try:
         run('flatpak', 'build-bundle', '--runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo',
-            repo, temporary, APP_ID, 'preview-' + preview)
+            repo, temporary, APP_ID, BRANCH)
         # Atomic, exclusive publication to the local output path; no existing archive can be replaced.
         os.link(temporary, output)
     finally:

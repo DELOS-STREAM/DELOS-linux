@@ -107,7 +107,7 @@ class FlatpakPackageTest(unittest.TestCase):
     def test_unknown_source_revision_is_rejected_before_creating_work_directory(self):
         with tempfile.TemporaryDirectory() as directory:
             work = Path(directory) / 'work'
-            with patch.object(module, 'verify_archive', return_value=('1.6.3', '39')):
+            with patch.object(module, 'verify_archive', return_value='1.7.0'):
                 with self.assertRaisesRegex(ValueError, 'existing exact Git commit'):
                     module.prepare(Path(directory) / 'unused.tar.gz', work, 'a' * 40)
             self.assertFalse(work.exists())
@@ -152,12 +152,12 @@ class FlatpakPackageTest(unittest.TestCase):
 
     def test_input_archive_must_have_an_exact_relative_checksum(self):
         with tempfile.TemporaryDirectory() as directory:
-            archive = Path(directory) / 'delos-linux-1.6.3-preview-39-x86_64.tar.gz'
+            archive = Path(directory) / 'delos-linux-1.7.0-x86_64.tar.gz'
             archive.write_bytes(b'archive fixture')
             sidecar = Path(str(archive) + '.sha256')
             digest = hashlib.sha256(archive.read_bytes()).hexdigest()
             sidecar.write_text(f'{digest}  {archive.name}\n')
-            self.assertEqual(('1.6.3', '39'), module.verify_archive(archive))
+            self.assertEqual('1.7.0', module.verify_archive(archive))
             sidecar.write_text(f'{digest}  ../{archive.name}\n')
             with self.assertRaisesRegex(ValueError, 'relative sidecar'):
                 module.verify_archive(archive)

@@ -15,15 +15,15 @@ plugins {
 
 group = "io.github.delosstream"
 // One version (DELOS-STREAM/DELOS-linux#8): DELOS for Linux is Android's release (its app/ is Android's main), so its version is
-// Android's versionName from app/build.gradle; the Linux build number on top is the preview. About, the launcher, jpackage, the
-// archive and the Arch package all take them from here.
+// Android's versionName from app/build.gradle. About, the launcher, jpackage, the archive and the Arch package all take it from here.
+// The internal names (the `delos-linux-preview` launcher and install folders, the Flatpak ID) stay from the previews, so an
+// installed preview updates in place.
 val appVersion: String = file("../app/build.gradle").readText().let { gradle ->
     listOf("versionMajor", "versionMinor", "versionPatch").joinToString(".") { name ->
         Regex("def $name = (\\d+)").find(gradle)?.groupValues?.get(1) ?: error("app/build.gradle has no $name")
     }
 }
-val previewVersion = "39"
-version = "$appVersion-linux-preview-$previewVersion"
+version = appVersion
 // A debug build (Android's debug build type): -PdelosDebug. BuildConfig.DEBUG is true and BUILD_TYPE "debug" as in Android's debug
 // build (the debug log level, verbose host logging, Debug info's test crash), and it carries
 // Android's debug assets; the release workflow and the release packages never pass it.
@@ -55,11 +55,10 @@ val generateBuildConfig = tasks.register<Exec>("generateBuildConfig") {
     if (file("../local.properties").exists()) inputs.file("../local.properties")
     inputs.property("metadataUrl", providers.environmentVariable("DELOS_METADATA_URL").orElse(""))
     inputs.property("reportsUrl", providers.environmentVariable("DELOS_REPORTS_URL").orElse(""))
-    inputs.property("linuxPreview", previewVersion)
     inputs.property("delosDebug", delosDebug)
     outputs.dir(generatedBuildConfig)
     commandLine(listOf("python3", "../shell-desktop/gen_buildconfig.py", "--app", "../app", "--local", "../local.properties",
-        "--out", generatedBuildConfig.get().asFile.path, "--linux-preview", previewVersion) + (if (delosDebug.get()) listOf("--debug") else emptyList()))
+        "--out", generatedBuildConfig.get().asFile.path) + (if (delosDebug.get()) listOf("--debug") else emptyList()))
 }
 kotlin.sourceSets.main { kotlin.srcDir(generateBuildConfig.map { generatedBuildConfig.get() }) }
 // The UI sounds, the settings catalogue and the app's assets as /delos/... resources (as in shell-desktop).
@@ -313,7 +312,7 @@ compose.desktop {
             targetFormats(TargetFormat.Deb)
             packageName = "delos-linux-preview"
             packageVersion = appVersion
-            description = "DELOS native Linux port — development preview"
+            description = "DELOS game streaming client"
             vendor = "DELOS team"
             licenseFile.set(project.file("../LICENSE"))
             // jdk.unsupported: Gson builds the stored profiles without constructors; java.logging: LimeLog. java.net.http, jdk.jsobject
@@ -327,14 +326,14 @@ compose.desktop {
 }
 
 val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-linux-preview")
-val previewDirectoryName = "delos-linux-$appVersion-preview-$previewVersion-x86_64"
-// A same-preview remediation gets an isolated directory; never overwrite verified assets.
+val releaseDirectoryName = "delos-linux-$appVersion-x86_64"
+// A same-version remediation gets an isolated directory; never overwrite verified assets.
 val previewArtifactDirectory = providers.gradleProperty("previewArtifactDirectory").orNull
 previewArtifactDirectory?.let {
     require(it.matches(Regex("[A-Za-z0-9][A-Za-z0-9_-]*"))) { "Use one safe artifact directory name" }
 }
 val previewDistributions = "distributions" + (previewArtifactDirectory?.let { "/$it" } ?: "")
-val linuxTarball = layout.buildDirectory.file("$previewDistributions/$previewDirectoryName.tar.gz")
+val linuxTarball = layout.buildDirectory.file("$previewDistributions/$releaseDirectoryName.tar.gz")
 val prepareLinuxLauncher = tasks.register("prepareLinuxLauncher") {
     dependsOn("createDistributable")
     inputs.file("package/linux/delos-linux-preview.sh")
@@ -397,7 +396,7 @@ if (System.getProperty("os.name") == "Linux") tasks.matching { it.name == "creat
 val packageLinuxTar = tasks.register<Tar>("packageLinuxTar") {
     dependsOn(prepareLinuxLauncher)
     mustRunAfter(tasks.test)
-    doFirst { check(!linuxTarball.get().asFile.exists()) { "Preserve existing preview archives; choose a new preview version." } }
+    doFirst { check(!linuxTarball.get().asFile.exists()) { "Preserve existing release archives; build a new version." } }
     from("../UPSTREAM_SYNC.md")
     inputs.property("executableFileMode", "0755-bin-runtime-installer")
     from(linuxAppImage)
@@ -410,8 +409,8 @@ val packageLinuxTar = tasks.register<Tar>("packageLinuxTar") {
         // Developer Python bytecode retains absolute co_filename build paths.
         exclude("**/__pycache__/**", "**/*.pyc", "**/*.pyo")
     }
-    into(previewDirectoryName)
-    archiveFileName.set("$previewDirectoryName.tar.gz")
+    into(releaseDirectoryName)
+    archiveFileName.set("$releaseDirectoryName.tar.gz")
     destinationDirectory.set(layout.buildDirectory.dir(previewDistributions))
     compression = Compression.GZIP
     isPreserveFileTimestamps = false
@@ -430,7 +429,7 @@ tasks.register<Exec>("packagedRuntimeSmoke") {
 tasks.register("writeLinuxTarChecksum") {
     dependsOn(packageLinuxTar)
     inputs.file(linuxTarball)
-    val checksumFile = layout.buildDirectory.file("$previewDistributions/$previewDirectoryName.tar.gz.sha256")
+    val checksumFile = layout.buildDirectory.file("$previewDistributions/$releaseDirectoryName.tar.gz.sha256")
     outputs.file(checksumFile)
     doLast {
         val archive = linuxTarball.get().asFile

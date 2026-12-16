@@ -1,20 +1,21 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 pkgname=delos-linux-preview
-# The version is DELOS's one version (linux-desktop/build.gradle.kts): Android's versionName, the preview as the release
-pkgver="${DELOS_APP_VERSION:?Run package-arch.sh, which reads the version}.preview"
-pkgrel="${DELOS_PREVIEW:?Run package-arch.sh, which reads the preview number}"
-pkgdesc='Native DELOS GameStream client development preview'
+# The package name stays from the previews, so an installed preview updates in place. The version is DELOS's one version
+# (linux-desktop/build.gradle.kts): Android's versionName
+pkgver="${DELOS_APP_VERSION:?Run package-arch.sh, which reads the version}"
+pkgrel=1
+pkgdesc='DELOS game streaming client'
 arch=('x86_64')
 url='https://github.com/DELOS-STREAM/DELOS-android'
 license=('GPL-3.0-or-later')
 depends=('sdl2' 'ffmpeg' 'opus' 'libpulse' 'openssl' 'libva' 'libegl' 'libgles' 'libdrm' 'libx11' 'libglvnd' 'libplacebo' 'vulkan-icd-loader')
 options=('!strip')
-source=("file://${DELOS_ARCHIVE_PATH:?Run package-arch.sh with the checksummed preview tarball}")
+source=("file://${DELOS_ARCHIVE_PATH:?Run package-arch.sh with the checksummed release tarball}")
 sha256sums=("${DELOS_ARCHIVE_SHA256:?Run package-arch.sh to calculate and verify the source checksum}")
 
 package() {
     local repo_root=${DELOS_REPO_ROOT:?Run package-arch.sh from the repository root}
-    local app_root="$srcdir/delos-linux-$DELOS_APP_VERSION-preview-$DELOS_PREVIEW-x86_64"
+    local app_root="$srcdir/delos-linux-$DELOS_APP_VERSION-x86_64"
     install -dm755 "$pkgdir/opt/delos-linux-preview"
     cp -a --no-preserve=ownership "$app_root/." "$pkgdir/opt/delos-linux-preview/"
     chmod 0755 \
@@ -41,8 +42,8 @@ package() {
     cat > "$pkgdir/usr/share/applications/delos-linux-preview.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
-Name=DELOS Linux Preview
-Comment=Native DELOS GameStream client
+Name=DELOS
+Comment=Stream games from your PC
 Exec=delos-linux-preview
 Icon=delos-linux-preview
 Terminal=false

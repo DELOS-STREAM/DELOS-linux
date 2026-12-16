@@ -36,10 +36,10 @@ retains dated toolchain and verification evidence.
 Install the generated local package manually:
 
 ```sh
-sudo pacman -U linux-desktop/build/distributions/arch/delos-linux-preview-1.3.3.preview-28-x86_64.pkg.tar.zst
+sudo pacman -U linux-desktop/build/distributions/arch/delos-linux-preview-<version>-1-x86_64.pkg.tar.zst
 ```
 
-Preview 28 is a development pre-release. Launch from the application menu or run
+The package keeps the preview-era name `delos-linux-preview`, so an installed preview updates in place. Launch from the application menu or run
 `/opt/delos-linux-preview/bin/delos-linux-preview`. For diagnostics, use
 `/opt/delos-linux-preview/bin/delos-linux-diagnostics`; logs are written below
 `${XDG_STATE_HOME:-~/.local/state}/delos-linux-preview/logs` and HotSpot fatal
