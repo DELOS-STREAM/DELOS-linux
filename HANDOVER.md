@@ -35,6 +35,32 @@ gaps/new Auto surround and the DELOS lead's model/runtime coordination are still
 The sections below preserve preparation evidence; publication next steps in them
 are superseded by this current record.
 
+## Installer recovery draft PR #44 — 2026-12-16
+
+Branch `bugfix/installer-runtime-recovery` is based on main
+`2a1ae06e17c47efd83d40e11864b29ed3e083fc5`, independent of the #42 diagnostic PR.
+Adapts the Preview 40 helper from `97c14e00cb0b4c7ab749f27ec639168f7d414239`
+to current stable names. Runtime/native validation precedes atomic replacement;
+retained version directories, external helper and receipt support rollback and
+interruption recovery. Stable and preview installs/data remain separate. Upstream
+Steam, Kishi, stable Flatpak and all-format uninstall behavior is retained; only
+portable removal gains the same transaction lock.
+
+Seventeen transaction/migration fixtures and 49 existing installer checks pass;
+three shell scripts pass bash syntax checks. No full suite, application/native
+build, new package, real-profile installation, merge or release. The new code is
+not in any sealed Preview 40 or existing release artifact. Explicit authorization then allowed the two feature-branch pushes and draft PRs.
+Draft [PR #44](https://github.com/DELOS-STREAM/DELOS-linux/pull/44) contains code
+commit `3aaee4b10821d78bf8d632b39f188e6c72f0571b`; its separate #42 companion is
+[PR #43](https://github.com/DELOS-STREAM/DELOS-linux/pull/43). Both draft states and
+remote code SHAs were verified. No merge, tag or release.
+
+[Recovery contract and commands](linux-desktop/package/linux/INSTALLATION_RECOVERY.md).
+Physical acceptance: real packaged upgrade/rejection/rollback with retained
+profiles/pairing, native dependencies and Java child processes on target systems;
+Steam shortcut/desktop registration and preview coexistence; Deck Desktop/Gaming
+Mode. Process-interruption recovery does not claim power-loss durability.
+
 ## Preview 39 — final publication preparation
 
 Final validated candidates: `linux-desktop/build/distributions/preview39-rebuild4`.
