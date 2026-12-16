@@ -24,11 +24,11 @@ DELOS for Linux is the Linux version of [DELOS for Android](https://github.com/D
 interface and the same stream core, running natively on Linux. It streams from a PC, built and tested with
 [Vibepollo](https://github.com/Nonary/Vibepollo) ([Apollo](https://github.com/ClassicOldSong/Apollo) and
 [Sunshine](https://github.com/LizardByte/Sunshine) use the same protocol and are expected to work), and from a
-PlayStation 5 through Remote Play on the home network.
+PlayStation 5 through Remote Play, at home or over the internet through PSN.
 
-> **Preview.** DELOS for Linux is under active development and tested on one Steam Deck OLED. Packages are published
-> as experimental preview pre-releases (it follows the Android version, 1.7.0 next); you can also build it from source
-> (below). Reports from other devices are welcome.
+> **DELOS for Linux 1.7.0** is the first public release, tested on one Steam Deck OLED. Packages are published
+> on the Releases page (it follows the Android version); you can also build it from source
+> (below). What is not tested yet: [docs/NOT_VERIFIED.md](docs/NOT_VERIFIED.md). Reports from other devices are welcome.
 
 > **Maintainers, contributors and agents:** start with [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md), then
 > [AGENTS.md](AGENTS.md).

@@ -39,3 +39,24 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | Camera cutout: the stream picture beside a camera hole or notch | No test device has a cutout | The setting and the stream size on an emulator with a punch-hole overlay; unit tests |
 | Razer Kishi V3 Pro (the non-XL model) and a Kishi's own sleep and wake | No such pad; the 15-minute sleep not waited out | The XL; unit tests of the frames and the echo watchdog |
 | The welcome screen's prompt for the input the device has (TV remote, keyboard, touch only) | Added on release day, not yet seen on a device | Unit tests (`WelcomePromptTest`) |
+
+## DELOS for Linux
+
+The rows above are DELOS for Android's. DELOS for Linux shares its interface and stream core; this section adds what
+is Linux-specific (state of 2026-12-16, release 1.7.0).
+
+| Part | Tested with |
+|---|---|
+| Handheld | One Steam Deck OLED, SteamOS |
+| PC host | Vibepollo on Windows |
+| Console | One PS5 |
+
+| Feature | Why not | Tested instead |
+|---|---|---|
+| Steam Deck LCD | No device | Not tested |
+| Arch, CachyOS and other distributions on desktop PCs, the Arch package and the Flatpak outside the Deck | No recorded test run for 1.7.0 | Builds and package checks in the Linux release workflow |
+| NVIDIA graphics cards | No recorded test | Not tested |
+| Interface haptics, DualSense haptics and Razer Kishi V3 Pro / Pro XL rumble and haptics on Linux | Not run on Linux hardware yet | The Android implementation on the AYN Odin |
+| DELOS Tide's even frames for 30 fps games on 90 or 120 Hz screens on Linux | Not run in a stream on Linux hardware yet | Not tested |
+| Remove letterboxing on Linux | Not run on Linux hardware yet | Not tested |
+| Variable refresh rate | Not available on Linux | Not applicable |

@@ -1,5 +1,12 @@
 # Android upstream synchronization
 
+## 2026-12-16 — merge of Android main eef0155f3 (release 1.7.0)
+
+Merged Android `main` through `eef0155f3` (`chore(release): 1.7.0`): the welcome prompt for the device's input
+(`2986eb5bb`, WelcomePromptTest), the changelog summary rule (`5db315fb1`), the 1.7.0 third-party check and
+not-verified row (`7d0f78fbd`) and the version 1.7.0 in `app/build.gradle`, which DELOS for Linux takes as its own version.
+No conflict.
+
 ## 2026-12-13 — merge of Android main 18bc44239 (Neural model, one net)
 
 Merged Android `main` through `18bc44239`: DELOS Pearl's net comparison switch became the Neural model setting with one
