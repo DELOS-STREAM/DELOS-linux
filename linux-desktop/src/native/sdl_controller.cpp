@@ -136,6 +136,9 @@ bool streamHeld = false;
 // The shell's pointer (SdlController.setShellPointer, gamescope's Game Mode): while no stream runs, the Steam Deck's trackpads move
 // DELOS's own pointer, scroll and click (EVENT_POINTER, EVENT_WHEEL, EVENT_MOUSE_BUTTON) as they drive the PC's mouse in a stream
 bool shellPointer = false;
+// The shell's wheel ticks (a haptic each notch) on, or off while the media viewer pages by the finger (SdlController.setShellWheelTicks,
+// owner 2026-12-16)
+bool shellWheelTicks = true;
 // Until when (SDL's ms) the PC's rumble runs (nativeRumble): the trackpads' haptic ticks wait for it
 Uint32 hostRumbleUntil = 0;
 // Guide as DELOS decided it (a tap opens the stream menu, a hold is Guide: PadMenuButtons on the Kotlin side), on the pad it came from.
@@ -1380,6 +1383,7 @@ void pressTrackpads(Pad& pad, Uint32 now, bool haptics) {
 void turnWheel(Pad& pad, bool shell, short x, short y, Uint32 now) {
     if (shell) {
         pushEvent(EVENT_WHEEL, pad.instance, y, x);
+        if (!shellWheelTicks) return;
     } else {
         if (streamHeld) return;
         if (y != 0) LiSendHighResScrollEvent(y);
@@ -2094,6 +2098,13 @@ Java_com_limelight_desktop_input_SdlController_nativeNumberingSmoke(JNIEnv* env,
 extern "C" JNIEXPORT jint JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeTrackpadOwner(JNIEnv*, jobject) {
     return trackpadOwner(steadyMs());
+}
+
+// The shell's wheel ticks [on] or off (shellWheelTicks).
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetShellWheelTicks(JNIEnv*, jobject, jboolean on) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    shellWheelTicks = on == JNI_TRUE;
 }
 
 // The shell's pointer [on] (gamescope's Game Mode) or off: while no stream runs, the trackpads drive DELOS's own pointer.

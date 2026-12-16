@@ -252,6 +252,11 @@ object SdlController {
         if (initialized) runCatching { nativeSetShellPointer(on) }
     }
 
+    /** The shell's wheel ticks (the Deck's haptic per notch of its left trackpad) [on], or off while the media viewer pages by the finger. */
+    fun setShellWheelTicks(on: Boolean) {
+        if (initialized) runCatching { nativeSetShellWheelTicks(on) }
+    }
+
     /** The motion samples since the last call, six floats each ([PadMotion]); pad thread. */
     fun pollMotion(): FloatArray = if (initialized) runCatching { nativePollMotion() }.getOrDefault(FloatArray(0)) else FloatArray(0)
 
@@ -399,6 +404,7 @@ object SdlController {
     private external fun nativeTrackpadReplay(samples: FloatArray, touchpads: Int, touchpad: Int): IntArray
     private external fun nativeTrackpadOwner(): Int
     private external fun nativeSetShellPointer(on: Boolean)
+    private external fun nativeSetShellWheelTicks(on: Boolean)
     private external fun nativeQueueSmoke(): IntArray?
     private external fun nativeVersion(): String
     private external fun nativeClose()

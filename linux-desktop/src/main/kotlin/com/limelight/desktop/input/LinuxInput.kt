@@ -381,10 +381,17 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         if (controllers) cuePads.refresh()
         else DiagLog.w("Input", "SDL game controller support is unavailable; controllers will not work") // l10n-ignore
         if (controllers && trackpadScene != null) SdlController.setShellPointer(true)
+        var wheelTicks = true
         try {
             while (running) {
                 SdlThread.drain()
                 if (controllers) {
+                    // The media viewer pages by the wheel finger: no haptic tick per notch under it (owner, 2026-12-16)
+                    val ticks = !WheelTouch.listening
+                    if (ticks != wheelTicks) {
+                        wheelTicks = ticks
+                        SdlController.setShellWheelTicks(ticks)
+                    }
                     val now = SystemClock.uptimeMillis()
                     val events = SdlController.poll()
                     events.forEach(::logPad)
