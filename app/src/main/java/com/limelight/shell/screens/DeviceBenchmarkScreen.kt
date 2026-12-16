@@ -58,6 +58,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.animation.core.AnimationSpec
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -67,7 +68,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.focus.FocusRequester
@@ -179,6 +179,9 @@ fun DeviceBenchmarkScreen(screen: Screen.DeviceBenchmark) {
     var finished by remember { mutableStateOf<DeviceBenchmarkOutcome?>(null) }
     // The result's slide: 0 the result, 1 the device it ran on
     var slide by remember { mutableIntStateOf(0) }
+    // Where the result's two slides are (0 the result, 1 the device) and whether a finger holds them (DonePage, benchSlideSwipe)
+    val slidePosition = remember { Animatable(0f) }
+    val slideDragging = remember { mutableStateOf(false) }
     // What the result shows that the hint bar names: its SDR | HDR switch (X), its scrolling groups (D-pad ↑ / ↓)
     var controls by remember { mutableStateOf(ResultControls.NONE) }
     // The device slide shows its facts in pages (DeviceDetailsFit, D-pad ← →)
@@ -241,7 +244,15 @@ fun DeviceBenchmarkScreen(screen: Screen.DeviceBenchmark) {
     // B leaves from either slide (owner, 2026-12-14: no Back on the device slide; L1 / R1 move between the slides)
     val back: () -> Unit = { leave() }
     BackHandler { back() }
-    Box(Modifier.fillMaxSize()) {
+    val swipeScope = rememberCoroutineScope()
+    val reducedMotion = LocalReducedMotion.current
+    val feedbackScreen = LocalFeedback.current
+    val resultShown = phase is BenchPhase.Done
+    // Touch: a sideways drag anywhere on the screen moves the result's slides with the finger (owner, 2026-12-16: not only on the boxes)
+    Box(Modifier.fillMaxSize().then(if (resultShown) Modifier.benchSlideSwipe(slidePosition, slideDragging, swipeScope, { slide }, reducedMotion) { next ->
+        slide = next
+        feedbackScreen.play(Cue.TAB)
+    } else Modifier)) {
         // The content area (L1–L3): the top edge above, the page's own hint bar below, the buttons' focus ring counted (owner,
         // 2026-12-14: Run again stood against the hints)
         val stage = LocalStage.current
@@ -255,7 +266,7 @@ fun DeviceBenchmarkScreen(screen: Screen.DeviceBenchmark) {
                     }
                 }
                 is BenchPhase.Done -> DonePage(p.outcome, slide, controls.switch, onControls = { controls = it }, onSlide = { slide = it },
-                    onDone = leave, onAgain = { runKey++ }, onDevicePages = { devicePages = it })
+                    onDone = leave, onAgain = { runKey++ }, onDevicePages = { devicePages = it }, position = slidePosition, dragging = slideDragging)
                 BenchPhase.Cannot -> CannotPage(onContinue = leave)
             }
         }
@@ -403,7 +414,8 @@ private fun RunningPage(done: Float, label: String, secondsLeft: Int?, areaHeigh
  */
 @Composable
 private fun DonePage(outcome: DeviceBenchmarkOutcome, slide: Int, rangeSwitch: Boolean, onControls: (ResultControls) -> Unit, onSlide: (Int) -> Unit,
-                     onDone: () -> Unit, onAgain: () -> Unit, onDevicePages: (Boolean) -> Unit) {
+                     onDone: () -> Unit, onAgain: () -> Unit, onDevicePages: (Boolean) -> Unit,
+                     position: Animatable<Float, AnimationVector1D>, dragging: androidx.compose.runtime.MutableState<Boolean>) {
     val res = textResources()
     val context = LocalContext.current
     val store = remember(context) { GpuFitStore(context) }
@@ -465,18 +477,10 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, slide: Int, rangeSwitch: B
         // The slides reach SLIDE_OVERFLOW further down than their place, so the layer a slide fades in holds the buttons' ring and glow;
         // the slide's content keeps its place (it pads that much at the bottom)
         val overflow = SLIDE_OVERFLOW.px
-        // The two slides lie side by side and [position] (in slides: 0 the result, 1 the device) places them. Touch drags it with the
-        // finger like the start screen's PC | PlayStation swipe (owner, 2026-12-16: the slide follows the finger), rubber-banded past
-        // the ends, and a let-go swipe settles by StartWorldSwipe.target (half a slide or a flick); L1 / R1 and the dots glide it on
-        // the gallery's 260 ms curve. The drag is read after the slide (Final pass), so the size pager and the table keep their own.
-        val position = remember { Animatable(slide.toFloat()) }
-        val scope = rememberCoroutineScope()
-        var dragging by remember { mutableStateOf(false) }
-        val slideNow by rememberUpdatedState(slide)
-        val turn by rememberUpdatedState(onSlide)
-        val reducedNow by rememberUpdatedState(reduced)
+        // The two slides lie side by side and [position] (in slides: 0 the result, 1 the device) places them; the whole screen drags
+        // it (Modifier.benchSlideSwipe on the screen). L1 / R1 and the dots glide it on the gallery's 260 ms curve.
         LaunchedEffect(slide) {
-            if (!dragging && position.value != slide.toFloat())
+            if (!dragging.value && position.value != slide.toFloat())
                 position.animateTo(slide.toFloat(), if (reduced) tween(100, easing = EaseOut) else tween(260, easing = EaseOut))
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(top = BenchmarkResultFit.DOTS_GAP.px)
@@ -485,55 +489,7 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, slide: Int, rangeSwitch: B
                 val placeable = measurable.measure(constraints.copy(minHeight = constraints.minHeight + extra, maxHeight = constraints.maxHeight + extra))
                 layout(placeable.width, placeable.height - extra) { placeable.place(0, 0) }
             }
-            .clipToBounds()
-            .pointerInput(Unit) {
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
-                    if (down.type != PointerType.Touch) return@awaitEachGesture
-                    val width = size.width.coerceAtLeast(1).toFloat()
-                    val tracker = VelocityTracker()
-                    tracker.addPosition(down.uptimeMillis, down.position)
-                    var start = slideNow.toFloat()
-                    var travel = 0f
-                    var vertical = 0f
-                    var claimed = false
-                    while (true) {
-                        val change = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id } ?: break
-                        tracker.addPosition(change.uptimeMillis, change.position)
-                        if (change.isConsumed && !claimed) return@awaitEachGesture
-                        val delta = change.position - change.previousPosition
-                        travel += delta.x
-                        vertical += delta.y
-                        if (!claimed && maxOf(abs(travel), abs(vertical)) > viewConfiguration.touchSlop) {
-                            if (abs(vertical) >= abs(travel)) return@awaitEachGesture
-                            claimed = true
-                            dragging = true
-                            start = position.value
-                        }
-                        if (claimed) {
-                            change.consume()
-                            val to = StartWorldSwipe.rubberBand(start - travel / width)
-                            scope.launch { position.snapTo(to) }
-                        }
-                        if (!change.pressed) break
-                    }
-                    if (!claimed) return@awaitEachGesture
-                    val target = if (StartWorldSwipe.target(position.value, tracker.calculateVelocity().x, width)) 1 else 0
-                    scope.launch {
-                        val spec: AnimationSpec<Float> = when {
-                            reducedNow -> tween(100, easing = EaseOut)
-                            target == slideNow -> ViewerSpring
-                            else -> tween(260, easing = EaseOut)
-                        }
-                        position.animateTo(target.toFloat(), spec)
-                        dragging = false
-                    }
-                    if (target != slideNow) {
-                        turn(target)
-                        feedback.play(Cue.TAB)
-                    }
-                }
-            }) {
+            .clipToBounds()) {
             val width = constraints.maxWidth.toFloat()
             for (index in 0 until SLIDES) {
                 // Only the slides in view are composed: the one shown, and its neighbour while the slides move
@@ -1369,3 +1325,58 @@ private val MOTES: List<Mote> = run {
         Mote(radius, size, alpha, 20f / period, phase, warm)
     }
 }
+
+/**
+ * The touch drag between the benchmark result's two slides, on the whole screen: [position] follows the finger like the start screen's
+ * PC | PlayStation swipe (owner, 2026-12-16), rubber-banded past the ends, and a let-go drag settles by StartWorldSwipe.target (half a
+ * slide or a flick), calling [onTurn] when it lands on the other slide. Read in the Main pass after the children, so the size pager
+ * and the scrolling table keep their own drags, and before the shell's edge swipes, which then see it consumed.
+ */
+internal fun Modifier.benchSlideSwipe(position: Animatable<Float, AnimationVector1D>, dragging: androidx.compose.runtime.MutableState<Boolean>,
+                                      scope: kotlinx.coroutines.CoroutineScope, slide: () -> Int, reduced: Boolean, onTurn: (Int) -> Unit): Modifier =
+    pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            if (down.type != PointerType.Touch) return@awaitEachGesture
+            val width = size.width.coerceAtLeast(1).toFloat()
+            val tracker = VelocityTracker()
+            tracker.addPosition(down.uptimeMillis, down.position)
+            var start = slide().toFloat()
+            var travel = 0f
+            var vertical = 0f
+            var claimed = false
+            while (true) {
+                val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id } ?: break
+                tracker.addPosition(change.uptimeMillis, change.position)
+                if (change.isConsumed && !claimed) return@awaitEachGesture
+                val delta = change.position - change.previousPosition
+                travel += delta.x
+                vertical += delta.y
+                if (!claimed && maxOf(abs(travel), abs(vertical)) > viewConfiguration.touchSlop) {
+                    if (abs(vertical) >= abs(travel)) return@awaitEachGesture
+                    claimed = true
+                    dragging.value = true
+                    start = position.value
+                }
+                if (claimed) {
+                    change.consume()
+                    val to = StartWorldSwipe.rubberBand(start - travel / width)
+                    scope.launch { position.snapTo(to) }
+                }
+                if (!change.pressed) break
+            }
+            if (!claimed) return@awaitEachGesture
+            val now = slide()
+            val target = if (StartWorldSwipe.target(position.value, tracker.calculateVelocity().x, width)) 1 else 0
+            scope.launch {
+                val spec: AnimationSpec<Float> = when {
+                    reduced -> tween(100, easing = EaseOut)
+                    target == now -> ViewerSpring
+                    else -> tween(260, easing = EaseOut)
+                }
+                position.animateTo(target.toFloat(), spec)
+                dragging.value = false
+            }
+            if (target != now) onTurn(target)
+        }
+    }
