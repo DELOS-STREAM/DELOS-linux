@@ -39,6 +39,7 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | Camera cutout: the stream picture beside a camera hole or notch | No test device has a cutout | The setting and the stream size on an emulator with a punch-hole overlay; unit tests |
 | Razer Kishi V3 Pro (the non-XL model) and a Kishi's own sleep and wake | No such pad; the 15-minute sleep not waited out | The XL; unit tests of the frames and the echo watchdog |
 | The welcome screen's prompt for the input the device has (TV remote, keyboard, touch only) | Added on release day, not yet seen on a device | Unit tests (`WelcomePromptTest`) |
+| Controller Select on an Nvidia Shield TV | No Shield TV | Tested by the contributor on a Shield TV Pro with a PS4 controller and a GameSir G8+ |
 
 ## DELOS for Linux
 
