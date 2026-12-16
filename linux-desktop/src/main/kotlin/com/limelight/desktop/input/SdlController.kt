@@ -243,7 +243,8 @@ object SdlController {
     const val TRACKPAD_WHEEL = 2
 
     /**
-     * The shell's pointer [on] (gamescope's Game Mode, where the window has no visible pointer of its own) or off: while no stream
+     * The shell's pointer [on] (gamescope's Game Mode, where the window has no visible pointer of its own, and a desktop while DELOS
+     * has the focus when Steam started it: [DesktopTrackpadMouse]) or off: while no stream
      * runs, the Steam Deck's trackpads move DELOS's pointer, scroll and click as they drive the PC's mouse in a stream (the right
      * trackpad the pointer, its press the left button; the left trackpad the wheel, its press the right button), as
      * [PadEvent.Pointer], [PadEvent.Wheel] and [PadEvent.MouseButton], and the wheel's finger as [PadEvent.WheelFinger].

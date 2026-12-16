@@ -133,7 +133,7 @@ int joystickRecordsLeft = JOYSTICK_RECORDS;
 bool streamForwarding = false;
 // DELOS's stream menu owns the pads: the PC sees them at rest until the menu closes.
 bool streamHeld = false;
-// The shell's pointer (SdlController.setShellPointer, gamescope's Game Mode): while no stream runs, the Steam Deck's trackpads move
+// The shell's pointer (SdlController.setShellPointer: gamescope's Game Mode, a desktop while DELOS has the focus): while no stream runs, the Steam Deck's trackpads move
 // DELOS's own pointer, scroll and click (EVENT_POINTER, EVENT_WHEEL, EVENT_MOUSE_BUTTON) as they drive the PC's mouse in a stream
 bool shellPointer = false;
 // The shell's wheel ticks (a haptic each notch) on, or off while the media viewer pages by the finger (SdlController.setShellWheelTicks,
@@ -2107,7 +2107,7 @@ Java_com_limelight_desktop_input_SdlController_nativeSetShellWheelTicks(JNIEnv*,
     shellWheelTicks = on == JNI_TRUE;
 }
 
-// The shell's pointer [on] (gamescope's Game Mode) or off: while no stream runs, the trackpads drive DELOS's own pointer.
+// The shell's pointer [on] (gamescope's Game Mode, a desktop while DELOS has the focus) or off: while no stream runs, the trackpads drive DELOS's own pointer.
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeSetShellPointer(JNIEnv*, jobject, jboolean on) {
     std::lock_guard<std::mutex> guard(sdlMutex);

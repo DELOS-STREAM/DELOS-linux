@@ -75,7 +75,11 @@ finger is on the trackpad and 100 ms after, so the PC gets each finger once. Wit
 pad (no trackpads) and the trackpads arrive as Steam's mouse in the window: captured, as relative motion; with "Remote desktop
 mouse" as positions.
 
-Without a stream in Game Mode the trackpads drive DELOS's own pointer, wheel and clicks the same way. DELOS also hears the left
+Without a stream in Game Mode the trackpads drive DELOS's own pointer, wheel and clicks the same way. In Desktop Mode with DELOS
+started by Steam, Steam applies DELOS's own layout (Steam Input off) while a DELOS window has the focus, so nothing else makes the
+trackpads a mouse then: DELOS does (`DesktopTrackpadMouse`). The right trackpad moves the system pointer and clicks through X's
+test extension, so it also leaves the window; the left trackpad scrolls DELOS as in Game Mode where the pointer is over DELOS and
+other windows a notch at a time. Once another app has the focus, Steam's desktop layout drives the pointer again. DELOS also hears the left
 trackpad's finger come and go and its spin stop (`PadEvent.WheelFinger`, the shared `WheelFinger`), so a swipe in the full-screen
 media viewer ends at the lift and moves exactly one screenshot or video; the spin after it moves nothing there, while rows and
 lists keep scrolling with it.

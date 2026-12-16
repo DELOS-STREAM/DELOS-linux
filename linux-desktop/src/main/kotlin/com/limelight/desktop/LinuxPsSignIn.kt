@@ -84,6 +84,10 @@ internal object LinuxPsSignIn {
     /** Whether the sign-in window shows: the pads work its page, not the shell behind it. Any thread. */
     val showing: Boolean get() = page != null
 
+    /** Whether the sign-in window has the keyboard focus (the desktop's trackpad mouse works for it then). Any thread. */
+    @Volatile var focused = false
+        private set
+
     /**
      * Sony's page is on its way: from the sign-in's start until the page has loaded and its window shows it, DELOS's window keeps
      * showing and draws [LoadingScreen] over the shell. Window thread.
@@ -286,6 +290,7 @@ internal object LinuxPsSignIn {
                 stage.isFullScreen = true
             }
             stage.setOnCloseRequest { finish(null) }
+            stage.focusedProperty().addListener { _, _, now -> focused = now }
             engine.load(request.url)
             // Fully transparent until Sony's page is ready (reveal): the X window is blank (white) until JavaFX has drawn into it,
             // and Sony's page draws its own grey loader first. DELOS's window shows LoadingScreen meanwhile. GTK sets the opacity only

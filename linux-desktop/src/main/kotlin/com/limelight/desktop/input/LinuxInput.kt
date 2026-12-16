@@ -61,6 +61,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
      */
     @Volatile private var trackpadScene: ComposeTouch? = null
     private val trackpadPointer = TrackpadPointer()
+    /** Desktop Mode with DELOS started by Steam: the trackpads are the desktop's mouse while DELOS has the focus ([DesktopTrackpadMouse]). */
+    @Volatile private var desktopMouse: DesktopTrackpadMouse? = null
     /** The window shows, moves or changes size: its X windows may be new, their touches are taken over again. */
     private val windowChanged = object : java.awt.event.ComponentAdapter() {
         override fun componentShown(event: java.awt.event.ComponentEvent) = watchWindow()
@@ -162,6 +164,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         if (inGamescope) {
             trackpadScene = (window as? androidx.compose.ui.awt.ComposeWindow)?.let(ComposeTouch::of)
             if (trackpadScene != null && shadowQueue == null) shadowQueue = ShadowQueue().also(Toolkit.getDefaultToolkit().systemEventQueue::push)
+        } else if (System.getenv("SteamAppId")?.toLongOrNull()?.let { it > 0 } == true && Toolkit.getDefaultToolkit().javaClass.name == X_TOOLKIT) {
+            desktopMouse = (window as? androidx.compose.ui.awt.ComposeWindow)?.let(DesktopTrackpadMouse::start)
         }
         gamescopeFocus = GamescopeFocus.start(inGamescope, System.getenv("SteamAppId"), ::gamescopeFocusChanged)
         padThread = Thread(::pollPads, "DELOS controllers").apply { isDaemon = true; start() }
@@ -176,6 +180,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         if (touches != null) LinuxPsSignIn.touchWindow = null
         touches?.close()
         gamescopeFocus?.close()
+        desktopMouse?.release()
         shadowQueue?.remove()
         window.removeComponentListener(windowChanged)
         window.removeWindowListener(windowOpened)
@@ -380,12 +385,19 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         if (controllers) DiagLog.i("Input", "SDL ${SdlController.version()} reads the controllers") // l10n-ignore
         if (controllers) cuePads.refresh()
         else DiagLog.w("Input", "SDL game controller support is unavailable; controllers will not work") // l10n-ignore
-        if (controllers && trackpadScene != null) SdlController.setShellPointer(true)
         var wheelTicks = true
+        var shellPointer = false
         try {
             while (running) {
                 SdlThread.drain()
                 if (controllers) {
+                    // DELOS's pointer from the trackpads: always in Game Mode; on a desktop (desktopMouse) only while one of DELOS's
+                    // windows has the focus, as Steam's own desktop layout makes them the mouse whenever another app has it
+                    val pointer = trackpadScene != null || desktopMouse != null && (focused() || LinuxPsSignIn.focused)
+                    if (pointer != shellPointer) {
+                        shellPointer = pointer
+                        SdlController.setShellPointer(pointer)
+                    }
                     // The media viewer pages by the wheel finger: no haptic tick per notch under it (owner, 2026-12-16)
                     val ticks = !WheelTouch.listening
                     if (ticks != wheelTicks) {
@@ -424,13 +436,21 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
      * wheel and press first (the hints switch to the mouse), then the scene gets it, and the drawn pointer follows. Window thread.
      */
     private fun onTrackpad(batch: List<PadEvent>) {
-        val scene = trackpadScene ?: return
         // The wheel trackpad's finger: the viewer's paging starts a swipe on a touch and ends it on the lift (WheelTouch)
         for (event in batch) if (event is PadEvent.WheelFinger && event.state != PadEvent.WheelFinger.STOPPED && focused()) {
             // Compose's wheel: right is forward, as TrackpadPointer turns the native wheel
             if (event.state == PadEvent.WheelFinger.MOVE) WheelTouch.travel(event.travel / 1000f)
             else WheelTouch.finger(event.state == PadEvent.WheelFinger.DOWN)
         }
+        // On a desktop the system pointer moves and clicks; X tells the shell of those as of any mouse (onAwtMouse)
+        desktopMouse?.let { mouse ->
+            if (mouse.handle(batch)) {
+                shell.pointer(MotionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, MOUSE_ID,
+                    toolTypes = intArrayOf(MotionEvent.TOOL_TYPE_MOUSE)), touch = false)
+            }
+            return
+        }
+        val scene = trackpadScene ?: return
         val size = scene.size() ?: return
         // Steam's menus over DELOS have the pads: only a release still reaches the scene, so no button stays down
         val events = trackpadPointer.events(batch, size.x, size.y)
