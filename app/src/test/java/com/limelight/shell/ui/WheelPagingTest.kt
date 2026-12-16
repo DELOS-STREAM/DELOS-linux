@@ -88,28 +88,57 @@ class WheelPagingTest {
         assertEquals(listOf(1), pages())
     }
 
+    /** A finger stroke of [count] moves of [notches], each with the accelerated wheel's own (larger) scroll beside it. */
+    private fun stroke(notches: Float, count: Int) = repeat(count) {
+        moves += paging.travel(notches)
+        scroll(notches * 4)
+        frames(16)
+    }
+
     @Test
     fun `a new touch swipes again at once while the last swipe still spins`() {
         moves += paging.touch(true)
-        burst(.5f, 12)
-        // The Deck's spin goes on after the page: swallowed, until the finger comes back
-        burst(1f, 5)
+        stroke(1f, 9)
         moves += paging.touch(false)
+        // The Deck's spin goes on after the lift: swallowed, until the finger comes back
+        burst(1f, 5)
         moves += paging.touch(true)
-        burst(.5f, 12)
+        stroke(1f, 9)
         assertEquals(listOf(1, 1), pages())
+    }
+
+    @Test
+    fun `the finger, not the accelerated wheel, moves the item and most of the pad pages`() {
+        moves += paging.touch(true)
+        stroke(1f, 4)
+        // Half the item after half of [FINGER_SWIPE], though the wheel beside it turned four times as far
+        assertEquals(.5f, follows().last(), 1e-4f)
+        assertEquals(emptyList<Int>(), pages())
+        // A finger that rests does not end the swipe: only its lift does
+        frames(WheelPaging.QUIET_MS * 2)
+        assertEquals(emptyList<Int>(), pages())
+        stroke(1f, 4)
+        assertEquals(listOf(1), pages())
     }
 
     @Test
     fun `a lift ends the swipe there and its spin moves nothing`() {
         moves += paging.touch(true)
-        burst(.25f, 10)
+        stroke(-1f, 5)
         moves += paging.touch(false)
         // past the commit share: it pages at the lift, not after the pause
-        assertEquals(listOf(1), pages())
+        assertEquals(listOf(-1), pages())
         burst(1f, 10)
         pause()
-        assertEquals(listOf(1), pages())
+        assertEquals(listOf(-1), pages())
+    }
+
+    @Test
+    fun `a short stroke lifted early goes back`() {
+        moves += paging.touch(true)
+        stroke(1f, 3)
+        moves += paging.touch(false)
+        assertEquals(Move.Page(0), moves.filterIsInstance<Move.Page>().single())
     }
 
     @Test

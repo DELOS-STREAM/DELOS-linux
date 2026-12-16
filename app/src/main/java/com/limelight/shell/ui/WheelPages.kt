@@ -40,13 +40,18 @@ class WheelPaging {
     private enum class Phase { IDLE, SWIPE, SPENT }
 
     private var phase = Phase.IDLE
+    /**
+     * A finger is on a trackpad that reports itself ([touch], [travel]): the swipe follows its own travel, unaccelerated, and the
+     * wheel's scrolls (accelerated, and spinning on after a flick) move nothing until it lifts.
+     */
+    private var finger = false
     /** The swipe's travel so far, notches (positive: forward). */
     private var sum = 0f
     private var last = 0L
     private var fresh = false
 
     /** A swipe is going on or its rest is still being swallowed: every scroll belongs to it. */
-    val active: Boolean get() = phase != Phase.IDLE
+    val active: Boolean get() = phase != Phase.IDLE || finger
 
     /**
      * The finger on the trackpad, where the platform reports it ([WheelTouch]: the Steam Deck's left trackpad on Linux): a new touch
@@ -54,28 +59,48 @@ class WheelPaging {
      * wait for the spin to stop); a lift ends the swipe there, paging if it got [COMMIT] of the way, and the spin after it moves nothing.
      */
     fun touch(down: Boolean): Move {
+        finger = down
         if (down) {
             phase = Phase.IDLE
             sum = 0f
             return Move.None
         }
         if (phase != Phase.SWIPE) return Move.None
-        val part = sum / SWIPE
+        val part = sum / FINGER_SWIPE
         phase = Phase.SPENT
         sum = 0f
-        return Move.Page(if (abs(part) >= COMMIT) sign(part).toInt() else 0)
+        return Move.Page(if (abs(part) >= FINGER_COMMIT) sign(part).toInt() else 0)
+    }
+
+    /**
+     * The finger on the trackpad moved [notches] sideways (positive: forward), unaccelerated: a stroke across the Steam Deck's whole
+     * left trackpad is ten notches. The item follows it 1:1 and pages once it has gone [FINGER_SWIPE] (owner, 2026-12-16: the
+     * accelerated wheel paged after a short flick, too fast to follow).
+     */
+    fun travel(notches: Float): Move {
+        if (!finger) return Move.None
+        return when (phase) {
+            Phase.IDLE -> {
+                phase = Phase.SWIPE
+                sum = 0f
+                add(notches, FINGER_SWIPE)
+            }
+            Phase.SWIPE -> add(notches, FINGER_SWIPE)
+            Phase.SPENT -> Move.None
+        }
     }
 
     /** A scroll of [delta] notches sideways (positive: forward). */
     fun scroll(delta: Float): Move {
         fresh = true
+        if (finger) return Move.None
         return when (phase) {
             Phase.IDLE -> {
                 phase = Phase.SWIPE
                 sum = 0f
-                add(delta)
+                add(delta, SWIPE)
             }
-            Phase.SWIPE -> add(delta)
+            Phase.SWIPE -> add(delta, SWIPE)
             Phase.SPENT -> Move.None
         }
     }
@@ -89,7 +114,8 @@ class WheelPaging {
             fresh = false
             last = now
         }
-        if (phase == Phase.IDLE || now - last < QUIET_MS) return Move.None
+        // While the finger is down only its lift ends the swipe: it may rest between moves
+        if (finger || phase == Phase.IDLE || now - last < QUIET_MS) return Move.None
         val open = phase == Phase.SWIPE
         val part = sum / SWIPE
         phase = Phase.IDLE
@@ -97,9 +123,9 @@ class WheelPaging {
         return if (!open) Move.None else Move.Page(if (abs(part) >= COMMIT) sign(part).toInt() else 0)
     }
 
-    private fun add(delta: Float): Move {
+    private fun add(delta: Float, whole: Float): Move {
         sum += delta
-        if (abs(sum) < SWIPE) return Move.Follow(sum / SWIPE)
+        if (abs(sum) < whole) return Move.Follow(sum / whole)
         phase = Phase.SPENT
         return Move.Page(sign(sum).toInt())
     }
@@ -115,6 +141,15 @@ class WheelPaging {
         const val COMMIT = .4f
 
         /**
+         * The finger's travel of one whole item, notches unaccelerated ([travel]): most of the Steam Deck's left trackpad (ten notches
+         * across), owner 2026-12-16.
+         */
+        const val FINGER_SWIPE = 8f
+
+        /** The share of an item a finger lifted between pages needs to page; less goes back. */
+        const val FINGER_COMMIT = .5f
+
+        /**
          * A pause in the scrolling this long ends a swipe (milliseconds): longer than the gaps inside one swipe and its spin (the
          * Deck's flywheel thins out towards its end), shorter than the lift and the new touch of the next swipe.
          */
@@ -127,10 +162,20 @@ class WheelPaging {
  * EVENT_WHEEL_FINGER), for the [wheelPaging] on screen: [finger] down or lifted, on the UI thread and in order with the scrolls.
  */
 object WheelTouch {
-    internal var listener: ((Boolean) -> Unit)? = null
+    internal interface Listener {
+        fun finger(down: Boolean)
+        fun travel(notches: Float)
+    }
+
+    internal var listener: Listener? = null
 
     fun finger(down: Boolean) {
-        listener?.invoke(down)
+        listener?.finger(down)
+    }
+
+    /** The finger moved [notches] sideways, unaccelerated (a stroke across the pad: [WheelPaging.travel]), forward positive. */
+    fun travel(notches: Float) {
+        listener?.travel(notches)
     }
 }
 
@@ -152,7 +197,10 @@ fun Modifier.wheelPaging(onFollow: (Float) -> Unit, onPage: (Int) -> Unit): Modi
         }
     }
     DisposableEffect(paging) {
-        val listener: (Boolean) -> Unit = { down -> apply(paging.touch(down)) }
+        val listener = object : WheelTouch.Listener {
+            override fun finger(down: Boolean) = apply(paging.touch(down))
+            override fun travel(notches: Float) = apply(paging.travel(notches))
+        }
         WheelTouch.listener = listener
         onDispose { if (WheelTouch.listener === listener) WheelTouch.listener = null }
     }

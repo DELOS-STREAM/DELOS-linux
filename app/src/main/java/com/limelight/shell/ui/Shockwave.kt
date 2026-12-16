@@ -52,7 +52,7 @@ object Shockwave {
             renderEffect = if (p < 0f || p > 1f) null else {
                 val fade = (1f - p).pow(1.4f)
                 val c = localCenter(coords)
-                shockwaveEffect(c, radius(p, c, size.width, size.height), lensWidth = 90f + 220f * p, strength = 90f * fade, light = .14f * fade)
+                shockwaveEffect(c, radius(p, c, size.width, size.height), lensWidth = 90f + 220f * p, strength = 90f * fade, light = .14f * fade, size = size)
             }
         }
     }
@@ -64,6 +64,9 @@ object Shockwave {
         uniform float width;
         uniform float strength;
         uniform float light;
+        // The layer's size: a sample bent past its edge is taken from the edge, never from outside the layer, where nothing is
+        // drawn (Skia on the desktop reads transparent there and the background's edges waved over black)
+        uniform float2 size;
         half4 main(float2 p) {
             float2 d = p - center;
             float dist = length(d);
@@ -71,7 +74,7 @@ object Shockwave {
             // A lens profile: pushes outward just ahead of the front, pulls inward behind it
             float bend = x * exp(-x * x) * 1.65;
             float2 dir = dist > 0.001 ? d / dist : float2(0.0);
-            half4 c = content.eval(p - dir * bend * strength);
+            half4 c = content.eval(clamp(p - dir * bend * strength, float2(0.5), size - 0.5));
             c.rgb += half3(exp(-x * x * 2.0) * light);
             return c;
         }
