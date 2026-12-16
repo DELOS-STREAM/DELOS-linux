@@ -139,4 +139,6 @@
     <string name="tutorial_short_select">Wählen</string>
     <string name="tutorial_skip_hold_compact">Überspr. · halten: alle</string>
     <string name="tutorial_skip_all_short">Alle überspr.</string>
+    <string name="welcome_press_begin">Drücke %1$s zum Starten</string>
+    <string name="welcome_tap_begin">Tippe zum Starten auf den Bildschirm</string>
 </resources>

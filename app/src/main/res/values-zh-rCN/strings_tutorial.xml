@@ -139,4 +139,6 @@
     <string name="tutorial_short_select">选择</string>
     <string name="tutorial_skip_hold_compact">跳过 · 长按跳过全部</string>
     <string name="tutorial_skip_all_short">全部跳过</string>
+    <string name="welcome_press_begin">按 %1$s 开始</string>
+    <string name="welcome_tap_begin">轻触屏幕开始</string>
 </resources>

@@ -139,4 +139,6 @@
     <string name="tutorial_short_select">選択</string>
     <string name="tutorial_skip_hold_compact">スキップ・長押し：全部</string>
     <string name="tutorial_skip_all_short">全部スキップ</string>
+    <string name="welcome_press_begin">%1$s を押して開始</string>
+    <string name="welcome_tap_begin">画面をタップして開始</string>
 </resources>

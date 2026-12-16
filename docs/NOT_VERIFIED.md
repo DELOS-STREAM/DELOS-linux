@@ -38,3 +38,4 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | DELOS Pearl and DELOS Tide on Android graphics chips other than Snapdragon's Adreno (MediaTek's Mali, Exynos, Google Tensor) | No such handheld or phone; the TCL TV (MediaTek, Mali) hides both | The same passes on the Android emulator, on the Mac's OpenGL against DELOS for Apple's Metal, and on the Steam Deck (DELOS for Linux, AMD) |
 | Camera cutout: the stream picture beside a camera hole or notch | No test device has a cutout | The setting and the stream size on an emulator with a punch-hole overlay; unit tests |
 | Razer Kishi V3 Pro (the non-XL model) and a Kishi's own sleep and wake | No such pad; the 15-minute sleep not waited out | The XL; unit tests of the frames and the echo watchdog |
+| The welcome screen's prompt for the input the device has (TV remote, keyboard, touch only) | Added on release day, not yet seen on a device | Unit tests (`WelcomePromptTest`) |

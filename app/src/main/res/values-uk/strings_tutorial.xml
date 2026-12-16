@@ -139,4 +139,6 @@
     <string name="tutorial_short_select">Обрати</string>
     <string name="tutorial_skip_hold_compact">Пропусти · утримуй: усе</string>
     <string name="tutorial_skip_all_short">Пропустити все</string>
+    <string name="welcome_press_begin">Натисни %1$s, щоб почати</string>
+    <string name="welcome_tap_begin">Торкнися екрана, щоб почати</string>
 </resources>

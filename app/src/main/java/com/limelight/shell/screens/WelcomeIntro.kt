@@ -37,7 +37,9 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.runtime.DisposableEffect
+import com.limelight.shell.ui.InputKind
 import com.limelight.shell.ui.Shockwave
+import com.limelight.shell.ui.forKind
 import com.limelight.shell.platform.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -165,10 +167,28 @@ internal fun WelcomeIntro(onBegin: () -> Unit, onSkip: (() -> Unit)?) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 val prompt = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 28.tpx)
-                GlyphButton(Glyph.A, 46)
-                BasicText(stringResource(R.string.tutorial_press_a), style = prompt)
-                GlyphButton(Glyph.TAP, 46)
-                BasicText(stringResource(R.string.tutorial_tap_screen), style = prompt)
+                val touchscreen = remember(context) { com.limelight.shell.ui.hasTouchscreen(context) }
+                val kind = com.limelight.shell.ui.ControllerGlyphs.kind
+                when (WelcomePrompt.of(tv, touchscreen, kind)) {
+                    WelcomePrompt.BOTH -> {
+                        GlyphButton(Glyph.A, 46)
+                        BasicText(stringResource(R.string.tutorial_press_a), style = prompt)
+                        GlyphButton(Glyph.TAP, 46)
+                        BasicText(stringResource(R.string.tutorial_tap_screen), style = prompt)
+                    }
+                    WelcomePrompt.TAP -> {
+                        GlyphButton(Glyph.TAP, 46)
+                        BasicText(stringResource(R.string.welcome_tap_begin), style = prompt)
+                    }
+                    WelcomePrompt.PRESS -> {
+                        // "Press [OK] to begin": the glyph where the language puts its key; a TV remote's key, a keyboard's Return or a
+                        // mouse's click as the input is (Glyph.forKind)
+                        val (before, after) = stringResource(R.string.welcome_press_begin, "\u0000").split('\u0000').let { it[0] to it.getOrElse(1) { "" } }
+                        if (before.isNotBlank()) BasicText(before.trim(), style = prompt)
+                        GlyphButton(Glyph.A.forKind(kind) ?: Glyph.A, 46)
+                        if (after.isNotBlank()) BasicText(after.trim(), style = prompt)
+                    }
+                }
             }
             if (onSkip != null) Box(Modifier.padding(top = 28.px).graphicsLayer { IntroTimeline.rise(this, time, IntroTimeline.PROMPT + 200f, 10f) }) {
                 PillButton(stringResource(R.string.firstrun_boot_skip), Symbols.FAST_FORWARD, onSkip, compact = true)
@@ -184,6 +204,23 @@ internal fun WelcomeIntro(onBegin: () -> Unit, onSkip: (() -> Unit)?) {
         ) { Chip(Symbols.VERSION, appVersionLabel(res)) }
         // A TV's opening: black fading away from the end state, one rectangle whose opacity is read while drawing
         if (tv && !reduced) Canvas(Modifier.fillMaxSize()) { if (blackout.value > 0f) drawRect(Color.Black, alpha = blackout.value) }
+    }
+}
+
+/**
+ * What the welcome asks for to begin (owner, 2026-12-16: a TV said "Press A or tap the screen"): a TV, or a device without a
+ * touchscreen, only the press of its input ([PRESS]); a touchscreen with no controller in use only the tap ([TAP]); a touchscreen
+ * with a controller both ([BOTH]).
+ */
+enum class WelcomePrompt {
+    PRESS, TAP, BOTH;
+
+    companion object {
+        fun of(tv: Boolean, touchscreen: Boolean, kind: InputKind): WelcomePrompt = when {
+            tv || !touchscreen -> PRESS
+            kind == InputKind.TOUCH -> TAP
+            else -> BOTH
+        }
     }
 }
 

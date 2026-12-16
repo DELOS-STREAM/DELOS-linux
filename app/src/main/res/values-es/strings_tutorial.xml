@@ -139,4 +139,6 @@
     <string name="tutorial_short_select">Elegir</string>
     <string name="tutorial_skip_hold_compact">Saltar · mantén: todo</string>
     <string name="tutorial_skip_all_short">Saltar todo</string>
+    <string name="welcome_press_begin">Pulsa %1$s para empezar</string>
+    <string name="welcome_tap_begin">Toca la pantalla para empezar</string>
 </resources>

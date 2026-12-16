@@ -139,4 +139,6 @@
     <string name="tutorial_short_select">Vybrat</string>
     <string name="tutorial_skip_hold_compact">Přeskočit · podrž: vše</string>
     <string name="tutorial_skip_all_short">Přeskočit vše</string>
+    <string name="welcome_press_begin">Stiskni %1$s a začni</string>
+    <string name="welcome_tap_begin">Začni klepnutím na obrazovku</string>
 </resources>

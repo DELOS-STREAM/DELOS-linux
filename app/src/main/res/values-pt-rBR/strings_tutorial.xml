@@ -139,4 +139,6 @@
     <string name="tutorial_short_select">Escolher</string>
     <string name="tutorial_skip_hold_compact">Pular · segure: tudo</string>
     <string name="tutorial_skip_all_short">Pular tudo</string>
+    <string name="welcome_press_begin">Pressione %1$s para começar</string>
+    <string name="welcome_tap_begin">Toque na tela para começar</string>
 </resources>

@@ -140,4 +140,6 @@
     <string name="tutorial_short_select">Select</string>
     <string name="tutorial_skip_hold_compact">Skip · hold: all</string>
     <string name="tutorial_skip_all_short">Skip all</string>
+    <string name="welcome_press_begin">Press %1$s to begin</string>
+    <string name="welcome_tap_begin">Tap the screen to begin</string>
 </resources>

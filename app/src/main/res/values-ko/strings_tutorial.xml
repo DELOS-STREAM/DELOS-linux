@@ -139,4 +139,6 @@
     <string name="tutorial_short_select">선택</string>
     <string name="tutorial_skip_hold_compact">건너뛰기 · 길게: 모두</string>
     <string name="tutorial_skip_all_short">모두 건너뛰기</string>
+    <string name="welcome_press_begin">%1$s 버튼을 눌러 시작하세요</string>
+    <string name="welcome_tap_begin">화면을 터치해 시작하세요</string>
 </resources>

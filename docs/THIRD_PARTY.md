@@ -349,13 +349,17 @@ The files are packaged into the APK. The app does not show them on a screen yet.
 
 Stated plainly, so nobody has to find them:
 
-1. **OpenSSL is one security release behind.** 4.0.3 (2026-09-29) fixes 14 CVEs, the highest rated High
+1. **OpenSSL is behind its security releases.** 4.0.3 (2026-09-29) fixes 14 CVEs, the highest rated High
    (CVE-2026-84782, DTLS). They are in DTLS/TLS/QUIC (`libssl`, which Delos does not ship), X.509
    verification, EC/SM2 signing and the CMP client. Delos calls only `EVP_aes_128_gcm`, `EVP_aes_128_cbc`,
    the `EVP_Encrypt*`/`EVP_Decrypt*`/`EVP_CIPHER_CTX_*` functions and `RAND_bytes`, so **none of the 14
    looks reachable**. That assessment comes from a search of the source for OpenSSL calls, not from a
    linker map of the shipped library. OpenSSL 4.1.0 also exists. Upstream `moonlight-mobile-deps` has not
    published newer binaries (checked 2026-11-15).
+   Checked again for 1.7.0 (2026-12-16, `git ls-remote --tags`): OpenSSL is now behind 4.0.3, 4.0.4, 4.1.0
+   and 4.1.1; their notes were not re-read for this release, so the reachability assessment above covers only
+   4.0.3. opus 1.6.1 is still the newest release. 1.7.0 ships 4.0.2 because no rebuilt and device-tested
+   libcrypto exists yet.
 2. **The prebuilt libraries are not rebuilt from source by this project.** The upstream artifact expires on
    2026-12-01; the owner retains external copies checked again on 2026-11-28 (see the evidence below).
 3. **The delos-common-c update was tested on one device and one host only.** On 2026-11-15 delos-common-c
@@ -367,6 +371,10 @@ Stated plainly, so nobody has to find them:
    the link test work. Vibepollo crashed once at the end of an HEVC HDR stream; two repeats of the same case
    did not crash, and the cause is not known. Not tested: Apollo, Sunshine, a Linux host, an HDR switch during
    a stream, STUN.
+   On 2026-12-16 (1.7.0) upstream `master` (`10f876bf`) was 38 commits ahead of `94c65fd3` (2026-12-10 to
+   12-15: data-race and termination fixes, packet-size, FEC-shard and RTSP/SDP validation, new key APIs). They
+   are not merged into 1.7.0: a protocol-library update needs its own device test, which a release-day change
+   cannot have.
 4. **`slangmosh.hpp` cannot be regenerated here** (section 2).
 5. **No automated check** yet compares the vendored PyroWave tree with its pinned commit, or
    `shaders_spv.h` with its sources.
