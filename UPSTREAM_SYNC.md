@@ -5,7 +5,7 @@
 Merged Android `main` through `eef0155f3` (`chore(release): 1.7.0`): the welcome prompt for the device's input
 (`2986eb5bb`, WelcomePromptTest), the changelog summary rule (`5db315fb1`), the 1.7.0 third-party check and
 not-verified row (`7d0f78fbd`) and the version 1.7.0 in `app/build.gradle`, which DELOS for Linux takes as its own version.
-No conflict.
+No conflict. Then Android `main` through `5aeb6657a`: the touch swipe between the benchmark's result and device slides (`49b1af80c`) and the release point of 1.7.0.
 
 ## 2026-12-13 — merge of Android main 18bc44239 (Neural model, one net)
 

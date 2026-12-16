@@ -51,12 +51,18 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.Offset
@@ -452,7 +458,52 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, slide: Int, rangeSwitch: B
         // The slides reach SLIDE_OVERFLOW further down than their place, so the layer a slide fades in holds the buttons' ring and glow;
         // the slide's content keeps its place (it pads that much at the bottom)
         val overflow = SLIDE_OVERFLOW.px
-        AnimatedContent(slide, Modifier.weight(1f).fillMaxWidth().padding(top = BenchmarkResultFit.DOTS_GAP.px).layout { measurable, constraints ->
+        // Touch: a sideways swipe moves between the two slides, as on the start screen (owner, 2026-12-16; the controller has L1 / R1):
+        // once the finger has gone a quarter of the slide sideways, or flicks, the slides glide with the same page slide as L1 / R1.
+        // Read after the slide (Final pass), so the size pager and the scrolling table keep their own drags.
+        val slideNow by rememberUpdatedState(slide)
+        val turn by rememberUpdatedState(onSlide)
+        AnimatedContent(slide, Modifier.weight(1f).fillMaxWidth().padding(top = BenchmarkResultFit.DOTS_GAP.px)
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Final)
+                    if (down.type != PointerType.Touch) return@awaitEachGesture
+                    val width = size.width.coerceAtLeast(1).toFloat()
+                    val tracker = VelocityTracker()
+                    tracker.addPosition(down.uptimeMillis, down.position)
+                    var travel = 0f
+                    var vertical = 0f
+                    var claimed = false
+                    while (true) {
+                        val change = awaitPointerEvent(PointerEventPass.Final).changes.firstOrNull { it.id == down.id } ?: break
+                        tracker.addPosition(change.uptimeMillis, change.position)
+                        if (change.isConsumed && !claimed) return@awaitEachGesture
+                        val delta = change.position - change.previousPosition
+                        travel += delta.x
+                        vertical += delta.y
+                        if (!claimed && maxOf(abs(travel), abs(vertical)) > viewConfiguration.touchSlop) {
+                            if (abs(vertical) >= abs(travel)) return@awaitEachGesture
+                            claimed = true
+                        }
+                        if (claimed) change.consume()
+                        if (!change.pressed) break
+                    }
+                    if (!claimed) return@awaitEachGesture
+                    // finger to the left (negative) moves on to the device slide; a quarter of the slide or a flick turns it
+                    val velocity = tracker.calculateVelocity().x
+                    val dir = when {
+                        travel < -width / 4 || velocity < -width -> 1
+                        travel > width / 4 || velocity > width -> -1
+                        else -> 0
+                    }
+                    val next = (slideNow + dir).coerceIn(0, SLIDES - 1)
+                    if (next != slideNow) {
+                        turn(next)
+                        feedback.play(Cue.TAB)
+                    }
+                }
+            }
+            .layout { measurable, constraints ->
                 val extra = overflow.roundToPx()
                 val placeable = measurable.measure(constraints.copy(minHeight = constraints.minHeight + extra, maxHeight = constraints.maxHeight + extra))
                 layout(placeable.width, placeable.height - extra) { placeable.place(0, 0) }
