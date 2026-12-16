@@ -167,7 +167,11 @@ object WheelTouch {
         fun travel(notches: Float)
     }
 
-    internal var listener: Listener? = null
+    // Read from the platform's input thread too ([listening])
+    @Volatile internal var listener: Listener? = null
+
+    /** A viewer pages by the finger now: the platform's wheel ticks (the Deck's haptic per notch) stay off (owner, 2026-12-16). */
+    val listening: Boolean get() = listener != null
 
     fun finger(down: Boolean) {
         listener?.finger(down)
@@ -176,6 +180,42 @@ object WheelTouch {
     /** The finger moved [notches] sideways, unaccelerated (a stroke across the pad: [WheelPaging.travel]), forward positive. */
     fun travel(notches: Float) {
         listener?.travel(notches)
+    }
+}
+
+/**
+ * The swiped item's own motion (owner, 2026-12-16: following the finger 1:1 felt too twitchy on the Steam Deck's trackpad): it stands
+ * off its place by [SHARE] of the swipe's share of an item, and eases there over about [EASE_MS], so a trembling finger does not shake
+ * it. Pure: [step] advances it by a frame.
+ */
+class FollowEase {
+    /** The swipe's share of an item ([WheelPaging.Move.Follow]). */
+    var target = 0f
+    private var shown = 0f
+    /** The frames easing it, while they run. */
+    internal var job: Job? = null
+
+    /** Still on its way to where the swipe asks it to stand. */
+    val moving: Boolean get() = abs(target * SHARE - shown) > 1e-4f
+
+    /** One frame of [ms]: the share of an item's width the item now stands off its place. */
+    fun step(ms: Long): Float {
+        val goal = target * SHARE
+        shown = if (!moving) goal else goal + (shown - goal) * kotlin.math.exp(-ms / EASE_MS)
+        return shown
+    }
+
+    fun reset() {
+        target = 0f
+        shown = 0f
+    }
+
+    companion object {
+        /** How far the item moves for a swipe: this share of the finger's way. */
+        const val SHARE = .6f
+
+        /** The easing's time constant, milliseconds. */
+        const val EASE_MS = 90f
     }
 }
 
@@ -189,10 +229,27 @@ fun Modifier.wheelPaging(onFollow: (Float) -> Unit, onPage: (Int) -> Unit): Modi
     val follow by rememberUpdatedState(onFollow)
     val page by rememberUpdatedState(onPage)
     val scope = rememberCoroutineScope()
+    // The item eases after the swipe ([FollowEase]): where it stands, where the swipe asks it to stand, and the frames that move it
+    val ease = remember { FollowEase() }
     fun apply(move: WheelPaging.Move) {
         when (move) {
-            is WheelPaging.Move.Follow -> follow(move.part)
-            is WheelPaging.Move.Page -> page(move.direction)
+            is WheelPaging.Move.Follow -> {
+                ease.target = move.part
+                if (ease.job?.isActive != true) ease.job = scope.launch {
+                    var last = withFrameMillis { it }
+                    while (ease.moving) {
+                        withFrameMillis { now ->
+                            follow(ease.step(now - last))
+                            last = now
+                        }
+                    }
+                }
+            }
+            is WheelPaging.Move.Page -> {
+                ease.job?.cancel()
+                ease.reset()
+                page(move.direction)
+            }
             WheelPaging.Move.None -> Unit
         }
     }

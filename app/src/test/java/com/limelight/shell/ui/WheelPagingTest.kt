@@ -134,6 +134,19 @@ class WheelPagingTest {
     }
 
     @Test
+    fun `the item eases to a share of the swipe and does not jump with it`() {
+        val ease = FollowEase()
+        ease.target = .5f
+        val first = ease.step(16)
+        // One frame moves it only part of the way, never past where it rests
+        assertTrue(first > 0f && first < .5f * FollowEase.SHARE)
+        var shown = first
+        repeat(60) { shown = ease.step(16) }
+        assertEquals(.5f * FollowEase.SHARE, shown, 1e-3f)
+        assertFalse(ease.moving)
+    }
+
+    @Test
     fun `a short stroke lifted early goes back`() {
         moves += paging.touch(true)
         stroke(1f, 3)

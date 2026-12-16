@@ -465,13 +465,15 @@ private fun DockGlass(haze: HazeState, corner: Float, overlay: () -> Float, modi
     val shape = RoundedCornerShape(corner.px)
     val k = stageUnit()
     val tint = Color(10, 16, 32)
-    // No blurred shadow on a TV (docs/gui/PERFORMANCE.md)
-    if (!com.limelight.shell.ui.rememberTv()) Box(modifier.graphicsLayer { alpha = overlay() }.dropShadow(shape) {
+    // No blurred shadow on a TV (docs/gui/PERFORMANCE.md). It fades by its own alpha, never inside a layer of the dock's size: the
+    // shadow reaches far past that layer's bounds, and a redrawn layer cut it off every other frame on the Steam Deck (owner,
+    // 2026-12-16: the shadow under the dock kept vanishing and coming back)
+    if (!com.limelight.shell.ui.rememberTv()) Box(modifier.dropShadow(shape) {
         radius = 80f * k
         spread = -24f * k
         offset = Offset(0f, 30f * k)
         color = Color.Black
-        alpha = .6f
+        alpha = .6f * overlay()
     })
     Box(modifier.graphicsLayer { alpha = overlay() }.clip(shape).backdropBlur(haze, 40f, tint.copy(alpha = .2f)))
     Box(
