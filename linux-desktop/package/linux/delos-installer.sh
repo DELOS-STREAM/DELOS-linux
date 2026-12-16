@@ -604,10 +604,19 @@ def main(action, path, name, *rest):
         for entry in delos:
             print(appid_of(entry))
     elif action == 'add':
+        exe, start, icon, launch, flatpak = (value.encode() for value in rest)
         if delos:
+            # The shortcut stays (its id, artwork and play time) but starts this installation: a reinstall in another place
+            # or mode left it starting the old one (owner, 2026-12-16, after the preview folder was renamed)
+            for entry in delos:
+                for key, value in ((b'Exe', exe), (b'StartDir', start), (b'icon', icon), (b'ShortcutPath', b''),
+                                   (b'LaunchOptions', launch), (b'FlatpakAppID', flatpak)):
+                    item = next((item for item in entry if item[1].lower() == key.lower()), None)
+                    if item is None: entry.append([0x01, key, value])
+                    else: item[0], item[2] = 0x01, value
+            save(path, items)
             print(appid_of(delos[0]))
             return
-        exe, start, icon, launch, flatpak = (value.encode() for value in rest)
         appid = zlib.crc32(exe + name) | 0x80000000
         integer = lambda number: struct.pack('<I', number)
         entry = [[0x02, b'appid', integer(appid)], [0x01, b'AppName', name], [0x01, b'Exe', exe],

@@ -131,7 +131,8 @@ PY
     appid=$(python3 "$helper" add "$vdf" DELOS "$exe" '"/home/player/.local/opt/delos-linux/bin/"' /icon.png '' '')
     expect "add: Steam's id for exe + name" "$expected_appid" "$appid"
     expect "add: the entry is found" "$expected_appid" "$(python3 "$helper" find "$vdf" DELOS)"
-    expect "add again: the same entry" "$expected_appid" "$(python3 "$helper" add "$vdf" DELOS "$exe" '' '' '' '')"
+    expect "add again: the same entry" "$expected_appid" \
+        "$(python3 "$helper" add "$vdf" DELOS "$exe" '"/home/player/.local/opt/delos-linux/bin/"' /icon.png '' '')"
     expect "add again: no duplicate" 1 "$(python3 "$helper" find "$vdf" DELOS | wc -l | tr -d ' ')"
     expect "a backup of the user's file" "$original" "$(od -An -tx1 "$vdf.delos-backup" | tr -d ' \n')"
 
@@ -149,6 +150,22 @@ entry = (b'\x02appid\0' + struct.pack('<I', 2643893307) + s(b'AppName', b'DELOS'
 open(sys.argv[1], 'wb').write(b'\x00shortcuts\0\x000\0' + entry + b'\x08\x08\x08')
 PY
     expect "Steam's own DELOS shortcut is reused" 2643893307 "$(python3 "$helper" add "$steam_added" DELOS "$exe" '' '' '' '')"
+
+    # A shortcut that starts an older installation keeps its id but starts this one
+    moved="$fixtures/moved.vdf"
+    python3 - "$moved" <<'PY'
+import struct, sys
+def s(k, v): return b'\x01' + k + b'\0' + v + b'\0'
+entry = (b'\x02appid\0' + struct.pack('<I', 2643893308) + s(b'AppName', b'DELOS') +
+         s(b'Exe', b'"/home/player/.local/opt/delos-linux-preview/bin/delos-linux-preview"') +
+         s(b'StartDir', b'"/home/player/.local/opt/delos-linux-preview/bin/"'))
+open(sys.argv[1], 'wb').write(b'\x00shortcuts\0\x000\0' + entry + b'\x08\x08\x08')
+PY
+    expect "a moved installation keeps the shortcut's id" 2643893308 \
+        "$(python3 "$helper" add "$moved" DELOS "$exe" '"/home/player/.local/opt/delos-linux/bin/"' /icon.png '' '')"
+    expect "the shortcut starts the new installation" "0" \
+        "$(grep -c 'delos-linux-preview' "$moved" | tr -d ' ')"
+    expect "the moved shortcut is still one" 1 "$(python3 "$helper" find "$moved" DELOS | wc -l | tr -d ' ')"
     expect "Flatpak shortcut is DELOS too" 1 "$(python3 "$helper" add "$fixtures/flatpak.vdf" DELOS '"/usr/bin/flatpak"' '' '' \
         'run io.github.delos_stream.Delos' io.github.delos_stream.Delos >/dev/null &&
         python3 "$helper" find "$fixtures/flatpak.vdf" DELOS | wc -l | tr -d ' ')"
