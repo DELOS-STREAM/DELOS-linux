@@ -16,8 +16,6 @@ plugins {
 group = "io.github.delosstream"
 // One version (DELOS-STREAM/DELOS-linux#8): DELOS for Linux is Android's release (its app/ is Android's main), so its version is
 // Android's versionName from app/build.gradle. About, the launcher, jpackage, the archive and the Arch package all take it from here.
-// The internal names (the `delos-linux-preview` launcher and install folders, the Flatpak ID) stay from the previews, so an
-// installed preview updates in place.
 val appVersion: String = file("../app/build.gradle").readText().let { gradle ->
     listOf("versionMajor", "versionMinor", "versionPatch").joinToString(".") { name ->
         Regex("def $name = (\\d+)").find(gradle)?.groupValues?.get(1) ?: error("app/build.gradle has no $name")
@@ -310,7 +308,7 @@ compose.desktop {
         jvmArgs += listOf("-Xmx768m", "--add-exports=java.desktop/sun.awt=ALL-UNNAMED", "--add-exports=java.desktop/sun.awt.X11=ALL-UNNAMED")
         nativeDistributions {
             targetFormats(TargetFormat.Deb)
-            packageName = "delos-linux-preview"
+            packageName = "delos-linux"
             packageVersion = appVersion
             description = "DELOS game streaming client"
             vendor = "DELOS team"
@@ -325,7 +323,7 @@ compose.desktop {
     }
 }
 
-val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-linux-preview")
+val linuxAppImage = layout.buildDirectory.dir("compose/binaries/main/app/delos-linux")
 val releaseDirectoryName = "delos-linux-$appVersion-x86_64"
 // A same-version remediation gets an isolated directory; never overwrite verified assets.
 val previewArtifactDirectory = providers.gradleProperty("previewArtifactDirectory").orNull
@@ -336,10 +334,10 @@ val previewDistributions = "distributions" + (previewArtifactDirectory?.let { "/
 val linuxTarball = layout.buildDirectory.file("$previewDistributions/$releaseDirectoryName.tar.gz")
 val prepareLinuxLauncher = tasks.register("prepareLinuxLauncher") {
     dependsOn("createDistributable")
-    inputs.file("package/linux/delos-linux-preview.sh")
+    inputs.file("package/linux/delos-linux.sh")
     inputs.file("package/linux/delos-linux-diagnostics.sh")
     inputs.property("appVersion", appVersion)
-    outputs.file(linuxAppImage.map { it.file("bin/delos-linux-preview") })
+    outputs.file(linuxAppImage.map { it.file("bin/delos-linux") })
     doLast {
         val appRoot = linuxAppImage.get().asFile
         val runtimeBin = appRoot.resolve("lib/runtime/bin")
@@ -348,9 +346,9 @@ val prepareLinuxLauncher = tasks.register("prepareLinuxLauncher") {
         runtimeBin.mkdirs()
         javaSource.copyTo(runtimeBin.resolve("java"), overwrite = true)
         runtimeBin.resolve("java").setExecutable(true, false)
-        appRoot.resolve("bin/delos-linux-preview").apply {
+        appRoot.resolve("bin/delos-linux").apply {
             // The launcher names the version jpackage's own launcher would (jpackage.app-version)
-            writeText(file("package/linux/delos-linux-preview.sh").readText().replace("@APP_VERSION@", appVersion))
+            writeText(file("package/linux/delos-linux.sh").readText().replace("@APP_VERSION@", appVersion))
             setExecutable(true, false)
         }
         appRoot.resolve("delos-linux-diagnostics.sh").apply {

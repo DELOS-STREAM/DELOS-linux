@@ -9,16 +9,16 @@ Preview 34/35 and their sidecars; preserve working installations and their data.
 
 Use Steam → Power → Switch to Desktop. Put these two files in Downloads:
 
-- `delos-linux-1.6.3-preview-39-steamos-x86_64.flatpak`
-- `delos-linux-1.6.3-preview-39-steamos-x86_64.flatpak.sha256`
+- `delos-linux-1.7.0-x86_64.flatpak`
+- `delos-linux-1.7.0-x86_64.flatpak.sha256`
 
 Open Konsole and run:
 
 ```sh
 cd ~/Downloads
-sha256sum -c delos-linux-1.6.3-preview-39-steamos-x86_64.flatpak.sha256
-flatpak install --user ./delos-linux-1.6.3-preview-39-steamos-x86_64.flatpak
-flatpak run --user --branch=preview-39 io.github.delos_stream.DelosPreview
+sha256sum -c delos-linux-1.7.0-x86_64.flatpak.sha256
+flatpak install --user ./delos-linux-1.7.0-x86_64.flatpak
+flatpak run --user --branch=stable io.github.delos_stream.Delos
 ```
 
 Continue only if the checksum says OK. Accept the runtime download if offered.
@@ -49,7 +49,7 @@ In desktop Steam choose Games → Add a Non-Steam Game → Browse, select
 | --- | --- |
 | Name | DELOS Preview 39 |
 | Target | `/usr/bin/flatpak` |
-| Launch options | `run --user --branch=preview-39 io.github.delos_stream.DelosPreview` |
+| Launch options | `run --user --branch=stable io.github.delos_stream.Delos` |
 | Compatibility | Leave Force compatibility tool unchecked; this is a native Linux app |
 
 Return to Gaming Mode and start the shortcut. Use the normal Gamepad controller
@@ -108,11 +108,11 @@ differences against Moonlight block release.
 For an isolated startup check, without starting a stream:
 
 ```sh
-flatpak run --user --branch=preview-39 io.github.delos_stream.DelosPreview --bundle-smoke
+flatpak run --user --branch=stable io.github.delos_stream.Delos --bundle-smoke
 ```
 
 Application diagnostics are under
-`~/.var/app/io.github.delos_stream.DelosPreview/data/delos/files/diagnostics/`.
+`~/.var/app/io.github.delos_stream.Delos/data/delos/files/diagnostics/`.
 Use the app's diagnostics export if available. Logs can contain host identifiers
 and pairing-related information: remove private details before sharing. Send
 results to Lee; do not post raw logs or credentials publicly. Include checksum,
@@ -124,7 +124,7 @@ not performed as pending; do not report a pass from a build or flag alone.
 Quit DELOS normally. To remove only this preview branch while keeping data:
 
 ```sh
-flatpak uninstall --user io.github.delos_stream.DelosPreview//preview-39
+flatpak uninstall --user io.github.delos_stream.Delos//stable
 ```
 
 Do not use `--delete-data`. Other preview branches and the native installation

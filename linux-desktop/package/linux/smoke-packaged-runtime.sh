@@ -13,16 +13,16 @@ if grep -Eq '(^|/)__pycache__(/|$)|\.py[co]$' "$work/members"; then
 fi
 printf 'PASS: packaged archive excludes Python build caches\n'
 tar -xf "$archive" -C "$work"
-if [[ -d "$work/opt/delos-linux-preview" ]]; then
-    app_root="$work/opt/delos-linux-preview"
-    [[ $(readlink "$work/usr/bin/delos-linux-preview") == /opt/delos-linux-preview/bin/delos-linux-preview ]]
+if [[ -d "$work/opt/delos-linux" ]]; then
+    app_root="$work/opt/delos-linux"
+    [[ $(readlink "$work/usr/bin/delos-linux") == /opt/delos-linux/bin/delos-linux ]]
 else
     app_root=$(find "$work" -mindepth 1 -maxdepth 1 -type d -print -quit)
 fi
 [[ -n "$app_root" ]] || { printf 'Archive has no application directory\n' >&2; exit 1; }
 
 runtime="$app_root/lib/runtime"
-launcher="$app_root/bin/delos-linux-preview"
+launcher="$app_root/bin/delos-linux"
 for executable in \
     "$launcher" \
     "$runtime/bin/java" \
@@ -55,7 +55,7 @@ cp "$root_diagnostics" "$app_root/bin/delos-linux-diagnostics"
 bin_output=$("$app_root/bin/delos-linux-diagnostics" --process-builder-smoke 2>&1)
 grep -Fq "application=$launcher" <<<"$bin_output"
 grep -Fq 'PASS: bundled-runtime ProcessBuilder launched jspawnhelper child successfully' <<<"$bin_output"
-if grep -Fq '/bin/bin/delos-linux-preview' <<<"$root_output$bin_output"; then
+if grep -Fq '/bin/bin/delos-linux' <<<"$root_output$bin_output"; then
     printf 'Diagnostic launcher resolved an invalid bin/bin path\n' >&2
     exit 1
 fi
@@ -75,15 +75,15 @@ printf 'PASS: the PSN sign-in window has its OpenJFX natives and runtime modules
 
 # Mirror the Arch /usr/bin link without installing or touching the host's /usr.
 mkdir -p "$work/links/usr/bin"
-ln -s "$launcher" "$work/links/usr/bin/delos-linux-preview"
-linked_output=$("$work/links/usr/bin/delos-linux-preview" --process-builder-smoke 2>&1)
+ln -s "$launcher" "$work/links/usr/bin/delos-linux"
+linked_output=$("$work/links/usr/bin/delos-linux" --process-builder-smoke 2>&1)
 grep -Fq 'PASS: bundled-runtime ProcessBuilder launched jspawnhelper child successfully' <<<"$linked_output"
 ln -s "$app_root/bin/delos-linux-diagnostics" "$work/links/usr/bin/delos-linux-diagnostics"
 linked_diagnostics=$("$work/links/usr/bin/delos-linux-diagnostics" --process-builder-smoke 2>&1)
 grep -Fq "application=$launcher" <<<"$linked_diagnostics"
 grep -Fq 'PASS: bundled-runtime ProcessBuilder launched jspawnhelper child successfully' <<<"$linked_diagnostics"
 printf 'PASS: usr/bin launcher and diagnostics symlinks resolved the bundled runtime\n'
-path_output=$(cd / && PATH="$work/links/usr/bin:$PATH" delos-linux-preview --process-builder-smoke 2>&1)
+path_output=$(cd / && PATH="$work/links/usr/bin:$PATH" delos-linux --process-builder-smoke 2>&1)
 grep -Fq 'PASS: bundled-runtime ProcessBuilder launched jspawnhelper child successfully' <<<"$path_output"
 # Every native library finds its dependencies on this system (DELOS-STREAM/DELOS-linux#18): run on the target (SteamOS for the
 # SteamOS build), it fails on any `ldd` "not found"

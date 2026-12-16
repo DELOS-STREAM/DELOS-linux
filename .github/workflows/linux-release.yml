@@ -83,7 +83,7 @@ jobs:
       - name: Natives carry RUNPATH $ORIGIN only
         run: |
           mkdir /tmp/natives
-          for jar in linux-desktop/build/compose/binaries/main/app/delos-linux-preview/lib/app/*.jar; do
+          for jar in linux-desktop/build/compose/binaries/main/app/delos-linux/lib/app/*.jar; do
             unzip -qo "$jar" 'native/linux-x86_64/*' -d /tmp/natives 2>/dev/null || true
           done
           status=0

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Usage: install-user.sh [--add-to-steam] [path-to-delos-linux-preview-app-bundle]
+# Usage: install-user.sh [--add-to-steam] [path-to-delos-linux-app-bundle]
 # --add-to-steam adds DELOS to Steam as a non-Steam game (for Game Mode); asked when run in a terminal.
 add_to_steam=ask
 if [[ ${1:-} == --add-to-steam ]]; then
@@ -10,15 +10,15 @@ if [[ ${1:-} == --add-to-steam ]]; then
 fi
 archive_root=$(cd -- "$(dirname -- "$0")" && pwd)
 application_source=${1:-"$archive_root"}
-if [[ ! -x "$application_source/bin/delos-linux-preview" ]]; then
+if [[ ! -x "$application_source/bin/delos-linux" ]]; then
     printf 'DELOS app bundle not found: %s\n' "$application_source" >&2
-    printf 'Usage: %s [--add-to-steam] [path-to-delos-linux-preview-app-bundle]\n' "$0" >&2
+    printf 'Usage: %s [--add-to-steam] [path-to-delos-linux-app-bundle]\n' "$0" >&2
     exit 2
 fi
 
-install_root="$HOME/.local/opt/delos-linux-preview"
+install_root="$HOME/.local/opt/delos-linux"
 applications_dir="$HOME/.local/share/applications"
-application_file="$applications_dir/delos-linux-preview.desktop"
+application_file="$applications_dir/delos-linux.desktop"
 mkdir -p "$(dirname -- "$install_root")" "$applications_dir"
 # An upgrade installs into a fresh directory and then swaps it in: copying over the old install would leave renamed
 # jars behind, and the launcher loads every jar in lib/app.
@@ -36,18 +36,18 @@ fi
 trap - EXIT
 chmod 755 "$install_root"
 # %u: an art:// link (the PC's "pair" link, a game's launch link) opens in DELOS; a running DELOS gets it and comes to the front
-printf '[Desktop Entry]\nType=Application\nName=DELOS\nComment=Stream games from your PC\nExec="%s/bin/delos-linux-preview" %%u\nIcon=%s/lib/delos-linux-preview.png\nTerminal=false\nCategories=Game;Network;\nMimeType=x-scheme-handler/art;\nStartupNotify=true\n' \
+printf '[Desktop Entry]\nType=Application\nName=DELOS\nComment=Stream games from your PC\nExec="%s/bin/delos-linux" %%u\nIcon=%s/lib/delos-linux.png\nTerminal=false\nCategories=Game;Network;\nMimeType=x-scheme-handler/art;\nStartupNotify=true\n' \
     "$install_root" "$install_root" > "$application_file"
 chmod 644 "$application_file"
 # DELOS is the handler of art:// links
 if command -v xdg-mime >/dev/null 2>&1; then
-    xdg-mime default delos-linux-preview.desktop x-scheme-handler/art || true
+    xdg-mime default delos-linux.desktop x-scheme-handler/art || true
 fi
 if command -v update-desktop-database >/dev/null 2>&1; then
     update-desktop-database "$applications_dir" >/dev/null 2>&1 || true
 fi
 printf 'Installed DELOS under %s\n' "$install_root"
-printf 'Launch it from the application menu or run: "%s/bin/delos-linux-preview"\n' "$install_root"
+printf 'Launch it from the application menu or run: "%s/bin/delos-linux"\n' "$install_root"
 # A package built for another system lacks libraries here (DELOS-STREAM/DELOS-linux#18): say so now, not at the first stream
 if [[ -f "$archive_root/check-native-deps.sh" ]] && ! bash "$archive_root/check-native-deps.sh" "$install_root"; then
     printf 'Warning: with this package DELOS cannot stream or read controllers on this system.\n' >&2

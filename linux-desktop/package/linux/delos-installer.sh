@@ -12,8 +12,8 @@ set -euo pipefail
 readonly REPOSITORY=DELOS-STREAM/DELOS-linux
 # The release this installer belongs to, written in by the release workflow; unreplaced, the newest release is used
 readonly BUILT_FOR_TAG='@DELOS_RELEASE_TAG@'
-readonly FLATPAK_ID=io.github.delos_stream.DelosPreview
-readonly ARCH_PACKAGE=delos-linux-preview
+readonly FLATPAK_ID=io.github.delos_stream.Delos
+readonly ARCH_PACKAGE=delos-linux
 readonly STEAM_NAME=DELOS
 
 usage() {
@@ -283,13 +283,13 @@ run_root() {
 
 # --- Packages ----------------------------------------------------------------------------------------------------------
 work=
-portable_root="$HOME/.local/opt/delos-linux-preview"
+portable_root="$HOME/.local/opt/delos-linux"
 
 flatpak_available() { command -v flatpak >/dev/null 2>&1; }
 pacman_available() { [[ $1 == arch ]] && command -v pacman >/dev/null 2>&1 && ! read_only_root; }
 read_only_root() { [[ $(findmnt -no OPTIONS / 2>/dev/null) =~ (^|,)ro(,|$) ]]; }
 
-installed_portable() { [[ -x $portable_root/bin/delos-linux-preview ]]; }
+installed_portable() { [[ -x $portable_root/bin/delos-linux ]]; }
 installed_flatpak() { flatpak_available && flatpak info --user "$FLATPAK_ID" >/dev/null 2>&1; }
 installed_pacman() { command -v pacman >/dev/null 2>&1 && pacman -Q "$ARCH_PACKAGE" >/dev/null 2>&1; }
 
@@ -349,10 +349,10 @@ install_portable() {
     run tar -xzf "$archive" -C "$work/portable"
     root=$(find "$work/portable" -mindepth 1 -maxdepth 1 -type d -print -quit)
     run bash "$root/install-user.sh" "$root" </dev/null || fail "Installing DELOS failed."
-    launcher=$portable_root/bin/delos-linux-preview
+    launcher=$portable_root/bin/delos-linux
     steam_exe="\"$launcher\""
     steam_start="\"$portable_root/bin/\""
-    steam_icon=$portable_root/lib/delos-linux-preview.png
+    steam_icon=$portable_root/lib/delos-linux.png
     steam_launch=
     steam_flatpak=
     art=$portable_root/steam-art
@@ -360,16 +360,16 @@ install_portable() {
 
 install_pacman() {
     local package
-    package=$(obtain 'delos-linux-preview-*.pkg.tar.zst')
+    package=$(obtain 'delos-linux-*.pkg.tar.zst')
     progress 50 "Installing the Arch package (your password may be asked)"
     run_root pacman -U --noconfirm "$package" || fail "pacman could not install the DELOS package."
-    launcher=/usr/bin/delos-linux-preview
+    launcher=/usr/bin/delos-linux
     steam_exe="\"$launcher\""
     steam_start='"/usr/bin/"'
-    steam_icon=/usr/share/icons/hicolor/192x192/apps/delos-linux-preview.png
+    steam_icon=/usr/share/icons/hicolor/192x192/apps/delos-linux.png
     steam_launch=
     steam_flatpak=
-    art=/opt/delos-linux-preview/steam-art
+    art=/opt/delos-linux/steam-art
 }
 
 install_flatpak() {
@@ -564,7 +564,7 @@ def is_delos(entry, name):
         return False
     exe = field(entry, b'Exe') or b''
     launch = (field(entry, b'LaunchOptions') or b'') + (field(entry, b'FlatpakAppID') or b'')
-    return b'delos-linux-preview' in exe or b'io.github.delos_stream.' in launch
+    return b'delos-linux' in exe or b'io.github.delos_stream.' in launch
 
 def save(path, items):
     if os.path.exists(path) and not os.path.exists(path + '.delos-backup'):
@@ -642,7 +642,7 @@ uninstall_delos() {
     progress 10 "Removing DELOS"
     if installed_portable; then
         rm -rf -- "$portable_root"
-        rm -f -- "$HOME/.local/share/applications/delos-linux-preview.desktop"
+        rm -f -- "$HOME/.local/share/applications/delos-linux.desktop"
         removed+=("standard install")
     fi
     if installed_flatpak; then

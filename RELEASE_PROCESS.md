@@ -35,8 +35,8 @@ artifact/version name. Version fields currently occur in `build.gradle.kts`,
 
 One version for every platform (owner, 2026-12-12): DELOS for Linux, Android and
 Apple release under the same number, and DELOS-android `docs/VERSIONING.md` sets
-it. DELOS for Linux uses Android's version; the preview suffix (`-preview-<N>`)
-only counts Linux packages of that version.
+it. DELOS for Linux uses Android's version (from 1.7.0; the earlier `preview-<N>`
+builds were internal).
 
 ## Required release contents and checks
 
@@ -64,8 +64,8 @@ preview revision and ensure shipped binaries correspond to that source.
 ## Release workflow and packages
 
 [`.github/workflows/linux-release.yml`](.github/workflows/linux-release.yml) builds every Linux release package. It runs for
-a pushed `preview-*` or `v*` tag, or by hand (Actions → Linux release → Run workflow, with the tag the installer should
-download from; default `preview-N` from `linux-desktop/build.gradle.kts`). It never runs on an ordinary push; start it only
+a pushed `v*` tag, or by hand (Actions → Linux release → Run workflow, with the tag the installer should
+download from; default `vX.Y.Z` from `app/build.gradle`). It never runs on an ordinary push; start it only
 when the maintainer asks for CI. It uploads artifacts and publishes nothing.
 
 | Job | Container | Result |
@@ -79,9 +79,9 @@ Which package for which system:
 
 | Package | For |
 |---|---|
-| Standard portable archive `delos-linux-<version>-preview-<N>-x86_64.tar.gz` | SteamOS and every x86-64 distribution with glibc 2.31 (sniper's) or newer. Carries its own newest OpenSSL, FFmpeg and libplacebo; takes SDL2, PulseAudio, Opus, VA-API, Vulkan, X11/Wayland and GL from the system. |
-| Arch package `delos-linux-preview-<version>.preview-<N>-x86_64.pkg.tar.zst` | Arch and Arch-based systems with pacman (CachyOS, Manjaro, EndeavourOS). Uses the system's libraries; pacman installs its dependencies. |
-| Flatpak `delos-linux-<version>-preview-<N>-x86_64.flatpak` | Any distribution with Flatpak. Its own libraries on the Freedesktop runtime. |
+| Standard portable archive `delos-linux-<version>-x86_64.tar.gz` | SteamOS and every x86-64 distribution with glibc 2.31 (sniper's) or newer. Carries its own newest OpenSSL, FFmpeg and libplacebo; takes SDL2, PulseAudio, Opus, VA-API, Vulkan, X11/Wayland and GL from the system. |
+| Arch package `delos-linux-<version>-1-x86_64.pkg.tar.zst` | Arch and Arch-based systems with pacman (CachyOS, Manjaro, EndeavourOS). Uses the system's libraries; pacman installs its dependencies. |
+| Flatpak `delos-linux-<version>-x86_64.flatpak` | Any distribution with Flatpak. Its own libraries on the Freedesktop runtime. |
 | `DELOS-Installer.desktop`, `delos-installer.sh` | The entry for players: detects SteamOS (`ID=steamos`), Arch (`ID`/`ID_LIKE` `arch`) or another system, offers the fitting packages (standard by default, the Arch package on Arch, the Flatpak where Flatpak exists), checks the SHA-256 sidecar, installs, adds DELOS to Steam with its artwork when ticked, and uninstalls (`--uninstall`). Built for the release's tag; `--help` lists the non-interactive options. |
 
 Bundled libraries and notices:

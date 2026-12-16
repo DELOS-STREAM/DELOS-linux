@@ -36,13 +36,13 @@ retains dated toolchain and verification evidence.
 Install the generated local package manually:
 
 ```sh
-sudo pacman -U linux-desktop/build/distributions/arch/delos-linux-preview-<version>-1-x86_64.pkg.tar.zst
+sudo pacman -U linux-desktop/build/distributions/arch/delos-linux-<version>-1-x86_64.pkg.tar.zst
 ```
 
-The package keeps the preview-era name `delos-linux-preview`, so an installed preview updates in place. Launch from the application menu or run
-`/opt/delos-linux-preview/bin/delos-linux-preview`. For diagnostics, use
-`/opt/delos-linux-preview/bin/delos-linux-diagnostics`; logs are written below
-`${XDG_STATE_HOME:-~/.local/state}/delos-linux-preview/logs` and HotSpot fatal
+Launch from the application menu or run
+`/opt/delos-linux/bin/delos-linux`. For diagnostics, use
+`/opt/delos-linux/bin/delos-linux-diagnostics`; logs are written below
+`${XDG_STATE_HOME:-~/.local/state}/delos-linux/logs` and HotSpot fatal
 error reports are written alongside them.
 
 Runtime GPU and audio libraries are system dependencies, not bundled. Intel

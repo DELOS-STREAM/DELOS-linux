@@ -31,7 +31,7 @@ observations never write preferences. (Previews 24–32 minimized the shell for
 the Moonlight Qt worker's window; that hand-off was removed with the worker.)
 
 The launcher resolves its canonical file path before finding `lib/runtime/bin/java`
-and `lib/app`. This covers direct portable launch, `/usr/bin/delos-linux-preview`,
+and `lib/app`. This covers direct portable launch, `/usr/bin/delos-linux`,
 user-local symlinks, relative symlink chains and launch through `PATH`.
 
 ## Code and dependencies
@@ -41,7 +41,7 @@ user-local symlinks, relative symlink chains and launch through `PATH`.
   on the AWT event thread.
 - `X11Fullscreen.kt`: EWMH client messages through JNA 5.6.0. This desktop-only
   dependency uses the system `libX11` already required by the Arch package.
-- `package/linux/delos-linux-preview.sh`: canonical launcher resolution.
+- `package/linux/delos-linux.sh`: canonical launcher resolution.
 
 JNA's unmodified Maven JARs contain their original license notices and complete
 Apache-2.0 text. [JNA_NOTICE.txt](JNA_NOTICE.txt) records provenance and hashes.
@@ -62,13 +62,13 @@ java -Xmx256m -Dskiko.library.path="$app/lib/app" -cp "$app/lib/app/*" linux-des
 ```
 
 `app` is an extracted portable image or the extracted Arch image's
-`opt/delos-linux-preview`. The tool opens a temporary window, checks KWin's
+`opt/delos-linux`. The tool opens a temporary window, checks KWin's
 fullscreen atom, full-monitor bounds, zero decoration extents, return to the
 floating size, and fullscreen again. It does not stream. Recorded results belong in PORTING.md.
 
 ### Physical acceptance after publication
 
-1. Launch using the application menu and `/usr/bin/delos-linux-preview`. Confirm
+1. Launch using the application menu and `/usr/bin/delos-linux`. Confirm
    the bundled-runtime error is gone and fullscreen hides the panel/title bar.
 2. Toggle F11, change an unrelated setting, exit normally and restart. Check
    both Windowed and Fullscreen choices; repeat using Settings → Display mode.

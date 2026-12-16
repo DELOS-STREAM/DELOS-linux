@@ -65,7 +65,7 @@ Android one, so the platforms stay alike. Linux adds its own video, HDR, audio, 
 | 🖼️ | **Everything else** | The library, artwork, per-app settings, Ambient mode, the volume dial, screenshots (saved to Pictures/DELOS), ten languages: the Android features. |
 
 Android-only: Camera cutout and the Android TV home screen row. DELOS
-for Linux tells you about a newer preview and opens its release page; the installer installs it. The full list of gaps:
+for Linux tells you about a newer version and opens its release page; the installer installs it. The full list of gaps:
 [#10](https://github.com/DELOS-STREAM/DELOS-linux/issues/10).
 
 ## 📥 Install
@@ -88,7 +88,7 @@ or `flatpak uninstall` alone leave the sign-in, so use Sign out of PSN in the Pl
 | Package | For | What it is |
 |---|---|---|
 | Standard (`delos-linux-…-x86_64.tar.gz`) | SteamOS and every x86-64 distribution with glibc 2.31 or newer | DELOS with its own Java runtime and its own newest OpenSSL, FFmpeg and libplacebo, in your home folder; nothing system-wide |
-| Arch package (`delos-linux-preview-…pkg.tar.zst`) | Arch, CachyOS, Manjaro, EndeavourOS | Uses the system's libraries and updates with them (pacman, asks for your password) |
+| Arch package (`delos-linux-…pkg.tar.zst`) | Arch, CachyOS, Manjaro, EndeavourOS | Uses the system's libraries and updates with them (pacman, asks for your password) |
 | Flatpak (`delos-linux-…-x86_64.flatpak`) | Any distribution with Flatpak | DELOS on the Freedesktop runtime, in its own sandbox |
 
 Details for maintainers: [RELEASE_PROCESS.md](RELEASE_PROCESS.md#release-workflow-and-packages).
@@ -103,10 +103,10 @@ and for HDR libplacebo with the Vulkan headers and loader.
 git clone https://github.com/DELOS-STREAM/DELOS-linux.git
 cd DELOS-linux/linux-desktop
 ./gradlew test createDistributable --console=plain --no-daemon --max-workers=2
-bash package/linux/install-user.sh build/compose/binaries/main/app/delos-linux-preview
+bash package/linux/install-user.sh build/compose/binaries/main/app/delos-linux
 ```
 
-It installs under `~/.local/opt/delos-linux-preview` with a launcher in `~/.local/share/applications`, and writes no
+It installs under `~/.local/opt/delos-linux` with a launcher in `~/.local/share/applications`, and writes no
 system paths. On the Steam Deck, build inside a distrobox container (SteamOS has a read-only root); the steps are in
 [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md#on-the-steam-deck). For Game Mode, add the installed launcher to Steam as a
 non-Steam game (automatic setup with artwork: [#11](https://github.com/DELOS-STREAM/DELOS-linux/issues/11)).

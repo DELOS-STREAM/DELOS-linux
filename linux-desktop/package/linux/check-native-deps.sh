@@ -6,7 +6,7 @@
 # Desktop Mode's terminal, never inside a distrobox container (the container's libraries are not the system's).
 #
 # Usage: check-native-deps.sh [--host-library SONAME]... [APP_DIRECTORY | PORTABLE_ARCHIVE]
-#   Default: the installed app beside this script (bin/../), else ~/.local/opt/delos-linux-preview.
+#   Default: the installed app beside this script (bin/../), else ~/.local/opt/delos-linux.
 #   --host-library: a library the target system brings although this one lacks it (the release check in Steam Runtime's
 #   platform image, which takes the graphics driver stack from the host): reported, not a failure.
 # Exit status: 0 every dependency was found, 1 a dependency is missing (listed), 2 usage or unreadable package.
@@ -22,7 +22,7 @@ done
 source=${1:-}
 if [[ -z $source ]]; then
     here=$(cd -- "$(dirname -- "$0")" && pwd)
-    for candidate in "$here/.." "$here" "$HOME/.local/opt/delos-linux-preview"; do
+    for candidate in "$here/.." "$here" "$HOME/.local/opt/delos-linux"; do
         if compgen -G "$candidate/lib/app/*.jar" >/dev/null; then source=$candidate; break; fi
     done
 fi

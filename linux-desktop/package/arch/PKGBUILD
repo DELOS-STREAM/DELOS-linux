@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-pkgname=delos-linux-preview
-# The package name stays from the previews, so an installed preview updates in place. The version is DELOS's one version
-# (linux-desktop/build.gradle.kts): Android's versionName
+pkgname=delos-linux
+# The version is DELOS's one version (linux-desktop/build.gradle.kts): Android's versionName
 pkgver="${DELOS_APP_VERSION:?Run package-arch.sh, which reads the version}"
 pkgrel=1
 pkgdesc='DELOS game streaming client'
@@ -16,36 +15,36 @@ sha256sums=("${DELOS_ARCHIVE_SHA256:?Run package-arch.sh to calculate and verify
 package() {
     local repo_root=${DELOS_REPO_ROOT:?Run package-arch.sh from the repository root}
     local app_root="$srcdir/delos-linux-$DELOS_APP_VERSION-x86_64"
-    install -dm755 "$pkgdir/opt/delos-linux-preview"
-    cp -a --no-preserve=ownership "$app_root/." "$pkgdir/opt/delos-linux-preview/"
+    install -dm755 "$pkgdir/opt/delos-linux"
+    cp -a --no-preserve=ownership "$app_root/." "$pkgdir/opt/delos-linux/"
     chmod 0755 \
-        "$pkgdir/opt/delos-linux-preview/bin/delos-linux-preview" \
-        "$pkgdir/opt/delos-linux-preview/lib/runtime/bin/java" \
-        "$pkgdir/opt/delos-linux-preview/lib/runtime/lib/jspawnhelper" \
-        "$pkgdir/opt/delos-linux-preview/lib/runtime/lib/jexec"
+        "$pkgdir/opt/delos-linux/bin/delos-linux" \
+        "$pkgdir/opt/delos-linux/lib/runtime/bin/java" \
+        "$pkgdir/opt/delos-linux/lib/runtime/lib/jspawnhelper" \
+        "$pkgdir/opt/delos-linux/lib/runtime/lib/jexec"
     # A Razer Kishi's haptics for the logged-in user (the controller's rumble, RazerHapticsHidraw)
     install -Dm644 "$repo_root/linux-desktop/package/linux/70-delos-razer-kishi.rules" \
         "$pkgdir/usr/lib/udev/rules.d/70-delos-razer-kishi.rules"
     install -dm755 "$pkgdir/usr/bin"
-    ln -sfn /opt/delos-linux-preview/bin/delos-linux-preview "$pkgdir/usr/bin/delos-linux-preview"
-    install -Dm644 "$app_root/lib/delos-linux-preview.png" \
-        "$pkgdir/usr/share/icons/hicolor/192x192/apps/delos-linux-preview.png"
+    ln -sfn /opt/delos-linux/bin/delos-linux "$pkgdir/usr/bin/delos-linux"
+    install -Dm644 "$app_root/lib/delos-linux.png" \
+        "$pkgdir/usr/share/icons/hicolor/192x192/apps/delos-linux.png"
     install -Dm755 "$repo_root/linux-desktop/package/linux/delos-linux-diagnostics.sh" \
-        "$pkgdir/opt/delos-linux-preview/bin/delos-linux-diagnostics"
+        "$pkgdir/opt/delos-linux/bin/delos-linux-diagnostics"
     install -Dm644 "$repo_root/linux-desktop/package/linux/GRAPHICS_COMPATIBILITY.md" \
-        "$pkgdir/usr/share/doc/delos-linux-preview/GRAPHICS_COMPATIBILITY.md"
+        "$pkgdir/usr/share/doc/delos-linux/GRAPHICS_COMPATIBILITY.md"
     install -Dm644 "$repo_root/linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md" \
-        "$pkgdir/usr/share/doc/delos-linux-preview/GRAPHICS_ARCHITECTURE.md"
+        "$pkgdir/usr/share/doc/delos-linux/GRAPHICS_ARCHITECTURE.md"
     install -Dm644 "$repo_root/linux-desktop/package/linux/RELEASE_NOTES.md" \
-        "$pkgdir/usr/share/doc/delos-linux-preview/RELEASE_NOTES.md"
+        "$pkgdir/usr/share/doc/delos-linux/RELEASE_NOTES.md"
     install -dm755 "$pkgdir/usr/share/applications"
-    cat > "$pkgdir/usr/share/applications/delos-linux-preview.desktop" <<'DESKTOP'
+    cat > "$pkgdir/usr/share/applications/delos-linux.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
 Name=DELOS
 Comment=Stream games from your PC
-Exec=delos-linux-preview
-Icon=delos-linux-preview
+Exec=delos-linux
+Icon=delos-linux
 Terminal=false
 Categories=Game;Network;
 StartupNotify=true

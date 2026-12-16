@@ -2,14 +2,14 @@
 set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
-if [[ -x "$script_dir/delos-linux-preview" ]]; then
-    app="$script_dir/delos-linux-preview"
-elif [[ -x "$script_dir/bin/delos-linux-preview" ]]; then
-    app="$script_dir/bin/delos-linux-preview"
-elif [[ -x "$script_dir/../bin/delos-linux-preview" ]]; then
-    app="$script_dir/../bin/delos-linux-preview"
+if [[ -x "$script_dir/delos-linux" ]]; then
+    app="$script_dir/delos-linux"
+elif [[ -x "$script_dir/bin/delos-linux" ]]; then
+    app="$script_dir/bin/delos-linux"
+elif [[ -x "$script_dir/../bin/delos-linux" ]]; then
+    app="$script_dir/../bin/delos-linux"
 else
-    app="$script_dir/bin/delos-linux-preview"
+    app="$script_dir/bin/delos-linux"
 fi
 app=$(realpath -- "$app")
 if [[ ! -x "$app" ]]; then
@@ -18,7 +18,7 @@ if [[ ! -x "$app" ]]; then
 fi
 
 state_home=${XDG_STATE_HOME:-"$HOME/.local/state"}
-log_dir="$state_home/delos-linux-preview/logs"
+log_dir="$state_home/delos-linux/logs"
 mkdir -p -- "$log_dir"
 timestamp=$(date -u +%Y%m%dT%H%M%SZ)
 log_file="$log_dir/delos-$timestamp.log"

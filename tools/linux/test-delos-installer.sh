@@ -68,7 +68,7 @@ expect "installer's Kishi rule is the package's file" \
 
 # --- Uninstall: the PSN sign-in goes, settings and paired consoles stay ---------------------------------------------
 home="$fixtures/home"
-for dir in "$home/.local/share/delos" "$home/.var/app/io.github.delos_stream.DelosPreview/data/delos" "$fixtures/xdg/delos"; do
+for dir in "$home/.local/share/delos" "$home/.var/app/io.github.delos_stream.Delos/data/delos" "$fixtures/xdg/delos"; do
     mkdir -p "$dir/shared_prefs"
     printf 'key' > "$dir/psn_tokens.key"
     printf '{}' > "$dir/shared_prefs/ps_psn.json"
@@ -77,7 +77,7 @@ done
 left() { find "$home" "$fixtures/xdg" -type f | sed "s|^$fixtures/||" | sort | tr '\n' ' '; }
 HOME="$home" XDG_DATA_HOME='' installer_shell remove_psn_sign_in
 expect "uninstall signs out of PSN in the standard and Flatpak data, keeps the consoles" \
-    "home/.local/share/delos/shared_prefs/ps_consoles.json home/.var/app/io.github.delos_stream.DelosPreview/data/delos/shared_prefs/ps_consoles.json xdg/delos/psn_tokens.key xdg/delos/shared_prefs/ps_consoles.json xdg/delos/shared_prefs/ps_psn.json " \
+    "home/.local/share/delos/shared_prefs/ps_consoles.json home/.var/app/io.github.delos_stream.Delos/data/delos/shared_prefs/ps_consoles.json xdg/delos/psn_tokens.key xdg/delos/shared_prefs/ps_consoles.json xdg/delos/shared_prefs/ps_psn.json " \
     "$(left)"
 HOME="$home" XDG_DATA_HOME="$fixtures/xdg" installer_shell remove_psn_sign_in
 expect "uninstall follows XDG_DATA_HOME" "xdg/delos/shared_prefs/ps_consoles.json" "$(left | tr ' ' '\n' | grep '^xdg/' | tr -d '\n')"
@@ -85,16 +85,16 @@ HOME="$home" XDG_DATA_HOME='' installer_shell remove_psn_sign_in
 expect "nothing to sign out is no error" 0 "$?"
 
 # --- Flatpak update: a release's bundle replaces the installed one of the same branch ---------------------------------
-# Releases keep the Flatpak branch (preview-39 for 1.6.3 and 1.7.0): Flatpak refuses a bundle of an installed ref unless it
+# Releases keep the Flatpak branch (stable): Flatpak refuses a bundle of an installed ref unless it
 # reinstalls, as this stand-in does
 stand_in="$fixtures/bin"
 mkdir -p "$stand_in" "$fixtures/from" "$fixtures/work"
 cat > "$stand_in/flatpak" <<'FLATPAK'
 #!/usr/bin/env bash
 case $1 in
-    install) [[ " $* " == *" --reinstall "* ]] || { printf 'error: io.github.delos_stream.DelosPreview already installed\n' >&2; exit 1; }
+    install) [[ " $* " == *" --reinstall "* ]] || { printf 'error: io.github.delos_stream.Delos already installed\n' >&2; exit 1; }
         printf 'installed %s\n' "${@: -1}" >>"$FLATPAK_CALLS" ;;
-    info) printf '/var/lib/flatpak/app/io.github.delos_stream.DelosPreview/current/active\n' ;;
+    info) printf '/var/lib/flatpak/app/io.github.delos_stream.Delos/current/active\n' ;;
 esac
 FLATPAK
 chmod +x "$stand_in/flatpak"
@@ -121,10 +121,10 @@ entry = (i(b'appid', 3123456789) + s(b'AppName', b'Other Game') + s(b'Exe', b'"/
 open(sys.argv[1], 'wb').write(b'\x00shortcuts\0' + b'\x000\0' + entry + b'\x08' + b'\x08\x08')
 PY
     original=$(od -An -tx1 "$vdf" | tr -d ' \n')
-    exe='"/home/player/.local/opt/delos-linux-preview/bin/delos-linux-preview"'
+    exe='"/home/player/.local/opt/delos-linux/bin/delos-linux"'
     expected_appid=$(python3 -c 'import sys, zlib; print(zlib.crc32((sys.argv[1] + "DELOS").encode()) | 0x80000000)' "$exe")
 
-    appid=$(python3 "$helper" add "$vdf" DELOS "$exe" '"/home/player/.local/opt/delos-linux-preview/bin/"' /icon.png '' '')
+    appid=$(python3 "$helper" add "$vdf" DELOS "$exe" '"/home/player/.local/opt/delos-linux/bin/"' /icon.png '' '')
     expect "add: Steam's id for exe + name" "$expected_appid" "$appid"
     expect "add: the entry is found" "$expected_appid" "$(python3 "$helper" find "$vdf" DELOS)"
     expect "add again: the same entry" "$expected_appid" "$(python3 "$helper" add "$vdf" DELOS "$exe" '' '' '' '')"
@@ -141,12 +141,12 @@ PY
 import struct, sys
 def s(k, v): return b'\x01' + k + b'\0' + v + b'\0'
 entry = (b'\x02appid\0' + struct.pack('<I', 2643893307) + s(b'AppName', b'DELOS') +
-         s(b'Exe', b'"/home/player/.local/opt/delos-linux-preview/bin/delos-linux-preview"') + s(b'LaunchOptions', b'%u'))
+         s(b'Exe', b'"/home/player/.local/opt/delos-linux/bin/delos-linux"') + s(b'LaunchOptions', b'%u'))
 open(sys.argv[1], 'wb').write(b'\x00shortcuts\0\x000\0' + entry + b'\x08\x08\x08')
 PY
     expect "Steam's own DELOS shortcut is reused" 2643893307 "$(python3 "$helper" add "$steam_added" DELOS "$exe" '' '' '' '')"
     expect "Flatpak shortcut is DELOS too" 1 "$(python3 "$helper" add "$fixtures/flatpak.vdf" DELOS '"/usr/bin/flatpak"' '' '' \
-        'run io.github.delos_stream.DelosPreview' io.github.delos_stream.DelosPreview >/dev/null &&
+        'run io.github.delos_stream.Delos' io.github.delos_stream.Delos >/dev/null &&
         python3 "$helper" find "$fixtures/flatpak.vdf" DELOS | wc -l | tr -d ' ')"
     expect "a file that is no shortcuts.vdf is refused" 1 "$(printf 'garbage' > "$fixtures/bad.vdf";
         python3 "$helper" add "$fixtures/bad.vdf" DELOS "$exe" '' '' '' '' >/dev/null 2>&1; printf '%s' "$?")"

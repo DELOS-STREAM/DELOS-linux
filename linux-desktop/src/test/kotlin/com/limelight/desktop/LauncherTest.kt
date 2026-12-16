@@ -11,14 +11,14 @@ class LauncherTest {
     }
 
     @Test fun usrBinAbsoluteSymlinkResolvesBundledRuntime() = withImage { root, launcher ->
-        val link = root.resolve("usr/bin/delos-linux-preview")
+        val link = root.resolve("usr/bin/delos-linux")
         Files.createDirectories(link.parent)
         Files.createSymbolicLink(link, launcher)
         checkLaunch(root, link.toString())
     }
 
     @Test fun relativeSymlinkChainResolvesBundledRuntime() = withImage { root, launcher ->
-        val link = root.resolve("usr/bin/delos-linux-preview")
+        val link = root.resolve("usr/bin/delos-linux")
         Files.createDirectories(link.parent)
         Files.createSymbolicLink(link.parent.resolve("delos-link"), link.parent.relativize(launcher))
         Files.createSymbolicLink(link, Path.of("delos-link"))
@@ -26,10 +26,10 @@ class LauncherTest {
     }
 
     @Test fun pathLaunchFromAnUnrelatedDirectoryResolvesBundledRuntime() = withImage { root, launcher ->
-        val link = root.resolve("usr/bin/delos-linux-preview")
+        val link = root.resolve("usr/bin/delos-linux")
         Files.createDirectories(link.parent)
         Files.createSymbolicLink(link, launcher)
-        checkLaunch(root, "bash", "-c", "exec delos-linux-preview \"\$@\"", "launcher-test")
+        checkLaunch(root, "bash", "-c", "exec delos-linux \"\$@\"", "launcher-test")
     }
 
     @Test fun incompleteBundleStillFailsClearly() = withImage { root, launcher ->
@@ -73,14 +73,14 @@ class LauncherTest {
         val root = Files.createTempDirectory("delos launcher test ").toRealPath()
         try {
             val app = root.resolve("opt/DELOS image")
-            val launcher = app.resolve("bin/delos-linux-preview")
+            val launcher = app.resolve("bin/delos-linux")
             Files.createDirectories(launcher.parent)
             Files.createDirectories(app.resolve("lib/app/resources"))
             val java = app.resolve("lib/runtime/bin/java")
             Files.createDirectories(java.parent)
             Files.writeString(java, "#!/usr/bin/env bash\nprintf '%s\\n' \"\$@\"\n")
             java.toFile().setExecutable(true)
-            Files.copy(Path.of("package/linux/delos-linux-preview.sh"), launcher)
+            Files.copy(Path.of("package/linux/delos-linux.sh"), launcher)
             launcher.toFile().setExecutable(true)
             block(root, launcher)
         } finally { root.toFile().deleteRecursively() }

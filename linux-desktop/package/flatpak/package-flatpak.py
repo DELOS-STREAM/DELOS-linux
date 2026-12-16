@@ -13,9 +13,9 @@ import subprocess
 import tarfile
 import zipfile
 
-# The ID and branch stay from the previews: a release's bundle replaces the installed one of the same ref (delos-installer.sh)
-APP_ID = 'io.github.delos_stream.DelosPreview'
-BRANCH = 'preview-39'
+# Every release keeps the branch: its bundle replaces the installed one of the same ref (delos-installer.sh)
+APP_ID = 'io.github.delos_stream.Delos'
+BRANCH = 'stable'
 RUNTIME = 'org.freedesktop.Platform/x86_64/26.08'
 # libc and the graphics/driver ABI come from the Flatpak runtime and its GPU extensions.
 RUNTIME_LIBRARY = re.compile(r'^(?:ld-linux|lib(?:c|m|mvec|dl|pthread|rt|util|resolv|anl|BrokenLocale|stdc\+\+|gcc_s|nss_[^.]*)\.so(?:\.|$)|lib(?:EGL|GL|GLX|GLdispatch|GLESv[12]|OpenGL|vulkan|drm[^.]*|va(?:-drm|-x11)?|gbm|wayland[^.]*|X[^.]*|xcb[^.]*)\.so(?:\.|$))')
@@ -256,16 +256,16 @@ def prepare(archive, work, revision, dependency_notices=None, source_replacement
         'This bundle is distributed with the GitHub release, not through Flathub.\n')
     bin_dir = files / 'bin'
     bin_dir.mkdir()
-    launcher = bin_dir / 'delos-linux-preview'
+    launcher = bin_dir / 'delos-linux'
     launcher.write_text('#!/bin/sh\nexport LD_LIBRARY_PATH="/app/lib/delos-native${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"\n'
-                        'exec /app/lib/delos/bin/delos-linux-preview "$@"\n')
+                        'exec /app/lib/delos/bin/delos-linux "$@"\n')
     launcher.chmod(0o755)
     share = files / 'share'
     desktop = share / 'applications' / f'{APP_ID}.desktop'
     desktop.parent.mkdir(parents=True)
     desktop.write_text('[Desktop Entry]\nType=Application\nName=DELOS\n'
-        f'Exec=delos-linux-preview %u\nIcon={APP_ID}\nTerminal=false\nCategories=Game;Network;\nMimeType=x-scheme-handler/art;\n')
-    icon_source = app / 'lib/delos-linux-preview.png'
+        f'Exec=delos-linux %u\nIcon={APP_ID}\nTerminal=false\nCategories=Game;Network;\nMimeType=x-scheme-handler/art;\n')
+    icon_source = app / 'lib/delos-linux.png'
     header = icon_source.read_bytes()[:24]
     if header[:8] != b'\x89PNG\r\n\x1a\n':
         raise ValueError('Portable app image has no valid application icon')
@@ -282,15 +282,15 @@ def prepare(archive, work, revision, dependency_notices=None, source_replacement
         functions=dict(vkNegotiateLoaderLayerInterfaceVersion='vkNegotiateLoaderLayerInterfaceVersion'),
         enable_environment=dict(ENABLE_GAMESCOPE_WSI='1'), disable_environment=dict(DISABLE_GAMESCOPE_WSI='1')))
     (layer_dir / 'VkLayer_FROG_gamescope_wsi.x86_64.json').write_text(json.dumps(layer, indent=2) + '\n')
-    (work / 'metadata').write_text(f'[Application]\nname={APP_ID}\nruntime={RUNTIME}\nsdk=org.freedesktop.Sdk/x86_64/26.08\ncommand=delos-linux-preview\n')
-    run('flatpak', 'build-finish', '--command=delos-linux-preview', '--share=network', '--share=ipc',
+    (work / 'metadata').write_text(f'[Application]\nname={APP_ID}\nruntime={RUNTIME}\nsdk=org.freedesktop.Sdk/x86_64/26.08\ncommand=delos-linux\n')
+    run('flatpak', 'build-finish', '--command=delos-linux', '--share=network', '--share=ipc',
         '--socket=x11', '--socket=wayland', '--socket=pulseaudio', '--device=all',
         '--unset-env=LIBVA_DRIVER_NAME', '--unset-env=LIBVA_DRIVERS_PATH',
         '--filesystem=xdg-pictures/DELOS:create', '--filesystem=xdg-download:rw',
         '--filesystem=xdg-run/gamescope-0:ro',
         '--system-talk-name=org.freedesktop.NetworkManager', work)
     for smoke in ('--process-builder-smoke', '--bundle-smoke'):
-        run('flatpak', 'build', '--runtime', '--readonly', work, '/app/bin/delos-linux-preview', smoke)
+        run('flatpak', 'build', '--runtime', '--readonly', work, '/app/bin/delos-linux', smoke)
     probe = files / 'libexec/delos-wsi-probe'
     probe.parent.mkdir()
     try:

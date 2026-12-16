@@ -224,7 +224,7 @@ object NativeGraphicsProbe {
         val key = "${request.codec}|${request.width}|${request.height}|${request.targetFps}|$inventorySnapshot"
         val digest = MessageDigest.getInstance("SHA-256").digest(key.toByteArray())
             .joinToString("") { "%02x".format(it) }
-        return Path.of(cacheHome, "delos-linux-preview", "graphics", "$digest.txt")
+        return Path.of(cacheHome, "delos-linux", "graphics", "$digest.txt")
     }
 
     fun parse(raw: String): GraphicsInventory {
