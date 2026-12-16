@@ -15,20 +15,29 @@ import com.limelight.shell.settings.GpuDisplay
  * ([LinuxPearl], [LinuxTide]) on moving synthetic pictures under full load, in one offscreen GL context of its own on the calling
  * thread for the whole run. Pearl runs flat out for [WARMUP_NS] first (GpuBenchmark.java:31) so the clocks are up as in a stream;
  * then each pass runs back to back for [PASS_NS] ([PRESENT_NS] for the presentation) and costs the wall time per pass
- * (GpuBenchmark.java:257-280). A run of several sizes ([runAll]) measures Pearl at the first size again at the end; a chip more than
- * [HEAT_NOISE] slower then has every cost scaled by that ([GpuFit.Result.heat]). HDR streams add the HDR window's own cost, which
- * streams measure (GpuFitStore.recordBase).
+ * (GpuBenchmark.java:257-280). A run of several sizes ([runAll]) keeps two speeds apart (owner, 2026-12-16; GpuBenchmark.java
+ * `measureAll`): a short Pearl probe at the first size before each size, resting while it is more than [PROBE_SLOWER] slower, so every
+ * size is measured at full speed; after the sizes full load until the speed settles ([SUSTAIN_NS]) and the first size again: each
+ * pass's slow-down ([GpuFit.Result.slowdown]). HDR streams add the HDR window's own cost, which streams measure
+ * (GpuFitStore.recordBase).
  *
  * Linux limit: LinuxGl has no fence sync, so Android's "at most IN_FLIGHT = 2 in flight" (GpuBenchmark.java:32) becomes a `glFinish()`
  * every [FINISH_EVERY] passes (and one at the end of each window): the chip stays busy between them and the queue stays bounded.
  */
 internal object LinuxGpuBenchmark {
-    // GpuBenchmark.java:31-34
-    private const val WARMUP_NS = 3_000_000_000L
+    // GpuBenchmark.java:36-52
+    private const val WARMUP_NS = 1_000_000_000L
     private const val PASS_NS = 1_000_000_000L
     private const val PRESENT_NS = 500_000_000L
     private const val MIN_PASSES = 8
-    private const val HEAT_NOISE = 1.05f
+    private const val PROBE_NS = 150_000_000L
+    private const val PROBE_SLOWER = 1.10f
+    private const val REST_STEP_MS = 1_000L
+    private const val REST_CAP_MS = 20_000L
+    private const val REST_RECOVERS_MS = 5_000L
+    private const val SUSTAIN_NS = 25_000_000_000L
+    private const val HOLD_NS = 1_000_000_000L
+    private const val SETTLED = 1.03f
     /** Linux limit (no fence sync): the GPU is drained every this many passes instead of keeping two in flight. */
     private const val FINISH_EVERY = 4
 
@@ -78,10 +87,10 @@ internal object LinuxGpuBenchmark {
 
     /**
      * Every size of [sizes] in one context (GpuBenchmark.java:63-94): the warm-up, each size's passes, and with more than one size the
-     * heat check; null when no offscreen GL could be made or [progress] stopped it. A size whose passes failed is missing.
+     * sustained check; null when no offscreen GL could be made or [progress] stopped it. A size whose passes failed is missing.
      */
     fun runAll(sizes: List<GpuFit.Size>, progress: GpuFit.Progress?): GpuFit.Result? = synchronized(offscreen) {
-        if (sizes.isEmpty()) return GpuFit.Result(HashMap(), 1f)
+        if (sizes.isEmpty()) return GpuFit.Result(HashMap(), GpuFit.Slowdown.NONE)
         if (!NativeVideoFrames.makeOffscreenGlCurrent()) return null
         try {
             measureAll(sizes, progress)
@@ -96,18 +105,25 @@ internal object LinuxGpuBenchmark {
         }
     }
 
-    /** GpuBenchmark.java:96-148. */
+    /** GpuBenchmark.java `measureAll`. */
     private fun measureAll(sizes: List<GpuFit.Size>, progress: GpuFit.Progress?): GpuFit.Result {
         val started = System.nanoTime()
         val renderer = LinuxGl.glGetString(LinuxGl.GL_RENDERER)
         val costs = HashMap<String, GpuFit.Cost>()
         val shownPictures = HashMap<String, IntArray>()
         val framebuffer = LinuxGl.glGenFramebuffer()
+        val first = sizes[0]
+        val probe = Probe(first, framebuffer)
         try {
-            val first = sizes[0]
-            var firstPearl: Float? = null
+            // The first probe, right after the first size: what the chip does at full speed
+            var reference = 0f
+            // When the chip last rested (or the run started): the hold after the sizes counts its full load from here
+            var rested = System.nanoTime()
             for ((i, size) in sizes.withIndex()) {
                 if (costs.containsKey(size.key())) continue
+                if (reference > 0f && restUntilBack(probe, reference, progress, size, i, sizes.size) >= REST_RECOVERS_MS) {
+                    rested = System.nanoTime()
+                }
                 // Per size and format: the presentation copies them into a target of the size's format (glCopyImageSubData
                 // needs matching formats, unlike Android's draw)
                 val shown = shownPictures.getOrPut("${size.outputWidth}x${size.outputHeight}-${size.tenBit}") {
@@ -116,29 +132,78 @@ internal object LinuxGpuBenchmark {
                 try {
                     val cost = measure(size, shown, framebuffer, i == 0, i, sizes.size, progress)
                     costs[size.key()] = cost
-                    if (i == 0) firstPearl = cost.pearlMs
                     LimeLog.info("GPU benchmark ${size.key()} on $renderer: $cost")
                 } catch (e: Stopped) {
                     throw e
                 } catch (e: Exception) {
                     LimeLog.warning("GPU benchmark ${size.key()} failed: $e")
                 }
+                if (i == 0 && costs.containsKey(first.key())) reference = probe.run()
             }
-            var heat = 1f
-            val startPearl = firstPearl
-            if (sizes.size > 1 && startPearl != null) {
-                step(progress, GpuFit.Step.HEAT, first, sizes.size - 1, sizes.size)
-                val again = pearlAgain(first, framebuffer)
-                val ratio = again / startPearl
-                if (ratio > HEAT_NOISE) heat = ratio
-                LimeLog.info("GPU benchmark heat check: Pearl $startPearl ms at the start, $again ms warm")
+            var slowdown = GpuFit.Slowdown.NONE
+            val full = costs[first.key()]
+            if (sizes.size > 1 && full != null) {
+                val goOn = { step(progress, GpuFit.Step.HEAT, first, sizes.size - 1, sizes.size) }
+                goOn()
+                hold(probe, reference, rested, goOn)
+                val shown = shownPictures.getValue("${first.outputWidth}x${first.outputHeight}-${first.tenBit}")
+                val slowed = measure(first, shown, framebuffer, false, sizes.size - 1, sizes.size, null)
+                if (slowed.pearlMs * GpuFit.Slowdown.NOISE < full.pearlMs) {
+                    // The start was slower than the chip after the sizes: something else loaded the GPU then, so the second result is
+                    // kept (GpuBenchmark.java `measureAll`)
+                    costs[first.key()] = slowed
+                    LimeLog.info("GPU benchmark ${first.key()} measured again (disturbed start): $slowed")
+                } else {
+                    slowdown = GpuFit.Slowdown.of(full, slowed)
+                    LimeLog.info("GPU benchmark sustained: $slowed ($slowdown)")
+                }
             }
-            if (heat > 1f) for (e in costs.entries) e.setValue(GpuFit.slower(e.value, heat))
             LimeLog.info("GPU benchmark of ${sizes.size} sizes in ${(System.nanoTime() - started) / 1_000_000} ms")
-            return GpuFit.Result(costs, heat)
+            return GpuFit.Result(costs, slowdown)
         } finally {
+            probe.release()
             LinuxGl.glDeleteFramebuffer(framebuffer)
             for (shown in shownPictures.values) for (t in shown) LinuxGl.glDeleteTexture(t)
+        }
+    }
+
+    /** Pearl at the first size with targets of its own: the probe of the chip's speed (GpuBenchmark.java `Probe`). */
+    private class Probe(val size: GpuFit.Size, val framebuffer: Int) {
+        val stream = IntArray(2) { picture(size.streamWidth, size.streamHeight, it * 24, size.tenBit) }
+        val internal = picture(size.internalWidth, size.internalHeight, -1, size.tenBit)
+
+        fun run(windowNs: Long = PROBE_NS): Float {
+            attach(framebuffer, internal)
+            return pearlAt(size, stream, framebuffer, windowNs)
+        }
+
+        fun release() {
+            for (t in stream + internal) LinuxGl.glDeleteTexture(t)
+        }
+    }
+
+    /** Rests until the probe is back within [PROBE_SLOWER] of [reference] (GpuBenchmark.java `restUntilBack`); the rest in ms. */
+    private fun restUntilBack(probe: Probe, reference: Float, progress: GpuFit.Progress?, size: GpuFit.Size, index: Int, count: Int): Long {
+        var rest = 0L
+        var now = probe.run()
+        while (now > reference * PROBE_SLOWER && rest < REST_CAP_MS) {
+            step(progress, GpuFit.Step.PEARL, size, index, count)
+            Thread.sleep(REST_STEP_MS)
+            rest += REST_STEP_MS
+            now = probe.run()
+        }
+        if (rest > 0) LimeLog.info("GPU benchmark rested $rest ms before ${size.key()}: Pearl $now ms, $reference ms at full speed")
+        return rest
+    }
+
+    /** Full load on the probe until the chip's speed settles after the sizes (GpuBenchmark.java `hold`). */
+    private fun hold(probe: Probe, reference: Float, rested: Long, goOn: () -> Unit) {
+        var last = 0f
+        while (System.nanoTime() - rested < SUSTAIN_NS) {
+            goOn()
+            val now = probe.run(HOLD_NS)
+            if (reference > 0f && now > reference * PROBE_SLOWER && last > 0f && maxOf(now, last) <= minOf(now, last) * SETTLED) break
+            last = now
         }
     }
 
@@ -166,18 +231,6 @@ internal object LinuxGpuBenchmark {
             return GpuFit.Cost(pearl, tide[0], tide[1], present)
         } finally {
             for (t in stream + intArrayOf(internal, output)) LinuxGl.glDeleteTexture(t)
-        }
-    }
-
-    /** Pearl at [size] once more with targets of its own: the heat check (GpuBenchmark.java:178-189). */
-    private fun pearlAgain(size: GpuFit.Size, framebuffer: Int): Float {
-        val stream = IntArray(2) { picture(size.streamWidth, size.streamHeight, it * 24, size.tenBit) }
-        val internal = picture(size.internalWidth, size.internalHeight, -1, size.tenBit)
-        try {
-            attach(framebuffer, internal)
-            return pearlAt(size, stream, framebuffer, PASS_NS)
-        } finally {
-            for (t in stream + internal) LinuxGl.glDeleteTexture(t)
         }
     }
 
