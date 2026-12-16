@@ -86,6 +86,12 @@ ScreenSaver service is preferred, with the XDG Desktop Portal's idle-only
 request as fallback. A private session bus connection owns the lease so desktop
 cleanup also applies if the application exits unexpectedly. Failure to acquire
 the lease leaves streaming available and is recorded in the client log.
+GIO failures log the operation, desktop error text and domain/code, including
+ScreenSaver failures before the Portal fallback. Native GError memory is released
+after logging. Portal refusal codes and response timeouts are logged too. This
+does not change lease scope or turn an inhibition failure into a stream failure.
+Focused coverage: LinuxIdleInhibitionTest and StreamIdleInhibitorTest.
+
 Support depends on the running desktop or compositor. SteamOS Gaming Mode
 requires a separate check from Desktop Mode.
 

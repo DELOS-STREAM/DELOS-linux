@@ -2,6 +2,17 @@
 
 > **Branch rule (owner, 2026-12-12):** all work happens on branches from `main` and is merged into `main`; `linux-native` is frozen, never push to it. [AGENTS.md](AGENTS.md) and [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md) are the rules; older notes here that say otherwise are obsolete.
 
+## Idle diagnostic PR candidate — 2026-12-16
+
+Based on main `2a1ae06e17c47efd83d40e11864b29ed3e083fc5`. Reapplies only the
+Linux source/tests from `16d922eea733107f2ef8b508791c699187588a16` for #42.
+Fourteen focused JNA/native-error and async lease tests pass against this base;
+no application/native build, full suite, package, merge or release. Real GLib
+GError/GVariant allocations are used with controlled desktop responses; the
+unchanged diagnostic logger links from the existing sealed test JAR.
+Full timeout, post-disconnect display sleep and SteamOS Desktop/Gaming Mode remain
+physical acceptance requirements. The separate installer PR is independent.
+
 ## Preview 39 published — maintainer physical acceptance next
 
 Download: https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-39
