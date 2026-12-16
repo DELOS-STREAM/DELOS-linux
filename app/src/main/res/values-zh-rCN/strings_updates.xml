@@ -36,5 +36,4 @@
     <string name="help_about_update_now">即使不到一天前刚询问过，也立即询问 GitHub。更新的版本会在开始屏幕上提示。需要先开启“检查更新”。</string>
     <string name="update_card_question_page">打开发布页面下载。</string>
     <string name="update_card_open_page">打开发布页面</string>
-    <string name="update_linux_preview_label">Linux 预览版 %1$d</string>
 </resources>

@@ -36,5 +36,4 @@
     <string name="help_about_update_now">Zeptá se GitHubu hned, i když se ptal před méně než dnem. Novější verze se nabídne na úvodní obrazovce. Vyžaduje zapnuté Kontrolovat aktualizace.</string>
     <string name="update_card_question_page">Stáhnete ji ze stránky vydání.</string>
     <string name="update_card_open_page">Otevřít stránku vydání</string>
-    <string name="update_linux_preview_label">předběžná verze pro Linux %1$d</string>
 </resources>

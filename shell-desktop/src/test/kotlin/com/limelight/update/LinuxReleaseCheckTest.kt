@@ -5,26 +5,29 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class LinuxReleaseCheckTest {
-    private fun release(tag: String, draft: Boolean = false, page: String = "https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/$tag") =
-        """{"tag_name":"$tag","draft":$draft,"prerelease":true,"html_url":"$page","body":"notes of $tag"}"""
+    private fun release(tag: String, draft: Boolean = false, prerelease: Boolean = false,
+                        page: String = "https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/$tag") =
+        """{"tag_name":"$tag","draft":$draft,"prerelease":$prerelease,"html_url":"$page","body":"notes of $tag"}"""
 
     @Test
-    fun `the newest preview wins whatever the list order`() {
-        val json = "[${release("preview-31")},${release("preview-33")},${release("preview-32")}]"
-        val newest = LinuxReleaseCheck.newestPreview(json)!!
-        assertEquals(33, newest.number)
-        assertEquals("https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/preview-33", newest.page)
+    fun `the newest version wins whatever the list order, compared as versions`() {
+        val json = "[${release("v1.7.0")},${release("v1.10.0")},${release("v1.9.2")}]"
+        val newest = LinuxReleaseCheck.newestRelease(json)!!
+        assertEquals("v1.10.0", newest.tag)
+        assertEquals("https://github.com/DELOS-STREAM/DELOS-linux/releases/tag/v1.10.0", newest.page)
     }
 
     @Test
-    fun `drafts, other tags and foreign pages are never offered`() {
-        val json = "[${release("preview-40", draft = true)},${release("v1.6.3")},${release("preview-41", page = "https://evil.example/x")},${release("preview-32")}]"
-        assertEquals(32, LinuxReleaseCheck.newestPreview(json)!!.number)
+    fun `drafts, release candidates, old previews and foreign pages are never offered`() {
+        val json = "[${release("v1.9.0", draft = true)},${release("v1.8.0-rc.1", prerelease = true)},${release("preview-40")}," +
+            "${release("v1.8.1", page = "https://evil.example/x")},${release("v1.7.0")}]"
+        assertEquals("v1.7.0", LinuxReleaseCheck.newestRelease(json)!!.tag)
     }
 
     @Test
-    fun `an answer that is no release list gives nothing`() {
-        assertNull(LinuxReleaseCheck.newestPreview("""{"message":"rate limited"}"""))
-        assertNull(LinuxReleaseCheck.newestPreview("[]"))
+    fun `an answer that is no release list, or has only previews, gives nothing`() {
+        assertNull(LinuxReleaseCheck.newestRelease("""{"message":"rate limited"}"""))
+        assertNull(LinuxReleaseCheck.newestRelease("[]"))
+        assertNull(LinuxReleaseCheck.newestRelease("[${release("preview-39")}]"))
     }
 }

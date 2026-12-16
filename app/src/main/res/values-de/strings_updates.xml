@@ -36,5 +36,4 @@
     <string name="help_about_update_now">Fragt GitHub jetzt, auch wenn es vor weniger als einem Tag gefragt hat. Eine neuere Version wird auf dem Startbildschirm angeboten. Setzt voraus, dass Nach Updates suchen an ist.</string>
     <string name="update_card_question_page">Öffne die Release-Seite, um sie herunterzuladen.</string>
     <string name="update_card_open_page">Release-Seite öffnen</string>
-    <string name="update_linux_preview_label">Linux-Vorschau %1$d</string>
 </resources>

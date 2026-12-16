@@ -36,5 +36,4 @@
     <string name="help_about_update_now">Pregunta a GitHub ahora, aunque lo haya hecho hace menos de un día. Una versión más nueva se ofrece en la pantalla de inicio. Requiere que Buscar actualizaciones esté activado.</string>
     <string name="update_card_question_page">Abre su página de versión para descargarla.</string>
     <string name="update_card_open_page">Abrir página de versión</string>
-    <string name="update_linux_preview_label">vista previa para Linux %1$d</string>
 </resources>

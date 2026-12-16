@@ -36,5 +36,4 @@
     <string name="help_about_update_now">Consulta o GitHub agora, mesmo que tenha consultado há menos de um dia. Uma versão mais nova é oferecida na tela inicial. Exige que Verificar atualizações esteja ativado.</string>
     <string name="update_card_question_page">Abra a página da versão para baixá-la.</string>
     <string name="update_card_open_page">Abrir página da versão</string>
-    <string name="update_linux_preview_label">prévia para Linux %1$d</string>
 </resources>

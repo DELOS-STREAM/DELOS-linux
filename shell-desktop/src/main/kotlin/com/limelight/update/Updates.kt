@@ -2,7 +2,6 @@ package com.limelight.update
 
 import com.google.gson.JsonParser
 import com.limelight.BuildConfig
-import com.limelight.R
 import com.limelight.diag.DiagLog
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.PreferenceManager
@@ -14,9 +13,9 @@ import java.io.File
 import java.io.IOException
 
 /**
- * The one [UpdateController] of the process, as on Android, for DELOS for Linux. DELOS for Linux is released on its own
- * (DELOS-STREAM/DELOS-linux, pre-releases tagged `preview-N`) and installs nothing itself: [LinuxReleaseCheck] compares the newest
- * preview with this build's ([BuildConfig.LINUX_PREVIEW]) and a newer one is offered with its release page, which the card opens.
+ * The one [UpdateController] of the process, as on Android, for DELOS for Linux. DELOS for Linux is released in its own repository
+ * (DELOS-STREAM/DELOS-linux, tagged `vX.Y.Z` with DELOS's one version) and installs nothing itself: [LinuxReleaseCheck] compares the
+ * newest release with this build's version and a newer one is offered with its release page, which the card opens.
  */
 object Updates {
     @Volatile private var instance: UpdateController? = null
@@ -39,8 +38,7 @@ object Updates {
         return UpdateController(
             store,
             checker = {
-                LinuxReleaseCheck(http(), store, BuildConfig.VERSION_NAME, BuildConfig.LINUX_PREVIEW,
-                    label = { preview -> app.resources.getString(R.string.update_linux_preview_label, preview) }, log = log)
+                LinuxReleaseCheck(http(), store, BuildConfig.VERSION_NAME, offersUpdates = !BuildConfig.DEBUG, log = log)
             },
             http = ::http,
             installer = NoUpdateInstaller,
@@ -54,29 +52,28 @@ object Updates {
 }
 
 /**
- * DELOS for Linux's check: one request for the newest releases of DELOS-STREAM/DELOS-linux (pre-releases included, which GitHub's
- * `releases/latest` never returns), the highest `preview-N` that is not a draft, and an offer when N is above [installedPreview].
- * A build without a preview number (a development run) asks nothing. Blocking; call it off the main thread.
+ * DELOS for Linux's check: one request for the newest releases of DELOS-STREAM/DELOS-linux, the highest `vX.Y.Z` that is neither a
+ * draft nor a pre-release (as on Android, release candidates are never offered), and an offer when it is above the installed
+ * [version]. A debug build ([offersUpdates] false) asks nothing. Blocking; call it off the main thread.
  */
 internal class LinuxReleaseCheck(
     private val http: UpdateHttp,
     private val store: UpdateStore,
     private val version: String,
-    private val installedPreview: Int,
-    private val label: (Int) -> String,
+    private val offersUpdates: Boolean,
     private val log: (String) -> Unit,
 ) : UpdateCheck {
     override fun check(): CheckResult {
         if (!store.enabled) return CheckResult.Disabled
-        if (installedPreview <= 0) return CheckResult.DebugBuild
+        if (!offersUpdates) return CheckResult.DebugBuild
+        val installed = SemVer.parse(version) ?: return CheckResult.Failed(UpdateErrorKind.BAD_ANSWER)
         return try {
             val body = http.latest(RELEASES_URL, null) as? Latest.Body ?: return CheckResult.Failed(UpdateErrorKind.BAD_ANSWER)
-            val newest = newestPreview(body.text) ?: return CheckResult.Failed(UpdateErrorKind.BAD_ANSWER).also { log("no preview release in the answer") }
-            log("newest release ${newest.tag}, installed preview $installedPreview")
-            if (newest.number <= installedPreview) return CheckResult.UpToDate(newest.tag)
-            val semVer = SemVer.parse(version) ?: return CheckResult.Failed(UpdateErrorKind.BAD_ANSWER)
-            CheckResult.Available(UpdateCandidate(newest.tag, semVer, ReleaseNotes.summary(newest.notes), "", "", 0, "",
-                pageUrl = newest.page, label = label(newest.number)))
+            val newest = newestRelease(body.text) ?: return CheckResult.Failed(UpdateErrorKind.BAD_ANSWER).also { log("no release in the answer") }
+            log("newest release ${newest.tag}, installed $version")
+            if (newest.version <= installed) return CheckResult.UpToDate(newest.tag)
+            CheckResult.Available(UpdateCandidate(newest.tag, newest.version, ReleaseNotes.summary(newest.notes), "", "", 0, "",
+                pageUrl = newest.page))
         } catch (e: UpdateException) {
             log("check failed: ${e.kind} ${e.message}")
             CheckResult.Failed(e.kind)
@@ -86,25 +83,28 @@ internal class LinuxReleaseCheck(
         }
     }
 
-    /** A `preview-N` release: its tag, N, its page and its notes. */
-    data class Preview(val tag: String, val number: Int, val page: String, val notes: String)
+    /** A `vX.Y.Z` release: its tag, version, page and notes. */
+    data class Release(val tag: String, val version: SemVer, val page: String, val notes: String)
 
     companion object {
         const val RELEASES_URL = "https://api.github.com/repos/DELOS-STREAM/DELOS-linux/releases?per_page=30"
-        private val TAG = Regex("preview-(\\d+)")
 
-        /** The highest non-draft `preview-N` release with an https page in GitHub's release list [json]; null when there is none. */
-        fun newestPreview(json: String): Preview? {
+        /**
+         * The highest `vX.Y.Z` release that is neither a draft nor a pre-release and has a GitHub page, in GitHub's release list [json]
+         * (the earlier `preview-N` pre-releases never count); null when there is none.
+         */
+        fun newestRelease(json: String): Release? {
             val list = runCatching { JsonParser.parseString(json) }.getOrNull()?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
             return list.mapNotNull { element ->
                 val release = element.takeIf { it.isJsonObject }?.asJsonObject ?: return@mapNotNull null
                 fun text(name: String) = release.get(name)?.takeIf { it.isJsonPrimitive }?.asString
-                if (release.get("draft")?.takeIf { it.isJsonPrimitive }?.asBoolean == true) return@mapNotNull null
-                val tag = text("tag_name") ?: return@mapNotNull null
-                val number = TAG.matchEntire(tag)?.groupValues?.get(1)?.toIntOrNull() ?: return@mapNotNull null
+                fun flag(name: String) = release.get(name)?.takeIf { it.isJsonPrimitive }?.asBoolean == true
+                if (flag("draft") || flag("prerelease")) return@mapNotNull null
+                val tag = text("tag_name")?.takeIf { it.startsWith("v") } ?: return@mapNotNull null
+                val version = SemVer.parseTag(tag) ?: return@mapNotNull null
                 val page = text("html_url")?.takeIf { it.startsWith("https://github.com/") } ?: return@mapNotNull null
-                Preview(tag, number, page, text("body").orEmpty())
-            }.maxByOrNull { it.number }
+                Release(tag, version, page, text("body").orEmpty())
+            }.maxByOrNull { it.version }
         }
     }
 }

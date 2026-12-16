@@ -36,5 +36,4 @@
     <string name="help_about_update_now">Interroge GitHub maintenant, même s’il l’a fait il y a moins d’un jour. Une version plus récente est proposée sur l’écran d’accueil. Nécessite que Rechercher les mises à jour soit activé.</string>
     <string name="update_card_question_page">Ouvre sa page de version pour la télécharger.</string>
     <string name="update_card_open_page">Ouvrir la page de version</string>
-    <string name="update_linux_preview_label">préversion Linux %1$d</string>
 </resources>

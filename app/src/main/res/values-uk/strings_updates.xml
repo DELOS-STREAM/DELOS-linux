@@ -36,5 +36,4 @@
     <string name="help_about_update_now">Запитує GitHub зараз, навіть якщо востаннє запитував менш ніж добу тому. Новішу версію буде запропоновано на початковому екрані. Потрібно, щоб Перевіряти оновлення було ввімкнено.</string>
     <string name="update_card_question_page">Відкрийте сторінку випуску, щоб завантажити її.</string>
     <string name="update_card_open_page">Відкрити сторінку випуску</string>
-    <string name="update_linux_preview_label">попередня версія для Linux %1$d</string>
 </resources>

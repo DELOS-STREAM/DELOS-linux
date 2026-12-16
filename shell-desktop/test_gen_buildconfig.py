@@ -22,7 +22,7 @@ class GenBuildConfigTest(unittest.TestCase):
         self.assertIn('const val BUILD_TYPE = "debug"', text)
 
     def test_a_release_build_stays_release(self):
-        text = self.generate('--linux-preview', '39')
+        text = self.generate()
         self.assertIn('const val DEBUG = false', text)
         self.assertIn('const val BUILD_TYPE = "release"', text)
 

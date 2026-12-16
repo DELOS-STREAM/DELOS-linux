@@ -36,5 +36,4 @@
     <string name="help_about_update_now">1 日以内に問い合わせていても、今すぐ GitHub に問い合わせます。新しいバージョンはスタート画面で知らせます。「アップデートを確認」がオンのときに使えます。</string>
     <string name="update_card_question_page">リリースページを開いてダウンロードしてください。</string>
     <string name="update_card_open_page">リリースページを開く</string>
-    <string name="update_linux_preview_label">Linux プレビュー %1$d</string>
 </resources>
