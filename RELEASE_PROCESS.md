@@ -95,8 +95,15 @@ Bundled libraries and notices:
   the release with the packages: it is the corresponding source of the bundled LGPL libraries.
 
 Publishing (manual, after the workflow passed): download the `delos-linux-release` artifact, run `sha256sum -c SHA256SUMS`
-and every sidecar's `sha256sum -c`, then publish the pre-release with all its files under the same tag the workflow built
+and every sidecar's `sha256sum -c`, then publish the release with all its files under the same tag the workflow built
 the installer for, and verify as below.
+
+Upload **every** file of the artifact, including each `*.sha256` sidecar, not only the packages and `SHA256SUMS`: the
+installer downloads `<package>.sha256` next to each package and stops with "Downloading the checksum of <package>
+failed" when it is missing (v1.7.0 shipped without them and every install failed until they were added). After
+publishing, run the installer's download check against the public release:
+`curl -fsSLO <release>/<package> && curl -fsSLO <release>/<package>.sha256 && sha256sum -c <package>.sha256`
+for the portable tar, the Flatpak and the Arch package.
 
 ## Commit, push and verify
 
@@ -111,7 +118,8 @@ the installer for, and verify as below.
    the only additional release ref; never push other branches or Android origin.
    Never move a tag, overwrite assets or silently promote to stable.
 4. Verify the remote branch and dereferenced tag SHA, `draft=false`,
-   `prerelease=true`, exact asset names/sizes and every asset's uploaded state.
+   `prerelease` as intended, exact asset names/sizes (every package has its
+   `.sha256` sidecar) and every asset's uploaded state.
    Compare GitHub SHA256 digests with local bytes; download and check published
    sidecars/archives when needed to establish integrity. Record what was checked.
    Use the releases list including pre-releases, not only `/releases/latest`.
