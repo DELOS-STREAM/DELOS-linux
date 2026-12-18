@@ -132,6 +132,8 @@ object InstallerWindow {
         val scratch = java.nio.file.Files.createTempDirectory("delos-installer-ui").toFile().apply { deleteOnExit() }
         val context = com.limelight.shell.platform.Context(scratch, scratch, text)
         Runtime.getRuntime().addShutdownHook(Thread { scratch.deleteRecursively() })
+        // Read before the window opens, so it appears with its whole first page instead of an empty frame
+        val status = InstallerRunner.status(options.script)
         application {
             val state = rememberWindowState(size = DpSize(WIDTH.dp, HEIGHT.dp), position = WindowPosition(Alignment.Center))
             Window(onCloseRequest = ::exitApplication, state = state, title = "DELOS", undecorated = true, transparent = true, resizable = true) {
@@ -147,7 +149,7 @@ object InstallerWindow {
                     Box(Modifier.fillMaxSize().clip(shape).background(colors.bg).border(1.dp, colors.line, shape)) {
                         Backdrop(Appearance(), colors, hero = null)
                         BoxWithConstraints(Modifier.fillMaxSize()) {
-                            Installer(options, slim = maxHeight.value < SLIM_BELOW, colors) { exitApplication() }
+                            Installer(options, status, slim = maxHeight.value < SLIM_BELOW, colors) { exitApplication() }
                         }
                         WindowDraggableArea(Modifier.fillMaxWidth().height(34.dp).align(Alignment.TopStart)) { Box(Modifier.fillMaxSize()) }
                         Row(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -166,17 +168,10 @@ object InstallerWindow {
 
     /** The banner, the page and the footer, with the flow's state. */
     @Composable
-    private fun Installer(options: Options, slim: Boolean, colors: DelosColors, close: () -> Unit) {
-        var status by remember { mutableStateOf<InstallerStatus?>(null) }
-        LaunchedEffect(Unit) { status = withContext(Dispatchers.IO) { InstallerRunner.status(options.script) } }
-        val current = status
+    private fun Installer(options: Options, status: InstallerStatus, slim: Boolean, colors: DelosColors, close: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
-            Banner(slim, current?.newestVersion)
-            if (current == null) {
-                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) { Spinner(64f) }
-            } else {
-                Flow(remember(current) { InstallerFlow(current, options.from) }, options, colors, close)
-            }
+            Banner(slim, status.newestVersion)
+            Flow(remember { InstallerFlow(status, options.from) }, options, colors, close)
         }
     }
 
@@ -206,7 +201,6 @@ object InstallerWindow {
     private fun androidx.compose.foundation.layout.ColumnScope.Flow(flow: InstallerFlow, options: Options, colors: DelosColors, close: () -> Unit) {
         var page by remember { mutableStateOf(flow.choicePages.first()) }
         var forward by remember { mutableStateOf(true) }
-        var choiceTick by remember { mutableStateOf(0) }
         val run = remember { InstallerRunner() }
         val steps = remember { mutableStateListOf<String>() }
         val notes = remember { mutableStateListOf<String>() }
@@ -250,16 +244,16 @@ object InstallerWindow {
             Column(Modifier.fillMaxSize().background(colors.bg.copy(alpha = .72f)).verticalScroll(scroll).padding(horizontal = 52.px, vertical = 44.px)) {
                 when (shown) {
                     InstallerPage.WELCOME -> Welcome(flow)
-                    InstallerPage.EXISTING -> Existing(flow, choiceTick) { flow.action = it; choiceTick++ }
-                    InstallerPage.PACKAGE -> Package(flow, choiceTick) { flow.kind = it; choiceTick++ }
-                    InstallerPage.EXTRAS -> Extras(flow, choiceTick) { choiceTick++ }
+                    InstallerPage.EXISTING -> Existing(flow) { flow.action = it }
+                    InstallerPage.PACKAGE -> Package(flow) { flow.kind = it }
+                    InstallerPage.EXTRAS -> Extras(flow)
                     InstallerPage.PROGRESS -> Progress(flow, percent, steps)
                     InstallerPage.DONE -> Done(flow, notes)
                     InstallerPage.ERROR -> Failed(flow, error)
                 }
             }
         }
-        Footer(flow, page, choiceTick, onBack = { flow.back(page)?.let { go(it, ahead = false) } }, onNext = {
+        Footer(flow, page, onBack = { flow.back(page)?.let { go(it, ahead = false) } }, onNext = {
             flow.next(page)?.let { go(it) } ?: start()
         }, onCancel = run::cancel, onRetry = ::start, onOpen = { InstallerRunner.openDelos(flow); close() }, onClose = close)
     }
@@ -286,7 +280,7 @@ object InstallerWindow {
     }
 
     @Composable
-    private fun Existing(flow: InstallerFlow, tick: Int, choose: (InstallerAction) -> Unit) {
+    private fun Existing(flow: InstallerFlow, choose: (InstallerAction) -> Unit) {
         val status = flow.status
         val newest = status.newestVersion
         if (status.upToDate) Title(stringOf(R.string.installer_current_title), stringOf(R.string.installer_current_text))
@@ -304,13 +298,13 @@ object InstallerWindow {
                     InstallerAction.REPAIR -> Triple(Symbols.REFRESH, stringOf(R.string.installer_action_repair), stringOf(R.string.installer_action_repair_text))
                     InstallerAction.REMOVE -> Triple(Symbols.DELETE, stringOf(R.string.installer_action_remove), stringOf(R.string.installer_action_remove_text))
                 }
-                Choice(icon, title, body, selected = flow.action == action, tag = if (action == InstallerAction.UPDATE) stringOf(R.string.installer_recommended) else null, tick) { choose(action) }
+                Choice(icon, title, body, selected = flow.action == action, tag = if (action == InstallerAction.UPDATE) stringOf(R.string.installer_recommended) else null) { choose(action) }
             }
         }
     }
 
     @Composable
-    private fun Package(flow: InstallerFlow, tick: Int, choose: (InstallKind) -> Unit) {
+    private fun Package(flow: InstallerFlow, choose: (InstallKind) -> Unit) {
         Title(stringOf(R.string.installer_package_title), stringOf(R.string.installer_package_text))
         Column(verticalArrangement = Arrangement.spacedBy(20.px)) {
             for (kind in flow.kinds) {
@@ -319,17 +313,17 @@ object InstallerWindow {
                     InstallKind.FLATPAK -> Triple(Symbols.SPARKLE, stringOf(R.string.installer_package_flatpak), stringOf(R.string.installer_package_flatpak_text))
                     InstallKind.ARCH -> Triple(Symbols.KEY, stringOf(R.string.installer_package_arch), stringOf(R.string.installer_package_arch_text))
                 }
-                Choice(icon, title, body, selected = flow.kind == kind, tag = if (kind == InstallKind.STANDARD) stringOf(R.string.installer_recommended) else null, tick) { choose(kind) }
+                Choice(icon, title, body, selected = flow.kind == kind, tag = if (kind == InstallKind.STANDARD) stringOf(R.string.installer_recommended) else null) { choose(kind) }
             }
         }
     }
 
     @Composable
-    private fun Extras(flow: InstallerFlow, tick: Int, changed: () -> Unit) {
+    private fun Extras(flow: InstallerFlow) {
         Title(stringOf(R.string.installer_extras_title), stringOf(R.string.installer_extras_text))
         Column(verticalArrangement = Arrangement.spacedBy(16.px)) {
-            if (flow.status.steam) Option(Symbols.STEAM, stringOf(R.string.installer_extra_steam), stringOf(R.string.installer_extra_steam_text), flow.steam, tick) { flow.steam = !flow.steam; changed() }
-            if (flow.offersKishi) Option(Symbols.USB, stringOf(R.string.installer_extra_kishi), stringOf(R.string.installer_extra_kishi_text), flow.kishi, tick) { flow.kishi = !flow.kishi; changed() }
+            if (flow.status.steam) Option(Symbols.STEAM, stringOf(R.string.installer_extra_steam), stringOf(R.string.installer_extra_steam_text), flow.steam) { flow.steam = !flow.steam }
+            if (flow.offersKishi) Option(Symbols.USB, stringOf(R.string.installer_extra_kishi), stringOf(R.string.installer_extra_kishi_text), flow.kishi) { flow.kishi = !flow.kishi }
         }
     }
 
@@ -396,7 +390,7 @@ object InstallerWindow {
 
     /** A choice card (update / repair / remove, the package): the selected one has the gold line; Enter or a click selects it. */
     @Composable
-    private fun Choice(icon: String, title: String, body: String, selected: Boolean, tag: String?, @Suppress("UNUSED_PARAMETER") tick: Int, onClick: () -> Unit) {
+    private fun Choice(icon: String, title: String, body: String, selected: Boolean, tag: String?, onClick: () -> Unit) {
         val colors = LocalDelosColors.current
         val shape = RoundedCornerShape(28.px)
         val source = remember { MutableInteractionSource() }
@@ -423,7 +417,7 @@ object InstallerWindow {
 
     /** An extra with the DELOS switch; Enter, Space or a click turns it. */
     @Composable
-    private fun Option(icon: String, title: String, body: String, on: Boolean, @Suppress("UNUSED_PARAMETER") tick: Int, toggle: () -> Unit) {
+    private fun Option(icon: String, title: String, body: String, on: Boolean, toggle: () -> Unit) {
         val colors = LocalDelosColors.current
         val shape = RoundedCornerShape(24.px)
         val source = remember { MutableInteractionSource() }
@@ -462,7 +456,7 @@ object InstallerWindow {
     /** The step dots and the page's buttons: Quit or Back at the start, the main action at the end. */
     @Composable
     private fun Footer(
-        flow: InstallerFlow, page: InstallerPage, @Suppress("UNUSED_PARAMETER") tick: Int,
+        flow: InstallerFlow, page: InstallerPage,
         onBack: () -> Unit, onNext: () -> Unit, onCancel: () -> Unit, onRetry: () -> Unit, onOpen: () -> Unit, onClose: () -> Unit,
     ) {
         val colors = LocalDelosColors.current

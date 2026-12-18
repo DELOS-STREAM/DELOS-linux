@@ -54,7 +54,7 @@ class InstallerRunner {
     companion object {
         /** The script's `--status`; an empty status (only the standard package offered) when it cannot run. Blocking. */
         fun status(script: File): InstallerStatus = InstallerStatus.parse(runCatching {
-            val process = ProcessBuilder("bash", script.path, "--status", "--ui", "machine").redirectErrorStream(false)
+            val process = ProcessBuilder("bash", script.path, "--status", "--ui", "machine").redirectError(ProcessBuilder.Redirect.DISCARD)
                 .redirectInput(ProcessBuilder.Redirect.from(File("/dev/null"))).start()
             val out = process.inputStream.bufferedReader().readText()
             process.waitFor(60, TimeUnit.SECONDS)

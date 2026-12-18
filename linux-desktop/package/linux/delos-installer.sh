@@ -147,6 +147,8 @@ choose_ui() {
     local graphical=0
     [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && graphical=1
     if [[ $ui == machine ]]; then backend=machine; return; fi
+    # --status only prints key=value lines for the window; it asks nothing
+    if [[ $action == status ]]; then backend=none; return; fi
     if (( ! interactive )); then backend=none; return; fi
     case $ui in
         kdialog|zenity) command -v "$ui" >/dev/null 2>&1 || usage_error "$ui is not installed"; backend=$ui ;;

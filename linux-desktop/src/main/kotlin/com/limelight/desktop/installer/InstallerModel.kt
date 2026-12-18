@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.installer
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import com.limelight.R
 
 /** The three ways DELOS for Linux is installed, by the installer script's `--mode` name. */
@@ -128,10 +131,11 @@ enum class InstallerAction { UPDATE, REPAIR, REMOVE }
 class InstallerFlow(val status: InstallerStatus, private val from: String?) {
     val existing: Boolean get() = status.installed.isNotEmpty()
 
-    var action: InstallerAction = if (status.upToDate) InstallerAction.REPAIR else InstallerAction.UPDATE
-    var kind: InstallKind = InstallKind.STANDARD
-    var steam: Boolean = status.steam
-    var kishi: Boolean = false
+    // Observable, so every part of the window that shows a choice (the cards, the footer's main button) follows it
+    var action: InstallerAction by mutableStateOf(if (status.upToDate) InstallerAction.REPAIR else InstallerAction.UPDATE)
+    var kind: InstallKind by mutableStateOf(InstallKind.STANDARD)
+    var steam: Boolean by mutableStateOf(status.steam)
+    var kishi: Boolean by mutableStateOf(false)
 
     /** The actions offered for an installed DELOS: no Update when it is the newest. */
     val actions: List<InstallerAction>
