@@ -494,18 +494,21 @@ internal const val SHOULDER_OUTSET = 10f
  * A row in a breathing group (docs/DESIGN_SYSTEM.md, "Breathing row") moves while its neighbour or one of its tabs has the focus, read each
  * frame while placing: [drop] stage px down (negative: up) from [y], and [give] stage px toward the start, given the room its visible end
  * leaves before [right] (a compact circle beside it). [breath] follows the focus of its tabs (a TV's).
+ *
+ * [between]: the row is on the status bar's line and [left]..[right] is the room between the bar's clusters ([TabRowLayout.between]).
  */
 @Composable
 internal fun TabRow(
     y: Float, height: Dp, left: Float, right: Float, centred: Boolean = true, drop: (() -> Float)? = null, give: ((Float) -> Float)? = null,
-    breath: FocusBreath? = null, content: @Composable () -> Unit,
+    breath: FocusBreath? = null, between: Boolean = false, content: @Composable () -> Unit,
 ) {
     val stage = LocalStage.current
     val scroll = rememberScrollState()
     com.limelight.shell.ui.SelectionPillHost(Modifier.offset { IntOffset(0, ((y + (drop?.invoke() ?: 0f)) * stage.dpPerPx * density).roundToInt()) }.layout { measurable, constraints ->
         val k = stage.dpPerPx * density
         val natural = measurable.maxIntrinsicWidth(constraints.maxHeight).toFloat()
-        val placement = TabRowLayout.place(constraints.maxWidth.toFloat(), natural, SHOULDER_OUTSET * k, left * k, right * k, centred, spill = stage.shape != com.limelight.shell.ui.StageShape.COMPACT)
+        val placement = if (between) TabRowLayout.between(constraints.maxWidth.toFloat(), natural, SHOULDER_OUTSET * k, left * k, right * k)
+        else TabRowLayout.place(constraints.maxWidth.toFloat(), natural, SHOULDER_OUTSET * k, left * k, right * k, centred, spill = stage.shape != com.limelight.shell.ui.StageShape.COMPACT)
         val row = measurable.measure(constraints.copy(minWidth = 0, maxWidth = placement.width.roundToInt().coerceAtMost(constraints.maxWidth)))
         // What the visible end leaves before [right], for a row that gives way at its end; read while placing, so a breath only places
         val room = (right * k - (placement.x + placement.width - SHOULDER_OUTSET * k)) / k

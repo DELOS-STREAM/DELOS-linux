@@ -881,7 +881,7 @@ body { background: var(--page-bg); color: var(--page-fg); overflow: hidden; font
     materialYou: store.get("my", false), seed: store.get("seed", 0),
     bg: (b => BACKGROUNDS.includes(b) ? b : "Aurora")(store.get("bg", "Aurora")), sound: store.get("sound", true), motion: store.get("motion", "Full"),
     heroBg: store.get("heroBg", true), heroBlur: store.get("heroBlur", 16), heroOpacity: store.get("heroOpacity", 70),
-    homeLayout: store.get("homeLayout", "Grid"), uiScale: store.get("uiScale", 115),
+    homeLayout: store.get("homeLayout", "Grid"), interfaceScale: store.get("interfaceScale", "auto"),
     profile: { name: "Player", avatar: 0 }, pcName: "Meiton-PC",
     settingsTab: 0, focusedGame: GAMES[0], currentGame: GAMES[0], perfOverlay: true, renameTarget: "pc",
     s: { resolution: "1920 × 1080", fps: "120 FPS", bitrate: 150, pacing: "Warp 2", codec: "AV1", hdr: true, lfr: true, ull: true,
@@ -987,10 +987,11 @@ body { background: var(--page-bg); color: var(--page-fg); overflow: hidden; font
     };
     if (immediate) run(); else heroTimer = setTimeout(run, 140);
   }
-  function applyUiScale() {
-    const k = (state.uiScale / 100).toFixed(2);
+  function applyInterfaceScale() {
+    const pct = state.interfaceScale === "auto" ? 100 : Number(state.interfaceScale);
+    const k = (pct / 100).toFixed(2);
     stage.style.setProperty("--ui", k); stage.style.setProperty("--ts", k);
-    stage.style.setProperty("--help-lines", state.uiScale > 115 ? 3 : 2);
+    stage.style.setProperty("--help-lines", pct > 100 ? 3 : 2);
   }
   function applyHomeLayout() {
     $("#scr-home").classList.toggle("row-layout", state.homeLayout === "Row");
@@ -1081,7 +1082,7 @@ body { background: var(--page-bg); color: var(--page-fg); overflow: hidden; font
       { id: "heroBg", icon: "image", label: "Game background", desc: "Shows the background of the selected game on the home screen", type: "toggle", ref: "state" },
       { id: "heroBlur", icon: "blur_on", label: "Game background blur", type: "slider", min: 0, max: 40, step: 2, unit: " px", ref: "state" },
       { id: "heroOpacity", icon: "opacity", label: "Game background opacity", type: "slider", min: 0, max: 100, step: 5, unit: " %", ref: "state" },
-      { id: "uiScale", icon: "format_size", label: "Interface scale", desc: "Text size, status bar and button hints", type: "slider", min: 100, max: 130, step: 5, unit: " %", ref: "state" },
+      { id: "interfaceScale", icon: "format_size", label: "Interface scale", desc: "Scales the whole interface. Automatic matches your screen's real size.", type: "choice", options: ["auto", 80, 85, 90, 95, 100, 105, 110, 115, 120], labels: { auto: "Automatic", 80: "80 %", 85: "85 %", 90: "90 %", 95: "95 %", 100: "100 %", 105: "105 %", 110: "110 %", 115: "115 %", 120: "120 %" }, ref: "state" },
       { id: "motion", icon: "reduced_motion", label: "Animations", type: "choice", options: ["Full", "Reduced"], ref: "state" }
     ]},
     { name: "Covers", icon: "photo_library", desc: "Images come from SteamGridDB with your own API key: a portrait cover, a wide cover, a large background and a logo for every game.", rows: [
@@ -1160,7 +1161,7 @@ body { background: var(--page-bg); color: var(--page-fg); overflow: hidden; font
     if (r.id === "sound") store.set("sound", v);
     if (["heroBg", "heroBlur", "heroOpacity"].includes(r.id)) { store.set(r.id, v); applyHero(); }
     if (r.id === "homeLayout") { store.set("homeLayout", v); applyHomeLayout(); }
-    if (r.id === "uiScale") { store.set("uiScale", v); applyUiScale(); }
+    if (r.id === "interfaceScale") { store.set("interfaceScale", v); applyInterfaceScale(); }
   }
   function rowHtml(r) {
     const v = rowValue(r);
@@ -2104,7 +2105,7 @@ body { background: var(--page-bg); color: var(--page-fg); overflow: hidden; font
 
   // ---------- Boot ----------
   renderLibrary(); renderAvatars(); renderProfile(); setPcName(state.pcName);
-  applyTheme(); applyHero(); applyUiScale(); applyHomeLayout(); fit(); tickClock(); setInterval(tickClock, 15000);
+  applyTheme(); applyHero(); applyInterfaceScale(); applyHomeLayout(); fit(); tickClock(); setInterval(tickClock, 15000);
   setHero(GAMES[0], true); updateHomeInfo(GAMES[0]);
   goScreen("boot");
   requestAnimationFrame(drawBg);

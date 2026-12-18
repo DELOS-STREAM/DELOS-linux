@@ -14,6 +14,7 @@ com/limelight/shell/settings/DeviceBenchmarkTest.kt
 com/limelight/shell/settings/DeviceDetailsTest.kt
 com/limelight/shell/settings/GpuBenchmarkGateTest.kt
 com/limelight/shell/ui/StagePlannerTest.kt
+com/limelight/shell/ui/StatusBarWindowButtonsTest.kt
 com/limelight/shell/ui/TestPanels.kt
 com/limelight/shell/ui/MotionTest.kt
 com/limelight/shell/SideMenuSwipeTest.kt

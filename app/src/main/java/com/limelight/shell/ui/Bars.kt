@@ -94,8 +94,9 @@ data class NavButton(val icon: String, val label: String, val current: Boolean, 
 
 /**
  * Delos draws its own status bar (the system bars are hidden): brand on the left, the main navigation
- * in the middle and Wi-Fi, battery and clock on the right. [onBack]: the screen can go back; a round back button before the brand
- * does it while no controller is the input ([StatusBarBack]).
+ * in the middle and Wi-Fi, battery and clock on the right (with a desktop window's buttons, [LocalWindowControls], on their side).
+ * [onBack]: the screen can go back; a round back button before the brand does it while no controller is the input ([StatusBarBack]).
+ * [fitStatusBar] places the navigation on every stage ([FittedStatusBar]).
  */
 @Composable
 fun StatusBar(
@@ -112,35 +113,7 @@ fun StatusBar(
     /** In the PC's place: which settings these are ("PC settings", "PlayStation settings"; #179), never with [pcName]. */
     badge: String? = null,
 ) {
-    val stage = LocalStage.current
-    if (stage.compact) {
-        CompactStatusBar(nav, pcName, pcOnline, wifi, battery, clock, modifier, onBack, cell, badge)
-        return
-    }
-    val colors = LocalDelosColors.current
-    // The display cutout pads the bar (zero on a screen without one, so nothing moves there)
-    val safe = stage.safe
-    // On the side of the desktop window's buttons the bar reaches closer to the edge (WindowControls.EDGE)
-    val controls = LocalWindowControls.current
-    val start = if (controls?.atStart == true) WindowControls.EDGE else StatusBarLayout.SIDE
-    val end = if (controls != null && !controls.atStart) WindowControls.EDGE else StatusBarLayout.SIDE
-    Box(modifier.fillMaxWidth().padding(top = safe.top.px).height(104.px)) {
-        controls?.dragArea?.invoke(Modifier.matchParentSize())
-    Box(Modifier.fillMaxSize().padding(start = start.px + safe.left.px, end = end.px + safe.right.px)) {
-        Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
-            WindowControlsAtStart()
-            StatusBarBack(onBack)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.px)) {
-                LogoMark()
-                BasicText("DELOS", style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .14.em))
-                if (pcName != null) PcPill(pcName, pcOnline)
-                if (badge != null) BadgePill(badge)
-            }
-        }
-        if (nav != null) TopNav(nav, Modifier.align(Alignment.Center))
-        StatusCluster(wifi, battery, clock, Modifier.align(Alignment.CenterEnd), cell = cell)
-    }
-    }
+    FittedStatusBar(LocalStage.current.compact, nav, pcName, pcOnline, wifi, battery, clock, modifier, onBack, cell, badge)
 }
 
 /** The desktop window's buttons before the back button and the brand, when the system puts window buttons on the left. */
@@ -204,29 +177,33 @@ private fun StatusCluster(
 }
 
 /**
- * The status bar of a compact stage (about 960 to 1490 stage pixels across): the same three parts,
- * but the navigation's buttons are 56 px, the connected PC is only its status dot with the PC glyph (its name is in Home's hint bar and
- * on the Devices screen; a screen reader still gets it) and the wordmark goes under [Compact.NARROW_STAGE]. [fitStatusBar] places the
- * navigation: on the bar's middle while that leaves [StatusBarLayout.MIN_GAP] to both clusters, else in the middle of the free space
- * between them; when even that is too narrow the status cluster's gaps tighten and, last, the battery's percentage goes ([StatusBarStep]).
+ * The status bar's three parts laid out by [fitStatusBar]: the navigation sits on the bar's middle while that leaves
+ * [StatusBarLayout.MIN_GAP] to both clusters, else in the middle of the free space between them; when even that is too narrow the status
+ * cluster's gaps tighten and, last, the battery's percentage goes ([StatusBarStep]). A desktop window's buttons belong to the cluster on
+ * their side, so the navigation keeps its air to them too. On a [compact] stage (about 960 to 1490 stage pixels across) the navigation's
+ * buttons are 56 px, the connected PC is only its status dot with the PC glyph (its name is in Home's hint bar and on the Devices screen;
+ * a screen reader still gets it) and the wordmark goes under [Compact.NARROW_STAGE]. The clusters' inner edges go to [LocalStatusBarEdges].
  */
 @Composable
-private fun CompactStatusBar(
-    nav: List<NavButton>?, pcName: String?, pcOnline: Boolean, wifi: WifiStatus, battery: BatteryStatus?, clock: String, modifier: Modifier,
-    onBack: (() -> Unit)?, cell: CellStatus? = null, badge: String? = null,
+private fun FittedStatusBar(
+    compact: Boolean, nav: List<NavButton>?, pcName: String?, pcOnline: Boolean, wifi: WifiStatus, battery: BatteryStatus?, clock: String,
+    modifier: Modifier, onBack: (() -> Unit)?, cell: CellStatus?, badge: String?,
 ) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
+    // The display cutout pads the bar (zero on a screen without one, so nothing moves there)
     val safe = stage.safe
-    val wordmark = stage.stageWidth >= Compact.NARROW_STAGE
+    val wordmark = !compact || stage.stageWidth >= Compact.NARROW_STAGE
     val edges = LocalStatusBarEdges.current
     val c = StatusBarLayout
+    // On the side of the desktop window's buttons the bar reaches closer to the edge (WindowControls.EDGE)
     val controls = LocalWindowControls.current
     val sideLeft = ((if (controls?.atStart == true) WindowControls.EDGE else c.SIDE) + safe.left).px
     val sideRight = ((if (controls != null && !controls.atStart) WindowControls.EDGE else c.SIDE) + safe.right).px
     val minGap = c.MIN_GAP.px
     val buttons = nav?.size ?: 0
-    val navWidth = c.navWidth(buttons, c.NAV_BUTTON, c.NAV_GAP).px
+    val navButton = if (compact) c.NAV_BUTTON else c.NAV_SIZE
+    val navWidth = c.navWidth(buttons, navButton, c.NAV_GAP).px
     Box(modifier.fillMaxWidth().padding(top = safe.top.px).height(104.px)) {
     controls?.dragArea?.invoke(Modifier.matchParentSize())
     SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
@@ -240,7 +217,7 @@ private fun CompactStatusBar(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.px)) {
                     LogoMark()
                     if (wordmark) BasicText("DELOS", style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .14.em))
-                    if (pcName != null) PcDot(pcName, pcOnline)
+                    if (pcName != null) if (compact) PcDot(pcName, pcOnline) else PcPill(pcName, pcOnline)
                     if (badge != null) BadgePill(badge)
                 }
             }
@@ -261,7 +238,7 @@ private fun CompactStatusBar(
         }
         val status = right(fit.step)
         val bar = if (nav != null) subcompose("nav") {
-            TopNav(nav, Modifier, buttonSize = c.NAV_BUTTON)
+            TopNav(nav, Modifier, buttonSize = navButton)
         }.first().measure(open) else null
         val statusX = width - sideRight.roundToPx() - status.width
         layout(width, constraints.maxHeight) {
@@ -269,6 +246,7 @@ private fun CompactStatusBar(
             left?.placeRelative(sideLeft.roundToPx(), y(left))
             bar?.placeRelative(fit.navX.roundToInt(), y(bar))
             status.placeRelative(statusX, y(status))
+            edges?.leftEndPx = sideLeft.roundToPx() + (left?.width ?: 0)
             edges?.rightStartPx = statusX
         }
     }

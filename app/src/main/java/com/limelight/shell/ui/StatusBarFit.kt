@@ -107,9 +107,14 @@ fun fitStatusBar(width: Float, sideLeft: Float, sideRight: Float, minGap: Float,
     return StatusBarFit(StatusBarStep.entries.last(), start + (end - start - w.nav) / 2f, centred = false, fits = false)
 }
 
-/** What the status bar tells the screen under it: where its right cluster (Wi-Fi, battery, clock) starts, raw pixels from the stage's left edge; -1 until it is laid out. */
+/**
+ * What the status bar tells the screen under it, raw pixels from the stage's left edge (-1 until it is laid out): where its left cluster
+ * (a desktop window's buttons on that side, the back button, the brand) ends and where its right cluster (Wi-Fi, battery, clock, a desktop
+ * window's buttons on that side) starts. The start screen's mode switch on the bar's line stays between them.
+ */
 @Stable
 class StatusBarEdges {
+    var leftEndPx by mutableIntStateOf(-1)
     var rightStartPx by mutableIntStateOf(-1)
 }
 

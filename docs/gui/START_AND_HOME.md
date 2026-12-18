@@ -261,7 +261,9 @@ The start screen is shown on every launch.
    `Alignment.BottomStart` in `screens/DeviceScreens.kt`), with profile switching and creation.
 3. The settings hold a **"Default device to connect to automatically"** picker and a switch to **skip the start
    screen**. With the switch on, Delos connects straight to the default device.
-4. The top-center **PC | PlayStation** tab row switches modes by touch or L1/R1 (`shell.onShoulder`).
+4. The top-center **PC | PlayStation** tab row switches modes by touch or L1/R1 (`shell.onShoulder`). On the status
+   bar's line it keeps the navigation's air to the bar's clusters, a desktop window's buttons included
+   ([SCREEN_SHAPES.md](SCREEN_SHAPES.md) 6.2).
    Pairing, console screens and mode-specific behavior: [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md).
 5. A horizontal touch drag slides the PC page (left) and PlayStation page (right) with the finger. Vertical gestures,
    taps and long presses retain their actions; only horizontal travel past touch slop claims the swipe. Beyond either

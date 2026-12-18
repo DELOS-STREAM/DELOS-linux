@@ -158,6 +158,17 @@ internal object TabRowLayout {
         return if (centred + outset >= left - slack - ROUNDING && centred + rowWidth - outset <= right + slack + ROUNDING) centred else flushRight(rowWidth, outset, right)
     }
 
+    /**
+     * The placement of a row [rowWidth] wide (natural, its visible ends [outset] inside it) on the status bar's line, between the bar's
+     * clusters: its visible row stays inside [left]..[right] (the clusters' edges, their gap taken off), centred on the stage when it fits
+     * there, else in the middle of the room ([placeBetween]); a row wider than the room scrolls in it.
+     */
+    fun between(stageWidth: Float, rowWidth: Float, outset: Float, left: Float, right: Float): Placement {
+        val x = com.limelight.shell.ui.placeBetween(left, right, rowWidth - 2f * outset, stageWidth / 2f)
+            ?: return Placement(left - outset, (right - left + 2f * outset).coerceAtLeast(0f), scrolls = true)
+        return Placement(x - outset, rowWidth, scrolls = false)
+    }
+
     /** The x of a row whose visible right edge is exactly at [right]. */
     fun flushRight(rowWidth: Float, outset: Float, right: Float): Float = right - rowWidth + outset
 }

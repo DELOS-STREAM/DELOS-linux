@@ -130,11 +130,23 @@ sealed interface PsPairStep {
 /**
  * `PC | PlayStation` at the top of the start screen (prototype F, from variant B): the Settings tab row itself, with its L1 / R1 badges
  * at the sides and its gliding selection plate, centred on the stage at [y]. L1 / R1 switch too (the shell's shoulder hook).
+ * [onBar]: [y] is on the status bar's line, so the row stays between the bar's clusters ([com.limelight.shell.ui.LocalStatusBarEdges]) with
+ * the navigation's air ([com.limelight.shell.ui.StatusBarLayout.MIN_GAP], zoomed with the bar): centred while that leaves it, else in the
+ * middle of the room (a desktop window's buttons beside the clock make the right cluster wider).
  */
 @Composable
-fun PsModeSwitch(playStation: Boolean, onPick: (Boolean) -> Unit, y: Float) {
+fun PsModeSwitch(playStation: Boolean, onPick: (Boolean) -> Unit, y: Float, onBar: Boolean = false) {
     val stage = com.limelight.shell.ui.LocalStage.current
-    com.limelight.shell.screens.TabRow(y, com.limelight.shell.screens.SettingsLayout.TABS_HEIGHT.px, left = 0f, right = stage.stageWidth) {
+    val edges = com.limelight.shell.ui.LocalStatusBarEdges.current?.takeIf { onBar && it.leftEndPx >= 0 && it.rightStartPx >= 0 }
+    val k = stage.dpPerPx * LocalDensity.current.density
+    val gap = com.limelight.shell.ui.StatusBarLayout.MIN_GAP * com.limelight.shell.ui.BarZoom.factor
+    // One call for both cases: the row keeps its state when the bar's edges come in (the bar is laid out after the screen)
+    com.limelight.shell.screens.TabRow(
+        y, com.limelight.shell.screens.SettingsLayout.TABS_HEIGHT.px,
+        left = if (edges != null) edges.leftEndPx / k + gap else 0f,
+        right = if (edges != null) edges.rightStartPx / k - gap else stage.stageWidth,
+        between = edges != null,
+    ) {
         com.limelight.shell.screens.ShoulderLabel("L1")
         com.limelight.shell.screens.TabPill(Symbols.DESKTOP_WINDOWS, stringResource(R.string.ps_mode_pc), !playStation, Modifier.padding(horizontal = 5.px), changeCue = null) { onPick(false) }
         com.limelight.shell.screens.TabPill(Symbols.PLAYSTATION_MARK, stringResource(R.string.ps_mode_playstation), playStation, Modifier.padding(horizontal = 5.px), changeCue = null) { onPick(true) }

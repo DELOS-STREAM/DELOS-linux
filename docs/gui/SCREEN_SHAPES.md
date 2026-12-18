@@ -195,7 +195,7 @@ The geometry is in pure functions with unit tests over the stages 1099 × 957, 1
 
 ### 6.2 Status bar
 
-`CompactStatusBar` in `ui/Bars.kt`, `ui/StatusBarFit.kt`.
+`FittedStatusBar` in `ui/Bars.kt`, `ui/StatusBarFit.kt`. Points 4 and 6 hold on every stage, points 1 to 3 on a compact one.
 
 1. The navigation's buttons are 56 px (64 elsewhere).
 2. The connected PC is only its status dot with the PC glyph: green online, gray offline. Its name is in Home's hint
@@ -208,9 +208,15 @@ The geometry is in pure functions with unit tests over the stages 1099 × 957, 1
    3. When even that is too narrow (the smallest stages), the gaps inside the navigation (14 → 6) and the status
       cluster (28 → 16) tighten.
    4. Last, the battery's percentage goes.
+
+   A desktop window's buttons (minimise, full screen, close; DELOS for Linux) belong to the cluster on their side, so
+   the navigation keeps its 24 px to them too (test `StatusBarWindowButtonsTest`).
 5. The start screen's profile chip follows the same rule on the bar's line (`CompactProfileChip`;
    `LocalStatusBarEdges` tells it where the status cluster starts). Its name is cut by an ellipsis when the room is
    shorter.
+6. Off a compact stage the start screen's **PC | PlayStation** switch sits on the bar's line between the clusters
+   (`LocalStatusBarEdges`, `TabRowLayout.between`), 24 bar px from each: centred on the stage while that leaves the
+   gap, else in the middle of the room; a switch wider than the room scrolls in it.
 
 ### 6.3 Hint bar
 
@@ -818,7 +824,7 @@ tools/layout/sheets.sh compare <labelA> <labelB>
 | `HelpDock`, `HelpDockLayout` | The description dock under the compact settings lists |
 | `CompactLetterPicker` | The two rows of letter keys of the compact Settings search |
 | `ArtworkLayout` | Compact Artwork layout |
-| `CompactStatusBar` in `ui/Bars.kt`, `ui/StatusBarFit.kt` (`fitStatusBar`), `CompactProfileChip`, `LocalStatusBarEdges` | Compact status bar |
+| `FittedStatusBar` in `ui/Bars.kt`, `ui/StatusBarFit.kt` (`fitStatusBar`), `CompactProfileChip`, `LocalStatusBarEdges` | Compact status bar |
 | `HintBar`, `HintFit.kt`, `Hint.shortLabel`, `Hint.keep` | Compact hint bar |
 | `CenterColumn` | Centered screens |
 | `Circles`, `CircleItem`, `ui/CircleRowFit.kt`, `CircleRowLayout.peekGap` | Circle rows |

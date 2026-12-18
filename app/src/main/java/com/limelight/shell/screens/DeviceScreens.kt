@@ -149,7 +149,8 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
             }
             if (com.limelight.shell.ps.PLAYSTATION_SUPPORTED) com.limelight.shell.ps.PsModeSwitch(com.limelight.shell.ps.PsMode.preview, directSwitch,
                 y = if (compact) SettingsLayout.tabsY(stage)
-                else stage.safe.top + (Compact.STATUS_BAR * com.limelight.shell.ui.BarZoom.factor - SettingsLayout.TABS_HEIGHT) / 2f)
+                else stage.safe.top + (Compact.STATUS_BAR * com.limelight.shell.ui.BarZoom.factor - SettingsLayout.TABS_HEIGHT) / 2f,
+                onBar = !compact)
         }
     }) { ps ->
         if (ps) {
