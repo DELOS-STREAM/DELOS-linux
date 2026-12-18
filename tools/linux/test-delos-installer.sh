@@ -57,6 +57,19 @@ expect "--release needs a value" 2 "$(status '--release')"
 expect "--release takes no option as its value" 2 "$(status '--release --yes')"
 expect "unsafe release tag" 2 "$(status "--release '../x'")"
 
+# --- The window's interface: --ui machine answers nothing itself and writes one event per line ----------------------
+expect "--ui machine asks nothing" "install auto no   machine 0 no " "$(state '--ui machine')"
+expect "--status" "status ask ask   auto 1 ask " "$(state '--status')"
+expect "--classic" 1 "$(installer_shell "parse_args --classic; printf '%s' \"\$classic\"")"
+expect "machine progress line" "progress 15 Downloading DELOS" "$(installer_shell "backend=machine; progress 15 'Downloading DELOS'")"
+expect "machine error line, one line, exit 1" $'error Two lines\n 1' \
+    "$(installer_shell "backend=machine; log_file=; fail \$'Two\nlines'"; printf ' %s' "$?")"
+
+# --- Always the newest release: GitHub's latest, unless --release names one ------------------------------------------
+release_api() { installer_shell "fetch() { printf '%s' \"\$1\"; exit 0; }; work=/tmp; $1 release_assets"; }
+expect "the newest published release" "https://api.github.com/repos/DELOS-STREAM/DELOS-linux/releases/latest" "$(release_api '')"
+expect "--release names one" "https://api.github.com/repos/DELOS-STREAM/DELOS-linux/releases/tags/v1.7.0" "$(release_api "release=v1.7.0;")"
+
 # --- Razer Kishi rule ----------------------------------------------------------------------------------------------------
 kishi() { installer_shell "parse_args $1; printf '%s' \"\$kishi\""; }
 expect "Kishi rule asked by default" ask "$(kishi '')"

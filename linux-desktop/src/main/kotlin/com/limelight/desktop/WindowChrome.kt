@@ -245,7 +245,7 @@ object WindowChrome {
     }
 
     @Composable
-    private fun RoundButton(glyph: String, label: String, colors: com.limelight.shell.ui.DelosColors, size: Dp, icon: TextUnit,
+    internal fun RoundButton(glyph: String, label: String, colors: com.limelight.shell.ui.DelosColors, size: Dp, icon: TextUnit,
                             danger: Boolean = false, onClick: () -> Unit) {
         val hover = remember { MutableInteractionSource() }
         val hovered by hover.collectIsHoveredAsState()
@@ -265,17 +265,17 @@ object WindowChrome {
         }
     }
 
-    /** Undecorated windows have no system resize border: the edges and corners resize the window here. */
+    /** Undecorated windows have no system resize border: the edges and corners resize the window here, down to [minWidth] × [minHeight]. */
     @Composable
-    private fun androidx.compose.foundation.layout.BoxScope.ResizeEdges(window: java.awt.Window) {
+    internal fun androidx.compose.foundation.layout.BoxScope.ResizeEdges(window: java.awt.Window, minWidth: Int = MIN_WIDTH, minHeight: Int = MIN_HEIGHT) {
         fun Modifier.resize(cursor: Int, dx: Int, dy: Int, dw: Int, dh: Int) = this
             .pointerHoverIcon(PointerIcon(Cursor(cursor)))
             .pointerInput(cursor) {
                 detectDragGestures { change, drag ->
                     change.consume()
                     val b = window.bounds
-                    val w = (b.width + (dw * drag.x).toInt()).coerceAtLeast(MIN_WIDTH)
-                    val h = (b.height + (dh * drag.y).toInt()).coerceAtLeast(MIN_HEIGHT)
+                    val w = (b.width + (dw * drag.x).toInt()).coerceAtLeast(minWidth)
+                    val h = (b.height + (dh * drag.y).toInt()).coerceAtLeast(minHeight)
                     val x = if (dx != 0) b.x + b.width - w else b.x
                     val y = if (dy != 0) b.y + b.height - h else b.y
                     window.setBounds(x, y, w, h)

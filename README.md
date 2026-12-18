@@ -64,19 +64,20 @@ Android one, so the platforms stay alike. Linux adds its own video, HDR, audio, 
 | 🎮 | **PlayStation Remote Play** | Your PS5 next to your PCs, in the same stream screen; the session waits five minutes in the background. |
 | 🖼️ | **Everything else** | The library, artwork, per-app settings, Ambient mode, the volume dial, screenshots (saved to Pictures/DELOS), ten languages: the Android features. |
 
-Android-only: Camera cutout and the Android TV home screen row. DELOS
-for Linux tells you about a newer version and opens its release page; the installer installs it. The full list of gaps:
+Android-only: Camera cutout and the Android TV home screen row. The full list of gaps:
 [#10](https://github.com/DELOS-STREAM/DELOS-linux/issues/10).
 
 ## 📥 Install
 
 Download **`DELOS-Installer.desktop`** from the [release](https://github.com/DELOS-STREAM/DELOS-linux/releases) and
-double-click it (on the Steam Deck in Desktop Mode; allow it to run when asked). The installer names your system, offers
-the package that fits it, downloads it, checks its SHA-256, installs it and, if you tick the box, adds DELOS to Steam
-with its artwork for Game Mode and Big Picture. Run it again to update or remove DELOS. In a terminal, the same installer:
+double-click it (on the Steam Deck in Desktop Mode; allow it to run when asked). It opens a DELOS window (the first time
+after a short download with a progress bar) that names your system, offers the package that fits it, always installs the
+newest release, checks its SHA-256 and, if you leave it on, adds DELOS to Steam with its artwork for Game Mode and Big
+Picture. Run it again to update, repair or remove DELOS; DELOS itself also updates from Settings → About → Updates. In a
+terminal, the same installer (`--classic` keeps the old dialogs, `--status` only reports what is installed):
 
 ```sh
-curl -fsSL https://github.com/DELOS-STREAM/DELOS-linux/releases/download/<tag>/delos-installer.sh | bash
+curl -fsSL https://github.com/DELOS-STREAM/DELOS-linux/releases/latest/download/delos-installer.sh | bash
 # without questions:            ... | bash -s -- --yes --steam
 # remove DELOS:                 ... | bash -s -- --uninstall
 ```

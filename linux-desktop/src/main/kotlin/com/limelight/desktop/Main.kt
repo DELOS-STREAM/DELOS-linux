@@ -13,6 +13,11 @@ import com.limelight.desktop.storage.LinuxKnownHostStore
 import java.nio.file.Path
 
 fun main(args: Array<String>) {
+    // The installer window (delos-installer.sh, DELOS-linux#45): its own small window, beside a running DELOS too
+    if ("--installer" in args) {
+        com.limelight.desktop.installer.InstallerWindow.run(args)
+        return
+    }
     if ("--process-builder-smoke" in args) {
         val process = ProcessBuilder("/bin/sh", "-c", "printf 'child-process-ok\\n'")
             .redirectErrorStream(true).start()

@@ -31,6 +31,8 @@ package() {
         "$pkgdir/usr/share/icons/hicolor/192x192/apps/delos-linux.png"
     install -Dm755 "$repo_root/linux-desktop/package/linux/delos-linux-diagnostics.sh" \
         "$pkgdir/opt/delos-linux/bin/delos-linux-diagnostics"
+    # The installer window (delos-linux --installer) runs the installer script beside the bundle
+    install -Dm755 "$repo_root/linux-desktop/package/linux/delos-installer.sh" "$pkgdir/opt/delos-linux/delos-installer.sh"
     install -Dm644 "$repo_root/linux-desktop/package/linux/GRAPHICS_COMPATIBILITY.md" \
         "$pkgdir/usr/share/doc/delos-linux/GRAPHICS_COMPATIBILITY.md"
     install -Dm644 "$repo_root/linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md" \

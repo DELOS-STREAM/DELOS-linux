@@ -2,7 +2,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # DELOS installer for Linux (DELOS-STREAM/DELOS-linux#5): finds the system, offers the package that fits it, downloads it from
 # the GitHub release, checks its SHA-256, installs it, adds DELOS to Steam with its artwork if wanted, and removes it again.
-# Dialogs: kdialog (KDE, SteamOS), zenity (GNOME and others), else prompts in the terminal.
+# On a desktop it opens the DELOS installer window (DELOS-STREAM/DELOS-linux#45): DELOS's own runtime in its installer mode, from an
+# installed DELOS that has it, else from the newest standard package, downloaded first under a small system progress bar. The window
+# drives this script with --ui machine. Without the window (--classic, or it cannot start): kdialog (KDE, SteamOS), zenity (GNOME
+# and others), else prompts in the terminal. It always installs the newest release, whichever release it was downloaded with.
 #
 #   Double-click DELOS-Installer.desktop, or:  curl -fsSL <release>/delos-installer.sh | bash
 #   Without questions:                         bash delos-installer.sh --yes [--steam] [--mode portable|flatpak|pacman]
@@ -10,8 +13,6 @@
 set -euo pipefail
 
 readonly REPOSITORY=DELOS-STREAM/DELOS-linux
-# The release this installer belongs to, written in by the release workflow; unreplaced, the newest release is used
-readonly BUILT_FOR_TAG='@DELOS_RELEASE_TAG@'
 readonly FLATPAK_ID=io.github.delos_stream.Delos
 readonly ARCH_PACKAGE=delos-linux
 readonly STEAM_NAME=DELOS
@@ -27,12 +28,15 @@ Usage: delos-installer.sh [options]
   --no-steam       do not add DELOS to Steam
   --kishi          let a wired Razer Kishi V3 Pro / Pro XL vibrate: installs a device rule (asks for your password)
   --no-kishi       do not install that rule
-  --release TAG    install this release (default: the installer's own release, else the newest)
+  --release TAG    install this release (default: the newest release)
   --from DIR       use packages already downloaded to DIR (each with its .sha256 file)
   --uninstall      remove DELOS (every installed package), its Steam entry and its PSN sign-in; settings stay
   --yes            no questions: the standard package, no Steam entry unless --steam, no start at the end
   --launch         start DELOS when done          --no-launch   do not start DELOS
-  --ui UI          kdialog, zenity or terminal (default: the desktop's dialogs, else the terminal)
+  --ui UI          kdialog, zenity, terminal, or machine (no questions; one line per event on standard output:
+                   "progress PERCENT TEXT", "say TEXT", "note TEXT", "error TEXT", "done installed|removed")
+  --classic        the system's dialogs instead of the DELOS installer window
+  --status         print what is installed and what this system offers, as key=value lines, and end
   -h, --help       this help
 USAGE
 }
@@ -47,6 +51,7 @@ from=
 ui=auto
 interactive=1
 launch=ask
+classic=0
 
 usage_error() {
     printf 'delos-installer: %s\n' "$1" >&2
@@ -81,6 +86,8 @@ parse_args() {
             --kishi) kishi=yes ;;
             --no-kishi) kishi=no ;;
             --uninstall) action=uninstall ;;
+            --status) action=status ;;
+            --classic) classic=1 ;;
             --yes|-y|--non-interactive) interactive=0 ;;
             --launch) launch=yes ;;
             --no-launch) launch=no ;;
@@ -90,8 +97,10 @@ parse_args() {
         shift
     done
     case $mode in ask|auto|portable|flatpak|pacman) ;; *) usage_error "unknown mode: $mode" ;; esac
-    case $ui in auto|kdialog|zenity|terminal) ;; *) usage_error "unknown dialog program: $ui" ;; esac
+    case $ui in auto|kdialog|zenity|terminal|machine) ;; *) usage_error "unknown dialog program: $ui" ;; esac
     if [[ -n $release && ! $release =~ ^[A-Za-z0-9._-]+$ ]]; then usage_error "invalid release tag: $release"; fi
+    # The window answers every question itself and reads the events
+    [[ $ui == machine ]] && interactive=0
     if (( ! interactive )); then
         [[ $mode == ask ]] && mode=auto
         [[ $steam == ask ]] && steam=no
@@ -137,6 +146,7 @@ log_file=
 choose_ui() {
     local graphical=0
     [[ -n ${DISPLAY:-}${WAYLAND_DISPLAY:-} ]] && graphical=1
+    if [[ $ui == machine ]]; then backend=machine; return; fi
     if (( ! interactive )); then backend=none; return; fi
     case $ui in
         kdialog|zenity) command -v "$ui" >/dev/null 2>&1 || usage_error "$ui is not installed"; backend=$ui ;;
@@ -161,6 +171,7 @@ say() {
     case $backend in
         kdialog) kdialog --title DELOS --msgbox "$1" ;;
         zenity) zenity --info --title=DELOS --width=420 --text="$1" ;;
+        machine) printf 'say %s\n' "${1//$'\n'/ }" ;;
         *) printf '%s\n' "$1" ;;
     esac
 }
@@ -172,6 +183,7 @@ fail() {
     case $backend in
         kdialog) kdialog --title DELOS --error "$text" ;;
         zenity) zenity --error --title=DELOS --width=420 --text="$text" ;;
+        machine) printf 'error %s\n' "${1//$'\n'/ }" ;;
         *) printf 'DELOS installer: %s\n' "$text" >&2 ;;
     esac
     exit 1
@@ -278,6 +290,7 @@ progress() { # PERCENT TEXT
                 kdialog --title DELOS --passivepopup "$2" 3 >/dev/null 2>&1 &
             fi ;;
         zenity) [[ -n $progress_fd ]] && printf '%s\n# %s\n' "$1" "$2" >&"$progress_fd" ;;
+        machine) printf 'progress %d %s\n' "$1" "$2" ;;
         *) printf '[%3d%%] %s\n' "$1" "$2" ;;
     esac
     [[ -n $log_file ]] && printf '[%3d%%] %s\n' "$1" "$2" >>"$log_file"
@@ -296,7 +309,7 @@ run() { "$@" >>"$log_file" 2>&1; }
 # shellcheck disable=SC2024 # the log is the user's own file
 run_root() {
     if [[ $(id -u) == 0 ]]; then run "$@"
-    elif [[ $backend == kdialog || $backend == zenity ]] && command -v pkexec >/dev/null 2>&1; then run pkexec "$@"
+    elif [[ $backend == kdialog || $backend == zenity || $backend == machine ]] && command -v pkexec >/dev/null 2>&1; then run pkexec "$@"
     else sudo "$@" </dev/tty >>"$log_file" 2>&1
     fi
 }
@@ -320,24 +333,17 @@ fetch() { # URL DESTINATION
 }
 
 asset_urls=()
-# release_assets: the download URLs of the release's files (the GitHub API's browser_download_url)
+# release_assets: the download URLs of the release's files (the GitHub API's browser_download_url): --release's, else the newest
+# published release (GitHub's latest: never a draft or a pre-release), whichever release this script came with
 release_assets() {
-    local tag=$release api
-    [[ -z $tag && $BUILT_FOR_TAG != @*@ ]] && tag=$BUILT_FOR_TAG
-    if [[ -n $tag ]]; then api="https://api.github.com/repos/$REPOSITORY/releases/tags/$tag"
-    else api="https://api.github.com/repos/$REPOSITORY/releases?per_page=1"
-    fi
+    local api="https://api.github.com/repos/$REPOSITORY/releases/latest"
+    [[ -n $release ]] && api="https://api.github.com/repos/$REPOSITORY/releases/tags/$release"
     fetch "$api" "$work/release.json" || fail "The DELOS release could not be read from GitHub. Check the internet connection."
     mapfile -t asset_urls < <(grep -o '"browser_download_url": *"[^"]*"' "$work/release.json" | sed 's/.*"\(https:[^"]*\)"$/\1/')
     (( ${#asset_urls[@]} )) || fail "The DELOS release has no files."
-    if [[ -z $tag ]]; then
-        # The newest release only: its URLs share one tag
-        local first=${asset_urls[0]%/*}
-        local url kept=()
-        for url in "${asset_urls[@]}"; do [[ ${url%/*} == "$first" ]] && kept+=("$url"); done
-        asset_urls=("${kept[@]}")
-    fi
+    release_tag=$(grep -o '"tag_name": *"[^"]*"' "$work/release.json" | head -n1 | sed 's/.*"\([^"]*\)"$/\1/')
 }
+release_tag=
 
 # obtain GLOB: downloads (or takes from --from) the release file matching GLOB with its .sha256 and checks it; prints its path
 obtain() {
@@ -692,6 +698,11 @@ uninstall_delos() {
     if (( ${#removed[@]} )); then remove_psn_sign_in; fi
     progress 100 "Done"
     progress_end
+    if [[ $backend == machine ]]; then
+        [[ -n $steam_note ]] && printf 'note %s\n' "$steam_note"
+        printf 'done removed\n'
+        return 0
+    fi
     if (( ${#removed[@]} )); then
         say "DELOS was removed (${removed[*]}).${steam_note:+ $steam_note} Your DELOS settings and paired PCs stay in your home folder; DELOS is signed out of PSN."
     else
@@ -752,6 +763,11 @@ install_delos() {
     fi
     progress 100 "Done"
     progress_end
+    if [[ $backend == machine ]]; then
+        [[ -n $steam_note ]] && printf 'note %s\n' "$steam_note"
+        [[ -n $kishi_note ]] && printf 'note %s\n' "$kishi_note"
+        printf 'done installed\n'
+    fi
     if [[ $launch == ask ]]; then
         if ask "DELOS is installed.${steam_note:+ $steam_note}${kishi_note:+ $kishi_note}"$'\n\n'"Start DELOS now?"; then launch=yes; else launch=no; fi
     else
@@ -759,6 +775,60 @@ install_delos() {
     fi
     [[ $launch == yes ]] && start_delos
     return 0
+}
+
+# installed_version MODE: the version of DELOS installed that way, empty when it cannot be read
+installed_version() {
+    case $1 in
+        portable) sed -n 's/.*-Djpackage\.app-version=\([0-9][0-9.]*\).*/\1/p' "$portable_root/bin/delos-linux" 2>/dev/null | head -n1 ;;
+        pacman) pacman -Q "$ARCH_PACKAGE" 2>/dev/null | awk '{ sub(/-[0-9]+$/, "", $2); print $2 }' ;;
+        flatpak) flatpak info --user "$FLATPAK_ID" 2>/dev/null | sed -n 's/^ *Version: *\([0-9][0-9.]*\).*/\1/p' | head -n1 ;;
+    esac
+}
+
+# status_report SYSTEM PRETTY: what the window needs to choose its pages, one key=value per line (values on one line)
+status_report() {
+    local mode steam_found=0
+    printf 'system=%s\npretty=%s\n' "$1" "$2"
+    for mode in portable flatpak pacman; do
+        if "installed_$mode"; then printf 'installed=%s\nversion.%s=%s\n' "$mode" "$mode" "$(installed_version "$mode")"; fi
+    done
+    flatpak_available && printf 'offer=flatpak\n'
+    pacman_available "$1" && printf 'offer=pacman\n'
+    { [[ -n $(steam_users) ]] || command -v steam >/dev/null 2>&1 || steam_flatpak_installed; } && steam_found=1
+    printf 'steam=%s\nkishi_rule=%s\n' "$steam_found" "$(kishi_rule_installed && echo 1 || echo 0)"
+    # In a subshell: fail() ends it when GitHub cannot be reached, and the newest release is then just not known
+    printf 'newest=%s\n' "$(release_assets >/dev/null 2>&1; printf '%s' "$release_tag")"
+}
+
+# installer_window: opens the DELOS installer window (DELOS-STREAM/DELOS-linux#45) and does not return when it opens. An installed
+# standard or Arch DELOS whose bundle has the window opens it at once; otherwise the newest standard package is downloaded and
+# checked under a small system progress bar, and its DELOS opens the window, which installs that same package without downloading
+# it again. Returns when the window cannot open, so the dialogs take over.
+installer_window() {
+    local root archive
+    for root in "$portable_root" /opt/delos-linux; do
+        if [[ -x $root/bin/delos-linux && -f $root/delos-installer.sh ]] && grep -q '^installer_window()' "$root/delos-installer.sh"; then
+            printf 'Opening the installer window of %s\n' "$root" >>"$log_file"
+            trap - EXIT
+            rm -rf -- "$work"
+            exec "$root/bin/delos-linux" --installer --installer-script "$root/delos-installer.sh"
+        fi
+    done
+    progress_begin "Opening the DELOS installer"
+    progress 5 "Reading the newest DELOS release"
+    release_assets
+    progress 15 "Downloading DELOS (it then installs from this download)"
+    archive=$(obtain 'delos-linux-*-x86_64.tar.gz')
+    progress 85 "Opening the installer"
+    mkdir "$work/window"
+    run tar -xzf "$archive" -C "$work/window" || { progress_end; return 0; }
+    root=$(find "$work/window" -mindepth 1 -maxdepth 1 -type d -print -quit)
+    progress_end
+    [[ -x $root/bin/delos-linux && -f $root/delos-installer.sh ]] || return 0
+    # The window deletes this folder when it closes
+    trap - EXIT
+    exec "$root/bin/delos-linux" --installer --installer-script "$root/delos-installer.sh" --installer-from "$work" --installer-work "$work"
 }
 
 main() {
@@ -775,7 +845,12 @@ main() {
     trap 'progress_end; rm -rf -- "$work"' EXIT
     system=$(detect_system /etc/os-release)
     pretty=$(os_field /etc/os-release PRETTY_NAME || printf 'Linux')
+    if [[ $action == status ]]; then status_report "$system" "$pretty"; return 0; fi
     printf 'DELOS installer on %s (%s), mode %s\n' "$pretty" "$system" "$mode" >>"$log_file"
+    # On a desktop, with nothing chosen on the command line: the DELOS window instead of the dialogs
+    if [[ $action == install && ( $backend == kdialog || $backend == zenity ) && $classic == 0 && $mode == ask && -z $from ]]; then
+        installer_window
+    fi
     steam_note=
     kishi_note=
     if [[ $action == install && $backend != none ]] && { installed_portable || installed_flatpak || installed_pacman; }; then
