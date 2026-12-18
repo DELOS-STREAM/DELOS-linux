@@ -261,7 +261,17 @@ object WindowChrome {
                 .semantics { contentDescription = label },
             contentAlignment = Alignment.Center,
         ) {
-            Symbol(glyph, icon, if (hovered && danger) Color.White else colors.text)
+            // Centred at sub-pixel precision: Alignment.Center rounds the odd leftover of a glyph box to whole pixels, which put the
+            // icon half a pixel right of the circle's centre at scale 1 (the Steam Deck)
+            androidx.compose.ui.layout.Layout({ Symbol(glyph, icon, if (hovered && danger) Color.White else colors.text) }, Modifier.fillMaxSize()) { items, constraints ->
+                val glyphBox = items.first().measure(androidx.compose.ui.unit.Constraints())
+                layout(constraints.maxWidth, constraints.maxHeight) {
+                    glyphBox.placeWithLayer(0, 0) {
+                        translationX = (constraints.maxWidth - glyphBox.width) / 2f
+                        translationY = (constraints.maxHeight - glyphBox.height) / 2f
+                    }
+                }
+            }
         }
     }
 

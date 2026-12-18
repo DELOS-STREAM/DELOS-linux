@@ -45,6 +45,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.pointerInput
+import com.limelight.shell.ui.FocusGlow
+import com.limelight.shell.ui.PointerFocus
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -73,6 +78,7 @@ import com.limelight.shell.ui.Backdrop
 import com.limelight.shell.ui.BreathAnchor
 import com.limelight.shell.ui.FocusRow
 import com.limelight.shell.ui.FocusSpacing
+import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.DelosColors
 import com.limelight.shell.ui.Feedback
 import com.limelight.shell.ui.Figtree
@@ -113,6 +119,12 @@ object InstallerWindow {
     /** A window lower than this (dp) gets the slim banner. */
     private const val SLIM_BELOW = 460
 
+    /** The invisible node the focus moves to when the pointer leaves an element ([focusLeavesWithPointer]). */
+    private val park = FocusRequester()
+
+    /** The cards' focus glow: the pill's (PillButton), so it fits the page's bottom room instead of the tiles' long shadow. */
+    private val CARD_GLOW = FocusGlow(18f, 50f, -12f)
+
     /** The installer's options: `--installer-script FILE` (required), `--installer-from DIR`, `--installer-work DIR`. */
     data class Options(val script: File, val from: String?, val work: File?) {
         companion object {
@@ -136,27 +148,44 @@ object InstallerWindow {
         val status = InstallerRunner.status(options.script)
         application {
             val state = rememberWindowState(size = DpSize(WIDTH.dp, HEIGHT.dp), position = WindowPosition(Alignment.Center))
-            Window(onCloseRequest = ::exitApplication, state = state, title = "DELOS", undecorated = true, transparent = true, resizable = true) {
+            // The page's main action; a key pressed while the focus is parked (the pointer took it away) focuses it again
+            val main = remember { FocusRequester() }
+            var parked by remember { mutableStateOf(false) }
+            val tracker = remember { com.limelight.shell.FocusTracker() }
+            Window(onCloseRequest = ::exitApplication, state = state, title = "DELOS", undecorated = true, transparent = true, resizable = true,
+                onPreviewKeyEvent = {
+                    val navigation = it.key in setOf(Key.Tab, Key.Enter, Key.NumPadEnter, Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown)
+                    if (it.type == KeyEventType.KeyDown && navigation && parked) runCatching { main.requestFocus() }.isSuccess else false
+                }) {
                 window.minimumSize = java.awt.Dimension(MIN_WIDTH, MIN_HEIGHT)
                 val colors = remember { delosColors(Appearance(), null) }
                 CompositionLocalProvider(
                     com.limelight.shell.platform.LocalContext provides context,
-                    com.limelight.shell.LocalFocusTracker provides remember { com.limelight.shell.FocusTracker() },
+                    com.limelight.shell.LocalFocusTracker provides tracker,
                     LocalShellText provides text, LocalDelosColors provides colors, LocalFeedback provides remember { Feedback() },
                     LocalStage provides StageMetrics(dpPerPx = .5f, stageWidth = WIDTH * 2f, stageHeight = HEIGHT * 2f),
                 ) {
                     val shape = RoundedCornerShape(WindowChrome.CORNER)
                     Box(Modifier.fillMaxSize().clip(shape).background(colors.bg).border(1.dp, colors.line, shape)) {
                         Backdrop(Appearance(), colors, hero = null)
-                        BoxWithConstraints(Modifier.fillMaxSize()) {
-                            Installer(options, status, slim = maxHeight.value < SLIM_BELOW, colors) { exitApplication() }
+                        BoxWithConstraints(Modifier.fillMaxSize().focusLeavesWithPointer(tracker) { parked }) {
+                            val slim = maxHeight.value < SLIM_BELOW
+                            // Where the focus waits while the pointer is on nothing: an invisible node, so no element looks focused
+                            Box(Modifier.focusRequester(park).onFocusChanged { parked = it.isFocused }.focusable())
+                            Installer(options, status, main, slim, colors) { exitApplication() }
                         }
                         WindowDraggableArea(Modifier.fillMaxWidth().height(34.dp).align(Alignment.TopStart)) { Box(Modifier.fillMaxSize()) }
-                        Row(Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            WindowChrome.RoundButton(Symbols.WINDOW_MINIMIZE, "Minimize", colors, 30.dp, 15.sp) { // l10n-ignore: as the DELOS window's
-                                window.extendedState = window.extendedState or java.awt.Frame.ICONIFIED
+                        // The system's side and order of window buttons, as the DELOS window (no full screen here)
+                        val layout = remember { WindowChrome.buttonLayout() }
+                        Row(Modifier.align(if (layout.atStart) Alignment.TopStart else Alignment.TopEnd).padding(top = 10.dp, start = 12.dp, end = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (button in layout.order) when (button) {
+                                WindowChrome.Button.MINIMIZE -> WindowChrome.RoundButton(Symbols.WINDOW_MINIMIZE, "Minimize", colors, 30.dp, 15.sp) { // l10n-ignore: as the DELOS window's
+                                    window.extendedState = window.extendedState or java.awt.Frame.ICONIFIED
+                                }
+                                WindowChrome.Button.CLOSE -> WindowChrome.RoundButton(Symbols.CLOSE, "Close", colors, 30.dp, 15.sp, danger = true, onClick = ::exitApplication) // l10n-ignore: as the DELOS window's
+                                WindowChrome.Button.FULLSCREEN -> Unit
                             }
-                            WindowChrome.RoundButton(Symbols.CLOSE, "Close", colors, 30.dp, 15.sp, danger = true, onClick = ::exitApplication) // l10n-ignore: as the DELOS window's
                         }
                         with(WindowChrome) { ResizeEdges(window, MIN_WIDTH, MIN_HEIGHT) }
                     }
@@ -168,20 +197,23 @@ object InstallerWindow {
 
     /** The banner, the page and the footer, with the flow's state. */
     @Composable
-    private fun Installer(options: Options, status: InstallerStatus, slim: Boolean, colors: DelosColors, close: () -> Unit) {
+    private fun Installer(options: Options, status: InstallerStatus, main: FocusRequester, slim: Boolean, colors: DelosColors, close: () -> Unit) {
         Column(Modifier.fillMaxSize()) {
             Banner(slim, status.newestVersion)
-            Flow(remember { InstallerFlow(status, options.from) }, options, colors, close)
+            Flow(remember { InstallerFlow(status, options.from) }, options, main, colors, close)
         }
     }
 
     @Composable
     private fun Banner(slim: Boolean, newest: String?) {
         val colors = LocalDelosColors.current
+        // The slim bar shares its line with the window buttons: it leaves their side free
+        val buttonsAtStart = remember { WindowChrome.buttonLayout().atStart }
         Row(
             Modifier.fillMaxWidth().height(if (slim) 52.dp else 112.dp)
                 .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color.Transparent, colors.bg.copy(alpha = .55f))))
-                .padding(start = if (slim) 18.dp else 26.dp, end = if (slim) 110.dp else 26.dp, bottom = if (slim) 0.dp else 18.dp),
+                .padding(start = if (slim) (if (buttonsAtStart) 110.dp else 18.dp) else 26.dp, end = if (slim && !buttonsAtStart) 110.dp else 26.dp,
+                    bottom = if (slim) 0.dp else 18.dp),
             verticalAlignment = if (slim) Alignment.CenterVertically else Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -198,7 +230,7 @@ object InstallerWindow {
     }
 
     @Composable
-    private fun androidx.compose.foundation.layout.ColumnScope.Flow(flow: InstallerFlow, options: Options, colors: DelosColors, close: () -> Unit) {
+    private fun androidx.compose.foundation.layout.ColumnScope.Flow(flow: InstallerFlow, options: Options, main: FocusRequester, colors: DelosColors, close: () -> Unit) {
         var page by remember { mutableStateOf(flow.choicePages.first()) }
         var forward by remember { mutableStateOf(true) }
         val run = remember { InstallerRunner() }
@@ -241,7 +273,7 @@ object InstallerWindow {
         AnimatedContent(page, Modifier.weight(1f).fillMaxWidth(), transitionSpec = {
             (fadeIn(tween(420)) + slideInHorizontally(tween(420, easing = com.limelight.shell.ui.EaseOut)) { if (forward) it / 24 else -it / 24 }) togetherWith fadeOut(tween(160))
         }, label = "installerPage") { shown ->
-            Column(Modifier.fillMaxSize().background(colors.bg.copy(alpha = .72f)).verticalScroll(scroll).padding(horizontal = 52.px, vertical = 44.px)) {
+            Column(Modifier.fillMaxSize().background(colors.bg.copy(alpha = .72f)).verticalScroll(scroll).padding(start = 52.px, end = 52.px, top = 44.px, bottom = 72.px)) {
                 when (shown) {
                     InstallerPage.WELCOME -> Welcome(flow)
                     InstallerPage.EXISTING -> Existing(flow) { flow.action = it }
@@ -253,7 +285,7 @@ object InstallerWindow {
                 }
             }
         }
-        Footer(flow, page, onBack = { flow.back(page)?.let { go(it, ahead = false) } }, onNext = {
+        Footer(flow, page, main, onBack = { flow.back(page)?.let { go(it, ahead = false) } }, onNext = {
             flow.next(page)?.let { go(it) } ?: start()
         }, onCancel = run::cancel, onRetry = ::start, onOpen = { InstallerRunner.openDelos(flow); close() }, onClose = close)
     }
@@ -393,13 +425,11 @@ object InstallerWindow {
     private fun Choice(icon: String, title: String, body: String, selected: Boolean, tag: String?, onClick: () -> Unit) {
         val colors = LocalDelosColors.current
         val shape = RoundedCornerShape(28.px)
-        val source = remember { MutableInteractionSource() }
-        val focused by source.collectIsFocusedAsState()
+        // The app's focus (ring, glow; the mouse moves it), so only one element ever looks focused
         Row(
-            Modifier.fillMaxWidth().clip(shape)
+            Modifier.fillMaxWidth().focusEffects(onClick = onClick, corner = 28f, focusScale = 1.015f, glow = CARD_GLOW).clip(shape)
                 .background(if (selected) lerpColor(colors.surface, colors.accent, .10f) else colors.surface)
-                .border(if (focused) 2.dp else 1.dp, if (selected || focused) colors.accent else colors.line, shape)
-                .clickable(source, indication = null, onClick = onClick).focusable(interactionSource = source)
+                .border(1.dp, if (selected) colors.accent else colors.line, shape)
                 .padding(horizontal = 28.px, vertical = 24.px),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.px),
         ) {
@@ -420,12 +450,9 @@ object InstallerWindow {
     private fun Option(icon: String, title: String, body: String, on: Boolean, toggle: () -> Unit) {
         val colors = LocalDelosColors.current
         val shape = RoundedCornerShape(24.px)
-        val source = remember { MutableInteractionSource() }
-        val focused by source.collectIsFocusedAsState()
         Row(
-            Modifier.fillMaxWidth().clip(shape).background(colors.surface)
-                .border(if (focused) 2.dp else 1.dp, if (focused) colors.accent else colors.line, shape)
-                .clickable(source, indication = null, onClick = toggle).focusable(interactionSource = source)
+            Modifier.fillMaxWidth().focusEffects(onClick = toggle, corner = 24f, focusScale = 1.015f, glow = CARD_GLOW).clip(shape).background(colors.surface)
+                .border(1.dp, colors.line, shape)
                 .onPreviewKeyEvent { if (it.type == KeyEventType.KeyDown && it.key == Key.Spacebar) { toggle(); true } else false }
                 .padding(horizontal = 28.px, vertical = 20.px),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(24.px),
@@ -456,11 +483,10 @@ object InstallerWindow {
     /** The step dots and the page's buttons: Quit or Back at the start, the main action at the end. */
     @Composable
     private fun Footer(
-        flow: InstallerFlow, page: InstallerPage,
+        flow: InstallerFlow, page: InstallerPage, main: FocusRequester,
         onBack: () -> Unit, onNext: () -> Unit, onCancel: () -> Unit, onRetry: () -> Unit, onOpen: () -> Unit, onClose: () -> Unit,
     ) {
         val colors = LocalDelosColors.current
-        val main = remember { FocusRequester() }
         val focus = LocalFocusManager.current
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
         Row(
@@ -524,6 +550,31 @@ object InstallerWindow {
 
     @Composable
     private fun stringOf(id: Int, vararg args: Any): String = LocalShellText.current.getString(id, *args)
+
+    /**
+     * A mouse that moves off the focused element takes the focus with it (owner, 2026-12-18): in this desktop window the focus marks
+     * what the pointer is on, so nothing stays highlighted under no pointer. Judged on the whole window from the pointer's own moves
+     * and the focused element's bounds ([com.limelight.shell.FocusTracker.bounds]), not from an element's Exit: a breathing row or a
+     * growing card moves an element away from a resting pointer, which is no leave (it parked the focus and took it again, with a
+     * second cue). The focus moves to an invisible node ([park]); clearing it lets the window hand it to the first element again.
+     */
+    private fun Modifier.focusLeavesWithPointer(tracker: com.limelight.shell.FocusTracker, parked: () -> Boolean): Modifier = pointerInput(tracker) {
+        var last: androidx.compose.ui.geometry.Offset? = null
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final)
+                val change = event.changes.firstOrNull() ?: continue
+                if (!PointerFocus.hovers(change.type) || change.pressed) continue
+                val left = when (event.type) {
+                    PointerEventType.Exit -> true
+                    PointerEventType.Move -> change.position != last && tracker.bounds()?.contains(change.position) == false
+                    else -> false
+                }
+                last = change.position
+                if (left && !parked()) runCatching { park.requestFocus() }
+            }
+        }
+    }
 
     private fun lerpColor(a: Color, b: Color, f: Float) = androidx.compose.ui.graphics.lerp(a, b, f)
 }
