@@ -1,7 +1,10 @@
 package com.limelight.shell.ui
 
+import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
@@ -19,6 +22,13 @@ class WindowControls(
     val dragArea: (@Composable (Modifier) -> Unit)? = null,
     val content: @Composable () -> Unit,
 ) {
+    /**
+     * The buttons ([content]) in the status bar, for the mouse and touch only: never a D-pad or keyboard focus stop. They draw no focus
+     * ring, so Up from a screen's top control (the start screen's circles, Steam Deck) left nothing visibly focused.
+     */
+    @Composable
+    fun Buttons() = Box(Modifier.focusProperties { onEnter = { cancelFocusChange() } }.focusGroup()) { content() }
+
     companion object {
         /** A window button's size: a little smaller than the back button. */
         const val BUTTON = StatusBarLayout.BACK_SIZE * .82f

@@ -496,11 +496,11 @@ Storage and console-specific rows: [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md).
 8. Exception, Android TV only (`isTvDevice`: the leanback feature): a remote may have no key for L1 / R1, so the tabs take the
    focus there. Up from the first row reaches the tab row, Left/Right moves across the tabs, OK selects the focused tab, Down
    returns to the rows. A focused tab has a focus ring (4 px, offset 2), a 1.04 scale and a glow, its text in `text`, a filled
-   icon, and a collapsed tab shows its label while focused. On every other device rules 1 to 7 hold unchanged for the settings
-   family's tab rows.
-9. Exception, the start screen's `PC | PlayStation` switch on the status bar's line (owner, 2026-12-18): it is the only control
-   above the start column, so its two tabs take the focus on every device as in rule 8 (their side room breathes,
-   `TabPill(focusRest)`): Up from the circles lands on them with a visible ring, A selects, Down returns to the column.
+   icon, and a collapsed tab shows its label while focused. On every other device rules 1 to 7 hold unchanged.
+9. The start screen's `PC | PlayStation` switch on the status bar's line follows rules 1 to 8 like every tab row: L1 / R1, a
+   tap or a click switch it and the D-pad never stops on it; Up from the circles keeps the focus on the circles (the shell's
+   root takes a press toward nothing, `keepDirectionalFocus`, so the focus is never lost). A desktop window's buttons on the
+   same line are pointer only (`WindowControls.Buttons`), so Up never moves the focus to an element that draws no ring.
 
 ### 9.2 Tab pill
 

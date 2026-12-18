@@ -24,6 +24,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import com.limelight.shell.ui.smallBaked
+import com.limelight.shell.ui.hintLift
 import com.limelight.shell.ui.MarqueeText
 import com.limelight.shell.ui.fadeMask
 import com.limelight.shell.ui.rememberMarginBringIntoView
@@ -77,7 +78,7 @@ import com.limelight.shell.StreamMenuLayout as L
 import com.limelight.shell.StreamMenuMotion as M
 import com.limelight.shell.ui.EaseOut
 import com.limelight.shell.ui.animateLabelSlide
-import com.limelight.shell.ui.animateEdgeFade
+import com.limelight.shell.ui.edgeShows
 import com.limelight.shell.ui.EaseSpring
 import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.ControllerGlyphs
@@ -209,9 +210,6 @@ internal fun StreamMenuBackdrop(gradientAlpha: () -> Float, scrimAlpha: () -> Fl
  * the pills and the labels with it. [headHidden] fades the name and the hints out (an open card covers them there); [onHeadWidth]
  * reports how wide they are, stage pixels. [onOutsideTap] is a tap on the row beside the tiles.
  */
-/** Where each dock tile lies on screen (root px), for the stream menu's hint. */
-internal val LocalTileReport = androidx.compose.runtime.staticCompositionLocalOf<(BarItem, androidx.compose.ui.geometry.Rect) -> Unit> { { _, _ -> } }
-
 @Composable
 internal fun StreamMenuDock(
     title: String,
@@ -230,7 +228,6 @@ internal fun StreamMenuDock(
     onHeadWidth: (Float) -> Unit,
     onOutsideTap: () -> Unit,
     modifier: Modifier = Modifier,
-    onTilePlaced: (BarItem, androidx.compose.ui.geometry.Rect) -> Unit = { _, _ -> },
 ) {
     val k = stageScale()
     val g = LocalDockGeometry.current
@@ -278,12 +275,10 @@ internal fun StreamMenuDock(
                 val wrapRight = if (spec === lastReachable && firstReachable !== spec) requesters.getValue(firstReachable!!.item) else null
                 androidx.compose.runtime.key(spec.item) {
                     val click = remember(spec.item) { { newest.value.firstOrNull { it.item == spec.item }?.onClick?.invoke(); Unit } }
-                    CompositionLocalProvider(LocalTileReport provides onTilePlaced) {
                     TileCell(
                         spec, labelFits[at], click, shadows, spec.item == focusItem, popOpen, requesters.getValue(spec.item), wrapLeft, wrapRight, enter, exit, onCircleFocused,
                         Modifier.offset(tileLeft(spec.item, g).px, 0.px),
                     )
-                    }
                 }
             }
         }
@@ -321,15 +316,14 @@ private fun DockScroller(scroll: ScrollState, edge: Int, onOutsideTap: () -> Uni
             1 -> bringIntoView.glideTo(scroll.maxValue.toFloat(), scroll.value.toFloat())
         }
     }
-    val more by remember(scroll) { derivedStateOf { (scroll.value > 0) to (scroll.value < scroll.maxValue) } }
-    val startFade by animateEdgeFade(more.first, "dockStartFade")
-    val endFade by animateEdgeFade(more.second, "dockEndFade")
+    // Each end fades with the scroll left to it (edgeShows)
+    val shows = scroll.edgeShows()
     val top = DockGeometry.ROOM_TOP
     Box(
         Modifier
             .offset(0.px, (-top).px)
             .size(g.width.px, (top + g.dockHeight).px)
-            .fadeMask(stage, vertical = false, startClear = 0f, startSolid = DockGeometry.FADE * startFade, endSolid = DockGeometry.FADE * endFade, endClear = 0f)
+            .fadeMask(stage, vertical = false, startClear = 0f, startSolid = DockGeometry.FADE, endSolid = DockGeometry.FADE, endClear = 0f, startShow = shows.start, endShow = shows.end)
             .pointerInput(Unit) { detectTapGestures { onOutsideTap() } }
             .smoothWheelScrolling(scroll, vertical = false)
             .horizontalScroll(scroll),
@@ -579,12 +573,11 @@ private fun TileCell(
     val iconColor by animateColorAsState(if (on) colors.accent else colors.text, tween(Motion.FADE, easing = Motion.Ease), label = "iconColor")
     val labelColor by animateColorAsState(if (focused) colors.accent else colors.text2, tween(Motion.FADE, easing = Motion.Ease), label = "labelColor")
 
-    val report = LocalTileReport.current
     Box(
         modifier
+            // The stream menu's first-use hint lifts the Upscaler tile above its scrim (after the offset, before the tile's own layers)
+            .then(if (spec.item == UPSCALER_TILE) Modifier.hintLift(com.limelight.shell.ui.HintKind.STREAM_MENU) else Modifier)
             .size(g.tile.px)
-            // The tile as laid out and drawn, for a hint's caret (measured, never computed)
-            .onGloballyPositioned { report(spec.item, it.boundsInRoot()) }
             // A dimmed tile that opens no page does nothing while a popover is open (and cannot take the focus out of it)
             .focusProperties {
                 canFocus = tileFocusable(spec, popOpen)

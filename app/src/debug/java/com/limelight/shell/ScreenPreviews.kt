@@ -476,7 +476,7 @@ internal object ScreenPreviews {
         val place = if (kind == com.limelight.shell.ui.HintKind.PLAYSTATION) com.limelight.shell.ui.HintPlace.TopStart else com.limelight.shell.ui.HintPlace.Bottom
         Box(Modifier.fillMaxSize()) {
             com.limelight.shell.screens.TutorialGameScreen(Modifier.fillMaxSize(), "")
-            com.limelight.shell.ui.FirstUseHintLayer(content, place, null, com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE) {}
+            com.limelight.shell.ui.FirstUseHintLayer(kind, content, place, null, com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE) {}
         }
     }
 

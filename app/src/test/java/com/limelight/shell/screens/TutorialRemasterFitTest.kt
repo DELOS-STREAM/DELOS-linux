@@ -237,8 +237,8 @@ class TutorialRemasterFitTest {
             // A focused cover at the row's start (Home), the stream menu's Upscaler tile, the Game info cue
             val anchors = listOf(HintBox(150f, bottom - 360f, 450f, bottom), HintBox(shape.width / 2f - 75f, bottom - 150f, shape.width / 2f + 75f, bottom),
                 HintBox(shape.width / 2f - 200f, bottom - 40f, shape.width / 2f + 200f, bottom))
-            for (place in listOf<HintPlace>(HintPlace.Bottom, HintPlace.TopStart, HintPlace.AboveEnd(androidx.compose.ui.geometry.Rect.Zero),
-                HintPlace.Above(androidx.compose.ui.geometry.Rect.Zero))) for (anchor in anchors) {
+            for (place in listOf<HintPlace>(HintPlace.Bottom, HintPlace.TopStart, HintPlace.AboveEnd(),
+                HintPlace.Above())) for (anchor in anchors) {
                 val width = minOf(HintLayout.width(place, shape.width, 0f, 0f), HintSize.MAX_WIDTH)
                 val height = 2 * 25f * 1.35f + 16f * 1.2f + 34f + 36f + HintSize.CARET / 2f
                 val box = HintLayout.place(place, shape.width, area.top, bottom, 0f, 0f, width, height, anchor)

@@ -7,7 +7,17 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import com.limelight.shell.ui.LocalReducedMotion
+import com.limelight.shell.ui.rememberScrollAnchor
+import com.limelight.shell.ui.stageUnit
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.text.TextStyle
@@ -95,16 +105,21 @@ internal fun rememberTabWidths(tabs: List<HeaderTab>): List<Float> {
 
 /**
  * A row of tabs between its shoulder badges ([shoulders], L1 / R1): one [TabPill] per entry of [tabs], [selected] on the accent pill of the
- * surrounding [SelectionPillHost]. [collapse]: the unselected tabs show their icons alone ([SettingsHeaderLayout.collapses]).
+ * surrounding [SelectionPillHost]. [collapse]: the unselected tabs show their icons alone ([SettingsHeaderLayout.collapses]). [shoulders]
+ * null: the badges stand outside the strip ([SettingsHeader]). [starts]: an anchored row ([ScrollAnchor]) records each tab's start in the
+ * strip (px) there, and its tabs do not bring themselves into view.
  */
 @Composable
-internal fun TabStrip(tabs: List<HeaderTab>, selected: Int, collapse: Boolean, shoulders: Pair<String, String> = "L1" to "R1", onSelect: (Int) -> Unit) {
+internal fun TabStrip(tabs: List<HeaderTab>, selected: Int, collapse: Boolean, shoulders: Pair<String, String>? = "L1" to "R1",
+                      starts: FloatArray? = null, onSelect: (Int) -> Unit) {
     val pad = SettingsHeaderLayout.callerPad(LocalStage.current)
-    ShoulderLabel(shoulders.first)
+    shoulders?.let { ShoulderLabel(it.first) }
     tabs.forEachIndexed { i, tab ->
-        TabPill(tab.icon, tab.label, i == selected, Modifier.padding(horizontal = pad.px), tab.badge, collapse = collapse) { onSelect(i) }
+        val place = if (starts == null) Modifier else Modifier.onPlaced { if (i < starts.size) starts[i] = it.positionInParent().x }
+        TabPill(tab.icon, tab.label, i == selected, place.padding(horizontal = pad.px), tab.badge, collapse = collapse,
+            bringIntoView = starts == null) { onSelect(i) }
     }
-    ShoulderLabel(shoulders.second)
+    shoulders?.let { ShoulderLabel(it.second) }
 }
 
 /** A settings screen's title on its header row ([SettingsHeaderLayout.TITLE_SIZE], one line). */
@@ -122,6 +137,11 @@ internal fun HeaderTitle(text: String) {
  *
  * A breathing row (docs/DESIGN_SYSTEM.md, "Breathing row"): while [button] has the focus ([buttonBreath]) the tabs give way toward the
  * start, so its focus edge keeps the focus air from the R1 badge in every frame ([SettingsLayout.circleGive]).
+ *
+ * The L1 and R1 badges stand outside the tabs: in a row that scrolls, L1 stays right after the title and R1 right before [button]
+ * (owner, 2026-12-18: R1 scrolled out of sight). The tabs are an anchored row (docs/DESIGN_SYSTEM.md, "Anchored row inertia";
+ * [ScrollAnchor]): the selected tab glides to the first slot, just clear of the start fade, until the row reaches its end; from there only
+ * the selection moves on. A row that fits does not scroll.
  */
 @Composable
 internal fun SettingsHeader(
@@ -133,6 +153,18 @@ internal fun SettingsHeader(
     val margin = SettingsLayout.margin(stage)
     val widths = rememberTabWidths(tabs)
     val scroll = rememberScrollState()
+    val anchor = rememberScrollAnchor(scroll)
+    val reduced = LocalReducedMotion.current
+    val unit = stageUnit()
+    val starts = remember(tabs.size) { FloatArray(tabs.size) { Float.NaN } }
+    var anchored by remember { mutableStateOf(false) }
+    LaunchedEffect(selected, tabs.size) {
+        if (selected !in tabs.indices) return@LaunchedEffect
+        // Once the row is laid out (its tab known and its length too); the first time at once, where the screen opens
+        while (starts[selected].isNaN() || scroll.maxValue == Int.MAX_VALUE) withFrameNanos { }
+        anchor.anchor(starts[selected] - TAB_SCROLL_FADE * unit - scroll.value, reduced || !anchored)
+        anchored = true
+    }
     SubcomposeLayout(Modifier.offset(y = y.px).fillMaxWidth().height(height.px)) { constraints ->
         val k = stage.dpPerPx * density
         val width = constraints.maxWidth
@@ -146,13 +178,17 @@ internal fun SettingsHeader(
         val left = edge + titleRoom + gap
         val right = width - edge - (action?.let { it.width + SettingsLayout.SEARCH_GAP * k } ?: 0f)
         val collapse = SettingsHeaderLayout.collapses((right - left) / k, widths)
+        val loose = Constraints(maxHeight = rowHeight)
+        val l1 = subcompose(Slot.L1) { ShoulderLabel("L1") }.first().measure(loose)
+        val r1 = subcompose(Slot.R1) { ShoulderLabel("R1") }.first().measure(loose)
         val strip = subcompose(Slot.TABS) {
             SelectionPillHost(Modifier.height(targetPx(SettingsLayout.TABS_HEIGHT)).tabScroll(scroll)) {
-                TabStrip(tabs, selected, collapse, onSelect = onSelect)
+                TabStrip(tabs, selected, collapse, shoulders = null, starts = starts, onSelect = onSelect)
             }
         }.first()
-        val placement = TabRowLayout.place(width.toFloat(), strip.maxIntrinsicWidth(rowHeight).toFloat(), outset, left, right)
-        val row = strip.measure(Constraints(maxWidth = placement.width.roundToInt().coerceAtMost(width), maxHeight = rowHeight))
+        val badges = l1.width + r1.width
+        val placement = TabRowLayout.place(width.toFloat(), badges + strip.maxIntrinsicWidth(rowHeight).toFloat(), outset, left, right)
+        val row = strip.measure(Constraints(maxWidth = (placement.width.roundToInt().coerceAtMost(width) - badges).coerceAtLeast(0), maxHeight = rowHeight))
         // The title has what the placed row leaves it (its whole width, unless the tabs scroll and it is longer than [titleKeeps]); a row that
         // overhangs its room by up to TabRowLayout.OVERHANG takes that from the gap, never from the title
         val name = heading.measure(Constraints(maxWidth = maxOf(titleRoom, placement.x + outset - gap - edge).roundToInt(), maxHeight = rowHeight))
@@ -162,10 +198,13 @@ internal fun SettingsHeader(
                 val room = (width - edge - action.width - (placement.x + placement.width - outset)) / k
                 SettingsLayout.circleGive(action.width / k, room, buttonBreath.progress) * k
             } else 0f
-            row.place(IntOffset((placement.x - give).roundToInt(), (rowHeight - row.height) / 2))
+            val x = placement.x - give
+            l1.place(IntOffset(x.roundToInt(), (rowHeight - l1.height) / 2))
+            row.place(IntOffset((x + l1.width).roundToInt(), (rowHeight - row.height) / 2))
+            r1.place(IntOffset((x + l1.width + row.width).roundToInt(), (rowHeight - r1.height) / 2))
             action?.place((width - edge - action.width).roundToInt(), (rowHeight - action.height) / 2)
         }
     }
 }
 
-private enum class Slot { TITLE, TABS, BUTTON }
+private enum class Slot { TITLE, L1, TABS, R1, BUTTON }

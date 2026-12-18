@@ -309,14 +309,13 @@ fun <K : Any> ColumnScope.SideMenuScroll(navigation: FocusedListNavigation<K>, c
     val k = stage.dpPerPx * LocalDensity.current.density
     val sideScroll = rememberScrollState()
     val bringIntoView = rememberMarginBringIntoView(sideScroll, before = (40f + GLOW_VERTICAL) * k, after = (56f + GLOW_VERTICAL) * k, stagePx = k)
-    val topFade by animateEdgeFade(sideScroll.canScrollBackward, "sideTopFade", EdgeFadeShow.ROW)
-    val bottomFade by animateEdgeFade(sideScroll.canScrollForward, "sideBottomFade", EdgeFadeShow.ROW)
+    val shows = sideScroll.edgeShows()
     CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
         SettingRowList(
             Modifier.weight(1f).overdraw(GLOW_SIDE.px, GLOW_VERTICAL.px).fadeMask(
                 stage, vertical = true,
-                startClear = GLOW_VERTICAL * topFade, startSolid = (GLOW_VERTICAL + 16f) * topFade,
-                endSolid = (GLOW_VERTICAL + 40f) * bottomFade, endClear = GLOW_VERTICAL * bottomFade,
+                startClear = GLOW_VERTICAL, startSolid = GLOW_VERTICAL + 16f,
+                endSolid = GLOW_VERTICAL + 40f, endClear = GLOW_VERTICAL, startShow = shows.start, endShow = shows.end,
             ),
         ) {
             Column(

@@ -22,6 +22,21 @@ class FirstUseHintsTest {
     }
 
     @Test
+    fun `a hint's bubble grows out of its pointer's tip`() {
+        val size = androidx.compose.ui.geometry.Size(1000f, 200f)
+        // Down: the tip at the caret's x on the lower edge (stage px times px per stage px)
+        val down = hintTip(HintCaret(HintCaret.Side.DOWN, 250f), 2f, size)
+        assertEquals(.5f, down.pivotFractionX, 1e-4f)
+        assertEquals(1f, down.pivotFractionY, 0f)
+        // To the start: the tip on the start edge at the caret's y
+        val start = hintTip(HintCaret(HintCaret.Side.START, 50f), 2f, size)
+        assertEquals(0f, start.pivotFractionX, 0f)
+        assertEquals(.5f, start.pivotFractionY, 1e-4f)
+        // No pointer: its centre
+        assertEquals(androidx.compose.ui.graphics.TransformOrigin.Center, hintTip(null, 2f, size))
+    }
+
+    @Test
     fun `B and Esc close the hint and nothing else`() {
         for (backIsAction in listOf(false, true)) {
             assertEquals(HintKeyStep.CLOSE, FirstUseHints.key(ShellKeys.KEYCODE_BUTTON_B, 0, backIsAction))

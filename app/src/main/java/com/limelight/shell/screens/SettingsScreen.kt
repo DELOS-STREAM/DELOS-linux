@@ -62,6 +62,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.style.TextAlign
 import com.limelight.shell.ui.fadeMask
+import com.limelight.shell.ui.edgeShows
 import com.limelight.shell.ui.focusRoom
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -152,7 +153,17 @@ import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.LocalSelectionPill
 import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.selectionPillTarget
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.VisibilityThreshold
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.unit.IntSize
+import com.limelight.shell.ui.popEnter
+import com.limelight.shell.ui.popExit
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
@@ -521,37 +532,39 @@ internal fun TabRow(
     }.height(height).tabScroll(scroll).then(if (breath != null) Modifier.breathingItem(TabFocus.LOOK, breath = breath) else Modifier), content = content)
 }
 
+/** How far a scrolling tab row fades at a cut edge (stage px): an anchored tab row's first slot starts there ([SettingsHeader]). */
+internal const val TAB_SCROLL_FADE = 40f
+
 /**
  * The scroll of a tab row that does not fit its room: the row keeps its tabs' sizes and gaps and scrolls, fading at the edge that has more
  * behind it ([TabPill] brings the selected tab into view). A row that fits is untouched: nothing to scroll, no fade. The scroll itself never
  * takes the focus (a scroll container does with a controller or keyboard): it draws no ring, so Up from the start screen's circles seemed to
- * lose the focus (Steam Deck); a tab that takes the focus ([TabPill] `focusRest`, a TV) still does.
+ * lose the focus (Steam Deck); a tab that takes the focus (a TV's, [TabPill]) still does.
  */
 @Composable
 internal fun Modifier.tabScroll(scroll: ScrollState): Modifier {
     val stage = LocalStage.current
     val overflow = scroll.maxValue != Int.MAX_VALUE && scroll.maxValue > 0
-    val fade = if (overflow) 40f else 0f
+    // Each end's fade and blur thin out with the scroll left to it and come back as the row leaves it (edgeShows)
+    val shows = scroll.edgeShows()
     return this.then(
-        if (overflow) Modifier.fadeMask(stage, vertical = false, startClear = 0f, startSolid = if (scroll.value > 0) fade else 0f,
-            endSolid = if (scroll.value < scroll.maxValue) fade else 0f, endClear = 0f) else Modifier
+        if (overflow) Modifier.fadeMask(stage, vertical = false, startClear = 0f, startSolid = TAB_SCROLL_FADE, endSolid = TAB_SCROLL_FADE, endClear = 0f,
+            startShow = shows.start, endShow = shows.end) else Modifier
     ).smoothWheelScrolling(scroll, vertical = false).focusProperties { canFocus = false }.horizontalScroll(scroll)
 }
 
 /**
  * A tab of a row switched with L1 / R1 (the settings categories, the artwork kinds). Tabs are touch only: they are never
- * focusable, so the D-pad and the stick pass over them (except on an Android TV and with [focusRest], where they take the focus with a
- * ring and a focused tab shows its label), and the selected one is shown by the accent pill of the surrounding
+ * focusable, so the D-pad and the stick pass over them (except on an Android TV, where they take the focus with a ring and a focused
+ * tab shows its label), and the selected one is shown by the accent pill of the surrounding
  * [com.limelight.shell.ui.SelectionPillHost] with dark ([DelosColors.onAccent]) icon and label, fading to the quiet
- * [DelosColors.text2] when another tab is selected. A tap squeezes the tab for a moment and plays the select cue.
- *
- * [focusRest]: the tab takes the focus on every device, as on a TV, its side room breathing from this gap to its neighbours at rest (stage
- * px): the start screen's `PC | PlayStation` switch, the only control above its column, so Up from the circles lands on a visible ring.
+ * [DelosColors.text2] when another tab is selected. A tap squeezes the tab for a moment and plays the select cue. No tab row is an
+ * exception, the start screen's `PC | PlayStation` switch neither (docs/DESIGN_SYSTEM.md, Tabs).
  */
 @Composable
 internal fun TabPill(
     icon: String?, label: String, selected: Boolean, modifier: Modifier, badge: Int = 0, collapse: Boolean = false, changeCue: Cue? = Cue.TAB,
-    focusRest: Float? = null, onClick: () -> Unit,
+    bringIntoView: Boolean = true, onClick: () -> Unit,
 ) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
@@ -570,28 +583,25 @@ internal fun TabPill(
     val k = LocalStage.current.dpPerPx * LocalDensity.current.density
     val spare = 56f * k
     // On a TV the tabs are a breathing row (docs/DESIGN_SYSTEM.md, "Breathing row"): a focused tab's own side room grows by its opening
-    val takesFocus = tv || focusRest != null
     val breath = remember { FocusBreath() }
-    val rest = if (tv) TabFocus.TV_REST else focusRest ?: 0f
-    val push = { breath.progress * Breathing.target(TabFocus.LOOK, size.width / k, rest) }
+    val push = { breath.progress * Breathing.target(TabFocus.LOOK, size.width / k, TabFocus.TV_REST) }
+    // (an anchored tab row, [SettingsHeader], glides the selected tab to its first slot itself)
     LaunchedEffect(selected, size) {
-        if (selected && size.width > 0) requester.bringIntoView(androidx.compose.ui.geometry.Rect(-spare, 0f, size.width + spare, size.height.toFloat()))
+        if (bringIntoView && selected && size.width > 0) requester.bringIntoView(androidx.compose.ui.geometry.Rect(-spare, 0f, size.width + spare, size.height.toFloat()))
     }
     Row(
         // A focused tab grows by its focus scale and draws its ring outside (about 10 px each side): on a TV, where tabs take the focus,
         // they rest [TabFocus.TV_PAD] more apart on each side (the focus air between two tabs at rest) and the focused one's side room
         // opens by what its focus edge needs (owner, 2026-12-01 and 2026-12-15)
-        (if (tv) Modifier.breathingSpace(k, before = true, space = push).breathingSpace(k, space = push).padding(horizontal = TabFocus.TV_PAD.px)
-            else if (takesFocus) Modifier.breathingSpace(k, before = true, space = push).breathingSpace(k, space = push) else Modifier)
+        (if (tv) Modifier.breathingSpace(k, before = true, space = push).breathingSpace(k, space = push).padding(horizontal = TabFocus.TV_PAD.px) else Modifier)
             .then(modifier)
             .selectionPillTarget(selected)
             .bringIntoViewRequester(requester)
             .onSizeChanged { size = it }
-            .then(if (takesFocus) Modifier.breathingItem(TabFocus.LOOK, breath = breath) else Modifier)
+            .then(if (tv) Modifier.breathingItem(TabFocus.LOOK, breath = breath) else Modifier)
             .then(
-                // An Android TV's remote may have no L1 / R1 stand-in, so the tabs take the focus there (and the start screen's switch
-                // everywhere, [focusRest]); everywhere else they are touch only
-                if (takesFocus) Modifier.focusEffects(
+                // An Android TV's remote may have no L1 / R1 stand-in, so the tabs take the focus there; everywhere else they are touch only
+                if (tv) Modifier.focusEffects(
                     onClick = { currentClick() },
                     corner = 999f,
                     focusScale = TabFocus.LOOK.scale,
@@ -609,19 +619,33 @@ internal fun TabPill(
                 onClick { if (!selected) changeCue?.let(feedback::play); currentClick(); true }
             }
             .height(targetPx(SettingsLayout.TABS_HEIGHT)).padding(horizontal = (if (collapse && !selected && !focused) 18 else 25).cpx),
-        horizontalArrangement = Arrangement.spacedBy(14.px), verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically
     ) {
+        // Icon, label and count 14 px apart; each gap belongs to what follows it, so the count's gap comes and goes with the count
+        val gap = 14.px
         // A tab without an icon is its label alone (the device benchmark's frame rates)
         if (icon != null) Symbol(icon, SettingsLayout.TAB_ICON.tpx, contentColor, filled = selected || focused)
         // A collapsed tab shows its icon alone until it is the selected or focused one
-        if (!collapse || selected || focused) BasicText(label, style = TextStyle(color = contentColor,
-            fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = SettingsLayout.TAB_LABEL.tpx))
-        // The count of this tab's custom per-game settings (a quiet accent3 pill; dark on the selected tab's accent pill)
-        if (badge > 0) {
+        val labelShown = !collapse || selected || focused
+        if (labelShown) BasicText(label, style = TextStyle(color = contentColor,
+            fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = SettingsLayout.TAB_LABEL.tpx),
+            modifier = if (icon != null) Modifier.padding(start = gap) else Modifier)
+        // The count of this tab's custom per-game settings (a quiet accent3 pill; dark on the selected tab's accent pill). It pops in and out
+        // (popEnter / popExit, M1) while the tab opens or closes its room on the geometry spring, showing its last count while it leaves
+        val shownBadge = remember { intArrayOf(badge) }
+        if (badge > 0) shownBadge[0] = badge
+        val room: FiniteAnimationSpec<IntSize> = if (reduced) snap() else spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS, IntSize.VisibilityThreshold)
+        AnimatedVisibility(
+            visible = badge > 0,
+            // Not clipped while the room opens: the pop springs a little past its size
+            enter = popEnter(TransformOrigin.Center, reduced) + expandHorizontally(room, Alignment.Start, clip = false),
+            exit = popExit(TransformOrigin.Center, reduced) + shrinkHorizontally(room, Alignment.Start, clip = false),
+        ) {
             val badgeFill by animateColorAsState(if (selected) colors.onAccent.copy(alpha = .16f) else colors.accent3.copy(alpha = .22f), fade, label = "tabBadgeFill")
             val badgeText by animateColorAsState(if (selected) colors.onAccent else colors.accent3, fade, label = "tabBadgeText")
-            BasicText("$badge", style = TextStyle(color = badgeText, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx),
-                modifier = Modifier.clip(CircleShape).background(badgeFill).padding(horizontal = 9.px, vertical = 2.px))
+            BasicText("${if (badge > 0) badge else shownBadge[0]}", style = TextStyle(color = badgeText, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx),
+                modifier = Modifier.padding(start = if (icon != null || labelShown) gap else 0.px)
+                    .clip(CircleShape).background(badgeFill).padding(horizontal = 9.px, vertical = 2.px))
         }
     }
 }

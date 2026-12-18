@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -70,6 +73,50 @@ fun blockSafeStops(vararg stops: Pair<Float, Color>): Array<out Pair<Float, Colo
     return list.toTypedArray()
 }
 
+/**
+ * The "Game info" chip on a focused cover's lower edge, centred (Home's `GameInfoHint`), as the cover's placeholder title sees it: its
+ * [width] and [height] in px and how far it has faded in ([shown], 0..1). The chip records them; [PlaceholderArt] lifts its title clear of
+ * it ([CoverChipClear]). [bottom]: the chip's distance from the cover's lower edge (stage px). The focused cover grows by [scale] about
+ * ([originX], [originY]) (fractions of its size) while the chip does not, so the title works in the cover's own, unscaled space.
+ */
+@androidx.compose.runtime.Stable
+class CoverChip(val bottom: Float, val scale: Float = 1f, val originX: Float = .5f, val originY: Float = .5f) {
+    var width by androidx.compose.runtime.mutableIntStateOf(0)
+    var height by androidx.compose.runtime.mutableIntStateOf(0)
+    var shown: () -> Float = { 0f }
+}
+
+/** The focused cover's "Game info" chip, for the placeholder title under it; null on every other cover. */
+val LocalCoverChip = androidx.compose.runtime.compositionLocalOf<CoverChip?> { null }
+
+/**
+ * A cover's placeholder title never runs under its "Game info" chip (2026-12-18: the chip covered "Elden Ring" on every shape). Pure, in
+ * px measured from the cover's left and lower edges: each of the title's [lines] is its right end and its lower edge's height over the
+ * cover's lower edge. A line that reaches within [gap] of the chip's start ([chipLeft]) and lies lower than [gap] over the chip's top
+ * ([chipTop]) lifts the whole title until it clears the chip; a title that ends before the chip, or a cover without a chip, stays where
+ * it is (the 16:9 look of a short title is unchanged).
+ */
+object CoverChipClear {
+    /** The air between the title and the chip (stage px). */
+    const val GAP = 12f
+
+    fun lift(lines: List<Pair<Float, Float>>, chipLeft: Float, chipTop: Float, gap: Float): Float =
+        lines.filter { (right, _) -> right + gap > chipLeft }.maxOfOrNull { (_, bottom) -> chipTop + gap - bottom }?.coerceAtLeast(0f) ?: 0f
+
+    /**
+     * The chip's start and its top's height over the lower edge (px) in the space of a cover [width] × [height] that the focus grows by
+     * [CoverChip.scale] about its origin: the chip, [chipWidth] × [chipHeight] px, stands centred [bottomPx] over the unscaled cover's
+     * lower edge.
+     */
+    fun chipInCover(chip: CoverChip, width: Float, height: Float, chipWidth: Float, chipHeight: Float, bottomPx: Float): Pair<Float, Float> {
+        val ox = chip.originX * width
+        val oy = chip.originY * height
+        val left = ox + ((width - chipWidth) / 2f - ox) / chip.scale
+        val top = oy + (height - bottomPx - chipHeight - oy) / chip.scale
+        return left to height - top
+    }
+}
+
 /** The first color (hue) of a game's placeholder art, from its name; the second is 35° further. */
 fun placeholderHue(name: String): Float = ((name.hashCode() and 0x7fffffff) % 360).toFloat()
 
@@ -122,7 +169,25 @@ fun PlaceholderArt(
                 val widest = title.split(' ').maxOf { measurer.measure(it, style, softWrap = false, maxLines = 1).size.width }
                 CoverTitle.fitSize(titleSize, room, widest.toFloat())
             }
-            Column(Modifier.align(Alignment.BottomStart).padding(start = titleInset.px, end = titleInset.px, bottom = titleBottom.px)) {
+            // The focused cover's "Game info" chip: the title rises clear of it as the chip fades in, only where it would run under it
+            val chip = LocalCoverChip.current
+            var layout by remember { androidx.compose.runtime.mutableStateOf<androidx.compose.ui.text.TextLayoutResult?>(null) }
+            val coverWidth = constraints.maxWidth.toFloat()
+            val coverHeight = constraints.maxHeight.toFloat()
+            val clear = if (chip == null) null else remember(chip, coverWidth, coverHeight, k, titleInset, titleBottom) {
+                androidx.compose.runtime.derivedStateOf {
+                    val text = layout
+                    if (text == null || chip.width == 0) 0f else {
+                        val (chipLeft, chipTop) = CoverChipClear.chipInCover(chip, coverWidth, coverHeight, chip.width.toFloat(), chip.height.toFloat(), chip.bottom * k)
+                        CoverChipClear.lift(
+                            (0 until text.lineCount).map { i -> titleInset * k + text.getLineRight(i) to titleBottom * k + text.size.height - text.getLineBottom(i) },
+                            chipLeft, chipTop, CoverChipClear.GAP * k,
+                        )
+                    }
+                }
+            }
+            val lift = if (chip == null || clear == null) Modifier else Modifier.graphicsLayer { translationY = -clear.value * chip.shown() }
+            Column(Modifier.align(Alignment.BottomStart).then(lift).padding(start = titleInset.px, end = titleInset.px, bottom = titleBottom.px)) {
                 if (subtitle != null) {
                     BasicText(
                         subtitle.uppercase(),
@@ -136,6 +201,7 @@ fun PlaceholderArt(
                         color = Color.White, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = fitted.tpx,
                         lineHeight = 1.05.em, shadow = titleShadow,
                     ),
+                    onTextLayout = { if (chip != null) layout = it },
                 )
             }
         }

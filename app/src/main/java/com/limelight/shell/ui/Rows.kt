@@ -4,7 +4,16 @@ import com.limelight.shell.platform.shellKeyEvent
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.stringResource
 import com.limelight.R
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -339,9 +348,23 @@ fun SettingRow(
         val narrow = LocalRowValueUnder.current && value !is RowValue.Toggle && value !is RowValue.Action
         val nameStyle = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx)
         val measurer = if (narrow) rememberTextMeasurer() else null
+        // The chips come and go with another setting (PyroWave's chroma, Sharpen only's supersampling): like an inset group's row (M1), their
+        // line opens and closes on the geometry spring while they fade in after it starts and out before it ends, the row's least height
+        // with them; they keep their last levels while they leave. Reduced motion: the line snaps, the chips fade
+        val lastImpact = remember { arrayOf(impact) }
+        if (impact != null) lastImpact[0] = impact
+        val chipsRoom by animateFloatAsState(if (impact != null) 1f else 0f,
+            if (reduced) snap() else spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS, .001f), label = "impactRoom")
         val name: @Composable () -> Unit = {
             // Cost-bearing rows: the chips on their own line above the title, on the same left edge; the title keeps the full width
-            if (impact != null) ImpactChips(impact, focused, Modifier.padding(bottom = 2.px))
+            val line: FiniteAnimationSpec<IntSize> = if (reduced) snap() else spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS, IntSize.VisibilityThreshold)
+            AnimatedVisibility(
+                visible = impact != null,
+                enter = expandVertically(line, Alignment.Bottom) + fadeIn(tween(Motion.INSET_ROW_IN, if (reduced) 0 else Motion.INSET_ROW_DELAY, EaseOut)),
+                exit = fadeOut(tween(Motion.INSET_ROW_OUT, easing = Motion.In)) + shrinkVertically(line, Alignment.Bottom),
+            ) {
+                (impact ?: lastImpact[0])?.let { ImpactChips(it, focused, Modifier.padding(bottom = 2.px)) }
+            }
             MarqueeText(label, active = focused, style = nameStyle)
             if (subtitle != null) BasicText(
                 subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -391,7 +414,7 @@ fun SettingRow(
         }
         Row(
             Modifier.fillMaxWidth()
-                .defaultMinSize(minHeight = targetPx(if (compact) 80 else if (impact != null) IMPACT_ROW_MIN_HEIGHT else 92))
+                .defaultMinSize(minHeight = if (compact) targetPx(80) else targetPx(92) + (targetPx(IMPACT_ROW_MIN_HEIGHT) - targetPx(92)) * chipsRoom)
                 .padding(horizontal = RowValueFit.PADDING.cpx, vertical = 14.cpx),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(RowValueFit.GAP.cpx),

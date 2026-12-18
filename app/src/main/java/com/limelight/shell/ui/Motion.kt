@@ -94,6 +94,26 @@ object Motion {
      */
     fun infoTravel(from: Int, to: Int, slides: Boolean): Int = if (!slides || from < 0 || to < 0) 0 else Integer.signum(to - from)
 
+    /**
+     * The leaving half of Home's info change [elapsedMs] after the game changed, for what leaves outside an `AnimatedContent` (the old
+     * title, which takes no room): its opacity, fading out over [INFO_OUT] on [Ease], and its offset in stage px, sliding [INFO_SLIDE]
+     * against the move ([travel], [infoTravel]) on [TitleEase] over the same time; `directionalFadeThrough`'s exit in numbers.
+     */
+    fun infoLeave(elapsedMs: Float, travel: Int): InfoLeave {
+        val t = (elapsedMs / INFO_OUT).coerceIn(0f, 1f)
+        return InfoLeave(1f - Ease.transform(t), -INFO_SLIDE * travel * TitleEase.transform(t))
+    }
+
+    /** What leaves in Home's info change at one moment ([infoLeave]): its [alpha] and its sideways offset [dx] in stage px. */
+    data class InfoLeave(val alpha: Float, val dx: Float)
+
+    /**
+     * The opacity of a face of Home's title that another face of the same game replaces (the name for the logo, the logo for the name
+     * while new artwork downloads), [elapsedMs] after: out over [FADE] on [Ease] while the new face makes its entrance (Apple
+     * `GameTitle.faceChange`).
+     */
+    fun faceLeave(elapsedMs: Float): Float = 1f - Ease.transform((elapsedMs / FADE).coerceIn(0f, 1f))
+
     /** The focus ring gliding to the next element. */
     const val RING = 560
 
@@ -111,6 +131,15 @@ object Motion {
     /** A popover or menu growing out of its anchor, and shrinking back into it. */
     const val POP_IN = 560
     const val POP_OUT = EXIT
+
+    /**
+     * A tip bubble ([bubble], Motion table "Bubble"; owner, 2026-12-18): it inflates out of its pointer's tip from [BUBBLE_FROM] over
+     * [POP_IN] on [EaseSpring] (its outline overshoots a little and settles), opaque after [BUBBLE_ALPHA_IN]; it deflates back towards the
+     * tip over [EXIT] on [In]. The Android TV look fades in and out in [BUBBLE_TV].
+     */
+    const val BUBBLE_FROM = .6f
+    const val BUBBLE_ALPHA_IN = POP_IN / 3
+    const val BUBBLE_TV = 160
 
     /** The glass of a card that grows fades in faster than the card grows. */
     const val CARD_FADE_IN = (POP_IN * .6f).toInt()

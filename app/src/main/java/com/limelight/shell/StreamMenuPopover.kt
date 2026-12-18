@@ -108,7 +108,7 @@ import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.fadeEdges
-import com.limelight.shell.ui.animateEdgeFade
+import com.limelight.shell.ui.edgeShows
 import com.limelight.shell.ui.FadeSpec
 import com.limelight.shell.ui.edgeFade
 import com.limelight.shell.ui.focusEffects
@@ -377,9 +377,8 @@ internal fun ColumnScope.PopoverPage(
     }
     Spacer(Modifier.height(L.POPOVER_GAP_AFTER_HEAD.px))
     // A list at its top or bottom has nothing beyond that edge: no fade there, so the first or last row is never cut
-    val topFade by animateEdgeFade(scroll.value > 0, "fadeTop")
-    val bottomEased by animateEdgeFade(scroll.value < scroll.maxValue, "fadeBottom")
-    val bottomFade = if (overflowFade) ((scroll.maxValue - scroll.value) / (OVERFLOW_FADE_RAMP * k)).coerceIn(0f, 1f) else bottomEased
+    val shows = scroll.edgeShows()
+    val bottomFade: () -> Float = if (overflowFade) { { ((scroll.maxValue - scroll.value) / (OVERFLOW_FADE_RAMP * k)).coerceIn(0f, 1f) } } else shows.end
     CompositionLocalProvider(
         LocalBringIntoViewSpec provides bringIntoView,
         LocalPopoverNavigation provides navigation,
@@ -401,7 +400,7 @@ internal fun ColumnScope.PopoverPage(
                 glow = null,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (scroll.maxValue > 0) Modifier.fadeEdges(stage, top = 26f * topFade, bottom = 64f * bottomFade) else Modifier)
+                    .then(if (scroll.maxValue > 0) Modifier.fadeEdges(stage, top = 26f, bottom = 64f, topShow = shows.start, bottomShow = bottomFade) else Modifier)
                     .smoothWheelScrolling(scroll)
                     .verticalScroll(scroll),
                 decoration = { alpha -> rowDecoration.draw(this, colors.accent, alpha) },

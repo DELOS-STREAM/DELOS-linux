@@ -43,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import com.limelight.shell.screens.StartFocus
 import androidx.compose.ui.input.key.KeyEventType
@@ -164,16 +163,14 @@ fun PsModeSwitch(playStation: Boolean, onPick: (Boolean) -> Unit, y: Float, onBa
         right = if (edges != null) edges.rightStartPx / k - gap else stage.stageWidth,
         between = edges != null,
     ) {
-        // The tabs take the focus (Up from the start column; owner, 2026-12-18) and keep their clicks under a desktop window's drag area.
-        // They are the screen's topmost control: Up, and Left / Right past the row's ends, keep the focus on them (Compose's own search
-        // took it to an element that draws no focus, Steam Deck)
+        // Like every tab row, the tabs are switched with L1 / R1, a tap or a click, and are never a D-pad or keyboard focus stop (except on
+        // a TV, [com.limelight.shell.screens.TabPill]): Up from the start circles keeps the focus on the circles. They keep their clicks
+        // under a desktop window's drag area
         com.limelight.shell.screens.ShoulderLabel("L1")
         com.limelight.shell.screens.TabPill(Symbols.DESKTOP_WINDOWS, pcLabel, !playStation,
-            Modifier.focusProperties { up = FocusRequester.Cancel; left = FocusRequester.Cancel }.onStatusBarLine().padding(horizontal = PsSwitchWidth.TAB_SIDE.px),
-            collapse = collapse, changeCue = null, focusRest = 2f * PsSwitchWidth.TAB_SIDE) { onPick(false) }
+            Modifier.onStatusBarLine().padding(horizontal = PsSwitchWidth.TAB_SIDE.px), collapse = collapse, changeCue = null) { onPick(false) }
         com.limelight.shell.screens.TabPill(Symbols.PLAYSTATION_MARK, psLabel, playStation,
-            Modifier.focusProperties { up = FocusRequester.Cancel; right = FocusRequester.Cancel }.onStatusBarLine().padding(horizontal = PsSwitchWidth.TAB_SIDE.px),
-            collapse = collapse, changeCue = null, focusRest = 2f * PsSwitchWidth.TAB_SIDE) { onPick(true) }
+            Modifier.onStatusBarLine().padding(horizontal = PsSwitchWidth.TAB_SIDE.px), collapse = collapse, changeCue = null) { onPick(true) }
         com.limelight.shell.screens.ShoulderLabel("R1")
     }
 }

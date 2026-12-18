@@ -447,6 +447,21 @@ class OverviewNavTest {
         assertRect(card, rest(), .01f)
     }
 
+    @Test fun `Home's first-use hint aims at the focused cover grown by its focus scale once`() {
+        // The lift reports the item's laid-out box, none of the cover's own layers applied; the aim adds the focus growth exactly once
+        // (DELOS for Apple grew an already grown frame again: a 82 px light band left of the wide cover, 2026-12-18)
+        val s = HomeCompact.FOCUS_SCALE
+        val wide = homeHintAim(r(100f, 400f, 1494f, 360f), 0f, first = true)
+        assertEquals(100f + 1494f, wide.right, .01f)
+        assertEquals(1494f * s, wide.width, .01f)
+        assertEquals(360f * s, wide.height, .01f)
+        val cover = homeHintAim(r(1700f, 400f, 300f, 360f), 0f, first = false)
+        assertEquals(1700f + 150f, cover.center.x, .01f)
+        assertEquals(300f * s, cover.width, .01f)
+        // Where the row still glides 40 px forward, it aims where the cover comes to rest
+        assertEquals(cover.left - 40f, homeHintAim(r(1700f, 400f, 300f, 360f), 40f, first = false).left, .01f)
+    }
+
     @Test fun `a finger's release hands the cover's place and speed to the flight's spring`() {
         val card = r(150f, 560f, 316.5f, 474.75f)
         val slot = r(150f, 150f, 340f, 510f)

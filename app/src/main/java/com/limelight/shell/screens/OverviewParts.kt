@@ -77,9 +77,9 @@ internal fun OverviewEyebrow(text: String, color: Color, modifier: Modifier = Mo
 
 /** A section's heading (`.h-sec`): its icon in the second accent, the title in Unbounded, an optional count beside it. */
 @Composable
-internal fun SectionHeading(icon: String, title: String, count: Int? = null) {
+internal fun SectionHeading(icon: String, title: String, count: Int? = null, modifier: Modifier = Modifier) {
     val colors = LocalDelosColors.current
-    Row(Modifier.padding(bottom = 28.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
+    Row(Modifier.padding(bottom = 28.px).then(modifier), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
         Symbol(icon, 32.tpx, colors.accent2)
         BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 30.tpx, letterSpacing = (-.005).em))
         if (count != null) OverviewEyebrow(count.toString(), colors.text3, Modifier.padding(start = 6.px))

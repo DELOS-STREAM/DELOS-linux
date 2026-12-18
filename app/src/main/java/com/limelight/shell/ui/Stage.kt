@@ -85,19 +85,22 @@ fun DrawScope.stagePx(value: Float, stage: StageMetrics): Float = value * stage.
  * Fades the content out at the top and bottom edge ([top] / [bottom] stage pixels), like the
  * prototype's mask-image on scrolling lists.
  */
-fun Modifier.fadeEdges(stage: StageMetrics, top: Float, bottom: Float): Modifier =
-    fadeMask(stage, vertical = true, startClear = 0f, startSolid = top, endSolid = bottom, endClear = 0f)
+fun Modifier.fadeEdges(stage: StageMetrics, top: Float, bottom: Float, topShow: () -> Float = ShowWhole, bottomShow: () -> Float = ShowWhole): Modifier =
+    fadeMask(stage, vertical = true, startClear = 0f, startSolid = top, endSolid = bottom, endClear = 0f, startShow = topShow, endShow = bottomShow)
 
 /**
  * A CSS-like mask-image gradient along one axis, distances in stage pixels from each edge: transparent
  * up to [startClear], opaque from [startSolid] until [endSolid] before the end, transparent again from
  * [endClear] before the end. The faded content dissolves ([EdgeDissolve]) unless [dissolve] is false: a whole-screen scroll or a picture fading into the page (inside elements yes, whole-screen scroll no).
+ * An edge that comes and goes passes how far it is shown as [startShow] / [endShow] ([edgeShows], read while drawing), never its distances pre-multiplied:
+ * its blur scales with it too, so fade and blur thin out and return together with the scroll, never with a jump.
  */
 fun Modifier.fadeMask(
     stage: StageMetrics, vertical: Boolean, startClear: Float, startSolid: Float, endSolid: Float, endClear: Float, dissolve: Boolean = true,
+    startShow: () -> Float = ShowWhole, endShow: () -> Float = ShowWhole,
 ): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .edgeFade(stage, vertical, FadeSpec.Fixed(startClear, startSolid, endSolid, endClear), dissolve)
+        .edgeFade(stage, vertical, FadeSpec.Fixed(startClear, startSolid, endSolid, endClear, startShow, endShow), dissolve)
 
 /**
  * Makes what follows (a scroll area, a layer with a fade) [horizontal] and [vertical] larger than its place on each side without moving

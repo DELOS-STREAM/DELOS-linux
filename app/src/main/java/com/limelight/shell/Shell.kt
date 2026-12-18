@@ -8,6 +8,7 @@ import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.limelight.shell.ui.Motion
+import com.limelight.shell.ui.keepDirectionalFocus
 import com.limelight.shell.ui.sideMenuWidthPx
 import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
@@ -847,8 +848,11 @@ fun Shell(
     val imeAvoidance = rememberImeAvoidance()
     // Where the status bar's Wi-Fi, battery and clock start: the start screen's profile chip keeps clear of them on a compact stage
     val statusEdges = remember { com.limelight.shell.ui.StatusBarEdges() }
+    // The elements a first-use hint points at, lifted above its scrim (Modifier.hintLift)
+    val hintLifts = remember { com.limelight.shell.ui.HintLifts() }
     CompositionLocalProvider(
         LocalShell provides shell, LocalFocusTracker provides tracker, LocalGameActions provides actions, LocalDeviceActions provides devices,
+        com.limelight.shell.ui.LocalHintLifts provides hintLifts,
         LocalBackdropHaze provides backdropHaze.takeUnless { tv }, LocalBackdropMirror provides backdropMirror, LocalLibrary provides library, LocalImeAvoidance provides imeAvoidance,
         com.limelight.shell.screens.LocalLinkTests provides linkTests, com.limelight.shell.ui.LocalStatusBarEdges provides statusEdges,
         // Touch: a focused choice or slider row's tap opens its popup at the row (issue #92)
@@ -868,6 +872,7 @@ fun Shell(
         Box(
             Modifier
                 .fillMaxSize()
+                .keepDirectionalFocus()
                 .then(if (sideSwipeOpens()) Modifier.excludeSystemGestures { coordinates ->
                     val band = SideMenuSwipe.exclusion(coordinates.size.height.toFloat(), sideEdge, sideExclusionMax)
                     Rect(band.left, band.top, band.right, band.bottom)
@@ -1139,7 +1144,7 @@ fun Shell(
             // The first-use hint (owner, 2026-12-16): over the screen, under the toast; B closes it first (HintKeys)
             CompositionLocalProvider(LocalBackdropHaze provides null) {
                 val hint = shell.hint
-                com.limelight.shell.ui.FirstUseHintLayer(hint?.content, hint?.place, haze.takeIf { !tv }) { shell.hint?.close?.invoke() }
+                com.limelight.shell.ui.FirstUseHintLayer(hint?.kind, hint?.content, hint?.place, haze.takeIf { !tv }) { shell.hint?.close?.invoke() }
             }
             HintKeys(shell, keys)
             ToastHost(shell.toast, onHidden = { shell.hideToast(it) }, onAction = { shell.runToastAction() }, actionPress = shell.toastPress)

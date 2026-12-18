@@ -526,14 +526,14 @@ internal fun StreamMenuRoot(
         }
     }
     LaunchedEffect(page) { if (page == MenuPage.UPSCALER) endMenuHint() }
-    // Upscaler's tile as drawn (StreamMenuDock reports every tile), the stream menu hint's anchor
-    var upscalerRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val upscalerAnchor = upscalerRect.takeIf { UPSCALER_TILE in dock.items }
+    // The stream menu hint's anchor: the Upscaler tile, lifted above the hint's scrim (TileCell marks it with Modifier.hintLift)
+    val hintLifts = remember { com.limelight.shell.ui.HintLifts() }
 
     // The stream menu hint's glass outline (window px): the menu blurs itself under it ([blurUnder]), a real backdrop blur
     var hintGlass by remember { mutableStateOf<androidx.compose.ui.graphics.Path?>(null) }
     CompositionLocalProvider(
         LocalStreamHelp provides { helpKey = it }, LocalDockGeometry provides dock, LocalRowPicker provides openPicker, LocalImeAvoidance provides imeAvoidance,
+        com.limelight.shell.ui.LocalHintLifts provides hintLifts,
     ) {
         Box(Modifier.fillMaxSize().onPreviewKeyEvent {
             // B (or Back) closes the hint first and does nothing else
@@ -571,7 +571,6 @@ internal fun StreamMenuRoot(
                 StreamMenuBackdrop(gradientAlpha = { gradient.value }, scrimAlpha = { scrim.value })
                 Box(Modifier.align(Alignment.BottomCenter).size(dock.width.px, stageHeight.px)) {
                     StreamMenuDock(
-                        onTilePlaced = { item, r -> if (item == UPSCALER_TILE) upscalerRect = r },
                         title = host.gameName,
                         circles = circles,
                         requesters = circleFocus,
@@ -668,12 +667,11 @@ internal fun StreamMenuRoot(
             }
             // The popup of a choice or slider row (touch, issue #92), over the dock and the card
             RowPickerLayer(picker, haze = null) { picker = null }
-            com.limelight.shell.ui.FirstUseHintLayer(menuHint.takeIf { !popPresent && picker == null }, upscalerAnchor?.let {
+            com.limelight.shell.ui.FirstUseHintLayer(com.limelight.shell.ui.HintKind.STREAM_MENU, menuHint.takeIf { !popPresent && picker == null },
                 // Over the Upscaler tile it points at, on every stage (placement by context)
-                com.limelight.shell.ui.HintPlace.Above(it, dock.tileRadius)
-            }
-                ?: com.limelight.shell.ui.HintPlace.Bottom, null, com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE,
-                translucent = true, dim = com.limelight.shell.ui.HintSize.DIM_STREAM, onGlass = { hintGlass = it }) { endMenuHint() }
+                if (UPSCALER_TILE in dock.items) com.limelight.shell.ui.HintPlace.Above() else com.limelight.shell.ui.HintPlace.Bottom,
+                null, com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE,
+                translucent = true, onGlass = { hintGlass = it }) { endMenuHint() }
         }
         // The capture's flash and motes over everything, the menu included
         ScreenshotBurst(screenshotFx)
@@ -1024,7 +1022,7 @@ private fun PageRows(
 }
 
 /** The dock tile labelled Upscaler: the enum keeps its older slot names (BarItem.BITRATE shows Upscaler, StreamMenuLayout tile labels). */
-private val UPSCALER_TILE = BarItem.BITRATE
+internal val UPSCALER_TILE = BarItem.BITRATE
 
 /**
  * Draws the content, then the same content blurred inside [glass] (window px), so whatever lies under a glass drawn above it is

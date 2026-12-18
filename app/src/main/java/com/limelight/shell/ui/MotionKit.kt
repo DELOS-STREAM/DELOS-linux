@@ -1,7 +1,11 @@
 package com.limelight.shell.ui
 
 import com.limelight.shell.platform.SystemClock
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
@@ -207,6 +211,46 @@ fun Modifier.popEntrance(index: Int, baseDelay: Int = Motion.ROW_DELAY, step: In
             }
         }
         .then(this)
+}
+
+/**
+ * Bubble (docs/DESIGN_SYSTEM.md, Motion "Bubble", M1; owner, 2026-12-18: a hint appears like a bubble): the element of this
+ * [AnimatedVisibilityScope] inflates out of [tip] (its pointer's tip as a [TransformOrigin] of its own box, given its size; its centre
+ * when it has no pointer) from [Motion.BUBBLE_FROM] on [EaseSpring] over [Motion.POP_IN], so the pointer stands first and the outline
+ * overshoots a little and settles, opaque after [Motion.BUBBLE_ALPHA_IN]; leaving, it deflates towards the tip over [Motion.EXIT] on
+ * [Motion.In]. Reduced motion fades ([Motion.FADE] in, [Motion.EXIT] out); the Android TV look fades shortly ([Motion.BUBBLE_TV]).
+ */
+@Composable
+fun AnimatedVisibilityScope.bubble(tip: GraphicsLayerScope.() -> TransformOrigin = { TransformOrigin.Center }): Modifier {
+    val reduced = LocalReducedMotion.current
+    val still = reduced || TvLook.on
+    val scale = transition.animateFloat(
+        transitionSpec = {
+            when {
+                still -> snap()
+                targetState == EnterExitState.Visible -> tween(Motion.POP_IN, easing = EaseSpring)
+                else -> tween(Motion.EXIT, easing = Motion.In)
+            }
+        },
+        label = "bubbleScale",
+    ) { if (it == EnterExitState.Visible || still) 1f else Motion.BUBBLE_FROM }
+    val alpha = transition.animateFloat(
+        transitionSpec = {
+            val inn = targetState == EnterExitState.Visible
+            when {
+                TvLook.on && !reduced -> tween(Motion.BUBBLE_TV, easing = if (inn) Motion.Ease else Motion.In)
+                inn -> tween(if (reduced) Motion.FADE else Motion.BUBBLE_ALPHA_IN, easing = Motion.Ease)
+                else -> tween(Motion.EXIT, easing = Motion.In)
+            }
+        },
+        label = "bubbleAlpha",
+    ) { if (it == EnterExitState.Visible) 1f else 0f }
+    return Modifier.graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+        this.alpha = alpha.value
+        transformOrigin = tip()
+    }
 }
 
 /** Entrance opacity travels down the modifier tree, including through non-focusable containers. */

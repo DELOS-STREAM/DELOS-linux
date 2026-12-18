@@ -123,7 +123,7 @@ fun StatusBar(
 @Composable
 private fun WindowControlsAtStart() {
     val controls = LocalWindowControls.current?.takeIf { it.atStart } ?: return
-    controls.content()
+    controls.Buttons()
     Spacer(Modifier.width(StatusBarLayout.BACK_GAP.px))
 }
 
@@ -175,7 +175,7 @@ private fun StatusCluster(
         }
         BasicText(clock, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx, fontFeatureSettings = "tnum"))
         // The desktop window's buttons follow the clock when the system puts them on the right (LocalWindowControls; none on Android)
-        LocalWindowControls.current?.takeUnless { it.atStart }?.content?.invoke()
+        LocalWindowControls.current?.takeUnless { it.atStart }?.Buttons()
     }
 }
 

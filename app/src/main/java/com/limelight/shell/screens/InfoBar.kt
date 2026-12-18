@@ -114,7 +114,7 @@ internal enum class BadgesFit {
  * the block would still leave the badges less than [HomeCompact.MIN_BADGES_WIDTH] (a longer text than the layout allows for), the block
  * shortens ([PlaytimeFit]) as a safety net. The badges are centred on the block as a whole; the row's height ([HomeCompact.infoHeight]) is the block's.
  * [badgesX] glides the badges to their new x when the block's width changes with the game; the row that [drives] it sets where it goes, a
- * row that is fading out follows it.
+ * row that is fading out follows it. [badgesAlpha], read while placing: the badges' opacity while they fade in (metadata that arrived late).
  */
 @Composable
 internal fun InfoBar(
@@ -127,6 +127,7 @@ internal fun InfoBar(
     modifier: Modifier = Modifier,
     badgesX: InfoGlide? = null,
     drives: Boolean = true,
+    badgesAlpha: (() -> Float)? = null,
     facts: @Composable () -> Unit,
 ) {
     val texts = rememberPlaytimeTexts(playtime, resumes)
@@ -149,7 +150,7 @@ internal fun InfoBar(
             }
             layout(width, rowHeight) {
                 block.place(0, 0)
-                shown?.place(0, rowHeight - shown.height)
+                shown?.let { placeBadges(it, 0, rowHeight - it.height, badgesAlpha) }
             }
         } else {
             val forms = listOf(PlaytimeFit.FULL, PlaytimeFit.STAT_ONLY, PlaytimeFit.SHORT).associateWith { fit ->
@@ -173,10 +174,17 @@ internal fun InfoBar(
                 block.place(0, (rowHeight - block.height) / 2)
                 val x = (block.width + between).toFloat()
                 val shownX = badgesX?.let { if (drives) it.follow(x) else it.now(x) } ?: x
-                shown?.place(shownX.roundToInt(), (rowHeight - shown.height) / 2)
+                shown?.let { placeBadges(it, shownX.roundToInt(), (rowHeight - it.height) / 2, badgesAlpha) }
             }
         }
     }
+}
+
+/** The [badges] at [x], [y]; in a layer of their own only while [alpha] fades them. */
+private fun androidx.compose.ui.layout.Placeable.PlacementScope.placeBadges(
+    badges: androidx.compose.ui.layout.Placeable, x: Int, y: Int, alpha: (() -> Float)?,
+) {
+    if (alpha == null) badges.place(x, y) else badges.placeWithLayer(x, y) { this.alpha = alpha() }
 }
 
 /** The pills in one line: the facts, a thin divider and the tag pills, 12 px apart; the divider has 16 px each side. */

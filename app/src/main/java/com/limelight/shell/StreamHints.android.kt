@@ -39,6 +39,7 @@ import com.limelight.shell.ui.HintContent
 import com.limelight.shell.ui.HintKeyStep
 import com.limelight.shell.ui.HintKind
 import com.limelight.shell.ui.HintPlace
+import com.limelight.shell.ui.HintScrim
 import com.limelight.shell.ui.HintSize
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
@@ -126,10 +127,13 @@ internal class StreamHints(private val game: DelosStreamActivity) {
     @Composable
     private fun Hints() {
         val live = Build.VERSION.SDK_INT >= 31 && !isTvDevice(game) && !LocalReducedMotion.current && liveBlurAllowed(game)
+        // One scrim under every hint, in the stream's overlay: the hint windows of their own draw none (owner, 2026-12-18: the stream is
+        // dimmed as the shell is)
+        HintScrim(shown.isNotEmpty())
         for ((kind, content) in shown) {
             val place = if (kind == HintKind.PLAYSTATION) HintPlace.TopStart else HintPlace.Bottom
-            if (live) HintWindow(content, place) { finish(kind) }
-            else Box(Modifier.fillMaxSize()) { FirstUseHintLayer(content, place, null, ScreenHeader.EDGE, ScreenFooter.EDGE, dim = HintSize.DIM_STREAM) { finish(kind) } }
+            if (live) HintWindow(kind, content, place) { finish(kind) }
+            else Box(Modifier.fillMaxSize()) { FirstUseHintLayer(kind, content, place, null, ScreenHeader.EDGE, ScreenFooter.EDGE, dim = 0f) { finish(kind) } }
         }
     }
 
@@ -139,7 +143,7 @@ internal class StreamHints(private val game: DelosStreamActivity) {
      */
     @RequiresApi(31)
     @Composable
-    private fun HintWindow(content: HintContent, place: HintPlace, onClose: () -> Unit) {
+    private fun HintWindow(kind: HintKind, content: HintContent, place: HintPlace, onClose: () -> Unit) {
         val manager = remember { game.getSystemService(WindowManager::class.java) }
         var enabled by remember { mutableStateOf(manager?.isCrossWindowBlurEnabled == true) }
         DisposableEffect(manager) {
@@ -148,7 +152,7 @@ internal class StreamHints(private val game: DelosStreamActivity) {
             onDispose { manager?.removeCrossWindowBlurEnabledListener(listener) }
         }
         if (!enabled) {
-            Box(Modifier.fillMaxSize()) { FirstUseHintLayer(content, place, null, ScreenHeader.EDGE, ScreenFooter.EDGE, dim = HintSize.DIM_STREAM, onClose = onClose) }
+            Box(Modifier.fillMaxSize()) { FirstUseHintLayer(kind, content, place, null, ScreenHeader.EDGE, ScreenFooter.EDGE, dim = 0f, onClose = onClose) }
             return
         }
         val stage = LocalStage.current

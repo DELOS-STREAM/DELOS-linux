@@ -147,9 +147,7 @@ fun CenterColumn(gap: Float, modifier: Modifier = Modifier, minGap: Float = 0f, 
     val scroll = rememberScrollState()
     val k = stage.dpPerPx * LocalDensity.current.density
     val bringIntoView = rememberMarginBringIntoView(scroll, before = CENTER_FOCUS_ROOM * k, after = CENTER_FOCUS_ROOM * k, stagePx = k)
-    val more by remember(scroll) { derivedStateOf { (scroll.value > 0) to (scroll.value < scroll.maxValue) } }
-    val topFade by animateEdgeFade(more.first, "centerTopFade")
-    val bottomFade by animateEdgeFade(more.second, "centerBottomFade")
+    val shows = scroll.edgeShows()
     val scrolls = scroll.maxValue in 1 until Int.MAX_VALUE
     // Smaller before scrolling (L12): what overflows is handed to the column's shrinkable elements first
     val shrink = remember(stage.stageWidth, stage.stageHeight) { CenterShrink() }
@@ -164,7 +162,7 @@ fun CenterColumn(gap: Float, modifier: Modifier = Modifier, minGap: Float = 0f, 
                         .fillMaxWidth()
                         .then(
                             // The whole content column scrolls: a plain fade, no edge dissolve (whole-screen scroll, EdgeDissolve)
-                            if (scrolls) Modifier.fadeMask(stage, vertical = true, startClear = 0f, startSolid = CENTER_FADE * topFade, endSolid = CENTER_FADE * bottomFade, endClear = 0f, dissolve = false)
+                            if (scrolls) Modifier.fadeMask(stage, vertical = true, startClear = 0f, startSolid = CENTER_FADE, endSolid = CENTER_FADE, endClear = 0f, dissolve = false, startShow = shows.start, endShow = shows.end)
                             else Modifier
                         )
                         .smoothWheelScrolling(scroll)
@@ -591,9 +589,7 @@ internal fun LogoRow(
     val reduced = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
     val anchor = remember(scroll, start, k, reduced) { AnchorBringIntoView(start * k, FocusScroller(scroll, scope, k, reduced)) }
-    val more by remember(scroll) { derivedStateOf { (scroll.value > 0) to (scroll.value < scroll.maxValue) } }
-    val startFade by animateEdgeFade(more.first, "logoRowStartFade", EdgeFadeShow.ROW)
-    val endFade by animateEdgeFade(more.second, "logoRowEndFade", EdgeFadeShow.ROW)
+    val shows = scroll.edgeShows()
     val glow = c.GLOW_ROOM.px
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides anchor) {
@@ -602,8 +598,8 @@ internal fun LogoRow(
                     .overdraw(0.px, glow)
                     .then(
                         if (overflow) Modifier.fadeMask(
-                            stage, vertical = false, startClear = 0f, startSolid = c.logoStartFade(stage.safe.left) * startFade,
-                            endSolid = AnchorRow.END_SOLID * endFade, endClear = AnchorRow.END_CLEAR * endFade,
+                            stage, vertical = false, startClear = 0f, startSolid = c.logoStartFade(stage.safe.left),
+                            endSolid = AnchorRow.END_SOLID, endClear = AnchorRow.END_CLEAR, startShow = shows.start, endShow = shows.end,
                         ) else Modifier
                     )
                     .smoothWheelScrolling(scroll, vertical = false)
@@ -703,10 +699,8 @@ fun ScrollRow(
     // The focus scrolls this row, not the list around it (their margin specs scroll their own list): the focused item stays out of the faded ends
     val margin = (if (overflow) focusMargin else 0f) * k + bleed * k
     val bringIntoView = rememberMarginBringIntoView(scroll, before = margin, after = margin, stagePx = k)
-    // An end fades only while the row goes on beyond it
-    val more by remember(scroll) { derivedStateOf { (scroll.value > 0) to (scroll.value < scroll.maxValue) } }
-    val startFade by animateEdgeFade(more.first, "rowStartFade")
-    val endFade by animateEdgeFade(more.second, "rowEndFade")
+    // An end fades with the scroll left to it (edgeShows): gone at that end
+    val shows = scroll.edgeShows()
     Box(modifier, contentAlignment = if (centered) Alignment.Center else Alignment.TopStart) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) { Row(
             Modifier
@@ -721,8 +715,8 @@ fun ScrollRow(
                 }
                 .then(
                     if (overflow) Modifier.fadeMask(
-                        stage, vertical = false, startClear = bleed * startFade, startSolid = (bleed + edge) * startFade,
-                        endSolid = (bleed + edge) * endFade, endClear = bleed * endFade,
+                        stage, vertical = false, startClear = bleed, startSolid = bleed + edge,
+                        endSolid = bleed + edge, endClear = bleed, startShow = shows.start, endShow = shows.end,
                     ) else Modifier
                 )
                 .then(if (arrangement != null) Modifier.fillMaxWidth() else Modifier)

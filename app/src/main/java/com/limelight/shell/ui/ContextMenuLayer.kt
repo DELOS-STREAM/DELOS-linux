@@ -5,6 +5,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -327,8 +328,7 @@ private fun MenuCard(
     val plate = animateColorAsState(if (plateDanger.value) MenuDanger else colors.accent, tween(Motion.ROW_FOCUS, easing = Motion.Ease), label = "menuPlate")
     val decoration = remember(k) { MenuPlate(k) }
     val parent = MenuPath.parent(menu.items, path)
-    val topFade = if (scroll.value > 0) 1f else 0f
-    val bottomFade = if (scroll.value < scroll.maxValue) 1f else 0f
+    val shows = scroll.edgeShows()
 
     Box {
         // The shadow in a layer of its own, so the plate's frames do not redraw it
@@ -388,8 +388,8 @@ private fun MenuCard(
                         .overdraw(glow.px, glow.px)
                         .then(
                             if (scroll.maxValue > 0) Modifier.fadeMask(
-                                stage, vertical = true, startClear = glow * topFade, startSolid = (34f + glow) * topFade,
-                                endSolid = (34f + glow) * bottomFade, endClear = glow * bottomFade,
+                                stage, vertical = true, startClear = glow, startSolid = 34f + glow,
+                                endSolid = 34f + glow, endClear = glow, startShow = shows.start, endShow = shows.end,
                             ) else Modifier
                         )
                         .focusedListBoundary(navigation)

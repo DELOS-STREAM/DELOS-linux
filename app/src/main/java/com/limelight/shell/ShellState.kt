@@ -280,6 +280,7 @@ class FocusTracker {
      * (the menu closed) or by [release].
      */
     private var held by mutableStateOf<FocusRequester?>(null)
+    private var heldCoordinates: LayoutCoordinates? = null
     private var coordinates: LayoutCoordinates? = null
     private var activate: (() -> Unit)? = null
     private var adjust: ((direction: Int, repeatCount: Int) -> Unit)? = null
@@ -293,7 +294,7 @@ class FocusTracker {
         adjust: ((direction: Int, repeatCount: Int) -> Unit)? = null,
         options: (() -> Unit)? = null,
     ) {
-        if (requester == held) held = null
+        if (requester == held) release()
         this.requester = requester
         this.coordinates = coordinates
         this.contextMenu = contextMenu
@@ -307,10 +308,12 @@ class FocusTracker {
     /** The focused element keeps its focus look until [release] or until it has the focus again. */
     fun hold() {
         held = requester
+        heldCoordinates = coordinates
     }
 
     fun release() {
         held = null
+        heldCoordinates = null
     }
 
     /** Whether [requester] is the held element (reads state: the look follows it). */
@@ -320,7 +323,15 @@ class FocusTracker {
         if (requester == this.requester) this.coordinates = coordinates
     }
 
-    fun bounds(): Rect? = coordinates?.takeIf { it.isAttached }?.boundsInRoot()
+    /**
+     * Where a popup opens: the held element while one is held, else the focused element. A menu's action that opens the next menu
+     * (Metadata, its search results, Artwork's matches) runs while the focus is still on the menu's row; the next menu belongs beside
+     * the element the first one was opened for, not beside that row (owner, 2026-12-18).
+     */
+    fun bounds(): Rect? = anchor()?.takeIf { it.isAttached }?.boundsInRoot()
+
+    /** The coordinates [bounds] reads: the held element's while one is held, else the focused element's. */
+    internal fun anchor(): LayoutCoordinates? = if (held != null) heldCoordinates else coordinates
 
     /**
      * The focus goes back to the tracked element (the game that was started, after its launch or stream); when that element cannot
