@@ -567,6 +567,14 @@ internal fun nativeSettings(
             RowValue.Toggle(com.limelight.shell.ui.EdgeDissolve.costLine) { on -> com.limelight.shell.ui.EdgeDissolve.costLine = on },
             "Debug builds only: strips blurred per second and their pixels, at the top of the screen. Off at every start.", // l10n-ignore: debug build only
             tab = SettingsTab.ABOUT, section = updateSection)
+        // Every first-use hint again, without replaying the tutorial (the replay clears the same store)
+        var hintsReset by remember { mutableStateOf(false) }
+        row("about_hints_reset_debug", Symbols.DEBUG, "Show first-use hints again", // l10n-ignore: debug build only
+            RowValue.Text(if (hintsReset) "Done" else "Reset") { // l10n-ignore: debug build only
+                com.limelight.shell.settings.FirstUseHintStore(context).resetAll()
+                hintsReset = true
+            }, "Debug builds only: every first-use hint shows again the next time its screen opens.", // l10n-ignore: debug build only
+            tab = SettingsTab.ABOUT, section = updateSection)
     }
     var diagnosticLogs by remember { mutableStateOf(DiagLog.enabled) }
     row("about_diag_logs", Symbols.DIAGNOSTIC_LOGS, res.getString(R.string.settings_native_diag_logs_title), RowValue.Toggle(diagnosticLogs) { on ->

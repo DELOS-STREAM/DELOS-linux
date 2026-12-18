@@ -511,19 +511,14 @@ internal fun GameOverview(
     }
     val cueVisible by remember { derivedStateOf { scroll.value < 160f * k } }
     // Game info's first-use hint (owner, 2026-12-16): over the cue once the page has opened; scrolling down is what it teaches
-    // What the hint never covers, most important first: Play and App settings (the focused control), then the title. Not state: laid out
-    // with the cue, they are read when the cue's place recomposes the hint (a state write per frame of the buttons' breathing would
-    // recompose the page)
-    val hintKeep = remember { HashMap<Int, androidx.compose.ui.geometry.Rect>() }
     // The cue is lifted above the hint's scrim (Modifier.hintLift in Header); the hint waits until it is on screen
     val firstUse = com.limelight.shell.rememberFirstUseHint(com.limelight.shell.ui.HintKind.GAME_INFO,
         ready = controller.settled && com.limelight.shell.ui.LocalHintLifts.current?.has(com.limelight.shell.ui.HintKind.GAME_INFO) == true,
         content = com.limelight.shell.gameInfoHint(),
-        // Over the cue it points at, its text says "below"; where that would cover the buttons or the title it looks for room clear of
-        // them (HintLayout.fit; 2026-12-18, replacing 2026-12-15's "it may cover the buttons, it closes")
+        // Centred over the cue it points at, its caret down at it; its text says "below" (owner, 2026-12-18: anchored, it moves off nothing)
         // A tablet's cue lies under its band, below the screen: then it points at the band's About heading, lifted as the alternate anchor
         place = if (!cueVisible || viewer != null || shell.layer != null || controller.leaving) null
-        else com.limelight.shell.ui.HintPlace.Above(keep = listOfNotNull(hintKeep[KEEP_BUTTONS], hintKeep[KEEP_TITLE], hintKeep[KEEP_STATS])))
+        else com.limelight.shell.ui.HintPlace.Above)
     LaunchedEffect(cueVisible) { if (!cueVisible) firstUse.finish() }
 
     Box(
@@ -606,7 +601,6 @@ internal fun GameOverview(
                             playEffectActive = !controller.leaving && playVisible && viewer == null && shell.layer == null &&
                                 shell.picker == null && shell.portal == null && shell.launch == null && shell.result == null,
                             cueActive = cueVisible && viewer == null && shell.layer == null,
-                            onKeep = { part, rect -> hintKeep[part] = rect },
                             // The band composes with the sections, once the opening has landed, and fades in with them
                             band = if (band == null || !sectionsReady) null else { {
                                 Row(Modifier.graphicsLayer {
@@ -769,8 +763,6 @@ private fun Header(
     sections: List<OverviewModel.Section>, ratings: () -> Float, pageMotion: () -> Pair<Float, Float>, playRequester: FocusRequester,
     onPlay: () -> Unit, onSettings: () -> Unit, coverArt: @Composable (App, Modifier) -> Unit, pull: () -> Float,
     register: (String) -> Unit, onFocused: (String) -> Unit, onHover: () -> Unit, playEffectActive: Boolean, cueActive: Boolean,
-    /** Where the buttons ([KEEP_BUTTONS]), the title ([KEEP_TITLE]) and the stat row ([KEEP_STATS]) are (window px), which the first-use hint never covers. */
-    onKeep: (Int, androidx.compose.ui.geometry.Rect) -> Unit = { _, _ -> },
     /** A tablet's band under the header (About and the gallery, [OverviewBand]): the first page grows to hold it, the cue under it. */
     band: (@Composable () -> Unit)? = null,
 ) {
@@ -917,7 +909,7 @@ private fun Header(
                 val eyebrow = listOfNotNull(year?.toString(), developers.joinToString(", ").takeIf { it.isNotEmpty() })
                     .reduceOrNull { a, b -> res.getString(R.string.home_meta_join, a, b) }
                 OverviewEyebrow(eyebrow ?: "\u00a0", colors.accent, Modifier.st(0))
-                Title(controller, pc, app, hue, pageMotion) { onKeep(KEEP_TITLE, it) }
+                Title(controller, pc, app, hue, pageMotion)
                 // Up to two genres and two themes (as on the dashboard), then HDR; each chip pops in as its row rises, one after another
                 val tagsStart = OverviewMotion.HEADER_DELAY + OverviewMotion.HEADER_STAGGER
                 if (fit.layout != OverviewHeaderLayout.C2) HeaderTags(pc, app, candidate, hdr, hue, Modifier.st(1)) { chip ->
@@ -926,14 +918,14 @@ private fun Header(
                 if (!fit.compact) HeaderRatings(details, ratings, controller.reduced, Modifier.st(2))
                 // The gap grows with the wider button, so Play's sweep band never reaches App settings (FocusSpacing)
                 FocusRow(OverviewGaps.BUTTONS, OverviewGaps.BUTTONS_GAP,
-                    Modifier.onGloballyPositioned { onKeep(KEEP_BUTTONS, it.boundsInRoot()) }.st(OverviewMotion.BUTTONS_PART), anchor = BreathAnchor.START) {
+                    Modifier.st(OverviewMotion.BUTTONS_PART), anchor = BreathAnchor.START) {
                     // Play's sweep turns once the opening has settled; its halo and band show with its focus at once
                     OverviewButton("play", Symbols.PLAY_ARROW, stringResource(R.string.overview_play), primary = true, playRequester, onPlay, register, onFocused, onHover,
                         playEffectActive, effectRunning = controller.settled)
                     OverviewButton("settings", Symbols.SETTINGS, stringResource(R.string.home_menu_settings), primary = false, remember { FocusRequester() }, onSettings, register, onFocused, onHover,
                         round = fit.roundSettings)
                 }
-                if (!fit.compact) HeaderStats(playtime, resumes, hltbSeconds, Modifier.onGloballyPositioned { onKeep(KEEP_STATS, it.boundsInRoot()) }.st(4))
+                if (!fit.compact) HeaderStats(playtime, resumes, hltbSeconds, Modifier.st(4))
             }
         }
         band?.let { Box(Modifier.padding(start = fit.side.px, top = OverviewSize.BAND_GAP.px, end = fit.side.px)) { it() } }
@@ -1164,8 +1156,7 @@ private fun pageFade(stage: com.limelight.shell.ui.StageMetrics): FadeSpec.Fixed
  * place ([OverviewMotion.logoArriving]); otherwise it rises like the header's parts.
  */
 @Composable
-private fun Title(controller: OverviewController, pc: Pc, app: App, hue: Float, pageMotion: () -> Pair<Float, Float>,
-                  onBounds: (androidx.compose.ui.geometry.Rect) -> Unit = {}) {
+private fun Title(controller: OverviewController, pc: Pc, app: App, hue: Float, pageMotion: () -> Pair<Float, Float>) {
     val colors = LocalDelosColors.current
     val k = stageUnit()
     val artwork = LocalArtwork.current
@@ -1174,7 +1165,7 @@ private fun Title(controller: OverviewController, pc: Pc, app: App, hue: Float, 
     val isLogo = logoImage != null
     var coordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val flight = Modifier
-        .onGloballyPositioned { coordinates = it; onBounds(it.boundsInRoot()) }
+        .onGloballyPositioned { coordinates = it }
         .graphicsLayer {
             transformOrigin = TransformOrigin(0f, 0f)
             val source = controller.title?.takeIf { (it.fontSize == null) == isLogo }
@@ -1240,12 +1231,6 @@ private fun Title(controller: OverviewController, pc: Pc, app: App, hue: Float, 
         ),
     ) else Spacer(Modifier.height(LOGO_H.px))
 }
-
-/** The parts of the header the first-use hint never covers ([Header]'s `onKeep`). */
-private const val KEEP_BUTTONS = 0
-private const val KEEP_TITLE = 1
-/** The stat row under the buttons (streaming time, last streamed, HowLongToBeat; not on a compact header), kept clear after the title. */
-private const val KEEP_STATS = 3
 
 /** Bobs its content by a few pixels (2.2 s, `@keyframes bob`), down or up; still with reduced motion. */
 @Composable

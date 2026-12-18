@@ -549,9 +549,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
     val firstUse = com.limelight.shell.rememberFirstUseHint(com.limelight.shell.ui.HintKind.HOME,
         ready = com.limelight.shell.ui.LocalHintLifts.current?.has(com.limelight.shell.ui.HintKind.HOME) == true,
         content = com.limelight.shell.homeHint(),
-        // It never covers the game's title (2026-12-18: over the focused cover on a small stage it hid it)
-        place = if (overview.app != null || shell.layer != null || shell.launch != null) null
-        else com.limelight.shell.ui.HintPlace.AboveEnd(keep = listOfNotNull(titleProbe.coordinates?.takeIf { c -> c.isAttached }?.rootRect())))
+        place = if (overview.app != null || shell.layer != null || shell.launch != null) null else com.limelight.shell.ui.HintPlace.AboveEnd)
     LaunchedEffect(overview.app, shell.layer) { if (overview.app != null || shell.layer is Layer.Context) firstUse.finish() }
 
     // The row reads the focused index through this state, per tile (derivedStateOf below): a move then recomposes the two covers whose

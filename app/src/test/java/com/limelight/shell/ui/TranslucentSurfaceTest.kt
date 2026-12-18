@@ -97,7 +97,7 @@ class TranslucentSurfaceTest {
             // Dividers, tracks, bar segments, dots
             Allowed("ui/FirstUseHint.kt", "size(56.px).clip(CircleShape).background(colors.accent2.copy(alpha = .16f))", "an accent disc inside the glass hint, not a surface"),
             Allowed("ui/FirstUseHint.kt", "key = \"hintClose\", onTap = onClose).clip(CircleShape).background(Color.White.copy(alpha = .08f))", "an accent chip inside the glass hint, not a surface"),
-            Allowed("ui/FirstUseHint.kt", "size(24.px).clip(CircleShape).background(Color.White.copy(alpha = .14f))", "an accent disc inside the glass hint, not a surface"),
+            Allowed("ui/FirstUseHint.kt", "size(HintSize.CLOSE_GLYPH.px).clip(CircleShape).background(Color.White.copy(alpha = .14f))", "an accent disc inside the glass hint, not a surface"),
             Allowed("screens/TutorialParts.kt", "size(64.px).clip(CircleShape).background(Color.White.copy(alpha = .3f))", "an accent disc inside the glass hint, not a surface"),
             Allowed("screens/TutorialParts.kt", "i < index -> colors.accent.copy(alpha = .55f)", "the tutorial's progress dots"),
             Allowed("screens/TutorialParts.kt", ".background(TutorialGreen.copy(alpha = .14f))", "the small Connected badge on a choice card's glass"),

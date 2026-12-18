@@ -237,15 +237,17 @@ class TutorialRemasterFitTest {
             // A focused cover at the row's start (Home), the stream menu's Upscaler tile, the Game info cue
             val anchors = listOf(HintBox(150f, bottom - 360f, 450f, bottom), HintBox(shape.width / 2f - 75f, bottom - 150f, shape.width / 2f + 75f, bottom),
                 HintBox(shape.width / 2f - 200f, bottom - 40f, shape.width / 2f + 200f, bottom))
-            for (place in listOf<HintPlace>(HintPlace.Bottom, HintPlace.TopStart, HintPlace.AboveEnd(),
-                HintPlace.Above())) for (anchor in anchors) {
+            for (place in listOf<HintPlace>(HintPlace.Bottom, HintPlace.TopStart, HintPlace.AboveEnd,
+                HintPlace.Above)) for (anchor in anchors) {
                 val width = minOf(HintLayout.width(place, shape.width, 0f, 0f), HintSize.MAX_WIDTH)
                 val height = 2 * 25f * 1.35f + 16f * 1.2f + 34f + 36f + HintSize.CARET / 2f
                 val box = HintLayout.place(place, shape.width, area.top, bottom, 0f, 0f, width, height, anchor)
                 val where = "${shape.name} $place"
                 assertTrue(where, box.left >= HintSize.SIDE - .01f && box.right <= shape.width - HintSize.SIDE + .01f)
                 assertTrue(where, box.top >= area.top - .01f && box.bottom <= bottom + .01f)
-                if (place is HintPlace.Above || place is HintPlace.AboveEnd) assertFalse("$where over its anchor $anchor: $box (content area ${area.top}..$bottom)", box.overlaps(anchor))
+                // Over its anchor never; beside it, it lands onto it by HintSize.ONTO_SHARE of its width at most
+                if (place is HintPlace.Above || place is HintPlace.AboveEnd) assertTrue("$where over its anchor $anchor: $box (content area ${area.top}..$bottom)",
+                    !box.overlaps(anchor) || box.left >= anchor.right - box.width * HintSize.ONTO_SHARE - .01f)
             }
         }
     }
@@ -260,6 +262,7 @@ class TutorialRemasterFitTest {
                     is HintCaretOutline.Command.Move -> listOf(it.x to it.y)
                     is HintCaretOutline.Command.Line -> listOf(it.x to it.y)
                     is HintCaretOutline.Command.Quad -> listOf(it.cx to it.cy, it.x to it.y)
+                    is HintCaretOutline.Command.Cubic -> listOf(it.c1x to it.c1y, it.c2x to it.c2y, it.x to it.y)
                 }
             }
             assertTrue(points.all { (x, y) -> x in 0f..800f && y in 0f..140f })
@@ -267,6 +270,40 @@ class TutorialRemasterFitTest {
             val tip = points.maxBy { it.second }
             assertTrue("caret $caret tip ${tip.first}", tip.first in 34f..766f)
         }
+    }
+
+    /** The outline has no corner (owner, 2026-12-18: the pointer's joint read jagged): every piece leaves where the one before arrives. */
+    @Test
+    fun theCaretOutlineHasNoCorner() {
+        for ((height, tip) in listOf(140f to 11f, 120f to 16f, 96f to 16f)) {
+            val commands = HintCaretOutline.commands(800f, height, 999f, 400f, tip)
+            // Each piece as (start direction, end direction), from the point the previous one ended at
+            var at = 0f to 0f
+            val dirs = mutableListOf<Pair<Pair<Float, Float>, Pair<Float, Float>>>()
+            fun d(a: Pair<Float, Float>, b: Pair<Float, Float>) = (b.first - a.first) to (b.second - a.second)
+            for (c in commands) when (c) {
+                is HintCaretOutline.Command.Move -> at = c.x to c.y
+                is HintCaretOutline.Command.Line -> { val to = c.x to c.y; if (kotlin.math.hypot(to.first - at.first, to.second - at.second) > 1e-3f) dirs += d(at, to) to d(at, to); at = to }
+                is HintCaretOutline.Command.Quad -> { val q = c.cx to c.cy; val to = c.x to c.y; dirs += d(at, q) to d(q, to); at = to }
+                is HintCaretOutline.Command.Cubic -> { val to = c.x to c.y; dirs += d(at, c.c1x to c.c1y) to d(c.c2x to c.c2y, to); at = to }
+            }
+            for (i in dirs.indices) {
+                val (ax, ay) = dirs[i].second
+                val (bx, by) = dirs[(i + 1) % dirs.size].first
+                val angle = Math.toDegrees(kotlin.math.atan2((ax * by - ay * bx).toDouble(), (ax * bx + ay * by).toDouble()))
+                assertEquals("height $height tip $tip joint $i", 0.0, angle, .5)
+            }
+        }
+    }
+
+    /** A corner of the box is a quarter circle as every other pill's: its middle lies on the circle, not outside it. */
+    @Test
+    fun theCaretOutlineCornersAreRound() {
+        val r = 50f
+        val corner = HintCaretOutline.commands(800f, 116f, r, 400f, 16f).filterIsInstance<HintCaretOutline.Command.Cubic>().first()
+        val x = .125f * (750f) + .375f * corner.c1x + .375f * corner.c2x + .125f * corner.x
+        val y = .125f * 0f + .375f * corner.c1y + .375f * corner.c2y + .125f * corner.y
+        assertEquals(r.toDouble(), kotlin.math.hypot((x - 750f).toDouble(), (y - r).toDouble()), .1)
     }
 
     @Test

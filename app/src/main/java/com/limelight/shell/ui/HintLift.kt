@@ -69,6 +69,13 @@ class HintLifts {
     /** The card points at the alternate anchor (its anchor is out of sight): that one is the element drawn above the scrim. */
     internal var alternateShown by mutableStateOf(false)
 
+    /**
+     * Which element the active kind's anchor is: bumped when another element takes the mark (Home's focus went to the next cover), so
+     * the card glides to it from where it stood, and moves with the same element ([HintGlide]).
+     */
+    var element by mutableIntStateOf(0)
+        private set
+
     /** Bumped whenever the active element moves, so a hint layer that does not share the element's layer properties redraws. */
     internal var moves by mutableIntStateOf(0)
         private set
@@ -100,7 +107,10 @@ class HintLifts {
 
     internal fun attach(node: HintLiftNode) {
         nodes[Slot(node.kind, node.alternate)] = node
-        if (node.kind == active) place(node)
+        if (node.kind == active) {
+            if (!node.alternate) element++
+            place(node)
+        }
     }
 
     internal fun detach(node: HintLiftNode) {

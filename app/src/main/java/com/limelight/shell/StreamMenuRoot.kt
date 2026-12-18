@@ -669,7 +669,7 @@ internal fun StreamMenuRoot(
             RowPickerLayer(picker, haze = null) { picker = null }
             com.limelight.shell.ui.FirstUseHintLayer(com.limelight.shell.ui.HintKind.STREAM_MENU, menuHint.takeIf { !popPresent && picker == null },
                 // Over the Upscaler tile it points at, on every stage (placement by context)
-                if (UPSCALER_TILE in dock.items) com.limelight.shell.ui.HintPlace.Above() else com.limelight.shell.ui.HintPlace.Bottom,
+                if (UPSCALER_TILE in dock.items) com.limelight.shell.ui.HintPlace.Above else com.limelight.shell.ui.HintPlace.Bottom,
                 null, com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE,
                 translucent = true, onGlass = { hintGlass = it }) { endMenuHint() }
         }

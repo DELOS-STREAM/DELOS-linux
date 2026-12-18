@@ -214,11 +214,12 @@ fun Modifier.popEntrance(index: Int, baseDelay: Int = Motion.ROW_DELAY, step: In
 }
 
 /**
- * Bubble (docs/DESIGN_SYSTEM.md, Motion "Bubble", M1; owner, 2026-12-18: a hint appears like a bubble): the element of this
- * [AnimatedVisibilityScope] inflates out of [tip] (its pointer's tip as a [TransformOrigin] of its own box, given its size; its centre
- * when it has no pointer) from [Motion.BUBBLE_FROM] on [EaseSpring] over [Motion.POP_IN], so the pointer stands first and the outline
- * overshoots a little and settles, opaque after [Motion.BUBBLE_ALPHA_IN]; leaving, it deflates towards the tip over [Motion.EXIT] on
- * [Motion.In]. Reduced motion fades ([Motion.FADE] in, [Motion.EXIT] out); the Android TV look fades shortly ([Motion.BUBBLE_TV]).
+ * Bubble (docs/DESIGN_SYSTEM.md, Motion "Bubble", M1; owner, 2026-12-19: "tap onto the cover", prototype `build/bubble-proto` variant 6):
+ * the element of this [AnimatedVisibilityScope] taps into place out of [tip] (its pointer's tip as a [TransformOrigin] of its own box,
+ * given its size; its centre when it has no pointer) from [Motion.BUBBLE_FROM] on the bubble spring ([Motion.BUBBLE_STIFFNESS],
+ * [Motion.BUBBLE_DAMPING]), opaque after [Motion.BUBBLE_ALPHA_IN]; leaving, it shrinks to [Motion.BUBBLE_OUT_TO] and fades over
+ * [Motion.BUBBLE_OUT] on [Motion.In]. The ripple and the rim's shimmer are the hint layer's (`hintRipple`, `liquidGlass(shimmer)`).
+ * Reduced motion fades ([Motion.FADE] in, [Motion.EXIT] out); the Android TV look fades shortly ([Motion.BUBBLE_TV]).
  */
 @Composable
 fun AnimatedVisibilityScope.bubble(tip: GraphicsLayerScope.() -> TransformOrigin = { TransformOrigin.Center }): Modifier {
@@ -228,19 +229,25 @@ fun AnimatedVisibilityScope.bubble(tip: GraphicsLayerScope.() -> TransformOrigin
         transitionSpec = {
             when {
                 still -> snap()
-                targetState == EnterExitState.Visible -> tween(Motion.POP_IN, easing = EaseSpring)
-                else -> tween(Motion.EXIT, easing = Motion.In)
+                targetState == EnterExitState.Visible -> androidx.compose.animation.core.spring(Motion.BUBBLE_DAMPING, Motion.BUBBLE_STIFFNESS)
+                else -> tween(Motion.BUBBLE_OUT, easing = Motion.In)
             }
         },
         label = "bubbleScale",
-    ) { if (it == EnterExitState.Visible || still) 1f else Motion.BUBBLE_FROM }
+    ) {
+        when {
+            it == EnterExitState.Visible || still -> 1f
+            it == EnterExitState.PreEnter -> Motion.BUBBLE_FROM
+            else -> Motion.BUBBLE_OUT_TO
+        }
+    }
     val alpha = transition.animateFloat(
         transitionSpec = {
             val inn = targetState == EnterExitState.Visible
             when {
                 TvLook.on && !reduced -> tween(Motion.BUBBLE_TV, easing = if (inn) Motion.Ease else Motion.In)
                 inn -> tween(if (reduced) Motion.FADE else Motion.BUBBLE_ALPHA_IN, easing = Motion.Ease)
-                else -> tween(Motion.EXIT, easing = Motion.In)
+                else -> tween(if (reduced) Motion.EXIT else Motion.BUBBLE_OUT, easing = Motion.In)
             }
         },
         label = "bubbleAlpha",

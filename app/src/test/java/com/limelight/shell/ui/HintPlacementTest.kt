@@ -7,9 +7,8 @@ import org.junit.Test
 import kotlin.math.ceil
 
 /**
- * The first-use hint never covers the control it talks about (its anchor), the focused control or the screen's title, and stays in the
- * content area (HintLayout.fit; 2026-12-18: on a phone, Thor, the Retroid Mini and a 4 in 4:3 screen Game info's hint covered Play and
- * App settings and Home's the game's title; on a 16:10 tablet it covered the title; on an iPad it ran off the bottom). Game info's and
+ * The first-use hint is anchored to what it points at and only stays inside the content area and off its anchor (HintLayout.fit; owner,
+ * 2026-12-18: it moves off nothing else, Game info's stands centred over its cue; on an iPad it ran off the bottom). Game info's and
  * Home's screens as boxes on each shape, the hint's text wrapping as Figtree does (≈ .48 em a character).
  */
 class HintPlacementTest {
@@ -26,29 +25,23 @@ class HintPlacementTest {
         return minOf(max, frame + text) to 18f + 18f + 16f * 1.2f + 4f + lines * 25f * 1.35f + 10f + 34f
     }
 
-    private class Screen(val area: HintBox, val anchor: HintBox, val keep: List<HintBox>)
+    private class Screen(val area: HintBox, val anchor: HintBox)
 
     private fun area(width: Float, height: Float): HintBox {
         val a = contentArea(height, 0f, 0f, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
         return HintBox(HintSize.SIDE, a.top, width - HintSize.SIDE, height - a.bottom)
     }
 
-    /** Game info: the cover at the start, the title and the buttons beside it, the cue centred at the first page's bottom. */
+    /** Game info: the cue centred at the first page's bottom. */
     private fun overview(width: Float, height: Float): Screen {
         val area = area(width, height)
-        val column = area.left + .13f * width + 40f
-        val cue = HintBox(width / 2f - 200f, area.bottom - 50f, width / 2f + 200f, area.bottom - 20f)
-        val buttons = HintBox(column, cue.top - 180f, column + 520f, cue.top - 100f)
-        val title = HintBox(column, area.top + 40f, column + 500f, area.top + 120f)
-        return Screen(area, cue, listOf(buttons, title))
+        return Screen(area, HintBox(width / 2f - 200f, area.bottom - 50f, width / 2f + 200f, area.bottom - 20f))
     }
 
-    /** Home: the title at the content area's top, the focused cover over the hint bar. */
+    /** Home: the focused cover over the hint bar. */
     private fun home(width: Float, height: Float): Screen {
         val area = area(width, height)
-        val cover = HintBox(area.left, area.bottom - .34f * height, area.left + .3f * width, area.bottom)
-        val title = HintBox(area.left, area.top + 50f, area.left + 520f, area.top + 140f)
-        return Screen(area, cover, listOf(title))
+        return Screen(area, HintBox(area.left, area.bottom - .34f * height, area.left + .3f * width, area.bottom))
     }
 
     private fun place(place: HintPlace, screen: Screen, width: Float, height: Float): HintLayout.Fit {
@@ -59,73 +52,114 @@ class HintPlacementTest {
         val preferred = HintLayout.place(place, width, screen.area.top, screen.area.bottom, 0f, 0f,
             probe.first + (if (beside != null) caret else 0f), probe.second + (if (beside == null) caret else 0f), screen.anchor)
         val side = if (beside != null) HintCaret.Side.START else HintCaret.Side.DOWN
-        return HintLayout.fit(preferred, side, screen.area, screen.anchor, screen.keep, max, ::measure)
+        return HintLayout.fit(preferred, side, screen.area, screen.anchor, max, ::measure)
     }
 
     private fun inside(box: HintBox, area: HintBox) =
         box.left >= area.left - .5f && box.right <= area.right + .5f && box.top >= area.top - .5f && box.bottom <= area.bottom + .5f
 
     @Test
-    fun gameInfosHintCoversNeitherTheCueNorTheButtons() {
+    fun gameInfosHintStaysInsideTheAreaOffItsCue() {
         for (panel in shapes) for (size in TestPanels.SIZES) {
             val plan = panel.plan(size)
             val screen = overview(plan.stageWidth, plan.stageHeight)
-            val fit = place(HintPlace.Above(), screen, plan.stageWidth, plan.stageHeight)
+            val fit = place(HintPlace.Above, screen, plan.stageWidth, plan.stageHeight)
             val where = "$panel at $size (${plan.stageWidth} × ${plan.stageHeight}): ${fit.box}"
             assertTrue(where, inside(fit.box, screen.area))
             assertFalse("$where over the cue", fit.box.overlaps(screen.anchor))
-            assertFalse("$where over Play and App settings", fit.box.overlaps(screen.keep[0]))
             if (fit.caret == HintCaret.Side.DOWN) assertTrue("$where: the caret points at the cue", fit.caretX in screen.anchor.left..screen.anchor.right)
         }
     }
 
     @Test
-    fun homesHintCoversNeitherTheCoverNorTheTitle() {
+    fun onTheOdinGameInfosHintStandsCentredOverItsCuePointingDown() {
+        // Owner, 2026-12-18: on the Odin the tip moved to the bottom right, off the stat row; it stands centred over the cue it points at
+        val plan = TestPanels.ODIN.plan()
+        val screen = overview(plan.stageWidth, plan.stageHeight)
+        val fit = place(HintPlace.Above, screen, plan.stageWidth, plan.stageHeight)
+        assertEquals(HintCaret.Side.DOWN, fit.caret)
+        assertEquals((screen.anchor.left + screen.anchor.right) / 2f, (fit.box.left + fit.box.right) / 2f, .5f)
+        assertEquals((screen.anchor.left + screen.anchor.right) / 2f, fit.caretX, .5f)
+        assertEquals(screen.anchor.top - HintSize.ANCHOR_GAP, fit.box.bottom, .5f)
+    }
+
+    @Test
+    fun homesHintStaysInsideTheAreaOffItsCover() {
         for (panel in shapes) for (size in TestPanels.SIZES) {
             val plan = panel.plan(size)
             val screen = home(plan.stageWidth, plan.stageHeight)
-            val fit = place(HintPlace.AboveEnd(), screen, plan.stageWidth, plan.stageHeight)
+            val fit = place(HintPlace.AboveEnd, screen, plan.stageWidth, plan.stageHeight)
             val where = "$panel at $size (${plan.stageWidth} × ${plan.stageHeight}): ${fit.box}"
             assertTrue(where, inside(fit.box, screen.area))
-            assertFalse("$where over the cover", fit.box.overlaps(screen.anchor))
-            assertFalse("$where over the title", fit.box.overlaps(screen.keep[0]))
+            // Beside it, it lands onto the cover's edge (owner, 2026-12-19), never further
+            assertTrue("$where over the cover", !fit.box.overlaps(screen.anchor) || fit.box.left >= screen.anchor.right - fit.box.width * HintSize.ONTO_SHARE - .5f)
         }
     }
 
     @Test
-    fun aTabletBandsHintCoversNeitherTheAboutHeadingNorTheStatRow() {
-        // Tablet layout B (16:10 2055 × 1285, the 11 in iPad): the cue is below the screen, the hint points at the band's About heading,
-        // which sits about 80 px under the stat row (2026-12-18: the hint beside the heading covered the stat row)
-        for (panel in listOf(TestPanel("16:10 tablet", 2560f, 1600f, 274f), TestPanel("4:3 tablet", 2732f, 2048f, 264f))) {
-            val plan = panel.plan()
-            val area = area(plan.stageWidth, plan.stageHeight)
-            val column = area.left + 400f
-            val buttons = HintBox(column, area.top + 330f, column + 520f, area.top + 410f)
-            val stats = HintBox(column, buttons.bottom + 36f, column + 560f, buttons.bottom + 96f)
-            val title = HintBox(column, area.top + 40f, column + 500f, area.top + 120f)
-            val about = HintBox(area.left + 60f, stats.bottom + 80f, area.left + 220f, stats.bottom + 124f)
-            val fit = place(HintPlace.Above(), Screen(area, about, listOf(buttons, title, stats)), plan.stageWidth, plan.stageHeight)
-            val where = "$panel (${plan.stageWidth} × ${plan.stageHeight}): ${fit.box}"
-            assertTrue(where, inside(fit.box, area))
-            assertFalse("$where over the About heading", fit.box.overlaps(about))
-            assertFalse("$where over the stat row", fit.box.overlaps(stats))
-            assertFalse("$where over Play and App settings", fit.box.overlaps(buttons))
-        }
+    fun onTheOdinHomesHintLandsOntoTheCoversEdge() {
+        // Owner, 2026-12-19: the bubble taps onto the focused cover, a third of it on the cover, its pointer's tip inside, where the ripple starts
+        val plan = TestPanels.ODIN.plan()
+        val screen = home(plan.stageWidth, plan.stageHeight)
+        val fit = place(HintPlace.AboveEnd, screen, plan.stageWidth, plan.stageHeight)
+        assertEquals(HintCaret.Side.START, fit.caret)
+        assertEquals(screen.anchor.right - fit.box.width * HintSize.ONTO_SHARE, fit.box.left, .5f)
+        assertTrue(fit.box.right <= HintSize.SIDE + plan.stageWidth - 2 * HintSize.SIDE + .5f)
     }
 
     @Test
     fun aHintWithRoomStandsWhereItAlwaysStood() {
         val area = HintBox(72f, 150f, 1848f, 940f)
         val anchor = HintBox(760f, 880f, 1160f, 910f)
+        // It covers what lies between it and its anchor (here a row of buttons): it moves off nothing but its anchor
         val preferred = HintBox(500f, 650f, 1420f, 854f)
-        val fit = HintLayout.fit(preferred, HintCaret.Side.DOWN, area, anchor, listOf(HintBox(560f, 500f, 1100f, 600f)), 1776f, ::measure)
+        val fit = HintLayout.fit(preferred, HintCaret.Side.DOWN, area, anchor, 1776f, ::measure)
         assertEquals(preferred, fit.box)
         assertEquals(HintCaret.Side.DOWN, fit.caret)
     }
 
     @Test
+    fun aHintThatWouldLeaveTheAreaStaysInsideIt() {
+        // The anchor near the area's top: no room over it, the hint stands beside it, its caret at it (an iPad's About heading)
+        val area = HintBox(72f, 150f, 1848f, 940f)
+        val anchor = HintBox(700f, 200f, 860f, 244f)
+        val preferred = HintLayout.place(HintPlace.Above, 1920f, area.top, area.bottom, 0f, 0f, 900f, 200f, anchor)
+        val fit = HintLayout.fit(preferred, HintCaret.Side.DOWN, area, anchor, 1776f, ::measure)
+        assertTrue(fit.box.toString(), inside(fit.box, area))
+        assertEquals(anchor.right - fit.box.width * HintSize.ONTO_SHARE, fit.box.left, .5f)
+        assertEquals(HintCaret.Side.START, fit.caret)
+    }
+
+    @Test
+    fun whereItHasToMoveItStaysInsideTheAreaAndPointsAtItsAnchor() {
+        // Anchors all over small and large areas: over it (a down caret within its span), beside it (onto its edge), else without a caret;
+        // never outside the area (unless even the narrowest hint cannot fit) and never over its anchor beyond HintSize.ONTO_SHARE of its width
+        for (area in listOf(HintBox(72f, 150f, 1848f, 940f), HintBox(72f, 120f, 888f, 600f), HintBox(40f, 60f, 620f, 380f))) {
+            for (fx in listOf(0f, .2f, .5f, .8f, 1f)) for (fy in listOf(0f, .3f, .7f, 1f)) for (aw in listOf(60f, 300f)) {
+                val left = area.left + (area.width - aw) * fx
+                val top = area.top + (area.height - 40f) * fy
+                val anchor = HintBox(left, top, left + aw, top + 40f)
+                val width = area.width
+                val (w, h) = measure(width)
+                val preferred = HintLayout.place(HintPlace.Above, area.right + HintSize.SIDE, area.top, area.bottom, 0f, 0f, w, h + HintSize.CARET / 2f, anchor)
+                val fit = HintLayout.fit(preferred, HintCaret.Side.DOWN, area, anchor, width, ::measure)
+                val where = "$area $anchor: ${fit.box} ${fit.caret}"
+                if (fit.box != preferred) assertTrue(where, inside(fit.box, area))
+                assertTrue(where, fit.box == preferred || !fit.box.overlaps(anchor) || fit.box.left >= anchor.right - fit.box.width * HintSize.ONTO_SHARE - .5f)
+                if (fit.caret == HintCaret.Side.DOWN && fit.box != preferred) assertTrue(where, fit.caretX in anchor.left..anchor.right)
+            }
+        }
+        // No anchor at all: where it stood, else anywhere in the area
+        val area = HintBox(72f, 150f, 1848f, 940f)
+        val off = HintBox(1500f, 900f, 2400f, 1100f)
+        val fit = HintLayout.fit(off, null, area, null, 900f, ::measure)
+        assertTrue(fit.box.toString(), inside(fit.box, area))
+        assertEquals(null, fit.caret)
+    }
+
+    @Test
     fun anAnchorOutOfSightLeavesTheHintAtTheAreasBottom() {
-        val box = HintLayout.place(HintPlace.Above(), 1920f, 150f, 940f, 0f, 0f, 900f, 200f, null)
+        val box = HintLayout.place(HintPlace.Above, 1920f, 150f, 940f, 0f, 0f, 900f, 200f, null)
         assertEquals(HintBox(510f, 740f, 1410f, 940f), box)
     }
 

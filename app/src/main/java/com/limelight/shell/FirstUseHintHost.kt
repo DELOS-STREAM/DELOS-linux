@@ -42,7 +42,8 @@ class FirstUseHint internal constructor(private val kind: HintKind, private val 
 }
 
 /**
- * The screen's hint of [kind]: once the screen is [ready] (its element laid out), it shows if the store lets it ([FirstUseHints]),
+ * The screen's hint of [kind]: [com.limelight.shell.ui.Motion.HINT_DELAY] after the screen is [ready] (its element laid out, its entrance
+ * settled; owner, 2026-12-19: so the bubble's entrance is seen), it shows if the store lets it ([FirstUseHints]),
  * counted as one showing, and stays until [FirstUseHint.finish] or B closes it. [content] and [place] may change while it shows (the
  * focused cover moves); null hides it for now without ending it.
  */
@@ -55,6 +56,7 @@ fun rememberFirstUseHint(kind: HintKind, ready: Boolean, content: HintContent?, 
     var decided by remember(kind) { mutableStateOf(false) }
     LaunchedEffect(ready) {
         if (!ready || decided) return@LaunchedEffect
+        kotlinx.coroutines.delay(com.limelight.shell.ui.Motion.HINT_DELAY)
         decided = true
         if (FirstUseHintPreview.kind == kind || store.shows(kind)) {
             if (FirstUseHintPreview.kind != kind) store.shown(kind)
