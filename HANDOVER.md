@@ -1,5 +1,17 @@
 # Linux session handover
 
+## 2026-12-18 — #49/#50 diagnostics; #51 investigation only
+
+Isolated `fix/linux-170-post-release-bugs` from Linux main `075899b99`. No cause
+or physical reproduction established. Added bounded input-stage/UI-queue and
+PS-submit/output diagnostics; no speculative recovery, quality, buffer or pacing
+change. [Investigation and tester procedure](linux-desktop/docs/POST_RELEASE_49_51.md)
+owns findings, interpretation, limits and physical comparison procedure. Focused checks: 33 passed, zero failures/errors/skips; compilation passes. Native
+libraries reused; full suite and physical acceptance not run. Await tester
+logs/hardware before any behavioral fix. Original
+uncommitted work and artwork branch preserved; no merge/push/publication/closure.
+
+
 > **Branch rule (owner, 2026-12-12):** all work happens on branches from `main` and is merged into `main`; `linux-native` is frozen, never push to it. [AGENTS.md](AGENTS.md) and [docs/HANDOFF_LEE.md](docs/HANDOFF_LEE.md) are the rules; older notes here that say otherwise are obsolete.
 
 ## Idle diagnostic draft PR #43 — 2026-12-16
