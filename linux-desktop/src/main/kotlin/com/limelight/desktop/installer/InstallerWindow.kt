@@ -147,7 +147,13 @@ object InstallerWindow {
         // Read before the window opens, so it appears with its whole first page instead of an empty frame
         val status = InstallerRunner.status(options.script)
         application {
-            val state = rememberWindowState(size = DpSize(WIDTH.dp, HEIGHT.dp), position = WindowPosition(Alignment.Center))
+            // The first size inside the screen's usable area (a small or scaled screen: 1366 x 768 at 150 % has 512 units of height), never
+            // under the minimum (inventory G-18; as WindowChrome.initialSize)
+            val usable = remember { runCatching { java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().maximumWindowBounds }.getOrNull() }
+            val state = rememberWindowState(
+                size = DpSize(maxOf(MIN_WIDTH, minOf(WIDTH, usable?.width ?: WIDTH)).dp, maxOf(MIN_HEIGHT, minOf(HEIGHT, usable?.height ?: HEIGHT)).dp),
+                position = WindowPosition(Alignment.Center),
+            )
             // The page's main action; a key pressed while the focus is parked (the pointer took it away) focuses it again
             val main = remember { FocusRequester() }
             var parked by remember { mutableStateOf(false) }
@@ -269,10 +275,13 @@ object InstallerWindow {
             }
         }
 
-        val scroll = rememberScrollState()
         AnimatedContent(page, Modifier.weight(1f).fillMaxWidth(), transitionSpec = {
             (fadeIn(tween(420)) + slideInHorizontally(tween(420, easing = com.limelight.shell.ui.EaseOut)) { if (forward) it / 24 else -it / 24 }) togetherWith fadeOut(tween(160))
         }, label = "installerPage") { shown ->
+            // Each page its own scroll: a new page opens at its top, not at the last page's offset (inventory G-20)
+            val scroll = rememberScrollState()
+            // The progress page follows its newest step, which would otherwise be below the fold in a small window (inventory G-26)
+            if (shown == InstallerPage.PROGRESS) LaunchedEffect(steps.size) { scroll.animateScrollTo(scroll.maxValue) }
             Column(Modifier.fillMaxSize().background(colors.bg.copy(alpha = .72f)).verticalScroll(scroll).padding(start = 52.px, end = 52.px, top = 44.px, bottom = 72.px)) {
                 when (shown) {
                     InstallerPage.WELCOME -> Welcome(flow)

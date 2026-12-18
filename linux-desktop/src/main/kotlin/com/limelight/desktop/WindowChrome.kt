@@ -30,6 +30,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -103,12 +104,19 @@ object WindowChrome {
             val actions = actions(fullscreen, canLeaveFullscreen, onToggleFullscreen, onClose)
             val layout = remember { buttonLayout() }
             // Without buttons to show (always full screen: gamescope, Big Picture) the status bar keeps Android's margins
+            // The status bar draws the drag area under its own elements (WindowControls.dragArea): its empty parts move the window
+            // while the back button, the navigation, the window buttons and what a screen places on the bar's line (the start screen's
+            // PC | PlayStation switch, StatusBarEdges.onBar) keep every click (inventory G-01)
+            val dragArea: (@Composable (Modifier) -> Unit)? = if (fullscreen) null else { m -> WindowDraggableArea(m) { Box(Modifier.fillMaxSize()) } }
             val controls = if (!fullscreen || canLeaveFullscreen) {
-                com.limelight.shell.ui.WindowControls(layout.atStart) { StatusBarButtons(actions) }
+                com.limelight.shell.ui.WindowControls(layout.atStart, dragArea) { StatusBarButtons(actions) }
             } else null
             androidx.compose.runtime.CompositionLocalProvider(com.limelight.shell.ui.LocalWindowControls provides controls) { content() }
             if (!fullscreen) {
-                WindowDraggableArea(Modifier.fillMaxWidth().height(DRAG_STRIP).align(Alignment.TopStart)) { Box(Modifier.fillMaxSize()) }
+                // A screen without a status bar (the welcome film, the tutorial, the benchmark, the media viewer) keeps the top strip
+                if (inStatusBar.intValue == 0) {
+                    WindowDraggableArea(Modifier.fillMaxWidth().height(DRAG_STRIP).align(Alignment.TopStart)) { Box(Modifier.fillMaxSize()) }
+                }
                 ResizeEdges(window)
             }
             // In the status bar (LocalWindowControls) where the screen has one; in the corner on screens without it (the welcome film)
@@ -255,7 +263,10 @@ object WindowChrome {
             else -> colors.surface.copy(alpha = .72f)
         }
         Box(
+            // For the pointer only, as the status bar's back button: a controller never lands on them (they draw no focus ring; Up from the
+            // start screen's circles went to one and the focus seemed lost)
             Modifier.size(size).clip(CircleShape).background(fill).border(1.dp, colors.line, CircleShape)
+                .focusProperties { canFocus = false }
                 .hoverable(hover).clickable(interactionSource = hover, indication = null, onClick = onClick)
                 .pointerHoverIcon(PointerIcon.Hand)
                 .semantics { contentDescription = label },
