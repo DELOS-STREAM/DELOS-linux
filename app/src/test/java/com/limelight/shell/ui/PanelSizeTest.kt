@@ -20,11 +20,14 @@ class PanelSizeTest {
 
     @Test
     fun onlyAPanelHeldInTheHandsCounts() {
-        // 2.5 to 13 inches across
+        // 2.5 to 13.5 inches across
         fun at(inches: Float) = PanelSize.fromDpi(1920, 1080, hypot(1920f, 1080f) / inches, hypot(1920f, 1080f) / inches, 2f)
         assertNull(at(2f))
         assertNull(at(14f))
         assertEquals(25.4f * 2f / (hypot(1920f, 1080f) / 7f), at(7f)!!, 1e-5f)
+        // Tablets count, a 13 in one too (the iPad Pro 13 in: 2752 × 2064 at 264 ppi is 13.03 in across): they get the tablet's growth cap
+        assertEquals(25.4f * 2f / 264f, PanelSize.fromDpi(2752, 2064, 264f, 264f, 2f)!!, 1e-5f)
+        assertEquals(25.4f * 2f / 274f, PanelSize.fromDpi(2560, 1600, 274f, 274f, 2f)!!, 1e-5f)
         // A 55 in TV and a 24 in monitor keep the dp rule
         assertNull(PanelSize.fromDpi(3840, 2160, 80f, 80f, 2f))
         assertNull(PanelSize.fromDpi(1920, 1080, 92f, 92f, 1f))

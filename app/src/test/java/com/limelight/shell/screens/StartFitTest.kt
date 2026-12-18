@@ -2,12 +2,14 @@ package com.limelight.shell.screens
 
 import com.limelight.shell.ui.AnchorRow
 import com.limelight.shell.ui.CircleRowLayout
+import com.limelight.shell.ui.RoomShare
 import com.limelight.shell.ui.StageMetrics
 import com.limelight.shell.ui.StageShape
 import com.limelight.shell.ui.TestPanel
 import com.limelight.shell.ui.TestPanels
 import com.limelight.shell.ui.compactScale
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -142,7 +144,42 @@ class StartFitTest {
         val noticeWidth = StartFit.noticeWidth(width, 80f + 32f + 14f + pill * 26f)
         val noticeBeside = maxOf(lines(w.getValue("pcNotice"), 20f, noticeWidth), lines(w.getValue("psNotice"), 20f, noticeWidth)) * noticeLine
         val area = SettingsLayout.area(stage).height
-        return StartFit.Parts(heading, status, below, beside, notice, noticeBeside) to StartFit.Stage(compact, stage.compactScale, area)
+        return StartFit.Parts(heading, status, below, beside, notice, noticeBeside) to StartFit.Stage(compact, stage.compactScale, area, stage.stageWidth)
+    }
+
+    @Test
+    fun aTabletGrowsTheCirclesAndHoldsTheCardOfTheFocusedPc() {
+        // The 11 in iPad Pro at 120 % and at 145 % of the Odin's size (build/tablet-proto, Start B), in every language
+        for ((width, height) in TestPanels.TABLETS) for (lang in words.keys) {
+            val (p, st) = parts(lang, StageMetrics(1f, width, height, StageShape.TALL))
+            val fit = StartFit.choose(p, st)
+            val name = "$lang $width × $height"
+            assertEquals(name, StartFit.Layout.TABLET, fit.layout)
+            assertFalse(name, fit.beside)
+            assertEquals(name, CircleRowLayout.BIG_CIRCLE * RoomShare.of(width, st.area, RoomShare.COVER_CAP), fit.side, .01f)
+            assertTrue(name, fit.side > CircleRowLayout.BIG_CIRCLE)
+            // The whole column (the card and the notice included) stands in the content area, its gaps never under their floor
+            assertTrue("$name: ${fit.height} of ${st.area}", fit.height <= StartFit.region(st) + .5f)
+            assertTrue(name, fit.noticeGap >= StartFit.FLOOR && fit.cardCover >= StartFit.CARD_COVER_LEAST)
+        }
+        // The roomier stage keeps the full gaps and covers
+        val (p, st) = parts("en", StageMetrics(1f, 2405f, 1680f, StageShape.TALL))
+        val roomy = StartFit.choose(p, st)
+        assertEquals(StartFit.TABLET_GAP, roomy.noticeGap, 0f)
+        assertEquals(StartFit.CARD_COVER_H, roomy.cardCover, 0f)
+        assertFalse(roomy.noticeBeside)
+        // A 16:10 11 in tablet at 145 % (2052 × 1283): the gaps and covers at their floor and the notice beside the pill
+        val (lowParts, low) = parts("en", StageMetrics(1f, 2052f, 1283f, StageShape.TALL))
+        val lowFit = StartFit.choose(lowParts, low)
+        assertEquals(StartFit.Layout.TABLET, lowFit.layout)
+        assertTrue(lowFit.noticeBeside && !lowFit.beside)
+        assertEquals(StartFit.CARD_COVER_LEAST, lowFit.cardCover, 0f)
+        assertTrue("${lowFit.height} of ${low.area}", lowFit.height <= StartFit.region(low) + .5f)
+        // Never on the Odin, a phone or Thor (TestPanels.notTablet)
+        for ((panel, sizes) in TestPanels.notTablet) for (size in sizes) for (lang in words.keys) {
+            val (pp, s) = parts(lang, panel.metrics(size))
+            assertTrue("$lang $panel $size", StartFit.choose(pp, s).layout != StartFit.Layout.TABLET)
+        }
     }
 
     private fun choose(lang: String, shape: String, size: Float): StartFit.Fit {

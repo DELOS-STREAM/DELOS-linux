@@ -2,6 +2,7 @@ package com.limelight.shell.ui
 
 import androidx.compose.runtime.Immutable
 import kotlin.math.abs
+import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 
@@ -65,8 +66,9 @@ data class StageSizing(
  * **Physical size** (owner, 2026-12-18): a reported density is the vendor's choice, so the same dp is a different size on different
  * panels (the Odin reports 369 dpi for a 319 ppi panel; a 3.5 in handheld's text came out at 64 % of the Odin's). Where the panel's real
  * size is known ([StageSizing.mmPerDp]), a stage pixel is as large as on the Odin, [REFERENCE_MM_PER_PX]: the text is the Odin's size
- * on every handheld, phone and tablet. A window with more room grows the stage as before, up to [MAX_PHYSICAL] of that size (a
- * tablet's text at most 120 %); beyond it the stage holds more stage pixels. The stage never gets smaller than [MIN_STAGE_WIDTH] ×
+ * on every handheld, phone and tablet. A window with more room grows the stage as before, up to [maxPhysical] of that size: a handheld's
+ * text at most 120 % ([MAX_PHYSICAL]), a tablet's, held further away, at most 145 % ([MAX_PHYSICAL_TABLET]; owner, 2026-12-18, #306);
+ * beyond it the stage holds more stage pixels. The stage never gets smaller than [MIN_STAGE_WIDTH] ×
  * [MIN_STAGE_HEIGHT], the room the compact layouts are built for: below it the text gets smaller instead (a 3.5 in 960 × 640 panel:
  * 86 % of the Odin's). [StageSizing.size] scales the whole result, the stage reflowing with it.
  */
@@ -80,8 +82,23 @@ object StagePlanner {
     /** A stage pixel on the Odin 2 Portal's panel (1920 px across 152.9 mm, xdpi 318.976): millimetres. */
     const val REFERENCE_MM_PER_PX = 25.4f / 318.976f
 
-    /** The largest physical size of a stage pixel when the window has room for more, as a share of [REFERENCE_MM_PER_PX]. */
+    /**
+     * The largest physical size of a stage pixel when the window has room for more, as a share of [REFERENCE_MM_PER_PX]: a handheld's
+     * (under [TABLET_RAMP_FROM] inches across).
+     */
     const val MAX_PHYSICAL = 1.2f
+
+    /** [MAX_PHYSICAL] of a tablet ([TABLET_INCHES] across and more): it is held further away than a handheld (owner, 2026-12-18, #306). */
+    const val MAX_PHYSICAL_TABLET = 1.45f
+
+    /**
+     * Between these diagonals (inches) the cap rises linearly from [MAX_PHYSICAL] to [MAX_PHYSICAL_TABLET], so no panel size makes the
+     * text jump.
+     */
+    const val TABLET_RAMP_FROM = 8f
+    const val TABLET_INCHES = 9f
+
+    private const val MM_PER_INCH = 25.4f
 
     /**
      * How far under [REFERENCE_MM_PER_PX] a stage pixel may be before the stage shrinks: 1 %, so the Odin itself (its x and y dpi
@@ -116,7 +133,9 @@ object StagePlanner {
     fun plan(widthDp: Float, heightDp: Float, sizing: StageSizing = StageSizing()): StagePlan {
         if (widthDp <= 0f || heightDp <= 0f) return StagePlan(1f, STAGE_WIDTH, STAGE_HEIGHT, StageShape.STANDARD)
         val fit = min(widthDp / STAGE_WIDTH, heightDp / STAGE_HEIGHT)
-        val dpPerPx = minOf(automatic(fit, sizing.mmPerDp) * sizing.size, widthDp / MIN_STAGE_WIDTH, heightDp / MIN_STAGE_HEIGHT)
+        // The window's diagonal in inches: the panel's, as the shell always runs in full screen
+        val inches = sizing.mmPerDp?.let { hypot(widthDp, heightDp) * it / MM_PER_INCH } ?: 0f
+        val dpPerPx = minOf(automatic(fit, sizing.mmPerDp, inches) * sizing.size, widthDp / MIN_STAGE_WIDTH, heightDp / MIN_STAGE_HEIGHT)
         // The limiting axis is 1920 or 1080 stage pixels exactly, not w / (w / 1920) with its rounding error
         val stageWidth = snap(widthDp / dpPerPx, STAGE_WIDTH)
         val stageHeight = snap(heightDp / dpPerPx, STAGE_HEIGHT)
@@ -124,13 +143,23 @@ object StagePlanner {
     }
 
     /**
-     * Dp per stage pixel at the Automatic interface size for a window whose 1920 × 1080 fit is [fit]: on a panel of known size the Odin's
-     * physical stage pixel, growing with the window up to [MAX_PHYSICAL] of it; otherwise the fit, never under [MIN_DP_PER_PX].
+     * Dp per stage pixel at the Automatic interface size for a window whose 1920 × 1080 fit is [fit]: on a panel of known size, [inches]
+     * across, the Odin's physical stage pixel, growing with the window up to [maxPhysical] of it; otherwise the fit, never under
+     * [MIN_DP_PER_PX].
      */
-    fun automatic(fit: Float, mmPerDp: Float?): Float {
+    fun automatic(fit: Float, mmPerDp: Float?, inches: Float): Float {
         if (mmPerDp == null || mmPerDp <= 0f) return max(fit, MIN_DP_PER_PX)
         val reference = REFERENCE_MM_PER_PX / mmPerDp
-        return fit.coerceIn(reference * PHYSICAL_TOLERANCE, reference * MAX_PHYSICAL)
+        return fit.coerceIn(reference * PHYSICAL_TOLERANCE, reference * maxPhysical(inches))
+    }
+
+    /**
+     * How large a stage pixel may grow on a panel [inches] across, as a share of [REFERENCE_MM_PER_PX]: [MAX_PHYSICAL] on a handheld,
+     * [MAX_PHYSICAL_TABLET] from [TABLET_INCHES] up, a linear ramp between [TABLET_RAMP_FROM] and [TABLET_INCHES].
+     */
+    fun maxPhysical(inches: Float): Float {
+        val t = ((inches - TABLET_RAMP_FROM) / (TABLET_INCHES - TABLET_RAMP_FROM)).coerceIn(0f, 1f)
+        return MAX_PHYSICAL + (MAX_PHYSICAL_TABLET - MAX_PHYSICAL) * t
     }
 
     private fun snap(value: Float, target: Float) = if (abs(value - target) < 0.01f) target else value

@@ -211,14 +211,37 @@ class StagePlannerTest {
     }
 
     @Test
-    fun aTabletsTextGrowsAtMostToTheCap() {
+    fun aTabletsTextGrowsAtMostToTheTabletCap() {
         // An 11 in 2560 × 1600 tablet that reports 320 dpi: the window fits 1920 × 1080 with room to spare; the stage pixel stops at
-        // MAX_PHYSICAL of the Odin's and the stage holds more stage pixels
+        // MAX_PHYSICAL_TABLET of the Odin's (a tablet is held further away) and the stage holds more stage pixels: 2052 × 1283
         val xdpi = hypot(2560f, 1600f) / 11f
         val (plan, mmPerDp) = physical(2560, 1600, xdpi, xdpi, 320f)
-        assertEquals(StagePlanner.MAX_PHYSICAL, physicalShare(plan, mmPerDp), .001f)
-        assertTrue("width ${plan.stageWidth}", plan.stageWidth > StagePlanner.STAGE_WIDTH)
+        assertEquals(StagePlanner.MAX_PHYSICAL_TABLET, physicalShare(plan, mmPerDp), .001f)
+        assertEquals(2052f, plan.stageWidth, 1f)
         assertEquals(2560f / 1600f, plan.stageWidth / plan.stageHeight, .001f)
+        // The 11 in iPad Pro (2388 × 1668 at 264 ppi): the prototype's 1990 × 1390
+        val (ipad, _) = physical(2388, 1668, 264f, 264f, 320f)
+        assertEquals(1990f, ipad.stageWidth, 2f)
+        assertEquals(1390f, ipad.stageHeight, 2f)
+    }
+
+    @Test
+    fun aHandheldKeepsItsCapAndTheTabletCapRampsInWithoutAJump() {
+        assertEquals(StagePlanner.MAX_PHYSICAL, StagePlanner.maxPhysical(6.9f), 0f)
+        assertEquals(StagePlanner.MAX_PHYSICAL, StagePlanner.maxPhysical(StagePlanner.TABLET_RAMP_FROM), 0f)
+        assertEquals((StagePlanner.MAX_PHYSICAL + StagePlanner.MAX_PHYSICAL_TABLET) / 2f, StagePlanner.maxPhysical(8.5f), 1e-5f)
+        assertEquals(StagePlanner.MAX_PHYSICAL_TABLET, StagePlanner.maxPhysical(StagePlanner.TABLET_INCHES), 0f)
+        assertEquals(StagePlanner.MAX_PHYSICAL_TABLET, StagePlanner.maxPhysical(13f), 0f)
+        // Rising and continuous: a tenth of an inch never moves the cap by more than a tenth of the step
+        var inches = 7f
+        while (inches < 10f) {
+            val step = StagePlanner.maxPhysical(inches + .1f) - StagePlanner.maxPhysical(inches)
+            assertTrue("$inches in", step >= 0f && step <= (StagePlanner.MAX_PHYSICAL_TABLET - StagePlanner.MAX_PHYSICAL) / 10f + 1e-5f)
+            inches += .1f
+        }
+        // The cap follows the panel's diagonal: the same window in dp on a smaller panel keeps the handheld's
+        assertEquals(StagePlanner.automatic(10f, .1f, 13f) / StagePlanner.MAX_PHYSICAL_TABLET,
+            StagePlanner.automatic(10f, .1f, 6f) / StagePlanner.MAX_PHYSICAL, 1e-5f)
     }
 
     @Test

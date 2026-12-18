@@ -8,7 +8,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.layout.fillMaxSize
@@ -206,7 +208,7 @@ private fun FittedStatusBar(
     val navButton = if (compact) c.NAV_BUTTON else c.NAV_SIZE
     val navWidth = c.navWidth(buttons, navButton, c.NAV_GAP).px
     Box(modifier.fillMaxWidth().padding(top = safe.top.px).height(104.px)) {
-    controls?.dragArea?.invoke(Modifier.matchParentSize())
+    controls?.dragArea?.let { StatusBarDragArea(it, edges, Modifier.matchParentSize()) }
     SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
         val open = Constraints(maxHeight = constraints.maxHeight)
         val width = constraints.maxWidth
@@ -251,6 +253,35 @@ private fun FittedStatusBar(
             edges?.rightStartPx = statusX
         }
     }
+    }
+}
+
+/**
+ * A desktop window's drag area under the status bar ([WindowControls.dragArea]) in spans around what the screen places on the bar's line
+ * ([StatusBarEdges.onBar], [dragSpans]): the start screen's mode switch is drawn under the bar, so a drag area over it would take its clicks.
+ */
+@Composable
+private fun StatusBarDragArea(area: @Composable (Modifier) -> Unit, edges: StatusBarEdges?, modifier: Modifier) {
+    var bar by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val density = LocalDensity.current
+    Box(modifier.onGloballyPositioned { bar = it }) {
+        val coordinates = bar?.takeIf { it.isAttached }
+        val holes = if (coordinates == null || edges == null) emptyList() else {
+            val root = coordinates.findRootCoordinates()
+            val height = coordinates.size.height.toFloat()
+            edges.onBar.values.mapNotNull { r ->
+                val topLeft = coordinates.localPositionOf(root, r.topLeft)
+                val bottomRight = coordinates.localPositionOf(root, r.bottomRight)
+                (topLeft.x..bottomRight.x).takeIf { bottomRight.y > 0f && topLeft.y < height }
+            }
+        }
+        val width = (coordinates?.size?.width ?: 0).toFloat()
+        if (holes.isEmpty()) area(Modifier.fillMaxSize())
+        else dragSpans(width, holes).forEach { span ->
+            area(with(density) {
+                Modifier.offset(x = span.start.toDp()).width((span.endInclusive - span.start).toDp()).fillMaxHeight()
+            })
+        }
     }
 }
 

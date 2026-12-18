@@ -62,6 +62,27 @@ class PcRepositoryTest {
     private fun ready() = repo.library.value as Library.Ready
 
     @Test
+    fun recentAppsAreTheLastPlayedFromTheCachedListWithoutTheHiddenOnes() = kotlinx.coroutines.runBlocking {
+        repo.onComputerUpdated(details())
+        val pc = repo.pcs.value.single()
+        // Nothing played yet: no recent games
+        assertEquals(emptyList<App>(), repo.recentApps(pc, 4))
+        com.limelight.utils.CacheHelper.openCacheFileForOutput(context.cacheDir, "applist", "PC-1").use {
+            com.limelight.utils.CacheHelper.writeStringToOutputStream(it, apps)
+        }
+        for (id in listOf(3, 2, 1)) {
+            repo.setLastPlayed("PC-1", id)
+            Thread.sleep(5)
+        }
+        repo.setHidden("PC-1", 2, true)
+        // The most recent first, the hidden one left out, at most [count]
+        assertEquals(listOf("Desktop", "Hades"), repo.recentApps(pc, 4).map { it.name })
+        assertEquals(listOf("Desktop"), repo.recentApps(pc, 1).map { it.name })
+        // A PC whose list was never cached has none
+        assertEquals(emptyList<App>(), repo.recentApps(pc.copy(uuid = "PC-9"), 4))
+    }
+
+    @Test
     fun theAppListOfTheFirstReportIsUsed() {
         // Regression: the report that made a PC the library's PC lost its app list, which then appeared
         // only with the next report.

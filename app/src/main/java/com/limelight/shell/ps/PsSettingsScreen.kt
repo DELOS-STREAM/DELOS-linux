@@ -48,6 +48,7 @@ import com.limelight.shell.screens.SearchCircle
 import com.limelight.shell.screens.SettingsHeader
 import com.limelight.shell.screens.SettingsSearch
 import com.limelight.shell.screens.SettingsSearchEntry
+import com.limelight.shell.screens.tabSwipe
 import com.limelight.shell.screens.settingSearchTerms
 import com.limelight.shell.platform.ShellText
 import com.limelight.shell.settings.*
@@ -245,12 +246,12 @@ fun PsSettingsScreen(
             // The list at full width and the description as a dock under it; where the dock leaves fewer than three whole rows the description
             // stands beside the list instead, the rows on two lines (SettingsFit)
             if (!hideDescription && SettingsFit.variant(stage, listTop + 14f) == SettingsFit.Variant.BESIDE) {
-                Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px),
+                Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(),
                     horizontalArrangement = Arrangement.spacedBy(SettingsFit.PANEL_GAP.px)) {
                     CompositionLocalProvider(LocalRowValueUnder provides true) { list(Modifier.weight(1f)) }
                     PsSettingsPanel(tab, focused, Modifier.width(SettingsFit.panelWidth(stage).px).fillMaxHeight(), AmbientSettings.read(values), appearance.reducedMotion, dock = false)
                 }
-            } else Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px),
+            } else Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(),
                 verticalArrangement = Arrangement.spacedBy(HelpDockLayout.LIST_GAP.px)) {
                 list(Modifier.weight(1f).fillMaxWidth())
                 if (!hideDescription) {
@@ -259,10 +260,10 @@ fun PsSettingsScreen(
                 }
             }
         } else {
-            Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px),
+            Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px).tabSwipe(),
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
-                if (!hideDescription) PsSettingsPanel(tab, focused, Modifier.width(com.limelight.shell.screens.SettingsFit.widePanel(stage.stageWidth).px).fillMaxHeight(), AmbientSettings.read(values), appearance.reducedMotion, dock = false)
+                if (!hideDescription) PsSettingsPanel(tab, focused, Modifier.width(com.limelight.shell.screens.SettingsFit.widePanel(stage).px).fillMaxHeight(), AmbientSettings.read(values), appearance.reducedMotion, dock = false)
             }
         }
     }

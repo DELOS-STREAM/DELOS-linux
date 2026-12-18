@@ -1,8 +1,11 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.ui.RoomShare
 import com.limelight.shell.ui.ScreenFooter
 import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.ScreenInsets
+import com.limelight.shell.ui.StagePlanner
+import com.limelight.shell.ui.contentArea
 
 /**
  * Where the 16:9 home's title box and info row stand, stage pixels. Over the row (![beside]): the title box under the status bar and the
@@ -12,6 +15,19 @@ import com.limelight.shell.ui.ScreenInsets
  */
 internal class StandardInfo(
     val titleTop: Float, val titleBox: Float, val titleGap: Float, val infoHeight: Float, val beside: Boolean = false, val inkCentred: Boolean = beside,
+    /** The tablet's grown row and info band ([HomeStandard.tablet]); null elsewhere. */
+    val tablet: HomeTablet? = null,
+)
+
+/**
+ * Home's tablet variant A, "Grown row" (owner, 2026-12-18, #306; prototype `build/tablet-proto/home.html`, A): the covers grow by the room
+ * share ([coverScale], [RoomShare.COVER_CAP]); in the band above them ([bandTop], [band] high: the content area's top to
+ * [HomeStandard.INFO_RING_GAP] above the focused cover's ring) a [column] wide left column holds the title box ([titleBox]), the info row
+ * and [lines] lines of the game's description, and a [details] wide right column the critics' and players' rings, the age rating and the
+ * facts (where they fit the band), both centred on the band. Stage px.
+ */
+internal class HomeTablet(
+    val coverScale: Float, val bandTop: Float, val band: Float, val titleBox: Float, val lines: Int, val column: Float, val details: Float,
 )
 
 /**
@@ -80,19 +96,35 @@ internal object HomeStandard {
     /** The 16:9 stage's height. */
     const val DESIGN_HEIGHT = 1080f
 
+    /** Tablet (A): between the title box, the info row and the description. */
+    const val TABLET_GAP = 28f
+
+    /** Tablet (A): the description's text size, its line (1.5) and its most lines. */
+    const val ABOUT_SIZE = 26f
+    const val ABOUT_LINE = ABOUT_SIZE * 1.5f
+    const val ABOUT_LINES = 3
+
+    /** Tablet (A): the left column is this share of the room between the sides, at most [COLUMN_MAX], [COLUMNS_GAP] from the right one. */
+    const val COLUMN_SHARE = .58f
+    const val COLUMN_MAX = 1240f
+    const val COLUMNS_GAP = 96f
+
+    /** Tablet (A): between the ratings and the facts in the right column. */
+    const val DETAILS_GAP = 40f
+
     /**
      * The row keeps its distance from the bottom of the stage on every stage height (owner's rule, 2026-11-16: the row is always at the
      * bottom with the same margin): the focused cover's ring ends at the content area's bottom, which the hint bar and the cutout
      * ([safeBottom]) move. On a taller stage (a 4:3 tablet is 1920 x 1440) the room above it grows and the title is centred in it.
      */
-    fun rowTop(stageHeight: Float = DESIGN_HEIGHT, safeBottom: Float = 0f): Float {
-        val cover = HomeCompact.COVER_HEIGHT
+    fun rowTop(stageHeight: Float = DESIGN_HEIGHT, safeBottom: Float = 0f, scale: Float = 1f): Float {
+        val cover = HomeCompact.COVER_HEIGHT * scale
         return stageHeight - ScreenInsets.footerContent(ScreenFooter.HINT_BAR, safeBottom) - ScreenInsets.GAP_BOTTOM - HomeCompact.ringReach(cover) - cover - ROW_PAD
     }
 
-    /** Where the focused cover's ring begins (its growth and the 10 px ring included). */
-    fun ringTop(stageHeight: Float = DESIGN_HEIGHT, safeBottom: Float = 0f): Float =
-        rowTop(stageHeight, safeBottom) + ROW_PAD - HomeCompact.ringReach(HomeCompact.COVER_HEIGHT)
+    /** Where the focused cover's ring begins (its growth and the 10 px ring included), covers [scale] times the prototype's. */
+    fun ringTop(stageHeight: Float = DESIGN_HEIGHT, safeBottom: Float = 0f, scale: Float = 1f): Float =
+        rowTop(stageHeight, safeBottom, scale) + ROW_PAD - HomeCompact.ringReach(HomeCompact.COVER_HEIGHT * scale)
 
     /** Where the info row begins. */
     fun infoTop(stageHeight: Float = DESIGN_HEIGHT, safeBottom: Float = 0f): Float =
@@ -105,8 +137,33 @@ internal object HomeStandard {
     fun band(safeTop: Float = 0f, stageHeight: Float = DESIGN_HEIGHT, safeBottom: Float = 0f): Float =
         ringTop(stageHeight, safeBottom) - INFO_RING_GAP - ScreenInsets.headerContent(ScreenHeader.STATUS_BAR, safeTop) - ScreenInsets.GAP_TOP
 
-    /** The layout; [safeTop] and [safeBottom] are the display cutout. */
-    fun layout(safeTop: Float = 0f, stageHeight: Float = DESIGN_HEIGHT, safeBottom: Float = 0f): StandardInfo {
+    /**
+     * The tablet variant A ([HomeTablet]) on a stage [stageWidth] × [stageHeight] whose content area is clearly taller than the Odin's
+     * ([RoomShare.tablet]); null elsewhere or where the band does not hold its left column: the title box gives way first, down to what the
+     * title needs ([TITLE_NEED]), then the description's lines, down to one (L12).
+     */
+    fun tablet(stageWidth: Float, stageHeight: Float, safeTop: Float = 0f, safeBottom: Float = 0f): HomeTablet? {
+        val area = contentArea(stageHeight, safeTop, safeBottom, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
+        if (!RoomShare.tablet(compact = false, area.height)) return null
+        val scale = RoomShare.of(stageWidth, area.height, RoomShare.COVER_CAP)
+        val band = ringTop(stageHeight, safeBottom, scale) - INFO_RING_GAP - area.top
+        val column = minOf(COLUMN_MAX, (stageWidth - 2f * SIDE) * COLUMN_SHARE)
+        val details = stageWidth - 2f * SIDE - column - COLUMNS_GAP
+        for (lines in ABOUT_LINES downTo 1) {
+            val box = minOf(TITLE_BOX, band - 2f * TABLET_GAP - HomeCompact.blockHeight - lines * ABOUT_LINE)
+            if (box >= TITLE_NEED - .01f) return HomeTablet(scale, area.top, band, box, lines, column, details)
+        }
+        return null
+    }
+
+    /**
+     * The layout; [safeTop] and [safeBottom] are the display cutout. A tablet's ([tablet], first in the chain) where it applies, else the
+     * standard one on a stage [stageHeight] high.
+     */
+    fun layout(safeTop: Float = 0f, stageHeight: Float = DESIGN_HEIGHT, safeBottom: Float = 0f, stageWidth: Float = StagePlanner.STAGE_WIDTH): StandardInfo {
+        tablet(stageWidth, stageHeight, safeTop, safeBottom)?.let {
+            return StandardInfo(it.bandTop, it.titleBox, TABLET_GAP, HomeCompact.blockHeight, tablet = it)
+        }
         val statusBottom = ScreenInsets.headerContent(ScreenHeader.STATUS_BAR, safeTop)
         val height = HomeCompact.blockHeight
         val room = infoTop(stageHeight, safeBottom) - statusBottom

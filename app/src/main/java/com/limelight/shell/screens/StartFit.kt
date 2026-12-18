@@ -3,6 +3,7 @@ package com.limelight.shell.screens
 import com.limelight.shell.ui.CircleRowLayout
 import com.limelight.shell.ui.FocusSpacing
 import com.limelight.shell.ui.PILL_HEIGHT
+import com.limelight.shell.ui.RoomShare
 import com.limelight.shell.ui.StagePlanner
 import kotlin.math.ceil
 
@@ -18,6 +19,12 @@ import kotlin.math.ceil
  */
 internal object StartFit {
     enum class Layout {
+        /**
+         * A tablet (owner, 2026-12-18, #306; prototype `build/tablet-proto/start.html`, B "Focused PC card"): today's column with the
+         * circles × the room share and, between them and the pill, a card about the focused PC ([cardHeight] high), [TABLET_GAP] apart.
+         */
+        TABLET,
+
         /** Today's column: the labels under 220 px circles; a standard stage's notice hangs in [StartBlock.NOTICE_ROOM]. */
         TODAY,
 
@@ -60,6 +67,39 @@ internal object StartFit {
     const val STATUS_GAP = 16f
     const val STATUS_LINE = 28f
 
+    /**
+     * Tablet: the column's gaps (heading, circles, card, pill; the notice's under the pill too), [TABLET_GAP_SMALL] and then [FLOOR] where
+     * the column is taller than the area, and the room an item takes beside its grown circle for its label.
+     */
+    const val TABLET_GAP = 56f
+    const val TABLET_GAP_SMALL = 40f
+    const val TABLET_ITEM_PAD = 40f
+
+    /**
+     * Tablet: the focused PC's card, one height for every PC (it follows the focus without moving the column): its 36 px padding, an
+     * eyebrow line ([CARD_EYEBROW], room for every script's 14 px line) [CARD_GAP] over its tallest part, the recent games' covers,
+     * 120 × 180 ([CARD_COVER_H]), 96 × 144 ([CARD_COVER_SMALL]) with the smaller gaps and 80 × 120 ([CARD_COVER_LEAST], the three lines
+     * of the video settings still fit beside them) at the gaps' floor (L12).
+     */
+    const val CARD_PAD = 36f
+    const val CARD_EYEBROW = 24f
+    const val CARD_GAP = 14f
+    const val CARD_COVER_H = 180f
+    const val CARD_COVER_SMALL = 144f
+    const val CARD_COVER_LEAST = 120f
+
+    /** The column's gap, the card's covers and whether the notice stands beside the pill, giving way in this order (L12). */
+    private val TABLET_STEPS = listOf(
+        Triple(TABLET_GAP, CARD_COVER_H, false), Triple(TABLET_GAP_SMALL, CARD_COVER_SMALL, false),
+        Triple(FLOOR, CARD_COVER_LEAST, false), Triple(FLOOR, CARD_COVER_LEAST, true),
+    )
+
+    /** The card's height with covers [cover] high. */
+    fun cardHeight(cover: Float): Float = 2f * CARD_PAD + CARD_EYEBROW + CARD_GAP + cover
+
+    /** Tablet: an item's width around its grown circle [side] (its label wraps in it). */
+    fun tabletItem(side: Float): Float = maxOf(CircleRowLayout.ITEM_WIDTH, side + TABLET_ITEM_PAD)
+
     /** The room the compact stage's scrolling column keeps above and under its content (`CENTER_RING_ROOM`). */
     const val RING_ROOM = 24f
 
@@ -75,9 +115,9 @@ internal object StartFit {
 
     /**
      * The stage: [compact] and its [compactScale], the content area's [area] height (the whole of it: the PC | PlayStation switch
-     * stands in the header).
+     * stands in the header), the stage's [width].
      */
-    data class Stage(val compact: Boolean, val compactScale: Float, val area: Float)
+    data class Stage(val compact: Boolean, val compactScale: Float, val area: Float, val width: Float = StagePlanner.STAGE_WIDTH)
 
     /**
      * A layout with its circle's [side], the gaps between the heading and the circles ([gapTop]) and between the circles and the pill
@@ -87,15 +127,19 @@ internal object StartFit {
         val layout: Layout, val side: Float, val gapTop: Float, val gapPill: Float, val statusRoom: Float, val height: Float,
         /** Today's column gap before a compact stage scales it: [GAP], or less down to [FLOOR] where that keeps today's column ([todayGap]). */
         val todayGap: Float = GAP,
+        /** [Layout.TABLET]: the card's covers' height ([CARD_COVER_H] or [CARD_COVER_SMALL]). */
+        val cardCover: Float = CARD_COVER_H,
         /** The notice's gap under the pill ([StartBlock.NOTICE_GAP], today's tightened [todayGap]) and the room a standard stage keeps for it. */
         val noticeGap: Float = StartBlock.NOTICE_GAP,
         val noticeRoom: Float = StartBlock.NOTICE_ROOM,
+        /** [Layout.TABLET]'s last step: the notice beside the pill. */
+        val tabletNoticeBeside: Boolean = false,
     ) {
         /** The labels stand beside their circles. */
-        val beside: Boolean get() = layout != Layout.TODAY
+        val beside: Boolean get() = layout != Layout.TODAY && layout != Layout.TABLET
 
         /** The notice stands beside the pill. */
-        val noticeBeside: Boolean get() = layout == Layout.BESIDE_NOTICE || layout == Layout.SCROLL
+        val noticeBeside: Boolean get() = layout == Layout.BESIDE_NOTICE || layout == Layout.SCROLL || tabletNoticeBeside
     }
 
     /** The notice's width beside a pill [pill] wide on a stage whose content is [width] wide (both sides use the wider pill). */
@@ -186,10 +230,41 @@ internal object StartFit {
     }
 
     /**
-     * The first layout that fits; then [Layout.BESIDE_NOTICE] with the largest whole circle down to [MIN_CIRCLE] that fits (L12); [Layout.SCROLL]
-     * when none does.
+     * [Layout.TABLET] on a stage that is not compact whose content area is clearly taller than the Odin's ([RoomShare.tablet]); null
+     * elsewhere or where its column does not fit the area. Its circles grow by the room share up to [RoomShare.COVER_CAP], the labels
+     * under them in an item [tabletItem] wide; the notice stands under the pill, the column's gap down; where that is too tall the gaps
+     * and the card's covers give way ([TABLET_STEPS]), last the notice goes beside the pill.
+     */
+    fun tablet(parts: Parts, stage: Stage): Fit? {
+        if (!RoomShare.tablet(stage.compact, stage.area)) return null
+        val side = CircleRowLayout.BIG_CIRCLE * RoomShare.of(stage.width, stage.area, RoomShare.COVER_CAP)
+        val statusRoom = maxOf(STATUS_LINE, parts.status)
+        val item = side + CircleRowLayout.labelGap(side) + parts.below
+        // The gaps and the card's covers give way together before the layout changes (L12); the gap above the circles keeps the focused
+        // ring's reach and the clear 8 px from the heading, the one above the pill the pill's from the card
+        val ringClear = ceil(CircleRowLayout.LOOK.reach(side) + FocusSpacing.CLEAR)
+        val pillClear = ceil(PILL_REACH + FocusSpacing.CLEAR)
+        // The pill with the notice under it, or (the last step) beside it, its line holding the pill's focus reach
+        val line = maxOf(PILL_HEIGHT, parts.noticeBeside)
+        val pillBeside = line + maxOf(0f, PILL_REACH - (line - PILL_HEIGHT) / 2f)
+        for ((gap, cover, beside) in TABLET_STEPS) {
+            val gapTop = maxOf(gap, ringClear)
+            val gapPill = maxOf(gap, pillClear)
+            val pill = if (beside) pillBeside else PILL_HEIGHT + gap + parts.notice
+            val height = parts.heading + STATUS_GAP + statusRoom + gapTop + item + gap + cardHeight(cover) + gapPill + pill
+            if (height <= region(stage) + .5f) {
+                return Fit(Layout.TABLET, side, gapTop, gapPill, statusRoom, height, noticeGap = gap, cardCover = cover, tabletNoticeBeside = beside)
+            }
+        }
+        return null
+    }
+
+    /**
+     * The first layout that fits, a tablet's first ([tablet]); then [Layout.BESIDE_NOTICE] with the largest whole circle down to
+     * [MIN_CIRCLE] that fits (L12); [Layout.SCROLL] when none does.
      */
     fun choose(parts: Parts, stage: Stage): Fit {
+        tablet(parts, stage)?.let { return it }
         todayGap(parts, stage)?.let { base ->
             val gap = gap(stage, base)
             return Fit(

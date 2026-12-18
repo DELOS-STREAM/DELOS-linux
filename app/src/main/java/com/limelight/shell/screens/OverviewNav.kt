@@ -131,27 +131,27 @@ internal class OverviewNavigator<K : Any> {
 
 /**
  * Where the page scrolls when an element takes the focus (the prototype's `onFocus` and `Scroller.reveal`), in content pixels: the
- * header shows the top; a section that fits the view comes to rest its anchor under the view's top (the content area's top,
- * [overviewSectionAnchor]: never in the gap under the status bar); in a taller one the element
- * is brought into view with [ELEMENT_MARGIN] around it. Clamped to `0..max`.
+ * header shows the top; a section that fits the content area ([room] high) comes to rest its anchor under the view's top (the content
+ * area's top, [overviewSectionAnchor]: never in the gap under the status bar), so it ends clear of the page's bottom fade and the hint bar
+ * (L1); in a taller one the element is brought into view with [ELEMENT_MARGIN] around it. Clamped to `0..max`.
  */
 internal object OverviewScroll {
     const val ELEMENT_MARGIN = 160f
 
-    /** A section this much shorter than the view counts as fitting it. */
-    const val TALL_SLACK = 260f
-
     /** Room left after the last section when the page is scrolled to its end. */
     const val END_PAD = 40f
 
-    /** [current]'s target, the section resting [anchor] under the view's top, for an element at [elementTop]..[elementBottom] in a section at [sectionTop]..[sectionBottom] (content pixels). */
+    /**
+     * [current]'s target, the section resting [anchor] under the view's top, for an element at [elementTop]..[elementBottom] in a section at
+     * [sectionTop]..[sectionBottom] (content pixels); [room] is the content area's height.
+     */
     fun page(
         current: Float, header: Boolean, elementTop: Float, elementBottom: Float, sectionTop: Float, sectionBottom: Float,
-        view: Float, max: Float, anchor: Float,
+        view: Float, max: Float, anchor: Float, room: Float,
     ): Float {
         val target = when {
             header -> 0f
-            sectionBottom - sectionTop > view - TALL_SLACK -> reveal(current, elementTop, elementBottom, view, ELEMENT_MARGIN)
+            sectionBottom - sectionTop > room -> reveal(current, elementTop, elementBottom, view, ELEMENT_MARGIN)
             else -> sectionTop - anchor
         }
         return target.coerceIn(0f, max(0f, max))

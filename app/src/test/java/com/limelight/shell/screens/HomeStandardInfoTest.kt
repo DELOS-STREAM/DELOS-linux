@@ -2,12 +2,19 @@ package com.limelight.shell.screens
 
 import com.limelight.shell.ui.BarZoom
 import com.limelight.shell.ui.Compact
+import com.limelight.shell.ui.RoomShare
+import com.limelight.shell.ui.ScreenFooter
+import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.ScreenInsets
+import com.limelight.shell.ui.StagePlanner
 import com.limelight.shell.ui.StageShape
 import com.limelight.shell.ui.TestPanel
 import com.limelight.shell.ui.TestPanels
+import com.limelight.shell.ui.contentArea
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -17,12 +24,55 @@ import org.junit.Test
  * info row share one band (B+).
  */
 class HomeStandardInfoTest {
-    /** Stage heights of the shapes the home runs on at full size, at every interface size (the width does not change the home's heights). */
+    /**
+     * Stage heights of the shapes the home runs on at full size, at every interface size (the width does not change the home's heights),
+     * without a tablet's room (the Odin at 80 % is 2400 × 1350: [aTabletGrowsTheRowAndFillsTheBandAboveIt]).
+     */
     private val heights = (TestPanels.STANDARD + TestPanel("20:9 low", 2400f, 1080f, 400f) + TestPanel("2608 x 1200 phone", 2608f, 1200f, 440f))
         .flatMap { panel -> TestPanels.SIZES.map { panel.plan(it) } }.filter { it.shape != StageShape.COMPACT }.map { it.stageHeight }.distinct()
+        .filter { HomeStandard.tablet(StagePlanner.STAGE_WIDTH, it) == null }
 
     /** The status bar's visible content, zoomed by [BarZoom]. */
     private val statusBottom = (Compact.STATUS_BAR - ScreenInsets.STATUS_BAR_INSET) * BarZoom.DEFAULT
+
+    @Test
+    fun aTabletGrowsTheRowAndFillsTheBandAboveIt() {
+        // The 11 in iPad Pro at 120 % and at 145 % of the Odin's size (build/tablet-proto, Home A)
+        for ((width, height) in TestPanels.TABLETS) {
+            val name = "$width × $height"
+            val t = HomeStandard.tablet(width, height)
+            assertNotNull(name, t)
+            t!!
+            assertTrue(name, HomeStandard.layout(stageHeight = height, stageWidth = width).tablet != null)
+            // The covers × the room share, never over the cap (L7 / L15)
+            val area = contentArea(height, 0f, 0f, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).height
+            assertEquals(name, RoomShare.of(width, area, RoomShare.COVER_CAP), t.coverScale, 1e-5f)
+            assertTrue(name, t.coverScale > 1f && t.coverScale <= RoomShare.COVER_CAP)
+            // The band runs from the content area's top to the info row's gap above the grown cover's ring, and holds the left column
+            assertEquals(name, ScreenInsets.headerContent(ScreenHeader.STATUS_BAR, 0f) + ScreenInsets.GAP_TOP, t.bandTop, .01f)
+            assertEquals(name, HomeStandard.ringTop(height, 0f, t.coverScale) - HomeStandard.INFO_RING_GAP, t.bandTop + t.band, .01f)
+            assertEquals(name, HomeStandard.TITLE_BOX, t.titleBox, 0f)
+            assertEquals(name, HomeStandard.ABOUT_LINES, t.lines)
+            assertTrue(name, t.titleBox + 2f * HomeStandard.TABLET_GAP + HomeCompact.blockHeight + t.lines * HomeStandard.ABOUT_LINE <= t.band + .01f)
+            // The two columns share the room between the sides
+            assertEquals(name, width - 2f * HomeStandard.SIDE, t.column + HomeStandard.COLUMNS_GAP + t.details, .01f)
+            assertTrue(name, t.details > 0f)
+        }
+        // Never on the Odin, a phone or Thor (TestPanels.notTablet; a compact stage has the compact home)
+        for ((panel, sizes) in TestPanels.notTablet) for (size in sizes) {
+            val plan = panel.plan(size)
+            if (plan.shape != StageShape.COMPACT) assertNull("$panel at $size", HomeStandard.tablet(plan.stageWidth, plan.stageHeight))
+        }
+    }
+
+    @Test
+    fun aLowTabletBandGivesUpTheLogosRoomBeforeTheDescription() {
+        // A 16:10 11 in tablet at 145 % (2052 × 1283): the title box gives way to what the title needs, the description keeps its lines
+        val t = HomeStandard.tablet(2052f, 1283f)!!
+        assertTrue("box ${t.titleBox}", t.titleBox < HomeStandard.TITLE_BOX && t.titleBox >= HomeStandard.TITLE_NEED - .01f)
+        assertEquals(HomeStandard.ABOUT_LINES, t.lines)
+        assertEquals(t.band, t.titleBox + 2f * HomeStandard.TABLET_GAP + HomeCompact.blockHeight + t.lines * HomeStandard.ABOUT_LINE, .01f)
+    }
 
     @Test
     fun theFocusedRingEndsAtTheContentAreasBottom() {

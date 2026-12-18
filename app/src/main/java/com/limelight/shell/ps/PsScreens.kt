@@ -3,6 +3,7 @@ package com.limelight.shell.ps
 import com.limelight.shell.ui.BreathingPair
 import com.limelight.shell.ui.breathingItem
 import com.limelight.shell.ui.breathingSpace
+import com.limelight.shell.ui.onStatusBarLine
 import com.limelight.shell.ui.FocusBreath
 import com.limelight.shell.platform.shellKeyEvent
 import androidx.compose.animation.AnimatedVisibility
@@ -42,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
 import com.limelight.shell.screens.StartFocus
 import androidx.compose.ui.input.key.KeyEventType
@@ -162,9 +164,16 @@ fun PsModeSwitch(playStation: Boolean, onPick: (Boolean) -> Unit, y: Float, onBa
         right = if (edges != null) edges.rightStartPx / k - gap else stage.stageWidth,
         between = edges != null,
     ) {
+        // The tabs take the focus (Up from the start column; owner, 2026-12-18) and keep their clicks under a desktop window's drag area.
+        // They are the screen's topmost control: Up, and Left / Right past the row's ends, keep the focus on them (Compose's own search
+        // took it to an element that draws no focus, Steam Deck)
         com.limelight.shell.screens.ShoulderLabel("L1")
-        com.limelight.shell.screens.TabPill(Symbols.DESKTOP_WINDOWS, pcLabel, !playStation, Modifier.padding(horizontal = 5.px), collapse = collapse, changeCue = null) { onPick(false) }
-        com.limelight.shell.screens.TabPill(Symbols.PLAYSTATION_MARK, psLabel, playStation, Modifier.padding(horizontal = 5.px), collapse = collapse, changeCue = null) { onPick(true) }
+        com.limelight.shell.screens.TabPill(Symbols.DESKTOP_WINDOWS, pcLabel, !playStation,
+            Modifier.focusProperties { up = FocusRequester.Cancel; left = FocusRequester.Cancel }.onStatusBarLine().padding(horizontal = PsSwitchWidth.TAB_SIDE.px),
+            collapse = collapse, changeCue = null, focusRest = 2f * PsSwitchWidth.TAB_SIDE) { onPick(false) }
+        com.limelight.shell.screens.TabPill(Symbols.PLAYSTATION_MARK, psLabel, playStation,
+            Modifier.focusProperties { up = FocusRequester.Cancel; right = FocusRequester.Cancel }.onStatusBarLine().padding(horizontal = PsSwitchWidth.TAB_SIDE.px),
+            collapse = collapse, changeCue = null, focusRest = 2f * PsSwitchWidth.TAB_SIDE) { onPick(true) }
         com.limelight.shell.screens.ShoulderLabel("R1")
     }
 }
@@ -175,9 +184,12 @@ fun PsModeSwitch(playStation: Boolean, onPick: (Boolean) -> Unit, y: Float, onBa
  * padding, a [com.limelight.shell.screens.SettingsLayout.TAB_ICON] glyph, 14 apart from the label), from the measured label widths.
  */
 internal object PsSwitchWidth {
+    /** The room outside each side of a tab. */
+    const val TAB_SIDE = 5f
+
     fun row(pc: Float, playStation: Float, shoulder: Float): Float {
         val badge = 2f * 14f + 2f + shoulder
-        fun tab(label: Float) = 2f * 5f + 2f * 25f + com.limelight.shell.screens.SettingsLayout.TAB_ICON + 14f + label
+        fun tab(label: Float) = 2f * TAB_SIDE + 2f * 25f + com.limelight.shell.screens.SettingsLayout.TAB_ICON + 14f + label
         return 2f * badge + 2f * com.limelight.shell.screens.SHOULDER_OUTSET + tab(pc) + tab(playStation)
     }
 }
@@ -256,7 +268,7 @@ internal fun PsStartContent(title: String, sides: List<com.limelight.shell.scree
                     modifier = if (c.id == focusKey) Modifier.focusRequester(first) else Modifier,
                     onFocused = { lastFocus.value = c.id },
                     meta = side.items.getOrNull(i)?.meta,
-                    big = true, selected = i == 0, scale = plan.scale, beside = plan.fit.beside,
+                    big = true, selected = i == 0, width = plan.item, scale = plan.scale, beside = plan.fit.beside,
                     contextMenu = ContextMenu(c.name, below = true, items = listOf(
                         MenuItem(Symbols.EDIT, res.getString(R.string.devices_menu_rename)) { rename(c) },
                         MenuItem(Symbols.CLOSE, res.getString(R.string.ps_console_remove)) {
@@ -274,7 +286,7 @@ internal fun PsStartContent(title: String, sides: List<com.limelight.shell.scree
             CircleItem(
                 Symbols.ADD_DEVICE, add.label, { shell.navigate(Screen.PairPs(PsPairStep.Find, back = Screen.Start)) },
                 modifier = if (focusKey == StartFocus.ADD) Modifier.focusRequester(first) else Modifier,
-                meta = add.meta, big = true, scale = plan.scale, beside = plan.fit.beside,
+                meta = add.meta, big = true, width = plan.item, scale = plan.scale, beside = plan.fit.beside,
                 onFocused = { lastFocus.value = StartFocus.ADD },
             )
         }

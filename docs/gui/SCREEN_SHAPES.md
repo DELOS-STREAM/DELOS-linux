@@ -39,7 +39,7 @@ to `dpPerPx`. Text and boxes are always their stage-pixel size; nothing scales t
 |---|---|
 | Reference panel | AYN Odin 2 Portal: 1920 × 1080 px across 152.9 mm (xdpi 318.976; it reports 369 dpi) = one stage px of 0.0796 mm (`REFERENCE_MM_PER_PX`) |
 | Physical size (Automatic) | A stage px as large as on the Odin, from the panel's real size (`StageSizing.mmPerDp`) |
-| More room | The stage grows with the window (`min(w / 1920, h / 1080)`) up to 120 % of the Odin's size (`MAX_PHYSICAL`); beyond it the stage holds more stage px |
+| More room | The stage grows with the window (`min(w / 1920, h / 1080)`) up to 120 % of the Odin's size on a handheld (`MAX_PHYSICAL`) and 145 % on a tablet, held further away (`MAX_PHYSICAL_TABLET`, panels 9 in across and more; a linear ramp from 8 in, `maxPhysical`; owner, 2026-12-18, #306); beyond it the stage holds more stage px |
 | Smallest stage | 1080 × 720 (`MIN_STAGE_WIDTH`, `MIN_STAGE_HEIGHT`): the compact layouts' verified room (Pocket Micro); a smaller panel shrinks the text instead |
 | Bars | The status bar and the hint bars are zoomed by 1.15 (`BarZoom`); the content area counts the zoomed height |
 | Smallest supported display | 4 in 4:3 (owner, 2026-12-18; Anbernic RG405M 640 × 480, RG406V 960 × 720): its 1080 × 810 stage draws the text at 95 % of the Odin's. Every screen is checked down to it; smaller panels still run, smaller and unchecked |
@@ -48,7 +48,7 @@ to `dpPerPx`. Text and boxes are always their stage-pixel size; nothing scales t
 
 1. **Panel size** (`ui/PanelSize.kt`, `panelMmPerDp`): Android reads the display's real size and dpi (`getRealMetrics`
    xdpi / ydpi), DELOS for Linux the only connected screen's EDID (its first detailed timing: pixels and millimetres).
-   Only a panel held in the hands counts, 2.5 to 13 in across (handheld, phone, tablet). A TV (Android TV, Linux Big
+   Only a panel held in the hands counts, 2.5 to 13.5 in across (handheld, phone, tablet). A TV (Android TV, Linux Big
    Picture on a TV), a monitor, several connected screens, or a report that is not believable (x and y dpi more than
    20 % apart, a real ppi off the reported density by more than a factor of 2) use the dp rule.
 2. **Why** (owner, 2026-12-18): a vendor's reported density is its own choice, so the same dp is a different size on
@@ -66,7 +66,8 @@ to `dpPerPx`. Text and boxes are always their stage-pixel size; nothing scales t
 | Steam Deck 7 in 800p (scale 1) | 1893 × 1183 | 100 % |
 | Phone 6.2 in 2400 × 1080 | 1803 × 811 | 100 % |
 | Pocket Micro 3.5 in 960 × 640 | 1080 × 720 | 86 % |
-| Tablet 11 in 2560 × 1600 | 2485 × 1553 | 120 % |
+| Tablet 11 in 2560 × 1600 | 2052 × 1283 | 145 % |
+| Tablet 13 in 2732 × 2048 | 2276 × 1707 | 145 % |
 
 ### 2.1 Safe area
 

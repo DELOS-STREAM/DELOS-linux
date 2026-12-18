@@ -1,6 +1,8 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.ui.RoomShare
 import com.limelight.shell.ui.StageMetrics
+import com.limelight.shell.ui.compact
 import com.limelight.shell.ui.StageShape
 import kotlin.math.roundToInt
 
@@ -34,6 +36,21 @@ internal object SettingsFit {
     /** The wide panel's width on a stage [stageWidth] wide whose content keeps [margin] at each side, whole pixels. */
     fun widePanel(stageWidth: Float, margin: Float = SettingsLayout.TITLE_X): Float =
         maxOf(WIDE_PANEL, ((stageWidth - 2f * margin) * WIDE_PANEL_SHARE).roundToInt().toFloat())
+
+    /**
+     * Tablet A, "Live help panel" (owner, 2026-12-18, #306; prototype `build/tablet-proto/settings.html`, A): where the content area is
+     * clearly taller than the Odin's ([RoomShare.tablet]) the wide panel takes [TABLET_PANEL_SHARE] of the content's width: room for the
+     * help and, under it, a large live preview of the rows that change the game background.
+     */
+    const val TABLET_PANEL_SHARE = .4f
+
+    /** Whether [stage] takes the settings family's tablet panel. */
+    fun tablet(stage: StageMetrics): Boolean = RoomShare.tablet(stage.compact, SettingsLayout.area(stage).height)
+
+    /** The wide panel on [stage]: the tablet's share first ([tablet]), else [widePanel] by the stage's width. */
+    fun widePanel(stage: StageMetrics): Float =
+        if (tablet(stage)) ((stage.stageWidth - 2f * SettingsLayout.TITLE_X) * TABLET_PANEL_SHARE).roundToInt().toFloat()
+        else widePanel(stage.stageWidth)
 
     /** The panel beside a compact list: this share of the content's width (between the side margins), this far from the list's box. */
     const val PANEL_SHARE = .4f

@@ -56,4 +56,20 @@ internal object TestPanels {
     val STANDARD = listOf(ODIN, SIXTEEN_TEN, TWENTY_NINE, FOUR_THREE)
     val SMALL = listOf(SQUARE, THOR, RETROID_MINI, MICRO)
     val ALL = STANDARD + SMALL
+
+    /** A phone in a grip, 2400 × 1080 at 400 dpi: 1920 × 864. */
+    val PHONE = TestPanel("phone", 2400f, 1080f, 400f)
+
+    /**
+     * The tablet stages of the prototype (`build/tablet-proto`): the 11 in iPad Pro at 120 % and at 145 % of the Odin's size, stage px.
+     * Each screen takes its tablet variant there.
+     */
+    val TABLETS = listOf(2405f to 1680f, 1990f to 1390f)
+
+    /**
+     * Where no screen takes its tablet variant (RoomShare.tablet), with the interface sizes: the Odin at Automatic and larger (at 80 % its
+     * 2400 × 1350 stage has a tablet's room), 16:10 at 1920 × 1200 and 20:9 likewise, a phone, Thor's lower screen, 1:1 and the Pocket Micro at every size.
+     */
+    val notTablet = listOf(ODIN to listOf(1f, 1.2f), SIXTEEN_TEN to listOf(1f, 1.2f), TWENTY_NINE to listOf(1f, 1.2f), PHONE to SIZES, THOR to SIZES,
+        SQUARE to SIZES, MICRO to SIZES)
 }

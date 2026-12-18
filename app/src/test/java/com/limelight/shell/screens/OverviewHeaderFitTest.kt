@@ -4,6 +4,7 @@ import com.limelight.shell.ui.BreathingPair
 import com.limelight.shell.ui.BreathingTest
 import com.limelight.shell.ui.FocusSpacing
 import com.limelight.shell.ui.Motion
+import com.limelight.shell.ui.RoomShare
 import com.limelight.shell.ui.ScreenFooter
 import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.StageShape
@@ -12,7 +13,9 @@ import com.limelight.shell.ui.TestPanels
 import com.limelight.shell.ui.contentArea
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import kotlin.math.ceil
 
@@ -58,7 +61,7 @@ class OverviewHeaderFitTest {
         val play = 260f
         return OverviewHeaderNeed(
             buttons = buttons(lang), ratings = 852f, titleWord = 466f,
-            headerToday = 4f + eyebrow + 24f + title(1208f) + tags(1208f) + 24f + 104f + 24f + 86f + 24f + HomeCompact.blockHeight,
+            header = { 4f + eyebrow + 24f + title(it) + tags(it) + 24f + 104f + 24f + 86f + 24f + HomeCompact.blockHeight },
             columnC = { 4f + eyebrow + 24f + title(it) + tags(it) + 24f + 86f },
             columnC2 = { 4f + eyebrow + 24f + title(it) + 24f + 86f },
             buttonsRoundSettings = play + 20f + OverviewSize.ROUND_SETTINGS,
@@ -74,13 +77,65 @@ class OverviewHeaderFitTest {
     fun standardShapesKeepTodaysHeader() {
         for (panel in standardPanels) for (size in TestPanels.SIZES) {
             val shape = shape(panel, size)
-            if (shape.compact) continue
+            // A tablet's room (the Odin at 80 %: 2400 × 1350) takes the tablet's header
+            if (shape.compact || RoomShare.tablet(false, area(shape))) continue
             val f = fit(shape)
             assertEquals(shape.name, OverviewHeaderLayout.TODAY, f.layout)
             assertEquals(OverviewSize.SIDE, f.side)
             assertEquals(OverviewSize.COVER_W, f.cover)
             assertFalse(f.compact)
         }
+    }
+
+    @Test
+    fun aTabletGrowsTheHeaderAndBringsAboutAndTheGalleryOntoTheFirstPage() {
+        // The 11 in iPad Pro at 120 % and at 145 % of the Odin's size (build/tablet-proto, Game info B)
+        val n = need()
+        val breath = OverviewGaps.HEADER_BREATH
+        for (shape in TestPanels.TABLETS.map { (w, h) -> Shape("$w × $h", w, h, false) }) {
+            val area = area(shape)
+            val f = overviewHeaderFit(shape.width, area, n)
+            assertEquals(shape.name, OverviewHeaderLayout.TABLET, f.layout)
+            assertFalse(shape.name, f.compact)
+            assertEquals(OverviewSize.SIDE, f.side)
+            // The cover × the room share (L15), at most the cap; the column holds the buttons, the ratings and the title's word
+            val share = RoomShare.of(shape.width, area, RoomShare.COVER_CAP)
+            assertTrue(shape.name, share > 1f)
+            assertEquals(OverviewSize.COVER_W * share, f.cover, .01f)
+            assertEquals(OverviewSize.COVER_H * share, f.coverHeight, .01f)
+            assertTrue(shape.name, f.column >= maxOf(n.buttons, n.ratings, n.titleWord))
+            // The band under the header fits the first page above the cue, the gallery's gaps keep the media tiles' focus air (L11)
+            val band = f.band!!
+            val header = maxOf(f.coverHeight, n.header(f.column) + 2 * breath)
+            val gallery = band.stillHeight + (if (band.thumbs > 0) band.stillGap + band.thumbHeight else 0f)
+            assertTrue("${shape.name} gallery $gallery", header + OverviewSize.BAND_GAP + gallery + n.cue <= area + .5f)
+            assertEquals(shape.width - 2 * OverviewSize.SIDE, band.about + OverviewSize.BAND_COLUMNS_GAP + band.gallery, .01f)
+            assertTrue(shape.name, band.still <= band.gallery + .01f && band.still >= band.gallery * OverviewSize.GALLERY_MIN - 1f)
+            assertEquals(OverviewSize.THUMBS, band.thumbs)
+            assertTrue(band.thumbGap >= OverviewGaps.MEDIA.look.minGap(band.thumb) - .01f)
+            assertTrue(band.stillGap >= OverviewGaps.MEDIA.look.minGap(band.stillHeight) - .01f)
+            assertEquals(band.still, OverviewSize.THUMBS * band.thumb + (OverviewSize.THUMBS - 1) * band.thumbGap, .01f)
+        }
+        // Never on the Odin (Automatic and larger), a phone, Thor or 16:10 at 1920 × 1200, compact stages included
+        for ((panel, sizes) in TestPanels.notTablet) for (size in sizes) {
+            val shape = shape(panel, size)
+            val f = overviewHeaderFit(shape.width, area(shape), need(), compact = shape.compact)
+            assertTrue(shape.name, f.layout != OverviewHeaderLayout.TABLET && f.band == null)
+        }
+        // A tall compact stage (1:1) never takes it
+        assertTrue(overviewHeaderFit(1920f, area(Shape("1:1", 1920f, 1920f, true)), need(), compact = true).layout != OverviewHeaderLayout.TABLET)
+    }
+
+    @Test
+    fun aShortBandKeepsTheStillAloneOrFallsBackToToday() {
+        val wide = 2052f
+        // Room for the still and its thumbnails: both; less: the still alone, down to its least height; less still: no band
+        assertEquals(OverviewSize.THUMBS, overviewBand(wide, 600f)!!.thumbs)
+        val still = overviewBand(wide, 300f)!!
+        assertEquals(0, still.thumbs)
+        assertEquals(300f, still.stillHeight, .01f)
+        assertEquals(300f * 16f / 9f, still.still, .01f)
+        assertNull(overviewBand(wide, OverviewSize.STILL_MIN - 1f))
     }
 
     @Test
@@ -152,7 +207,8 @@ class OverviewHeaderFitTest {
             val area = area(shape)
             val name = "${shape.name} ${f.layout}"
             when (f.layout) {
-                OverviewHeaderLayout.TODAY -> assertTrue(name, maxOf(OverviewSize.COVER_H, n.headerToday + 2 * breath) + n.cue <= area)
+                OverviewHeaderLayout.TABLET -> assertTrue(name, size < 1f && maxOf(f.coverHeight, n.header(f.column) + 2 * breath) + n.cue <= area)
+                OverviewHeaderLayout.TODAY -> assertTrue(name, maxOf(OverviewSize.COVER_H, n.header(f.column) + 2 * breath) + n.cue <= area)
                 OverviewHeaderLayout.C -> assertTrue(name, maxOf(f.coverHeight, n.columnC(f.column) + breath) + n.cue <= area + .5f)
                 OverviewHeaderLayout.C2 -> assertTrue(name, maxOf(f.coverHeight, n.columnC2(f.column) + breath) <= area + .5f)
             }

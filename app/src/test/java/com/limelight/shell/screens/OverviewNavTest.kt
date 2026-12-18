@@ -76,12 +76,14 @@ class OverviewNavTest {
     }
 
     @Test fun `the header scrolls to the top, a short section to its anchor, a tall one just enough`() {
-        assertEquals(0f, OverviewScroll.page(800f, header = true, 484f, 560f, 0f, 920f, 1080f, 3000f, 158f))
-        assertEquals(990f - 176.8f, OverviewScroll.page(0f, header = false, 1040f, 1170f, 990f, 1300f, 1080f, 3000f, 176.8f))
-        // A section taller than the view less 260: the element comes into view with 160 around it
-        assertEquals(2200f + 160f - 1080f, OverviewScroll.page(0f, header = false, 2000f, 2200f, 1000f, 2400f, 1080f, 3000f, 158f))
+        assertEquals(0f, OverviewScroll.page(800f, header = true, 484f, 560f, 0f, 920f, 1080f, 3000f, 158f, 760f))
+        assertEquals(990f - 176.8f, OverviewScroll.page(0f, header = false, 1040f, 1170f, 990f, 1300f, 1080f, 3000f, 176.8f, 760f))
+        // A section taller than the content area: the element comes into view with 160 around it
+        assertEquals(2200f + 160f - 1080f, OverviewScroll.page(0f, header = false, 2000f, 2200f, 1000f, 2400f, 1080f, 3000f, 158f, 760f))
+        // Shorter than the view less 260 but taller than the content area: anchored it would end in the bottom fade
+        assertEquals(1500f + 160f - 1080f, OverviewScroll.page(0f, header = false, 1400f, 1500f, 1000f, 1790f, 1080f, 3000f, 176.8f, 760f))
         // Clamped at the end of the page
-        assertEquals(500f, OverviewScroll.page(0f, header = false, 2000f, 2100f, 1990f, 2300f, 1080f, 500f, 158f))
+        assertEquals(500f, OverviewScroll.page(0f, header = false, 2000f, 2100f, 1990f, 2300f, 1080f, 500f, 158f, 760f))
     }
 
     @Test fun `reveal moves only as far as needed`() {

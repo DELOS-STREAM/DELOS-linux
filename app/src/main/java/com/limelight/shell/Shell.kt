@@ -910,7 +910,7 @@ fun Shell(
                         Screen.SettingsSearch -> SettingsScreen(appearance, update, startup, startupStore::update, pcs, profileStore, search = true)
                         Screen.Profile -> ProfileScreen(profiles, profileStore, pcs.firstOrNull { it.uuid == startup.defaultPc }?.name)
                         Screen.Devices -> DevicesScreen(pcs, pc?.uuid, startup.defaultPc)
-                        Screen.Start -> StartScreen(profiles, profileStore, pcs, startup)
+                        Screen.Start -> StartScreen(profiles, profileStore, pcs, startup, repo)
                         is Screen.Boot -> BootScreen(
                             onBegin = { shell.navigate(Screen.CreateProfile(editing = false, back = screen)) },
                             // PCs paired in the classic UI already: a default profile, then straight into home

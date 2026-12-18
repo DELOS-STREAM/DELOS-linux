@@ -7,6 +7,7 @@ import com.limelight.shell.ui.StageShape
 import com.limelight.shell.ui.TestPanel
 import com.limelight.shell.ui.TestPanels
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -15,6 +16,24 @@ import org.junit.Test
  * when it keeps today's layout, on the prototype's stages and on every shape at every interface size.
  */
 class SettingsFitTest {
+    @Test
+    fun aTabletsPanelTakesFortyPercentOfTheContent() {
+        // The 11 in iPad Pro at 120 % and 145 % of the Odin's size (build/tablet-proto, Settings A)
+        for ((width, height) in TestPanels.TABLETS) {
+            val stage = StageMetrics(1f, width, height, StageShape.TALL)
+            assertTrue("$width", SettingsFit.tablet(stage))
+            val panel = SettingsFit.widePanel(stage)
+            assertEquals("$width", (width - 2f * SettingsLayout.TITLE_X) * SettingsFit.TABLET_PANEL_SHARE, panel, 1f)
+            assertTrue("$width", panel > SettingsFit.widePanel(width))
+        }
+        // Never on the Odin (100 / 120 %), a phone or Thor: today's panel
+        for ((panel, sizes) in TestPanels.notTablet) for (size in sizes) {
+            val stage = panel.metrics(size)
+            assertFalse("$panel at $size", SettingsFit.tablet(stage))
+            assertEquals("$panel at $size", SettingsFit.widePanel(stage.stageWidth), SettingsFit.widePanel(stage), 0f)
+        }
+    }
+
     private fun stage(width: Float, height: Float, shape: StageShape = StageShape.COMPACT, safe: StageInsets = StageInsets()) =
         StageMetrics(dpPerPx = .43f, stageWidth = width, stageHeight = height, shape = shape, safe = safe)
 

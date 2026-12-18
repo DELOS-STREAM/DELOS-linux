@@ -137,6 +137,7 @@ com/limelight/shell/ui/InputKinds.kt
 com/limelight/shell/ui/Type.kt
 com/limelight/shell/ui/Compact.kt
 com/limelight/shell/ui/ContentArea.kt
+com/limelight/shell/ui/RoomShare.kt
 com/limelight/shell/ui/CircleRowFit.kt
 com/limelight/shell/ui/FocusSpacing.kt
 com/limelight/shell/ui/CoverTitle.kt
@@ -403,6 +404,7 @@ com/limelight/shell/screens/SettingsSearchAliases.kt
 com/limelight/shell/screens/SettingsSearchText.kt
 com/limelight/shell/screens/SideMenuHeader.kt
 com/limelight/shell/screens/StartWorldSwipe.kt
+com/limelight/shell/screens/TabSwipe.kt
 com/limelight/shell/screens/TutorialInputFit.kt
 com/limelight/shell/screens/TutorialLessonFit.kt
 com/limelight/shell/screens/TutorialParts.kt

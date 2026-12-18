@@ -11,9 +11,9 @@ import kotlin.math.max
  * The platforms read the facts ([panelMmPerDp]: Android's real dpi, Linux's EDID); this is the shared check.
  */
 object PanelSize {
-    /** The smallest and largest panel, inches across, that is held in the hands. */
+    /** The smallest and largest panel, inches across, that is held in the hands (a 13 in tablet measures up to 13.1 in). */
     const val MIN_INCHES = 2.5f
-    const val MAX_INCHES = 13f
+    const val MAX_INCHES = 13.5f
 
     /** How far the horizontal and vertical dpi may differ (square pixels; a larger gap is a wrong report). */
     private const val AXIS_TOLERANCE = 0.2f

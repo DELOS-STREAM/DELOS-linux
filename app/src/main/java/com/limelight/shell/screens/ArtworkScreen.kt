@@ -626,7 +626,9 @@ fun ArtworkScreen(screen: Screen.Artwork) {
         // is the stage's width and the tiles are padded in by the margin (less the grid's overhang, where the rule's gaps need more than the
         // content's width): room inside the viewport for the focused tile's ring and glow
         val gridInset = if (compact) ArtworkLayout.GRID_INSET else 0f
-        Box(Modifier.offset(y = (gridY + gridInset).px).width(stage.stageWidth.px).height((gridHeight - gridInset).coerceAtLeast(0f).px)) {
+        // A horizontal swipe over the grid switches the kind (L16, tabSwipe), not while the filter sheet is open (as L1 / R1)
+        Box(Modifier.offset(y = (gridY + gridInset).px).width(stage.stageWidth.px).height((gridHeight - gridInset).coerceAtLeast(0f).px)
+            .tabSwipe(canStep = { !sheetOpen })) {
             when (val c = choices) {
                 Choices.Loading -> GridMessage(Symbols.LOADING, stringResource(R.string.artwork_loading), null)
                 Choices.NoKey -> GridMessage(Symbols.KEY, stringResource(R.string.artwork_no_key_title), stringResource(R.string.artwork_no_key_note))

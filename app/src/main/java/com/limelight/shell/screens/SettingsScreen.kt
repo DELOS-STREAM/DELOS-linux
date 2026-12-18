@@ -47,6 +47,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -389,13 +390,14 @@ fun SettingsScreen(
             // screen together; where the dock leaves fewer than three whole rows the description stands beside the list instead, a row's value
             // under its name where the two do not fit one line (SettingsFit, RowValueFit)
             val rowsTop = listTop + 14f + SettingsLayout.SECTION_HEADING
+            // The content under the header switches the tab with a horizontal swipe (L16, tabSwipe)
             if (!hideDescription && SettingsFit.variant(stage, rowsTop) == SettingsFit.Variant.BESIDE) {
-                Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px),
+                Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(),
                     horizontalArrangement = Arrangement.spacedBy(SettingsFit.PANEL_GAP.px)) {
                     CompositionLocalProvider(LocalRowValueUnder provides true) { list(Modifier.weight(1f)) }
                     DescriptionPanel(tab, focused, Modifier.width(SettingsFit.panelWidth(stage).px).fillMaxHeight(), appearance, backgroundPreview, AmbientSettings.read(values), dock = false)
                 }
-            } else Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px),
+            } else Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(),
                 verticalArrangement = Arrangement.spacedBy(HelpDockLayout.LIST_GAP.px)) {
                 list(Modifier.weight(1f).fillMaxWidth())
                 if (!hideDescription) {
@@ -405,10 +407,10 @@ fun SettingsScreen(
                 }
             }
         } else {
-            Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px),
+            Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px).tabSwipe(),
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
-                if (!hideDescription) DescriptionPanel(tab, focused, Modifier.width(SettingsFit.widePanel(stage.stageWidth).px), appearance, backgroundPreview, AmbientSettings.read(values), dock = false)
+                if (!hideDescription) DescriptionPanel(tab, focused, Modifier.width(SettingsFit.widePanel(stage).px), appearance, backgroundPreview, AmbientSettings.read(values), dock = false)
             }
         }
     }
@@ -521,7 +523,9 @@ internal fun TabRow(
 
 /**
  * The scroll of a tab row that does not fit its room: the row keeps its tabs' sizes and gaps and scrolls, fading at the edge that has more
- * behind it ([TabPill] brings the selected tab into view). A row that fits is untouched: nothing to scroll, no fade.
+ * behind it ([TabPill] brings the selected tab into view). A row that fits is untouched: nothing to scroll, no fade. The scroll itself never
+ * takes the focus (a scroll container does with a controller or keyboard): it draws no ring, so Up from the start screen's circles seemed to
+ * lose the focus (Steam Deck); a tab that takes the focus ([TabPill] `focusRest`, a TV) still does.
  */
 @Composable
 internal fun Modifier.tabScroll(scroll: ScrollState): Modifier {
@@ -531,18 +535,24 @@ internal fun Modifier.tabScroll(scroll: ScrollState): Modifier {
     return this.then(
         if (overflow) Modifier.fadeMask(stage, vertical = false, startClear = 0f, startSolid = if (scroll.value > 0) fade else 0f,
             endSolid = if (scroll.value < scroll.maxValue) fade else 0f, endClear = 0f) else Modifier
-    ).smoothWheelScrolling(scroll, vertical = false).horizontalScroll(scroll)
+    ).smoothWheelScrolling(scroll, vertical = false).focusProperties { canFocus = false }.horizontalScroll(scroll)
 }
 
 /**
  * A tab of a row switched with L1 / R1 (the settings categories, the artwork kinds). Tabs are touch only: they are never
- * focusable, so the D-pad and the stick pass over them (except on an Android TV, where they take the focus with a ring and a
- * focused tab shows its label), and the selected one is shown by the accent pill of the surrounding
+ * focusable, so the D-pad and the stick pass over them (except on an Android TV and with [focusRest], where they take the focus with a
+ * ring and a focused tab shows its label), and the selected one is shown by the accent pill of the surrounding
  * [com.limelight.shell.ui.SelectionPillHost] with dark ([DelosColors.onAccent]) icon and label, fading to the quiet
  * [DelosColors.text2] when another tab is selected. A tap squeezes the tab for a moment and plays the select cue.
+ *
+ * [focusRest]: the tab takes the focus on every device, as on a TV, its side room breathing from this gap to its neighbours at rest (stage
+ * px): the start screen's `PC | PlayStation` switch, the only control above its column, so Up from the circles lands on a visible ring.
  */
 @Composable
-internal fun TabPill(icon: String?, label: String, selected: Boolean, modifier: Modifier, badge: Int = 0, collapse: Boolean = false, changeCue: Cue? = Cue.TAB, onClick: () -> Unit) {
+internal fun TabPill(
+    icon: String?, label: String, selected: Boolean, modifier: Modifier, badge: Int = 0, collapse: Boolean = false, changeCue: Cue? = Cue.TAB,
+    focusRest: Float? = null, onClick: () -> Unit,
+) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val feedback = LocalFeedback.current
@@ -560,8 +570,10 @@ internal fun TabPill(icon: String?, label: String, selected: Boolean, modifier: 
     val k = LocalStage.current.dpPerPx * LocalDensity.current.density
     val spare = 56f * k
     // On a TV the tabs are a breathing row (docs/DESIGN_SYSTEM.md, "Breathing row"): a focused tab's own side room grows by its opening
+    val takesFocus = tv || focusRest != null
     val breath = remember { FocusBreath() }
-    val push = { breath.progress * Breathing.target(TabFocus.LOOK, size.width / k, TabFocus.TV_REST) }
+    val rest = if (tv) TabFocus.TV_REST else focusRest ?: 0f
+    val push = { breath.progress * Breathing.target(TabFocus.LOOK, size.width / k, rest) }
     LaunchedEffect(selected, size) {
         if (selected && size.width > 0) requester.bringIntoView(androidx.compose.ui.geometry.Rect(-spare, 0f, size.width + spare, size.height.toFloat()))
     }
@@ -569,15 +581,17 @@ internal fun TabPill(icon: String?, label: String, selected: Boolean, modifier: 
         // A focused tab grows by its focus scale and draws its ring outside (about 10 px each side): on a TV, where tabs take the focus,
         // they rest [TabFocus.TV_PAD] more apart on each side (the focus air between two tabs at rest) and the focused one's side room
         // opens by what its focus edge needs (owner, 2026-12-01 and 2026-12-15)
-        (if (tv) Modifier.breathingSpace(k, before = true, space = push).breathingSpace(k, space = push).padding(horizontal = TabFocus.TV_PAD.px) else Modifier)
+        (if (tv) Modifier.breathingSpace(k, before = true, space = push).breathingSpace(k, space = push).padding(horizontal = TabFocus.TV_PAD.px)
+            else if (takesFocus) Modifier.breathingSpace(k, before = true, space = push).breathingSpace(k, space = push) else Modifier)
             .then(modifier)
             .selectionPillTarget(selected)
             .bringIntoViewRequester(requester)
             .onSizeChanged { size = it }
-            .then(if (tv) Modifier.breathingItem(TabFocus.LOOK, breath = breath) else Modifier)
+            .then(if (takesFocus) Modifier.breathingItem(TabFocus.LOOK, breath = breath) else Modifier)
             .then(
-                // An Android TV's remote may have no L1 / R1 stand-in, so the tabs take the focus there; everywhere else they are touch only
-                if (tv) Modifier.focusEffects(
+                // An Android TV's remote may have no L1 / R1 stand-in, so the tabs take the focus there (and the start screen's switch
+                // everywhere, [focusRest]); everywhere else they are touch only
+                if (takesFocus) Modifier.focusEffects(
                     onClick = { currentClick() },
                     corner = 999f,
                     focusScale = TabFocus.LOOK.scale,
@@ -649,7 +663,9 @@ private fun DescriptionPanel(
         if (focused?.key in GAME_BACKGROUND_ROWS) {
             val hero = LocalShell.current.hero
             val image = backgroundPreview
-            Box(Modifier.fillMaxWidth().height(150.cpx).clip(RoundedCornerShape(20.px)).background(colors.bg2), contentAlignment = Alignment.Center) {
+            // A tablet's panel (SettingsFit.tablet) shows it large, 16:9 at the panel's width
+            val large = !dock && SettingsFit.tablet(LocalStage.current)
+            Box(Modifier.fillMaxWidth().then(if (large) Modifier.aspectRatio(16f / 9f) else Modifier.height(150.cpx)).clip(RoundedCornerShape(20.px)).background(colors.bg2), contentAlignment = Alignment.Center) {
                 if (appearance.heroBackground && hero != null) {
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = appearance.heroOpacity / 100f }) {
                         if (image != null) Image(image!!, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
@@ -859,6 +875,20 @@ internal fun SettingsSearch(all: List<SettingsSearchEntry>) {
     InitialFocus(first)
     val results = searchEntries(res, all, query)
     val compact = stage.shape == StageShape.COMPACT
+    val margin = SettingsLayout.margin(stage)
+    // The widest result name or place as drawn (stage px): a non-compact stage keeps the results beside the picker only where they fit
+    // (LetterPicker.beside), else they go under it as on a compact stage
+    val measurer = rememberTextMeasurer()
+    val stagePx = stage.dpPerPx * LocalDensity.current.density
+    val nameStyle = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx)
+    val placeStyle = TextStyle(fontFamily = Figtree, fontSize = 21.tpx)
+    val widest = if (compact) 0f else remember(all.size, stagePx, nameStyle, placeStyle) {
+        all.maxOfOrNull { e ->
+            maxOf(measurer.measure(e.label, nameStyle, maxLines = 1, softWrap = false).size.width,
+                measurer.measure(dotJoin(res, e.place, e.section), placeStyle, maxLines = 1, softWrap = false).size.width) / stagePx
+        } ?: 0f
+    }
+    val stacked = compact || !LetterPicker.beside(stage.stageWidth, margin, widest)
     val keys = stringResource(R.string.settings_screen_search_letters)
     val type: (Char) -> Unit = { letter -> field.setTextAndPlaceCursorAtEnd((query + letter.lowercaseChar()).take(80)) }
     val space = { field.setTextAndPlaceCursorAtEnd((query + " ").take(80)) }
@@ -866,19 +896,18 @@ internal fun SettingsSearch(all: List<SettingsSearchEntry>) {
     val clear = { field.clearText() }
     val countStyle = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx)
     val count = pluralStringResource(R.plurals.settings_screen_search_count, results.size, results.size)
-    // The results: on the compact stage they are under the picker, so Up from the first one goes back to it
+    // The results: in the compact arrangement they are under the picker, so Up from the first one goes back to it
     val list: @Composable () -> Unit = {
         if (results.isEmpty()) BasicText(stringResource(R.string.settings_screen_search_none), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx))
         key(query) {
             // At most 110 entries (77 visible catalog rows + 33 native rows): keep
             // every neighbour composed while the animated scroll catches up.
-            val navigation = rememberFocusedListNavigation(results.map { it.key }, allowUpExit = compact)
+            val navigation = rememberFocusedListNavigation(results.map { it.key }, allowUpExit = stacked)
             val scroll = remember { ScrollState(0) }
-            val k = stage.dpPerPx * LocalDensity.current.density
-            val room = SettingsLayout.listRoom(compact) * k
-            val bringIntoView = rememberMarginBringIntoView(scroll, before = room, after = room, stagePx = k)
+            val room = SettingsLayout.listRoom(stacked) * stagePx
+            val bringIntoView = rememberMarginBringIntoView(scroll, before = room, after = room, stagePx = stagePx)
             CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
-                com.limelight.shell.ui.SettingRowList(Modifier.fillMaxSize().settingListViewport(stage, scroll, SettingsLayout.listFade(compact))) {
+                com.limelight.shell.ui.SettingRowList(Modifier.fillMaxSize().settingListViewport(stage, scroll, SettingsLayout.listFade(stacked))) {
                     Column(
                         Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(scroll).verticalScroll(scroll)
                             .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = SettingsLayout.SEARCH_LIST_TOP.px, bottom = 48.px),
@@ -897,12 +926,12 @@ internal fun SettingsSearch(all: List<SettingsSearchEntry>) {
             }
         }
     }
-    if (compact) {
-        // Compact: no title and no squeezed grid. The field with the count beside it, the letters as two rows of full-size keys that scroll
-        // sideways together (Delete and Clear stay put at their right), and the results under them at the full width
-        val margin = SettingsLayout.margin(stage)
+    if (stacked) {
+        // Compact (and a full-size stage whose results' column would cut them): no title and no squeezed grid. The field with the count
+        // beside it, the letters as two rows of full-size keys that scroll sideways together (Delete and Clear stay put at their right),
+        // and the results under them at the full width
         val fieldBreath = remember { FocusBreath() }
-        val k = stage.dpPerPx * LocalDensity.current.density
+        val k = stagePx
         Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = SettingsLayout.top(stage).px, bottom = SettingsLayout.bottom(stage).px)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextFieldPill(field, Symbols.SEARCH, placeholder = stringResource(R.string.settings_screen_search_placeholder), maxLength = 80,
@@ -921,10 +950,10 @@ internal fun SettingsSearch(all: List<SettingsSearchEntry>) {
         }
         return
     }
-    Column(Modifier.fillMaxSize().padding(start = 150.px, end = 150.px, top = SettingsLayout.top(stage).px, bottom = SettingsLayout.bottom(stage).px)) {
+    Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = SettingsLayout.top(stage).px, bottom = SettingsLayout.bottom(stage).px)) {
         BasicText(stringResource(R.string.settings_screen_search_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx))
         BasicText(stringResource(R.string.settings_screen_search_hint), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx), modifier = Modifier.padding(top = 14.px, bottom = 32.px))
-        Row(horizontalArrangement = Arrangement.spacedBy(70.px), modifier = Modifier.weight(1f)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(LetterPicker.RESULTS_GAP.px), modifier = Modifier.weight(1f)) {
             SearchPicker(field, keys, first, type, space, delete, clear)
             Column(Modifier.weight(1f)) {
                 BasicText(count, style = countStyle, modifier = Modifier.padding(bottom = 16.px))

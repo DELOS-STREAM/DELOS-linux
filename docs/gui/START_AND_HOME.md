@@ -257,6 +257,13 @@ The start screen is shown on every launch.
    circles, then 144 px ones with tighter gaps, then the notice beside the pill; only where even that is too tall does
    the column scroll (the smallest stages). Both sides always take the same layout
    (`screens/StartFit.kt`, the catalog row "Start screen layouts" in [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md)).
+   On a tablet (a content area at least 1.25 × the Odin's; owner, 2026-12-18, #306, prototype
+   `build/tablet-proto/start.html`, B) the column comes first: the circles grow by the room share (`RoomShare`, at most
+   1.25 ×) and between them and the pill a glass card tells about the focused PC: its state, name and address, the games last
+   played on it (their covers, from the PC's last cached app list) and the video the profile streams at (resolution, frame
+   rate, codec, HDR: stream settings belong to the profile, not to a PC); on "Pair a new PC" how pairing goes. The card has one
+   height for every PC and crossfades with the focus; the PlayStation side keeps its room, so both sides stand level. Where the
+   column is too tall the gaps and the card's covers get smaller, then the notice stands beside the pill (a 16:10 tablet).
 2. The **current / last used profile** sits at the bottom-left, on the hint bar's line (`ProfileChip`,
    `Alignment.BottomStart` in `screens/DeviceScreens.kt`), with profile switching and creation.
 3. The settings hold a **"Default device to connect to automatically"** picker and a switch to **skip the start
@@ -293,7 +300,11 @@ The start screen is shown on every launch.
 5. A **top center bar** holds icons for **settings, profile and devices** (e.g. renaming a PC on the client side).
 6. On the **right**, separately: **battery, Wi-Fi** and other status. Delos draws its own status bar; the system bars
    are hidden.
-7. The info row above the covers holds the stat block of [7.5](#75-the-stat-block-on-the-home-screen).
+. On a tablet (a content area at least 1.25 × the Odin's; owner, 2026-12-18, #306, prototype `build/tablet-proto/home.html`,
+   A "Grown row") the covers grow by the room share (`RoomShare`, at most 1.25 ×) and the room above them tells more: the title,
+   the info row and three lines of the game's description on the left, the critics' and players' rings, the age rating and
+   the facts card on the right (`HomeStandard.tablet`). The description and the right column come with the game's details,
+   which load once a game has had the focus for a second.
 
 ## 6. Launching a game
 

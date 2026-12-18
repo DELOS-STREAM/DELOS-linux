@@ -645,6 +645,14 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    the summary would be narrower than 640; Details keeps two columns while each has 380; Your streaming stacks its three
    parts where one would be narrower than 420; the screenshots and similar covers scale with the stage's height (L7); the page
    fades out between the content area's bottom and the hint glyphs' top (a plain fade, as a whole-screen scroll).
+   On a tablet (a content area at least 1.25 × the Odin's; owner, 2026-12-18, #306, prototype `build/tablet-proto/gameinfo.html`,
+   B "Header and gallery") the header keeps today's column with the cover grown by the room share (`RoomShare`, at most
+   1.25 ×), and About and the media come onto the first page side by side 56 px under it: About (55 %, the facts card under
+   the summary, the storyline opening in place) and the gallery: the first screenshot or video large, the next four as
+   thumbnails under it, each focusable and opening the viewer, which pages through all of them. Where the first page is short
+   the gallery gets smaller (down to 65 %), then shows the large picture alone (at least 240 px high); where not even that fits
+   the page keeps today's layout (`overviewHeaderFit`, `overviewBand`). The cue names the sections below the band; a focused
+   part of the band scrolls the page only as far as it must.
 
 ### 9.3 Navigation
 

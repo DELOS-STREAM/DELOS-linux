@@ -5,6 +5,7 @@ import com.limelight.shell.ui.StageShape
 import com.limelight.shell.ui.TestPanel
 import com.limelight.shell.ui.TestPanels
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -85,5 +86,18 @@ class LetterPickerFitTest {
         assertEquals(71, fit.key)
         assertEquals(3, fit.visible)
         assertTrue(LetterPicker.columnHeight(6, 71) - 6 * (71 + LetterPicker.GAP) + LetterPicker.GAP + fit.keysHeight <= 552f)
+    }
+
+    @Test
+    fun theResultsGoUnderThePickerWhereTheirColumnWouldCutThem() {
+        val margin = SettingsLayout.TITLE_X
+        // The Odin's 16:9 at 100 % (and the Steam Deck's 16:10 at 100 %) keep today's columns, whatever the language's longest name
+        assertEquals(730f, LetterPicker.RESULTS_REFERENCE, 0f)
+        assertTrue(LetterPicker.beside(1920f, margin, 900f))
+        // The Steam Deck at 120 % (a 1600 px stage): a 410 px column would cut "Video resolution" and wrap its place
+        assertFalse(LetterPicker.beside(1600f, margin, 230f))
+        // A stage a little narrower than the Odin's keeps them beside while every name fits its row
+        assertTrue(LetterPicker.beside(1800f, margin, 600f - LetterPicker.RESULT_CHROME))
+        assertFalse(LetterPicker.beside(1800f, margin, 640f - LetterPicker.RESULT_CHROME))
     }
 }

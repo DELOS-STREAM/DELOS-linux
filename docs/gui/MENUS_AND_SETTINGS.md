@@ -489,12 +489,18 @@ Storage and console-specific rows: [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md).
 3. Left/Right inside rows is not affected.
 4. The tabs have no focus ring.
 5. A tap selects a tab (select cue, a short squeeze).
-6. L1 / R1 step through the tabs. The L1 / R1 labels stand beside the row.
+6. L1 / R1 step through the tabs. The L1 / R1 labels stand beside the row. On a touch screen a clearly horizontal swipe over the
+   content under the header does the same (L16, [Tab swipe](../DESIGN_SYSTEM.md#tab-swipe)): the content follows the finger, a fifth
+   of its width or a flick turns the tab, a shorter drag springs back; a slider keeps its own drag.
 7. The selected state is shown only by the pill.
 8. Exception, Android TV only (`isTvDevice`: the leanback feature): a remote may have no key for L1 / R1, so the tabs take the
    focus there. Up from the first row reaches the tab row, Left/Right moves across the tabs, OK selects the focused tab, Down
    returns to the rows. A focused tab has a focus ring (4 px, offset 2), a 1.04 scale and a glow, its text in `text`, a filled
-   icon, and a collapsed tab shows its label while focused. On every other device rules 1 to 7 hold unchanged.
+   icon, and a collapsed tab shows its label while focused. On every other device rules 1 to 7 hold unchanged for the settings
+   family's tab rows.
+9. Exception, the start screen's `PC | PlayStation` switch on the status bar's line (owner, 2026-12-18): it is the only control
+   above the start column, so its two tabs take the focus on every device as in rule 8 (their side room breathes,
+   `TabPill(focusRest)`): Up from the circles lands on them with a visible ring, A selects, Down returns to the column.
 
 ### 9.2 Tab pill
 

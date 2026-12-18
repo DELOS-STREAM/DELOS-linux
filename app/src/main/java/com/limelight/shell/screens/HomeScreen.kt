@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -94,6 +95,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -376,7 +378,18 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
     val home = remember(stage.stageWidth, stage.stageHeight, stage.shape, stage.safe) {
         if (stage.compact) HomeCompact.layout(stage.stageWidth, stage.stageHeight, stage.safe.top, stage.safe.bottom) else null
     }
-    val covers = remember(home) { if (home != null) CoverGeometry(home.coverScale, HomeCompact.rowStart(home.coverScale)) else StandardCovers }
+    // A tablet's covers grow by the room share (HomeStandard.tablet, variant A)
+    val standard = remember(stage.safe.top, stage.safe.bottom, stage.stageHeight, stage.stageWidth) {
+        HomeStandard.layout(stage.safe.top, stage.stageHeight, stage.safe.bottom, stage.stageWidth)
+    }
+    val tablet = if (compact) null else standard.tablet
+    val covers = remember(home, tablet) {
+        when {
+            home != null -> CoverGeometry(home.coverScale, HomeCompact.rowStart(home.coverScale))
+            tablet != null -> CoverGeometry(tablet.coverScale, HomeStandard.SIDE)
+            else -> StandardCovers
+        }
+    }
     // The focused game's streaming time (docs/GUI.md): the stat block is always there, an app never streamed shows 0 hours and Never
     val resumes = rememberResumes()
     // The info block (title, pills, streaming time) follows the focus one frame later: a move's first frame then recomposes only the
@@ -388,7 +401,6 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         infoGame = focused
     }
     val playtime = rememberPlaytime(profileStore, pc.uuid, infoGame.id, resumes)
-    val standard = remember(stage.safe.top, stage.safe.bottom, stage.stageHeight) { HomeStandard.layout(stage.safe.top, stage.stageHeight, stage.safe.bottom) }
 
     // The game overview below the dashboard (docs/gui/GAME_INFO.md, "Game overview"): Down, a swipe up on the cover or the hint opens it
     val overview = remember(pc.uuid) { OverviewController(scope) }
@@ -584,7 +596,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                     .smoothWheelScrolling(rowState, vertical = false)
                     .wheelScrollsRow(rowState)
                     // The scroll area reaches down to the stage's bottom edge: the focused cover's glow (about 110 px under a 450 px cover) is never cut
-                    .padding(top = (if (home != null) home.coverTop - COMPACT_ROW_PAD else HomeStandard.rowTop(stage.stageHeight, stage.safe.bottom)).px)
+                    .padding(top = (if (home != null) home.coverTop - COMPACT_ROW_PAD else HomeStandard.rowTop(stage.stageHeight, stage.safe.bottom, covers.scale)).px)
                     .graphicsLayer {
                         alpha = rowAlpha.value
                         translationX = rowBounce.value
@@ -652,7 +664,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                 // from the left one
                 contentPadding = PaddingValues(
                     start = covers.start.px, end = covers.endPadding.px, top = (if (compact) COMPACT_ROW_PAD else HomeStandard.ROW_PAD).px,
-                    bottom = (if (home != null) stage.stageHeight - home.coverBottom else STANDARD_ROW_BOTTOM).px,
+                    bottom = (if (home != null) stage.stageHeight - home.coverBottom else STANDARD_ROW_BOTTOM * covers.scale).px,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(covers.gap.px),
             ) {
@@ -1084,7 +1096,36 @@ private fun GameInfo(
     }
     // B+: the title box's width glides with the game, carrying the info row beside it (not with reduced motion)
     val titleWidth = rememberInfoGlide(animate = beside && !reducedMotion)
-    if (beside) {
+    val tablet = if (compact) null else standard.tablet
+    if (tablet != null) {
+        // A tablet (variant A, HomeStandard.tablet): the title, the info row and the description in the left column, the ratings and the facts
+        // in the right one, both centred on the band above the grown covers; the description and the right column fade through with the game
+        Row(modifier.padding(end = HomeStandard.SIDE.px).height(tablet.band.px), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.width(tablet.column.px)) {
+                title()
+                Spacer(Modifier.height(titleGap.px))
+                info(false, Modifier.fillMaxWidth())
+                AnimatedContent(
+                    targetState = app, modifier = infoRise, transitionSpec = { directionalFadeThrough(travel, k) using null },
+                    contentKey = { homeKey(pc, it) }, label = "homeAbout",
+                ) { shown ->
+                    val summary = LocalGameMetadata.current.entry(pc, shown).data?.details?.summary
+                    if (summary != null) BasicText(
+                        summary, Modifier.padding(top = HomeStandard.TABLET_GAP.px), maxLines = tablet.lines, overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = HomeStandard.ABOUT_SIZE.tpx, lineHeight = 1.5.em,
+                            shadow = Shadow(Color.Black.copy(alpha = .55f), Offset(0f, 2f * k), 8f * k)),
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            AnimatedContent(
+                targetState = app, modifier = infoRise.width(tablet.details.px), transitionSpec = { directionalFadeThrough(travel, k) using null },
+                contentKey = { homeKey(pc, it) }, label = "homeDetails",
+            ) { shown ->
+                LocalGameMetadata.current.entry(pc, shown).data?.details?.let { HomeTabletDetails(it, tablet.band, reducedMotion) }
+            }
+        }
+    } else if (beside) {
         // The badges take the room up to the covers' end margin (they scroll where they do not fit, BadgesFit)
         Row(modifier.padding(end = HomeStandard.SIDE.px), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.glideWidth(titleWidth)) { title() }
@@ -1095,6 +1136,36 @@ private fun GameInfo(
         title()
         Spacer(Modifier.height(titleGap.px))
         info(home?.blockAbove ?: false, Modifier.widthIn(max = (if (compact) stage.stageWidth - 2f * Compact.SIDE else 1620f).px))
+    }
+}
+
+/**
+ * A tablet home's right column (variant A, [HomeTablet]): the critics' and players' rings and the age rating as Game info's header shows
+ * them, their rings filling as the game comes in, and under them About's facts card while it fits the [band] (stage px).
+ */
+@Composable
+private fun HomeTabletDetails(details: com.limelight.shell.data.GameDetails, band: Float, reduced: Boolean) {
+    val clock = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        val total = if (reduced) Motion.FADE else OverviewMotion.RATINGS_TOTAL
+        clock.animateTo(total.toFloat(), tween(total, easing = androidx.compose.animation.core.LinearEasing))
+    }
+    val density = LocalDensity.current
+    val gap = with(density) { HomeStandard.DETAILS_GAP.px.roundToPx() }
+    val room = with(density) { band.px.roundToPx() }
+    androidx.compose.ui.layout.Layout(
+        content = {
+            HeaderRatings(details, clock::value, reduced, Modifier)
+            FactsCard(details, Modifier)
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
+        val ratings = measurables[0].measure(loose)
+        val facts = measurables.getOrNull(1)?.measure(loose.copy(minWidth = constraints.maxWidth))?.takeIf { ratings.height + gap + it.height <= room }
+        layout(constraints.maxWidth, if (facts == null) ratings.height else ratings.height + gap + facts.height) {
+            ratings.place(0, 0)
+            facts?.place(0, ratings.height + gap)
+        }
     }
 }
 
