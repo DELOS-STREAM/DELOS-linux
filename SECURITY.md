@@ -81,6 +81,13 @@ The paired PC or registered console sends video and audio and receives the user'
   console is reached by a direct UDP path (hole punching, no relay); it is authenticated by the PSN session and by a
   registration whose keys derive from the console's PSN `customData1` and the account ID, and the stream keeps the
   same encryption as on the LAN.
+- DELOS for Linux updates itself only after the user presses **Update** ([docs/UPDATES.md](docs/UPDATES.md#delos-for-linux)):
+  the release file comes over HTTPS from the DELOS-STREAM/DELOS-linux release and is installed only when its SHA-256 matches
+  the release's `SHA256SUMS`. The standard package runs the archive's own `install-user.sh` as the user; the Arch package
+  runs `pkexec pacman -U`, so the system asks for the password; the Flatpak installs the bundle with the host's
+  `flatpak` through `flatpak-spawn --host`. For that the Flatpak holds `--talk-name=org.freedesktop.Flatpak` (owner,
+  2026-12-18), which lets DELOS run commands outside its sandbox: the Flatpak's sandbox does not separate DELOS from the
+  user's account.
 
 ### What is encrypted
 
@@ -108,6 +115,12 @@ can watch and listen, and Delos cannot tell where those packets come from. Detai
 
 PlayStation stream encryption is implemented by `ps/PsStream.kt`, `ps/PsGkCrypt.kt` and `ps/PsVideo.kt`;
 it does not use the PC host's encryption setting. See [docs/PS_REMOTE_PLAY.md](docs/PS_REMOTE_PLAY.md).
+
+### Discord report publication
+
+| Data | Access and lifetime |
+|---|---|
+| Report discussion and media | A forum moderator reviews the current thread for private data and approves publication with the GitHub reaction. Media is cached in a private temporary directory only during transfer, then removed locally. GitHub stores published text and attachments under the destination issue's access rules. The bot does not publish signed Discord file URLs. |
 
 ### Network
 
@@ -154,6 +167,8 @@ Outbound connections:
 | GitHub, in the browser | The user opens a link or reports a problem | What the user submits |
 | `api.github.com` | When the Delos interface opens, every 15 minutes while it stays open (never during a stream), and on Settings → About → Check now, unless "Check for updates" is off | A request for the latest release of DELOS-STREAM/DELOS-android with `User-Agent: Delos/<version>`; GitHub sees the public IP address |
 | `github.com` and the download host it redirects to | Only when a newer release exists (the checksum list) and after the user presses Update (the APK) | A plain download request |
+| `api.github.com` (DELOS for Linux) | As on Android | A request for the release list of DELOS-STREAM/DELOS-linux with `User-Agent: Delos/<version>`; GitHub sees the public IP address |
+| `github.com` and its download host (DELOS for Linux) | Only when a newer release exists (`SHA256SUMS`) and after the user presses Update (the package of the install: `tar.gz`, `flatpak` or `pkg.tar.zst`) | A plain download request |
 
 Delos has no Delos account, no analytics and no advertising code. PlayStation pairing requires a PSN account.
 

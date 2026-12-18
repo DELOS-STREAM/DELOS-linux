@@ -184,3 +184,11 @@ def test_parts_close_one_by_one_until_the_last():
         assert state.open_parts('o/b') == []
         assert {k: reason for k, _, reason, _ in state.parts_for('111')} == {
             'o/a#2': 'completed', 'o/a#3': 'completed', 'o/b#4': 'not_planned'}
+
+
+def test_release_page_body_splits_into_groups():
+    # a release page has a ## title and #### groups; it must split per group, not land in one oversized summary
+    page = "## DELOS 1.7.0 for Android\n\n_Theme._\n\n**Intro.**\n\n#### Added\n- **A:** x\n\n#### Fixed\n- **B:** y\n"
+    summary, groups = cl.split_groups(cl.release_body(page))
+    assert summary == "_Theme._\n\n**Intro.**"
+    assert [h for h, _ in groups] == ["Added", "Fixed"]

@@ -47,7 +47,7 @@ internal fun updateFailureText(res: ShellText, failure: UpdateFailure): String =
         UpdateFailure.STORAGE -> R.string.update_card_failed_storage
         UpdateFailure.CHECKSUM -> R.string.update_card_failed_checksum
         UpdateFailure.SIGNATURE -> R.string.update_card_failed_signature
-        UpdateFailure.INSTALL -> R.string.update_card_failed_install
+        UpdateFailure.INSTALL -> UpdateCardTexts.failedInstall
     },
 )
 
@@ -122,8 +122,8 @@ fun UpdateOfferCard(
                                 is UpdateState.Failed -> updateFailureText(res, s.failure)
                                 is UpdateState.NeedsPermission -> res.getString(R.string.update_card_needs_permission)
                                 is UpdateState.Downloading -> res.getString(R.string.update_card_downloading)
-                                is UpdateState.Verified, is UpdateState.Installing -> res.getString(R.string.update_card_installing)
-                                else -> res.getString(if (candidate.pageUrl != null) R.string.update_card_question_page else R.string.update_card_question)
+                                is UpdateState.Verified, is UpdateState.Installing -> res.getString(UpdateCardTexts.installing)
+                                else -> res.getString(if (candidate.pageUrl != null) R.string.update_card_question_page else UpdateCardTexts.question)
                             },
                             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 22.tpx, lineHeight = 1.45.em),
                         )

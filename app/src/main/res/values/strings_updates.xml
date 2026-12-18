@@ -37,4 +37,9 @@
     <string name="help_about_update_now">Asks GitHub now, even if it asked less than a day ago. A newer version is offered on the start screen. Needs Check for updates to be on.</string>
     <string name="update_card_question_page">Open its release page to download it.</string>
     <string name="update_card_open_page">Open release page</string>
+    <!-- DELOS for Linux installs its own package and starts again (UpdateCardTexts.kt) -->
+    <string name="update_card_question_desktop">Update now? Delos downloads it, checks it, installs it and starts again.</string>
+    <string name="update_card_question_desktop_password">Update now? Delos downloads it and checks it; the system asks for your password to install it, then Delos starts again.</string>
+    <string name="update_card_installing_desktop">Installing the update. Delos starts again in a moment…</string>
+    <string name="update_card_failed_install_desktop">The update could not be installed. Delos stays as it was.</string>
 </resources>

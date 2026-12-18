@@ -36,4 +36,8 @@
     <string name="help_about_update_now">Interroge GitHub maintenant, même s’il l’a fait il y a moins d’un jour. Une version plus récente est proposée sur l’écran d’accueil. Nécessite que Rechercher les mises à jour soit activé.</string>
     <string name="update_card_question_page">Ouvre sa page de version pour la télécharger.</string>
     <string name="update_card_open_page">Ouvrir la page de version</string>
+    <string name="update_card_question_desktop">Mettre à jour maintenant ? Delos la télécharge, la vérifie, l’installe et redémarre.</string>
+    <string name="update_card_question_desktop_password">Mettre à jour maintenant ? Delos la télécharge et la vérifie ; le système demande ton mot de passe pour l’installer, puis Delos redémarre.</string>
+    <string name="update_card_installing_desktop">Installation de la mise à jour. Delos redémarre dans un instant…</string>
+    <string name="update_card_failed_install_desktop">La mise à jour n’a pas pu être installée. Delos reste tel quel.</string>
 </resources>

@@ -36,4 +36,8 @@
     <string name="help_about_update_now">Consulta o GitHub agora, mesmo que tenha consultado há menos de um dia. Uma versão mais nova é oferecida na tela inicial. Exige que Verificar atualizações esteja ativado.</string>
     <string name="update_card_question_page">Abra a página da versão para baixá-la.</string>
     <string name="update_card_open_page">Abrir página da versão</string>
+    <string name="update_card_question_desktop">Atualizar agora? O Delos baixa, confere, instala e abre de novo.</string>
+    <string name="update_card_question_desktop_password">Atualizar agora? O Delos baixa e confere; o sistema pede sua senha para instalar e depois o Delos abre de novo.</string>
+    <string name="update_card_installing_desktop">Instalando a atualização. O Delos abre de novo em instantes…</string>
+    <string name="update_card_failed_install_desktop">Não foi possível instalar a atualização. O Delos continua como estava.</string>
 </resources>

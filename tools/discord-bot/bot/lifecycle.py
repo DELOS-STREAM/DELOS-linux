@@ -2,7 +2,7 @@
 import re
 from datetime import datetime
 
-from .routing import ANDROID_REPO, plain_name
+from .routing import ANDROID_REPO, APPLE_REPO, plain_name
 
 TAG_EMOJI = {'New': '🆕', 'Planned': '📌', 'Investigating': '🔎', 'Fixed': '🛠️', 'Solved': '✅', 'Closed': '🔒'}
 TAG_EMOTES = {'New': 'delosHi', 'Planned': 'delosGitHub', 'Investigating': 'delosThink',
@@ -66,12 +66,12 @@ def classify(title, starter):
     return platform, min(hits)[1] if hits else None
 
 
-def first_reply(kind, topic, repo, emoji=''):
+def first_reply(kind, topic, repo, emoji='', github='🐙'):
     prefix = f'{emoji} ' if emoji else ''
     if kind == 'idea':
         return (f'{prefix}Thanks for sharing the idea! A moderator will review it. If they pick it up, '
-                'a 🐙 reaction turns this post into a GitHub issue, and we’ll share progress here.')
-    android = repo == ANDROID_REPO
+                f'a {github} reaction turns this post into a GitHub issue, and we’ll share progress here.')
+    android = repo != APPLE_REPO   # Android and Linux share the settings and the diagnostic log
     log = ('a diagnostic log (Settings → About → Debug info → Share diagnostic log, or Report a problem)'
            if android else 'the crash report if available, with any personal details removed')
     details = {

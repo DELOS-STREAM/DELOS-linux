@@ -57,6 +57,13 @@ def versions(changelog: str, platform: str | None = None) -> list[str]:
     return out
 
 
+def release_body(body: str) -> str:
+    """A GitHub release page in the shape split_groups reads: without its `## DELOS x.y.z ...` title and with its
+    `####` groups as `###`, so a long page splits into one embed per group (1.7.0 overflowed one embed)."""
+    lines = [line for line in body.strip().splitlines() if not re.match(r'^##\s', line)]
+    return re.sub(r'^####(\s)', r'###\1', '\n'.join(lines), flags=re.M).strip()
+
+
 def split_groups(body: str) -> tuple[str, list[tuple[str, str]]]:
     """(summary, [(heading, text)]) from a section: the text before the first `###` and each `### Heading` group."""
     summary, groups, current, buf = [], [], None, []

@@ -16,7 +16,7 @@ The bot of the DELOS Discord server. It runs 24/7 as a container (linux/arm64 or
 | Forum moderation | Same forums | `/solved [note]` and `/close [reason]` archive; `/reopen` unarchives. If the poster says it works, they or a moderator can confirm the bot’s one-time ✅ prompt to mark it solved |
 | Recurrence | Same forums | A “still broken” reply in a **Solved** or **Fixed** post reopens it when written by its author (or anyone if no issue is linked), except moderators. The bot asks for a diagnostic log and version, and posts the link in a visible moderators channel if available |
 | Polls | Text channels and threads | Moderators use `/poll create question options [duration] [multiple]` or `/poll ideas [duration]`. The bot posts native polls, then reports finalized winners or ties once, linking the winning ideas. Durations are in hours (1–168; default 24) |
-| Bot emotes | Across the server | Uses the DELOS emotes when available, with Unicode fallbacks; reaction controls remain 🐙 / `:delosGitHub:` and ✅ |
+| Bot emotes | Across the server | Uses the DELOS emotes when available, with Unicode fallbacks; reaction controls are `:delosGitHub:` (🐙 also works) and ✅; the bot names `:delosGitHub:` in its replies |
 | DELOS enjoyer | `👋・welcome` | The bot creates the self-assigned role `🎮 DELOS enjoyer` and posts one button that gives or drops it |
 | Slash commands | anywhere | `/download`, `/changelog [version] [platform]` (Android or Linux, from the shared changelog), `/faq`, `/enjoyer`, `/status` (moderators: last checks and problems) |
 
@@ -31,6 +31,14 @@ Channels are found by the name after `・`, roles by the end of their name (`�
    `https://discord.com/oauth2/authorize?client_id=<APPLICATION_ID>&scope=bot+applications.commands&permissions=563278787112016&guild_id=<GUILD_ID>&disable_guild_select=true`
 3. Private channels (`🧪・beta-testing`, moderators) are invisible to the bot until its role is added to them.
 4. `cp .env.example .env`, fill in `DISCORD_TOKEN` and `GITHUB_TOKEN`, `chmod 600 .env`. `GITHUB_TOKEN` is a fine-grained token (resource owner DELOS-STREAM) for DELOS-android and DELOS-apple with **Issues: Read and write** (needed for ideas → GitHub; without it everything else works). The organisation allows at most 366 days: the current token expires on 2027-12-01; create a new one before then and replace it in `.env`.
+
+For bug reports, the moderator reaction on the starter publishes the current human discussion in order, not bot status messages.
+Review the whole thread and its files before reacting: do not publish personal or sensitive material. Discord mentions and media
+URLs are removed from the copied text. Long discussions continue in GitHub issue comments.
+The bot downloads supported images and videos to a temporary directory, attaches them to the GitHub issue using
+[GitHub CLI](https://docs.github.com/en/github-cli/github-cli/attaching-files-with-github-cli), and deletes the local copies.
+The token needs Issues write and GitHub push access for attachments. The bot reports unsupported, oversized, or unsuccessful
+uploads in Discord; it never links to the original files from the issue.
 
 ## Run (Docker or colima)
 

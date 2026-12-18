@@ -36,4 +36,8 @@
     <string name="help_about_update_now">Запитує GitHub зараз, навіть якщо востаннє запитував менш ніж добу тому. Новішу версію буде запропоновано на початковому екрані. Потрібно, щоб Перевіряти оновлення було ввімкнено.</string>
     <string name="update_card_question_page">Відкрийте сторінку випуску, щоб завантажити її.</string>
     <string name="update_card_open_page">Відкрити сторінку випуску</string>
+    <string name="update_card_question_desktop">Оновити зараз? Delos завантажить оновлення, перевірить і встановить його, а потім перезапуститься.</string>
+    <string name="update_card_question_desktop_password">Оновити зараз? Delos завантажить і перевірить оновлення; для встановлення система запитає ваш пароль, а потім Delos перезапуститься.</string>
+    <string name="update_card_installing_desktop">Встановлюється оновлення. Delos за мить перезапуститься…</string>
+    <string name="update_card_failed_install_desktop">Не вдалося встановити оновлення. Delos лишається без змін.</string>
 </resources>

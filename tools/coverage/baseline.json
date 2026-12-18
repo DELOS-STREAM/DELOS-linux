@@ -105,7 +105,7 @@
       "branch": 33
     },
     "com.limelight.preferences": {
-      "line": 88,
+      "line": 89,
       "branch": 86
     },
     "com.limelight.profiles": {
@@ -114,7 +114,7 @@
     },
     "com.limelight.ps": {
       "line": 69,
-      "branch": 53
+      "branch": 54
     },
     "com.limelight.ps.remote": {
       "line": 75,
@@ -122,7 +122,7 @@
     },
     "com.limelight.shell": {
       "line": 17,
-      "branch": 10
+      "branch": 11
     },
     "com.limelight.shell.companion": {
       "line": 23,
@@ -133,24 +133,24 @@
       "branch": 69
     },
     "com.limelight.shell.keyboard": {
-      "line": 29,
-      "branch": 25
+      "line": 32,
+      "branch": 28
     },
     "com.limelight.shell.link": {
       "line": 66,
       "branch": 65
     },
     "com.limelight.shell.platform": {
-      "line": 70,
-      "branch": 63
+      "line": 80,
+      "branch": 66
     },
     "com.limelight.shell.ps": {
       "line": 43,
-      "branch": 20
+      "branch": 22
     },
     "com.limelight.shell.screens": {
-      "line": 9,
-      "branch": 6
+      "line": 12,
+      "branch": 8
     },
     "com.limelight.shell.settings": {
       "line": 94,
@@ -169,8 +169,8 @@
       "branch": 36
     },
     "com.limelight.update": {
-      "line": 82,
-      "branch": 79
+      "line": 83,
+      "branch": 80
     },
     "com.limelight.utils": {
       "line": 71,

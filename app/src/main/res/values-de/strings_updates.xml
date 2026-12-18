@@ -36,4 +36,8 @@
     <string name="help_about_update_now">Fragt GitHub jetzt, auch wenn es vor weniger als einem Tag gefragt hat. Eine neuere Version wird auf dem Startbildschirm angeboten. Setzt voraus, dass Nach Updates suchen an ist.</string>
     <string name="update_card_question_page">Öffne die Release-Seite, um sie herunterzuladen.</string>
     <string name="update_card_open_page">Release-Seite öffnen</string>
+    <string name="update_card_question_desktop">Jetzt aktualisieren? Delos lädt es herunter, prüft es, installiert es und startet neu.</string>
+    <string name="update_card_question_desktop_password">Jetzt aktualisieren? Delos lädt es herunter und prüft es; das System fragt zur Installation nach deinem Passwort, danach startet Delos neu.</string>
+    <string name="update_card_installing_desktop">Das Update wird installiert. Delos startet gleich neu…</string>
+    <string name="update_card_failed_install_desktop">Das Update konnte nicht installiert werden. Delos bleibt, wie es war.</string>
 </resources>

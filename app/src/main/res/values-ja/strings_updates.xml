@@ -36,4 +36,8 @@
     <string name="help_about_update_now">1 日以内に問い合わせていても、今すぐ GitHub に問い合わせます。新しいバージョンはスタート画面で知らせます。「アップデートを確認」がオンのときに使えます。</string>
     <string name="update_card_question_page">リリースページを開いてダウンロードしてください。</string>
     <string name="update_card_open_page">リリースページを開く</string>
+    <string name="update_card_question_desktop">今すぐ更新しますか? Delos がダウンロードして確認し、インストールしてから再起動します。</string>
+    <string name="update_card_question_desktop_password">今すぐ更新しますか? Delos がダウンロードして確認します。インストールの際にシステムがパスワードを尋ね、その後 Delos が再起動します。</string>
+    <string name="update_card_installing_desktop">アップデートをインストール中。まもなく Delos が再起動します…</string>
+    <string name="update_card_failed_install_desktop">アップデートをインストールできませんでした。Delos は変更されていません。</string>
 </resources>

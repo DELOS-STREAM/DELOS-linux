@@ -36,4 +36,8 @@
     <string name="help_about_update_now">Pregunta a GitHub ahora, aunque lo haya hecho hace menos de un día. Una versión más nueva se ofrece en la pantalla de inicio. Requiere que Buscar actualizaciones esté activado.</string>
     <string name="update_card_question_page">Abre su página de versión para descargarla.</string>
     <string name="update_card_open_page">Abrir página de versión</string>
+    <string name="update_card_question_desktop">¿Actualizar ahora? Delos la descarga, la comprueba, la instala y se vuelve a abrir.</string>
+    <string name="update_card_question_desktop_password">¿Actualizar ahora? Delos la descarga y la comprueba; el sistema te pide la contraseña para instalarla y luego Delos se vuelve a abrir.</string>
+    <string name="update_card_installing_desktop">Instalando la actualización. Delos se volverá a abrir en un momento…</string>
+    <string name="update_card_failed_install_desktop">No se ha podido instalar la actualización. Delos sigue como estaba.</string>
 </resources>

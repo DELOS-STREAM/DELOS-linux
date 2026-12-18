@@ -3,16 +3,93 @@ import asyncio
 import logging
 import re
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import aiohttp
 import discord
 
 from . import changelog as cl
 from . import lifecycle as life
-from .routing import ANDROID_REPO, APPLE_REPO, issue_route, plain_name
+from .routing import ANDROID_REPO, APPLE_REPO, LINUX_REPO, issue_route, plain_name
 
 log = logging.getLogger('delos-bot')
 IDEA_EMOJI = '🐙'
 IDEA_CUSTOM_EMOJI = 'delosGitHub'
 NO_MENTIONS = discord.AllowedMentions.none()
+IMAGE_EXTENSIONS = {'.png', '.gif', '.jpg', '.jpeg', '.svg'}
+VIDEO_EXTENSIONS = {'.mp4', '.mov', '.webm'}
+MAX_VIDEO_BYTES = 100_000_000
+MAX_IMAGE_BYTES = 10_000_000
+MAX_UPLOAD_FILES = 50
+CDN_URL = re.compile(r'https?://(?:cdn\.discordapp\.com|media\.discordapp\.net)/[^\s<>)]+', re.I)
+DISCORD_ID = re.compile(r'<(?:@!?|@&|#)\d+>')
+
+
+def report_text(text):
+    """Keep the conversation, but do not publish Discord mentions or signed media links."""
+    return DISCORD_ID.sub('[Discord mention]', CDN_URL.sub('[Discord media]', text)).strip()
+
+
+async def collect_report(thread, starter, cutoff):
+    replies = []
+    files = list(starter.attachments)
+    async for message in thread.history(after=starter, before=cutoff, oldest_first=True, limit=None):
+        if message.author.bot:
+            continue
+        if text := report_text(message.content):
+            replies.append(text)
+        files.extend(message.attachments)
+    return replies, files
+
+
+async def upload_report_media(github, repo, number, files):
+    """Stage local files only for the duration of a batch. Never post their source URLs."""
+    skipped = 0
+    failed = False
+    with TemporaryDirectory(prefix='delos-report-') as cache:
+        batch = []
+        size = 0
+
+        async def flush():
+            nonlocal size, failed
+            if not batch:
+                return
+            try:
+                if not await github.attach_media(repo, number, batch):
+                    failed = True
+            except (OSError, TimeoutError):
+                failed = True
+            for path in batch:
+                path.unlink()
+            batch.clear()
+            size = 0
+
+        for index, file in enumerate(files, 1):
+            extension = Path(file.filename).suffix.lower()
+            limit = (MAX_VIDEO_BYTES if extension in VIDEO_EXTENSIONS else
+                     MAX_IMAGE_BYTES if extension in IMAGE_EXTENSIONS else 0)
+            if not limit or file.size > limit:
+                skipped += 1
+                continue
+            if len(batch) == MAX_UPLOAD_FILES or size + file.size > MAX_VIDEO_BYTES:
+                await flush()
+            stem = re.sub(r'[^a-zA-Z0-9._-]+', '-', Path(file.filename).stem).strip('.-')
+            path = Path(cache) / f'{index}-{stem[:120] or "attachment"}{extension}'
+            try:
+                written = await file.save(path)
+            except (OSError, discord.HTTPException, TimeoutError):
+                failed = True
+                path.unlink(missing_ok=True)
+                continue
+            if written != file.size or written > limit:
+                failed = True
+                path.unlink()
+                continue
+            batch.append(path)
+            size += written
+        await flush()
+    return skipped, failed
 
 
 def split_parts(repo: str, number: int, comment: str) -> list[str]:
@@ -126,7 +203,7 @@ class ForumLifecycle:
             platform, topic = life.classify(thread.name, starter.content)
             route = issue_route(thread.parent.name, {tag.name for tag in thread.applied_tags})
             emoji = self.emote('delosLove', '💛') if kind == 'idea' else self.emote('delosHi', '👋')
-            await self.transition(thread, 'New', life.first_reply(kind, topic, route.repo, emoji), platform=platform)
+            await self.transition(thread, 'New', life.first_reply(kind, topic, route.repo, emoji, self.emote(IDEA_CUSTOM_EMOJI, IDEA_EMOJI)), platform=platform)
             self.state.mark('forum', key)
 
     async def on_message(self, message):
@@ -194,14 +271,47 @@ class ForumLifecycle:
                 self.problems['ideas'] = 'GITHUB_TOKEN with Issues write access is missing: posts cannot become issues'
                 await thread.send(f'{self.emote("delosConfused", "⚠️")} This post could not be sent to GitHub yet.')
                 return
+            cutoff = discord.utils.utcnow()
             starter = thread.starter_message or await thread.fetch_message(thread.id)
+            replies, files = [], []
+            if route.kind != 'idea':
+                try:
+                    replies, files = await collect_report(thread, starter, cutoff)
+                except discord.HTTPException:
+                    await thread.send('Could not read the full report thread. Check the bot’s Read Message History permission and try again.',
+                                      allowed_mentions=NO_MENTIONS)
+                    return
             source = 'Idea' if route.kind == 'idea' else f'Report from #{plain_name(thread.parent.name)}'
-            body = (f'{starter.content.strip()}\n\n---\n{source} on the DELOS Discord by {starter.author.display_name}: '
-                    f'{thread.jump_url}\nTags: {", ".join(sorted(tags)) or "none"}\n\nCreated by DELOS bot from Discord')
+            body = (f'{report_text(starter.content)}\n\n---\n{source} on the Delos Discord: '
+                    f'{thread.jump_url}\nTags: {", ".join(sorted(tags)) or "none"}\n\nCreated by Delos bot from Discord')
+            discussion = '\n\n---\n\n'.join(replies)
+            if discussion and len(body) + len(discussion) < 60_000:
+                body += f'\n\n### Discussion from Discord\n\n{discussion}'
+                discussion = ''
             issue = await self.gh.create_issue(route.repo, thread.name, body, labels=list(route.labels), milestone=route.milestone)
             issue_key = f'{route.repo}#{issue["number"]}'
             self.state.link(issue_key, key)
             self.state.mark('issue', issue_key)
+            if discussion:
+                try:
+                    for part in cl.chunks(discussion, 50_000):
+                        await self.gh.comment_on_issue(route.repo, issue['number'], f'### Discussion from Discord\n\n{part}')
+                except (aiohttp.ClientError, TimeoutError):
+                    self.problems['attachment-discussion'] = 'Could not copy the full Discord discussion into issue comments'
+                    await thread.send(f'{self.emote("delosConfused", "⚠️")} Some discussion could not be copied to GitHub.',
+                                      allowed_mentions=NO_MENTIONS)
+            if files:
+                skipped, failed = await upload_report_media(self.gh, route.repo, issue['number'], files)
+                if failed:
+                    self.problems.setdefault('attachments', 'GitHub media upload incomplete: check CLI installation and token push access')
+                if skipped or failed:
+                    notices = []
+                    if skipped:
+                        notices.append(f'Skipped {skipped} unsupported or oversized attachment(s).')
+                    if failed:
+                        notices.append('Some media could not be transferred.')
+                    await thread.send(f'{self.emote("delosConfused", "⚠️")} {" ".join(notices)}',
+                                      allowed_mentions=NO_MENTIONS)
             await self.transition(thread, life.tracking_state(route.kind),
                                   life.tracking_message(route.kind, issue_link(issue_key),
                                                         self.state_mark(life.tracking_state(route.kind))))
@@ -219,7 +329,7 @@ class ForumLifecycle:
         if not isinstance(forum, discord.ForumChannel):
             return
         async with self.forum_lock:
-            platform = 'Apple' if repo == APPLE_REPO else 'Android' if repo == ANDROID_REPO else None
+            platform = {APPLE_REPO: 'Apple', ANDROID_REPO: 'Android', LINUX_REPO: 'Linux'}.get(repo)
             text = (item.get('body') or '').split('\n---\n')[0].strip()
             content = (cl.chunks(text, 1500)[0] + '…' if len(text) > 1500 else text) or item['title']
             key = f'{repo}#{item["number"]}'

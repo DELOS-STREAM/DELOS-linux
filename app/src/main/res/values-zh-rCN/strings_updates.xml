@@ -36,4 +36,8 @@
     <string name="help_about_update_now">即使不到一天前刚询问过，也立即询问 GitHub。更新的版本会在开始屏幕上提示。需要先开启“检查更新”。</string>
     <string name="update_card_question_page">打开发布页面下载。</string>
     <string name="update_card_open_page">打开发布页面</string>
+    <string name="update_card_question_desktop">现在更新吗？ Delos 会下载、校验并安装它，然后重新启动。</string>
+    <string name="update_card_question_desktop_password">现在更新吗？ Delos 会下载并校验它；安装时系统会询问你的密码，然后 Delos 重新启动。</string>
+    <string name="update_card_installing_desktop">正在安装更新。 Delos 即将重新启动…</string>
+    <string name="update_card_failed_install_desktop">无法安装该更新。 Delos 保持原样。</string>
 </resources>

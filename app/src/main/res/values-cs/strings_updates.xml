@@ -36,4 +36,8 @@
     <string name="help_about_update_now">Zeptá se GitHubu hned, i když se ptal před méně než dnem. Novější verze se nabídne na úvodní obrazovce. Vyžaduje zapnuté Kontrolovat aktualizace.</string>
     <string name="update_card_question_page">Stáhnete ji ze stránky vydání.</string>
     <string name="update_card_open_page">Otevřít stránku vydání</string>
+    <string name="update_card_question_desktop">Aktualizovat teď? Delos ji stáhne, zkontroluje, nainstaluje a spustí se znovu.</string>
+    <string name="update_card_question_desktop_password">Aktualizovat teď? Delos ji stáhne a zkontroluje; systém se k instalaci zeptá na vaše heslo a pak se Delos spustí znovu.</string>
+    <string name="update_card_installing_desktop">Instaluje se aktualizace. Delos se za chvíli spustí znovu…</string>
+    <string name="update_card_failed_install_desktop">Aktualizaci se nepodařilo nainstalovat. Delos zůstává beze změny.</string>
 </resources>

@@ -53,6 +53,7 @@ class GitHub:
             self.headers['Authorization'] = f'Bearer {token}'
         self.session: aiohttp.ClientSession | None = None
         self.can_write = bool(token)
+        self.token = token
 
     async def start(self):
         self.session = aiohttp.ClientSession(headers=self.headers, timeout=aiohttp.ClientTimeout(total=30))
@@ -75,6 +76,28 @@ class GitHub:
         async with self.session.post(f'https://api.github.com/repos/{repo}/issues', json=payload) as r:
             r.raise_for_status()
             return await r.json()
+
+    async def comment_on_issue(self, repo, number, body):
+        async with self.session.post(f'https://api.github.com/repos/{repo}/issues/{number}/comments',
+                                     json={'body': body}) as response:
+            response.raise_for_status()
+
+    async def attach_media(self, repo, number, paths):
+        # Edit the issue already created by REST so a partial upload never creates a duplicate issue.
+        args = ['gh', 'issue', 'edit', str(number), '--repo', f'github.com/{repo}']
+        for path in paths:
+            args.extend(('--attach', str(path)))
+        cli_env = {key: os.environ[key] for key in ('HOME', 'PATH') if key in os.environ}
+        cli_env.update(GH_TOKEN=self.token, GH_PROMPT_DISABLED='1')
+        proc = await asyncio.create_subprocess_exec(*args, stdin=asyncio.subprocess.DEVNULL,
+                                                   stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL,
+                                                   env=cli_env)
+        try:
+            return await asyncio.wait_for(proc.wait(), timeout=300) == 0
+        finally:
+            if proc.returncode is None:
+                proc.kill()
+                await proc.wait()
 
     async def changelog_section(self, repo: str, version: str) -> str | None:
         """The repository's platform section of the version in the shared changelog, or None."""
@@ -137,9 +160,38 @@ class DelosBot(ForumLifecycle, discord.Client):
         await self.ensure_channels()
         await self.ensure_enjoyer()
         await self.setup_forum_tags()
+        await self.sync_default_channels()
         for task in (self.release_task, self.issue_task, self.poll_task):
             if not task.is_running():
                 task.start()
+
+    async def on_guild_channel_create(self, channel):
+        await self.sync_default_channels()
+
+    async def on_guild_channel_update(self, before, after):
+        if before.overwrites != after.overwrites or before.category != after.category:
+            await self.sync_default_channels()
+
+    async def sync_default_channels(self):
+        """Every channel everyone can see is an onboarding default, so members see all public channels (owner 2026-12-17).
+        Role-only channels stay out: only members with the role can open them anyway."""
+        guild = self.guild
+        if guild is None:
+            return
+        public = {c.id for c in guild.channels
+                  if not isinstance(c, discord.CategoryChannel) and c.permissions_for(guild.default_role).view_channel}
+        route = lambda method: discord.http.Route(method, '/guilds/{guild_id}/onboarding', guild_id=guild.id)
+        try:
+            data = await self.http.request(route('GET'))
+            if {int(i) for i in data.get('default_channel_ids', [])} == public:
+                return
+            await self.http.request(route('PUT'), json={'prompts': data['prompts'], 'enabled': data['enabled'],
+                                                        'mode': data.get('mode', 0),
+                                                        'default_channel_ids': [str(i) for i in public]})
+            log.info('onboarding defaults: %d public channels', len(public))
+            self.problems.pop('onboarding', None)
+        except discord.HTTPException as e:
+            self.problems['onboarding'] = f'cannot set the default channels: {e}'
 
     async def poll_discord_results(self):
         await poll_results(self)
@@ -249,7 +301,7 @@ class DelosBot(ForumLifecycle, discord.Client):
         tag = release['tag_name']
         version = tag.lstrip('v')
         name = platform_name(repo)
-        body = await self.gh.changelog_section(repo, version) or (release.get('body') or '').strip()
+        body = await self.gh.changelog_section(repo, version) or cl.release_body(release.get('body') or '')
         summary = cl.summary_line(body) if body else ''
         apks = [a for a in release.get('assets', []) if a['name'].endswith('.apk')]
         release_kind = cl.kind(tag, release.get('prerelease', False))

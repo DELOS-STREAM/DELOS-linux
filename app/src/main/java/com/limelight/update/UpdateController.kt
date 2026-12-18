@@ -74,7 +74,8 @@ interface ApkInstaller {
 /**
  * The updater's state machine (docs/UPDATES.md): check, offer, download, verify, install. All decisions are here so the JVM
  * tests cover them; the network is [UpdateChecker] and [UpdateHttp], the system is [ApkInstaller]. It lives as long as the process,
- * so a download goes on while the activity is recreated.
+ * so a download goes on while the activity is recreated. [fileName] is what a downloaded file may be called and [maxBytes] how large
+ * it may be (Android: an APK of at most [UpdateHttp.MAX_APK_BYTES]; DELOS for Linux: its packages, `LinuxInstall`).
  */
 class UpdateController(
     private val store: UpdateStore,
@@ -86,6 +87,8 @@ class UpdateController(
     private val io: CoroutineDispatcher,
     private val clock: () -> Long,
     private val log: (String) -> Unit,
+    private val fileName: Regex = APK_NAME,
+    private val maxBytes: Long = UpdateHttp.MAX_APK_BYTES,
 ) {
     private val mutableState = MutableStateFlow<UpdateState>(UpdateState.Idle)
     val state: StateFlow<UpdateState> get() = mutableState
@@ -159,7 +162,7 @@ class UpdateController(
 
     private suspend fun download(candidate: UpdateCandidate) {
         val name = candidate.apkName
-        if (!SAFE_NAME.matches(name)) {
+        if (!fileName.matches(name)) {
             log("refusing file name '$name'")
             mutableState.value = UpdateState.Failed(candidate, UpdateFailure.DOWNLOAD)
             return
@@ -170,7 +173,7 @@ class UpdateController(
         try {
             withContext(io) {
                 dir.deleteRecursively()
-                http().download(candidate.apkUrl, file, UpdateHttp.MAX_APK_BYTES) { done, total ->
+                http().download(candidate.apkUrl, file, maxBytes) { done, total ->
                     mutableState.value = UpdateState.Downloading(candidate, done, if (total > 0) total else candidate.apkSize)
                 }
                 val verdict = Checksums.verify(file, name, mapOf(name to candidate.sha256))
@@ -241,6 +244,7 @@ class UpdateController(
     private fun UpdateState.busy() = this is UpdateState.Downloading || this is UpdateState.Verified || this is UpdateState.Installing
 
     companion object {
-        private val SAFE_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}\\.apk")
+        /** An APK's name: no path, no leading dot. */
+        val APK_NAME = Regex("[A-Za-z0-9][A-Za-z0-9._-]{0,127}\\.apk")
     }
 }

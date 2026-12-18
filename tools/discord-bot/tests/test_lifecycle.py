@@ -209,3 +209,11 @@ def test_author_reopens_legacy_done_post_and_updates_storage():
         bot.state.db.close()
 
     asyncio.run(run())
+
+
+def test_idea_reply_names_the_custom_github_emote():
+    assert '<:delosGitHub:1>' in life.first_reply('idea', None, ANDROID_REPO, github='<:delosGitHub:1>')
+
+
+def test_linux_help_asks_for_the_diagnostic_log():
+    assert 'Share diagnostic log' in life.first_reply('report', 'crash', 'DELOS-STREAM/DELOS-linux')
