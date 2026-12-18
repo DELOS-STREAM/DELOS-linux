@@ -15,7 +15,7 @@ import java.util.Base64
 import java.util.Properties
 
 /** Persistent known-host addresses; authentication material remains in LinuxHostCertificateStore. */
-class LinuxKnownHostStore(configDirectory: Path = LinuxProfileStore.defaultConfigDirectory()) {
+class LinuxKnownHostStore(configDirectory: Path = LinuxConfigDirectory.default()) {
     private val directory = configDirectory.toAbsolutePath().normalize()
     private val file = directory.resolve("known-hosts.properties")
     private val lock = Any()
