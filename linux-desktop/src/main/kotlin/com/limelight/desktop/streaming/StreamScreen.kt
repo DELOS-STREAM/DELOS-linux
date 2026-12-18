@@ -91,7 +91,7 @@ internal fun StreamScreen(stream: NativeStream) {
 }
 
 /**
- * The stream loader's scene (StreamLoader.show's card, colours and text scale) at the launch's clock, for the DELOS window while an
+ * The stream loader's scene (StreamLoader.show's card, colours and interface scale) at the launch's clock, for the DELOS window while an
  * HDR stream window opens for a launch without the shell's own: the loader itself runs in the HDR window from its opening and goes
  * on from this picture there, as it goes on from the shell's launch (the clock and the tunnel's travel in [LaunchHandoff]). It owns
  * nothing of the loader: its stages, cancel and arrival stay with the loader. A return into a kept console session is black, as
@@ -120,7 +120,7 @@ private fun LaunchStandIn(stream: NativeStream) {
     val colors = if (playStation) playStationColors() else delosColors(appearance, systemAccentHue(stream))
     val clock = if (appearance.reducedMotion) null else rememberLaunchClock(LaunchHandoff.startedAt)
     CompositionLocalProvider(LocalDelosColors provides colors) {
-        Stage(textScale = appearance.uiScale / 100f) {
+        Stage(appearance.stageSize) {
             LaunchScene(card, LaunchHandoff.line, progress = { LaunchHandoff.progress }, opening = { 0f }, clock = clock,
                 modifier = Modifier.consumeAllTouches(), onCancel = { stream.cancelLoader() })
         }

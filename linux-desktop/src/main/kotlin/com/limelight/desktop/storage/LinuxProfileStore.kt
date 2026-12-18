@@ -4,6 +4,7 @@ package com.limelight.desktop.storage
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.BackgroundKind
 import com.limelight.shell.settings.ClockFormat
+import com.limelight.shell.settings.InterfaceSize
 import com.limelight.shell.settings.Palette
 import java.io.ByteArrayOutputStream
 import java.nio.ByteBuffer
@@ -134,7 +135,7 @@ class LinuxProfileStore(
             matchGameColors = bool("matchGameColors", true),
             background = enum("background", BackgroundKind.entries.toTypedArray(), BackgroundKind.CONTOUR),
             heroBackground = bool("heroBackground", true), heroBlur = int("heroBlur", 5, 0..40),
-            heroOpacity = int("heroOpacity", 80, 0..100), uiScale = int("uiScale", 100, 100..130),
+            heroOpacity = int("heroOpacity", 80, 0..100), interfaceSize = InterfaceSize.read(p.getProperty("interfaceSize")?.toIntOrNull()),
             reducedMotion = bool("reducedMotion", false), sounds = bool("sounds", true), haptics = bool("haptics", true),
         )
     }
@@ -150,7 +151,8 @@ class LinuxProfileStore(
         p.setProperty("heroBackground", value.heroBackground.toString())
         p.setProperty("heroBlur", value.heroBlur.coerceIn(0, 40).toString())
         p.setProperty("heroOpacity", value.heroOpacity.coerceIn(0, 100).toString())
-        p.setProperty("uiScale", value.uiScale.coerceIn(100, 130).toString())
+        // The text-only "uiScale" (100–130 %) it replaced is not carried over (AppearanceStore.kt:197); a Properties rewrite drops it
+        p.setProperty("interfaceSize", InterfaceSize.read(value.interfaceSize).toString())
         p.setProperty("reducedMotion", value.reducedMotion.toString())
         p.setProperty("sounds", value.sounds.toString())
         p.setProperty("haptics", value.haptics.toString())
