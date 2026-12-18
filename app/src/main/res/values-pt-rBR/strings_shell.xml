@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shell_link_pair_title">Parear com %1$s?</string>
-    <string name="shell_link_pair_message">Um link pede ao app Delos para parear com este PC. Continue só se você mesmo o abriu.</string>
+    <string name="shell_link_pair_message">Um link pede ao app DELOS para parear com este PC. Continue só se você mesmo o abriu.</string>
     <string name="shell_link_pair_action">Parear</string>
     <string name="shell_link_start_title">Iniciar %1$s?</string>
     <string name="shell_link_start_title_unnamed">Iniciar um app?</string>
-    <string name="shell_link_start_message">Um link pede ao app Delos para iniciar %1$s em %2$s. Continue só se você mesmo o abriu.</string>
-    <string name="shell_link_start_message_game">Um link pede ao app Delos para iniciar %1$s em um PC. Continue só se você mesmo o abriu.</string>
-    <string name="shell_link_start_message_host">Um link pede ao app Delos para iniciar um app em %1$s. Continue só se você mesmo o abriu.</string>
-    <string name="shell_link_start_message_unnamed">Um link pede ao app Delos para iniciar um app em um PC. Continue só se você mesmo o abriu.</string>
+    <string name="shell_link_start_message">Um link pede ao app DELOS para iniciar %1$s em %2$s. Continue só se você mesmo o abriu.</string>
+    <string name="shell_link_start_message_game">Um link pede ao app DELOS para iniciar %1$s em um PC. Continue só se você mesmo o abriu.</string>
+    <string name="shell_link_start_message_host">Um link pede ao app DELOS para iniciar um app em %1$s. Continue só se você mesmo o abriu.</string>
+    <string name="shell_link_start_message_unnamed">Um link pede ao app DELOS para iniciar um app em um PC. Continue só se você mesmo o abriu.</string>
     <string name="shell_link_start_action">Iniciar</string>
 
     <string name="shell_nav_settings">Configurações</string>
@@ -73,7 +73,7 @@
     <string name="shell_hint_reset_to_profile">Redefinir para o valor do perfil</string>
 
     <string name="shell_problem_title_stream">Não foi possível executar um stream</string>
-    <string name="shell_problem_title_generic">O app Delos teve um problema</string>
+    <string name="shell_problem_title_generic">O app DELOS teve um problema</string>
     <string name="shell_problem_note">Nada é enviado automaticamente. Relatar abre o GitHub no navegador com um rascunho para você conferir e salva um arquivo de log limpo em Downloads para você anexar.</string>
     <string name="shell_problem_report">Relatar este problema</string>
     <string name="shell_problem_dismiss">Dispensar</string>

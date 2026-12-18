@@ -38,7 +38,7 @@
     </plurals>
     <string name="debug_log_reading">Lecture…</string>
     <string name="debug_log_off">Désactivé</string>
-    <string name="debug_log_description">Événements et erreurs que Delos a gardés sur cet appareil, sans adresses ni noms. C’est ce que Partager envoie.</string>
+    <string name="debug_log_description">Événements et erreurs que DELOS a gardés sur cet appareil, sans adresses ni noms. C’est ce que Partager envoie.</string>
     <string name="debug_log_preview_reading">Lecture du journal…</string>
     <string name="debug_share_label">Partager le journal de diagnostic</string>
     <string name="debug_share_description">Ouvre la feuille de partage d’Android avec le texte affiché dans l’aperçu. Rien n’est envoyé tant que tu n’as pas choisi une appli.</string>
@@ -141,10 +141,10 @@
     <string name="debug_display_role_built_in">Intégré</string>
     <string name="debug_display_role_external">Externe</string>
     <string name="debug_display_role_virtual">Virtuel</string>
-    <string name="debug_display_main_description">L’écran par défaut. L’interface de Delos et, sauf si le mode écran externe le déplace, le stream l’utilisent.</string>
-    <string name="debug_display_built_in_description">Un second panneau qui fait partie de cet appareil. Delos n’y diffuse jamais le stream comme sur un écran externe. Faux ? Change « Second écran » dans les réglages d’affichage.</string>
+    <string name="debug_display_main_description">L’écran par défaut. L’interface de DELOS et, sauf si le mode écran externe le déplace, le stream l’utilisent.</string>
+    <string name="debug_display_built_in_description">Un second panneau qui fait partie de cet appareil. DELOS n’y diffuse jamais le stream comme sur un écran externe. Faux ? Change « Second écran » dans les réglages d’affichage.</string>
     <string name="debug_display_external_description">Un moniteur ou une TV branchés à cet appareil. Le mode écran externe peut y diffuser le stream. Faux ? Change « Second écran » dans les réglages d’affichage.</string>
-    <string name="debug_display_virtual_description">Un écran superposé, virtuel ou privé. Delos n’y place jamais le stream.</string>
+    <string name="debug_display_virtual_description">Un écran superposé, virtuel ou privé. DELOS n’y place jamais le stream.</string>
     <string name="debug_share_saved_toast">Enregistré dans %1$s</string>
     <string name="debug_open_folder">Ouvrir le dossier</string>
 </resources>

@@ -5,7 +5,7 @@
     <string name="phone_key_note">Naskenuj kód a vlož klíč v telefonu. Obě zařízení připoj ke stejné důvěryhodné síti.</string>
     <string name="phone_key_step_open">Naskenuj kód fotoaparátem nebo otevři tuto adresu:</string>
     <string name="phone_key_step_paste">Vlož klíč API SteamGridDB a klepni na Odeslat.</string>
-    <string name="phone_key_step_save">Aplikace Delos klíč ověří a uloží tady.</string>
+    <string name="phone_key_step_save">Aplikace DELOS klíč ověří a uloží tady.</string>
     <string name="phone_key_waiting">Čeká se na klíč z telefonu…</string>
     <string name="phone_key_checking">Klíč dorazil. Ověřuje se u SteamGridDB…</string>
     <string name="phone_key_saved">Klíč je uložený. Obaly ze SteamGridDB jsou zapnuté.</string>

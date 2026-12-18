@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="diag_problem_java_crash">O app Delos parou inesperadamente da última vez.</string>
-    <string name="diag_problem_native_crash">O app Delos falhou no código nativo da última vez.</string>
-    <string name="diag_problem_anr">O app Delos parou de responder da última vez.</string>
-    <string name="diag_problem_unclean_exit">O app Delos não foi fechado normalmente da última vez.</string>
+    <string name="diag_problem_java_crash">O app DELOS parou inesperadamente da última vez.</string>
+    <string name="diag_problem_native_crash">O app DELOS falhou no código nativo da última vez.</string>
+    <string name="diag_problem_anr">O app DELOS parou de responder da última vez.</string>
+    <string name="diag_problem_unclean_exit">O app DELOS não foi fechado normalmente da última vez.</string>
     <string name="diag_problem_stream_failed">Não foi possível executar o último stream.</string>
     <string name="diag_problem_summary_crash">Falha</string>
     <string name="diag_problem_summary_crash_with">Falha: %1$s</string>

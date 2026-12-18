@@ -24,7 +24,7 @@ class DiagnosticReportTest {
 
     @Test fun theDeviceBlockListsTheFactsOneLineEach() {
         val text = info.format()
-        assertTrue(text.contains("Delos: 0.1.0 (release), version code 100"))
+        assertTrue(text.contains("DELOS: 0.1.0 (release), version code 100"))
         assertTrue(text.contains("Device: AYN Odin2 Portal (odin2portal)"))
         assertTrue(text.contains("Android: 13 (API 33), security patch 2026-09-05, build TKQ1.230101"))
         assertTrue(text.contains("SoC: QTI SM8550 (arm64-v8a)"))
@@ -66,7 +66,7 @@ class DiagnosticReportTest {
     @Test fun thePreviewShowsTheHeaderAndTheLastLinesAndSaysWhatIsHidden() {
         val report = DiagnosticReports.build(info, log, scrubber, "now")
         val preview = report.preview(res, tailLines = 10)
-        assertTrue(preview.startsWith("Delos diagnostic report"))
+        assertTrue(preview.startsWith("DELOS diagnostic report"))
         assertTrue(preview.contains("== Device =="))
         assertTrue(preview.contains("… 290 earlier lines are in the file …"))
         assertTrue(preview.trimEnd().endsWith("line 300 for <pc-1> at <ip-1>"))

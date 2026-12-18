@@ -42,11 +42,11 @@
     <string name="help_checkbox_host_audio">Mantém o áudio do app transmitido audível no PC, além deste dispositivo. Desative se quiser ouvir o jogo aqui sem que ele também toque nos alto-falantes do PC.</string>
     <string name="help_seekbar_deadzone">Ignora pequenos movimentos do analógico perto do centro para que um analógico com drift não mova o jogo sozinho. Valores maiores exigem mais movimento antes de registrar a entrada. Valores negativos compensam a zona morta já existente de um controle.</string>
     <string name="help_checkbox_multi_controller">Informa ao PC as conexões e desconexões de controles. Quando desativado, um controle virtual permanece conectado mesmo sem controle físico, o que pode ajudar jogos que só verificam a presença de um controle ao iniciar.</string>
-    <string name="help_checkbox_usb_driver">Usa o driver USB do app Delos para controles Xbox e Nintendo Switch Pro com fio compatíveis que o Android não consegue gerenciar sozinho. O Android pode pedir permissão para acessar o dispositivo USB.</string>
-    <string name="help_checkbox_usb_bind_all">Permite que o driver USB do app Delos assuma controles compatíveis mesmo quando o Android já os gerencia. Requer o driver USB de controle. Use como solução de compatibilidade, não quando a entrada normal do Android já funciona corretamente.</string>
+    <string name="help_checkbox_usb_driver">Usa o driver USB do app DELOS para controles Xbox e Nintendo Switch Pro com fio compatíveis que o Android não consegue gerenciar sozinho. O Android pode pedir permissão para acessar o dispositivo USB.</string>
+    <string name="help_checkbox_usb_bind_all">Permite que o driver USB do app DELOS assuma controles compatíveis mesmo quando o Android já os gerencia. Requer o driver USB de controle. Use como solução de compatibilidade, não quando a entrada normal do Android já funciona corretamente.</string>
     <string name="help_checkbox_mouse_emulation">Permite segurar Start durante o stream para alternar o controle entre os comandos normais do jogo e o controle do mouse do PC. Ative quando precisar usar menus da área de trabalho sem um mouse físico.</string>
     <string name="help_analog_scrolling">Define qual analógico rola a tela quando Controle como mouse está ativo. O comportamento do outro analógico não muda; escolha Nenhum se a rolagem pelo analógico causar movimentos acidentais pelas páginas.</string>
-    <string name="help_checkbox_flip_face_buttons">Troca A por B e X por Y na entrada do jogo e nos controles na tela, seguindo o layout de botões da Nintendo. A navegação nos menus do app Delos não muda.</string>
+    <string name="help_checkbox_flip_face_buttons">Troca A por B e X por Y na entrada do jogo e nos controles na tela, seguindo o layout de botões da Nintendo. A navegação nos menus do app DELOS não muda.</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">Sempre converte o touchpad do controle em movimento do mouse do PC. Desative para enviar a entrada nativa do touchpad quando o PC e o jogo suportarem.</string>
     <string name="help_checkbox_gamepad_motion_sensors">Envia ao PC as leituras do giroscópio e do acelerômetro de um controle externo. Requer sensores do controle que o sistema consiga ler. Desative se seus jogos não usam controle por movimento, para evitar tráfego desnecessário de sensores.</string>
     <string name="help_checkbox_gamepad_motion_other_pads">Desativado por padrão: só controles PlayStation enviam seus sensores de movimento, então o PC mantém um controle Xbox para qualquer outro controle. Ative para usar o giroscópio de outro controle; o PC passa a vê-lo como um controle PlayStation, com botões do PlayStation.</string>
@@ -55,14 +55,14 @@
     <string name="help_seekbar_gyro_smoothing">Filtra pequenas oscilações do sensor para estabilizar a mira por giroscópio. O valor 0 desativa a suavização. Valores maiores deixam movimentos lentos mais estáveis, mas adicionam algum atraso; movimentos rápidos continuam responsivos. As configurações valem a partir do próximo stream; Mais, no menu do stream, altera na hora.</string>
     <string name="help_checkbox_enable_joyconfix">Aplica uma correção de compatibilidade para Joy-Cons com botões ausentes ou mapeados incorretamente. Deixe desativado se seus Joy-Cons já informam os comandos corretos.</string>
     <string name="help_checkbox_gamepad_enable_battery_report">Informa ao PC o nível de bateria do controle conectado. Alguns dispositivos interrompem brevemente a entrada de toque ou mouse durante a leitura; desative se notar travadas periódicas na entrada.</string>
-    <string name="help_checkbox_enable_rumble">Repassa a vibração solicitada pelo jogo para controles compatíveis. Os efeitos disponíveis dependem do controle, da conexão e do driver. Isso é separado da vibração ao navegar pelos menus do app Delos.</string>
+    <string name="help_checkbox_enable_rumble">Repassa a vibração solicitada pelo jogo para controles compatíveis. Os efeitos disponíveis dependem do controle, da conexão e do driver. Isso é separado da vibração ao navegar pelos menus do app DELOS.</string>
     <string name="help_list_rumble_feel">Altera como a vibração do jogo vinda do PC é reproduzida, não a vibração da navegação nos menus. A escolha feita aqui vale a partir do próximo stream; o menu do stream permite comparar as predefinições na hora.</string>
     <string name="help_checkbox_vibrate_fallback">Reproduz a vibração do jogo pelo motor de vibração deste dispositivo quando o controle conectado não consegue vibrar. Requer um motor de vibração integrado; não adiciona hardware de vibração ao controle.</string>
     <string name="help_checkbox_enable_device_rumble">Reproduz a vibração do jogo pelo motor de vibração deste dispositivo mesmo que o controle conectado também possa vibrar. Esta opção não é usada com o driver USB de controle.</string>
     <string name="help_seekbar_vibrate_fallback_strength">Ajusta a intensidade da vibração do jogo reproduzida por este dispositivo, não o retorno tátil da interface. Requer um motor de vibração com controle de amplitude; dispositivos sem isso não reproduzem intensidades diferentes.</string>
     <string name="help_mouse_mode_list">Define como tocar no stream controla o PC: toque direto, movimento do mouse, trackpad ou nenhuma entrada por toque. Escolha o modo que combina com a área de trabalho ou o jogo. Alterações feitas no menu do stream também são salvas.</string>
     <string name="help_checkbox_mouse_local_cursor">Mostra o ponteiro do sistema ao usar um mouse físico. Isso é separado do cursor do PC visível no vídeo; deixe desativado se ver os dois ponteiros atrapalhar.</string>
-    <string name="help_checkbox_multi_touch_gestures">Adiciona atalhos no modo Multitoque: três dedos abrem o teclado do sistema, quatro abrem o teclado completo do app Delos e cinco abrem o menu do stream. Desative se esses gestos atrapalharem a entrada do jogo.</string>
+    <string name="help_checkbox_multi_touch_gestures">Adiciona atalhos no modo Multitoque: três dedos abrem o teclado do sistema, quatro abrem o teclado completo do app DELOS e cinco abrem o menu do stream. Desative se esses gestos atrapalharem a entrada do jogo.</string>
     <string name="help_checkbox_mouse_nav_buttons">Envia ao PC os botões Voltar e Avançar de um mouse físico. Desative se esses botões, o clique direito ou a navegação se comportarem incorretamente com seu mouse.</string>
     <string name="help_checkbox_absolute_mouse_mode">Envia posições exatas do ponteiro em vez de movimento relativo do mouse. Útil para interagir com a área de trabalho; muitos jogos com mira pelo mouse precisam de movimento relativo, então desative para esses jogos.</string>
     <string name="help_seekbar_trackpad_sensitivity_x">Define o quanto o ponteiro se move na horizontal com o movimento em um trackpad físico. Valores maiores movem mais; um valor negativo inverte a direção horizontal.</string>
@@ -86,7 +86,7 @@
     <string name="help_checkbox_disable_warnings">Oculta os avisos de qualidade de conexão sobre o stream. Isso não corrige problemas de rede nem oculta o painel de estatísticas; deixe os avisos visíveis ao investigar problemas.</string>
     <string name="help_checkbox_remember_zoom_pan">Restaura o zoom e a posição da imagem do stream nas próximas sessões. Quando desativado, os ajustes de zoom e posição são descartados ao fim do stream atual.</string>
     <string name="help_checkbox_enable_pip">Mantém o stream visível em uma pequena janela picture-in-picture enquanto você usa outros apps do Android. A janela pequena é só para assistir; volte ao stream completo para controlar o PC.</string>
-    <string name="help_checkbox_window_fullscreen">O Delos abre ocupando a tela inteira em vez de uma janela. F11 alterna entre tela cheia e janela a qualquer momento.</string>
+    <string name="help_checkbox_window_fullscreen">O DELOS abre ocupando a tela inteira em vez de uma janela. F11 alterna entre tela cheia e janela a qualquer momento.</string>
     <string name="help_checkbox_show_onscreen_controls">Exibe um controle virtual sobre o vídeo para jogar pelo toque. O menu do stream também pode mostrar ou ocultar esses controles durante o jogo.</string>
     <string name="help_checkbox_hide_osc_when_has_gamepad">Oculta automaticamente o controle virtual enquanto o Android detecta um controle físico. Os controles de toque voltam quando esse controle é desconectado.</string>
     <string name="help_checkbox_vibrate_osc">Dá resposta tátil pelo motor de vibração deste dispositivo ao pressionar botões do controle virtual. Isso não controla a vibração enviada pelo jogo.</string>
@@ -118,7 +118,7 @@
     <string name="help_checkbox_reduce_refresh_rate">Permite que o Android escolha uma taxa de atualização menor para economizar energia. Isso pode adicionar algum atraso; desative se preferir que a tela fique em uma taxa de atualização maior enquanto joga.</string>
     <string name="help_checkbox_full_range">Solicita a faixa completa de brilho do vídeo, 0–255 em vez de 16–235. Use só quando o PC e o caminho até a tela interpretarem a faixa da mesma forma; uma incompatibilidade pode esconder detalhes nas sombras ou deixar a imagem desbotada.</string>
     <string name="help_checkbox_prevent_packet_loss">Envia um pacote bem pequeno a cada 20 ms aproximadamente para impedir que o Wi-Fi entre em pausa de economia de energia. Experimente em caso de perda de pacotes periódica sem explicação; não corrige um sinal fraco nem uma rede sobrecarregada.</string>
-    <string name="help_list_languages">Escolhe o idioma dos menus, da ajuda e das mensagens de stream do app Delos. Vale para o app inteiro, não só para o perfil de stream atual.</string>
+    <string name="help_list_languages">Escolhe o idioma dos menus, da ajuda e das mensagens de stream do app DELOS. Vale para o app inteiro, não só para o perfil de stream atual.</string>
     <string name="help_import_special_button_file">Importa combinações de teclas personalizadas para Enviar teclas e controles de teclas especiais, substituindo os comandos personalizados atuais deste perfil. Use o formato de arquivo documentado para que os comandos sejam lidos corretamente.</string>
     <string name="help_option_help_custom_keys">Abre instruções para escrever um arquivo de comandos de teclas personalizadas. Depois de criar o arquivo, use Importar teclas personalizadas para carregar os comandos neste perfil.</string>
     <string name="help_pref_debug_info">Abre diagnósticos sem iniciar um stream: detalhes do dispositivo, identificadores e sensores dos controles, um teste de vibração e uma prévia dos controles. Use para verificar o suporte do hardware ou reunir informações sobre um problema.</string>
@@ -174,8 +174,8 @@
     <string name="help_list_onscreen_keyboard_align_mode_right">Posiciona o teclado completo na tela, com tamanho manual, na borda direita. Escolha para acessar mais facilmente pela direita; o tamanho automático precisa estar desativado.</string>
     <string name="help_dynamic_resolution">Solicita vídeo em %1$s pixels. Tamanhos maiores podem preservar detalhes mais finos, mas exigem mais largura de banda e capacidade de decodificação; tamanhos menores são mais fáceis de transmitir. O PC precisa suportar o tamanho solicitado.</string>
     <string name="help_dynamic_fps">Solicita %1$s quadros por segundo ao PC. Taxas maiores podem deixar o movimento mais suave, mas aumentam o trabalho do PC e do decodificador; a tela só exibe até a própria taxa de atualização. Os modos Warp multiplicam a taxa solicitada.</string>
-    <string name="help_list_languages_default">Usa o primeiro idioma do sistema compatível com o app Delos, ou inglês se nenhum for compatível. Escolha esta opção para que o app acompanhe futuras mudanças no idioma do sistema.</string>
-    <string name="help_dynamic_language">Usa o idioma selecionado nos menus, na ajuda e nas mensagens de transmissão do app Delos, independentemente do idioma do sistema. Textos sem tradução aparecem em inglês. Esta escolha vale para todos os perfis.</string>
+    <string name="help_list_languages_default">Usa o primeiro idioma do sistema compatível com o app DELOS, ou inglês se nenhum for compatível. Escolha esta opção para que o app acompanhe futuras mudanças no idioma do sistema.</string>
+    <string name="help_dynamic_language">Usa o idioma selecionado nos menus, na ajuda e nas mensagens de transmissão do app DELOS, independentemente do idioma do sistema. Textos sem tradução aparecem em inglês. Esta escolha vale para todos os perfis.</string>
     <string name="help_dynamic_keyboard_layout">Ativa o slot de layout de teclas especiais selecionado neste perfil. Importar substitui este slot, exportar o salva em um arquivo e redefinir restaura os padrões; os outros quatro slots não são alterados.</string>
 
     <string name="help_note_unavailable">A opção salva não pode ser usada no momento com estas configurações ou neste dispositivo.</string>
@@ -202,7 +202,7 @@
     <string name="help_note_gpu_testing">Testando se o chip gráfico deste dispositivo acompanha em %1$s…</string>
     <string name="settings_gpu_fit_testing">Benchmark em segundo plano em andamento…</string>
     <string name="stream_help_resume">Fecha este menu e continua o stream.</string>
-    <string name="stream_help_keyboard">Abre/fecha o teclado do app Delos: direcional move, %1$s digita, %2$s fecha. Teclado do sistema fica em Mais.</string>
+    <string name="stream_help_keyboard">Abre/fecha o teclado do app DELOS: direcional move, %1$s digita, %2$s fecha. Teclado do sistema fica em Mais.</string>
     <string name="stream_help_overlay">Alterna estatísticas completas, compactas e desligadas. FPS 1%% inferior resume os quadros mais lentos de cerca de dez segundos.</string>
     <string name="stream_help_brightness">Muda o brilho neste stream; o ajuste do sistema volta depois.</string>
     <string name="stream_help_screen_brightness">Muda o brilho desta tela agora; o ajuste do sistema volta depois. Não afeta o PC nem monitores.</string>
@@ -217,7 +217,7 @@
     <string name="stream_help_sharpness">Nitidez extra além da própria do Pearl; 0 não adiciona nada. Em Apenas nitidez, soma-se aos 50 %% do modo. Salvo.</string>
     <string name="stream_help_more">Área de transferência, comandos do PC, atalhos, zoom, toque e controles virtuais. Ações imediatas.</string>
     <string name="stream_help_more_no_touch">Área de transferência, comandos do PC e atalhos. Ações imediatas.</string>
-    <string name="stream_help_disconnect">Encerra o stream e volta à biblioteca do Delos. O app segue no PC.</string>
+    <string name="stream_help_disconnect">Encerra o stream e volta à biblioteca do DELOS. O app segue no PC.</string>
     <string name="stream_help_quit_game">Pede ao PC para encerrar o app e desconecta na hora. Salve antes.</string>
     <string name="stream_help_send_keys">Envia um atalho ao PC e fecha o menu. Importe seus atalhos em Controles.</string>
     <string name="stream_help_send_clipboard">Copia a área de transferência para o PC uma vez. Requer Vibepollo ou Apollo.</string>
@@ -228,9 +228,9 @@
     <string name="stream_help_mouse_mode">Define o toque como mouse, trackpad ou desligado. Aplica e salva na hora.</string>
     <string name="stream_help_local_mouse_cursor">Mostra/oculta o ponteiro do sistema do mouse físico e salva. Não é o cursor do PC.</string>
     <string name="stream_help_on_screen_controls">Mostra/oculta o controle virtual e salva. Ajuste aparência em Controles.</string>
-    <string name="stream_help_open_android_keyboard">Fecha o menu e abre/fecha o teclado do Android. Não é o teclado do app Delos.</string>
+    <string name="stream_help_open_android_keyboard">Fecha o menu e abre/fecha o teclado do Android. Não é o teclado do app DELOS.</string>
     <string name="stream_help_open_steam_keyboard">Abre o teclado na tela do Steam depois de fechar este menu. O que você digitar vai para o PC.</string>
-    <string name="stream_help_open_onscreen_keyboard">Abre ou fecha o teclado na tela do app Delos depois de fechar este menu, igual ao bloco Teclado.</string>
+    <string name="stream_help_open_onscreen_keyboard">Abre ou fecha o teclado na tela do app DELOS depois de fechar este menu, igual ao bloco Teclado.</string>
     <string name="stream_help_touch_sensitivity">Liga/desliga a sensibilidade de toque e salva. Ajuste em Configurações.</string>
     <string name="stream_help_gyro_smoothing">Filtra tremores da mira e salva. 0 desliga. Mais filtro atrasa movimentos lentos.</string>
     <string name="stream_help_gyro_smoothing_disabled">Ative o giroscópio externo ou integrado em Configurações. Vale no próximo stream.</string>

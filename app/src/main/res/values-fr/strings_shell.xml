@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shell_link_pair_title">Associer avec %1$s ?</string>
-    <string name="shell_link_pair_message">Un lien demande à Delos de s’associer à ce PC. Continue seulement si tu l’as ouvert toi-même.</string>
+    <string name="shell_link_pair_message">Un lien demande à DELOS de s’associer à ce PC. Continue seulement si tu l’as ouvert toi-même.</string>
     <string name="shell_link_pair_action">Associer</string>
     <string name="shell_link_start_title">Lancer %1$s ?</string>
     <string name="shell_link_start_title_unnamed">Lancer une appli ?</string>
-    <string name="shell_link_start_message">Un lien demande à Delos de lancer %1$s sur %2$s. Continue seulement si tu l’as ouvert toi-même.</string>
-    <string name="shell_link_start_message_game">Un lien demande à Delos de lancer %1$s sur un PC. Continue seulement si tu l’as ouvert toi-même.</string>
-    <string name="shell_link_start_message_host">Un lien demande à Delos de lancer une appli sur %1$s. Continue seulement si tu l’as ouvert toi-même.</string>
-    <string name="shell_link_start_message_unnamed">Un lien demande à Delos de lancer une appli sur un PC. Continue seulement si tu l’as ouvert toi-même.</string>
+    <string name="shell_link_start_message">Un lien demande à DELOS de lancer %1$s sur %2$s. Continue seulement si tu l’as ouvert toi-même.</string>
+    <string name="shell_link_start_message_game">Un lien demande à DELOS de lancer %1$s sur un PC. Continue seulement si tu l’as ouvert toi-même.</string>
+    <string name="shell_link_start_message_host">Un lien demande à DELOS de lancer une appli sur %1$s. Continue seulement si tu l’as ouvert toi-même.</string>
+    <string name="shell_link_start_message_unnamed">Un lien demande à DELOS de lancer une appli sur un PC. Continue seulement si tu l’as ouvert toi-même.</string>
     <string name="shell_link_start_action">Lancer</string>
     <string name="shell_nav_settings">Réglages</string>
     <string name="shell_nav_profile">Profil</string>
@@ -67,7 +67,7 @@
     <string name="shell_hint_filter">Filtrer</string>
     <string name="shell_hint_reset_to_profile">Valeur du profil</string>
     <string name="shell_problem_title_stream">Un stream n’a pas pu démarrer</string>
-    <string name="shell_problem_title_generic">Delos a rencontré un problème</string>
+    <string name="shell_problem_title_generic">DELOS a rencontré un problème</string>
     <string name="shell_problem_note">Rien n’est envoyé automatiquement. « Signaler » ouvre GitHub dans ton navigateur avec un brouillon à vérifier, et enregistre dans Téléchargements un journal nettoyé à joindre.</string>
     <string name="shell_problem_report">Signaler ce problème</string>
     <string name="shell_problem_dismiss">Ignorer</string>

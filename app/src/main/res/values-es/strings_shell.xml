@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shell_link_pair_title">¿Emparejar con %1$s?</string>
-    <string name="shell_link_pair_message">Un enlace pide a Delos que se empareje con este PC. Continúa solo si lo has abierto tú.</string>
+    <string name="shell_link_pair_message">Un enlace pide a DELOS que se empareje con este PC. Continúa solo si lo has abierto tú.</string>
     <string name="shell_link_pair_action">Emparejar</string>
     <string name="shell_link_start_title">¿Iniciar %1$s?</string>
     <string name="shell_link_start_title_unnamed">¿Iniciar una app?</string>
-    <string name="shell_link_start_message">Un enlace pide a Delos que inicie %1$s en %2$s. Continúa solo si lo has abierto tú.</string>
-    <string name="shell_link_start_message_game">Un enlace pide a Delos que inicie %1$s en un PC. Continúa solo si lo has abierto tú.</string>
-    <string name="shell_link_start_message_host">Un enlace pide a Delos que inicie una app en %1$s. Continúa solo si lo has abierto tú.</string>
-    <string name="shell_link_start_message_unnamed">Un enlace pide a Delos que inicie una app en un PC. Continúa solo si lo has abierto tú.</string>
+    <string name="shell_link_start_message">Un enlace pide a DELOS que inicie %1$s en %2$s. Continúa solo si lo has abierto tú.</string>
+    <string name="shell_link_start_message_game">Un enlace pide a DELOS que inicie %1$s en un PC. Continúa solo si lo has abierto tú.</string>
+    <string name="shell_link_start_message_host">Un enlace pide a DELOS que inicie una app en %1$s. Continúa solo si lo has abierto tú.</string>
+    <string name="shell_link_start_message_unnamed">Un enlace pide a DELOS que inicie una app en un PC. Continúa solo si lo has abierto tú.</string>
     <string name="shell_link_start_action">Iniciar</string>
 
     <string name="shell_nav_settings">Ajustes</string>
@@ -73,7 +73,7 @@
     <string name="shell_hint_reset_to_profile">Restablecer al valor del perfil</string>
 
     <string name="shell_problem_title_stream">No se pudo iniciar un stream</string>
-    <string name="shell_problem_title_generic">Delos ha tenido un problema</string>
+    <string name="shell_problem_title_generic">DELOS ha tenido un problema</string>
     <string name="shell_problem_note">No se envía nada automáticamente. Informar abre GitHub en tu navegador con un borrador para que lo revises y guarda en Descargas un archivo de registro limpio para que lo adjuntes.</string>
     <string name="shell_problem_report">Informar de este problema</string>
     <string name="shell_problem_dismiss">Descartar</string>

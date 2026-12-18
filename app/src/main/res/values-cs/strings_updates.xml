@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="update_card_title">Delos %1$s je k dispozici</string>
-    <string name="update_card_question">Aktualizovat teď? Delos ji stáhne, zkontroluje a předá Androidu k instalaci.</string>
-    <string name="update_card_needs_permission">Android musí nejdřív aplikaci Delos povolit instalovat aktualizace. Otevři nastavení, zapni to a vrať se.</string>
+    <string name="update_card_title">DELOS %1$s je k dispozici</string>
+    <string name="update_card_question">Aktualizovat teď? DELOS ji stáhne, zkontroluje a předá Androidu k instalaci.</string>
+    <string name="update_card_needs_permission">Android musí nejdřív aplikaci DELOS povolit instalovat aktualizace. Otevři nastavení, zapni to a vrať se.</string>
     <string name="update_card_downloading">Stahuji aktualizaci…</string>
     <string name="update_card_installing">Android instaluje aktualizaci…</string>
     <string name="update_card_percent">%1$d %%</string>
@@ -12,14 +12,14 @@
     <string name="update_card_cancel">Zrušit</string>
     <string name="update_card_retry">Zkusit znovu</string>
     <string name="update_card_failed_download">Stažení se nepodařilo. Zkontroluj připojení a zkus to znovu.</string>
-    <string name="update_card_failed_too_large">Stahovaný soubor je větší, než Delos dovoluje, proto byl zastaven.</string>
+    <string name="update_card_failed_too_large">Stahovaný soubor je větší, než DELOS dovoluje, proto byl zastaven.</string>
     <string name="update_card_failed_storage">Na uložení aktualizace není dost místa.</string>
     <string name="update_card_failed_checksum">Soubor nesedí s kontrolním součtem zveřejněným u vydání, proto byl smazán a nenainstaloval se.</string>
-    <string name="update_card_failed_signature">Android aktualizaci odmítl: není podepsaná stejným klíčem jako nainstalovaný Delos.</string>
+    <string name="update_card_failed_signature">Android aktualizaci odmítl: není podepsaná stejným klíčem jako nainstalovaný DELOS.</string>
     <string name="update_card_failed_install">Android aktualizaci nemohl nainstalovat.</string>
     <string name="settings_native_section_updates">Aktualizace</string>
     <string name="settings_native_update_check_title">Kontrolovat aktualizace</string>
-    <string name="settings_native_update_check_description">Při každém spuštění a každých 15 minut, dokud je aplikace Delos otevřená (nikdy během streamu), se zeptá api.github.com na nejnovější vydání a nabídne ho tady. GitHub vidí IP adresu tohoto zařízení, nic dalšího se neposílá. Vypnuto: žádný požadavek.</string>
+    <string name="settings_native_update_check_description">Při každém spuštění a každých 15 minut, dokud je aplikace DELOS otevřená (nikdy během streamu), se zeptá api.github.com na nejnovější vydání a nabídne ho tady. GitHub vidí IP adresu tohoto zařízení, nic dalšího se neposílá. Vypnuto: žádný požadavek.</string>
     <string name="settings_native_update_now_title">Zkontrolovat teď</string>
     <string name="settings_native_update_now_description">Zeptá se GitHubu hned. Nová verze se nabídne na úvodní obrazovce.</string>
     <string name="settings_native_update_now_value">Zkontrolovat</string>
@@ -32,12 +32,12 @@
     <string name="settings_native_update_result_failed">Odpověď GitHubu nešla použít</string>
     <string name="settings_native_update_result_disabled">Vypnuto</string>
     <string name="settings_native_update_result_debug">Ne v ladicích sestaveních</string>
-    <string name="help_about_update_check">Jednou denně při spuštění se Delos zeptá api.github.com na nejnovější vydání. GitHub vidí IP adresu tohoto zařízení, nic dalšího se neposílá. Pokud existuje novější verze, úvodní obrazovka ji nabídne s poznámkami k vydání. Teprve když stiskneš Aktualizovat, Delos ji stáhne z GitHubu a zkontroluje její SHA-256 podle seznamu zveřejněného u vydání; Android se pak před instalací zeptá a odmítne aktualizaci podepsanou jiným klíčem. Vypnuto: žádný požadavek. Na zařízení zatím netestováno.</string>
+    <string name="help_about_update_check">Jednou denně při spuštění se DELOS zeptá api.github.com na nejnovější vydání. GitHub vidí IP adresu tohoto zařízení, nic dalšího se neposílá. Pokud existuje novější verze, úvodní obrazovka ji nabídne s poznámkami k vydání. Teprve když stiskneš Aktualizovat, DELOS ji stáhne z GitHubu a zkontroluje její SHA-256 podle seznamu zveřejněného u vydání; Android se pak před instalací zeptá a odmítne aktualizaci podepsanou jiným klíčem. Vypnuto: žádný požadavek. Na zařízení zatím netestováno.</string>
     <string name="help_about_update_now">Zeptá se GitHubu hned, i když se ptal před méně než dnem. Novější verze se nabídne na úvodní obrazovce. Vyžaduje zapnuté Kontrolovat aktualizace.</string>
     <string name="update_card_question_page">Stáhnete ji ze stránky vydání.</string>
     <string name="update_card_open_page">Otevřít stránku vydání</string>
-    <string name="update_card_question_desktop">Aktualizovat teď? Delos ji stáhne, zkontroluje, nainstaluje a spustí se znovu.</string>
-    <string name="update_card_question_desktop_password">Aktualizovat teď? Delos ji stáhne a zkontroluje; systém se k instalaci zeptá na vaše heslo a pak se Delos spustí znovu.</string>
-    <string name="update_card_installing_desktop">Instaluje se aktualizace. Delos se za chvíli spustí znovu…</string>
-    <string name="update_card_failed_install_desktop">Aktualizaci se nepodařilo nainstalovat. Delos zůstává beze změny.</string>
+    <string name="update_card_question_desktop">Aktualizovat teď? DELOS ji stáhne, zkontroluje, nainstaluje a spustí se znovu.</string>
+    <string name="update_card_question_desktop_password">Aktualizovat teď? DELOS ji stáhne a zkontroluje; systém se k instalaci zeptá na vaše heslo a pak se DELOS spustí znovu.</string>
+    <string name="update_card_installing_desktop">Instaluje se aktualizace. DELOS se za chvíli spustí znovu…</string>
+    <string name="update_card_failed_install_desktop">Aktualizaci se nepodařilo nainstalovat. DELOS zůstává beze změny.</string>
 </resources>

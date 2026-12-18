@@ -4,16 +4,16 @@
 
     <!-- Security prompt for a pairing link opened from another app or a web page. %1$s: the PC (name and address, or just the address) -->
     <string name="shell_link_pair_title">Mit %1$s koppeln?</string>
-    <string name="shell_link_pair_message">Ein Link fordert Delos auf, mit diesem PC zu koppeln. Fahr nur fort, wenn du ihn selbst geöffnet hast.</string>
+    <string name="shell_link_pair_message">Ein Link fordert DELOS auf, mit diesem PC zu koppeln. Fahr nur fort, wenn du ihn selbst geöffnet hast.</string>
     <string name="shell_link_pair_action">Koppeln</string>
     <!-- Security prompt for a link that starts a game. %1$s: game name, %2$s: PC name; the variants cover a missing name -->
     <string name="shell_link_start_title">%1$s starten?</string>
     <string name="shell_link_start_title_unnamed">App starten?</string>
-    <string name="shell_link_start_message">Ein Link fordert Delos auf, %1$s auf %2$s zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast.</string>
-    <string name="shell_link_start_message_game">Ein Link fordert Delos auf, %1$s auf einem PC zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast.</string>
+    <string name="shell_link_start_message">Ein Link fordert DELOS auf, %1$s auf %2$s zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast.</string>
+    <string name="shell_link_start_message_game">Ein Link fordert DELOS auf, %1$s auf einem PC zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast.</string>
     <!-- %1$s: PC name; the game name is not known -->
-    <string name="shell_link_start_message_host">Ein Link fordert Delos auf, eine App auf %1$s zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast.</string>
-    <string name="shell_link_start_message_unnamed">Ein Link fordert Delos auf, eine App auf einem PC zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast.</string>
+    <string name="shell_link_start_message_host">Ein Link fordert DELOS auf, eine App auf %1$s zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast.</string>
+    <string name="shell_link_start_message_unnamed">Ein Link fordert DELOS auf, eine App auf einem PC zu starten. Fahr nur fort, wenn du ihn selbst geöffnet hast.</string>
     <string name="shell_link_start_action">Starten</string>
 
     <!-- The three buttons of the top bar -->
@@ -90,7 +90,7 @@
 
     <!-- The card offering a problem report -->
     <string name="shell_problem_title_stream">Ein Stream konnte nicht laufen</string>
-    <string name="shell_problem_title_generic">Bei Delos ist ein Problem aufgetreten</string>
+    <string name="shell_problem_title_generic">Bei DELOS ist ein Problem aufgetreten</string>
     <string name="shell_problem_note">Es wird nichts automatisch gesendet. „Melden“ öffnet GitHub im Browser mit einem Entwurf zur Prüfung und speichert eine bereinigte Protokolldatei in Downloads zum Anhängen.</string>
     <string name="shell_problem_report">Problem melden</string>
     <string name="shell_problem_dismiss">Schließen</string>

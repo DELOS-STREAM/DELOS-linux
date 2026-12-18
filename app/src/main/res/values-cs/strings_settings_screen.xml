@@ -68,9 +68,9 @@
     <string name="settings_native_theme_title">Motiv</string>
     <string name="settings_native_theme_dark">Tmavý</string>
     <string name="settings_native_theme_light">Světlý</string>
-    <string name="settings_native_theme_description">Vybere tmavé nebo světlé plochy pro nabídky aplikace Delos. Mění kontrast rozhraní, ne barvy ani jas streamované hry.</string>
+    <string name="settings_native_theme_description">Vybere tmavé nebo světlé plochy pro nabídky aplikace DELOS. Mění kontrast rozhraní, ne barvy ani jas streamované hry.</string>
     <string name="settings_native_material_you_title">Barvy Material You</string>
-    <string name="settings_native_material_you_description">Pro rozhraní použije barvy, které Android odvozuje z tapety, místo palety aplikace Delos. Vypni to, pokud chceš barvy vybrat ručně.</string>
+    <string name="settings_native_material_you_description">Pro rozhraní použije barvy, které Android odvozuje z tapety, místo palety aplikace DELOS. Vypni to, pokud chceš barvy vybrat ručně.</string>
     <string name="settings_native_material_you_fallback_description">Systém na tomto zařízení barvy tapety neposkytuje, proto rozhraní používá paletu %1$s. Pro výběr jiné palety vypni barvy Material You.</string>
     <string name="settings_native_palette_title">Barevná paleta</string>
     <string name="settings_native_palette_description">Vybere barvy prvků rozhraní a animovaných pozadí. Pro výběr palety vypni barvy Material You; streamovaný obraz se nemění.</string>
@@ -99,9 +99,9 @@
     <string name="settings_native_animations_full">Plné</string>
     <string name="settings_native_animations_description">Určuje, kolik pohybu se objeví v přechodech rozhraní a efektech zaměření. „Omezené“ používá méně pohybu; snímková frekvence streamované hry se nemění.</string>
     <string name="settings_native_haptics_title">Haptika rozhraní</string>
-    <string name="settings_native_haptics_description">Přidá odezvu vibracemi při procházení a výběru v aplikaci Delos. Vyžaduje funkční vibrační motor. Je to oddělené od vibrací gamepadu, které posílají hry.</string>
+    <string name="settings_native_haptics_description">Přidá odezvu vibracemi při procházení a výběru v aplikaci DELOS. Vyžaduje funkční vibrační motor. Je to oddělené od vibrací gamepadu, které posílají hry.</string>
     <string name="settings_native_sounds_title">Zvuky rozhraní</string>
-    <string name="settings_native_sounds_description">Při procházení nabídek aplikace Delos přehrává tiché kliknutí. Vypni to pro tiché ovládání; zvuk streamované hry se nemění.</string>
+    <string name="settings_native_sounds_description">Při procházení nabídek aplikace DELOS přehrává tiché kliknutí. Vypni to pro tiché ovládání; zvuk streamované hry se nemění.</string>
 
     <!-- Native settings: Controls, Display, Devices -->
     <string name="settings_native_menu_buttons_title">Tlačítka menu streamu</string>
@@ -121,9 +121,9 @@
     <string name="settings_native_default_pc_none">Žádné</string>
     <string name="settings_native_default_pc_description">Označí spárované PC, které používáš nejčastěji, jako preferované zařízení na úvodní obrazovce. Je také cílem volby „Přeskočit úvodní obrazovku“; jeho výběr ale nezpřístupní PC, které je offline.</string>
     <string name="settings_native_skip_start_title">Přeskočit úvodní obrazovku</string>
-    <string name="settings_native_skip_start_description">Po spuštění aplikace Delos se zkusí připojit k výchozímu zařízení, místo čekání na úvodní obrazovce. Nejdřív nastav výchozí zařízení; aby se připojení podařilo, musí být dostupné.</string>
+    <string name="settings_native_skip_start_description">Po spuštění aplikace DELOS se zkusí připojit k výchozímu zařízení, místo čekání na úvodní obrazovce. Nejdřív nastav výchozí zařízení; aby se připojení podařilo, musí být dostupné.</string>
     <string name="settings_native_manage_devices_title">Správa zařízení</string>
-    <string name="settings_native_manage_devices_description">Otevře seznam PC, kde se můžeš připojit, přejmenovat zařízení, poslat požadavek na probuzení, zrušit spárování nebo ho odebrat z aplikace Delos. Odebráním PC se aplikace na něm nesmažou.</string>
+    <string name="settings_native_manage_devices_description">Otevře seznam PC, kde se můžeš připojit, přejmenovat zařízení, poslat požadavek na probuzení, zrušit spárování nebo ho odebrat z aplikace DELOS. Odebráním PC se aplikace na něm nesmažou.</string>
     <string name="settings_native_pair_title">Spárovat nové PC</string>
     <string name="settings_native_pair_description">Zahájí přidání PC se systémem Vibepollo, Apollo nebo Sunshine. PC musí být dostupné a před streamováním musíš spárování schválit na PC.</string>
 
@@ -136,7 +136,7 @@
     <string name="settings_native_sgdb_key_save">Uložit</string>
     <string name="settings_native_sgdb_key_saved_toast">Klíč API uložen</string>
     <string name="settings_native_sgdb_off_toast">SteamGridDB je vypnuto</string>
-    <string name="settings_native_sgdb_key_description">Uloží tvůj osobní API klíč SteamGridDB, aby aplikace Delos mohla stahovat obaly, široké obaly, pozadí a loga. Klíč zůstává v tomto zařízení a sdílejí ho jeho profily. Nech pole prázdné, pokud už SteamGridDB nechceš používat.</string>
+    <string name="settings_native_sgdb_key_description">Uloží tvůj osobní API klíč SteamGridDB, aby aplikace DELOS mohla stahovat obaly, široké obaly, pozadí a loga. Klíč zůstává v tomto zařízení a sdílejí ho jeho profily. Nech pole prázdné, pokud už SteamGridDB nechceš používat.</string>
     <string name="settings_native_sgdb_auto_title">Stahovat automaticky</string>
     <string name="settings_native_sgdb_auto_description">Při otevření knihovny stáhne nejlépe hodnocené obrázky ze SteamGridDB pro nově načtené aplikace. Vyžaduje API klíč SteamGridDB a připojení k síti. Pokud automatická shoda nesedí, vyber obrázky ručně.</string>
     <string name="settings_native_connect_first_toast">Nejdřív se připoj k PC</string>
@@ -159,19 +159,19 @@
 
     <!-- Native settings: About -->
     <string name="settings_native_version_title">Verze</string>
-    <string name="settings_native_version_description">Zobrazí nainstalovanou verzi aplikace Delos. Při hlášení problému ji uveď, aby šlo identifikovat dotčené sestavení.</string>
+    <string name="settings_native_version_description">Zobrazí nainstalovanou verzi aplikace DELOS. Při hlášení problému ji uveď, aby šlo identifikovat dotčené sestavení.</string>
     <string name="settings_native_based_title">Vychází z</string>
-    <string name="settings_native_based_description">Uvádí open-source projekty pro streamování her, na kterých je aplikace Delos založena. Jejich kód je šířen pod licencí GNU General Public License verze 3.</string>
+    <string name="settings_native_based_description">Uvádí open-source projekty pro streamování her, na kterých je aplikace DELOS založena. Jejich kód je šířen pod licencí GNU General Public License verze 3.</string>
     <string name="settings_native_welcome_title">Zopakovat uvítání</string>
     <string name="settings_native_welcome_description">Znovu přehraje úvod a tutoriál pro gamepad. Použij ho, když si chceš připomenout pokyny k navigaci; profily, nastavení ani spárovaná PC se neresetují.</string>
     <string name="settings_native_diag_logs_title">Ukládat diagnostické záznamy</string>
     <string name="settings_native_diag_logs_description">Zaznamenává nedávné události a chyby do malého místního logu pro řešení problémů. Nic se automaticky neodesílá. Vypnutím se přestanou ukládat nové záznamy; log můžeš v případě potřeby sdílet sám v Informacích pro ladění.</string>
     <string name="settings_native_igdb_title">Metadata her · IGDB</string>
-    <string name="settings_native_igdb_description">Uvádí IGDB jako zdroj informací o hrách a žánrů zobrazených v aplikaci Delos. Tyto údaje popisují hru, ne možnosti tvého aktuálního streamu.</string>
+    <string name="settings_native_igdb_description">Uvádí IGDB jako zdroj informací o hrách a žánrů zobrazených v aplikaci DELOS. Tyto údaje popisují hru, ne možnosti tvého aktuálního streamu.</string>
     <string name="settings_native_pcgw_title">Technická data · PCGamingWiki</string>
-    <string name="settings_native_pcgw_description">Používá informace z PCGamingWiki jako doklad nativní podpory HDR ve hře. Zobrazený stav je interpretace aplikace Delos, ne test tvého PC nebo displeje. Licence zdroje: CC BY-NC-SA 3.0.</string>
+    <string name="settings_native_pcgw_description">Používá informace z PCGamingWiki jako doklad nativní podpory HDR ve hře. Zobrazený stav je interpretace aplikace DELOS, ne test tvého PC nebo displeje. Licence zdroje: CC BY-NC-SA 3.0.</string>
     <string name="settings_native_steam_title">Štítky žánrů a témat · obchod Steam</string>
-    <string name="settings_native_steam_description">Používá veřejné uživatelské štítky Steam pro žánry a témata na kartách, pokud existuje stránka na Steamu, prostřednictvím metadatové služby Delos. Jde o neoficiální data a štítky se mohou měnit. Když štítky Steam nejsou k dispozici, použije se IGDB.</string>
+    <string name="settings_native_steam_description">Používá veřejné uživatelské štítky Steam pro žánry a témata na kartách, pokud existuje stránka na Steamu, prostřednictvím metadatové služby DELOS. Jde o neoficiální data a štítky se mohou měnit. Když štítky Steam nejsou k dispozici, použije se IGDB.</string>
     <string name="settings_native_hltb_title">Doba dohrání · HowLongToBeat</string>
     <string name="settings_native_hltb_description">Zobrazuje hlavní odhad doby dohrání z HowLongToBeat. Ber ho jako vodítko, ne jako slib pro tvé hraní. Používá neoficiálního klienta upraveného z howlongtobeatpy (MIT, © 2018 Michele).</string>
 

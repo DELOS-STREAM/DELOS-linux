@@ -16,16 +16,16 @@
     <string name="devices_pc_settings">PC 设置</string>
     <string name="devices_start_notice">DELOS 是一款免费开源的应用，用于从你的 PC 串流游戏，基于 Moonlight 打造。\n感谢你使用 DELOS 畅玩！</string>
     <string name="devices_title">设备</string>
-    <string name="devices_note">已与 Delos 配对的 PC。在此设置的名称仅保存在本设备上。</string>
+    <string name="devices_note">已与 DELOS 配对的 PC。在此设置的名称仅保存在本设备上。</string>
 
     <string name="devices_menu_default_off">不随此 PC 启动</string>
-    <string name="devices_menu_default_on">随此 PC 启动 Delos</string>
+    <string name="devices_menu_default_on">随此 PC 启动 DELOS</string>
     <string name="devices_menu_wake">唤醒 PC</string>
     <string name="devices_menu_rename">重命名</string>
     <string name="devices_menu_open_games">打开其应用库</string>
     <string name="devices_menu_connect">连接</string>
     <string name="devices_menu_unpair">取消配对</string>
-    <string name="devices_menu_remove">从 Delos 中删除</string>
+    <string name="devices_menu_remove">从 DELOS 中删除</string>
 
     <string name="devices_portal_waking_title">正在唤醒 %1$s</string>
     <string name="devices_portal_waiting_title">正在等待 %1$s</string>
@@ -53,7 +53,7 @@
     <string name="devices_add_no_answer">%1$s 处没有 PC 响应</string>
 
     <string name="devices_rename_title">重命名 PC</string>
-    <string name="devices_rename_note">新名称仅在本设备的 Delos 中使用。留空则使用 PC 自身的名称（%1$s）。</string>
+    <string name="devices_rename_note">新名称仅在本设备的 DELOS 中使用。留空则使用 PC 自身的名称（%1$s）。</string>
     <string name="devices_rename_action">保存</string>
     <string name="devices_rename_reset_toast">已恢复为 %1$s</string>
     <string name="devices_rename_done_toast">已重命名为 %1$s</string>
@@ -62,12 +62,12 @@
     <string name="devices_wake_unsupported">无法从此处唤醒 %1$s</string>
     <string name="devices_wake_failed">无法发送唤醒信号</string>
     <string name="devices_removed_toast">已删除 %1$s</string>
-    <string name="devices_default_set_toast">Delos 将随 %1$s 启动</string>
+    <string name="devices_default_set_toast">DELOS 将随 %1$s 启动</string>
     <string name="devices_default_cleared_toast">没有默认设备</string>
     <string name="devices_unpaired">已取消与 %1$s 的配对</string>
     <string name="devices_unpair_offline">%1$s 须在线才能取消配对</string>
     <string name="devices_unpair_not_paired">%1$s 未配对</string>
     <string name="devices_unpair_failed">无法取消与 %1$s 的配对</string>
     <string name="devices_unreachable">无法连接 %1$s</string>
-    <string name="devices_starting">Delos 仍在启动，请重试</string>
+    <string name="devices_starting">DELOS 仍在启动，请重试</string>
 </resources>

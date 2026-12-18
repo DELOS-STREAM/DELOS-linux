@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="diag_problem_java_crash">Застосунок Delos минулого разу несподівано зупинився.</string>
-    <string name="diag_problem_native_crash">Застосунок Delos минулого разу аварійно завершився в нативному коді.</string>
-    <string name="diag_problem_anr">Застосунок Delos минулого разу перестав відповідати.</string>
-    <string name="diag_problem_unclean_exit">Застосунок Delos минулого разу закрився не належним чином.</string>
+    <string name="diag_problem_java_crash">Застосунок DELOS минулого разу несподівано зупинився.</string>
+    <string name="diag_problem_native_crash">Застосунок DELOS минулого разу аварійно завершився в нативному коді.</string>
+    <string name="diag_problem_anr">Застосунок DELOS минулого разу перестав відповідати.</string>
+    <string name="diag_problem_unclean_exit">Застосунок DELOS минулого разу закрився не належним чином.</string>
     <string name="diag_problem_stream_failed">Останній стрім не вдалося запустити.</string>
     <string name="diag_problem_summary_crash">Збій</string>
     <string name="diag_problem_summary_crash_with">Збій: %1$s</string>

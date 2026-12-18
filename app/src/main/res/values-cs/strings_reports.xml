@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Problem report with the log uploaded to the Delos report service (docs/DIAGNOSTICS.md, "The report service") -->
-    <string name="shell_problem_note_upload">Nahlásit odešle vyčištěný záznam do služby pro hlášení problémů Delos (uchová se 30 dní a přečte ho každý, kdo má odkaz) a otevře koncept na GitHubu ke kontrole. Nic se neodešle, dokud nevybereš.</string>
+    <!-- Problem report with the log uploaded to the DELOS report service (docs/DIAGNOSTICS.md, "The report service") -->
+    <string name="shell_problem_note_upload">Nahlásit odešle vyčištěný záznam do služby pro hlášení problémů DELOS (uchová se 30 dní a přečte ho každý, kdo má odkaz) a otevře koncept na GitHubu ke kontrole. Nic se neodešle, dokud nevybereš.</string>
     <string name="companion_flow_report_short_upload">Hlášení nahraje vyčištěný záznam (uchová se 30 dní) a otevře GitHub s konceptem ke kontrole.</string>
     <string name="report_save_downloads">Místo toho uložit záznam do Stažených</string>
     <string name="report_uploading">Nahrávám vyčištěný záznam…</string>

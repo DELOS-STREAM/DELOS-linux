@@ -57,9 +57,9 @@
     <string name="link_test_detail">Вимірює, що ця мережа тягне від %1$s: тестовий трафік приблизно 2 секунди на крок, до кількох сотень Mbps. Лишайся в мережі (%2$s) і нічого більше не запускай.</string>
     <string name="link_use_action">Використати рекомендований бітрейт</string>
     <string name="link_use_done_toast">Бітрейт встановлено: %1$s</string>
-    <string name="link_use_detail">Заповнює бітрейт значенням %1$s: %2$s. Delos ніколи не змінює бітрейт сам.</string>
+    <string name="link_use_detail">Заповнює бітрейт значенням %1$s: %2$s. DELOS ніколи не змінює бітрейт сам.</string>
 
-    <string name="link_unavailable_newer_delos">Для перевірки каналу цьому ПК потрібна новіша версія Delos.</string>
+    <string name="link_unavailable_newer_delos">Для перевірки каналу цьому ПК потрібна новіша версія DELOS.</string>
     <string name="link_unavailable_host_outdated">Vibepollo на цьому ПК ще не вміє перевіряти канал. Онови його.</string>
 
     <string name="link_stream_help_dropping">Канал втрачає кадри на %1$s. %2$s заповнює повзунок, «Застосувати» надсилає.</string>
@@ -76,11 +76,11 @@
     <string name="link_failure_stream_active">ПК стрімить. Зупини стрім і повтори перевірку.</string>
     <string name="link_failure_denied">ПК не дозволив перевірку. Створи пару з цим пристроєм ще раз.</string>
     <string name="link_failure_udp_blocked">Тестові дані не надійшли. Можливо, UDP заблоковано в цій мережі.</string>
-    <string name="link_failure_network">Delos не зміг підключитися до ПК.</string>
+    <string name="link_failure_network">DELOS не зміг підключитися до ПК.</string>
     <string name="link_failure_timeout">ПК не завершив перевірку вчасно.</string>
     <string name="link_failure_host_error">ПК не зміг виконати перевірку.</string>
     <string name="link_failure_invalid_response">ПК надіслав непридатний результат перевірки.</string>
-    <string name="link_failure_not_connected">Delos ще підключається до %1$s.</string>
+    <string name="link_failure_not_connected">DELOS ще підключається до %1$s.</string>
 
     <string name="link_verdict_receiver_suspect">Цей пристрій не зміг прийняти %1$s так швидко</string>
     <string name="link_verdict_loss">Втрачено %1$.1f%% тестових пакетів на %2$s</string>

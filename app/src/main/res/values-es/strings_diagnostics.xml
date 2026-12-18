@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="diag_problem_java_crash">Delos se detuvo de forma inesperada la última vez.</string>
-    <string name="diag_problem_native_crash">Delos falló en su código nativo la última vez.</string>
-    <string name="diag_problem_anr">Delos dejó de responder la última vez.</string>
-    <string name="diag_problem_unclean_exit">Delos no se cerró con normalidad la última vez.</string>
+    <string name="diag_problem_java_crash">DELOS se detuvo de forma inesperada la última vez.</string>
+    <string name="diag_problem_native_crash">DELOS falló en su código nativo la última vez.</string>
+    <string name="diag_problem_anr">DELOS dejó de responder la última vez.</string>
+    <string name="diag_problem_unclean_exit">DELOS no se cerró con normalidad la última vez.</string>
     <string name="diag_problem_stream_failed">El último stream no pudo ejecutarse.</string>
     <string name="diag_problem_summary_crash">Fallo</string>
     <string name="diag_problem_summary_crash_with">Fallo: %1$s</string>

@@ -50,11 +50,11 @@
     <string name="help_checkbox_host_audio">Keeps the streamed app audible on the PC as well as this device. Turn it off if you want to hear the game here without also playing it through the PC speakers.</string>
     <string name="help_seekbar_deadzone">Ignores small stick movements around the center so a drifting stick does not move the game by itself. Larger values need more movement before input starts. Negative values compensate for a controller\'s existing dead zone.</string>
     <string name="help_checkbox_multi_controller">Reports gamepad connections and disconnections to the PC. When disabled, one virtual gamepad remains connected even without a physical controller, which can help games that check for a gamepad only at startup.</string>
-    <string name="help_checkbox_usb_driver">Uses the Delos USB driver for supported wired Xbox and Nintendo Switch Pro controllers that Android cannot handle on its own. Android may ask permission to access the USB device.</string>
-    <string name="help_checkbox_usb_bind_all">Lets the Delos USB driver take over supported controllers even when Android already handles them. Requires USB gamepad driver. Use this as a compatibility workaround, not when normal Android input already works correctly.</string>
+    <string name="help_checkbox_usb_driver">Uses the DELOS USB driver for supported wired Xbox and Nintendo Switch Pro controllers that Android cannot handle on its own. Android may ask permission to access the USB device.</string>
+    <string name="help_checkbox_usb_bind_all">Lets the DELOS USB driver take over supported controllers even when Android already handles them. Requires USB gamepad driver. Use this as a compatibility workaround, not when normal Android input already works correctly.</string>
     <string name="help_checkbox_mouse_emulation">Allows holding Start during a stream to switch the gamepad between normal game controls and PC mouse control. Enable it when you need to use desktop menus without a physical mouse.</string>
     <string name="help_analog_scrolling">Chooses which stick scrolls while Gamepad as mouse is active. The other stick behavior is unchanged; choose None if stick scrolling causes accidental movement through pages.</string>
-    <string name="help_checkbox_flip_face_buttons">Swaps A with B and X with Y for game input and on-screen controls, matching the Nintendo button arrangement. Navigation in Delos menus is unchanged.</string>
+    <string name="help_checkbox_flip_face_buttons">Swaps A with B and X with Y for game input and on-screen controls, matching the Nintendo button arrangement. Navigation in DELOS menus is unchanged.</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">Always translates the controller touchpad into PC mouse movement. Turn it off to send native touchpad input when supported by the host and game.</string>
     <string name="help_checkbox_gamepad_motion_sensors">Sends an external gamepad\'s gyroscope and accelerometer readings to the PC. Requires controller sensors the system can read. Disable it if your games do not use motion input to avoid unnecessary sensor traffic.</string>
     <string name="help_checkbox_gamepad_motion_other_pads">Off by default: only PlayStation controllers send their motion sensors, so the PC keeps an Xbox controller for every other gamepad. Turn it on to use the gyroscope of another gamepad; the PC then sees it as a PlayStation controller, with PlayStation button prompts.</string>
@@ -63,14 +63,14 @@
     <string name="help_seekbar_gyro_smoothing">Filters small sensor jitters to steady gyro aiming. A value of 0 disables smoothing. Higher values make slow movement steadier but add some delay; fast flicks stay responsive. Settings apply next stream; More in the stream menu changes it live.</string>
     <string name="help_checkbox_enable_joyconfix">Applies a compatibility fix for Joy-Cons with missing or incorrectly mapped buttons. Leave it off when your Joy-Cons already report the correct controls.</string>
     <string name="help_checkbox_gamepad_enable_battery_report">Reports the connected gamepad\'s battery level to the PC. Some devices briefly interrupt touch or mouse input while reading it; disable this if you notice periodic input stutters.</string>
-    <string name="help_checkbox_enable_rumble">Passes rumble requested by the game to compatible controllers. Available effects depend on the controller, its connection and driver. This is separate from vibration when navigating Delos menus.</string>
+    <string name="help_checkbox_enable_rumble">Passes rumble requested by the game to compatible controllers. Available effects depend on the controller, its connection and driver. This is separate from vibration when navigating DELOS menus.</string>
     <string name="help_list_rumble_feel">Changes how the PC\'s game rumble is played, rather than vibration from menu navigation. The choice made here applies from the next stream; the stream menu lets you compare presets immediately.</string>
     <string name="help_checkbox_vibrate_fallback">Plays game rumble through this device\'s vibration motor when the connected gamepad cannot rumble. Requires a built-in vibration motor; it does not add rumble hardware to a controller.</string>
     <string name="help_checkbox_enable_device_rumble">Plays game rumble through this device\'s vibration motor even if the connected controller can rumble too. This option is not used with the USB gamepad driver.</string>
     <string name="help_seekbar_vibrate_fallback_strength">Adjusts the strength of game rumble played by this device, not interface touch feedback. Requires a vibration motor with amplitude control; devices without it cannot reproduce different strengths.</string>
     <string name="help_mouse_mode_list">Chooses how touching the stream controls the PC: direct touch, mouse movement, a trackpad or no touch input. Pick the mode that suits the desktop or game. Changes from the stream menu are saved too.</string>
     <string name="help_checkbox_mouse_local_cursor">Shows the system\'s pointer when using a physical mouse. This is separate from the PC cursor visible inside the video; leave it off if seeing both pointers is distracting.</string>
-    <string name="help_checkbox_multi_touch_gestures">Adds shortcuts in Multi-touch mode: three fingers open the system keyboard, four open the full Delos keyboard and five open the stream menu. Disable it if these gestures interfere with game input.</string>
+    <string name="help_checkbox_multi_touch_gestures">Adds shortcuts in Multi-touch mode: three fingers open the system keyboard, four open the full DELOS keyboard and five open the stream menu. Disable it if these gestures interfere with game input.</string>
     <string name="help_checkbox_mouse_nav_buttons">Sends a physical mouse\'s Back and Forward buttons to the PC. Turn it off if those buttons, right-click or navigation behave incorrectly with your mouse.</string>
     <string name="help_checkbox_absolute_mouse_mode">Sends exact pointer positions instead of relative mouse movement. Useful for desktop interaction; many mouse-aimed games need relative movement, so turn this off for those games.</string>
     <string name="help_seekbar_trackpad_sensitivity_x">Sets how far the pointer moves horizontally for movement on a physical trackpad. Larger values move farther; a negative value reverses the horizontal direction.</string>
@@ -94,7 +94,7 @@
     <string name="help_checkbox_disable_warnings">Hides connection-quality warning messages over the stream. It does not fix network problems or hide the statistics panel; leave warnings visible while troubleshooting.</string>
     <string name="help_checkbox_remember_zoom_pan">Restores your stream zoom and picture position in later sessions. When disabled, zoom and pan adjustments are discarded when the current stream ends.</string>
     <string name="help_checkbox_enable_pip">Keeps the stream visible in a small picture-in-picture window while using other Android apps. The small window is for watching only; return to the full stream to control the PC.</string>
-    <string name="help_checkbox_window_fullscreen">Delos opens filling the whole screen instead of in a window. F11 switches between full screen and a window at any time.</string>
+    <string name="help_checkbox_window_fullscreen">DELOS opens filling the whole screen instead of in a window. F11 switches between full screen and a window at any time.</string>
     <string name="help_checkbox_show_onscreen_controls">Displays a virtual gamepad over the video for touch play. The stream menu can also show or hide these controls during play.</string>
     <string name="help_checkbox_hide_osc_when_has_gamepad">Automatically hides the virtual gamepad while Android detects a physical controller. The touch controls return after that controller disconnects.</string>
     <string name="help_checkbox_vibrate_osc">Gives touch feedback through this device\'s vibration motor when you press virtual gamepad buttons. This does not control rumble sent by the game.</string>
@@ -126,7 +126,7 @@
     <string name="help_checkbox_reduce_refresh_rate">Allows Android to choose a lower display refresh rate to save power. This can add some delay; turn it off if you prefer the display to stay at a higher refresh rate while playing.</string>
     <string name="help_checkbox_full_range">Requests the full video brightness range, 0–255 rather than 16–235. Use it only when the PC and display path interpret the range consistently; a mismatch can hide shadow detail or wash out the picture.</string>
     <string name="help_checkbox_prevent_packet_loss">Sends a very small packet roughly every 20 ms to keep Wi-Fi from entering a power-saving pause. Try it for unexplained periodic packet loss; it cannot repair a weak signal or overloaded network.</string>
-    <string name="help_list_languages">Chooses the language used by Delos menus, help and streaming messages. It applies to the whole app, not only the current streaming profile.</string>
+    <string name="help_list_languages">Chooses the language used by DELOS menus, help and streaming messages. It applies to the whole app, not only the current streaming profile.</string>
     <string name="help_import_special_button_file">Imports custom key combinations for Send keys and special-key controls, replacing this profile\'s current custom commands. Use the documented file format so the commands can be read correctly.</string>
     <string name="help_option_help_custom_keys">Opens instructions for writing a custom-key command file. After creating the file, use Import custom keys to load its commands into this profile.</string>
     <string name="help_pref_debug_info">Opens diagnostics without starting a stream: device details, controller identifiers and sensors, a vibration test and a control preview. Use it to inspect hardware support or gather information about a problem.</string>
@@ -187,8 +187,8 @@
     <string name="help_dynamic_resolution">Requests video at %1$s pixels. Larger sizes can preserve finer detail but need more bandwidth and decoding power; smaller sizes are easier to stream. The host must support the requested size.</string>
     <!-- %1$s: a frame rate such as 59.94 -->
     <string name="help_dynamic_fps">Requests %1$s frames per second from the PC. Higher rates can make motion smoother but increase PC and decoder work; the screen can only display up to its refresh rate. Warp modes multiply the requested rate.</string>
-    <string name="help_list_languages_default">Uses the first system language supported by Delos, or English if none is supported. Choose this to let the app follow future system-language changes.</string>
-    <string name="help_dynamic_language">Uses the selected language for Delos menus, help and streaming messages, independently of the system language. Text without a translation appears in English. This choice applies across profiles.</string>
+    <string name="help_list_languages_default">Uses the first system language supported by DELOS, or English if none is supported. Choose this to let the app follow future system-language changes.</string>
+    <string name="help_dynamic_language">Uses the selected language for DELOS menus, help and streaming messages, independently of the system language. Text without a translation appears in English. This choice applies across profiles.</string>
     <string name="help_dynamic_keyboard_layout">Activates this profile\'s selected special-key layout slot. Import replaces this slot, export saves it to a file and reset restores its defaults; the other four slots are unchanged.</string>
     <!-- Status notes shown when a setting cannot currently use its saved value. -->
     <string name="help_note_unavailable">The saved choice cannot currently be used with these settings or on this device.</string>
@@ -220,7 +220,7 @@
 
     <!-- Stream menu help: fixed-height captions. -->
     <string name="stream_help_resume">Closes this menu and continues the stream.</string>
-    <string name="stream_help_keyboard">Opens or closes the Delos on-screen keyboard: D-pad moves, %1$s types, %2$s closes. Not the system keyboard (More).</string>
+    <string name="stream_help_keyboard">Opens or closes the DELOS on-screen keyboard: D-pad moves, %1$s types, %2$s closes. Not the system keyboard (More).</string>
     <string name="stream_help_overlay">Cycles full statistics, compact statistics, off. 1%% low FPS covers the slowest frames of about ten seconds.</string>
     <string name="stream_help_brightness">Adjusts this device\'s brightness for this stream; the system setting returns afterwards.</string>
     <string name="stream_help_screen_brightness">Changes this device\'s screen brightness now; the system setting returns afterwards. Not the PC or a monitor.</string>
@@ -235,7 +235,7 @@
     <string name="stream_help_sharpness">Extra sharpening on top of Pearl\'s own; 0 adds none. In Sharpen only it adds to the mode\'s 50 %%. Kept.</string>
     <string name="stream_help_more">More stream controls: clipboard, host commands, key combinations, zoom, touch and on-screen controls. Actions run at once.</string>
     <string name="stream_help_more_no_touch">More stream controls: clipboard, host commands and key combinations. Actions run at once.</string>
-    <string name="stream_help_disconnect">Stops streaming and returns to the Delos library. The app keeps running on the PC.</string>
+    <string name="stream_help_disconnect">Stops streaming and returns to the DELOS library. The app keeps running on the PC.</string>
     <string name="stream_help_quit_game">Asks the host to end the running application, then disconnects. Runs at once, so save first.</string>
     <string name="stream_help_send_keys">Sends a built-in or imported key combination to the PC once; the menu closes. Import custom ones under Controls.</string>
     <string name="stream_help_send_clipboard">Copies this device\'s clipboard to the PC once. Needs Vibepollo or Apollo clipboard support.</string>
@@ -246,9 +246,9 @@
     <string name="stream_help_mouse_mode">Chooses how touch controls the PC: direct touch, trackpad or off. Applies at once and is kept.</string>
     <string name="stream_help_local_mouse_cursor">Shows or hides the system\'s pointer for a physical mouse; kept for later streams. Not the PC cursor in the video.</string>
     <string name="stream_help_on_screen_controls">Shows or hides the virtual gamepad; kept for later streams. Opacity and layout are set under Controls.</string>
-    <string name="stream_help_open_android_keyboard">Opens or closes Android\'s system keyboard, after closing this menu. Not the Delos keyboard (the Keyboard tile).</string>
+    <string name="stream_help_open_android_keyboard">Opens or closes Android\'s system keyboard, after closing this menu. Not the DELOS keyboard (the Keyboard tile).</string>
     <string name="stream_help_open_steam_keyboard">Opens Steam\'s on-screen keyboard after closing this menu. What you type there goes to the PC.</string>
-    <string name="stream_help_open_onscreen_keyboard">Opens or closes the Delos on-screen keyboard after closing this menu, the same as the Keyboard tile.</string>
+    <string name="stream_help_open_onscreen_keyboard">Opens or closes the DELOS on-screen keyboard after closing this menu, the same as the Keyboard tile.</string>
     <string name="stream_help_touch_sensitivity">Turns Custom touch sensitivity on or off; kept. Set it up in Settings.</string>
     <string name="stream_help_gyro_smoothing">Steadies gyro aiming at once and is kept. 0 is off. More smoothing adds a little delay to slow movement.</string>
     <string name="stream_help_gyro_smoothing_disabled">Needs External gamepad gyroscope or Built-in device gyroscope turned on in Settings; applies from the next stream.</string>

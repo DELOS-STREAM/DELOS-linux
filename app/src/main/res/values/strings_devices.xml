@@ -19,17 +19,17 @@
     <string name="devices_pc_settings">PC settings</string>
     <string name="devices_start_notice">DELOS is a free, open-source app for streaming games from your PC, built on Moonlight.\nThank you for playing with DELOS!</string>
     <string name="devices_title">Devices</string>
-    <string name="devices_note">PCs paired with Delos. Names you set here stay on this device only.</string>
+    <string name="devices_note">PCs paired with DELOS. Names you set here stay on this device only.</string>
 
     <!-- PC menus -->
     <string name="devices_menu_default_off">Don\'t start with this PC</string>
-    <string name="devices_menu_default_on">Start Delos with this PC</string>
+    <string name="devices_menu_default_on">Start DELOS with this PC</string>
     <string name="devices_menu_wake">Wake the PC</string>
     <string name="devices_menu_rename">Rename</string>
     <string name="devices_menu_open_games">Open its apps</string>
     <string name="devices_menu_connect">Connect</string>
     <string name="devices_menu_unpair">Unpair</string>
-    <string name="devices_menu_remove">Remove from Delos</string>
+    <string name="devices_menu_remove">Remove from DELOS</string>
 
     <!-- Connecting: the portal -->
     <!-- %1$s: PC name -->
@@ -66,7 +66,7 @@
 
     <!-- Renaming a PC. %1$s: the PC's own name / the new name -->
     <string name="devices_rename_title">Rename PC</string>
-    <string name="devices_rename_note">The new name is only used in Delos on this device. Leave it empty for the PC\'s own name (%1$s).</string>
+    <string name="devices_rename_note">The new name is only used in DELOS on this device. Leave it empty for the PC\'s own name (%1$s).</string>
     <string name="devices_rename_action">Save</string>
     <string name="devices_rename_reset_toast">Back to %1$s</string>
     <string name="devices_rename_done_toast">Renamed to %1$s</string>
@@ -76,12 +76,12 @@
     <string name="devices_wake_unsupported">%1$s cannot be woken up from here</string>
     <string name="devices_wake_failed">The wake-up signal could not be sent</string>
     <string name="devices_removed_toast">%1$s was removed</string>
-    <string name="devices_default_set_toast">Delos starts with %1$s</string>
+    <string name="devices_default_set_toast">DELOS starts with %1$s</string>
     <string name="devices_default_cleared_toast">No default device</string>
     <string name="devices_unpaired">Unpaired from %1$s</string>
     <string name="devices_unpair_offline">%1$s has to be online to unpair</string>
     <string name="devices_unpair_not_paired">%1$s is not paired</string>
     <string name="devices_unpair_failed">%1$s could not be unpaired</string>
     <string name="devices_unreachable">%1$s cannot be reached</string>
-    <string name="devices_starting">Delos is still starting, try again</string>
+    <string name="devices_starting">DELOS is still starting, try again</string>
 </resources>

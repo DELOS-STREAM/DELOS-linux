@@ -6,7 +6,7 @@
     <string name="settings_tab_display">Anzeige</string>
     <string name="settings_tab_display_description">Wie der Stream den Bildschirm füllt und welche Infos beim Spielen angezeigt werden.</string>
     <string name="settings_tab_audio">Audio</string>
-    <string name="settings_tab_audio_description">Ton vom PC und die Klänge der Delos-Oberfläche.</string>
+    <string name="settings_tab_audio_description">Ton vom PC und die Klänge der DELOS-Oberfläche.</string>
     <string name="settings_tab_controls">Steuerung</string>
     <string name="settings_tab_controls_description">Gamepads, Maus, Touch, Tastatur und Bildschirmsteuerung.</string>
     <string name="settings_tab_appearance">Design</string>
@@ -14,9 +14,9 @@
     <string name="settings_tab_covers">Cover</string>
     <string name="settings_tab_covers_description">Cover, breite Cover, Hintergründe und Logos von deinem PC oder SteamGridDB.</string>
     <string name="settings_tab_devices">Geräte</string>
-    <string name="settings_tab_devices_description">Gekoppelte PCs und was beim Start von Delos passiert.</string>
+    <string name="settings_tab_devices_description">Gekoppelte PCs und was beim Start von DELOS passiert.</string>
     <string name="settings_tab_about">Über</string>
-    <string name="settings_tab_about_description">Delos ist ein Fork von Artemis und Moonlight unter der GPLv3.</string>
+    <string name="settings_tab_about_description">DELOS ist ein Fork von Artemis und Moonlight unter der GPLv3.</string>
 
     <!-- Appearance choices: the animated background (names of the effects) -->
     <string name="settings_option_background_aurora">Aurora</string>
@@ -34,8 +34,8 @@
 
     <!-- Appearance choices: how the library is laid out on the start screen -->
 
-    <!-- Appearance choices: color palettes (names; Delos is the app's own palette and keeps its name) -->
-    <string name="settings_option_palette_delos">Delos</string>
+    <!-- Appearance choices: color palettes (names; DELOS is the app's own palette and keeps its name) -->
+    <string name="settings_option_palette_delos">DELOS</string>
     <string name="settings_option_palette_ember">Asche</string>
     <string name="settings_option_palette_rose">Pfingstrose</string>
     <string name="settings_option_palette_orchid">Nebel</string>

@@ -2,8 +2,8 @@
 <!-- Device details (owner, 2026-12-14): Settings → About → Device details and the device benchmark's second slide (DeviceDetailsScreen.kt) -->
 <resources>
     <string name="device_details_title">Podrobnosti o zařízení</string>
-    <string name="device_details_note">Co aplikace Delos zjistila o tomto zařízení. Při hlášení problému tyto údaje přilož.</string>
-    <string name="device_details_description">Ukazuje, co aplikace Delos zjistila o tomto zařízení: název, systém, procesor, grafický čip a ovladač, displej a paměť. Při hlášení problému tyto údaje přilož.</string>
+    <string name="device_details_note">Co aplikace DELOS zjistila o tomto zařízení. Při hlášení problému tyto údaje přilož.</string>
+    <string name="device_details_description">Ukazuje, co aplikace DELOS zjistila o tomto zařízení: název, systém, procesor, grafický čip a ovladač, displej a paměť. Při hlášení problému tyto údaje přilož.</string>
     <string name="device_details_device">Zařízení</string>
     <string name="device_details_platform">Platforma</string>
     <string name="device_details_processor">Procesor</string>

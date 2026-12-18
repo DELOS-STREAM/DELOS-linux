@@ -17,17 +17,17 @@
     <string name="devices_pc_settings">Nastavení PC</string>
     <string name="devices_start_notice">DELOS je svobodná a otevřená aplikace pro streamování her z tvého PC, postavená na Moonlightu.\nDíky, že hraješ s aplikací DELOS!</string>
     <string name="devices_title">Zařízení</string>
-    <string name="devices_note">PC spárovaná s aplikací Delos. Názvy, které tu nastavíš, zůstávají jen na tomto zařízení.</string>
+    <string name="devices_note">PC spárovaná s aplikací DELOS. Názvy, které tu nastavíš, zůstávají jen na tomto zařízení.</string>
 
     <!-- PC menus -->
-    <string name="devices_menu_default_off">Nespouštět Delos s tímto PC</string>
-    <string name="devices_menu_default_on">Spouštět Delos s tímto PC</string>
+    <string name="devices_menu_default_off">Nespouštět DELOS s tímto PC</string>
+    <string name="devices_menu_default_on">Spouštět DELOS s tímto PC</string>
     <string name="devices_menu_wake">Probudit PC</string>
     <string name="devices_menu_rename">Přejmenovat</string>
     <string name="devices_menu_open_games">Otevřít jeho aplikace</string>
     <string name="devices_menu_connect">Připojit</string>
     <string name="devices_menu_unpair">Odpárovat</string>
-    <string name="devices_menu_remove">Odebrat z aplikace Delos</string>
+    <string name="devices_menu_remove">Odebrat z aplikace DELOS</string>
 
     <!-- Connecting: the portal -->
     <string name="devices_portal_waking_title">Probouzím %1$s</string>
@@ -59,7 +59,7 @@
 
     <!-- Renaming a PC -->
     <string name="devices_rename_title">Přejmenovat PC</string>
-    <string name="devices_rename_note">Nový název se používá jen v aplikaci Delos na tomto zařízení. Prázdné pole vrátí vlastní název PC (%1$s).</string>
+    <string name="devices_rename_note">Nový název se používá jen v aplikaci DELOS na tomto zařízení. Prázdné pole vrátí vlastní název PC (%1$s).</string>
     <string name="devices_rename_action">Uložit</string>
     <string name="devices_rename_reset_toast">Zpět na %1$s</string>
     <string name="devices_rename_done_toast">Přejmenováno na %1$s</string>
@@ -69,12 +69,12 @@
     <string name="devices_wake_unsupported">%1$s nelze odsud probudit</string>
     <string name="devices_wake_failed">Signál probuzení se nepodařilo odeslat</string>
     <string name="devices_removed_toast">Odebráno: %1$s</string>
-    <string name="devices_default_set_toast">Aplikace Delos se spouští s %1$s</string>
+    <string name="devices_default_set_toast">Aplikace DELOS se spouští s %1$s</string>
     <string name="devices_default_cleared_toast">Žádné výchozí zařízení</string>
     <string name="devices_unpaired">Spárování s %1$s zrušeno</string>
     <string name="devices_unpair_offline">%1$s musí být online, aby šlo zrušit spárování</string>
     <string name="devices_unpair_not_paired">%1$s není spárováno</string>
     <string name="devices_unpair_failed">Spárování s %1$s se nepodařilo zrušit</string>
     <string name="devices_unreachable">%1$s není dostupné</string>
-    <string name="devices_starting">Aplikace Delos se ještě spouští, zkus to znovu</string>
+    <string name="devices_starting">Aplikace DELOS se ještě spouští, zkus to znovu</string>
 </resources>

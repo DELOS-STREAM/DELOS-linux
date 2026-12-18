@@ -43,7 +43,7 @@
     <string name="pair_host_offline">Offline. Starte den Host vor dem Koppeln.</string>
     <string name="pair_host_software">%1$s · Version noch unbekannt.</string>
     <string name="pair_action_code">Code nutzen</string>
-    <string name="pair_address_note">Gib die Adresse oder den Namen des Hosts auf dem Hauptbildschirm ein. Delos fügt ihn hinzu und startet die Kopplung.</string>
+    <string name="pair_address_note">Gib die Adresse oder den Namen des Hosts auf dem Hauptbildschirm ein. DELOS fügt ihn hinzu und startet die Kopplung.</string>
     <string name="pair_address_short">Gib die Adresse des Hosts auf dem Hauptbildschirm ein.</string>
     <string name="pair_search_note">Sucht erneut nach Hosts im lokalen Netzwerk.</string>
     <string name="pair_pin_title">%1$s koppeln</string>

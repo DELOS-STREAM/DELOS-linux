@@ -3,8 +3,8 @@
     <string name="scut_pc_not_found">PC introuvable</string>
     <string name="scut_invalid_uuid">Le PC indiqué n’est pas valide</string>
     <string name="scut_invalid_app_id">L’application indiquée n’est pas valide</string>
-    <string name="scut_game_running">%1$s est déjà lancé · quitte-le d’abord depuis Delos</string>
-    <string name="scut_other_game_running">Une autre appli est déjà lancée · quitte-la d’abord depuis Delos</string>
+    <string name="scut_game_running">%1$s est déjà lancé · quitte-le d’abord depuis DELOS</string>
+    <string name="scut_other_game_running">Une autre appli est déjà lancée · quitte-la d’abord depuis DELOS</string>
 
     <string name="configuration_mode_move_buttons">Mode déplacement des boutons</string>
     <string name="configuration_mode_resize_buttons">Mode redimensionnement des boutons</string>
@@ -18,11 +18,11 @@
     <string name="align_right">Droite</string>
 
     <string name="nettest_title_waiting">Test de la connexion réseau</string>
-    <string name="nettest_text_waiting">Delos teste ta connexion réseau pour savoir si des ports nécessaires sont bloqués.\n\nCela peut prendre quelques secondes…</string>
+    <string name="nettest_text_waiting">DELOS teste ta connexion réseau pour savoir si des ports nécessaires sont bloqués.\n\nCela peut prendre quelques secondes…</string>
     <string name="nettest_title_done">Test réseau terminé</string>
-    <string name="nettest_text_success">Ton réseau ne semble pas bloquer Delos. Si tu as encore du mal à te connecter, vérifie les réglages du pare-feu de ton PC.\n\nPour jouer via Internet, installe le Moonlight Internet Hosting Tool sur ton PC et lance l’Internet Streaming Tester inclus pour vérifier la connexion Internet de ton PC.</string>
-    <string name="nettest_text_inconclusive">Le test réseau n’a pas pu être effectué, car aucun des serveurs de test de connexion de Delos n’était joignable. Vérifie ta connexion Internet ou réessaie plus tard.</string>
-    <string name="nettest_text_failure">La connexion réseau actuelle de ton appareil semble bloquer Delos. Le streaming via Internet peut ne pas fonctionner sur ce réseau.\n\nLes ports réseau suivants étaient bloqués :\n</string>
+    <string name="nettest_text_success">Ton réseau ne semble pas bloquer DELOS. Si tu as encore du mal à te connecter, vérifie les réglages du pare-feu de ton PC.\n\nPour jouer via Internet, installe le Moonlight Internet Hosting Tool sur ton PC et lance l’Internet Streaming Tester inclus pour vérifier la connexion Internet de ton PC.</string>
+    <string name="nettest_text_inconclusive">Le test réseau n’a pas pu être effectué, car aucun des serveurs de test de connexion de DELOS n’était joignable. Vérifie ta connexion Internet ou réessaie plus tard.</string>
+    <string name="nettest_text_failure">La connexion réseau actuelle de ton appareil semble bloquer DELOS. Le streaming via Internet peut ne pas fonctionner sur ce réseau.\n\nLes ports réseau suivants étaient bloqués :\n</string>
 
     <string name="pair_pc_offline">L’ordinateur est hors ligne</string>
 
@@ -105,7 +105,7 @@
     <string name="title_checkbox_xb1_driver">Pilote USB pour manettes</string>
     <string name="summary_checkbox_xb1_driver">Active un pilote USB intégré pour les appareils sans prise en charge native des manettes Xbox/Nintendo Pro</string>
     <string name="title_checkbox_usb_bind_all">Pilote USB pour toutes les manettes</string>
-    <string name="summary_checkbox_usb_bind_all">Utilise le pilote USB de Delos pour toutes les manettes compatibles, même si la prise en charge native des manettes Xbox/Nintendo Pro est présente</string>
+    <string name="summary_checkbox_usb_bind_all">Utilise le pilote USB de DELOS pour toutes les manettes compatibles, même si la prise en charge native des manettes Xbox/Nintendo Pro est présente</string>
     <string name="title_checkbox_mouse_emulation">Manette comme souris</string>
     <string name="summary_checkbox_mouse_emulation">Appui long sur Start pour basculer entre le mode manette et le mode souris</string>
     <string name="title_checkbox_flip_face_buttons">Échanger A/B et X/Y</string>
@@ -154,7 +154,7 @@
     <string name="title_checkbox_enable_pip">Image dans l’image</string>
     <string name="summary_checkbox_enable_pip">Permet de voir le stream (sans le contrôler) en multitâche</string>
     <string name="title_language_list">Langue</string>
-    <string name="summary_language_list">Langue utilisée par Delos</string>
+    <string name="summary_language_list">Langue utilisée par DELOS</string>
 
     <string name="category_host_settings">Réglages du PC</string>
     <string name="title_checkbox_host_audio">Son sur le PC</string>
@@ -242,8 +242,8 @@
     <string name="sgsr_quality_pearl">Pearl</string>
 
 
-    <string name="keyboard_service_label">Clavier physique Delos</string>
-    <string name="accessibility_description_text">Utilisé uniquement quand des raccourcis du clavier physique sont interceptés par le système. Sur certains systèmes, plusieurs raccourcis clavier sont définis et utilisés par Android, ce qui les empêche d’être transmis au PC. Delos ne surveille pas ce que tu saisis et ne collecte ni ton mot de passe, ni ton numéro de carte bancaire, ni aucune autre information privée.</string>
+    <string name="keyboard_service_label">Clavier physique DELOS</string>
+    <string name="accessibility_description_text">Utilisé uniquement quand des raccourcis du clavier physique sont interceptés par le système. Sur certains systèmes, plusieurs raccourcis clavier sont définis et utilisés par Android, ce qui les empêche d’être transmis au PC. DELOS ne surveille pas ce que tu saisis et ne collecte ni ton mot de passe, ni ton numéro de carte bancaire, ni aucune autre information privée.</string>
 
 
     <string name="game_menu_send_keys_esc">ESC</string>
@@ -346,7 +346,7 @@
     <string name="title_touchpad_sensitivity_y">Vitesse du trackpad à l’écran, verticale</string>
     <string name="summary_touchpad_sensitivity_y">Pour le mode pavé tactile de la souris et le contrôle par pavé tactile des boutons spéciaux virtuels ;\nLes deux partagent une même valeur, mais la sensibilité peut différer.\nQuelqu’un utilise-t-il les deux ensemble ?</string>
     <string name="title_device_rumble">Toujours vibrer sur l’appareil</string>
-    <string name="summary_device_rumble">Si la vibration de la manette connectée ne te satisfait pas, tu peux activer cette option.\nSans effet si le pilote USB intégré de Delos est forcé</string>
+    <string name="summary_device_rumble">Si la vibration de la manette connectée ne te satisfait pas, tu peux activer cette option.\nSans effet si le pilote USB intégré de DELOS est forcé</string>
     <string name="title_clear_default_special_button">Masquer les combinaisons de touches intégrées</string>
     <string name="summary_clear_default_special_button">Si les commandes intégrées du menu Retour ne te servent pas, tu peux les désactiver et utiliser celles que tu as importées.</string>
     <string name="title_trackpad_sensitivity_x">Vitesse du trackpad, horizontale</string>
@@ -430,5 +430,5 @@
     <string name="title_checkbox_sound_on_device">Son sur cet appareil</string>
     <string name="summary_checkbox_sound_on_device">Avec un DualSense USB, le son du stream sort du haut-parleur ou du casque de l’appareil, pas de la manette. Les touches de volume règlent alors le volume du stream.</string>
     <string name="title_checkbox_window_fullscreen">Ouvrir en plein écran</string>
-    <string name="summary_checkbox_window_fullscreen">Delos occupe tout l’écran au lieu de s’ouvrir dans une fenêtre. F11 bascule à tout moment.</string>
+    <string name="summary_checkbox_window_fullscreen">DELOS occupe tout l’écran au lieu de s’ouvrir dans une fenêtre. F11 bascule à tout moment.</string>
 </resources>

@@ -6,8 +6,8 @@
     <string name="pairing_pc_none">Noch kein PC gefunden. Starte Vibepollo auf deinem PC oder gib seine Adresse ein.</string>
     <plurals name="pairing_pc_found">
         <!-- %1$d: number of PCs found on the local network -->
-        <item quantity="one">Delos hat %1$d PC in deinem Netzwerk gefunden.</item>
-        <item quantity="other">Delos hat %1$d PCs in deinem Netzwerk gefunden.</item>
+        <item quantity="one">DELOS hat %1$d PC in deinem Netzwerk gefunden.</item>
+        <item quantity="other">DELOS hat %1$d PCs in deinem Netzwerk gefunden.</item>
     </plurals>
     <string name="pairing_pc_paired_online">Gekoppelt · Online</string>
     <string name="pairing_pc_paired_offline">Gekoppelt · Offline</string>

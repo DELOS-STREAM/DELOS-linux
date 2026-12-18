@@ -58,9 +58,9 @@
     <string name="settings_native_theme_title">テーマ</string>
     <string name="settings_native_theme_dark">ダーク</string>
     <string name="settings_native_theme_light">ライト</string>
-    <string name="settings_native_theme_description">Delos のメニューの表示を暗い色または明るい色から選びます。変わるのはインターフェースのコントラストで、ストリーミング中のゲームの色や明るさは変わりません。</string>
+    <string name="settings_native_theme_description">DELOS のメニューの表示を暗い色または明るい色から選びます。変わるのはインターフェースのコントラストで、ストリーミング中のゲームの色や明るさは変わりません。</string>
     <string name="settings_native_material_you_title">Material Youカラー</string>
-    <string name="settings_native_material_you_description">Delos のパレットの代わりに、Android の壁紙から生成された色をインターフェースに使用します。色を手動で選ぶにはオフにしてください。</string>
+    <string name="settings_native_material_you_description">DELOS のパレットの代わりに、Android の壁紙から生成された色をインターフェースに使用します。色を手動で選ぶにはオフにしてください。</string>
     <string name="settings_native_material_you_fallback_description">このデバイスではシステムが壁紙の色を提供しないため、インターフェースには代わりに %1$s パレットが使用されます。別のパレットを選ぶには Material You の色をオフにしてください。</string>
     <string name="settings_native_palette_title">カラーパレット</string>
     <string name="settings_native_palette_description">インターフェース要素とアニメーション背景に使う色を選びます。パレットを選ぶには Material You の色をオフにしてください。ストリーミング映像は変わりません。</string>
@@ -89,9 +89,9 @@
     <string name="settings_native_animations_full">フル</string>
     <string name="settings_native_animations_description">インターフェースの切り替えやフォーカス効果の動きの量を選びます。「控えめ」では動きが少なくなります。ストリーミング中のゲームのフレームレートは変わりません。</string>
     <string name="settings_native_haptics_title">インターフェースのハプティクス</string>
-    <string name="settings_native_haptics_description">Delos での操作や選択時に振動フィードバックを加えます。使用可能な振動モーターが必要です。ゲームから送られるコントローラーの振動とは別の機能です。</string>
+    <string name="settings_native_haptics_description">DELOS での操作や選択時に振動フィードバックを加えます。使用可能な振動モーターが必要です。ゲームから送られるコントローラーの振動とは別の機能です。</string>
     <string name="settings_native_sounds_title">インターフェース音</string>
-    <string name="settings_native_sounds_description">Delos のメニュー操作中に小さなクリック音を鳴らします。無音で操作したい場合はオフにしてください。ストリーミング中のゲーム音声には影響しません。</string>
+    <string name="settings_native_sounds_description">DELOS のメニュー操作中に小さなクリック音を鳴らします。無音で操作したい場合はオフにしてください。ストリーミング中のゲーム音声には影響しません。</string>
 
     <string name="settings_native_menu_buttons_title">ストリームメニューのボタン</string>
     <string name="settings_native_menu_buttons_description">Guide または Back を短く押すとストリームメニューが開き、長押しすると Guide が PC に送信されます。これらのボタンが押しにくい場合は、同時に押すボタンの組み合わせを追加で登録できます。初期設定ではカスタムの組み合わせは設定されていません。</string>
@@ -110,9 +110,9 @@
     <string name="settings_native_default_pc_none">なし</string>
     <string name="settings_native_default_pc_description">最もよく使うペアリング済みの PC を、スタート画面で優先するデバイスとして設定します。「スタート画面をスキップ」の接続先にもなります。選択してもオフラインの PC に接続できるようにはなりません。</string>
     <string name="settings_native_skip_start_title">スタート画面をスキップ</string>
-    <string name="settings_native_skip_start_description">Delos の起動時にスタート画面で待たず、デフォルトのデバイスへの接続を試みます。先にデフォルトのデバイスを設定してください。接続するにはそのデバイスに到達できる必要があります。</string>
+    <string name="settings_native_skip_start_description">DELOS の起動時にスタート画面で待たず、デフォルトのデバイスへの接続を試みます。先にデフォルトのデバイスを設定してください。接続するにはそのデバイスに到達できる必要があります。</string>
     <string name="settings_native_manage_devices_title">デバイスを管理</string>
-    <string name="settings_native_manage_devices_description">PC の一覧を開き、接続、デバイス名の変更、起動リクエストの送信、ペアリング解除、 Delos からの削除を行えます。PC を削除しても、その PC 上のアプリは削除されません。</string>
+    <string name="settings_native_manage_devices_description">PC の一覧を開き、接続、デバイス名の変更、起動リクエストの送信、ペアリング解除、 DELOS からの削除を行えます。PC を削除しても、その PC 上のアプリは削除されません。</string>
     <string name="settings_native_pair_title">新しいPCをペアリング</string>
     <string name="settings_native_pair_description">Vibepollo、Apollo または Sunshine が動作する PC の追加を開始します。PC に到達できる必要があり、ストリーミングの前にホスト側でペアリングを承認する必要があります。</string>
 
@@ -124,7 +124,7 @@
     <string name="settings_native_sgdb_key_save">保存</string>
     <string name="settings_native_sgdb_key_saved_toast">APIキーを保存しました</string>
     <string name="settings_native_sgdb_off_toast">SteamGridDBはオフです</string>
-    <string name="settings_native_sgdb_key_description">Delos がカバー、ワイドカバー、背景、ロゴをダウンロードできるよう、個人の SteamGridDB API キーを保存します。キーはこのデバイスに保存され、デバイス内のプロフィールで共有されます。SteamGridDB の使用をやめるには空欄にしてください。</string>
+    <string name="settings_native_sgdb_key_description">DELOS がカバー、ワイドカバー、背景、ロゴをダウンロードできるよう、個人の SteamGridDB API キーを保存します。キーはこのデバイスに保存され、デバイス内のプロフィールで共有されます。SteamGridDB の使用をやめるには空欄にしてください。</string>
     <string name="settings_native_sgdb_auto_title">自動でダウンロード</string>
     <string name="settings_native_sgdb_auto_description">ライブラリを開いたときに、新しく読み込まれたアプリ用に最も評価の高い SteamGridDB のアートワークをダウンロードします。SteamGridDB API キーとネットワーク接続が必要です。自動の一致が間違っている場合は、アートワークを手動で選択してください。</string>
     <string name="settings_native_connect_first_toast">先にPCに接続してください</string>
@@ -143,19 +143,19 @@
     <string name="settings_native_choose_artwork_description">ホーム画面でアプリを選択し、右のメニューボタンを押して「アートワーク」を開きます。自動選択を使わずに、カバー、ワイドカバー、背景、ロゴを個別に選べます。</string>
 
     <string name="settings_native_version_title">バージョン</string>
-    <string name="settings_native_version_description">インストールされている Delos のバージョンを表示します。問題を報告する際は、該当するビルドを特定できるようこのバージョンを含めてください。</string>
+    <string name="settings_native_version_description">インストールされている DELOS のバージョンを表示します。問題を報告する際は、該当するビルドを特定できるようこのバージョンを含めてください。</string>
     <string name="settings_native_based_title">ベース</string>
-    <string name="settings_native_based_description">Delos のベースとなっているオープンソースのゲームストリーミングプロジェクトを示します。これらのコードは GNU General Public License バージョン3 の下で配布されています。</string>
+    <string name="settings_native_based_description">DELOS のベースとなっているオープンソースのゲームストリーミングプロジェクトを示します。これらのコードは GNU General Public License バージョン3 の下で配布されています。</string>
     <string name="settings_native_welcome_title">ウェルカム画面を再表示</string>
     <string name="settings_native_welcome_description">紹介とコントローラーのチュートリアルをもう一度表示します。操作方法を確認したいときに使います。プロフィール、設定、ペアリング済みのPCはリセットされません。</string>
     <string name="settings_native_diag_logs_title">診断ログを保存</string>
     <string name="settings_native_diag_logs_description">トラブルシューティング用に、最近のイベントとエラーを小さなローカルログに記録します。自動でアップロードされることはありません。オフにすると新しい記録は止まります。必要なときはデバッグ情報からログを共有してください。</string>
     <string name="settings_native_igdb_title">ゲームのメタデータ · IGDB</string>
-    <string name="settings_native_igdb_description">IGDBを、 Delos に表示されるゲーム情報とジャンルの情報源として示します。これらの情報はゲームの説明であり、現在のストリームの機能を示すものではありません。</string>
+    <string name="settings_native_igdb_description">IGDBを、 DELOS に表示されるゲーム情報とジャンルの情報源として示します。これらの情報はゲームの説明であり、現在のストリームの機能を示すものではありません。</string>
     <string name="settings_native_pcgw_title">技術データ · PCGamingWiki</string>
-    <string name="settings_native_pcgw_description">PCGamingWikiの情報を、ゲームのネイティブHDR対応の根拠として使用します。表示されるステータスは Delos による解釈であり、お使いのPCやディスプレイをテストした結果ではありません。出典ライセンス：CC BY-NC-SA 3.0。</string>
+    <string name="settings_native_pcgw_description">PCGamingWikiの情報を、ゲームのネイティブHDR対応の根拠として使用します。表示されるステータスは DELOS による解釈であり、お使いのPCやディスプレイをテストした結果ではありません。出典ライセンス：CC BY-NC-SA 3.0。</string>
     <string name="settings_native_steam_title">ジャンルとテーマのタグ · Steamストア</string>
-    <string name="settings_native_steam_description">Steamページがある場合、 Delos のメタデータサービスを通じて、Steamの公開ユーザータグをカードのジャンルとテーマに使用します。非公式のデータであり、タグは変わることがあります。Steamタグがない場合はIGDBを使用します。</string>
+    <string name="settings_native_steam_description">Steamページがある場合、 DELOS のメタデータサービスを通じて、Steamの公開ユーザータグをカードのジャンルとテーマに使用します。非公式のデータであり、タグは変わることがあります。Steamタグがない場合はIGDBを使用します。</string>
     <string name="settings_native_hltb_title">クリア時間 · HowLongToBeat</string>
     <string name="settings_native_hltb_description">HowLongToBeatの代表的なクリア時間の目安を表示します。あくまで目安であり、実際のプレイ時間を保証するものではありません。howlongtobeatpy（MIT、© 2018 Michele）を基にした非公式クライアントを使用しています。</string>
 

@@ -38,7 +38,7 @@
     <string name="home_chip_virtual_display">가상 디스플레이</string>
 
     <string name="home_quit_done">%1$s 종료됨</string>
-    <string name="home_quit_starting">Delos 가 아직 %1$s에 연결하는 중이에요</string>
+    <string name="home_quit_starting">DELOS 가 아직 %1$s에 연결하는 중이에요</string>
     <string name="home_quit_failed">%1$s을(를) 종료하지 못했어요</string>
     <string name="home_quit_other_device">다른 기기에서 %1$s을(를) 시작했어요. 그 기기나 PC에서 종료해 주세요</string>
 </resources>

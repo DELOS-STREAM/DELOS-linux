@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shell_link_pair_title">与 %1$s 配对？</string>
-    <string name="shell_link_pair_message">有链接请求 Delos 与此 PC 配对。仅在你自己打开该链接时才继续。</string>
+    <string name="shell_link_pair_message">有链接请求 DELOS 与此 PC 配对。仅在你自己打开该链接时才继续。</string>
     <string name="shell_link_pair_action">配对</string>
     <string name="shell_link_start_title">启动 %1$s？</string>
     <string name="shell_link_start_title_unnamed">启动应用？</string>
-    <string name="shell_link_start_message">有链接请求 Delos 在 %2$s 上启动 %1$s。仅在你自己打开该链接时才继续。</string>
-    <string name="shell_link_start_message_game">有链接请求 Delos 在 PC 上启动 %1$s。仅在你自己打开该链接时才继续。</string>
-    <string name="shell_link_start_message_host">有链接请求 Delos 在 %1$s 上启动应用。仅在你自己打开该链接时才继续。</string>
-    <string name="shell_link_start_message_unnamed">有链接请求 Delos 在 PC 上启动应用。仅在你自己打开该链接时才继续。</string>
+    <string name="shell_link_start_message">有链接请求 DELOS 在 %2$s 上启动 %1$s。仅在你自己打开该链接时才继续。</string>
+    <string name="shell_link_start_message_game">有链接请求 DELOS 在 PC 上启动 %1$s。仅在你自己打开该链接时才继续。</string>
+    <string name="shell_link_start_message_host">有链接请求 DELOS 在 %1$s 上启动应用。仅在你自己打开该链接时才继续。</string>
+    <string name="shell_link_start_message_unnamed">有链接请求 DELOS 在 PC 上启动应用。仅在你自己打开该链接时才继续。</string>
     <string name="shell_link_start_action">启动</string>
     <string name="shell_nav_settings">设置</string>
     <string name="shell_nav_profile">个人资料</string>
@@ -63,7 +63,7 @@
     <string name="shell_hint_filter">筛选</string>
     <string name="shell_hint_reset_to_profile">重置为个人资料值</string>
     <string name="shell_problem_title_stream">串流无法运行</string>
-    <string name="shell_problem_title_generic">Delos 出现问题</string>
+    <string name="shell_problem_title_generic">DELOS 出现问题</string>
     <string name="shell_problem_note">不会自动发送任何内容。点击“报告”会在浏览器中打开 GitHub 并附上供你检查的草稿，同时把清理后的日志文件保存到“下载”文件夹，供你附加。</string>
     <string name="shell_problem_report">报告此问题</string>
     <string name="shell_problem_dismiss">忽略</string>

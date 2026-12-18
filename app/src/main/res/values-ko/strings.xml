@@ -3,8 +3,8 @@
     <string name="scut_pc_not_found">PC를 찾을 수 없어요</string>
     <string name="scut_invalid_uuid">지정한 PC가 올바르지 않아요</string>
     <string name="scut_invalid_app_id">지정한 앱이 올바르지 않아요</string>
-    <string name="scut_game_running">%1$s이(가) 이미 실행 중이에요 · 먼저 Delos에서 종료해 주세요</string>
-    <string name="scut_other_game_running">다른 앱이 이미 실행 중이에요 · 먼저 Delos에서 종료해 주세요</string>
+    <string name="scut_game_running">%1$s이(가) 이미 실행 중이에요 · 먼저 DELOS에서 종료해 주세요</string>
+    <string name="scut_other_game_running">다른 앱이 이미 실행 중이에요 · 먼저 DELOS에서 종료해 주세요</string>
     <string name="configuration_mode_move_buttons">버튼 이동 모드</string>
     <string name="configuration_mode_resize_buttons">버튼 크기 조절 모드</string>
     <string name="configuration_mode_disable_enable_buttons">버튼 켜기/끄기 모드</string>
@@ -15,11 +15,11 @@
     <string name="align_center">가운데</string>
     <string name="align_right">오른쪽</string>
     <string name="nettest_title_waiting">네트워크 연결 테스트 중</string>
-    <string name="nettest_text_waiting">Delos가 필요한 포트가 차단되어 있는지 확인하려고 네트워크 연결을 테스트하고 있어요.\n\n몇 초 정도 걸릴 수 있어요…</string>
+    <string name="nettest_text_waiting">DELOS가 필요한 포트가 차단되어 있는지 확인하려고 네트워크 연결을 테스트하고 있어요.\n\n몇 초 정도 걸릴 수 있어요…</string>
     <string name="nettest_title_done">네트워크 테스트 완료</string>
-    <string name="nettest_text_success">네트워크가 Delos를 차단하고 있지 않은 것 같아요. 그래도 연결이 안 되면 PC의 방화벽 설정을 확인해 주세요.\n\n인터넷을 통해 스트리밍하려면 PC에 Moonlight Internet Hosting Tool을 설치하고 포함된 Internet Streaming Tester를 실행해서 PC의 인터넷 연결을 확인해 주세요.</string>
-    <string name="nettest_text_inconclusive">Delos 연결 테스트 서버에 모두 연결할 수 없어서 네트워크 테스트를 할 수 없었어요. 인터넷 연결을 확인하거나 나중에 다시 시도해 주세요.</string>
-    <string name="nettest_text_failure">현재 기기의 네트워크 연결이 Delos를 차단하고 있는 것 같아요. 이 네트워크에 연결된 동안에는 인터넷 스트리밍이 작동하지 않을 수 있어요.\n\n다음 네트워크 포트가 차단되었어요:\n</string>
+    <string name="nettest_text_success">네트워크가 DELOS를 차단하고 있지 않은 것 같아요. 그래도 연결이 안 되면 PC의 방화벽 설정을 확인해 주세요.\n\n인터넷을 통해 스트리밍하려면 PC에 Moonlight Internet Hosting Tool을 설치하고 포함된 Internet Streaming Tester를 실행해서 PC의 인터넷 연결을 확인해 주세요.</string>
+    <string name="nettest_text_inconclusive">DELOS 연결 테스트 서버에 모두 연결할 수 없어서 네트워크 테스트를 할 수 없었어요. 인터넷 연결을 확인하거나 나중에 다시 시도해 주세요.</string>
+    <string name="nettest_text_failure">현재 기기의 네트워크 연결이 DELOS를 차단하고 있는 것 같아요. 이 네트워크에 연결된 동안에는 인터넷 스트리밍이 작동하지 않을 수 있어요.\n\n다음 네트워크 포트가 차단되었어요:\n</string>
     <string name="pair_pc_offline">컴퓨터가 오프라인이에요</string>
     <string name="error_unknown_host">호스트를 확인하지 못했어요</string>
     <string name="error_404">GFE가 HTTP 404 오류를 반환했어요. PC에 지원되는 GPU가 있는지 확인해 주세요. 원격 데스크톱 소프트웨어를 사용해도 이 오류가 생길 수 있어요. PC를 다시 시작하거나 GFE를 다시 설치해 보세요.</string>
@@ -92,7 +92,7 @@
     <string name="title_checkbox_xb1_driver">USB 게임패드 드라이버</string>
     <string name="summary_checkbox_xb1_driver">Xbox/Nintendo Pro 컨트롤러를 기본 지원하지 않는 기기를 위한 내장 USB 드라이버를 사용해요</string>
     <string name="title_checkbox_usb_bind_all">모든 게임패드에 USB 드라이버</string>
-    <string name="summary_checkbox_usb_bind_all">기본 Xbox/Nintendo Pro 컨트롤러 지원이 있어도 지원되는 모든 게임패드에 Delos USB 드라이버를 사용해요</string>
+    <string name="summary_checkbox_usb_bind_all">기본 Xbox/Nintendo Pro 컨트롤러 지원이 있어도 지원되는 모든 게임패드에 DELOS USB 드라이버를 사용해요</string>
     <string name="title_checkbox_mouse_emulation">게임패드를 마우스로</string>
     <string name="summary_checkbox_mouse_emulation">Start 버튼을 길게 누르면 게임패드 모드와 마우스 모드가 전환돼요</string>
     <string name="title_checkbox_flip_face_buttons">A/B와 X/Y 바꾸기</string>
@@ -139,7 +139,7 @@
     <string name="title_checkbox_enable_pip">PiP(화면 속 화면)</string>
     <string name="summary_checkbox_enable_pip">멀티태스킹 중에도 스트림을 볼 수 있어요 (조작은 불가)</string>
     <string name="title_language_list">언어</string>
-    <string name="summary_language_list">Delos에서 사용할 언어</string>
+    <string name="summary_language_list">DELOS에서 사용할 언어</string>
     <string name="category_host_settings">호스트 설정</string>
     <string name="title_checkbox_host_audio">PC에서 소리 재생</string>
     <string name="summary_checkbox_host_audio">컴퓨터와 이 기기에서 모두 오디오를 재생해요</string>
@@ -215,8 +215,8 @@
     <string name="sgsr_supersampling_level_2">2× (2160p)</string>
     <string name="sgsr_quality_sharpen">선명화만</string>
     <string name="sgsr_quality_pearl">Pearl</string>
-    <string name="keyboard_service_label">Delos 물리 키보드</string>
-    <string name="accessibility_description_text">시스템이 물리 키보드 단축키를 가로챘을 때만 사용돼요. 일부 시스템에서는 Android가 여러 키보드 단축키를 정의해 사용하기 때문에 호스트 PC로 전달되지 않을 수 있어요. Delos는 입력 내용을 들여다보거나 비밀번호, 신용카드 번호 등 개인 정보를 수집하지 않아요.</string>
+    <string name="keyboard_service_label">DELOS 물리 키보드</string>
+    <string name="accessibility_description_text">시스템이 물리 키보드 단축키를 가로챘을 때만 사용돼요. 일부 시스템에서는 Android가 여러 키보드 단축키를 정의해 사용하기 때문에 호스트 PC로 전달되지 않을 수 있어요. DELOS는 입력 내용을 들여다보거나 비밀번호, 신용카드 번호 등 개인 정보를 수집하지 않아요.</string>
     <string name="game_menu_send_keys_esc">ESC</string>
     <string name="game_menu_send_keys_f11">F11</string>
     <string name="game_menu_send_keys_alt_f4">Alt + F4</string>
@@ -314,7 +314,7 @@
     <string name="title_touchpad_sensitivity_y">화면 트랙패드 속도(세로)</string>
     <string name="summary_touchpad_sensitivity_y">마우스 터치패드 모드와 가상 특수 버튼 터치패드 제어에 사용돼요.\n둘은 감도 값을 공유하지만 감도 체감은 다를 수 있어요.\n둘을 함께 쓰는 사람이 있을까요?</string>
     <string name="title_device_rumble">항상 기기 진동</string>
-    <string name="summary_device_rumble">연결된 게임패드의 진동이 마음에 들지 않으면 이 옵션을 켜 보세요.\n내장 Delos USB 드라이버를 강제로 사용하는 경우에는 적용되지 않아요</string>
+    <string name="summary_device_rumble">연결된 게임패드의 진동이 마음에 들지 않으면 이 옵션을 켜 보세요.\n내장 DELOS USB 드라이버를 강제로 사용하는 경우에는 적용되지 않아요</string>
     <string name="title_clear_default_special_button">기본 키 조합 숨기기</string>
     <string name="summary_clear_default_special_button">뒤로 메뉴의 기본 명령이 필요 없다고 느껴지면 끄고 가져온 키를 사용할 수 있어요.</string>
     <string name="title_trackpad_sensitivity_x">트랙패드 속도(가로)</string>
@@ -394,5 +394,5 @@
     <string name="title_checkbox_sound_on_device">이 기기에서 소리 재생</string>
     <string name="summary_checkbox_sound_on_device">USB로 DualSense를 연결하면 스트림 소리를 컨트롤러가 아닌 기기의 스피커나 헤드폰으로 재생해요. 볼륨 키로 스트림 볼륨을 조절할 수 있어요.</string>
     <string name="title_checkbox_window_fullscreen">전체 화면으로 열기</string>
-    <string name="summary_checkbox_window_fullscreen">Delos를 창 대신 화면 전체로 열어요. F11로 언제든 전환할 수 있어요.</string>
+    <string name="summary_checkbox_window_fullscreen">DELOS를 창 대신 화면 전체로 열어요. F11로 언제든 전환할 수 있어요.</string>
 </resources>

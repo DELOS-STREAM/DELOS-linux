@@ -52,9 +52,9 @@
     <string name="link_test_detail">Mide lo que soporta esta red desde %1$s: tráfico de prueba durante unos 2 segundos por paso, a hasta varios cientos de Mbps. Quédate en %2$s, sin nada más en marcha.</string>
     <string name="link_use_action">Usar el bitrate recomendado</string>
     <string name="link_use_done_toast">Bitrate establecido en %1$s</string>
-    <string name="link_use_detail">Rellena el bitrate con %1$s: %2$s. Delos nunca cambia el bitrate por su cuenta.</string>
+    <string name="link_use_detail">Rellena el bitrate con %1$s: %2$s. DELOS nunca cambia el bitrate por su cuenta.</string>
 
-    <string name="link_unavailable_newer_delos">Este PC necesita una versión más reciente de Delos para probar el enlace.</string>
+    <string name="link_unavailable_newer_delos">Este PC necesita una versión más reciente de DELOS para probar el enlace.</string>
     <string name="link_unavailable_host_outdated">El Vibepollo de este PC aún no puede probar el enlace. Actualízalo.</string>
 
     <string name="link_stream_help_dropping">El enlace pierde fotogramas a %1$s. %2$s rellena el control deslizante, Aplicar lo envía.</string>
@@ -71,11 +71,11 @@
     <string name="link_failure_stream_active">El PC está transmitiendo. Detén el stream y vuelve a probar.</string>
     <string name="link_failure_denied">El PC no ha permitido la prueba. Vuelve a emparejar este dispositivo.</string>
     <string name="link_failure_udp_blocked">No han llegado datos de prueba. Puede que UDP esté bloqueado en esta red.</string>
-    <string name="link_failure_network">Delos no ha podido conectar con el PC.</string>
+    <string name="link_failure_network">DELOS no ha podido conectar con el PC.</string>
     <string name="link_failure_timeout">El PC no ha terminado la prueba a tiempo.</string>
     <string name="link_failure_host_error">El PC no ha podido ejecutar la prueba.</string>
     <string name="link_failure_invalid_response">El PC ha enviado un resultado de prueba inutilizable.</string>
-    <string name="link_failure_not_connected">Delos aún se está conectando a %1$s.</string>
+    <string name="link_failure_not_connected">DELOS aún se está conectando a %1$s.</string>
 
     <string name="link_verdict_receiver_suspect">Este dispositivo no pudo recibir %1$s a esa velocidad</string>
     <string name="link_verdict_loss">Se perdió el %1$.1f%% de los paquetes de prueba a %2$s</string>

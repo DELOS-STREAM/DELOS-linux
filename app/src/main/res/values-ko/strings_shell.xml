@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shell_link_pair_title">%1$s와(과) 페어링할까요?</string>
-    <string name="shell_link_pair_message">링크가 Delos 에 이 PC와 페어링하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요.</string>
+    <string name="shell_link_pair_message">링크가 DELOS 에 이 PC와 페어링하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요.</string>
     <string name="shell_link_pair_action">페어링</string>
     <string name="shell_link_start_title">%1$s을(를) 시작할까요?</string>
     <string name="shell_link_start_title_unnamed">앱을 시작할까요?</string>
-    <string name="shell_link_start_message">링크가 Delos 에 %2$s에서 %1$s을(를) 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요.</string>
-    <string name="shell_link_start_message_game">링크가 Delos 에 PC에서 %1$s을(를) 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요.</string>
-    <string name="shell_link_start_message_host">링크가 Delos 에 %1$s에서 앱을 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요.</string>
-    <string name="shell_link_start_message_unnamed">링크가 Delos 에 PC에서 앱을 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요.</string>
+    <string name="shell_link_start_message">링크가 DELOS 에 %2$s에서 %1$s을(를) 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요.</string>
+    <string name="shell_link_start_message_game">링크가 DELOS 에 PC에서 %1$s을(를) 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요.</string>
+    <string name="shell_link_start_message_host">링크가 DELOS 에 %1$s에서 앱을 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요.</string>
+    <string name="shell_link_start_message_unnamed">링크가 DELOS 에 PC에서 앱을 시작하도록 요청하고 있어요. 직접 연 링크일 때만 계속해 주세요.</string>
     <string name="shell_link_start_action">시작</string>
 
     <string name="shell_nav_settings">설정</string>
@@ -69,7 +69,7 @@
     <string name="shell_hint_reset_to_profile">프로필 값으로 초기화</string>
 
     <string name="shell_problem_title_stream">스트림을 실행하지 못했어요</string>
-    <string name="shell_problem_title_generic">Delos 에 문제가 생겼어요</string>
+    <string name="shell_problem_title_generic">DELOS 에 문제가 생겼어요</string>
     <string name="shell_problem_note">자동으로 전송되는 정보는 없어요. 신고를 누르면 브라우저에서 GitHub가 열리고 확인할 수 있는 초안이 표시돼요. 첨부할 수 있도록 정리된 로그 파일도 다운로드 폴더에 저장돼요.</string>
     <string name="shell_problem_report">이 문제 신고</string>
     <string name="shell_problem_dismiss">닫기</string>

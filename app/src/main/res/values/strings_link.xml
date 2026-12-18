@@ -72,10 +72,10 @@
     <!-- %1$s: the rate -->
     <string name="link_use_done_toast">Bitrate set to %1$s</string>
     <!-- %1$s: the rate, %2$s: the reason clause (link_reason_*) -->
-    <string name="link_use_detail">Fills the bitrate with %1$s: %2$s. Delos never changes the bitrate by itself.</string>
+    <string name="link_use_detail">Fills the bitrate with %1$s: %2$s. DELOS never changes the bitrate by itself.</string>
 
     <!-- Why the PC cannot run the test -->
-    <string name="link_unavailable_newer_delos">This PC needs a newer Delos for the link test.</string>
+    <string name="link_unavailable_newer_delos">This PC needs a newer DELOS for the link test.</string>
     <string name="link_unavailable_host_outdated">This PC\'s Vibepollo cannot test the link yet. Update it.</string>
 
     <!-- Stream menu help for the recommendation row (no test can run during a stream) -->
@@ -100,12 +100,12 @@
     <string name="link_failure_stream_active">The PC is streaming. Stop the stream, then test again.</string>
     <string name="link_failure_denied">The PC did not allow the test. Pair this device again.</string>
     <string name="link_failure_udp_blocked">No test data arrived. UDP may be blocked on this network.</string>
-    <string name="link_failure_network">Delos could not reach the PC.</string>
+    <string name="link_failure_network">DELOS could not reach the PC.</string>
     <string name="link_failure_timeout">The PC did not finish the test in time.</string>
     <string name="link_failure_host_error">The PC could not run the test.</string>
     <string name="link_failure_invalid_response">The PC sent an unusable test result.</string>
     <!-- %1$s: PC name -->
-    <string name="link_failure_not_connected">Delos is still connecting to %1$s.</string>
+    <string name="link_failure_not_connected">DELOS is still connecting to %1$s.</string>
 
     <!-- The verdict of one probe; rates read like "450 Mbps" -->
     <!-- %1$s: rate -->

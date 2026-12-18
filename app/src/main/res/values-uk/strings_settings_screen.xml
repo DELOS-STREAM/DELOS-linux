@@ -60,9 +60,9 @@
     <string name="settings_native_theme_title">Тема</string>
     <string name="settings_native_theme_dark">Темна</string>
     <string name="settings_native_theme_light">Світла</string>
-    <string name="settings_native_theme_description">Вибирає темні або світлі поверхні для меню застосунку Delos. Це змінює контраст інтерфейсу, а не кольори чи яскравість гри в стрімі.</string>
+    <string name="settings_native_theme_description">Вибирає темні або світлі поверхні для меню застосунку DELOS. Це змінює контраст інтерфейсу, а не кольори чи яскравість гри в стрімі.</string>
     <string name="settings_native_material_you_title">Кольори Material You</string>
-    <string name="settings_native_material_you_description">Використовує кольори Android на основі шпалер для інтерфейсу замість палітри Delos. Вимкни, щоб вибрати кольори вручну.</string>
+    <string name="settings_native_material_you_description">Використовує кольори Android на основі шпалер для інтерфейсу замість палітри DELOS. Вимкни, щоб вибрати кольори вручну.</string>
     <string name="settings_native_material_you_fallback_description">Система не надає кольори шпалер на цьому пристрої, тому інтерфейс використовує палітру %1$s. Вимкни кольори Material You, щоб вибрати іншу палітру.</string>
     <string name="settings_native_palette_title">Палітра кольорів</string>
     <string name="settings_native_palette_description">Вибирає кольори елементів інтерфейсу й анімованого тла. Вимкни кольори Material You, щоб вибрати палітру; зображення стріму не змінюється.</string>
@@ -91,9 +91,9 @@
     <string name="settings_native_animations_full">Повні</string>
     <string name="settings_native_animations_description">Визначає кількість руху в переходах інтерфейсу та ефектах фокусу. Зменшений режим має менше руху; частота кадрів гри в стрімі не змінюється.</string>
     <string name="settings_native_haptics_title">Вібровідгук інтерфейсу</string>
-    <string name="settings_native_haptics_description">Додає вібровідгук під час навігації та вибору в застосунку Delos. Потрібен справний вібромотор. Це окремо від вібрації контролера, яку надсилають ігри.</string>
+    <string name="settings_native_haptics_description">Додає вібровідгук під час навігації та вибору в застосунку DELOS. Потрібен справний вібромотор. Це окремо від вібрації контролера, яку надсилають ігри.</string>
     <string name="settings_native_sounds_title">Звуки інтерфейсу</string>
-    <string name="settings_native_sounds_description">Відтворює тихі клацання під час навігації меню застосунку Delos. Вимкни для беззвучної навігації; звук гри в стрімі не змінюється.</string>
+    <string name="settings_native_sounds_description">Відтворює тихі клацання під час навігації меню застосунку DELOS. Вимкни для беззвучної навігації; звук гри в стрімі не змінюється.</string>
 
     <string name="settings_native_menu_buttons_title">Кнопки меню стріму</string>
     <string name="settings_native_menu_buttons_description">Коротке натискання Guide або Back відкриває меню стріму; утримання надсилає Guide на ПК. Запиши додаткову комбінацію одночасно натиснутих кнопок, якщо до цих кнопок важко дотягнутися. Типово власну комбінацію не задано.</string>
@@ -112,9 +112,9 @@
     <string name="settings_native_default_pc_none">Немає</string>
     <string name="settings_native_default_pc_description">Позначає спарений ПК, яким ти користуєшся найчастіше, як основний пристрій на стартовому екрані. Він також є ціллю для пропуску стартового екрана; вибір не робить недоступний ПК доступним.</string>
     <string name="settings_native_skip_start_title">Пропускати початковий екран</string>
-    <string name="settings_native_skip_start_description">Під час запуску застосунок Delos намагається підключитися до основного пристрою, а не чекає на стартовому екрані. Спершу вибери основний пристрій; він має бути доступним для успішного підключення.</string>
+    <string name="settings_native_skip_start_description">Під час запуску застосунок DELOS намагається підключитися до основного пристрою, а не чекає на стартовому екрані. Спершу вибери основний пристрій; він має бути доступним для успішного підключення.</string>
     <string name="settings_native_manage_devices_title">Керування пристроями</string>
-    <string name="settings_native_manage_devices_description">Відкриває список ПК, щоб підключитися, перейменувати пристрій, надіслати запит на пробудження, скасувати пару чи видалити його із застосунку Delos. Видалення ПК не видаляє застосунки на ньому.</string>
+    <string name="settings_native_manage_devices_description">Відкриває список ПК, щоб підключитися, перейменувати пристрій, надіслати запит на пробудження, скасувати пару чи видалити його із застосунку DELOS. Видалення ПК не видаляє застосунки на ньому.</string>
     <string name="settings_native_pair_title">Створити пару з новим ПК</string>
     <string name="settings_native_pair_description">Починає додавання ПК із Vibepollo, Apollo або Sunshine. ПК має бути доступним, і перед стрімом потрібно підтвердити створення пари на ПК.</string>
 
@@ -126,7 +126,7 @@
     <string name="settings_native_sgdb_key_save">Зберегти</string>
     <string name="settings_native_sgdb_key_saved_toast">Ключ API збережено</string>
     <string name="settings_native_sgdb_off_toast">SteamGridDB вимкнено</string>
-    <string name="settings_native_sgdb_key_description">Зберігає твій особистий API-ключ SteamGridDB, щоб застосунок Delos міг завантажувати обкладинки, широкі обкладинки, тло й логотипи. Ключ лишається на цьому пристрої і спільний для всіх його профілів. Залиш поле порожнім, щоб не використовувати SteamGridDB.</string>
+    <string name="settings_native_sgdb_key_description">Зберігає твій особистий API-ключ SteamGridDB, щоб застосунок DELOS міг завантажувати обкладинки, широкі обкладинки, тло й логотипи. Ключ лишається на цьому пристрої і спільний для всіх його профілів. Залиш поле порожнім, щоб не використовувати SteamGridDB.</string>
     <string name="settings_native_sgdb_auto_title">Завантажувати автоматично</string>
     <string name="settings_native_sgdb_auto_description">Під час відкриття бібліотеки завантажує найкраще оцінену графіку SteamGridDB для нових застосунків. Потрібні API-ключ SteamGridDB і підключення до мережі. Якщо автоматичний збіг неправильний, вибери графіку вручну.</string>
     <string name="settings_native_connect_first_toast">Спочатку підключися до ПК</string>
@@ -148,19 +148,19 @@
     <string name="settings_native_choose_artwork_description">На головному екрані вибери застосунок, натисни праву кнопку меню й відкрий «Графіка». Вибери обкладинку, широку обкладинку, тло чи логотип окремо замість автоматичного вибору.</string>
 
     <string name="settings_native_version_title">Версія</string>
-    <string name="settings_native_version_description">Показує встановлену версію Delos. Вказуй цю версію, коли повідомляєш про проблему, щоб можна було визначити відповідну збірку.</string>
+    <string name="settings_native_version_description">Показує встановлену версію DELOS. Вказуй цю версію, коли повідомляєш про проблему, щоб можна було визначити відповідну збірку.</string>
     <string name="settings_native_based_title">Створено на основі</string>
-    <string name="settings_native_based_description">Вказує проєкти з відкритим кодом для стрімінгу ігор, на яких базується застосунок Delos. Їхній код поширюється за ліцензією GNU General Public License версії 3.</string>
+    <string name="settings_native_based_description">Вказує проєкти з відкритим кодом для стрімінгу ігор, на яких базується застосунок DELOS. Їхній код поширюється за ліцензією GNU General Public License версії 3.</string>
     <string name="settings_native_welcome_title">Показати вітання знову</string>
     <string name="settings_native_welcome_description">Повторно показує вступ і навчання з контролером. Скористайся, щоб пригадати навігацію; твої профілі, налаштування та спарені ПК не скидаються.</string>
     <string name="settings_native_diag_logs_title">Вести журнали діагностики</string>
     <string name="settings_native_diag_logs_description">Записує недавні події та помилки в невеликий локальний журнал для усунення проблем. Нічого не надсилається автоматично. Вимкнення зупиняє нові записи; за потреби поділися журналом сам у розділі «Інформація для налагодження».</string>
     <string name="settings_native_igdb_title">Метадані ігор · IGDB</string>
-    <string name="settings_native_igdb_description">Вказує IGDB як джерело інформації про ігри та жанрів, показаних у застосунку Delos. Ці дані описують гру, а не можливості твого поточного стріму.</string>
+    <string name="settings_native_igdb_description">Вказує IGDB як джерело інформації про ігри та жанрів, показаних у застосунку DELOS. Ці дані описують гру, а не можливості твого поточного стріму.</string>
     <string name="settings_native_pcgw_title">Технічні дані · PCGamingWiki</string>
-    <string name="settings_native_pcgw_description">Використовує дані PCGamingWiki як свідчення нативної підтримки HDR у грі. Показаний статус — це тлумачення застосунку Delos, а не перевірка твого ПК чи екрана. Ліцензія джерела: CC BY-NC-SA 3.0.</string>
+    <string name="settings_native_pcgw_description">Використовує дані PCGamingWiki як свідчення нативної підтримки HDR у грі. Показаний статус — це тлумачення застосунку DELOS, а не перевірка твого ПК чи екрана. Ліцензія джерела: CC BY-NC-SA 3.0.</string>
     <string name="settings_native_steam_title">Теги жанрів і тем · магазин Steam</string>
-    <string name="settings_native_steam_description">Використовує публічні теги користувачів Steam для жанрів і тем карток, якщо є сторінка в Steam, через сервіс метаданих Delos. Це неофіційні дані, і теги можуть змінюватися. Якщо тегів Steam немає, використовується IGDB.</string>
+    <string name="settings_native_steam_description">Використовує публічні теги користувачів Steam для жанрів і тем карток, якщо є сторінка в Steam, через сервіс метаданих DELOS. Це неофіційні дані, і теги можуть змінюватися. Якщо тегів Steam немає, використовується IGDB.</string>
     <string name="settings_native_hltb_title">Час проходження · HowLongToBeat</string>
     <string name="settings_native_hltb_description">Показує основну оцінку часу проходження з HowLongToBeat. Сприймай її як орієнтир, а не обіцянку для твого проходження. Використовує неофіційний клієнт на основі howlongtobeatpy (MIT, © 2018 Michele).</string>
 

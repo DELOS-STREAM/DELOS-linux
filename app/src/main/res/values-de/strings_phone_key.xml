@@ -5,7 +5,7 @@
     <string name="phone_key_note">Scanne den Code und füge den Schlüssel am Handy ein. Nutze auf beiden Geräten dasselbe vertrauenswürdige Netzwerk.</string>
     <string name="phone_key_step_open">Scanne den Code mit der Kamera oder öffne diese Adresse:</string>
     <string name="phone_key_step_paste">Füge den SteamGridDB-API-Schlüssel ein und tippe auf Senden.</string>
-    <string name="phone_key_step_save">Delos prüft und speichert den Schlüssel hier.</string>
+    <string name="phone_key_step_save">DELOS prüft und speichert den Schlüssel hier.</string>
     <string name="phone_key_waiting">Warte auf den Schlüssel vom Handy…</string>
     <string name="phone_key_checking">Schlüssel erhalten. SteamGridDB prüft ihn…</string>
     <string name="phone_key_saved">Schlüssel gespeichert. SteamGridDB-Cover sind aktiviert.</string>

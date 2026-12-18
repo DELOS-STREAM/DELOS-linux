@@ -4,9 +4,9 @@
     <string name="pairing_pc_searching">Buscando en la red local…</string>
     <string name="pairing_pc_none">Aún no se ha encontrado ningún PC. Inicia Vibepollo en tu PC o introduce su dirección.</string>
     <plurals name="pairing_pc_found">
-        <item quantity="one">Delos ha encontrado %1$d PC en tu red.</item>
-        <item quantity="many">Delos ha encontrado %1$d PC en tu red.</item>
-        <item quantity="other">Delos ha encontrado %1$d PC en tu red.</item>
+        <item quantity="one">DELOS ha encontrado %1$d PC en tu red.</item>
+        <item quantity="many">DELOS ha encontrado %1$d PC en tu red.</item>
+        <item quantity="other">DELOS ha encontrado %1$d PC en tu red.</item>
     </plurals>
     <string name="pairing_pc_paired_online">Emparejado · En línea</string>
     <string name="pairing_pc_paired_offline">Emparejado · Sin conexión</string>

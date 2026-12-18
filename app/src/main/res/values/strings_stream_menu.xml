@@ -172,17 +172,17 @@
     <string name="stream_result_lost_title">Connection lost</string>
     <string name="stream_result_closed_title">The PC closed the stream</string>
     <string name="stream_result_host_closed">%1$s ended the stream</string>
-    <string name="stream_result_blocked_hint">Your device\'s current network connection is blocking Delos. Streaming over the Internet may not work while connected to this network.</string>
+    <string name="stream_result_blocked_hint">Your device\'s current network connection is blocking DELOS. Streaming over the Internet may not work while connected to this network.</string>
     <string name="stream_result_ports_hint">Check your firewall and port forwarding rules for port(s):</string>
     <!-- %1$s: the connection stage that failed (a technical name such as "RTSP handshake"), %2$d: error code -->
     <string name="stream_result_failed_stage">Failed to start %1$s (error %2$d)</string>
-    <string name="stream_result_denied">The PC didn\'t allow Delos to start the app.</string>
+    <string name="stream_result_denied">The PC didn\'t allow DELOS to start the app.</string>
     <string name="stream_result_denied_details">Permission Denied (Launch Apps)</string>
     <string name="stream_result_unauthorized">The PC no longer accepts this device.</string>
     <string name="stream_result_unauthorized_details">The PC refused this device\'s pairing (Unauthorized). Check in the host’s web UI that this device is still among its paired clients and is enabled, or pair this device with the PC again.</string>
     <string name="stream_result_timeout">The PC didn\'t answer in time.</string>
     <string name="stream_result_timeout_details">Connection Timeout</string>
-    <string name="stream_result_blocked">This network seems to block Delos.</string>
+    <string name="stream_result_blocked">This network seems to block DELOS.</string>
     <string name="stream_result_decoder">This device couldn\'t start the video decoder.</string>
     <string name="stream_result_decoder_details">Video decoder failed to initialize. Your device may not support the selected resolution or frame rate.</string>
     <string name="stream_result_connecting">Something went wrong while connecting to the PC.</string>

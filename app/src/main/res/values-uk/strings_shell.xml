@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shell_link_pair_title">Створити пару з %1$s?</string>
-    <string name="shell_link_pair_message">Посилання просить Delos створити пару з цим ПК. Продовжуй, лише якщо відкрив його сам.</string>
+    <string name="shell_link_pair_message">Посилання просить DELOS створити пару з цим ПК. Продовжуй, лише якщо відкрив його сам.</string>
     <string name="shell_link_pair_action">З’єднати</string>
     <string name="shell_link_start_title">Запустити %1$s?</string>
     <string name="shell_link_start_title_unnamed">Запустити застосунок?</string>
-    <string name="shell_link_start_message">Посилання просить Delos запустити %1$s на %2$s. Продовжуй, лише якщо відкрив його сам.</string>
-    <string name="shell_link_start_message_game">Посилання просить Delos запустити %1$s на ПК. Продовжуй, лише якщо відкрив його сам.</string>
-    <string name="shell_link_start_message_host">Посилання просить Delos запустити застосунок на %1$s. Продовжуй, лише якщо відкрив його сам.</string>
-    <string name="shell_link_start_message_unnamed">Посилання просить Delos запустити застосунок на ПК. Продовжуй, лише якщо відкрив його сам.</string>
+    <string name="shell_link_start_message">Посилання просить DELOS запустити %1$s на %2$s. Продовжуй, лише якщо відкрив його сам.</string>
+    <string name="shell_link_start_message_game">Посилання просить DELOS запустити %1$s на ПК. Продовжуй, лише якщо відкрив його сам.</string>
+    <string name="shell_link_start_message_host">Посилання просить DELOS запустити застосунок на %1$s. Продовжуй, лише якщо відкрив його сам.</string>
+    <string name="shell_link_start_message_unnamed">Посилання просить DELOS запустити застосунок на ПК. Продовжуй, лише якщо відкрив його сам.</string>
     <string name="shell_link_start_action">Запустити</string>
 
     <string name="shell_nav_settings">Налаштування</string>
@@ -75,7 +75,7 @@
     <string name="shell_hint_reset_to_profile">Значення профілю</string>
 
     <string name="shell_problem_title_stream">Стрім не вдалося запустити</string>
-    <string name="shell_problem_title_generic">У Delos сталася проблема</string>
+    <string name="shell_problem_title_generic">У DELOS сталася проблема</string>
     <string name="shell_problem_note">Нічого не надсилається автоматично. «Повідомити» відкриє GitHub у браузері з чернеткою для перевірки та збереже очищений файл журналу в Завантаження, щоб ти його додав.</string>
     <string name="shell_problem_report">Повідомити про проблему</string>
     <string name="shell_problem_dismiss">Закрити</string>

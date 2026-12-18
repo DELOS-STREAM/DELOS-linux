@@ -20,10 +20,10 @@ class ProblemOfferTextTest {
         Problem("p", kind, 1, subject, "", viaExitRecord)
 
     @Test fun everyKindHasItsEnglishSentence() {
-        assertEquals("Delos stopped unexpectedly the last time.", problemSentence(res, ProblemKind.JAVA_CRASH))
-        assertEquals("Delos crashed in its native code the last time.", problemSentence(res, ProblemKind.NATIVE_CRASH))
-        assertEquals("Delos stopped responding the last time.", problemSentence(res, ProblemKind.ANR))
-        assertEquals("Delos did not close normally the last time.", problemSentence(res, ProblemKind.UNCLEAN_EXIT))
+        assertEquals("DELOS stopped unexpectedly the last time.", problemSentence(res, ProblemKind.JAVA_CRASH))
+        assertEquals("DELOS crashed in its native code the last time.", problemSentence(res, ProblemKind.NATIVE_CRASH))
+        assertEquals("DELOS stopped responding the last time.", problemSentence(res, ProblemKind.ANR))
+        assertEquals("DELOS did not close normally the last time.", problemSentence(res, ProblemKind.UNCLEAN_EXIT))
         assertEquals("The last stream could not run.", problemSentence(res, ProblemKind.STREAM_FAILED))
         // The issue text for the developers is the same English
         ProblemKind.entries.forEach { assertEquals(it.issueSentence, problemSentence(res, it)) }

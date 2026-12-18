@@ -4,8 +4,8 @@
     <string name="scut_pc_not_found">PC nebylo nalezeno</string>
     <string name="scut_invalid_uuid">Zadané PC není platné</string>
     <string name="scut_invalid_app_id">Zadaná aplikace není platná</string>
-    <string name="scut_game_running">Hra %1$s už běží · nejdřív ji ukonči v aplikaci Delos</string>
-    <string name="scut_other_game_running">Už běží jiná aplikace · nejdřív ji ukonči v aplikaci Delos</string>
+    <string name="scut_game_running">Hra %1$s už běží · nejdřív ji ukonči v aplikaci DELOS</string>
+    <string name="scut_other_game_running">Už běží jiná aplikace · nejdřív ji ukonči v aplikaci DELOS</string>
 
     <string name="configuration_mode_move_buttons">Režim přesouvání tlačítek</string>
     <string name="configuration_mode_resize_buttons">Režim změny velikosti tlačítek</string>
@@ -21,11 +21,11 @@
 
     <!-- Network test strings -->
     <string name="nettest_title_waiting">Testování síťového připojení</string>
-    <string name="nettest_text_waiting">Aplikace Delos testuje tvé síťové připojení a zjišťuje, jestli nejsou zablokované potřebné porty.\n\nMůže to chvíli trvat…</string>
+    <string name="nettest_text_waiting">Aplikace DELOS testuje tvé síťové připojení a zjišťuje, jestli nejsou zablokované potřebné porty.\n\nMůže to chvíli trvat…</string>
     <string name="nettest_title_done">Test sítě dokončen</string>
-    <string name="nettest_text_success">Vypadá to, že tvá síť aplikaci Delos neblokuje. Pokud se přesto nemůžeš připojit, zkontroluj nastavení firewallu na svém PC.\n\nPokud chceš streamovat přes internet, nainstaluj na PC nástroj Moonlight Internet Hosting Tool a pomocí přiloženého Internet Streaming Testeru zkontroluj internetové připojení svého PC.</string>
-    <string name="nettest_text_inconclusive">Test sítě se nepodařilo provést, protože žádný z testovacích serverů aplikace Delos nebyl dostupný. Zkontroluj připojení k internetu nebo to zkus později.</string>
-    <string name="nettest_text_failure">Aktuální síťové připojení tvého zařízení pravděpodobně blokuje aplikaci Delos. Streamování přes internet nemusí na této síti fungovat.\n\nZablokované síťové porty:\n</string>
+    <string name="nettest_text_success">Vypadá to, že tvá síť aplikaci DELOS neblokuje. Pokud se přesto nemůžeš připojit, zkontroluj nastavení firewallu na svém PC.\n\nPokud chceš streamovat přes internet, nainstaluj na PC nástroj Moonlight Internet Hosting Tool a pomocí přiloženého Internet Streaming Testeru zkontroluj internetové připojení svého PC.</string>
+    <string name="nettest_text_inconclusive">Test sítě se nepodařilo provést, protože žádný z testovacích serverů aplikace DELOS nebyl dostupný. Zkontroluj připojení k internetu nebo to zkus později.</string>
+    <string name="nettest_text_failure">Aktuální síťové připojení tvého zařízení pravděpodobně blokuje aplikaci DELOS. Streamování přes internet nemusí na této síti fungovat.\n\nZablokované síťové porty:\n</string>
 
     <!-- Pair messages -->
     <string name="pair_pc_offline">PC je offline</string>
@@ -112,7 +112,7 @@
     <string name="title_checkbox_xb1_driver">USB ovladač gamepadů</string>
     <string name="summary_checkbox_xb1_driver">Zapne vestavěný USB ovladač pro zařízení bez nativní podpory gamepadů Xbox/Nintendo Pro</string>
     <string name="title_checkbox_usb_bind_all">USB ovladač pro všechny gamepady</string>
-    <string name="summary_checkbox_usb_bind_all">Použije USB ovladač aplikace Delos pro všechny podporované gamepady, i když je nativní podpora gamepadů Xbox/Nintendo Pro dostupná</string>
+    <string name="summary_checkbox_usb_bind_all">Použije USB ovladač aplikace DELOS pro všechny podporované gamepady, i když je nativní podpora gamepadů Xbox/Nintendo Pro dostupná</string>
     <string name="title_checkbox_mouse_emulation">Gamepad jako myš</string>
     <string name="summary_checkbox_mouse_emulation">Dlouhým stiskem tlačítka Start přepneš mezi režimem gamepadu a myši</string>
     <string name="title_checkbox_flip_face_buttons">Prohodit A/B a X/Y</string>
@@ -161,7 +161,7 @@
     <string name="title_checkbox_enable_pip">Obraz v obraze</string>
     <string name="summary_checkbox_enable_pip">Umožní sledovat stream (ale ne ovládat ho) při práci s více aplikacemi</string>
     <string name="title_language_list">Jazyk</string>
-    <string name="summary_language_list">Jazyk aplikace Delos</string>
+    <string name="summary_language_list">Jazyk aplikace DELOS</string>
 
     <string name="category_host_settings">Nastavení PC</string>
     <string name="title_checkbox_host_audio">Zvuk v PC</string>
@@ -251,8 +251,8 @@
     <string name="sgsr_quality_pearl">Pearl</string>
 
 
-    <string name="keyboard_service_label">Fyzická klávesnice Delos</string>
-    <string name="accessibility_description_text">Používá se jen tehdy, když systém zachytí zkratky fyzické klávesnice. V některých systémech Android definuje a používá několik klávesových zkratek, takže je nejde předat do PC. Aplikace Delos neprohlíží tvůj vstup ani nesbírá hesla, čísla platebních karet nebo jiné soukromé údaje.</string>
+    <string name="keyboard_service_label">Fyzická klávesnice DELOS</string>
+    <string name="accessibility_description_text">Používá se jen tehdy, když systém zachytí zkratky fyzické klávesnice. V některých systémech Android definuje a používá několik klávesových zkratek, takže je nejde předat do PC. Aplikace DELOS neprohlíží tvůj vstup ani nesbírá hesla, čísla platebních karet nebo jiné soukromé údaje.</string>
 
 
     <!-- In Game menu -->
@@ -356,7 +356,7 @@
     <string name="title_touchpad_sensitivity_y">Rychlost trackpadu na obrazovce, svisle</string>
     <string name="summary_touchpad_sensitivity_y">Pro režim touchpadu myši a ovládání touchpadem pomocí virtuálních speciálních tlačítek;\nOba sdílejí jednu hodnotu citlivosti, ale chování citlivosti se může lišit.\nPoužívá někdo obojí zároveň?</string>
     <string name="title_device_rumble">Vždy vibrovat zařízením</string>
-    <string name="summary_device_rumble">Pokud ti nevyhovují vibrace připojeného gamepadu, můžeš tuto volbu zapnout.\nNeplatí při vynuceném použití vestavěného USB ovladače aplikace Delos</string>
+    <string name="summary_device_rumble">Pokud ti nevyhovují vibrace připojeného gamepadu, můžeš tuto volbu zapnout.\nNeplatí při vynuceném použití vestavěného USB ovladače aplikace DELOS</string>
     <string name="title_clear_default_special_button">Skrýt vestavěné kombinace kláves</string>
     <string name="summary_clear_default_special_button">Pokud ti vestavěné příkazy v menu Zpět nejsou k ničemu, můžeš je vypnout a používat ty, které sis naimportoval.</string>
     <string name="title_trackpad_sensitivity_x">Rychlost trackpadu, vodorovně</string>
@@ -441,5 +441,5 @@
     <string name="title_checkbox_sound_on_device">Zvuk na tomto zařízení</string>
     <string name="summary_checkbox_sound_on_device">S DualSense připojeným přes USB hraje zvuk streamu z reproduktoru nebo sluchátek zařízení, ne z gamepadu. Tlačítka hlasitosti pak nastavují hlasitost streamu.</string>
     <string name="title_checkbox_window_fullscreen">Otevírat na celou obrazovku</string>
-    <string name="summary_checkbox_window_fullscreen">Aplikace Delos vyplní celou obrazovku místo otevření v okně. F11 to kdykoli přepne.</string>
+    <string name="summary_checkbox_window_fullscreen">Aplikace DELOS vyplní celou obrazovku místo otevření v okně. F11 to kdykoli přepne.</string>
 </resources>

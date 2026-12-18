@@ -33,7 +33,7 @@ data class DeviceInfo(
 
     /** The block at the top of every report, one `Label: value` line per fact. */
     fun format(): String = buildString {
-        appendLine("Delos: $delosVersion ($buildType), version code $versionCode")
+        appendLine("DELOS: $delosVersion ($buildType), version code $versionCode")
         appendLine("Device: $manufacturer $model ($device)")
         appendLine("$system: $androidRelease${if (sdk > 0) " (API $sdk)" else ""}, security patch ${securityPatch.ifBlank { "unknown" }}, build $buildId")
         appendLine("SoC: $soc ($abi)")
@@ -45,6 +45,6 @@ data class DeviceInfo(
         settings.forEach { (label, value) -> appendLine("  $label: $value") }
     }.trimEnd()
 
-    /** A one-line version for the title of an issue and the card: "Odin 2 Portal Max, Android 13, Delos 0.1.0". */
-    fun shortLine(): String = "${model.ifBlank { device }}, $system $androidRelease, Delos $delosVersion"
+    /** A one-line version for the title of an issue and the card: "Odin 2 Portal Max, Android 13, DELOS 0.1.0". */
+    fun shortLine(): String = "${model.ifBlank { device }}, $system $androidRelease, DELOS $delosVersion"
 }

@@ -38,7 +38,7 @@
     <string name="home_chip_virtual_display">Віртуальний екран</string>
 
     <string name="home_quit_done">%1$s закрито</string>
-    <string name="home_quit_starting">Delos ще підключається до %1$s</string>
+    <string name="home_quit_starting">DELOS ще підключається до %1$s</string>
     <string name="home_quit_failed">Не вдалося закрити %1$s</string>
     <string name="home_quit_other_device">Інший пристрій запустив %1$s; закрий її там або на ПК</string>
 </resources>

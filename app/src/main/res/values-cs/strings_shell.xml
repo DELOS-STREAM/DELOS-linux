@@ -3,14 +3,14 @@
     <!-- The shell: links from outside, the side menu, the bottom hint bar, the report card, button capture, row widgets -->
 
     <string name="shell_link_pair_title">Spárovat s %1$s?</string>
-    <string name="shell_link_pair_message">Odkaz žádá aplikaci Delos o spárování s tímto PC. Pokračuj jen v případě, že tento odkaz pochází od tebe.</string>
+    <string name="shell_link_pair_message">Odkaz žádá aplikaci DELOS o spárování s tímto PC. Pokračuj jen v případě, že tento odkaz pochází od tebe.</string>
     <string name="shell_link_pair_action">Spárovat</string>
     <string name="shell_link_start_title">Spustit %1$s?</string>
     <string name="shell_link_start_title_unnamed">Spustit aplikaci?</string>
-    <string name="shell_link_start_message">Odkaz žádá aplikaci Delos o spuštění %1$s na %2$s. Pokračuj jen v případě, že tento odkaz pochází od tebe.</string>
-    <string name="shell_link_start_message_game">Odkaz žádá aplikaci Delos o spuštění %1$s na PC. Pokračuj jen v případě, že tento odkaz pochází od tebe.</string>
-    <string name="shell_link_start_message_host">Odkaz žádá aplikaci Delos o spuštění aplikace na %1$s. Pokračuj jen v případě, že tento odkaz pochází od tebe.</string>
-    <string name="shell_link_start_message_unnamed">Odkaz žádá aplikaci Delos o spuštění aplikace na PC. Pokračuj jen v případě, že tento odkaz pochází od tebe.</string>
+    <string name="shell_link_start_message">Odkaz žádá aplikaci DELOS o spuštění %1$s na %2$s. Pokračuj jen v případě, že tento odkaz pochází od tebe.</string>
+    <string name="shell_link_start_message_game">Odkaz žádá aplikaci DELOS o spuštění %1$s na PC. Pokračuj jen v případě, že tento odkaz pochází od tebe.</string>
+    <string name="shell_link_start_message_host">Odkaz žádá aplikaci DELOS o spuštění aplikace na %1$s. Pokračuj jen v případě, že tento odkaz pochází od tebe.</string>
+    <string name="shell_link_start_message_unnamed">Odkaz žádá aplikaci DELOS o spuštění aplikace na PC. Pokračuj jen v případě, že tento odkaz pochází od tebe.</string>
     <string name="shell_link_start_action">Spustit</string>
 
     <!-- The three buttons of the top bar -->
@@ -83,7 +83,7 @@
 
     <!-- The card offering a problem report -->
     <string name="shell_problem_title_stream">Stream selhal</string>
-    <string name="shell_problem_title_generic">Aplikace Delos narazila na problém</string>
+    <string name="shell_problem_title_generic">Aplikace DELOS narazila na problém</string>
     <string name="shell_problem_note">Nic se neodesílá automaticky. Nahlásit otevře v prohlížeči GitHub s konceptem ke kontrole a uloží do Stažených souborů vyčištěný soubor záznamu, který přiložíš.</string>
     <string name="shell_problem_report">Nahlásit problém</string>
     <string name="shell_problem_dismiss">Zavřít</string>

@@ -43,11 +43,11 @@
     <string name="help_checkbox_host_audio">Streamovaná aplikace bude slyšet na PC i na tomto zařízení. Vypni to, pokud chceš hru slyšet tady a ne zároveň z reproduktorů PC.</string>
     <string name="help_seekbar_deadzone">Ignoruje malé pohyby páčky kolem středu, aby ujíždějící páčka sama nehýbala hrou. Vyšší hodnoty vyžadují větší pohyb, než se vstup projeví. Záporné hodnoty kompenzují existující mrtvou zónu gamepadu.</string>
     <string name="help_checkbox_multi_controller">Hlásí PC připojení a odpojení gamepadů. Když je to vypnuté, zůstane připojený jeden virtuální gamepad i bez fyzického, což pomáhá hrám, které gamepad hledají jen při spuštění.</string>
-    <string name="help_checkbox_usb_driver">Pro podporované drátové gamepady Xbox a Nintendo Switch Pro, které Android sám nezvládne, použije USB ovladač Delos. Android může požádat o oprávnění k USB zařízení.</string>
-    <string name="help_checkbox_usb_bind_all">Nechá USB ovladač Delos převzít podporované gamepady, i když je Android už obsluhuje. Vyžaduje USB ovladač gamepadu. Používej to jako řešení problémů s kompatibilitou, ne když běžný vstup Androidu funguje správně.</string>
+    <string name="help_checkbox_usb_driver">Pro podporované drátové gamepady Xbox a Nintendo Switch Pro, které Android sám nezvládne, použije USB ovladač DELOS. Android může požádat o oprávnění k USB zařízení.</string>
+    <string name="help_checkbox_usb_bind_all">Nechá USB ovladač DELOS převzít podporované gamepady, i když je Android už obsluhuje. Vyžaduje USB ovladač gamepadu. Používej to jako řešení problémů s kompatibilitou, ne když běžný vstup Androidu funguje správně.</string>
     <string name="help_checkbox_mouse_emulation">Umožní během streamu podržením Start přepnout gamepad mezi běžným ovládáním hry a ovládáním myši PC. Zapni to, když potřebuješ ovládat menu na ploše bez fyzické myši.</string>
     <string name="help_analog_scrolling">Určuje, která páčka posouvá, když je aktivní Gamepad jako myš. Chování druhé páčky se nemění; vyber Žádná, pokud posouvání páčkou způsobuje nechtěné listování stránkami.</string>
-    <string name="help_checkbox_flip_face_buttons">Prohodí A s B a X s Y pro vstup do hry a ovládání na obrazovce podle rozložení tlačítek Nintendo. Navigace v menu aplikace Delos se nemění.</string>
+    <string name="help_checkbox_flip_face_buttons">Prohodí A s B a X s Y pro vstup do hry a ovládání na obrazovce podle rozložení tlačítek Nintendo. Navigace v menu aplikace DELOS se nemění.</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">Touchpad gamepadu vždy převádí na pohyb myši PC. Vypni to, chceš-li posílat nativní vstup touchpadu, pokud ho PC a hra podporují.</string>
     <string name="help_checkbox_gamepad_motion_sensors">Posílá do PC údaje gyroskopu a akcelerometru externího gamepadu. Vyžaduje senzory gamepadu, které systém dokáže číst. Pokud tvé hry pohybové ovládání nepoužívají, vypni to, ať se zbytečně nepřenáší data senzorů.</string>
     <string name="help_checkbox_gamepad_motion_other_pads">Ve výchozím stavu vypnuto: pohybové senzory posílají jen ovladače PlayStation, takže PC pro každý jiný gamepad nechá ovladač Xbox. Zapni to, pokud chceš používat gyroskop jiného gamepadu; PC ho pak uvidí jako ovladač PlayStation s tlačítky PlayStation.</string>
@@ -56,14 +56,14 @@
     <string name="help_seekbar_gyro_smoothing">Filtruje drobné chvění senzoru pro stabilnější míření gyrem. Hodnota 0 vyhlazování vypne. Vyšší hodnoty zklidní pomalý pohyb, ale přidají zpoždění; rychlé švihy zůstanou svižné. Nastavení platí od dalšího streamu; Více v menu streamu ho mění hned.</string>
     <string name="help_checkbox_enable_joyconfix">Použije opravu kompatibility pro Joy-Cony s chybějícími nebo špatně namapovanými tlačítky. Nech to vypnuté, pokud tvé Joy-Cony hlásí ovládání správně.</string>
     <string name="help_checkbox_gamepad_enable_battery_report">Hlásí PC stav baterie připojeného gamepadu. Některá zařízení při jeho čtení krátce přeruší dotykový vstup nebo myš; pokud si všimneš pravidelných záseků vstupu, vypni to.</string>
-    <string name="help_checkbox_enable_rumble">Předává vibrace vyžádané hrou kompatibilním gamepadům. Dostupné efekty závisí na gamepadu, jeho připojení a ovladači. Nesouvisí to s vibracemi při navigaci v menu aplikace Delos.</string>
+    <string name="help_checkbox_enable_rumble">Předává vibrace vyžádané hrou kompatibilním gamepadům. Dostupné efekty závisí na gamepadu, jeho připojení a ovladači. Nesouvisí to s vibracemi při navigaci v menu aplikace DELOS.</string>
     <string name="help_list_rumble_feel">Mění, jak se přehrávají herní vibrace z PC, ne vibrace při navigaci v menu. Volba zde platí od dalšího streamu; v menu streamu můžeš předvolby porovnat hned.</string>
     <string name="help_checkbox_vibrate_fallback">Přehrává herní vibrace vibračním motorkem tohoto zařízení, když připojený gamepad vibrovat neumí. Vyžaduje vestavěný vibrační motorek; gamepadu vibrace nepřidá.</string>
     <string name="help_checkbox_enable_device_rumble">Přehrává herní vibrace vibračním motorkem tohoto zařízení, i když vibrovat umí i připojený gamepad. S USB ovladačem gamepadu se tato možnost nepoužívá.</string>
     <string name="help_seekbar_vibrate_fallback_strength">Upravuje sílu herních vibrací přehrávaných tímto zařízením, ne odezvu rozhraní na dotyk. Vyžaduje vibrační motorek s řízením amplitudy; zařízení bez něj různé síly nezvládnou.</string>
     <string name="help_mouse_mode_list">Určuje, jak dotyk na streamu ovládá PC: přímý dotyk, pohyb myši, trackpad nebo žádný dotykový vstup. Vyber režim, který sedí ploše nebo hře. Změny z menu streamu se také ukládají.</string>
     <string name="help_checkbox_mouse_local_cursor">Při použití fyzické myši zobrazí ukazatel systému. Je to nezávislé na kurzoru PC ve videu; nech to vypnuté, pokud tě dva ukazatele ruší.</string>
-    <string name="help_checkbox_multi_touch_gestures">Přidá zkratky v režimu Multi-touch: tři prsty otevřou systémovou klávesnici, čtyři celou klávesnici aplikace Delos a pět menu streamu. Vypni to, pokud gesta ruší ovládání hry.</string>
+    <string name="help_checkbox_multi_touch_gestures">Přidá zkratky v režimu Multi-touch: tři prsty otevřou systémovou klávesnici, čtyři celou klávesnici aplikace DELOS a pět menu streamu. Vypni to, pokud gesta ruší ovládání hry.</string>
     <string name="help_checkbox_mouse_nav_buttons">Posílá do PC tlačítka Zpět a Vpřed fyzické myši. Vypni to, pokud se tato tlačítka, pravé kliknutí nebo navigace s tvou myší chovají špatně.</string>
     <string name="help_checkbox_absolute_mouse_mode">Posílá přesnou polohu ukazatele místo relativního pohybu myši. Hodí se pro práci na ploše; mnoho her mířených myší potřebuje relativní pohyb, proto to pro ně vypni.</string>
     <string name="help_seekbar_trackpad_sensitivity_x">Určuje, jak daleko se ukazatel posune vodorovně při pohybu na fyzickém trackpadu. Vyšší hodnoty posouvají dál; záporná hodnota obrátí vodorovný směr.</string>
@@ -87,7 +87,7 @@
     <string name="help_checkbox_disable_warnings">Skryje varování o kvalitě spojení nad streamem. Neřeší problémy se sítí ani neskrývá panel statistik; při hledání problémů nech varování zobrazená.</string>
     <string name="help_checkbox_remember_zoom_pan">Obnoví přiblížení a polohu obrazu streamu v dalších relacích. Když je to vypnuté, úpravy přiblížení a posunu se po skončení streamu zahodí.</string>
     <string name="help_checkbox_enable_pip">Nechá stream viditelný v malém okně obrazu v obraze, zatímco používáš jiné aplikace Android. Malé okno slouží jen ke sledování; k ovládání PC se vrať do celého streamu.</string>
-    <string name="help_checkbox_window_fullscreen">Aplikace Delos se otevře přes celou obrazovku místo v okně. F11 kdykoli přepne mezi celou obrazovkou a oknem.</string>
+    <string name="help_checkbox_window_fullscreen">Aplikace DELOS se otevře přes celou obrazovku místo v okně. F11 kdykoli přepne mezi celou obrazovkou a oknem.</string>
     <string name="help_checkbox_show_onscreen_controls">Zobrazí nad videem virtuální gamepad pro hraní dotykem. Toto ovládání lze během hraní zobrazit nebo skrýt i v menu streamu.</string>
     <string name="help_checkbox_hide_osc_when_has_gamepad">Automaticky skryje virtuální gamepad, když Android rozpozná fyzický gamepad. Dotykové ovládání se vrátí po jeho odpojení.</string>
     <string name="help_checkbox_vibrate_osc">Při stisku tlačítek virtuálního gamepadu dává odezvu vibračním motorem tohoto zařízení. Neovládá vibrace posílané hrou.</string>
@@ -119,7 +119,7 @@
     <string name="help_checkbox_reduce_refresh_rate">Dovolí systému Android zvolit nižší obnovovací frekvenci displeje kvůli úspoře energie. Může to přidat určité zpoždění; vypni to, pokud chceš, aby displej při hraní zůstal na vyšší obnovovací frekvenci.</string>
     <string name="help_checkbox_full_range">Vyžádá plný rozsah jasu videa, 0–255 místo 16–235. Používej to jen tehdy, když PC i cesta k displeji interpretují rozsah stejně; nesoulad může skrýt detaily ve stínech nebo vybledlý obraz.</string>
     <string name="help_checkbox_prevent_packet_loss">Odesílá velmi malý paket zhruba každých 20 ms, aby Wi-Fi nepřešla do úsporné pauzy. Zkus to při nevysvětlitelné pravidelné ztrátě paketů; slabý signál ani přetíženou síť to nespraví.</string>
-    <string name="help_list_languages">Vybere jazyk menu, nápovědy a zpráv při streamování v aplikaci Delos. Platí pro celou aplikaci, nejen pro aktuální profil streamování.</string>
+    <string name="help_list_languages">Vybere jazyk menu, nápovědy a zpráv při streamování v aplikaci DELOS. Platí pro celou aplikaci, nejen pro aktuální profil streamování.</string>
     <string name="help_import_special_button_file">Importuje vlastní kombinace kláves pro Odeslat klávesy a ovládání speciálních kláves a nahradí jimi aktuální vlastní příkazy tohoto profilu. Použij zdokumentovaný formát souboru, aby se příkazy daly správně načíst.</string>
     <string name="help_option_help_custom_keys">Otevře návod k napsání souboru s příkazy vlastních kláves. Po vytvoření souboru použij Importovat vlastní klávesy, abys jeho příkazy načetl do tohoto profilu.</string>
     <string name="help_pref_debug_info">Otevře diagnostiku bez spuštění streamu: údaje o zařízení, identifikátory a senzory gamepadů, test vibrací a náhled ovládání. Použij ji ke kontrole podpory hardwaru nebo ke sběru informací o problému.</string>
@@ -179,8 +179,8 @@
     <!-- Explanations of choices that are not fixed -->
     <string name="help_dynamic_resolution">Požaduje video v rozlišení %1$s pixelů. Větší rozlišení zachová jemnější detaily, ale potřebuje víc šířky pásma a výkonu pro dekódování; menší se streamuje snáz. PC musí požadované rozlišení podporovat.</string>
     <string name="help_dynamic_fps">Požaduje od PC %1$s snímků za sekundu. Vyšší frekvence může zplynulit pohyb, ale zvyšuje zátěž PC i dekodéru; obrazovka zobrazí nejvýš svou obnovovací frekvenci. Režimy Warp požadovanou frekvenci násobí.</string>
-    <string name="help_list_languages_default">Použije první systémový jazyk, který aplikace Delos podporuje, jinak angličtinu. Vyber, pokud má aplikace sledovat budoucí změny systémového jazyka.</string>
-    <string name="help_dynamic_language">Použije vybraný jazyk pro nabídky, nápovědu a zprávy streamu v aplikaci Delos, nezávisle na systémovém jazyce. Nepřeložený text se zobrazí anglicky. Volba platí pro všechny profily.</string>
+    <string name="help_list_languages_default">Použije první systémový jazyk, který aplikace DELOS podporuje, jinak angličtinu. Vyber, pokud má aplikace sledovat budoucí změny systémového jazyka.</string>
+    <string name="help_dynamic_language">Použije vybraný jazyk pro nabídky, nápovědu a zprávy streamu v aplikaci DELOS, nezávisle na systémovém jazyce. Nepřeložený text se zobrazí anglicky. Volba platí pro všechny profily.</string>
     <string name="help_dynamic_keyboard_layout">Aktivuje vybraný slot rozložení speciálních kláves tohoto profilu. Import tento slot nahradí, export ho uloží do souboru a reset obnoví výchozí hodnoty; ostatní čtyři sloty se nezmění.</string>
 
     <!-- Notes added to the help of the selected value -->
@@ -210,7 +210,7 @@
 
     <!-- Stream menu help -->
     <string name="stream_help_resume">Zavře toto menu a pokračuje ve streamu.</string>
-    <string name="stream_help_keyboard">Otevře nebo zavře klávesnici na obrazovce aplikace Delos: D-pad se pohybuje, %1$s píše, %2$s zavírá. Ne systémovou klávesnici (Více).</string>
+    <string name="stream_help_keyboard">Otevře nebo zavře klávesnici na obrazovce aplikace DELOS: D-pad se pohybuje, %1$s píše, %2$s zavírá. Ne systémovou klávesnici (Více).</string>
     <string name="stream_help_overlay">Přepíná plné statistiky, kompaktní statistiky, vypnuto. FPS dolního 1 %% pokrývá nejpomalejší snímky za zhruba deset sekund.</string>
     <string name="stream_help_brightness">Upraví jas tohoto zařízení pro tento stream; systémové nastavení se poté vrátí.</string>
     <string name="stream_help_screen_brightness">Hned změní jas obrazovky tohoto zařízení; systémové nastavení se poté vrátí. Netýká se PC ani monitoru.</string>
@@ -225,7 +225,7 @@
     <string name="stream_help_sharpness">Zostření navíc k vlastnímu zostření Pearl; 0 nepřidá nic. U Jen zostření se přičte k jeho 50 %%. Uloží se.</string>
     <string name="stream_help_more">Další ovládání streamu: schránka, příkazy PC, kombinace kláves, přiblížení, dotyk a ovládání na obrazovce. Akce se provedou hned.</string>
     <string name="stream_help_more_no_touch">Další ovládání streamu: schránka, příkazy PC a kombinace kláves. Akce se provedou hned.</string>
-    <string name="stream_help_disconnect">Zastaví streamování a vrátí se do knihovny aplikace Delos. Aplikace na PC dál běží.</string>
+    <string name="stream_help_disconnect">Zastaví streamování a vrátí se do knihovny aplikace DELOS. Aplikace na PC dál běží.</string>
     <string name="stream_help_quit_game">Požádá PC o ukončení běžící aplikace a pak se odpojí. Provede se hned, takže nejdřív ulož.</string>
     <string name="stream_help_send_keys">Jednou pošle do PC vestavěnou nebo importovanou kombinaci kláves; menu se zavře. Vlastní naimportuješ na záložce Ovládání.</string>
     <string name="stream_help_send_clipboard">Jednou zkopíruje schránku tohoto zařízení do PC. Vyžaduje podporu schránky ve Vibepollo nebo Apollo.</string>
@@ -236,9 +236,9 @@
     <string name="stream_help_mouse_mode">Vybere, jak dotyk ovládá PC: přímý dotyk, trackpad, nebo vypnuto. Platí hned a uloží se.</string>
     <string name="stream_help_local_mouse_cursor">Zobrazí nebo skryje ukazatel systému pro fyzickou myš; zůstane i příště. Nejde o kurzor PC ve videu.</string>
     <string name="stream_help_on_screen_controls">Zobrazí nebo skryje virtuální gamepad; zůstane i příště. Neprůhlednost a rozložení se nastavují na záložce Ovládání.</string>
-    <string name="stream_help_open_android_keyboard">Po zavření tohoto menu otevře nebo zavře systémovou klávesnici Androidu. Ne klávesnici aplikace Delos (dlaždice Klávesnice).</string>
+    <string name="stream_help_open_android_keyboard">Po zavření tohoto menu otevře nebo zavře systémovou klávesnici Androidu. Ne klávesnici aplikace DELOS (dlaždice Klávesnice).</string>
     <string name="stream_help_open_steam_keyboard">Po zavření tohoto menu otevře klávesnici na obrazovce ze Steamu. Co na ní napíšeš, dostane PC.</string>
-    <string name="stream_help_open_onscreen_keyboard">Po zavření tohoto menu otevře nebo zavře klávesnici na obrazovce aplikace Delos, stejně jako dlaždice Klávesnice.</string>
+    <string name="stream_help_open_onscreen_keyboard">Po zavření tohoto menu otevře nebo zavře klávesnici na obrazovce aplikace DELOS, stejně jako dlaždice Klávesnice.</string>
     <string name="stream_help_touch_sensitivity">Zapne či vypne vlastní citlivost dotyku; uloží se. Viz Nastavení.</string>
     <string name="stream_help_gyro_smoothing">Hned stabilizuje míření gyrem a uloží se. 0 je vypnuto. Víc vyhlazení lehce zpozdí pomalý pohyb.</string>
     <string name="stream_help_gyro_smoothing_disabled">Vyžaduje zapnutou volbu „Gyroskop externího gamepadu“ nebo „Vestavěný gyroskop zařízení“ v Nastavení; platí od příštího streamu.</string>

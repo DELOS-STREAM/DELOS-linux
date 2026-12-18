@@ -3,8 +3,8 @@
     <string name="scut_pc_not_found">PC não encontrado</string>
     <string name="scut_invalid_uuid">O PC informado não é válido</string>
     <string name="scut_invalid_app_id">O app informado não é válido</string>
-    <string name="scut_game_running">%1$s já está em execução · saia dele pelo app Delos primeiro</string>
-    <string name="scut_other_game_running">Outro app já está em execução · saia dele pelo app Delos primeiro</string>
+    <string name="scut_game_running">%1$s já está em execução · saia dele pelo app DELOS primeiro</string>
+    <string name="scut_other_game_running">Outro app já está em execução · saia dele pelo app DELOS primeiro</string>
 
     <string name="configuration_mode_move_buttons">Modo de mover botões</string>
     <string name="configuration_mode_resize_buttons">Modo de redimensionar botões</string>
@@ -18,11 +18,11 @@
     <string name="align_right">Direita</string>
 
     <string name="nettest_title_waiting">Testando conexão de rede</string>
-    <string name="nettest_text_waiting">O app Delos está testando sua conexão de rede para saber se alguma porta necessária está bloqueada.\n\nIsso pode levar alguns segundos…</string>
+    <string name="nettest_text_waiting">O app DELOS está testando sua conexão de rede para saber se alguma porta necessária está bloqueada.\n\nIsso pode levar alguns segundos…</string>
     <string name="nettest_title_done">Teste de rede concluído</string>
-    <string name="nettest_text_success">Sua rede não parece estar bloqueando o app Delos. Se ainda tiver problemas para conectar, verifique as configurações de firewall do seu PC.\n\nSe você quer transmitir pela Internet, instale o Moonlight Internet Hosting Tool no seu PC e execute o Internet Streaming Tester incluído para verificar a conexão de Internet do PC.</string>
-    <string name="nettest_text_inconclusive">Não foi possível fazer o teste de rede porque nenhum dos servidores de teste de conexão do app Delos estava acessível. Verifique sua conexão com a Internet ou tente novamente mais tarde.</string>
-    <string name="nettest_text_failure">A conexão de rede atual do seu dispositivo parece estar bloqueando o app Delos. A transmissão pela Internet pode não funcionar nesta rede.\n\nAs seguintes portas de rede foram bloqueadas:\n</string>
+    <string name="nettest_text_success">Sua rede não parece estar bloqueando o app DELOS. Se ainda tiver problemas para conectar, verifique as configurações de firewall do seu PC.\n\nSe você quer transmitir pela Internet, instale o Moonlight Internet Hosting Tool no seu PC e execute o Internet Streaming Tester incluído para verificar a conexão de Internet do PC.</string>
+    <string name="nettest_text_inconclusive">Não foi possível fazer o teste de rede porque nenhum dos servidores de teste de conexão do app DELOS estava acessível. Verifique sua conexão com a Internet ou tente novamente mais tarde.</string>
+    <string name="nettest_text_failure">A conexão de rede atual do seu dispositivo parece estar bloqueando o app DELOS. A transmissão pela Internet pode não funcionar nesta rede.\n\nAs seguintes portas de rede foram bloqueadas:\n</string>
 
     <string name="pair_pc_offline">O computador está offline</string>
 
@@ -103,7 +103,7 @@
     <string name="title_checkbox_xb1_driver">Driver USB de controles</string>
     <string name="summary_checkbox_xb1_driver">Ativa um driver USB integrado para dispositivos sem suporte nativo a controles Xbox/Nintendo Pro</string>
     <string name="title_checkbox_usb_bind_all">Driver USB para todos os controles</string>
-    <string name="summary_checkbox_usb_bind_all">Usa o driver USB do app Delos para todos os controles compatíveis, mesmo com suporte nativo a controles Xbox/Nintendo Pro</string>
+    <string name="summary_checkbox_usb_bind_all">Usa o driver USB do app DELOS para todos os controles compatíveis, mesmo com suporte nativo a controles Xbox/Nintendo Pro</string>
     <string name="title_checkbox_mouse_emulation">Controle como mouse</string>
     <string name="summary_checkbox_mouse_emulation">Mantenha o botão Start pressionado para alternar entre os modos de controle e de mouse</string>
     <string name="title_checkbox_flip_face_buttons">Trocar A/B e X/Y</string>
@@ -152,7 +152,7 @@
     <string name="title_checkbox_enable_pip">Picture-in-picture</string>
     <string name="summary_checkbox_enable_pip">Permite ver o stream (sem controlá-lo) enquanto você usa outros apps</string>
     <string name="title_language_list">Idioma</string>
-    <string name="summary_language_list">Idioma do app Delos</string>
+    <string name="summary_language_list">Idioma do app DELOS</string>
 
     <string name="category_host_settings">Configurações do PC</string>
     <string name="title_checkbox_host_audio">Som no PC</string>
@@ -239,8 +239,8 @@
     <string name="sgsr_quality_sharpen">Apenas nitidez</string>
     <string name="sgsr_quality_pearl">Pearl</string>
 
-    <string name="keyboard_service_label">Teclado físico do Delos</string>
-    <string name="accessibility_description_text">Usado apenas quando atalhos do teclado físico são interceptados pelo sistema. Em alguns sistemas, vários atalhos de teclado são definidos e usados pelo Android, o que impede que cheguem ao PC. O app Delos não monitora o que você digita nem coleta sua senha, número de cartão de crédito ou qualquer outra informação privada.</string>
+    <string name="keyboard_service_label">Teclado físico do DELOS</string>
+    <string name="accessibility_description_text">Usado apenas quando atalhos do teclado físico são interceptados pelo sistema. Em alguns sistemas, vários atalhos de teclado são definidos e usados pelo Android, o que impede que cheguem ao PC. O app DELOS não monitora o que você digita nem coleta sua senha, número de cartão de crédito ou qualquer outra informação privada.</string>
 
     <string name="game_menu_send_keys_esc">ESC</string>
     <string name="game_menu_send_keys_f11">F11</string>
@@ -342,7 +342,7 @@
     <string name="title_touchpad_sensitivity_y">Velocidade do trackpad na tela, vertical</string>
     <string name="summary_touchpad_sensitivity_y">Para o modo touchpad do mouse e o controle por touchpad dos botões especiais virtuais;\nAmbos compartilham um valor de sensibilidade, mas o comportamento pode ser diferente.\nAlguém usa os dois juntos?</string>
     <string name="title_device_rumble">Sempre vibrar no dispositivo</string>
-    <string name="summary_device_rumble">Se você não está satisfeito com a vibração do controle conectado, ative esta opção.\nNão tem efeito se o driver USB integrado do app Delos for de uso forçado</string>
+    <string name="summary_device_rumble">Se você não está satisfeito com a vibração do controle conectado, ative esta opção.\nNão tem efeito se o driver USB integrado do app DELOS for de uso forçado</string>
     <string name="title_clear_default_special_button">Ocultar combinações de teclas integradas</string>
     <string name="summary_clear_default_special_button">Se você acha os comandos integrados do menu Voltar inúteis, pode desativá-los e usar os que você importou.</string>
     <string name="title_trackpad_sensitivity_x">Velocidade do trackpad, horizontal</string>
@@ -424,5 +424,5 @@
     <string name="title_checkbox_sound_on_device">Som neste dispositivo</string>
     <string name="summary_checkbox_sound_on_device">Com um DualSense via USB, o som do stream sai pelo alto-falante ou pelos fones do dispositivo, não pelo controle. As teclas de volume passam a ajustar o volume do stream.</string>
     <string name="title_checkbox_window_fullscreen">Abrir em tela cheia</string>
-    <string name="summary_checkbox_window_fullscreen">O Delos ocupa a tela inteira em vez de abrir em uma janela. F11 alterna a qualquer momento.</string>
+    <string name="summary_checkbox_window_fullscreen">O DELOS ocupa a tela inteira em vez de abrir em uma janela. F11 alterna a qualquer momento.</string>
 </resources>

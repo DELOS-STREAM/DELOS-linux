@@ -23,7 +23,7 @@ class ReportSubmissionTest {
         "Adreno (TM) 740", "1920x1080 at 120.0 Hz, 400 dpi", "Wi-Fi", "en-US", "UTC+01:00", listOf("Codec" to "hevc"),
     )
     private val problem = Problem("crash-1", ProblemKind.JAVA_CRASH, 1, "IllegalStateException: boom", "java.lang.IllegalStateException: boom\n\tat a.B.c(B.kt:1)")
-    private val report = DiagnosticReport("Delos diagnostic report\n== Log (1 lines, oldest first) ==\nline\n", 1)
+    private val report = DiagnosticReport("DELOS diagnostic report\n== Log (1 lines, oldest first) ==\nline\n", 1)
     private val scrubber = LogScrubber()
     private val prepared = ProblemReporter.Prepared(report, "delos-diagnostic-20261120-100000.txt") { attachment ->
         IssueUrl.build(ProblemIssue.draft(problem, info, attachment), scrub = scrubber::scrub)
@@ -55,7 +55,7 @@ class ReportSubmissionTest {
         assertTrue("nothing is saved to Downloads after an upload", saved.isEmpty())
         val what = what(result.issueUrl)
         assertTrue(what, what.startsWith("Diagnostic log: ${server.url}/r/$id\n\n"))
-        assertTrue(what, what.contains("Delos stopped unexpectedly the last time."))
+        assertTrue(what, what.contains("DELOS stopped unexpectedly the last time."))
         assertTrue(what, what.contains("2026-12-20"))
         assertFalse("no file name when the log is a link", what.contains(".txt"))
         assertTrue(result.issueUrl.length.toString(), result.issueUrl.length <= IssueUrl.MAX_LENGTH)
@@ -109,7 +109,7 @@ class ReportSubmissionTest {
     @Test fun aHugeReportIsCutToWhatTheServiceAcceptsBeforeTheUpload() {
         val server = working()
         val log = (1..40_000).joinToString("\n") { "2026-11-10 12:34:56.789 I/Stream [main] a log line of ordinary length number $it" }
-        val head = "Delos diagnostic report\n== Device ==\nModel x\n== Problem ==\n${ProblemIssue.section(problem, "2026-11-10 12:34:56")}\n"
+        val head = "DELOS diagnostic report\n== Device ==\nModel x\n== Problem ==\n${ProblemIssue.section(problem, "2026-11-10 12:34:56")}\n"
         val big = DiagnosticReport("$head== Log (40000 lines, oldest first) ==\n$log\n", 40_000)
         assertEquals(128 * 1024, ReportUploader.MAX_BYTES)
         assertTrue(big.bytes > ReportUploader.MAX_BYTES)

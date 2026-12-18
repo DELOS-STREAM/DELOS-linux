@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Problem report with the log uploaded to the Delos report service (docs/DIAGNOSTICS.md, "The report service") -->
-    <string name="shell_problem_note_upload">Relatar envia um log limpo ao serviço de relatórios Delos (guardado por 30 dias e legível por quem tiver o link) e abre um rascunho no GitHub para você conferir. Nada é enviado antes de você escolher.</string>
+    <!-- Problem report with the log uploaded to the DELOS report service (docs/DIAGNOSTICS.md, "The report service") -->
+    <string name="shell_problem_note_upload">Relatar envia um log limpo ao serviço de relatórios DELOS (guardado por 30 dias e legível por quem tiver o link) e abre um rascunho no GitHub para você conferir. Nada é enviado antes de você escolher.</string>
     <string name="companion_flow_report_short_upload">Relatar envia um log limpo (guardado por 30 dias) e abre um rascunho do GitHub para conferir.</string>
     <string name="report_save_downloads">Salvar o log em Downloads em vez disso</string>
     <string name="report_uploading">Enviando o log limpo…</string>

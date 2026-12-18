@@ -49,8 +49,8 @@
     <string name="link_test_detail">Mesure ce que ce réseau supporte depuis %1$s : trafic de test pendant environ 2 secondes par étape, jusqu’à plusieurs centaines de Mbps. Reste sur %2$s, sans rien lancer d’autre.</string>
     <string name="link_use_action">Utiliser le débit recommandé</string>
     <string name="link_use_done_toast">Débit réglé sur %1$s</string>
-    <string name="link_use_detail">Règle le débit sur %1$s : %2$s. Delos ne change jamais le débit tout seul.</string>
-    <string name="link_unavailable_newer_delos">Ce PC a besoin d’une version plus récente de Delos pour tester la liaison.</string>
+    <string name="link_use_detail">Règle le débit sur %1$s : %2$s. DELOS ne change jamais le débit tout seul.</string>
+    <string name="link_unavailable_newer_delos">Ce PC a besoin d’une version plus récente de DELOS pour tester la liaison.</string>
     <string name="link_unavailable_host_outdated">Le Vibepollo de ce PC ne peut pas encore tester la liaison. Mets-le à jour.</string>
     <string name="link_stream_help_dropping">La liaison perd des images à %1$s. %2$s remplit le curseur, Appliquer l’envoie.</string>
     <string name="link_stream_help_dropping_untested">La liaison perd des images à %1$s. %2$s remplit le curseur, Appliquer l’envoie. Teste la liaison dans les Réglages avant de te connecter.</string>
@@ -64,11 +64,11 @@
     <string name="link_failure_stream_active">Le PC est en train de streamer. Arrête le stream, puis teste à nouveau.</string>
     <string name="link_failure_denied">Le PC n’a pas autorisé le test. Associe à nouveau cet appareil.</string>
     <string name="link_failure_udp_blocked">Aucune donnée de test reçue. L’UDP est peut-être bloqué sur ce réseau.</string>
-    <string name="link_failure_network">Delos n’a pas pu joindre le PC.</string>
+    <string name="link_failure_network">DELOS n’a pas pu joindre le PC.</string>
     <string name="link_failure_timeout">Le PC n’a pas terminé le test à temps.</string>
     <string name="link_failure_host_error">Le PC n’a pas pu exécuter le test.</string>
     <string name="link_failure_invalid_response">Le PC a envoyé un résultat de test inutilisable.</string>
-    <string name="link_failure_not_connected">Delos se connecte encore à %1$s.</string>
+    <string name="link_failure_not_connected">DELOS se connecte encore à %1$s.</string>
     <string name="link_verdict_receiver_suspect">Cet appareil n’a pas pu recevoir %1$s aussi vite</string>
     <string name="link_verdict_loss">%1$.1f %% des paquets de test perdus à %2$s</string>
     <string name="link_verdict_window_loss">Jusqu’à %1$.1f %% des paquets perdus en 100 ms à %2$s</string>

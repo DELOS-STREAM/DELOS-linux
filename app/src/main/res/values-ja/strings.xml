@@ -4,8 +4,8 @@
     <string name="scut_pc_not_found">PCが見つかりません</string>
     <string name="scut_invalid_uuid">指定されたPCは無効です</string>
     <string name="scut_invalid_app_id">指定されたアプリは無効です</string>
-    <string name="scut_game_running">%1$sはすでに実行中です · 先に Delosで終了してください</string>
-    <string name="scut_other_game_running">別のアプリがすでに実行中です · 先に Delosで終了してください</string>
+    <string name="scut_game_running">%1$sはすでに実行中です · 先に DELOSで終了してください</string>
+    <string name="scut_other_game_running">別のアプリがすでに実行中です · 先に DELOSで終了してください</string>
 
     <string name="configuration_mode_move_buttons">ボタン移動モード</string>
     <string name="configuration_mode_resize_buttons">ボタンサイズ変更モード</string>
@@ -21,11 +21,11 @@
 
     <!-- Network test strings -->
     <string name="nettest_title_waiting">ネットワーク接続をテスト中</string>
-    <string name="nettest_text_waiting">必要なポートがブロックされていないか、Delosがネットワーク接続をテストしています。\n\n数秒かかる場合があります…</string>
+    <string name="nettest_text_waiting">必要なポートがブロックされていないか、DELOSがネットワーク接続をテストしています。\n\n数秒かかる場合があります…</string>
     <string name="nettest_title_done">ネットワークテスト完了</string>
-    <string name="nettest_text_success">ネットワークは Delosをブロックしていないようです。それでも接続できない場合は、PCのファイアウォール設定を確認してください。\n\nインターネット経由でストリーミングする場合は、PCにMoonlight Internet Hosting Toolをインストールし、付属のInternet Streaming Testerを実行して、PCのインターネット接続を確認してください。</string>
-    <string name="nettest_text_inconclusive">Delosの接続テストサーバーにどれも到達できなかったため、ネットワークテストを実行できませんでした。インターネット接続を確認するか、後でもう一度お試しください。</string>
-    <string name="nettest_text_failure">お使いの端末の現在のネットワーク接続は、Delosをブロックしているようです。このネットワークに接続している間は、インターネット経由のストリーミングが動作しない可能性があります。\n\n次のネットワークポートがブロックされていました：\n</string>
+    <string name="nettest_text_success">ネットワークは DELOSをブロックしていないようです。それでも接続できない場合は、PCのファイアウォール設定を確認してください。\n\nインターネット経由でストリーミングする場合は、PCにMoonlight Internet Hosting Toolをインストールし、付属のInternet Streaming Testerを実行して、PCのインターネット接続を確認してください。</string>
+    <string name="nettest_text_inconclusive">DELOSの接続テストサーバーにどれも到達できなかったため、ネットワークテストを実行できませんでした。インターネット接続を確認するか、後でもう一度お試しください。</string>
+    <string name="nettest_text_failure">お使いの端末の現在のネットワーク接続は、DELOSをブロックしているようです。このネットワークに接続している間は、インターネット経由のストリーミングが動作しない可能性があります。\n\n次のネットワークポートがブロックされていました：\n</string>
 
     <!-- Pair messages -->
     <string name="pair_pc_offline">PCはオフラインです</string>
@@ -112,7 +112,7 @@
     <string name="title_checkbox_xb1_driver">USBコントローラードライバー</string>
     <string name="summary_checkbox_xb1_driver">Xbox/Nintendo Proコントローラーにネイティブ対応していない端末向けに、内蔵USBドライバーを有効にします</string>
     <string name="title_checkbox_usb_bind_all">すべてのコントローラーにUSBドライバー</string>
-    <string name="summary_checkbox_usb_bind_all">Xbox/Nintendo Proコントローラーのネイティブ対応があっても、対応するすべてのコントローラーで DelosのUSBドライバーを使用します</string>
+    <string name="summary_checkbox_usb_bind_all">Xbox/Nintendo Proコントローラーのネイティブ対応があっても、対応するすべてのコントローラーで DELOSのUSBドライバーを使用します</string>
     <string name="title_checkbox_mouse_emulation">コントローラーをマウスに</string>
     <string name="summary_checkbox_mouse_emulation">Startボタンを長押しすると、コントローラーモードとマウスモードを切り替えます</string>
     <string name="title_checkbox_flip_face_buttons">A/BとX/Yを入れ替え</string>
@@ -161,7 +161,7 @@
     <string name="title_checkbox_enable_pip">ピクチャーインピクチャー</string>
     <string name="summary_checkbox_enable_pip">マルチタスク中に、ストリームを表示できます（操作はできません）</string>
     <string name="title_language_list">言語</string>
-    <string name="summary_language_list">Delosで使用する言語</string>
+    <string name="summary_language_list">DELOSで使用する言語</string>
 
     <string name="category_host_settings">ホスト設定</string>
     <string name="title_checkbox_host_audio">PCで音声を再生</string>
@@ -250,8 +250,8 @@
     <string name="sgsr_quality_sharpen">シャープのみ</string>
     <string name="sgsr_quality_pearl">Pearl</string>
 
-    <string name="keyboard_service_label">Delos物理キーボード</string>
-    <string name="accessibility_description_text">物理キーボードのショートカットがシステムに横取りされたときにのみ使用します。一部のシステムではAndroidがいくつかのキーボードショートカットを定義して使用しているため、ホストPCにそのまま渡せないことがあります。Delosが入力内容を見たり、パスワードやクレジットカード番号などの個人情報を収集したりすることはありません。</string>
+    <string name="keyboard_service_label">DELOS物理キーボード</string>
+    <string name="accessibility_description_text">物理キーボードのショートカットがシステムに横取りされたときにのみ使用します。一部のシステムではAndroidがいくつかのキーボードショートカットを定義して使用しているため、ホストPCにそのまま渡せないことがあります。DELOSが入力内容を見たり、パスワードやクレジットカード番号などの個人情報を収集したりすることはありません。</string>
 
     <string name="game_menu_send_keys_esc">ESC</string>
     <string name="game_menu_send_keys_f11">F11</string>
@@ -353,7 +353,7 @@
     <string name="title_touchpad_sensitivity_y">画面トラックパッドの速度（縦）</string>
     <string name="summary_touchpad_sensitivity_y">マウスのタッチパッドモードと、仮想特殊ボタンのタッチパッド操作用です。\n両者は感度の値を共有しますが、感度の効き方は異なる場合があります。\n両方を一緒に使う人はいるのでしょうか？</string>
     <string name="title_device_rumble">常に端末で振動</string>
-    <string name="summary_device_rumble">接続したコントローラーの振動に満足できない場合は、このオプションを有効にしてください。\n内蔵の Delos USBドライバーを強制的に使用している場合は無効です</string>
+    <string name="summary_device_rumble">接続したコントローラーの振動に満足できない場合は、このオプションを有効にしてください。\n内蔵の DELOS USBドライバーを強制的に使用している場合は無効です</string>
     <string name="title_clear_default_special_button">標準のキーコンボを隠す</string>
     <string name="summary_clear_default_special_button">戻るメニューの内蔵コマンドが不要なら、無効にしてインポートしたものを使えます。</string>
     <string name="title_trackpad_sensitivity_x">トラックパッドの速度（横）</string>
@@ -436,5 +436,5 @@
     <string name="title_checkbox_sound_on_device">この端末で音声を再生</string>
     <string name="summary_checkbox_sound_on_device">USB接続のDualSenseを使うとき、ストリーム音声をコントローラーではなく端末のスピーカーやヘッドホンで再生します。音量キーでストリーム音量を調整できます。</string>
     <string name="title_checkbox_window_fullscreen">全画面で開く</string>
-    <string name="summary_checkbox_window_fullscreen">Delos をウィンドウではなく画面全体に表示します。F11 でいつでも切り替えられます。</string>
+    <string name="summary_checkbox_window_fullscreen">DELOS をウィンドウではなく画面全体に表示します。F11 でいつでも切り替えられます。</string>
 </resources>

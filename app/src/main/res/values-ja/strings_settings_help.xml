@@ -42,11 +42,11 @@
     <string name="help_checkbox_host_audio">ストリーミング中のアプリの音を、このデバイスだけでなくPCでも鳴らします。PCのスピーカーから音を出さずにここでゲームの音を聞きたい場合はオフにしてください。</string>
     <string name="help_seekbar_deadzone">中心付近の小さなスティックの動きを無視し、ドリフトしたスティックでゲームが勝手に動かないようにします。値を大きくするほど、入力が始まるまでに大きな動きが必要になります。負の値はコントローラーに元からあるデッドゾーンを補正します。</string>
     <string name="help_checkbox_multi_controller">コントローラーの接続と切断をPCに通知します。無効にすると、物理コントローラーがなくても仮想コントローラーが1台接続されたままになり、起動時にしかコントローラーを確認しないゲームで役立つことがあります。</string>
-    <string name="help_checkbox_usb_driver">Android 単体では扱えない対応の有線Xboxコントローラーや Nintendo Switch Pro コントローラーに Delos のUSBドライバーを使用します。Android がUSBデバイスへのアクセス許可を求めることがあります。</string>
-    <string name="help_checkbox_usb_bind_all">Android がすでに扱っている対応コントローラーでも Delos のUSBドライバーが制御するようにします。USBコントローラードライバーが必要です。互換性のための回避策として使い、通常の Android 入力で正しく動作している場合は使わないでください。</string>
+    <string name="help_checkbox_usb_driver">Android 単体では扱えない対応の有線Xboxコントローラーや Nintendo Switch Pro コントローラーに DELOS のUSBドライバーを使用します。Android がUSBデバイスへのアクセス許可を求めることがあります。</string>
+    <string name="help_checkbox_usb_bind_all">Android がすでに扱っている対応コントローラーでも DELOS のUSBドライバーが制御するようにします。USBコントローラードライバーが必要です。互換性のための回避策として使い、通常の Android 入力で正しく動作している場合は使わないでください。</string>
     <string name="help_checkbox_mouse_emulation">ストリーム中にStartを長押しすると、コントローラーを通常のゲーム操作とPCのマウス操作の間で切り替えられるようにします。物理マウスなしでデスクトップのメニューを操作したいときに有効にしてください。</string>
     <string name="help_analog_scrolling">「コントローラーをマウスとして使用」が有効なときにスクロールに使うスティックを選びます。もう一方のスティックの動作は変わりません。スティックのスクロールで誤ってページが動いてしまう場合は「なし」を選んでください。</string>
-    <string name="help_checkbox_flip_face_buttons">ゲーム入力と画面上のコントロールでAとB、XとYを入れ替え、Nintendo のボタン配置に合わせます。 Delos のメニュー操作は変わりません。</string>
+    <string name="help_checkbox_flip_face_buttons">ゲーム入力と画面上のコントロールでAとB、XとYを入れ替え、Nintendo のボタン配置に合わせます。 DELOS のメニュー操作は変わりません。</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">コントローラーのタッチパッドを常にPCのマウス移動に変換します。オフにすると、PCとゲームが対応している場合はタッチパッドの入力をそのまま送信します。</string>
     <string name="help_checkbox_gamepad_motion_sensors">外部コントローラーのジャイロスコープと加速度センサーの値をPCに送信します。システムが読み取れるコントローラーセンサーが必要です。ゲームがモーション入力を使わない場合は、不要なセンサー通信を避けるため無効にしてください。</string>
     <string name="help_checkbox_gamepad_motion_other_pads">初期設定はオフです。モーションセンサーを送るのはPlayStationコントローラーだけなので、ほかのコントローラーはPCでXboxコントローラーのままになります。ほかのコントローラーのジャイロを使うにはオンにしてください。PCはそれをPlayStationコントローラーとして認識し、PlayStationのボタンが表示されます。</string>
@@ -55,14 +55,14 @@
     <string name="help_seekbar_gyro_smoothing">センサーの小さなぶれを除去し、ジャイロ照準を安定させます。0にするとスムージングは無効になります。値を大きくするとゆっくりした動きが安定しますが、多少遅延が増えます。素早いフリックの反応は保たれます。設定は次のストリームから適用され、ストリームメニューの「その他」ではリアルタイムに変更できます。</string>
     <string name="help_checkbox_enable_joyconfix">ボタンが欠けている、または割り当てが正しくないJoy-Con向けの互換性修正を適用します。Joy-Conがすでに正しい操作を報告している場合はオフのままにしてください。</string>
     <string name="help_checkbox_gamepad_enable_battery_report">接続中のコントローラーのバッテリー残量をPCに通知します。デバイスによっては読み取り中にタッチやマウスの入力が一瞬途切れることがあります。定期的に入力がカクつく場合は無効にしてください。</string>
-    <string name="help_checkbox_enable_rumble">ゲームが要求する振動を対応コントローラーに伝えます。利用できる効果はコントローラー、接続方法、ドライバーによって異なります。 Delos のメニュー操作時の振動とは別の設定です。</string>
+    <string name="help_checkbox_enable_rumble">ゲームが要求する振動を対応コントローラーに伝えます。利用できる効果はコントローラー、接続方法、ドライバーによって異なります。 DELOS のメニュー操作時の振動とは別の設定です。</string>
     <string name="help_list_rumble_feel">メニュー操作時の振動ではなく、PCのゲームの振動の再生方法を変更します。ここでの選択は次のストリームから適用されます。ストリームメニューではプリセットをすぐに比較できます。</string>
     <string name="help_checkbox_vibrate_fallback">接続中のコントローラーが振動できない場合、このデバイスの振動モーターでゲームの振動を再生します。内蔵の振動モーターが必要です。コントローラーに振動機能を追加するものではありません。</string>
     <string name="help_checkbox_enable_device_rumble">接続中のコントローラーが振動できる場合でも、このデバイスの振動モーターでゲームの振動を再生します。USBコントローラードライバー使用時はこのオプションは使われません。</string>
     <string name="help_seekbar_vibrate_fallback_strength">このデバイスで再生するゲームの振動の強さを調整します。操作時のタッチフィードバックには影響しません。振幅制御に対応した振動モーターが必要で、非対応のデバイスでは強さの違いを再現できません。</string>
     <string name="help_mouse_mode_list">ストリームへのタッチでPCをどう操作するかを選びます。ダイレクトタッチ、マウス移動、トラックパッド、タッチ入力なしから選べます。デスクトップやゲームに合ったモードを選んでください。ストリームメニューでの変更も保存されます。</string>
     <string name="help_checkbox_mouse_local_cursor">物理マウスの使用時に システムのポインターを表示します。映像内に表示されるPCのカーソルとは別のものです。ポインターが2つ見えて気になる場合はオフのままにしてください。</string>
-    <string name="help_checkbox_multi_touch_gestures">マルチタッチモードにショートカットを追加します。3本指でシステムキーボード、4本指で Delos のフルキーボード、5本指でストリームメニューが開きます。これらのジェスチャーがゲーム入力の妨げになる場合は無効にしてください。</string>
+    <string name="help_checkbox_multi_touch_gestures">マルチタッチモードにショートカットを追加します。3本指でシステムキーボード、4本指で DELOS のフルキーボード、5本指でストリームメニューが開きます。これらのジェスチャーがゲーム入力の妨げになる場合は無効にしてください。</string>
     <string name="help_checkbox_mouse_nav_buttons">物理マウスの「戻る」「進む」ボタンをPCに送信します。お使いのマウスでこれらのボタン、右クリック、ナビゲーションが正しく動作しない場合はオフにしてください。</string>
     <string name="help_checkbox_absolute_mouse_mode">相対的なマウス移動ではなく、ポインターの正確な位置を送信します。デスクトップ操作に便利です。マウスで照準を合わせるゲームの多くは相対移動が必要なため、そうしたゲームではオフにしてください。</string>
     <string name="help_seekbar_trackpad_sensitivity_x">物理トラックパッドでの操作に対し、ポインターが横方向にどれだけ動くかを設定します。値が大きいほど遠くまで動き、負の値にすると横方向が反転します。</string>
@@ -86,7 +86,7 @@
     <string name="help_checkbox_disable_warnings">ストリーム上の接続品質に関する警告メッセージを非表示にします。ネットワークの問題は解決されず、統計パネルも非表示になりません。トラブルシューティング中は警告を表示したままにしてください。</string>
     <string name="help_checkbox_remember_zoom_pan">ストリームのズームと映像の位置を次回以降のセッションでも復元します。無効にすると、ズームとパンの調整は現在のストリーム終了時に破棄されます。</string>
     <string name="help_checkbox_enable_pip">他のAndroidアプリを使用している間も、ピクチャーインピクチャーの小さなウィンドウでストリームを表示し続けます。小さなウィンドウは視聴専用です。PCを操作するには全画面のストリームに戻ってください。</string>
-    <string name="help_checkbox_window_fullscreen">Delos をウィンドウではなく画面全体で開きます。F11 でいつでも全画面とウィンドウを切り替えられます。</string>
+    <string name="help_checkbox_window_fullscreen">DELOS をウィンドウではなく画面全体で開きます。F11 でいつでも全画面とウィンドウを切り替えられます。</string>
     <string name="help_checkbox_show_onscreen_controls">タッチ操作用に、映像の上に仮想コントローラーを表示します。プレイ中はストリームメニューからも表示・非表示を切り替えられます。</string>
     <string name="help_checkbox_hide_osc_when_has_gamepad">Androidが物理コントローラーを検出している間、仮想コントローラーを自動的に非表示にします。コントローラーの接続が切れると、タッチ操作が再び表示されます。</string>
     <string name="help_checkbox_vibrate_osc">仮想コントローラーのボタンを押したときに、このデバイスの振動モーターでタッチフィードバックを返します。ゲームから送られる振動は制御しません。</string>
@@ -118,7 +118,7 @@
     <string name="help_checkbox_reduce_refresh_rate">電力を節約するため、Androidが低いディスプレイリフレッシュレートを選べるようにします。多少遅延が増えることがあります。プレイ中に高いリフレッシュレートを維持したい場合はオフにしてください。</string>
     <string name="help_checkbox_full_range">16–235ではなく、0–255のフルレンジの映像輝度を要求します。PCとディスプレイ経路でレンジの解釈が一致している場合にのみ使用してください。一致しないと、暗部のディテールが失われたり、映像が白っぽくなったりします。</string>
     <string name="help_checkbox_prevent_packet_loss">約20 msごとにごく小さなパケットを送信し、Wi-Fiが省電力の休止状態に入るのを防ぎます。原因不明の周期的なパケットロスがある場合に試してください。弱い電波や混雑したネットワークは改善できません。</string>
-    <string name="help_list_languages">Delos のメニュー、ヘルプ、ストリーミングメッセージで使う言語を選択します。現在のストリーミングプロフィールだけでなく、アプリ全体に適用されます。</string>
+    <string name="help_list_languages">DELOS のメニュー、ヘルプ、ストリーミングメッセージで使う言語を選択します。現在のストリーミングプロフィールだけでなく、アプリ全体に適用されます。</string>
     <string name="help_import_special_button_file">「キーを送信」と特殊キーコントロール用のカスタムキーの組み合わせをインポートし、このプロフィールの現在のカスタムコマンドを置き換えます。コマンドを正しく読み込めるよう、説明されているファイル形式を使用してください。</string>
     <string name="help_option_help_custom_keys">カスタムキーのコマンドファイルの書き方を表示します。ファイルを作成したら、「カスタムキーをインポート」でコマンドをこのプロフィールに読み込んでください。</string>
     <string name="help_pref_debug_info">ストリームを開始せずに診断画面を開きます。デバイスの詳細、コントローラーの識別子とセンサー、振動テスト、コントロールのプレビューを確認できます。ハードウェアの対応状況を調べたり、問題の情報を集めたりするのに使います。</string>
@@ -176,8 +176,8 @@
 
     <string name="help_dynamic_resolution">%1$s ピクセルの映像を要求します。大きいサイズほど細部を保てますが、より多くの帯域とデコード性能が必要です。小さいサイズはストリーミングしやすくなります。PCが要求したサイズに対応している必要があります。</string>
     <string name="help_dynamic_fps">PCに毎秒 %1$s フレームを要求します。高いレートほど動きが滑らかになりますが、PCとデコーダーの負荷が増えます。画面に表示できるのはリフレッシュレートまでです。ワープモードでは要求レートが倍増されます。</string>
-    <string name="help_list_languages_default">Delos が対応している最初のシステム言語を使います。対応言語がない場合は英語を使います。今後のシステム言語の変更にアプリを追従させたい場合に選択してください。</string>
-    <string name="help_dynamic_language">システム言語とは別に、選択した言語を Delos のメニュー、ヘルプ、ストリーミングメッセージに使います。翻訳のないテキストは英語で表示されます。この設定はすべてのプロフィールに適用されます。</string>
+    <string name="help_list_languages_default">DELOS が対応している最初のシステム言語を使います。対応言語がない場合は英語を使います。今後のシステム言語の変更にアプリを追従させたい場合に選択してください。</string>
+    <string name="help_dynamic_language">システム言語とは別に、選択した言語を DELOS のメニュー、ヘルプ、ストリーミングメッセージに使います。翻訳のないテキストは英語で表示されます。この設定はすべてのプロフィールに適用されます。</string>
     <string name="help_dynamic_keyboard_layout">このプロフィールで選択した特殊キーレイアウトのスロットを有効にします。インポートはこのスロットを置き換え、エクスポートはファイルに保存し、リセットは初期値に戻します。他の4つのスロットは変更されません。</string>
 
     <string name="help_note_unavailable">保存された選択は、現在の設定またはこのデバイスでは使用できません。</string>
@@ -205,7 +205,7 @@
     <string name="settings_gpu_fit_testing">バックグラウンドでベンチマーク中…</string>
 
     <string name="stream_help_resume">このメニューを閉じて、ストリームを続けます。</string>
-    <string name="stream_help_keyboard">Delos の画面キーボードを開閉します：十字キーで移動、%1$sで入力、%2$sで閉じます。システムキーボードではありません（その他）。</string>
+    <string name="stream_help_keyboard">DELOS の画面キーボードを開閉します：十字キーで移動、%1$sで入力、%2$sで閉じます。システムキーボードではありません（その他）。</string>
     <string name="stream_help_overlay">フル統計、コンパクト統計、オフを順に切り替えます。下位1%%のFPSは、約10秒間で最も遅いフレームが対象です。</string>
     <string name="stream_help_brightness">このストリームの間、この端末の明るさを調整します。終了後はシステム設定に戻ります。</string>
     <string name="stream_help_screen_brightness">この端末の画面の明るさをすぐに変更します。終了後はシステム設定に戻ります。PCやモニターには影響しません。</string>
@@ -220,7 +220,7 @@
     <string name="stream_help_sharpness">Pearl 自身のシャープに追加するシャープ。0 で追加なし。シャープのみではモードの 50%% に加算。保存されます。</string>
     <string name="stream_help_more">ストリームのその他の操作：クリップボード、ホストコマンド、キーの組み合わせ、ズーム、タッチ、画面上のコントロール。操作はすぐに実行されます。</string>
     <string name="stream_help_more_no_touch">ストリームのその他の操作：クリップボード、ホストコマンド、キーの組み合わせ。操作はすぐに実行されます。</string>
-    <string name="stream_help_disconnect">ストリーミングを停止して、 Delos のライブラリに戻ります。アプリはPCで実行されたままです。</string>
+    <string name="stream_help_disconnect">ストリーミングを停止して、 DELOS のライブラリに戻ります。アプリはPCで実行されたままです。</string>
     <string name="stream_help_quit_game">ホストに実行中のアプリの終了を要求し、その後に切断します。すぐに実行されるため、先に保存してください。</string>
     <string name="stream_help_send_keys">内蔵またはインポートしたキーの組み合わせを、PCに1回送信します。メニューは閉じます。カスタムのものは「操作」でインポートしてください。</string>
     <string name="stream_help_send_clipboard">この端末のクリップボードを、PCに1回コピーします。VibepolloまたはApolloのクリップボード対応が必要です。</string>
@@ -231,9 +231,9 @@
     <string name="stream_help_mouse_mode">タッチでPCを操作する方法を選びます：直接タッチ、トラックパッド、またはオフ。すぐに適用され、保存されます。</string>
     <string name="stream_help_local_mouse_cursor">物理マウスのシステムポインターを表示または非表示にし、保存します。映像内のPCのカーソルではありません。</string>
     <string name="stream_help_on_screen_controls">仮想コントローラーを表示または非表示にし、次回も保持します。不透明度とレイアウトは「操作」で設定します。</string>
-    <string name="stream_help_open_android_keyboard">このメニューを閉じた後に、Androidのシステムキーボードを開閉します。 Delos のキーボード（キーボードタイル）ではありません。</string>
+    <string name="stream_help_open_android_keyboard">このメニューを閉じた後に、Androidのシステムキーボードを開閉します。 DELOS のキーボード（キーボードタイル）ではありません。</string>
     <string name="stream_help_open_steam_keyboard">このメニューを閉じた後に、Steamのオンスクリーンキーボードを開きます。入力した内容はPCに送られます。</string>
-    <string name="stream_help_open_onscreen_keyboard">このメニューを閉じた後に、Delos のオンスクリーンキーボードを開閉します。キーボードタイルと同じです。</string>
+    <string name="stream_help_open_onscreen_keyboard">このメニューを閉じた後に、DELOS のオンスクリーンキーボードを開閉します。キーボードタイルと同じです。</string>
     <string name="stream_help_touch_sensitivity">「カスタムタッチ感度」をオン/オフ（保存）。調整は設定で。</string>
     <string name="stream_help_gyro_smoothing">ジャイロ照準をすぐに安定させ、保存します。0でオフ。スムージングを強めると、ゆっくりした動きにわずかな遅れが出ます。</string>
     <string name="stream_help_gyro_smoothing_disabled">設定で「外部コントローラーのジャイロ」または「端末内蔵のジャイロ」をオンにする必要があります。次回のストリームから適用されます。</string>

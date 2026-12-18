@@ -44,7 +44,7 @@
 
     <!-- Result of quitting a game on the PC (toast) -->
     <string name="home_quit_done">Ukončeno: %1$s</string>
-    <string name="home_quit_starting">Aplikace Delos se stále připojuje k %1$s</string>
+    <string name="home_quit_starting">Aplikace DELOS se stále připojuje k %1$s</string>
     <string name="home_quit_failed">Nepodařilo se ukončit %1$s</string>
     <string name="home_quit_other_device">Aplikaci %1$s spustilo jiné zařízení; ukonči ji tam nebo v PC</string>
 </resources>

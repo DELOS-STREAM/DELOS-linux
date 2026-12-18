@@ -19,17 +19,17 @@
     <string name="devices_pc_settings">PC-Einstellungen</string>
     <string name="devices_start_notice">DELOS ist eine freie Open-Source-App zum Streamen von Spielen von deinem PC, aufgebaut auf Moonlight.\nDanke, dass du mit DELOS spielst!</string>
     <string name="devices_title">Geräte</string>
-    <string name="devices_note">Mit Delos gekoppelte PCs. Namen, die du hier vergibst, gelten nur auf diesem Gerät.</string>
+    <string name="devices_note">Mit DELOS gekoppelte PCs. Namen, die du hier vergibst, gelten nur auf diesem Gerät.</string>
 
     <!-- PC menus -->
     <string name="devices_menu_default_off">Nicht mit diesem PC starten</string>
-    <string name="devices_menu_default_on">Delos mit diesem PC starten</string>
+    <string name="devices_menu_default_on">DELOS mit diesem PC starten</string>
     <string name="devices_menu_wake">PC aufwecken</string>
     <string name="devices_menu_rename">Umbenennen</string>
     <string name="devices_menu_open_games">Apps öffnen</string>
     <string name="devices_menu_connect">Verbinden</string>
     <string name="devices_menu_unpair">Entkoppeln</string>
-    <string name="devices_menu_remove">Aus Delos entfernen</string>
+    <string name="devices_menu_remove">Aus DELOS entfernen</string>
 
     <!-- Connecting: the portal -->
     <!-- %1$s: PC name -->
@@ -66,7 +66,7 @@
 
     <!-- Renaming a PC. %1$s: the PC's own name / the new name -->
     <string name="devices_rename_title">PC umbenennen</string>
-    <string name="devices_rename_note">Der neue Name gilt nur in Delos auf diesem Gerät. Lass das Feld leer, um den eigenen Namen des PCs (%1$s) zu verwenden.</string>
+    <string name="devices_rename_note">Der neue Name gilt nur in DELOS auf diesem Gerät. Lass das Feld leer, um den eigenen Namen des PCs (%1$s) zu verwenden.</string>
     <string name="devices_rename_action">Speichern</string>
     <string name="devices_rename_reset_toast">Zurück zu %1$s</string>
     <string name="devices_rename_done_toast">Umbenannt in %1$s</string>
@@ -76,12 +76,12 @@
     <string name="devices_wake_unsupported">%1$s kann von hier nicht geweckt werden</string>
     <string name="devices_wake_failed">Das Wecksignal konnte nicht gesendet werden</string>
     <string name="devices_removed_toast">%1$s wurde entfernt</string>
-    <string name="devices_default_set_toast">Delos startet mit %1$s</string>
+    <string name="devices_default_set_toast">DELOS startet mit %1$s</string>
     <string name="devices_default_cleared_toast">Kein Standardgerät</string>
     <string name="devices_unpaired">Kopplung mit %1$s aufgehoben</string>
     <string name="devices_unpair_offline">%1$s muss online sein, um die Kopplung aufzuheben</string>
     <string name="devices_unpair_not_paired">%1$s ist nicht gekoppelt</string>
     <string name="devices_unpair_failed">Kopplung mit %1$s konnte nicht aufgehoben werden</string>
     <string name="devices_unreachable">%1$s ist nicht erreichbar</string>
-    <string name="devices_starting">Delos startet noch, versuch es erneut</string>
+    <string name="devices_starting">DELOS startet noch, versuch es erneut</string>
 </resources>

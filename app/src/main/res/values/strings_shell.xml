@@ -4,16 +4,16 @@
 
     <!-- Security prompt for a pairing link opened from another app or a web page. %1$s: the PC (name and address, or just the address) -->
     <string name="shell_link_pair_title">Pair with %1$s?</string>
-    <string name="shell_link_pair_message">A link asks Delos to pair with this PC. Continue only if you opened it yourself.</string>
+    <string name="shell_link_pair_message">A link asks DELOS to pair with this PC. Continue only if you opened it yourself.</string>
     <string name="shell_link_pair_action">Pair</string>
     <!-- Security prompt for a link that starts a game. %1$s: game name, %2$s: PC name; the variants cover a missing name -->
     <string name="shell_link_start_title">Start %1$s?</string>
     <string name="shell_link_start_title_unnamed">Start an app?</string>
-    <string name="shell_link_start_message">A link asks Delos to start %1$s on %2$s. Continue only if you opened it yourself.</string>
-    <string name="shell_link_start_message_game">A link asks Delos to start %1$s on a PC. Continue only if you opened it yourself.</string>
+    <string name="shell_link_start_message">A link asks DELOS to start %1$s on %2$s. Continue only if you opened it yourself.</string>
+    <string name="shell_link_start_message_game">A link asks DELOS to start %1$s on a PC. Continue only if you opened it yourself.</string>
     <!-- %1$s: PC name; the game name is not known -->
-    <string name="shell_link_start_message_host">A link asks Delos to start an app on %1$s. Continue only if you opened it yourself.</string>
-    <string name="shell_link_start_message_unnamed">A link asks Delos to start an app on a PC. Continue only if you opened it yourself.</string>
+    <string name="shell_link_start_message_host">A link asks DELOS to start an app on %1$s. Continue only if you opened it yourself.</string>
+    <string name="shell_link_start_message_unnamed">A link asks DELOS to start an app on a PC. Continue only if you opened it yourself.</string>
     <string name="shell_link_start_action">Start</string>
 
     <!-- The three buttons of the top bar -->
@@ -92,7 +92,7 @@
 
     <!-- The card offering a problem report -->
     <string name="shell_problem_title_stream">A stream could not run</string>
-    <string name="shell_problem_title_generic">Delos had a problem</string>
+    <string name="shell_problem_title_generic">DELOS had a problem</string>
     <string name="shell_problem_note">Nothing is sent automatically. Report opens GitHub in your browser with a draft for you to check, and saves a cleaned log file to Downloads for you to attach.</string>
     <string name="shell_problem_report">Report this problem</string>
     <string name="shell_problem_dismiss">Dismiss</string>

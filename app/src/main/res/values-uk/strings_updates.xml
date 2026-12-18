@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="update_card_title">Delos %1$s доступний</string>
-    <string name="update_card_question">Оновити зараз? Delos завантажить оновлення, перевірить його й передасть Android для встановлення.</string>
-    <string name="update_card_needs_permission">Спершу Android має дозволити Delos встановлювати оновлення. Відкрий налаштування, увімкни це й повернись.</string>
+    <string name="update_card_title">DELOS %1$s доступний</string>
+    <string name="update_card_question">Оновити зараз? DELOS завантажить оновлення, перевірить його й передасть Android для встановлення.</string>
+    <string name="update_card_needs_permission">Спершу Android має дозволити DELOS встановлювати оновлення. Відкрий налаштування, увімкни це й повернись.</string>
     <string name="update_card_downloading">Завантаження оновлення…</string>
     <string name="update_card_installing">Android встановлює оновлення…</string>
     <string name="update_card_percent">%1$d %%</string>
@@ -12,14 +12,14 @@
     <string name="update_card_cancel">Скасувати</string>
     <string name="update_card_retry">Спробувати ще раз</string>
     <string name="update_card_failed_download">Не вдалося завантажити. Перевір з’єднання й спробуй ще раз.</string>
-    <string name="update_card_failed_too_large">Завантаження більше, ніж дозволяє Delos, тому його зупинено.</string>
+    <string name="update_card_failed_too_large">Завантаження більше, ніж дозволяє DELOS, тому його зупинено.</string>
     <string name="update_card_failed_storage">Недостатньо місця, щоб зберегти оновлення.</string>
     <string name="update_card_failed_checksum">Файл не збігається з опублікованою контрольною сумою, тому його видалено й не встановлено.</string>
-    <string name="update_card_failed_signature">Android відхилив оновлення: воно підписане не тим самим ключем, що встановлений Delos.</string>
+    <string name="update_card_failed_signature">Android відхилив оновлення: воно підписане не тим самим ключем, що встановлений DELOS.</string>
     <string name="update_card_failed_install">Android не зміг встановити оновлення.</string>
     <string name="settings_native_section_updates">Оновлення</string>
     <string name="settings_native_update_check_title">Перевіряти оновлення</string>
-    <string name="settings_native_update_check_description">Під час кожного запуску й кожні 15 хвилин, поки Delos відкрито (ніколи під час стриму), запитує api.github.com про останню версію Delos і пропонує її тут. GitHub бачить IP-адресу цього пристрою, більше нічого не надсилається. Вимкнено: жодних запитів.</string>
+    <string name="settings_native_update_check_description">Під час кожного запуску й кожні 15 хвилин, поки DELOS відкрито (ніколи під час стриму), запитує api.github.com про останню версію DELOS і пропонує її тут. GitHub бачить IP-адресу цього пристрою, більше нічого не надсилається. Вимкнено: жодних запитів.</string>
     <string name="settings_native_update_now_title">Перевірити зараз</string>
     <string name="settings_native_update_now_description">Запитує GitHub зараз. Нову версію буде запропоновано на початковому екрані.</string>
     <string name="settings_native_update_now_value">Перевірити</string>
@@ -32,12 +32,12 @@
     <string name="settings_native_update_result_failed">Відповідь GitHub непридатна</string>
     <string name="settings_native_update_result_disabled">Вимкнено</string>
     <string name="settings_native_update_result_debug">Не в налагоджувальних збірках</string>
-    <string name="help_about_update_check">Раз на день під час запуску Delos запитує api.github.com про найновішу версію. GitHub бачить IP-адресу цього пристрою, більше нічого не надсилається. Якщо є новіша версія, початковий екран пропонує її з нотатками до випуску. Лише коли ти натиснеш Оновити, Delos завантажить її з GitHub і перевірить SHA-256 за списком, опублікованим разом із версією; потім Android запитає тебе перед встановленням і відхилить оновлення, підписане іншим ключем. Вимкнено: жодних запитів. На пристрої ще не перевірено.</string>
+    <string name="help_about_update_check">Раз на день під час запуску DELOS запитує api.github.com про найновішу версію. GitHub бачить IP-адресу цього пристрою, більше нічого не надсилається. Якщо є новіша версія, початковий екран пропонує її з нотатками до випуску. Лише коли ти натиснеш Оновити, DELOS завантажить її з GitHub і перевірить SHA-256 за списком, опублікованим разом із версією; потім Android запитає тебе перед встановленням і відхилить оновлення, підписане іншим ключем. Вимкнено: жодних запитів. На пристрої ще не перевірено.</string>
     <string name="help_about_update_now">Запитує GitHub зараз, навіть якщо востаннє запитував менш ніж добу тому. Новішу версію буде запропоновано на початковому екрані. Потрібно, щоб Перевіряти оновлення було ввімкнено.</string>
     <string name="update_card_question_page">Відкрийте сторінку випуску, щоб завантажити її.</string>
     <string name="update_card_open_page">Відкрити сторінку випуску</string>
-    <string name="update_card_question_desktop">Оновити зараз? Delos завантажить оновлення, перевірить і встановить його, а потім перезапуститься.</string>
-    <string name="update_card_question_desktop_password">Оновити зараз? Delos завантажить і перевірить оновлення; для встановлення система запитає ваш пароль, а потім Delos перезапуститься.</string>
-    <string name="update_card_installing_desktop">Встановлюється оновлення. Delos за мить перезапуститься…</string>
-    <string name="update_card_failed_install_desktop">Не вдалося встановити оновлення. Delos лишається без змін.</string>
+    <string name="update_card_question_desktop">Оновити зараз? DELOS завантажить оновлення, перевірить і встановить його, а потім перезапуститься.</string>
+    <string name="update_card_question_desktop_password">Оновити зараз? DELOS завантажить і перевірить оновлення; для встановлення система запитає ваш пароль, а потім DELOS перезапуститься.</string>
+    <string name="update_card_installing_desktop">Встановлюється оновлення. DELOS за мить перезапуститься…</string>
+    <string name="update_card_failed_install_desktop">Не вдалося встановити оновлення. DELOS лишається без змін.</string>
 </resources>

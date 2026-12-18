@@ -15,7 +15,7 @@
     <!-- Label of a fact: the streaming host software of the PC -->
     <string name="pc_fact_host">Host</string>
     <string name="pc_fact_version">Version</string>
-    <!-- Label of a fact: the name the PC itself reports, when the user gave it another name in Delos -->
+    <!-- Label of a fact: the name the PC itself reports, when the user gave it another name in DELOS -->
     <string name="pc_fact_host_name">Host name</string>
     <string name="pc_fact_library">Library</string>
     <!-- Label of a fact: the game that runs on the PC -->
@@ -50,7 +50,7 @@
     <string name="pc_action_wake">Wake PC</string>
     <!-- Touch button: search the local network again -->
     <string name="pc_action_search">Search</string>
-    <!-- Touch button: start Delos with this PC -->
+    <!-- Touch button: start DELOS with this PC -->
     <string name="pc_action_default_on">Set default</string>
     <!-- Touch button: no PC is the default any more -->
     <string name="pc_action_default_off">Clear default</string>
@@ -68,7 +68,7 @@
     <string name="pair_host_software">%1$s · version not yet known.</string>
     <!-- Touch button: pair with a one-time code -->
     <string name="pair_action_code">Use code</string>
-    <string name="pair_address_note">Type the host’s address or name on the main display. Delos adds it and starts pairing.</string>
+    <string name="pair_address_note">Type the host’s address or name on the main display. DELOS adds it and starts pairing.</string>
     <string name="pair_address_short">Type the host’s address on the main display.</string>
     <string name="pair_search_note">Look for hosts on the local network again.</string>
     <!-- Title of the PIN card; %1$s is the PC's name -->

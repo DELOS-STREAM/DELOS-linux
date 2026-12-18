@@ -58,9 +58,9 @@
     <string name="settings_native_theme_title">主题</string>
     <string name="settings_native_theme_dark">深色</string>
     <string name="settings_native_theme_light">浅色</string>
-    <string name="settings_native_theme_description">为 Delos 菜单选择深色或浅色界面。这会改变界面对比度，不会改变串流游戏的颜色或亮度。</string>
+    <string name="settings_native_theme_description">为 DELOS 菜单选择深色或浅色界面。这会改变界面对比度，不会改变串流游戏的颜色或亮度。</string>
     <string name="settings_native_material_you_title">Material You 配色</string>
-    <string name="settings_native_material_you_description">界面使用Android根据壁纸生成的颜色，而不是 Delos 配色。关闭后可手动选择颜色。</string>
+    <string name="settings_native_material_you_description">界面使用Android根据壁纸生成的颜色，而不是 DELOS 配色。关闭后可手动选择颜色。</string>
     <string name="settings_native_material_you_fallback_description">此设备上的系统不提供壁纸颜色，因此界面改用%1$s配色。关闭Material You颜色可选择其他配色。</string>
     <string name="settings_native_palette_title">调色板</string>
     <string name="settings_native_palette_description">选择界面元素和动态背景使用的颜色。关闭Material You颜色后才能选择配色；串流画面不受影响。</string>
@@ -89,9 +89,9 @@
     <string name="settings_native_animations_full">完整</string>
     <string name="settings_native_animations_description">选择界面过渡和焦点效果中的动效程度。“减少”会降低动效；不会改变串流游戏的帧率。</string>
     <string name="settings_native_haptics_title">界面震动反馈</string>
-    <string name="settings_native_haptics_description">在 Delos 中导航和选择时提供震动反馈。需要可用的震动马达。这与游戏发送的手柄震动无关。</string>
+    <string name="settings_native_haptics_description">在 DELOS 中导航和选择时提供震动反馈。需要可用的震动马达。这与游戏发送的手柄震动无关。</string>
     <string name="settings_native_sounds_title">界面音效</string>
-    <string name="settings_native_sounds_description">在 Delos 菜单中导航时播放轻微的点击提示音。关闭后导航无声；串流游戏音频不受影响。</string>
+    <string name="settings_native_sounds_description">在 DELOS 菜单中导航时播放轻微的点击提示音。关闭后导航无声；串流游戏音频不受影响。</string>
 
     <string name="settings_native_menu_buttons_title">串流菜单按键</string>
     <string name="settings_native_menu_buttons_description">短按Guide或Back键打开串流菜单；长按则向电脑发送Guide。如果这些按键不方便按，可录制一个同时按下的额外按键组合。默认未设置自定义组合。</string>
@@ -110,9 +110,9 @@
     <string name="settings_native_default_pc_none">无</string>
     <string name="settings_native_default_pc_description">将最常用的已配对电脑标记为开始屏幕上的首选设备。它也是“跳过开始屏幕”的目标；选择它并不能让离线电脑变为可连接。</string>
     <string name="settings_native_skip_start_title">跳过启动页</string>
-    <string name="settings_native_skip_start_description">Delos 启动时尝试连接默认设备，而不是停留在开始屏幕。请先设置默认设备；该设备必须可连接才能成功连接。</string>
+    <string name="settings_native_skip_start_description">DELOS 启动时尝试连接默认设备，而不是停留在开始屏幕。请先设置默认设备；该设备必须可连接才能成功连接。</string>
     <string name="settings_native_manage_devices_title">管理设备</string>
-    <string name="settings_native_manage_devices_description">打开电脑列表，可连接、重命名设备、发送唤醒请求、取消配对或从 Delos 中移除。移除电脑不会删除该电脑上的应用。</string>
+    <string name="settings_native_manage_devices_description">打开电脑列表，可连接、重命名设备、发送唤醒请求、取消配对或从 DELOS 中移除。移除电脑不会删除该电脑上的应用。</string>
     <string name="settings_native_pair_title">配对新 PC</string>
     <string name="settings_native_pair_description">开始添加运行Vibepollo、Apollo或Sunshine的电脑。电脑必须可连接，且需要在电脑上批准配对后才能串流。</string>
 
@@ -124,7 +124,7 @@
     <string name="settings_native_sgdb_key_save">保存</string>
     <string name="settings_native_sgdb_key_saved_toast">API 密钥已保存</string>
     <string name="settings_native_sgdb_off_toast">SteamGridDB 已关闭</string>
-    <string name="settings_native_sgdb_key_description">保存你的个人SteamGridDB API密钥，以便 Delos 下载封面、宽封面、背景和标志。密钥仅保存在此设备上，并由设备上的各个个人资料共享。留空则停止使用SteamGridDB。</string>
+    <string name="settings_native_sgdb_key_description">保存你的个人SteamGridDB API密钥，以便 DELOS 下载封面、宽封面、背景和标志。密钥仅保存在此设备上，并由设备上的各个个人资料共享。留空则停止使用SteamGridDB。</string>
     <string name="settings_native_sgdb_auto_title">自动下载</string>
     <string name="settings_native_sgdb_auto_description">打开应用库时，为新加载的应用下载评分最高的SteamGridDB图片。需要SteamGridDB API密钥和网络连接。如果自动匹配有误，请手动选择图片。</string>
     <string name="settings_native_connect_first_toast">请先连接 PC</string>
@@ -143,19 +143,19 @@
     <string name="settings_native_choose_artwork_description">在主屏幕上选择一个应用，按右侧菜单键并打开“图片”。可分别选择其封面、宽封面、背景或标志，而不使用自动选择。</string>
 
     <string name="settings_native_version_title">版本</string>
-    <string name="settings_native_version_description">显示已安装的 Delos 版本。报告问题时请附上此版本，以便确定受影响的版本。</string>
+    <string name="settings_native_version_description">显示已安装的 DELOS 版本。报告问题时请附上此版本，以便确定受影响的版本。</string>
     <string name="settings_native_based_title">基于</string>
-    <string name="settings_native_based_description">列出 Delos 所基于的开源游戏串流项目。其代码依据GNU通用公共许可证第3版发布。</string>
+    <string name="settings_native_based_description">列出 DELOS 所基于的开源游戏串流项目。其代码依据GNU通用公共许可证第3版发布。</string>
     <string name="settings_native_welcome_title">重新查看欢迎页</string>
     <string name="settings_native_welcome_description">重新播放介绍和手柄教程。可用于再次查看导航说明；个人资料、设置和已配对的电脑不会被重置。</string>
     <string name="settings_native_diag_logs_title">保留诊断日志</string>
     <string name="settings_native_diag_logs_description">将近期事件和错误记录到一个小型本地日志中，用于排查问题。不会自动上传任何内容。关闭后将停止记录新条目；需要时可在调试信息中自行分享日志。</string>
     <string name="settings_native_igdb_title">游戏元数据 · IGDB</string>
-    <string name="settings_native_igdb_description">标明 IGDB 是 Delos 中所显示游戏信息和类型的来源之一。这些信息描述的是游戏本身，而不是当前串流的能力。</string>
+    <string name="settings_native_igdb_description">标明 IGDB 是 DELOS 中所显示游戏信息和类型的来源之一。这些信息描述的是游戏本身，而不是当前串流的能力。</string>
     <string name="settings_native_pcgw_title">技术数据 · PCGamingWiki</string>
-    <string name="settings_native_pcgw_description">使用 PCGamingWiki 的信息作为游戏原生支持 HDR 的依据。显示的状态是 Delos 的解读，并非对你的电脑或显示器的测试。来源许可：CC BY-NC-SA 3.0。</string>
+    <string name="settings_native_pcgw_description">使用 PCGamingWiki 的信息作为游戏原生支持 HDR 的依据。显示的状态是 DELOS 的解读，并非对你的电脑或显示器的测试。来源许可：CC BY-NC-SA 3.0。</string>
     <string name="settings_native_steam_title">类型和主题标签 · Steam 商店</string>
-    <string name="settings_native_steam_description">当存在 Steam 页面时，通过 Delos 元数据服务使用公开的 Steam 用户标签作为卡片的类型和主题。这些是非官方数据，标签可能会变化。没有 Steam 标签时使用 IGDB。</string>
+    <string name="settings_native_steam_description">当存在 Steam 页面时，通过 DELOS 元数据服务使用公开的 Steam 用户标签作为卡片的类型和主题。这些是非官方数据，标签可能会变化。没有 Steam 标签时使用 IGDB。</string>
     <string name="settings_native_hltb_title">通关时间 · HowLongToBeat</string>
     <string name="settings_native_hltb_description">显示来自 HowLongToBeat 的主要通关时长估计。请将其作为参考，而非对你实际游玩时长的保证。使用改编自 howlongtobeatpy（MIT，© 2018 Michele）的非官方客户端。</string>
 

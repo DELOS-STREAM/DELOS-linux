@@ -11,10 +11,10 @@
     <string name="companion_screen_artwork">Obrázky</string>
     <string name="companion_screen_profile">Profil</string>
     <string name="companion_screen_create_profile">Nový profil</string>
-    <string name="companion_screen_boot">Vítej v aplikaci Delos</string>
+    <string name="companion_screen_boot">Vítej v aplikaci DELOS</string>
     <string name="companion_purpose_home">Tvoje aplikace na připojeném PC.</string>
     <string name="companion_purpose_start">Vyber PC, na kterém chceš hrát.</string>
-    <string name="companion_purpose_devices">PC spárovaná s aplikací Delos.</string>
+    <string name="companion_purpose_devices">PC spárovaná s aplikací DELOS.</string>
     <string name="companion_purpose_pair_pc">Najdi PC v síti a spáruj ho.</string>
     <string name="companion_purpose_pin">Potvrď párování na svém PC.</string>
     <string name="companion_purpose_settings">Vyber nastavení na hlavní obrazovce.</string>

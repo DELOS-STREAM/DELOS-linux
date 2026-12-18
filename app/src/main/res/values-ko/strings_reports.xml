@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Problem report with the log uploaded to the Delos report service (docs/DIAGNOSTICS.md, "The report service") -->
-    <string name="shell_problem_note_upload">신고를 누르면 정리된 로그를 Delos 신고 서비스로 보내고(30일간 보관되며 링크가 있는 사람은 누구나 읽을 수 있어요) 확인할 수 있는 GitHub 초안을 열어요. 선택하기 전에는 아무것도 전송되지 않아요.</string>
+    <!-- Problem report with the log uploaded to the DELOS report service (docs/DIAGNOSTICS.md, "The report service") -->
+    <string name="shell_problem_note_upload">신고를 누르면 정리된 로그를 DELOS 신고 서비스로 보내고(30일간 보관되며 링크가 있는 사람은 누구나 읽을 수 있어요) 확인할 수 있는 GitHub 초안을 열어요. 선택하기 전에는 아무것도 전송되지 않아요.</string>
     <string name="companion_flow_report_short_upload">신고를 누르면 정리된 로그를 업로드하고(30일간 보관) 확인할 수 있는 GitHub 초안을 열어요.</string>
     <string name="report_save_downloads">대신 로그를 다운로드 폴더에 저장</string>
     <string name="report_uploading">정리된 로그를 업로드하는 중이에요…</string>

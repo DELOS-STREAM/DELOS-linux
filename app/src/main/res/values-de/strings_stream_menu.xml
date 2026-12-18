@@ -168,17 +168,17 @@
     <string name="stream_result_lost_title">Verbindung verloren</string>
     <string name="stream_result_closed_title">Der PC hat den Stream beendet</string>
     <string name="stream_result_host_closed">%1$s hat den Stream beendet</string>
-    <string name="stream_result_blocked_hint">Die aktuelle Netzwerkverbindung deines Geräts blockiert Delos. Streaming übers Internet funktioniert in diesem Netzwerk womöglich nicht.</string>
+    <string name="stream_result_blocked_hint">Die aktuelle Netzwerkverbindung deines Geräts blockiert DELOS. Streaming übers Internet funktioniert in diesem Netzwerk womöglich nicht.</string>
     <string name="stream_result_ports_hint">Prüfe deine Firewall- und Portweiterleitungsregeln für diese Ports:</string>
     <!-- %1$s: the connection stage that failed (a technical name such as "RTSP handshake"), %2$d: error code -->
     <string name="stream_result_failed_stage">%1$s konnte nicht gestartet werden (Fehler %2$d)</string>
-    <string name="stream_result_denied">Der PC hat Delos nicht erlaubt, die App zu starten.</string>
+    <string name="stream_result_denied">Der PC hat DELOS nicht erlaubt, die App zu starten.</string>
     <string name="stream_result_denied_details">Zugriff verweigert (Apps starten)</string>
     <string name="stream_result_unauthorized">Der PC akzeptiert dieses Gerät nicht mehr.</string>
     <string name="stream_result_unauthorized_details">Der PC hat die Kopplung dieses Geräts abgelehnt (Unauthorized). Prüfe in der Weboberfläche des Hosts, ob dieses Gerät noch unter den gekoppelten Clients steht und aktiviert ist, oder kopple dieses Gerät erneut mit dem PC.</string>
     <string name="stream_result_timeout">Der PC hat nicht rechtzeitig geantwortet.</string>
     <string name="stream_result_timeout_details">Zeitüberschreitung bei der Verbindung</string>
-    <string name="stream_result_blocked">Dieses Netzwerk blockiert Delos anscheinend.</string>
+    <string name="stream_result_blocked">Dieses Netzwerk blockiert DELOS anscheinend.</string>
     <string name="stream_result_decoder">Dieses Gerät konnte den Videodecoder nicht starten.</string>
     <string name="stream_result_decoder_details">Der Videodecoder konnte nicht initialisiert werden. Dein Gerät unterstützt die gewählte Auflösung oder Bildrate möglicherweise nicht.</string>
     <string name="stream_result_connecting">Beim Verbinden mit dem PC ist etwas schiefgelaufen.</string>

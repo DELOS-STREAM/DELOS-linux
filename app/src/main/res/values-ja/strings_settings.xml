@@ -5,7 +5,7 @@
     <string name="settings_tab_display">表示</string>
     <string name="settings_tab_display_description">ストリームが画面を埋める方法と、プレイ中に表示する情報です。</string>
     <string name="settings_tab_audio">オーディオ</string>
-    <string name="settings_tab_audio_description">PCの音声と、 Delos のインターフェース音です。</string>
+    <string name="settings_tab_audio_description">PCの音声と、 DELOS のインターフェース音です。</string>
     <string name="settings_tab_controls">操作</string>
     <string name="settings_tab_controls_description">コントローラー、マウス、タッチ、キーボード、画面上のコントロールです。</string>
     <string name="settings_tab_appearance">外観</string>
@@ -13,9 +13,9 @@
     <string name="settings_tab_covers">カバー</string>
     <string name="settings_tab_covers_description">PCまたはSteamGridDBのカバー、ワイドカバー、背景、ロゴです。</string>
     <string name="settings_tab_devices">デバイス</string>
-    <string name="settings_tab_devices_description">ペアリング済みのPCと、 Delos 起動時の動作です。</string>
+    <string name="settings_tab_devices_description">ペアリング済みのPCと、 DELOS 起動時の動作です。</string>
     <string name="settings_tab_about">バージョン情報</string>
-    <string name="settings_tab_about_description">Delos はArtemisとMoonlightのフォークで、GPLv3でライセンスされています。</string>
+    <string name="settings_tab_about_description">DELOS はArtemisとMoonlightのフォークで、GPLv3でライセンスされています。</string>
 
     <string name="settings_option_background_aurora">オーロラ</string>
     <string name="settings_option_background_tide">潮流</string>
@@ -30,7 +30,7 @@
     <string name="settings_option_background_still">静止</string>
 
 
-    <string name="settings_option_palette_delos">Delos</string>
+    <string name="settings_option_palette_delos">DELOS</string>
     <string name="settings_option_palette_ember">燃え殻</string>
     <string name="settings_option_palette_rose">牡丹</string>
     <string name="settings_option_palette_orchid">星雲</string>

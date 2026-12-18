@@ -42,6 +42,6 @@ class SettingsCatalogLocaleTest {
     @Test fun theTabsReadTheirTextFromTheGivenResources() {
         val res = resourcesIn(Locale.US)
         assertEquals("Stream", SettingsTab.STREAM.label(res))
-        assertEquals("Paired PCs and what happens when Delos starts.", SettingsTab.DEVICES.description(res))
+        assertEquals("Paired PCs and what happens when DELOS starts.", SettingsTab.DEVICES.description(res))
     }
 }

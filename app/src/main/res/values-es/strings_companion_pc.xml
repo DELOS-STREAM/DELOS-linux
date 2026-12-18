@@ -43,7 +43,7 @@
     <string name="pair_host_offline">Sin conexión. Inicia el host antes de emparejar.</string>
     <string name="pair_host_software">%1$s · versión aún desconocida.</string>
     <string name="pair_action_code">Usar código</string>
-    <string name="pair_address_note">Escribe la dirección o el nombre del host en la pantalla principal. Delos lo añade y empieza a emparejar.</string>
+    <string name="pair_address_note">Escribe la dirección o el nombre del host en la pantalla principal. DELOS lo añade y empieza a emparejar.</string>
     <string name="pair_address_short">Escribe la dirección del host en la pantalla principal.</string>
     <string name="pair_search_note">Busca de nuevo hosts en la red local.</string>
     <string name="pair_pin_title">Emparejar %1$s</string>

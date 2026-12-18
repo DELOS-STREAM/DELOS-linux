@@ -66,14 +66,14 @@ class ReportOutcomeTextTest {
         for (folder in folders) {
             // The facts of the privacy statement: kept 30 days, readable by anyone with the link, GitHub, nothing before the choice
             val note = text(folder, "shell_problem_note_upload")
-            assertTrue("${folder.name}: $note", note.contains("30") && note.contains("GitHub") && note.contains("Delos"))
+            assertTrue("${folder.name}: $note", note.contains("30") && note.contains("GitHub") && note.contains("DELOS"))
             assertTrue("${folder.name}: the toast names the 30 days", text(folder, "report_uploaded").contains("30"))
         }
     }
 
     @Test fun theEnglishCardTextIsTheOneOfTheOwner() {
         assertEquals(
-            "Report sends a cleaned log to the Delos report service (kept 30 days, readable by anyone who has the link) and opens a GitHub draft for you to check. Nothing is sent before you choose.",
+            "Report sends a cleaned log to the DELOS report service (kept 30 days, readable by anyone who has the link) and opens a GitHub draft for you to check. Nothing is sent before you choose.",
             res.getString(com.limelight.R.string.shell_problem_note_upload),
         )
         assertEquals("Save the log to Downloads instead", res.getString(com.limelight.R.string.report_save_downloads))

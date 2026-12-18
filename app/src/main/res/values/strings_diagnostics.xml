@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The problem report card (crash, ANR, unclean exit, failed stream). The title and the buttons are in strings_shell.xml. -->
-    <!-- The card offering a problem report: what happened the last time Delos ran (the sentence under the title) -->
-    <string name="diag_problem_java_crash">Delos stopped unexpectedly the last time.</string>
-    <string name="diag_problem_native_crash">Delos crashed in its native code the last time.</string>
-    <string name="diag_problem_anr">Delos stopped responding the last time.</string>
-    <string name="diag_problem_unclean_exit">Delos did not close normally the last time.</string>
+    <!-- The card offering a problem report: what happened the last time DELOS ran (the sentence under the title) -->
+    <string name="diag_problem_java_crash">DELOS stopped unexpectedly the last time.</string>
+    <string name="diag_problem_native_crash">DELOS crashed in its native code the last time.</string>
+    <string name="diag_problem_anr">DELOS stopped responding the last time.</string>
+    <string name="diag_problem_unclean_exit">DELOS did not close normally the last time.</string>
     <string name="diag_problem_stream_failed">The last stream could not run.</string>
     <!-- The facts line of the problem card. The plain form is used when the system gave no description; the _with form takes it as %1$s (a technical text such as "signal 11 (SIGSEGV)", shown as it is). A crash with a stack trace shows the exception instead. -->
     <string name="diag_problem_summary_crash">Crash</string>

@@ -5,10 +5,10 @@
     <string name="pairing_pc_searching">Hledám v místní síti…</string>
     <string name="pairing_pc_none">Zatím nebylo nalezeno žádné PC. Spusť Vibepollo na svém PC, nebo zadej jeho adresu.</string>
     <plurals name="pairing_pc_found">
-        <item quantity="one">Aplikace Delos našla ve tvé síti %1$d PC.</item>
-        <item quantity="few">Aplikace Delos našla ve tvé síti %1$d PC.</item>
-        <item quantity="many">Aplikace Delos našla ve tvé síti %1$d PC.</item>
-        <item quantity="other">Aplikace Delos našla ve tvé síti %1$d PC.</item>
+        <item quantity="one">Aplikace DELOS našla ve tvé síti %1$d PC.</item>
+        <item quantity="few">Aplikace DELOS našla ve tvé síti %1$d PC.</item>
+        <item quantity="many">Aplikace DELOS našla ve tvé síti %1$d PC.</item>
+        <item quantity="other">Aplikace DELOS našla ve tvé síti %1$d PC.</item>
     </plurals>
     <string name="pairing_pc_paired_online">Spárováno · Online</string>
     <string name="pairing_pc_paired_offline">Spárováno · Offline</string>

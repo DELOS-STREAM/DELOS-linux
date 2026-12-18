@@ -11,10 +11,10 @@
     <string name="companion_screen_artwork">图片</string>
     <string name="companion_screen_profile">个人资料</string>
     <string name="companion_screen_create_profile">新建个人资料</string>
-    <string name="companion_screen_boot">欢迎使用 Delos</string>
+    <string name="companion_screen_boot">欢迎使用 DELOS</string>
     <string name="companion_purpose_home">已连接电脑上的应用。</string>
     <string name="companion_purpose_start">选择要游玩的电脑。</string>
-    <string name="companion_purpose_devices">已与 Delos 配对的电脑。</string>
+    <string name="companion_purpose_devices">已与 DELOS 配对的电脑。</string>
     <string name="companion_purpose_pair_pc">在网络中查找电脑并配对。</string>
     <string name="companion_purpose_pin">请在电脑上确认配对。</string>
     <string name="companion_purpose_settings">请在主屏幕上选择设置。</string>

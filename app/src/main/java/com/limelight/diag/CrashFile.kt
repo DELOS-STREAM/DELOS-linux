@@ -17,7 +17,10 @@ object CrashFile {
     /** How many log lines the crash file keeps. */
     const val LOG_TAIL_LINES = 200
 
-    private const val TITLE = "Delos crash report"
+    private const val TITLE = "DELOS crash report"
+
+    /** The title 1.7.0 and earlier wrote; a crash file left by them is still read after the update. */
+    private const val OLD_TITLE = "Delos crash report"
     private const val STACK_HEADING = "== Stack trace =="
     private const val LOG_HEADING = "== Last log lines =="
 
@@ -43,7 +46,7 @@ object CrashFile {
     /** The record in [text], or null when it is not (completely) a crash file. */
     fun parse(text: String): CrashRecord? {
         val lines = text.lines()
-        if (lines.firstOrNull() != TITLE) return null
+        if (lines.firstOrNull() != TITLE && lines.firstOrNull() != OLD_TITLE) return null
         val stack = lines.indexOf(STACK_HEADING)
         val log = lines.indexOf(LOG_HEADING)
         if (stack < 0 || log < stack) return null

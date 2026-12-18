@@ -431,7 +431,7 @@ fun DebugInfoScreen() {
         if (BuildConfig.DEBUG) {
             add(DebugRow("diag_test_crash", DebugSection.DIAGNOSTICS, Symbols.TEST_CRASH, "Trigger test crash", RowValue.Action { // l10n-ignore: debug builds only
                 throw IllegalStateException("Test crash from Debug info") // l10n-ignore
-            }, "Debug builds only. Crashes Delos on purpose; the next start offers the problem report, once.")) // l10n-ignore
+            }, "Debug builds only. Crashes DELOS on purpose; the next start offers the problem report, once.")) // l10n-ignore
         }
         // Why an experimental preset is unavailable
         add(DebugRow("cap_vibrators", DebugSection.HAPTICS, Symbols.VIBRATORS, res.getString(R.string.debug_vibrators_label),

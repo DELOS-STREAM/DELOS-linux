@@ -43,7 +43,7 @@
     <string name="pair_host_offline">Hors ligne. Démarre l’hôte avant d’appairer.</string>
     <string name="pair_host_software">%1$s · version pas encore connue.</string>
     <string name="pair_action_code">Utiliser un code</string>
-    <string name="pair_address_note">Saisis l’adresse ou le nom de l’hôte sur l’écran principal. Delos l’ajoute et lance l’appairage.</string>
+    <string name="pair_address_note">Saisis l’adresse ou le nom de l’hôte sur l’écran principal. DELOS l’ajoute et lance l’appairage.</string>
     <string name="pair_address_short">Saisis l’adresse de l’hôte sur l’écran principal.</string>
     <string name="pair_search_note">Recherche à nouveau des hôtes sur le réseau local.</string>
     <string name="pair_pin_title">Appairer %1$s</string>

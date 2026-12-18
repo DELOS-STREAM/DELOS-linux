@@ -5,7 +5,7 @@
     <string name="settings_tab_display">显示</string>
     <string name="settings_tab_display_description">串流画面如何铺满屏幕，以及游戏时显示哪些信息。</string>
     <string name="settings_tab_audio">音频</string>
-    <string name="settings_tab_audio_description">来自电脑的声音和 Delos 界面的音效。</string>
+    <string name="settings_tab_audio_description">来自电脑的声音和 DELOS 界面的音效。</string>
     <string name="settings_tab_controls">控制</string>
     <string name="settings_tab_controls_description">手柄、鼠标、触摸、键盘和屏幕按键。</string>
     <string name="settings_tab_appearance">外观</string>
@@ -13,9 +13,9 @@
     <string name="settings_tab_covers">封面</string>
     <string name="settings_tab_covers_description">来自电脑或 SteamGridDB 的封面、横版封面、背景和标志。</string>
     <string name="settings_tab_devices">设备</string>
-    <string name="settings_tab_devices_description">已配对的电脑，以及 Delos 启动时的行为。</string>
+    <string name="settings_tab_devices_description">已配对的电脑，以及 DELOS 启动时的行为。</string>
     <string name="settings_tab_about">关于</string>
-    <string name="settings_tab_about_description">Delos 是 Artemis 和 Moonlight 的分支，采用 GPLv3 许可。</string>
+    <string name="settings_tab_about_description">DELOS 是 Artemis 和 Moonlight 的分支，采用 GPLv3 许可。</string>
 
     <string name="settings_option_background_aurora">极光</string>
     <string name="settings_option_background_tide">潮汐</string>
@@ -30,7 +30,7 @@
     <string name="settings_option_background_still">静态</string>
 
 
-    <string name="settings_option_palette_delos">Delos</string>
+    <string name="settings_option_palette_delos">DELOS</string>
     <string name="settings_option_palette_ember">余烬</string>
     <string name="settings_option_palette_rose">牡丹</string>
     <string name="settings_option_palette_orchid">星云</string>

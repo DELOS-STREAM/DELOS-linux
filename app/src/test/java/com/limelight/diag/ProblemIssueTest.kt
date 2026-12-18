@@ -19,10 +19,10 @@ class ProblemIssueTest {
         val draft = ProblemIssue.draft(crash, info, ReportAttachment.File("delos-diagnostic-20261110-120000.txt"))
         assertEquals("Crash: IllegalStateException: boom (at com.limelight.Frame1.run)", draft.title)
         assertEquals("AYN Odin2 Portal, Android 13 (API 33)", draft.device)
-        assertEquals("Delos 0.1.0 (release)", draft.build)
+        assertEquals("DELOS 0.1.0 (release)", draft.build)
         assertEquals("Codec hevc, Resolution 1920x1080, Frame rate 60, HDR off", draft.streamSettings)
         assertEquals("Other", draft.area)
-        assertTrue(draft.whatHappened.contains("Delos stopped unexpectedly the last time."))
+        assertTrue(draft.whatHappened.contains("DELOS stopped unexpectedly the last time."))
         assertTrue(draft.attachmentNote.contains("`delos-diagnostic-20261110-120000.txt`"))
         assertTrue(draft.attachmentNote.contains("Downloads"))
     }

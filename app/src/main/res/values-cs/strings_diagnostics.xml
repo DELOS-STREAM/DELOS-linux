@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="diag_problem_java_crash">Aplikace Delos se minule neočekávaně zastavila.</string>
-    <string name="diag_problem_native_crash">Aplikace Delos minule spadla v nativním kódu.</string>
-    <string name="diag_problem_anr">Aplikace Delos minule přestala reagovat.</string>
-    <string name="diag_problem_unclean_exit">Aplikace Delos se minule neukončila normálně.</string>
+    <string name="diag_problem_java_crash">Aplikace DELOS se minule neočekávaně zastavila.</string>
+    <string name="diag_problem_native_crash">Aplikace DELOS minule spadla v nativním kódu.</string>
+    <string name="diag_problem_anr">Aplikace DELOS minule přestala reagovat.</string>
+    <string name="diag_problem_unclean_exit">Aplikace DELOS se minule neukončila normálně.</string>
     <string name="diag_problem_stream_failed">Poslední stream se nepodařilo spustit.</string>
     <string name="diag_problem_summary_crash">Pád</string>
     <string name="diag_problem_summary_crash_with">Pád: %1$s</string>

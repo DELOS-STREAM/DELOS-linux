@@ -43,7 +43,7 @@
     <string name="pair_host_offline">Offline. Inicie o host antes de parear.</string>
     <string name="pair_host_software">%1$s · versão ainda desconhecida.</string>
     <string name="pair_action_code">Usar código</string>
-    <string name="pair_address_note">Digite o endereço ou o nome do host na tela principal. O Delos o adiciona e inicia o pareamento.</string>
+    <string name="pair_address_note">Digite o endereço ou o nome do host na tela principal. O DELOS o adiciona e inicia o pareamento.</string>
     <string name="pair_address_short">Digite o endereço do host na tela principal.</string>
     <string name="pair_search_note">Procura hosts na rede local de novo.</string>
     <string name="pair_pin_title">Parear %1$s</string>

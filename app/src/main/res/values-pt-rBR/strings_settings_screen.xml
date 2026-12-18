@@ -59,9 +59,9 @@
     <string name="settings_native_theme_title">Tema</string>
     <string name="settings_native_theme_dark">Escuro</string>
     <string name="settings_native_theme_light">Claro</string>
-    <string name="settings_native_theme_description">Escolhe superfícies escuras ou claras para os menus do app Delos. Isso altera o contraste da interface, não as cores nem o brilho do jogo transmitido.</string>
+    <string name="settings_native_theme_description">Escolhe superfícies escuras ou claras para os menus do app DELOS. Isso altera o contraste da interface, não as cores nem o brilho do jogo transmitido.</string>
     <string name="settings_native_material_you_title">Cores Material You</string>
-    <string name="settings_native_material_you_description">Usa as cores derivadas do papel de parede do Android na interface em vez de uma paleta do app Delos. Desative para escolher as cores manualmente.</string>
+    <string name="settings_native_material_you_description">Usa as cores derivadas do papel de parede do Android na interface em vez de uma paleta do app DELOS. Desative para escolher as cores manualmente.</string>
     <string name="settings_native_material_you_fallback_description">O sistema não fornece cores do papel de parede neste dispositivo, então a interface usa a paleta %1$s. Desative as cores Material You para escolher outra paleta.</string>
     <string name="settings_native_palette_title">Paleta de cores</string>
     <string name="settings_native_palette_description">Escolhe as cores usadas pelos elementos da interface e pelos fundos animados. Desative as cores Material You para selecionar uma paleta; a imagem transmitida não muda.</string>
@@ -90,9 +90,9 @@
     <string name="settings_native_animations_full">Completas</string>
     <string name="settings_native_animations_description">Escolhe quanto movimento aparece nas transições e nos efeitos de foco da interface. Reduzido usa menos movimento; isso não altera a taxa de quadros do jogo transmitido.</string>
     <string name="settings_native_haptics_title">Vibração da interface</string>
-    <string name="settings_native_haptics_description">Adiciona vibração ao navegar e selecionar no app Delos. Requer um motor de vibração funcional. Isso é separado da vibração do controle enviada pelos jogos.</string>
+    <string name="settings_native_haptics_description">Adiciona vibração ao navegar e selecionar no app DELOS. Requer um motor de vibração funcional. Isso é separado da vibração do controle enviada pelos jogos.</string>
     <string name="settings_native_sounds_title">Sons da interface</string>
-    <string name="settings_native_sounds_description">Reproduz cliques suaves ao navegar pelos menus do app Delos. Desative para navegar em silêncio; o áudio do jogo transmitido não é afetado.</string>
+    <string name="settings_native_sounds_description">Reproduz cliques suaves ao navegar pelos menus do app DELOS. Desative para navegar em silêncio; o áudio do jogo transmitido não é afetado.</string>
 
     <string name="settings_native_menu_buttons_title">Botões do menu do stream</string>
     <string name="settings_native_menu_buttons_description">Um toque curto em Guide ou Voltar abre o menu do stream; mantê-lo pressionado envia Guide ao PC. Grave uma combinação adicional de botões pressionados juntos se esses botões forem difíceis de alcançar. Nenhuma combinação personalizada é definida por padrão.</string>
@@ -111,9 +111,9 @@
     <string name="settings_native_default_pc_none">Nenhum</string>
     <string name="settings_native_default_pc_description">Marca o PC pareado que você mais usa como dispositivo preferido na tela inicial. Ele também é o destino usado por Pular a tela inicial; escolhê-lo não torna um PC offline acessível.</string>
     <string name="settings_native_skip_start_title">Pular a tela inicial</string>
-    <string name="settings_native_skip_start_description">Tenta conectar ao seu dispositivo padrão quando o app Delos inicia, em vez de esperar na tela inicial. Defina primeiro um dispositivo padrão; ele precisa estar acessível para a conexão funcionar.</string>
+    <string name="settings_native_skip_start_description">Tenta conectar ao seu dispositivo padrão quando o app DELOS inicia, em vez de esperar na tela inicial. Defina primeiro um dispositivo padrão; ele precisa estar acessível para a conexão funcionar.</string>
     <string name="settings_native_manage_devices_title">Gerenciar dispositivos</string>
-    <string name="settings_native_manage_devices_description">Abre sua lista de PCs para você conectar, renomear um dispositivo, enviar um pedido de ativação, desparear ou removê-lo do app Delos. Remover um PC não exclui apps desse PC.</string>
+    <string name="settings_native_manage_devices_description">Abre sua lista de PCs para você conectar, renomear um dispositivo, enviar um pedido de ativação, desparear ou removê-lo do app DELOS. Remover um PC não exclui apps desse PC.</string>
     <string name="settings_native_pair_title">Parear um novo PC</string>
     <string name="settings_native_pair_description">Inicia a adição de um PC com Vibepollo, Apollo ou Sunshine. O PC precisa estar acessível, e você deve aprovar o pareamento no PC antes de transmitir.</string>
 
@@ -125,7 +125,7 @@
     <string name="settings_native_sgdb_key_save">Salvar</string>
     <string name="settings_native_sgdb_key_saved_toast">Chave de API salva</string>
     <string name="settings_native_sgdb_off_toast">SteamGridDB desativado</string>
-    <string name="settings_native_sgdb_key_description">Armazena sua chave de API pessoal do SteamGridDB para que o app Delos possa baixar capas, capas largas, fundos e logos. A chave fica neste dispositivo e é compartilhada pelos perfis dele. Deixe em branco para deixar de usar o SteamGridDB.</string>
+    <string name="settings_native_sgdb_key_description">Armazena sua chave de API pessoal do SteamGridDB para que o app DELOS possa baixar capas, capas largas, fundos e logos. A chave fica neste dispositivo e é compartilhada pelos perfis dele. Deixe em branco para deixar de usar o SteamGridDB.</string>
     <string name="settings_native_sgdb_auto_title">Baixar automaticamente</string>
     <string name="settings_native_sgdb_auto_description">Baixa a arte mais bem avaliada do SteamGridDB para apps recém-carregados quando a biblioteca é aberta. Requer sua chave de API do SteamGridDB e uma conexão de rede. Use a seleção manual de arte se a correspondência automática estiver errada.</string>
     <string name="settings_native_connect_first_toast">Conecte-se a um PC primeiro</string>
@@ -146,19 +146,19 @@
     <string name="settings_native_choose_artwork_description">Na tela inicial, selecione um app, pressione o botão de menu direito e abra Arte. Escolha a capa, a capa larga, o fundo ou o logo individualmente em vez de usar a seleção automática.</string>
 
     <string name="settings_native_version_title">Versão</string>
-    <string name="settings_native_version_description">Mostra a versão instalada do app Delos. Inclua essa versão ao relatar um problema para que a build afetada possa ser identificada.</string>
+    <string name="settings_native_version_description">Mostra a versão instalada do app DELOS. Inclua essa versão ao relatar um problema para que a build afetada possa ser identificada.</string>
     <string name="settings_native_based_title">Baseado em</string>
-    <string name="settings_native_based_description">Identifica os projetos de código aberto de streaming de jogos em que o app Delos se baseia. O código deles é distribuído sob a GNU General Public License versão 3.</string>
+    <string name="settings_native_based_description">Identifica os projetos de código aberto de streaming de jogos em que o app DELOS se baseia. O código deles é distribuído sob a GNU General Public License versão 3.</string>
     <string name="settings_native_welcome_title">Rever as boas-vindas</string>
     <string name="settings_native_welcome_description">Reproduz novamente a introdução e o tutorial do controle. Use para rever as instruções de navegação; seus perfis, configurações e PCs pareados não são redefinidos.</string>
     <string name="settings_native_diag_logs_title">Manter logs de diagnóstico</string>
     <string name="settings_native_diag_logs_description">Registra eventos e erros recentes em um pequeno log local para solução de problemas. Nada é enviado automaticamente. Desativar impede novos registros; compartilhe um log você mesmo em Informações de depuração quando precisar.</string>
     <string name="settings_native_igdb_title">Metadados dos jogos · IGDB</string>
-    <string name="settings_native_igdb_description">Identifica o IGDB como fonte das informações e gêneros de jogos exibidos no app Delos. Esses detalhes descrevem o jogo, não os recursos da sua transmissão atual.</string>
+    <string name="settings_native_igdb_description">Identifica o IGDB como fonte das informações e gêneros de jogos exibidos no app DELOS. Esses detalhes descrevem o jogo, não os recursos da sua transmissão atual.</string>
     <string name="settings_native_pcgw_title">Dados técnicos · PCGamingWiki</string>
-    <string name="settings_native_pcgw_description">Usa informações do PCGamingWiki como indício de suporte nativo a HDR em um jogo. O status exibido é a interpretação do app Delos, não um teste do seu PC ou tela. Licença da fonte: CC BY-NC-SA 3.0.</string>
+    <string name="settings_native_pcgw_description">Usa informações do PCGamingWiki como indício de suporte nativo a HDR em um jogo. O status exibido é a interpretação do app DELOS, não um teste do seu PC ou tela. Licença da fonte: CC BY-NC-SA 3.0.</string>
     <string name="settings_native_steam_title">Tags de gênero e tema · loja Steam</string>
-    <string name="settings_native_steam_description">Usa tags públicas de usuários da Steam para gêneros e temas dos cards quando há uma página na Steam, por meio do serviço de metadados do app Delos. São dados não oficiais e as tags podem mudar. O IGDB é usado quando não há tags da Steam.</string>
+    <string name="settings_native_steam_description">Usa tags públicas de usuários da Steam para gêneros e temas dos cards quando há uma página na Steam, por meio do serviço de metadados do app DELOS. São dados não oficiais e as tags podem mudar. O IGDB é usado quando não há tags da Steam.</string>
     <string name="settings_native_hltb_title">Tempo para zerar · HowLongToBeat</string>
     <string name="settings_native_hltb_description">Mostra a estimativa principal de tempo para zerar do HowLongToBeat. Considere-a uma referência, não uma promessa para a sua jogatina. Usa um cliente não oficial adaptado do howlongtobeatpy (MIT, © 2018 Michele).</string>
 

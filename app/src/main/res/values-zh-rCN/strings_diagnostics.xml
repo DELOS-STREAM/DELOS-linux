@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="diag_problem_java_crash">Delos 上次意外停止了。</string>
-    <string name="diag_problem_native_crash">Delos 上次在原生代码中崩溃了。</string>
-    <string name="diag_problem_anr">Delos 上次停止响应了。</string>
-    <string name="diag_problem_unclean_exit">Delos 上次没有正常关闭。</string>
+    <string name="diag_problem_java_crash">DELOS 上次意外停止了。</string>
+    <string name="diag_problem_native_crash">DELOS 上次在原生代码中崩溃了。</string>
+    <string name="diag_problem_anr">DELOS 上次停止响应了。</string>
+    <string name="diag_problem_unclean_exit">DELOS 上次没有正常关闭。</string>
     <string name="diag_problem_stream_failed">上一次串流无法运行。</string>
     <string name="diag_problem_summary_crash">崩溃</string>
     <string name="diag_problem_summary_crash_with">崩溃：%1$s</string>

@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="shell_link_pair_title">%1$sとペアリングしますか？</string>
-    <string name="shell_link_pair_message">リンクにより、 Delos がPCとペアリングするよう求められています。ご自身で開いた場合のみ続行してください。</string>
+    <string name="shell_link_pair_message">リンクにより、 DELOS がPCとペアリングするよう求められています。ご自身で開いた場合のみ続行してください。</string>
     <string name="shell_link_pair_action">ペアリング</string>
     <string name="shell_link_start_title">%1$sを開始しますか？</string>
     <string name="shell_link_start_title_unnamed">アプリを開始しますか？</string>
-    <string name="shell_link_start_message">リンクにより、 Delos が%2$sで%1$sを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
-    <string name="shell_link_start_message_game">リンクにより、 Delos がPCで%1$sを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
-    <string name="shell_link_start_message_host">リンクにより、 Delos が%1$sでアプリを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
-    <string name="shell_link_start_message_unnamed">リンクにより、 Delos がPCでアプリを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
+    <string name="shell_link_start_message">リンクにより、 DELOS が%2$sで%1$sを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
+    <string name="shell_link_start_message_game">リンクにより、 DELOS がPCで%1$sを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
+    <string name="shell_link_start_message_host">リンクにより、 DELOS が%1$sでアプリを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
+    <string name="shell_link_start_message_unnamed">リンクにより、 DELOS がPCでアプリを開始するよう求められています。ご自身で開いた場合のみ続行してください。</string>
     <string name="shell_link_start_action">開始</string>
 
     <string name="shell_nav_settings">設定</string>
@@ -69,7 +69,7 @@
     <string name="shell_hint_reset_to_profile">プロフィールの値に戻す</string>
 
     <string name="shell_problem_title_stream">ストリームを実行できませんでした</string>
-    <string name="shell_problem_title_generic">Delos で問題が発生しました</string>
+    <string name="shell_problem_title_generic">DELOS で問題が発生しました</string>
     <string name="shell_problem_note">自動で送信されるものはありません。「報告」を押すと、ブラウザでGitHubが開いて確認用の下書きが表示され、添付用に整理済みのログファイルがダウンロードフォルダに保存されます。</string>
     <string name="shell_problem_report">この問題を報告</string>
     <string name="shell_problem_dismiss">閉じる</string>

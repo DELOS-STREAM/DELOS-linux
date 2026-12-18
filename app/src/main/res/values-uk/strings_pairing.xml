@@ -4,10 +4,10 @@
     <string name="pairing_pc_searching">Шукаємо в локальній мережі…</string>
     <string name="pairing_pc_none">ПК ще не знайдено. Запусти Vibepollo на ПК або введи його адресу.</string>
     <plurals name="pairing_pc_found">
-        <item quantity="one">Delos знайшов у твоїй мережі ПК: %1$d.</item>
-        <item quantity="few">Delos знайшов у твоїй мережі ПК: %1$d.</item>
-        <item quantity="many">Delos знайшов у твоїй мережі ПК: %1$d.</item>
-        <item quantity="other">Delos знайшов у твоїй мережі ПК: %1$d.</item>
+        <item quantity="one">DELOS знайшов у твоїй мережі ПК: %1$d.</item>
+        <item quantity="few">DELOS знайшов у твоїй мережі ПК: %1$d.</item>
+        <item quantity="many">DELOS знайшов у твоїй мережі ПК: %1$d.</item>
+        <item quantity="other">DELOS знайшов у твоїй мережі ПК: %1$d.</item>
     </plurals>
     <string name="pairing_pc_paired_online">Спарено · в мережі</string>
     <string name="pairing_pc_paired_offline">Спарено · не в мережі</string>
