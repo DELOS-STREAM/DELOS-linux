@@ -105,8 +105,8 @@ internal data class ArtworkPage(
                             Symbol(Symbols.IMAGE, 64.tpx, colors.text3)
                         }
                     }
-                    val metaWidth = (width - boxWidth - GAP) / stage.textScale
-                    val lineHeight = MIN_TEXT * LINE * stage.textScale
+                    val metaWidth = width - boxWidth - GAP
+                    val lineHeight = MIN_TEXT * LINE
                     val capacity = ArtworkFit.lineCapacity(height, lineHeight, LINE_GAP)
                     // A line that would wrap is left out, never cut: the column is as wide as the picture leaves it
                     val shown = keepTop(lines.map { if (fit.budget.roomy) it else it.copy(text = it.short) }.filter { fit.metrics.lines(it.text, metaWidth) <= 1 }, capacity)

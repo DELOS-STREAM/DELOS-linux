@@ -32,8 +32,8 @@ class KeyboardFitTest {
 
     @Test
     fun standardTallAndWideStagesKeepTheKeyboardExactlyAsItWas() {
-        // The Odin 2 Portal (16:9), a 16:10 tablet, a 4:3 handheld, a 20:9 phone and a 21:9 one
-        for ((w, h) in listOf(832.5f to 468.3f, 1280f to 800f, 1024f to 768f, 914f to 411f, 960f to 411f)) {
+        // The Odin 2 Portal (16:9), a 16:10 tablet, a 4:3 handheld and a 21:9 grip; a 20:9 phone at 914 × 411 dp is compact (lower than 960)
+        for ((w, h) in listOf(832.5f to 468.3f, 1280f to 800f, 1024f to 768f, 1100f to 470f)) {
             val fit = stage(w, h)
             assertEquals("$w × $h", today(w, h), fit)
             assertEquals(KeyboardArrangement.SIX_ROWS, fit.metrics.arrangement)

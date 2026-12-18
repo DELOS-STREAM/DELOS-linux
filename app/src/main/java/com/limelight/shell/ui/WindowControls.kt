@@ -1,6 +1,7 @@
 package com.limelight.shell.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
 import androidx.compose.runtime.staticCompositionLocalOf
 
 /**
@@ -9,7 +10,15 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * back button and the brand, as KDE or GNOME set to the left and macOS; else after the clock). Null on Android, where the
  * system owns the window: nothing changes there.
  */
-class WindowControls(val atStart: Boolean, val content: @Composable () -> Unit) {
+class WindowControls(
+    val atStart: Boolean,
+    /**
+     * The window's drag area, drawn under the status bar's own elements, so the bar's empty parts move the window and its buttons still
+     * take every click (DELOS-linux inventory G-01: a strip above the shell took the clicks of the back button and the window buttons).
+     */
+    val dragArea: (@Composable (Modifier) -> Unit)? = null,
+    val content: @Composable () -> Unit,
+) {
     companion object {
         /** A window button's size: a little smaller than the back button. */
         const val BUTTON = StatusBarLayout.BACK_SIZE * .82f

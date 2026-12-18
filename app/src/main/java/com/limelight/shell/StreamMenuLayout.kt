@@ -294,9 +294,6 @@ internal object StreamMenuLayout {
     const val STAGE_WIDTH = 1920f
     const val STAGE_HEIGHT = 1080f
 
-    /** The largest interface scale of Settings -> Appearance: text grows with it, its boxes do not. */
-    const val MAX_TEXT_SCALE = 1.3f
-
     /** The share of its font size that an average character of Figtree is wide (the model of the help fit tests). */
     const val AVERAGE_CHAR_WIDTH = .5f
 
@@ -331,7 +328,7 @@ internal object StreamMenuLayout {
     fun labelFocusShift(tile: Float, ring: Float): Float = Breathing.labelSlide(LABEL_GAP - (ring - tile) / 2f)
     val LABEL_FOCUS_SHIFT = labelFocusShift(TILE, RING)
     const val PILL_HEIGHT = 34f
-    const val PILL_SIZE = 18f
+    const val PILL_SIZE = 19f
     const val PILL_PADDING_X = 15f
     const val PILL_RIGHT = -12f
     const val PILL_TOP = -14f
@@ -432,7 +429,7 @@ internal object StreamMenuLayout {
     const val ROW_HEIGHT = 72f
     const val ROW_RADIUS = 28f
     const val ROW_GAP = 8f
-    const val ROW_SIZE = 24f
+    const val ROW_SIZE = 25f
     const val ROW_ICON = 32f
     const val ROW_ICON_COLUMN = 56f
     const val ROW_COLUMN_GAP = 14f
@@ -446,7 +443,7 @@ internal object StreamMenuLayout {
     const val SLIDER_WIDTH = 240f
     const val SLIDER_HEIGHT = 12f
     const val KNOB = 32f
-    const val HELP_SIZE = 22f
+    const val HELP_SIZE = 24f
     const val HELP_LINE_HEIGHT = 1.4f
 
     /** The soft tint under the tiles and the extra one under an open popover. */
@@ -476,7 +473,7 @@ internal object StreamMenuLayout {
  * compact stage, and any stage narrower than 1920 ([forStage]), is narrower than the dock: the tiles, their gaps, labels, ring and caption keep the prototype's sizes and the
  * row scrolls sideways instead ([scrollMax], [dockScrollFor]), starting [COMPACT_SIDE] from the left edge; the dock sits lower (the
  * caption ends 48 px above the bottom) and the popover gets the margin of 48 on the sides and above, so it keeps the room a short stage
- * has. [textScale] is the interface scale, which the heights of the label and the caption follow on a compact stage.
+ * has.
  *
  * [items] are the tiles the row shows, in order: all nine, or a PlayStation stream's eight ([PLAYSTATION_ITEMS]). The row is laid out
  * for them: centred as the nine are, or scrolling as far as they reach.
@@ -486,7 +483,6 @@ internal class DockGeometry(
     /** The popover's distance from the stage's left, right and top edges. */
     val margin: Float,
     val compact: Boolean,
-    private val textScale: Float = 1f,
     /** The stage's height: a low compact stage sets the two button hints side by side. */
     height: Float = StreamMenuLayout.STAGE_HEIGHT,
     val items: List<BarItem> = BarItem.entries,
@@ -515,7 +511,7 @@ internal class DockGeometry(
 
     /**
      * The A / B hints above the tiles stand in one line instead of one above the other on a compact stage under [LOW_STAGE] high: the
-     * game's name above them then stays clear of the compact statistics line at the top, also at the largest interface scale.
+     * game's name above them then stays clear of the compact statistics line at the top.
      */
     val hintsInRow = compact && height < LOW_STAGE
 
@@ -525,11 +521,11 @@ internal class DockGeometry(
     val popoverMaxRight = width - margin
     val captionWidth = if (compact) minOf(c.CAPTION_WIDTH, width - 2f * margin) else c.CAPTION_WIDTH
 
-    /** The tile's label under it on a compact stage: its gap and its [labelLines] lines at the interface scale. */
-    private val label = c.LABEL_GAP + c.LABEL_SIZE * textScale * c.LABEL_LINE_HEIGHT * labelLines
+    /** The tile's label under it on a compact stage: its gap and its [labelLines] lines. */
+    private val label = c.LABEL_GAP + c.LABEL_SIZE * c.LABEL_LINE_HEIGHT * labelLines
 
     /** The dock's height: the box its tiles hang from, its bottom edge on the stage's. The caption ends [margin] above the bottom on a compact stage. */
-    val dockHeight = if (compact) tile + label + c.CAPTION_GAP + 8f + captionHeight(textScale) + margin else c.STAGE_HEIGHT - c.DOCK_TOP
+    val dockHeight = if (compact) tile + label + c.CAPTION_GAP + 8f + captionHeight() + margin else c.STAGE_HEIGHT - c.DOCK_TOP
 
     /**
      * Whether the sunk dock (a popover is open) keeps the labels under its tiles. A compact stage under [LOW_STAGE] high needs their
@@ -578,7 +574,7 @@ internal class DockGeometry(
                 else -> DockGeometry(StreamMenuLayout.STAGE_WIDTH, StreamMenuLayout.POPOVER_MARGIN, compact = false, items = items)
             }
             return DockGeometry(
-                stage.stageWidth, COMPACT_MARGIN, compact = true, textScale = stage.textScale, height = stage.stageHeight, items = items, labelLines = labelLines,
+                stage.stageWidth, COMPACT_MARGIN, compact = true, height = stage.stageHeight, items = items, labelLines = labelLines,
             )
         }
 
@@ -706,8 +702,8 @@ internal fun compactStatsClearOfMenu(safeTop: Float, stageHeight: Float, g: Dock
  * like the Compact notch ([compactStatsClearOfMenu]), only where the header ends above the tallest popover card ([DockGeometry.margin]
  * below the stage's top) and above the dock's head. A compact stage's card reaches 48 px from the top, so Full hides there.
  */
-internal fun fullStatsClearOfMenu(safe: com.limelight.shell.ui.StageInsets, stageWidth: Float, stageHeight: Float, textScale: Float, g: DockGeometry): Boolean {
-    val bottom = statsMenuBox(compact = false, safe, stageWidth, textScale).bottom
+internal fun fullStatsClearOfMenu(safe: com.limelight.shell.ui.StageInsets, stageWidth: Float, stageHeight: Float, g: DockGeometry): Boolean {
+    val bottom = statsMenuBox(compact = false, safe, stageWidth).bottom
     return bottom < g.margin && bottom < dockHeadTop(stageHeight, g)
 }
 
@@ -722,14 +718,13 @@ internal data class StageBox(val left: Float, val top: Float, val right: Float, 
 
 /**
  * Where the statistics overlay that stays over the open menu lies on a stage [stageWidth] across with the stream window's [safe] insets:
- * the Compact notch across the top, or Full in the top-left corner rolled up to its header, which grows with the [textScale].
+ * the Compact notch across the top, or Full in the top-left corner rolled up to its header.
  */
-internal fun statsMenuBox(compact: Boolean, safe: com.limelight.shell.ui.StageInsets, stageWidth: Float, textScale: Float): StageBox {
+internal fun statsMenuBox(compact: Boolean, safe: com.limelight.shell.ui.StageInsets, stageWidth: Float): StageBox {
     val c = StreamMenuLayout
     val left = c.STATS_EDGE_INSET + safe.left
     return if (compact) StageBox(left, safe.top, stageWidth - c.STATS_EDGE_INSET - safe.right, compactStatsBottom(safe.top))
-    else StageBox(left, c.STATS_EDGE_INSET + safe.top, left + c.STATS_FULL_WIDTH * textScale,
-        c.STATS_EDGE_INSET + safe.top + c.STATS_FULL_HEADER_HEIGHT * textScale)
+    else StageBox(left, c.STATS_EDGE_INSET + safe.top, left + c.STATS_FULL_WIDTH, c.STATS_EDGE_INSET + safe.top + c.STATS_FULL_HEADER_HEIGHT)
 }
 
 /**
@@ -768,12 +763,11 @@ internal fun tileRingBox(item: BarItem, g: DockGeometry, stageHeight: Float, scr
 internal fun screenshotButtonShows(button: StageBox, others: List<StageBox>): Boolean =
     others.none { button.near(it, StreamMenuLayout.CAMERA_AIR) }
 
-/** The lines the popover's help text reserves: 2 at the normal text scale, 3 from 1.15 up. */
-internal fun helpLines(textScale: Float): Int = if (textScale > 1.15f) 3 else 2
+/** The lines the popover's help text reserves. */
+internal const val HELP_LINES = 2
 
-/** The height of the popover's help box at [textScale]. */
-internal fun popoverHelpHeight(textScale: Float): Float =
-    StreamMenuLayout.HELP_SIZE * textScale * StreamMenuLayout.HELP_LINE_HEIGHT * helpLines(textScale)
+/** The height of the popover's help box. */
+internal fun popoverHelpHeight(): Float = StreamMenuLayout.HELP_SIZE * StreamMenuLayout.HELP_LINE_HEIGHT * HELP_LINES
 
 /** The height of [rows] rows with the gaps between them. */
 internal fun rowsHeight(rows: Int): Float =
@@ -786,17 +780,17 @@ internal fun popoverCardBottom(stageHeight: Float, g: DockGeometry = DockGeometr
 internal fun popoverMaxHeight(stageHeight: Float, g: DockGeometry = DockGeometry.Standard): Float = popoverCardBottom(stageHeight, g) - g.margin
 
 /**
- * The card's height with [rows] rows at [textScale] when nothing scrolls, caret excluded; capped at [popoverMaxHeight], the one height
+ * The card's height with [rows] rows when nothing scrolls, caret excluded; capped at [popoverMaxHeight], the one height
  * every page shares as its limit. [subtitle]: the title has a second line (DELOS Pearl, DELOS Tide); [insetRows]: that many more rows
  * in an open inset group after the others' gap ([com.limelight.shell.ui.InsetGroup]).
  */
 internal fun popoverCardHeight(
-    rows: Int, textScale: Float, stageHeight: Float, g: DockGeometry = DockGeometry.Standard, subtitle: Boolean = false, insetRows: Int = 0,
+    rows: Int, stageHeight: Float, g: DockGeometry = DockGeometry.Standard, subtitle: Boolean = false, insetRows: Int = 0,
 ): Float {
     val c = StreamMenuLayout
     val inset = if (insetRows > 0) c.ROW_GAP + InsetGroupLayout.height(insetRows, c.ROW_HEIGHT) else 0f
     val natural = c.POPOVER_PADDING_Y + c.POPOVER_HEAD_HEIGHT + (if (subtitle) c.POPOVER_SUBTITLE_EXTRA else 0f) + c.POPOVER_GAP_AFTER_HEAD +
-        rowsHeight(rows) + inset + c.POPOVER_HELP_GAP + popoverHelpHeight(textScale) + c.POPOVER_PADDING_BOTTOM
+        rowsHeight(rows) + inset + c.POPOVER_HELP_GAP + popoverHelpHeight() + c.POPOVER_PADDING_BOTTOM
     return minOf(natural, popoverMaxHeight(stageHeight, g))
 }
 
@@ -806,33 +800,32 @@ internal fun popoverCardHeight(
  * block while the help stays at the bottom (owner's variant D, 2026-12-14). Never above [popoverMaxHeight]. The inset holds the
  * Neural model row, and the Supersampling quality row while the stream [supersamples].
  */
-internal fun upscalerCardHeight(open: Float, supersamples: Boolean, textScale: Float, stageHeight: Float, g: DockGeometry = DockGeometry.Standard): Float {
-    val closed = popoverCardHeight(UPSCALER_BASE_ROWS, textScale, stageHeight, g, subtitle = true)
-    val opened = popoverCardHeight(UPSCALER_BASE_ROWS, textScale, stageHeight, g, subtitle = true, insetRows = if (supersamples) 2 else 1)
+internal fun upscalerCardHeight(open: Float, supersamples: Boolean, stageHeight: Float, g: DockGeometry = DockGeometry.Standard): Float {
+    val closed = popoverCardHeight(UPSCALER_BASE_ROWS, stageHeight, g, subtitle = true)
+    val opened = popoverCardHeight(UPSCALER_BASE_ROWS, stageHeight, g, subtitle = true, insetRows = if (supersamples) 2 else 1)
     return minOf(closed + (opened - closed) * open, popoverMaxHeight(stageHeight, g))
 }
 
 /** The Upscaler page's rows outside the DELOS Pearl inset: Enabled, Mode, Sharpness. */
 private const val UPSCALER_BASE_ROWS = 3
 
-/** True when a page of [rows] rows needs no scrolling at [textScale]. */
-internal fun popoverFits(rows: Int, textScale: Float, stageHeight: Float): Boolean {
+/** True when a page of [rows] rows needs no scrolling. */
+internal fun popoverFits(rows: Int, stageHeight: Float): Boolean {
     val c = StreamMenuLayout
-    return c.POPOVER_PADDING_Y + c.POPOVER_HEAD_HEIGHT + c.POPOVER_GAP_AFTER_HEAD + rowsHeight(rows) + c.POPOVER_HELP_GAP + popoverHelpHeight(textScale) + c.POPOVER_PADDING_BOTTOM <= popoverMaxHeight(stageHeight)
+    return c.POPOVER_PADDING_Y + c.POPOVER_HEAD_HEIGHT + c.POPOVER_GAP_AFTER_HEAD + rowsHeight(rows) + c.POPOVER_HELP_GAP + popoverHelpHeight() + c.POPOVER_PADDING_BOTTOM <= popoverMaxHeight(stageHeight)
 }
 
-/** The height of the caption's box at [textScale]. */
-internal fun captionHeight(textScale: Float): Float =
-    StreamMenuLayout.CAPTION_SIZE * textScale * StreamMenuLayout.CAPTION_LINE_HEIGHT * StreamMenuLayout.CAPTION_LINES
+/** The height of the caption's box. */
+internal fun captionHeight(): Float = StreamMenuLayout.CAPTION_SIZE * StreamMenuLayout.CAPTION_LINE_HEIGHT * StreamMenuLayout.CAPTION_LINES
 
-/** The caption's top edge below the tiles' top edge at [textScale] (below the label's [DockGeometry.labelLines] lines, its gap and 8). */
-internal fun captionTop(textScale: Float, g: DockGeometry = DockGeometry.Standard): Float {
+/** The caption's top edge below the tiles' top edge (below the label's [DockGeometry.labelLines] lines, its gap and 8). */
+internal fun captionTop(g: DockGeometry = DockGeometry.Standard): Float {
     val c = StreamMenuLayout
-    return g.tile + c.LABEL_GAP + c.LABEL_SIZE * textScale * c.LABEL_LINE_HEIGHT * g.labelLines + c.CAPTION_GAP + 8f
+    return g.tile + c.LABEL_GAP + c.LABEL_SIZE * c.LABEL_LINE_HEIGHT * g.labelLines + c.CAPTION_GAP + 8f
 }
 
 /**
- * How a tile's label is set under its tile: [width] stage px (at the interface scale) and [lines]. [broken]: the label had to be
+ * How a tile's label is set under its tile: [width] stage px and [lines]. [broken]: the label had to be
  * narrower than its longest word; it is set at [width] with the word hyphenated (or broken between letters where the language has
  * no hyphenation), and an ellipsis only where even two lines do not hold it.
  */
@@ -920,20 +913,18 @@ internal object DockLabels {
     }
 }
 
-/** How many characters of [textSize] (stage pixels) fit a line of [width] stage pixels at the largest text scale. */
-internal fun helpLineChars(width: Float, textSize: Float, textScale: Float = StreamMenuLayout.MAX_TEXT_SCALE): Int =
-    floor(width / (textSize * textScale * StreamMenuLayout.AVERAGE_CHAR_WIDTH)).toInt()
+/** How many characters of [textSize] (stage pixels) fit a line of [width] stage pixels. */
+internal fun helpLineChars(width: Float, textSize: Float): Int =
+    floor(width / (textSize * StreamMenuLayout.AVERAGE_CHAR_WIDTH)).toInt()
 
-/** The characters of a caption line at [textScale]. */
-internal fun captionLineChars(textScale: Float = StreamMenuLayout.MAX_TEXT_SCALE): Int =
-    helpLineChars(StreamMenuLayout.CAPTION_WIDTH, StreamMenuLayout.CAPTION_SIZE, textScale)
+/** The characters of a caption line. */
+internal fun captionLineChars(): Int = helpLineChars(StreamMenuLayout.CAPTION_WIDTH, StreamMenuLayout.CAPTION_SIZE)
 
 /** The width of the help text in the popover of [page]. */
 internal fun popoverHelpWidth(page: MenuPage): Float = popoverWidth(page) - 2 * StreamMenuLayout.POPOVER_PADDING_X
 
-/** The characters of a help line in the popover of [page] at [textScale]. */
-internal fun popoverHelpLineChars(page: MenuPage, textScale: Float = StreamMenuLayout.MAX_TEXT_SCALE): Int =
-    helpLineChars(popoverHelpWidth(page), StreamMenuLayout.HELP_SIZE, textScale)
+/** The characters of a help line in the popover of [page]. */
+internal fun popoverHelpLineChars(page: MenuPage): Int = helpLineChars(popoverHelpWidth(page), StreamMenuLayout.HELP_SIZE)
 
 /** The lines [text] needs with greedy word wrapping at [lineChars] characters per line. */
 internal fun wrappedLineCount(text: String, lineChars: Int): Int {

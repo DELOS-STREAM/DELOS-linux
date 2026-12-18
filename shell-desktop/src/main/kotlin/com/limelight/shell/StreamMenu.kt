@@ -159,7 +159,7 @@ class StreamMenu(private val game: StreamSession) {
             CompositionLocalProvider(LocalDelosColors provides colors, LocalFeedback provides feedback, LocalFocusTracker provides remember { FocusTracker() }, LocalReducedMotion provides appearance.reducedMotion,
                 com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma,
                 com.limelight.shell.ui.LocalAmbientMotion provides (!appearance.reducedMotion && !com.limelight.shell.ui.isTvDevice(game))) {
-                Stage(textScale = appearance.uiScale / 100f) { StreamMenuRoot(host, externalActions, closeRequests) }
+                Stage(appearance.stageSize) { StreamMenuRoot(host, externalActions, closeRequests) }
             }
         }
         // The statistics overlay lies over the menu's overlay and the menu blurs only the video: it stays in front of the blur, sharp

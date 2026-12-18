@@ -177,7 +177,7 @@ private fun Echo(value: String, modifier: Modifier) {
     val hint = stringResource(R.string.companion_typing_hint)
     val hintShort = stringResource(R.string.companion_typing_hint_short)
     BoxWithConstraints(modifier.card().padding(horizontal = 20.px), contentAlignment = Alignment.CenterStart) {
-        val width = maxWidth.value / stage.dpPerPx / stage.textScale
+        val width = maxWidth.value / stage.dpPerPx
         val view = EchoFit.view(value, hint, hintShort, width, fit.metrics) { res.getQuantityString(R.plurals.companion_typing_count, it, it) }
         BasicText(
             view.text,

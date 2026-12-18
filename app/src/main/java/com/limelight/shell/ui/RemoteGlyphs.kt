@@ -97,8 +97,7 @@ private val REMOTE_BLUE = Color(0xFF3E8BFF)
 @Composable
 fun RemoteCap(key: RemoteKey, size: Int = 38) {
     val colors = LocalDelosColors.current
-    val scale = LocalStage.current.textScale
-    val side = (size * scale).px
+    val side = size.px
     Box(Modifier.size(side).clip(CircleShape).background(colors.text), contentAlignment = Alignment.Center) {
         when (key) {
             RemoteKey.OK -> Canvas(Modifier.size(side)) {
@@ -122,7 +121,7 @@ fun RemoteCap(key: RemoteKey, size: Int = 38) {
                 }
             }
             RemoteKey.RED, RemoteKey.GREEN, RemoteKey.YELLOW, RemoteKey.BLUE -> Box(
-                Modifier.size((size * scale * .52f).px).clip(CircleShape).background(
+                Modifier.size((size * .52f).px).clip(CircleShape).background(
                     when (key) {
                         RemoteKey.RED -> REMOTE_RED
                         RemoteKey.GREEN -> REMOTE_GREEN

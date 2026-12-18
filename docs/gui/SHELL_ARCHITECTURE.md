@@ -91,8 +91,8 @@ The library performance constraints are kept:
 
 ### 2.1 Stage and focus
 
-1. `Stage` provides the prototype's 1920×1080 design coordinates and the interface scale. The coordinates are planned
-   per window, see [SCREEN_SHAPES.md](SCREEN_SHAPES.md).
+1. `Stage` provides the prototype's 1920×1080 design coordinates, planned per window from its size, the panel's physical
+   size and the interface size, see [SCREEN_SHAPES.md](SCREEN_SHAPES.md).
 2. The reusable focus modifier applies to touch as well as controller elements.
 
 ### 2.2 Global keys
@@ -326,7 +326,7 @@ Input lives in `binding/input`.
 | `GameLauncher` | `GameLauncher.startIntent` wraps the start intent to attach per-app settings; shared with launcher shortcuts. |
 | `GameActions` | `GameActions.start` starts the game for **Try again**. |
 | `ComputerManagerService`, `NvHTTP`, `PairingManager`, `PreferenceConfiguration`, `ProfilesManager`, `ShortcutHelper` | Existing Java/backend behavior the shell reuses. |
-| `Stage` | The prototype's 1920×1080 design coordinates and the interface scale. |
+| `Stage` | The prototype's 1920×1080 design coordinates, sized by the panel and the interface size. |
 | `GlobalKeys` | Handles input before focus dispatch. |
 | `PcRepository` | Binds the computer service and exposes StateFlows. |
 | `HiddenApps` | The existing preferences that hold hidden apps. |

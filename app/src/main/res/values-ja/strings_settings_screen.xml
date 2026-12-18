@@ -82,8 +82,9 @@
     <string name="settings_option_edge_blur_strong">強</string>
     <string name="settings_native_hero_opacity_title">アプリ背景の不透明度</string>
     <string name="settings_native_hero_opacity_description">選択中のアプリのアートワークをライブラリの背後にどの程度はっきり表示するかを調整します。低い値では控えめに、高い値ではよりはっきり表示されます。アプリの背景が必要です。</string>
-    <string name="settings_native_scale_title">インターフェースの拡大率</string>
-    <string name="settings_native_scale_description">インターフェースの文字、ステータスバー、ボタンヒントのサイズを変更します。読みやすくするには大きく、画面に収まりやすくするには小さくしてください。ストリームの解像度は変わりません。</string>
+    <string name="settings_native_interface_size_title">インターフェースの拡大率</string>
+    <string name="settings_native_interface_size_description">「自動」では画面の実際の大きさに合わせてインターフェースを調整し、どの携帯機でも文字が同じ大きさになります。割合を選ぶとインターフェース全体を小さくまたは大きくできます。「自動」で元に戻ります。ストリームの解像度は変わりません。</string>
+    <string name="settings_native_interface_size_automatic">自動</string>
     <string name="settings_native_animations_title">アニメーション</string>
     <string name="settings_native_animations_reduced">控えめ</string>
     <string name="settings_native_animations_full">フル</string>

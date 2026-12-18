@@ -23,6 +23,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.input.TextFieldState
@@ -65,8 +68,13 @@ fun DialogLayer(spec: DialogSpec?, haze: HazeState, onDismiss: () -> Unit) {
     var shown by remember { mutableStateOf(spec) }
     if (spec != null) shown = spec
     val open by rememberUpdatedState(spec != null)
-    // Centred in the content area, clear of the status bar and the hint bar (docs/DESIGN_SYSTEM.md L1–L2)
-    Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
+    // While the keyboard is up the card ends a gap above it (DELOS for Apple DialogLayer.swift, inventory G-04): its buttons stay whole
+    // and the title, note and fields scroll in what is left; the keyboard's height in stage pixels, 0 without it
+    val keyboard = WindowInsets.ime.getBottom(LocalDensity.current) / (stage.dpPerPx * density)
+    val area = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
+    val typing = keyboard > area.bottom
+    // Centred in the content area, clear of the status bar and the hint bar (docs/DESIGN_SYSTEM.md L1–L2); at its top while typing
+    Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = if (typing) Alignment.TopCenter else Alignment.Center) {
         AnimatedVisibility(
             spec != null,
             enter = dialogEnter(reduced),
@@ -92,6 +100,7 @@ fun DialogLayer(spec: DialogSpec?, haze: HazeState, onDismiss: () -> Unit) {
             Box(
                 Modifier
                     .width((if (stage.compact) minOf(760f, stage.stageWidth - 2f * Compact.MARGIN) else 760f).px)
+                    .then(if (typing) Modifier.heightIn(max = DialogLayout.typingHeight(stage.stageHeight, area.top, keyboard).px) else Modifier)
                     // The dialog (card, shadow, blur) glides up while its field is being edited; the scrim and everything else stay put
                     .moveAboveIme()
                     .focusProperties { onExit = { if (open) cancelFocusChange() } }
@@ -123,7 +132,7 @@ fun DialogLayer(spec: DialogSpec?, haze: HazeState, onDismiss: () -> Unit) {
                             verticalArrangement = Arrangement.spacedBy(DIALOG_GAP.px),
                         ) {
                             BasicText(d.title, modifier = Modifier.staggerEntrance(0, Motion.MENU_DELAY), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 38.tpx, textAlign = TextAlign.Center))
-                            BasicText(d.note, modifier = Modifier.staggerEntrance(1, Motion.MENU_DELAY), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 24.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center))
+                            BasicText(d.note, modifier = Modifier.staggerEntrance(1, Motion.MENU_DELAY), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center))
                             // The fields breathe apart around the focused one (docs/DESIGN_SYSTEM.md, "Breathing row")
                             if (fields) FocusColumn(DIALOG_FIELDS.gap) {
                                 d.fields.forEachIndexed { i, field ->
@@ -149,7 +158,9 @@ fun DialogLayer(spec: DialogSpec?, haze: HazeState, onDismiss: () -> Unit) {
                             PillButton(d.confirm, Symbols.CHECK, confirm, if (fields) Modifier else Modifier.focusRequester(first), primary = true)
                             PillButton(stringResource(R.string.common_cancel), null, onDismiss, clickCue = Cue.BACK)
                         }
-                        d.alternative?.let { alt ->
+                        // While typing on a compact stage the alternative steps out: the room above the keyboard is the field's (DELOS for
+                        // Apple, the SteamGridDB key field was cut to a sliver); it is back when typing ends
+                        if (!(typing && stage.compact)) d.alternative?.let { alt ->
                             PillButton(alt.label, alt.icon, { onDismiss(); alt.open() }, Modifier.staggerEntrance(d.fields.size + 3, Motion.MENU_DELAY), compact = true)
                         }
                     }
@@ -188,6 +199,16 @@ internal object DialogLayout {
 
     /** The body's most height when the card's content may be [room] tall and its footer is [footer] tall (any one unit). */
     fun bodyRoom(room: Float, footer: Float): Float = (room - footer).coerceAtLeast(0f)
+
+    /** The breathing gap between the card and the keyboard's top while typing (DELOS for Apple `DialogLayout.keyboardGap`). */
+    const val KEYBOARD_GAP = 24f
+
+    /**
+     * The card's most height while typing, stage pixels: from the content area's top [areaTop] of a stage [stageHeight] high down to
+     * [KEYBOARD_GAP] above a keyboard [keyboard] high; never negative.
+     */
+    fun typingHeight(stageHeight: Float, areaTop: Float, keyboard: Float): Float =
+        (stageHeight - keyboard - KEYBOARD_GAP - areaTop).coerceAtLeast(0f)
 
     /**
      * The footer's distance under the body at rest: [DIALOG_BUTTONS] under the last field (less the [RING_ROOM] the body keeps under it),

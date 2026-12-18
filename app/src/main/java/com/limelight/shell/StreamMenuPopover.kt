@@ -333,7 +333,6 @@ internal fun ColumnScope.PopoverPage(
     val stage = LocalStage.current
     val k = stageScale()
     val rowDecoration = remember(k) { PopoverRowFocusDecoration(k) }
-    val ts = stage.textScale
     val scroll = rememberScrollState()
     val bringIntoView = rememberMarginBringIntoView(scroll, before = 48f * k, after = 48f * k, stagePx = k)
     val leave by animateFloatAsState(if (leaving) 1f else 0f, tween(M.MORPH_ROWS_OUT, easing = Motion.EaseIn), label = "rowsLeave")
@@ -416,7 +415,7 @@ internal fun ColumnScope.PopoverPage(
         }
     }
     Spacer(Modifier.height(L.POPOVER_HELP_GAP.px))
-    PageHelp(help, textSwap, Modifier.fillMaxWidth().height(popoverHelpHeight(ts).px))
+    PageHelp(help, textSwap, Modifier.fillMaxWidth().height(popoverHelpHeight().px))
 }
 
 /**
@@ -602,7 +601,6 @@ internal fun MenuRow(
     val colors = LocalDelosColors.current
     val feedback = LocalFeedback.current
     val navigation = LocalPopoverNavigation.current
-    val ts = LocalStage.current.textScale
     val show = LocalStreamHelp.current
     var focused by remember { mutableStateOf(false) }
     val choice = rememberChoiceMotion()
@@ -687,13 +685,13 @@ internal fun MenuRow(
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(L.ROW_COLUMN_GAP.px))
-        RowValueView(value, focused, confirmation, choice, ts)
+        RowValueView(value, focused, confirmation, choice)
     }
 }
 
 /** The value side of a row. [choice] is what the last step of a choice does: the chevron nudge and the slide of the new value. */
 @Composable
-private fun RowValueView(value: RowValue, focused: Boolean, confirmation: String?, choice: ChoiceMotion, ts: Float) {
+private fun RowValueView(value: RowValue, focused: Boolean, confirmation: String?, choice: ChoiceMotion) {
     val colors = LocalDelosColors.current
     val text = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = L.ROW_SIZE.tpx, fontFeatureSettings = "tnum")
     val chevronColor by animateColorAsState(if (focused) colors.accent else colors.text3.copy(alpha = .5f), tween(Motion.FADE, easing = Motion.Ease), label = "chevron")
@@ -708,7 +706,7 @@ private fun RowValueView(value: RowValue, focused: Boolean, confirmation: String
             // A new value slides in from the side the key came from
             Box(
                 Modifier
-                    .width((L.CHOICE_VALUE_MIN_WIDTH * ts).px)
+                    .width(L.CHOICE_VALUE_MIN_WIDTH.px)
                     .valueSlide(choice),
                 contentAlignment = Alignment.Center,
             ) {
@@ -723,7 +721,7 @@ private fun RowValueView(value: RowValue, focused: Boolean, confirmation: String
                 label,
                 style = text.copy(color = colors.text, textAlign = TextAlign.End),
                 maxLines = 1,
-                modifier = Modifier.width((L.NUMBER_MIN_WIDTH * ts).px),
+                modifier = Modifier.width(L.NUMBER_MIN_WIDTH.px),
             )
         }
         value is RowValue.Action -> Symbol(Symbols.CHEVRON_RIGHT, 28.fsp, chevronColor)

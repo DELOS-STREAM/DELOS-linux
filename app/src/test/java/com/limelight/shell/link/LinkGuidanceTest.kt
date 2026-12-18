@@ -3,10 +3,9 @@ package com.limelight.shell.link
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import com.limelight.shell.HELP_LINES
 import com.limelight.shell.MenuPage
-import com.limelight.shell.StreamMenuLayout
 import com.limelight.shell.helpLineText
-import com.limelight.shell.helpLines
 import com.limelight.shell.popoverHelpLineChars
 import com.limelight.shell.wrappedLineCount
 import org.junit.Test
@@ -60,12 +59,10 @@ class LinkGuidanceTest {
         assertEquals("Tested yesterday on Wi-Fi. A fills the slider, Apply sends it.", linkGuidance(pw,  none, tested).streamHelp(res, now, utc))
         assertEquals("Not tested yet. A fills the slider, Apply sends it. Test the link in Settings before connecting.",
             linkGuidance(pw,  none, null).streamHelp(res, now, utc))
-        for (scale in listOf(1f, 1.15f, StreamMenuLayout.MAX_TEXT_SCALE)) {
-            val chars = popoverHelpLineChars(MenuPage.BITRATE, scale)
-            for (g in listOf(dropping, old, linkGuidance(pw,  none, tested), linkGuidance(pw,  none, null))) {
-                val text = helpLineText(g.streamHelp(res, now, utc))
-                assertTrue("$text needs more than ${helpLines(scale)} lines at $scale", wrappedLineCount(text, chars) <= helpLines(scale))
-            }
+        val chars = popoverHelpLineChars(MenuPage.BITRATE)
+        for (g in listOf(dropping, old, linkGuidance(pw,  none, tested), linkGuidance(pw,  none, null))) {
+            val text = helpLineText(g.streamHelp(res, now, utc))
+            assertTrue("$text needs more than $HELP_LINES lines", wrappedLineCount(text, chars) <= HELP_LINES)
         }
     }
 

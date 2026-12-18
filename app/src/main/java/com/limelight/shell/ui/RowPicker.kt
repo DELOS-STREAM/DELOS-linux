@@ -170,7 +170,7 @@ private fun PickerSheet(request: RowPopupRequest, layerAt: Offset, haze: HazeSta
     val popup = request.popup
     val anchor = request.anchor?.let { Rect((it.left - layerAt.x) / k, (it.top - layerAt.y) / k, (it.right - layerAt.x) / k, (it.bottom - layerAt.y) / k) }
     // In the content area: clear of the status bar and the hint bar by the rule's gap
-    val area = ContextMenuLayout.area(stage.stageHeight, stage.textScale, stage.safe.top, stage.safe.bottom)
+    val area = ContextMenuLayout.area(stage.stageHeight, stage.safe.top, stage.safe.bottom)
     val top = area.top
     val bottom = area.bottom
     val place = when (popup) {
@@ -257,7 +257,7 @@ private fun BoxScope.PickerGlass(place: PickerPlacement, caret: Float, haze: Haz
 private fun CardTitle(text: String) {
     val colors = LocalDelosColors.current
     Box(Modifier.fillMaxWidth().height(P.TITLE.px).padding(horizontal = 36.px), contentAlignment = Alignment.TopStart) {
-        BasicText(text, maxLines = 1, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx))
+        BasicText(text, maxLines = 1, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 21.tpx))
     }
 }
 
@@ -275,7 +275,7 @@ private fun OptionsCard(popup: RowPopup.Options, list: Float, active: Boolean, o
     }
     Column(Modifier.fillMaxSize().focusTrap(active).padding(vertical = P.PAD.px), verticalArrangement = Arrangement.spacedBy(P.GAP.px)) {
         CardTitle(popup.title)
-        Column(Modifier.fillMaxWidth().height(list.px).smoothWheelScrolling(scroll).verticalScroll(scroll).padding(horizontal = 12.px, vertical = P.LIST_ROOM.px), verticalArrangement = Arrangement.spacedBy(P.OPTIONS.gap.px)) {
+        Column(Modifier.fillMaxWidth().height(list.px).smoothWheelScrolling(scroll).verticalScroll(scroll).padding(horizontal = P.LIST_SIDE.px, vertical = P.LIST_ROOM.px), verticalArrangement = Arrangement.spacedBy(P.OPTIONS.gap.px)) {
             popup.options.forEachIndexed { i, label ->
                 OptionRow(label, current = i == popup.selected, requester = if (i == popup.selected.coerceAtLeast(0)) first else null) {
                     popup.onPick(i)
@@ -315,7 +315,7 @@ private fun OptionRow(label: String, current: Boolean, requester: FocusRequester
         if (icon != null) Symbol(icon, 30.tpx, if (focused) colors.accent else colors.text2)
         MarqueeText(
             label, active = focused, modifier = Modifier.weight(1f),
-            style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 23.tpx),
+                style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 25.tpx),
         )
         if (current) Symbol(Symbols.CHECK, 30.tpx, if (focused) colors.accent else colors.text2)
     }

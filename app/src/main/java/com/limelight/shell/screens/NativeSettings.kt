@@ -38,6 +38,7 @@ import com.limelight.shell.data.Pc
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.BackgroundKind
 import com.limelight.shell.settings.ClockFormat
+import com.limelight.shell.settings.InterfaceSize
 import com.limelight.shell.settings.EdgeBlur
 import com.limelight.shell.settings.Palette
 import com.limelight.shell.settings.SettingImpact
@@ -304,8 +305,15 @@ internal fun nativeSettings(
         res.getString(R.string.settings_native_hero_blur_description), a.heroBackground)
     if (!tv) row("ui_hero_opacity", Symbols.OPACITY, res.getString(R.string.settings_native_hero_opacity_title), RowValue.Slider(a.heroOpacity, 0, 100, 5, " %") { v -> update { it.copy(heroOpacity = v) } },
         res.getString(R.string.settings_native_hero_opacity_description), a.heroBackground)
-    row("ui_scale", Symbols.FORMAT_SIZE, res.getString(R.string.settings_native_scale_title), RowValue.Slider(a.uiScale, 100, 130, 5, " %") { v -> update { it.copy(uiScale = v) } },
-        res.getString(R.string.settings_native_scale_description))
+    // Automatic in the middle of 80–120 %; choosing it again is the reset (InterfaceSize)
+    val sizeLabel = { percent: Int ->
+        if (percent == InterfaceSize.AUTOMATIC) res.getString(R.string.settings_native_interface_size_automatic) else res.getString(R.string.update_card_percent, percent)
+    }
+    row("ui_interface_size", Symbols.FORMAT_SIZE, res.getString(R.string.settings_native_interface_size_title),
+        RowValue.Choice(sizeLabel(a.interfaceSize), { dir -> update { it.copy(interfaceSize = InterfaceSize.step(it.interfaceSize, dir)) } },
+            options = InterfaceSize.options.map(sizeLabel), selected = InterfaceSize.options.indexOf(a.interfaceSize),
+            onPick = { i -> update { it.copy(interfaceSize = InterfaceSize.options[i]) } }),
+        res.getString(R.string.settings_native_interface_size_description))
     if (!tv) row("ui_reduced_motion", Symbols.REDUCED_MOTION, res.getString(R.string.settings_native_animations_title),
         RowValue.Choice(res.getString(if (a.reducedMotion) R.string.settings_native_animations_reduced else R.string.settings_native_animations_full), { update { it.copy(reducedMotion = !it.reducedMotion) } },
             options = listOf(res.getString(R.string.settings_native_animations_full), res.getString(R.string.settings_native_animations_reduced)),

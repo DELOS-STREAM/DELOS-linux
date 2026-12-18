@@ -103,8 +103,8 @@ internal fun OverviewTag(icon: String?, label: String, look: TagLook = TagLook.P
             .border(1.px, border, CircleShape).padding(horizontal = 16.px),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px),
     ) {
-        if (icon != null) Symbol(icon, 22.tpx, if (genre) content else colors.accent2)
-        BasicText(label, maxLines = 1, style = TextStyle(color = content, fontFamily = Figtree, fontSize = 19.tpx))
+        if (icon != null) Symbol(icon, 23.tpx, if (genre) content else colors.accent2)
+        BasicText(label, maxLines = 1, style = TextStyle(color = content, fontFamily = Figtree, fontSize = 20.tpx))
     }
 }
 
@@ -181,8 +181,8 @@ internal fun RatingRing(
                 },
         )
         Column(verticalArrangement = Arrangement.spacedBy(4.px)) {
-            BasicText(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 22.tpx))
-            BasicText(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
+        BasicText(label, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 24.tpx))
+        BasicText(sub, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 20.tpx))
         }
     }
 }
@@ -268,11 +268,11 @@ internal fun AgeRatingView(rating: DetailAgeRating?, notRated: String, noRating:
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
         if (rating == null) {
             Box(pop.size(54.px).clip(RoundedCornerShape(12.px)).glass(Color.White.copy(alpha = .08f)), contentAlignment = Alignment.Center) {
-                BasicText("\u2014", style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
+                BasicText("\u2014", style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 20.tpx))
             }
             Column {
-                BasicText(notRated, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 22.tpx))
-                BasicText(noRating, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 16.tpx, lineHeight = 1.3.em))
+            BasicText(notRated, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 24.tpx))
+            BasicText(noRating, maxLines = 2, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 17.tpx, lineHeight = 1.3.em))
             }
             return@Row
         }
@@ -285,10 +285,10 @@ internal fun AgeRatingView(rating: DetailAgeRating?, notRated: String, noRating:
             BasicText(rating.rating, maxLines = 1, style = TextStyle(color = ink, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 22.tpx))
         }
         Column(Modifier.widthIn(max = 520.px)) {
-            BasicText("${rating.organization} ${rating.rating}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 22.tpx))
+            BasicText("${rating.organization} ${rating.rating}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 24.tpx))
             BasicText(
                 rating.descriptors.joinToString(", ").ifEmpty { noDescriptors }, maxLines = 2, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 16.tpx, lineHeight = 1.3.em),
+                style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 17.tpx, lineHeight = 1.3.em),
             )
         }
     }

@@ -7,8 +7,8 @@ package com.limelight.shell.screens
  */
 internal object StatLines {
     @Volatile var tall = false
-    val eyebrow: Float get() = if (tall) 19f else 14f
-    val value: Float get() = if (tall) 39f else 30f
+    val eyebrow: Float get() = if (tall) 20f else 15f
+    val value: Float get() = if (tall) 40f else 31f
     /** The block's height at interface scale 1 (HomeCompact.INFO_ROW_HEIGHT in the Latin languages). */
     val row: Float get() = eyebrow + value
     val bar: Float get() = if (tall) 50f else 38f

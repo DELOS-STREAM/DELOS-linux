@@ -102,15 +102,12 @@ fun UpdateOfferCard(
             InitialFocus(first, s::class to candidate.tag)
             val shape = RoundedCornerShape(38.px)
             val res = textResources()
-            // Its buttons breathe apart around the focused one (docs/DESIGN_SYSTEM.md, "Breathing row")
-            FocusColumn(
-                24f,
+            OfferCardLayout(
                 Modifier.width((if (compact) minOf(UPDATE_CARD_WIDTH, stage.stageWidth - 2f * Compact.MARGIN) else UPDATE_CARD_WIDTH).px).offerShadow(shape).clip(shape)
-                    .backdropBlur(haze, 24f, colors.surface).border(1.px, colors.line, shape).padding((if (compact) 38 else 48).px)
+                    .backdropBlur(haze, 24f, colors.surface).border(1.px, colors.line, shape).padding(OFFER_PADDING.px)
                     // The D-pad stays on the card's buttons while it shows; A or B closes it
                     .holdFocus(first, state != null).focusGroup(),
-                horizontalAlignment = Alignment.Start,
-            ) {
+                body = {
                 Row(horizontalArrangement = Arrangement.spacedBy(28.px), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(84.px).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
                         Symbol(Symbols.DOWNLOAD, 46.tpx, colors.onAccent, filled = true)
@@ -141,8 +138,11 @@ fun UpdateOfferCard(
                         if (percent != null) BasicText(res.getString(R.string.update_card_percent, percent), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
                     }
                 }
+                },
+                footerGap = 32f,
+            ) {
                 if (primary != UpdateCardPrimary.NONE || s is UpdateState.Failed) {
-                    FocusRow(FocusSpacing.PILL, gap = if (compact) Compact.BUTTON_GAP else 18f, Modifier.gapBefore(32f), anchor = BreathAnchor.START) {
+                    FocusRow(FocusSpacing.PILL, gap = if (compact) Compact.BUTTON_GAP else 18f, anchor = BreathAnchor.START) {
                         when (primary) {
                             UpdateCardPrimary.UPDATE -> PillButton(res.getString(R.string.update_card_update), Symbols.DOWNLOAD, onUpdate, Modifier.focusRequester(first), primary = true, compact = true)
                             UpdateCardPrimary.OPEN_PAGE -> PillButton(res.getString(R.string.update_card_open_page), Symbols.DOWNLOAD,

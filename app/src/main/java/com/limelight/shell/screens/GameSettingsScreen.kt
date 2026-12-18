@@ -443,12 +443,12 @@ internal object GameSettingsLayout {
     /** The header's top: the settings family's ([SettingsLayout.top]). */
     fun headTop(stage: StageMetrics): Float = SettingsLayout.top(stage)
 
-    /** The title block's height at [textScale]: the eyebrow's line, the gap and the name's line, both lines zoomed with the interface size. */
-    fun titleHeight(textScale: Float): Float = (EYEBROW_SIZE * EYEBROW_LINE + NAME_SIZE * NAME_LINE) * textScale + TITLE_GAP
+    /** The title block's height: the eyebrow's line, the gap and the name's line. */
+    const val TITLE_HEIGHT = EYEBROW_SIZE * EYEBROW_LINE + NAME_SIZE * NAME_LINE + TITLE_GAP
 
     /** The header's height: [HEAD_HEIGHT] (compact [COMPACT_HEAD_HEIGHT]) or the title block's where that is taller. */
     fun headHeight(stage: StageMetrics): Float =
-        maxOf(if (stage.shape == StageShape.COMPACT) COMPACT_HEAD_HEIGHT else HEAD_HEIGHT, titleHeight(stage.textScale))
+        maxOf(if (stage.shape == StageShape.COMPACT) COMPACT_HEAD_HEIGHT else HEAD_HEIGHT, TITLE_HEIGHT)
 
     /** How far the header grew past its base height; the tabs, the list, the panel and the banner move down by as much. */
     private fun growth(stage: StageMetrics): Float =

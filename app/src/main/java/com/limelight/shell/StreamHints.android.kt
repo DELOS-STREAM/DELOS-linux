@@ -94,7 +94,7 @@ internal class StreamHints(private val game: DelosStreamActivity) {
         val colors = if (game.conn is com.limelight.ps.PsConnection) com.limelight.shell.ps.playStationColors() else delosColors(appearance, systemAccentHue(game))
         detach = addStreamOverlay(game) {
             CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides appearance.reducedMotion) {
-                Stage(textScale = appearance.uiScale / 100f) { Hints() }
+                Stage(appearance.stageSize) { Hints() }
             }
         }
     }

@@ -317,9 +317,10 @@ internal object ArtworkLayout {
     /**
      * The taller (not compact) screen: the header with the tabs beside it ([WIDE_TABS_BELOW_HEAD] lower), the toolbar, the filter strip
      * ([STRIP_HEIGHT]) under it, the focus spacing of the toolbar's pills (the taller ones) apart, and the grid 4 px under the strip, which
-     * pads its first row by [WIDE_GRID_PAD]. Distances from the header's top and the toolbar's top.
+     * pads its first row by [WIDE_GRID_PAD]. Distances from the header's top and the toolbar's top. The header grows with the tab row
+     * ([TABS_HEIGHT] 76), so the tabs keep their 12 px under the header's top for the opening and a focused tab's ring.
      */
-    const val WIDE_TOOLBAR_BELOW_HEAD = 102f
+    const val WIDE_TOOLBAR_BELOW_HEAD = 112f
     const val STRIP_HEIGHT = 44f
 
     /**

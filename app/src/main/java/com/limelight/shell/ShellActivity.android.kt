@@ -222,11 +222,13 @@ class ShellActivity : ComponentActivity() {
         val preview = StreamMenuPreview.from(intent) ?: FullKeyboardPreview.from(intent) ?: ToastPreview.from(intent, shell) ?: SettingsTabsPreview.from(intent) ?: SettingsListPreview.from(intent) ?: GameSettingsPreview.from(intent) ?: TopMenuPreview.from(intent) ?: ContextMenuPreview.from(intent) ?: CompanionPreview.from(intent) ?: ScreenPreviews.from(intent, shell)
         // Debug builds only: draws all of it in a box of another panel's size and density (Debug info menu, or `preview_shape`)
         val simulator = ShapeSimulator.from(this, intent)
+        // Debug builds only: `--ef preview_bar_zoom <f>` tries another zoom of the status and hint bars for this launch (BarZoom)
+        if (com.limelight.BuildConfig.DEBUG) intent.getFloatExtra("preview_bar_zoom", 0f).takeIf { it in .8f..1.6f }?.let { com.limelight.shell.ui.BarZoom.factor = it }
         setContent {
             com.limelight.shell.ui.QuietAccessibility()
             val screen: @Composable () -> Unit = {
                 if (preview != null) ShellTheme(appearance, feedback) {
-                    // Debug builds only: `preview_ui_scale` and `preview_locale` draw the preview at another interface size and language
+                    // Debug builds only: `preview_interface_size` and `preview_locale` draw the preview at another interface size and language
                     ScreenPreviews.Variant(intent) {
                         preview()
                         com.limelight.shell.ui.ToastHost(shell.toast, shell::hideToast, shell::runToastAction, shell.toastPress)

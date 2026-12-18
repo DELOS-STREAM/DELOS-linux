@@ -27,7 +27,6 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.concurrent.CopyOnWriteArrayList
-import kotlin.math.roundToInt
 
 /**
  * Debug builds only: preferences that live in memory and vanish with the process. The preview sandbox ([PreviewContext]) hands them
@@ -168,7 +167,7 @@ internal class ShellRoute(
  * [PreviewFixtures.profiles] (`Shell`'s `previewProfiles`). The appearance is the defaults, dark; it is
  * kept in the memory preferences, so the user's settings are not touched.
  */
-internal class PreviewWorld(base: Context, activity: Activity, route: ShellRoute, textScale: Float) {
+internal class PreviewWorld(base: Context, activity: Activity, route: ShellRoute, interfaceSize: Int) {
     private val root = File(base.cacheDir, "screen-previews").apply {
         deleteRecursively()
         mkdirs()
@@ -205,7 +204,7 @@ internal class PreviewWorld(base: Context, activity: Activity, route: ShellRoute
         psInstance.set(null, psConsoles)
         // The shell offers a report for a crash of an earlier run, once per process: that was this call, so no card covers a preview
         runCatching { ProblemMonitor.detectAtStart(context) }
-        appearanceStore.update { it.copy(dark = true, uiScale = (textScale * 100f).roundToInt().coerceIn(100, 130)) }
+        appearanceStore.update { it.copy(dark = true, interfaceSize = interfaceSize) }
         startupStore.update { it.copy(defaultPc = PreviewFixtures.ACTIVE_PC) }
         PreviewFixtures.seed(repo, profiles.settings())
         checkNotNull(repo.library.value as? Library.Ready) { "The preview library did not load" } // l10n-ignore

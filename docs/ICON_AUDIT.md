@@ -136,7 +136,7 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Auto orientation | `device-rotate` | `SCREEN_ROTATION` |  |
 | Invert video resolution | `arrows-down-up` | `AXIS_SWAP` | repeat: swapping two axes, same meaning as Controls > Swap trackpad axes; other tab |
 | View at top center | `align-top` | `DISPLAY_TOP` |  |
-| Resolution scale | `arrows-out` | `SCALE` | the interface scale has `text-aa` |
+| Resolution scale | `arrows-out` | `SCALE` | the interface size has `text-aa` |
 | Video scale mode | `resize` | `SCALE_MODE` |  |
 | Camera cutout | `device-mobile-camera` | `DISPLAY_CUTOUT` |  |
 | Variable refresh rate | `wave-sine` | `CUSTOM_REFRESH` | repeat: Hz, same glyph as Stream > Custom refresh rate; other tab |
@@ -260,7 +260,7 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Game background | `panorama` | `WALLPAPER` | the Artwork "Background" glyph; the picture is the Cover |
 | Game background blur | `drop-half` | `BLUR_ON` |  |
 | Game background opacity | `drop` | `OPACITY` | repeat: opacity is one property; other tab than the control opacities |
-| Interface scale | `text-aa` | `FORMAT_SIZE` | text size; the arrows are the resolution scale |
+| Interface scale | `text-aa` | `FORMAT_SIZE` | the size of the interface; the arrows are the resolution scale |
 | Animations | `pinwheel` | `REDUCED_MOTION` | pinwheel = motion; the record dot read as recording |
 | Disable warnings | `warning` | `WARNING` |  |
 | Remember zoom/pan | `floppy-disk` | `REMEMBER` | repeat: see Remember mouse mode |
@@ -948,7 +948,7 @@ that had no glyph before. An empty `Reason` means the reason is the note of the 
 | Settings tabs | Audio tab | `waveform` | the waveform was also used by two vibration rows; those moved |
 | Settings tabs | Controls tab | `game-controller` | was also on Joy-Con fix, Stream menu buttons and two About rows |
 | Settings tabs | Covers tab | `images` | artwork; "Choose artwork for one game" and "Back to library" no longer reuse it |
-| Settings > Display | Resolution scale | `arrows-out` | the interface scale had the same glyph |
+| Settings > Display | Resolution scale | `arrows-out` | the interface size had the same glyph |
 | Settings > Audio | Interface sounds | `music-note` | the Music genre moved to piano keys |
 | Settings > Controls: gamepad | Stick deadzone | `target` | the target also stood for L3/R3 and auto touch sensitivity |
 | Settings > Controls: gamepad | Motion sensors | `compass` | the compass also stood for the Adventure genre |

@@ -33,6 +33,7 @@ import com.limelight.shell.data.LocalIgdbImages
 import com.limelight.shell.ps.PsPairStep
 import com.limelight.shell.screens.appArt
 import com.limelight.shell.settings.Appearance
+import com.limelight.shell.settings.InterfaceSize
 import com.limelight.shell.settings.SettingsTab
 import com.limelight.shell.ui.Backdrop
 import com.limelight.shell.ui.DelosColors
@@ -53,7 +54,6 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlin.math.roundToInt
 
 /**
  * Debug builds only: the app's screens with fixed fake data (no network, no paired PC, nothing written to the user's profile data), for the
@@ -108,8 +108,11 @@ import kotlin.math.roundToInt
  * Every shell preview takes `--ez preview_menu true`: Options (Start) 3 s after the start, the focused element's context menu (a PC's, a console's).
  * All of them but `loader`, `result`, the stream ones and [LayerPreviews] run the real `Shell` in a [PreviewWorld] (docs/GUI.md, "Screen previews");
  * `loader`, `result` and `stream_stats` draw `LaunchScene`, `StreamResultLayer` and `StreamStatsPanel` alone. Any other name is not handled here.
- * Every preview of `ShellActivity` takes `--ei preview_ui_scale 100|115|120|130` and `--es preview_locale <tag>` ([Variant]).
+ * Every preview of `ShellActivity` takes `--ei preview_interface_size 80…120` and `--es preview_locale <tag>` ([Variant]).
  */
+/** The interface size a preview's world takes as its profile's ([ScreenPreviews.Variant]); Automatic unless the launch asks for another. */
+internal val LocalPreviewSize = androidx.compose.runtime.staticCompositionLocalOf { InterfaceSize.AUTOMATIC }
+
 internal object ScreenPreviews {
     fun from(intent: Intent, @Suppress("UNUSED_PARAMETER") shell: ShellState): (@Composable () -> Unit)? {
         resetHooks()
@@ -214,15 +217,20 @@ internal object ScreenPreviews {
     }
 
     /**
-     * Draws [content] at the interface size of `--ei preview_ui_scale 100|115|120|130` (any value, kept within the setting's 100 to 130 %)
-     * instead of the profile's (a stage of its own inside the window's, which the previews read their scale from), and in the app
+     * Draws [content] at the interface size of `--ei preview_interface_size 80…120` (any value, kept on the setting's steps, 100 Automatic)
+     * instead of the profile's (a stage of its own inside the window's; the previews' worlds take it as their profile's size), and in the app
      * language of `--es preview_locale <tag>` (`cs`, `de`, `es`, `fr`, `ja`, `ko`, `pt-BR`, `uk`, `zh-CN`, `en`) instead of the chosen one:
      * the activity's context with resources of that locale, for this window only; nothing is saved.
      */
     @Composable
     fun Variant(intent: Intent, content: @Composable () -> Unit) {
-        val scale = intent.getIntExtra("preview_ui_scale", 0)
-        val scaled: @Composable () -> Unit = { if (scale <= 0) content() else Stage(textScale = scale.coerceIn(100, 130) / 100f, content) }
+        val asked = intent.getIntExtra("preview_interface_size", 0)
+        val scaled: @Composable () -> Unit = {
+            if (asked <= 0) content() else {
+                val size = InterfaceSize.read(asked)
+                CompositionLocalProvider(LocalPreviewSize provides size) { Stage(InterfaceSize.factor(size), content) }
+            }
+        }
         val tag = intent.getStringExtra("preview_locale")?.takeIf { it.isNotBlank() } ?: return scaled()
         val base = LocalContext.current
         val current = androidx.compose.ui.platform.LocalConfiguration.current
@@ -385,8 +393,8 @@ internal object ScreenPreviews {
     private fun ShellPreview(route: ShellRoute) {
         val base = LocalContext.current
         val activity = LocalActivity.current ?: return
-        val textScale = LocalStage.current.textScale
-        val world = remember(route) { PreviewWorld(base, activity, route, textScale) }
+        val size = LocalPreviewSize.current
+        val world = remember(route) { PreviewWorld(base, activity, route, size) }
         DisposableEffect(world) {
             CompanionPreview.liveShell = world.shell // the companion window of a real second display follows this shell
             CompanionPreview.liveAppearance = world.appearanceStore.appearance // and its theme, palette and scale
@@ -427,11 +435,11 @@ internal object ScreenPreviews {
         }
     }
 
-    /** The defaults, dark, at the interface scale of the window, and the palette they give: what the previews without a world draw in. */
+    /** The defaults, dark, at the interface size of the window, and the palette they give: what the previews without a world draw in. */
     @Composable
     internal fun PreviewTheme(content: @Composable (Appearance, DelosColors) -> Unit) {
-        val textScale = LocalStage.current.textScale
-        val appearance = remember(textScale) { Appearance(dark = true, uiScale = (textScale * 100f).roundToInt().coerceIn(100, 130)) }
+        val size = LocalPreviewSize.current
+        val appearance = remember(size) { Appearance(dark = true, interfaceSize = size) }
         val colors = remember(appearance) { delosColors(appearance, null) }
         CompositionLocalProvider(
             LocalDelosColors provides colors, LocalReducedMotion provides false, LocalFocusTracker provides remember { FocusTracker() },

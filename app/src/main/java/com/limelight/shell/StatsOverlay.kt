@@ -61,14 +61,6 @@ private val labels = listOf(
     R.string.stats_overlay_encryption, R.string.stats_overlay_audio,
 )
 
-/**
- * Stage pixels grown with the interface scale, like the overlay's text: the prototype's geometry belongs to its text, so a larger
- * text scale enlarges the whole panel or capsule instead of crowding it. The edge insets stay plain stage pixels.
- */
-private val Number.spx: androidx.compose.ui.unit.Dp
-    @Composable @androidx.compose.runtime.ReadOnlyComposable
-    get() = (toFloat() * LocalStage.current.textScale).px
-
 /** The tags of Compact's row groups, by [StatsMetric.pages] section; the three timing sections share one. */
 @Composable
 private fun pageTag(section: Int): String = when (section) {
@@ -114,7 +106,7 @@ internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosit
     val density = LocalDensity.current
     val base = TextStyle(color = colors.text, fontFamily = JetBrainsMono, fontSize = (if (compact) 15 else 16).tpx,
         lineHeight = (if (compact) 1.15 else 1.24).em,
-        shadow = if (compact) null else Shadow(colors.bg, Offset(0f, with(density) { 1.spx.toPx() }), with(density) { 2.spx.toPx() }))
+        shadow = if (compact) null else Shadow(colors.bg, Offset(0f, with(density) { 1.px.toPx() }), with(density) { 2.px.toPx() }))
     val zero = remember(base, measurer) { measurer.measure("0", base).size.width }
     fun slot(metric: StatsMetric) = with(density) { (zero * metric.slots).toDp() }
     val valueWeight = FontWeight(if (compact) 650 else 550)
@@ -143,11 +135,11 @@ internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosit
                 .background(wash).notchBorder(shape, colors.line)
             CompactStrip(plate, fit, s, values, names, shown, colors, locale, ticker) { presence.readings.value }
         } else {
-            val shape = RoundedCornerShape(18.spx)
+            val shape = RoundedCornerShape(18.px)
             val plate = Modifier.graphicsLayer { alpha = presence.pill.value.coerceIn(0f, 1f) }
-                .width(StreamMenuLayout.STATS_FULL_WIDTH.spx).clip(shape).background(colors.bg.copy(alpha = .62f))
-                .background(Brush.verticalGradient(0f to colors.accent.copy(alpha = STATS_WASH_ALPHA), 1f to Color.Transparent, endY = with(density) { 58.spx.toPx() }))
-                .border(1.spx, colors.line, shape).padding(horizontal = 16.spx, vertical = 12.spx)
+                .width(StreamMenuLayout.STATS_FULL_WIDTH.px).clip(shape).background(colors.bg.copy(alpha = .62f))
+                .background(Brush.verticalGradient(0f to colors.accent.copy(alpha = STATS_WASH_ALPHA), 1f to Color.Transparent, endY = with(density) { 58.px.toPx() }))
+                .border(1.px, colors.line, shape).padding(horizontal = 16.px, vertical = 12.px)
             FullPanel(plate, s, base, names, shown, { m, size -> Value(m, size) }, colors, locale, roll)
         }
     }
@@ -206,7 +198,7 @@ private fun FullPanel(modifier: Modifier, s: StreamStats, base: TextStyle, names
     fun Datum(metric: StatsMetric, rule: Boolean = false) {
         Row(Modifier.fillMaxWidth().let { if (rule) it.drawBehind {
                 drawLine(colors.line, Offset(0f, size.height - .5f), Offset(size.width, size.height - .5f), 1f) } else it }
-            .padding(vertical = 1.spx), horizontalArrangement = Arrangement.spacedBy(8.spx), verticalAlignment = Alignment.Bottom) {
+            .padding(vertical = 1.px), horizontalArrangement = Arrangement.spacedBy(8.px), verticalAlignment = Alignment.Bottom) {
             BasicText(names[metric.ordinal], Modifier.weight(1f), base.copy(color = colors.text2), maxLines = 1, softWrap = false,
                 overflow = TextOverflow.Ellipsis)
             value(metric, base.fontSize)
@@ -217,15 +209,15 @@ private fun FullPanel(modifier: Modifier, s: StreamStats, base: TextStyle, names
         val visible = metrics.filter { it in shown }
         if (visible.isEmpty()) return
         Column(modifier.fillMaxWidth()) {
-            Box(Modifier.padding(bottom = 2.spx)) { Kicker(stringResource(title), 12, .08f, colors.accent2, locale) }
+            Box(Modifier.padding(bottom = 2.px)) { Kicker(stringResource(title), 12, .08f, colors.accent2, locale) }
             visible.forEach { Datum(it, rules) }
         }
     }
     // Menu opens: the readings sink away band by band, then the box springs up to its header; menu closes: the box springs down, then
     // the readings rise into it band by band (owner, 2026-12-05; StatsRoll). Read in layout and drawing only, so no frame recomposes.
     val density = LocalDensity.current
-    val bounce = with(density) { Motion.ROLL_BOUNCE.spx.toPx() }
-    val rise = with(density) { Motion.RISE.spx.toPx() }
+    val bounce = with(density) { Motion.ROLL_BOUNCE.px.toPx() }
+    val rise = with(density) { Motion.RISE.px.toPx() }
     // Past either end the box goes ROLL_BOUNCE at the spring's peak, whatever its height
     fun past(over: Float) = (over / Motion.SPRING_PEAK).coerceIn(0f, 1f) * bounce
     fun Modifier.band(i: Int) = graphicsLayer {
@@ -241,7 +233,7 @@ private fun FullPanel(modifier: Modifier, s: StreamStats, base: TextStyle, names
         // Header: kicker and the drawn FPS
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Symbol(Symbols.OVERLAY, 20.tpx, colors.accent)
-            Spacer(Modifier.width(10.spx))
+            Spacer(Modifier.width(10.px))
             Box(Modifier.weight(1f)) { Kicker(stringResource(R.string.stats_overlay_title), 12, .075f, colors.accent, locale) }
             val drawn = s.renderingFps.takeIf { it >= 0f }?.let { Math.round(it).coerceAtMost(999).toString() } ?: "—" // l10n-ignore: unavailable data marker
             val lead = base.copy(fontSize = 27.tpx, lineHeight = 1.em, fontWeight = FontWeight(650), shadow = null)
@@ -249,12 +241,12 @@ private fun FullPanel(modifier: Modifier, s: StreamStats, base: TextStyle, names
             // The total latency beside the drawn frame rate (owner, 2026-12-10: the reading that matters most, in plain words)
             val total = s.totalLatencyMs?.let { Math.round(it).coerceAtMost(999).toString() } ?: "—" // l10n-ignore: unavailable data marker
             BasicText(total, Modifier.width(three).alignByBaseline(), lead.copy(textAlign = TextAlign.Right), maxLines = 1)
-            Spacer(Modifier.width(10.spx))
+            Spacer(Modifier.width(10.px))
             BasicText(stringResource(R.string.stats_overlay_ms_latency), Modifier.alignByBaseline(),
                 base.copy(fontSize = 13.tpx, color = colors.text2, fontWeight = FontWeight(450)), maxLines = 1)
-            Spacer(Modifier.width(18.spx))
+            Spacer(Modifier.width(18.px))
             BasicText(drawn, Modifier.width(three).alignByBaseline(), lead.copy(textAlign = TextAlign.Right), maxLines = 1)
-            Spacer(Modifier.width(10.spx))
+            Spacer(Modifier.width(10.px))
             BasicText(stringResource(R.string.stats_overlay_fps_drawn), Modifier.alignByBaseline(),
                 base.copy(fontSize = 13.tpx, color = colors.text2, fontWeight = FontWeight(450)), maxLines = 1)
         }
@@ -266,22 +258,22 @@ private fun FullPanel(modifier: Modifier, s: StreamStats, base: TextStyle, names
             layout(body.width, height.coerceIn(constraints.minHeight, constraints.maxHeight)) { body.place(0, 0) }
         }) {
         // The rule under the header
-        Spacer(Modifier.fillMaxWidth().height(8.spx).drawBehind {
+        Spacer(Modifier.fillMaxWidth().height(8.px).drawBehind {
             drawLine(colors.line, Offset(0f, size.height - .5f), Offset(size.width, size.height - .5f), 1f) })
-        Spacer(Modifier.height(6.spx))
+        Spacer(Modifier.height(6.px))
         // Frame time trace: the last 42 real presentation intervals around the target line; nothing drawn without present feedback
         val intervals = s.measurements?.presentIntervalsMs?.takeIf { it.size >= 2 }
         // With DELOS Tide the measured presents are the game's pictures: their target is the game's own interval
         val cadence = if (s.gameFps > 0f) s.gameFps else s.fps
         val target = if (cadence > 0f) 1000f / cadence else 0f
         val small = base.copy(fontSize = 12.tpx, color = colors.text2)
-        Column(Modifier.fillMaxWidth().band(0).padding(top = 4.spx, bottom = 5.spx)) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 2.spx), horizontalArrangement = Arrangement.SpaceBetween) {
+        Column(Modifier.fillMaxWidth().band(0).padding(top = 4.px, bottom = 5.px)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 2.px), horizontalArrangement = Arrangement.SpaceBetween) {
                 BasicText(stringResource(R.string.stats_overlay_trace), style = small, maxLines = 1)
                 BasicText(if (intervals != null && target > 0f) stringResource(R.string.stats_overlay_chart_target,
                     String.format(locale, "%.1f", target)) else stringResource(R.string.stats_overlay_unmeasured), style = small, maxLines = 1)
             }
-            Canvas(Modifier.fillMaxWidth().height(30.spx)) {
+            Canvas(Modifier.fillMaxWidth().height(30.px)) {
                 val unit = size.height / 43f
                 val axis = 28f * unit
                 drawLine(colors.line, Offset(0f, axis), Offset(size.width, axis), 1f,
@@ -299,19 +291,19 @@ private fun FullPanel(modifier: Modifier, s: StreamStats, base: TextStyle, names
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.spx)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.spx)) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.px)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.px)) {
                 Group(R.string.stats_overlay_cadence, StatsMetric.entries.subList(0, 6), Modifier.band(1))
                 Group(R.string.stats_overlay_link, StatsMetric.entries.subList(18, 25), Modifier.band(2))
             }
             // The total latency leads the header, not this list
             Box(Modifier.weight(1f).band(1)) { Group(R.string.stats_overlay_timing, StatsMetric.entries.subList(7, 18), rules = true) }
         }
-        Spacer(Modifier.height(6.spx))
+        Spacer(Modifier.height(6.px))
         Column(Modifier.fillMaxWidth().band(3)) {
-            Box(Modifier.padding(bottom = 2.spx)) { Kicker(stringResource(R.string.stats_overlay_format), 12, .08f, colors.accent2, locale) }
+            Box(Modifier.padding(bottom = 2.px)) { Kicker(stringResource(R.string.stats_overlay_format), 12, .08f, colors.accent2, locale) }
             val format = (StatsMetric.pages[6] + StatsMetric.pages[7]).filter { it in shown }
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.spx)) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.px)) {
                 for (column in 0..1) Column(Modifier.weight(1f)) {
                     format.filterIndexed { i, _ -> i % 2 == column }.forEach { Datum(it) }
                 }

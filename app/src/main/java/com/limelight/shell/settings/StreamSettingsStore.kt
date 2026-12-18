@@ -166,15 +166,17 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
                 write(spec, "${parts[0]}x${parts[1]}")
             }
             "custom_refresh_rate" -> {
-                val fps = value.toFloatOrNull()
+                // A decimal comma as typed on a number pad in Czech, German, French and others (59,94) is the decimal point
+                val fps = value.replace(',', '.').toFloatOrNull()
                 if (fps == null || !fps.isFinite() || fps <= 0f || fps > 1000f) return res.getString(R.string.settings_error_fps_range)
                 write(spec, String.format(Locale.US, "%.3f", fps).trimEnd('0').trimEnd('.'))
             }
             "edit_diy_bitrate" -> {
-                val mbps = value.toFloatOrNull()
+                val number = value.replace(',', '.')
+                val mbps = number.toFloatOrNull()
                 if (mbps == null || !mbps.isFinite() || mbps <= 0 || mbps > 9999) return res.getString(R.string.settings_error_bitrate_range)
                 val prefs = settings()
-                prefs.edit().putString(spec.key, value).putInt("seekbar_bitrate_kbps", (mbps * 1000).roundToInt()).apply()
+                prefs.edit().putString(spec.key, number).putInt("seekbar_bitrate_kbps", (mbps * 1000).roundToInt()).apply()
             }
             else -> write(spec, input.trim())
         }

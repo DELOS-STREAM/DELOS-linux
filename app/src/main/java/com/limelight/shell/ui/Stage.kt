@@ -42,8 +42,6 @@ import kotlinx.coroutines.launch
 data class StageMetrics(
     /** Dp per stage pixel. */
     val dpPerPx: Float,
-    /** Extra factor for text: Settings → Appearance → Interface scale. */
-    val textScale: Float = 1f,
     /** Width and height of the window in stage pixels (1920 × 1080 at 16:9 while nothing is floored). */
     val stageWidth: Float = StagePlanner.STAGE_WIDTH,
     val stageHeight: Float = StagePlanner.STAGE_HEIGHT,
@@ -61,21 +59,24 @@ val LocalStage = staticCompositionLocalOf { StageMetrics(dpPerPx = 1f) }
  */
 val LocalCutoutPx = staticCompositionLocalOf<IntRect?> { null }
 
+/** Debug builds only: the simulated panel's millimetres per dp ([StageSizing.mmPerDp]) that [Stage] uses instead of the real panel's. */
+class SimulatedPanel(val mmPerDp: Float?)
+
+/** Debug builds only: [SimulatedPanel] of the shape simulator; `null`: read the panel ([rememberPanelMmPerDp]). */
+val LocalSimulatedPanel = staticCompositionLocalOf<SimulatedPanel?> { null }
+
 /** Stage pixels → Dp. */
 val Number.px: Dp
     @Composable @ReadOnlyComposable
     get() = (toFloat() * LocalStage.current.dpPerPx).dp
 
 /**
- * Stage pixels → text size, including the interface scale. The system font scale is cancelled out:
- * text size is controlled by the interface scale, so the layout stays identical to the prototype.
+ * Stage pixels → text size. The system font scale is cancelled out: text size follows the stage (its physical sizing and the interface
+ * size), so the layout stays identical to the prototype.
  */
 val Number.tpx: TextUnit
     @Composable @ReadOnlyComposable
-    get() {
-        val stage = LocalStage.current
-        return (toFloat() * stage.dpPerPx * stage.textScale / LocalDensity.current.fontScale).sp
-    }
+    get() = (toFloat() * LocalStage.current.dpPerPx / LocalDensity.current.fontScale).sp
 
 /** Stage pixels → raw pixels inside a draw scope. */
 fun DrawScope.stagePx(value: Float, stage: StageMetrics): Float = value * stage.dpPerPx * density
@@ -271,12 +272,17 @@ fun rememberMarginBringIntoView(state: ScrollableState, before: Float, after: Fl
     }
 }
 
-/** Plans the stage for the available space ([StagePlanner]) and provides [LocalStage]; the window's system sounds go off ([NoSystemSounds]). */
+/**
+ * Plans the stage for the available space, the panel's physical size and the interface [size] ([StagePlanner]; 1: Automatic) and
+ * provides [LocalStage]; the window's system sounds go off ([NoSystemSounds]).
+ */
 @Composable
-fun Stage(textScale: Float, content: @Composable () -> Unit) {
+fun Stage(size: Float, content: @Composable () -> Unit) {
     NoSystemSounds()
+    val simulated = LocalSimulatedPanel.current
+    val mmPerDp = if (simulated != null) simulated.mmPerDp else rememberPanelMmPerDp()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val plan = StagePlanner.plan(maxWidth.value, maxHeight.value)
+        val plan = StagePlanner.plan(maxWidth.value, maxHeight.value, StageSizing(mmPerDp, size))
         val density = LocalDensity.current
         val direction = LocalLayoutDirection.current
         val cutout = LocalCutoutPx.current
@@ -290,7 +296,7 @@ fun Stage(textScale: Float, content: @Composable () -> Unit) {
                 toStage(cutoutInsets.getRight(density, direction)), toStage(cutoutInsets.getBottom(density)),
             )
         }
-        val metrics = StageMetrics(plan.dpPerPx, textScale, plan.stageWidth, plan.stageHeight, plan.shape, safe)
+        val metrics = StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape, safe)
         CompositionLocalProvider(LocalStage provides metrics) {
             content()
         }

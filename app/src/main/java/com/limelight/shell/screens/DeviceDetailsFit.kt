@@ -69,6 +69,12 @@ internal object DeviceDetailsFit {
     }
 
     /**
+     * Whether the chosen [need] scrolls in an area [height] high: only the last layout when none fits (L12; the Retroid Mini and the Pocket
+     * Micro, lead's call 2026-12-18). It opens at its end, OK whole with its focus room.
+     */
+    fun scrolls(need: Need, height: Float): Boolean = need.height > height + .01f
+
+    /**
      * The gaps heading → table and table → foot of a stacked page that needs [need] with both at their floors, in an area [height] high:
      * the room left grows them back towards [HEAD] and [FOOT] (half of it to the first), never under the floors.
      */

@@ -374,8 +374,8 @@ Debug builds log every change under the tag `DelosIme` (`adb logcat -s DelosIme`
 
 ## 4. Text that does not fit
 
-One rule applies to every one-line label that can be longer than its room (a long app name, a translation, a large
-interface scale). The component is `MarqueeText` / `MarqueeContent` in `shell/ui/MarqueeText.kt`.
+One rule applies to every one-line label that can be longer than its room (a long app name, a translation, a small
+stage). The component is `MarqueeText` / `MarqueeContent` in `shell/ui/MarqueeText.kt`.
 
 ### Rules
 
@@ -414,7 +414,7 @@ interface scale). The component is `MarqueeText` / `MarqueeContent` in `shell/ui
 | | The app's name on the artwork page and in the per-app settings header | |
 | | The badges and the streaming-time block of the home info row | |
 | Ellipsis (**where an ellipsis is still used**) | Toasts (two lines, then an ellipsis) and eyebrows above titles | Text that can never be focused and so could never be scrolled or stopped by the user. |
-| Neither (**where nothing may scroll or be cut at all**) | The stream menu's caption (the help under the tiles) | Its texts must fit the three-line box at every interface scale. `StreamMenuLayoutTest` fails for a text that does not, and the text is then shortened. |
+| Neither (**where nothing may scroll or be cut at all**) | The stream menu's caption (the help under the tiles) | Its texts must fit the three-line box. `StreamMenuLayoutTest` fails for a text that does not, and the text is then shortened. |
 
 ## Code map
 
@@ -443,7 +443,7 @@ interface scale). The component is `MarqueeText` / `MarqueeContent` in `shell/ui
 | `HintKindsTest` | The hints and pill glyphs for each input kind, and the visibility rules. |
 | `ImeShiftTest` | The arithmetic of the keyboard-avoidance shift (`ImeShift`). |
 | `MarqueeMotionTest` | `MarqueeMotion.bounceOffset`, the motion of a row that goes to its end and back. |
-| `StreamMenuLayoutTest` | Fails for a stream menu caption text that does not fit the three-line box at every interface scale. |
+| `StreamMenuLayoutTest` | Fails for a stream menu caption text that does not fit the three-line box. |
 
 On a device, `adb logcat -s DelosIme` shows the keyboard-avoidance values of a debug build (see
 [Debug log](#debug-log)).

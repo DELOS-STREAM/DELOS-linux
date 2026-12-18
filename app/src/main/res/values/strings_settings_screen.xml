@@ -107,8 +107,9 @@
     <string name="settings_option_edge_blur_strong">Strong</string>
     <string name="settings_native_hero_opacity_title">App background opacity</string>
     <string name="settings_native_hero_opacity_description">Controls how strongly the selected app\'s artwork shows behind the library. Lower values make it subtler; higher values show it more clearly. Requires App background.</string>
-    <string name="settings_native_scale_title">Interface scale</string>
-    <string name="settings_native_scale_description">Changes the size of interface text, the status bar and button hints. Increase it for easier reading or reduce it to fit more comfortably on your screen. Stream resolution is unchanged.</string>
+    <string name="settings_native_interface_size_title">Interface scale</string>
+    <string name="settings_native_interface_size_description">Automatic sizes the interface from your screen\'s real size, so text is as large on every handheld. Pick a percentage to make the whole interface smaller or larger; Automatic resets it. Stream resolution is unchanged.</string>
+    <string name="settings_native_interface_size_automatic">Automatic</string>
     <string name="settings_native_animations_title">Animations</string>
     <string name="settings_native_animations_reduced">Reduced</string>
     <string name="settings_native_animations_full">Full</string>

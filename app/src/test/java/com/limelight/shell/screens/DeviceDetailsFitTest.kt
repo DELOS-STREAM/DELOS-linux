@@ -7,6 +7,9 @@ import com.limelight.shell.ui.FocusSpacing
 import com.limelight.shell.ui.PILL_HEIGHT
 import com.limelight.shell.ui.ScreenFooter
 import com.limelight.shell.ui.ScreenHeader
+import com.limelight.shell.ui.StageShape
+import com.limelight.shell.ui.TestPanel
+import com.limelight.shell.ui.TestPanels
 import com.limelight.shell.ui.contentArea
 import com.limelight.shell.ui.headingSize
 import org.junit.Assert.assertEquals
@@ -16,44 +19,49 @@ import kotlin.math.ceil
 
 /**
  * The device page's layout on the stage shapes and interface sizes the app runs at (English, the AYN Odin 2 Portal Max's seven facts). The
- * page is modelled as it lays out: texts grow with the interface size [s] (the title's line is 1.24 × 56, the note's 1.2 × 24, the note
- * 868 px across on one line at 100 %, the title 475), the table's rows stay 74 px high, OK 76 × 150 (prototype
- * `build/layout-protos2/a/p2-device.html`, whose Chromium numbers these follow within a few px).
+ * page is modelled as it lays out in stage px (the title's line is 1.24 × 56, the note's 1.2 × 24, the note 868 px across on one line, the
+ * title 475), the table's rows 74 px high, OK 76 × 150 (prototype `build/layout-protos2/a/p2-device.html`, whose Chromium numbers these
+ * follow within a few px). The interface size changes the stage.
  */
 class DeviceDetailsFitTest {
     private val reach = FocusSpacing.PILL.reach(PILL_HEIGHT)
 
-    private class Shape(val width: Float, val height: Float, val compact: Boolean = false)
+    private class Shape(val name: String, val width: Float, val height: Float, val compact: Boolean = false)
 
-    private val wide = Shape(1920f, 1080f)
-    private val low = Shape(2233f, 1005f) // 20:9
-    private val square = Shape(1116f, 1116f, compact = true) // 1:1
-    private val thor = Shape(1099f, 957f, compact = true) // the AYN Thor's lower screen
-    private val tall = Shape(1920f, 1200f) // 16:10
-    private val tablet = Shape(1860f, 1395f) // 4:3
+    private fun shape(panel: TestPanel, size: Float = 1f): Shape {
+        val plan = panel.plan(size)
+        return Shape("$panel", plan.stageWidth, plan.stageHeight, plan.shape == StageShape.COMPACT)
+    }
+
+    private val wide = shape(TestPanels.ODIN)
+    private val low = shape(TestPanel("20:9 low", 2400f, 1080f, 400f)) // 2233 x 1005
+    private val square = shape(TestPanels.SQUARE)
+    private val thor = shape(TestPanels.THOR) // the AYN Thor's lower screen
+    private val tall = shape(TestPanels.SIXTEEN_TEN)
+    private val tablet = shape(TestPanel("4:3 large", 1600f, 1200f, 320f)) // 1860 x 1395
 
     private fun areaWidth(shape: Shape) = shape.width - 2f * Compact.SIDE
 
-    private fun areaHeight(shape: Shape, s: Float) =
-        contentArea(shape.height, s, 0f, 0f, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR, reach).height
+    private fun areaHeight(shape: Shape) =
+        contentArea(shape.height, 0f, 0f, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR, reach).height
 
-    /** The title (56 px, letter spacing −0.01 em) and the note (24 px) on one line at 100 %, per language (Chromium, the app's fonts). */
+    /** The title (56 px, letter spacing −0.01 em) and the note (24 px) on one line, per language (Chromium, the app's fonts). */
     private class Words(val title: Float, val note: Float)
 
     private val words = mapOf("en" to Words(475f, 868f), "cs" to Words(760f, 855f), "de" to Words(470f, 1053f))
 
-    /** Each layout as measured on [shape] at [s] in [lang], in the order the page tries them. */
-    private fun needs(shape: Shape, s: Float, lang: String = "en"): Sequence<Need> {
+    /** Each layout as measured on [shape] in [lang], in the order the page tries them. */
+    private fun needs(shape: Shape, lang: String = "en"): Sequence<Need> {
         val area = areaWidth(shape)
         val w = words.getValue(lang)
-        val titleLine = 56f * 1.24f * s
-        val titleWidth = w.title * s
+        val titleLine = 56f * 1.24f
+        val titleWidth = w.title
         // The paged layouts keep the title inside the area: a wider one wraps
         val title = kotlin.math.ceil(titleWidth / area) * titleLine
         val small = headingSize(small = true, compact = shape.compact)
-        val smallTitle = kotlin.math.ceil(titleWidth * small / 56f / area) * small * 1.24f * s
-        val noteLine = 24f * 1.2f * s
-        val noteWidth = w.note * s
+        val smallTitle = kotlin.math.ceil(titleWidth * small / 56f / area) * small * 1.24f
+        val noteLine = 24f * 1.2f
+        val noteWidth = w.note
         fun note(width: Float) = ceil(noteWidth / width) * noteLine
         val value = minOf(620f, shape.width - 2f * Compact.SIDE - 80f - 320f)
         val card = 80f + 320f + value
@@ -78,67 +86,65 @@ class DeviceDetailsFitTest {
         }
     }
 
-    private fun chosen(shape: Shape, s: Float, lang: String = "en"): Need = DeviceDetailsFit.choose(needs(shape, s, lang), areaWidth(shape), areaHeight(shape, s))
+    private fun chosen(shape: Shape, lang: String = "en"): Need = DeviceDetailsFit.choose(needs(shape, lang), areaWidth(shape), areaHeight(shape))
 
     @Test
     fun todaysPageStaysWhereItFits() {
-        // 16:10 and 4:3 keep F2 at every size; 1:1 at 100 % too (its one-line note still inside the sides)
-        for (s in listOf(1f, 1.2f, 1.3f)) {
-            assertEquals("16:10 at $s", Layout.TODAY, chosen(tall, s).layout)
-            assertEquals("4:3 at $s", Layout.TODAY, chosen(tablet, s).layout)
-        }
-        assertEquals(Layout.TODAY, chosen(square, 1f).layout)
+        // 16:10 and 4:3 keep F2; 1:1 too (its one-line note still inside the sides)
+        assertEquals("16:10", Layout.TODAY, chosen(tall).layout)
+        assertEquals("4:3", Layout.TODAY, chosen(tablet).layout)
+        // 1:1 pages under the note: the zoomed bars took its room for F2
+        assertEquals(Layout.PAGES, chosen(square).layout)
     }
 
     @Test
     fun wideStagesPutTheHeadingBesideTheTable() {
-        // 16:9 fails today at every size (16:9 at 120 % needed 810 of 735 px); the heading beside the unchanged table fits with room
-        for (s in listOf(1f, 1.2f, 1.3f)) {
-            assertTrue("16:9 at $s", needs(wide, s).first().height > areaHeight(wide, s))
-            for (shape in listOf(wide, low)) {
-                val need = chosen(shape, s)
-                assertEquals("${shape.width} at $s", Layout.SIDE, need.layout)
-                assertTrue("${shape.width} at $s spare", areaHeight(shape, s) - need.height > 100f)
-            }
+        // 16:9 fails today; the heading beside the unchanged table fits with room
+        assertTrue("16:9", needs(wide).first().height > areaHeight(wide))
+        for (shape in listOf(wide, low)) {
+            val need = chosen(shape)
+            assertEquals(shape.name, Layout.SIDE, need.layout)
+            assertTrue("${shape.name} spare", areaHeight(shape) - need.height > 100f)
         }
     }
 
     @Test
     fun compactStagesPageTheTable() {
-        // 1:1 at 120 / 130 % (its one-line note runs past the sides) and Thor at 100 %: pages under the note; Thor at 120 %: the note
-        // beside OK; at 130 % with the small title (owner, 2026-12-15: OK's focus air left 0.7 px too few for the big one)
-        assertEquals(Layout.PAGES, chosen(square, 1.2f).layout)
-        assertEquals(Layout.PAGES, chosen(square, 1.3f).layout)
-        assertEquals(Layout.PAGES, chosen(thor, 1f).layout)
-        assertEquals(Layout.PAGES_FOOT, chosen(thor, 1.2f).layout)
-        assertEquals(Layout.PAGES_SMALL, chosen(thor, 1.3f).layout)
-        for ((shape, s) in listOf(square to 1.2f, square to 1.3f, thor to 1f, thor to 1.2f, thor to 1.3f)) {
-            val need = chosen(shape, s)
-            assertTrue("${shape.width} at $s fits", need.height <= areaHeight(shape, s) && need.width <= areaWidth(shape))
-        }
+        // Thor: pages under the note
+        val need = chosen(thor)
+        assertEquals(Layout.PAGES, need.layout)
+        assertTrue("Thor fits", need.height <= areaHeight(thor) && need.width <= areaWidth(thor))
     }
 
     @Test
     fun okKeepsTheFocusAirOnEveryShapeSizeAndLanguage() {
         // Owner, 2026-12-15 (prototype `build/focus-air-protos/details`, B): the table → OK floor is OK's reach and the focus air (35.68,
-        // not 2 × reach + 8 = 31.36); Thor's lower screen at 130 % then takes the small title, and so does a title too wide for the area
-        // (Czech: "Podrobnosti o zařízení" is 988 px at 130 %, wider than Thor's 955 px area)
+        // not 2 × reach + 8 = 31.36); a stage too low for the big title's pages takes the small title, and so does a title too wide for
+        // the area
         assertEquals(FocusSpacing.AIR, FocusSpacing.PILL.air(PILL_HEIGHT, DeviceDetailsFit.FLOOR_FOOT), .001f)
-        val shapes = listOf(Shape(1098.6f, 956.8f, compact = true), Shape(1050.7f, 1050.7f, compact = true), wide, Shape(1452f, 1089f, compact = true))
-        for (lang in words.keys) for (shape in shapes) for (s in listOf(1f, 1.2f, 1.3f)) {
-            val case = "$lang ${shape.width} at $s"
-            val need = chosen(shape, s, lang)
-            assertTrue("$case ${need.layout} fits", need.height <= areaHeight(shape, s) + .01f && need.width <= areaWidth(shape) + .01f)
-            if (shape.width == 1098.6f && s == 1.3f) assertEquals(case, Layout.PAGES_SMALL, need.layout)
-            else assertTrue("$case ${need.layout}", need.layout != Layout.PAGES_SMALL)
+        // Lead's call 2026-12-18 (L12): where no layout fits (the Retroid Mini and the Pocket Micro at 100 / 120 %), the last one scrolls;
+        // only then
+        for (lang in words.keys) for (panel in TestPanels.ALL + TestPanels.THREE_TWO) for (size in TestPanels.SIZES) {
+            val shape = shape(panel, size)
+            val case = "$lang $panel at $size (${shape.width} x ${shape.height})"
+            val need = chosen(shape, lang)
+            assertTrue("$case ${need.layout} fits across: ${need.width} in ${areaWidth(shape)}", need.width <= areaWidth(shape) + .01f)
+            if (DeviceDetailsFit.scrolls(need, areaHeight(shape))) {
+                assertEquals(case, Layout.entries.last(), need.layout)
+                assertTrue("$case scrolls although a layout fits",
+                    needs(shape, lang).none { it.width <= areaWidth(shape) + .01f && it.height <= areaHeight(shape) + .01f })
+            } else if (size == 1f) assertTrue("$case ${need.layout}", need.layout != Layout.PAGES_SMALL)
         }
-        // With the air the big title's pages are 0.7 px too tall for Thor at 130 %
-        assertTrue(needs(Shape(1098.6f, 956.8f, compact = true), 1.3f).first { it.layout == Layout.PAGES_FOOT }.height > areaHeight(Shape(1098.6f, 956.8f), 1.3f))
+        for (lang in words.keys) for (panel in TestPanels.NEVER_SCROLL) {
+            val shape = shape(panel)
+            assertTrue("$lang $panel never scrolls", !DeviceDetailsFit.scrolls(chosen(shape, lang), areaHeight(shape)))
+        }
+        assertTrue(DeviceDetailsFit.scrolls(chosen(shape(TestPanels.MICRO)), areaHeight(shape(TestPanels.MICRO))))
     }
 
     @Test
     fun nothingFittingShowsTheLastLayout() {
-        assertEquals(Layout.PAGES_SMALL, DeviceDetailsFit.choose(needs(thor, 1.3f), areaWidth(thor), 300f).layout)
+        assertEquals(Layout.PAGES_SMALL, DeviceDetailsFit.choose(needs(thor), areaWidth(thor), 300f).layout)
     }
 
     @Test

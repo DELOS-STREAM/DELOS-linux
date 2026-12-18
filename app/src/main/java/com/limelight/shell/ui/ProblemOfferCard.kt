@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.Layout
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
@@ -107,15 +110,12 @@ fun ProblemOfferCard(problem: Problem?, haze: HazeState, reducedMotion: Boolean,
             InitialFocus(report, p.id)
             val shape = RoundedCornerShape(38.px)
             val res = textResources()
-            // Its buttons breathe apart around the focused one (docs/DESIGN_SYSTEM.md, "Breathing row")
-            FocusColumn(
-                CARD_GAP,
+            OfferCardLayout(
                 Modifier.width((if (compact) minOf(CARD_WIDTH, stage.stageWidth - 2f * Compact.MARGIN) else CARD_WIDTH).px).offerShadow(shape).clip(shape)
-                    .backdropBlur(haze, 24f, colors.surface).border(1.px, colors.line, shape).padding((if (compact) 38 else 48).px)
+                    .backdropBlur(haze, 24f, colors.surface).border(1.px, colors.line, shape).padding(OFFER_PADDING.px)
                     // The D-pad stays on the card's buttons while it shows; A or B closes it
                     .holdFocus(report, problem != null).focusGroup(),
-                horizontalAlignment = Alignment.Start,
-            ) {
+                body = {
                 Row(horizontalArrangement = Arrangement.spacedBy(28.px), verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(84.px).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
                         Symbol(Symbols.DEBUG, 46.tpx, colors.onAccent, filled = true)
@@ -131,7 +131,10 @@ fun ProblemOfferCard(problem: Problem?, haze: HazeState, reducedMotion: Boolean,
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 BasicText(stringResource(if (uploads) R.string.shell_problem_note_upload else R.string.shell_problem_note), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.5.em))
-                FocusRow(FocusSpacing.PILL, gap = if (compact) Compact.BUTTON_GAP else 18f, Modifier.gapBefore(CARD_GAP + 8f), anchor = BreathAnchor.START) {
+                },
+                footerGap = CARD_GAP + 8f,
+            ) {
+                FocusRow(FocusSpacing.PILL, gap = if (compact) Compact.BUTTON_GAP else 18f, anchor = BreathAnchor.START) {
                     PillButton(stringResource(R.string.shell_problem_report), Symbols.REPORT_ISSUE, onReport, Modifier.focusRequester(report), primary = true, compact = true)
                     PillButton(stringResource(R.string.shell_problem_dismiss), Symbols.CLOSE, onDismiss, compact = true, clickCue = Cue.BACK)
                 }
@@ -148,6 +151,40 @@ private const val CARD_WIDTH = 936f
 
 /** The gap between the parts of the card. */
 private const val CARD_GAP = 24f
+
+/**
+ * An offer card's padding, also on a compact stage: a focused pill grows by up to 23 stage px (a wide one: 1.08 and its ring), and
+ * its edge keeps [FocusSpacing.AIR] from the card's (docs/DESIGN_SYSTEM.md L13).
+ */
+internal const val OFFER_PADDING = 48f
+
+/** The fade at an offer card's texts' cut edges while they scroll. */
+private const val OFFER_FADE = 24f
+
+/**
+ * An offer card's content (the problem and the update card): the texts ([body], 24 apart) over the buttons ([footer], a breathing column
+ * [footerGap] under them). Taller than the content area (a small screen, a large interface), the texts scroll with faded edges while the
+ * buttons stay whole under them, their focus ring inside the card (docs/DESIGN_SYSTEM.md L13; as `DialogLayer`; inventory G-22).
+ */
+@Composable
+internal fun OfferCardLayout(modifier: Modifier, body: @Composable () -> Unit, footerGap: Float, footer: @Composable () -> Unit) {
+    val stage = LocalStage.current
+    val scroll = rememberScrollState()
+    Layout(content = {
+        Column(Modifier.fadeEdges(stage, scroll, OFFER_FADE, OFFER_FADE).verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(CARD_GAP.px)) { body() }
+        // Its buttons breathe apart around the focused one (docs/DESIGN_SYSTEM.md, "Breathing row")
+        FocusColumn(CARD_GAP, Modifier.padding(top = footerGap.px), horizontalAlignment = Alignment.Start, content = footer)
+    }, modifier) { (texts, buttons), constraints ->
+        // The buttons first, whole; the texts get the rest and scroll in it
+        val loose = constraints.copy(minHeight = 0)
+        val f = buttons.measure(loose)
+        val b = texts.measure(loose.copy(maxHeight = (constraints.maxHeight - f.height).coerceAtLeast(0)))
+        layout(constraints.maxWidth, b.height + f.height) {
+            b.place(0, 0)
+            f.place(0, b.height)
+        }
+    }
+}
 
 /** Between the row of Report and Dismiss and the Save to Downloads pill under it (toolbar-size pills) at rest; the gap breathes. */
 internal val PROBLEM_ROWS = BreathingPair(FocusSpacing.PILL, PILL_HEIGHT_COMPACT, FocusSpacing.PILL, PILL_HEIGHT_COMPACT, 32f)

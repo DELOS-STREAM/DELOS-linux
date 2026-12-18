@@ -3,7 +3,7 @@
 # Previews are deterministic and finite; the entrance animations and the delays of the preview itself (context menu 700 ms,
 # toast 400 ms, the keys a shell preview presses 3 s after the start, 500 ms apart) must have finished by then. Blank lines and # comments
 # are ignored. One line per screen: the interface sizes and languages are the tools' loop (shapes × sizes × languages), e.g.
-# `sheets.sh --ui-scales ",120" --locales ",de,ja"` adds `--ei preview_ui_scale 120` / `--es preview_locale de` to every line.
+# `sheets.sh --sizes ",120" --locales ",de,ja"` adds `--ei preview_interface_size 120` / `--es preview_locale de` to every line.
 
 # Home and its layers
 home           | --es preview_screen home                           | 5

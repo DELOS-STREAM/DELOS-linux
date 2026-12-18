@@ -118,7 +118,6 @@ import com.limelight.shell.ui.HintKeep
 import com.limelight.shell.ui.ScreenFooter
 import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.ScreenInsets
-import com.limelight.shell.ui.ZoomedBar
 import com.limelight.shell.ui.contentArea
 import com.limelight.shell.ui.InitialFocus
 import com.limelight.shell.ui.LocalDelosColors
@@ -292,8 +291,7 @@ fun DeviceBenchmarkScreen(screen: Screen.DeviceBenchmark) {
             is BenchPhase.Done -> if (slide == 1) res.getString(R.string.device_details_benchmark_footer) else null
             BenchPhase.Cannot -> null
         }
-        // Zoomed by the interface scale like the shell's hint bar, so ScreenFooter.PAGE_HINT_BAR holds its height
-        ZoomedBar(stage.textScale) {
+        com.limelight.shell.ui.ZoomedBar {
             HintBar(hints, note, Modifier.align(Alignment.BottomCenter).padding(ScreenInsets.PAGE_HINT_LIFT.px), onTap = { back() })
         }
     }
@@ -357,7 +355,7 @@ private fun RunningPage(done: Float, label: String, secondsLeft: Int?, areaHeigh
     val stage = LocalStage.current
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val k = androidx.compose.ui.platform.LocalDensity.current.density * stage.dpPerPx
-    val scale = remember(areaHeight, k, kicker, stage.textScale) {
+    val scale = remember(areaHeight, k, kicker) {
         fun height(style: TextStyle) = measurer.measure("0", style, maxLines = 1).size.height / k
         runningOrbitScale(areaHeight, BenchmarkRunning.rest(height(kickerStyle), height(stepStyle), height(meta)))
     }
@@ -610,10 +608,22 @@ private fun ResultSlide(outcome: DeviceBenchmarkOutcome, rows: List<DeviceBenchm
         val slideHeight = constraints.maxHeight.toDp()
         val controls = ResultControls(switch = switch != null && need.fit.layout.oneRange, scroll = body != null && body < groups.sum(),
             pages = need.fit.layout.pager && rows.size > 1)
-        // The shown slide at its natural height: it fills the slide when it fits; when nothing does it runs on below, never squeezed
+        // The shown slide at its natural height: it fills the slide when it fits; when nothing does (the Retroid Mini, the Pocket Micro) it
+        // scrolls in the slide, the last resort (L12), as the device page does: it opens at its end, Run again (the focus) whole with its
+        // focus room, the heading scrolling back in; never squeezed
+        val scrolls = BenchmarkResultFit.scrolls(need, height)
         val slide = subcompose(ResultSlot.SHOWN) {
-            ResultLayout(need.fit, above, below, slideHeight, body, groups, texts, noteMax, tabsWidth, frameRates, shown, onShown, table, range, heat,
-                switch, page, onPage, focus, onAgain)
+            if (scrolls) {
+                val scroll = rememberScrollState()
+                LaunchedEffect(scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
+                // Run again's focus ring keeps the focus air from the scroll's cut edges (L13)
+                Box(Modifier.height(slideHeight).fadeEdges(stage, scroll, OVERFLOW_FADE, OVERFLOW_FADE).verticalScroll(scroll)
+                    .padding(vertical = (FocusSpacing.PILL.reach(PILL_HEIGHT) + FocusSpacing.AIR).px), contentAlignment = Alignment.TopCenter) {
+                    ResultLayout(need.fit, above, below, null, body, groups, texts, noteMax, tabsWidth, frameRates, shown, onShown, table, range, heat,
+                        switch, page, onPage, focus, onAgain)
+                }
+            } else ResultLayout(need.fit, above, below, slideHeight, body, groups, texts, noteMax, tabsWidth, frameRates, shown, onShown, table, range,
+                heat, switch, page, onPage, focus, onAgain)
             SideEffect { onControls(controls) }
         }.single().measure(Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth))
         layout(constraints.maxWidth, constraints.maxHeight) { slide.place(0, 0) }
@@ -1266,24 +1276,69 @@ private fun ExtraLine(tone: StatusTone, text: String) {
     }
 }
 
-/** It could not run (no OpenGL ES 3.1 for DELOS Pearl and DELOS Tide): the mark dimmed, why, and Continue. */
+/**
+ * It could not run (no OpenGL ES 3.1 for DELOS Pearl and DELOS Tide): the mark dimmed, why, and Continue. Smaller before scrolling
+ * (L12): the mark takes what the texts and the pill leave of the content area, from 240 down to [CANNOT_LOGO_MIN], then steps out
+ * (it only decorates); only where the texts and the pill alone do not fit does the page scroll.
+ */
 @Composable
 private fun CannotPage(onContinue: () -> Unit) {
-    val colors = LocalDelosColors.current
-    val res = textResources()
+    val stage = LocalStage.current
+    val k = stage.dpPerPx * LocalDensity.current.density
     val focus = remember { FocusRequester() }
     InitialFocus(focus)
+    SubcomposeLayout { constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        // The texts and the pill as drawn, to know what the mark may take
+        val texts = subcompose("measure") { CannotTexts(null, onContinue) }.first().measure(loose.copy(maxHeight = Constraints.Infinity))
+        val logo = cannotLogoSize(constraints.maxHeight / k, texts.height / k)
+        // A scroll clips what reaches out of it (the mark's dot, the pill's ring): it is there only when nothing else fits
+        val scrolls = logo == null && texts.height > constraints.maxHeight
+        val page = subcompose("page") {
+            Column(
+                if (scrolls) Modifier.verticalScroll(rememberScrollState()).padding(vertical = CANNOT_SCROLL_ROOM.px) else Modifier,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // The dim mark without an offscreen layer: its dot reaches past the mark's box, which a layer would clip
+                if (logo != null) Box(Modifier.graphicsLayer { alpha = .7f; compositingStrategy = CompositingStrategy.ModulateAlpha }) { LogoMark(logo) }
+                CannotTexts(focus, onContinue, gapAbove = logo != null)
+            }
+        }.first().measure(loose)
+        layout(constraints.maxWidth, page.height) { page.place((constraints.maxWidth - page.width) / 2, 0) }
+    }
+}
+
+/** The cannot page's title, note and Continue, [gapAbove] the mark; [focus] is null for the copy that is only measured. */
+@Composable
+private fun CannotTexts(focus: FocusRequester?, onContinue: () -> Unit, gapAbove: Boolean = true) {
+    val colors = LocalDelosColors.current
+    val res = textResources()
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.graphicsLayer { alpha = .7f }) { LogoMark(240f) }
-        BasicText(res.getString(R.string.device_benchmark_cannot), Modifier.padding(top = 30.px).staggerEntrance(0, baseDelay = 0, step = ENTRANCE_STEP),
+        BasicText(res.getString(R.string.device_benchmark_cannot), Modifier.padding(top = (if (gapAbove) CANNOT_LOGO_GAP else 0f).px).staggerEntrance(0, baseDelay = 0, step = ENTRANCE_STEP),
             style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 56.tpx, letterSpacing = (-.01).em, textAlign = TextAlign.Center))
         BasicText(res.getString(R.string.device_benchmark_cannot_note), Modifier.padding(top = 14.px).width(1000.px).staggerEntrance(1, baseDelay = 0, step = ENTRANCE_STEP),
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center))
         Box(Modifier.padding(top = 48.px).staggerEntrance(2, baseDelay = 0, step = ENTRANCE_STEP)) {
-            PillButton(res.getString(R.string.device_benchmark_continue), Symbols.ARROW_FORWARD, onContinue, Modifier.focusRequester(focus), primary = true)
+            PillButton(res.getString(R.string.device_benchmark_continue), Symbols.ARROW_FORWARD, onContinue,
+                if (focus != null) Modifier.focusRequester(focus) else Modifier, primary = true)
         }
     }
 }
+
+/** The cannot page's mark over its title, stage pixels. */
+private const val CANNOT_LOGO_GAP = 30f
+
+/** The cannot page's smallest mark, stage pixels (L12: still reasonably large). */
+internal const val CANNOT_LOGO_MIN = 120f
+
+/** Room inside the cannot page's last-resort scroll above the title and under the pill, for the pill's ring and glow. */
+private const val CANNOT_SCROLL_ROOM = 24f
+
+/**
+ * The mark's size, stage pixels, for a content area [room] high over texts and pill [texts] high (the gap over the title counted in
+ * [texts]): 240 where it fits, else what is left down to [CANNOT_LOGO_MIN]; null where even that does not fit (the mark steps out).
+ */
+internal fun cannotLogoSize(room: Float, texts: Float): Float? = (room - texts).coerceAtMost(240f).takeIf { it >= CANNOT_LOGO_MIN }
 
 private fun GpuFit.Fit.tone(): StatusTone = when (this) {
     GpuFit.Fit.FITS -> StatusTone.OK

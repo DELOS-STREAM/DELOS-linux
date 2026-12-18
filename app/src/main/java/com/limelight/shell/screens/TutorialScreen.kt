@@ -536,21 +536,20 @@ private fun InputPage(cards: List<TutorialInput>, current: TutorialInput, device
             (measurer.measure(card.title, titleStyle, constraints = limit(width)).size.height + measurer.measure(card.note, noteStyle, constraints = limit(width)).size.height) / unit +
                 TutorialInputFit.TEXT_GAP
         }
-        val rowFit = if (stage.compact) null else TutorialInputFit.fit(area.top, areaHeight, text, TutorialInputFit.CARD_ICON * stage.textScale, ::cardText).takeIf { it.block >= 1f }
+        val rowFit = if (stage.compact) null else TutorialInputFit.fit(area.top, areaHeight, text, TutorialInputFit.CARD_ICON, ::cardText).takeIf { it.block >= 1f }
         val fit: TutorialInputFit.Fit
         val gapCards: Float
         // A row card's text column must hold each title's widest word (a title never breaks inside a word, CoverTitle): where one
         // does not fit (Controller, Keyboard at 120 % on 16:9), the cards stack instead (L6)
         fun rowTitlesFit(fit: TutorialInputFit.Fit): Boolean {
             val textWidth = TutorialInputFit.CARD_WIDTH * fit.card - 2f * TutorialInputFit.CARD_PADDING * fit.card -
-                TutorialInputFit.CARD_ICON * stage.textScale * fit.icon - TutorialInputFit.ICON_GAP
+                TutorialInputFit.CARD_ICON * fit.icon - TutorialInputFit.ICON_GAP
             return choices.all { card ->
                 TutorialInputFit.titleFits(card.title, textWidth) { word -> measurer.measure(word, titleStyle, maxLines = 1).size.width / unit }
             }
         }
         val row = if (rowFit == null || !TutorialInputFit.rowFits(choices.size, rowFit.card, areaWidth) || !rowTitlesFit(rowFit)) {
-            // The icon is a glyph: it grows with the interface size like text
-            val icon = TutorialInputFit.STACK_ICON * stage.textScale
+            val icon = TutorialInputFit.STACK_ICON
             val badgeSizes = choices.mapIndexed { i, card -> badges[card.input]?.let { subcompose("badge$i") { TutorialChoiceBadge(it) }.first().measure(loose) } }
             fun stackText(card: Card, width: Float, brief: Boolean = false): TutorialInputFit.StackText {
                 val t = measurer.measure(card.title, titleStyle, constraints = limit(width)).size
@@ -919,8 +918,8 @@ private fun ScaledDock(focus: Boolean, start: BarItem = BarItem.RESUME, onPick: 
     val labels = items.map { stringResource(DockLabels.labelRes(it, playStation = false, supersampling = false)) }
     val labelLines = DockLabels.lines(rememberDockLabelFits(labels))
     val geometry = remember(stage, labelLines) {
-        val tiles = DockGeometry(stage.stageWidth, 48f, false, stage.textScale, stage.stageHeight, items).tilesWidth
-        DockGeometry(tiles + 2f * 56f, 48f, false, stage.textScale, stage.stageHeight, items, labelLines)
+        val tiles = DockGeometry(stage.stageWidth, 48f, false, stage.stageHeight, items).tilesWidth
+        DockGeometry(tiles + 2f * 56f, 48f, false, stage.stageHeight, items, labelLines)
     }
     val requesters = remember { items.associateWith { FocusRequester() } }
     var focused by remember { mutableStateOf(start) }
@@ -1013,8 +1012,7 @@ private fun TutorialHints(
     }
     // The keyboard's own keys stay as the step names them (Ctrl, Shift, M); the rest is adapted to the input in use
     val adapted = hints.adaptedTo(ControllerGlyphs.kind)
-    // Zoomed by the interface scale like the shell's hint bar, so ScreenFooter.PAGE_HINT_BAR holds its height
-    ZoomedBar(LocalStage.current.textScale) {
+    com.limelight.shell.ui.ZoomedBar {
         HintBar(adapted, null, modifier.padding(ScreenInsets.PAGE_HINT_LIFT.px), onTap = { hint ->
             when (hint.label) {
                 skipAllLabel -> skipAll()

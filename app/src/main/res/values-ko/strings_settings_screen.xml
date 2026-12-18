@@ -82,8 +82,9 @@
     <string name="settings_option_edge_blur_strong">강하게</string>
     <string name="settings_native_hero_opacity_title">앱 배경 투명도</string>
     <string name="settings_native_hero_opacity_description">선택한 앱의 아트워크가 라이브러리 뒤에 얼마나 진하게 보일지 조절해요. 값이 낮을수록 은은하게, 높을수록 선명하게 보여요. 앱 배경이 켜져 있어야 해요.</string>
-    <string name="settings_native_scale_title">인터페이스 크기</string>
-    <string name="settings_native_scale_description">인터페이스 텍스트, 상태 표시줄, 버튼 힌트의 크기를 바꿔요. 읽기 쉽게 키우거나 화면에 더 편하게 맞도록 줄여 보세요. 스트림 해상도는 바뀌지 않아요.</string>
+    <string name="settings_native_interface_size_title">인터페이스 크기</string>
+    <string name="settings_native_interface_size_description">자동은 화면의 실제 크기에 맞춰 인터페이스를 조정해 어느 휴대용 기기에서나 글자 크기가 같아요. 비율을 고르면 인터페이스 전체를 작게 또는 크게 할 수 있고, 자동을 고르면 원래대로 돌아가요. 스트림 해상도는 바뀌지 않아요.</string>
+    <string name="settings_native_interface_size_automatic">자동</string>
     <string name="settings_native_animations_title">애니메이션</string>
     <string name="settings_native_animations_reduced">줄이기</string>
     <string name="settings_native_animations_full">전체</string>

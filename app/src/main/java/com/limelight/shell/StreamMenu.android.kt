@@ -243,7 +243,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
                 CompositionLocalProvider(LocalDelosColors provides colors, LocalFeedback provides feedback, LocalFocusTracker provides remember { FocusTracker() }, LocalReducedMotion provides appearance.reducedMotion,
                     com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma,
                     com.limelight.shell.ui.LocalAmbientMotion provides (!appearance.reducedMotion && !com.limelight.shell.ui.isTvDevice(d.context))) {
-                    Stage(textScale = appearance.uiScale / 100f) { StreamMenuRoot(host, externalActions, closeRequests) }
+                    Stage(appearance.stageSize) { StreamMenuRoot(host, externalActions, closeRequests) }
                 }
             }
         }

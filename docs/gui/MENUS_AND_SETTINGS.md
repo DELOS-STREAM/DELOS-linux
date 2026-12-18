@@ -602,7 +602,7 @@ The hero banner is `GameBanner`; its geometry is in `GameSettingsLayout`.
 | Element | Position or size |
 |---|---|
 | Persistent status bar: the DELOS logo at the left, cellular signal (devices with a modem, section 16) / network (Wi-Fi bars; the Ethernet glyph when the default network is a cable; Wi-Fi off without a network) / battery / clock at the right | y 0..104 |
-| Header block, on the banner | y 106..198 at interface size 1; taller where its two scaled lines need it (`GameSettingsLayout.headHeight`), and everything under it moves down by as much |
+| Header block, on the banner | y 106..198; taller where its two lines need it (`GameSettingsLayout.TITLE_HEIGHT`, `headHeight`), and everything under it moves down by as much |
 | Stream / Display `SelectionPillHost` tabs | 24 px under the header block (the focus air; a TV's focused tab opens the gap, `GameSettingsLayout.HEAD_TABS`) |
 | Shared `SettingRowList` (gliding plate, `FocusScroller`, entrance rise) | Starts 90 px under the tabs' top |
 | Top fade of the list | 90 px while rows are scrolled away above it (`SettingsLayout.listFade`, compact 40 px) |

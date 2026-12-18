@@ -142,19 +142,18 @@ internal fun rememberFit(): FitContext {
     val stage = LocalStage.current
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    val metrics = remember(measurer, stage.dpPerPx, stage.textScale, density.density, density.fontScale) { ComposeTextMetrics(measurer, density, stage.dpPerPx, stage.textScale) }
-    val panel = Panel(stage.stageWidth / stage.textScale, stage.stageHeight / stage.textScale)
+    val metrics = remember(measurer, stage.dpPerPx, density.density, density.fontScale) { ComposeTextMetrics(measurer, density, stage.dpPerPx) }
+    val panel = Panel(stage.stageWidth, stage.stageHeight)
     return remember(panel, metrics) { FitContext(panel, CompanionFit.budget(panel), metrics) }
 }
 
 /**
- * Measures text the way the page draws it, in "fit pixels": stage pixels divided by the interface scale (text grows with it, so a panel
- * at 130 % has fewer fit pixels). One fit pixel is [pxPerFit] raw pixels.
+ * Measures text the way the page draws it, in stage pixels. One stage pixel is [pxPerFit] raw pixels.
  */
-private class ComposeTextMetrics(private val measurer: TextMeasurer, density: Density, dpPerPx: Float, textScale: Float) : TextMetrics {
-    private val pxPerFit = textScale * dpPerPx * density.density
-    private val body = TextStyle(fontFamily = Figtree, fontSize = (MIN_TEXT * dpPerPx * textScale / density.fontScale).sp, fontFeatureSettings = "tnum")
-    private val title = TextStyle(fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (TITLE_SIZE * dpPerPx * textScale / density.fontScale).sp)
+private class ComposeTextMetrics(private val measurer: TextMeasurer, density: Density, dpPerPx: Float) : TextMetrics {
+    private val pxPerFit = dpPerPx * density.density
+    private val body = TextStyle(fontFamily = Figtree, fontSize = (MIN_TEXT * dpPerPx / density.fontScale).sp, fontFeatureSettings = "tnum")
+    private val title = TextStyle(fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (TITLE_SIZE * dpPerPx / density.fontScale).sp)
 
     private fun style(kind: FitText) = if (kind == FitText.TITLE) title else body
 

@@ -3,8 +3,9 @@ package com.limelight.shell.screens
 import com.limelight.shell.ui.AnchorRow
 import com.limelight.shell.ui.CircleRowLayout
 import com.limelight.shell.ui.StageMetrics
-import com.limelight.shell.ui.StagePlanner
 import com.limelight.shell.ui.StageShape
+import com.limelight.shell.ui.TestPanel
+import com.limelight.shell.ui.TestPanels
 import com.limelight.shell.ui.compactScale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -15,7 +16,7 @@ import org.junit.Test
  * the labels beside 176 px circles, then 144 px ones with floor gaps, then the notice beside the pill, and a scrolling column only as
  * the last resort. Both sides' parts are combined, so one layout serves the PC and the PlayStation side (#179). The parts are modelled
  * from the bundled Figtree's advance widths (fontTools, em per word; a space is .247 em, SemiBold .242) and the line heights the screen
- * draws with: Figtree 1.2 em, the notice and the note 1.4 em, Unbounded 1.24 em.
+ * draws with: Figtree 1.2 em, the notice and the note 1.4 em, Unbounded 1.24 em, in stage px; the interface size changes the stage.
  */
 class StartFitTest {
     /** Every text of both sides per language: words in em, one array per paragraph. */
@@ -100,73 +101,69 @@ class StartFitTest {
         return count
     }
 
-    private fun stage(widthPx: Float, heightPx: Float, dpi: Float, textScale: Float): StageMetrics {
-        val plan = StagePlanner.plan(widthPx / (dpi / 160f), heightPx / (dpi / 160f))
-        return StageMetrics(plan.dpPerPx, textScale, plan.stageWidth, plan.stageHeight, plan.shape)
-    }
-
     /** The audit's shapes (StagePlanner): 16:9, 3:2 (1634 × 1089), 16:10, 20:9, 4:3 at 369 dpi, 1:1 and Thor's lower screen (compact). */
     private val shapes = listOf(
-        "16:9" to floatArrayOf(1920f, 1080f, 320f), "3:2" to floatArrayOf(2160f, 1440f, 492f), "16:10" to floatArrayOf(1920f, 1200f, 320f),
-        "20:9" to floatArrayOf(2400f, 1080f, 360f), "4:3" to floatArrayOf(1440f, 1080f, 369f), "1:1" to floatArrayOf(720f, 720f, 255f),
-        "thor" to floatArrayOf(1240f, 1080f, 420f),
+        "16:9" to TestPanel("16:9", 1920f, 1080f, 320f), "3:2" to TestPanel("3:2", 2160f, 1440f, 492f), "16:10" to TestPanel("16:10", 1920f, 1200f, 320f),
+        "20:9" to TestPanel("20:9", 2400f, 1080f, 360f), "4:3" to TestPanels.FOUR_THREE, "1:1" to TestPanels.SQUARE, "thor" to TestPanels.THOR,
     )
-    private val sizes = listOf(1f, 1.2f, 1.3f)
+    private val sizes = TestPanels.SIZES
+
+    private fun stage(shape: String, size: Float): StageMetrics = shapes.toMap().getValue(shape).metrics(size)
 
     /** Both sides' parts on [stage] in [lang], as StartColumn measures them (the taller side's each). */
     private fun parts(lang: String, stage: StageMetrics): Pair<StartFit.Parts, StartFit.Stage> {
         val w = words.getValue(lang)
-        val s = stage.textScale
         val compact = stage.shape == StageShape.COMPACT
         val width = stage.stageWidth - 144f - (if (compact) 96f else 0f)
         val subWidth = if (compact) minOf(1000f, stage.stageWidth - 144f) else 1000f
-        val heading = (if (compact) 42f else 44f) * 1.24f * s + (if (compact) 10f else 14f) +
-            maxOf(lines(w.getValue("pcSub"), 26f * s, subWidth), lines(w.getValue("psSub"), 26f * s, subWidth)) * 26f * 1.4f * s
-        val status = lines(w.getValue("status"), 20f * s, stage.stageWidth - 144f - 26f) * 20f * 1.4f * s
+        val heading = (if (compact) 42f else 44f) * 1.24f + (if (compact) 10f else 14f) +
+            maxOf(lines(w.getValue("pcSub"), 26f, subWidth), lines(w.getValue("psSub"), 26f, subWidth)) * 26f * 1.4f
+        val status = lines(w.getValue("status"), 20f, stage.stageWidth - 144f - 26f) * 20f * 1.4f
         // label, meta, whether the meta has the online dot (12 px and 8 apart)
         val items = listOf(
             Triple(listOf(floatArrayOf(names[0])), w.getValue("online"), true), Triple(listOf(floatArrayOf(names[1])), w.getValue("asleep"), false),
             Triple(w.getValue("pairNew"), w.getValue("pairMeta"), false), Triple(listOf(floatArrayOf(names[2])), w.getValue("psMeta"), false),
             Triple(w.getValue("psPair"), w.getValue("psPairMeta"), false),
         )
-        val label = 26f * 1.2f * s
-        val meta = 20f * 1.2f * s
+        val label = 26f * 1.2f
+        val meta = 20f * 1.2f
         val below = items.maxOf { (l, m, dot) ->
             if (compact) label + 8f + 2f * meta
-            else minOf(2, lines(l, 26f * s, 220f, semi = true)) * label + 8f + 2f * meta
+            else minOf(2, lines(l, 26f, 220f, semi = true)) * label + 8f + 2f * meta
         }
+        // Beside its circle a label is 28 px and its status 22 (CircleItemText)
         val beside = items.maxOf { (l, m, dot) ->
-            minOf(2, lines(l, 26f * s, 300f, semi = true)) * label + 8f + minOf(2, lines(m, 20f * s, 300f - if (dot) 20f else 0f)) * meta
+            minOf(2, lines(l, 28f, 300f, semi = true)) * 28f * 1.2f + 8f + minOf(2, lines(m, 22f, 300f - if (dot) 20f else 0f)) * 22f * 1.2f
         }
-        val noticeLine = 18f * 1.4f * s
-        val notice = maxOf(lines(w.getValue("pcNotice"), 18f * s, minOf(1200f, width)), lines(w.getValue("psNotice"), 18f * s, minOf(1200f, width))) * noticeLine
+        // The notice is 20 px (startNoticeStyle)
+        val noticeLine = 20f * 1.4f
+        val notice = maxOf(lines(w.getValue("pcNotice"), 20f, minOf(1200f, width)), lines(w.getValue("psNotice"), 20f, minOf(1200f, width))) * noticeLine
         val pill = maxOf(w.getValue("pcPill")[0].sum() + .242f * (w.getValue("pcPill")[0].size - 1), w.getValue("psPill")[0].sum() + .242f * (w.getValue("psPill")[0].size - 1))
-        val noticeWidth = StartFit.noticeWidth(width, 80f + 32f * s + 14f + pill * 26f * s)
-        val noticeBeside = maxOf(lines(w.getValue("pcNotice"), 18f * s, noticeWidth), lines(w.getValue("psNotice"), 18f * s, noticeWidth)) * noticeLine
+        val noticeWidth = StartFit.noticeWidth(width, 80f + 32f + 14f + pill * 26f)
+        val noticeBeside = maxOf(lines(w.getValue("pcNotice"), 20f, noticeWidth), lines(w.getValue("psNotice"), 20f, noticeWidth)) * noticeLine
         val area = SettingsLayout.area(stage).height
         val inset = if (compact) StartBlock.compactInset(stage) else 0f
         return StartFit.Parts(heading, status, below, beside, notice, noticeBeside) to StartFit.Stage(compact, stage.compactScale, area, inset)
     }
 
-    private fun choose(lang: String, shape: String, s: Float): StartFit.Fit {
-        val (wd, ht, dpi) = shapes.toMap().getValue(shape).let { Triple(it[0], it[1], it[2]) }
-        val (p, st) = parts(lang, stage(wd, ht, dpi, s))
+    private fun choose(lang: String, shape: String, size: Float): StartFit.Fit {
+        val (p, st) = parts(lang, stage(shape, size))
         return StartFit.choose(p, st)
     }
 
     @Test
     fun englishAndCzechSixteenByNineAtFullSizeKeepTodaysColumn() {
-        // 16:9 at 100 % stays the screen it is (the user's rule 7)
+        // 16:9 at 100 % stays the screen it is (the user's rule 7); with the zoomed bars its gaps give way toward the floor
         for (lang in listOf("en", "cs")) assertEquals(lang, StartFit.Layout.TODAY, choose(lang, "16:9", 1f).layout)
     }
 
     @Test
-    fun theOwnersSizesOnFullSizeStagesPutTheLabelsBesideTheCircles() {
-        // Fable's audit P1 #1: 16:9 and 3:2 at 120 / 130 % overflowed by 56–99 px; one step (B1) fits them in every language
-        for (shape in listOf("16:9", "3:2", "20:9")) for (s in listOf(1.2f, 1.3f)) for (lang in words.keys) {
-            val fit = choose(lang, shape, s)
-            assertEquals("$lang $shape $s", StartFit.Layout.BESIDE, fit.layout)
-            assertEquals("$lang $shape $s", StartFit.MID_CIRCLE, fit.side, .001f)
+    fun theLargestSizeOnFullSizeStagesPutsTheLabelsBesideTheCircles() {
+        // Fable's audit P1 #1: 16:9 and 3:2 with larger text overflowed by 56–99 px; the labels beside the circles fit them in every
+        // language (with the zoomed bars and the larger texts a later beside step on 16:9)
+        for (shape in listOf("16:9", "3:2", "20:9")) for (lang in words.keys) {
+            val fit = choose(lang, shape, 1.2f)
+            assertTrue("$lang $shape ${fit.layout}", fit.beside && fit.layout != StartFit.Layout.SCROLL)
         }
     }
 
@@ -174,11 +171,11 @@ class StartFitTest {
     fun aChosenLayoutFitsItsRegion() {
         // Every layout but the last resort stands inside the content area (compact: under the switch), so nothing reaches the bars
         for ((shape, _) in shapes) for (s in sizes) for (lang in words.keys) {
-            val (wd, ht, dpi) = shapes.toMap().getValue(shape).let { Triple(it[0], it[1], it[2]) }
-            val (p, st) = parts(lang, stage(wd, ht, dpi, s))
+            val (p, st) = parts(lang, stage(shape, s))
             val fit = StartFit.choose(p, st)
             when (fit.layout) {
-                StartFit.Layout.TODAY -> assertTrue("$lang $shape $s", StartFit.todayFits(p, st))
+                // Today's column with its gaps as tightened by the chain (StartFit.todayGap)
+                StartFit.Layout.TODAY -> assertTrue("$lang $shape $s", StartFit.todayFits(p, st, fit.todayGap))
                 StartFit.Layout.SCROLL -> {}
                 else -> assertTrue("$lang $shape $s: ${fit.height} of ${StartFit.region(st)}", fit.height <= StartFit.region(st) + .5f)
             }
@@ -195,31 +192,32 @@ class StartFitTest {
         for (lang in words.keys) for (shape in listOf("4:3", "1:1", "thor")) assertTrue("$lang $shape", choose(lang, shape, 1f).layout != StartFit.Layout.SCROLL)
     }
 
-    /** The width of a label and its status line beside their circle (one line each, the column at most [CircleRowLayout.BESIDE_TEXT]). */
-    private fun besideText(label: List<FloatArray>, meta: List<FloatArray>, dot: Boolean, s: Float): Float {
+    /** The width of a label (28 px) and its status line (22) beside their circle (one line each, the column at most [CircleRowLayout.BESIDE_TEXT]). */
+    private fun besideText(label: List<FloatArray>, meta: List<FloatArray>, dot: Boolean): Float {
         fun width(words: FloatArray, size: Float, space: Float) = (words.sum() + space * (words.size - 1)) * size
-        val l = label.maxOf { width(it, 26f * s, .242f) }
-        val m = meta.maxOf { width(it, 20f * s, .247f) } + if (dot) 20f else 0f
+        val l = label.maxOf { width(it, 28f, .242f) }
+        val m = meta.maxOf { width(it, 22f, .247f) } + if (dot) 20f else 0f
         return minOf(CircleRowLayout.BESIDE_TEXT, maxOf(l, m))
     }
 
     @Test
     fun theBesideRowLinesUpWithTheStatusBar() {
-        // Odin, 2026-12-15: four PCs beside their labels on 16:9 at 120 % started next to the screen's edge, and at the end the last
-        // label was cut. The owner: the row lines up with the DELOS logo, above all while focused. So the focused circle's ring reaches
-        // out to the logo's left edge (the bar's 72 px zoomed with the interface size) and, at the end, the last item's label ends at
-        // the clock's right edge; it glides there like the home row (the focused item to the anchor) and never stands in a fade. Owner,
-        // 2026-12-15: the compact stages (Thor's lower screen, 1:1) line up the same way
+        // Odin, 2026-12-15: four PCs beside their labels on 16:9 with larger text started next to the screen's edge, and at the end the
+        // last label was cut. The owner: the row lines up with the DELOS logo, above all while focused. So the focused circle's ring
+        // reaches out to the logo's left edge (the bar's 72 px, zoomed) and, at the end, the last item's label ends at the clock's right edge; it
+        // glides there like the home row (the focused item to the anchor) and never stands in a fade. Owner, 2026-12-15: the compact
+        // stages (Thor's lower screen, 1:1) line up the same way
         val pcs = listOf(names[0] to "online", names[1] to "asleep", 3.773f to "online", 6.798f to "asleep") // + LAPTOP, LIVING-ROOM
-        for (shape in listOf("16:9", "3:2", "20:9", "thor", "1:1")) for (s in listOf(1.2f, 1.3f)) for (count in listOf(2, 4)) for (lang in words.keys) {
+        var checked = 0
+        for (shape in listOf("16:9", "3:2", "20:9", "thor", "1:1")) for (s in sizes) for (count in listOf(2, 4)) for (lang in words.keys) {
             val case = "$lang $shape $s $count PCs"
-            val (wd, ht, dpi) = shapes.toMap().getValue(shape).let { Triple(it[0], it[1], it[2]) }
-            val st = stage(wd, ht, dpi, s)
+            val st = stage(shape, s)
             val fit = choose(lang, shape, s)
-            assertTrue(case, fit.beside)
+            if (!fit.beside) continue
+            checked++
             val w = words.getValue(lang)
-            val texts = pcs.take(count).map { (name, meta) -> besideText(listOf(floatArrayOf(name)), w.getValue(meta), meta == "online", s) } +
-                besideText(w.getValue("pairNew"), w.getValue("pairMeta"), false, s)
+            val texts = pcs.take(count).map { (name, meta) -> besideText(listOf(floatArrayOf(name)), w.getValue(meta), meta == "online") } +
+                besideText(w.getValue("pairNew"), w.getValue("pairMeta"), false)
             val reach = CircleRowLayout.LOOK.reach(fit.side)
             // Owner, 2026-12-15: at rest the label stands the prototype's gap from its circle (the focused ring's reach and 16 px); when
             // the circle is focused its label alone slides right until it has the focus air from the ring's outer edge (the circle grown
@@ -236,11 +234,11 @@ class StartFitTest {
             // An item at rest: its circle, the label gap and the label column; measured from the circle's left edge to the label's end
             val sizes = texts.map { fit.side + labelGap + it }
             val width = st.stageWidth
-            // The status bar (Bars.kt): its content 72 bar px from the edges, the whole bar zoomed by the interface size
-            val logo = 72f * s + st.safe.left
-            val clock = width - 72f * s - st.safe.right
-            val start = CircleRowLayout.logoStart(s, st.safe.left, fit.side)
-            val end = CircleRowLayout.clockEnd(s, st.safe.right, slide)
+            // The status bar (Bars.kt): its content 72 px from the edges
+            val logo = 72f * com.limelight.shell.ui.BarZoom.DEFAULT + st.safe.left
+            val clock = width - 72f * com.limelight.shell.ui.BarZoom.DEFAULT - st.safe.right
+            val start = CircleRowLayout.logoStart(st.safe.left, fit.side)
+            val end = CircleRowLayout.clockEnd(st.safe.right, slide)
             val content = sizes.sum() + gap * (sizes.size - 1)
             // LogoRow: centred while it fits with the start's room at both ends
             if (content + 2f * start <= width) {
@@ -252,7 +250,7 @@ class StartFitTest {
             // Scrolling: the focus walks right from the first item and each step glides the focused circle to the anchor, as far as
             // the row's ends allow (FocusScroller stops at 0 and at the end); a row that only fits from the anchor does not move
             val max = maxOf(0f, start + content + end - width)
-            val fade = CircleRowLayout.logoStartFade(s, st.safe.left)
+            val fade = CircleRowLayout.logoStartFade(st.safe.left)
             var x = start
             for ((i, size) in sizes.withIndex()) {
                 val scroll = (x - start).coerceIn(0f, max)
@@ -271,12 +269,13 @@ class StartFitTest {
             // At the end the last item's label, focused and slid, ends at the clock's right edge
             if (max > 0f) assertEquals(case, clock, x - gap - max + slide, .5f)
         }
+        assertTrue("beside rows checked: $checked", checked > 0)
     }
 
     @Test
     fun theStepsShrinkTheCircleAndTheGapsInOrder() {
         // Each step is lower than the one before, so the chain only moves on when it must
-        val (p, st) = parts("cs", stage(1240f, 1080f, 420f, 1.2f))
+        val (p, st) = parts("cs", stage("thor", 1.2f))
         val heights = listOf(StartFit.Layout.BESIDE, StartFit.Layout.BESIDE_SMALL).map { StartFit.fit(it, p, st).height }
         assertTrue(heights.toString(), heights[1] < heights[0])
         assertEquals(StartFit.SMALL_CIRCLE * st.compactScale, StartFit.fit(StartFit.Layout.BESIDE_NOTICE, p, st).side, .001f)

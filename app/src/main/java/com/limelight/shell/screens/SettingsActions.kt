@@ -25,6 +25,7 @@ import com.limelight.utils.ToastKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.text.input.KeyboardType
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 
@@ -119,7 +120,7 @@ internal fun settingsActions(profiles: ProfileStore, stream: StreamSettingsStore
             } else {
                 shell.openLayer(Layer.Dialog(DialogSpec(
                     spec.label, spec.description,
-                    listOf(DialogField(spec.icon, initial = stream.value(spec)?.toString() ?: "", maxLength = 32)),
+                    listOf(DialogField(spec.icon, initial = stream.value(spec)?.toString() ?: "", keyboard = textRowKeyboard(spec.key), maxLength = 32)),
                     res.getString(R.string.settings_actions_save),
                 ) { (text) ->
                     val error = stream.writeText(res, spec, text)
@@ -129,4 +130,14 @@ internal fun settingsActions(profiles: ProfileStore, stream: StreamSettingsStore
             }
         }
     }
+}
+
+/**
+ * The keyboard of a settings text row (inventory G-06): the refresh rate and the bitrate are decimal numbers, the custom resolution is
+ * "1920x1080" (digits and an x, no capital letter); any other row is text.
+ */
+internal fun textRowKeyboard(key: String): KeyboardType = when (key) {
+    "custom_refresh_rate", "edit_diy_bitrate" -> KeyboardType.Decimal
+    "edit_diy_w_h" -> KeyboardType.Ascii
+    else -> KeyboardType.Text
 }

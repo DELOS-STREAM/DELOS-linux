@@ -136,5 +136,5 @@ internal fun impactLegendWidth(): Float {
     val names = IMPACT_AXES.map { stringResource(it.first) }
     val text = remember(names, small, k) { names.sumOf { measurer.measure(it, small, maxLines = 1).size.width } / k }
     // Each glyph is a square of its 22 px text size, 6 px before its name; 20 px between the three
-    return text + IMPACT_AXES.size * (22f * stage.textScale + 6f) + (IMPACT_AXES.size - 1) * 20f
+    return text + IMPACT_AXES.size * (22f + 6f) + (IMPACT_AXES.size - 1) * 20f
 }

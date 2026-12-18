@@ -2,7 +2,10 @@ package com.limelight.shell
 
 import androidx.compose.ui.unit.IntRect
 
-/** One screen shape the debug build can simulate: the simulated panel's pixels, the density Android would report and optional cutout insets in pixels. */
+/**
+ * One screen shape the debug build can simulate: the simulated panel's pixels, the density Android would report, the panel's real pixels
+ * per inch ([ppi]; the stage's physical sizing, StagePlanner) and optional cutout insets in pixels.
+ */
 internal data class SimShape(
     /** The short name of the contact-sheet lists (`tools/layout/shapes.txt`) and of the shape in logs. */
     val id: String,
@@ -14,13 +17,16 @@ internal data class SimShape(
     val cutout: IntRect = IntRect.Zero,
     /** True for the shapes of the layout contact sheets: exactly these are listed in `tools/layout/shapes.txt` (ShapeCatalogTest keeps the two in step). */
     val sheet: Boolean = false,
+    /** The real ppi: the reported [dpi] unless the vendor's density differs from the panel (the Odin: 369 reported, 319 real). */
+    val ppi: Int = dpi,
 ) {
     /** The menu line: the name, the pixels and the density. */
     val menuLabel: String get() = "$title · ${widthPx}x$heightPx @$dpi"
 
-    /** The line of `tools/layout/shapes.txt`, without the comment: `<id> <W>x<H>@<dpi> [<L>,<T>,<R>,<B>]`. */
+    /** The line of `tools/layout/shapes.txt`, without the comment: `<id> <W>x<H>@<dpi>[/<ppi>] [<L>,<T>,<R>,<B>]`. */
     fun sheetLine(): String = buildString {
         append("$id $widthPx" + "x$heightPx@$dpi")
+        if (ppi != dpi) append("/$ppi")
         if (cutout != IntRect.Zero) append(" ${cutout.left},${cutout.top},${cutout.right},${cutout.bottom}")
     }
 }
@@ -28,11 +34,15 @@ internal data class SimShape(
 /**
  * The one list of screen shapes (debug builds only): the shape simulator ([ShapeSimulator]), its debug menu (Settings → About → Debug info,
  * [ShapeSimulatorMenu]) and, through `tools/layout/shapes.txt`, the layout contact sheets and the crash check. The file is a mirror of the
- * [sheet] shapes that scripts can read without Gradle; `ShapeCatalogTest` fails when the two differ. dpi is the reference's reported 369 where the
- * shape belongs to no device, otherwise the ppi of the device (docs/HANDHELD_DEVICES.md) rounded to 10.
+ * [sheet] shapes that scripts can read without Gradle; `ShapeCatalogTest` fails when the two differ. dpi is the reference's reported 369 (real
+ * 319 ppi) where the shape belongs to no device, otherwise the ppi of the device (docs/HANDHELD_DEVICES.md) rounded to 10.
  */
 internal object ShapeCatalog {
-    private fun sheet(id: String, title: String, w: Int, h: Int, dpi: Int, cutout: IntRect = IntRect.Zero) = SimShape(id, title, w, h, dpi, cutout, sheet = true)
+    /** The Odin 2 Portal's real ppi under its reported 369 dpi (xdpi 318.976). */
+    private const val ODIN_PPI = 319
+
+    private fun sheet(id: String, title: String, w: Int, h: Int, dpi: Int, cutout: IntRect = IntRect.Zero) =
+        SimShape(id, title, w, h, dpi, cutout, sheet = true, ppi = if (dpi == 369) ODIN_PPI else dpi)
     private fun device(id: String, title: String, w: Int, h: Int, dpi: Int) = SimShape(id, title, w, h, dpi)
 
     val all: List<SimShape> = listOf(
@@ -85,14 +95,14 @@ internal object ShapeCatalog {
     /** The shapes of `tools/layout/shapes.txt`. */
     val sheets: List<SimShape> = all.filter { it.sheet }
 
-    private val LINE = Regex("""(\S+)\s+(\d{2,5})x(\d{2,5})@(\d{2,4})(?:\s+(\d+),(\d+),(\d+),(\d+))?""")
+    private val LINE = Regex("""(\S+)\s+(\d{2,5})x(\d{2,5})@(\d{2,4})(?:/(\d{2,4}))?(?:\s+(\d+),(\d+),(\d+),(\d+))?""")
 
     /** Reads a line of `tools/layout/shapes.txt` (comment already removed) as a shape; null for a blank or malformed line. */
     fun parseSheetLine(line: String): SimShape? {
         val m = LINE.matchEntire(line.trim()) ?: return null
-        val (id, w, h, dpi) = m.destructured
-        val cut = m.groupValues.drop(5)
+        val (id, w, h, dpi, ppi) = m.destructured
+        val cut = m.groupValues.drop(6)
         val cutout = if (cut.all { it.isNotEmpty() }) IntRect(cut[0].toInt(), cut[1].toInt(), cut[2].toInt(), cut[3].toInt()) else IntRect.Zero
-        return SimShape(id, id, w.toInt(), h.toInt(), dpi.toInt(), cutout, sheet = true)
+        return SimShape(id, id, w.toInt(), h.toInt(), dpi.toInt(), cutout, sheet = true, ppi = ppi.toIntOrNull() ?: dpi.toInt())
     }
 }

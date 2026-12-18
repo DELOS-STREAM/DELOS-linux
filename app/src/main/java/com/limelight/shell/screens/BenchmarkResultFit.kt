@@ -10,8 +10,8 @@ import kotlin.math.floor
  * its table's columns for the area) and measured as the slide would lay it out, every gap at its floor; the first that fits the slide's
  * area is shown ([choose]). Text never shrinks, so the breakpoints come from the measured slide (they grow with the interface size and the
  * fonts), not from numbers per device. When none fits, [choose] falls back to A3 or C2 (or the one reaching least past the area), every
- * block at its size and its gaps at their floors: it may run into the side margins or into the room below the slide, never squeezed.
- * Stage pixels.
+ * block at its size and its gaps at their floors: it may run into the side margins, and a slide taller than its area scrolls ([scrolls]),
+ * never squeezed. Stage pixels.
  */
 internal object BenchmarkResultFit {
     /**
@@ -186,6 +186,12 @@ internal object BenchmarkResultFit {
             ?: tried.firstOrNull { it.fit.layout == Layout.C2 && it.height - it.give <= height }
             ?: tried.minBy { maxOf((it.width - width) / 2f, it.height - it.give - height) }
     }
+
+    /**
+     * Whether the chosen [need] scrolls in a slide [height] high: only when no layout fits, its height (C2 with its body given up) past the
+     * slide (L12; the Retroid Mini and the Pocket Micro, lead's call 2026-12-18). It opens at its end, Run again whole with its focus room.
+     */
+    fun scrolls(need: Need, height: Float): Boolean = need.height - need.give > height + .01f
 
     /** The page a pager of [count] sizes opens on: the own size ([own], -1 without one), else the first. */
     fun firstPage(own: Int, count: Int): Int = if (own in 0 until count) own else 0

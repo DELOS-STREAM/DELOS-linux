@@ -83,8 +83,9 @@
     <string name="settings_option_edge_blur_strong">Forte</string>
     <string name="settings_native_hero_opacity_title">Opacidade do fundo do app</string>
     <string name="settings_native_hero_opacity_description">Controla a intensidade com que a arte do app selecionado aparece atrás da biblioteca. Valores menores a deixam mais sutil; valores maiores a mostram com mais nitidez. Requer Fundo do app.</string>
-    <string name="settings_native_scale_title">Escala da interface</string>
-    <string name="settings_native_scale_description">Altera o tamanho do texto da interface, da barra de status e das dicas de botões. Aumente para facilitar a leitura ou reduza para caber melhor na sua tela. A resolução do stream não muda.</string>
+    <string name="settings_native_interface_size_title">Escala da interface</string>
+    <string name="settings_native_interface_size_description">Automático ajusta a interface ao tamanho real da sua tela, para que o texto fique do mesmo tamanho em qualquer portátil. Escolha uma porcentagem para deixar toda a interface menor ou maior; Automático a restaura. A resolução do stream não muda.</string>
+    <string name="settings_native_interface_size_automatic">Automático</string>
     <string name="settings_native_animations_title">Animações</string>
     <string name="settings_native_animations_reduced">Reduzidas</string>
     <string name="settings_native_animations_full">Completas</string>

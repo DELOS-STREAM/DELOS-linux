@@ -2,6 +2,8 @@ package com.limelight.shell.ps
 
 import com.limelight.shell.ui.ScreenFooter
 import com.limelight.shell.ui.ScreenHeader
+import com.limelight.shell.ui.StagePlanner
+import com.limelight.shell.ui.StageSizing
 import com.limelight.shell.ui.contentArea
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -11,8 +13,8 @@ import kotlin.math.ceil
 
 /**
  * The PIN step's compact layouts (audit P1 #20, prototype variant B with fallback C, build/audit-protos/ps-pin): today on the standard
- * shapes, one column on 1:1, Thor and the Retroid Mini at 100 %, the scrolling text beside the pad on the Pocket Micro and the Retroid
- * Mini at 120 / 130 %. Texts wrap as Figtree (≈ .5 em a character, line 1.2) and Unbounded (≈ .68 em, line 1.24) do at each size.
+ * shapes, one column on 1:1, Thor and the Retroid Mini, the scrolling text beside the pad on the Pocket Micro; every interface size keeps
+ * the keys whole. Texts wrap as Figtree (≈ .5 em a character, line 1.2) and Unbounded (≈ .68 em, line 1.24) do.
  */
 class PinStepFitTest {
     private class Lang(val title: String, val note: String, val eyebrow: String, val hint: String, val steps: List<String>)
@@ -24,46 +26,62 @@ class PinStepFitTest {
     private val de = Lang("Gib die PIN deiner PS5 ein", "Auf der PS5: Einstellungen › System › Remote Play › Gerät koppeln. Gib die 8 Ziffern vom Fernseher ein.",
         "PS5 · KONTO VERKNÜPFT", "Steuerkreuz und A oder die Ziffern tippen. Die achte Ziffer koppelt.", listOf("Konsole finden", "Anmelden", "PIN eingeben"))
 
+    /** A panel: pixels and the density Android reports. [at] plans its stage at an interface size. */
+    private class Panel(val widthPx: Float, val heightPx: Float, val dpi: Float) {
+        fun at(size: Float): Shape {
+            val density = dpi / 160f
+            val plan = StagePlanner.plan(widthPx / density, heightPx / density, StageSizing(size = size))
+            return Shape(plan.stageHeight, plan.stageWidth - 2 * 72f)
+        }
+    }
+
     /** Stage px from StagePlanner; [width] the content width (the stage less the sides). */
     private class Shape(val height: Float, val width: Float)
 
-    private val standard = mapOf("16:9" to Shape(1080f, 1776f), "16:10" to Shape(1200f, 1776f), "20:9" to Shape(1080f, 2256f), "4:3" to Shape(1089f, 1308f))
-    private val square = Shape(1050.7f, 906.7f)
-    private val thor = Shape(956.8f, 954.6f)
-    private val micro = Shape(721.6f, 938.4f)
-    private val retroid = Shape(830.7f, 963.6f)
+    // At the Automatic size: 16:9 1920 x 1080, 16:10 1920 x 1200, 20:9 2400 x 1080, 4:3 1452 x 1089
+    private val standard = mapOf(
+        "16:9" to Panel(1920f, 1080f, 369f), "16:10" to Panel(1920f, 1200f, 320f), "20:9" to Panel(2400f, 1080f, 369f), "4:3" to Panel(1440f, 1080f, 369f),
+    )
 
-    private fun wrap(chars: Int, em: Float, size: Float, line: Float, s: Float, width: Float): Float {
-        val one = chars * em * size * s
-        return ceil(one / width).coerceAtLeast(1f) * line * size * s
+    // At the Automatic size: 1080 x 1080 (the smallest stage's width), 1099 x 957, 1082 x 722, 1108 x 831
+    private val square = Panel(720f, 720f, 255f)
+    private val thor = Panel(1240f, 1080f, 420f)
+    private val micro = Panel(960f, 640f, 330f)
+    private val retroid = Panel(1280f, 960f, 430f)
+
+    private val sizes = listOf(.8f, 1f, 1.2f)
+
+    private fun wrap(chars: Int, em: Float, size: Float, line: Float, width: Float): Float {
+        val one = chars * em * size
+        return ceil(one / width).coerceAtLeast(1f) * line * size
     }
 
-    private fun texts(lang: Lang, s: Float, status: String? = null): PinTexts {
-        val labels = lang.steps.map { it.length * .5f * 23f * s }
+    private fun texts(lang: Lang, status: String? = null): PinTexts {
+        val labels = lang.steps.map { it.length * .5f * 23f }
         val line = status ?: lang.hint
         return PinTexts(
             stepsWidth = 3 * 54f + labels.sum() + 56f,
             stepsMiniWidth = 3 * 42f + 28f + 12f + labels[2],
-            eyebrow = 1.2f * 20f * s,
-            title = { wrap(lang.title.length, .68f, 40f, 1.24f, s, it) },
-            note = { wrap(lang.note.length, .5f, 26f, 1.2f, s, it) },
-            line = { wrap(line.length, .5f, 22f, 1.2f, s, it) },
+            eyebrow = 1.2f * 20f,
+            title = { wrap(lang.title.length, .68f, 40f, 1.24f, it) },
+            note = { wrap(lang.note.length, .5f, 26f, 1.2f, it) },
+            line = { wrap(line.length, .5f, 22f, 1.2f, it) },
             status = status != null,
         )
     }
 
-    private fun fit(shape: Shape, s: Float, lang: Lang = en, status: String? = null): PinFit {
-        val area = contentArea(shape.height, s, 0f, 0f, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
-        return pinStepFit(shape.width, area.height, texts(lang, s, status))
+    private fun fit(panel: Panel, size: Float = 1f, lang: Lang = en, status: String? = null): PinFit {
+        val shape = panel.at(size)
+        val area = contentArea(shape.height, 0f, 0f, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
+        return pinStepFit(shape.width, area.height, texts(lang, status))
     }
-
-    private val scales = listOf(1f, 1.2f, 1.3f)
 
     @Test
     fun standardShapesKeepToday() {
-        for ((name, shape) in standard) for (s in scales) for (lang in listOf(en, cs, de)) {
-            val f = fit(shape, s, lang)
-            assertEquals("$name $s", PinLayout.TODAY, f.layout)
+        // At the Automatic size and the smaller one; the largest makes their stages compact (the keys keep their least size there)
+        for ((name, panel) in standard) for (size in listOf(.8f, 1f)) for (lang in listOf(en, cs, de)) {
+            val f = fit(panel, size, lang)
+            assertEquals("$name $size", PinLayout.TODAY, f.layout)
             assertEquals(PinKey.WIDTH, f.keyWidth)
             assertEquals(PinKey.HEIGHT, f.keyHeight)
         }
@@ -71,85 +89,66 @@ class PinStepFitTest {
 
     @Test
     fun squareTakesOneColumnWithFullHeightKeysAtEverySize() {
-        for (s in scales) {
-            val f = fit(square, s)
-            assertEquals("1:1 $s", PinLayout.ONE_COLUMN, f.layout)
-            assertEquals(127f, f.keyWidth)
-            assertTrue("1:1 $s keys ${f.keyHeight}", f.keyHeight >= 80f)
+        for (size in sizes) {
+            val f = fit(square, size)
+            assertEquals("1:1 $size", PinLayout.ONE_COLUMN, f.layout)
+            assertTrue("1:1 $size keys ${f.keyHeight}", f.keyHeight >= 80f)
         }
+        // The 1:1 stage is held at the smallest stage's 1080 width, so its keys are wider than on the old 1051 stage
+        assertEquals(132f, fit(square).keyWidth)
     }
 
     @Test
-    fun thorTakesOneColumnAndTheTitleJoinsTheStepsFrom120() {
-        val f100 = fit(thor, 1f)
-        assertEquals(PinLayout.ONE_COLUMN, f100.layout)
-        assertEquals(135f, f100.keyWidth)
-        assertEquals(PinKey.HEIGHT, f100.keyHeight)
-        assertFalse(f100.titleBesideSteps)
-        val f120 = fit(thor, 1.2f)
-        assertEquals(PinLayout.ONE_COLUMN, f120.layout)
-        assertTrue(f120.titleBesideSteps)
-        assertEquals(PinKey.HEIGHT, f120.keyHeight)
-        val f130 = fit(thor, 1.3f)
-        assertEquals(PinLayout.ONE_COLUMN, f130.layout)
-        assertTrue(f130.titleBesideSteps)
-        assertTrue("Thor 130 keys ${f130.keyHeight}", f130.keyHeight in 80f..88f)
+    fun thorTakesOneColumn() {
+        // With the zoomed bars the keys give up 10 px of their height
+        val f = fit(thor)
+        assertEquals(PinLayout.ONE_COLUMN, f.layout)
+        assertEquals(135f, f.keyWidth)
+        assertEquals(82f, f.keyHeight)
+        assertFalse(f.titleBesideSteps)
     }
 
     @Test
-    fun retroidMiniTakesOneColumnAt100AndScrollsAbove() {
-        val f100 = fit(retroid, 1f)
-        assertEquals(PinLayout.ONE_COLUMN, f100.layout)
-        assertEquals(136f, f100.keyWidth)
-        assertTrue(f100.titleBesideSteps)
-        assertTrue("Retroid 100 keys ${f100.keyHeight}", f100.keyHeight in 64f..74f)
-        for (s in listOf(1.2f, 1.3f)) {
-            val f = fit(retroid, s)
-            assertEquals(PinLayout.SCROLL, f.layout)
-            assertEquals(PinKey.HEIGHT, f.keyHeight)
-            assertFalse(f.stepsAtEnd)
-        }
+    fun retroidMiniScrollsWithThePadSizedToTheArea() {
+        // With the zoomed bars one column no longer holds the keys over 64: the text scrolls beside the pad
+        val f = fit(retroid)
+        assertEquals(PinLayout.SCROLL, f.layout)
+        assertTrue("Retroid keys ${f.keyHeight}", f.keyHeight >= PinStepSize.KEY_MIN)
     }
 
     @Test
     fun pocketMicroScrollsWithThePadSizedToTheArea() {
-        val f100 = fit(micro, 1f)
-        assertEquals(PinLayout.SCROLL, f100.layout)
-        assertEquals(81f, f100.keyHeight)
-        assertEquals(120f, f100.keyWidth)
-        assertTrue(f100.boxGrid)
-        assertFalse(f100.stepsAtEnd)
-        val f120 = fit(micro, 1.2f)
-        assertEquals(73f, f120.keyHeight)
-        assertEquals(108f, f120.keyWidth)
-        assertTrue(f120.stepsAtEnd)
-        val f130 = fit(micro, 1.3f)
-        assertEquals(69f, f130.keyHeight)
-        assertEquals(102f, f130.keyWidth)
-        assertTrue(f130.stepsAtEnd)
+        val f = fit(micro)
+        assertEquals(PinLayout.SCROLL, f.layout)
+        assertEquals(75f, f.keyHeight)
+        assertEquals(111f, f.keyWidth)
+        assertTrue(f.boxGrid)
+        assertFalse(f.stepsAtEnd)
     }
 
     @Test
     fun keysNeverGoUnder64AndTheChainHoldsInCzechAndGerman() {
-        for (shape in listOf(square, thor, micro, retroid)) for (s in scales) for (lang in listOf(en, cs, de)) {
-            val f = fit(shape, s, lang)
-            assertTrue(f.keyHeight >= PinStepSize.KEY_MIN)
-            assertTrue(f.layout != PinLayout.TODAY)
+        for (panel in listOf(square, thor, micro, retroid) + standard.values) for (size in sizes) for (lang in listOf(en, cs, de)) {
+            val f = fit(panel, size, lang)
+            assertTrue("${panel.widthPx} x ${panel.heightPx} at $size keys ${f.keyHeight}", f.keyHeight >= PinStepSize.KEY_MIN)
         }
+        for (panel in listOf(square, thor, micro, retroid)) for (lang in listOf(en, cs, de)) assertTrue(fit(panel, lang = lang).layout != PinLayout.TODAY)
         for (lang in listOf(cs, de)) {
-            assertEquals(PinLayout.ONE_COLUMN, fit(thor, 1.2f, lang).layout)
-            assertEquals(PinLayout.ONE_COLUMN, fit(square, 1.2f, lang).layout)
-            assertEquals(PinLayout.SCROLL, fit(micro, 1.2f, lang).layout)
+            assertEquals(PinLayout.ONE_COLUMN, fit(thor, lang = lang).layout)
+            assertEquals(PinLayout.ONE_COLUMN, fit(square, lang = lang).layout)
+            assertEquals(PinLayout.SCROLL, fit(micro, lang = lang).layout)
         }
     }
 
     @Test
     fun pairingAndAnErrorLineStillFit() {
-        val pairing = fit(thor, 1.2f, cs, status = "Párování…")
-        assertEquals(PinLayout.ONE_COLUMN, pairing.layout)
-        assertTrue(pairing.keyHeight >= PinStepSize.KEY_MIN)
-        val error = fit(micro, 1.3f, de, status = "Die Konsole hat nicht geantwortet.")
-        assertEquals(PinLayout.SCROLL, error.layout)
-        assertTrue(error.stepsAtEnd)
+        for (size in sizes) {
+            val pairing = fit(thor, size, cs, status = "Párování…")
+            assertTrue("thor at $size keys ${pairing.keyHeight}", pairing.keyHeight >= PinStepSize.KEY_MIN)
+            val error = fit(micro, size, de, status = "Die Konsole hat nicht geantwortet.")
+            assertTrue("micro at $size keys ${error.keyHeight}", error.keyHeight >= PinStepSize.KEY_MIN)
+        }
+        assertEquals(PinLayout.ONE_COLUMN, fit(thor, lang = cs, status = "Párování…").layout)
+        assertEquals(PinLayout.SCROLL, fit(micro, lang = de, status = "Die Konsole hat nicht geantwortet.").layout)
     }
 }

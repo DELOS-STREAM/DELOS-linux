@@ -191,8 +191,8 @@ fun LaunchScene(
         if (onCancel != null) {
             // A persistent pill while a finger, a mouse or a keyboard is the input (a controller has B), not a tap-to-reveal one: the
             // loader lasts seconds on a LAN, so revealing Cancel with a first tap would need two taps and the loader would be gone. Same
-            // label, icon and look as the portal's.
-            InputKindVisibility(InputKindRule.WITHOUT_CONTROLLER, Modifier.align(Alignment.BottomCenter).padding(bottom = 24.px)
+            // label, icon and look as the portal's. It keeps clear of a bottom cutout or gesture bar (L2)
+            InputKindVisibility(InputKindRule.WITHOUT_CONTROLLER, Modifier.align(Alignment.BottomCenter).padding(bottom = (24f + LocalStage.current.safe.bottom).px)
                 .graphicsLayer { alpha = HyperspaceTimeline.infoAlpha(opening()) }, collapse = null) {
                 LaunchCancelButton(onCancel, scene)
             }
@@ -244,8 +244,11 @@ fun Modifier.consumeAllTouches(): Modifier = pointerInput(Unit) {
 private fun LaunchInformation(card: LaunchCard, stage: String?, progress: () -> Float, opening: () -> Float, modifier: Modifier) {
     val colors = LocalDelosColors.current
     val track = remember(colors) { Brush.horizontalGradient(listOf(colors.accent2, colors.accent)) }
+    // Clear of the cutouts and, on a compact stage, of the edges by Compact.MARGIN (docs/DESIGN_SYSTEM.md L2)
+    val metrics = LocalStage.current
+    val side = maxOf(metrics.safe.left, metrics.safe.right) + if (metrics.compact) Compact.MARGIN else 0f
     Column(
-        modifier.width(1000.px).padding(bottom = 100.px)
+        modifier.width(minOf(1000f, metrics.stageWidth - 2f * side).px).padding(bottom = (100f + metrics.safe.bottom).px)
             .graphicsLayer { alpha = HyperspaceTimeline.infoAlpha(opening()) },
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

@@ -22,7 +22,7 @@ class StreamStatsPanelTest {
 
     @Test
     fun fullStaysOverTheMenuOnlyInTheTopLeftCorner() {
-        assertEquals(statsMenuBox(false, StageInsets(), plan.stageWidth, 1f), panel(StatsPosition.TOP_LEFT, compact = false).menuBox())
+        assertEquals(statsMenuBox(false, StageInsets(), plan.stageWidth), panel(StatsPosition.TOP_LEFT, compact = false).menuBox())
         for (position in listOf(StatsPosition.TOP_RIGHT, StatsPosition.BOTTOM_LEFT, StatsPosition.BOTTOM_RIGHT)) {
             assertNull(position.name, panel(position, compact = false).menuBox())
         }
@@ -31,7 +31,7 @@ class StreamStatsPanelTest {
     @Test
     fun theCompactNotchStaysOverTheMenuInEveryCornerSetting() {
         for (position in StatsPosition.entries) {
-            assertEquals(position.name, statsMenuBox(true, StageInsets(), plan.stageWidth, 1f), panel(position, compact = true).menuBox())
+            assertEquals(position.name, statsMenuBox(true, StageInsets(), plan.stageWidth), panel(position, compact = true).menuBox())
         }
     }
 

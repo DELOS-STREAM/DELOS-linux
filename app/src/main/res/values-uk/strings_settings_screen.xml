@@ -84,8 +84,9 @@
     <string name="settings_option_edge_blur_strong">Сильне</string>
     <string name="settings_native_hero_opacity_title">Непрозорість тла застосунку</string>
     <string name="settings_native_hero_opacity_description">Визначає, наскільки помітна графіка вибраного застосунку за бібліотекою. Менші значення роблять її ледь помітною, більші — чіткішою. Потрібне тло застосунку.</string>
-    <string name="settings_native_scale_title">Масштаб інтерфейсу</string>
-    <string name="settings_native_scale_description">Змінює розмір тексту інтерфейсу, рядка стану й підказок кнопок. Збільш для зручнішого читання або зменш, щоб усе краще вміщалося на екрані. Роздільність стріму не змінюється.</string>
+    <string name="settings_native_interface_size_title">Масштаб інтерфейсу</string>
+    <string name="settings_native_interface_size_description">«Автоматично» підлаштовує інтерфейс під справжній розмір екрана, щоб текст був однаковим на кожному портативному пристрої. Вибери відсоток, щоб зменшити або збільшити весь інтерфейс; «Автоматично» повертає його назад. Роздільність стріму не змінюється.</string>
+    <string name="settings_native_interface_size_automatic">Автоматично</string>
     <string name="settings_native_animations_title">Анімації</string>
     <string name="settings_native_animations_reduced">Зменшені</string>
     <string name="settings_native_animations_full">Повні</string>

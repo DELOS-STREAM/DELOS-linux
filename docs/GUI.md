@@ -55,7 +55,9 @@ The principles hold on every screen. The documents above specify how each screen
 5. Overlays such as the **portal and the game loader blur the content behind them**, and **every semi-transparent
    surface is glass**: it blurs what lies behind it for real ([Glass](#glass)).
 6. The design is slightly **rounded**, with generous paddings and margins.
-7. An **interface scale** setting enlarges text, the status bar and the button hints. The covers keep their size.
+7. The interface is the **same physical size on every handheld** (from the panel's real size, as large as on the
+   reference Odin); an **interface size** setting (Automatic, 80–120 %) makes the whole interface smaller or larger, the
+   screens reflowing ([Stage planner](gui/SCREEN_SHAPES.md#2-stage-planner)).
 8. Icons are **Phosphor icons**, bundled offline under the MIT license: Regular at rest and Fill on focus, with a
    smooth crossfade. An icon is chosen by the meaning of its action or setting; identical actions stay consistent
    across screens. The color-palette selector uses **Palette** for every palette choice. The approved

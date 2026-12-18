@@ -20,6 +20,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.unit.Constraints
 import com.limelight.shell.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -112,55 +114,86 @@ internal fun PhoneKeyScreen(onBack: () -> Unit) {
     }
     val action = remember { FocusRequester() }
     InitialFocus(action)
-    BoxWithConstraints(Modifier.fillMaxSize()) {
-        val stacked = maxWidth < 1412.px
-        CenterColumn(gap = PhoneKeyLayout.GAP) {
-            // A smaller title than the shared Heading: the QR code and the steps are the point of this screen. The content area keeps it
-            // clear of the status bar (docs/DESIGN_SYSTEM.md L2: no inset of its own)
-            Column(Modifier.staggerEntrance(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PhoneKeyLayout.HEAD_GAP.px)) {
-                BasicText(res.getString(R.string.phone_key_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 42.tpx, textAlign = TextAlign.Center))
-                BasicText(res.getString(R.string.phone_key_note), Modifier.widthIn(max = 1100.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 24.tpx, textAlign = TextAlign.Center))
-            }
-            val body: @Composable () -> Unit = {
-                val url = receiver?.url
-                QrCard(url, liveCode)
-                val card = RoundedCornerShape(32.px)
-                Column(
-                    // At least as tall as the QR card beside it, taller where its steps need it (a longer translation, a larger interface)
-                    Modifier.width(PhoneKeyLayout.STEPS_WIDTH.px).heightIn(min = PhoneKeyLayout.QR.px).clip(card).glass(colors.surface).border(1.px, colors.line, card)
-                        .padding(horizontal = PhoneKeyLayout.STEPS_PAD_H.px, vertical = PhoneKeyLayout.STEPS_PAD_V.px),
-                    verticalArrangement = Arrangement.spacedBy(PhoneKeyLayout.STEP_GAP.px, Alignment.CenterVertically),
-                ) {
-                    PhoneStep(1, res.getString(R.string.phone_key_step_open), url)
-                    PhoneStep(2, res.getString(R.string.phone_key_step_paste))
-                    PhoneStep(3, res.getString(R.string.phone_key_step_save))
-                }
-            }
-            if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(32.px)) { body() }
-            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(56.px)) { body() }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.px)) {
-                Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.px)) {
-                    if (glyph == null) Spinner(30f) else Symbol(glyph, 34.tpx, tint)
-                    BasicText(res.getString(message), style = TextStyle(color = tint, fontFamily = Figtree, fontSize = 26.tpx, textAlign = TextAlign.Center))
-                }
-                if (receiver != null && state != PhoneKeyReceiver.State.SAVED && state != PhoneKeyReceiver.State.EXPIRED) {
-                    val remaining = res.getString(R.string.phone_key_countdown, seconds / 60, seconds % 60)
-                    BasicText(remaining, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx))
-                }
-            }
-            val expired = state == PhoneKeyReceiver.State.EXPIRED
-            val saved = state == PhoneKeyReceiver.State.SAVED
-            PillButton(res.getString(when {
-                expired -> R.string.phone_key_renew
-                saved -> R.string.phone_key_page_saved_action
-                receiver == null -> R.string.shell_hint_back
-                else -> R.string.pairing_cancel
-            }), if (expired) Symbols.KEY else if (saved) Symbols.CHECK_CIRCLE else Symbols.CLOSE,
-                { if (expired) round++ else { receiver?.close(); onBack() } }, Modifier.focusRequester(action))
+    val stage = LocalStage.current
+    // A smaller title than the shared Heading: the QR code and the steps are the point of this screen. The content area keeps it clear of
+    // the status bar (docs/DESIGN_SYSTEM.md L2: no inset of its own)
+    val head: @Composable () -> Unit = {
+        Column(Modifier.staggerEntrance(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PhoneKeyLayout.HEAD_GAP.px)) {
+            BasicText(res.getString(R.string.phone_key_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 42.tpx, textAlign = TextAlign.Center))
+            BasicText(res.getString(R.string.phone_key_note), Modifier.widthIn(max = 1100.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 24.tpx, textAlign = TextAlign.Center))
         }
     }
+    val url = receiver?.url
+    val steps: @Composable () -> Unit = {
+        PhoneStep(1, res.getString(R.string.phone_key_step_open), url)
+        PhoneStep(2, res.getString(R.string.phone_key_step_paste))
+        PhoneStep(3, res.getString(R.string.phone_key_step_save))
+    }
+    // [probe]: measured only, with a still glyph in the spinner's place (as tall as the tallest glyph, and no animation that is never seen)
+    val statusLines: @Composable (Boolean) -> Unit = { probe ->
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.px)) {
+            Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(16.px)) {
+                if (glyph == null && !probe) Spinner(30f) else Symbol(glyph ?: Symbols.TIMER, 34.tpx, tint)
+                BasicText(res.getString(message), style = TextStyle(color = tint, fontFamily = Figtree, fontSize = 26.tpx, textAlign = TextAlign.Center))
+            }
+            if (receiver != null && state != PhoneKeyReceiver.State.SAVED && state != PhoneKeyReceiver.State.EXPIRED) {
+                val remaining = res.getString(R.string.phone_key_countdown, seconds / 60, seconds % 60)
+                BasicText(remaining, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx))
+            }
+        }
+    }
+    SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
+        // Stage px → layout px
+        val k = stage.dpPerPx * density
+        val stacked = constraints.maxWidth / k < 1412f
+        // A full-size stage's column fits its area (L4, L12): the parts as drawn (never placed, so never seen), measured for the fit; a
+        // compact stage's column scrolls as it always did
+        val fit = if (stage.compact) PhoneKeyLayout.Fit.FULL else {
+            val parts = subcompose(PhoneKeySlot.PROBE) {
+                CompositionLocalProvider(LocalEntranceStagger provides remember { EntranceStagger(enabled = false) }) {
+                    head()
+                    Column(Modifier.width((PhoneKeyLayout.STEPS_WIDTH - 2f * PhoneKeyLayout.STEPS_PAD_H).px), verticalArrangement = Arrangement.spacedBy(PhoneKeyLayout.STEP_GAP.px)) { steps() }
+                    statusLines(true)
+                }
+            }.map { it.measure(Constraints(maxWidth = constraints.maxWidth)).height / k }
+            PhoneKeyLayout.fit(stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).height, parts[0], parts[1], parts[2])
+        }
+        val shown = subcompose(PhoneKeySlot.SHOWN) {
+            CenterColumn(gap = fit.gap) {
+                head()
+                val body: @Composable () -> Unit = {
+                    QrCard(url, liveCode, fit.qr)
+                    val card = RoundedCornerShape(32.px)
+                    Column(
+                        // At least as tall as the QR card beside it, taller where its steps need it (a longer translation, a larger interface)
+                        Modifier.width(PhoneKeyLayout.STEPS_WIDTH.px).heightIn(min = fit.qr.px).clip(card).glass(colors.surface).border(1.px, colors.line, card)
+                            .padding(horizontal = PhoneKeyLayout.STEPS_PAD_H.px, vertical = PhoneKeyLayout.STEPS_PAD_V.px),
+                        verticalArrangement = Arrangement.spacedBy(PhoneKeyLayout.STEP_GAP.px, Alignment.CenterVertically),
+                    ) { steps() }
+                }
+                if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(32.px)) { body() }
+                else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(56.px)) { body() }
+                statusLines(false)
+                val expired = state == PhoneKeyReceiver.State.EXPIRED
+                val saved = state == PhoneKeyReceiver.State.SAVED
+                // The pill keeps its focus gap ([PhoneKeyLayout.GAP]) where the gaps above it tighten
+                PillButton(res.getString(when {
+                    expired -> R.string.phone_key_renew
+                    saved -> R.string.phone_key_page_saved_action
+                    receiver == null -> R.string.shell_hint_back
+                    else -> R.string.pairing_cancel
+                }), if (expired) Symbols.KEY else if (saved) Symbols.CHECK_CIRCLE else Symbols.CLOSE,
+                    { if (expired) round++ else { receiver?.close(); onBack() } },
+                    Modifier.padding(top = (PhoneKeyLayout.GAP - fit.gap).px).focusRequester(action))
+            }
+        }.single().measure(Constraints.fixed(constraints.maxWidth, constraints.maxHeight))
+        layout(constraints.maxWidth, constraints.maxHeight) { shown.place(0, 0) }
+    }
 }
+
+/** [PhoneKeyScreen]'s subcomposition slots. */
+private enum class PhoneKeySlot { PROBE, SHOWN }
 
 @Composable
 private fun PhoneStep(number: Int, text: String, url: String? = null) {
@@ -182,10 +215,10 @@ private fun PhoneStep(number: Int, text: String, url: String? = null) {
 }
 
 @Composable
-private fun QrCard(url: String?, active: Boolean) {
+private fun QrCard(url: String?, active: Boolean, side: Float) {
     val code = remember(url) { url?.let(::phoneKeyQr) }
     val shape = RoundedCornerShape(32.px)
-    Canvas(Modifier.size(PhoneKeyLayout.QR.px).alpha(if (active) 1f else .25f).clip(shape).background(Color(0xFFF4F1EA)).padding(26.px)) {
+    Canvas(Modifier.size(side.px).alpha(if (active) 1f else .25f).clip(shape).background(Color(0xFFF4F1EA)).padding(26.px)) {
         if (code != null) {
             val cell = floor(size.minDimension / code.width).coerceAtLeast(1f)
             val inset = floor((size.minDimension - code.width * cell) / 2f)
@@ -199,22 +232,51 @@ private fun QrCard(url: String?, active: Boolean) {
 /**
  * The phone key screen's column on a full-size stage (stage pixels): the title and its note, the QR card beside the steps card, the
  * status lines and the pill, [GAP] apart, centred in the content area. The steps card is at least as tall as the QR card and grows
- * with its steps ([stepsHeight]); nothing in it is cut.
+ * with its steps ([stepsHeight]); nothing in it is cut. Where the column is taller than the area ([fit]; 16:10 at 120 %), the gaps
+ * around the cards give way first, down to [GAP_FLOOR] (L4), then the QR card gets smaller, down to [QR_MIN] and never under the steps
+ * card's own height (L12); the gap above the pill keeps [GAP], its focus gap.
  */
 internal object PhoneKeyLayout {
     const val GAP = 36f
+
+    /** The least gap above and under the cards: the heading's own spacing (as the device page's and the benchmark's `FLOOR_HEAD`). */
+    const val GAP_FLOOR = 22f
     const val HEAD_GAP = 14f
     const val QR = 360f
+
+    /** The QR card's least size (L12). */
+    const val QR_MIN = 280f
     const val STEPS_WIDTH = 900f
     const val STEPS_PAD_H = 52f
     const val STEPS_PAD_V = 44f
     const val STEP_GAP = 26f
 
-    /** The steps card's height for steps [steps] tall together (their gaps included). */
-    fun stepsHeight(steps: Float): Float = maxOf(QR, steps + 2f * STEPS_PAD_V)
+    /** The [gap] above and under the cards and the QR card's [qr] size. */
+    data class Fit(val gap: Float, val qr: Float) {
+        companion object {
+            val FULL = Fit(GAP, QR)
+        }
+    }
 
-    /** The column's height: the title and note [head] tall, the cards with steps [steps] tall, the status lines [status] tall and the pill. */
-    fun blockHeight(head: Float, steps: Float, status: Float): Float = head + GAP + stepsHeight(steps) + GAP + status + GAP + PILL_HEIGHT
+    /** The steps card's height for steps [steps] tall together (their gaps included) beside a QR card [qr] high. */
+    fun stepsHeight(steps: Float, qr: Float = QR): Float = maxOf(qr, steps + 2f * STEPS_PAD_V)
+
+    /**
+     * The column's height: the title and note [head] tall, the cards with steps [steps] tall, the status lines [status] tall and the pill,
+     * with [fit]'s gaps and QR card.
+     */
+    fun blockHeight(head: Float, steps: Float, status: Float, fit: Fit = Fit.FULL): Float =
+        head + fit.gap + stepsHeight(steps, fit.qr) + fit.gap + status + GAP + PILL_HEIGHT
+
+    /** The gaps and QR card for an [area] high content area: today's where the column fits, else tighter gaps, then a smaller QR card. */
+    fun fit(area: Float, head: Float, steps: Float, status: Float): Fit {
+        val over = blockHeight(head, steps, status) - area
+        if (over <= 0f) return Fit.FULL
+        val gap = maxOf(GAP_FLOOR, GAP - over / 2f)
+        val left = over - 2f * (GAP - gap)
+        val qr = (QR - left.coerceAtLeast(0f)).coerceAtLeast(maxOf(QR_MIN, minOf(QR, steps + 2f * STEPS_PAD_V)))
+        return Fit(gap, qr)
+    }
 }
 
 /** How long the saved tick stays before the screen goes back to Settings. */

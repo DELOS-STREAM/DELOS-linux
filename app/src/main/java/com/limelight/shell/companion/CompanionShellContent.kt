@@ -123,8 +123,8 @@ private fun Banner(game: CompanionGame, modifier: Modifier) {
         // Legibility: the bottom fades into the page color
         Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, .45f to Color.Transparent, 1f to colors.bg.copy(alpha = .92f))))
         val inset = BANNER_INSET
-        val width = (maxWidth.value / stage.dpPerPx - 2 * inset) / stage.textScale
-        val height = (maxHeight.value / stage.dpPerPx - 2 * inset) / stage.textScale
+        val width = maxWidth.value / stage.dpPerPx - 2 * inset
+        val height = maxHeight.value / stage.dpPerPx - 2 * inset
         val size = remember(game.name, width, height) { GameFit.nameSize(game.name, width, height) }
         BasicText(
             game.name,

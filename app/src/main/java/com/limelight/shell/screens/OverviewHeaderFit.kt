@@ -104,11 +104,11 @@ internal fun overviewHeaderFit(stageWidth: Float, areaHeight: Float, need: Overv
 }
 
 /**
- * Where a section comes to rest under the view's top (stage px): the content area's top, the status bar zoomed by [textScale] and the
- * rule's 64 px under it, so a heading never sits in the gap under the status bar.
+ * Where a section comes to rest under the view's top (stage px): the content area's top, the status bar and the rule's 64 px under it,
+ * so a heading never sits in the gap under the status bar.
  */
-internal fun overviewSectionAnchor(stageHeight: Float, textScale: Float, safeTop: Float, safeBottom: Float): Float =
-    contentArea(stageHeight, textScale, safeTop, safeBottom, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).top
+internal fun overviewSectionAnchor(stageHeight: Float, safeTop: Float, safeBottom: Float): Float =
+    contentArea(stageHeight, safeTop, safeBottom, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).top
 
 /** About: the facts card stacks under the summary when the summary would get less than [OverviewSize.ABOUT_SUMMARY_MIN] beside it. */
 internal fun overviewAboutStacked(width: Float): Boolean =

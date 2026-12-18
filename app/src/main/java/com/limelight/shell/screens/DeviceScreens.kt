@@ -149,7 +149,7 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
             }
             if (com.limelight.shell.ps.PLAYSTATION_SUPPORTED) com.limelight.shell.ps.PsModeSwitch(com.limelight.shell.ps.PsMode.preview, directSwitch,
                 y = if (compact) SettingsLayout.tabsY(stage)
-                else stage.safe.top + (Compact.STATUS_BAR * stage.textScale - SettingsLayout.TABS_HEIGHT) / 2f)
+                else stage.safe.top + (Compact.STATUS_BAR * com.limelight.shell.ui.BarZoom.factor - SettingsLayout.TABS_HEIGHT) / 2f)
         }
     }) { ps ->
         if (ps) {
@@ -209,17 +209,17 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
  * A compact stage keeps its own lift, and its column starts under the PC | PlayStation switch, which stands where the settings' tab
  * row does ([StartBlock.compactInset]).
  */
-internal val StartLift: Modifier
-    @Composable @androidx.compose.runtime.ReadOnlyComposable
-    get() {
+@Composable @androidx.compose.runtime.ReadOnlyComposable
+internal fun startLift(fit: StartFit.Fit): Modifier {
         val stage = LocalStage.current
-        return if (!stage.compact) Modifier.padding(bottom = StartBlock.NOTICE_ROOM.px)
+        return if (!stage.compact) Modifier.padding(bottom = fit.noticeRoom.px)
         else Modifier.padding(top = (if (com.limelight.shell.ps.PLAYSTATION_SUPPORTED) StartBlock.compactInset(stage) else 0f).px, bottom = StartBlock.COMPACT_LIFT.px)
     }
 
 /**
  * The start screen's block on a standard stage (docs/DESIGN_SYSTEM.md L10: it never scrolls): the heading with its status line, the
- * circles and the settings pill, centred in the content area less [NOTICE_ROOM], with the notice hanging in that room.
+ * circles and the settings pill, centred in the content area less the notice's room ([StartFit.noticeRoom]), with the notice hanging in
+ * that room.
  */
 internal object StartBlock {
     /**
@@ -250,35 +250,6 @@ internal object StartBlock {
      * viewport cuts it away.
      */
     fun pillExtent(pill: Int, notice: Int, gap: Int, compact: Boolean): Int = if (compact) pill + gap + notice else pill
-
-    /**
-     * The block's height from the heading's glyph tops to the pill's bottom at interface scale 1, PC tab: measured on the Odin at 16:9
-     * (2026-12-14) as 790 from the heading to the notice's bottom, less [NOTICE_ROOM].
-     */
-    const val REFERENCE_HEIGHT = 790f - NOTICE_ROOM
-
-    /** One line of a circle's label (Figtree 26 at its 1.2 line height), at interface scale 1. */
-    const val LABEL_LINE = 26f * 1.2f
-
-    /**
-     * The parts of [REFERENCE_HEIGHT] that zoom with the interface size: the heading (Unbounded 44, line 1.24), its note (26, line 1.4),
-     * one line of the circles' label and the two lines their status keeps (20, line 1.2). The rest (gaps, circles, pill) keeps its size.
-     */
-    private const val SCALED = 44f * 1.24f + 26f * 1.4f + LABEL_LINE + 2f * 20f * 1.2f
-
-    /**
-     * The block's height at interface scale [textScale] with the circles' longest label on [labelLines] lines (a full-size label
-     * wraps to two, [com.limelight.shell.ui.CircleRowLayout.LABEL_LINES]).
-     */
-    fun height(textScale: Float, labelLines: Int = 1): Float =
-        REFERENCE_HEIGHT + (textScale - 1f) * SCALED + (labelLines - 1) * LABEL_LINE * textScale
-
-    /** Where a block [height] high starts on a standard stage with [area]: centred in the area less [NOTICE_ROOM]. */
-    fun top(area: com.limelight.shell.ui.ContentArea, height: Float = REFERENCE_HEIGHT): Float =
-        area.top + (area.height - NOTICE_ROOM - height) / 2f
-
-    /** Whether the block and its notice fit [area] without scrolling. */
-    fun fits(area: com.limelight.shell.ui.ContentArea, height: Float = REFERENCE_HEIGHT): Boolean = area.fits(height + NOTICE_ROOM)
 }
 
 /**
@@ -302,7 +273,7 @@ internal fun StartHeading(title: String, sub: String, status: (@Composable () ->
 /** The start screen's notice: quiet 18 px text, centred under the pill or start-aligned beside it. */
 @Composable
 private fun startNoticeStyle(align: TextAlign): TextStyle =
-    TextStyle(color = LocalDelosColors.current.text3, fontFamily = Figtree, fontSize = 18.tpx, lineHeight = 1.4.em, textAlign = align)
+    TextStyle(color = LocalDelosColors.current.text3, fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.4.em, textAlign = align)
 
 /**
  * A start screen side's settings [pill] with its quiet [notice] (two lines at most under it). The pill pops in after the circles, the
@@ -322,7 +293,7 @@ internal fun StartPill(notice: String, plan: StartPlan, pill: @Composable () -> 
         }
         return
     }
-    val gap = StartBlock.NOTICE_GAP.px
+    val gap = fit.noticeGap.px
     val compact = LocalStage.current.compact
     val today = fit.layout == StartFit.Layout.TODAY
     val room = plan.notice.px
@@ -424,7 +395,7 @@ internal fun StartColumn(
                 pill(plan)
             }
             when (fit.layout) {
-                StartFit.Layout.TODAY -> CenterColumn(gap = StartFit.GAP, StartLift) { heading(plan); circles(plan); pill(plan) }
+                StartFit.Layout.TODAY -> CenterColumn(gap = fit.todayGap, startLift(fit)) { heading(plan); circles(plan); pill(plan) }
                 StartFit.Layout.SCROLL -> CenterColumn(gap = 0f, under, scroll = true) { blocks() }
                 else -> Box(under.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
                     // Its headline and circles enter one after the other (docs/GUI.md, "Motion"); measured at its full height, it never scrolls

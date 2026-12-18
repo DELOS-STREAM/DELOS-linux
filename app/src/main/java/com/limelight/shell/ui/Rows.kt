@@ -337,10 +337,10 @@ fun SettingRow(
         val name: @Composable () -> Unit = {
             // Cost-bearing rows: the chips on their own line above the title, on the same left edge; the title keeps the full width
             if (impact != null) ImpactChips(impact, focused, Modifier.padding(bottom = 2.px))
-            MarqueeText(label, active = focused, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx))
+            MarqueeText(label, active = focused, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx))
             if (subtitle != null) BasicText(
                 subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx, lineHeight = 1.35.em),
+                style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.35.em),
                 modifier = Modifier.padding(top = 2.px),
             )
         }
@@ -351,13 +351,13 @@ fun SettingRow(
                     CustomBadge()
                     BasicText(
                         override.profileLine, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx, lineHeight = 1.35.em),
+                        style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.35.em),
                     )
                 }
             } else if (description != null) {
                 BasicText(
                     description,
-                    style = TextStyle(color = descriptionColor ?: colors.text3, fontFamily = Figtree, fontSize = 19.tpx, lineHeight = 1.35.em),
+                    style = TextStyle(color = descriptionColor ?: colors.text3, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.35.em),
                     modifier = Modifier.padding(top = 4.px),
                 )
             }
@@ -552,7 +552,7 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val tight = LocalStage.current.shape == StageShape.COMPACT
-    val text = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 23.tpx)
+    val text = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 25.tpx)
     // The arrows cross-fade with the rest of the row's focus effects while it is calm; a choice's arrows always fade
     val arrowColor = animateColorAsState(if (focused) colors.accent2 else colors.text3, tween(if (calm) Motion.ROW_FOCUS else Motion.FADE, easing = Motion.Ease), label = "chevron")
     val staticArrows = if (focused) colors.accent2 else colors.text3

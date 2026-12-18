@@ -82,8 +82,9 @@
     <string name="settings_option_edge_blur_strong">强烈</string>
     <string name="settings_native_hero_opacity_title">应用背景不透明度</string>
     <string name="settings_native_hero_opacity_description">控制所选应用图片在应用库后方的显示强度。数值越低越淡，越高越清晰。需要开启应用背景。</string>
-    <string name="settings_native_scale_title">界面缩放</string>
-    <string name="settings_native_scale_description">更改界面文字、状态栏和按键提示的大小。调大便于阅读，调小可让内容更好地适应屏幕。串流分辨率不变。</string>
+    <string name="settings_native_interface_size_title">界面缩放</string>
+    <string name="settings_native_interface_size_description">“自动”会根据屏幕的实际尺寸调整界面，让文字在每台掌机上都一样大。选择百分比可将整个界面调小或调大；选择“自动”即可恢复。串流分辨率不变。</string>
+    <string name="settings_native_interface_size_automatic">自动</string>
     <string name="settings_native_animations_title">动画</string>
     <string name="settings_native_animations_reduced">减弱</string>
     <string name="settings_native_animations_full">完整</string>

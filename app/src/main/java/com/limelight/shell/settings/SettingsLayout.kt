@@ -196,7 +196,7 @@ internal object SettingsLayout {
         // Ambient mode (#174): between Backgrounds and Interface, as in the approved prototype; also the stream menu's More → Visuals
         Section(SettingsTab.APPEARANCE, R.string.title_ambient_mode, com.limelight.binding.video.AmbientSettings.KEYS),
         Section(SettingsTab.APPEARANCE, R.string.settings_native_section_interface, listOf(
-            "ui_scale",
+            "ui_interface_size",
             "ui_reduced_motion",
             "ui_edge_blur",
             "ui_clock",

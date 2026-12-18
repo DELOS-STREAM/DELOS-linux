@@ -1,6 +1,8 @@
 package com.limelight.shell.ui
 
 import com.limelight.shell.platform.stringResource
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import com.limelight.R
 import com.limelight.shell.platform.KeyEvent
 import androidx.compose.animation.AnimatedVisibility
@@ -89,12 +91,19 @@ fun ButtonCaptureLayer(visible: Boolean, keys: GlobalKeys, haze: HazeState, onDo
             Modifier.fillMaxSize().background(colors.scrim).pointerTap { onDone(null) }.contentAreaPadding(),
             contentAlignment = Alignment.Center,
         ) {
+            // A compact stage keeps the dialog's margins and sets the glyph and the gaps smaller (L12, L13); what still does not fit
+            // scrolls inside the card instead of being cut off (inventory: the button names were cut on a small 3:2 screen)
+            val stage = LocalStage.current
+            val compact = stage.compact
+            val scroll = rememberScrollState()
             Column(
-                Modifier.width(820.px).clip(RoundedCornerShape(40.px)).backdropBlur(haze, 24f, colors.surface3).border(1.px, colors.line, RoundedCornerShape(40.px)).padding(52.px),
+                Modifier.width((if (compact) minOf(820f, stage.stageWidth - 2f * Compact.MARGIN) else 820f).px)
+                    .clip(RoundedCornerShape(40.px)).backdropBlur(haze, 24f, colors.surface3).border(1.px, colors.line, RoundedCornerShape(40.px))
+                    .fadeEdges(stage, scroll, 24f, 24f).verticalScroll(scroll).padding((if (compact) 36 else 52).px),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(26.px),
+                verticalArrangement = Arrangement.spacedBy((if (compact) 18 else 26).px),
             ) {
-                Symbol(Symbols.SPORTS_ESPORTS, 72.tpx, colors.accent, filled = true)
+                Symbol(Symbols.SPORTS_ESPORTS, (if (compact) 52 else 72).tpx, colors.accent, filled = true)
                 BasicText(stringResource(R.string.shell_button_capture_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 36.tpx, textAlign = TextAlign.Center))
                 BasicText(
                     stringResource(R.string.shell_button_capture_note),

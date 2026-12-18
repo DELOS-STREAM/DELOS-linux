@@ -39,7 +39,6 @@ import com.limelight.shell.ui.GameArt
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.fadeEdges
 import com.limelight.shell.ui.StatusBar
-import com.limelight.shell.ui.ZoomedBar
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.PillButton
 import com.limelight.shell.ui.RowOverride
@@ -126,7 +125,7 @@ internal object GameSettingsPreview {
                     }
                 }
                 // The persistent status bar of the app: the header and the tabs must clear it
-                ZoomedBar(1f) { StatusBar(null, null, false, WifiStatus(3), BatteryStatus(.8f, false), "21:08") }
+                com.limelight.shell.ui.ZoomedBar { StatusBar(null, null, false, WifiStatus(3), BatteryStatus(.8f, false), "21:08") }
                 val row = rows[focused]
                 GameSettingsPanel(
                     Modifier.align(Alignment.TopEnd).padding(top = GameSettingsLayout.panelTop(stage).px, end = SettingsLayout.TITLE_X.px, bottom = bottom.px)

@@ -101,8 +101,8 @@ class FocusSpacingTest {
     @Test
     fun aFocusedDockTileKeepsTheFocusAirFromItsLabel() {
         val c = StreamMenuLayout
-        val shapes = listOf(StageMetrics(1f, 1f, 1920f, 1080f, StageShape.STANDARD)) +
-            listOf(1f, 1.3f).flatMap { scale -> listOf(960f to 600f, 1280f to 720f, 1600f to 720f).map { (w, h) -> StageMetrics(1f, scale, w, h, StageShape.COMPACT) } }
+        val shapes = listOf(StageMetrics(1f, 1920f, 1080f, StageShape.STANDARD)) +
+            listOf(960f to 600f, 1280f to 720f, 1600f to 720f).map { (w, h) -> StageMetrics(1f, w, h, StageShape.COMPACT) }
         for (stage in shapes) {
             val g = DockGeometry.forStage(stage)
             val ringBelow = (g.ring - g.tile) / 2f

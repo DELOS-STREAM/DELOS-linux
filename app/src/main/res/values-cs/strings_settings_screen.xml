@@ -92,8 +92,9 @@
     <string name="settings_option_edge_blur_strong">Silné</string>
     <string name="settings_native_hero_opacity_title">Neprůhlednost pozadí aplikace</string>
     <string name="settings_native_hero_opacity_description">Určuje, jak výrazně je obrázek vybrané aplikace vidět za knihovnou. Nižší hodnoty ho zjemní, vyšší ho ukážou zřetelněji. Vyžaduje „Pozadí aplikace“.</string>
-    <string name="settings_native_scale_title">Velikost rozhraní</string>
-    <string name="settings_native_scale_description">Mění velikost textu rozhraní, stavového řádku a nápověd tlačítek. Zvětši ji pro snazší čtení, nebo zmenši, aby se vše lépe vešlo na obrazovku. Rozlišení streamu se nemění.</string>
+    <string name="settings_native_interface_size_title">Velikost rozhraní</string>
+    <string name="settings_native_interface_size_description">Automaticky nastaví rozhraní podle skutečné velikosti obrazovky, takže text je stejně velký na každém handheldu. Procenty celé rozhraní zmenšíš nebo zvětšíš; volba Automaticky ho vrátí zpět. Rozlišení streamu se nemění.</string>
+    <string name="settings_native_interface_size_automatic">Automaticky</string>
     <string name="settings_native_animations_title">Animace</string>
     <string name="settings_native_animations_reduced">Omezené</string>
     <string name="settings_native_animations_full">Plné</string>

@@ -7,6 +7,7 @@ import com.limelight.shell.ui.StageInsets
 import com.limelight.shell.ui.StageMetrics
 import com.limelight.shell.ui.FocusSpacing
 import com.limelight.shell.ui.StageShape
+import com.limelight.shell.ui.TestPanels
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -19,7 +20,7 @@ import kotlin.math.roundToInt
  */
 class FamilyLayoutTest {
     private fun stage(width: Float, height: Float, compact: Boolean) =
-        StageMetrics(dpPerPx = .43f, textScale = 1.15f, stageWidth = width, stageHeight = height, shape = if (compact) StageShape.COMPACT else StageShape.STANDARD)
+        StageMetrics(dpPerPx = .43f, stageWidth = width, stageHeight = height, shape = if (compact) StageShape.COMPACT else StageShape.STANDARD)
 
     private val compact = listOf(stage(1099f, 957f, true), stage(1488f, 893f, true), stage(1191f, 893f, true), stage(1108f, 831f, true), stage(1051f, 1051f, true), stage(1082f, 722f, true))
     private val micro = compact.last()
@@ -32,20 +33,22 @@ class FamilyLayoutTest {
 
     /**
      * The family's limits are the content area's (docs/DESIGN_SYSTEM.md L1–L3) at every interface size and with a cutout: the title (the compact
-     * tab row) 48 px under the zoomed status bar with the header pills' focus reach, the list and the panel 48 px above the zoomed hint bar.
+     * tab row) 48 px under the status bar with the header pills' focus reach, the list and the panel 48 px above the hint bar.
      */
     @Test fun theSettingsFamilyStartsAndEndsAtTheContentArea() {
-        for (scale in listOf(1f, 1.15f, 1.3f)) for (isCompact in listOf(false, true)) {
-            val stage = StageMetrics(dpPerPx = .43f, textScale = scale, stageWidth = if (isCompact) 1099f else 1920f, stageHeight = if (isCompact) 957f else 1080f,
-                shape = if (isCompact) StageShape.COMPACT else StageShape.STANDARD, safe = StageInsets(top = 30f, bottom = 20f))
-            val n = "${name(stage)} at $scale"
-            assertEquals(n, 30f + (Compact.STATUS_BAR - ScreenInsets.STATUS_BAR_INSET) * scale + ScreenInsets.GAP_TOP + FocusSpacing.PILL.reach(PILL_HEIGHT), SettingsLayout.top(stage), .001f)
-            assertEquals(n, 20f + (Compact.HINT_BAR - ScreenInsets.HINT_BAR_INSET) * scale + ScreenInsets.GAP_BOTTOM, SettingsLayout.bottom(stage), .001f)
+        for (size in TestPanels.SIZES) for (panel in listOf(TestPanels.ODIN, TestPanels.THOR)) {
+            val stage = panel.metrics(size, StageInsets(top = 30f, bottom = 20f))
+            val n = "${name(stage)} ${stage.shape} at $size"
+            // The bars are zoomed by BarZoom
+            val zoom = com.limelight.shell.ui.BarZoom.DEFAULT
+            assertEquals(n, 30f + (Compact.STATUS_BAR - ScreenInsets.STATUS_BAR_INSET) * zoom + ScreenInsets.GAP_TOP + FocusSpacing.PILL.reach(PILL_HEIGHT), SettingsLayout.top(stage), .001f)
+            assertEquals(n, 20f + (Compact.HINT_BAR - ScreenInsets.HINT_BAR_INSET) * zoom + ScreenInsets.GAP_BOTTOM, SettingsLayout.bottom(stage), .001f)
             assertTrue(n, SettingsLayout.tabsY(stage) >= SettingsLayout.top(stage))
-            assertTrue(n, SettingsLayout.listTop(stage) > SettingsLayout.tabsY(stage) + SettingsLayout.TABS_HEIGHT)
+            assertTrue("$n list top ${SettingsLayout.listTop(stage)}, tabs end ${SettingsLayout.tabsY(stage) + SettingsLayout.TABS_HEIGHT}",
+                SettingsLayout.listTop(stage) > SettingsLayout.tabsY(stage) + SettingsLayout.TABS_HEIGHT)
             // The per-game header starts where the settings' title does; its banner holds it (and the taller shapes' tabs)
             assertEquals(n, SettingsLayout.top(stage), GameSettingsLayout.headTop(stage), 0f)
-            val held = if (isCompact) GameSettingsLayout.headTop(stage) + GameSettingsLayout.headHeight(stage) else GameSettingsLayout.tabsTop(stage) + SettingsLayout.TABS_HEIGHT
+            val held = if (stage.shape == StageShape.COMPACT) GameSettingsLayout.headTop(stage) + GameSettingsLayout.headHeight(stage) else GameSettingsLayout.tabsTop(stage) + SettingsLayout.TABS_HEIGHT
             assertTrue(n, GameSettingsLayout.bannerHeight(stage) >= held)
             // The artwork's info strip ends at the content area's bottom, its grid starts under its toolbar
             assertTrue(n, ArtworkLayout.gridY(stage) > ArtworkLayout.toolbarY(stage) + ArtworkLayout.TOOLBAR_HEIGHT - .01f)
@@ -103,19 +106,19 @@ class FamilyLayoutTest {
      */
     @Test fun theShortStagesKeepTheDockAt210AndShowWhatRowsFit() {
         val rowsAt = { stage: StageMetrics -> listings(stage).map { rows(stage, it) } }
-        // With the content area's gaps (L1) the short stages show one or two whole rows; the Pocket Micro's Settings and Debug info lists
-        // show none above the dock (they scroll under it): those stages need a layout variant (L6)
+        // With the content area's gaps (L1) the short stages show one or two whole rows; the Pocket Micro's Settings list shows none above
+        // the dock (it scrolls under it): that stage needs a layout variant (L6)
         assertEquals(listOf(1, 2, 2), rowsAt(compact[1]))
         assertEquals(listOf(1, 1, 1), rowsAt(compact[3]))
-        assertEquals(listOf(0, 1, 0), rowsAt(micro))
+        assertEquals(listOf(0, 1, 1), rowsAt(micro))
         listOf(compact[3] to 210f, micro to 168f).forEach { (stage, expected) ->
             listings(stage).forEach { assertEquals("${it.screen} dock ${name(stage)}", expected, dock(stage, it), .01f) }
         }
     }
 
     @Test fun theDocksBodyHoldsTwoLinesOfHelpAtLeast() {
-        // A line of the help: 21 px text at the default interface scale of 1.15 and a line height of 1.45
-        val line = 21f * 1.15f * 1.45f
+        // A line of the dock's help: 23 px text and a line height of 1.45
+        val line = 23f * 1.45f
         compact.forEach { stage ->
             listings(stage).forEach {
                 val body = HelpDockLayout.bodyHeight(dock(stage, it))
@@ -311,34 +314,33 @@ class FamilyLayoutTest {
 
     /**
      * The covers are 190 to 210 px wide where the stage's height holds a focused row of them whole (the room left over goes into the gaps):
-     * under the content area's gaps (L1) the 1051 px stage and the 893 px ones, which give up their info strip for them. The others take
-     * smaller ones (957: 172, 831: 174, 722: 169), never under 72 % of 190.
+     * under the content area's gaps (L1) and the zoomed bars the 1051 px stage. The others take smaller ones (the 1191 × 893 stage 188),
+     * never under 72 % of 190.
      */
     @Test fun theCompactCoversAreAboutTwoHundredWideWhereTheStageIsTallEnough() {
-        listOf(compact[2], compact[4]).forEach { stage ->
+        listOf(compact[4]).forEach { stage ->
             val grid = compactGrid(stage, kinds[0])
             assertTrue("${name(stage)} cover ${grid.tileWidth}", grid.tileWidth in ArtworkLayout.COVER_MIN..ArtworkLayout.COVER_MAX + .01f)
-            assertEquals("${name(stage)} columns", 4, grid.columns)
             // The gaps take what the cap leaves: more than the rule needs, the rows' own spacing under it
             assertTrue("${name(stage)} gap ${grid.gapX}", grid.gapX >= 38f)
         }
-        // The 1488 x 893 stage: six columns of 201 px; the 957 px one four (five before the 64 / 56 area gave it a taller viewport)
-        assertEquals(6, compactGrid(compact[1], kinds[0]).columns)
-        assertEquals(4, compactGrid(compact[0], kinds[0]).columns)
+        // The columns: the 1051 px stage four, the 1488 x 893 one six, the 957 px one five (its viewport is shorter with the zoomed bars)
+        assertEquals(mapOf("1051x1051" to 4, "1488x893" to 6, "1099x957" to 5),
+            listOf(compact[4], compact[1], compact[0]).associate { name(it) to compactGrid(it, kinds[0]).columns })
         compact.forEach { stage ->
             kinds.forEach { kind -> assertTrue("${name(stage)} ${kind.name}", compactGrid(stage, kind).tileWidth >= kind.compactMin * ArtGridLayout.SHORT_SHARE - .01f) }
             assertTrue("${name(stage)} never over the cap", compactGrid(stage, kinds[0]).tileWidth <= ArtworkLayout.COVER_MAX + .01f)
         }
     }
 
-    /** The rule's gaps never make a compact tile smaller: 1191 x 893 took 6, 4, 3 and 5 columns of 158, 248, 338 and 194 px before them. */
+    /**
+     * The rule's gaps never make a compact tile smaller: 1191 x 893 took 6, 4, 3 and 5 columns of 158, 248, 338 and 194 px before them
+     * (its covers, 4 of 210 before the zoomed bars, are 5 of 188.5 now: the shorter viewport, [aViewportTooShortForARowTakesSmallerTilesDownToTheFloor]).
+     */
     @Test fun theCompactGridTakesAColumnFewerRatherThanSmallerTiles() {
-        val expected = listOf(4 to 210.0f, 3 to 335.0f, 2 to 519.4f, 4 to 244.0f)
-        kinds.forEachIndexed { i, kind ->
-            val grid = compactGrid(compact[2], kind)
-            assertEquals(kind.name, expected[i].first, grid.columns)
-            assertEquals(kind.name, expected[i].second, grid.tileWidth, .1f)
-        }
+        val expected = listOf(5 to 188.5f, 3 to 335.0f, 2 to 519.4f, 4 to 243.9f)
+        val actual = kinds.map { kind -> compactGrid(compact[2], kind).let { it.columns to Math.round(it.tileWidth * 10f) / 10f } }
+        assertEquals(expected, actual)
     }
 
     /**
@@ -362,11 +364,10 @@ class FamilyLayoutTest {
 
     /** Under the content area's gaps the stages under 950 px high have no room for the info strip. */
     @Test fun onlyTheShortStagesHaveNoRoomForTheInfoStrip() {
-        val without = setOf(compact[0], compact[1], compact[2], compact[3], micro)
-        compact.forEach { stage ->
-            val width = stage.stageWidth - 2f * SettingsLayout.margin(stage)
-            assertEquals(name(stage), stage !in without, ArtworkLayout.hasInfo(width, stage))
-        }
+        val without = setOf(compact[1], compact[2], compact[3], micro)
+        val expected = compact.associate { name(it) to (it !in without) }
+        val actual = compact.associate { stage -> name(stage) to ArtworkLayout.hasInfo(stage.stageWidth - 2f * SettingsLayout.margin(stage), stage) }
+        assertEquals(expected, actual)
     }
 
     @Test fun aViewportTooShortForARowTakesSmallerTilesDownToTheFloor() {

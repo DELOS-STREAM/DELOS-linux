@@ -110,8 +110,12 @@ internal object PickerLayout {
     /** What the card has besides its options: padding above and below, the title and the gap under it. */
     const val CHROME = 2 * PAD + TITLE + GAP
 
-    /** The room the focused option's 3 px ring needs above the first and below the last option, so the scrolling list does not cut it. */
-    const val LIST_ROOM = 3f
+    /**
+     * The room around the list: the focused option's 3 px ring plus what keeps it [FocusSpacing.AIR] from the card's edge (L13): beside
+     * it, and under the last option together with [PAD]. The scrolling list never cuts the ring.
+     */
+    const val LIST_ROOM = 3f + FocusSpacing.AIR - PAD
+    const val LIST_SIDE = 3f + FocusSpacing.AIR
 
     /**
      * The slider popup for a finger (stage pixels; 72 is 56 dp): padding, title, the number's field and the row of ◀ track ▶, with a gap between them.

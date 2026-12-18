@@ -1,21 +1,22 @@
-# Screen shapes the layout sheets are taken in (issue #9). One per line:  <name> <W>x<H>@<dpi> [<cutoutL>,<T>,<R>,<B>]
-# W x H and dpi are the simulated panel's pixels and the density Android would report; they feed `--es preview_shape` of the debug
-# shell (docs/GUI.md, "Screen shapes"). dpi is the reference's reported 369 where the shape belongs to no device, otherwise the
-# computed ppi rounded to 10 (see docs/HANDHELD_DEVICES.md). Blank lines and # comments are ignored.
+# Screen shapes the layout sheets are taken in (issue #9). One per line:  <name> <W>x<H>@<dpi>[/<ppi>] [<cutoutL>,<T>,<R>,<B>]
+# W x H, dpi and ppi are the simulated panel's pixels, the density Android would report and the panel's real pixels per inch (the stage's
+# physical sizing; ppi is dpi unless given); they feed `--es preview_shape` of the debug shell (docs/GUI.md, "Screen shapes"). dpi is
+# the reference's reported 369 (real 319 ppi) where the shape belongs to no device, otherwise the computed ppi rounded to 10 (see
+# docs/HANDHELD_DEVICES.md). Blank lines and # comments are ignored.
 # This file mirrors the sheet shapes of ShapeCatalog (app/src/debug/.../ShapeCatalog.kt), the one list the debug menu's shape simulator also uses;
 # ShapeCatalogTest fails when they differ, so change both together (the catalog also holds more devices that are not in the sheets).
-odin          1920x1080@369    # AYN Odin 2 Portal: the reference, 16:9, must stay identical to the native screen
+odin          1920x1080@369/319 # AYN Odin 2 Portal: the reference, 16:9, must stay identical to the native screen
 thor-top      1920x1080@370    # AYN Thor top 6.0 in, 16:9
 thor-bottom   1240x1080@420    # AYN Thor bottom 3.92 in, 31:27
 dds-top       1200x720@300     # Anbernic RG DDS top 4.7 in, 5:3
 dds-bottom    960x720@300      # Anbernic RG DDS bottom 4 in, 4:3
 retroid-mini  1280x960@430     # Retroid Pocket Mini 3.7 in, 4:3
 micro         960x640@330      # Ayaneo Pocket Micro 3.5 in, 3:2
-16x10         1920x1200@369    # 16:10 tablet-like handheld
-3x2           1620x1080@369    # 3:2
-4x3           1440x1080@369    # 4:3
+16x10         1920x1200@369/319 # 16:10 tablet-like handheld
+3x2           1620x1080@369/319 # 3:2
+4x3           1440x1080@369/319 # 4:3
 1x1           720x720@255      # squarish panel (RG Cube class, 4 in)
-20x9          2400x1080@369    # phone in a grip
-21x9          2520x1080@369    # phone in a grip, ultra-wide
-20x9-cutout   2400x1080@369 96,0,0,0   # 20:9 with a camera cutout on the left edge (96 px), to check the safe area
-split-half    960x1080@369     # half of the Odin in split-screen
+20x9          2400x1080@369/319 # phone in a grip
+21x9          2520x1080@369/319 # phone in a grip, ultra-wide
+20x9-cutout   2400x1080@369/319 96,0,0,0   # 20:9 with a camera cutout on the left edge (96 px), to check the safe area
+split-half    960x1080@369/319 # half of the Odin in split-screen

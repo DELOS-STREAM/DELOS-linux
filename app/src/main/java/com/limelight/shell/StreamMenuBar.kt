@@ -232,7 +232,6 @@ internal fun StreamMenuDock(
     modifier: Modifier = Modifier,
     onTilePlaced: (BarItem, androidx.compose.ui.geometry.Rect) -> Unit = { _, _ -> },
 ) {
-    val ts = LocalStage.current.textScale
     val k = stageScale()
     val g = LocalDockGeometry.current
     Box(
@@ -294,7 +293,7 @@ internal fun StreamMenuDock(
             val edge = when (focusItem) { null -> 0; reachable.firstOrNull()?.item -> -1; reachable.lastOrNull()?.item -> 1; else -> 0 }
             DockScroller(scroll, edge, onOutsideTap, tiles)
         } else tiles()
-        DockCaption(caption, popOpen, enter, exit, Modifier.offset(((g.width - g.captionWidth) / 2f).px, captionTop(ts, g).px))
+        DockCaption(caption, popOpen, enter, exit, Modifier.offset(((g.width - g.captionWidth) / 2f).px, captionTop(g).px))
     }
 }
 
@@ -409,7 +408,6 @@ private fun DockHint(glyph: Glyph, label: String, shadow: Shadow) {
 private fun DockCaption(text: String, popOpen: Boolean, enter: () -> Float, exit: () -> Float, modifier: Modifier) {
     val colors = LocalDelosColors.current
     val rm = LocalReducedMotion.current
-    val ts = LocalStage.current.textScale
     val k = stageScale()
     val change = remember { Animatable(1f) }
     val first = remember { booleanArrayOf(true) }
@@ -421,7 +419,7 @@ private fun DockCaption(text: String, popOpen: Boolean, enter: () -> Float, exit
     val popAlpha by animateFloatAsState(if (popOpen) 0f else 1f, tween(Motion.FADE, easing = Motion.Ease), label = "captionPop")
     Box(
         modifier
-            .size(LocalDockGeometry.current.captionWidth.px, captionHeight(ts).px)
+            .size(LocalDockGeometry.current.captionWidth.px, captionHeight().px)
             .graphicsLayer {
                 val p = Motion.progress(enter(), M.CAPTION_DELAY, Motion.ENTER, EaseOut)
                 val c = change.value
@@ -685,7 +683,6 @@ private fun TileCell(
 private fun TilePill(text: String, on: Boolean, modifier: Modifier) {
     val colors = LocalDelosColors.current
     val rm = LocalReducedMotion.current
-    val ts = LocalStage.current.textScale
     val k = stageScale()
     val pop = remember { Animatable(1f) }
     val first = remember { booleanArrayOf(true) }
@@ -714,8 +711,8 @@ private fun TilePill(text: String, on: Boolean, modifier: Modifier) {
                         drawRoundRect(Color(22, 28, 48).copy(alpha = .78f), cornerRadius = CornerRadius(corner))
                     }
                 }
-                .requiredHeight((L.PILL_HEIGHT * ts).px)
-                .padding(horizontal = (L.PILL_PADDING_X * ts).px),
+                .requiredHeight(L.PILL_HEIGHT.px)
+                .padding(horizontal = L.PILL_PADDING_X.px),
             contentAlignment = Alignment.Center,
         ) {
             BasicText(

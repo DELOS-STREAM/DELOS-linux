@@ -82,6 +82,7 @@ import com.limelight.shell.ui.Heading
 import com.limelight.shell.ui.InitialFocus
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalStage
+import com.limelight.shell.ui.compactScale
 import com.limelight.shell.ui.OnlineGreen
 import com.limelight.shell.ui.PillButton
 import com.limelight.shell.ui.Symbols
@@ -311,11 +312,29 @@ private fun FindStep(screen: Screen.PairPs) {
     val first = remember { FocusRequester() }
     InitialFocus(first, hosts?.size)
     CenterColumn(gap = 44f) {
-        Steps(1)
-        Heading(
-            stringResource(R.string.ps_find_title),
-            stringResource(when { hosts == null -> R.string.ps_find_searching; hosts!!.isEmpty() -> R.string.ps_find_none; else -> R.string.ps_find_found }),
-        )
+        // Smaller before scrolling (L12): where the column overflows (a phone in landscape) the circles take their normal size and the
+        // step line sits close over the heading instead of a whole gap above it; where even that overflows (a small 3:2 screen) the step
+        // line steps out, the heading says the step
+        val variant = findVariant(com.limelight.shell.ui.LocalCenterShrink.current?.amount ?: 0f, LocalStage.current.compactScale)
+        val big = variant == FindVariant.FULL
+        val steps = variant != FindVariant.NO_STEPS
+        val heading = @Composable {
+            Heading(
+                stringResource(R.string.ps_find_title),
+                stringResource(when { hosts == null -> R.string.ps_find_searching; hosts!!.isEmpty() -> R.string.ps_find_none; else -> R.string.ps_find_found }),
+            )
+        }
+        if (big) {
+            Steps(1)
+            heading()
+        } else if (steps) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(FIND_TIGHT_STEPS_GAP.px)) {
+                Steps(1)
+                heading()
+            }
+        } else {
+            heading()
+        }
         Circles {
             hosts.orEmpty().forEachIndexed { i, h ->
                 CircleItem(
@@ -323,15 +342,36 @@ private fun FindStep(screen: Screen.PairPs) {
                     onClick = { shell.navigate(Screen.PairPs(PsPairStep.SignIn(h), back = screen)) },
                     modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                     meta = stringResource(if (h.awake) R.string.ps_find_on else R.string.ps_find_rest),
-                    metaDot = if (h.awake) OnlineGreen else null, big = true, pulse = h.awake,
+                    metaDot = if (h.awake) OnlineGreen else null, big = big, pulse = h.awake,
                 )
             }
             CircleItem(
                 Symbols.REFRESH, stringResource(R.string.ps_search_again), { round++ },
                 modifier = if (hosts.isNullOrEmpty()) Modifier.focusRequester(first) else Modifier,
-                meta = stringResource(R.string.ps_search_meta), big = true,
+                meta = stringResource(R.string.ps_search_meta), big = big,
             )
         }
+    }
+}
+
+/** The find step's step line over its heading in the tight variant (L12), stage pixels. */
+private const val FIND_TIGHT_STEPS_GAP = 18f
+
+/** The find step's compact layout variants (L12), from the largest down: the scrolling column is used only after the last. */
+internal enum class FindVariant { FULL, TIGHT, NO_STEPS }
+
+/**
+ * The find step's variant for a column that overflows its area by [overflow] stage pixels at compact scale [cs]: the full one while it
+ * fits; the tight one (normal circles, the step line close over the heading) while the overflow is no more than what it saves; else the
+ * one without the step line.
+ */
+internal fun findVariant(overflow: Float, cs: Float): FindVariant {
+    val tightSaving = (com.limelight.shell.ui.CircleRowLayout.BIG_CIRCLE - com.limelight.shell.ui.CircleRowLayout.CIRCLE) * cs +
+        maxOf(44f * cs - FIND_TIGHT_STEPS_GAP, 0f)
+    return when {
+        overflow <= 0f -> FindVariant.FULL
+        overflow <= tightSaving -> FindVariant.TIGHT
+        else -> FindVariant.NO_STEPS
     }
 }
 

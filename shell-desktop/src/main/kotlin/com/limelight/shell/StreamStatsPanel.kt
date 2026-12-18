@@ -92,11 +92,10 @@ class StreamStatsPanel internal constructor(
     private fun fullStaysInMenu(): Boolean {
         val plan = plan ?: return false
         if (!(position.top && position.start)) return false
-        return fullStatsClearOfMenu(StageInsets(), plan.stageWidth, plan.stageHeight, appearance.uiScale / 100f, DockGeometry.forStage(stageFor(plan)))
+        return fullStatsClearOfMenu(StageInsets(), plan.stageWidth, plan.stageHeight, DockGeometry.forStage(stageFor(plan)))
     }
 
-    private fun stageFor(plan: StagePlan) =
-        StageMetrics(plan.dpPerPx, appearance.uiScale / 100f, plan.stageWidth, plan.stageHeight, plan.shape, StageInsets())
+    private fun stageFor(plan: StagePlan) = StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape, StageInsets())
 
     /** The Compact notch stays over the open menu where it touches no part of it ([compactStatsClearOfMenu]). */
     private fun compactStaysInMenu(): Boolean {
@@ -114,7 +113,7 @@ class StreamStatsPanel internal constructor(
     internal fun menuBox(): StageBox? {
         if (!enabled.value || content.stats.value == null) return null
         val plan = plan ?: return null
-        return if (staysInMenu()) statsMenuBox(content.compactState.value, StageInsets(), plan.stageWidth, appearance.uiScale / 100f) else null
+        return if (staysInMenu()) statsMenuBox(content.compactState.value, StageInsets(), plan.stageWidth) else null
     }
 
     /**
@@ -156,7 +155,8 @@ class StreamStatsPanel internal constructor(
         // size and place relative to the menu on every window shape
         val window = LocalWindowInfo.current.containerSize
         val density = LocalDensity.current.density
-        val current = StagePlanner.plan(window.width / density, window.height / density)
+        val current = StagePlanner.plan(window.width / density, window.height / density,
+            com.limelight.shell.ui.StageSizing(com.limelight.shell.ui.rememberPanelMmPerDp(), appearance.stageSize))
         SideEffect { onStage(current) }
         CompositionLocalProvider(
             LocalStage provides stageFor(current),

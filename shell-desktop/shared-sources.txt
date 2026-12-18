@@ -5,6 +5,8 @@ com/limelight/shell/ui/Colors.kt
 com/limelight/shell/ui/Motion.kt
 com/limelight/shell/ui/TvLook.kt
 com/limelight/shell/ui/StagePlanner.kt
+com/limelight/shell/ui/BarZoom.kt
+com/limelight/shell/ui/PanelSize.kt
 com/limelight/shell/ui/Symbols.kt
 com/limelight/shell/ui/BackgroundShaderSources.kt
 com/limelight/shell/screens/StatLines.kt
@@ -276,6 +278,7 @@ com/limelight/diag/ReportOutcomeText.kt
 com/limelight/diag/ReportSubmission.kt
 com/limelight/diag/ScrubContextCollector.kt
 com/limelight/shell/settings/AppearanceStore.kt
+com/limelight/shell/settings/InterfaceSize.kt
 com/limelight/shell/DelosToastSession.kt
 com/limelight/shell/DeviceFlows.kt
 com/limelight/shell/LiveBackdrop.kt

@@ -108,6 +108,18 @@ private const val CENTER_FADE = Compact.MARGIN
 private const val CENTER_RING_ROOM = 24f
 
 /**
+ * How much a compact [CenterColumn]'s content is too tall for its area, stage pixels (rule L12, owner 2026-12-18: smaller before
+ * scrolling). A shrinkable element of the column (the profile's avatar) takes it off its own size, down to its floor; what is still too
+ * tall then scrolls. It only grows while the stage stays the same, so a shrunk element never grows back into the overflow it removed.
+ */
+class CenterShrink {
+    var amount by androidx.compose.runtime.mutableFloatStateOf(0f)
+        internal set
+}
+
+val LocalCenterShrink = androidx.compose.runtime.staticCompositionLocalOf<CenterShrink?> { null }
+
+/**
  * `.center-col`: a centered column in the content area (docs/DESIGN_SYSTEM.md L1–L2: clear of the status and hint bars, which the interface
  * scale zooms, by the rule's gap). A compact stage scales [gap] with the stage, but never under [minGap] (the focus rule's gap of the
  * column's focusable children, where its scaled gap would bring them too close). What is too tall for the area (the avatar picker's rows on
@@ -139,11 +151,14 @@ fun CenterColumn(gap: Float, modifier: Modifier = Modifier, minGap: Float = 0f, 
     val topFade by animateEdgeFade(more.first, "centerTopFade")
     val bottomFade by animateEdgeFade(more.second, "centerBottomFade")
     val scrolls = scroll.maxValue in 1 until Int.MAX_VALUE
+    // Smaller before scrolling (L12): what overflows is handed to the column's shrinkable elements first
+    val shrink = remember(stage.stageWidth, stage.stageHeight) { CenterShrink() }
+    if (scrolls && !scroll.isScrollInProgress) SideEffect { shrink.amount += scroll.maxValue / k }
     // The column is as wide as the stage, so nothing is cut at its sides
     Box(modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
         // Its headline and circles enter one after the other (docs/GUI.md, "Motion")
         EntranceScope {
-            CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
+            CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalCenterShrink provides shrink) {
                 Column(
                     Modifier
                         .fillMaxWidth()
@@ -446,7 +461,7 @@ internal fun CircleItemText(label: String, meta: String?, metaDot: Color?, big: 
         Column(Modifier.widthIn(max = CircleRowLayout.BESIDE_TEXT.px), verticalArrangement = Arrangement.spacedBy(8.px)) {
             BasicText(
                 label,
-                style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, textAlign = align),
+                style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx, textAlign = align),
                 maxLines = CircleRowLayout.LABEL_LINES, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.graphicsLayer {
                     alpha = .55f + .45f * lit()
@@ -455,7 +470,7 @@ internal fun CircleItemText(label: String, meta: String?, metaDot: Color?, big: 
             )
             if (meta != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
                 if (metaDot != null) Box(Modifier.size(12.px).clip(CircleShape).background(metaDot))
-                BasicText(meta, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 20.tpx, textAlign = align),
+                BasicText(meta, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx, textAlign = align),
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -524,8 +539,8 @@ fun Circles(beside: Float? = null, content: @Composable RowScope.() -> Unit) {
             // Lined up with the status bar on every shape (owner, 2026-12-15); a compact stage's column keeps 48 px at each side, which
             // the row reaches over, so its ends are the screen's own
             LogoRow(
-                start = c.logoStart(stage.textScale, stage.safe.left, beside),
-                end = c.clockEnd(stage.textScale, stage.safe.right, c.LABEL_SLIDE),
+                start = c.logoStart(stage.safe.left, beside),
+                end = c.clockEnd(stage.safe.right, c.LABEL_SLIDE),
                 gap = c.GAP.gap,
                 modifier = if (compact) Modifier.overdraw(Compact.MARGIN.px, 0.px) else Modifier,
                 content = content,
@@ -587,7 +602,7 @@ internal fun LogoRow(
                     .overdraw(0.px, glow)
                     .then(
                         if (overflow) Modifier.fadeMask(
-                            stage, vertical = false, startClear = 0f, startSolid = c.logoStartFade(stage.textScale, stage.safe.left) * startFade,
+                            stage, vertical = false, startClear = 0f, startSolid = c.logoStartFade(stage.safe.left) * startFade,
                             endSolid = AnchorRow.END_SOLID * endFade, endClear = AnchorRow.END_CLEAR * endFade,
                         ) else Modifier
                     )

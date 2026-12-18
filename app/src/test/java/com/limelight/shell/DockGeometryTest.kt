@@ -3,6 +3,7 @@ package com.limelight.shell
 import com.limelight.shell.ui.StagePlanner
 import com.limelight.shell.ui.StageMetrics
 import com.limelight.shell.ui.StageShape
+import com.limelight.shell.ui.StageSizing
 import com.limelight.shell.ui.compactScale
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,16 +17,18 @@ import org.junit.Test
 class DockGeometryTest {
     private val c = StreamMenuLayout
 
-    private fun stage(widthPx: Float, heightPx: Float, dpi: Float, textScale: Float = 1f): StageMetrics {
+    private fun stage(widthPx: Float, heightPx: Float, dpi: Float, size: Float = 1f): StageMetrics {
         val density = dpi / 160f
-        val plan = StagePlanner.plan(widthPx / density, heightPx / density)
-        return StageMetrics(plan.dpPerPx, textScale, plan.stageWidth, plan.stageHeight, plan.shape)
+        val plan = StagePlanner.plan(widthPx / density, heightPx / density, StageSizing(size = size))
+        return StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape)
     }
 
-    /** The compact panels of docs/HANDHELD_DEVICES.md (stages 1099x957, 1191x893, 1051x1051, 1108x831, 1082x722, 1488x893), at interface scale 1 and the default 1.15. */
-    private fun panels(textScale: Float = 1f) = listOf(
-        "thor bottom" to stage(1240f, 1080f, 420f, textScale), "dds bottom" to stage(960f, 720f, 300f, textScale), "cube" to stage(720f, 720f, 255f, textScale),
-        "retroid mini" to stage(1280f, 960f, 430f, textScale), "micro" to stage(960f, 640f, 330f, textScale), "dds top" to stage(1200f, 720f, 300f, textScale),
+    private val sizes = listOf(.8f, 1f, 1.2f)
+
+    /** The compact panels of docs/HANDHELD_DEVICES.md (stages 1099x957, 1191x893, 1051x1051, 1108x831, 1082x722, 1488x893 at the Automatic interface size). */
+    private fun panels(size: Float = 1f) = listOf(
+        "thor bottom" to stage(1240f, 1080f, 420f, size), "dds bottom" to stage(960f, 720f, 300f, size), "cube" to stage(720f, 720f, 255f, size),
+        "retroid mini" to stage(1280f, 960f, 430f, size), "micro" to stage(960f, 640f, 330f, size), "dds top" to stage(1200f, 720f, 300f, size),
     )
 
     /** The block above the tiles as the stage sets it for a one-line name: the name, the gap and the hints (side by side or stacked). */
@@ -57,16 +60,20 @@ class DockGeometryTest {
      * Standard and tall stages narrower than the prototype's 1920 (docs/HANDHELD_DEVICES.md, ShapeCatalog): the floor of 0.43 dp per
      * stage pixel makes the Retroid Pocket 5 1786 across, the Odin 2 Mini 1624 and the Retroid Pocket 4 Pro 1504.
      */
-    private fun narrowStandard(textScale: Float = 1f) = listOf(
-        "rp5" to stage(1920f, 1080f, 400f, textScale), "odin 2 mini" to stage(1920f, 1080f, 440f, textScale),
-        "rp4 pro" to stage(1334f, 750f, 330f, textScale),
+    private fun narrowStandard(size: Float = 1f) = listOf(
+        // The Odin 2 Mini (1624 × 913) and the Retroid Pocket 4 Pro (1504 × 846) are lower than 960 and so compact (owner, 2026-12-18)
+        "rp5" to stage(1920f, 1080f, 400f, size),
     )
 
     @Test
     fun aStandardStageNarrowerThan1920ScrollsItsRowInsteadOfCuttingIt() {
-        for (textScale in listOf(1f, 1.2f, 1.3f)) for ((name, s) in narrowStandard(textScale)) {
-            assertTrue("$name shape ${s.shape}", s.shape != StageShape.COMPACT)
-            assertTrue("$name width ${s.stageWidth}", s.stageWidth < c.STAGE_WIDTH)
+        val rp5 = narrowStandard().single().second
+        assertTrue("rp5 shape ${rp5.shape}", rp5.shape != StageShape.COMPACT)
+        assertTrue("rp5 width ${rp5.stageWidth}", rp5.stageWidth < c.STAGE_WIDTH)
+        // Every panel at every interface size whose stage is standard or tall but narrower than the dock (a smaller interface turns the
+        // DDS top screen into one)
+        for (size in sizes) for ((name, s) in narrowStandard(size) + panels(size)) {
+            if (s.shape == StageShape.COMPACT || s.stageWidth >= c.STAGE_WIDTH) continue
             for (items in listOf(DockGeometry.items(false), DockGeometry.items(true), DockGeometry.items(false, upscaler = false, frameGen = false))) {
                 val g = DockGeometry.forStage(s, items = items)
                 // The dock is the stage's width, so its box is not clamped off-centre
@@ -187,7 +194,7 @@ class DockGeometryTest {
 
     @Test
     fun thePopoverFollowsItsTileAndKeepsItsMargins() {
-        for (textScale in listOf(1f, 1.15f, 1.3f)) for ((name, s) in panels(textScale)) for (lines in 1..2) {
+        for (size in sizes) for ((name, s) in panels(size)) for (lines in 1..2) {
             val g = DockGeometry.forStage(s, labelLines = lines)
             for (page in MenuPage.entries.filter { it != MenuPage.MAIN }) {
                 // The page opens from its focused tile: the row is where the focus put it, coming from either end
@@ -200,16 +207,16 @@ class DockGeometryTest {
                     assertEquals("$name $page caret", tileCenterX(page.barItem()!!, g) - scroll, p.left + p.caretX, .01f)
                 }
             }
-            assertTrue("$name at $textScale popover has room to be a card: ${popoverMaxHeight(s.stageHeight, g)}", popoverMaxHeight(s.stageHeight, g) >= 280f)
+            assertTrue("$name at $size popover has room to be a card: ${popoverMaxHeight(s.stageHeight, g)}", popoverMaxHeight(s.stageHeight, g) >= 280f)
             // The sunk dock keeps its tiles and their label above the bottom margin, and the caption its three lines above it
             // (a stage under 800 high sinks the tiles without their labels, which fade out, for a card of three rows instead of two)
             assertEquals("$name sunk labels", s.stageHeight >= 800f, g.sunkLabels)
-            val sunkLabel = if (g.sunkLabels) 24f + lines * 24f * textScale * 1.2f else 0f
+            val sunkLabel = if (g.sunkLabels) 24f + lines * 24f * 1.2f else 0f
             assertEquals("$name sunk dock", g.tile + sunkLabel + g.margin, g.dockHeight - g.dockShift, .01f)
-            // The card's rows: at least two and a half are in view at the default interface scale
-            val chrome = c.POPOVER_PADDING_Y + c.POPOVER_HEAD_HEIGHT + c.POPOVER_GAP_AFTER_HEAD + c.POPOVER_HELP_GAP + popoverHelpHeight(textScale) + c.POPOVER_PADDING_BOTTOM
-            if (textScale <= 1.15f) assertTrue("$name at $textScale rows ${popoverMaxHeight(s.stageHeight, g) - chrome}", popoverMaxHeight(s.stageHeight, g) - chrome >= 2.5f * 72f + 16f)
-            assertEquals("$name caption ends 48 above the bottom", g.dockHeight - g.margin, captionTop(textScale, g) + captionHeight(textScale), .01f)
+            // The card's rows: at least two and a half are in view
+            val chrome = c.POPOVER_PADDING_Y + c.POPOVER_HEAD_HEIGHT + c.POPOVER_GAP_AFTER_HEAD + c.POPOVER_HELP_GAP + popoverHelpHeight() + c.POPOVER_PADDING_BOTTOM
+            assertTrue("$name at $size rows ${popoverMaxHeight(s.stageHeight, g) - chrome}", popoverMaxHeight(s.stageHeight, g) - chrome >= 2.5f * 72f + 16f)
+            assertEquals("$name caption ends 48 above the bottom", g.dockHeight - g.margin, captionTop(g) + captionHeight(), .01f)
             // (a stage under 800 high sets the two hints side by side)
             assertEquals("$name hints", s.stageHeight < 800f, g.hintsInRow)
         }

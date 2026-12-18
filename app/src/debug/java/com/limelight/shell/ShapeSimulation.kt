@@ -8,15 +8,21 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.IntRect
 
-/** A panel the simulator draws: pixels and the density Android would report. [label] is what the menu and the chip say. */
-internal data class SimPanel(val label: String, val widthPx: Int, val heightPx: Int, val dpi: Int) {
+/**
+ * A panel the simulator draws: pixels, the density Android would report and the panel's real [ppi] (the stage's physical sizing). [label]
+ * is what the menu and the chip say.
+ */
+internal data class SimPanel(val label: String, val widthPx: Int, val heightPx: Int, val dpi: Int, val ppi: Int = dpi) {
     val sizeLabel: String get() = "$widthPx x $heightPx @ $dpi"
 
     /** The compact form for a row value. */
     val shortSize: String get() = "${widthPx}x$heightPx @$dpi"
 
+    /** Millimetres per dp of the simulated panel, as the real one would tell them ([PanelSize.fromDpi]). */
+    val mmPerDp: Float? get() = com.limelight.shell.ui.PanelSize.fromDpi(widthPx, heightPx, ppi.toFloat(), ppi.toFloat(), dpi / 160f)
+
     companion object {
-        fun of(shape: SimShape) = SimPanel(shape.title, shape.widthPx, shape.heightPx, shape.dpi)
+        fun of(shape: SimShape) = SimPanel(shape.title, shape.widthPx, shape.heightPx, shape.dpi, shape.ppi)
     }
 }
 
@@ -122,12 +128,16 @@ internal object ShapeSimulation {
         touched = false
     }
 
-    /** `--es preview_shape <W>x<H>@<dpi> [--es preview_cutout L,T,R,B]`: simulates that panel (alone) for this launch. Returns whether it did. */
+    /**
+     * `--es preview_shape <W>x<H>@<dpi>[/<ppi>] [--es preview_cutout L,T,R,B]`: simulates that panel (alone) for this launch, its real ppi
+     * the reported dpi unless given. Returns whether it did.
+     */
     fun applyIntent(intent: Intent): Boolean {
         if (touched) return false
         val m = SHAPE.matchEntire(intent.getStringExtra("preview_shape")?.trim() ?: return false) ?: return false
-        val (w, h, dpi) = m.destructured
-        main = SimPanel("Custom", w.toInt(), h.toInt(), dpi.toInt().coerceAtLeast(60))
+        val (w, h, dpi, ppi) = m.destructured
+        val reported = dpi.toInt().coerceAtLeast(60)
+        main = SimPanel("Custom", w.toInt(), h.toInt(), reported, ppi.toIntOrNull()?.coerceAtLeast(60) ?: reported)
         val rect = intent.getStringExtra("preview_cutout")?.split(',')?.mapNotNull { it.trim().toIntOrNull() }
             ?.takeIf { it.size == 4 }?.let { IntRect(it[0], it[1], it[2], it[3]) }
         cutout = if (rect == null) SimCutout.NONE else SimCutout.PRESETS.firstOrNull { it.inset == rect } ?: SimCutout("Cutout", rect)
@@ -142,14 +152,15 @@ internal object ShapeSimulation {
             .putString("cutout", cutout.takeIf { it != SimCutout.NONE }?.let(::writeCutout)).putString("custom", writePanel(custom)).apply()
     }
 
-    private val SHAPE = Regex("""(\d{2,5})x(\d{2,5})@(\d{2,4})""")
+    private val SHAPE = Regex("""(\d{2,5})x(\d{2,5})@(\d{2,4})(?:/(\d{2,4}))?""")
 
-    private fun writePanel(p: SimPanel) = "${p.widthPx}|${p.heightPx}|${p.dpi}|${p.label}"
+    private fun writePanel(p: SimPanel) = "${p.widthPx}|${p.heightPx}|${p.dpi}|${p.ppi}|${p.label}"
 
     private fun readPanel(s: String): SimPanel? {
-        val f = s.split('|', limit = 4)
-        if (f.size < 4) return null
-        return SimPanel(f[3], f[0].toIntOrNull() ?: return null, f[1].toIntOrNull() ?: return null, f[2].toIntOrNull() ?: return null)
+        val f = s.split('|', limit = 5)
+        if (f.size < 5) return null
+        val dpi = f[2].toIntOrNull() ?: return null
+        return SimPanel(f[4], f[0].toIntOrNull() ?: return null, f[1].toIntOrNull() ?: return null, dpi, f[3].toIntOrNull() ?: dpi)
     }
 
     private fun writeCutout(c: SimCutout) = "${c.inset.left}|${c.inset.top}|${c.inset.right}|${c.inset.bottom}|${c.widthFraction}|${c.label}"

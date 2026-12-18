@@ -16,7 +16,10 @@ enum class StageShape {
     /** Narrower than 16:9 down to 4:3 (16:10, 3:2, 5:3, 4:3). */
     TALL,
 
-    /** Too few stage pixels across for the prototype's layout (the legibility floor shrank the stage), or squarish. */
+    /**
+     * Too few stage pixels across or down for the prototype's layout (the legibility floor shrank the stage: a phone in landscape, a
+     * low window), or squarish.
+     */
     COMPACT,
 }
 
@@ -29,6 +32,18 @@ data class StagePlan(
     val stageWidth: Float,
     val stageHeight: Float,
     val shape: StageShape,
+)
+
+/** What sizes the stage besides the window: the panel's physical size and Settings → Appearance → Interface size. */
+@Immutable
+data class StageSizing(
+    /**
+     * Millimetres per dp on the window's panel ([panelMmPerDp]); null where it is unknown, implausible or not a panel held in the
+     * hands (a TV, a monitor): the stage then follows dp alone, as before.
+     */
+    val mmPerDp: Float? = null,
+    /** The interface size: 1 is Automatic, 0.8–1.2 a smaller or larger interface ([com.limelight.shell.settings.InterfaceSize]). */
+    val size: Float = 1f,
 )
 
 /**
@@ -46,16 +61,49 @@ data class StagePlan(
  * would be smaller than 0.4336 dp has text that is smaller than on the Odin. The floor is 0.43, a hair (0.8 %) below the Odin's
  * 0.4336, so the Odin and every window at least as large in dp (16:9 and 825.6 dp wide or more) keep `min(w / 1920, h / 1080)`
  * exactly; below it the scale stays at 0.43 and the stage shrinks (fewer stage pixels across), which is real reflow, not scaling.
+ *
+ * **Physical size** (owner, 2026-12-18): a reported density is the vendor's choice, so the same dp is a different size on different
+ * panels (the Odin reports 369 dpi for a 319 ppi panel; a 3.5 in handheld's text came out at 64 % of the Odin's). Where the panel's real
+ * size is known ([StageSizing.mmPerDp]), a stage pixel is as large as on the Odin, [REFERENCE_MM_PER_PX]: the text is the Odin's size
+ * on every handheld, phone and tablet. A window with more room grows the stage as before, up to [MAX_PHYSICAL] of that size (a
+ * tablet's text at most 120 %); beyond it the stage holds more stage pixels. The stage never gets smaller than [MIN_STAGE_WIDTH] ×
+ * [MIN_STAGE_HEIGHT], the room the compact layouts are built for: below it the text gets smaller instead (a 3.5 in 960 × 640 panel:
+ * 86 % of the Odin's). [StageSizing.size] scales the whole result, the stage reflowing with it.
  */
 object StagePlanner {
     const val STAGE_WIDTH = 1920f
     const val STAGE_HEIGHT = 1080f
 
-    /** Minimum dp per stage pixel: 0.43, 0.8 % below the Odin 2 Portal's 832.5 dp / 1920 = 0.4336. */
+    /** Minimum dp per stage pixel where the panel's size is unknown: 0.43, 0.8 % below the Odin 2 Portal's 832.5 dp / 1920 = 0.4336. */
     const val MIN_DP_PER_PX = 0.43f
+
+    /** A stage pixel on the Odin 2 Portal's panel (1920 px across 152.9 mm, xdpi 318.976): millimetres. */
+    const val REFERENCE_MM_PER_PX = 25.4f / 318.976f
+
+    /** The largest physical size of a stage pixel when the window has room for more, as a share of [REFERENCE_MM_PER_PX]. */
+    const val MAX_PHYSICAL = 1.2f
+
+    /**
+     * How far under [REFERENCE_MM_PER_PX] a stage pixel may be before the stage shrinks: 1 %, so the Odin itself (its x and y dpi
+     * differ by 0.6 %, their average gives a stage of 1914 px) and panels within a hair of it keep the exact 1920 × 1080 fit and its layouts.
+     */
+    const val PHYSICAL_TOLERANCE = .99f
+
+    /**
+     * The smallest stage, stage pixels: the compact layouts' verified room (the 3:2 Pocket Micro's 1080 × 720). Smaller windows shrink the
+     * text instead.
+     */
+    const val MIN_STAGE_WIDTH = 1080f
+    const val MIN_STAGE_HEIGHT = 720f
 
     /** A stage narrower than this (stage pixels) is [StageShape.COMPACT]. */
     const val COMPACT_STAGE_WIDTH = 1500f
+
+    /**
+     * A stage lower than this (stage pixels) is [StageShape.COMPACT] too (owner, 2026-12-18): the standard header and tabs leave a
+     * phone in landscape (16:9 about 1523 × 856, 20:9 about 2128 × 956) two settings rows; the compact layouts are built for that.
+     */
+    const val COMPACT_STAGE_HEIGHT = 960f
 
     /** Relative tolerance around 16:9 that still counts as [StageShape.STANDARD] (1920 × 1056 with a bar; up to 1.83:1). */
     const val STANDARD_TOLERANCE = 0.03f
@@ -65,15 +113,24 @@ object StagePlanner {
 
     private const val STANDARD_ASPECT = 16f / 9f
 
-    fun plan(widthDp: Float, heightDp: Float): StagePlan {
+    fun plan(widthDp: Float, heightDp: Float, sizing: StageSizing = StageSizing()): StagePlan {
         if (widthDp <= 0f || heightDp <= 0f) return StagePlan(1f, STAGE_WIDTH, STAGE_HEIGHT, StageShape.STANDARD)
-        val byWidth = widthDp / STAGE_WIDTH
-        val byHeight = heightDp / STAGE_HEIGHT
-        val dpPerPx = max(min(byWidth, byHeight), MIN_DP_PER_PX)
+        val fit = min(widthDp / STAGE_WIDTH, heightDp / STAGE_HEIGHT)
+        val dpPerPx = minOf(automatic(fit, sizing.mmPerDp) * sizing.size, widthDp / MIN_STAGE_WIDTH, heightDp / MIN_STAGE_HEIGHT)
         // The limiting axis is 1920 or 1080 stage pixels exactly, not w / (w / 1920) with its rounding error
         val stageWidth = snap(widthDp / dpPerPx, STAGE_WIDTH)
         val stageHeight = snap(heightDp / dpPerPx, STAGE_HEIGHT)
         return StagePlan(dpPerPx, stageWidth, stageHeight, classify(stageWidth, stageHeight))
+    }
+
+    /**
+     * Dp per stage pixel at the Automatic interface size for a window whose 1920 × 1080 fit is [fit]: on a panel of known size the Odin's
+     * physical stage pixel, growing with the window up to [MAX_PHYSICAL] of it; otherwise the fit, never under [MIN_DP_PER_PX].
+     */
+    fun automatic(fit: Float, mmPerDp: Float?): Float {
+        if (mmPerDp == null || mmPerDp <= 0f) return max(fit, MIN_DP_PER_PX)
+        val reference = REFERENCE_MM_PER_PX / mmPerDp
+        return fit.coerceIn(reference * PHYSICAL_TOLERANCE, reference * MAX_PHYSICAL)
     }
 
     private fun snap(value: Float, target: Float) = if (abs(value - target) < 0.01f) target else value
@@ -81,7 +138,7 @@ object StagePlanner {
     fun classify(stageWidth: Float, stageHeight: Float): StageShape {
         val aspect = stageWidth / stageHeight
         return when {
-            stageWidth < COMPACT_STAGE_WIDTH -> StageShape.COMPACT
+            stageWidth < COMPACT_STAGE_WIDTH || stageHeight < COMPACT_STAGE_HEIGHT -> StageShape.COMPACT
             abs(aspect - STANDARD_ASPECT) <= STANDARD_ASPECT * STANDARD_TOLERANCE -> StageShape.STANDARD
             aspect > STANDARD_ASPECT -> StageShape.WIDE
             aspect >= TALL_LIMIT * (1f - STANDARD_TOLERANCE) -> StageShape.TALL

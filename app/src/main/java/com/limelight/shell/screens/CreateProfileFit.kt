@@ -69,8 +69,15 @@ internal object CreateProfileFit {
      */
     data class Stage(val compact: Boolean, val compactScale: Float, val compactRowGap: Float, val areaToday: Float, val area: Float, val width: Float)
 
-    /** A layout, the column's [gap], the [headGap] above the avatars, whether the heading shows its [note], and the [namePill]'s width. */
-    data class Fit(val layout: Layout, val gap: Float, val headGap: Float, val note: Boolean = true, val namePill: Float = NAME_PILL)
+    /**
+     * A layout, the column's [gap], the [headGap] above the avatars, whether the heading shows its [note], the [namePill]'s width, and
+     * whether the column [scrolls] (only the last layout when none fits, L12: the Retroid Mini and the Pocket Micro, lead's call
+     * 2026-12-18).
+     */
+    data class Fit(
+        val layout: Layout, val gap: Float, val headGap: Float, val note: Boolean = true, val namePill: Float = NAME_PILL,
+        val scrolls: Boolean = false,
+    )
 
     /** The column's design gap on [stage]. */
     fun gap(stage: Stage): Float = maxOf(GAP.gap * (if (stage.compact) stage.compactScale else 1f), GAP.minGap)
@@ -115,7 +122,7 @@ internal object CreateProfileFit {
 
     /**
      * The first layout that fits: today's, else [Layout.ROW] and [Layout.ROW_LINE] with the heading's note, then both without it. When none
-     * fits, the one-row layout whose pills fit across, without the note (it runs past the area, never squeezed).
+     * fits, the one-row layout whose pills fit across, without the note, scrolling in the area (never squeezed).
      */
     fun choose(parts: Parts, stage: Stage): Fit {
         val gap = gap(stage)
@@ -126,6 +133,7 @@ internal object CreateProfileFit {
             if (height(layout, parts, gap, head, note) <= stage.area + .01f) return Fit(layout, gap, head, note, namePill(layout, parts, stage))
         }
         val last = rows.lastOrNull() ?: Layout.ROW
-        return Fit(last, gap, head, note = false, namePill = namePill(last, parts, stage))
+        return Fit(last, gap, head, note = false, namePill = namePill(last, parts, stage),
+            scrolls = height(last, parts, gap, head, note = false) > stage.area + .01f)
     }
 }

@@ -129,10 +129,9 @@ internal fun InfoBar(
     drives: Boolean = true,
     facts: @Composable () -> Unit,
 ) {
-    val scale = LocalStage.current.textScale
     val texts = rememberPlaytimeTexts(playtime, resumes)
-    val height = HomeCompact.infoHeight(scale, above).px
-    val blockHeight = HomeCompact.blockHeight(scale).px
+    val height = HomeCompact.infoHeight(above).px
+    val blockHeight = HomeCompact.blockHeight.px
     val gap = HomeCompact.BLOCK_GAP_X.px
     val minBadges = HomeCompact.MIN_BADGES_WIDTH.px
     val aboveGap = HomeCompact.BLOCK_ABOVE_GAP.px

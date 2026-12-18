@@ -94,8 +94,9 @@
     <string name="settings_option_edge_blur_strong">Stark</string>
     <string name="settings_native_hero_opacity_title">Deckkraft des App-Hintergrunds</string>
     <string name="settings_native_hero_opacity_description">Steuert, wie deutlich das Artwork der ausgewählten App hinter der Bibliothek sichtbar ist. Niedrigere Werte machen es dezenter, höhere zeigen es klarer. Erfordert App-Hintergrund.</string>
-    <string name="settings_native_scale_title">Oberflächengröße</string>
-    <string name="settings_native_scale_description">Ändert die Größe von Oberflächentext, Statusleiste und Tastenhinweisen. Vergrößere sie für bessere Lesbarkeit oder verkleinere sie, damit alles bequemer auf deinen Bildschirm passt. Die Stream-Auflösung bleibt unverändert.</string>
+    <string name="settings_native_interface_size_title">Oberflächengröße</string>
+    <string name="settings_native_interface_size_description">Automatisch passt die Oberfläche an die echte Größe deines Bildschirms an, damit Text auf jedem Handheld gleich groß ist. Mit einem Prozentwert wird die ganze Oberfläche kleiner oder größer; Automatisch setzt sie zurück. Die Stream-Auflösung bleibt unverändert.</string>
+    <string name="settings_native_interface_size_automatic">Automatisch</string>
     <string name="settings_native_animations_title">Animationen</string>
     <string name="settings_native_animations_reduced">Reduziert</string>
     <string name="settings_native_animations_full">Voll</string>

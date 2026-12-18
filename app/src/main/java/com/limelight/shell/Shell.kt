@@ -134,6 +134,7 @@ import com.limelight.shell.screens.SideMenuHeader
 import com.limelight.shell.screens.SidePc
 import com.limelight.shell.screens.SidePcState
 import com.limelight.shell.screens.rememberProfilePlaytime
+import com.limelight.shell.screens.sideMenuHeaderNeed
 import com.limelight.shell.ui.SideMenuLayer
 import com.limelight.shell.ui.SideMenuScroll
 import com.limelight.shell.ui.px
@@ -141,7 +142,6 @@ import com.limelight.shell.ui.StatusBar
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.ToastHost
 import com.limelight.utils.ToastKind
-import com.limelight.shell.ui.ZoomedBar
 import com.limelight.shell.ui.AvatarBadge
 import com.limelight.shell.ui.ButtonCaptureLayer
 import com.limelight.shell.ui.DialogLayer
@@ -606,7 +606,6 @@ fun Shell(
         artwork.downloadAll(ready.pc, ready.apps, refresh = false) { shell.showToast(it.text(res), Symbols.ERROR) }
     }
     val showHidden by repo.showHidden.collectAsStateWithLifecycle()
-    val uiScale = appearance.uiScale / 100f
     val pc = when (val l = library) {
         is Library.Ready -> l.pc
         is Library.Offline -> l.pc
@@ -619,7 +618,10 @@ fun Shell(
     // Touch: a drag in from the left edge opens the side menu and the panel follows the finger; a drag to the left closes it
     // (SideMenuSwipe). Reduced motion: the drag only toggles the menu once it is long enough.
     val sideDrag = remember { SideMenuDrag() }
-    val sideWidth by rememberUpdatedState(sideMenuWidthPx())
+    // The side menu widens for its header's texts (the streaming time never shrinks or gets cut)
+    val sidePlaytime = rememberProfilePlaytime(profileStore)
+    val sideNeed = sideMenuHeaderNeed(sidePlaytime)
+    val sideWidth by rememberUpdatedState(sideMenuWidthPx(sideNeed))
     val density = LocalDensity.current
     val sideFling by rememberUpdatedState(with(density) { SideMenuSwipe.FLING_DP_PER_S.dp.toPx() })
 
@@ -930,7 +932,7 @@ fun Shell(
                             } else {
                                 profileStore.create(name, avatar)
                                 shell.showToast(res.getString(R.string.shell_welcome, name), Symbols.WAVING_HAND, kind = ToastKind.SUCCESS)
-                                // The first launch goes on to pairing, unless PCs are paired already
+                                // The first launch goes on to the tutorial
                                 shell.navigate(
                                     when {
                                         screen.back !is Screen.Boot -> screen.back ?: Screen.Start
@@ -942,11 +944,10 @@ fun Shell(
                         is Screen.Tutorial -> com.limelight.shell.screens.TutorialScreen(screen, keys, paired = pcs.any { it.paired }) {
                             tutorialStore.markSeen()
                             // A returning player (1.7.0's tutorial shown once to existing players, owner 2026-12-16) goes back where the
-                            // start was going, and pairs only where nothing is paired yet; the profile and the paired devices stay as they are
-                            val paired = pcs.any { it.paired }
+                            // start was going. Nothing paired yet: the start screen, whose PC and PlayStation tabs each offer pairing
+                            // (owner, 2026-12-18: no PC-only pair screen right after the tutorial and the benchmark)
                             val next = when {
                                 screen.replay -> screen.back ?: Screen.Settings
-                                !paired -> Screen.PairPc(back = Screen.Start)
                                 screen.run == com.limelight.shell.screens.TutorialRun.RETURNING -> screen.back ?: Screen.Start
                                 else -> Screen.Start
                             }
@@ -977,7 +978,7 @@ fun Shell(
                     }
                 }
                 // The on-screen controls preview is full screen like a stream
-                if (shell.screen != Screen.OscPreview) ZoomedBar(uiScale) {
+                if (shell.screen != Screen.OscPreview) com.limelight.shell.ui.ZoomedBar {
                     // The back button (no controller in use) does what B does: the same back dispatch, so a screen's own handler wins as for B
                     val goBack = rememberSystemBack()
                     // The game overview's screenshot viewer covers the whole screen, the status bar too; so do the intro film and the tutorial
@@ -986,7 +987,11 @@ fun Shell(
                     val barAlpha by androidx.compose.animation.core.animateFloatAsState(
                         if (immersive) 0f else 1f, tween(Motion.FADE, easing = Motion.Ease), label = "statusBarUnderViewer",
                     )
-                    Box(Modifier.graphicsLayer { alpha = barAlpha }) {
+                    // A hidden bar takes no clicks and holds no window buttons, so a desktop window shows its corner buttons there instead
+                    // (DELOS-linux inventory G-02: invisible buttons that still closed the window)
+                    if (barAlpha > 0f) CompositionLocalProvider(
+                        com.limelight.shell.ui.LocalWindowControls provides com.limelight.shell.ui.LocalWindowControls.current.takeUnless { immersive },
+                    ) { Box(Modifier.graphicsLayer { alpha = barAlpha }) {
                         StatusBar(
                             // Settings are the profile's, global for every PC (#179): no PC in the bar there, a badge names the settings instead
                             nav.takeIf { shell.screen.main }, pcName = pc?.name.takeIf { shell.screen.main && shell.screen != Screen.Settings }, pcOnline = pc?.online == true,
@@ -1003,7 +1008,7 @@ fun Shell(
                         // Under the bar, over the start screen only (its PC and PlayStation tabs; owner, 2026-11-27): it names a
                         // network problem and is gone while there is none
                         if (shell.screen == Screen.Start) com.limelight.shell.ui.SignalPill(signal)
-                    }
+                    } }
                 }
             }
 
@@ -1020,13 +1025,14 @@ fun Shell(
                 SideMenuLayer(
                     shell.layer == Layer.Side,
                     haze,
+                    sideNeed,
                     drag = if (sideDrag.engaged) ({ sideDrag.progress }) else null,
                     header = {
                         SideMenuHeader(
                             avatar = { profile?.let { AvatarBadge(it.look, 72f, 40f) } },
                             name = profile?.name ?: "Delos", // l10n-ignore
                             pc = pc?.let { SidePc(it.name, SidePcState.of(it, connecting = shell.launch?.pc?.uuid == it.uuid)) },
-                            playtime = rememberProfilePlaytime(profileStore),
+                            playtime = sidePlaytime,
                         )
                     },
                 ) { first ->
@@ -1099,7 +1105,7 @@ fun Shell(
             val fullWindow = shell.screen is Screen.Boot || shell.screen is Screen.Tutorial || shell.screen is Screen.DeviceBenchmark
             ArtworkProgressBar((artworkProgress ?: metadata.progress.value).takeUnless { fullWindow },
                 label = res.getString(if (artworkProgress != null) R.string.shell_progress_artwork else R.string.shell_progress_metadata))
-            ShellHints(shell, library, pcs, tracker, keys, uiScale)
+            ShellHints(shell, library, pcs, tracker, keys)
             val launch = shell.launch
             val launchLogo = launch?.let { rememberArtwork(artwork, it.pc, it.app, ArtKind.LOGO).value }
             // Read off the main thread: profile and per-game settings; the card gets them when they are ready
@@ -1230,7 +1236,7 @@ private fun ShellBackdrop(shell: ShellState, appearance: Appearance, colors: Del
  * or closing, its viewer) recomposes just this, not the whole shell.
  */
 @Composable
-private fun ShellHints(shell: ShellState, library: Library, pcs: List<Pc>, tracker: FocusTracker, keys: GlobalKeys, uiScale: Float) {
+private fun ShellHints(shell: ShellState, library: Library, pcs: List<Pc>, tracker: FocusTracker, keys: GlobalKeys) {
     val res = textResources()
     val metadata = LocalGameMetadata.current
     val note = (library as? Library.Ready)?.takeIf { shell.screen == Screen.Home && shell.layer == null && shell.overviewGame == null }?.let { ready ->
@@ -1243,12 +1249,12 @@ private fun ShellHints(shell: ShellState, library: Library, pcs: List<Pc>, track
     val hintEntries = hints(res, shell, tracker.adjustable, tracker.hasContextMenu, filterHint).adaptedTo(ControllerGlyphs.kind)
     com.limelight.shell.companion.PublishCompanionContext(hintEntries, library, pcs)
     // A tap on the Filter pill (no controller in use) does what Y does: opens the library's filters
-    HintBarLayer(shell, hintEntries, note, uiScale) { if (keys.canFilter()) keys.onFilter?.invoke() }
+    HintBarLayer(shell, hintEntries, note) { if (keys.canFilter()) keys.onFilter?.invoke() }
 }
 
 /** The hint bar at the bottom, with the library [note]; it fades out with the game overview viewer's overlay. */
 @Composable
-private fun HintBarLayer(shell: ShellState, entries: List<Hint>, note: String?, uiScale: Float, onTap: ((Hint) -> Unit)?) {
+private fun HintBarLayer(shell: ShellState, entries: List<Hint>, note: String?, onTap: ((Hint) -> Unit)?) {
     val res = textResources()
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         val viewerHintsAlpha by androidx.compose.animation.core.animateFloatAsState(
@@ -1256,7 +1262,7 @@ private fun HintBarLayer(shell: ShellState, entries: List<Hint>, note: String?, 
             tween(Motion.FADE, easing = Motion.Ease), label = "viewerHints",
         )
         Box(Modifier.graphicsLayer { alpha = viewerHintsAlpha }) {
-            ZoomedBar(uiScale) {
+            com.limelight.shell.ui.ZoomedBar {
                 HintBar(entries, note = note, noteLabel = if (note != null) res.getString(R.string.shell_hint_library_label) else null, onTap = onTap)
             }
         }

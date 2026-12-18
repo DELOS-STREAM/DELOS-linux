@@ -49,9 +49,9 @@ internal fun dockFit(stageWidth: Float, bottom: Float, closeTop: Float, forwardT
 }
 
 /** The dock's bottom: the content area above the hint bar, Play's ring counted (stage px from the bottom). */
-internal fun dockBottom(stageHeight: Float, textScale: Float, safeTop: Float, safeBottom: Float): Float =
-    contentArea(stageHeight, textScale, safeTop, safeBottom, ScreenHeader.EDGE, ScreenFooter.HINT_BAR, dockRingReach(124f)).bottom
+internal fun dockBottom(stageHeight: Float, safeTop: Float, safeBottom: Float): Float =
+    contentArea(stageHeight, safeTop, safeBottom, ScreenHeader.EDGE, ScreenFooter.HINT_BAR, dockRingReach(124f)).bottom
 
 /** Close's top: the content area under the top edge, its focus ring counted (stage px from the top). */
-internal fun dockCloseTop(stageHeight: Float, textScale: Float, safeTop: Float, safeBottom: Float, closeSize: Float): Float =
-    contentArea(stageHeight, textScale, safeTop, safeBottom, ScreenHeader.EDGE, ScreenFooter.EDGE, dockRingReach(closeSize)).top
+internal fun dockCloseTop(stageHeight: Float, safeTop: Float, safeBottom: Float, closeSize: Float): Float =
+    contentArea(stageHeight, safeTop, safeBottom, ScreenHeader.EDGE, ScreenFooter.EDGE, dockRingReach(closeSize)).top

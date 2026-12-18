@@ -150,13 +150,13 @@ The kind is chosen in this order:
 | Element | Value |
 |---|---|
 | Font | Figtree 600 |
-| Size | 25 × interface scale (100 / 115 / 130 %) |
+| Size | 25 |
 | Lines | Two lines at most, then an ellipsis |
-| Maximum text width | `min(560, stage width − 360) × scale` |
+| Maximum text width | `min(560, stage width − 360)` |
 | Card width | As wide as the widest line, measured once per toast |
 
 - There is no marquee: a toast is never focused, and a scrolling line cannot be stopped.
-- Everything on the card scales with the interface scale.
+- Everything on the card is stage pixels: it follows the stage's physical sizing and the interface size.
 - 16:9, 21:9 and 4:3 only change the stage width.
 
 ### 2.4 Undo

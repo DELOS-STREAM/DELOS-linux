@@ -561,7 +561,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
             val pillText = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx)
             fun width(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1).size.width / k
             // A toolbar pill around its label: 28 px padding on each side, the 30 px icon, two 12 px gaps and the 32 px button glyph
-            val pillChrome = 2 * 28f + 30f * stage.textScale + 2 * 12f + 32f
+            val pillChrome = 2 * 28f + 30f + 2 * 12f + 32f
             val filterWidth = pillChrome + width(stringResource(R.string.artwork_filter), pillText) + if (filters.active) 32f + 12f else 0f
             val stripWidth = when {
                 ready == null -> 0f

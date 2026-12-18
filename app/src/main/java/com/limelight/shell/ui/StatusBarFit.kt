@@ -17,10 +17,10 @@ object StatusBarLayout {
     const val MIN_GAP = 24f
 
     /**
-     * How far a full-size bar's content (the logo's left edge, the clock's right edge) stands from the screen's edge in the screen's stage
-     * pixels: [SIDE] zoomed with the interface size like the whole bar ([ZoomedBar]) and the cutout on that side.
+     * How far a full-size bar's content (the logo's left edge, the clock's right edge) stands from the screen's edge in stage pixels:
+     * [SIDE] zoomed with the bar ([BarZoom]) and the cutout on that side.
      */
-    fun edge(textScale: Float, safe: Float): Float = SIDE * textScale + safe
+    fun edge(safe: Float): Float = SIDE * BarZoom.factor + safe
 
     /**
      * The back button at the start of the bar (`BackButton` of DELOS for Apple): its circle, its arrow and the gap after it, which goes

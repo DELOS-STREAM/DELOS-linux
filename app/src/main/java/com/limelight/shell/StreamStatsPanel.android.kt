@@ -117,11 +117,10 @@ class StreamStatsPanel internal constructor(
     private fun fullStaysInMenu(safe: StageInsets): Boolean {
         if (!(position.top && position.start)) return false
         val stage = stageFor(safe)
-        return fullStatsClearOfMenu(safe, plan.stageWidth, plan.stageHeight, stage.textScale, DockGeometry.forStage(stage))
+        return fullStatsClearOfMenu(safe, plan.stageWidth, plan.stageHeight, DockGeometry.forStage(stage))
     }
 
-    private fun stageFor(safe: StageInsets) =
-        StageMetrics(plan.dpPerPx, appearance.uiScale / 100f, plan.stageWidth, plan.stageHeight, plan.shape, safe)
+    private fun stageFor(safe: StageInsets) = StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape, safe)
 
     /** The Compact notch stays over the open menu where it touches no part of it ([compactStatsClearOfMenu]). */
     private fun compactStaysInMenu(safe: StageInsets): Boolean =
@@ -140,7 +139,7 @@ class StreamStatsPanel internal constructor(
     internal fun menuBox(): StageBox? {
         if (!enabled.value || content.stats.value == null) return null
         val safe = streamSafe ?: StageInsets()
-        return if (staysInMenu(safe)) statsMenuBox(content.compactState.value, safe, plan.stageWidth, appearance.uiScale / 100f) else null
+        return if (staysInMenu(safe)) statsMenuBox(content.compactState.value, safe, plan.stageWidth) else null
     }
 
     /**
@@ -320,7 +319,8 @@ class StreamStatsPanel internal constructor(
                 compact, colors, enabled, appearance, arrivedAtStart = false)
             panel.applyGravity()
             val metrics = activity.resources.displayMetrics
-            panel.plan = StagePlanner.plan(metrics.widthPixels / metrics.density, metrics.heightPixels / metrics.density)
+            panel.plan = StagePlanner.plan(metrics.widthPixels / metrics.density, metrics.heightPixels / metrics.density,
+                com.limelight.shell.ui.StageSizing(com.limelight.shell.ui.panelMmPerDp(activity), appearance.stageSize))
             view.setContent { panel.Hosted(inMenu = false) }
             container.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             return panel

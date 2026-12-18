@@ -10,7 +10,7 @@ IFS=',' read -r -a locales <<< "${3:-}"; [ "${#locales[@]}" -gt 0 ] || locales=(
 while IFS= read -r line; do
   line="${line%%#*}"; set -- $line; [ $# -ge 2 ] || continue; name=$1; shape=$2; cut=${3:-}
   for scale in "${scales[@]}"; do for locale in "${locales[@]}"; do
-    variant="${scale:+--ei preview_ui_scale $scale} ${locale:+--es preview_locale $locale}"
+    variant="${scale:+--ei preview_interface_size $scale} ${locale:+--es preview_locale $locale}"
     while IFS='|' read -r id args wait; do
       id="$(echo "$id" | xargs)"; [ -n "$id" ] || continue; [[ "$id" == \#* ]] && continue
       $ADB logcat -c </dev/null; extra=""; [ -n "$cut" ] && extra="--es preview_cutout $cut"

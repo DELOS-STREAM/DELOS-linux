@@ -39,18 +39,23 @@ class ProfileStoresTest {
         assertEquals(Appearance(), store.appearance.value)
         val chosen = Appearance(dark = false, materialYou = true, palette = Palette.entries.last(), clock = ClockFormat.H24,
             matchGameColors = false, background = BackgroundKind.STILL, heroBackground = false, heroBlur = 12, heroOpacity = 40,
-            uiScale = 120, reducedMotion = true, sounds = false, haptics = false)
+            interfaceSize = 115, reducedMotion = true, sounds = false, haptics = false)
         store.update { chosen }
         assertEquals(chosen, AppearanceStore { prefs }.appearance.value)
     }
 
     @Test fun storedValuesOutOfRangeOrUnknownFallBack() {
-        prefs.edit().putInt("ui_hero_blur", 99).putInt("ui_hero_opacity", -5).putInt("ui_scale", 300)
+        prefs.edit().putInt("ui_hero_blur", 99).putInt("ui_hero_opacity", -5).putInt("ui_interface_size", 300)
             .putString("ui_palette", "NO_SUCH_PALETTE").putString("ui_background", "").commit()
         val a = AppearanceStore { prefs }.appearance.value
         assertEquals(40, a.heroBlur)
         assertEquals(0, a.heroOpacity)
-        assertEquals(130, a.uiScale)
+        assertEquals(InterfaceSize.MAX, a.interfaceSize)
+        prefs.edit().putInt("ui_interface_size", 10).commit()
+        assertEquals(InterfaceSize.MIN, AppearanceStore { prefs }.appearance.value.interfaceSize)
+        // Off its 5 % step: the nearest step
+        prefs.edit().putInt("ui_interface_size", 93).commit()
+        assertEquals(95, AppearanceStore { prefs }.appearance.value.interfaceSize)
         assertEquals(Appearance().palette, a.palette)
         assertEquals(Appearance().background, a.background)
     }

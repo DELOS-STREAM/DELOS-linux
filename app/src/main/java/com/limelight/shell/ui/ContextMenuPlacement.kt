@@ -34,12 +34,12 @@ internal object ContextMenuLayout {
     const val COMPACT_MARGIN = Compact.MARGIN
 
     /**
-     * The card's top and bottom limits: the content area (docs/DESIGN_SYSTEM.md L1–L2) of a stage [stageHeight] high at interface scale
-     * [textScale] with the cutout [safeTop] / [safeBottom]: the rule's gap under the status bar and above the hint bar (which shows what A and
-     * B do in the menu). A taller menu scrolls inside the card.
+     * The card's top and bottom limits: the content area (docs/DESIGN_SYSTEM.md L1–L2) of a stage [stageHeight] high with the cutout
+     * [safeTop] / [safeBottom]: the rule's gap under the status bar and above the hint bar (which shows what A and B do in the menu). A taller
+     * menu scrolls inside the card.
      */
-    fun area(stageHeight: Float, textScale: Float = 1f, safeTop: Float = 0f, safeBottom: Float = 0f): ContentArea =
-        contentArea(stageHeight, textScale, safeTop, safeBottom, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
+    fun area(stageHeight: Float, safeTop: Float = 0f, safeBottom: Float = 0f): ContentArea =
+        contentArea(stageHeight, safeTop, safeBottom, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
 
     /** The tallest card: the stage's height between its top limit [marginY] and its bottom one [marginBottom]. */
     fun maxHeight(stageHeight: Float, marginY: Float, marginBottom: Float): Float = stageHeight - marginY - marginBottom

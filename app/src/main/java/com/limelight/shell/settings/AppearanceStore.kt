@@ -92,14 +92,17 @@ data class Appearance(
     val heroBlur: Int = 5,
     /** Game background opacity in percent. */
     val heroOpacity: Int = 80,
-    /** Interface scale in percent (100–130). */
-    val uiScale: Int = 100,
+    /** Interface size in percent ([InterfaceSize]): 100 is Automatic, 80–120 a smaller or larger interface. */
+    val interfaceSize: Int = InterfaceSize.AUTOMATIC,
     val reducedMotion: Boolean = false,
     /** The blur of scrolling edges (Soft for a new profile; owner, 2026-12-15). */
     val edgeBlur: EdgeBlur = EdgeBlur.SOFT,
     val sounds: Boolean = true,
     val haptics: Boolean = true,
-)
+) {
+    /** The stage's size factor of [interfaceSize] ([com.limelight.shell.ui.StageSizing.size]). */
+    val stageSize: Float get() = InterfaceSize.factor(interfaceSize)
+}
 
 /**
  * Stores [Appearance] under `ui_*` keys in the current profile's [settings] (ProfileStore.settings), so
@@ -136,7 +139,7 @@ class AppearanceStore(private val settings: () -> SharedPreferences) {
             heroBackground = prefs.getBoolean(KEY_HERO, defaults.heroBackground),
             heroBlur = prefs.getInt(KEY_HERO_BLUR, defaults.heroBlur).coerceIn(0, 40),
             heroOpacity = prefs.getInt(KEY_HERO_OPACITY, defaults.heroOpacity).coerceIn(0, 100),
-            uiScale = prefs.getInt(KEY_UI_SCALE, defaults.uiScale).coerceIn(100, 130),
+            interfaceSize = InterfaceSize.read(if (prefs.contains(KEY_INTERFACE_SIZE)) prefs.getInt(KEY_INTERFACE_SIZE, defaults.interfaceSize) else null),
             reducedMotion = prefs.getBoolean(KEY_REDUCED_MOTION, defaults.reducedMotion),
             edgeBlur = enumOr(prefs.getString(KEY_EDGE_BLUR, null), defaults.edgeBlur),
             sounds = prefs.getBoolean(KEY_SOUNDS, defaults.sounds),
@@ -155,7 +158,8 @@ class AppearanceStore(private val settings: () -> SharedPreferences) {
             .putBoolean(KEY_HERO, a.heroBackground)
             .putInt(KEY_HERO_BLUR, a.heroBlur)
             .putInt(KEY_HERO_OPACITY, a.heroOpacity)
-            .putInt(KEY_UI_SCALE, a.uiScale)
+            .putInt(KEY_INTERFACE_SIZE, a.interfaceSize)
+            .remove(KEY_UI_SCALE)
             .putBoolean(KEY_REDUCED_MOTION, a.reducedMotion)
             .putString(KEY_EDGE_BLUR, a.edgeBlur.name)
             .putBoolean(KEY_SOUNDS, a.sounds)
@@ -188,6 +192,9 @@ class AppearanceStore(private val settings: () -> SharedPreferences) {
         private const val KEY_HERO = "ui_hero_background"
         private const val KEY_HERO_BLUR = "ui_hero_blur"
         private const val KEY_HERO_OPACITY = "ui_hero_opacity"
+        private const val KEY_INTERFACE_SIZE = "ui_interface_size"
+
+        /** The text-only interface scale (100–130 %) the interface size replaced: removed with the next save, never read. */
         private const val KEY_UI_SCALE = "ui_scale"
         private const val KEY_REDUCED_MOTION = "ui_reduced_motion"
         private const val KEY_EDGE_BLUR = "ui_edge_blur"

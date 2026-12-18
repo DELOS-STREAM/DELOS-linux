@@ -192,74 +192,67 @@ class StreamMenuLayoutTest {
 
     @Test
     fun theUpscalerCardFollowsItsPearlInsetBetweenItsTwoHeights() {
-        // The Odin (16:9, text scale 1.2): Sharpen only's card, and Pearl's capped at the shared limit (its rows scroll)
-        val closed = popoverCardHeight(3, 1.2f, 1080f, subtitle = true)
-        val open = popoverCardHeight(3, 1.2f, 1080f, subtitle = true, insetRows = 2)
-        assertEquals(524.88f, closed, .01f)
-        assertEquals(popoverMaxHeight(1080f), open, 0f)
-        assertEquals(closed, upscalerCardHeight(0f, true, 1.2f, 1080f), 0f)
-        assertEquals(open, upscalerCardHeight(1f, true, 1.2f, 1080f), 0f)
-        assertEquals((closed + open) / 2f, upscalerCardHeight(.5f, true, 1.2f, 1080f), .01f)
-        // The spring passing its end never takes the card past the shared limit
-        assertEquals(popoverMaxHeight(1080f), upscalerCardHeight(1.02f, true, 1.2f, 1080f), 0f)
-        // Uncapped (no supersampling, text scale 1.0), the open inset adds the list's gap and its Neural model row inside its 6 px padding
-        assertEquals(8f + 6f + 72f + 6f, upscalerCardHeight(1f, false, 1f, 1080f) - upscalerCardHeight(0f, false, 1f, 1080f), .01f)
+        // The Odin (16:9): Sharpen only's card, and Pearl's with Supersampling's two inset rows
+        val closed = popoverCardHeight(3, 1080f, subtitle = true)
+        val open = popoverCardHeight(3, 1080f, subtitle = true, insetRows = 2)
+        assertEquals(481.2f, closed, .01f)
+        assertTrue(open > closed && open <= popoverMaxHeight(1080f))
+        assertEquals(closed, upscalerCardHeight(0f, true, 1080f), 0f)
+        assertEquals(open, upscalerCardHeight(1f, true, 1080f), 0f)
+        assertEquals((closed + open) / 2f, upscalerCardHeight(.5f, true, 1080f), .01f)
+        // The spring passing its end never takes the card past the shared limit, on a stage where Pearl's card reaches it
+        val low = 900f
+        assertEquals(popoverMaxHeight(low), popoverCardHeight(3, low, subtitle = true, insetRows = 2), 0f)
+        assertEquals(popoverMaxHeight(low), upscalerCardHeight(1.02f, true, low), 0f)
+        // Uncapped (no supersampling), the open inset adds the list's gap and its Neural model row inside its 6 px padding
+        assertEquals(8f + 6f + 72f + 6f, upscalerCardHeight(1f, false, 1080f) - upscalerCardHeight(0f, false, 1080f), .01f)
     }
 
     @Test
     fun everyPageKeepsItsNaturalHeightUpToOneSharedLimitAndTheRowsScrollBeyondIt() {
-        // A five-row page (the Upscaler page had one more row once) is 601.6 tall at
-        // text scale 1.0 and fits the limit without scrolling, also at 1.15 (610.8); at 1.3 the three-line help
-        // makes it scroll
-        assertEquals(601.6f, popoverCardHeight(5, 1f, 1080f), .01f)
-        assertTrue(popoverFits(5, 1f, 1080f))
-        assertEquals(610.84f, popoverCardHeight(5, 1.15f, 1080f), .01f)
-        assertTrue(popoverFits(5, 1.15f, 1080f))
-        assertTrue(!popoverFits(5, c.MAX_TEXT_SCALE, 1080f))
-        assertTrue(popoverFits(4, c.MAX_TEXT_SCALE, 1080f))
+        // A five-row page (the Upscaler page had one more row once) is 607.2 tall and fits the limit without scrolling
+        assertEquals(607.2f, popoverCardHeight(5, 1080f), .01f)
+        assertTrue(popoverFits(5, 1080f))
+        assertTrue(popoverFits(4, 1080f))
         // Small pages stay small
-        assertEquals(30f + 64f + 12f + rowsHeight(2) + 18f + popoverHelpHeight(1f) + 24f, popoverCardHeight(2, 1f, 1080f), .01f)
-        assertTrue(popoverCardHeight(2, 1f, 1080f) < popoverCardHeight(4, 1f, 1080f))
+        assertEquals(30f + 64f + 12f + rowsHeight(2) + 18f + popoverHelpHeight() + 24f, popoverCardHeight(2, 1080f), .01f)
+        assertTrue(popoverCardHeight(2, 1080f) < popoverCardHeight(4, 1080f))
         // The More page, centered on its tile, ends exactly the margin from the stage's right edge
         val more = popoverPlacement(MenuPage.MORE)!!
         assertEquals(c.POPOVER_MARGIN, c.STAGE_WIDTH - (more.left + more.width), 0f)
         // More has 11 rows (with Mouse mode): the card stops at the shared limit and the rows scroll
-        assertTrue(!popoverFits(11, 1f, 1080f))
-        assertEquals(popoverMaxHeight(1080f), popoverCardHeight(11, 1f, 1080f), 0f)
+        assertTrue(!popoverFits(11, 1080f))
+        assertEquals(popoverMaxHeight(1080f), popoverCardHeight(11, 1080f), 0f)
         assertEquals(72f * 11 + 8f * 10, rowsHeight(11), 0f)
         assertEquals(0f, rowsHeight(0), 0f)
-        // No page is ever taller than the limit, at any text scale
-        for (scale in listOf(1f, 1.15f, 1.3f)) for (rows in 0..20) assertTrue(popoverCardHeight(rows, scale, 1080f) <= popoverMaxHeight(1080f))
-        // The rows area keeps room for at least four rows beside the fixed header and help, even at the largest text scale
-        val fixed = c.POPOVER_PADDING_Y + c.POPOVER_HEAD_HEIGHT + c.POPOVER_GAP_AFTER_HEAD + c.POPOVER_HELP_GAP + popoverHelpHeight(c.MAX_TEXT_SCALE) + c.POPOVER_PADDING_BOTTOM
+        // No page is ever taller than the limit
+        for (rows in 0..20) assertTrue(popoverCardHeight(rows, 1080f) <= popoverMaxHeight(1080f))
+        // The rows area keeps room for at least four rows beside the fixed header and help
+        val fixed = c.POPOVER_PADDING_Y + c.POPOVER_HEAD_HEIGHT + c.POPOVER_GAP_AFTER_HEAD + c.POPOVER_HELP_GAP + popoverHelpHeight() + c.POPOVER_PADDING_BOTTOM
         assertTrue(popoverMaxHeight(1080f) - fixed >= rowsHeight(4))
     }
 
     @Test
-    fun theHelpBoxesReserveTheirLinesAtEveryTextScale() {
-        assertEquals(2, helpLines(1f))
-        assertEquals(2, helpLines(1.15f))
-        assertEquals(3, helpLines(1.3f))
-        assertEquals(22f * 1.4f * 2f, popoverHelpHeight(1f), .01f)
-        assertEquals(22f * 1.3f * 1.4f * 3f, popoverHelpHeight(1.3f), .01f)
-        assertEquals(28f * 1.4f * 3f, captionHeight(1f), .01f)
+    fun theHelpBoxesReserveTheirLines() {
+        assertEquals(24f * 1.4f * 2f, popoverHelpHeight(), .01f)
+        assertEquals(28f * 1.4f * 3f, captionHeight(), .01f)
     }
 
     @Test
-    fun theCaptionSitsBelowTheLabelsAndEndsOnTheStageAtEveryTextScale() {
-        assertEquals(236.8f, captionTop(1f), .01f)
-        for (scale in listOf(1f, 1.15f, 1.2f, c.MAX_TEXT_SCALE)) for (lines in 1..2) {
-            val g = DockGeometry.forStage(com.limelight.shell.ui.StageMetrics(1f, scale, 1920f, 1080f, com.limelight.shell.ui.StageShape.STANDARD), labelLines = lines)
+    fun theCaptionSitsBelowTheLabelsAndEndsOnTheStage() {
+        assertEquals(236.8f, captionTop(), .01f)
+        for (lines in 1..2) {
+            val g = DockGeometry.forStage(com.limelight.shell.ui.StageMetrics(1f, 1920f, 1080f, com.limelight.shell.ui.StageShape.STANDARD), labelLines = lines)
             assertEquals(lines, g.labelLines)
             // Labels on two lines push the caption down by their second line, and it still ends on the stage
-            assertEquals(captionTop(scale) + (lines - 1) * c.LABEL_SIZE * scale * c.LABEL_LINE_HEIGHT, captionTop(scale, g), .01f)
-            assertTrue("scale $scale lines $lines", c.DOCK_TOP + captionTop(scale, g) + captionHeight(scale) <= c.STAGE_HEIGHT)
+            assertEquals(captionTop() + (lines - 1) * c.LABEL_SIZE * c.LABEL_LINE_HEIGHT, captionTop(g), .01f)
+            assertTrue("lines $lines", c.DOCK_TOP + captionTop(g) + captionHeight() <= c.STAGE_HEIGHT)
             // The sunk dock (a popover is open) keeps both lines of its labels on the stage
-            assertTrue("sunk scale $scale lines $lines", c.DOCK_TOP + g.dockShift + g.tile + c.LABEL_GAP + c.LABEL_FOCUS_SHIFT +
-                lines * c.LABEL_SIZE * scale * c.LABEL_LINE_HEIGHT <= c.STAGE_HEIGHT)
+            assertTrue("sunk lines $lines", c.DOCK_TOP + g.dockShift + g.tile + c.LABEL_GAP + c.LABEL_FOCUS_SHIFT +
+                lines * c.LABEL_SIZE * c.LABEL_LINE_HEIGHT <= c.STAGE_HEIGHT)
         }
         // One line keeps the prototype's dock itself
-        assertTrue(DockGeometry.forStage(com.limelight.shell.ui.StageMetrics(1f, 1.3f, 1920f, 1080f, com.limelight.shell.ui.StageShape.STANDARD)) === DockGeometry.Standard)
+        assertTrue(DockGeometry.forStage(com.limelight.shell.ui.StageMetrics(1f, 1920f, 1080f, com.limelight.shell.ui.StageShape.STANDARD)) === DockGeometry.Standard)
     }
 
     private val statuses = listOf(UpscalerStatus.OFF, UpscalerStatus.ON) + UpscalerMode.values().map { UpscalerStatus.on(it) } +
@@ -281,12 +274,10 @@ class StreamMenuLayoutTest {
 
     @Test
     fun everyHelpTheCaptionCanShowFitsItsThreeLines() {
-        for (scale in listOf(1f, 1.15f, c.MAX_TEXT_SCALE)) {
-            val chars = captionLineChars(scale)
-            for (item in BarItem.entries) for (supersampling in listOf(false, true)) for (status in statuses) {
-                val key = circleHelpKey(item, supersampling)
-                assertFits("tile $key ($status) at $scale", streamMenuHelp(res, key, status, 0, 0), chars, c.CAPTION_LINES)
-            }
+        val chars = captionLineChars()
+        for (item in BarItem.entries) for (supersampling in listOf(false, true)) for (status in statuses) {
+            val key = circleHelpKey(item, supersampling)
+            assertFits("tile $key ($status)", streamMenuHelp(res, key, status, 0, 0), chars, c.CAPTION_LINES)
         }
     }
 
@@ -314,13 +305,12 @@ class StreamMenuLayoutTest {
             MenuPage.RUMBLE to listOf("Rumble feel") + RumblePresets.values().map { StreamMenuHelp.rumbleKey(it) },
         )
         assertEquals(MenuPage.entries.filter { it != MenuPage.MAIN }.toSet(), footerKeys.keys)
-        for (scale in listOf(1f, 1.15f, c.MAX_TEXT_SCALE)) for ((page, keys) in footerKeys) {
-            val chars = popoverHelpLineChars(page, scale)
-            val lines = helpLines(scale)
+        for ((page, keys) in footerKeys) {
+            val chars = popoverHelpLineChars(page)
             for (key in keys) for (status in statuses) for (mode in 0..4) for (mouse in 0..5) {
-                assertFits("$page/$key ($status, mode $mode, mouse $mouse) at $scale", streamMenuHelp(res, key, status, mode, mouse), chars, lines)
+                assertFits("$page/$key ($status, mode $mode, mouse $mouse)", streamMenuHelp(res, key, status, mode, mouse), chars, HELP_LINES)
             }
-            assertFits("$page default at $scale", streamMenuHelp(res, pageHelpKey(page), statuses.last(), 0, 0), chars, lines)
+            assertFits("$page default", streamMenuHelp(res, pageHelpKey(page), statuses.last(), 0, 0), chars, HELP_LINES)
         }
     }
 
@@ -330,9 +320,9 @@ class StreamMenuLayoutTest {
             BitrateFailure.NOT_CONNECTED, BitrateFailure.UNSUPPORTED, BitrateFailure.DENIED, BitrateFailure.UNCONFIRMED,
             BitrateFailure.rejected(null), BitrateFailure.rejected("x".repeat(500)),
         ).map { it.text(res) }
-        for (scale in listOf(1f, 1.15f, c.MAX_TEXT_SCALE)) for (reason in reasons) {
+        for (reason in reasons) {
             assertEquals(reason, streamMenuHelp(res, "Apply bitrate", UpscalerStatus.ON, 0, 0, reason))
-            assertFits("bitrate failure at $scale", reason, popoverHelpLineChars(MenuPage.BITRATE, scale), helpLines(scale))
+            assertFits("bitrate failure", reason, popoverHelpLineChars(MenuPage.BITRATE), HELP_LINES)
         }
         assertTrue(BitrateFailure.rejected("x".repeat(500)).text(res).length < 100)
         // Without a failure the row has its own help

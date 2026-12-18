@@ -207,16 +207,29 @@ internal fun Modifier.focusTrap(active: Boolean): Modifier {
  */
 private const val SIDE_MENU_WIDTH = 680f
 
+/** The side menu's horizontal padding inside the panel, each side, stage pixels. */
+private const val SIDE_MENU_PADDING = 40f
+
+/** The widest the side menu grows for its header's texts, as a share of the stage's width (never narrower than [SIDE_MENU_WIDTH]). */
+private const val SIDE_MENU_MAX_SHARE = .6f
+
 /**
- * The side menu's width on this stage, stage pixels: [SIDE_MENU_WIDTH] plus the room a display cutout on the left edge takes (a phone's
- * punch hole in landscape), so its rows stand beside the cutout with their full width.
+ * The side menu's width on this stage, stage pixels: [SIDE_MENU_WIDTH], or wider when the header's texts at their full size need more
+ * ([need], from `sideMenuHeaderNeed`: a long streaming time, a long last-stream text, a long language, a large interface scale), up to
+ * [SIDE_MENU_MAX_SHARE] of the stage (L5: the layout makes room, the text keeps its size); plus the room a display cutout on the left
+ * edge takes (a phone's punch hole in landscape), so its rows stand beside the cutout with their full width.
  */
+internal fun sideMenuWidth(need: Float, stageWidth: Float, safeLeft: Float): Float {
+    val wanted = need + 2 * SIDE_MENU_PADDING
+    return wanted.coerceIn(SIDE_MENU_WIDTH, maxOf(SIDE_MENU_WIDTH, stageWidth * SIDE_MENU_MAX_SHARE)) + safeLeft
+}
+
 @Composable
-private fun sideMenuWidth(): Float = SIDE_MENU_WIDTH + LocalStage.current.safe.left
+private fun sideMenuWidth(need: Float): Float = LocalStage.current.let { sideMenuWidth(need, it.stageWidth, it.safe.left) }
 
 /** The side menu's width in pixels of the window (what a touch drag of the menu measures its travel against). */
 @Composable
-fun sideMenuWidthPx(): Float = with(LocalDensity.current) { sideMenuWidth().px.toPx() }
+fun sideMenuWidthPx(need: Float): Float = with(LocalDensity.current) { sideMenuWidth(need).px.toPx() }
 
 /**
  * The side menu (left menu button), sliding in from the left: profile header and quick settings.
@@ -228,6 +241,7 @@ fun sideMenuWidthPx(): Float = with(LocalDensity.current) { sideMenuWidth().px.t
 fun SideMenuLayer(
     visible: Boolean,
     haze: HazeState,
+    need: Float,
     drag: (() -> Float)? = null,
     header: @Composable () -> Unit,
     content: @Composable ColumnScope.(firstFocus: FocusRequester) -> Unit,
@@ -246,10 +260,10 @@ fun SideMenuLayer(
         // reaches, the cutout included (docs/DESIGN_SYSTEM.md L1–L2)
         val stage = LocalStage.current
         val footer = if (stage.compact) ScreenFooter.HINT_BAR else ScreenFooter.EDGE
-        val panelBottom = if (stage.compact) ScreenInsets.footer(footer, stage.textScale, stage.safe.bottom) else 0f
+        val panelBottom = if (stage.compact) ScreenInsets.footer(footer, stage.safe.bottom) else 0f
         val bottom = panelBottom.px
         val area = stage.contentArea(ScreenHeader.EDGE, footer)
-        val width = sideMenuWidth().px
+        val width = sideMenuWidth(need).px
         // The panel reaches this far past the left edge, so a panel pulled beyond fully open shows more of itself, never a gap
         val overhang = (SIDE_MENU_WIDTH * SideMenuSwipe.RUBBER).px
         Box(
@@ -267,7 +281,7 @@ fun SideMenuLayer(
                     .fillMaxSize()
                     .focusTrap(visible)
                     .backdropBlur(haze, 28f, colors.surface3)
-                    .padding(start = overhang + (40f + stage.safe.left).px, end = 40.px, top = area.top.px,
+                    .padding(start = overhang + (SIDE_MENU_PADDING + stage.safe.left).px, end = SIDE_MENU_PADDING.px, top = area.top.px,
                         bottom = (area.bottom - panelBottom).px),
                 verticalArrangement = Arrangement.spacedBy(10.px),
             ) {

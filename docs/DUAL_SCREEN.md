@@ -279,7 +279,7 @@ Rule 0: the companion never needs scrolling.
 Two layers enforce the rule.
 
 **`CompanionFit`** (pure, `CompanionFitTest` with worst-case data on all five shapes) holds the budgets of a panel
-(`FitBudget`). A tall panel has 900 stage px of height and more *after dividing by the interface scale*.
+(`FitBudget`). A tall panel has 900 stage px of height and more.
 
 | Budget | Tall panel | Short panel |
 |---|---|---|
@@ -309,11 +309,11 @@ Text is measured with the real fonts (`rememberFit`), so a longer translation ge
 2. The optional ones (`Modifier.optional(priority)`) with the lowest priority are dropped while the sum is taller
    than the card.
 3. A `Filler` or a `fills` block (hero, artwork) takes what is left.
-4. A page can never overflow, whatever the language, the interface scale or the panel.
+4. A page can never overflow, whatever the language, the interface size or the panel.
 
-The panel is the companion's own stage (`LocalStage`, planned from its display) divided by the interface scale
-(text grows with it). 1240 x 1080 at 420 dpi is a 1099 x 957 stage, at the default 115 % a 956 x 832 panel for
-the fit, i.e. a *short* one.
+The panel is the companion's own stage (`LocalStage`, planned from its display, its physical size and the interface
+size). 1240 x 1080 at 420 dpi is a 1099 x 957 stage by dp alone; sized physically (a 3.92 in panel) and at larger
+interface sizes it is smaller, a *short* one.
 
 ## 8. Companion pages
 

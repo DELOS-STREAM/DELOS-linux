@@ -361,7 +361,7 @@ Off or the multiplier. Resume closes the menu. Console exits: [PS_REMOTE_PLAY.md
 | Type | 28 with line height 1.4 |
 | Width | At most 1100 |
 | Line breaks | Balanced |
-| Box | Exactly three lines at the current interface scale |
+| Box | Exactly three lines |
 
 ### 2.6 Gradient, scrim and glass
 
@@ -419,7 +419,7 @@ Margin and height:
 - Beyond the maximum, the rows scroll inside the card with faded edges (D-pad focus scrolls the focused row into
   view). The header and the help stay fixed.
 - More and long lists of keys scroll when content exceeds the available height.
-- The Upscaler page with Supersampling (601.6 tall) scrolls only at interface scale above 1.15.
+- The Upscaler page with Supersampling (601.6 tall) scrolls only where the stage is too low for it.
 - The card stays clear of the Compact statistics pill at the top (bottom edge 64, `compactStatsBottom`) by 56; on a compact stage the
   pill hides instead (`compactStatsClearOfMenu`).
 - The focused row's help uses `AutoScrollingHelp` in a fixed-height box. Overflow scrolls automatically and a finger

@@ -5,9 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The tutorial's demo covers set "Your game" as Home's covers set a title (CoverTitle): at every size the tutorial uses and every
- * interface size, the longest word fits the cover's line, so the title breaks only between words (owner, 2026-12-15: it showed
- * "Your / gam / e" on every shape).
+ * The tutorial's demo covers set "Your game" as Home's covers set a title (CoverTitle): at every size the tutorial uses, the longest word
+ * fits the cover's line, so the title breaks only between words (owner, 2026-12-15: it showed "Your / gam / e" on every shape).
  */
 class TutorialCoverTitleTest {
     /**
@@ -22,12 +21,12 @@ class TutorialCoverTitleTest {
     @Test
     fun noWordOfTheDemoCoverTitleIsBroken() {
         val widest = wordEm.values.max()
-        for (scale in listOf(TutorialCovers.ROW, TutorialCovers.ROW * .5f / TutorialCovers.ROW)) for (textScale in listOf(1f, 1.1f, 1.2f, 1.3f)) {
+        for (scale in listOf(TutorialCovers.ROW, TutorialCovers.ROW * .5f / TutorialCovers.ROW)) {
             val title = CoverTitle.of(scale)
             val room = HomeCompact.TILE * scale - 2f * title.inset
-            val full = title.size * textScale
+            val full = title.size
             val size = if (title.fit) CoverTitle.fitSize(full, room, widest * full) else full
-            assertTrue("cover at $scale, interface $textScale: a ${widest * size} px word in $room px", widest * size <= room)
+            assertTrue("cover at $scale: a ${widest * size} px word in $room px", widest * size <= room)
         }
     }
 }

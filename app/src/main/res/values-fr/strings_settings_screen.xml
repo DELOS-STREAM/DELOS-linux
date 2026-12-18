@@ -78,8 +78,9 @@
     <string name="settings_option_edge_blur_strong">Fort</string>
     <string name="settings_native_hero_opacity_title">Opacité de l’arrière-plan de l’appli</string>
     <string name="settings_native_hero_opacity_description">Règle l\'intensité des visuels de l\'appli sélectionnée derrière la bibliothèque. Des valeurs basses les rendent plus discrets ; des valeurs hautes les montrent plus nettement. Nécessite Arrière-plan de l\'appli.</string>
-    <string name="settings_native_scale_title">Échelle de l’interface</string>
-    <string name="settings_native_scale_description">Modifie la taille du texte de l\'interface, de la barre d\'état et des indications de boutons. Augmente-la pour lire plus facilement ou réduis-la pour un affichage plus confortable sur ton écran. La résolution du stream ne change pas.</string>
+    <string name="settings_native_interface_size_title">Échelle de l’interface</string>
+    <string name="settings_native_interface_size_description">Automatique adapte l’interface à la taille réelle de ton écran, pour que le texte ait la même taille sur chaque console portable. Choisis un pourcentage pour rendre toute l’interface plus petite ou plus grande ; Automatique la rétablit. La résolution du stream ne change pas.</string>
+    <string name="settings_native_interface_size_automatic">Automatique</string>
     <string name="settings_native_animations_title">Animations</string>
     <string name="settings_native_animations_reduced">Réduites</string>
     <string name="settings_native_animations_full">Complètes</string>

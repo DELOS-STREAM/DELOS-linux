@@ -133,7 +133,7 @@ internal fun StreamMenuRoot(
     // The lines the tiles' labels take (two where neighbours would touch), with either name of the DELOS Pearl tile: switching to
     // Supersampling never moves the caption
     val labelLines = rememberDockLabelLines(dockItems, ps)
-    val dock = remember(stageMetrics.stageWidth, stageMetrics.stageHeight, stageMetrics.shape, stageMetrics.textScale, ps, dockItems, labelLines) {
+    val dock = remember(stageMetrics.stageWidth, stageMetrics.stageHeight, stageMetrics.shape, ps, dockItems, labelLines) {
         DockGeometry.forStage(stageMetrics, ps, dockItems, labelLines)
     }
     val stagePixel = stageScale()
@@ -347,7 +347,7 @@ internal fun StreamMenuRoot(
     val pearlInset = remember(session) { InsetGroupState(pearlMode) }
     LaunchedEffect(pearlInset, pearlMode) { pearlInset.show(pearlMode, reducedMotion) }
     val upscalerCard by rememberUpdatedState { open: Float ->
-        upscalerCardHeight(open, supersamplingPossible, stageMetrics.textScale, stageMetrics.stageHeight, dock)
+        upscalerCardHeight(open, supersamplingPossible, stageMetrics.stageHeight, dock)
     }
     LaunchedEffect(pearlInset, contentPage) {
         if (contentPage != MenuPage.UPSCALER) return@LaunchedEffect

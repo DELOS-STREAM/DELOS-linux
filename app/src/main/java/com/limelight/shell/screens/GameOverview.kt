@@ -355,7 +355,7 @@ internal fun GameOverview(
     val headerFit = rememberOverviewHeaderFit(pc, app, details, candidate, data?.hdr?.support)
     val shownSections = if (headerFit.compact) listOf(OverviewModel.Section.GLANCE) + sections else sections
     // A section comes to rest at the content area's top, never in the gap under the status bar
-    val anchor = overviewSectionAnchor(stage.stageHeight, stage.textScale, stage.safe.top, stage.safe.bottom)
+    val anchor = overviewSectionAnchor(stage.stageHeight, stage.safe.top, stage.safe.bottom)
 
     // The sections below the header compose once the opening has landed (until then only the top of the first one would peek in at
     // the bottom edge), so the flight's frames carry only the header; an overview shown again at once has them from its first frame.
@@ -629,8 +629,8 @@ internal fun GameOverview(
                                 Modifier.padding(start = side().px, top = 80.px, end = side().px),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px),
                             ) {
-                                Symbol(Symbols.INFO, 17.tpx, colors.text3)
-                                BasicText(stringResource(R.string.overview_credit), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 17.tpx))
+                                Symbol(Symbols.INFO, 18.tpx, colors.text3)
+                                BasicText(stringResource(R.string.overview_credit), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
                             }
                             // The last line scrolls up into the content area, clear of the hint bar ([END_ROOM] more than the area's bottom)
                             Spacer(Modifier.height((stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).bottom + END_ROOM + OverviewScroll.END_PAD).px))
@@ -704,7 +704,7 @@ private fun DetailsStatus(loading: Boolean) {
         if (loading) com.limelight.shell.ui.Spinner(28f) else Symbol(Symbols.INFO, 26.tpx, colors.text3)
         BasicText(
             stringResource(if (loading) R.string.overview_loading else R.string.overview_unavailable),
-            style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 21.tpx),
+                style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 23.tpx),
         )
     }
 }
@@ -901,7 +901,7 @@ private fun Header(
                 Bob(down = true, active = cueActive) { Symbol(Symbols.EXPAND_MORE, 24.tpx, colors.accent, filled = true) }
                 BasicText(
                     names.reduce { a, b -> res.getString(R.string.home_meta_join, a, b) },
-                    style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 19.tpx, letterSpacing = .04.em),
+                    style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx, letterSpacing = .04.em),
                 )
             }
         }
@@ -973,18 +973,18 @@ private fun HeaderStats(playtime: Playtime, resumes: Int, hltbSeconds: Long?, mo
     val res = textResources()
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(36.px)) {
         val texts = rememberPlaytimeTexts(playtime, resumes)
-        // As tall as the home's info row at this interface scale: the texts grow with it
-        StatRow(texts, PlaytimeFit.FULL, HomeCompact.blockHeight(LocalStage.current.textScale).px)
+        // As tall as the home's info row
+        StatRow(texts, PlaytimeFit.FULL, HomeCompact.blockHeight.px)
         if (hltbSeconds != null && hltbSeconds > 0) {
             Box(Modifier.width(2.px).height(38.px).background(Color(133, 146, 168).copy(alpha = .4f)))
             Column {
                 BasicText(
                     stringResource(R.string.overview_hltb).uppercase(PlaytimeFormat.localeOf(res)),
-                    style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 13.tpx, letterSpacing = .16.em, shadow = headerShadow()),
+                    style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 14.tpx, letterSpacing = .16.em, shadow = headerShadow()),
                 )
                 BasicText(
                     completionText(res, hltbSeconds),
-                    style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 23.tpx, shadow = headerShadow()),
+                    style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx, shadow = headerShadow()),
                 )
             }
         }
@@ -1046,16 +1046,15 @@ private fun rememberOverviewHeaderFit(
     val area = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
     val buttonStyle = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 26.tpx)
     val titleStyle = TextStyle(fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = TITLE_SIZE.tpx, lineHeight = 1.06.em, letterSpacing = (-.01).em)
-    val label = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 22.tpx)
-    val sub = TextStyle(fontFamily = Figtree, fontSize = 18.tpx)
-    val descriptors = TextStyle(fontFamily = Figtree, fontSize = 16.tpx)
-    val tagStyle = TextStyle(fontFamily = Figtree, fontSize = 19.tpx)
+    val label = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 24.tpx)
+    val sub = TextStyle(fontFamily = Figtree, fontSize = 20.tpx)
+    val descriptors = TextStyle(fontFamily = Figtree, fontSize = 17.tpx)
+    val tagStyle = TextStyle(fontFamily = Figtree, fontSize = 20.tpx)
     return remember(stage, k, play, settings, app.name, ringTexts, ageTexts, tags, hdr, year) {
-        val s = stage.textScale
         fun width(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1).size.width / k
         fun height(text: String, style: TextStyle, w: Float) =
             measurer.measure(text, style, constraints = Constraints(maxWidth = (w * k).toInt().coerceAtLeast(1))).size.height / k
-        fun button(label: String) = 2 * 54f + 32f * s + 14f + width(label, buttonStyle)
+        fun button(label: String) = 2 * 54f + 32f + 14f + width(label, buttonStyle)
         val playWidth = button(play)
         val settingsWidth = button(settings)
         // Play and App settings breathe apart: at rest the focus air
@@ -1063,8 +1062,8 @@ private fun rememberOverviewHeaderFit(
         val rings = ringTexts.sumOf { (l, d) -> (104f + 18f + maxOf(width(l, label), width(d, sub))).toDouble() }.toFloat()
         val ageWidth = ageTexts?.let { (l, d) -> 54f + 12f + maxOf(width(l, label), minOf(520f, width(d, descriptors))) }
         val ratings = rings + OverviewRatingsFit.GAP + (ageWidth?.let { it + OverviewRatingsFit.GAP } ?: 0f)
-        val eyebrow = 15f * 1.2f * s
-        val chips = tags.map { 2 * 16f + 22f * s + 8f + width(it, tagStyle) } + listOfNotNull(hdr?.let { 120f * s })
+        val eyebrow = 15f * 1.2f
+        val chips = tags.map { 2 * 16f + 23f + 8f + width(it, tagStyle) } + listOfNotNull(hdr?.let { 124f })
         fun tagsHeight(column: Float): Float {
             if (chips.isEmpty()) return 0f
             var rows = 1
@@ -1074,7 +1073,7 @@ private fun rememberOverviewHeaderFit(
         }
         fun title(column: Float) = height(app.name, titleStyle, column)
         val todayColumn = stage.stageWidth - 2 * OverviewSize.SIDE - OverviewSize.COVER_W - OverviewSize.COVER_GAP
-        val today = 4f + eyebrow + 24f + title(todayColumn) + tagsHeight(todayColumn) + 24f + 104f + 24f + 86f + 24f + HomeCompact.blockHeight(s)
+        val today = 4f + eyebrow + 24f + title(todayColumn) + tagsHeight(todayColumn) + 24f + 104f + 24f + 86f + 24f + HomeCompact.blockHeight
         overviewHeaderFit(stage.stageWidth, area.height, OverviewHeaderNeed(
             buttons = playWidth + gap + settingsWidth,
             ratings = ratings,
@@ -1083,7 +1082,7 @@ private fun rememberOverviewHeaderFit(
             columnC = { 4f + eyebrow + 24f + title(it) + tagsHeight(it) + 24f + 86f },
             columnC2 = { 4f + eyebrow + 24f + title(it) + 24f + 86f },
             buttonsRoundSettings = playWidth + gap + OverviewSize.ROUND_SETTINGS,
-            cue = 24f + 19f * 1.2f * s + 18f + 24f,
+            cue = 24f + 19f * 1.2f + 18f + 24f,
         ))
     }
 }
@@ -1095,7 +1094,7 @@ private fun rememberOverviewHeaderFit(
 private fun pageFade(stage: com.limelight.shell.ui.StageMetrics, compact: Boolean): FadeSpec.Fixed {
     if (!compact) return FadeSpec.Fixed(70f, 140f, 60f, 0f)
     val bottom = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).bottom
-    return FadeSpec.Fixed(70f, 140f, bottom, com.limelight.shell.ui.ScreenInsets.footerContent(ScreenFooter.HINT_BAR, stage.textScale, stage.safe.bottom))
+    return FadeSpec.Fixed(70f, 140f, bottom, com.limelight.shell.ui.ScreenInsets.footerContent(ScreenFooter.HINT_BAR, stage.safe.bottom))
 }
 
 /**
@@ -1418,7 +1417,7 @@ private fun AboutSection(
                         ) {
                             BasicText(
                                 story, Modifier.onSizeChanged { storyFull[0] = it.height }.padding(top = 22.px),
-                                style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 25.tpx, lineHeight = 1.5.em),
+                                style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 27.tpx, lineHeight = 1.5.em),
                             )
                         }
                     }
@@ -1439,10 +1438,10 @@ private fun AboutSection(
                             .padding(horizontal = 22.px),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px),
                     ) {
-                        Box(Modifier.graphicsLayer { rotationZ = turn }) { Symbol(Symbols.EXPAND_MORE, 22.tpx, colors.text, filled = focused) }
+                        Box(Modifier.graphicsLayer { rotationZ = turn }) { Symbol(Symbols.EXPAND_MORE, 23.tpx, colors.text, filled = focused) }
                         BasicText(
                             stringResource(if (storyOpen) R.string.overview_show_less else R.string.overview_read_story),
-                            style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 20.tpx),
+                            style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 21.tpx),
                         )
                     }
                 }
@@ -1473,7 +1472,7 @@ private fun AboutSection(
                                 DateFormat.getDateInstance(DateFormat.LONG, locale).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(seconds * 1000))
                             } ?: row.value
                             val text = if (row.selfPublished) res.getString(R.string.home_meta_join, value, res.getString(R.string.overview_self_published)) else value
-                            BasicText(text, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 21.tpx))
+                            BasicText(text, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx))
                         }
                     },
                     modifier = Modifier
@@ -1574,7 +1573,7 @@ private fun MediaSection(
                             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.px, end = 16.px, bottom = 14.px),
                         ) {
                             BasicText(item.name ?: stringResource(R.string.overview_video), maxLines = 1, softWrap = false,
-                                style = TextStyle(color = Color.White, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 18.tpx, shadow = Shadow(Color.Black.copy(alpha = .7f), Offset(0f, 2f * k), 10f * k)))
+                                style = TextStyle(color = Color.White, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 19.tpx, shadow = Shadow(Color.Black.copy(alpha = .7f), Offset(0f, 2f * k), 10f * k)))
                         }
                     }
                 }
@@ -1679,7 +1678,7 @@ private fun StreamingSection(
     val section = OverviewModel.Section.STREAMING
     val texts = rememberPlaytimeTexts(playtime, resumes)
     val bigStyle = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 54.tpx)
-    val noteStyle = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx)
+    val noteStyle = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 21.tpx)
     Column(Modifier.padding(horizontal = side().px).overviewSection(section.name)) {
         SectionHeading(Symbols.OVERVIEW_STREAMING, stringResource(R.string.overview_section_streaming))
         // On a compact layout the three parts stack where one would be narrower than 420
@@ -1701,7 +1700,7 @@ private fun StreamingSection(
                     CountText(texts.full.number, value, bigStyle, progress, Modifier.alignByBaseline())
                     BasicText(
                         texts.full.unit, Modifier.padding(start = 10.px).alignByBaseline(),
-                        style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx),
+                        style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 25.tpx),
                     )
                 }
                 BasicText(stringResource(R.string.overview_streaming_note), Modifier.padding(top = 14.px), style = noteStyle)
@@ -1771,8 +1770,8 @@ private fun LinksSection(
                     }
                     Symbol(icon, 28.tpx, colors.accent2, filled = focused)
                     BasicText(link.name ?: stringResource(R.string.overview_official_site), maxLines = 1,
-                        style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 21.tpx))
-                    Symbol(Symbols.LINK_OPEN_EXTERNAL, 20.tpx, colors.text3)
+            style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 23.tpx))
+        Symbol(Symbols.LINK_OPEN_EXTERNAL, 21.tpx, colors.text3)
                 }
             }
         }
@@ -1831,7 +1830,7 @@ private fun SimilarSection(
                         BasicText(
                             stringResource(R.string.overview_in_library),
                             Modifier.padding(12.px).clip(CircleShape).backdropBlur(art, 16f, Color(5, 10, 20).copy(alpha = .6f)).padding(horizontal = 10.px, vertical = 4.px),
-                            style = TextStyle(color = colors.accent, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 15.tpx),
+                            style = TextStyle(color = colors.accent, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx),
                         )
                     }
                 }

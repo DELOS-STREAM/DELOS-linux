@@ -9,6 +9,8 @@ import com.limelight.shell.ui.PILL_HEIGHT
 import com.limelight.shell.ui.PILL_HEIGHT_COMPACT
 import com.limelight.shell.ui.StageMetrics
 import com.limelight.shell.ui.StageShape
+import com.limelight.shell.ui.TestPanel
+import com.limelight.shell.ui.TestPanels
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -16,25 +18,17 @@ import org.junit.Test
 /**
  * The headers of the settings family (Settings, PlayStation settings, per-game settings, Artwork): a focused header pill or circle (Search,
  * Reset all, the Artwork toolbar's pills) and a focused tab (a TV's) keep the focus air (docs/DESIGN_SYSTEM.md, L11) from the row beside
- * them in every frame, on every shape at 100 to 130 %. On the Odin (16:9, 120 %) the focused Search pill's ring overlapped the selected tab
- * by 6 px: the tab row stood 6 px under the pill.
+ * them in every frame, on every shape at every interface size. On the Odin (16:9, text at 120 %) the focused Search pill's ring overlapped
+ * the selected tab by 6 px: the tab row stood 6 px under the pill.
  */
 class HeaderAirTest {
-    private val scales = listOf(1f, 1.1f, 1.2f, 1.3f)
-
     /** Line height of the bundled Unbounded (hhea ascender + descender): 1.24 em. */
     private val unboundedInk = 1.24f
 
-    private val shapes = listOf(
-        "16:9" to Triple(1920f, 1080f, StageShape.STANDARD), "16:10" to Triple(1920f, 1200f, StageShape.TALL),
-        "20:9" to Triple(2400f, 1080f, StageShape.WIDE), "21:9" to Triple(2520f, 1080f, StageShape.WIDE),
-        "Thor lower" to Triple(1098.6f, 956.8f, StageShape.COMPACT), "1:1" to Triple(1050.6f, 1050.6f, StageShape.COMPACT),
-        "DDS top" to Triple(1488.4f, 893f, StageShape.COMPACT), "Retroid Mini" to Triple(1107.6f, 830.7f, StageShape.COMPACT),
-        "Pocket Micro" to Triple(1082.5f, 721.6f, StageShape.COMPACT),
-    )
+    private val panels = TestPanels.ALL + TestPanel("21:9", 2520f, 1080f, 369f) + TestPanel("DDS top", 1200f, 720f, 300f)
 
-    private fun stages() = shapes.flatMap { (name, s) ->
-        scales.map { scale -> "$name at $scale" to StageMetrics(dpPerPx = .43f, textScale = scale, stageWidth = s.first, stageHeight = s.second, shape = s.third) }
+    private fun stages() = panels.flatMap { panel ->
+        TestPanels.SIZES.map { size -> panel.metrics(size).let { "$panel at $size (${it.stageWidth}x${it.stageHeight} ${it.shape})" to it } }
     }
 
     private fun case(look: FocusLook, size: Float) = BreathingTest.Case("$look $size", look, Motion.FOCUS_RING_IN, Motion.FOCUS_RING_OUT, listOf(size))
@@ -49,7 +43,7 @@ class HeaderAirTest {
             val tabs = SettingsLayout.tabsY(stage)
             // At rest the tabs stand the focus air under the Search pill (both at the top), and at least that under the title's line
             assertEquals(id, pair.rest, tabs - top - PILL_HEIGHT, EPSILON)
-            assertAir("$id title", tabs - top - 46f * stage.textScale * unboundedInk)
+            assertAir("$id title", tabs - top - 46f * unboundedInk)
         }
         // The Search pill focused, a TV's tab focused, the focus moving between them: in every frame
         assertAir("search and tabs", BreathingTest.leastAir(pair, case(FocusSpacing.PILL, PILL_HEIGHT), case(TabFocus.LOOK, SettingsLayout.TABS_HEIGHT)))
@@ -124,16 +118,19 @@ class HeaderAirTest {
     }
 
     /**
-     * 16:9 at 120 % (the Odin) keeps its rows: the list starts 18 px lower, and four 92 px rows (About) and a plain row with two impact rows
-     * (Stream) still show whole above the hint bar's room.
+     * A standard stage keeps its rows: four 92 px rows (About) and a plain row with two impact rows (Stream) show whole above the hint bar's
+     * room, on the Odin at every interface size that keeps it standard.
      */
-    @Test fun theSixteenByNineListKeepsItsRowsAt120() {
-        val stage = StageMetrics(dpPerPx = .43f, textScale = 1.2f, stageWidth = 1920f, stageHeight = 1080f, shape = StageShape.STANDARD)
-        val rowsTop = SettingsLayout.listTop(stage) + 14f + SettingsLayout.SECTION_HEADING
-        val end = stage.stageHeight - SettingsLayout.bottom(stage)
-        val gap = SETTING_ROWS_GAP
-        assertTrue(rowsTop + 4 * 92f + 3 * gap <= end)
-        assertTrue(rowsTop + 92f + 2 * SettingsLayout.tallRow(stage) + 2 * gap <= end)
+    @Test fun theSixteenByNineListKeepsItsRows() {
+        for (size in TestPanels.SIZES) {
+            val stage = TestPanels.ODIN.metrics(size)
+            if (stage.shape == StageShape.COMPACT) continue
+            val rowsTop = SettingsLayout.listTop(stage) + 14f + SettingsLayout.SECTION_HEADING
+            val end = stage.stageHeight - SettingsLayout.bottom(stage)
+            val gap = SETTING_ROWS_GAP
+            assertTrue("$size", rowsTop + 4 * 92f + 3 * gap <= end)
+            assertTrue("$size", rowsTop + 92f + 2 * SettingsLayout.tallRow(stage) + 2 * gap <= end)
+        }
     }
 
     private companion object {

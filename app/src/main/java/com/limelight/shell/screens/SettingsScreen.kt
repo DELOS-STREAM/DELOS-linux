@@ -478,8 +478,8 @@ private const val ROW_GAP = 18f
 @Composable
 internal fun ShoulderLabel(label: String) {
     val colors = LocalDelosColors.current
-    BasicText(label, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 18.tpx),
-        modifier = Modifier.padding(horizontal = SHOULDER_OUTSET.px).border(1.px, colors.line, RoundedCornerShape(10.px)).padding(horizontal = 12.px, vertical = 6.px))
+    BasicText(label, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = SettingsLayout.TAB_SHOULDER.tpx),
+        modifier = Modifier.padding(horizontal = SHOULDER_OUTSET.px).border(1.px, colors.line, RoundedCornerShape(12.px)).padding(horizontal = 14.px, vertical = 7.px))
 }
 
 /** The room outside the border of a [ShoulderLabel]: the visible ends of a tab row sit this far inside the row (stage px). */
@@ -588,14 +588,14 @@ internal fun TabPill(icon: String?, label: String, selected: Boolean, modifier: 
                 this.selected = selected
                 onClick { if (!selected) changeCue?.let(feedback::play); currentClick(); true }
             }
-            .height(targetPx(66)).padding(horizontal = (if (collapse && !selected && !focused) 16 else 22).cpx),
-        horizontalArrangement = Arrangement.spacedBy(12.px), verticalAlignment = Alignment.CenterVertically
+            .height(targetPx(SettingsLayout.TABS_HEIGHT)).padding(horizontal = (if (collapse && !selected && !focused) 18 else 25).cpx),
+        horizontalArrangement = Arrangement.spacedBy(14.px), verticalAlignment = Alignment.CenterVertically
     ) {
         // A tab without an icon is its label alone (the device benchmark's frame rates)
-        if (icon != null) Symbol(icon, 30.tpx, contentColor, filled = selected || focused)
+        if (icon != null) Symbol(icon, SettingsLayout.TAB_ICON.tpx, contentColor, filled = selected || focused)
         // A collapsed tab shows its icon alone until it is the selected or focused one
         if (!collapse || selected || focused) BasicText(label, style = TextStyle(color = contentColor,
-            fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx))
+            fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = SettingsLayout.TAB_LABEL.tpx))
         // The count of this tab's custom per-game settings (a quiet accent3 pill; dark on the selected tab's accent pill)
         if (badge > 0) {
             val badgeFill by animateColorAsState(if (selected) colors.onAccent.copy(alpha = .16f) else colors.accent3.copy(alpha = .22f), fade, label = "tabBadgeFill")
@@ -619,11 +619,11 @@ private fun DescriptionPanel(
         // The compact dock has no room between its icon and name: the benchmark's result opens its body
         if (dock) focused?.gpuFit?.let { GpuFitHelp(it) }
         BasicText(focused?.detail?.takeIf { it.isNotBlank() } ?: tab.description(res),
-            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (dock) 21 else 22).tpx, lineHeight = 1.45.em))
+            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (dock) 23 else 24).tpx, lineHeight = 1.45.em))
         if (focused?.enabled == false) BasicText(stringResource(R.string.settings_screen_unavailable), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
         val rowValue = focused?.value
         if (rowValue is RowValue.Text) BasicText(rowValue.text,
-            style = TextStyle(color = colors.accent, fontFamily = Figtree, fontSize = 22.tpx, lineHeight = 1.3.em))
+            style = TextStyle(color = colors.accent, fontFamily = Figtree, fontSize = 24.tpx, lineHeight = 1.3.em))
         // The palette's three colors, only for the palette row
         if (focused?.key == "ui_palette") {
             Row(horizontalArrangement = Arrangement.spacedBy(16.px)) {
@@ -1107,7 +1107,15 @@ internal object TabFocus {
  */
 internal object SettingsLayout {
     const val TITLE_X = 150f
-    const val TABS_HEIGHT = 66f
+
+    /**
+     * A tab row ([TabPill], [ShoulderLabel]): its height, icon, label and L1 / R1 text, 15 % over the prototype's 66 / 30 / 22 / 18 like
+     * the bars ([com.limelight.shell.ui.BarZoom]; owner, 2026-12-18: the tabs read too small on the reference handheld).
+     */
+    const val TABS_HEIGHT = 76f
+    const val TAB_ICON = 34f
+    const val TAB_LABEL = 25f
+    const val TAB_SHOULDER = 21f
 
     /**
      * The header line (the title and the Search pill, 76 px, level with its top; the title's line is 57 to 74 px at 100 to 130 %) over the tab
@@ -1126,7 +1134,7 @@ internal object SettingsLayout {
 
     /** The compact stage (small panels) drops the title: the tab row starts at the content area's top, the list this far under it. */
     const val COMPACT_MARGIN = Compact.MARGIN
-    const val COMPACT_TABS_TO_LIST = 74f
+    const val COMPACT_TABS_TO_LIST = TABS_HEIGHT + 8f
 
     /** The settings family's content area: the status bar above, the hint bar below. */
     fun area(stage: StageMetrics): ContentArea = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
@@ -1195,10 +1203,10 @@ internal object SettingsLayout {
 
     /**
      * The height of a list's tallest row (one with impact chips) on this stage: its least height, or its two lines (the chips and the name,
-     * about 64 px at an interface scale of 1) plus its scaled padding when that is more. The dock under the list leaves room for three of
+     * about 64 px) plus its scaled padding when that is more. The dock under the list leaves room for three of
      * them ([HelpDockLayout.height]).
      */
-    fun tallRow(stage: StageMetrics): Float = maxOf(120f * stage.compactScale, 64.2f * stage.textScale + 28f * stage.compactScale)
+    fun tallRow(stage: StageMetrics): Float = maxOf(120f * stage.compactScale, 64.2f + 28f * stage.compactScale)
 
     /** The side margin of the screen: [TITLE_X] on every shape but the compact one, where it is the 48 px floor plus the display cutout. */
     fun margin(stage: StageMetrics): Float =

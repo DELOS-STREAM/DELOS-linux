@@ -44,7 +44,7 @@ fun StreamExit.play(game: DelosStreamActivity, quit: Boolean, end: Runnable) {
     val view = ComposeView(dialog.context).apply {
         setContent {
             CompositionLocalProvider(LocalDelosColors provides colors) {
-                Stage(textScale = appearance.uiScale / 100f) { Scene(appearance, colors, shown.value) }
+                Stage(appearance.stageSize) { Scene(appearance, colors, shown.value) }
             }
         }
     }
