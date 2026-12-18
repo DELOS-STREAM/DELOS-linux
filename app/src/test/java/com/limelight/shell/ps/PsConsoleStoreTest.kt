@@ -55,6 +55,18 @@ class PsConsoleStoreTest {
         assertTrue(PsConsoleStore(context).consoles.value.isEmpty())
     }
 
+    @Test fun renameAndMoveTouchOnlyTheirConsole() {
+        val store = PsConsoleStore(context)
+        store.add("First", "192.0.2.1", console(0x10))
+        store.add("Den", "192.0.2.2", console(0x20, nickname = null))
+        val (first, den) = store.consoles.value
+        store.rename(den.id, "   ")
+        assertEquals("without a nickname a blank name keeps the current one", listOf("First", "Den"), store.consoles.value.map { it.name })
+        store.moved(den.id, "192.0.2.9")
+        store.moved(first.id, "192.0.2.1")
+        assertEquals(listOf("192.0.2.1", "192.0.2.9"), PsConsoleStore(context).consoles.value.map { it.address })
+    }
+
     @Test fun undoRestoresTheRegistrationInItsOriginalPositionAfterReopeningTheStore() {
         val store = PsConsoleStore(context)
         store.add("First", "192.0.2.1", console(0x10))

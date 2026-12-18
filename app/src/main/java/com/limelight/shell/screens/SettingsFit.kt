@@ -13,14 +13,27 @@ import kotlin.math.roundToInt
  *   ([HelpDockLayout.wholeRows]): the list at full width, the dock under it (the 1:1 stage at 115 % and more).
  * - [Variant.BESIDE]: a compact stage where the dock leaves fewer (the AYN Thor's lower screen at every interface size, the shorter
  *   panels): the panel beside the list as on 16:9, [PANEL_SHARE] of the content's width and [PANEL_GAP] from the list, from the list's
- *   top to the content area's bottom; each row's value goes under its name (`LocalRowValueUnder`), a switch or an action's chevron
- *   stays at the right, and Debug info's rows leave their description to the panel.
+ *   top to the content area's bottom; a row's value goes under its name only where the two do not fit on one line of the row
+ *   (`LocalRowValueUnder`, `ui/RowValueFit.kt`), a switch or an action's chevron stays at the right, and Debug info's rows leave their
+ *   description to the panel.
  */
 internal object SettingsFit {
     enum class Variant { WIDE, DOCK, BESIDE }
 
     /** The whole rows the dock arrangement has to show at the tab's start; with fewer the panel moves beside the list. */
     const val MIN_WHOLE_ROWS = 3
+
+    /**
+     * The wide layout's description panel: 520 stage px on the Odin (its share of the content between the 150 px side margins), and
+     * that same share of a wider stage's content, so a tablet's or a 21:9 panel's help grows with the room instead of leaving it all to
+     * the list (L15, owner 2026-12-18: free room is used).
+     */
+    const val WIDE_PANEL = 520f
+    const val WIDE_PANEL_SHARE = WIDE_PANEL / (1920f - 2f * SettingsLayout.TITLE_X)
+
+    /** The wide panel's width on a stage [stageWidth] wide whose content keeps [margin] at each side, whole pixels. */
+    fun widePanel(stageWidth: Float, margin: Float = SettingsLayout.TITLE_X): Float =
+        maxOf(WIDE_PANEL, ((stageWidth - 2f * margin) * WIDE_PANEL_SHARE).roundToInt().toFloat())
 
     /** The panel beside a compact list: this share of the content's width (between the side margins), this far from the list's box. */
     const val PANEL_SHARE = .4f

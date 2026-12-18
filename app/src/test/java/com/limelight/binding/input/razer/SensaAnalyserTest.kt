@@ -285,10 +285,11 @@ class SensaAnalyserTest {
         assertFalse(transport.sent.last().contentEquals(RazerHaptics.silentReport()))
     }
 
-    @Test fun onlyTheXlHasSensa() {
+    @Test fun bothKishisHaveSensa() {
+        assertTrue(RazerHaptics.hasSensa(RazerHaptics.VENDOR_ID, RazerHaptics.PRODUCT_KISHI_V3_PRO))
         assertTrue(RazerHaptics.hasSensa(RazerHaptics.VENDOR_ID, RazerHaptics.PRODUCT_KISHI_V3_PRO_XL))
         assertTrue(RazerHaptics.hasSensa(RazerHaptics.VENDOR_ID, RazerHaptics.PRODUCT_KISHI_V3_PRO_XL_APPLE))
-        assertFalse(RazerHaptics.hasSensa(RazerHaptics.VENDOR_ID, RazerHaptics.PRODUCT_KISHI_V3_PRO))
+        assertFalse(RazerHaptics.hasSensa(0x1532, 0x0a00))
         assertFalse(RazerHaptics.hasSensa(0x054C, 0x0CE6))
     }
 

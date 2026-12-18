@@ -142,8 +142,7 @@ class StartFitTest {
         val noticeWidth = StartFit.noticeWidth(width, 80f + 32f + 14f + pill * 26f)
         val noticeBeside = maxOf(lines(w.getValue("pcNotice"), 20f, noticeWidth), lines(w.getValue("psNotice"), 20f, noticeWidth)) * noticeLine
         val area = SettingsLayout.area(stage).height
-        val inset = if (compact) StartBlock.compactInset(stage) else 0f
-        return StartFit.Parts(heading, status, below, beside, notice, noticeBeside) to StartFit.Stage(compact, stage.compactScale, area, inset)
+        return StartFit.Parts(heading, status, below, beside, notice, noticeBeside) to StartFit.Stage(compact, stage.compactScale, area)
     }
 
     private fun choose(lang: String, shape: String, size: Float): StartFit.Fit {

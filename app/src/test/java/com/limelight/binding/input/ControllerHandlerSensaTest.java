@@ -81,9 +81,10 @@ public class ControllerHandlerSensaTest {
     }
 
     @Test
-    public void aKishiV3ProKeepsRumble() {
+    public void aKishiV3ProOffersHaptics() {
+        // The V3 Pro has the Razer HD Haptics interface too (#307)
         usbController(RazerHaptics.VENDOR_ID, RazerHaptics.PRODUCT_KISHI_V3_PRO);
-        assertEquals(0, arrivalCapabilities() & MoonBridge.LI_CCAP_HAPTICS_PCM);
+        assertEquals(MoonBridge.LI_CCAP_HAPTICS_PCM, arrivalCapabilities() & MoonBridge.LI_CCAP_HAPTICS_PCM);
     }
 
     @Test

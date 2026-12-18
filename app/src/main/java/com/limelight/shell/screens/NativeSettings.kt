@@ -232,12 +232,32 @@ internal fun settingSearchTerms(res: ShellText, spec: SettingSpec): String =
  * match too, so the letter picker of Japanese, Korean and Chinese reaches every title (see [SearchText]).
  */
 internal fun searchSettings(res: ShellText, items: List<SettingsItem>, query: String): List<SettingsItem> {
+    val matches = searchMatcher(res, query)
+    return items.filter { matches(it.searchEntry(res) {}) }
+}
+
+/**
+ * A row the settings search finds (the PC and the PlayStation settings): its tab's name ([place]) and [section], the texts it is found by
+ * besides its label ([text]) and what opens it.
+ */
+internal class SettingsSearchEntry(
+    val key: String, val icon: String, val label: String, val place: String, val section: String, val text: String, val open: () -> Unit,
+)
+
+/** A settings row as a search entry: its help, details and search terms are its [SettingsSearchEntry.text]. */
+internal fun SettingsItem.searchEntry(res: ShellText, open: () -> Unit) =
+    SettingsSearchEntry(key, icon, label, tab.label(res), section, "$description $detail $searchTerms", open)
+
+/** The entries whose texts contain every word of [query] ([searchSettings]). */
+internal fun searchEntries(res: ShellText, entries: List<SettingsSearchEntry>, query: String): List<SettingsSearchEntry> =
+    entries.filter(searchMatcher(res, query))
+
+/** Whether an entry's texts contain every word of [query]. */
+private fun searchMatcher(res: ShellText, query: String): (SettingsSearchEntry) -> Boolean {
     val words = query.trim().lowercase(Locale.ROOT).split(Regex("\\s+"))
     val language = res.configuration.locales.get(0).language
-    return items.filter { item ->
-        val tab = item.tab.label(res)
-        val text = "${item.label} ${item.description} ${item.detail} ${item.searchTerms} ${item.section} $tab"
-        val matcher = SearchText.matcher(text, "${item.label} ${item.section} $tab", language)
+    return { entry ->
+        val matcher = SearchText.matcher("${entry.label} ${entry.text} ${entry.section} ${entry.place}", "${entry.label} ${entry.section} ${entry.place}", language)
         words.all { matcher.matches(it) }
     }
 }

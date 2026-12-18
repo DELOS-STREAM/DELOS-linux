@@ -95,6 +95,11 @@ sealed interface Screen {
         override val back: Screen get() = Start
     }
 
+    /** The settings search on a console's PlayStation settings, opened from [fromTab]'s [fromRow]: B returns there. */
+    data class PsSettingsSearch(val ps5: Boolean, val fromTab: String? = null, val fromRow: String? = null) : Screen {
+        override val back: Screen get() = PsSettings(ps5, fromTab, fromRow)
+    }
+
     /** One-time local SteamGridDB key entry (Settings → Covers). */
     data object PhoneKey : Screen {
         override val back: Screen get() = Settings

@@ -64,6 +64,18 @@ class FocusedListPolicyTest {
     }
 
     @Test
+    fun downFromAHeaderCircleReturnsToTheLastRowOrTheFirst() {
+        // Settings' search circle and per game Reset all: Down goes back to the row Up came from, never past the list
+        val navigation = FocusedListNavigation<String>()
+        navigation.update(listOf("aspect", "resolution", "fps"))
+        assertEquals(navigation.requester("fps"), navigation.downTarget("fps"))
+        assertEquals(navigation.requester("aspect"), navigation.downTarget(null))
+        // A row the tab no longer shows: the first one
+        assertEquals(navigation.requester("aspect"), navigation.downTarget("bitrate"))
+        assertEquals(androidx.compose.ui.focus.FocusRequester.Default, FocusedListNavigation<String>().downTarget(null))
+    }
+
+    @Test
     fun aRowAnimatingOutKeepsARequesterAndStaysOutsideTheList() {
         // Switching Pearl's mode to Sharpen only drops "Neural model" while its row still animates out (crash, 2026-12-14)
         val navigation = FocusedListNavigation<String>()

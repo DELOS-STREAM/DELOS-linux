@@ -89,6 +89,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -269,7 +270,13 @@ fun SettingsScreen(
     val all = (nativeSettings(appearance, update, startup, updateStartup, pcs, profiles.settings()) + withLink)
         .sortedBy { com.limelight.shell.settings.SettingsLayout.order(it.key) }
     if (search) {
-        SettingsSearch(all)
+        SettingsSearch(all.map { item ->
+            item.searchEntry(res) {
+                shell.settingsTab = item.tab
+                shell.settingsFocus = item.key
+                shell.navigate(Screen.Settings)
+            }
+        })
         return
     }
     // Hold focus while a tab's eager list is replaced, then assign its intended row silently.
@@ -331,14 +338,8 @@ fun SettingsScreen(
             navigation.requester(it).requestFocus()
         }
     }
-    // The eight tabs; on a compact stage only the selected one carries its label, so the whole row stays on screen
-    val tabs: @Composable () -> Unit = {
-        ShoulderLabel("L1")
-        SettingsTab.entries.forEach { next ->
-            TabPill(next.icon, next.label(res), tab == next, Modifier.padding(horizontal = (if (compact) 3 else 5).px), collapse = compact || stage.stageWidth < SettingsLayout.FULL_TABS_MIN_WIDTH) { selectTab(next) }
-        }
-        ShoulderLabel("R1")
-    }
+    // The eight tabs, each with its label (SettingsHeader scrolls them where they do not fit)
+    val tabs = SettingsTab.entries.map { HeaderTab(it.icon, it.label(res)) }
     val list: @Composable (Modifier) -> Unit = { listModifier ->
         CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, com.limelight.shell.ui.LocalEntranceStagger provides com.limelight.shell.ui.rememberEntranceStagger(tab)) {
             key(tab) {
@@ -373,26 +374,21 @@ fun SettingsScreen(
     val help = settingsHelp(tab, focused, appearance, backgroundPreview)
     PublishCompanionHelp(help)
     val hideDescription = hidesDescription(companionShowsHelp(), help)
-    // The header breathes (docs/DESIGN_SYSTEM.md, "Breathing row"): the tab row gives way while the Search pill or circle (or a TV's tab) has the focus
+    // The header row (SettingsHeader): the title, the tabs and the search circle; the tabs give way while the circle has the focus
     val searchBreath = remember { FocusBreath() }
-    val tabsBreath = remember { FocusBreath() }
+    val listTop = SettingsLayout.listTop(stage)
+    val bottom = SettingsLayout.bottom(stage)
     Box(Modifier.fillMaxSize()) {
         FocusTransferTarget(focusTransfer)
+        SettingsHeader(SettingsLayout.top(stage), tabs, SettingsTab.entries.indexOf(tab), { selectTab(SettingsTab.entries[it]) },
+            title = { HeaderTitle(stringResource(R.string.settings_screen_title)) }, buttonBreath = searchBreath) {
+            SearchCircle(searchBreath, navigation, focusedKey) { shell.onSettingsSearch?.invoke() }
+        }
         if (compact) {
-            // Compact: no title (the status bar and the selected tab say where this is). The tabs are centred on the stage and the search circle is
-            // flush with the content's right edge; when the tabs would run into it the whole group is flush right instead. The list takes the
-            // full width and the description is a dock under it, so the focused row and its help are always on screen together; where the dock
-            // leaves fewer than three whole rows the description stands beside the list instead, the rows on two lines (SettingsFit)
-            val searchSize = SettingsLayout.searchSize(stage)
-            val tabsY = SettingsLayout.tabsY(stage)
-            val listTop = SettingsLayout.listTop(stage)
-            val bottom = SettingsLayout.bottom(stage)
+            // Compact: the list takes the full width and the description is a dock under it, so the focused row and its help are always on
+            // screen together; where the dock leaves fewer than three whole rows the description stands beside the list instead, a row's value
+            // under its name where the two do not fit one line (SettingsFit, RowValueFit)
             val rowsTop = listTop + 14f + SettingsLayout.SECTION_HEADING
-            TabRow(tabsY, SettingsLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin - searchSize - SettingsLayout.SEARCH_GAP,
-                give = { room -> SettingsLayout.circleGive(searchSize, room + SettingsLayout.SEARCH_GAP, searchBreath.progress) }) { tabs() }
-            CircleIconButton(Symbols.SEARCH, stringResource(R.string.settings_screen_search),
-                Modifier.offset((stage.stageWidth - margin - searchSize).px, (tabsY + (SettingsLayout.TABS_HEIGHT - searchSize) / 2f).px).size(searchSize.px)
-                    .breathingItem(FocusSpacing.PILL, breath = searchBreath)) { shell.onSettingsSearch?.invoke() }
             if (!hideDescription && SettingsFit.variant(stage, rowsTop) == SettingsFit.Variant.BESIDE) {
                 Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px),
                     horizontalArrangement = Arrangement.spacedBy(SettingsFit.PANEL_GAP.px)) {
@@ -409,17 +405,10 @@ fun SettingsScreen(
                 }
             }
         } else {
-            BasicText(stringResource(R.string.settings_screen_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx),
-                modifier = Modifier.offset(SettingsLayout.TITLE_X.px, SettingsLayout.top(stage).px))
-            // Kept the same distance from the right edge as at 1920 (x 1530), so a wider or narrower stage moves it with the edge; level with the title
-            PillButton(stringResource(R.string.settings_screen_search), Symbols.SEARCH, { shell.onSettingsSearch?.invoke() },
-                Modifier.offset((stage.stageWidth - 390f).px, SettingsLayout.top(stage).px).breathingItem(FocusSpacing.PILL, breath = searchBreath), clickCue = null)
-            TabRow(SettingsLayout.tabsY(stage), SettingsLayout.TABS_HEIGHT.px, left = SettingsLayout.TITLE_X, right = stage.stageWidth - SettingsLayout.TITLE_X,
-                drop = { SettingsLayout.HEADER_TABS.opening(searchBreath.progress, tabsBreath.progress) }, breath = tabsBreath) { tabs() }
-            Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = SettingsLayout.listTop(stage).px, bottom = SettingsLayout.bottom(stage).px),
+            Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px),
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
-                if (!hideDescription) DescriptionPanel(tab, focused, Modifier.width(520.px), appearance, backgroundPreview, AmbientSettings.read(values), dock = false)
+                if (!hideDescription) DescriptionPanel(tab, focused, Modifier.width(SettingsFit.widePanel(stage.stageWidth).px), appearance, backgroundPreview, AmbientSettings.read(values), dock = false)
             }
         }
     }
@@ -474,6 +463,22 @@ private const val ATTACHED_STEM_X = 44f
 /** The settings list's gap between rows (SETTING_ROWS, 18): the connector starts in it, right under the parent row. */
 private const val ROW_GAP = 18f
 
+/**
+ * The search circle of a settings header ([SettingsHeader]): [SettingsLayout.searchSize] across, a breathing item of the header row. The
+ * controller reaches it with Up from the [list]'s first row ([FocusedListNavigation.exitUp]: it stands out of the list's beam) and Down
+ * returns to the row focused last ([lastKey]), else the first.
+ */
+@Composable
+internal fun <K : Any> SearchCircle(breath: FocusBreath, list: com.limelight.shell.ui.FocusedListNavigation<K>, lastKey: K?, click: () -> Unit) {
+    val size = SettingsLayout.searchSize(LocalStage.current)
+    val requester = remember { FocusRequester() }
+    list.exitUp = requester
+    CircleIconButton(Symbols.SEARCH, stringResource(R.string.settings_screen_search),
+        Modifier.size(size.px).breathingItem(FocusSpacing.PILL, breath = breath).focusRequester(requester).focusProperties {
+            down = list.downTarget(lastKey)
+        }, click = click)
+}
+
 /** The L1 / R1 hint beside a row of tabs; its border sits [SHOULDER_OUTSET] inside the room it takes. */
 @Composable
 internal fun ShoulderLabel(label: String) {
@@ -492,14 +497,14 @@ internal const val SHOULDER_OUTSET = 10f
  * scrolls inside it ([tabScroll]); no tab changes its size or its gaps.
  *
  * A row in a breathing group (docs/DESIGN_SYSTEM.md, "Breathing row") moves while its neighbour or one of its tabs has the focus, read each
- * frame while placing: [drop] stage px down (negative: up) from [y], and [give] stage px toward the start, given the room its visible end
- * leaves before [right] (a compact circle beside it). [breath] follows the focus of its tabs (a TV's).
+ * frame while placing: [drop] stage px down (negative: up) from [y]. [breath] follows the focus of its tabs (a TV's). The settings family's
+ * header row, with a title and a button beside the tabs, is [SettingsHeader].
  *
  * [between]: the row is on the status bar's line and [left]..[right] is the room between the bar's clusters ([TabRowLayout.between]).
  */
 @Composable
 internal fun TabRow(
-    y: Float, height: Dp, left: Float, right: Float, centred: Boolean = true, drop: (() -> Float)? = null, give: ((Float) -> Float)? = null,
+    y: Float, height: Dp, left: Float, right: Float, centred: Boolean = true, drop: (() -> Float)? = null,
     breath: FocusBreath? = null, between: Boolean = false, content: @Composable () -> Unit,
 ) {
     val stage = LocalStage.current
@@ -510,9 +515,7 @@ internal fun TabRow(
         val placement = if (between) TabRowLayout.between(constraints.maxWidth.toFloat(), natural, SHOULDER_OUTSET * k, left * k, right * k)
         else TabRowLayout.place(constraints.maxWidth.toFloat(), natural, SHOULDER_OUTSET * k, left * k, right * k, centred, spill = stage.shape != com.limelight.shell.ui.StageShape.COMPACT)
         val row = measurable.measure(constraints.copy(minWidth = 0, maxWidth = placement.width.roundToInt().coerceAtMost(constraints.maxWidth)))
-        // What the visible end leaves before [right], for a row that gives way at its end; read while placing, so a breath only places
-        val room = (right * k - (placement.x + placement.width - SHOULDER_OUTSET * k)) / k
-        layout(constraints.maxWidth, row.height) { row.place((placement.x - (give?.invoke(room) ?: 0f) * k).roundToInt(), 0) }
+        layout(constraints.maxWidth, row.height) { row.place(placement.x.roundToInt(), 0) }
     }.height(height).tabScroll(scroll).then(if (breath != null) Modifier.breathingItem(TabFocus.LOOK, breath = breath) else Modifier), content = content)
 }
 
@@ -843,11 +846,10 @@ internal fun SettingsHelpPanel(
     }
 }
 
-/** Controller letter picker and typed search share one query and jump to the exact settings row. */
+/** Controller letter picker and typed search share one query and jump to the exact settings row (the PC and the PlayStation settings). */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun SettingsSearch(all: List<SettingsItem>) {
-    val shell = LocalShell.current
+internal fun SettingsSearch(all: List<SettingsSearchEntry>) {
     val res = textResources()
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
@@ -855,7 +857,7 @@ private fun SettingsSearch(all: List<SettingsItem>) {
     val query = field.text.toString()
     val first = remember { FocusRequester() }
     InitialFocus(first)
-    val results = searchSettings(res, all, query)
+    val results = searchEntries(res, all, query)
     val compact = stage.shape == StageShape.COMPACT
     val keys = stringResource(R.string.settings_screen_search_letters)
     val type: (Char) -> Unit = { letter -> field.setTextAndPlaceCursorAtEnd((query + letter.lowercaseChar()).take(80)) }
@@ -884,12 +886,8 @@ private fun SettingsSearch(all: List<SettingsItem>) {
                     ) {
                         results.forEach { item ->
                             key(item.key) {
-                                SettingRow(item.icon, item.label, RowValue.Action {
-                                    shell.settingsTab = item.tab
-                                    shell.settingsFocus = item.key
-                                    shell.navigate(Screen.Settings)
-                                }, Modifier.focusedListRow(navigation, item.key),
-                                    description = dotJoin(res, item.tab.label(res), item.section),
+                                SettingRow(item.icon, item.label, RowValue.Action(item.open), Modifier.focusedListRow(navigation, item.key),
+                                    description = dotJoin(res, item.place, item.section),
                                     beta = com.limelight.shell.settings.isBetaSetting(item.key),
                                     subtitle = com.limelight.shell.settings.settingSubtitle(res, item.key))
                             }
@@ -1105,8 +1103,9 @@ internal object TabFocus {
 }
 
 /**
- * Where the settings screens put their title, tab row and list; the per-game screen reuses it 1:1. The vertical limits are the content
- * area's (docs/DESIGN_SYSTEM.md L1–L2): the title (compact: the tab row) starts at its top, the list and the panel end at its bottom.
+ * Where the settings screens put their header row ([SettingsHeader]: the title, the tabs and the search circle) and list; the per-game screen
+ * reuses it 1:1. The vertical limits are the content area's (docs/DESIGN_SYSTEM.md L1–L2): the header row starts at its top, the list and the
+ * panel end at its bottom.
  */
 internal object SettingsLayout {
     const val TITLE_X = 150f
@@ -1120,22 +1119,8 @@ internal object SettingsLayout {
     const val TAB_LABEL = 25f
     const val TAB_SHOULDER = 21f
 
-    /**
-     * The header line (the title and the Search pill, 76 px, level with its top; the title's line is 57 to 74 px at 100 to 130 %) over the tab
-     * row: a breathing gap (docs/DESIGN_SYSTEM.md, "Breathing row"; owner, 2026-12-15, variant A) resting at the focus air under the pill and
-     * opening while the pill (or a TV's focused tab) has the focus; the tab row moves down, the title and the pill stay at the content area's
-     * top. The PlayStation settings have the title alone over the same row.
-     */
-    val HEADER_TABS = BreathingPair(FocusSpacing.PILL, PILL_HEIGHT, TabFocus.LOOK, TABS_HEIGHT, FocusSpacing.AIR)
-
-    /** From the title's top to the tab row's (the header line and [HEADER_TABS] at rest), and from the tab row's top to the list's (the list's own top padding of 14 px is the room to the tabs). */
-    val TITLE_TO_TABS: Float = PILL_HEIGHT + HEADER_TABS.rest
-    const val TABS_TO_LIST = 106f
-
-    /** Under this stage width the eight labelled tabs (about 1650 px with both badges) do not fit: only the selected tab keeps its label. */
-    const val FULL_TABS_MIN_WIDTH = 1760f
-
-    /** The compact stage (small panels) drops the title: the tab row starts at the content area's top, the list this far under it. */
+    /** From the header row's top to the list's (the list's own top padding of 14 px is part of the room to the row); compact: closer. */
+    const val TABS_TO_LIST = TABS_HEIGHT + 30f
     const val COMPACT_MARGIN = Compact.MARGIN
     const val COMPACT_TABS_TO_LIST = TABS_HEIGHT + 8f
 
@@ -1143,16 +1128,13 @@ internal object SettingsLayout {
     fun area(stage: StageMetrics): ContentArea = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
 
     /**
-     * The top of the title (and of the compact tab row, which has no title above it). The header holds focusable pills (Search, Reset all,
-     * the compact circles, the tabs on a TV), so their focus reach is counted too (L3).
+     * The top of the header row ([SettingsHeader]). The row holds focusable circles (Search, Reset all, the tabs on a TV), so their focus
+     * reach is counted too (L3).
      */
     fun top(stage: StageMetrics): Float = area(stage).top + FocusSpacing.PILL.reach(PILL_HEIGHT)
 
-    /** The tab row's top: under the title, or at the content area's top on a compact stage. */
-    fun tabsY(stage: StageMetrics): Float = top(stage) + if (stage.shape == StageShape.COMPACT) 0f else TITLE_TO_TABS
-
-    /** The list's top edge. */
-    fun listTop(stage: StageMetrics): Float = tabsY(stage) + if (stage.shape == StageShape.COMPACT) COMPACT_TABS_TO_LIST else TABS_TO_LIST
+    /** The list's top edge, under the header row. */
+    fun listTop(stage: StageMetrics): Float = top(stage) + if (stage.shape == StageShape.COMPACT) COMPACT_TABS_TO_LIST else TABS_TO_LIST
 
     /**
      * What a section's heading takes above its first row: its [SECTION_TOP] + 2 px of padding, its line of 16 px text and the rows' gap
@@ -1201,7 +1183,7 @@ internal object SettingsLayout {
     /** What the compact search keeps at the right of its field for the count of the results: a focused field grows 28 px towards it. */
     const val SEARCH_COUNT_ROOM = 300f
 
-    /** The compact search circle: the tab row's height scaled, a 64 px target at least. */
+    /** The header's search circle (and per game Reset all): the tab row's height, scaled on a compact stage, a 64 px target at least. */
     fun searchSize(stage: StageMetrics): Float = maxOf(TABS_HEIGHT * stage.compactScale, 64f)
 
     /**

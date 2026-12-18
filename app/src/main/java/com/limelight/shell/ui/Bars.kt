@@ -1,5 +1,6 @@
 package com.limelight.shell.ui
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -513,7 +514,16 @@ internal fun TopNav(buttons: List<NavButton>, modifier: Modifier, buttonSize: Fl
             )
         },
     ) {
-        Row(Modifier.padding(StatusBarLayout.NAV_PADDING.px), horizontalArrangement = Arrangement.spacedBy(StatusBarLayout.NAV_GAP.px)) {
+        // Entered from outside (Up from a screen's header circle or its first row), the focus lands on the current screen's button, as on
+        // Apple; with no current one (Home, Start) on the nearest
+        val current = buttons.indexOfFirst { it.current }
+        Row(
+            Modifier
+                .focusProperties { onEnter = { if (current >= 0) requesters[current].requestFocus() } }
+                .focusGroup()
+                .padding(StatusBarLayout.NAV_PADDING.px),
+            horizontalArrangement = Arrangement.spacedBy(StatusBarLayout.NAV_GAP.px),
+        ) {
             buttons.forEachIndexed { i, button ->
                 NavButtonView(
                     button, requesters[i],

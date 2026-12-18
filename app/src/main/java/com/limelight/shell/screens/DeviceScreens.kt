@@ -141,16 +141,15 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
     StartWorldPager(switchMode, overlay = {
         Box(Modifier.fillMaxSize()) {
             val compact = stage.compact
-            // The profile stays on the hint bar's line; the mode switch stays on the status bar's line (zoomed by the interface scale), and on
-            // a compact stage it is the content's first row, where the settings' tab row stands
+            // The profile stays on the hint bar's line; the mode switch always stays on the status bar's line, the header (owner,
+            // 2026-12-18: on a compact stage too), between its clusters
             profiles.current?.let {
                 ProfileChip(profiles, store, Modifier.align(Alignment.BottomStart)
                     .padding(start = (Compact.SIDE + stage.safe.left).px, bottom = ((if (compact) 12f else 22f) + stage.safe.bottom).px), shrink = compact)
             }
             if (com.limelight.shell.ps.PLAYSTATION_SUPPORTED) com.limelight.shell.ps.PsModeSwitch(com.limelight.shell.ps.PsMode.preview, directSwitch,
-                y = if (compact) SettingsLayout.tabsY(stage)
-                else stage.safe.top + (Compact.STATUS_BAR * com.limelight.shell.ui.BarZoom.factor - SettingsLayout.TABS_HEIGHT) / 2f,
-                onBar = !compact)
+                y = stage.safe.top + (Compact.STATUS_BAR * com.limelight.shell.ui.BarZoom.factor - SettingsLayout.TABS_HEIGHT) / 2f,
+                onBar = true)
         }
     }) { ps ->
         if (ps) {
@@ -207,14 +206,13 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
 /**
  * Both sides of the start screen keep the room of their settings pill's notice free at the content area's bottom (owner, 2026-12-06):
  * the notice hangs under the pill without taking part in the centring, and the PC side stands exactly as high, so both stay level.
- * A compact stage keeps its own lift, and its column starts under the PC | PlayStation switch, which stands where the settings' tab
- * row does ([StartBlock.compactInset]).
+ * A compact stage keeps its own lift. The PC | PlayStation switch stands in the header, so the column has the whole content area.
  */
 @Composable @androidx.compose.runtime.ReadOnlyComposable
 internal fun startLift(fit: StartFit.Fit): Modifier {
         val stage = LocalStage.current
         return if (!stage.compact) Modifier.padding(bottom = fit.noticeRoom.px)
-        else Modifier.padding(top = (if (com.limelight.shell.ps.PLAYSTATION_SUPPORTED) StartBlock.compactInset(stage) else 0f).px, bottom = StartBlock.COMPACT_LIFT.px)
+        else Modifier.padding(bottom = StartBlock.COMPACT_LIFT.px)
     }
 
 /**
@@ -236,14 +234,6 @@ internal object StartBlock {
     /** The notice's distance under the pill, and the widest it is there. */
     const val NOTICE_GAP = 48f
     const val NOTICE_WIDTH = 1200f
-
-    /**
-     * Where a compact stage's scrolling column starts under its content area's top: under the PC | PlayStation switch, which stands
-     * [SettingsLayout.TABS_HEIGHT] high at [SettingsLayout.tabsY] (the settings' tab row). The column's own ring room
-     * (`CENTER_RING_ROOM`, 24, the gap between neighbouring blocks) then keeps the heading clear of it.
-     */
-    fun compactInset(stage: com.limelight.shell.ui.StageMetrics): Float =
-        SettingsLayout.tabsY(stage) + SettingsLayout.TABS_HEIGHT - SettingsLayout.area(stage).top
 
     /**
      * The height the pill [pill] high reports to its column (any one unit): a standard stage's notice hangs in [NOTICE_ROOM] outside
@@ -357,7 +347,6 @@ internal fun StartColumn(
 ) {
     val stage = LocalStage.current
     val quiet = remember { com.limelight.shell.ui.EntranceStagger(enabled = false) }
-    val inset = if (stage.compact && com.limelight.shell.ps.PLAYSTATION_SUPPORTED) StartBlock.compactInset(stage) else 0f
     // The content's width: the stage less its 72 px sides (a compact stage's column keeps 48 px more inside them)
     val width = stage.stageWidth - 2f * Compact.SIDE - stage.safe.left - stage.safe.right - (if (stage.compact) 2f * Compact.MARGIN else 0f)
     SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
@@ -383,11 +372,9 @@ internal fun StartColumn(
             noticeBeside = probe(StartSlot.NOTICE_BESIDE) { sides.forEach { BasicText(it.notice, style = startNoticeStyle(TextAlign.Start), modifier = Modifier.width(noticeWidth.px)) } },
         )
         val area = SettingsLayout.area(stage).height
-        val fit = StartFit.choose(parts, StartFit.Stage(stage.compact, stage.compactScale, area, inset))
+        val fit = StartFit.choose(parts, StartFit.Stage(stage.compact, stage.compactScale, area))
         val plan = StartPlan(fit, parts.notice, parts.noticeBeside, noticeWidth)
         val shown = subcompose(StartSlot.SHOWN) {
-            // A variant's column starts under the switch on a compact stage
-            val under = Modifier.padding(top = (if (inset > 0f) inset + StartFit.SWITCH_GAP else 0f).px)
             val blocks: @Composable () -> Unit = {
                 heading(plan)
                 Spacer(Modifier.height(fit.gapTop.px))
@@ -397,8 +384,8 @@ internal fun StartColumn(
             }
             when (fit.layout) {
                 StartFit.Layout.TODAY -> CenterColumn(gap = fit.todayGap, startLift(fit)) { heading(plan); circles(plan); pill(plan) }
-                StartFit.Layout.SCROLL -> CenterColumn(gap = 0f, under, scroll = true) { blocks() }
-                else -> Box(under.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
+                StartFit.Layout.SCROLL -> CenterColumn(gap = 0f, scroll = true) { blocks() }
+                else -> Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
                     // Its headline and circles enter one after the other (docs/GUI.md, "Motion"); measured at its full height, it never scrolls
                     EntranceScope {
                         // A compact stage keeps its 48 px margins, which the circles' row reaches over to the stage's edges

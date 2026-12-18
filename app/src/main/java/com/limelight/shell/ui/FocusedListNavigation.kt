@@ -33,6 +33,13 @@ class FocusedListNavigation<K : Any> internal constructor() {
     internal var allowUpExit = true
     internal var horizontal = false
 
+    /**
+     * Where the deliberate Up from the first row goes: a settings header's circle (Search, Reset all), which stands at the content's
+     * right edge, out of the list's beam, so the row-first search would pass it for the navigation above. Null, or a circle that
+     * cannot take the focus (Reset all with nothing to reset): the row-first target.
+     */
+    var exitUp: FocusRequester? = null
+
     internal fun update(next: List<K>): K? {
         val restore = retainedFocusedListKey(keys, next, focused)
             .takeIf { hasFocus && focused != null && focused !in next }
@@ -47,6 +54,10 @@ class FocusedListNavigation<K : Any> internal constructor() {
      * requester until the next update, and [neighbour] already treats it as outside the list.
      */
     fun requester(key: K): FocusRequester = requesters.getOrPut(key) { FocusRequester() }
+
+    /** Where Down from a header's circle over the list goes: the row focused last ([last], when still in the list), else the first. */
+    fun downTarget(last: K?): FocusRequester =
+        (last?.takeIf { it in keys } ?: keys.firstOrNull())?.let(::requester) ?: FocusRequester.Default
 
     internal fun neighbour(key: K, direction: Int): FocusRequester {
         val index = keys.indexOf(key)
@@ -120,7 +131,9 @@ fun <K : Any> Modifier.focusedListRow(navigation: FocusedListNavigation<K>, key:
                     FocusedListMove.EXIT_UP -> {
                         navigation.deliberateUpExit = true
                         try {
-                            RowNav.moveFocus(focusManager, down = false)
+                            if (navigation.exitUp?.let { runCatching { it.requestFocus() }.getOrDefault(false) } != true) {
+                                RowNav.moveFocus(focusManager, down = false)
+                            }
                         } finally {
                             navigation.deliberateUpExit = false
                         }

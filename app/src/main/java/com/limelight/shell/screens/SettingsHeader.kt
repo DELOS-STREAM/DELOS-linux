@@ -1,0 +1,171 @@
+package com.limelight.shell.screens
+
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
+import com.limelight.shell.ui.Figtree
+import com.limelight.shell.ui.FocusBreath
+import com.limelight.shell.ui.LocalDelosColors
+import com.limelight.shell.ui.LocalStage
+import com.limelight.shell.ui.SelectionPillHost
+import com.limelight.shell.ui.StageMetrics
+import com.limelight.shell.ui.Unbounded
+import com.limelight.shell.ui.compact
+import com.limelight.shell.ui.compactScale
+import com.limelight.shell.ui.px
+import com.limelight.shell.ui.targetPx
+import com.limelight.shell.ui.tpx
+import kotlin.math.roundToInt
+
+/** One tab of a [TabStrip]: its icon (none: the label alone), its label and a count beside it (0: none). */
+internal class HeaderTab(val icon: String?, val label: String, val badge: Int = 0)
+
+/**
+ * The header row of the settings family (Settings, the PlayStation settings, the per-game settings; owner, 2026-12-18): ONE row at the
+ * content area's top ([SettingsLayout.top]) with the screen's title flush with the content's left edge, the tab row in the middle and a
+ * round button (Search; per game Reset all) flush with the content's right edge. The tabs keep their labels; a row wider than its room
+ * scrolls in it, and only a room too narrow to show [MIN_VISIBLE_TABS] whole labelled tabs shows the unselected ones as icons ([collapses]).
+ */
+internal object SettingsHeaderLayout {
+    /** The title on the row (Unbounded SemiBold): smaller than the old 46 px title over the tabs. */
+    const val TITLE_SIZE = 34f
+
+    /** Between the title's end and the L1 badge's visible edge. */
+    const val TITLE_GAP = 32f
+
+    /** A scrolling row shows at least this many whole labelled tabs; a narrower room collapses the unselected tabs to their icons. */
+    const val MIN_VISIBLE_TABS = 3
+
+    /** A tab's own padding at each end and between its icon, label and count ([TabPill]); [TAB_PAD] is scaled with a compact stage. */
+    const val TAB_PAD = 25f
+    const val TAB_GAP = 14f
+
+    /** The count beside a tab's label: 9 px at each side of 16 px bold digits (about 10 px each). */
+    fun badgeWidth(count: Int): Float = if (count <= 0) 0f else 18f + 10f * count.toString().length
+
+    /** The room a caller keeps at each side of a tab ([TabFocus.CALLER_PAD] on a compact stage). */
+    fun callerPad(stage: StageMetrics): Float = if (stage.compact) TabFocus.CALLER_PAD else 5f
+
+    /** The width of a labelled tab (stage px) whose label is [labelWidth] wide, with its caller's room. */
+    fun tabWidth(stage: StageMetrics, labelWidth: Float, icon: Boolean, badge: Int): Float =
+        2f * callerPad(stage) + 2f * TAB_PAD * stage.compactScale + (if (icon) SettingsLayout.TAB_ICON + TAB_GAP else 0f) + labelWidth +
+            badgeWidth(badge).let { if (it > 0f) TAB_GAP + it else 0f }
+
+    /**
+     * Whether a row of labelled tabs [tabWidths] wide shows its unselected tabs as icons alone: only where its [room] (stage px, between the
+     * title and the button) is too narrow to show [MIN_VISIBLE_TABS] of them even while it scrolls. A row that fits, or scrolls with
+     * three tabs in view, keeps every label.
+     */
+    fun collapses(room: Float, tabWidths: List<Float>): Boolean =
+        tabWidths.size > MIN_VISIBLE_TABS && room < MIN_VISIBLE_TABS * tabWidths.average().toFloat()
+
+    /** The room the tabs get between a title [titleWidth] wide and a button [buttonWidth] wide (0: none) on [stage]. */
+    fun tabsRoom(stage: StageMetrics, titleWidth: Float, buttonWidth: Float): Float {
+        val margin = SettingsLayout.margin(stage)
+        val button = if (buttonWidth > 0f) buttonWidth + SettingsLayout.SEARCH_GAP else 0f
+        return stage.stageWidth - 2f * margin - titleWidth - TITLE_GAP - button
+    }
+}
+
+/** The labelled widths of [tabs] on this stage ([SettingsHeaderLayout.tabWidth]), for [SettingsHeaderLayout.collapses]. */
+@Composable
+internal fun rememberTabWidths(tabs: List<HeaderTab>): List<Float> {
+    val stage = LocalStage.current
+    val measurer = rememberTextMeasurer()
+    val style = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = SettingsLayout.TAB_LABEL.tpx)
+    val k = stage.dpPerPx * androidx.compose.ui.platform.LocalDensity.current.density
+    val labels = tabs.map { it.label }
+    return remember(labels, tabs.map { it.badge }, stage, k) {
+        tabs.map { SettingsHeaderLayout.tabWidth(stage, measurer.measure(it.label, style, maxLines = 1).size.width / k, it.icon != null, it.badge) }
+    }
+}
+
+/**
+ * A row of tabs between its shoulder badges ([shoulders], L1 / R1): one [TabPill] per entry of [tabs], [selected] on the accent pill of the
+ * surrounding [SelectionPillHost]. [collapse]: the unselected tabs show their icons alone ([SettingsHeaderLayout.collapses]).
+ */
+@Composable
+internal fun TabStrip(tabs: List<HeaderTab>, selected: Int, collapse: Boolean, shoulders: Pair<String, String> = "L1" to "R1", onSelect: (Int) -> Unit) {
+    val pad = SettingsHeaderLayout.callerPad(LocalStage.current)
+    ShoulderLabel(shoulders.first)
+    tabs.forEachIndexed { i, tab ->
+        TabPill(tab.icon, tab.label, i == selected, Modifier.padding(horizontal = pad.px), tab.badge, collapse = collapse) { onSelect(i) }
+    }
+    ShoulderLabel(shoulders.second)
+}
+
+/** A settings screen's title on its header row ([SettingsHeaderLayout.TITLE_SIZE], one line). */
+@Composable
+internal fun HeaderTitle(text: String) {
+    BasicText(text, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = LocalDelosColors.current.text, fontFamily = Unbounded,
+        fontWeight = FontWeight.SemiBold, fontSize = SettingsHeaderLayout.TITLE_SIZE.tpx))
+}
+
+/**
+ * The settings family's header row ([SettingsHeaderLayout]) at [y], [height] high: [title] at the content's left edge (it keeps its whole
+ * width, or at most [titleKeeps] stage px where the tabs need the room: a game's name), the [tabs] placed by [TabRowLayout] between it and
+ * [button] (exactly centred on the stage while that leaves them inside their room, else flush against the button; scrolling where they are
+ * wider than the room), and [button] flush with the content's right edge. Everything is centred on the row's height.
+ *
+ * A breathing row (docs/DESIGN_SYSTEM.md, "Breathing row"): while [button] has the focus ([buttonBreath]) the tabs give way toward the
+ * start, so its focus edge keeps the focus air from the R1 badge in every frame ([SettingsLayout.circleGive]).
+ */
+@Composable
+internal fun SettingsHeader(
+    y: Float, tabs: List<HeaderTab>, selected: Int, onSelect: (Int) -> Unit, title: @Composable () -> Unit,
+    height: Float = SettingsLayout.TABS_HEIGHT, titleKeeps: Float = Float.MAX_VALUE,
+    buttonBreath: FocusBreath? = null, button: (@Composable () -> Unit)? = null,
+) {
+    val stage = LocalStage.current
+    val margin = SettingsLayout.margin(stage)
+    val widths = rememberTabWidths(tabs)
+    val scroll = rememberScrollState()
+    SubcomposeLayout(Modifier.offset(y = y.px).fillMaxWidth().height(height.px)) { constraints ->
+        val k = stage.dpPerPx * density
+        val width = constraints.maxWidth
+        val rowHeight = constraints.maxHeight
+        val edge = margin * k
+        val outset = SHOULDER_OUTSET * k
+        val gap = SettingsHeaderLayout.TITLE_GAP * k
+        val action = button?.let { subcompose(Slot.BUTTON, it).first().measure(Constraints(maxHeight = rowHeight)) }
+        val heading = subcompose(Slot.TITLE, title).first()
+        val titleRoom = minOf(heading.maxIntrinsicWidth(rowHeight).toFloat(), titleKeeps * k)
+        val left = edge + titleRoom + gap
+        val right = width - edge - (action?.let { it.width + SettingsLayout.SEARCH_GAP * k } ?: 0f)
+        val collapse = SettingsHeaderLayout.collapses((right - left) / k, widths)
+        val strip = subcompose(Slot.TABS) {
+            SelectionPillHost(Modifier.height(targetPx(SettingsLayout.TABS_HEIGHT)).tabScroll(scroll)) {
+                TabStrip(tabs, selected, collapse, onSelect = onSelect)
+            }
+        }.first()
+        val placement = TabRowLayout.place(width.toFloat(), strip.maxIntrinsicWidth(rowHeight).toFloat(), outset, left, right)
+        val row = strip.measure(Constraints(maxWidth = placement.width.roundToInt().coerceAtMost(width), maxHeight = rowHeight))
+        // The title has what the placed row leaves it (its whole width, unless the tabs scroll and it is longer than [titleKeeps]); a row that
+        // overhangs its room by up to TabRowLayout.OVERHANG takes that from the gap, never from the title
+        val name = heading.measure(Constraints(maxWidth = maxOf(titleRoom, placement.x + outset - gap - edge).roundToInt(), maxHeight = rowHeight))
+        layout(width, rowHeight) {
+            name.place(edge.roundToInt(), (rowHeight - name.height) / 2)
+            val give = if (action != null && buttonBreath != null) {
+                val room = (width - edge - action.width - (placement.x + placement.width - outset)) / k
+                SettingsLayout.circleGive(action.width / k, room, buttonBreath.progress) * k
+            } else 0f
+            row.place(IntOffset((placement.x - give).roundToInt(), (rowHeight - row.height) / 2))
+            action?.place((width - edge - action.width).roundToInt(), (rowHeight - action.height) / 2)
+        }
+    }
+}
+
+private enum class Slot { TITLE, TABS, BUTTON }

@@ -86,6 +86,25 @@ class StatusBarWindowButtonsTest {
     }
 
     @Test
+    fun theStartSwitchStaysInTheHeaderOfACompactStage() {
+        // Owner, 2026-12-18: the switch stays on the header's line on a compact stage too (phones, Thor's lower screen, 4:3), never
+        // under the bar and never scrolling. Without window buttons (Android, Apple) and without the wordmark under the narrow stage:
+        // the whole row where it fits, else the tab that is not selected shows its icon alone (TabPill's collapse: 5 + 18 + glyph + 18
+        // + 5). Labels as Figtree SemiBold 25: "PC" 33, "PlayStation" 138; "L1" in Bold 21: 22. The PC pill is not on this bar
+        val gap = c.MIN_GAP * zoom
+        val full = com.limelight.shell.ps.PsSwitchWidth.row(33f, 138f, 22f)
+        val collapsed = full - 138f - 14f - 2f * (25f - 18f)
+        for (stage in listOf(1080f, 1099f, 1191f, 1280f, 1488f, 1803f)) {
+            val logo = 40f + if (stage >= Compact.NARROW_STAGE) 18f + 175f else 0f
+            val room = stage - (c.SIDE + statusWidth(StatusBarStep.FULL, buttons = false)) * zoom - (c.SIDE + logo) * zoom - 2f * gap
+            assertTrue("$stage: room $room, full $full, collapsed $collapsed", full <= room || collapsed <= room)
+        }
+        // The Odin's header holds the whole row
+        val odin = 1920f - (c.SIDE + statusWidth(StatusBarStep.FULL, buttons = false)) * zoom - (c.SIDE + 40f + 18f + 175f) * zoom - 2f * gap
+        assertTrue("odin room $odin, full $full", full <= odin)
+    }
+
+    @Test
     fun aSwitchWiderThanTheRoomScrollsInsideIt() {
         val left = 400f
         val right = 900f

@@ -117,44 +117,44 @@ Class traits:
 
 ## Planned shape class per device
 
-Computed with `StagePlanner` (`app/src/main/java/com/limelight/shell/ui/StagePlanner.kt`; rules in [GUI.md](GUI.md), "Screen shapes"): window in dp = pixels / (dpi / 160), one stage pixel is `max(min(w / 1920, h / 1080), 0.43)` dp, the stage is the window divided by that, and the class is Compact when the stage is under 1500 stage px wide or narrower than about 4:3, else Standard (16:9 within 3 %), Wide (wider) or Tall (narrower, down to 4:3).
+Computed with `StagePlanner` (`app/src/main/java/com/limelight/shell/ui/StagePlanner.kt`; rules in [GUI.md](GUI.md), "Screen shapes", and L14 in [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md)): the window in dp is pixels / (dpi / 160); `PanelSize.fromDpi` turns the panel's pixels and its real ppi into millimetres per dp at the assumed density. Where that is known the stage pixel is the reference size — 0.0796 mm, the Odin 2 Portal's panel — so text is the Odin's size on every panel held in the hands, the stage growing with the window up to 120 % of that size and never below the smallest stage of 1080 × 720 stage px; where the panel's size is unknown or implausible (a TV, a monitor) the stage follows dp alone with a 0.43 dp floor. The class is Compact when the stage is under 1500 stage px wide or under 960 stage px high, else Standard (16:9 within 3 %), Wide (wider) or Tall (narrower, down to 4:3).
 
-**Assumed density.** No maker states the density Android reports, so it is assumed to be the display's ppi (the stated one above, else computed) divided by 160, rounded to the nearest 10 dpi. The one measured exception is the AYN Odin 2 Portal, the reference device: it reports **369 dpi** (the figure the project lead measured on the device) although its 7" panel is 314.7 ppi, which is why the floor sits at 0.43 dp per stage px (0.4336 on the Odin). A device that really reports a different density than assumed here moves between rows; the simulator (`--es preview_shape <W>x<H>@<dpi>`) answers that per device. Each display is taken alone, in landscape, as the whole window; split-screen halves and the Android window insets are not included.
+**Assumed density.** No maker states the density Android reports, so it is assumed to be the display's ppi (the stated one above, else computed) divided by 160, rounded to the nearest 10 dpi. The one measured exception is the AYN Odin 2 Portal, the reference device: it reports **369 dpi** (the figure the project lead measured on the device) for a panel that measures 318.98 ppi (1920 px across 152.9 mm). A device that really reports a different density than assumed here moves between rows; the simulator (`--es preview_shape <W>x<H>@<dpi>`) answers that per device. Each display is taken alone, in landscape, as the whole window; split-screen halves and the Android window insets are not included.
 
-Reading the table: the **dp per stage px** column is 0.4300 wherever the floor applied, and then the stage is smaller than 1920 x 1080 even for a 16:9 panel (a 5.5" 1080p panel at 400 dpi gets 1786 x 1005, still Standard). Only 16:9 panels at or below about 372 dpi keep the full 1920 x 1080 stage.
+Reading the table: **Panel (in)** and **mm per dp** are the panel's computed diagonal and its millimetres per dp at the assumed density; **Text vs Odin** is the reference stage-pixel size over the panel's own, 100 % being the same physical size as on the Odin; **dp per stage px** is 0.4300 only where the panel's size is unknown and the dp floor applied — none of the displays here is, so every row uses the physical rule. The interface size (Settings → Appearance → Interface size, 80 % to 120 %) scales the whole result; the table shows Automatic.
 
-| Device (display) | Resolution | Assumed density | Window (dp) | Stage (stage px) | dp per stage px | Class |
-|---|---|---|---|---|---|---|
-| AYN Odin 2 | 1920x1080 | 370 (ppi 367.15, rounded to 10) | 830x467 | 1920x1080 | 0.4324 | **STANDARD** |
-| AYN Odin 2 Mini | 1920x1080 | 440 (ppi 440.58, rounded to 10) | 698x393 | 1624x913 | 0.4300 | **STANDARD** |
-| AYN Odin 2 Portal | 1920x1080 | 369 observed (reported by the Odin) | 833x468 | 1920x1080 | 0.4336 | **STANDARD** |
-| AYN Odin 3 | 1920x1080 | 370 (ppi 367.15, rounded to 10) | 830x467 | 1920x1080 | 0.4324 | **STANDARD** |
-| AYN Thor top | 1920x1080 | 370 (ppi 367.15, rounded to 10) | 830x467 | 1920x1080 | 0.4324 | **STANDARD** |
-| AYN Thor bottom | 1240x1080 | 420 (ppi 419.49, rounded to 10) | 472x411 | 1099x957 | 0.4300 | **COMPACT** |
-| Retroid Pocket 4 Pro | 1334x750 | 330 (ppi 325.61, rounded to 10) | 647x364 | 1504x846 | 0.4300 | **STANDARD** |
-| Retroid Pocket 5 | 1920x1080 | 400 (ppi 400.53, rounded to 10) | 768x432 | 1786x1005 | 0.4300 | **STANDARD** |
-| Retroid Pocket Mini | 1280x960 | 430 (ppi 432.43, rounded to 10) | 476x357 | 1108x831 | 0.4300 | **COMPACT** |
-| Retroid Pocket Mini V2 | 1240x1080 | 420 (ppi 419.49, rounded to 10) | 472x411 | 1099x957 | 0.4300 | **COMPACT** |
-| Retroid Pocket Flip 2 | 1920x1080 | 400 (ppi 400.53, rounded to 10) | 768x432 | 1786x1005 | 0.4300 | **STANDARD** |
-| Retroid Pocket 6 | 1920x1080 | 400 (ppi 400.53, rounded to 10) | 768x432 | 1786x1005 | 0.4300 | **STANDARD** |
-| Retroid Dual Screen Add-on | 1920x1080 | 400 (ppi 400.5, rounded to 10) | 768x432 | 1786x1005 | 0.4300 | **STANDARD** |
-| AYANEO Pocket S (1080P) | 1920x1080 | 370 (ppi 367.15, rounded to 10) | 830x467 | 1920x1080 | 0.4324 | **STANDARD** |
-| AYANEO Pocket S (1440P) | 2560x1440 | 490 (ppi 490, rounded to 10) | 836x470 | 1920x1080 | 0.4354 | **STANDARD** |
-| AYANEO Pocket EVO | 1920x1080 | 310 (ppi 314.7, rounded to 10) | 991x557 | 1920x1080 | 0.5161 | **STANDARD** |
-| AYANEO Pocket DMG | 1240x1080 | 420 (ppi 419, rounded to 10) | 472x411 | 1099x957 | 0.4300 | **COMPACT** |
-| AYANEO Pocket DS main | 1920x1080 | 310 (ppi 314.7, rounded to 10) | 991x557 | 1920x1080 | 0.5161 | **STANDARD** |
-| AYANEO Pocket DS secondary | 1024x768 | 260 (ppi 256, rounded to 10) | 630x473 | 1465x1099 | 0.4300 | **COMPACT** |
-| AYANEO Pocket Micro | 960x640 | 330 (ppi 329.65, rounded to 10) | 465x310 | 1082x722 | 0.4300 | **COMPACT** |
-| AYANEO Pocket ACE | 1620x1080 | 430 (ppi 432.67, rounded to 10) | 603x402 | 1402x935 | 0.4300 | **COMPACT** |
-| Anbernic RG556 | 1920x1080 | 400 (ppi 401.99, rounded to 10) | 768x432 | 1786x1005 | 0.4300 | **STANDARD** |
-| Anbernic RG 406V | 960x720 | 300 (ppi 300, rounded to 10) | 512x384 | 1191x893 | 0.4300 | **COMPACT** |
-| Anbernic RG 406H | 960x720 | 300 (ppi 300, rounded to 10) | 512x384 | 1191x893 | 0.4300 | **COMPACT** |
-| Anbernic RG Cube | 720x720 | 260 (ppi 257.77, rounded to 10) | 443x443 | 1030x1030 | 0.4300 | **COMPACT** |
-| Anbernic RG 476H | 1280x960 | 340 (ppi 340.43, rounded to 10) | 602x452 | 1401x1051 | 0.4300 | **COMPACT** |
-| Anbernic RG DDS top | 1200x720 | 300 (ppi 300, rounded to 10) | 640x384 | 1488x893 | 0.4300 | **COMPACT** |
-| Anbernic RG DDS bottom | 960x720 | 300 (ppi 300, rounded to 10) | 512x384 | 1191x893 | 0.4300 | **COMPACT** |
-| Logitech G Cloud | 1920x1080 | 310 (ppi 314.7, rounded to 10) | 991x557 | 1920x1080 | 0.5161 | **STANDARD** |
-| Razer Edge | 2400x1080 | 390 (ppi 387.03, rounded to 10) | 985x443 | 2290x1030 | 0.4300 | **WIDE** |
-| Phone in a grip: Xperia 1 VII | 2340x1080 | 400 (ppi 396, rounded to 10) | 936x432 | 2177x1005 | 0.4300 | **WIDE** |
-| Phone in a grip: Galaxy S25 Ultra | 3120x1440 | 500 (ppi 498, rounded to 10) | 998x461 | 2322x1072 | 0.4300 | **WIDE** |
+| Device (display) | Resolution | Assumed density | Panel (in) | mm per dp | Stage (stage px) | dp per stage px | Text vs Odin | Class |
+|---|---|---|---|---|---|---|---|---|
+| AYN Odin 2 | 1920x1080 | 370 (ppi 367.15, rounded to 10) | 6.00 | 0.1600 | 1685x948 | 0.4928 | 101 % | **COMPACT** |
+| AYN Odin 2 Mini | 1920x1080 | 440 (ppi 440.58, rounded to 10) | 5.00 | 0.1585 | 1404x790 | 0.4972 | 101 % | **COMPACT** |
+| AYN Odin 2 Portal | 1920x1080 | 369 observed (reported by the Odin; measured 318.98 ppi) | 6.91 | 0.1836 | 1920x1080 | 0.4336 | 100 % | **STANDARD** |
+| AYN Odin 3 | 1920x1080 | 370 (ppi 367.15, rounded to 10) | 6.00 | 0.1600 | 1685x948 | 0.4928 | 101 % | **COMPACT** |
+| AYN Thor top | 1920x1080 | 370 (ppi 367.15, rounded to 10) | 6.00 | 0.1600 | 1685x948 | 0.4928 | 101 % | **COMPACT** |
+| AYN Thor bottom | 1240x1080 | 420 (ppi 419.49, rounded to 10) | 3.92 | 0.1589 | 1080x941 | 0.4374 | 115 % | **COMPACT** |
+| Retroid Pocket 4 Pro | 1334x750 | 330 (ppi 325.61, rounded to 10) | 4.70 | 0.1609 | 1320x742 | 0.4900 | 101 % | **COMPACT** |
+| Retroid Pocket 5 | 1920x1080 | 400 (ppi 400.53, rounded to 10) | 5.50 | 0.1585 | 1545x869 | 0.4972 | 101 % | **COMPACT** |
+| Retroid Pocket Mini | 1280x960 | 430 (ppi 432.43, rounded to 10) | 3.70 | 0.1579 | 1080x810 | 0.4410 | 114 % | **COMPACT** |
+| Retroid Pocket Mini V2 | 1240x1080 | 420 (ppi 419.49, rounded to 10) | 3.92 | 0.1589 | 1080x941 | 0.4374 | 115 % | **COMPACT** |
+| Retroid Pocket Flip 2 | 1920x1080 | 400 (ppi 400.53, rounded to 10) | 5.50 | 0.1585 | 1545x869 | 0.4972 | 101 % | **COMPACT** |
+| Retroid Pocket 6 | 1920x1080 | 400 (ppi 400.53, rounded to 10) | 5.50 | 0.1585 | 1545x869 | 0.4972 | 101 % | **COMPACT** |
+| Retroid Dual Screen Add-on | 1920x1080 | 400 (ppi 400.5, rounded to 10) | 5.50 | 0.1586 | 1545x869 | 0.4972 | 101 % | **COMPACT** |
+| AYANEO Pocket S (1080P) | 1920x1080 | 370 (ppi 367.15, rounded to 10) | 6.00 | 0.1600 | 1685x948 | 0.4928 | 101 % | **COMPACT** |
+| AYANEO Pocket S (1440P) | 2560x1440 | 490 (ppi 490, rounded to 10) | 5.99 | 0.1588 | 1683x947 | 0.4966 | 101 % | **COMPACT** |
+| AYANEO Pocket EVO | 1920x1080 | 310 (ppi 314.7, rounded to 10) | 7.00 | 0.1564 | 1920x1080 | 0.5161 | 99 % | **STANDARD** |
+| AYANEO Pocket DMG | 1240x1080 | 420 (ppi 419, rounded to 10) | 3.92 | 0.1591 | 1080x941 | 0.4374 | 114 % | **COMPACT** |
+| AYANEO Pocket DS main | 1920x1080 | 310 (ppi 314.7, rounded to 10) | 7.00 | 0.1564 | 1920x1080 | 0.5161 | 99 % | **STANDARD** |
+| AYANEO Pocket DS secondary | 1024x768 | 260 (ppi 256, rounded to 10) | 5.00 | 0.1612 | 1289x967 | 0.4889 | 101 % | **COMPACT** |
+| AYANEO Pocket Micro | 960x640 | 330 (ppi 329.65, rounded to 10) | 3.50 | 0.1589 | 1080x720 | 0.4310 | 116 % | **COMPACT** |
+| AYANEO Pocket ACE | 1620x1080 | 430 (ppi 432.67, rounded to 10) | 4.50 | 0.1578 | 1206x804 | 0.4997 | 101 % | **COMPACT** |
+| Anbernic RG556 | 1920x1080 | 400 (ppi 401.99, rounded to 10) | 5.48 | 0.1580 | 1539x866 | 0.4991 | 101 % | **COMPACT** |
+| Anbernic RG 406V | 960x720 | 300 (ppi 300, rounded to 10) | 4.00 | 0.1588 | 1080x810 | 0.4741 | 106 % | **COMPACT** |
+| Anbernic RG 406H | 960x720 | 300 (ppi 300, rounded to 10) | 4.00 | 0.1588 | 1080x810 | 0.4741 | 106 % | **COMPACT** |
+| Anbernic RG Cube | 720x720 | 260 (ppi 257.77, rounded to 10) | 3.95 | 0.1601 | 1080x1080 | 0.4103 | 121 % | **COMPACT** |
+| Anbernic RG 476H | 1280x960 | 340 (ppi 340.43, rounded to 10) | 4.70 | 0.1585 | 1211x909 | 0.4972 | 101 % | **COMPACT** |
+| Anbernic RG DDS top | 1200x720 | 300 (ppi 300, rounded to 10) | 4.66 | 0.1588 | 1289x773 | 0.4966 | 101 % | **COMPACT** |
+| Anbernic RG DDS bottom | 960x720 | 300 (ppi 300, rounded to 10) | 4.00 | 0.1588 | 1080x810 | 0.4741 | 106 % | **COMPACT** |
+| Logitech G Cloud | 1920x1080 | 310 (ppi 314.7, rounded to 10) | 7.00 | 0.1564 | 1920x1080 | 0.5161 | 99 % | **STANDARD** |
+| Razer Edge | 2400x1080 | 390 (ppi 387.03, rounded to 10) | 6.80 | 0.1600 | 1998x899 | 0.4928 | 101 % | **COMPACT** |
+| Phone in a grip: Xperia 1 VII | 2340x1080 | 400 (ppi 396, rounded to 10) | 6.51 | 0.1604 | 1904x879 | 0.4916 | 101 % | **COMPACT** |
+| Phone in a grip: Galaxy S25 Ultra | 3120x1440 | 500 (ppi 498, rounded to 10) | 6.90 | 0.1594 | 2019x932 | 0.4946 | 101 % | **COMPACT** |
 

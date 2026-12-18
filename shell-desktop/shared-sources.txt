@@ -397,6 +397,7 @@ com/limelight/shell/screens/PlaytimeBlock.kt
 com/limelight/shell/screens/ProfileScreen.kt
 com/limelight/shell/screens/SettingsActions.kt
 com/limelight/shell/screens/SettingsFit.kt
+com/limelight/shell/screens/SettingsHeader.kt
 com/limelight/shell/screens/SettingsScreen.kt
 com/limelight/shell/screens/SettingsSearchAliases.kt
 com/limelight/shell/screens/SettingsSearchText.kt
@@ -475,6 +476,7 @@ com/limelight/shell/ui/RowNavigation.kt
 com/limelight/shell/ui/RowPicker.kt
 com/limelight/shell/ui/RowPickerLogic.kt
 com/limelight/shell/ui/Rows.kt
+com/limelight/shell/ui/RowValueFit.kt
 com/limelight/shell/ui/RumbleIcons.kt
 com/limelight/shell/ui/RumbleText.kt
 com/limelight/shell/ui/SegmentedSwitch.kt

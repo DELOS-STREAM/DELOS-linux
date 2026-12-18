@@ -440,6 +440,26 @@ right under the help). The legend holds the three glyphs with their names and "C
 
 The tabs of settings, per-app settings and artwork are `TabPill` in `screens/SettingsScreen.kt`.
 
+### 9.0 Header row and tab text
+
+Settings, the PlayStation settings and the per-game settings share ONE header row (owner, 2026-12-18; `screens/SettingsHeader.kt ·
+SettingsHeader`, Apple `SettingsHeader.swift`), at the content area's top on every shape:
+
+| Element | Value |
+|---|---|
+| Title | Left, exactly flush with the content's left edge (the margin: 150 on 16:9, 48 + cutout compact); Unbounded SemiBold 34 (was 46 on its own row). Per game: the eyebrow over the game's name (34), which keeps at least 240 px when the tabs need the room |
+| Tabs | The L1 / R1 row between the title (32 px after it) and the button: centred on the stage while that keeps them in their room, else flush against the button; scrolling inside their room where wider |
+| Button | A round icon button (`CircleIconButton`, the tab row's height, 64 at least), exactly flush with the content's right edge: Search (Settings and the PlayStation settings; Y), per game Reset all with the custom count on it |
+| Breathing | While the button has the focus the tabs give way toward the start (`SettingsLayout.circleGive`) |
+| Row height | 76 (the tab row's); the list starts 30 px under it (compact 8), the help panel level with the list |
+
+The tabs keep their text. A row wider than its room scrolls there with fades at the cut edges, the selected tab always in view. Only where
+the room cannot show three labelled tabs even scrolling (`SettingsHeaderLayout.collapses`: the 4 in 4:3 handheld in the longest languages)
+do the unselected tabs show their icons alone; a phone never does. Artwork's compact tabs follow the same rule.
+
+The PlayStation settings' search (`Screen.PsSettingsSearch`) is the PC settings' search on the console's rows of every shown tab; a result
+opens its tab with the row focused, B returns to the row it was opened from.
+
 The global list follows the Android section order in [Settings](../SETTINGS.md#tabs), shared by native and
 XML-backed rows through `SettingsLayout.kt`. Section headings are read-only, omitted from focus order and hidden
 when their last applicable row is absent. Search uses the same section titles and ordered rows; Japanese and
@@ -602,27 +622,25 @@ The hero banner is `GameBanner`; its geometry is in `GameSettingsLayout`.
 | Element | Position or size |
 |---|---|
 | Persistent status bar: the DELOS logo at the left, cellular signal (devices with a modem, section 16) / network (Wi-Fi bars; the Ethernet glyph when the default network is a cable; Wi-Fi off without a network) / battery / clock at the right | y 0..104 |
-| Header block, on the banner | y 106..198; taller where its two lines need it (`GameSettingsLayout.TITLE_HEIGHT`, `headHeight`), and everything under it moves down by as much |
-| Stream / Display `SelectionPillHost` tabs | 24 px under the header block (the focus air; a TV's focused tab opens the gap, `GameSettingsLayout.HEAD_TABS`) |
-| Shared `SettingRowList` (gliding plate, `FocusScroller`, entrance rise) | Starts 90 px under the tabs' top |
+| Header row, on the banner ([9.0](#90-header-row-and-tab-text)) | The eyebrow and the game's name, the tabs and Reset all on one row, 76 high (`GameSettingsLayout.HEAD_HEIGHT`) at the settings family's top |
+| Shared `SettingRowList` (gliding plate, `FocusScroller`, entrance rise) | Starts 14 px under the header row (its first row 44 px under it, as in Settings) |
 | Top fade of the list | 90 px while rows are scrolled away above it (`SettingsLayout.listFade`, compact 40 px) |
 | Padding inside the list | 30 px |
 | First row | Begins 30 px into the list, so its ring and scale are fully visible |
 | List width | 1080 |
 | Rows | From x 150 as the title |
-| List height | 688 px |
+| List height | To the content area's bottom: about 665 px on 16:9 at 100 % |
 | Bottom fade of the list | 90 px while rows continue below it, as the top's |
-| Rows that fit with the 120 px rows of the impact chips | About five (688 px list height minus the 90 px bottom fade) |
-| Description panel | Starts 106 px under the tabs' top, like the global one |
+| Rows that fit with the 120 px rows of the impact chips | About five (the list's height minus the 90 px bottom fade) |
+| Description panel | Level with the list's first row less 14 px, like the global one |
 
 ### 12.3 Header block
 
 | Element | Value |
 |---|---|
 | Eyebrow | `APP SETTINGS · <PC>` |
-| App's name | Unbounded 46, 1.35 line height so descenders are never cut; the block is never shorter than the eyebrow's and the name's scaled lines |
-| Shared `Chip` | "N custom settings" / "Follows your profile", 24 px before Reset all; it gives way toward the name while Reset all has the focus |
-| `PillButton` | Reset all, centred on the header block, so it stays 38 px or more above the tabs |
+| App's name | Unbounded 34, 1.35 line height so descenders are never cut; the row is never shorter than the eyebrow's and the name's lines |
+| `CircleIconButton` | Reset all, flush with the content's right edge, the number of custom settings as an accent badge on it; dimmed and skipped while there is nothing to reset |
 
 ### 12.4 Tabs and description panel
 

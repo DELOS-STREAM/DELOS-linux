@@ -485,14 +485,15 @@ fun ArtworkScreen(screen: Screen.Artwork) {
     val art = if (compact) ArtGridLayout.compact(contentWidth, gridHeight, tab.ratio, tab.compactMin, tab.compactMax)
     else ArtGridLayout.grid(contentWidth, tab.ratio, tab.columnsFor(stage.stageWidth - 200f))
     val ready = choices as? Choices.Ready
+    // The tabs keep their labels and scroll beside the game chip; only a room too narrow for three of them shows icons (SettingsHeaderLayout)
+    val headerTabs = ArtTab.entries.map { HeaderTab(it.icon, stringResource(it.label)) }
+    val tabWidths = rememberTabWidths(headerTabs)
+    val collapse = compact && SettingsHeaderLayout.collapses(contentWidth - 24f - ArtworkLayout.CHIP_MIN, tabWidths)
     val tabs: @Composable () -> Unit = {
-        ShoulderLabel("L1")
-        ArtTab.entries.forEach { next ->
-            TabPill(next.icon, stringResource(next.label), tab == next, Modifier.padding(horizontal = (if (compact) 3 else 4).px), collapse = compact) {
-                if (next != tab) selectTab(next) else runCatching { first.requestFocus() }
-            }
+        TabStrip(headerTabs, ArtTab.entries.indexOf(tab), collapse) { i ->
+            val next = ArtTab.entries[i]
+            if (next != tab) selectTab(next) else runCatching { first.requestFocus() }
         }
-        ShoulderLabel("R1")
     }
     val gameChip: @Composable (Modifier) -> Unit = { chipModifier ->
         GameChip(match, busy, app.name, ready?.let { it.total ?: it.images.size.takeIf { _ -> !filters.active } }, tab, chipModifier)

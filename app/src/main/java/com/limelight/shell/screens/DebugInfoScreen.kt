@@ -671,7 +671,7 @@ fun DebugInfoScreen() {
                 modifier = Modifier.offset(150.px, top.px))
             Row(Modifier.fillMaxSize().padding(start = 150.px, end = 150.px, top = (top + DebugLayout.TITLE_TO_LIST).px, bottom = bottom.px), horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
-                if (!hideDescription) DetailsPanel(focused, Modifier.width(520.px))
+                if (!hideDescription) DetailsPanel(focused, Modifier.width(SettingsFit.widePanel(stage.stageWidth).px))
             }
         }
     }

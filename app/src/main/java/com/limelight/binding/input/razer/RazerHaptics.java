@@ -76,11 +76,13 @@ public final class RazerHaptics {
     }
 
     /**
-     * Whether [productId] is a Kishi V3 Pro XL, whose Sensa HD actuators play DualSense haptics as their waveform
-     * ({@link SensaAnalyser}). The V3 Pro keeps two-level rumble until its own actuators are measured.
+     * Whether [vendorId]:[productId] is a Kishi with the Razer HD Haptics interface — the V3 Pro and the V3 Pro XL, the
+     * plain Kishi V3 has none — whose Sensa HD actuators play DualSense haptics as their waveform ({@link SensaAnalyser}).
+     * The V3 Pro uses the XL's tuning until a V3 Pro owner checks the strength.
      */
     public static boolean hasSensa(int vendorId, int productId) {
-        return vendorId == VENDOR_ID && (productId == PRODUCT_KISHI_V3_PRO_XL || productId == PRODUCT_KISHI_V3_PRO_XL_APPLE);
+        return vendorId == VENDOR_ID && (productId == PRODUCT_KISHI_V3_PRO || productId == PRODUCT_KISHI_V3_PRO_XL
+                || productId == PRODUCT_KISHI_V3_PRO_XL_APPLE);
     }
 
     /** The Hz a frequency index plays. */

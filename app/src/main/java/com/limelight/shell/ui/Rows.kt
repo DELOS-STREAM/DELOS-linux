@@ -66,7 +66,9 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.em
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -155,9 +157,10 @@ internal fun rowTouch(value: RowValue, wasFocused: Boolean, enabled: Boolean, ca
 }
 
 /**
- * Rows on two lines: a [SettingRow] under this puts its value under its name (the name's line, then the value's), so the row fits a
- * narrow list; a switch and an action's chevron stay at the right. The settings family provides it while its help panel stands beside
- * a compact list (`screens/SettingsFit.kt`, variant BESIDE).
+ * A narrow list: a [SettingRow] under this puts its value under its name (the name's line, then the value's, at the right edge) only when
+ * the two do not fit on one line of the row ([RowValueFit]); otherwise the value stays beside the name, as in a wide list. A switch and an
+ * action's chevron always stay at the right. The settings family provides it while its help panel stands beside a compact list
+ * (`screens/SettingsFit.kt`, variant BESIDE).
  */
 val LocalRowValueUnder = staticCompositionLocalOf { false }
 
@@ -332,12 +335,14 @@ fun SettingRow(
         }
         // A row that cannot be changed: faded AND without colour (owner, 2026-12-13), except its status dot, which says why
         val greyed = if (enabled) Modifier else Modifier.alpha(.45f).desaturated()
-        // In a narrow list the value goes under the name (LocalRowValueUnder); a switch and an action's chevron stay at the right
-        val valueUnder = LocalRowValueUnder.current && value !is RowValue.Toggle && value !is RowValue.Action
+        // In a narrow list the value may go under the name (LocalRowValueUnder, RowValueFit); a switch and an action's chevron stay at the right
+        val narrow = LocalRowValueUnder.current && value !is RowValue.Toggle && value !is RowValue.Action
+        val nameStyle = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx)
+        val measurer = if (narrow) rememberTextMeasurer() else null
         val name: @Composable () -> Unit = {
             // Cost-bearing rows: the chips on their own line above the title, on the same left edge; the title keeps the full width
             if (impact != null) ImpactChips(impact, focused, Modifier.padding(bottom = 2.px))
-            MarqueeText(label, active = focused, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx))
+            MarqueeText(label, active = focused, style = nameStyle)
             if (subtitle != null) BasicText(
                 subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.35.em),
@@ -368,17 +373,17 @@ fun SettingRow(
                 // Touch: a round button that is always there and always takes its room (52 px + the gap)
                 if (override != null && override.touch) RowResetButton(override, focused && enabled)
                 Box(greyed) {
-                    RowValueView(value, focused, choice, calm, under = valueUnder, onPart = { dir ->
+                    RowValueView(value, focused, choice, calm, natural = narrow, onPart = { dir ->
                         partTap { if (value is RowValue.Toggle) activate() else adjust?.invoke(dir) }
                     })
-                    // Controller: the pill takes no room at all. It is drawn over the free space left of the value (right of it when the value
-                    // is under the name), only while the row is focused, so the title column never changes its width (and never re-wraps)
-                    // when focus arrives
+                    // Controller: the pill takes no room at all. It is drawn over the free space left of the value (the value ends at the row's
+                    // right edge beside or under the name), only while the row is focused, so the title column never changes its width (and never
+                    // re-wraps) when focus arrives
                     if (override != null && !override.touch) {
                         val resetGap = 14.px
-                        Box(Modifier.align(if (valueUnder) Alignment.CenterEnd else Alignment.CenterStart).layout { measurable, constraints ->
+                        Box(Modifier.align(Alignment.CenterStart).layout { measurable, constraints ->
                             val pill = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
-                            layout(0, pill.height) { pill.place(if (valueUnder) resetGap.roundToPx() else -pill.width - resetGap.roundToPx(), 0) }
+                            layout(0, pill.height) { pill.place(-pill.width - resetGap.roundToPx(), 0) }
                         }) { RowResetButton(override, focused && enabled) }
                     }
                 }
@@ -387,26 +392,49 @@ fun SettingRow(
         Row(
             Modifier.fillMaxWidth()
                 .defaultMinSize(minHeight = targetPx(if (compact) 80 else if (impact != null) IMPACT_ROW_MIN_HEIGHT else 92))
-                .padding(horizontal = 26.cpx, vertical = 14.cpx),
+                .padding(horizontal = RowValueFit.PADDING.cpx, vertical = 14.cpx),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(22.cpx),
+            horizontalArrangement = Arrangement.spacedBy(RowValueFit.GAP.cpx),
         ) {
-            Box(greyed.width((if (compact) 44 else 52).cpx), contentAlignment = Alignment.CenterStart) {
+            Box(greyed.width((if (compact) RowValueFit.ICON_COMPACT else RowValueFit.ICON).cpx), contentAlignment = Alignment.CenterStart) {
                 RowIcon(icon, focused, calm)
             }
-            if (valueUnder) {
-                // The name's line, the value's line 6 px under it, then the notes; the value keeps its colour rules (a status dot stays in colour)
-                Column(Modifier.weight(1f)) {
-                    Column(greyed) { name() }
-                    Box(Modifier.padding(top = 6.px)) { valueGroup() }
-                    Column(greyed) { notes() }
+            val gap = RowValueFit.GAP.cpx
+            val underGap = 6.px
+            // Beside: the name and the notes take what the value (at its natural width, at the right) leaves, both centred on the row.
+            // Under (a narrow list where the name and the value do not fit one line): the name's line, the value's line 6 px under it at
+            // the right edge, then the notes; the value keeps its colour rules (a status dot stays in colour)
+            Layout(listOf({ Column(greyed) { name() } }, valueGroup, { Column(greyed) { notes() } }), Modifier.weight(1f)) { (nameM, valueM, notesM), c ->
+                val width = c.maxWidth
+                val gapPx = gap.roundToPx()
+                val valueNatural = if (measurer == null) 0 else valueM.first().maxIntrinsicWidth(Constraints.Infinity)
+                val nameNatural = measurer?.measure(label, nameStyle, maxLines = 1, softWrap = false)?.size?.width ?: 0
+                val under = measurer != null && RowValueFit.under(width.toFloat(), nameNatural.toFloat(), valueNatural.toFloat(), gapPx.toFloat())
+                val loose = Constraints(maxWidth = width)
+                if (under) {
+                    val n = nameM.first().measure(loose)
+                    val v = valueM.first().measure(loose)
+                    val notes = notesM.first().measure(loose)
+                    val top = underGap.roundToPx()
+                    layout(width, n.height + top + v.height + notes.height) {
+                        n.place(0, 0)
+                        v.place(width - v.width, n.height + top)
+                        notes.place(0, n.height + top + v.height)
+                    }
+                } else {
+                    val v = valueM.first().measure(loose)
+                    val textWidth = (width - v.width - gapPx).coerceAtLeast(0)
+                    val text = Constraints(minWidth = textWidth, maxWidth = textWidth)
+                    val n = nameM.first().measure(text)
+                    val notes = notesM.first().measure(text)
+                    val height = maxOf(n.height + notes.height, v.height, c.minHeight)
+                    layout(width, height) {
+                        val top = (height - n.height - notes.height) / 2
+                        n.place(0, top)
+                        notes.place(0, top + n.height)
+                        v.place(width - v.width, (height - v.height) / 2)
+                    }
                 }
-            } else {
-                Column(greyed.weight(1f)) {
-                    name()
-                    notes()
-                }
-                valueGroup()
             }
         }
     }
@@ -548,7 +576,7 @@ private fun RowIcon(icon: String, focused: Boolean, calm: Boolean) {
 }
 
 @Composable
-private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion, calm: Boolean, under: Boolean = false, onPart: (direction: Int) -> Unit = {}) {
+private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion, calm: Boolean, natural: Boolean = false, onPart: (direction: Int) -> Unit = {}) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val tight = LocalStage.current.shape == StageShape.COMPACT
@@ -562,19 +590,22 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
     when (value) {
         is RowValue.Toggle -> Box(Modifier.partTap(0)) { Switch(value.on) }
         // The arrows are always shown (muted when not focused), so all values end at the same edge
-        is RowValue.Choice -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
+        is RowValue.Choice -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RowValueFit.VALUE_GAP.px)) {
             val arrows by arrowColor
-            Symbol(Symbols.CHEVRON_LEFT, 30.tpx, arrows, Modifier.chevronBump(choice, -1).partTap(-1))
-            // A new value slides in from the side the key came from
-            // Under the name the value takes the row's width (both arrows kept), beside it at most 260 / 360 px
-            Row((if (under) Modifier.weight(1f, fill = false) else Modifier).valueSlide(choice), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
+            Symbol(Symbols.CHEVRON_LEFT, RowValueFit.ARROW.tpx, arrows, Modifier.chevronBump(choice, -1).partTap(-1))
+            // A new value slides in from the side the key came from. In a wide list the label is at most 260 / 360 px; in a narrow one
+            // ([natural]) it keeps its natural width, which the row gives it beside the name or, failing that, under it (RowValueFit),
+            // so it is never cut where the row has the room. Less only where even the row's whole width is less (both arrows kept)
+            Row(Modifier.weight(1f, fill = false).valueSlide(choice), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
                 if (value.swatch != null) Box(Modifier.size(26.px).clip(CircleShape).background(value.swatch))
-                MarqueeText(value.label, style = text, active = focused, modifier = if (under) Modifier.weight(1f, fill = false) else Modifier.widthIn(max = (if (tight) 260 else 360).px))
+                MarqueeText(value.label, style = text, active = focused,
+                    modifier = Modifier.weight(1f, fill = false)
+                        .then(if (natural) Modifier else Modifier.widthIn(max = (if (tight) RowValueFit.CHOICE_LABEL_TIGHT else RowValueFit.CHOICE_LABEL).px)))
             }
             // The glyph has empty space on its right; shift it so its visible edge lines up with switches and values
-            Symbol(Symbols.CHEVRON_RIGHT, 30.tpx, arrows, Modifier.offset(x = 9.px).chevronBump(choice, 1).partTap(1))
+            Symbol(Symbols.CHEVRON_RIGHT, RowValueFit.ARROW.tpx, arrows, Modifier.offset(x = 9.px).chevronBump(choice, 1).partTap(1))
         }
-        is RowValue.Slider -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
+        is RowValue.Slider -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RowValueFit.VALUE_GAP.px)) {
             val onChange by rememberUpdatedState(value.onChange)
             var dragging by remember { mutableStateOf<Int?>(null) }
             val number = dragging ?: value.value
@@ -583,7 +614,7 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
             )
             val knobScale by animateKnobScale(focused)
             val k = stageUnit()
-            val trackWidth = 220f * LocalStage.current.compactScale
+            val trackWidth = RowValueFit.SLIDER_TRACK * LocalStage.current.compactScale
             val range = (value.max - value.min).coerceAtLeast(1).toFloat()
             Box(Modifier.size(trackWidth.px, 48.px).drawWithContent {
                 drawContent()
@@ -642,7 +673,7 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
             val locale = LocalConfiguration.current.locales[0]
             val zoneColor = value.zones.firstOrNull { number <= it.until }?.color
             BasicText(SliderEdit.label(value, number, locale), style = text.copy(textAlign = TextAlign.End, color = zoneColor ?: text.color), maxLines = 1,
-                modifier = Modifier.width((if (tight) 130 else 160).px))
+                modifier = Modifier.width((if (tight) RowValueFit.SLIDER_NUMBER_TIGHT else RowValueFit.SLIDER_NUMBER).px))
         }
         is RowValue.Action -> Symbol(Symbols.CHEVRON_RIGHT, 30.tpx, if (calm) arrowColor.value else staticArrows)
         is RowValue.Text -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {

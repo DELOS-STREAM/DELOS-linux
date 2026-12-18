@@ -80,8 +80,6 @@ class FocusSpacingTest {
         "artwork toolbar to strip" to ArtworkLayout.WIDE_STRIP_GAP,
         "artwork tabs to toolbar" to ArtworkLayout.WIDE_TABS,
         "artwork compact rows" to ArtworkLayout.COMPACT_ROWS,
-        "settings header to tabs" to com.limelight.shell.screens.SettingsLayout.HEADER_TABS,
-        "per-game header to tabs" to com.limelight.shell.screens.GameSettingsLayout.HEAD_TABS,
         "PlayStation sign-in" to com.limelight.shell.ps.PsPills.signIn(447f, 610f),
     )
 

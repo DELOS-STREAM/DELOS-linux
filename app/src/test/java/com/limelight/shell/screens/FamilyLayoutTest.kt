@@ -43,13 +43,11 @@ class FamilyLayoutTest {
             val zoom = com.limelight.shell.ui.BarZoom.DEFAULT
             assertEquals(n, 30f + (Compact.STATUS_BAR - ScreenInsets.STATUS_BAR_INSET) * zoom + ScreenInsets.GAP_TOP + FocusSpacing.PILL.reach(PILL_HEIGHT), SettingsLayout.top(stage), .001f)
             assertEquals(n, 20f + (Compact.HINT_BAR - ScreenInsets.HINT_BAR_INSET) * zoom + ScreenInsets.GAP_BOTTOM, SettingsLayout.bottom(stage), .001f)
-            assertTrue(n, SettingsLayout.tabsY(stage) >= SettingsLayout.top(stage))
-            assertTrue("$n list top ${SettingsLayout.listTop(stage)}, tabs end ${SettingsLayout.tabsY(stage) + SettingsLayout.TABS_HEIGHT}",
-                SettingsLayout.listTop(stage) > SettingsLayout.tabsY(stage) + SettingsLayout.TABS_HEIGHT)
-            // The per-game header starts where the settings' title does; its banner holds it (and the taller shapes' tabs)
+            assertTrue("$n list top ${SettingsLayout.listTop(stage)}, header row ends ${SettingsLayout.top(stage) + SettingsLayout.TABS_HEIGHT}",
+                SettingsLayout.listTop(stage) > SettingsLayout.top(stage) + SettingsLayout.TABS_HEIGHT)
+            // The per-game header row starts where the settings' does; its banner holds it
             assertEquals(n, SettingsLayout.top(stage), GameSettingsLayout.headTop(stage), 0f)
-            val held = if (stage.shape == StageShape.COMPACT) GameSettingsLayout.headTop(stage) + GameSettingsLayout.headHeight(stage) else GameSettingsLayout.tabsTop(stage) + SettingsLayout.TABS_HEIGHT
-            assertTrue(n, GameSettingsLayout.bannerHeight(stage) >= held)
+            assertTrue(n, GameSettingsLayout.bannerHeight(stage) >= GameSettingsLayout.headTop(stage) + GameSettingsLayout.HEAD_HEIGHT)
             // The artwork's info strip ends at the content area's bottom, its grid starts under its toolbar
             assertTrue(n, ArtworkLayout.gridY(stage) > ArtworkLayout.toolbarY(stage) + ArtworkLayout.TOOLBAR_HEIGHT - .01f)
         }

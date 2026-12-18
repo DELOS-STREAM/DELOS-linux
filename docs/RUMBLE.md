@@ -273,7 +273,7 @@ The Razer Kishi V3 Pro (1532:0724) and V3 Pro XL (1532:0729 on Android and Linux
 rumble on their gamepad interface: Android drives the gamepad with `xpad` and lists no vibrator. Their motors sit on a
 separate USB HID interface, "Razer HD Haptics Specifications" (usage page 0x0E; interface 4, or 2 on an Apple host), that
 plays Razer's own 30 ms frames. The protocol comes from [Mokomis/rumblebridge](https://github.com/Mokomis/rumblebridge)
-(MIT) and was checked on the XL on the Odin and on a Mac (2026-12-13).
+(MIT), first measured on the V3 Pro (firmware 2.0.0.0), and was checked on the XL on the Odin and on a Mac (2026-12-13).
 
 - **Frame** (`binding/input/razer/RazerHaptics.java`): output report 2, 64 bytes, `02 13 00 01 0E` and a 15-byte
   bit-packed frame: 30 ms, then per channel four bands of a 6-bit amplitude and a 7-bit frequency index. The host's
@@ -289,11 +289,10 @@ plays Razer's own 30 ms frames. The protocol comes from [Mokomis/rumblebridge](h
 - **Android** (`RazerHapticsOutput.kt`): one output for the app, held by a stream (unless Device rumble is on), the rumble
   laboratory and the interface haptics (while the shell or the stream menu is in front and Interface haptics is on, each feel
   of a cue plays as its clicks, `CueHaptics.kishiClicks`: each click one or more frames back to back, then the silent
-  frame, the same on both grips (`RazerHaptics.clickFrames`); on a V3 Pro XL a tick two full keyframes in two bands at
+  frame, the same on both grips (`RazerHaptics.clickFrames`); on both Kishis a tick two full keyframes in two bands at
   about 187 and 303 Hz (about 15 ms), a click two frames (a full 131 Hz attack fading over a full 59 Hz body that rings
   into the second frame), a soft click three frames at 47 Hz swelling up to code 48 and back, a double two buzzes (one
   full frame of 76 and 131 Hz) 200 ms apart, a swipe two frames rising from 76 to 303 Hz while the strength ramps up;
-  on a V3 Pro as many frames of rumble at the heavy frequency (`RazerHaptics.clickLevels`);
   `RazerHapticsStream.playOnce`); it watches for
   a Kishi while anything holds it.
   Android's USB permission is asked once per plug-in, after a toast that says why; a refusal is not asked again until the
@@ -306,9 +305,10 @@ plays Razer's own 30 ms frames. The protocol comes from [Mokomis/rumblebridge](h
   strength of the DualSense haptics (`ps/PsStream.kt` turns them into rumble when no wired DualSense plays them) all
   reach it. A Kishi the USB driver claims (Claim all USB devices) is routed the same way. Trigger rumble is ignored: the pad
   has no trigger motors. The controller reports rumble to the PC.
-- **Sensa HD (Kishi V3 Pro XL only)**: DualSense haptics play on the XL's wideband actuators as their waveform instead of
-  two rumble levels (DELOS-android#284; ported 1:1 from DELOS for Apple, where it was built and tuned first). Measured on
-  the XL with a microphone (Mac, 2026-12-13): the four pairs of a band are four keyframes 7.5 ms apart, the frequency index
+- **Sensa HD (V3 Pro and V3 Pro XL)**: DualSense haptics play on the wideband actuators as their waveform instead of
+  two rumble levels (DELOS-android#284; ported 1:1 from DELOS for Apple, where it was built and tuned first). The V3 Pro
+  uses the XL's tuning until a V3 Pro owner checks the strength. Measured on the XL with a microphone (Mac, 2026-12-13):
+  the four pairs of a band are four keyframes 7.5 ms apart, the frequency index
   is linear (Hz = 29.49 + 2.912 × index), and amplitude codes 4-40 are useful while 40-63 add only 1-4 dB. The frame's
   "more bands" bit adds a second band per channel that plays at the same time.
   - `SensaAnalyser.java` (pure, shared with Linux) turns 6 kHz stereo PCM into frames: per channel and 30 ms, the four
@@ -377,7 +377,7 @@ nothing while idle, the echo watchdog). The feel itself is checked in the labora
   amplitude-only vibrator.
 - Devices with two or four vibrators and controllers with their own motors have no recorded run.
 - Razer Kishi: the XL's own strongest frequencies (10 and 35 are the non-XL's), the pad's 15-minute sleep and wake, and the
-  non-XL V3 Pro on DELOS itself are not tested.
+  non-XL V3 Pro on DELOS itself are not tested; the V3 Pro's strength tuning (it uses the XL's) is not verified on hardware.
 
 ## Related
 

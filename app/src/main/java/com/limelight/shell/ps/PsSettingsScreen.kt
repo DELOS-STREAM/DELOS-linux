@@ -42,9 +42,13 @@ import com.limelight.shell.screens.SectionHeading
 import com.limelight.shell.screens.HelpDockLayout
 import com.limelight.shell.screens.SettingsLayout
 import com.limelight.shell.screens.SettingsFit
-import com.limelight.shell.screens.ShoulderLabel
-import com.limelight.shell.screens.TabPill
-import com.limelight.shell.screens.TabRow
+import com.limelight.shell.screens.HeaderTab
+import com.limelight.shell.screens.HeaderTitle
+import com.limelight.shell.screens.SearchCircle
+import com.limelight.shell.screens.SettingsHeader
+import com.limelight.shell.screens.SettingsSearch
+import com.limelight.shell.screens.SettingsSearchEntry
+import com.limelight.shell.screens.settingSearchTerms
 import com.limelight.shell.platform.ShellText
 import com.limelight.shell.settings.*
 import com.limelight.shell.ui.*
@@ -54,8 +58,21 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 
+/**
+ * The PlayStation settings search's entries: every row of every shown tab in [rowsByTab], found by its summary, help details and the
+ * catalog's search [terms] (a PlayStation-only row has none); a result calls [open] with its own tab and row.
+ */
+internal fun psSearchEntries(
+    rowsByTab: Map<PsSettingsTab, List<PsRow>>, text: (Int) -> String, terms: (String) -> String?, open: (PsSettingsTab, String) -> Unit,
+): List<SettingsSearchEntry> = rowsByTab.flatMap { (tab, rows) ->
+    rows.map { row ->
+        SettingsSearchEntry(row.key, row.icon, row.label, text(tab.label), text(tab.section(row.key)),
+            "${row.summary} ${row.detail} ${terms(row.key).orEmpty()}") { open(tab, row.key) }
+    }
+}
+
 /** One row of the screen: a classic setting from the catalog or a PlayStation-only one. */
-private class PsRow(
+internal class PsRow(
     val key: String,
     val icon: String,
     val label: String,
@@ -78,11 +95,12 @@ private class PsRow(
 fun PsSettingsScreen(
     profiles: ProfileStore, appearance: Appearance, updateAppearance: ((Appearance) -> Appearance) -> Unit, ps5: Boolean,
     startTab: String? = null, startRow: String? = null,
+    /** The settings search on this console's rows (Screen.PsSettingsSearch), as the PC settings' search. */
+    search: Boolean = false,
 ) {
     val shell = LocalShell.current
     val context = LocalContext.current
     val res = textResources()
-    val colors = LocalDelosColors.current
     profiles.catalog.refresh(res)
     val feedback = LocalFeedback.current
     val activity = LocalActivity.current
@@ -103,14 +121,25 @@ fun PsSettingsScreen(
     val tv = remember(context) { com.limelight.shell.ui.isTvDevice(context) }
     val shownTabs = remember(caps, tv) { PsSettingsTab.visible(caps?.hidden.orEmpty() + if (tv) setOf(EDGE_BLUR_KEY) else emptySet()) }
     val tab = shownTabs[tabIndex.coerceIn(0, shownTabs.lastIndex)]
-    val consoleRows = psRows(tab, profiles.catalog, stream, controllerSettings, values, caps, prefs, ps5)
-    // Edge blur: the profile's one value, the same as the PC settings' Appearance row (a TV always draws the plain fade: no row)
-    val rows = if (tab != PsSettingsTab.APPEARANCE || tv) consoleRows else {
-        val description = res.getString(R.string.settings_native_edge_blur_description)
-        val value = com.limelight.shell.screens.edgeBlurValue(res, appearance, updateAppearance)
-        (consoleRows + PsRow(EDGE_BLUR_KEY, com.limelight.shell.ui.Symbols.BLUR_ON, res.getString(R.string.settings_native_edge_blur_title),
-            description, com.limelight.shell.screens.NativeSettingsHelp.details(description, value, ""), value)).sortedBy { tab.order(it.key) }
+    val rowsOf: @Composable (PsSettingsTab) -> List<PsRow> = { shown ->
+        val consoleRows = psRows(shown, profiles.catalog, stream, controllerSettings, values, caps, prefs, ps5)
+        // Edge blur: the profile's one value, the same as the PC settings' Appearance row (a TV always draws the plain fade: no row)
+        if (shown != PsSettingsTab.APPEARANCE || tv) consoleRows else {
+            val description = res.getString(R.string.settings_native_edge_blur_description)
+            val value = com.limelight.shell.screens.edgeBlurValue(res, appearance, updateAppearance)
+            (consoleRows + PsRow(EDGE_BLUR_KEY, com.limelight.shell.ui.Symbols.BLUR_ON, res.getString(R.string.settings_native_edge_blur_title),
+                description, com.limelight.shell.screens.NativeSettingsHelp.details(description, value, ""), value)).sortedBy { shown.order(it.key) }
+        }
     }
+    if (search) {
+        val rowsByTab = shownTabs.associateWith { shown -> key(shown) { rowsOf(shown) } }
+        SettingsSearch(psSearchEntries(rowsByTab, { res.getString(it) },
+            { key -> profiles.catalog.all.firstOrNull { it.key == key }?.let { settingSearchTerms(res, it) } }) { shown, row ->
+            shell.navigate(Screen.PsSettings(ps5, startTab = shown.name, startRow = row))
+        })
+        return
+    }
+    val rows = rowsOf(tab)
     // Back from a screen opened here (internet play's sign-in): its tab and row again
     var landing by remember { mutableStateOf(startRow) }
     var focusedKey by remember(tab) { mutableStateOf<String?>(null) }
@@ -165,16 +194,17 @@ fun PsSettingsScreen(
     val hideDescription = hidesDescription(companionShowsHelp(), help)
     val margin = SettingsLayout.margin(stage)
     val bottom = SettingsLayout.bottom(stage)
-    val tabsY = SettingsLayout.tabsY(stage)
     val listTop = SettingsLayout.listTop(stage)
-    val tabs: @Composable () -> Unit = {
-        ShoulderLabel("L1")
-        shownTabs.forEachIndexed { index, next ->
-            TabPill(next.icon, res.getString(next.label), next == tab, Modifier.padding(horizontal = (if (compact) 3 else 5).px), collapse = compact) {
-                changeTab(index)
-            }
+    val tabs = shownTabs.map { HeaderTab(it.icon, res.getString(it.label)) }
+    // Search, as in the PC settings: X or the circle opens it on this console's rows; a result opens its tab and row here
+    val focusedForSearch by rememberUpdatedState(focusedKey)
+    DisposableEffect(shell, tab) {
+        val handler: () -> Unit = {
+            feedback.play(Cue.OPEN)
+            shell.navigate(com.limelight.shell.Screen.PsSettingsSearch(ps5, tab.name, focusedForSearch))
         }
-        ShoulderLabel("R1")
+        shell.onSettingsSearch = handler
+        onDispose { if (shell.onSettingsSearch === handler) shell.onSettingsSearch = null }
     }
     val list: @Composable (Modifier) -> Unit = { listModifier ->
         CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalEntranceStagger provides rememberEntranceStagger(tab)) {
@@ -203,12 +233,17 @@ fun PsSettingsScreen(
             }
         }
     }
+    val searchBreath = remember { com.limelight.shell.ui.FocusBreath() }
     Box(Modifier.fillMaxSize()) {
         FocusTransferTarget(transfer)
+        // "Settings", as on PC (#179): the status bar's badge says which ones
+        SettingsHeader(SettingsLayout.top(stage), tabs, tabIndex.coerceIn(0, shownTabs.lastIndex), ::changeTab,
+            title = { HeaderTitle(stringResource(R.string.settings_screen_title)) }, buttonBreath = searchBreath) {
+            SearchCircle(searchBreath, navigation, focusedKey) { shell.onSettingsSearch?.invoke() }
+        }
         if (compact) {
-            // No title on a compact stage: the tabs under the status bar, the list at full width and the description as a dock under it; where
-            // the dock leaves fewer than three whole rows the description stands beside the list instead, the rows on two lines (SettingsFit)
-            TabRow(tabsY, SettingsLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin) { tabs() }
+            // The list at full width and the description as a dock under it; where the dock leaves fewer than three whole rows the description
+            // stands beside the list instead, the rows on two lines (SettingsFit)
             if (!hideDescription && SettingsFit.variant(stage, listTop + 14f) == SettingsFit.Variant.BESIDE) {
                 Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px),
                     horizontalArrangement = Arrangement.spacedBy(SettingsFit.PANEL_GAP.px)) {
@@ -224,17 +259,10 @@ fun PsSettingsScreen(
                 }
             }
         } else {
-            // "Settings", as on PC (#179): the status bar's badge says which ones
-            BasicText(stringResource(R.string.settings_screen_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx),
-                modifier = Modifier.offset(SettingsLayout.TITLE_X.px, SettingsLayout.top(stage).px))
-            // The tab row under the title breathes like the global settings' (no Search pill here: only a TV's focused tab opens it)
-            val tabsBreath = remember { com.limelight.shell.ui.FocusBreath() }
-            TabRow(tabsY, SettingsLayout.TABS_HEIGHT.px, left = SettingsLayout.TITLE_X, right = stage.stageWidth - SettingsLayout.TITLE_X,
-                drop = { SettingsLayout.HEADER_TABS.opening(0f, tabsBreath.progress) }, breath = tabsBreath) { tabs() }
             Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px),
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
-                if (!hideDescription) PsSettingsPanel(tab, focused, Modifier.width(520.px).fillMaxHeight(), AmbientSettings.read(values), appearance.reducedMotion, dock = false)
+                if (!hideDescription) PsSettingsPanel(tab, focused, Modifier.width(com.limelight.shell.screens.SettingsFit.widePanel(stage.stageWidth).px).fillMaxHeight(), AmbientSettings.read(values), appearance.reducedMotion, dock = false)
             }
         }
     }

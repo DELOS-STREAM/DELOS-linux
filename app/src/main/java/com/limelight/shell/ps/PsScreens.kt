@@ -132,7 +132,9 @@ sealed interface PsPairStep {
  * at the sides and its gliding selection plate, centred on the stage at [y]. L1 / R1 switch too (the shell's shoulder hook).
  * [onBar]: [y] is on the status bar's line, so the row stays between the bar's clusters ([com.limelight.shell.ui.LocalStatusBarEdges]) with
  * the navigation's air ([com.limelight.shell.ui.StatusBarLayout.MIN_GAP], zoomed with the bar): centred while that leaves it, else in the
- * middle of the room (a desktop window's buttons beside the clock make the right cluster wider).
+ * middle of the room (a desktop window's buttons beside the clock make the right cluster wider). Where the whole row is wider than that
+ * room (the smallest stages' header), the tab that is not selected shows its icon alone ([com.limelight.shell.screens.TabPill]'s
+ * `collapse`), never a scrolling switch.
  */
 @Composable
 fun PsModeSwitch(playStation: Boolean, onPick: (Boolean) -> Unit, y: Float, onBar: Boolean = false) {
@@ -140,6 +142,19 @@ fun PsModeSwitch(playStation: Boolean, onPick: (Boolean) -> Unit, y: Float, onBa
     val edges = com.limelight.shell.ui.LocalStatusBarEdges.current?.takeIf { onBar && it.leftEndPx >= 0 && it.rightStartPx >= 0 }
     val k = stage.dpPerPx * LocalDensity.current.density
     val gap = com.limelight.shell.ui.StatusBarLayout.MIN_GAP * com.limelight.shell.ui.BarZoom.factor
+    val pcLabel = stringResource(R.string.ps_mode_pc)
+    val psLabel = stringResource(R.string.ps_mode_playstation)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val pcStyle = androidx.compose.ui.text.TextStyle(fontFamily = com.limelight.shell.ui.Figtree,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = com.limelight.shell.screens.SettingsLayout.TAB_LABEL.tpx)
+    val shoulderStyle = androidx.compose.ui.text.TextStyle(fontFamily = com.limelight.shell.ui.Figtree,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = com.limelight.shell.screens.SettingsLayout.TAB_SHOULDER.tpx)
+    val collapse = edges != null && run {
+        fun width(text: String, style: androidx.compose.ui.text.TextStyle) = measurer.measure(text, style).size.width / k
+        PsSwitchWidth.row(
+            width(pcLabel, pcStyle), width(psLabel, pcStyle), width("L1", shoulderStyle),
+        ) > edges.rightStartPx / k - edges.leftEndPx / k - 2f * gap
+    }
     // One call for both cases: the row keeps its state when the bar's edges come in (the bar is laid out after the screen)
     com.limelight.shell.screens.TabRow(
         y, com.limelight.shell.screens.SettingsLayout.TABS_HEIGHT.px,
@@ -148,9 +163,22 @@ fun PsModeSwitch(playStation: Boolean, onPick: (Boolean) -> Unit, y: Float, onBa
         between = edges != null,
     ) {
         com.limelight.shell.screens.ShoulderLabel("L1")
-        com.limelight.shell.screens.TabPill(Symbols.DESKTOP_WINDOWS, stringResource(R.string.ps_mode_pc), !playStation, Modifier.padding(horizontal = 5.px), changeCue = null) { onPick(false) }
-        com.limelight.shell.screens.TabPill(Symbols.PLAYSTATION_MARK, stringResource(R.string.ps_mode_playstation), playStation, Modifier.padding(horizontal = 5.px), changeCue = null) { onPick(true) }
+        com.limelight.shell.screens.TabPill(Symbols.DESKTOP_WINDOWS, pcLabel, !playStation, Modifier.padding(horizontal = 5.px), collapse = collapse, changeCue = null) { onPick(false) }
+        com.limelight.shell.screens.TabPill(Symbols.PLAYSTATION_MARK, psLabel, playStation, Modifier.padding(horizontal = 5.px), collapse = collapse, changeCue = null) { onPick(true) }
         com.limelight.shell.screens.ShoulderLabel("R1")
+    }
+}
+
+/**
+ * The visible width of the start screen's `PC | PlayStation` switch with both labels shown (stage px): the L1 and R1 badges (their 14 px
+ * padding, 1 px border and their [com.limelight.shell.screens.SHOULDER_OUTSET] toward the tabs) and two tabs (5 px outside, 25 px
+ * padding, a [com.limelight.shell.screens.SettingsLayout.TAB_ICON] glyph, 14 apart from the label), from the measured label widths.
+ */
+internal object PsSwitchWidth {
+    fun row(pc: Float, playStation: Float, shoulder: Float): Float {
+        val badge = 2f * 14f + 2f + shoulder
+        fun tab(label: Float) = 2f * 5f + 2f * 25f + com.limelight.shell.screens.SettingsLayout.TAB_ICON + 14f + label
+        return 2f * badge + 2f * com.limelight.shell.screens.SHOULDER_OUTSET + tab(pc) + tab(playStation)
     }
 }
 

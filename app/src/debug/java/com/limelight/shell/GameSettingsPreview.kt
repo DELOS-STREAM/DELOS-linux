@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,12 +24,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import com.limelight.shell.screens.GameBanner
-import com.limelight.shell.screens.GameHeader
+import com.limelight.shell.screens.CircleIconButton
 import com.limelight.shell.screens.GameSettingsLayout
 import com.limelight.shell.screens.GameSettingsPanel
+import com.limelight.shell.screens.GameTitle
+import com.limelight.shell.screens.HeaderTab
+import com.limelight.shell.screens.SettingsHeader
 import com.limelight.shell.screens.SettingsLayout
-import com.limelight.shell.screens.ShoulderLabel
-import com.limelight.shell.screens.TabPill
 import com.limelight.shell.settings.SettingKind
 import com.limelight.shell.settings.SettingSpec
 import com.limelight.shell.settings.SettingsTab
@@ -40,10 +42,8 @@ import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.fadeEdges
 import com.limelight.shell.ui.StatusBar
 import com.limelight.shell.ui.LocalDelosColors
-import com.limelight.shell.ui.PillButton
 import com.limelight.shell.ui.RowOverride
 import com.limelight.shell.ui.RowValue
-import com.limelight.shell.ui.SelectionPillHost
 import com.limelight.shell.ui.SettingRow
 import com.limelight.shell.ui.SettingRowList
 import com.limelight.shell.ui.Symbols
@@ -101,15 +101,9 @@ internal object GameSettingsPreview {
         Box(Modifier.fillMaxSize().background(colors.bg)) {
             CompositionLocalProvider(LocalFocusTracker provides remember { FocusTracker() }) {
                 GameBanner(GameArt("preview", 210f, 245f, Symbols.SPORTS_ESPORTS), null, 0)
-                GameHeader("Gaming PC", "Elden Ring", 2, Modifier.offset(SettingsLayout.TITLE_X.px, headTop.px)
-                    .width((LocalStage.current.stageWidth - 2 * SettingsLayout.TITLE_X).px).height(GameSettingsLayout.headHeight(stage).px), chipGive = { 0f }) {
-                    PillButton("Reset all", Symbols.RESET, {}, compact = true)
-                }
-                SelectionPillHost(Modifier.offset(y = GameSettingsLayout.tabsTop(stage).px).fillMaxWidth().height(SettingsLayout.TABS_HEIGHT.px)) {
-                    ShoulderLabel("L1")
-                    TabPill(Symbols.CAST, "Stream", true, Modifier.padding(horizontal = 5.px), 2) {}
-                    TabPill(Symbols.MONITOR, "Display", false, Modifier.padding(horizontal = 5.px), 0) {}
-                    ShoulderLabel("R1")
+                SettingsHeader(headTop, listOf(HeaderTab(Symbols.CAST, "Stream", 2), HeaderTab(Symbols.MONITOR, "Display")), 0, {},
+                    title = { GameTitle("Gaming PC", "Elden Ring", Modifier) }, height = GameSettingsLayout.HEAD_HEIGHT) {
+                    CircleIconButton(Symbols.RESET, "Reset all", Modifier.size(SettingsLayout.searchSize(stage).px)) {}
                 }
                 SettingRowList(Modifier.padding(start = GameSettingsLayout.LIST_X.px, top = GameSettingsLayout.listTop(stage).px, bottom = bottom.px)
                     .width((LocalStage.current.stageWidth - GameSettingsLayout.LIST_WIDTH_LESS).px).fillMaxHeight().fadeEdges(LocalStage.current, top = 14f, bottom = 70f)) {

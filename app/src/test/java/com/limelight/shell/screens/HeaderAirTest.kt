@@ -5,9 +5,6 @@ import com.limelight.shell.ui.BreathingTest
 import com.limelight.shell.ui.FocusLook
 import com.limelight.shell.ui.FocusSpacing
 import com.limelight.shell.ui.Motion
-import com.limelight.shell.ui.PILL_HEIGHT
-import com.limelight.shell.ui.PILL_HEIGHT_COMPACT
-import com.limelight.shell.ui.StageMetrics
 import com.limelight.shell.ui.StageShape
 import com.limelight.shell.ui.TestPanel
 import com.limelight.shell.ui.TestPanels
@@ -16,10 +13,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The headers of the settings family (Settings, PlayStation settings, per-game settings, Artwork): a focused header pill or circle (Search,
- * Reset all, the Artwork toolbar's pills) and a focused tab (a TV's) keep the focus air (docs/DESIGN_SYSTEM.md, L11) from the row beside
- * them in every frame, on every shape at every interface size. On the Odin (16:9, text at 120 %) the focused Search pill's ring overlapped
- * the selected tab by 6 px: the tab row stood 6 px under the pill.
+ * The headers of the settings family (Settings, PlayStation settings, per-game settings, Artwork): a focused header circle (Search, Reset
+ * all) or pill (the Artwork toolbar's) and a focused tab (a TV's) keep the focus air (docs/DESIGN_SYSTEM.md, L11) from the row beside them in
+ * every frame, on every shape at every interface size.
  */
 class HeaderAirTest {
     /** Line height of the bundled Unbounded (hhea ascender + descender): 1.24 em. */
@@ -35,60 +31,44 @@ class HeaderAirTest {
 
     private fun assertAir(id: String, air: Float) = assertTrue("$id: air $air", air >= FocusSpacing.AIR - EPSILON)
 
-    /** Settings and the PlayStation settings: the title and Search at the top, the tab row a breathing gap under them. */
-    @Test fun theSettingsHeaderKeepsTheFocusAirFromTheTabs() {
-        val pair = SettingsLayout.HEADER_TABS
-        for ((id, stage) in stages().filter { it.second.shape != StageShape.COMPACT }) {
-            val top = SettingsLayout.top(stage)
-            val tabs = SettingsLayout.tabsY(stage)
-            // At rest the tabs stand the focus air under the Search pill (both at the top), and at least that under the title's line
-            assertEquals(id, pair.rest, tabs - top - PILL_HEIGHT, EPSILON)
-            assertAir("$id title", tabs - top - 46f * unboundedInk)
-        }
-        // The Search pill focused, a TV's tab focused, the focus moving between them: in every frame
-        assertAir("search and tabs", BreathingTest.leastAir(pair, case(FocusSpacing.PILL, PILL_HEIGHT), case(TabFocus.LOOK, SettingsLayout.TABS_HEIGHT)))
-        // The PlayStation settings: the title alone over the row (it opens for a focused tab only)
-        assertAir("title and tabs", BreathingTest.leastAir(pair.copy(before = null), null, case(TabFocus.LOOK, SettingsLayout.TABS_HEIGHT)))
-    }
-
-    /** The per-game header: the title block and Reset all over the tab row. */
-    @Test fun thePerGameHeaderKeepsTheFocusAirFromTheTabs() {
-        val pair = GameSettingsLayout.HEAD_TABS
-        for ((id, stage) in stages().filter { it.second.shape != StageShape.COMPACT }) {
-            val headBottom = GameSettingsLayout.headTop(stage) + GameSettingsLayout.headHeight(stage)
-            val gap = GameSettingsLayout.tabsTop(stage) - headBottom
-            assertEquals(id, pair.rest, gap, EPSILON)
-            // Reset all, centred on the header, never opens the gap: its focus edge at the spring's top keeps the air from the tabs at rest
-            val resetGap = gap + (GameSettingsLayout.headHeight(stage) - PILL_HEIGHT_COMPACT) / 2f
-            assertAir("$id reset all", resetGap - FocusSpacing.PILL.peakReach(PILL_HEIGHT_COMPACT))
-        }
-        assertAir("tabs", BreathingTest.leastAir(pair, null, case(TabFocus.LOOK, SettingsLayout.TABS_HEIGHT)))
-        // The custom-settings chip gives way beside Reset all, whatever the length of its label (compact pill, 180 to 560 px)
-        var width = 180f
-        while (width <= 560f) {
-            val beside = BreathingPair(null, 0f, FocusSpacing.PILL, width, GameSettingsLayout.CHIP_TO_RESET)
-            assertAir("chip beside a $width px Reset all", BreathingTest.leastAir(beside, null, case(FocusSpacing.PILL, width)))
-            width += 20f
+    /**
+     * The header row (SettingsHeader: Settings, the PlayStation settings, per game): the title's line, the per-game title block and the
+     * circle stand inside the row's height, and a focused circle's reach stays inside the content area, on every shape at every size.
+     */
+    @Test fun theHeaderRowHoldsItsTitleAndCircle() {
+        assertTrue(SettingsHeaderLayout.TITLE_SIZE * unboundedInk <= SettingsLayout.TABS_HEIGHT)
+        assertTrue(GameSettingsLayout.TITLE_HEIGHT <= GameSettingsLayout.HEAD_HEIGHT)
+        for ((id, stage) in stages()) {
+            val size = SettingsLayout.searchSize(stage)
+            assertTrue(id, size <= SettingsLayout.TABS_HEIGHT)
+            val circleTop = SettingsLayout.top(stage) + (SettingsLayout.TABS_HEIGHT - size) / 2f
+            assertTrue("$id: the focused circle's ring", circleTop - FocusSpacing.PILL.reach(size) >= SettingsLayout.area(stage).top - EPSILON)
+            assertTrue(id, SettingsLayout.listTop(stage) > SettingsLayout.top(stage) + SettingsLayout.TABS_HEIGHT)
+            assertTrue(id, GameSettingsLayout.listTop(stage) >= GameSettingsLayout.headTop(stage) + GameSettingsLayout.HEAD_HEIGHT)
         }
     }
 
     /**
-     * Compact Settings and per-game settings: the tab row beside the Search or Reset all circle rests the focus air before it (a centred row
-     * may overhang its room by half [TabRowLayout.OVERHANG]) and gives way toward the start while the circle has the focus.
+     * The header row's tabs beside the Search or Reset all circle (every shape) rest the focus air before it (a centred row may overhang its
+     * room by half [TabRowLayout.OVERHANG]) and give way toward the start while the circle has the focus.
      */
-    @Test fun aTabRowBesideACompactCircleKeepsTheFocusAir() {
-        for ((id, stage) in stages().filter { it.second.shape == StageShape.COMPACT }) {
+    @Test fun aTabRowBesideTheHeaderCircleKeepsTheFocusAir() {
+        for ((id, stage) in stages()) {
             val margin = SettingsLayout.margin(stage)
             val size = SettingsLayout.searchSize(stage)
             val right = stage.stageWidth - margin - size - SettingsLayout.SEARCH_GAP
+            // A short title (about "Settings") on the left
+            val left = margin + 180f + SettingsHeaderLayout.TITLE_GAP
             var row = 400f
             while (row <= stage.stageWidth) {
-                val p = TabRowLayout.place(stage.stageWidth, row, SHOULDER_OUTSET, margin, right)
+                val p = TabRowLayout.place(stage.stageWidth, row, SHOULDER_OUTSET, left, right)
                 val gap = stage.stageWidth - margin - size - (p.x + p.width - SHOULDER_OUTSET)
                 assertTrue("$id $row px row rests $gap from the circle", gap >= FocusSpacing.AIR - EPSILON)
                 val pair = BreathingPair(null, 0f, FocusSpacing.PILL, size, gap)
                 assertEquals("$id $row px", pair.opening(0f, 1f), SettingsLayout.circleGive(size, gap, 1f), EPSILON)
                 assertAir("$id $row px row", BreathingTest.leastAir(pair, null, case(FocusSpacing.PILL, size)))
+                // Nor does the row reach past the title's gap (a row that does not scroll may overhang its room by OVERHANG)
+                assertTrue("$id $row px row starts ${p.x + SHOULDER_OUTSET}", p.x + SHOULDER_OUTSET >= left - TabRowLayout.OVERHANG - TabRowLayout.ROUNDING - EPSILON)
                 row += 25f
             }
         }

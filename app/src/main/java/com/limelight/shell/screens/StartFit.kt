@@ -74,10 +74,10 @@ internal object StartFit {
     data class Parts(val heading: Float, val status: Float, val below: Float, val beside: Float, val notice: Float, val noticeBeside: Float)
 
     /**
-     * The stage: [compact] and its [compactScale], the content area's [area] height, the room a compact stage keeps for the PC |
-     * PlayStation switch above its column ([inset], [StartBlock.compactInset]; 0 without a PlayStation side).
+     * The stage: [compact] and its [compactScale], the content area's [area] height (the whole of it: the PC | PlayStation switch
+     * stands in the header).
      */
-    data class Stage(val compact: Boolean, val compactScale: Float, val area: Float, val inset: Float)
+    data class Stage(val compact: Boolean, val compactScale: Float, val area: Float)
 
     /**
      * A layout with its circle's [side], the gaps between the heading and the circles ([gapTop]) and between the circles and the pill
@@ -144,7 +144,7 @@ internal object StartFit {
      */
     fun todayFits(parts: Parts, stage: Stage, base: Float = GAP): Boolean {
         val block = todayHeight(parts, stage, base)
-        if (stage.compact) return block + 2f * RING_ROOM <= stage.area - stage.inset - StartBlock.COMPACT_LIFT + .5f
+        if (stage.compact) return block + 2f * RING_ROOM <= stage.area - StartBlock.COMPACT_LIFT + .5f
         val air = (stage.area - noticeRoom(parts, base) - block) / 2f
         return air >= -.5f && air + block + noticeGap(base) + parts.notice <= stage.area + .5f
     }
@@ -163,8 +163,8 @@ internal object StartFit {
         return null
     }
 
-    /** The room a variant's column has: the area, on a compact stage under the switch and [SWITCH_GAP]. */
-    fun region(stage: Stage): Float = stage.area - if (stage.compact && stage.inset > 0f) stage.inset + SWITCH_GAP else 0f
+    /** The room a variant's column has: the whole content area (the PC | PlayStation switch stands in the header). */
+    fun region(stage: Stage): Float = stage.area
 
     /** [layout]'s geometry and the height of its block on [stage] (a variant: the labels beside the circles) with circles [side] across. */
     fun fit(layout: Layout, parts: Parts, stage: Stage, side: Float = side(layout, stage)): Fit {
