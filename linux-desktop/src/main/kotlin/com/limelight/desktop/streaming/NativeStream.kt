@@ -450,7 +450,7 @@ internal class NativeStream(
             onRumble(controllerNumber.toInt(), lowFreqMotor.toInt() and 0xFFFF, highFreqMotor.toInt() and 0xFFFF)
         override fun rumbleTriggers(controllerNumber: Short, leftTrigger: Short, rightTrigger: Short) =
             onRumbleTriggers(controllerNumber.toInt(), leftTrigger.toInt() and 0xFFFF, rightTrigger.toInt() and 0xFFFF)
-        // A Kishi V3 Pro XL plays the console's DualSense haptics as Sensa HD frames; true keeps their levels from the motors
+        // A Kishi V3 Pro or V3 Pro XL plays the console's DualSense haptics as Sensa HD frames; true keeps their levels from the motors
         override fun consoleHaptics(controllerNumber: Short, pcm: ByteArray): Boolean =
             sensaWaveform(controllerNumber.toInt(), pcm, pcm.size, PS_HAPTICS_RATE)
         override fun setHdrMode(enabled: Boolean, hdrMetadata: ByteArray?) {
@@ -685,7 +685,7 @@ internal class NativeStream(
     )
 
     override fun onControllerHaptics(controllerNumber: Int, pcm: ByteArray, frames: Int) {
-        // Not a wired DualSense: a Kishi V3 Pro XL plays it as Sensa HD frames (Android: handleControllerHaptics, handleSensaHaptics)
+        // Not a wired DualSense: a Kishi V3 Pro or V3 Pro XL plays it as Sensa HD frames (Android: handleControllerHaptics, handleSensaHaptics)
         if (!voiceCoils.native(controllerNumber, pcm, frames) && frames > 0) {
             sensaWaveform(controllerNumber, pcm, frames * 4, VIBEPOLLO_HAPTICS_RATE)
         }
@@ -702,7 +702,7 @@ internal class NativeStream(
     }
 
     /**
-     * DualSense haptics PCM for pad [controllerNumber] as a Kishi V3 Pro XL's Sensa HD frames at the controller rumble strength
+     * DualSense haptics PCM for pad [controllerNumber] as a Kishi V3 Pro or V3 Pro XL's Sensa HD frames at the controller rumble strength
      * (Android: ControllerHandler.handleSensaHaptics); false when rumble is off or the pad is not an open XL.
      */
     internal fun sensaWaveform(controllerNumber: Int, pcm: ByteArray, bytes: Int, sampleRate: Int): Boolean {

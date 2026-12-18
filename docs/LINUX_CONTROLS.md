@@ -52,7 +52,7 @@ package installs it, `delos-installer.sh` offers it for the standard and Flatpak
 `install-user.sh` prints the command. Without the rule the pad keeps SDL's silent rumble and the log says why once. An
 unplugged pad (also its own 15-minute sleep) is looked for again at most every two seconds while rumble arrives.
 
-A Kishi V3 Pro XL also plays DualSense haptics as Sensa HD frames ([RUMBLE.md](RUMBLE.md#razer-kishi-haptics), `SensaAnalyser.java`,
+A Kishi V3 Pro or V3 Pro XL also plays DualSense haptics as Sensa HD frames ([RUMBLE.md](RUMBLE.md#razer-kishi-haptics), `SensaAnalyser.java`,
 shared with Android): a PS5's haptics units (`NativeStream`'s console listener, `consoleHaptics`) go to
 `RazerHapticsHidraw.waveform` (through `NativeStream.sensaWaveform`) before they are reduced to rumble. A PC's Vibepollo
 waveform (0x5601) for a controller that is no wired DualSense goes there too (`NativeStream.onControllerHaptics`), and an
