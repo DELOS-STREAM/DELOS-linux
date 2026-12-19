@@ -80,10 +80,27 @@ internal class PsVideoDecoder(
 ) : VideoDecoderRenderer() {
     private val units = PsDecodeUnits()
     @Volatile private var open = false
+    private var watch: com.limelight.desktop.diagnostics.StageWatch? = null
+    @Volatile private var lastFrame = -1
+    @Volatile private var idrRequests = 0L
+    @Volatile private var lastReceiveUs = 0L
+    @Volatile private var lastCompleteUs = 0L
+    @Volatile private var timestampBackwards = 0L
+
+    private fun progress(): String = "frame=$lastFrame idrRequests=$idrRequests timestampBackwards=$timestampBackwards " +
+        "sourceAgeMs=${if (lastReceiveUs > 0) (System.nanoTime() / 1000 - lastReceiveUs) / 1000 else -1} " +
+        "assemblyMs=${if (lastReceiveUs > 0) (lastCompleteUs - lastReceiveUs) / 1000 else -1} " +
+        "output=${(renderer as? com.limelight.desktop.nativeapi.FfmpegVideoRenderer)?.diagnosticProgress() ?: "unavailable"} presenter=${presentation()}"
 
     override fun setup(format: Int, width: Int, height: Int, redrawRate: Int): Int {
         val result = NativePsMedia.startVideo(listener, renderer, format, width, height, redrawRate, presentation())
         open = result == 0
+        if (open) {
+            watch?.close()
+            watch = com.limelight.desktop.diagnostics.StageWatch().also { it.enter("await-frame") }.start(heartbeat = { "progress" }) {
+                DiagLog.w("PsStage", "$it ${progress()}")
+            }
+        }
         if (!open) DiagLog.e("PlayStation", "The video decoder did not start: $result") // l10n-ignore
         return if (open) 0 else -1
     }
@@ -95,10 +112,20 @@ internal class PsVideoDecoder(
                                   frameHostProcessingLatency: Char, receiveTimeUs: Long, enqueueTimeUs: Long): Int {
         if (!open) return MoonBridge.DR_NEED_IDR
         val unit = units.add(decodeUnitData, decodeUnitLength, decodeUnitType) ?: return MoonBridge.DR_OK
-        return NativePsMedia.submitVideo(unit, unit.size, frameNumber, frameType, receiveTimeUs, enqueueTimeUs)
+        if (lastCompleteUs > 0 && enqueueTimeUs > 0 && enqueueTimeUs < lastCompleteUs) timestampBackwards++
+        lastReceiveUs = receiveTimeUs
+        lastCompleteUs = enqueueTimeUs
+        lastFrame = frameNumber
+        watch?.enter("native-submit")
+        return NativePsMedia.submitVideo(unit, unit.size, frameNumber, frameType, receiveTimeUs, enqueueTimeUs).also { result ->
+            if (result == MoonBridge.DR_NEED_IDR) idrRequests++
+            watch?.enter("await-frame")
+        }
     }
 
     override fun cleanup() {
+        watch?.close()
+        watch = null
         if (open) {
             open = false
             NativePsMedia.stopVideo()

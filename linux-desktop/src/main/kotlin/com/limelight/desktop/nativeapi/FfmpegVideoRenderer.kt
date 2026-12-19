@@ -687,6 +687,9 @@ class FfmpegVideoRenderer(
     /** The drawn frames' estimated presents, for the panel's frame time trace, 1 % low, judder and Render + sync ([WindowFramePacer]). */
     val presents = com.limelight.binding.video.LinuxPresentTimes()
 
+    /** Lock-free observations for PS stall diagnostics; Compose draws are not physical presentation. */
+    internal fun diagnosticProgress(): String = "delivered=${deliveredFrames.get()},composeDraws=${composeDrawCallbacks.get()}"
+
     @Synchronized
     fun renderCounters(): VideoRenderCounters = VideoRenderCounters(
         deliveredFrames.get(), composeDrawCallbacks.get(), droppedFrames.get(), mutableFrame.value?.frameNumber,
