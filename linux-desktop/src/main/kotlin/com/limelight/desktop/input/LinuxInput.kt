@@ -45,6 +45,10 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private val cuePads = LinuxCuePads()
     @Volatile private var running = true
     private var padThread: Thread? = null
+    @Volatile private var diagnosticPadRoute = "unobserved"
+    @Volatile private var diagnosticRawEvents = 0L
+    @Volatile private var diagnosticButtons = 0L
+    @Volatile private var diagnosticOutputs = 0L
     private var touches: X11TouchScreen? = null
     /** gamescope's focus: Steam's menus over DELOS take the pads, and while DELOS has it a finger stays a finger. */
     private var gamescopeFocus: GamescopeFocus? = null
@@ -380,15 +384,33 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
      * window's) and runs the SDL work other threads hand it. It pumps for an HDR stream window with or without SDL's controllers.
      */
     private fun pollPads() {
+        val dispatch = com.limelight.desktop.diagnostics.StageWatch().start { DiagLog.w("InputStage", "ui $it route=$diagnosticPadRoute") }
+        val watch = com.limelight.desktop.diagnostics.StageWatch().start(heartbeat = {
+            "progress raw=$diagnosticRawEvents buttons=$diagnosticButtons outputs=$diagnosticOutputs route=$diagnosticPadRoute"
+        }) { DiagLog.w("InputStage", "poll $it") }
+        try {
+            pollPadsObserved(watch, dispatch)
+        } catch (failure: Throwable) {
+            // Diagnose a terminated input loop; preserve the original failure and thread termination.
+            DiagLog.e("InputStage", "Controller loop terminated: ${failure.javaClass.simpleName}")
+            throw failure
+        } finally { watch.close(); dispatch.close() }
+    }
+
+    private fun pollPadsObserved(watch: com.limelight.desktop.diagnostics.StageWatch, dispatch: com.limelight.desktop.diagnostics.StageWatch) {
+        watch.enter("initialize")
         SdlThread.claim()
         val controllers = SdlController.initialize()
         if (controllers) DiagLog.i("Input", "SDL ${SdlController.version()} reads the controllers") // l10n-ignore
         if (controllers) cuePads.refresh()
         else DiagLog.w("Input", "SDL game controller support is unavailable; controllers will not work") // l10n-ignore
+        var uiProbeAt = 0L
+        val uiPending = java.util.concurrent.atomic.AtomicBoolean(false)
         var wheelTicks = true
         var shellPointer = false
         try {
             while (running) {
+                watch.enter("sdl-work")
                 SdlThread.drain()
                 if (controllers) {
                     // DELOS's pointer from the trackpads: always in Game Mode; on a desktop (desktopMouse) only while one of DELOS's
@@ -405,7 +427,11 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                         SdlController.setShellWheelTicks(ticks)
                     }
                     val now = SystemClock.uptimeMillis()
+                    watch.enter("sdl-poll")
                     val events = SdlController.poll()
+                    diagnosticRawEvents += events.size
+                    diagnosticButtons += events.count { it is PadEvent.Button }
+                    watch.enter("pad-routing")
                     events.forEach(::logPad)
                     events.forEach { if (it is PadEvent.Removed) motion.forget(it.instance) }
                     if (events.any { it is PadEvent.Added || it is PadEvent.Removed }) cuePads.refresh()
@@ -414,11 +440,26 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                         EventQueue.invokeLater { onTrackpad(pointer) }
                     }
                     // "Gyro smoothing" is read live, as Android's sensor threads read the volatile preference at every sample
+                    watch.enter("motion")
                     motion.forward(SdlController.pollMotion(), shell.streams.active?.prefConfig?.gyroSmoothing ?: 0)
                     val out = events.flatMap { pads.handle(it, now) } + pads.tick(now)
-                    if (out.isNotEmpty()) EventQueue.invokeLater { out.forEach(::onPad) }
+                    diagnosticOutputs += out.size
+                    if (out.isNotEmpty()) {
+                        // Observe handler execution independently of the native poll stage.
+                        EventQueue.invokeLater {
+                            dispatch.enter("pad-handler")
+                            try { out.forEach(::onPad) } finally { dispatch.enter("idle") }
+                        }
+                    }
                 }
+                if (SystemClock.uptimeMillis() - uiProbeAt >= 1000 && uiPending.compareAndSet(false, true)) {
+                    uiProbeAt = SystemClock.uptimeMillis()
+                    dispatch.enter("awt-queue")
+                    EventQueue.invokeLater { dispatch.enter("idle"); uiPending.set(false) }
+                }
+                watch.enter("hdr-events")
                 com.limelight.desktop.nativeapi.NativeHdrPresentation.pumpEvents()
+                watch.enter("idle")
                 Thread.sleep(PAD_POLL_MS)
             }
         } catch (_: InterruptedException) {
@@ -513,6 +554,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     }
 
     private fun onPad(output: PadInput.Output) {
+        diagnosticPadRoute = "focused=${focused()},stream=${shell.streams.active != null},signIn=${LinuxPsSignIn.showing}"
         when (output) {
             is PadInput.Output.Added -> InputDevice.add(output.device)
             is PadInput.Output.Removed -> InputDevice.remove(output.id)
