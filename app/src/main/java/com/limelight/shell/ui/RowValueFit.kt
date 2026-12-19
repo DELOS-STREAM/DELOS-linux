@@ -60,6 +60,14 @@ internal object RowValueFit {
     const val NAME_INK = 6f
     const val ICON_INK = 3f
 
+    /**
+     * A switch or an action's chevron keeps its small fixed place at the right, so a name too long for the room beside it wraps between
+     * words onto at most this many lines (the two-line labels pattern; lead's decision 2026-12-19): text never shrinks, never scrolls or
+     * fades, the switch stays on the name block's centre line and the row grows by the added line only; an ellipsis ends what even two
+     * lines cannot hold. Choice and slider rows keep their one scrolling line and stack instead ([under]).
+     */
+    const val NAME_LINES = 2
+
     /** The empty room the impact chips' line keeps under its bars (its 2 px padding and the glyphs' line), part of the bottom inset when the chips are the last line. */
     const val CHIPS_INK = 3f
 
@@ -72,6 +80,21 @@ internal object RowValueFit {
      * value goes under the name. Any one unit for all four.
      */
     fun under(room: Float, name: Float, value: Float, gap: Float): Boolean = name + gap + value > room
+
+    /** Where a one-line row puts its parts ([oneLine]): its [height], the text block's top and the value's top, all from the row's top. */
+    data class OneLine(val height: Int, val blockTop: Int, val valueTop: Int)
+
+    /**
+     * A one-line [SettingRow]'s vertical placement (owner, 2026-12-19): the text block (the chips, the name, what stands under it; [block]
+     * high, its name's lines after the first adding [extra]) and the value ([value] high: its arrows, a slider, a switch, a reset pill) are
+     * both centred on the row, never the value on the name's line. The row is at least [minHeight] and as tall as the block or the value;
+     * a name on two lines adds only its second line to the least content height [lineMin]. Pixels.
+     */
+    fun oneLine(block: Int, value: Int, extra: Int, lineMin: Int, minHeight: Int): OneLine {
+        val base = if (extra > 0) maxOf(block - extra, lineMin, minHeight) + extra else maxOf(block, minHeight)
+        val height = maxOf(base, value)
+        return OneLine(height, (height - block) / 2, (height - value) / 2)
+    }
 }
 
 /**

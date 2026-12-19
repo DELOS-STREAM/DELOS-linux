@@ -142,12 +142,18 @@ internal fun HeaderTitle(text: String) {
  * (owner, 2026-12-18: R1 scrolled out of sight). The tabs are an anchored row (docs/DESIGN_SYSTEM.md, "Anchored row inertia";
  * [ScrollAnchor]): the selected tab glides to the first slot, just clear of the start fade, until the row reaches its end; from there only
  * the selection moves on. A row that fits does not scroll.
+ *
+ * The artwork screen's compact header is the same row (owner, 2026-12-19): its game chip is the [title] ([titleFills]: it keeps exactly
+ * [titleKeeps] = `ArtworkLayout.CHIP_MIN`, is never asked its own width (a marquee cannot tell it) and fills what the tabs leave), [gap]
+ * 24 to the L1 badge, no button, and the tabs flush with the content's right edge ([centred] false). [modifier] moves the whole row (a
+ * breathing opening above it).
  */
 @Composable
 internal fun SettingsHeader(
     y: Float, tabs: List<HeaderTab>, selected: Int, onSelect: (Int) -> Unit, title: @Composable () -> Unit,
     height: Float = SettingsLayout.TABS_HEIGHT, titleKeeps: Float = Float.MAX_VALUE,
-    buttonBreath: FocusBreath? = null, button: (@Composable () -> Unit)? = null,
+    buttonBreath: FocusBreath? = null, gap: Float = SettingsHeaderLayout.TITLE_GAP, centred: Boolean = true, titleFills: Boolean = false,
+    modifier: Modifier = Modifier, button: (@Composable () -> Unit)? = null,
 ) {
     val stage = LocalStage.current
     val margin = SettingsLayout.margin(stage)
@@ -165,17 +171,17 @@ internal fun SettingsHeader(
         anchor.anchor(starts[selected] - TAB_SCROLL_FADE * unit - scroll.value, reduced || !anchored)
         anchored = true
     }
-    SubcomposeLayout(Modifier.offset(y = y.px).fillMaxWidth().height(height.px)) { constraints ->
+    SubcomposeLayout(modifier.offset(y = y.px).fillMaxWidth().height(height.px)) { constraints ->
         val k = stage.dpPerPx * density
         val width = constraints.maxWidth
         val rowHeight = constraints.maxHeight
         val edge = margin * k
         val outset = SHOULDER_OUTSET * k
-        val gap = SettingsHeaderLayout.TITLE_GAP * k
+        val gapPx = gap * k
         val action = button?.let { subcompose(Slot.BUTTON, it).first().measure(Constraints(maxHeight = rowHeight)) }
         val heading = subcompose(Slot.TITLE, title).first()
-        val titleRoom = minOf(heading.maxIntrinsicWidth(rowHeight).toFloat(), titleKeeps * k)
-        val left = edge + titleRoom + gap
+        val titleRoom = if (titleFills) titleKeeps * k else minOf(heading.maxIntrinsicWidth(rowHeight).toFloat(), titleKeeps * k)
+        val left = edge + titleRoom + gapPx
         val right = width - edge - (action?.let { it.width + SettingsLayout.SEARCH_GAP * k } ?: 0f)
         val collapse = SettingsHeaderLayout.collapses((right - left) / k, widths)
         val loose = Constraints(maxHeight = rowHeight)
@@ -187,11 +193,11 @@ internal fun SettingsHeader(
             }
         }.first()
         val badges = l1.width + r1.width
-        val placement = TabRowLayout.place(width.toFloat(), badges + strip.maxIntrinsicWidth(rowHeight).toFloat(), outset, left, right)
+        val placement = TabRowLayout.place(width.toFloat(), badges + strip.maxIntrinsicWidth(rowHeight).toFloat(), outset, left, right, centred)
         val row = strip.measure(Constraints(maxWidth = (placement.width.roundToInt().coerceAtMost(width) - badges).coerceAtLeast(0), maxHeight = rowHeight))
         // The title has what the placed row leaves it (its whole width, unless the tabs scroll and it is longer than [titleKeeps]); a row that
         // overhangs its room by up to TabRowLayout.OVERHANG takes that from the gap, never from the title
-        val name = heading.measure(Constraints(maxWidth = maxOf(titleRoom, placement.x + outset - gap - edge).roundToInt(), maxHeight = rowHeight))
+        val name = heading.measure(Constraints(maxWidth = maxOf(titleRoom, placement.x + outset - gapPx - edge).roundToInt(), maxHeight = rowHeight))
         layout(width, rowHeight) {
             name.place(edge.roundToInt(), (rowHeight - name.height) / 2)
             val give = if (action != null && buttonBreath != null) {

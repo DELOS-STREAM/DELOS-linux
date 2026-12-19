@@ -82,6 +82,8 @@
     <string name="shell_hint_next_tab">Next tab</string>
     <string name="shell_hint_search">Search</string>
     <string name="shell_hint_connect">Connect</string>
+    <string name="shell_hint_open">Open</string>
+    <string name="shell_hint_pair">Pair</string>
     <string name="shell_hint_choose">Choose</string>
     <string name="shell_hint_reset_filters">Reset filters</string>
     <string name="shell_hint_done">Done</string>

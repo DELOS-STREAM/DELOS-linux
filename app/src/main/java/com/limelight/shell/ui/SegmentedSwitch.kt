@@ -50,7 +50,7 @@ fun SegmentedSwitch(
             } else PillGlyph(glyph, GLYPH, before = 0.dp, after = GLYPH_GAP.px)
         }
         Row(
-            Modifier.clip(CircleShape).glass(colors.surface).border(1.px, colors.line, CircleShape).padding(TRACK_PADDING.px),
+            Modifier.clip(CircleShape).glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).padding(TRACK_PADDING.px),
             horizontalArrangement = Arrangement.spacedBy(SEGMENT_GAP.px), verticalAlignment = Alignment.CenterVertically,
         ) {
             options.forEachIndexed { i, label ->

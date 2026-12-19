@@ -98,7 +98,8 @@ fun ShellTheme(store: AppearanceStore, feedback: Feedback, content: @Composable 
     }
     CompositionLocalProvider(LocalDelosColors provides colors, LocalFeedback provides feedback, LocalReducedMotion provides appearance.reducedMotion,
         com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma,
-        com.limelight.shell.ui.LocalAmbientMotion provides (!appearance.reducedMotion && !tv)) {
+        com.limelight.shell.ui.LocalAmbientMotion provides (!appearance.reducedMotion && !tv),
+        com.limelight.shell.ui.LocalGlassLight provides com.limelight.shell.ui.rememberGlassLight(moves = !appearance.reducedMotion && !tv)) {
         Stage(appearance.stageSize) { content(appearance) }
     }
 }

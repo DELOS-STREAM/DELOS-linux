@@ -74,6 +74,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -142,7 +143,7 @@ private fun StatusBarBack(onBack: (() -> Unit)?) {
     InputKindVisibility(c.BACK_RULE, visible = onBack != null, after = c.BACK_GAP.px) {
         Box(
             Modifier.size(c.BACK_SIZE.px).pointerTap(999f) { back[0]?.invoke() }
-                .clip(CircleShape).glass(colors.surface).border(1.px, colors.line, CircleShape)
+                .clip(CircleShape).glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape)
                 .semantics { contentDescription = label; role = Role.Button; onClick { back[0]?.invoke(); true } },
             contentAlignment = Alignment.Center,
         ) {
@@ -295,7 +296,7 @@ private fun PcDot(name: String, online: Boolean) {
     val description = stringResource(if (online) R.string.shell_side_connected else R.string.shell_side_offline, name)
     Row(
         Modifier.semantics { contentDescription = description }
-            .clip(CircleShape).glass(colors.surface).border(1.px, colors.line, CircleShape).padding(horizontal = 14.px, vertical = 8.px),
+            .clip(CircleShape).glass(GlassRole.BADGE, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).padding(horizontal = 14.px, vertical = 8.px),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.px),
     ) {
@@ -419,7 +420,7 @@ fun SignalPill(signal: NetworkSignal, modifier: Modifier = Modifier) {
                 .semantics { liveRegion = LiveRegionMode.Polite; contentDescription = line }
                 .height(56.px)
                 .clip(CircleShape)
-                .glass(colors.surface.copy(alpha = colors.surface.alpha * .45f))
+                .glass(GlassRole.BADGE, colors.surface.copy(alpha = colors.surface.alpha * .45f), CircleShape)
                 .border(1.px, lerp(colors.line, stateColor, .36f), CircleShape)
                 .padding(horizontal = 24.px)
                 .wrapContentHeight(Alignment.CenterVertically),
@@ -429,16 +430,15 @@ fun SignalPill(signal: NetworkSignal, modifier: Modifier = Modifier) {
 
 private const val WIFI_NAME = "Wi-Fi" // l10n-ignore: a network's name
 
-/** Battery at or below this level shows red while not charging (like iOS). */
-private const val LOW_BATTERY = .2f
-
 internal val LowRed = androidx.compose.ui.graphics.Color(0xFFFF453A)
 /** The app's fixed warning orange (warning toasts, a slider's risky range). */
 internal val WarnOrange = androidx.compose.ui.graphics.Color(0xFFFF9D48)
 
 /**
  * The battery in the style of iOS: a light outline with a small cap, filled green to the charge level
- * (red when low). While charging, a bolt sits inside and the green pulses.
+ * (red when low, [BatteryStatus.low]). While charging, a bolt sits inside and the green pulses. The rest of the inside is an opaque
+ * neutral well ([batteryWell]): left clear, a red hero showed through it and a charging 61 % read as a red battery (Steam Deck,
+ * 2026-12-19).
  */
 @Composable
 private fun BatteryIndicator(battery: BatteryStatus) {
@@ -452,7 +452,8 @@ private fun BatteryIndicator(battery: BatteryStatus) {
             0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "chargingPhase",
         )
     } else null
-    val fill = if (!battery.charging && battery.level <= LOW_BATTERY) LowRed else OnlineGreen
+    val fill = if (battery.low) LowRed else OnlineGreen
+    val well = batteryWell(colors.text)
     Box(Modifier.size(48.px, 24.px), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val p = phase?.value ?: 0f
@@ -472,9 +473,10 @@ private fun BatteryIndicator(battery: BatteryStatus) {
             // The outline and the cap on the right
             drawRoundRect(colors.text.copy(alpha = .9f), Offset(stroke / 2f, stroke / 2f), Size(body.width - stroke, body.height - stroke), CornerRadius(7f * k), style = Stroke(stroke))
             drawRoundRect(colors.text.copy(alpha = .6f), Offset(body.width + 1.5f * k, size.height * .32f), Size(cap, size.height * .36f), CornerRadius(1.5f * k))
-            // The charge, inset from the outline
+            // The charge, inset from the outline, on its well
             val inset = stroke + 2f * k
             val inner = Size(body.width - inset * 2f, body.height - inset * 2f)
+            drawRoundRect(well, Offset(inset, inset), inner, CornerRadius(4f * k))
             drawRoundRect(
                 fill.copy(alpha = pulse), Offset(inset, inset), Size(inner.width * battery.level.coerceIn(.04f, 1f), inner.height), CornerRadius(4f * k),
             )
@@ -482,6 +484,12 @@ private fun BatteryIndicator(battery: BatteryStatus) {
         if (battery.charging) Symbol(Symbols.BOLT, 20.tpx, colors.text, Modifier.offset(x = (-2).px), filled = true)
     }
 }
+
+/**
+ * The battery's empty well: the bar's [text] colour taken most of the way to black (white on a light theme), opaque, so the art or theme
+ * colour behind the bar never shows through the battery as a colour.
+ */
+internal fun batteryWell(text: Color): Color = lerp(text, if (text.luminance() > .5f) Color.Black else Color.White, .8f).copy(alpha = 1f)
 
 /** The Delos ring with its small moon (`.logo-mark`): drawn for 40 stage px; at another [size] the stroke and the moon scale with it, so the mark keeps the look of the launcher icon. */
 @Composable
@@ -503,7 +511,7 @@ fun LogoMark(size: Float = 40f) {
 private fun PcPill(name: String, online: Boolean) {
     val colors = LocalDelosColors.current
     Row(
-        Modifier.clip(CircleShape).glass(colors.surface).border(1.px, colors.line, CircleShape).padding(horizontal = 18.px, vertical = 8.px),
+        Modifier.clip(CircleShape).glass(GlassRole.BADGE, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).padding(horizontal = 18.px, vertical = 8.px),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.px),
     ) {
@@ -517,7 +525,7 @@ private fun PcPill(name: String, online: Boolean) {
 private fun BadgePill(text: String) {
     val colors = LocalDelosColors.current
     BasicText(text, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx), maxLines = 1,
-        modifier = Modifier.clip(CircleShape).glass(colors.surface).border(1.px, colors.line, CircleShape).padding(horizontal = 18.px, vertical = 8.px))
+        modifier = Modifier.clip(CircleShape).glass(GlassRole.BADGE, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).padding(horizontal = 18.px, vertical = 8.px))
 }
 
 private val ONLINE = androidx.compose.ui.graphics.Color(0xFF3DDC84)
@@ -529,7 +537,6 @@ private val ONLINE = androidx.compose.ui.graphics.Color(0xFF3DDC84)
 @Composable
 internal fun TopNav(buttons: List<NavButton>, modifier: Modifier, buttonSize: Float = StatusBarLayout.NAV_SIZE) {
     val colors = LocalDelosColors.current
-    val glass = LocalBackdropHaze.current
     val requesters = remember(buttons.size) { List(buttons.size) { FocusRequester() } }
     TransientPillHost(
         modifier,
@@ -540,7 +547,7 @@ internal fun TopNav(buttons: List<NavButton>, modifier: Modifier, buttonSize: Fl
                 Modifier
                     .matchParentSize()
                     .clip(CircleShape)
-                    .then(if (glass != null) Modifier.backdropBlur(glass, 8f, colors.surface) else Modifier.background(colors.surface))
+                    .glass(GlassRole.PANEL, colors.surface, CircleShape)
                     .border(1.px, colors.line, CircleShape),
             )
         },
@@ -582,7 +589,7 @@ private fun NavButtonView(button: NavButton, requester: FocusRequester, wrapLeft
         when {
             focused -> colors.onAccent
             button.current -> colors.accent
-            else -> colors.text2
+            else -> colors.text
         },
         if (reduced) snap() else tween(Motion.FADE, easing = Motion.Ease), label = "navIcon",
     )
@@ -626,7 +633,7 @@ private fun NavButtonView(button: NavButton, requester: FocusRequester, wrapLeft
             BasicText(
                 button.label,
                 style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 18.tpx),
-                modifier = Modifier.clip(CircleShape).glass(colors.surface3).padding(horizontal = 14.px, vertical = 6.px),
+                modifier = Modifier.clip(CircleShape).glass(GlassRole.BADGE, colors.surface3, CircleShape).padding(horizontal = 14.px, vertical = 6.px),
             )
         }
     }
@@ -847,7 +854,7 @@ private fun HintCell(hint: Hint, detail: HintDetail, onTap: ((Hint) -> Unit)?) {
                             androidx.compose.ui.geometry.CornerRadius(size.height), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
                     }
                     .clip(CircleShape)
-                    .glass(colors.surface)
+                    .glass(GlassRole.CONTROL, colors.surface, CircleShape)
                     .border(1.px, colors.line, CircleShape)
                     .semantics(mergeDescendants = true) { role = Role.Button; onClick { tap?.invoke(hint); true } }
                     .height(52.px)

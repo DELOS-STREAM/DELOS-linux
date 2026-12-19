@@ -20,8 +20,8 @@
     <string name="hint_windows_back">Windows에서는 뒤로로 Game Bar와 작업 보기를 보낼 수도 있어요: 설정 › 조작.</string>
     <string name="hint_pearl_fits">DELOS Pearl은 이 기기에서 잘 작동해요: 최대 %1$dp, %2$d FPS. 업스케일러에서 바꿀 수 있어요.</string>
     <string name="hint_pearl_slow">이 스트림 크기에서는 DELOS Pearl이 이 기기에 너무 무거워요. 업스케일러에 더 가벼운 모드가 있어요.</string>
-    <string name="hint_game_info_pad">아래로 스크롤하면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. {B}를 누르면 게임 목록으로 돌아가요.</string>
-    <string name="hint_game_info_ps">아래로 스크롤하면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. {B}을 누르면 게임 목록으로 돌아가요.</string>
+    <string name="hint_game_info_pad">{DOWN} 버튼을 누르면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. {B}를 누르면 게임 목록으로 돌아가요.</string>
+    <string name="hint_game_info_ps">{DOWN} 버튼을 누르면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. {B}을 누르면 게임 목록으로 돌아가요.</string>
     <string name="hint_game_info_touch">**위로 스와이프**하면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. **뒤로 제스처**로 돌아가요.</string>
     <string name="hint_game_info_keys">스크롤하거나 {DOWN} 키를 누르면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. {B}로 돌아가요.</string>
     <string name="hint_game_info_remote">{DOWN} 키를 누르면 스토리, 스크린샷, 비슷한 게임을 볼 수 있어요. {B}를 누르면 돌아가요.</string>

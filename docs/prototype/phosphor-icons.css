@@ -233,7 +233,7 @@
 .ms[data-icon="sdr"] { --phosphor-glyph: "\e474"; }
 .ms[data-icon="hdr_unknown"] { --phosphor-glyph: "\e608"; }
 .ms[data-icon="smoothing"] { --phosphor-glyph: "\eb00"; }
-.ms[data-icon="joycon_fix"] { --phosphor-glyph: "\e5d4"; }
+.ms[data-icon="joycon_fix"] { --phosphor-glyph: "\e422"; }
 .ms[data-icon="preset"] { --phosphor-glyph: "\e6aa"; }
 .ms[data-icon="device_vibration"] { --phosphor-glyph: "\e1e4"; }
 .ms[data-icon="device_force"] { --phosphor-glyph: "\e57a"; }
@@ -337,6 +337,12 @@
 .ms[data-icon="overview_streaming"] { --phosphor-glyph: "\edec"; }
 .ms[data-icon="overview_links"] { --phosphor-glyph: "\e2e6"; }
 .ms[data-icon="overview_similar"] { --phosphor-glyph: "\e296"; }
+.ms[data-icon="fact_developer"] { --phosphor-glyph: "\e1bc"; }
+.ms[data-icon="fact_publisher"] { --phosphor-glyph: "\e102"; }
+.ms[data-icon="fact_released"] { --phosphor-glyph: "\e10a"; }
+.ms[data-icon="fact_ported"] { --phosphor-glyph: "\ed3c"; }
+.ms[data-icon="fact_engine"] { --phosphor-glyph: "\e5d4"; }
+.ms[data-icon="fact_series"] { --phosphor-glyph: "\e0f8"; }
 .ms[data-icon="link_open_external"] { --phosphor-glyph: "\e5de"; }
 .ms[data-icon="website_official"] { --phosphor-glyph: "\e28e"; }
 .ms[data-icon="website_store"] { --phosphor-glyph: "\e470"; }

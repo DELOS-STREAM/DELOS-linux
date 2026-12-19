@@ -1341,7 +1341,7 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
             }
             Screen.Settings -> adjust + listOfNotNull(hint(Glyph.L1, R.string.shell_hint_previous_tab), hint(Glyph.R1, R.string.shell_hint_next_tab), hint(Glyph.Y, R.string.shell_hint_search), hint(Glyph.A, R.string.shell_hint_change), optionsHint, hint(Glyph.B, R.string.shell_hint_back))
             Screen.SettingsSearch, is Screen.PsSettingsSearch -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
-            Screen.Start -> listOfNotNull(hint(Glyph.A, R.string.shell_hint_connect), hint(Glyph.MENU_LEFT, R.string.shell_hint_menu), optionsHint)
+            Screen.Start -> listOfNotNull(hint(Glyph.A, com.limelight.shell.screens.StartFocus.aHint(shell.startFocus)), hint(Glyph.MENU_LEFT, R.string.shell_hint_menu), optionsHint)
             is Screen.Boot -> emptyList() // The intro says what to press itself
             is Screen.Tutorial -> emptyList() // Each page owns its input-aware hints
             is Screen.DeviceBenchmark -> emptyList() // The page owns its hints and its note

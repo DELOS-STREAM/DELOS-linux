@@ -73,6 +73,17 @@ internal fun psSearchEntries(
     }
 }
 
+/** The help a row shows ([note], the console's, where it has none of its own; null: nothing focused). */
+internal fun psHelpDetail(row: PsRow?, note: String): String = row?.detail?.takeIf { it.isNotBlank() } ?: note
+
+/**
+ * What the compact help dock shows of [row] (null: nothing focused, the tab's icon and [tabTitle] over [note]): its icon, its name, what
+ * restarts its help's scroll and whether the chips' legend shows. The dock measures every row's for its one height ([HelpDock]).
+ */
+internal fun psHelpDockEntry(row: PsRow?, tabIcon: String, tabTitle: String, note: String): com.limelight.shell.screens.DockEntry =
+    if (row == null) com.limelight.shell.screens.DockEntry(tabIcon, tabTitle, null to note, false)
+    else com.limelight.shell.screens.DockEntry(row.icon, row.label, row.key to psHelpDetail(row, note), row.impact != null)
+
 /** One row of the screen: a classic setting from the catalog or a PlayStation-only one. */
 internal class PsRow(
     val key: String,
@@ -245,7 +256,7 @@ fun PsSettingsScreen(
         // "Settings", as on PC (#179): the status bar's badge says which ones
         SettingsHeader(SettingsLayout.top(stage), tabs, tabIndex.coerceIn(0, shownTabs.lastIndex), ::changeTab,
             title = { HeaderTitle(stringResource(R.string.settings_screen_title)) }, buttonBreath = searchBreath) {
-            SearchCircle(searchBreath, navigation, focusedKey) { shell.onSettingsSearch?.invoke() }
+            SearchCircle(searchBreath, navigation, { focusedKey }) { shell.onSettingsSearch?.invoke() }
         }
         if (compact) {
             // The list at full width and the description as a dock under it; where the dock leaves fewer than three whole rows the description
@@ -261,7 +272,7 @@ fun PsSettingsScreen(
                 list(Modifier.weight(1f).fillMaxWidth())
                 if (!hideDescription) {
                     val dockHeight = HelpDockLayout.height(stage.stageHeight, listTop + 14f, bottom, SettingsLayout.tallRow(stage))
-                    PsSettingsPanel(tab, focused, Modifier.fillMaxWidth().height(dockHeight.px), AmbientSettings.read(values), appearance.reducedMotion, dock = true)
+                    PsSettingsPanel(tab, focused, Modifier.fillMaxWidth().heightIn(max = dockHeight.px), AmbientSettings.read(values), appearance.reducedMotion, dock = true, rows = rows)
                 }
             }
         } else {
@@ -539,21 +550,25 @@ private fun PsSettingsPanel(
     tab: PsSettingsTab, focused: PsRow?, modifier: Modifier, ambient: AmbientSettings, reducedMotion: Boolean,
     /** The compact dock under the list; otherwise the panel beside it (16:9, or a compact stage's [SettingsFit.Variant.BESIDE]). */
     dock: Boolean,
+    /** The rows of the list: the dock takes the height of the longest help among them (HelpDock). */
+    rows: List<PsRow> = emptyList(),
 ) {
     val colors = LocalDelosColors.current
     val res = textResources()
     val compact = LocalStage.current.shape == StageShape.COMPACT
     val icon = focused?.icon ?: tab.icon
     val title = focused?.label ?: res.getString(tab.label)
-    val detail = focused?.detail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.ps_settings_note)
-    val body: @Composable ColumnScope.() -> Unit = {
+    val note = stringResource(R.string.ps_settings_note)
+    val detail = psHelpDetail(focused, note)
+    // The help of [row] (null: the tab's); the dock measures it for every row of the list (HelpDock)
+    val body: @Composable ColumnScope.(PsRow?) -> Unit = { row ->
         // The compact dock has no room between its icon and name: the benchmark's result opens its body
-        if (dock) focused?.gpuFit?.let { com.limelight.shell.screens.GpuFitHelp(it) }
-        BasicText(detail, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (dock) 21 else 22).tpx, lineHeight = 1.45.em))
-        if (focused?.enabled == false) BasicText(stringResource(R.string.settings_screen_unavailable),
+        if (dock) row?.gpuFit?.let { com.limelight.shell.screens.GpuFitHelp(it) }
+        BasicText(psHelpDetail(row, note), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (dock) 21 else 22).tpx, lineHeight = 1.45.em))
+        if (row?.enabled == false) BasicText(stringResource(R.string.settings_screen_unavailable),
             style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
         // The game on this screen's shape with the console's ambient look, for the Ambient mode rows
-        if (focused?.key in AmbientSettings.KEYS) com.limelight.shell.screens.AmbientPreview(ambient, reducedMotion)
+        if (row?.key in AmbientSettings.KEYS) com.limelight.shell.screens.AmbientPreview(ambient, reducedMotion)
     }
     val savedNote: @Composable ColumnScope.() -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
@@ -562,12 +577,13 @@ private fun PsSettingsPanel(
         }
     }
     if (dock) {
-        HelpDock(modifier, icon, title, focused?.key to detail, focused?.impact != null, footer = savedNote, body = body)
+        val tabTitle = res.getString(tab.label)
+        HelpDock(modifier, rows, focused, { row -> psHelpDockEntry(row, tab.icon, tabTitle, note) }, footer = savedNote, body = body)
         return
     }
     com.limelight.shell.screens.SettingsHelpPanel(modifier, icon, focused?.key to detail, title, focused?.gpuFit,
         body = {
-            body()
+            body(focused)
             // A compact stage's narrow panel keeps the chips' legend right under the help
             if (compact && focused?.impact != null) ImpactLegend(wrap = true)
         },

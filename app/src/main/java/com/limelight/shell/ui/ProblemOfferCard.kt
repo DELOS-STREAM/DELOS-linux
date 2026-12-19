@@ -33,9 +33,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.dropShadow
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.TransformOrigin
@@ -111,8 +108,8 @@ fun ProblemOfferCard(problem: Problem?, haze: HazeState, reducedMotion: Boolean,
             val shape = RoundedCornerShape(38.px)
             val res = textResources()
             OfferCardLayout(
-                Modifier.width((if (compact) minOf(CARD_WIDTH, stage.stageWidth - 2f * Compact.MARGIN) else CARD_WIDTH).px).offerShadow(shape).clip(shape)
-                    .backdropBlur(haze, 24f, colors.surface).border(1.px, colors.line, shape).padding(OFFER_PADDING.px)
+                Modifier.width((if (compact) minOf(CARD_WIDTH, stage.stageWidth - 2f * Compact.MARGIN) else CARD_WIDTH).px).clip(shape)
+                    .glass(GlassRole.PANEL, colors.surface, shape, haze).border(1.px, colors.line, shape).padding(OFFER_PADDING.px)
                     // The D-pad stays on the card's buttons while it shows; A or B closes it
                     .holdFocus(report, problem != null).focusGroup(),
                 body = {
@@ -202,15 +199,3 @@ internal fun OfferScrim(visible: Boolean) {
 /** How much the offer cards dim the screen behind them. */
 private const val OFFER_SCRIM = .38f
 
-/** The deep shadow of the offer cards, the same as the game info panels' (`overviewGlass`). */
-@Composable
-internal fun Modifier.offerShadow(shape: Shape): Modifier {
-    val k = stageUnit()
-    return dropShadow(shape) {
-        radius = 90f * k
-        spread = -20f * k
-        offset = Offset(0f, 40f * k)
-        color = Color.Black
-        alpha = .55f
-    }
-}

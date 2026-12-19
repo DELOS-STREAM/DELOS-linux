@@ -20,8 +20,8 @@
     <string name="hint_windows_back">У Windows Назад може натомість надсилати Game Bar і Подання завдань: Налаштування › Керування.</string>
     <string name="hint_pearl_fits">DELOS Pearl добре працює на цьому пристрої: до %1$dp при %2$d FPS. Зміни це в апскейлері.</string>
     <string name="hint_pearl_slow">За такого розміру стріму DELOS Pearl завеликий для цього пристрою. В апскейлері є легші режими.</string>
-    <string name="hint_game_info_pad">Прокрути вниз, щоб побачити історію, знімки екрана та схожі ігри. {B} повертає до твоїх ігор.</string>
-    <string name="hint_game_info_ps">Прокрути вниз, щоб побачити історію, знімки екрана та схожі ігри. {B} повертає до твоїх ігор.</string>
+    <string name="hint_game_info_pad">Натисни {DOWN}, щоб побачити історію, знімки екрана та схожі ігри. {B} повертає до твоїх ігор.</string>
+    <string name="hint_game_info_ps">Натисни {DOWN}, щоб побачити історію, знімки екрана та схожі ігри. {B} повертає до твоїх ігор.</string>
     <string name="hint_game_info_touch">**Проведи вгору**, щоб побачити історію, знімки екрана та схожі ігри. **Жест Назад** повертає.</string>
     <string name="hint_game_info_keys">Прокрути або натисни {DOWN}, щоб побачити історію, знімки екрана та схожі ігри. {B} повертає.</string>
     <string name="hint_game_info_remote">Натисни {DOWN}, щоб побачити історію, знімки екрана та схожі ігри. {B} повертає.</string>

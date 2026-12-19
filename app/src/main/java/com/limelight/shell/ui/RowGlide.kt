@@ -345,7 +345,7 @@ fun RowGlideHost(
                 },
             ) {
                 val shape = androidx.compose.foundation.shape.RoundedCornerShape(androidx.compose.foundation.shape.CornerSize(radius))
-                Box(Modifier.fillMaxSize().clip(shape).glass(fill))
+                Box(Modifier.fillMaxSize().clip(shape).glass(GlassRole.PANEL, fill, shape))
             }
             Box(Modifier.matchParentSize().drawBehind {
                 state.draw(this, ring, corner, focusScale, colors, stage, null, null, decoration, over = true)

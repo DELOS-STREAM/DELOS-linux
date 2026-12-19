@@ -20,8 +20,8 @@
     <string name="hint_windows_back">En Windows, Atrás puede enviar Game Bar y Vista de tareas en su lugar: Ajustes › Controles.</string>
     <string name="hint_pearl_fits">DELOS Pearl funciona bien en este dispositivo: hasta %1$dp a %2$d FPS. Cámbialo en Escalador.</string>
     <string name="hint_pearl_slow">DELOS Pearl es demasiado exigente para este dispositivo con este tamaño de stream. El escalador tiene modos más ligeros.</string>
-    <string name="hint_game_info_pad">Desplázate hacia abajo para ver la historia, capturas y juegos similares. {B} te devuelve a tus juegos.</string>
-    <string name="hint_game_info_ps">Desplázate hacia abajo para ver la historia, capturas y juegos similares. {B} te devuelve a tus juegos.</string>
+    <string name="hint_game_info_pad">Pulsa {DOWN} para ver la historia, capturas y juegos similares. {B} te devuelve a tus juegos.</string>
+    <string name="hint_game_info_ps">Pulsa {DOWN} para ver la historia, capturas y juegos similares. {B} te devuelve a tus juegos.</string>
     <string name="hint_game_info_touch">**Desliza hacia arriba** para ver la historia, capturas y juegos similares. El **gesto Atrás** te devuelve.</string>
     <string name="hint_game_info_keys">Desplázate o pulsa {DOWN} para ver la historia, capturas y juegos similares. {B} te devuelve.</string>
     <string name="hint_game_info_remote">{DOWN} para ver la historia, capturas y juegos similares. {B} te devuelve.</string>

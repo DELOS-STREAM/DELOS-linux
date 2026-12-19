@@ -20,8 +20,8 @@
     <string name="hint_windows_back">Sous Windows, Retour peut envoyer la Game Bar et la Vue des tâches à la place : Réglages › Commandes.</string>
     <string name="hint_pearl_fits">DELOS Pearl fonctionne bien sur cet appareil : jusqu’à %1$dp à %2$d FPS. Modifie-le dans Upscaler.</string>
     <string name="hint_pearl_slow">DELOS Pearl est trop lourd pour cet appareil à cette taille de stream. L’upscaler propose des modes plus légers.</string>
-    <string name="hint_game_info_pad">Fais défiler vers le bas pour l’histoire, les captures et les jeux similaires. {B} te ramène à tes jeux.</string>
-    <string name="hint_game_info_ps">Fais défiler vers le bas pour l’histoire, les captures et les jeux similaires. {B} te ramène à tes jeux.</string>
+    <string name="hint_game_info_pad">Appuie sur {DOWN} pour l’histoire, les captures et les jeux similaires. {B} te ramène à tes jeux.</string>
+    <string name="hint_game_info_ps">Appuie sur {DOWN} pour l’histoire, les captures et les jeux similaires. {B} te ramène à tes jeux.</string>
     <string name="hint_game_info_touch">**Balaye vers le haut** pour l’histoire, les captures et les jeux similaires. Le **geste Retour** te ramène.</string>
     <string name="hint_game_info_keys">Fais défiler ou appuie {DOWN} pour l’histoire, les captures et les jeux similaires. {B} te ramène.</string>
     <string name="hint_game_info_remote">Appuie {DOWN} pour l’histoire, les captures et les jeux similaires. {B} te ramène.</string>

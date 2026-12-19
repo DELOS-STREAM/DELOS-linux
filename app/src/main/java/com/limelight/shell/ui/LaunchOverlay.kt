@@ -213,7 +213,7 @@ fun LaunchCancelButton(onCancel: () -> Unit, scene: HazeState, modifier: Modifie
         modifier
             .pointerTap(999f, key = onCancel) { onCancel() }
             .clip(CircleShape)
-            .backdropBlur(scene, 24f, colors.surface)
+            .glass(GlassRole.CONTROL, colors.surface, CircleShape, scene)
             .border(1.px, colors.line, CircleShape)
             .height(64.px)
             .semantics(mergeDescendants = true) { role = Role.Button; onClick { onCancel(); true } }

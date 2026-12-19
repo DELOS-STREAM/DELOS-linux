@@ -167,7 +167,7 @@ internal fun PhoneKeyScreen(onBack: () -> Unit) {
                     val card = RoundedCornerShape(32.px)
                     Column(
                         // At least as tall as the QR card beside it, taller where its steps need it (a longer translation, a larger interface)
-                        Modifier.width(PhoneKeyLayout.STEPS_WIDTH.px).heightIn(min = fit.qr.px).clip(card).glass(colors.surface).border(1.px, colors.line, card)
+                        Modifier.width(PhoneKeyLayout.STEPS_WIDTH.px).heightIn(min = fit.qr.px).clip(card).glass(GlassRole.PANEL, colors.surface, card).border(1.px, colors.line, card)
                             .padding(horizontal = PhoneKeyLayout.STEPS_PAD_H.px, vertical = PhoneKeyLayout.STEPS_PAD_V.px),
                         verticalArrangement = Arrangement.spacedBy(PhoneKeyLayout.STEP_GAP.px, Alignment.CenterVertically),
                     ) { steps() }
@@ -207,7 +207,7 @@ private fun PhoneStep(number: Int, text: String, url: String? = null) {
             BasicText(text, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 24.tpx))
             if (url != null) {
                 val shape = RoundedCornerShape(18.px)
-                BasicText(url, Modifier.clip(shape).glass(colors.surface2).border(1.px, colors.line, shape).padding(horizontal = 20.px, vertical = 12.px),
+                BasicText(url, Modifier.clip(shape).glass(GlassRole.BADGE, colors.surface2, shape).border(1.px, colors.line, shape).padding(horizontal = 20.px, vertical = 12.px),
                     style = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx, fontFeatureSettings = "tnum"))
             }
         }

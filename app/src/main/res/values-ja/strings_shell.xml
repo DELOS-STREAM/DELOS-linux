@@ -60,6 +60,8 @@
     <string name="shell_hint_next_tab">次のタブ</string>
     <string name="shell_hint_search">検索</string>
     <string name="shell_hint_connect">接続</string>
+    <string name="shell_hint_open">開く</string>
+    <string name="shell_hint_pair">ペアリング</string>
     <string name="shell_hint_choose">選ぶ</string>
     <string name="shell_hint_reset_filters">フィルターをリセット</string>
     <string name="shell_hint_done">完了</string>

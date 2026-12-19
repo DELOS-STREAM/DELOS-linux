@@ -79,6 +79,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -242,7 +243,7 @@ fun PillButton(
                 sweep = primary, clickCue = clickCue, onFocusChange = { focused = it },
             )
             .clip(CircleShape)
-            .then(if (primary) Modifier.background(colors.accent) else Modifier.glass(colors.surface).border(1.px, colors.line, CircleShape))
+            .then(if (primary) Modifier.background(colors.accent) else Modifier.glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape))
             .height((if (compact) PILL_HEIGHT_COMPACT else PILL_HEIGHT).px)
             .padding(horizontal = (if (compact) 28 else 40).px),
         verticalAlignment = Alignment.CenterVertically,
@@ -385,7 +386,7 @@ fun CircleItem(
                     Modifier
                         .fillMaxSize()
                         .clip(CircleShape)
-                        .then(if (avatar != null) Modifier.avatarBackground(avatar) else Modifier.glass(colors.surface2).border(1.px, colors.line, CircleShape)),
+                        .then(if (avatar != null) Modifier.avatarBackground(avatar) else Modifier.glass(GlassRole.CONTROL, colors.surface2, CircleShape).border(1.px, colors.line, CircleShape)),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (avatar != null) AvatarArt(avatar, iconSize)
@@ -445,6 +446,22 @@ fun CircleItem(
 }
 
 /**
+ * [label] broken into the lines it shows at most [width] stage px wide ([LabelWrap]: at spaces and after hyphens only, up to
+ * [CircleRowLayout.LABEL_LINES]), one line per `\n`, each measured in [style]. Drawn with soft wrap on (Compose shows one line only where
+ * soft wrap is off with an ellipsis); every line fits, so nothing breaks again.
+ */
+@Composable
+private fun wrappedLabel(label: String, style: TextStyle, width: Float): String {
+    val measurer = rememberTextMeasurer()
+    val widthPx = with(LocalDensity.current) { width.px.toPx() }
+    return remember(label, style, widthPx, measurer) {
+        LabelWrap.lines(label, widthPx, CircleRowLayout.LABEL_LINES) {
+            measurer.measure(it, style, softWrap = false, maxLines = 1).size.width.toFloat()
+        }.joinToString("\n")
+    }
+}
+
+/**
  * A [CircleItem]'s label and status line ([meta] with its [metaDot]): under the circle, centred in the item's [fixed] width (null: a
  * compact stage's own), or [beside] it, start-aligned and at most [CircleRowLayout.BESIDE_TEXT] wide. [lit] is how far the label is lit
  * (focused or selected). Also measured as it is drawn by the start screen's fit ([com.limelight.shell.screens.StartFit]).
@@ -457,9 +474,10 @@ internal fun CircleItemText(label: String, meta: String?, metaDot: Color?, big: 
     val align = if (beside) TextAlign.Start else TextAlign.Center
     if (beside) {
         Column(Modifier.widthIn(max = CircleRowLayout.BESIDE_TEXT.px), verticalArrangement = Arrangement.spacedBy(8.px)) {
+            val style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx, textAlign = align)
             BasicText(
-                label,
-                style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx, textAlign = align),
+                wrappedLabel(label, style, CircleRowLayout.BESIDE_TEXT),
+                style = style,
                 maxLines = CircleRowLayout.LABEL_LINES, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.graphicsLayer {
                     alpha = .55f + .45f * lit()
@@ -475,11 +493,12 @@ internal fun CircleItemText(label: String, meta: String?, metaDot: Color?, big: 
         return
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.px)) {
+        val style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, textAlign = align)
         BasicText(
-            label,
-            style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, textAlign = align),
-            // Full size: two lines broken between words, an ellipsis where even they are too short; compact: a long PC name keeps its
-            // start and its end
+            // Full size: two lines of the item's width broken at spaces and hyphens only (LabelWrap), an ellipsis where even they are too
+            // short; compact: a long PC name keeps its start and its end
+            if (compact) label else wrappedLabel(label, style, fixed ?: CircleRowLayout.ITEM_WIDTH),
+            style = style,
             maxLines = if (compact) 1 else CircleRowLayout.LABEL_LINES,
             softWrap = !compact,
             overflow = if (!compact || fixed != null) TextOverflow.Ellipsis else TextOverflow.MiddleEllipsis,
@@ -858,7 +877,7 @@ fun TextFieldPill(
                     .width(width.px)
                     .height(FIELD_HEIGHT.px)
                     .clip(CircleShape)
-                    .glass(colors.surface2)
+                    .glass(GlassRole.CONTROL, colors.surface2, CircleShape)
                     .border(1.px, colors.line, CircleShape)
                     .padding(horizontal = 28.px),
                 verticalAlignment = Alignment.CenterVertically,
@@ -888,7 +907,7 @@ fun ValuePill(label: String, value: String, icon: String, placeholder: String, m
             .width(width.px)
             .height(FIELD_HEIGHT.px)
             .clip(CircleShape)
-            .glass(colors.surface2)
+            .glass(GlassRole.CONTROL, colors.surface2, CircleShape)
             .border(1.px, colors.line, CircleShape)
             .padding(horizontal = 28.px),
         verticalAlignment = Alignment.CenterVertically,

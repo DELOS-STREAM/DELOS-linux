@@ -76,4 +76,32 @@ class RowValueFitTest {
         assertTrue(under(thor, name("Interface size"), slider(thor)))
         assertTrue(under(thor, name("Frame pacing"), choice("Balanced (prefer smoothness)")))
     }
+
+    /**
+     * Regression (a781a9b78 put the value on the name line's centre, so a row with a note under its name had its value high in the focus
+     * ring): in a one-line row the value and the text block share the row's centre, whatever stands over or under the name. Heights in px:
+     * the impact chips 28, the name 34, a note 26, a choice's arrows 40, a reset pill with its arrows 60.
+     */
+    @Test fun aOneLineRowCentresItsValueOnTheWholeRow() {
+        val rows = mapOf(
+            "neither" to 34, "meters" to 28 + 34, "note" to 34 + 26, "meters and note" to 28 + 34 + 26,
+        )
+        for ((kind, block) in rows) for (value in listOf(40, 60)) {
+            val at = RowValueFit.oneLine(block, value, extra = 0, lineMin = 52, minHeight = 0)
+            assertEquals("$kind, $value: the row holds both", maxOf(block, value), at.height)
+            assertEquals("$kind, $value: value", at.height / 2f, at.valueTop + value / 2f, 1f)
+            assertEquals("$kind, $value: block", at.height / 2f, at.blockTop + block / 2f, 1f)
+        }
+        // The note's row: the value is not on the name's line (its centre 17 px under the block's top) but half the note lower
+        val note = RowValueFit.oneLine(34 + 26, 40, extra = 0, lineMin = 52, minHeight = 0)
+        assertEquals(30, note.valueTop + 20 - note.blockTop)
+    }
+
+    /** A name on two lines adds only its second line to the row's least content height; the value stays on the two lines' centre. */
+    @Test fun aTwoLineNameAddsItsSecondLineOnly() {
+        val at = RowValueFit.oneLine(block = 68, value = 40, extra = 34, lineMin = 52, minHeight = 0)
+        assertEquals(52 + 34, at.height)
+        assertEquals(at.height / 2f, at.blockTop + 34f, 1f)
+        assertEquals(at.height / 2f, at.valueTop + 20f, 1f)
+    }
 }

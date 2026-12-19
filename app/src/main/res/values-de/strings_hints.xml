@@ -20,8 +20,8 @@
     <string name="hint_windows_back">Unter Windows kann Zurück stattdessen Game Bar und Taskansicht senden: Einstellungen › Steuerung.</string>
     <string name="hint_pearl_fits">DELOS Pearl läuft gut auf diesem Gerät: bis %1$dp bei %2$d FPS. Ändern kannst du das unter Upscaler.</string>
     <string name="hint_pearl_slow">DELOS Pearl ist für dieses Gerät bei dieser Stream-Größe zu aufwendig. Der Upscaler hat leichtere Modi.</string>
-    <string name="hint_game_info_pad">Scrolle nach unten für die Geschichte, Screenshots und ähnliche Spiele. {B} bringt dich zurück zu deinen Spielen.</string>
-    <string name="hint_game_info_ps">Scrolle nach unten für die Geschichte, Screenshots und ähnliche Spiele. {B} bringt dich zurück zu deinen Spielen.</string>
+    <string name="hint_game_info_pad">Drücke {DOWN} für die Geschichte, Screenshots und ähnliche Spiele. {B} bringt dich zurück zu deinen Spielen.</string>
+    <string name="hint_game_info_ps">Drücke {DOWN} für die Geschichte, Screenshots und ähnliche Spiele. {B} bringt dich zurück zu deinen Spielen.</string>
     <string name="hint_game_info_touch">**Wische nach oben** für die Geschichte, Screenshots und ähnliche Spiele. Die **Zurück-Geste** bringt dich zurück.</string>
     <string name="hint_game_info_keys">Scrolle oder drücke {DOWN} für die Geschichte, Screenshots und ähnliche Spiele. {B} bringt dich zurück.</string>
     <string name="hint_game_info_remote">Drücke {DOWN} für die Geschichte, Screenshots und ähnliche Spiele. {B} bringt dich zurück.</string>

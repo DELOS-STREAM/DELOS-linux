@@ -83,6 +83,24 @@ class PcRepositoryTest {
     }
 
     @Test
+    fun theActivePcsRecentAppsComeFromItsListInMemoryAnotherPcsFromItsCache() = kotlinx.coroutines.runBlocking {
+        // The tablet start card of a debug preview's fake PC: no list was ever cached, the one in memory has the games
+        repo.onComputerUpdated(details())
+        repo.onComputerUpdated(details())
+        repo.setLastPlayed("PC-1", 3)
+        assertEquals(listOf("Hades"), repo.recentApps(repo.pcs.value.single(), 4).map { it.name })
+        // Another PC than the library's: its list as last cached
+        repo.onComputerUpdated(details(uuid = "PC-2", name = "Attic", rawApps = null))
+        val attic = repo.pcs.value.single { it.uuid == "PC-2" }
+        repo.setLastPlayed("PC-2", 2)
+        assertEquals(emptyList<App>(), repo.recentApps(attic, 4))
+        com.limelight.utils.CacheHelper.openCacheFileForOutput(context.cacheDir, "applist", "PC-2").use {
+            com.limelight.utils.CacheHelper.writeStringToOutputStream(it, apps)
+        }
+        assertEquals(listOf("Steam"), repo.recentApps(attic, 4).map { it.name })
+    }
+
+    @Test
     fun theAppListOfTheFirstReportIsUsed() {
         // Regression: the report that made a PC the library's PC lost its app list, which then appeared
         // only with the next report.

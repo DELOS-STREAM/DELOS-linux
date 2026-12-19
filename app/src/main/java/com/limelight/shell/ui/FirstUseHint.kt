@@ -16,6 +16,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,9 +58,8 @@ import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.stringResource
 import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.blur.HazeBlurStyle
-import dev.chrisbanes.haze.blur.HazeColorEffect
-import dev.chrisbanes.haze.blur.hazeBlur
+import dev.chrisbanes.haze.glass.GlassStyleScope
+import dev.chrisbanes.haze.glass.hazeGlass
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -102,11 +103,22 @@ object FirstUseHints {
         ShellKeys.KEYCODE_BACK -> if (backIsAction && flags and KeyEvent.FLAG_FALLBACK == 0) HintKeyStep.ACT else HintKeyStep.CLOSE
         else -> HintKeyStep.PASS
     }
+
+    /**
+     * The controls drawn beside a hint's [text] or a row's: [glyphs], or none where the text names buttons itself (a `{B}` token). A key
+     * is named in one place only (Steam Deck, 2026-12-19: "Scroll or press ↓ / S" with "↓ / S / wheel" again at the bubble's end): the text
+     * keeps the keys, the side cluster stays only for a text without glyphs (a gesture, a key named by its label), for every input.
+     */
+    fun sideGlyphs(text: String, glyphs: List<List<Glyph>>): List<List<Glyph>> =
+        if (glyphs.isEmpty() || GlyphText.parse(text).any { it is GlyphText.Part.Button }) emptyList() else glyphs
 }
 
 /** A line of a hint card: the controls ([glyphs], alternatives of chords) or an [icon], what to do, and what it gives ([result]). */
 @Immutable
-data class HintRow(val text: String, val glyphs: List<List<Glyph>> = emptyList(), val icon: String? = null, val result: String? = null)
+data class HintRow(val text: String, val glyphs: List<List<Glyph>> = emptyList(), val icon: String? = null, val result: String? = null) {
+    /** The controls drawn beside the text ([FirstUseHints.sideGlyphs]). */
+    val sideGlyphs: List<List<Glyph>> get() = FirstUseHints.sideGlyphs(text, glyphs)
+}
 
 /**
  * What a hint says: [text], the controls that do it ([glyphs], drawn at its end), [rows] and a [note] for a card ([card]: rounded, top
@@ -121,7 +133,10 @@ data class HintContent(
     val icon: String = Symbols.SPARKLE,
     val card: Boolean = rows.isNotEmpty(),
     val backIsAction: Boolean = false,
-)
+) {
+    /** The controls drawn at the text's end ([FirstUseHints.sideGlyphs]). */
+    val sideGlyphs: List<List<Glyph>> get() = FirstUseHints.sideGlyphs(text, glyphs)
+}
 
 /**
  * Where a hint stands in the content area (stage px of the window): over an element with a caret, or at an edge. The element an anchored
@@ -205,36 +220,37 @@ object HintSize {
 fun hintGlassFilter(): ColorFilter =
     ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(HintSize.SATURATION); timesAssign(ColorMatrix().apply { setToScale(.9f, .9f, .9f, 1f) }) })
 
-/**
- * Liquid glass (owner, 2026-12-16; the first-use hint): the content under it blurred live ([HintSize.BLUR] stage px) and saturated
- * ([HintSize.SATURATION]), under a translucent gradient fill, with a 1 px light edge at the top inside and a faint accent2 rim. Where live
- * blur cannot run (Android before 12, a TV, Battery Saver, reduced motion, no [haze] source) it is the opaque plate of the same colours.
- * [translucent]: the platform blurs the window behind already (a window with a background blur): only the translucent fill is drawn.
- */
+/** Whether the hint's glass blurs live (see [liquidGlass]). */
 @Composable
-fun Modifier.liquidGlass(haze: HazeState?, shape: Shape, translucent: Boolean = false, shimmer: (() -> Float)? = null): Modifier {
-    val context = LocalContext.current
-    val reduced = LocalReducedMotion.current
+private fun hintGlassLive(haze: HazeState?, translucent: Boolean): Boolean =
+    (haze != null || translucent) && !LocalReducedMotion.current && liveBlurAllowed(LocalContext.current)
+
+/**
+ * The hint glass's translucent gradient fill: over Haze's large glass ([haze]) the light tint of every large glass (G1, [GlassRole.PANEL]:
+ * the blur gives the readability), over a window the platform blurs ([live] alone) the prototype's, or denser over none.
+ */
+private fun hintGlassFill(live: Boolean, haze: Boolean = false): Brush {
     val top = Color.hsl(220f, .30f, .30f)
     val bottom = Color.hsl(222f, .28f, .16f)
-    // [translucent]: the window behind is blurred already (a hint's own window over the stream, the stream menu's window)
-    val live = (haze != null || translucent) && !reduced && liveBlurAllowed(context)
-    val fill = if (live) Brush.verticalGradient(listOf(top.copy(alpha = .42f), bottom.copy(alpha = .5f)))
+    if (haze) return Brush.verticalGradient(listOf(GlassRole.PANEL.overTint(top.copy(alpha = .78f)), GlassRole.PANEL.overTint(bottom.copy(alpha = .84f))))
+    return if (live) Brush.verticalGradient(listOf(top.copy(alpha = .42f), bottom.copy(alpha = .5f)))
     // Without a live blur the glass stays glass: the same fill, denser, so the content under it still shows faintly (owner, 2026-12-15:
     // an opaque plate in the stream menu read as a different element)
     else Brush.verticalGradient(listOf(top.copy(alpha = .78f), bottom.copy(alpha = .84f)))
-    // [translucent] and no [haze]: the content under it is blurred and saturated by its owner (the stream menu's blurUnder, with
-    // [hintGlassFilter]), so the glass looks the same as every other hint's
-    val blur = if (live && haze == null) Modifier.background(fill) else if (live) {
-        val r = HintSize.BLUR.px
-        val saturate = remember { hintGlassFilter() }
-        Modifier.hazeBlur(HazeInput.Sources(haze!!), style = HazeBlurStyle {
-            blurRadius(r)
-            noiseFactor(0f)
-            colorEffects(listOf(HazeColorEffect.colorFilter(saturate), HazeColorEffect.tint(fill)))
-            fallbackColorEffect(HazeColorEffect.tint(Color.hsl(222f, .26f, .17f)))
-        })
-    } else Modifier.background(fill)
+}
+
+/**
+ * Liquid glass (owner, 2026-12-16; the first-use hint), the frame round the card's glass: the translucent gradient fill, a 1 px light edge
+ * at the top inside and a faint accent2 rim. Over a [haze] source the glass under the fill is large glass (G1, [HintGlassBody], placed in the
+ * card by its owner); [translucent]: the platform blurs the window behind already (a window with a background blur), and the content under
+ * it is blurred and saturated by its owner (the stream menu's blurUnder, with [hintGlassFilter]): only the fill is drawn. Where live blur
+ * cannot run (Android before 12, a TV, Battery Saver, reduced motion, no source) it is the denser plate of the same colours.
+ */
+@Composable
+fun Modifier.liquidGlass(haze: HazeState?, shape: Shape, translucent: Boolean = false, shimmer: (() -> Float)? = null): Modifier {
+    val live = hintGlassLive(haze, translucent)
+    // Over a source the fill lies on the card's glass ([HintGlassBody]), which is drawn inside the card
+    val blur = if (live && haze != null) Modifier else Modifier.background(hintGlassFill(live))
     val stage = LocalStage.current
     val rim = hintRim(LocalDelosColors.current.accent2)
     return this
@@ -270,6 +286,33 @@ fun Modifier.liquidGlass(haze: HazeState?, shape: Shape, translucent: Boolean = 
         }
 }
 
+/**
+ * The hint card's glass over a [haze] source (G1: a hint bubble is large glass), under the frame of [liquidGlass]: ONE regular glass under
+ * the whole outline, the pointer included, then the gradient fill. Nothing where [liquidGlass] has no live glass over a source.
+ *
+ * The pointer is the bubble, not a piece stuck onto it (owner, 2026-12-19): Haze's glass takes only corner shapes, so it fills the card's
+ * whole box ([SquareShape]) and the card's clip ([liquidGlass]) cuts it to the one outline; blur, tone and tint thus run across the
+ * pointer's base unchanged. Its own edge effects (edge shadow, specular, Fresnel lift, lens) would follow the box, not the outline, so the
+ * hint's glass has none ([HintGlassEdgeless]): its edge is the rim and the top light [liquidGlass] strokes on the outline, and the bezel glow
+ * of all large glass ([bezelGlow]) along that same outline, the pointer included.
+ */
+@Composable
+private fun BoxScope.HintGlassBody(haze: HazeState?, translucent: Boolean, shape: Shape) {
+    if (haze == null || !hintGlassLive(haze, translucent)) return
+    val dark = LocalDelosColors.current.dark
+    val style = remember(dark) { glassStyle(GlassRole.PANEL, Color.Transparent, SquareShape, dark, palette = false).then(HintGlassEdgeless) }
+    Box(Modifier.matchParentSize().hazeGlass(HazeInput.Sources(haze), style))
+    Box(Modifier.matchParentSize().background(hintGlassFill(live = true, haze = true)).bezelGlow(shape, large = true, LocalGlassLight.current))
+}
+
+/** The hint glass without the glass's own edge ([HintGlassBody]): no edge shadow, specular, Fresnel lift or edge lens. */
+private val HintGlassEdgeless: GlassStyleScope.() -> Unit = {
+    edgeShadow(Color.Transparent)
+    specularIntensity(0f)
+    ambientResponse(0f)
+    optics { copy(refractionStrength = 0f, refractionDetailIntensity = 0f) }
+}
+
 /** The glass's rim: white .16 under [accent2] .14 as one colour, so one stroke draws both (the prototype's border and inset rim). */
 internal fun hintRim(accent2: Color): Color {
     val alpha = 1f - (1f - .16f) * (1f - .14f)
@@ -303,15 +346,19 @@ fun FirstUseHintCard(content: HintContent, haze: HazeState?, onClose: () -> Unit
     // (owner, 2026-12-15)
     val pad = if (content.card) Modifier.padding(start = (44f + side).px, end = 56.px, top = 26.px, bottom = (28f + down).px)
     else Modifier.padding(start = (30f + side).px, end = 44.px, top = 18.px, bottom = (18f + down).px)
-    Row(
+    Box(
         modifier.widthIn(max = (if (content.card) HintSize.CARD_MAX_WIDTH else HintSize.MAX_WIDTH).px)
             // The glass's outline in window px, for a host that blurs what lies under it itself ([BackdropUnderHint])
             .then(if (onGlass == null) Modifier else Modifier.onGloballyPositioned { c ->
                 val o = shape.createOutline(androidx.compose.ui.geometry.Size(c.size.width.toFloat(), c.size.height.toFloat()), direction, density)
                 onGlass(Path().apply { addOutline(o); translate(c.positionInWindow()) })
             })
-            .liquidGlass(haze, shape, translucent, shimmer).then(pad)
+            .liquidGlass(haze, shape, translucent, shimmer)
             .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+    ) {
+    HintGlassBody(haze, translucent, shape)
+    Row(
+        pad,
         horizontalArrangement = Arrangement.spacedBy(20.px),
         // The Tip disc is centred on the text block in every hint, rows or not (owner, 2026-12-15)
         verticalAlignment = Alignment.CenterVertically,
@@ -332,7 +379,9 @@ fun FirstUseHintCard(content: HintContent, haze: HazeState?, onClose: () -> Unit
             // The bubble's action, not part of its text: at the end of the text's width, [HintSize.CLOSE_GAP] under it (owner, 2026-12-19)
             Box(Modifier.align(Alignment.End).padding(top = HintSize.CLOSE_GAP.px)) { HintCloseChip(onClose) }
         }
-        if (content.glyphs.isNotEmpty()) GlyphAlternatives(content.glyphs, 30)
+        val side = content.sideGlyphs
+        if (side.isNotEmpty()) GlyphAlternatives(side, 30)
+    }
     }
 }
 
@@ -357,7 +406,8 @@ private fun HintRowLine(row: HintRow) {
     val colors = LocalDelosColors.current
     val style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 21.tpx)
     Row(horizontalArrangement = Arrangement.spacedBy(14.px), verticalAlignment = Alignment.CenterVertically) {
-        if (row.glyphs.isNotEmpty()) GlyphAlternatives(row.glyphs, 28)
+        val side = row.sideGlyphs
+        if (side.isNotEmpty()) GlyphAlternatives(side, 28)
         row.icon?.let { Symbol(it, 30.tpx, colors.accent, filled = true) }
         GlyphTextView(row.text, style, Modifier.weight(1f, fill = false))
         row.result?.let {
@@ -465,7 +515,7 @@ object HintCaretOutline {
 data class HintCaret(val side: Side, val at: Float) { enum class Side { DOWN, START } }
 
 /** A hint's box with its caret as one [HintCaretOutline] contour, [corner] and [tip] px, the caret at [caretX] px from the start. */
-private class HintCaretShape(private val corner: Float, private val caretX: Float, private val tip: Float, private val start: Boolean = false) : Shape {
+internal class HintCaretShape(private val corner: Float, private val caretX: Float, private val tip: Float, private val start: Boolean = false) : Shape {
     override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection,
                                density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
         val path = Path()

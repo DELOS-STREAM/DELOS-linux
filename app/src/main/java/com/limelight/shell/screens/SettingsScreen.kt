@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.ui.unit.IntOffset
+import com.limelight.shell.ui.GlassRole
 import com.limelight.shell.ui.BreathingPair
 import com.limelight.shell.ui.FocusColumn
 import com.limelight.shell.ui.BreathAnchor
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Dp
 import com.limelight.shell.ui.compactScale
@@ -68,6 +70,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -107,7 +110,6 @@ import com.limelight.shell.companion.HelpSwatch
 import com.limelight.shell.companion.PublishCompanionHelp
 import com.limelight.shell.companion.companionShowsHelp
 import com.limelight.shell.companion.helpShort
-import com.limelight.shell.companion.hidesDescription
 import com.limelight.shell.LocalShell
 import com.limelight.shell.Screen
 import com.limelight.shell.data.Pc
@@ -157,13 +159,13 @@ import com.limelight.shell.ui.targetPx
 import com.limelight.shell.ui.InitialFocus
 import com.limelight.shell.ui.HeroBitmaps
 import com.limelight.shell.ui.PlaceholderArt
-import com.limelight.shell.ui.LocalBackdropHaze
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.LocalSelectionPill
 import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.selectionPillTarget
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.VisibilityThreshold
@@ -177,7 +179,6 @@ import com.limelight.shell.ui.popExit
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.Color
-import com.limelight.shell.ui.backdropBlur
 import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.rememberMarginBringIntoView
@@ -314,12 +315,13 @@ fun SettingsScreen(
     val tab = turn.shown
     // Group sections so a category split across tabs still has one heading per tab.
     val rows = all.filter { it.tab == tab }.groupBy { it.section }.values.flatten()
-    var focusedKey by remember(tab) { mutableStateOf<String?>(null) }
-    val focused = rows.firstOrNull { it.key == focusedKey }
-    val focusedForSearch by rememberUpdatedState(focusedKey)
+    // The focused row is read only where it shows (its help, the search circle's way back): a focus move recomposes those, not the whole
+    // screen, which rebuilds every setting of every tab (docs/gui/PERFORMANCE.md)
+    val focusedKey = remember(tab) { mutableStateOf<String?>(null) }
+    val currentFocusedKey by rememberUpdatedState(focusedKey)
     DisposableEffect(shell) {
         val handler: () -> Unit = {
-            shell.settingsFocus = focusedForSearch
+            shell.settingsFocus = currentFocusedKey.value
             feedback.play(Cue.OPEN)
             shell.navigate(Screen.SettingsSearch)
         }
@@ -388,7 +390,7 @@ fun SettingsScreen(
                                         "seekbar_bitrate_kbps" -> bitrateHint
                                         LINK_TEST_ROW, LINK_USE_ROW -> row.description
                                         else -> null
-                                    }) { focusedKey = row.key }
+                                    }) { focusedKey.value = row.key }
                             }
                         }
                     }
@@ -397,10 +399,11 @@ fun SettingsScreen(
         }
     }
     // On a dual-screen device the second panel shows the focused row's description, large; the list then has the room of the panel (docs/DUAL_SCREEN.md)
-    val backgroundPreview = if (focused?.key in GAME_BACKGROUND_ROWS) rememberBackgroundPreview(appearance) else null
-    val help = settingsHelp(tab, focused, appearance, backgroundPreview)
-    PublishCompanionHelp(help)
-    val hideDescription = hidesDescription(companionShowsHelp(), help)
+    val previewShown by remember(focusedKey) { derivedStateOf { focusedKey.value in GAME_BACKGROUND_ROWS } }
+    val backgroundPreview = if (previewShown) rememberBackgroundPreview(appearance) else null
+    FocusedRow(rows, focusedKey) { focused -> PublishCompanionHelp(settingsHelp(tab, focused, appearance, backgroundPreview)) }
+    // The companion's help is never empty (settingsHelp), so only the window decides
+    val hideDescription = companionShowsHelp()
     // The header row (SettingsHeader): the title, the tabs and the search circle; the tabs give way while the circle has the focus
     val searchBreath = remember { FocusBreath() }
     val listTop = SettingsLayout.listTop(stage)
@@ -409,7 +412,7 @@ fun SettingsScreen(
         FocusTransferTarget(focusTransfer, holds = { turn.leaving })
         SettingsHeader(SettingsLayout.top(stage), tabs, SettingsTab.entries.indexOf(selected), { selectTab(SettingsTab.entries[it]) },
             title = { HeaderTitle(stringResource(R.string.settings_screen_title)) }, buttonBreath = searchBreath) {
-            SearchCircle(searchBreath, navigation, focusedKey) { shell.onSettingsSearch?.invoke() }
+            SearchCircle(searchBreath, navigation, { focusedKey.value }) { shell.onSettingsSearch?.invoke() }
         }
         if (compact) {
             // Compact: the list takes the full width and the description is a dock under it, so the focused row and its help are always on
@@ -421,25 +424,38 @@ fun SettingsScreen(
                 Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
                     horizontalArrangement = Arrangement.spacedBy(SettingsFit.PANEL_GAP.px)) {
                     CompositionLocalProvider(LocalRowValueUnder provides true) { list(Modifier.weight(1f)) }
-                    DescriptionPanel(tab, focused, Modifier.width(SettingsFit.panelWidth(stage).px).fillMaxHeight(), appearance, backgroundPreview, AmbientSettings.read(values), dock = false)
+                    FocusedRow(rows, focusedKey) { focused ->
+                        DescriptionPanel(tab, focused, Modifier.width(SettingsFit.panelWidth(stage).px).fillMaxHeight(), appearance, backgroundPreview, AmbientSettings.read(values), dock = false)
+                    }
                 }
             } else Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
                 verticalArrangement = Arrangement.spacedBy(HelpDockLayout.LIST_GAP.px)) {
                 list(Modifier.weight(1f).fillMaxWidth())
                 if (!hideDescription) {
-                    // Three whole rows under the first section's heading stay in view above the dock where the stage has the room
+                    // Three whole rows under the first section's heading stay in view above the dock where the stage has the room; the dock
+                    // takes what the list's longest help needs, up to that height, and the list takes the rest
                     val dockHeight = HelpDockLayout.height(stage.stageHeight, rowsTop, bottom, SettingsLayout.tallRow(stage))
-                    DescriptionPanel(tab, focused, Modifier.fillMaxWidth().height(dockHeight.px), appearance, backgroundPreview, AmbientSettings.read(values), dock = true)
+                    FocusedRow(rows, focusedKey) { focused ->
+                        DescriptionPanel(tab, focused, Modifier.fillMaxWidth().heightIn(max = dockHeight.px), appearance, backgroundPreview, AmbientSettings.read(values), dock = true, rows = rows)
+                    }
                 }
             }
         } else {
             Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
-                if (!hideDescription) DescriptionPanel(tab, focused, Modifier.width(SettingsFit.widePanel(stage).px), appearance, backgroundPreview, AmbientSettings.read(values), dock = false)
+                if (!hideDescription) FocusedRow(rows, focusedKey) { focused ->
+                    DescriptionPanel(tab, focused, Modifier.width(SettingsFit.widePanel(stage).px), appearance, backgroundPreview, AmbientSettings.read(values), dock = false)
+                }
             }
         }
     }
+}
+
+/** [content] for the row of [rows] whose key [focusedKey] holds (null: none); reading it here, a focus move recomposes only this. */
+@Composable
+private fun FocusedRow(rows: List<SettingsItem>, focusedKey: State<String?>, content: @Composable (SettingsItem?) -> Unit) {
+    content(rows.firstOrNull { it.key == focusedKey.value })
 }
 
 @Composable
@@ -497,13 +513,13 @@ private const val ROW_GAP = 18f
  * returns to the row focused last ([lastKey]), else the first.
  */
 @Composable
-internal fun <K : Any> SearchCircle(breath: FocusBreath, list: com.limelight.shell.ui.FocusedListNavigation<K>, lastKey: K?, click: () -> Unit) {
+internal fun <K : Any> SearchCircle(breath: FocusBreath, list: com.limelight.shell.ui.FocusedListNavigation<K>, lastKey: () -> K?, click: () -> Unit) {
     val size = SettingsLayout.searchSize(LocalStage.current)
     val requester = remember { FocusRequester() }
     list.exitUp = requester
     CircleIconButton(Symbols.SEARCH, stringResource(R.string.settings_screen_search),
         Modifier.size(size.px).breathingItem(FocusSpacing.PILL, breath = breath).focusRequester(requester).focusProperties {
-            down = list.downTarget(lastKey)
+            down = list.downTarget(lastKey())
         }, click = click)
 }
 
@@ -681,21 +697,24 @@ private fun DescriptionPanel(
     tab: SettingsTab, focused: SettingsItem?, modifier: Modifier, appearance: Appearance, backgroundPreview: ImageBitmap?, ambient: AmbientSettings,
     /** The compact dock under the list; otherwise the panel beside it (16:9, or a compact stage's [SettingsFit.Variant.BESIDE]). */
     dock: Boolean,
+    /** The rows of the list: the dock takes the height of the longest help among them ([HelpDock]). */
+    rows: List<SettingsItem> = emptyList(),
 ) {
     val colors = LocalDelosColors.current
     val res = textResources()
     val compact = LocalStage.current.shape == StageShape.COMPACT
-    val body: @Composable ColumnScope.() -> Unit = {
+    // The help of [item] (null: the tab's); the dock measures it for every row of the list (HelpDock)
+    val body: @Composable ColumnScope.(SettingsItem?) -> Unit = { item ->
         // The compact dock has no room between its icon and name: the benchmark's result opens its body
-        if (dock) focused?.gpuFit?.let { GpuFitHelp(it) }
-        BasicText(focused?.detail?.takeIf { it.isNotBlank() } ?: tab.description(res),
+        if (dock) item?.gpuFit?.let { GpuFitHelp(it) }
+        BasicText(item?.detail?.takeIf { it.isNotBlank() } ?: tab.description(res),
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (dock) 23 else 24).tpx, lineHeight = 1.45.em))
-        if (focused?.enabled == false) BasicText(stringResource(R.string.settings_screen_unavailable), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
-        val rowValue = focused?.value
+        if (item?.enabled == false) BasicText(stringResource(R.string.settings_screen_unavailable), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
+        val rowValue = item?.value
         if (rowValue is RowValue.Text) BasicText(rowValue.text,
             style = TextStyle(color = colors.accent, fontFamily = Figtree, fontSize = 24.tpx, lineHeight = 1.3.em))
         // The palette's three colors, only for the palette row
-        if (focused?.key == "ui_palette") {
+        if (item?.key == "ui_palette") {
             Row(horizontalArrangement = Arrangement.spacedBy(16.px)) {
                 listOf(colors.accent to R.string.settings_screen_palette_main, colors.accent2 to R.string.settings_screen_palette_secondary, colors.accent3 to R.string.settings_screen_palette_accent).forEach { (color, name) ->
                     // Compact: a third of a narrow panel at most (the panel beside the list), 120 px where there is the room
@@ -708,11 +727,11 @@ private fun DescriptionPanel(
             }
         }
         // The game on this screen's shape with the ambient look, for the Ambient mode rows
-        if (focused?.key in AmbientSettings.KEYS) AmbientPreview(ambient, appearance.reducedMotion)
+        if (item?.key in AmbientSettings.KEYS) AmbientPreview(ambient, appearance.reducedMotion)
         // A preview of the game background, only for the rows that change it
-        if (focused?.key in GAME_BACKGROUND_ROWS) {
+        if (item?.key in GAME_BACKGROUND_ROWS) {
             val hero = LocalShell.current.hero
-            val image = backgroundPreview
+            val image = backgroundPreview.takeIf { item == focused }
             // A tablet's panel (SettingsFit.tablet) shows it large, 16:9 at the panel's width
             val large = !dock && SettingsFit.tablet(LocalStage.current)
             Box(Modifier.fillMaxWidth().then(if (large) Modifier.aspectRatio(16f / 9f) else Modifier.height(150.cpx)).clip(RoundedCornerShape(20.px)).background(colors.bg2), contentAlignment = Alignment.Center) {
@@ -727,14 +746,15 @@ private fun DescriptionPanel(
         }
     }
     if (dock) {
-        HelpDock(modifier, focused?.icon ?: tab.icon, focused?.label ?: tab.label(res), focused?.key to focused?.detail, focused?.impact != null, body = body)
+        HelpDock(modifier, rows, focused, { item -> DockEntry(item?.icon ?: tab.icon, item?.label ?: tab.label(res), item?.key to item?.detail, item?.impact != null) },
+            body = body)
         return
     }
     // What the three chips of the focused row mean: at the panel's bottom, right under the help on a compact stage's narrow panel
     val legend: @Composable ColumnScope.() -> Unit = { ImpactLegend() }
     SettingsHelpPanel(modifier, focused?.icon ?: tab.icon, focused?.key to focused?.detail, focused?.label ?: tab.label(res), focused?.gpuFit,
         body = {
-            body()
+            body(focused)
             if (compact && focused?.impact != null) ImpactLegend(wrap = true)
         },
         foot = legend.takeIf { !compact && focused?.impact != null },
@@ -790,44 +810,78 @@ private fun settingsHelp(tab: SettingsTab, focused: SettingsItem?, appearance: A
  * line) and, while a row with impact chips is focused and there is room, their legend at the right. Everything else is ONE area under it
  * that scrolls as a whole (auto scrolling when it is long) and fades at an edge only while it continues behind it: [body] (the value's detail and
  * the help; per game the source box first), the legend when the header has no room for it, what its bars mean, then [footer].
+ * The dock has ONE height per list, never one per row (lead's decision 2026-12-19): the smallest that holds the longest help of [rows] (each
+ * row's scrolling area measured once at the dock's width, the tab's own help for nothing focused), or the height [modifier] allows
+ * ([HelpDockLayout.height], given as a maximum) where that is less. Its top edge never moves while the focus walks the rows; a shorter help
+ * leaves room under it, a longer one (only where the maximum cuts) scrolls. The list above takes what the dock does not need (L15).
  */
 @Composable
-internal fun HelpDock(
-    modifier: Modifier, icon: String, title: String, identity: Any?, legend: Boolean,
-    footer: (@Composable ColumnScope.() -> Unit)? = null, body: @Composable ColumnScope.() -> Unit,
+internal fun <T> HelpDock(
+    modifier: Modifier, rows: List<T>, shown: T?, entry: (T?) -> DockEntry,
+    footer: (@Composable ColumnScope.() -> Unit)? = null, body: @Composable ColumnScope.(T?) -> Unit,
 ) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
     val shape = RoundedCornerShape(28.px)
     val titleStyle = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx)
-    BoxWithConstraints(modifier.clip(shape)
-        .then(LocalBackdropHaze.current?.let { Modifier.backdropBlur(it, 8f, colors.surface) } ?: Modifier.background(colors.surface))
-        .border(1.px, colors.line, shape).padding(horizontal = HelpDockLayout.PAD_X.px, vertical = HelpDockLayout.PAD_Y.px)) {
-        val legendInHeader = legend && run {
-            val measurer = rememberTextMeasurer()
-            val k = stage.dpPerPx * LocalDensity.current.density
-            val titleWidth = remember(title, titleStyle, k) { measurer.measure(title, titleStyle, maxLines = 1).size.width / k }
-            HelpDockLayout.legendInHeader(maxWidth.value / stage.dpPerPx, titleWidth, impactLegendWidth())
+    val measurer = rememberTextMeasurer()
+    val k = stage.dpPerPx * LocalDensity.current.density
+    val legendWidth = impactLegendWidth()
+    // Whether a row's legend sits at the right of its name in a dock [inner] stage px wide inside its padding; else it opens the body's end
+    fun legendInHeader(e: DockEntry, inner: Float): Boolean =
+        e.legend && HelpDockLayout.legendInHeader(inner, measurer.measure(e.title, titleStyle, maxLines = 1).size.width / k, legendWidth)
+    // The scrolling area of a row: its body, the legend when the header has no room for it, what its bars mean, then the footer
+    val area: @Composable ColumnScope.(T?, Boolean) -> Unit = { row, inHeader ->
+        body(row)
+        if (entry(row).legend) {
+            if (!inHeader) ImpactLegend(sentence = false)
+            ImpactLegendSentence()
         }
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(HelpDockLayout.BODY_GAP.px)) {
-            Row(Modifier.height(HelpDockLayout.DISC.px), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(HelpDockLayout.DISC.px).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
-                    Symbol(icon, 28.tpx, colors.onAccent, filled = true)
-                }
-                BasicText(title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = HelpDockLayout.TITLE_GAP.px), style = titleStyle)
-                if (legendInHeader) ImpactLegend(Modifier.padding(start = HelpDockLayout.LEGEND_GAP.px), sentence = false)
-            }
-            AutoScrollingHelp(identity, Modifier.weight(1f).fillMaxWidth(), spacing = 10f, edgeFade = HelpDockLayout.FADE) {
-                body()
-                if (legend) {
-                    if (!legendInHeader) ImpactLegend(sentence = false)
-                    ImpactLegendSentence()
-                }
-                footer?.invoke(this)
+        footer?.invoke(this)
+    }
+    val all = remember(rows) { rows + listOf<T?>(null) }
+    // The tallest area per inner width (window px), measured again only when what the rows say changes
+    val fitKey = all.map { entry(it).let { e -> Triple(e.identity, e.title, e.legend) } }
+    val tallest = remember(fitKey) { mutableMapOf<Int, Int>() }
+    val padX = HelpDockLayout.PAD_X.px
+    val head = (2f * HelpDockLayout.PAD_Y + HelpDockLayout.DISC + HelpDockLayout.BODY_GAP).px
+    val spacing = 10.px
+    val reduced = LocalReducedMotion.current
+    val glide: FiniteAnimationSpec<IntSize> = if (reduced) snap() else spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS, IntSize.VisibilityThreshold)
+    SubcomposeLayout(modifier.animateContentSize(glide)) { c ->
+        val inner = c.maxWidth - 2 * padX.roundToPx()
+        val innerStage = inner / k
+        val longest = tallest.getOrPut(inner) {
+            all.withIndex().maxOf { (i, row) ->
+                subcompose("fit" to i) {
+                    Column(verticalArrangement = Arrangement.spacedBy(spacing)) { area(row, legendInHeader(entry(row), innerStage)) }
+                }.first().measure(Constraints(maxWidth = inner.coerceAtLeast(0))).height
             }
         }
+        val height = minOf(c.maxHeight, head.roundToPx() + longest).coerceAtLeast(c.minHeight)
+        val e = entry(shown)
+        val dock = subcompose("dock") {
+            val inHeader = legendInHeader(e, innerStage)
+            Column(Modifier.clip(shape)
+                .glass(GlassRole.PANEL, colors.surface, shape)
+                .border(1.px, colors.line, shape).padding(horizontal = HelpDockLayout.PAD_X.px, vertical = HelpDockLayout.PAD_Y.px),
+                verticalArrangement = Arrangement.spacedBy(HelpDockLayout.BODY_GAP.px)) {
+                Row(Modifier.height(HelpDockLayout.DISC.px), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(HelpDockLayout.DISC.px).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
+                        Symbol(e.icon, 28.tpx, colors.onAccent, filled = true)
+                    }
+                    BasicText(e.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = HelpDockLayout.TITLE_GAP.px), style = titleStyle)
+                    if (inHeader) ImpactLegend(Modifier.padding(start = HelpDockLayout.LEGEND_GAP.px), sentence = false)
+                }
+                AutoScrollingHelp(e.identity, Modifier.weight(1f).fillMaxWidth(), spacing = 10f, edgeFade = HelpDockLayout.FADE) { area(shown, inHeader) }
+            }
+        }.first().measure(Constraints.fixed(c.maxWidth, height))
+        layout(c.maxWidth, height) { dock.place(0, 0) }
     }
 }
+
+/** What a [HelpDock] shows of one row: its icon, its one-line name, what restarts its help's scroll, and whether its impact legend shows. */
+internal class DockEntry(val icon: String, val title: String, val identity: Any?, val legend: Boolean)
 
 /**
  * An action beside a compact stage's tab row (the settings' search, a game's Reset all): its icon alone in a glass circle, where the labelled
@@ -839,7 +893,7 @@ internal fun CircleIconButton(icon: String, label: String, modifier: Modifier, c
     var focused by remember { mutableStateOf(false) }
     // The pills' ring and glow (a 70 px circle around the centre): it ends inside the 48 px margin beside the circle
     Box(modifier.focusEffects(onClick = click, corner = 999f, focusScale = 1.08f, ring = FocusRing(4f, 4f), glow = FocusGlow(18f, 50f, -12f), clickCue = clickCue, onFocusChange = { focused = it })
-        .clip(CircleShape).glass(colors.surface).border(1.px, colors.line, CircleShape).semantics { contentDescription = label },
+        .clip(CircleShape).glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).semantics { contentDescription = label },
         contentAlignment = Alignment.Center) {
         Symbol(icon, 30.tpx, colors.text, filled = focused)
     }
@@ -851,8 +905,7 @@ internal fun SettingsPanelFrame(modifier: Modifier, content: @Composable ColumnS
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(34.px)
     Column(modifier.clip(shape)
-        // The same gentle frosted glass as the focused row
-        .then(LocalBackdropHaze.current?.let { Modifier.backdropBlur(it, 8f, colors.surface) } ?: Modifier.background(colors.surface))
+        .glass(GlassRole.PANEL, colors.surface, shape)
         .border(1.px, colors.line, shape).settingsPanelPadding(),
         verticalArrangement = Arrangement.spacedBy(SettingsPanelLayout.GAP.px), content = content)
 }

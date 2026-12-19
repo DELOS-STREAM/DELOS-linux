@@ -129,7 +129,7 @@ fun StatusPill(tone: StatusTone, label: String, modifier: Modifier = Modifier) {
     val shape = androidx.compose.foundation.shape.CircleShape
     Row(
         modifier.clearAndSetSemantics { contentDescription = label }
-            .clip(shape).glass(colors.surface2).border(1.px, colors.line, shape)
+            .clip(shape).glass(GlassRole.BADGE, colors.surface2, shape).border(1.px, colors.line, shape)
             .padding(horizontal = 16.px, vertical = 8.px),
         horizontalArrangement = Arrangement.spacedBy(10.px), verticalAlignment = Alignment.CenterVertically,
     ) {

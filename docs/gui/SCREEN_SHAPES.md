@@ -391,13 +391,13 @@ variant "help beside the list" instead (owner, 2026-12-15; `screens/SettingsFit.
 2. While any value row's name and value do not fit one line, every value row of the list stacks (`LocalRowValueUnder`,
    `RowValueFit.under` per row, `RowStack` per list): the name, the value in a full-width selector pill under it, the
    impact chips under the pill (docs/DESIGN_SYSTEM.md, "Selector pill"); a switch and an action's chevron stay at the
-   right on one line; a list where every row fits stays on one line.
+   right on one line, a long name beside them wrapping onto a second line; a list where every row fits stays on one line.
 3. Debug info's rows leave their description to the panel.
 4. Controller and touch are unchanged; the panel takes no focus stop (Debug info's panel scrolls as on 16:9).
 
 | Element | Value |
 |---|---|
-| Dock height | About a quarter of the stage's height, 210 to 270 px (the owner's request) |
+| Dock height | One height per list, never per row: what the list's longest help needs, at most about a quarter of the stage's height (210 to 270 px, the owner's request); the dock's top never moves while the focus walks the rows and the list takes the rest |
 | Dock header: icon disc | 48 px |
 | Dock header: name | 22 px, one line |
 | Dock header: impact legend | At the right, when the whole name fits beside it |
@@ -774,6 +774,7 @@ Other extras of the previews:
 | Extra | Preview | Specified in |
 |---|---|---|
 | `--ei preview_pcs <n>` | Circle rows | [Circle rows](#65-circle-rows) |
+| `--es preview_theme light` | Every shell preview in the light theme | — |
 | `--es preview_saved_from <W>x<H>` | `stream_osc` | [Saved layouts](#92-saved-layouts) |
 | `--es preview_state <fit|fill|stretch>`, `--es preview_video <W>x<H>` | `stream_video` | [Video rectangle](#95-video-rectangle) |
 | `--es preview_shape`, `--es preview_cutout` | Every preview | [Adb extras](#103-adb-extras) |

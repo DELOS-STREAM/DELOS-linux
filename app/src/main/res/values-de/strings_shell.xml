@@ -80,6 +80,8 @@
     <string name="shell_hint_next_tab">Nächster Tab</string>
     <string name="shell_hint_search">Suchen</string>
     <string name="shell_hint_connect">Verbinden</string>
+    <string name="shell_hint_open">Öffnen</string>
+    <string name="shell_hint_pair">Koppeln</string>
     <string name="shell_hint_choose">Wählen</string>
     <string name="shell_hint_reset_filters">Filter zurücksetzen</string>
     <string name="shell_hint_done">Fertig</string>

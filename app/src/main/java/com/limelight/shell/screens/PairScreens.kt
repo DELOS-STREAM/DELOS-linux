@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.animation.core.Animatable
+import com.limelight.shell.ui.GlassRole
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -222,7 +223,7 @@ private fun PinDigits(pin: String) {
                     }
                     .size((148f * ds).px, (176f * ds).px)
                     .clip(shape)
-                    .glass(colors.surface2)
+                    .glass(GlassRole.BADGE, colors.surface2, shape)
                     .border(1.px, colors.line, shape),
                 contentAlignment = Alignment.Center,
             ) {

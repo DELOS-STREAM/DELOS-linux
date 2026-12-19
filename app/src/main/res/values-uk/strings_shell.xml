@@ -66,6 +66,8 @@
     <string name="shell_hint_next_tab">Наступна вкладка</string>
     <string name="shell_hint_search">Пошук</string>
     <string name="shell_hint_connect">Підключити</string>
+    <string name="shell_hint_open">Відкрити</string>
+    <string name="shell_hint_pair">З’єднати</string>
     <string name="shell_hint_choose">Обрати</string>
     <string name="shell_hint_reset_filters">Скинути фільтри</string>
     <string name="shell_hint_done">Готово</string>

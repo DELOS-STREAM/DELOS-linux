@@ -20,6 +20,36 @@ internal object SliderEdit {
         return (slider.min + n * step).coerceIn(slider.min.toLong(), slider.max.toLong()).toInt()
     }
 
+    /**
+     * A slider of this many grid steps or more draws its track on a logarithmic scale: on a linear one the useful values crowd into its
+     * first few pixels (Steam Deck, 2026-12-19: the bitrate's 1–1000 Mbit/s put 80 Mbit/s at 8 % of the track, the knob at its start).
+     */
+    const val LOG_STEPS = 500
+
+    /** Whether [slider]'s track is logarithmic ([LOG_STEPS]). */
+    fun logScale(slider: RowValue.Slider): Boolean = (slider.max - slider.min).toLong() / slider.step.coerceAtLeast(1) >= LOG_STEPS
+
+    /**
+     * Where [value] lies on [slider]'s track, 0 at its start and 1 at its end. Linear, or on a [logScale] slider ln(1 + steps from min) of
+     * ln(1 + steps of the range): the bitrate's 10 Mbit/s at a third, 80 Mbit/s at 63 %, 500 Mbit/s at 90 %.
+     */
+    fun fraction(slider: RowValue.Slider, value: Int): Float {
+        val range = (slider.max - slider.min).coerceAtLeast(1).toDouble()
+        val from = (value.toDouble() - slider.min).coerceIn(0.0, range)
+        if (!logScale(slider)) return (from / range).toFloat()
+        val step = slider.step.coerceAtLeast(1).toDouble()
+        return (kotlin.math.ln(1.0 + from / step) / kotlin.math.ln(1.0 + range / step)).toFloat()
+    }
+
+    /** The value at [fraction] of [slider]'s track ([fraction]'s inverse), on the slider's grid. */
+    fun valueAt(slider: RowValue.Slider, fraction: Float): Int {
+        val f = fraction.coerceIn(0f, 1f).toDouble()
+        val range = (slider.max - slider.min).coerceAtLeast(1).toDouble()
+        val step = slider.step.coerceAtLeast(1).toDouble()
+        val from = if (logScale(slider)) step * (kotlin.math.exp(f * kotlin.math.ln(1.0 + range / step)) - 1.0) else f * range
+        return snap(slider, Math.round(slider.min + from).toInt())
+    }
+
     /** [steps] grid steps from [current] (negative: down), landing on the grid and inside the range. A value between two steps snaps to the grid. */
     fun step(slider: RowValue.Slider, current: Int, steps: Int): Int {
         val moved = current.toLong() + steps.toLong() * slider.step.coerceAtLeast(1)

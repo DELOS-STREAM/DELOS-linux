@@ -78,6 +78,9 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
@@ -331,7 +334,7 @@ fun SettingRow(
         if (glide == null && focused) {
             Box(
                 Modifier.matchParentSize()
-                    .then(LocalBackdropHaze.current?.let { Modifier.backdropBlur(it, 8f, colors.surface2) } ?: Modifier.background(colors.surface2))
+                    .glass(GlassRole.PANEL, colors.surface2, shape)
             )
         }
         // A game setting that differs from the profile: a violet tint with a faint ring; a risky setting: the same in red-orange,
@@ -381,7 +384,13 @@ fun SettingRow(
                 (impact ?: lastImpact[0])?.let { ImpactChips(it, focused, Modifier.padding(bottom = 2.px)) }
             }
         }
-        val nameLine: @Composable () -> Unit = { MarqueeText(label, active = focused, style = nameStyle) }
+        // A switch's or a chevron's row never stacks: its long name wraps beside it on up to two lines (RowValueFit.NAME_LINES), the rest keep
+        // one line that scrolls while focused
+        val nameLine: @Composable () -> Unit = if (value is RowValue.Toggle || value is RowValue.Action) {
+            { BasicText(label, style = nameStyle, maxLines = RowValueFit.NAME_LINES, overflow = TextOverflow.Ellipsis) }
+        } else {
+            { MarqueeText(label, active = focused, style = nameStyle) }
+        }
         val subtitleLine: @Composable () -> Unit = {
             if (subtitle != null) BasicText(
                 subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -439,9 +448,12 @@ fun SettingRow(
         }
         // Stacked, controller: the reset takes no room; it is drawn at the end of the name's line while the row is focused
         val resetOverlay: @Composable () -> Unit = { if (override != null && !override.touch) RowResetButton(override, focused && enabled) }
+        val rowMin = if (compact) targetPx(80) else targetPx(92) + (targetPx(IMPACT_ROW_MIN_HEIGHT) - targetPx(92)) * chipsRoom
+        // What the row's least height leaves its content: a name on two lines adds its second line to it (oneLineRow)
+        val lineMin = rowMin - RowValueFit.VERTICAL_PADDING.cpx * 2
         Row(
             Modifier.fillMaxWidth()
-                .defaultMinSize(minHeight = if (compact) targetPx(80) else targetPx(92) + (targetPx(IMPACT_ROW_MIN_HEIGHT) - targetPx(92)) * chipsRoom)
+                .defaultMinSize(minHeight = rowMin)
                 .padding(horizontal = RowValueFit.PADDING.cpx, vertical = RowValueFit.VERTICAL_PADDING.cpx),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(RowValueFit.GAP.cpx),
@@ -453,12 +465,12 @@ fun SettingRow(
             }
             val gap = RowValueFit.GAP.cpx
             // One line: the chips, the name and what stands under it take what the value (at its natural width, at the right) leaves; the
-            // block is centred on the row and every trailing element on the name's line (OneLineRow)
+            // block and every trailing element are centred on the row (oneLineRow)
             val chipsSlot: @Composable () -> Unit = { Column(greyed) { chips() } }
             val nameSlot: @Composable () -> Unit = { Column(greyed) { nameLine() } }
             val belowSlot: @Composable () -> Unit = { Column(greyed) { subtitleLine(); notes() } }
             if (measurer == null) Layout(listOf(chipsSlot, nameSlot, valueGroup, belowSlot), Modifier.weight(1f)) { (chipsM, nameM, valueM, belowM), c ->
-                oneLineRow(c.maxWidth, gap.roundToPx(), c.minHeight, chipsM.first(), nameM.first(), valueM.first(), belowM.first())
+                oneLineRow(c.maxWidth, gap.roundToPx(), c.minHeight, lineMin.roundToPx(), chipsM.first(), nameM.first(), valueM.first(), belowM.first())
             } else {
                 // A narrow list: beside as above while every value row of the list fits its name and its value on one line (RowValueFit.under,
                 // RowStack), else stacked (owner, 2026-12-19; prototype build/stacked-row-proto, variant A): the name's line, the value's selector pill
@@ -503,7 +515,7 @@ fun SettingRow(
                             notes.place(0, chipsY + ch.height)
                             reset?.place(width - reset.width, top + (resetTop ?: 0))
                         }
-                    } else oneLineRow(width, gapPx, c.minHeight, chipsM.first(), m[6].first(), valueM.first(), m[7].first())
+                    } else oneLineRow(width, gapPx, c.minHeight, lineMin.roundToPx(), chipsM.first(), m[6].first(), valueM.first(), m[7].first())
                 }
             }
         }
@@ -512,11 +524,16 @@ fun SettingRow(
 
 /**
  * A [SettingRow] on one line: the chips over the name over what stands under it (a subtitle, badges, the note) take what the value (at its
- * natural width, at the right edge) leaves, [gap] from it; the block is centred on the row and the value's centre is the name line's
- * (owner, 2026-12-19: every trailing element of a one-line row, the value, its arrows, a switch, a slider, a reset pill, shares the name's
- * centre line), the row growing where a tall value would otherwise reach past it.
+ * natural width, at the right edge) leaves, [gap] from it; the block and the value are both centred on the row (owner, 2026-12-19, replacing
+ * the same day's "the name line's centre", which put the value high in a row with a note under its name: every trailing element of a
+ * one-line row, the value, its arrows, a switch, a slider, a reset pill, sits on the row's centre, the whole text block's centre, with
+ * equal room above and below inside the focus ring), the row growing where a tall value would otherwise reach past it. A name on two lines
+ * (a switch's, [RowValueFit.NAME_LINES]) adds just its second line to the row's least content height [lineMin]: the row keeps the insets
+ * it has with the name on one line.
  */
-private fun MeasureScope.oneLineRow(width: Int, gap: Int, minHeight: Int, chips: Measurable, name: Measurable, value: Measurable, below: Measurable): MeasureResult {
+private fun MeasureScope.oneLineRow(
+    width: Int, gap: Int, minHeight: Int, lineMin: Int, chips: Measurable, name: Measurable, value: Measurable, below: Measurable,
+): MeasureResult {
     val v = value.measure(Constraints(maxWidth = width))
     val textWidth = (width - v.width - gap).coerceAtLeast(0)
     val text = Constraints(minWidth = textWidth, maxWidth = textWidth)
@@ -524,16 +541,17 @@ private fun MeasureScope.oneLineRow(width: Int, gap: Int, minHeight: Int, chips:
     val n = name.measure(text)
     val b = below.measure(text)
     val block = ch.height + n.height + b.height
-    val centre = ch.height + n.height / 2
-    val base = maxOf(block, minHeight)
-    // The block centred on the row, moved down where the value would reach over the top
-    val top = maxOf((base - block) / 2, v.height / 2 - centre)
-    val height = maxOf(base, top + block, top + centre + (v.height + 1) / 2)
-    return layout(width, height) {
-        ch.place(0, top)
-        n.place(0, top + ch.height)
-        b.place(0, top + ch.height + n.height)
-        v.place(width - v.width, top + centre - v.height / 2)
+    // What the name's lines after its first add (0 on one line): the row grows by them over its one-line height
+    val first = n[FirstBaseline]
+    val last = n[LastBaseline]
+    val extra = if (first == AlignmentLine.Unspecified || last == AlignmentLine.Unspecified) 0 else last - first
+    // The block and the value centred on the row, which grows where the value is taller
+    val at = RowValueFit.oneLine(block, v.height, extra, lineMin, minHeight)
+    return layout(width, at.height) {
+        ch.place(0, at.blockTop)
+        n.place(0, at.blockTop + ch.height)
+        b.place(0, at.blockTop + ch.height + n.height)
+        v.place(width - v.width, at.valueTop)
     }
 }
 
@@ -744,19 +762,18 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
                 var dragging by remember { mutableStateOf<Int?>(null) }
                 val number = dragging ?: value.value
                 val fraction by animateFloatAsState(
-                    ((number - value.min) / (value.max - value.min).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f), tween(if (dragging == null && !reduced) Motion.SLIDER_FILL else 0, easing = EaseOut), label = "slider",
+                    SliderEdit.fraction(value, number), tween(if (dragging == null && !reduced) Motion.SLIDER_FILL else 0, easing = EaseOut), label = "slider",
                 )
                 val knobScale by animateKnobScale(focused)
                 val k = stageUnit()
                 val trackWidth = RowValueFit.SLIDER_TRACK * LocalStage.current.compactScale
-                val range = (value.max - value.min).coerceAtLeast(1).toFloat()
                 val track = if (pill) Modifier.weight(1f).padding(start = RowValueFit.PILL_TRACK_INSET.px).height(48.px) else Modifier.size(trackWidth.px, 48.px)
                 Box(track.drawWithContent {
                     drawContent()
                     // The milestones: a short bar across the track where one zone ends and the next begins
                     value.zones.forEach { zone ->
                         if (zone.until <= value.min || zone.until >= value.max) return@forEach
-                        val x = size.width * (zone.until - value.min) / range
+                        val x = size.width * SliderEdit.fraction(value, zone.until)
                         drawRoundRect(colors.text, Offset(x - 1.5f * k, size.height / 2f - 11f * k),
                             androidx.compose.ui.geometry.Size(3f * k, 22f * k), CornerRadius(1.5f * k))
                     }
@@ -769,9 +786,7 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
                 }.pointerInput(value.min, value.max, value.step) {
                     awaitEachGesture {
                         fun setAt(x: Float) {
-                            val raw = value.min + (value.max - value.min) * (x / size.width).coerceIn(0f, 1f)
-                            val snapped = kotlin.math.round((raw - value.min) / value.step).toInt() * value.step + value.min
-                            dragging = snapped.coerceIn(value.min, value.max)
+                            dragging = SliderEdit.valueAt(value, x / size.width)
                         }
                         val down = awaitFirstDown()
                         down.consume()
@@ -793,8 +808,8 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
                             var from = value.min
                             value.zones.forEach { zone ->
                                 val until = zone.until.coerceIn(value.min, value.max)
-                                val start = size.width * (from - value.min) / range
-                                val end = size.width * (until - value.min) / range
+                                val start = size.width * SliderEdit.fraction(value, from)
+                                val end = size.width * SliderEdit.fraction(value, until)
                                 if (end > start) {
                                     drawRect(zone.color.copy(alpha = .28f), Offset(start, 0f), androidx.compose.ui.geometry.Size(end - start, size.height))
                                     if (filled > start) drawRect(zone.color, Offset(start, 0f),

@@ -139,6 +139,7 @@ com/limelight/shell/ui/Compact.kt
 com/limelight/shell/ui/ContentArea.kt
 com/limelight/shell/ui/RoomShare.kt
 com/limelight/shell/ui/CircleRowFit.kt
+com/limelight/shell/ui/LabelWrap.kt
 com/limelight/shell/ui/FocusSpacing.kt
 com/limelight/shell/ui/CoverTitle.kt
 com/limelight/shell/ui/Art.kt
@@ -455,6 +456,7 @@ com/limelight/shell/ui/FocusTransfer.kt
 com/limelight/shell/ui/FocusedListNavigation.kt
 com/limelight/shell/ui/GameTags.kt
 com/limelight/shell/ui/GenreIcons.kt
+com/limelight/shell/ui/GlassLight.kt
 com/limelight/shell/ui/HeroBitmap.kt
 com/limelight/shell/ui/HeroMotion.kt
 com/limelight/shell/ui/HintFit.kt

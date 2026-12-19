@@ -61,7 +61,15 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalGraphicsContext
+import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.shadow.DropShadowPainter
+import androidx.compose.ui.unit.LayoutDirection
+import kotlin.math.ceil
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
@@ -200,16 +208,12 @@ fun Modifier.focusEffects(
     val shape = if (corner >= 500f) RoundedCornerShape(50) else RoundedCornerShape(corner.px)
     // The glow of a rounded box or a pill: CSS box-shadow 0 offsetY blur spread in the glow color (a circle and a row on a plate draw
     // theirs differently)
-    val shadows = LocalGraphicsContext.current.shadowContext
-    val glowPainter = if (plate != null || glow == null || TvLook.on) null else {
-        val shadow = Shadow(radius = glow.blur.px, color = colors.glow, spread = glow.spread.px, offset = DpOffset(0.dp, glow.offsetY.px))
-        remember(shadows, shape, shadow) { shadows.createDropShadowPainter(shape, shadow) }
-    }
+    val glowShadow = if (plate != null || glow == null || TvLook.on) null else
+        Shadow(radius = glow.blur.px, color = colors.glow, spread = glow.spread.px, offset = DpOffset(0.dp, glow.offsetY.px))
     // The glow of a press: the same shadow blurred Motion.PRESS_GLOW times as much, cross-faded in by the squeeze (never re-blurred per frame)
-    val pressGlowPainter = if (glowPainter == null || glow == null) null else {
-        val shadow = Shadow(radius = (glow.blur * Motion.PRESS_GLOW).px, color = colors.glow, spread = glow.spread.px, offset = DpOffset(0.dp, glow.offsetY.px))
-        remember(shadows, shape, shadow) { shadows.createDropShadowPainter(shape, shadow) }
-    }
+    val pressGlowShadow = if (glowShadow == null || glow == null) null else
+        Shadow(radius = (glow.blur * Motion.PRESS_GLOW).px, color = colors.glow, spread = glow.spread.px, offset = DpOffset(0.dp, glow.offsetY.px))
+    val glowTint = remember(colors.glow) { ColorFilter.tint(colors.glow) }
     val sweepPos = remember { Animatable(0f) }
     // A TV runs no sweep: 1.3 s of full-tile gradient redraws after every focus move kept its GPU busy into the next move
     // (docs/gui/PERFORMANCE.md)
@@ -270,7 +274,7 @@ fun Modifier.focusEffects(
             transformOrigin = origin
         }
         .then(
-            if (glowPainter == null || glow == null) Modifier
+            if (glowShadow == null || glow == null) Modifier
             else Modifier.drawBehind {
                 val a = ringAlpha
                 if (a <= 0f) return@drawBehind
@@ -281,10 +285,10 @@ fun Modifier.focusEffects(
                     // A press blurs the glow out to Motion.PRESS_GLOW times its reach
                     drawDiscGlow(glow.spread * k, glow.blur * k * Motion.lerp(1f, Motion.PRESS_GLOW, p), colors.glow.copy(alpha = colors.glow.alpha * a))
                 } else {
-                    // The blurred shadow is rendered once per shape and size (the shadow context shares it between elements) and only
+                    // The blurred shadow is rendered once per shape, size and glow (GlowMasks shares it between elements) and only
                     // its opacity follows the focus: a shadow whose own alpha is animated is blurred again, in software, on every frame
-                    if (p < 1f) with(glowPainter) { draw(size, alpha = a * (1f - p)) }
-                    if (p > 0f && pressGlowPainter != null) with(pressGlowPainter) { draw(size, alpha = a * p) }
+                    if (p < 1f) GlowMasks.draw(this, shape, glowShadow, glowTint, a * (1f - p))
+                    if (p > 0f && pressGlowShadow != null) GlowMasks.draw(this, shape, pressGlowShadow, glowTint, a * p)
                 }
             }
         )
@@ -432,6 +436,49 @@ private const val MENU_SETTLE_MAX_MS = 2_200L
 private val ACTIVATE_KEYS = setOf(Key.ButtonA, Key.Enter, Key.NumPadEnter, Key.DirectionCenter)
 
 private fun min(a: Float, b: Float) = if (a < b) a else b
+
+/**
+ * The blurred masks of the focus glows (CSS box-shadow), each blurred once per shape, size and shadow and shared by every element that
+ * has them; drawing one only tints it ([draw]). Compose's shadow painter blurs its shadow again, in software, on every draw where the
+ * platform's shadow context keeps no cache (DELOS for Linux: the focused cover's glow was blurred again in every frame its cover redrew,
+ * a sixth of the UI thread while scrolling the library). The mask is the painter's own, drawn once in black into an alpha bitmap, and is
+ * drawn as the painter draws its shadow: tinted in the glow color, [Shadow.radius] + [Shadow.spread] outside the element, moved by
+ * [Shadow.offset].
+ */
+internal object GlowMasks {
+    private data class Key(val shape: Shape, val size: Size, val radius: Float, val spread: Float, val density: Float, val direction: LayoutDirection)
+
+    /** Enough for every glow size on screen at once (covers, the wide first cover, buttons, pills) and the press glows. */
+    private const val MAX = 24
+
+    private val masks = object : LinkedHashMap<Key, ImageBitmap>(MAX, .75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Key, ImageBitmap>?) = size > MAX
+    }
+
+    fun draw(scope: DrawScope, shape: Shape, shadow: Shadow, tint: ColorFilter, alpha: Float) {
+        with(scope) {
+            val radius = shadow.radius.toPx()
+            val spread = shadow.spread.toPx()
+            val key = Key(shape, size, radius, spread, density, layoutDirection)
+            val mask = masks[key] ?: render(shape, shadow, radius, spread)?.also { masks[key] = it } ?: return
+            val inset = radius + spread
+            drawImage(mask, topLeft = Offset(shadow.offset.x.toPx() - inset, shadow.offset.y.toPx() - inset), alpha = alpha, colorFilter = tint)
+        }
+    }
+
+    private fun DrawScope.render(shape: Shape, shadow: Shadow, radius: Float, spread: Float): ImageBitmap? {
+        val width = ceil(size.width + 2f * (radius + spread)).toInt()
+        val height = ceil(size.height + 2f * (radius + spread)).toInt()
+        if (width <= 0 || height <= 0) return null
+        val mask = ImageBitmap(width, height, ImageBitmapConfig.Alpha8)
+        val painter = DropShadowPainter(shape, Shadow(radius = shadow.radius, color = Color.Black, spread = shadow.spread))
+        val element = size
+        CanvasDrawScope().draw(this, layoutDirection, Canvas(mask), Size(width.toFloat(), height.toFloat())) {
+            translate(radius + spread, radius + spread) { with(painter) { draw(element) } }
+        }
+        return mask.finished()
+    }
+}
 
 /** A rounded stroke [offset] outside the element's bounds (box-shadow 0 0 0 spread). */
 private fun DrawScope.drawRing(color: Color, radius: Float, offset: Float, width: Float, stroke: Stroke? = null) {

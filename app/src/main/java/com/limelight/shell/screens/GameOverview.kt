@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.ui.layout.boundsInWindow
+import com.limelight.shell.ui.GlassRole
 import com.limelight.shell.ui.breathingItem
 import com.limelight.shell.ui.hintLift
 import com.limelight.shell.ui.Breathing
@@ -41,6 +42,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
@@ -157,7 +159,6 @@ import com.limelight.shell.ui.FadeSpec
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.edgeFade
 import com.limelight.shell.ui.Motion
-import com.limelight.shell.ui.backdropBlur
 import com.limelight.shell.ui.glass
 import com.limelight.shell.ui.PlaceholderArt
 import com.limelight.shell.ui.Symbol
@@ -1329,7 +1330,7 @@ private fun OverviewButton(
                 .height(OverviewGaps.BUTTON_H.px)
                 .then(if (round) Modifier.width(OverviewSize.ROUND_SETTINGS.px).semantics { contentDescription = label } else Modifier)
                 .clip(CircleShape)
-                .then(if (primary) Modifier.background(colors.accent) else Modifier.glass(colors.surface))
+                .then(if (primary) Modifier.background(colors.accent) else Modifier.glass(GlassRole.CONTROL, colors.surface, CircleShape))
                 .then(if (primary) Modifier else Modifier.border(1.px, colors.line, CircleShape))
                 .then(if (round) Modifier else Modifier.padding(horizontal = 54.px)),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px, Alignment.CenterHorizontally),
@@ -1515,7 +1516,7 @@ private fun AboutSection(
                                 // The page settles on the button again once the text has opened or closed
                                 scope.launch { delay(620); if (focused) onFocused("story") }
                             }, ring = RingStyle(), corner = 999f, focusScale = 1.06f, onFocusChange = { focused = it })
-                            .height(52.px).clip(CircleShape).glass(Color.White.copy(alpha = .06f)).border(1.px, colors.line, CircleShape)
+                            .height(52.px).clip(CircleShape).glass(GlassRole.CONTROL, Color.White.copy(alpha = .06f), CircleShape).border(1.px, colors.line, CircleShape)
                             .padding(horizontal = 22.px),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px),
                     ) {
@@ -1534,61 +1535,76 @@ private fun AboutSection(
     }
 }
 
+/** The facts card's measures (stage px, prototype `build/facts-proto` variant B `.fb`). */
+private object FactTile {
+    const val CARD_PAD = 24f
+    const val GAP = 14f
+    const val PAD_V = 18f
+    const val PAD_H = 20f
+    const val RADIUS = 22f
+    const val DISC = 48f
+    const val ICON = 24f
+    const val ICON_GAP = 16f
+    const val LABEL = 14
+    const val VALUE = 21
+    const val VALUE_TOP = 5f
+}
+
 /**
  * About's facts card (developer, publisher, released, ported, engine, series) in the overview's glass; nothing where the game has none.
- * The labels' column is as wide as the longest label in the current language (`.factlist`, `auto 1fr`), 28 px from the values.
+ * Two columns of quiet tiles (white 4 %, hairline 6 %), each with its icon in a 48 px second-accent disc and the label over the value;
+ * the tiles of a row share its height, an odd last tile takes the whole row, and values wrap instead of being cut.
  */
 @Composable
 internal fun FactsCard(details: GameDetails, modifier: Modifier) {
-    val colors = LocalDelosColors.current
     val res = textResources()
     val facts = remember(details) { OverviewModel.facts(details) }
     if (facts.isEmpty()) return
     val locale = PlaytimeFormat.localeOf(res)
-    val labelGap = 28.px
-    val factGap = 16.px
-    Layout(
-        content = {
-            facts.forEach { row ->
-                OverviewEyebrow(
-                    stringResource(
-                        when (row.fact) {
-                            OverviewModel.Fact.DEVELOPER -> R.string.overview_fact_developer
-                            OverviewModel.Fact.PUBLISHER -> R.string.overview_fact_publisher
-                            OverviewModel.Fact.RELEASED -> R.string.overview_fact_released
-                            OverviewModel.Fact.PORTED -> R.string.overview_fact_ported
-                            OverviewModel.Fact.ENGINE -> R.string.overview_fact_engine
-                            OverviewModel.Fact.SERIES -> R.string.overview_fact_series
-                        },
-                    ),
-                    colors.text3, Modifier.padding(top = 4.px), size = 17,
-                )
-                val value = row.date?.let { seconds ->
-                    DateFormat.getDateInstance(DateFormat.LONG, locale).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(seconds * 1000))
-                } ?: row.value
-                val text = if (row.selfPublished) res.getString(R.string.home_meta_join, value, res.getString(R.string.overview_self_published)) else value
-                BasicText(text, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx))
+    Column(
+        modifier.overviewGlass(LocalBackdropHaze.current, 34f).padding(FactTile.CARD_PAD.px),
+        verticalArrangement = Arrangement.spacedBy(FactTile.GAP.px),
+    ) {
+        facts.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FactTile.GAP.px)) {
+                pair.forEach { row ->
+                    val value = row.date?.let { seconds ->
+                        DateFormat.getDateInstance(DateFormat.LONG, locale).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(seconds * 1000))
+                    } ?: row.value
+                    val text = if (row.selfPublished) res.getString(R.string.home_meta_join, value, res.getString(R.string.overview_self_published)) else value
+                    FactTileView(row.fact, text, Modifier.weight(1f).fillMaxHeight())
+                }
             }
-        },
-        modifier = modifier
-            .overviewGlass(LocalBackdropHaze.current, 34f)
-            .padding(horizontal = 40.px, vertical = 36.px),
-    ) { measurables, constraints ->
-        val gap = labelGap.roundToPx()
-        val rowGap = factGap.roundToPx()
-        val labels = measurables.filterIndexed { i, _ -> i % 2 == 0 }.map { it.measure(Constraints(maxWidth = constraints.maxWidth / 2)) }
-        val labelWidth = labels.maxOf { it.width }
-        val valueWidth = (constraints.maxWidth - labelWidth - gap).coerceAtLeast(0)
-        val values = measurables.filterIndexed { i, _ -> i % 2 == 1 }.map { it.measure(Constraints(maxWidth = valueWidth)) }
-        val heights = labels.indices.map { maxOf(labels[it].height, values[it].height) }
-        val height = heights.sum() + rowGap * (heights.size - 1)
-        layout(constraints.maxWidth, height) {
-            var y = 0
-            labels.indices.forEach {
-                labels[it].place(0, y)
-                values[it].place(labelWidth + gap, y)
-                y += heights[it] + rowGap
-            }
+        }
+    }
+}
+
+@Composable
+private fun FactTileView(fact: OverviewModel.Fact, value: String, modifier: Modifier) {
+    val colors = LocalDelosColors.current
+    val shape = RoundedCornerShape(FactTile.RADIUS.px)
+    val (icon, label) = when (fact) {
+        OverviewModel.Fact.DEVELOPER -> Symbols.FACT_DEVELOPER to R.string.overview_fact_developer
+        OverviewModel.Fact.PUBLISHER -> Symbols.FACT_PUBLISHER to R.string.overview_fact_publisher
+        OverviewModel.Fact.RELEASED -> Symbols.FACT_RELEASED to R.string.overview_fact_released
+        OverviewModel.Fact.PORTED -> Symbols.FACT_PORTED to R.string.overview_fact_ported
+        OverviewModel.Fact.ENGINE -> Symbols.FACT_ENGINE to R.string.overview_fact_engine
+        OverviewModel.Fact.SERIES -> Symbols.FACT_SERIES to R.string.overview_fact_series
+    }
+    Row(
+        modifier.clip(shape).background(Color.White.copy(alpha = .04f)).border(1.px, Color.White.copy(alpha = .06f), shape)
+            .padding(horizontal = FactTile.PAD_H.px, vertical = FactTile.PAD_V.px),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FactTile.ICON_GAP.px),
+    ) {
+        Box(Modifier.size(FactTile.DISC.px).clip(CircleShape).background(colors.accent2.copy(alpha = .12f)), contentAlignment = Alignment.Center) {
+            Symbol(icon, FactTile.ICON.tpx, colors.accent2.copy(alpha = .85f))
+        }
+        Column(Modifier.weight(1f)) {
+            OverviewEyebrow(stringResource(label), colors.text3, size = FactTile.LABEL, wrap = true)
+            BasicText(
+                value, Modifier.padding(top = FactTile.VALUE_TOP.px),
+                style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = FactTile.VALUE.tpx, lineHeight = 1.25.em),
+            )
         }
     }
 }
@@ -1887,7 +1903,7 @@ private fun LinksSection(
                     Modifier
                         .part("link$index", section, parts, onFocused, onHover, onClick = { onOpen(link.url) }, ring = RingStyle(), corner = 999f,
                             focusScale = OverviewGaps.LINK_SCALE, group = "links", locked = true, onFocusChange = { focused = it })
-                        .height(OverviewGaps.LINK_H.px).clip(CircleShape).glass(Color.White.copy(alpha = .06f)).border(1.px, colors.line, CircleShape)
+                        .height(OverviewGaps.LINK_H.px).clip(CircleShape).glass(GlassRole.CONTROL, Color.White.copy(alpha = .06f), CircleShape).border(1.px, colors.line, CircleShape)
                         .padding(horizontal = 24.px),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px),
                 ) {
@@ -1960,7 +1976,7 @@ private fun SimilarSection(
                     if (owned != null) {
                         BasicText(
                             stringResource(R.string.overview_in_library),
-                            Modifier.padding(12.px).clip(CircleShape).backdropBlur(art, 16f, Color(5, 10, 20).copy(alpha = .6f)).padding(horizontal = 10.px, vertical = 4.px),
+                            Modifier.padding(12.px).clip(CircleShape).glass(GlassRole.BADGE, Color(5, 10, 20).copy(alpha = .6f), CircleShape, art).padding(horizontal = 10.px, vertical = 4.px),
                             style = TextStyle(color = colors.accent, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx),
                         )
                     }

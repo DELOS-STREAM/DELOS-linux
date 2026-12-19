@@ -173,7 +173,8 @@ dependencies {
     implementation 'androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'
     // Backdrop blur for overlays (Android 12+, dimmed fallback below)
-    implementation 'dev.chrisbanes.haze:haze-blur:2.1.0'
+    implementation 'dev.chrisbanes.haze:haze-blur:2.2.0'
+    implementation 'dev.chrisbanes.haze:haze-glass:2.2.0'
     // Steam trailers in the game overview's viewer: ExoPlayer with HLS (docs/gui/GAME_INFO.md)
     implementation 'androidx.media3:media3-exoplayer:1.11.1'
     implementation 'androidx.media3:media3-exoplayer-hls:1.11.1'

@@ -20,8 +20,8 @@
     <string name="hint_windows_back">Ve Windows může Zpět místo toho posílat Game Bar a Task View: Nastavení › Ovládání.</string>
     <string name="hint_pearl_fits">DELOS Pearl na tomto zařízení běží dobře: až %1$dp při %2$d FPS. Změníš ho v Upscaleru.</string>
     <string name="hint_pearl_slow">DELOS Pearl je pro toto zařízení při této velikosti streamu příliš náročný. Upscaler má lehčí režimy.</string>
-    <string name="hint_game_info_pad">**Níž** najdeš příběh, snímky a podobné hry. {B} tě vrátí ke hrám.</string>
-    <string name="hint_game_info_ps">**Níž** najdeš příběh, snímky a podobné hry. {B} tě vrátí ke hrám.</string>
+    <string name="hint_game_info_pad">{DOWN} najdeš příběh, snímky a podobné hry. {B} tě vrátí ke hrám.</string>
+    <string name="hint_game_info_ps">{DOWN} najdeš příběh, snímky a podobné hry. {B} tě vrátí ke hrám.</string>
     <string name="hint_game_info_touch">**Přejetím nahoru** najdeš příběh, snímky a podobné hry. **Gesto Zpět** tě vrátí.</string>
     <string name="hint_game_info_keys">**Kolečkem** nebo {DOWN} najdeš příběh, snímky a podobné hry. {B} tě vrátí.</string>
     <string name="hint_game_info_remote">{DOWN} najdeš příběh, snímky a podobné hry. {B} tě vrátí.</string>

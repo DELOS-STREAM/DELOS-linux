@@ -127,6 +127,14 @@ class PaletteColorsTest {
                     assertTrue("$p dark=$dark $name on surface${i + 1}", contrast(text.compositeOver(s), s) >= 4.5f)
                 }
             }
+            // A context menu's destructive row (Quit app) reads on the menu's card: its surface at the one glass share
+            // (GLASS_TINT_SHARE, docs/DESIGN_SYSTEM.md G1) over the menu's scrim over the theme's background, and the card as measured behind the row on
+            // the Odin (dark the navy glass #364952, light #DAE4D2) and the iPad (dark #414F47, which the model leaves darker)
+            val measured = if (dark) listOf(Color(0xFF364952), Color(0xFF414F47)) else listOf(Color(0xFFDAE4D2), Color(0xFFBFC0CE))
+            val cards = listOf(c.surface, c.surface2, c.surface3).map { it.copy(alpha = it.alpha * GLASS_TINT_SHARE).compositeOver(c.scrim.compositeOver(bg)) } + measured
+            cards.forEachIndexed { i, card ->
+                assertTrue("$p dark=$dark menuDanger on card $i", contrast(c.menuDanger, card) >= 4.5f)
+            }
         }
     }
 }

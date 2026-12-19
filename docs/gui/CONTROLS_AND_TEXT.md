@@ -410,9 +410,10 @@ stage). The component is `MarqueeText` / `MarqueeContent` in `shell/ui/MarqueeTe
 |---|---|---|
 | `MarqueeText` (**where it is used**) | The stream menu's title, popover headings and values | |
 | | Context menu titles, their second line and their items | |
-| | Choice and value texts of the settings rows and the row labels of lists | |
+| | Choice and value texts of the settings rows and the row labels of lists (the name of a choice or slider row) | |
 | | The app's name on the artwork page and in the per-app settings header | |
 | | The badges and the streaming-time block of the home info row | |
+| Two lines, then an ellipsis (**wrapping**) | The name of a settings row with a switch or an action's chevron (`RowValueFit.NAME_LINES`) | The switch or chevron keeps its small place at the right and the row never stacks, so the name gets a second line beside it instead of a scroll (docs/DESIGN_SYSTEM.md, SettingRow) |
 | Ellipsis (**where an ellipsis is still used**) | Toasts (two lines, then an ellipsis) and eyebrows above titles | Text that can never be focused and so could never be scrolled or stopped by the user. |
 | Neither (**where nothing may scroll or be cut at all**) | The stream menu's caption (the help under the tiles) | Its texts must fit the three-line box. `StreamMenuLayoutTest` fails for a text that does not, and the text is then shortened. |
 

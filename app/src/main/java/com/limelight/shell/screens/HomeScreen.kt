@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.animation.core.spring
+import com.limelight.shell.ui.GlassRole
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.platform.LocalDensity
@@ -203,7 +204,6 @@ import com.limelight.shell.ui.InputKind
 import com.limelight.shell.ui.EaseOut
 import kotlin.math.abs
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.limelight.shell.ui.backdropBlur
 import com.limelight.shell.ui.smoothWheelScrolling
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -1342,7 +1342,7 @@ internal fun GameInfoHint(visible: Boolean, progress: () -> Float, onOpen: () ->
                 translationY = 8f * k * (1f - slide)
             }
             .clip(CircleShape)
-            .coverGlass(if (hovered) Color(0xC7050A14) else Color(0x8C050A14))
+            .coverGlass(if (hovered) Color(0xC7050A14) else Color(0x8C050A14), GlassRole.CONTROL)
             .then(
                 if (pointer && visible) Modifier
                     .pointerInput(Unit) {
@@ -1524,7 +1524,7 @@ private fun Modifier.gameTitleEntrance(game: String, image: ImageBitmap?, reduce
 @Composable
 internal fun Chip(icon: String, label: String, iconTint: Color? = null) {
     val colors = LocalDelosColors.current
-    Pill(listOf(PillEntry(icon, label)), colors.text2, iconTint ?: colors.text2, Modifier.glass(colors.surface), colors.line)
+    Pill(listOf(PillEntry(icon, label)), colors.text2, iconTint ?: colors.text2, Modifier.glass(GlassRole.BADGE, colors.surface, CircleShape), colors.line)
 }
 
 /**
@@ -1762,9 +1762,12 @@ private val LocalCoverArt = staticCompositionLocalOf<HazeState?> { null }
 @Composable
 private fun Modifier.coverArtSource(): Modifier = LocalCoverArt.current?.let { hazeSource(it) } ?: this
 
-/** The dark glass of a cover's badges: the picture under it blurred for real under [tint] (just [tint] where no cover records itself). */
+/**
+ * The dark round glass of a cover's badges (small, G1: [role] [GlassRole.BADGE], the Game info chip a [GlassRole.CONTROL]): clear glass
+ * over the picture under it, under [tint] (just [tint] where no cover records itself).
+ */
 @Composable
-private fun Modifier.coverGlass(tint: Color): Modifier = LocalCoverArt.current?.let { backdropBlur(it, 16f, tint) } ?: background(tint)
+private fun Modifier.coverGlass(tint: Color, role: GlassRole = GlassRole.BADGE): Modifier = glass(role, tint, CircleShape, LocalCoverArt.current)
 
 /** A centered message for the empty, loading and offline states. */
 @Composable

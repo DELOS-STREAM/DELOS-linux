@@ -38,6 +38,7 @@ Glyph names are Phosphor 2.1.2 (Regular, with the Fill twin used on focus).
 | `file-arrow-down` (import) | Import keyboard layout, Import special buttons | the same action |
 | `floppy-disk` (remember) | Remember mouse mode (Controls), Remember zoom/pan (Appearance) | the same behavior |
 | `arrows-down-up` (swap axes) | Invert video resolution (Display), Swap trackpad axes (Controls) | swapping two axes |
+| `cards` | Card and board genre, the facts card's Series | a set of cards: the games that belong together |
 | `timer` | Ultra low latency, Latency impact chip | latency |
 | `wifi-high` | status bar, Network impact chip | the network connection |
 | `sliders-horizontal` (custom) | custom-settings badge, "N custom settings" chip, per-app "Custom for this app" | a value that differs from the profile |
@@ -176,7 +177,7 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Motion fallback | `navigation-arrow` | `MOTION_FALLBACK` |  |
 | Force device motion | `device-mobile` | `DEVICE_MOTION` |  |
 | Gyro smoothing | `bezier-curve` | `SMOOTHING` | bezier curve = smoothing (also the stream menu gyro row and the Debug smoothing row) |
-| Joy-Con fix | `wrench` | `JOYCON_FIX` | wrench |
+| Joy-Con fix | `shuffle` | `JOYCON_FIX` | the fix swaps the Joy-Con pair's mapping; `wrench` is the facts card's Engine |
 | Controller battery report | `battery-full` | `BATTERY_FULL` |  |
 | Enable rumble | `vibrate` | `VIBRATION` | the vibrate glyph is rumble; the haptics rows have their own |
 | Rumble feel | `playlist` | `PRESET` | playlist = a chosen preset (same as the Debug current preset) |
@@ -446,6 +447,8 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Section: Your streaming | `clock-user` | `OVERVIEW_STREAMING` | the player's own time |
 | Section: Links, and a link of another kind | `link-simple` | `OVERVIEW_LINKS` |  |
 | Section: Similar games | `grid-four` | `OVERVIEW_SIMILAR` |  |
+| Facts card: Developer / Publisher / Released | `code` / `buildings` / `calendar-blank` | `FACT_DEVELOPER` / `FACT_PUBLISHER` / `FACT_RELEASED` | in the tile's accent2 disc (Home tablet details, About) |
+| Facts card: Ported by / Engine / Series | `arrows-split` / `wrench` / `cards` | `FACT_PORTED` / `FACT_ENGINE` / `FACT_SERIES` | repeat: `cards` is the Card and board genre's |
 | Play / App settings | `play` / `gear-six` | `PLAY_ARROW` / `SETTINGS` | as Start app and App settings of the game's menu |
 | Link: opens outside the app | `arrow-square-out` | `LINK_OPEN_EXTERNAL` |  |
 | Link: official site / store / video site / wiki | `globe-simple` / `storefront` / `video-camera` / `book-bookmark` | `WEBSITE_*` |  |
@@ -778,7 +781,7 @@ that had no glyph before. An empty `Reason` means the reason is the note of the 
 | Settings > Display | HDR | `sun` | `sparkle` | sparkle everywhere HDR is meant (setting, native HDR badge, filter); was a sun on the setting and a sparkle on the badge |
 | Settings > Display | Reduce refresh rate | `clock` | `trend-down` |  |
 | Settings > Controls: gamepad | Gyro smoothing | `sliders-horizontal` | `bezier-curve` |  |
-| Settings > Controls: gamepad | Joy-Con fix | `game-controller` | `wrench` |  |
+| Settings > Controls: gamepad | Joy-Con fix | `game-controller` | `shuffle` | was `wrench` until 2026-12-19; the wrench now means a game's engine (facts card) |
 | Settings > Controls: gamepad | Rumble feel | `vibrate` | `playlist` |  |
 | Settings > Controls: gamepad | Emulate rumble with vibration | `vibrate` | `device-mobile-speaker` |  |
 | Settings > Controls: gamepad | Force vibration on device | `vibrate` | `hand-fist` | it was the same Phosphor glyph as the plain vibrate; the fist = forced |

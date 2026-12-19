@@ -64,6 +64,8 @@
     <string name="shell_hint_next_tab">Próxima aba</string>
     <string name="shell_hint_search">Buscar</string>
     <string name="shell_hint_connect">Conectar</string>
+    <string name="shell_hint_open">Abrir</string>
+    <string name="shell_hint_pair">Parear</string>
     <string name="shell_hint_choose">Escolher</string>
     <string name="shell_hint_reset_filters">Redefinir filtros</string>
     <string name="shell_hint_done">Concluir</string>

@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.animation.core.animateFloatAsState
+import com.limelight.shell.ui.GlassRole
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -25,7 +26,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithCache
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.geometry.Offset
@@ -45,6 +45,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.layout.FirstBaseline
 import androidx.compose.ui.layout.LastBaseline
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import com.limelight.shell.data.DetailAgeRating
 import com.limelight.shell.ui.ControllerGlyphs
@@ -68,10 +69,11 @@ import kotlin.math.min
 
 /** The small caps label over a value (`.eyebrow`): 15 px bold, tracked .16 em, in the accent color or dimmed. */
 @Composable
-internal fun OverviewEyebrow(text: String, color: Color, modifier: Modifier = Modifier, size: Int = 15) {
+internal fun OverviewEyebrow(text: String, color: Color, modifier: Modifier = Modifier, size: Int = 15, wrap: Boolean = false) {
     BasicText(
-        text.uppercase(com.limelight.shell.platform.LocalConfiguration.current.locales[0]), modifier, maxLines = 1, overflow = TextOverflow.Ellipsis,
-        style = TextStyle(color = color, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = size.tpx, letterSpacing = .16.em),
+        text.uppercase(com.limelight.shell.platform.LocalConfiguration.current.locales[0]), modifier,
+        maxLines = if (wrap) Int.MAX_VALUE else 1, overflow = if (wrap) TextOverflow.Clip else TextOverflow.Ellipsis,
+        style = TextStyle(color = color, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = size.tpx, letterSpacing = .16.em, lineHeight = if (wrap) 1.2.em else TextUnit.Unspecified),
     )
 }
 
@@ -99,7 +101,7 @@ internal fun OverviewTag(icon: String?, label: String, look: TagLook = TagLook.P
     val content = if (genre) hsl(hue, 80f, 86f) else colors.text2
     Row(
         // A TV draws the pill's plate in its shape, without a clip per tag (docs/gui/PERFORMANCE.md)
-        Modifier.height(40.px).then(if (com.limelight.shell.ui.TvLook.on) Modifier.background(com.limelight.shell.ui.tvPlate(fill), CircleShape) else Modifier.clip(CircleShape).glass(fill))
+        Modifier.height(40.px).then(if (com.limelight.shell.ui.TvLook.on) Modifier.background(com.limelight.shell.ui.tvPlate(fill), CircleShape) else Modifier.clip(CircleShape).glass(GlassRole.BADGE, fill, CircleShape))
             .border(1.px, border, CircleShape).padding(horizontal = 16.px),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px),
     ) {
@@ -123,7 +125,7 @@ internal fun TrailerPlayBadge(haze: HazeState, focused: Boolean) {
         scaleX = scale
         scaleY = scale
     }) {
-        Box(Modifier.fillMaxSize().clip(CircleShape).backdropBlur(haze, 24f, Color.Black.copy(alpha = .20f))
+        Box(Modifier.fillMaxSize().clip(CircleShape).glass(GlassRole.BADGE, Color.Black.copy(alpha = .20f), CircleShape, haze)
             .border(1.px, Color.White.copy(alpha = .18f), CircleShape))
         // The glow behind the glyph is a live blur: none on a TV
         if (!com.limelight.shell.ui.rememberTv()) CenteredGlyph(com.limelight.shell.ui.Symbols.PLAYER_PLAY, 32f, colors.accent, filled = true, centroid = true,
@@ -267,7 +269,7 @@ internal fun AgeRatingView(rating: DetailAgeRating?, notRated: String, noRating:
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
         if (rating == null) {
-            Box(pop.size(54.px).clip(RoundedCornerShape(12.px)).glass(Color.White.copy(alpha = .08f)), contentAlignment = Alignment.Center) {
+            Box(pop.size(54.px).clip(RoundedCornerShape(12.px)).glass(GlassRole.BADGE, Color.White.copy(alpha = .08f), RoundedCornerShape(12.px)), contentAlignment = Alignment.Center) {
                 BasicText("\u2014", style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 20.tpx))
             }
             Column {
@@ -349,15 +351,9 @@ internal fun Modifier.overviewGlass(haze: HazeState?, corner: Float): Modifier {
     // (docs/gui/PERFORMANCE.md)
     if (com.limelight.shell.ui.rememberTv()) return this.background(tint.copy(alpha = .88f), shape).border(1.px, Color.White.copy(alpha = .1f), shape)
     return this
-        .dropShadow(shape) {
-            radius = 90f * k
-            spread = -20f * k
-            offset = Offset(0f, 40f * k)
-            color = Color.Black
-            alpha = .55f
-        }
+        // Large glass casts no shadow: its edge separates it (G1)
         .clip(shape)
-        .then(if (haze != null) Modifier.backdropBlur(haze, 30f, tint) else Modifier.background(tint))
+        .glass(GlassRole.PANEL, tint, shape, haze)
         .background(Brush.verticalGradient(0f to Color.White.copy(alpha = .13f), .52f to Color.White.copy(alpha = .03f), 1f to Color.White.copy(alpha = .03f)))
         .border(1.px, Color.White.copy(alpha = .1f), shape)
 }

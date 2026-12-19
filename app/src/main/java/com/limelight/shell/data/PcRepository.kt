@@ -340,13 +340,14 @@ class PcRepository(context: Context, private val settings: () -> SharedPreferenc
 
     /**
      * The games last started on [pc] in this profile, the most recent first, at most [count] and none of the hidden ones (the start
-     * screen's card of the focused PC on a tablet): read from the PC's app list as last cached, so an offline PC has them too; empty
-     * where nothing was played on it or no list was ever cached.
+     * screen's card of the focused PC on a tablet): the active PC's from its app list already in memory (the newest; a debug preview's
+     * fake PC has no other), another PC's from its list as last cached, so an offline PC has them too; empty where nothing was played on
+     * it or no list was ever cached.
      */
     suspend fun recentApps(pc: Pc, count: Int): List<App> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val played = playedTimes(pc.uuid)
         if (played.isEmpty()) return@withContext emptyList()
-        val apps = try {
+        val apps = synchronized(this@PcRepository) { parsedApps.takeIf { pollerPc == pc.uuid && rawApps != null } } ?: try {
             NvHTTP.getAppListByReader(StringReader(CacheHelper.readInputStreamToString(CacheHelper.openCacheFileForInput(app.cacheDir, "applist", pc.uuid))))
         } catch (_: Exception) {
             return@withContext emptyList()

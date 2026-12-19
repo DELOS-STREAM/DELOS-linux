@@ -82,6 +82,7 @@ internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosit
                           roll: StatsRoll = remember { StatsRoll() }, ticker: StatsTicker = remember { StatsTicker() },
                           presence: StatsPresence = remember { StatsPresence(shown = true) }) {
     val safe = LocalStage.current.safe
+    val tv = rememberTv()
     val margin = StreamMenuLayout.STATS_EDGE_INSET
     val vertical = StreamMenuLayout.STATS_EDGE_INSET
     // The Compact notch hangs from the top edge whatever the corner setting; Full keeps its corner's edge inset
@@ -131,7 +132,8 @@ internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosit
             val plate = Modifier.graphicsLayer {
                     if (!windowGlass) translationY = -(1f - presence.pill.value.coerceAtMost(1f)) * size.height
                 }
-                .clip(shape).let { if (windowGlass) it else it.glass(colors.bg.copy(alpha = .72f)) }
+                // Over the stream there is nothing for Compose to blur (the picture is another window's): the tint alone, a TV's plate
+                .clip(shape).let { if (windowGlass) it else it.background(colors.bg.copy(alpha = .72f).let { c -> if (tv) tvPlate(c) else c }) }
                 .background(wash).notchBorder(shape, colors.line)
             CompactStrip(plate, fit, s, values, names, shown, colors, locale, ticker) { presence.readings.value }
         } else {

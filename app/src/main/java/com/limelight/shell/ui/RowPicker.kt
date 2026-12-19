@@ -22,6 +22,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -224,6 +225,7 @@ private fun PickerSheet(request: RowPopupRequest, layerAt: Offset, haze: HazeSta
 @Composable
 private fun BoxScope.PickerGlass(place: PickerPlacement, caret: Float, haze: HazeState?, sheen: Color) {
     val k = stageUnit()
+    val colors = LocalDelosColors.current
     val left = if (place.hasCaret && !place.caretRight) caret else 0f
     val shape = remember(place, caret, k) {
         object : Shape {
@@ -236,16 +238,21 @@ private fun BoxScope.PickerGlass(place: PickerPlacement, caret: Float, haze: Haz
                 )
         }
     }
-    Box(
+    // Over the shell the card is large glass, which casts no shadow (G1); the stream's popover glass keeps its own
+    if (haze == null) Box(
         Modifier.matchParentSize().drawBehind {
             drawBoxShadow(Rect(left * k, 0f, size.width - (if (place.hasCaret && place.caretRight) caret * k else 0f), size.height), P.CORNER * k, 40f * k, 90f * k, -20f * k, Color.Black.copy(alpha = .62f))
         },
     )
+    // Large glass (G1) over the shell: the card regular glass, its caret the same blur (CaretCardGlass); the stream's popover glass without one
+    if (haze != null && !TvLook.on) CaretCardGlass({ shape }, PaddingValues(start = left.px, end = (caret - left).px), RoundedCornerShape(P.CORNER.px),
+        colors.menuCardTint.copy(alpha = .80f), haze)
     Box(
         Modifier
             .matchParentSize()
             .graphicsLayer { this.shape = shape; clip = true }
-            .then(if (haze != null) Modifier.menuGlass(haze) else Modifier)
+            // A TV has no blur: the card's dense tint (as the context menu's)
+            .then(if (haze != null && TvLook.on) Modifier.background(colors.menuCardTint.copy(alpha = .94f)) else Modifier)
             .drawBehind {
                 if (haze == null) paintPopoverGlass(1f, sheen, k)
                 else drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = .13f), .52f to Color.Transparent, 1f to Color.Transparent))
@@ -429,8 +436,8 @@ private fun ValueCard(popup: RowPopup.Value, active: Boolean, hook: CloseHook, o
         CardTitle(popup.title)
         // The number: a tap turns it into a field
         val shape = CircleShape
-        val line by animateColorAsState(if (invalid) MenuDanger else if (editing) colors.accent else colors.line, tween(Motion.FADE, easing = Motion.Ease), label = "valueLine")
-        val numberStyle = TextStyle(color = if (invalid) MenuDanger else colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 52.tpx, fontFeatureSettings = "tnum")
+        val line by animateColorAsState(if (invalid) colors.menuDanger else if (editing) colors.accent else colors.line, tween(Motion.FADE, easing = Motion.Ease), label = "valueLine")
+        val numberStyle = TextStyle(color = if (invalid) colors.menuDanger else colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 52.tpx, fontFeatureSettings = "tnum")
         val enterValue = stringResource(R.string.row_slider_enter_value)
         Box(
             Modifier
@@ -541,7 +548,7 @@ private fun PopupTrack(slider: RowValue.Slider, shown: Int, modifier: Modifier, 
     val reduced = LocalReducedMotion.current
     val k = stageUnit()
     val fraction by animateFloatAsState(
-        ((shown - slider.min) / (slider.max - slider.min).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f),
+        SliderEdit.fraction(slider, shown),
         tween(if (reduced) 0 else Motion.SLIDER_FILL, easing = EaseOut), label = "popupSlider",
     )
     val reportDrag by androidx.compose.runtime.rememberUpdatedState(onDrag)
@@ -555,8 +562,7 @@ private fun PopupTrack(slider: RowValue.Slider, shown: Int, modifier: Modifier, 
                     fun at(x: Float): Int {
                         val inset = KNOB * k
                         val span = (size.width - 2 * inset).coerceAtLeast(1f)
-                        val raw = slider.min + (slider.max - slider.min) * ((x - inset) / span).coerceIn(0f, 1f)
-                        return SliderEdit.snap(slider, raw.roundToInt())
+                        return SliderEdit.valueAt(slider, (x - inset) / span)
                     }
                     val down = awaitFirstDown()
                     down.consume()

@@ -6,6 +6,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 /**
  * The first-use hints' rules (owner, 2026-12-16): a hint has no timer, it stays until its feature is used or it is closed, and either
@@ -51,6 +52,33 @@ class FirstUseHintsTest {
         assertEquals(HintKeyStep.ACT, FirstUseHints.key(ShellKeys.KEYCODE_BACK, 0, backIsAction = true))
         // A Back Android made of an unused B is B: it closes
         assertEquals(HintKeyStep.CLOSE, FirstUseHints.key(ShellKeys.KEYCODE_BACK, KeyEvent.FLAG_FALLBACK, backIsAction = true))
+    }
+
+    @Test
+    fun `a key is named once, a text with glyphs draws no controls beside it`() {
+        val down = listOf(listOf(Glyph.DPAD_DOWN))
+        // Steam Deck, 2026-12-19: the text said "press ↓ / S" and the bubble's end showed ↓ / S / wheel again
+        assertEquals(emptyList<List<Glyph>>(), HintContent("**Scroll** or press {DOWN} for more. {B} takes you back.", glyphs = down).sideGlyphs)
+        assertEquals(emptyList<List<Glyph>>(), HintRow("**Hold** {GUIDE} for Guide.", glyphs = listOf(listOf(Glyph.Pad(GlyphRole.GUIDE)))).sideGlyphs)
+        // A gesture or a key named by its label keeps the controls beside it: they are the only place the key shows
+        assertEquals(down, HintContent("**Swipe up** for more.", glyphs = down).sideGlyphs)
+        assertEquals(down, HintRow("Hold PS", glyphs = down).sideGlyphs)
+        // An unknown token is plain text, not a glyph
+        assertEquals(down, HintContent("{NOPE}", glyphs = down).sideGlyphs)
+    }
+
+    @Test
+    fun `every translation of a hint names the same keys as the English text`() {
+        // The text is the one place a hint names its keys: a translation that loses a token loses the key
+        val res = listOf(File("src/main/res"), File("app/src/main/res"), File("../app/src/main/res")).first { it.isDirectory }
+        fun hints(dir: File): Map<String, List<String>> = dir.resolve("strings_hints.xml").readText().let { xml ->
+            Regex("""<string name="([a-z0-9_]+)"[^>]*>(.*?)</string>""", RegexOption.DOT_MATCHES_ALL).findAll(xml)
+                .associate { m -> m.groupValues[1] to Regex("""\{([A-Z_]+)\}""").findAll(m.groupValues[2]).map { it.groupValues[1] }.sorted().toList() }
+        }
+        val english = hints(res.resolve("values"))
+        val languages = res.listFiles { f -> f.name.startsWith("values-") && f.resolve("strings_hints.xml").isFile }.orEmpty()
+        assertTrue(languages.size >= 9)
+        for (dir in languages) for ((name, tokens) in hints(dir)) assertEquals("${dir.name}/$name", english[name], tokens)
     }
 
     @Test

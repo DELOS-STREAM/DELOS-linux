@@ -420,6 +420,9 @@ internal object ArtworkLayout {
     /** The game chip keeps this much of the first row beside the tabs, so its name stays readable (the tabs scroll instead). */
     const val CHIP_MIN = 300f
 
+    /** From the game chip to the L1 badge's visible edge on the compact header row ([SettingsHeader]'s `gap`). */
+    const val CHIP_TAB_GAP = 24f
+
     /** The compact grid's height with ([info]) or without the info strip under it, down to the content area's bottom. */
     fun viewport(stage: StageMetrics, info: Boolean): Float =
         (stage.stageHeight - SettingsLayout.bottom(stage) - (if (info) INFO_HEIGHT + INFO_GAP else 0f) - gridY(stage)).coerceAtLeast(0f)

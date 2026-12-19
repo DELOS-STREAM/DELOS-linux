@@ -73,6 +73,8 @@
     <string name="shell_hint_next_tab">Další záložka</string>
     <string name="shell_hint_search">Hledat</string>
     <string name="shell_hint_connect">Připojit</string>
+    <string name="shell_hint_open">Otevřít</string>
+    <string name="shell_hint_pair">Spárovat</string>
     <string name="shell_hint_choose">Zvolit</string>
     <string name="shell_hint_reset_filters">Resetovat filtry</string>
     <string name="shell_hint_done">Hotovo</string>

@@ -20,8 +20,8 @@
     <string name="hint_windows_back">在 Windows 上，返回键也可以改为发送 Game Bar 和任务视图：设置 › 操控。</string>
     <string name="hint_pearl_fits">DELOS Pearl 在此设备上运行良好：最高 %1$dp、%2$d FPS。可在超分辨率中更改。</string>
     <string name="hint_pearl_slow">在此串流尺寸下，DELOS Pearl 对此设备负担过重。超分辨率中有更轻量的模式。</string>
-    <string name="hint_game_info_pad">向下滚动可查看故事、截图和类似游戏。{B} 返回游戏列表。</string>
-    <string name="hint_game_info_ps">向下滚动可查看故事、截图和类似游戏。{B}返回游戏列表。</string>
+    <string name="hint_game_info_pad">按{DOWN}可查看故事、截图和类似游戏。{B}返回游戏列表。</string>
+    <string name="hint_game_info_ps">按{DOWN}可查看故事、截图和类似游戏。{B}返回游戏列表。</string>
     <string name="hint_game_info_touch">**向上滑动**可查看故事、截图和类似游戏。**返回手势**可以返回。</string>
     <string name="hint_game_info_keys">滚动或按{DOWN}可查看故事、截图和类似游戏。{B} 返回。</string>
     <string name="hint_game_info_remote">按{DOWN}可查看故事、截图和类似游戏。{B}返回。</string>

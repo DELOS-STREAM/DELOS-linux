@@ -60,6 +60,8 @@
     <string name="shell_hint_next_tab">다음 탭</string>
     <string name="shell_hint_search">검색</string>
     <string name="shell_hint_connect">연결</string>
+    <string name="shell_hint_open">열기</string>
+    <string name="shell_hint_pair">페어링</string>
     <string name="shell_hint_choose">선택</string>
     <string name="shell_hint_reset_filters">필터 초기화</string>
     <string name="shell_hint_done">완료</string>

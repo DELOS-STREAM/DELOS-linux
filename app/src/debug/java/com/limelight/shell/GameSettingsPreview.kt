@@ -15,11 +15,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import com.limelight.shell.screens.GameBanner
 import com.limelight.shell.screens.CircleIconButton
 import com.limelight.shell.screens.GameSettingsLayout
+import com.limelight.shell.screens.GameRowHelp
 import com.limelight.shell.screens.GameSettingsPanel
 import com.limelight.shell.screens.GameTitle
 import com.limelight.shell.screens.HeaderTab
@@ -110,6 +111,7 @@ internal object GameSettingsPreview {
         // The screen's own arrangement (GameSettingsLayout.arrangement): the same list and help on every shape
         val a = GameSettingsLayout.arrangement(stage, hideDescription = false)
         val scroll = rememberScrollState()
+        val dockShown = remember { mutableIntStateOf(0) }
         Box(Modifier.fillMaxSize().background(colors.bg)) {
             CompositionLocalProvider(LocalFocusTracker provides remember { FocusTracker() }, LocalStage provides stage) {
                 GameBanner(GameArt("preview", 210f, 245f, Symbols.SPORTS_ESPORTS), null, 0)
@@ -119,7 +121,7 @@ internal object GameSettingsPreview {
                 }
                 Box(Modifier.fillMaxSize().padding(top = a.listTop.px)) {
                     CompositionLocalProvider(LocalRowValueUnder provides a.beside) {
-                        SettingRowList(Modifier.padding(start = a.listX.px, bottom = a.listBottom.px).width(a.listWidth.px).fillMaxHeight()
+                        SettingRowList(a.listBox(dockShown).fillMaxHeight()
                             .settingListViewport(stage, scroll, SettingsLayout.listFade(a.compact))) {
                             Column(Modifier.fillMaxSize().focusedListBoundary(navigation).verticalScroll(scroll)
                                 .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = a.listInnerTop.px, bottom = 140.px),
@@ -136,10 +138,11 @@ internal object GameSettingsPreview {
                     }
                     val row = rows[focused]
                     GameSettingsPanel(
-                        a.panel(this, stage),
+                        a.panel(this, stage, dockShown),
                         game = "Elden Ring", focused = row.spec, isCustom = row.profile != null, touch = touch,
                         currentLabel = "60 FPS", profileLabel = row.profile, detail = row.spec.description, tabCustom = listOf(2, 0, 0, 0),
                         dock = a.compact && !a.beside,
+                        dockRows = rows.map { GameRowHelp(it.spec, it.profile != null, "60 FPS", it.profile, it.spec.description, null, impact(it.spec.key, previewValues) != null) },
                     )
                 }
                 // The persistent status bar (its back button without a controller) and hint bar of the app, as the shell draws them here

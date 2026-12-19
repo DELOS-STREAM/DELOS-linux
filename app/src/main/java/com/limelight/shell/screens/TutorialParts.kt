@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.animation.AnimatedContent
+import com.limelight.shell.ui.GlassRole
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -266,7 +267,7 @@ private fun TutorialStageCard(success: Boolean, modifier: Modifier, content: @Co
     val breathe = if (reduced) .5f else rememberInfiniteTransition(label = "tutorialStage").animateFloat(0f, 1f,
         infiniteRepeatable(tween(Motion.BREATHE * 2, easing = Motion.EaseInOut), RepeatMode.Reverse), label = "tutorialStageBreathe").value
     val shape = RoundedCornerShape(44.px)
-    Box(modifier.clip(shape).glass(colors.surface.copy(alpha = .55f)).border(1.px, colors.line, shape)) {
+    Box(modifier.clip(shape).glass(GlassRole.PANEL, colors.surface.copy(alpha = .55f), shape).border(1.px, colors.line, shape)) {
         Canvas(Modifier.fillMaxSize()) {
             val pool = if (success) TutorialGreen else colors.accent
             drawRect(Brush.radialGradient(listOf(pool.copy(alpha = .14f + .08f * breathe), Color.Transparent),
@@ -309,7 +310,7 @@ internal fun TutorialTryPill(glyphs: List<List<Glyph>>, action: String, step: St
             }
             val measurer = rememberTextMeasurer()
             val pillStage = LocalStage.current
-            Box(Modifier.widthIn(max = TryPill.MAX_WIDTH.px).clip(shape).glass(tint.copy(alpha = .12f)).border(1.5.px, tint.copy(alpha = .45f), shape)
+            Box(Modifier.widthIn(max = TryPill.MAX_WIDTH.px).clip(shape).glass(GlassRole.BADGE, tint.copy(alpha = .12f), shape).border(1.5.px, tint.copy(alpha = .45f), shape)
                 .padding(start = 20.px, end = 32.px, top = 16.px, bottom = 16.px)) {
                 // The glyphs and the label on one line where they fit; else the glyphs over the label, which takes at most two balanced
                 // lines (never a lone last word, owner 2026-12-16)
@@ -506,7 +507,7 @@ internal fun TutorialChoiceCard(title: String, note: String, icon: String, badge
         .height((stack?.height ?: (TutorialInputFit.CARD_HEIGHT * scale)).px)
         .focusRequester(requester)
         .focusEffects(onClick, corner = corner, focusScale = TutorialInputFit.LOOK.scale, onLookChange = { focused = it })
-        .clip(shape).glass(colors.surface).border(1.px, colors.line, shape)) {
+        .clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape)) {
         Canvas(Modifier.fillMaxSize()) {
             if (focused) drawRect(Brush.radialGradient(listOf(colors.accent.copy(alpha = .16f), Color.Transparent), center = Offset(size.width * .25f, size.height * .3f), radius = size.maxDimension * .7f))
         }

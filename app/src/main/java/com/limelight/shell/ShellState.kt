@@ -461,6 +461,9 @@ class ShellState(initial: Screen) {
     var settingsFocus by mutableStateOf<String?>(null)
     var onSettingsSearch: (() -> Unit)? = null
 
+    /** The start screen's focused element (a PC's uuid, a console's id or a `StartFocus` key): the hint bar's A says what it does. */
+    var startFocus by mutableStateOf<String?>(null)
+
     /** Settings → About → Device details shows its facts in pages (DeviceDetailsFit): the hint bar names D-pad ← →. */
     var deviceDetailsPages by mutableStateOf(false)
 

@@ -20,8 +20,8 @@
     <string name="hint_windows_back">On Windows, Back can send Game Bar and Task View instead: Settings › Controls.</string>
     <string name="hint_pearl_fits">DELOS Pearl runs well on this device: up to %1$dp at %2$d FPS. Change it under Upscaler.</string>
     <string name="hint_pearl_slow">DELOS Pearl is too heavy for this device at this stream size. Upscaler has lighter modes.</string>
-    <string name="hint_game_info_pad">**Scroll down** for the story, screenshots and similar games. {B} takes you back to your games.</string>
-    <string name="hint_game_info_ps">**Scroll down** for the story, screenshots and similar games. {B} takes you back to your games.</string>
+    <string name="hint_game_info_pad">Press {DOWN} for the story, screenshots and similar games. {B} takes you back to your games.</string>
+    <string name="hint_game_info_ps">Press {DOWN} for the story, screenshots and similar games. {B} takes you back to your games.</string>
     <string name="hint_game_info_touch">**Swipe up** for the story, screenshots and similar games. The **Back gesture** takes you back.</string>
     <string name="hint_game_info_keys">**Scroll** or press {DOWN} for the story, screenshots and similar games. {B} takes you back.</string>
     <string name="hint_game_info_remote">Press {DOWN} for the story, screenshots and similar games. {B} takes you back.</string>

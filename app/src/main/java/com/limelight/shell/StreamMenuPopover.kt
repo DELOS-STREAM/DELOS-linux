@@ -746,7 +746,7 @@ private fun MenuSlider(value: RowValue.Slider, focused: Boolean): Int {
     var dragging by remember { mutableStateOf<Int?>(null) }
     val number = dragging ?: value.value
     val fraction by animateFloatAsState(
-        ((number - value.min) / (value.max - value.min).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f),
+        com.limelight.shell.ui.SliderEdit.fraction(value, number),
         tween(if (dragging == null && !rm) Motion.SLIDER_FILL else 0, easing = EaseOut), label = "sliderFraction",
     )
     val knobScale by animateKnobScale(focused)
@@ -756,9 +756,7 @@ private fun MenuSlider(value: RowValue.Slider, focused: Boolean): Int {
             .pointerInput(value.min, value.max, value.step) {
                 awaitEachGesture {
                     fun setAt(x: Float) {
-                        val raw = value.min + (value.max - value.min) * (x / size.width).coerceIn(0f, 1f)
-                        val snapped = kotlin.math.round((raw - value.min) / value.step).toInt() * value.step + value.min
-                        dragging = snapped.coerceIn(value.min, value.max)
+                        dragging = com.limelight.shell.ui.SliderEdit.valueAt(value, x / size.width)
                     }
                     val down = awaitFirstDown()
                     down.consume()

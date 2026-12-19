@@ -1,6 +1,8 @@
 package com.limelight.shell.screens
 
 import androidx.compose.ui.unit.IntOffset
+import com.limelight.shell.ui.SquareShape
+import com.limelight.shell.ui.GlassRole
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.mutableFloatStateOf
 import com.limelight.shell.ui.FocusColumn
@@ -24,7 +26,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -157,7 +158,6 @@ import com.limelight.shell.ui.PillButton
 import com.limelight.shell.ui.PlaceholderArt
 import com.limelight.shell.ui.RowGlideHost
 import com.limelight.shell.ui.ScrollRow
-import com.limelight.shell.ui.SelectionPillHost
 import com.limelight.shell.ui.Spinner
 import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
@@ -190,7 +190,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
-import com.limelight.shell.ui.backdropBlur
 import com.limelight.shell.ui.smoothWheelScrolling
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -489,16 +488,14 @@ fun ArtworkScreen(screen: Screen.Artwork) {
     val art = if (compact) ArtGridLayout.compact(contentWidth, gridHeight, tab.ratio, tab.compactMin, tab.compactMax)
     else ArtGridLayout.grid(contentWidth, tab.ratio, tab.columnsFor(stage.stageWidth - 200f))
     val ready = choices as? Choices.Ready
-    // The tabs keep their labels and scroll beside the game chip; only a room too narrow for three of them shows icons (SettingsHeaderLayout)
+    // The tabs keep their labels and scroll; on a compact stage only a room too narrow for three of them beside the game chip shows icons
+    // (SettingsHeader works that out)
     val headerTabs = ArtTab.entries.map { HeaderTab(it.icon, stringResource(it.label)) }
-    val tabWidths = rememberTabWidths(headerTabs)
-    val collapse = compact && SettingsHeaderLayout.collapses(contentWidth - 24f - ArtworkLayout.CHIP_MIN, tabWidths)
-    val tabs: @Composable () -> Unit = {
-        TabStrip(headerTabs, ArtTab.entries.indexOf(selected), collapse) { i ->
-            val next = ArtTab.entries[i]
-            if (next != selected) selectTab(next) else runCatching { first.requestFocus() }
-        }
+    val selectHeaderTab: (Int) -> Unit = { i ->
+        val next = ArtTab.entries[i]
+        if (next != selected) selectTab(next) else runCatching { first.requestFocus() }
     }
+    val tabs: @Composable () -> Unit = { TabStrip(headerTabs, ArtTab.entries.indexOf(selected), collapse = false, onSelect = selectHeaderTab) }
     val gameChip: @Composable (Modifier) -> Unit = { chipModifier ->
         GameChip(match, busy, app.name, ready?.let { it.total ?: it.images.size.takeIf { _ -> !filters.active } }, tab, chipModifier)
     }
@@ -542,23 +539,14 @@ fun ArtworkScreen(screen: Screen.Artwork) {
     Box(Modifier.fillMaxSize()) {
         FocusTransferTarget(focusTransfer, holds = { turn.leaving })
         if (compact) {
-            Row(
-                Modifier
-                    .offset {
-                        val up = ArtworkLayout.COMPACT_ROWS.opening(0f, toolbarBreath.progress)
-                        IntOffset((margin * stagePx).roundToInt(), ((top - up) * stagePx).roundToInt())
-                    }
-                    .width(contentWidth.px).height(ArtworkLayout.TABS_HEIGHT.px),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                gameChip(Modifier.weight(1f))
-                // 24 px from the chip to the L1 badge, whose own outset is part of it; R1's outset is moved out, so its edge is the content's
-                SelectionPillHost(
-                    Modifier.padding(start = (24f - 2f * SHOULDER_OUTSET).px).offset(x = SHOULDER_OUTSET.px).fillMaxHeight()
-                        .widthIn(max = (contentWidth - 24f - ArtworkLayout.CHIP_MIN).px).tabScroll(rememberScrollState()),
-                    content = tabs,
-                )
-            }
+            // The settings header's row (L1 and R1 outside the scroll, R1 always in sight): the game chip keeps CHIP_MIN and fills what the
+            // tabs leave, 24 px to the L1 badge, the tabs flush with the content's right edge and scrolling where they do not fit
+            SettingsHeader(
+                top, headerTabs, ArtTab.entries.indexOf(selected), onSelect = selectHeaderTab,
+                title = { gameChip(Modifier.fillMaxWidth()) }, height = ArtworkLayout.TABS_HEIGHT, titleKeeps = ArtworkLayout.CHIP_MIN,
+                gap = ArtworkLayout.CHIP_TAB_GAP, centred = false, titleFills = true,
+                modifier = Modifier.offset { IntOffset(0, -(ArtworkLayout.COMPACT_ROWS.opening(0f, toolbarBreath.progress) * stagePx).roundToInt()) },
+            )
             // The Search pill takes the longest label the row has room for beside the strip's line; with filters on, the chips scroll and it is the shortest
             val labels = listOf(stringResource(R.string.artwork_search_other), stringResource(R.string.shell_hint_search_name), stringResource(R.string.artwork_search_action))
             val measurer = rememberTextMeasurer()
@@ -830,7 +818,7 @@ private fun GameChip(match: SgdbGame?, busy: Boolean, appName: String, imageCoun
     val nameStyle = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx)
     val countStyle = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 16.tpx)
     val count = if (match != null && imageCount != null) pluralStringResource(tab.count, imageCount, imageCount) else null
-    BoxWithConstraints(modifier.height(64.px).clip(shape).glass(colors.surface).border(1.px, colors.line, shape).padding(start = 14.px, end = 22.px)) {
+    BoxWithConstraints(modifier.height(64.px).clip(shape).glass(GlassRole.CONTROL, colors.surface, shape).border(1.px, colors.line, shape).padding(start = 14.px, end = 22.px)) {
         val showCount = count != null && (!compact || run {
             val measurer = rememberTextMeasurer()
             val k = stage.dpPerPx * LocalDensity.current.density
@@ -907,7 +895,7 @@ private fun FilterStrip(
             val centred = Modifier.align(Alignment.CenterVertically)
             BasicText(
                 tab.resultLine(res, ready.images.size, ready.total, all = !filters.active),
-                centred.clip(CircleShape).glass(tint.copy(alpha = .14f)).border(1.px, tint.copy(alpha = .45f), CircleShape).padding(horizontal = 20.px, vertical = 7.px),
+                centred.clip(CircleShape).glass(GlassRole.BADGE, tint.copy(alpha = .14f), CircleShape).border(1.px, tint.copy(alpha = .45f), CircleShape).padding(horizontal = 20.px, vertical = 7.px),
                 style = FilterStripMetrics.countStyle().copy(color = colors.accent3),
             )
             if (refreshing) Box(centred) { Spinner(26f) }
@@ -938,7 +926,7 @@ private fun FilterStripChip(label: String, icon: String, modifier: Modifier, onC
     Row(
         modifier
             .focusEffects(onClick = onClick, corner = 999f, focusScale = ChipFocus.LOOK.scale, ring = FocusRing(ChipFocus.LOOK.band, ChipFocus.LOOK.outset), glow = null, glide = true)
-            .clip(CircleShape).glass(colors.surface2).border(1.px, colors.line, CircleShape)
+            .clip(CircleShape).glass(GlassRole.CONTROL, colors.surface2, CircleShape).border(1.px, colors.line, CircleShape)
             .height(ArtworkLayout.STRIP_HEIGHT.px).padding(horizontal = 20.px),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px),
     ) {
@@ -980,7 +968,7 @@ private fun InfoStrip(item: Described, tab: ArtTab, chosen: Int?, modifier: Modi
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(26.px)
     Row(
-        modifier.clip(shape).glass(colors.surface).border(1.px, colors.line, shape).padding(horizontal = 30.cpx),
+        modifier.clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = 30.cpx),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(44.cpx),
     ) {
         val title: String
@@ -1100,7 +1088,7 @@ private fun FilterSheetLayer(
             ArtworkLayout.SHEET_HEADER.gap,
             Modifier
                 .width((stage.stageWidth - 2 * margin).px)
-                .clip(shape).glass(colors.surface3).border(1.px, colors.line, shape)
+                .clip(shape).glass(GlassRole.PANEL, colors.surface3, shape).border(1.px, colors.line, shape)
                 .padding(start = 40.cpx, end = 40.cpx, top = padTop.px, bottom = padBottom.px)
                 .onFocusChanged { panelFocused = it.hasFocus }
                 .focusProperties { onExit = { if (open) cancelFocusChange() } }
@@ -1310,7 +1298,7 @@ private fun Tile(
             .fillMaxWidth()
             .aspectRatio(tab.ratio)
             .clip(shape)
-            .then(if (tab == ArtTab.LOGO) Modifier.glass(colors.surface2) else Modifier.background(colors.surface2))
+            .then(if (tab == ArtTab.LOGO) Modifier.glass(GlassRole.PANEL, colors.surface2, shape) else Modifier.background(colors.surface2))
             .then(if (inUse) Modifier.border(3.px, colors.accent, shape) else Modifier.border(1.px, colors.line, shape)),
     ) {
         Box(Modifier.matchParentSize().hazeSource(art)) { content() }
@@ -1318,7 +1306,7 @@ private fun Tile(
             BasicText(
                 caption,
                 style = TextStyle(color = Color.White, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 18.tpx, textAlign = TextAlign.Center),
-                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().backdropBlur(art, 16f, Color(0xA6050A14)).padding(vertical = 8.px),
+                modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth().glass(GlassRole.BADGE, Color(0xA6050A14), SquareShape, art).padding(vertical = 8.px),
             )
         }
         if (loading) {
@@ -1346,7 +1334,7 @@ private fun Tile(
             // Icon only on the narrow covers, where "In use" takes the room, and on a tile too small for the label (beside "In use")
             val label = tab != ArtTab.COVER && tileWidth >= (if (inUse) ArtworkLayout.BOTH_LABELS_MIN else ArtworkLayout.ANIMATED_LABEL_MIN)
             Row(
-                Modifier.align(Alignment.TopEnd).padding(12.px).clip(CircleShape).backdropBlur(art, 16f, Color(0xB3050A14)).padding(horizontal = if (label) 12.px else 6.px, vertical = 4.px),
+                Modifier.align(Alignment.TopEnd).padding(12.px).clip(CircleShape).glass(GlassRole.BADGE, Color(0xB3050A14), CircleShape, art).padding(horizontal = if (label) 12.px else 6.px, vertical = 4.px),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.px),
             ) {

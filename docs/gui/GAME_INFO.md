@@ -615,7 +615,8 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
      the edge that cuts it, where the text continues, fades out over up to 72 px instead of a hard cut; scrolled, the
      page's own edge fades apply) and a "Read the story" /
      "Show less" button; a 560 px glass facts card (developer, publisher with "self-published", release date,
-     ported by, engine, series);
+     ported by, engine, series) as two columns of tiles, each with its icon in a small accent disc, the label over the
+     value (values wrap, an odd last tile takes the whole row; `DESIGN_SYSTEM.md`, FactsCard);
    - **Screenshots and videos** with its count: a full-width carousel of 520 × 292 thumbnails, videos first; each
      picture lags 7 % behind the carousel's movement (parallax). Videos are the game's Steam trailers only: a game
      without Steam trailers shows no videos, only its screenshots (owner, 2026-12-04: no YouTube anywhere in the app).

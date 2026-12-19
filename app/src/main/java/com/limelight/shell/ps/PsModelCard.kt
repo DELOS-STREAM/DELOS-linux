@@ -1,6 +1,7 @@
 package com.limelight.shell.ps
 
 import androidx.compose.animation.AnimatedVisibility
+import com.limelight.shell.ui.GlassRole
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -21,11 +22,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -47,7 +46,6 @@ import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.Unbounded
-import com.limelight.shell.ui.backdropBlur
 import com.limelight.shell.ui.dialogEnter
 import com.limelight.shell.ui.dialogExit
 import com.limelight.shell.ui.focusEffects
@@ -97,15 +95,8 @@ internal fun PsModelLayer(open: Boolean, haze: HazeState, onPick: (PsModel) -> U
                     .focusProperties { onExit = { if (isOpen) cancelFocusChange() } }
                     .focusGroup()
                     .rowNavScope()
-                    .dropShadow(shape) {
-                        radius = 100f * k
-                        spread = -30f * k
-                        offset = Offset(0f, 40f * k)
-                        color = Color.Black
-                        alpha = .7f
-                    }
                     .clip(shape)
-                    .backdropBlur(haze, 24f, colors.surface)
+                    .glass(GlassRole.PANEL, colors.surface, shape, haze)
                     .border(1.px, colors.line, shape)
                     .width(cardWidth.px)
                     .padding(horizontal = padX.px, vertical = sizes.padY.px),
@@ -161,7 +152,7 @@ private fun ModelTile(model: PsModel, width: Float, look: ModelTileLook, modifie
                 onLookChange = { lit = it })
             .width(width.px).height(260.px)
             .clip(shape)
-            .glass(colors.surface)
+            .glass(GlassRole.PANEL, colors.surface, shape)
             .border(1.px, colors.line, shape)
             .padding(horizontal = look.inside.px),
         horizontalAlignment = Alignment.CenterHorizontally,

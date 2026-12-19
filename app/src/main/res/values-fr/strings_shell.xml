@@ -59,6 +59,8 @@
     <string name="shell_hint_next_tab">Onglet suivant</string>
     <string name="shell_hint_search">Chercher</string>
     <string name="shell_hint_connect">Se connecter</string>
+    <string name="shell_hint_open">Ouvrir</string>
+    <string name="shell_hint_pair">Associer</string>
     <string name="shell_hint_choose">Choisir</string>
     <string name="shell_hint_reset_filters">Réinitialiser les filtres</string>
     <string name="shell_hint_done">Terminé</string>

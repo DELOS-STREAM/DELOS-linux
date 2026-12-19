@@ -96,7 +96,10 @@ internal fun homeHint(): HintContent {
     }))
 }
 
-/** Game info's first visit (prototype "First Game info"): scroll for more, Back. */
+/**
+ * Game info's first visit (prototype "First Game info"): scroll for more, Back. The text names the keys ({DOWN}, {B}); only touch, whose
+ * text names a gesture, draws the swipe beside it ([FirstUseHints.sideGlyphs]).
+ */
 @Composable
 internal fun gameInfoHint(): HintContent {
     val res = textResources()
@@ -109,11 +112,7 @@ internal fun gameInfoHint(): HintContent {
             TutorialInput.REMOTE -> R.string.hint_game_info_remote
             TutorialInput.CONTROLLER -> if (ps) R.string.hint_game_info_ps else R.string.hint_game_info_pad
         }),
-        glyphs = when (input) {
-            TutorialInput.TOUCH -> listOf(listOf(Glyph.Icon(Symbols.SWIPE_UP)))
-            TutorialInput.KEYBOARD -> listOf(listOf(Glyph.Cap(InputCap.ARROW_DOWN)), listOf(Glyph.Cap(InputCap.SCROLL_DOWN)))
-            else -> listOf(listOf(Glyph.DPAD_DOWN))
-        },
+        glyphs = if (input == TutorialInput.TOUCH) listOf(listOf(Glyph.Icon(Symbols.SWIPE_UP))) else emptyList(),
     )
 }
 

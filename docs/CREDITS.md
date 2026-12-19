@@ -39,7 +39,7 @@ listed in its `INDEX.txt`.
 | [AndroidX and Jetpack Compose](https://developer.android.com/jetpack), [Material Components](https://github.com/material-components/material-components-android) | The interface | Apache-2.0 |
 | [Media3 / ExoPlayer](https://developer.android.com/media/media3/exoplayer) | Game trailer playback, including HLS (`media3-exoplayer`, `media3-exoplayer-hls`) | Apache-2.0 |
 | [JetBrains Compose Multiplatform](https://github.com/JetBrains/compose-multiplatform) | Brought in by Haze | Apache-2.0 |
-| [Haze](https://github.com/chrisbanes/haze) | Background blur | Apache-2.0 |
+| [Haze](https://github.com/chrisbanes/haze) | Background blur and glass | Apache-2.0 |
 | [Kotlin](https://kotlinlang.org/) standard library, [kotlinx.coroutines](https://github.com/Kotlin/kotlinx.coroutines), [kotlinx.serialization](https://github.com/Kotlin/kotlinx.serialization), JetBrains annotations | Language runtime | Apache-2.0 |
 | [OkHttp](https://square.github.io/okhttp/) and [Okio](https://square.github.io/okio/) | HTTP and HTTPS requests to the PC and to the game information providers | Apache-2.0 |
 | [Bouncy Castle](https://www.bouncycastle.org/) | The client certificate, pairing cryptography and PlayStation secp256k1 ECDH (`ps/PsSession.kt`) | MIT |

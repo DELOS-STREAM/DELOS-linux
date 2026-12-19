@@ -38,11 +38,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -106,16 +104,8 @@ fun DialogLayer(spec: DialogSpec?, haze: HazeState, onDismiss: () -> Unit) {
                     .focusProperties { onExit = { if (open) cancelFocusChange() } }
                     .focusGroup()
                     .rowNavScope()
-                    // box-shadow: 0 40px 100px -30px rgba(0, 0, 0, .7)
-                    .dropShadow(shape) {
-                        radius = 100f * k
-                        spread = -30f * k
-                        offset = Offset(0f, 40f * k)
-                        color = Color.Black
-                        alpha = .7f
-                    }
                     .clip(shape)
-                    .backdropBlur(haze, 24f, colors.surface3)
+                    .glass(GlassRole.PANEL, colors.surface3, shape, haze)
                     .border(1.px, colors.line, shape)
                     .padding((if (stage.compact) 36 else 52).px),
             ) {

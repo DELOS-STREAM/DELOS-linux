@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.foundation.background
+import com.limelight.shell.ui.GlassRole
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -140,7 +141,7 @@ private val PLACEHOLDER_ROWS = DeviceDetails.Row.entries.map { it to " " }
 private fun Modifier.detailsCard(): Modifier {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(34.px)
-    return clip(shape).glass(colors.surface).border(1.px, colors.line, shape).padding(horizontal = CARD_PADDING_X.px, vertical = CARD_PADDING_Y.px)
+    return clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = CARD_PADDING_X.px, vertical = CARD_PADDING_Y.px)
 }
 
 /** The line between two rows, as wide as the table. */

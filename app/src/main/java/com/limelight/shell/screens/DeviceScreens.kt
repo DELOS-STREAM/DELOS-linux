@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.foundation.background
+import com.limelight.shell.ui.GlassRole
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -179,7 +180,7 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
                                 modifier = if (pc.uuid == focusKey) Modifier.focusRequester(first) else Modifier,
                                 meta = item.meta, metaDot = item.metaDot, big = true, selected = default, width = plan.item, scale = plan.scale,
                                 beside = plan.fit.beside, contextMenu = startMenu(res, pc, default, actions),
-                                onFocused = { focusedUuid = pc.uuid; cardKey = pc.uuid; lastFocus.value = pc.uuid },
+                                onFocused = { focusedUuid = pc.uuid; cardKey = pc.uuid; lastFocus.value = pc.uuid; shell.startFocus = pc.uuid },
                             )
                         } }
                         val add = pcSide.items.last()
@@ -187,7 +188,7 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
                             Symbols.ADD_DEVICE, add.label, { shell.navigate(Screen.PairPc(back = Screen.Start)) },
                             modifier = if (focusKey == StartFocus.ADD) Modifier.focusRequester(first) else Modifier,
                             meta = add.meta, big = true, width = plan.item, scale = plan.scale, beside = plan.fit.beside,
-                            onFocused = { focusedUuid = null; cardKey = StartFocus.ADD; lastFocus.value = StartFocus.ADD },
+                            onFocused = { focusedUuid = null; cardKey = StartFocus.ADD; lastFocus.value = StartFocus.ADD; shell.startFocus = StartFocus.ADD },
                         )
                     }
                 },
@@ -197,7 +198,7 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
                     StartPill(pcSide.notice, plan) {
                         PillButton(pcSide.pill, Symbols.SETTINGS, { shell.navigate(Screen.Settings) },
                             Modifier.popEntrance().then(if (focusKey == StartFocus.SETTINGS) Modifier.focusRequester(first) else Modifier)
-                                .onFocusChanged { if (it.isFocused) lastFocus.value = StartFocus.SETTINGS })
+                                .onFocusChanged { if (it.isFocused) { lastFocus.value = StartFocus.SETTINGS; shell.startFocus = StartFocus.SETTINGS } })
                     }
                 },
                 card = { cover -> StartPcCard(cardKey, paired, cover, store, repo) },
@@ -439,7 +440,7 @@ private fun StartPcCard(key: String, paired: List<Pc>, cover: Float, store: Prof
         animationSpec = androidx.compose.animation.core.tween(if (reduced) com.limelight.shell.ui.Motion.FADE else 280)) { shownKey ->
         val shown = paired.firstOrNull { it.uuid == shownKey }
         Row(
-            Modifier.height(StartFit.cardHeight(cover).px).clip(shape).glass(colors.surface).border(1.px, colors.line, shape)
+            Modifier.height(StartFit.cardHeight(cover).px).clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape)
                 .padding(horizontal = 44.px, vertical = StartFit.CARD_PAD.px),
             horizontalArrangement = Arrangement.spacedBy(48.px),
         ) {
@@ -515,8 +516,20 @@ private fun CardDivider() = Box(Modifier.width(1.px).fillMaxHeight().background(
 internal object StartFocus {
     const val ADD = "add"
     const val SETTINGS = "settings"
+    /** The profile chip in the bottom-left corner (only for [aHint]; the focus never returns there). */
+    const val PROFILE = "profile"
     var pc: String? = null
     var console: String? = null
+
+    /**
+     * What A does on the focused element [key] of either side ([ShellState.startFocus]), for the hint bar: connect to a PC or console,
+     * pair a new one, open the settings or the profiles (Steam Deck, 2026-12-19: "Connect" showed on PC settings).
+     */
+    fun aHint(key: String?): Int = when (key) {
+        ADD -> R.string.shell_hint_pair
+        SETTINGS, PROFILE -> R.string.shell_hint_open
+        else -> R.string.shell_hint_connect
+    }
 }
 
 /** The status line under a PC on the start screen: online, asleep or offline, and whether it is the default one. */
@@ -552,10 +565,10 @@ private fun ProfileChip(profiles: Profiles, store: ProfileStore, modifier: Modif
             .focusEffects(
                 onClick = { openProfilesMenu(res, shell, tracker, feedback, profiles, store, Screen.Start) },
                 corner = 999f, focusScale = 1.06f, ring = FocusRing(4f, 4f), glow = FocusGlow(14f, 40f, -12f),
-                clickCue = null, onLookChange = { focused = it },
+                clickCue = null, onLookChange = { focused = it; if (it) shell.startFocus = StartFocus.PROFILE },
             )
             .clip(CircleShape)
-            .glass(colors.surface)
+            .glass(GlassRole.CONTROL, colors.surface, CircleShape)
             .border(1.px, colors.line, CircleShape)
             .height(68.px)
             .padding(start = 6.px, end = 26.px),

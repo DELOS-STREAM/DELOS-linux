@@ -20,8 +20,8 @@
     <string name="hint_windows_back">Windowsでは、戻るでGame Barとタスクビューを送ることもできます：設定 › 操作。</string>
     <string name="hint_pearl_fits">DELOS Pearlはこの端末で快適に動作します：最大%1$dp、%2$d FPS。アップスケーラーで変更できます。</string>
     <string name="hint_pearl_slow">このストリームサイズでは、DELOS Pearlはこの端末には重すぎます。アップスケーラーには軽いモードがあります。</string>
-    <string name="hint_game_info_pad">下にスクロールすると、ストーリー、スクリーンショット、似たゲームが見られます。{B}でゲーム一覧に戻ります。</string>
-    <string name="hint_game_info_ps">下にスクロールすると、ストーリー、スクリーンショット、似たゲームが見られます。{B}でゲーム一覧に戻ります。</string>
+    <string name="hint_game_info_pad">{DOWN}を押すと、ストーリー、スクリーンショット、似たゲームが見られます。{B}でゲーム一覧に戻ります。</string>
+    <string name="hint_game_info_ps">{DOWN}を押すと、ストーリー、スクリーンショット、似たゲームが見られます。{B}でゲーム一覧に戻ります。</string>
     <string name="hint_game_info_touch">**上にスワイプ**すると、ストーリー、スクリーンショット、似たゲームが見られます。**戻るジェスチャー**で戻ります。</string>
     <string name="hint_game_info_keys">スクロールするか{DOWN}を押すと、ストーリー、スクリーンショット、似たゲームが見られます。{B}で戻ります。</string>
     <string name="hint_game_info_remote">{DOWN}を押すと、ストーリー、スクリーンショット、似たゲームが見られます。{B}で戻ります。</string>

@@ -41,6 +41,7 @@ import com.limelight.shell.ui.ControllerGlyphs
 import com.limelight.shell.ui.InputKind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Constraints
 import kotlin.math.roundToInt
@@ -215,14 +216,19 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val gpu = rememberGpuFit(values)
     // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14)
     androidx.compose.runtime.LaunchedEffect(gpu) { gpu?.let { stream.turnOffWhatDoesNotFit(it) } }
-    val detail = focused?.let {
-        gameSettingDetails(res, it, values, caps?.choices(res, it, values) ?: it.choices, budget) +
-            if (it.key == "seekbar_bitrate_kbps" && linkNote != null) "\n\n$linkNote" else ""
+    // What the help says of a row: where its value comes from, its help and its benchmark note (the docked help measures every row's)
+    fun rowHelp(spec: SettingSpec): GameRowHelp {
+        val choices = caps?.choices(res, spec, values) ?: spec.choices
+        return GameRowHelp(spec, spec.key in custom, profileValueLabel(res, spec, values[spec.key] ?: spec.default, choices),
+            profileValueLabel(res, spec, profileValues[spec.key] ?: spec.default, choices),
+            gameSettingDetails(res, spec, values, choices, budget) + if (spec.key == "seekbar_bitrate_kbps" && linkNote != null) "\n\n$linkNote" else "",
+            SettingsHelp.gpuFit(res, spec.key, values, gpu), impact(spec.key, values) != null)
     }
-    val gpuFit = focused?.let { SettingsHelp.gpuFit(res, it.key, values, gpu) }
-    val focusedChoices = focused?.let { caps?.choices(res, it, values) ?: it.choices }.orEmpty()
-    val currentLabel = focused?.let { profileValueLabel(res, it, values[it.key] ?: it.default, focusedChoices) }
-    val profileLabel = focused?.let { profileValueLabel(res, it, profileValues[it.key] ?: it.default, focusedChoices) }
+    val focusedHelp = focused?.let(::rowHelp)
+    val detail = focusedHelp?.detail
+    val gpuFit = focusedHelp?.gpuFit
+    val currentLabel = focusedHelp?.currentLabel
+    val profileLabel = focusedHelp?.profileLabel
     // On a dual-screen device the second panel shows the focused option's description, large; the list then has the room of the panel (docs/DUAL_SCREEN.md)
     val helpTitle = focused?.label ?: res.getString(R.string.settings_game_panel_title)
     val helpBody = listOfNotNull(gpuFit?.text, detail?.takeIf { it.isNotBlank() } ?: res.getString(R.string.settings_game_only_this_game, screen.app.name))
@@ -246,10 +252,9 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val arrangement = GameSettingsLayout.arrangement(stage, hideDescription)
     val listTop = arrangement.listTop
     val listInnerTop = arrangement.listInnerTop
-    val listX = arrangement.listX
     val beside = arrangement.beside
-    val listWidth = arrangement.listWidth
-    val listBottom = arrangement.listBottom
+    // The help dock takes the height of the list's longest help: the list ends over its laid-out top (GameSettingsLayout.Arrangement.listBox)
+    val dockShown = remember { mutableIntStateOf(0) }
     // The header breathes (docs/DESIGN_SYSTEM.md, "Breathing row"): the tabs give way to a focused Reset all
     val resetBreath = remember { FocusBreath() }
     // Nothing to reset: dimmed and skipped. Up from the list's first row reaches it (FocusedListNavigation.exitUp: it stands out of the
@@ -291,8 +296,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                 key(tab, game) {
                     // One ring glides between the rows; the host carries the list's size and viewport (room at the sides for the plate's glow, edges
                     // that fade while rows continue behind them), so the ring fades with the rows
-                    SettingRowList(Modifier.padding(start = listX.px, bottom = listBottom.px)
-                        .width(listWidth.px).fillMaxHeight().settingListViewport(stage, scroll, SettingsLayout.listFade(compact))) {
+                    SettingRowList(arrangement.listBox(dockShown).fillMaxHeight().settingListViewport(stage, scroll, SettingsLayout.listFade(compact))) {
                         Column(
                             modifier = Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(scroll).verticalScroll(scroll)
                                 .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = listInnerTop.px, bottom = 140.px),
@@ -345,12 +349,13 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                 }
             }
             if (!hideDescription) GameSettingsPanel(
-                arrangement.panel(this, stage),
+                arrangement.panel(this, stage, dockShown),
                 game = screen.app.name, focused = focused, isCustom = focused?.key in custom, touch = touch,
                 currentLabel = currentLabel, profileLabel = profileLabel,
                 detail = detail, tabCustom = tabCustom,
-                showImpactLegend = focused != null && impact(focused.key, values) != null, gpuFit = gpuFit,
+                showImpactLegend = focusedHelp?.legend == true, gpuFit = gpuFit,
                 dock = compact && !beside,
+                dockRows = if (arrangement.docked) rows.map(::rowHelp) else emptyList(),
             )
         }
     }
@@ -434,22 +439,45 @@ internal object GameSettingsLayout {
             else -> stage.stageWidth - LIST_WIDTH_LESS
         }
         val bottom = SettingsLayout.bottom(stage)
+        val docked = compact && !hideDescription && !beside
+        // The dock's height at most: it is as tall as the list's longest help needs (HelpDock)
         val dockHeight = HelpDockLayout.height(stage.stageHeight, listTop + listInnerTop, bottom, SettingsLayout.tallRow(stage))
-        val listBottom = if (compact && !hideDescription && !beside) bottom + dockHeight + HelpDockLayout.LIST_GAP else bottom
-        return Arrangement(compact, beside, margin, listTop, listInnerTop, listX, listWidth, listBottom, panelWidth, dockHeight, bottom)
+        val listBottom = if (docked) bottom + dockHeight + HelpDockLayout.LIST_GAP else bottom
+        return Arrangement(compact, beside, docked, margin, listTop, listInnerTop, listX, listWidth, listBottom, panelWidth, dockHeight, bottom)
     }
 
-    /** [arrangement]'s result, stage px. */
+    /** [arrangement]'s result, stage px; [listBottom] over a [docked] help is the room under the list while the dock has its full height. */
     class Arrangement(
-        val compact: Boolean, val beside: Boolean, val margin: Float, val listTop: Float, val listInnerTop: Float, val listX: Float,
+        val compact: Boolean, val beside: Boolean, val docked: Boolean, val margin: Float, val listTop: Float, val listInnerTop: Float, val listX: Float,
         val listWidth: Float, val listBottom: Float, val panelWidth: Float, val dockHeight: Float, val bottom: Float,
     ) {
-        /** The description's place in the screen's box: beside the list, the dock under it, or the wide panel. */
+        /**
+         * The list's box: [listX] from the left and [listWidth] wide, ending [listBottom] over the screen's bottom; over the help dock,
+         * [HelpDockLayout.LIST_GAP] over the dock's laid-out top instead ([dockShown], window px, 0 before the dock is laid out), so the list takes
+         * the room the dock does not need where the list's helps are short (L15). Read while laying out: the list follows the dock without
+         * recomposing.
+         */
         @Composable
-        fun panel(scope: BoxScope, stage: StageMetrics): Modifier = with(scope) {
+        fun listBox(dockShown: IntState): Modifier {
+            if (!docked) return Modifier.padding(start = listX.px, bottom = listBottom.px).width(listWidth.px)
+            val under = (bottom + HelpDockLayout.LIST_GAP).px
+            val full = dockHeight.px
+            return Modifier.padding(start = listX.px).width(listWidth.px).layout { measurable, constraints ->
+                val dock = dockShown.intValue
+                val cut = under.roundToPx() + if (dock > 0) dock else full.roundToPx()
+                val height = (constraints.maxHeight - cut).coerceAtLeast(0)
+                val placeable = measurable.measure(constraints.copy(minHeight = minOf(constraints.minHeight, height), maxHeight = height))
+                layout(placeable.width, placeable.height + cut) { placeable.place(0, 0) }
+            }
+        }
+
+        /** The description's place in the screen's box: beside the list, the dock under it (its height reported to [dockShown]), or the wide panel. */
+        @Composable
+        fun panel(scope: BoxScope, stage: StageMetrics, dockShown: MutableIntState): Modifier = with(scope) {
             when {
                 beside -> Modifier.align(Alignment.TopEnd).padding(end = margin.px, bottom = bottom.px).width(panelWidth.px).fillMaxHeight()
-                compact -> Modifier.align(Alignment.BottomCenter).padding(start = margin.px, end = margin.px, bottom = bottom.px).fillMaxWidth().height(dockHeight.px)
+                compact -> Modifier.align(Alignment.BottomCenter).padding(start = margin.px, end = margin.px, bottom = bottom.px)
+                    .onSizeChanged { dockShown.intValue = it.height }.fillMaxWidth().heightIn(max = dockHeight.px)
                 else -> Modifier.align(Alignment.TopEnd).padding(top = (panelTop(stage) - listTop).px, end = SettingsLayout.TITLE_X.px, bottom = bottom.px)
                     .width(SettingsFit.widePanel(stage).px).fillMaxHeight()
             }
@@ -513,6 +541,12 @@ internal fun GameTitle(pc: String, game: String, modifier: Modifier) {
     }
 }
 
+/** What the per-game help says of one row: where its value comes from, its help, its benchmark note and whether its chips' legend shows. */
+internal class GameRowHelp(
+    val spec: SettingSpec, val isCustom: Boolean, val currentLabel: String?, val profileLabel: String?, val detail: String?,
+    val gpuFit: com.limelight.shell.settings.GpuFitNote?, val legend: Boolean,
+)
+
 /**
  * The description panel of the global settings (520 px, [SettingsHelpPanel]) for a game: the focused option's icon, name, where its
  * value comes from (custom for this game, with the profile's value, or the profile's), its help and the autosave note. With nothing
@@ -526,6 +560,8 @@ internal fun GameSettingsPanel(
     gpuFit: com.limelight.shell.settings.GpuFitNote? = null,
     /** The compact dock under the list; otherwise the panel beside it (16:9, or a compact stage's [SettingsFit.Variant.BESIDE]). */
     dock: Boolean,
+    /** Every row's help: the dock takes the height of the longest ([HelpDock]). */
+    dockRows: List<GameRowHelp> = emptyList(),
 ) {
     val colors = LocalDelosColors.current
     val res = textResources()
@@ -534,10 +570,8 @@ internal fun GameSettingsPanel(
         SourceBox(gameSettingsSource(res, focused, isCustom, touch, currentLabel, profileLabel, tabCustom))
     }
     val help: @Composable () -> Unit = {
-        // The compact dock has no room between its icon and name: the benchmark's result opens its body
-        if (dock) gpuFit?.let { GpuFitHelp(it) }
         BasicText(detail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.settings_game_only_this_game, game),
-            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (dock) 21 else 22).tpx, lineHeight = 1.45.em))
+            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 22.tpx, lineHeight = 1.45.em))
     }
     val savedNote: @Composable ColumnScope.() -> Unit = {
         Row(Modifier.padding(top = (if (dock) 0 else 10).px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
@@ -548,10 +582,15 @@ internal fun GameSettingsPanel(
     if (dock) {
         // One scrolling body under the header: where the value comes from (custom for this game, with the profile's value, or the profile's)
         // first, then the help, what the impact chips mean and the autosave note
-        HelpDock(modifier, focused?.icon ?: Symbols.TUNE, focused?.label ?: stringResource(R.string.settings_game_panel_title), focused?.key to detail,
-            showImpactLegend, footer = savedNote) {
-            source()
-            help()
+        val shown = focused?.let { GameRowHelp(it, isCustom, currentLabel, profileLabel, detail, gpuFit, showImpactLegend) }
+        val panelTitle = stringResource(R.string.settings_game_panel_title)
+        val onlyThisGame = stringResource(R.string.settings_game_only_this_game, game)
+        HelpDock(modifier, dockRows, shown, { h -> DockEntry(h?.spec?.icon ?: Symbols.TUNE, h?.spec?.label ?: panelTitle, h?.spec?.key to h?.detail, h?.legend == true) },
+            footer = savedNote) { h ->
+            SourceBox(gameSettingsSource(res, h?.spec, h?.isCustom == true, touch, h?.currentLabel, h?.profileLabel, tabCustom))
+            h?.gpuFit?.let { GpuFitHelp(it) }
+            BasicText(h?.detail?.takeIf { it.isNotBlank() } ?: onlyThisGame,
+                style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.45.em))
         }
         return
     }

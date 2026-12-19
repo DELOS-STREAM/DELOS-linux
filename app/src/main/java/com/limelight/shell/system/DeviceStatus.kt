@@ -14,7 +14,14 @@ import java.util.Date
 
 /** Battery of the handheld: [level] 0–1. */
 @Immutable
-data class BatteryStatus(val level: Float, val charging: Boolean)
+data class BatteryStatus(val level: Float, val charging: Boolean) {
+    /** The charge shows red: at or below [LOW_LEVEL] and not charging (like iOS); else green. */
+    val low: Boolean get() = !charging && level <= LOW_LEVEL
+
+    companion object {
+        const val LOW_LEVEL = .2f
+    }
+}
 
 /** Network of the status bar: Wi-Fi [level] 0–4 signal bars, null without Wi-Fi; [ethernet] when the default network is a cable (a TV box, #156). */
 @Immutable

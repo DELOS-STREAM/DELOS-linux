@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import com.limelight.shell.ui.BreathAnchor
+import com.limelight.shell.ui.GlassRole
 import androidx.compose.animation.AnimatedVisibility
 import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
@@ -53,7 +54,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.dropShadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -63,7 +63,6 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
@@ -106,7 +105,6 @@ import com.limelight.shell.ui.genreName
 import com.limelight.shell.ui.themeName
 import com.limelight.shell.ui.themeIcon
 import com.limelight.shell.ui.Unbounded
-import com.limelight.shell.ui.backdropBlur
 import com.limelight.shell.ui.fadeEdges
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.glass
@@ -282,16 +280,8 @@ private fun FilterPanel(ready: Library.Ready, open: Boolean, draft: FilterDraft,
         Modifier
             // 1240 on a stage that has it; the compact one (small panels) keeps the 48 px margin on each side
             .width((if (stage.shape == StageShape.COMPACT) stage.stageWidth - 2f * SettingsLayout.margin(stage) else minOf(1240f, stage.stageWidth - 60f)).px)
-            // box-shadow: 0 40px 100px -30px rgba(0, 0, 0, .7), like the dialogs
-            .dropShadow(shape) {
-                radius = 100f * k
-                spread = -30f * k
-                offset = Offset(0f, 40f * k)
-                color = Color.Black
-                alpha = .7f
-            }
             .clip(shape)
-            .backdropBlur(haze, 24f, colors.surface3)
+            .glass(GlassRole.PANEL, colors.surface3, shape, haze)
             .border(1.px, colors.line, shape)
             // Under the Reset / Show pills the room is not scaled down on the compact stage: the focused pill's glow (44 px under it) ends inside the panel
             .padding(horizontal = 40.cpx).padding(top = 44.cpx, bottom = 44.px)
@@ -508,7 +498,7 @@ internal fun FilterChip(
                 onFocusChange = { focused = it }, glide = true,
             )
             .clip(CircleShape)
-            .then(if (selected) Modifier.background(colors.accent) else Modifier.glass(colors.surface).border(1.px, colors.line, CircleShape))
+            .then(if (selected) Modifier.background(colors.accent) else Modifier.glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape))
             .heightIn(min = ChipFocus.HEIGHT.px)
             .padding(horizontal = 30.cpx, vertical = 12.cpx),
         verticalAlignment = Alignment.CenterVertically,

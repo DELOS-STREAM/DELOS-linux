@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.limelight.shell.ui.finished
 import com.limelight.shell.platform.Context
 import org.jetbrains.skia.Codec
 import org.jetbrains.skia.Data
@@ -55,7 +56,7 @@ internal fun scaledImage(image: ImageBitmap, width: Int, height: Int): ImageBitm
         dstOffset = IntOffset.Zero,
         paint = Paint().apply { filterQuality = FilterQuality.Low },
     )
-    return out
+    return out.finished()
 }
 
 /** The ARGB pixels of [image] scaled with filtering to [width] x [height], row by row. */
