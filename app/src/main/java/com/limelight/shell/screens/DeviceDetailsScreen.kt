@@ -72,6 +72,7 @@ import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.popEntrance
 import com.limelight.shell.ui.staggerEntrance
@@ -141,7 +142,7 @@ private val PLACEHOLDER_ROWS = DeviceDetails.Row.entries.map { it to " " }
 private fun Modifier.detailsCard(): Modifier {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(34.px)
-    return clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = CARD_PADDING_X.px, vertical = CARD_PADDING_Y.px)
+    return glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = CARD_PADDING_X.px, vertical = CARD_PADDING_Y.px)
 }
 
 /** The line between two rows, as wide as the table. */

@@ -264,7 +264,8 @@ class PsStream(
         }
     }
 
-    private fun resend() {
+    // Locked against the ack: otherwise a resend that read an entry just before its ack put it back and sent it again
+    private fun resend() = synchronized(unacked) {
         for ((tsn, entry) in unacked) {
             if (entry.second >= 25) { unacked.remove(tsn); sentAtNs.remove(tsn); continue }
             unacked[tsn] = entry.first to entry.second + 1
@@ -316,7 +317,7 @@ class PsStream(
                 val acked = ByteBuffer.wrap(c.payload).int
                 val now = System.nanoTime()
                 val sample = unacked[acked]?.takeIf { it.second == 0 }?.let { sentAtNs[acked] }?.let { (now - it) / 1_000_000f }
-                for (tsn in unacked.keys) if (acked - tsn >= 0) { unacked.remove(tsn); sentAtNs.remove(tsn) }
+                synchronized(unacked) { for (tsn in unacked.keys) if (acked - tsn >= 0) { unacked.remove(tsn); sentAtNs.remove(tsn) } }
                 if (sample != null) onRttSample(sample)
             }
         }

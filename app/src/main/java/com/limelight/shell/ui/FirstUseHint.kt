@@ -56,10 +56,7 @@ import com.limelight.shell.platform.KeyEvent
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.stringResource
-import dev.chrisbanes.haze.HazeInput
 import dev.chrisbanes.haze.HazeState
-import dev.chrisbanes.haze.glass.GlassStyleScope
-import dev.chrisbanes.haze.glass.hazeGlass
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -158,10 +155,14 @@ sealed interface HintPlace {
      * it by [HintSize.ONTO_SHARE].
      */
     data object AboveEnd : HintPlace
-    /** At the content area's bottom, centred (a stream). */
+    /** At the content area's bottom, centred (a stream: where the stream menu it teaches opens). */
     data object Bottom : HintPlace
-    /** At the content area's top start corner (a PlayStation stream). */
-    data object TopStart : HintPlace
+    /**
+     * Centred in the content area, for a tip about nothing on the screen (a PlayStation stream: the buttons of the controller in hand;
+     * owner, 2026-12-19: in the top start corner it floated in a random place, over the statistics and the game's own menu). [below]
+     * (stage px): the room a [Bottom] hint shown with it takes at the area's bottom, its gap included; it is centred in the room above.
+     */
+    data class Center(val below: Float = 0f) : HintPlace
 }
 
 /** Whether [this] points at a lifted element ([Modifier.hintLift]). */
@@ -186,6 +187,15 @@ object HintSize {
     const val SIDE = 72f
 
     /**
+     * Every hint's corner (owner, 2026-12-19: a tall PlayStation card drawn as a full pill was a huge oval): a one-line hint is the full
+     * pill (its height is under twice this), a taller one keeps the same round corners on straight sides, never a bigger arc.
+     */
+    const val CORNER = 84f
+
+    /** The air between two of a stream's hints that stand one above the other ([HintPlace.Center] over [HintPlace.Bottom]). */
+    const val STACK_GAP = 32f
+
+    /**
      * How much of a card lies on the anchor it lands onto (owner, 2026-12-19: Home's bubble taps onto the focused cover, at least a
      * third of it on the cover): its pointer's tip this share of the card's width inside the anchor's edge beside it, of its height
      * above it (a stage too narrow for beside: 1240 × 1080), where the ripple starts. Every fallback of [HintLayout.fit] keeps it.
@@ -204,10 +214,10 @@ object HintSize {
     const val CLOSE_GLYPH = 28
 
     /**
-     * The air over the Close chip, apart from the text above it (owner, 2026-12-19: the B badge sat on the text; it stands at the text's
-     * end, the bubble's action): about .75 em of the hint's 25 px text, on top of the column's 4 px.
+     * The air over the Close chip, apart from the text and the controls above it (owner, 2026-12-19: the B badge sat on the text; it is
+     * the bubble's action, at its bottom centre): about .9 em of the hint's 25 px text.
      */
-    const val CLOSE_GAP = 18f
+    const val CLOSE_GAP = 22f
 
     /** The narrowest a hint gets while it looks for room clear of what it must not cover ([HintLayout.fit]). */
     const val MIN_WIDTH = 480f
@@ -254,6 +264,8 @@ fun Modifier.liquidGlass(haze: HazeState?, shape: Shape, translucent: Boolean = 
     val stage = LocalStage.current
     val rim = hintRim(LocalDelosColors.current.accent2)
     return this
+        // Liquid Glass's dark hairline outside the edge, the pointer's too (G1, [haloLine]), where the card is live glass
+        .then(if (live && haze != null) Modifier.haloLine(shape, stage.dpPerPx) else Modifier)
         // As the prototype (.fh): border 1px white .16 and an accent2 rim .14, as ONE 1 px vector stroke centred on the clip's edge, drawn
         // over the clipped glass (owner, 2026-12-18: the outline read jagged). Modifier.border rasterises a generic outline (the caret's)
         // into a cached bitmap and clears its outer half with a mask scaled by a pixel, so its line was uneven along the curves and
@@ -290,27 +302,14 @@ fun Modifier.liquidGlass(haze: HazeState?, shape: Shape, translucent: Boolean = 
  * The hint card's glass over a [haze] source (G1: a hint bubble is large glass), under the frame of [liquidGlass]: ONE regular glass under
  * the whole outline, the pointer included, then the gradient fill. Nothing where [liquidGlass] has no live glass over a source.
  *
- * The pointer is the bubble, not a piece stuck onto it (owner, 2026-12-19): Haze's glass takes only corner shapes, so it fills the card's
- * whole box ([SquareShape]) and the card's clip ([liquidGlass]) cuts it to the one outline; blur, tone and tint thus run across the
- * pointer's base unchanged. Its own edge effects (edge shadow, specular, Fresnel lift, lens) would follow the box, not the outline, so the
- * hint's glass has none ([HintGlassEdgeless]): its edge is the rim and the top light [liquidGlass] strokes on the outline, and the bezel glow
- * of all large glass ([bezelGlow]) along that same outline, the pointer included.
+ * The pointer is the bubble, not a piece stuck onto it (owner, 2026-12-19): [CaretCardGlass] lays one glass in the one outline, its gradient
+ * fill and the bezel glow of all large glass along that outline, the pointer included; its rim and top light are [liquidGlass]'s.
  */
 @Composable
 private fun BoxScope.HintGlassBody(haze: HazeState?, translucent: Boolean, shape: Shape) {
     if (haze == null || !hintGlassLive(haze, translucent)) return
-    val dark = LocalDelosColors.current.dark
-    val style = remember(dark) { glassStyle(GlassRole.PANEL, Color.Transparent, SquareShape, dark, palette = false).then(HintGlassEdgeless) }
-    Box(Modifier.matchParentSize().hazeGlass(HazeInput.Sources(haze), style))
-    Box(Modifier.matchParentSize().background(hintGlassFill(live = true, haze = true)).bezelGlow(shape, large = true, LocalGlassLight.current))
-}
-
-/** The hint glass without the glass's own edge ([HintGlassBody]): no edge shadow, specular, Fresnel lift or edge lens. */
-private val HintGlassEdgeless: GlassStyleScope.() -> Unit = {
-    edgeShadow(Color.Transparent)
-    specularIntensity(0f)
-    ambientResponse(0f)
-    optics { copy(refractionStrength = 0f, refractionDetailIntensity = 0f) }
+    // Inside the card's clip: the halo is [liquidGlass]'s, outside it
+    CaretCardGlass({ shape }, Color.Transparent, haze, hintGlassFill(live = true, haze = true), halo = false)
 }
 
 /** The glass's rim: white .16 under [accent2] .14 as one colour, so one stroke draws both (the prototype's border and inset rim). */
@@ -321,16 +320,17 @@ internal fun hintRim(accent2: Color): Color {
 
 /**
  * The first-use hint (new element, docs/DESIGN_SYSTEM.md "First-use hint"): a glass pill, or a card for rows and a note, with the
- * accent2 Tip disc, the text, the controls that do it at its end, and its Close chip under the text (B, a remote's Back, an X disc for
- * a finger: [closeGlyph]) that a tap or a click presses too. It never takes the focus and blocks no input but B; it has no timer: it
- * stays until its feature is used or it is closed. [caret]: the x (stage px from the hint's start) a caret under it points down from.
+ * accent2 Tip disc, the text, the controls that do it at its end, and its Close chip at its bottom centre (B, a remote's Back, an X disc
+ * for a finger) that a tap or a click presses too. It never takes the focus and blocks no input but B; it has no timer: it stays until
+ * its feature is used or it is closed. [caret]: the x (stage px from the hint's start) a caret under it points down from.
  */
 @Composable
 fun FirstUseHintCard(content: HintContent, haze: HazeState?, onClose: () -> Unit, modifier: Modifier = Modifier, caret: HintCaret? = null, translucent: Boolean = false,
                      onGlass: ((Path?) -> Unit)? = null, shimmer: (() -> Float)? = null) {
     val colors = LocalDelosColors.current
-    // Always the full pill, rows or not (owner, 2026-12-15: left and right ends fully round, never a blob or a 34 px card)
-    val corner = 999f
+    // The full pill for a one-line hint (owner, 2026-12-15: ends fully round, never a 34 px card); a taller card keeps the same round
+    // corners on straight sides (owner, 2026-12-19: a full pill four rows tall was a huge oval)
+    val corner = HintSize.CORNER
     val stage = LocalStage.current
     val k = stage.dpPerPx * androidx.compose.ui.platform.LocalDensity.current.density
     val round = corner.px
@@ -342,10 +342,11 @@ fun FirstUseHintCard(content: HintContent, haze: HazeState?, onClose: () -> Unit
     if (onGlass != null) DisposableEffect(Unit) { onDispose { onGlass(null) } }
     val down = if (caret?.side == HintCaret.Side.DOWN) HintSize.CARET / 2f else 0f
     val side = if (caret?.side == HintCaret.Side.START) HintSize.CARET / 2f else 0f
-    // The full pill's round ends need more air than the prototype's card corners: the Tip disc and the end glyphs keep clear of the arc
+    // The round corners need more air than the prototype's card corners: the Tip disc and the end glyphs keep clear of the arc
     // (owner, 2026-12-15)
-    val pad = if (content.card) Modifier.padding(start = (44f + side).px, end = 56.px, top = 26.px, bottom = (28f + down).px)
-    else Modifier.padding(start = (30f + side).px, end = 44.px, top = 18.px, bottom = (18f + down).px)
+    val sides = if (content.card) Modifier.padding(start = 44.px, end = 56.px) else Modifier.padding(start = 30.px, end = 44.px)
+    val pad = if (content.card) Modifier.padding(start = side.px, top = 26.px, bottom = (28f + down).px)
+    else Modifier.padding(start = side.px, top = 18.px, bottom = (18f + down).px)
     Box(
         modifier.widthIn(max = (if (content.card) HintSize.CARD_MAX_WIDTH else HintSize.MAX_WIDTH).px)
             // The glass's outline in window px, for a host that blurs what lies under it itself ([BackdropUnderHint])
@@ -357,8 +358,10 @@ fun FirstUseHintCard(content: HintContent, haze: HazeState?, onClose: () -> Unit
             .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
     ) {
     HintGlassBody(haze, translucent, shape)
+    // The Close chip is the bubble's action at its bottom centre, the body's middle (owner, 2026-12-19: the same place in every hint)
+    Column(pad, horizontalAlignment = Alignment.CenterHorizontally) {
     Row(
-        pad,
+        sides,
         horizontalArrangement = Arrangement.spacedBy(20.px),
         // The Tip disc is centred on the text block in every hint, rows or not (owner, 2026-12-15)
         verticalAlignment = Alignment.CenterVertically,
@@ -376,11 +379,11 @@ fun FirstUseHintCard(content: HintContent, haze: HazeState?, onClose: () -> Unit
             content.note?.let {
                 BasicText(it, Modifier.padding(top = 4.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.35.em))
             }
-            // The bubble's action, not part of its text: at the end of the text's width, [HintSize.CLOSE_GAP] under it (owner, 2026-12-19)
-            Box(Modifier.align(Alignment.End).padding(top = HintSize.CLOSE_GAP.px)) { HintCloseChip(onClose) }
         }
         val side = content.sideGlyphs
         if (side.isNotEmpty()) GlyphAlternatives(side, 30)
+    }
+    Box(Modifier.padding(top = HintSize.CLOSE_GAP.px)) { HintCloseChip(onClose) }
     }
     }
 }
@@ -519,7 +522,9 @@ internal class HintCaretShape(private val corner: Float, private val caretX: Flo
     override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection,
                                density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
         val path = Path()
-        if (start) {
+        // A pill whose start end is one round arc: the caret comes out of its apex. A taller card has a straight start side ([HintSize.CORNER])
+        // and takes the DOWN contour turned below
+        if (start && corner >= size.height / 2f) {
             // A pill with its caret coming out of the round start end's apex (owner, 2026-12-15: the caret is part of the one contour, the
             // border runs round it). The tail is the DOWN caret's ([HintCaretOutline.tail]) turned a quarter, the same size, fillets and
             // rounded tip (owner, 2026-12-18: one pointer shape in every direction); the end has no straight edge, so its base sits on the arc
@@ -564,13 +569,14 @@ internal class HintCaretShape(private val corner: Float, private val caretX: Flo
  * The hint of [kind] over a screen: [content] placed by [place] in the content area under [header] and over [footer] (the shell's: the
  * status bar and the hint bar; a stream's: its edges), its glass blurring [haze] (the whole screen's source) or the window behind
  * ([translucent]). An anchored [place] waits until the element marked with [Modifier.hintLift] for [kind] is laid out, and lifts it above
- * the scrim ([LocalHintLifts]). Passive: it takes no focus, and a tap reaches only its Close chip.
+ * the scrim ([LocalHintLifts]). Passive: it takes no focus, and a tap reaches only its Close chip. [onPlaced]: where the card stands
+ * (stage px), for a host that lays another hint beside it.
  */
 @Composable
 fun FirstUseHintLayer(
     kind: HintKind?, content: HintContent?, place: HintPlace?, haze: HazeState?, header: ScreenHeader = ScreenHeader.STATUS_BAR,
     footer: ScreenFooter = ScreenFooter.HINT_BAR, translucent: Boolean = false, dim: Float = HintSize.DIM, onGlass: ((Path?) -> Unit)? = null,
-    onClose: () -> Unit,
+    onPlaced: ((HintBox) -> Unit)? = null, onClose: () -> Unit,
 ) {
     val stage = LocalStage.current
     val lifts = LocalHintLifts.current
@@ -599,7 +605,7 @@ fun FirstUseHintLayer(
         val k = stage.dpPerPx * androidx.compose.ui.platform.LocalDensity.current.density
         // A bubble (M1, Motion "Bubble"; owner, 2026-12-19): the card taps into place out of its pointer's tip (its centre without a pointer),
         // a ripple runs out from the tip and a shimmer round its rim
-        HintPlacement(p, area, stage, dim, lifts, { caret, shimmer ->
+        HintPlacement(p, area, stage, dim, lifts, onPlaced, { caret, shimmer ->
             FirstUseHintCard(c, haze, onClose, bubble { hintTip(caret, k, size) }, caret = caret, translucent = translucent, onGlass = onGlass,
                 shimmer = shimmer)
         })
@@ -625,7 +631,7 @@ data class HintBox(val left: Float, val top: Float, val right: Float, val bottom
  * Where a hint goes (stage px, pure; tested by `FirstUseHintLayoutTest`): in the content area between [areaTop] and [areaBottom] (stage
  * edges [stageWidth] × [stageHeight], [safeLeft] / [safeRight] of cutout), a hint [hintWidth] × [hintHeight] (its caret included). [Above]:
  * centred over the anchor, clear of it; [AboveEnd]: the content area's top end corner, clear of the screen's own text under the title
- * (Home: the free area of the hero right of the title, owner 2026-12-16), at most half the area wide; [Bottom]; [TopStart].
+ * (Home: the free area of the hero right of the title, owner 2026-12-16), at most half the area wide; [Bottom]; [Center].
  */
 object HintLayout {
     fun width(place: HintPlace, stageWidth: Float, safeLeft: Float, safeRight: Float): Float {
@@ -668,10 +674,17 @@ object HintLayout {
                 x to (minOf(areaBottom, a.top - HintSize.ANCHOR_GAP) - hintHeight).coerceAtLeast(areaTop)
             }
             HintPlace.Bottom -> ((stageWidth - hintWidth) / 2f) to (areaBottom - hintHeight)
-            HintPlace.TopStart -> left to areaTop
+            is HintPlace.Center -> ((stageWidth - hintWidth) / 2f) to
+                (areaTop + (areaBottom - place.below - areaTop - hintHeight) / 2f).coerceIn(areaTop, maxOf(areaTop, areaBottom - hintHeight))
         }
         return HintBox(x, y, x + hintWidth, y + hintHeight)
     }
+
+    /**
+     * The room a [HintPlace.Center] hint leaves under it ([HintPlace.Center.below], stage px): none where no [HintPlace.Bottom] hint shows
+     * with it ([bottomShown]), else that one's [bottomHeight] and [HintSize.STACK_GAP]; null while its height is not known yet.
+     */
+    fun stackBelow(bottomShown: Boolean, bottomHeight: Float?): Float? = if (!bottomShown) 0f else bottomHeight?.let { it + HintSize.STACK_GAP }
 
     /** Where [fit] put the hint: its [box] (its caret included) and where its caret points ([caretX]: the x in stage px a DOWN caret's tip is at). */
     data class Fit(val box: HintBox, val caret: HintCaret.Side?, val caretX: Float = 0f)
@@ -710,7 +723,7 @@ object HintLayout {
         // Above the anchor at [y], its caret down into it (within the anchor's span and the pill's straight lower edge: HintCaretOutline
         // keeps it off the round ends), slid along it, nearest to the anchor's middle
         fun above(anchor: HintBox, w: Float, bh: Float, y: Float, ok: (HintBox) -> Boolean): Fit? {
-            val m = bh / 2f + tip * 1.5f
+            val m = minOf(bh / 2f, HintSize.CORNER) + HintCaretOutline.baseHalf(tip)
             val best = xs(w).plus(listOf(anchor.left - w + m, anchor.right - m).map { it.coerceIn(area.left, maxOf(area.left, area.right - w)) })
                 .filter { x -> maxOf(anchor.left, x + m) <= minOf(anchor.right, x + w - m) }
                 .map { x -> HintBox(x, y, x + w, y + bh + tip) }
@@ -775,7 +788,7 @@ object HintLayout {
  * ([HintLiftLayer]), which stays interactive where it is (the scrim and the copy take no input).
  */
 @Composable
-private fun HintPlacement(place: HintPlace, area: ContentArea, stage: StageMetrics, dim: Float, lifts: HintLifts?,
+private fun HintPlacement(place: HintPlace, area: ContentArea, stage: StageMetrics, dim: Float, lifts: HintLifts?, onPlaced: ((HintBox) -> Unit)?,
                           hint: @Composable (HintCaret?, (() -> Float)?) -> Unit) {
     val density = androidx.compose.ui.platform.LocalDensity.current
     val k = stage.dpPerPx * density.density
@@ -833,6 +846,7 @@ private fun HintPlacement(place: HintPlace, area: ContentArea, stage: StageMetri
             m.width / k to m.height / k
         }
         val box = fit.box
+        onPlaced?.invoke(box)
         val at = when (fit.caret) {
             null -> 0f
             HintCaret.Side.START -> (anchorBox!!.top + anchorBox.bottom) / 2f - box.top

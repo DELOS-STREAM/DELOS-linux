@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -100,7 +101,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *   `--es preview_input controller|touch|keyboard|remote` the lessons of that input; `--es preview_run first|returning|replay` (`--ez preview_first
  *   true` is `first`): the first launch's end names the device benchmark (`--ez preview_benchmark_next false` drops that).
  * - Every shell preview takes `--es preview_hint home|game_info`: that first-use hint shows whatever the store says (`home`, `overview`).
- *   `hint --es preview_hint stream|stream_menu|playstation`: the stream's hints over a game scene, for the input in use.
+ *   `hint --es preview_hint stream|stream_menu|playstation`: the stream's hints over a game scene, for the input in use, laid out by the
+ *   stream's own [StreamHintLayer]; `playstation --es preview_state both`: a first PlayStation stream's two hints together;
+ *   `--es preview_input controller|keyboard|pointer|touch`: as if that input was used last (a headless emulator has no pad).
  * - `stream_stats` (`preview_state` full|compact, `preview_position` TOP_LEFT|TOP_RIGHT|BOTTOM_LEFT|BOTTOM_RIGHT): the real statistics panel over the game scene, with fixed numbers.
  * - `stream_osc`, `stream_video`: the stream's own geometry (the real on-screen controls, the video rectangle), see [StreamShapePreview].
  * - `overview_viewer`: the real viewer with public Hades Steam trailers and screenshots (network required).
@@ -111,6 +114,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * `loader`, `result` and `stream_stats` draw `LaunchScene`, `StreamResultLayer` and `StreamStatsPanel` alone. Any other name is not handled here.
  * Every preview of `ShellActivity` takes `--ei preview_interface_size 80…120` and `--es preview_locale <tag>` ([Variant]).
  */
+/** `--es preview_input controller|keyboard|pointer|touch` (`hint`, `stream_menu`): as if that input was used last (an emulator has no pad). */
+internal fun previewInput(intent: Intent) {
+    intent.getStringExtra("preview_input")?.let { name ->
+        com.limelight.shell.ui.InputKind.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }?.let(com.limelight.shell.ui.ControllerGlyphs::preview)
+    }
+}
+
 /** The interface size a preview's world takes as its profile's ([ScreenPreviews.Variant]); Automatic unless the launch asks for another. */
 internal val LocalPreviewSize = androidx.compose.runtime.staticCompositionLocalOf { InterfaceSize.AUTOMATIC }
 
@@ -200,8 +210,9 @@ internal object ScreenPreviews {
                 shellPreview(ShellRoute { Screen.Tutorial(back = if (run == com.limelight.shell.screens.TutorialRun.FIRST) null else Screen.Settings, run = run) })
             }
             "hint" -> {
+                previewInput(intent)
                 val kind = FirstUseHintPreview.kind;
-                { StreamHintPreview(kind ?: com.limelight.shell.ui.HintKind.STREAM) }
+                { StreamHintPreview(kind ?: com.limelight.shell.ui.HintKind.STREAM, both = state == "both") }
             }
             "pair_pc" -> shellPreview(ShellRoute { Screen.PairPc(back = Screen.Start) })
             "loader" -> loaderPreview
@@ -463,22 +474,36 @@ internal object ScreenPreviews {
         }
     }
 
-    /** A stream's first-use hint ([kind]: the first stream, the first stream menu, the first PlayStation stream) over the game scene. */
+    /**
+     * A stream's first-use hint ([kind]: the first stream, the first stream menu, the first PlayStation stream; [both]: the first stream's
+     * and the PlayStation one together) over the game scene. The stream's own hints are laid out by the stream's [StreamHintLayer] in
+     * the stream's colours (PlayStation's on a PlayStation stream); the stream menu's alone at the bottom (its real place is over the
+     * menu's Upscaler tile: `stream_menu --es preview_hint stream_menu`).
+     */
     @Composable
-    private fun StreamHintPreview(kind: com.limelight.shell.ui.HintKind) = PreviewTheme { _, _ ->
+    private fun StreamHintPreview(kind: com.limelight.shell.ui.HintKind, both: Boolean) = PreviewTheme { _, colors ->
         val res = textResources()
         val context = com.limelight.shell.platform.LocalContext.current
         val device = rememberTutorialDevice(remember(context) { hintPrefs(context) })
         val input = currentTutorialInput()
-        val content = when (kind) {
-            com.limelight.shell.ui.HintKind.STREAM_MENU -> streamMenuHint(res, input, device, null)
-            com.limelight.shell.ui.HintKind.PLAYSTATION -> playStationHint(res, input, device)
-            else -> streamHint(res, input, device)
-        }
-        val place = if (kind == com.limelight.shell.ui.HintKind.PLAYSTATION) com.limelight.shell.ui.HintPlace.TopStart else com.limelight.shell.ui.HintPlace.Bottom
+        val activity = LocalActivity.current as? androidx.activity.ComponentActivity ?: return@PreviewTheme
         Box(Modifier.fillMaxSize()) {
             com.limelight.shell.screens.TutorialGameScreen(Modifier.fillMaxSize(), "")
-            com.limelight.shell.ui.FirstUseHintLayer(kind, content, place, null, com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE) {}
+            if (kind == com.limelight.shell.ui.HintKind.STREAM_MENU) {
+                com.limelight.shell.ui.FirstUseHintLayer(kind, streamMenuHint(res, input, device, null), com.limelight.shell.ui.HintPlace.Bottom, null,
+                    com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE) {}
+            } else {
+                val shown = remember(res, input, device, kind, both) {
+                    buildList {
+                        if (kind == com.limelight.shell.ui.HintKind.STREAM || both) streamHint(res, input, device)?.let { add(com.limelight.shell.ui.HintKind.STREAM to it) }
+                        if (kind == com.limelight.shell.ui.HintKind.PLAYSTATION) playStationHint(res, input, device)?.let { add(com.limelight.shell.ui.HintKind.PLAYSTATION to it) }
+                    }.toMutableStateList()
+                }
+                val playStation = kind == com.limelight.shell.ui.HintKind.PLAYSTATION
+                CompositionLocalProvider(LocalDelosColors provides if (playStation) com.limelight.shell.ps.playStationColors() else colors) {
+                    StreamHintLayer(activity, shown) { closed -> shown.removeAll { it.first == closed } }
+                }
+            }
         }
     }
 

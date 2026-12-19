@@ -98,7 +98,7 @@ fun ButtonCaptureLayer(visible: Boolean, keys: GlobalKeys, haze: HazeState, onDo
             val scroll = rememberScrollState()
             Column(
                 Modifier.width((if (compact) minOf(820f, stage.stageWidth - 2f * Compact.MARGIN) else 820f).px)
-                    .clip(RoundedCornerShape(40.px)).glass(GlassRole.PANEL, colors.surface3, RoundedCornerShape(40.px), haze).border(1.px, colors.line, RoundedCornerShape(40.px))
+                    .glassHalo(RoundedCornerShape(40.px), haze).clip(RoundedCornerShape(40.px)).glass(GlassRole.PANEL, colors.surface3, RoundedCornerShape(40.px), haze).border(1.px, colors.line, RoundedCornerShape(40.px))
                     .fadeEdges(stage, scroll, 24f, 24f).verticalScroll(scroll).padding((if (compact) 36 else 52).px),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy((if (compact) 18 else 26).px),

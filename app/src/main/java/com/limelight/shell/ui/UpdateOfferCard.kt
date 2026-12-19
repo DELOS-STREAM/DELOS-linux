@@ -103,7 +103,8 @@ fun UpdateOfferCard(
             val shape = RoundedCornerShape(38.px)
             val res = textResources()
             OfferCardLayout(
-                Modifier.width((if (compact) minOf(UPDATE_CARD_WIDTH, stage.stageWidth - 2f * Compact.MARGIN) else UPDATE_CARD_WIDTH).px).clip(shape)
+                Modifier.width((if (compact) minOf(UPDATE_CARD_WIDTH, stage.stageWidth - 2f * Compact.MARGIN) else UPDATE_CARD_WIDTH).px).glassHalo(shape, haze)
+                    .clip(shape)
                     .glass(GlassRole.PANEL, colors.surface, shape, haze).border(1.px, colors.line, shape).padding(OFFER_PADDING.px)
                     // The D-pad stays on the card's buttons while it shows; A or B closes it
                     .holdFocus(first, state != null).focusGroup(),

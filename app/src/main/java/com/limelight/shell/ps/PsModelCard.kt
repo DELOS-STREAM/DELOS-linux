@@ -50,6 +50,7 @@ import com.limelight.shell.ui.dialogEnter
 import com.limelight.shell.ui.dialogExit
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.rowNavScope
 import com.limelight.shell.ui.staggerEntrance
@@ -95,6 +96,7 @@ internal fun PsModelLayer(open: Boolean, haze: HazeState, onPick: (PsModel) -> U
                     .focusProperties { onExit = { if (isOpen) cancelFocusChange() } }
                     .focusGroup()
                     .rowNavScope()
+                    .glassHalo(shape, haze)
                     .clip(shape)
                     .glass(GlassRole.PANEL, colors.surface, shape, haze)
                     .border(1.px, colors.line, shape)
@@ -151,6 +153,7 @@ private fun ModelTile(model: PsModel, width: Float, look: ModelTileLook, modifie
             .focusEffects(onClick = onClick, corner = 28f, focusScale = FocusSpacing.TILE.scale, ring = FocusRing(5f, 5f), glow = FocusGlow(),
                 onLookChange = { lit = it })
             .width(width.px).height(260.px)
+            .glassHalo(shape)
             .clip(shape)
             .glass(GlassRole.PANEL, colors.surface, shape)
             .border(1.px, colors.line, shape)

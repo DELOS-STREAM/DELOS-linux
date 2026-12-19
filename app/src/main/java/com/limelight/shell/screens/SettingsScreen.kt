@@ -155,6 +155,7 @@ import com.limelight.shell.ui.StageShape
 import com.limelight.shell.ui.cpx
 import com.limelight.shell.ui.LocalRowValueUnder
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.targetPx
 import com.limelight.shell.ui.InitialFocus
 import com.limelight.shell.ui.HeroBitmaps
@@ -862,7 +863,8 @@ internal fun <T> HelpDock(
         val e = entry(shown)
         val dock = subcompose("dock") {
             val inHeader = legendInHeader(e, innerStage)
-            Column(Modifier.clip(shape)
+            Column(Modifier.glassHalo(shape)
+                .clip(shape)
                 .glass(GlassRole.PANEL, colors.surface, shape)
                 .border(1.px, colors.line, shape).padding(horizontal = HelpDockLayout.PAD_X.px, vertical = HelpDockLayout.PAD_Y.px),
                 verticalArrangement = Arrangement.spacedBy(HelpDockLayout.BODY_GAP.px)) {
@@ -893,7 +895,7 @@ internal fun CircleIconButton(icon: String, label: String, modifier: Modifier, c
     var focused by remember { mutableStateOf(false) }
     // The pills' ring and glow (a 70 px circle around the centre): it ends inside the 48 px margin beside the circle
     Box(modifier.focusEffects(onClick = click, corner = 999f, focusScale = 1.08f, ring = FocusRing(4f, 4f), glow = FocusGlow(18f, 50f, -12f), clickCue = clickCue, onFocusChange = { focused = it })
-        .clip(CircleShape).glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).semantics { contentDescription = label },
+        .glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).semantics { contentDescription = label },
         contentAlignment = Alignment.Center) {
         Symbol(icon, 30.tpx, colors.text, filled = focused)
     }
@@ -904,7 +906,8 @@ internal fun CircleIconButton(icon: String, label: String, modifier: Modifier, c
 internal fun SettingsPanelFrame(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(34.px)
-    Column(modifier.clip(shape)
+    Column(modifier.glassHalo(shape)
+        .clip(shape)
         .glass(GlassRole.PANEL, colors.surface, shape)
         .border(1.px, colors.line, shape).settingsPanelPadding(),
         verticalArrangement = Arrangement.spacedBy(SettingsPanelLayout.GAP.px), content = content)

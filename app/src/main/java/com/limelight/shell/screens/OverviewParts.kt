@@ -61,6 +61,7 @@ import com.limelight.shell.ui.hsl
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.stageUnit
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.tpx
 import dev.chrisbanes.haze.HazeState
 import java.text.NumberFormat
@@ -101,7 +102,7 @@ internal fun OverviewTag(icon: String?, label: String, look: TagLook = TagLook.P
     val content = if (genre) hsl(hue, 80f, 86f) else colors.text2
     Row(
         // A TV draws the pill's plate in its shape, without a clip per tag (docs/gui/PERFORMANCE.md)
-        Modifier.height(40.px).then(if (com.limelight.shell.ui.TvLook.on) Modifier.background(com.limelight.shell.ui.tvPlate(fill), CircleShape) else Modifier.clip(CircleShape).glass(GlassRole.BADGE, fill, CircleShape))
+        Modifier.height(40.px).then(if (com.limelight.shell.ui.TvLook.on) Modifier.background(com.limelight.shell.ui.tvPlate(fill), CircleShape) else Modifier.glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.BADGE, fill, CircleShape))
             .border(1.px, border, CircleShape).padding(horizontal = 16.px),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px),
     ) {
@@ -125,7 +126,7 @@ internal fun TrailerPlayBadge(haze: HazeState, focused: Boolean) {
         scaleX = scale
         scaleY = scale
     }) {
-        Box(Modifier.fillMaxSize().clip(CircleShape).glass(GlassRole.BADGE, Color.Black.copy(alpha = .20f), CircleShape, haze)
+        Box(Modifier.fillMaxSize().glassHalo(CircleShape, haze).clip(CircleShape).glass(GlassRole.BADGE, Color.Black.copy(alpha = .20f), CircleShape, haze)
             .border(1.px, Color.White.copy(alpha = .18f), CircleShape))
         // The glow behind the glyph is a live blur: none on a TV
         if (!com.limelight.shell.ui.rememberTv()) CenteredGlyph(com.limelight.shell.ui.Symbols.PLAYER_PLAY, 32f, colors.accent, filled = true, centroid = true,
@@ -269,7 +270,7 @@ internal fun AgeRatingView(rating: DetailAgeRating?, notRated: String, noRating:
     }
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
         if (rating == null) {
-            Box(pop.size(54.px).clip(RoundedCornerShape(12.px)).glass(GlassRole.BADGE, Color.White.copy(alpha = .08f), RoundedCornerShape(12.px)), contentAlignment = Alignment.Center) {
+            Box(pop.size(54.px).glassHalo(RoundedCornerShape(12.px)).clip(RoundedCornerShape(12.px)).glass(GlassRole.BADGE, Color.White.copy(alpha = .08f), RoundedCornerShape(12.px)), contentAlignment = Alignment.Center) {
                 BasicText("\u2014", style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 20.tpx))
             }
             Column {
@@ -352,6 +353,7 @@ internal fun Modifier.overviewGlass(haze: HazeState?, corner: Float): Modifier {
     if (com.limelight.shell.ui.rememberTv()) return this.background(tint.copy(alpha = .88f), shape).border(1.px, Color.White.copy(alpha = .1f), shape)
     return this
         // Large glass casts no shadow: its edge separates it (G1)
+        .glassHalo(shape, haze)
         .clip(shape)
         .glass(GlassRole.PANEL, tint, shape, haze)
         .background(Brush.verticalGradient(0f to Color.White.copy(alpha = .13f), .52f to Color.White.copy(alpha = .03f), 1f to Color.White.copy(alpha = .03f)))

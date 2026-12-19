@@ -242,6 +242,7 @@ fun PillButton(
                 onClick = onClick, corner = 999f, focusScale = FocusSpacing.PILL.scale, ring = FocusRing(FocusSpacing.PILL.band, FocusSpacing.PILL.outset), glow = FocusGlow(18f, 50f, -12f),
                 sweep = primary, clickCue = clickCue, onFocusChange = { focused = it },
             )
+            .then(if (primary) Modifier else Modifier.glassHalo(CircleShape))
             .clip(CircleShape)
             .then(if (primary) Modifier.background(colors.accent) else Modifier.glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape))
             .height((if (compact) PILL_HEIGHT_COMPACT else PILL_HEIGHT).px)
@@ -385,6 +386,7 @@ fun CircleItem(
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .then(if (avatar != null) Modifier else Modifier.glassHalo(CircleShape))
                         .clip(CircleShape)
                         .then(if (avatar != null) Modifier.avatarBackground(avatar) else Modifier.glass(GlassRole.CONTROL, colors.surface2, CircleShape).border(1.px, colors.line, CircleShape)),
                     contentAlignment = Alignment.Center,
@@ -876,6 +878,7 @@ fun TextFieldPill(
                 Modifier
                     .width(width.px)
                     .height(FIELD_HEIGHT.px)
+                    .glassHalo(CircleShape)
                     .clip(CircleShape)
                     .glass(GlassRole.CONTROL, colors.surface2, CircleShape)
                     .border(1.px, colors.line, CircleShape)
@@ -906,6 +909,7 @@ fun ValuePill(label: String, value: String, icon: String, placeholder: String, m
         modifier
             .width(width.px)
             .height(FIELD_HEIGHT.px)
+            .glassHalo(CircleShape)
             .clip(CircleShape)
             .glass(GlassRole.CONTROL, colors.surface2, CircleShape)
             .border(1.px, colors.line, CircleShape)

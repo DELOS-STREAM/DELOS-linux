@@ -36,7 +36,7 @@ import kotlin.math.sin
  * `<input|controller|display|visuals|pc|console>` (`console` with `--ez preview_ps true`),
  * `--ei preview_focus <tile 0..8>`, `--ei preview_row <row of the page to focus>`, `--ei preview_upscaler_mode <0..4, the Mode
  * row's position; 4 = Sharpen only>`, `--ez preview_ps true` (a PlayStation stream's menu) and `--ez preview_animate true` (plays
- * the entrance; without it the menu is already open). Handled by `ShellActivity`
+ * the entrance; without it the menu is already open), `--es preview_input controller` (as if a pad was used last). Handled by `ShellActivity`
  * before the shell, so no profile is needed (docs/GUI.md, "Stream menu preview").
  */
 internal object StreamMenuPreview {
@@ -44,6 +44,7 @@ internal object StreamMenuPreview {
         if (intent.getStringExtra("preview_screen") != "stream_menu") return null
         // `--es preview_hint stream_menu`: the stream menu's first-use hint over the open menu, whatever the store says
         FirstUseHintPreview.kind = intent.getStringExtra("preview_hint")?.let { k -> com.limelight.shell.ui.HintKind.entries.firstOrNull { it.key == k } }
+        previewInput(intent)
         val page = when (intent.getStringExtra("preview_page")) {
             "more" -> MenuPage.MORE
             "keys" -> MenuPage.KEYS

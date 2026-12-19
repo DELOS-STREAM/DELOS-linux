@@ -325,8 +325,8 @@ private fun MenuCard(
             },
         )
         else Box(Modifier.matchParentSize()) {
-            // Large glass (G1): the card regular glass, its caret the same blur (CaretCardGlass)
-            CaretCardGlass({ state.outline(k, it) }, PaddingValues(L.CARET_DEPTH.px), RoundedCornerShape(L.CORNER.px), colors.menuCardTint.copy(alpha = .80f), haze)
+            // Large glass (G1): one glass in the card's outline with its caret (CaretCardGlass)
+            CaretCardGlass({ state.outline(k, it) }, colors.menuCardTint.copy(alpha = .80f), haze)
             Box(
             Modifier
                 .matchParentSize()

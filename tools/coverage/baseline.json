@@ -149,20 +149,20 @@
       "branch": 22
     },
     "com.limelight.shell.screens": {
-      "line": 12,
+      "line": 13,
       "branch": 8
     },
     "com.limelight.shell.settings": {
-      "line": 94,
+      "line": 95,
       "branch": 78
     },
     "com.limelight.shell.system": {
-      "line": 29,
-      "branch": 43
+      "line": 30,
+      "branch": 44
     },
     "com.limelight.shell.ui": {
-      "line": 20,
-      "branch": 13
+      "line": 22,
+      "branch": 14
     },
     "com.limelight.ui": {
       "line": 40,

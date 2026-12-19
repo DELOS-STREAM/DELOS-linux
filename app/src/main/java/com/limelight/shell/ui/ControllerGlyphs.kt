@@ -378,6 +378,12 @@ object ControllerGlyphs {
         evaluate()
     }
 
+    /** Debug previews (`--es preview_input`): as if [input] was used last, a pad connected for the controller (an emulator has none). */
+    fun preview(input: InputKind) {
+        if (input == InputKind.CONTROLLER) state.controllersChanged(true)
+        note(input)
+    }
+
     /** A press came from the pad [deviceId]: it is the controller used last, and the hints show a pad's buttons again. */
     private fun usedPad(deviceId: Int) {
         tvChoice.padUsed()

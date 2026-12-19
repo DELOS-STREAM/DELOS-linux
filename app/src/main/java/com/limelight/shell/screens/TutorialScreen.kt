@@ -873,7 +873,7 @@ private fun TutorialCover(hue: Float, scale: Float, title: Boolean = true) {
 private fun InfoCard() {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(30.px)
-    Column(Modifier.width(640.px).clip(shape).glass(GlassRole.PANEL, colors.surface2, shape).border(1.px, colors.line, shape).padding(36.px), verticalArrangement = Arrangement.spacedBy(18.px)) {
+    Column(Modifier.width(640.px).glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface2, shape).border(1.px, colors.line, shape).padding(36.px), verticalArrangement = Arrangement.spacedBy(18.px)) {
         OverviewEyebrow(stringResource(R.string.overview_game_info).uppercase(), colors.accent)
         BasicText(stringResource(R.string.tutorial_game), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 44.tpx))
         BasicText(stringResource(R.string.tutorial_info_played), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx))
@@ -888,7 +888,7 @@ private fun InfoCard() {
 internal fun TutorialChip(icon: String, text: String, tint: Color) {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(40.px)
-    Row(Modifier.clip(shape).glass(GlassRole.BADGE, colors.surface2, shape).border(1.px, tint.copy(alpha = .5f), shape).padding(horizontal = 26.px, vertical = 14.px),
+    Row(Modifier.glassHalo(shape).clip(shape).glass(GlassRole.BADGE, colors.surface2, shape).border(1.px, tint.copy(alpha = .5f), shape).padding(horizontal = 26.px, vertical = 14.px),
         horizontalArrangement = Arrangement.spacedBy(12.px), verticalAlignment = Alignment.CenterVertically) {
         Symbol(icon, 32.tpx, tint, filled = true)
         BasicText(text, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx))

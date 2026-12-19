@@ -17,7 +17,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 
 /**
- * The Takion stream against a scripted console on loopback UDP 9296: handshake, reordered reliable data delivered once and in
+ * The Takion stream against a scripted console on an ephemeral loopback port (a fixed one is shared with concurrent test runs, which
+ * then receive each other's datagrams): handshake, reordered reliable data delivered once and in
  * order (rumble, light bar, trigger effects, STREAMINFO), the ack of BIG, then BANG accepted or refused.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -28,7 +29,7 @@ class PsStreamLoopbackTest {
     private val events = CopyOnWriteArrayList<String>()
 
     @Before fun bind() {
-        peer = DatagramSocket(null).apply { reuseAddress = true; bind(InetSocketAddress(loopback, 9296)); soTimeout = 5000 }
+        peer = DatagramSocket(0, loopback).apply { soTimeout = 5000 }
     }
 
     @After fun unbind() { peer.close() }
@@ -84,7 +85,7 @@ class PsStreamLoopbackTest {
     }
 
     private fun stream() = PsStream(loopback, PsTarget.PS5_1, "session-key", RpCrypt.session(PsTarget.PS5_1, ByteArray(16), ByteArray(16)),
-        PsStreamRequest(), listener)
+        PsStreamRequest(), listener, connected = DatagramSocket().apply { connect(peer.localSocketAddress) })
 
     @Test fun handshakeDataInOrderAndAnAcceptedBang() {
         val console = console(bangOk = true)

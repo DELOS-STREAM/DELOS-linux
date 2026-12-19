@@ -212,6 +212,7 @@ fun LaunchCancelButton(onCancel: () -> Unit, scene: HazeState, modifier: Modifie
     Row(
         modifier
             .pointerTap(999f, key = onCancel) { onCancel() }
+            .glassHalo(CircleShape, scene)
             .clip(CircleShape)
             .glass(GlassRole.CONTROL, colors.surface, CircleShape, scene)
             .border(1.px, colors.line, CircleShape)

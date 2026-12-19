@@ -15,18 +15,22 @@ import java.util.concurrent.Executors
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
-/** Scripted Takion console. All receives and worker results have bounded deadlines. */
+/**
+ * Scripted Takion console. All receives and worker results have bounded deadlines, generous for a loaded machine. The console listens
+ * on an ephemeral port and the stream gets a socket connected to it: a fixed port is shared with concurrent test runs, which then
+ * receive each other's datagrams.
+ */
 @RunWith(RobolectricTestRunner::class)
 class PsStreamReliabilityLoopbackTest {
     private val loopback = InetAddress.getLoopbackAddress()
-    private val peer = DatagramSocket(null).apply { reuseAddress = true; bind(InetSocketAddress(loopback, 9296)); soTimeout = 2500 }
+    private val peer = DatagramSocket(0, loopback).apply { soTimeout = WAIT_MS.toInt() }
     private val executor = Executors.newSingleThreadExecutor()
     private val rumbles = LinkedBlockingQueue<Pair<Int, Int>>()
     private val ended = LinkedBlockingQueue<String>()
     private val stream = PsStream(loopback, PsTarget.PS5_1, "test-session", RpCrypt.session(PsTarget.PS5_1, ByteArray(16), ByteArray(16)), PsStreamRequest(), object : PsStreamListener {
         override fun onRumble(left: Int, right: Int) { rumbles.add(left to right) }
         override fun onEnded(reason: String) { ended.add(reason) }
-    })
+    }, connected = DatagramSocket().apply { connect(peer.localSocketAddress) })
     private lateinit var client: InetSocketAddress
     private var ownTag = 0
     private val consoleTag = 0x12345678
@@ -55,7 +59,7 @@ class PsStreamReliabilityLoopbackTest {
     private fun data(type: Int, body: ByteArray, sequence: Int = tsn++) = signed(PsTakionPackets.control(ownTag, 0, PsTakionPackets.CHUNK_DATA, 1, PsTakionPackets.dataPayload(sequence, 1, type, body)))
     private fun body(c: PsTakionPackets.Control) = c.payload.copyOfRange(9, c.payload.size)
     private fun nextData(predicate: (PsTakionPackets.Control) -> Boolean): PsTakionPackets.Control {
-        val until = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
+        val until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS)
         while (System.nanoTime() < until) {
             val c = control()
             if (c.chunkType == PsTakionPackets.CHUNK_DATA && predicate(c)) return c
@@ -80,8 +84,23 @@ class PsStreamReliabilityLoopbackTest {
         val bang = PsProtoWriter().uint(1, PsMsg.BANG.toLong()).message(3, PsProtoWriter().bool(3, true).bool(4, true).bytes(8, ecdh.publicKey)).toByteArray()
         // BANG itself precedes installation of the authentication keys.
         send(PsTakionPackets.control(ownTag, 0, PsTakionPackets.CHUNK_DATA, 1, PsTakionPackets.dataPayload(tsn++, 1, 0, bang)))
-        started.get(3, TimeUnit.SECONDS)
+        started.get(WAIT_MS, TimeUnit.MILLISECONDS)
         assertTrue(stream.alive)
+    }
+
+    private fun isHeartbeat(c: PsTakionPackets.Control) = runCatching { PsProtoMessage(body(c)).uint(1) == PsMsg.HEARTBEAT.toLong() }.getOrDefault(false)
+    private fun tsnOf(c: PsTakionPackets.Control) = ByteBuffer.wrap(c.payload).int
+
+    /** Waits until the stream has processed the ack of [sequence]; returns the TSN its next message gets. */
+    private fun awaitAcked(sequence: Int): Int {
+        val unacked = PsStream::class.java.getDeclaredField("unacked").apply { isAccessible = true }.get(stream) as Map<*, *>
+        val until = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(WAIT_MS)
+        while (unacked.containsKey(sequence)) {
+            if (System.nanoTime() > until) throw AssertionError("ack of $sequence not processed")
+            Thread.sleep(5)
+        }
+        val next = PsStream::class.java.getDeclaredField("sendTsn").apply { isAccessible = true }
+        return synchronized(stream) { next.getInt(stream) }
     }
 
     @Test fun badMacDoesNotConsumeReliableSequenceAndDisconnectEndsStream() {
@@ -92,11 +111,11 @@ class PsStreamReliabilityLoopbackTest {
         send(bad)
         send(valid)
         // The valid packet is the synchronization barrier: if the bad one consumed its TSN this never arrives.
-        assertEquals(10 to 20, rumbles.poll(3, TimeUnit.SECONDS))
+        assertEquals(10 to 20, rumbles.poll(WAIT_MS, TimeUnit.MILLISECONDS))
         assertTrue(rumbles.isEmpty())
         val disconnect = PsProtoWriter().uint(1, PsMsg.DISCONNECT.toLong()).message(10, PsProtoWriter().string(1, "Console ended session")).toByteArray()
         send(data(0, disconnect))
-        assertEquals("Console ended session", ended.poll(3, TimeUnit.SECONDS))
+        assertEquals("Console ended session", ended.poll(WAIT_MS, TimeUnit.MILLISECONDS))
         // Closing emits its final reliable DISCONNECT before the socket is closed.
         nextData { runCatching { PsProtoMessage(body(it)).uint(1) == PsMsg.DISCONNECT.toLong() }.getOrDefault(false) }
     }
@@ -108,22 +127,31 @@ class PsStreamReliabilityLoopbackTest {
         val first = nextData { body(it).contentEquals(payload) }
         val resend = nextData { body(it).contentEquals(payload) }
         assertArrayEquals(first.payload, resend.payload)
-        val sequence = ByteBuffer.wrap(first.payload).int
+        val sequence = tsnOf(first)
         send(signed(PsTakionPackets.dataAck(ownTag, 0, sequence)))
         send(data(0, PsMsg.simple(PsMsg.HEARTBEAT)))
-        // Wait for a later timed heartbeat, checking every intervening datagram for unwanted retransmission.
+        val marker = awaitAcked(sequence)
+        // Resends sent before the ack took effect may still be queued; they all precede the first heartbeat created after it
+        val fresh = nextData { isHeartbeat(it) && tsnOf(it) - marker >= 0 }
+        // Up to the next timed heartbeat, about five resend rounds later, nothing resends the acked message
         nextData {
             assertFalse("acked message resent", body(it).contentEquals(payload))
-            runCatching { PsProtoMessage(body(it)).uint(1) == PsMsg.HEARTBEAT.toLong() }.getOrDefault(false)
+            isHeartbeat(it) && tsnOf(it) - tsnOf(fresh) > 0
         }
     }
 
     @Test fun silentConsoleReceivesThreeInitAttemptsThenStartFails() {
         val started = executor.submit<Throwable?> { try { stream.start(); null } catch (e: Throwable) { e } }
-        peer.soTimeout = 6000
+        // The stream waits 5 s for each answer
+        peer.soTimeout = 5000 + WAIT_MS.toInt()
         repeat(3) { assertEquals(PsTakionPackets.CHUNK_INIT, control().chunkType) }
-        val failure = started.get(6, TimeUnit.SECONDS)
+        val failure = started.get(5000 + WAIT_MS, TimeUnit.MILLISECONDS)
         assertTrue(failure is PsException)
         assertEquals("no Takion INIT_ACK", failure!!.message)
+    }
+
+    private companion object {
+        /** The bound on every wait for an event: met at once normally, long enough for a machine running other builds. */
+        const val WAIT_MS = 15_000L
     }
 }

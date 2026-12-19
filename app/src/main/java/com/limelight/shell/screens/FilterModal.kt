@@ -108,6 +108,7 @@ import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.fadeEdges
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.StageShape
 import com.limelight.shell.ui.cpx
@@ -280,6 +281,7 @@ private fun FilterPanel(ready: Library.Ready, open: Boolean, draft: FilterDraft,
         Modifier
             // 1240 on a stage that has it; the compact one (small panels) keeps the 48 px margin on each side
             .width((if (stage.shape == StageShape.COMPACT) stage.stageWidth - 2f * SettingsLayout.margin(stage) else minOf(1240f, stage.stageWidth - 60f)).px)
+            .glassHalo(shape, haze)
             .clip(shape)
             .glass(GlassRole.PANEL, colors.surface3, shape, haze)
             .border(1.px, colors.line, shape)
@@ -497,6 +499,7 @@ internal fun FilterChip(
                 onClick = onClick, corner = 999f, focusScale = ChipFocus.LOOK.scale, ring = FocusRing(ChipFocus.LOOK.band, ChipFocus.LOOK.outset), glow = null,
                 onFocusChange = { focused = it }, glide = true,
             )
+            .then(if (selected) Modifier else Modifier.glassHalo(CircleShape))
             .clip(CircleShape)
             .then(if (selected) Modifier.background(colors.accent) else Modifier.glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape))
             .heightIn(min = ChipFocus.HEIGHT.px)

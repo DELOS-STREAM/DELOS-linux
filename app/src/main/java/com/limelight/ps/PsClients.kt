@@ -53,8 +53,9 @@ open class PsException(message: String, val reason: Long? = null, val httpStatus
 
 /** Registration (3.3–3.5). Blocking; run it off the main thread while the console shows its pairing screen. */
 object PsRegistrationClient {
-    fun register(host: InetAddress, port: Int, target: PsTarget, accountId: ByteArray, pin: Int): PsRegisteredConsole {
-        searchRegistration(host, target)
+    /** [searchPort]: the console's UDP search port, 9295; tests pass their own. */
+    fun register(host: InetAddress, port: Int, target: PsTarget, accountId: ByteArray, pin: Int, searchPort: Int = 9295): PsRegisteredConsole {
+        searchRegistration(host, target, searchPort)
         Thread.sleep(100)
         val request = PsRegistrationRequest(target, accountId, pin)
         Socket().use { socket ->
@@ -69,13 +70,13 @@ object PsRegistrationClient {
         }
     }
 
-    /** SRC2/SRC3 to UDP 9295, waits for RES2/RES3; a silent console has no pairing screen open. */
-    private fun searchRegistration(host: InetAddress, target: PsTarget) {
+    /** SRC2/SRC3 to UDP [port] (9295), waits for RES2/RES3; a silent console has no pairing screen open. */
+    private fun searchRegistration(host: InetAddress, target: PsTarget, port: Int) {
         val message = (if (target.ps5) "SRC3" else "SRC2").toByteArray(Charsets.US_ASCII) + 0.toByte()
         val answer = if (target.ps5) "RES3" else "RES2"
         DatagramSocket().use { s ->
             s.soTimeout = 3000
-            s.send(DatagramPacket(message, message.size, host, 9295))
+            s.send(DatagramPacket(message, message.size, host, port))
             val buf = ByteArray(1024)
             val until = System.currentTimeMillis() + 3000
             while (System.currentTimeMillis() < until) {

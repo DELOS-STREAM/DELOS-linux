@@ -92,6 +92,7 @@ import com.limelight.shell.ui.staggerEntrance
 import com.limelight.shell.ui.PillButton
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.tpx
 
@@ -440,7 +441,7 @@ private fun StartPcCard(key: String, paired: List<Pc>, cover: Float, store: Prof
         animationSpec = androidx.compose.animation.core.tween(if (reduced) com.limelight.shell.ui.Motion.FADE else 280)) { shownKey ->
         val shown = paired.firstOrNull { it.uuid == shownKey }
         Row(
-            Modifier.height(StartFit.cardHeight(cover).px).clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape)
+            Modifier.height(StartFit.cardHeight(cover).px).glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape)
                 .padding(horizontal = 44.px, vertical = StartFit.CARD_PAD.px),
             horizontalArrangement = Arrangement.spacedBy(48.px),
         ) {
@@ -567,6 +568,7 @@ private fun ProfileChip(profiles: Profiles, store: ProfileStore, modifier: Modif
                 corner = 999f, focusScale = 1.06f, ring = FocusRing(4f, 4f), glow = FocusGlow(14f, 40f, -12f),
                 clickCue = null, onLookChange = { focused = it; if (it) shell.startFocus = StartFocus.PROFILE },
             )
+            .glassHalo(CircleShape)
             .clip(CircleShape)
             .glass(GlassRole.CONTROL, colors.surface, CircleShape)
             .border(1.px, colors.line, CircleShape)

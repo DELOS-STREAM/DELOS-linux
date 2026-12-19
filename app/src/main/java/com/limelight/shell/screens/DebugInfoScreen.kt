@@ -97,6 +97,7 @@ import com.limelight.shell.ui.SETTING_ROWS
 import com.limelight.shell.ui.settingListViewport
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.px
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -692,7 +693,7 @@ private fun DetailsPanel(row: DebugRow?, modifier: Modifier) {
     LaunchedEffect(row?.key) { scroll.scrollTo(0) }
     Column(
         modifier.dpadScroll(scroll).focusEffects(onClick = {}, corner = 34f, focusScale = 1f, clickCue = null, press = false)
-            .clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).smoothWheelScrolling(scroll).verticalScroll(scroll).settingsPanelPadding(),
+            .glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).smoothWheelScrolling(scroll).verticalScroll(scroll).settingsPanelPadding(),
         verticalArrangement = Arrangement.spacedBy(18.px),
     ) {
         SettingsPanelDisc(row?.icon ?: Symbols.INFO)

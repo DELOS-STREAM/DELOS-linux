@@ -66,6 +66,7 @@ import com.limelight.shell.ui.compact
 import com.limelight.shell.ui.compactScale
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.tpx
 import kotlinx.coroutines.delay
 
@@ -222,6 +223,7 @@ private fun PinDigits(pin: String) {
                         translationY = 30f * (1f - e) * stage.dpPerPx * density
                     }
                     .size((148f * ds).px, (176f * ds).px)
+                    .glassHalo(shape)
                     .clip(shape)
                     .glass(GlassRole.BADGE, colors.surface2, shape)
                     .border(1.px, colors.line, shape),

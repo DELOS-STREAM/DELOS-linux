@@ -104,6 +104,7 @@ fun DialogLayer(spec: DialogSpec?, haze: HazeState, onDismiss: () -> Unit) {
                     .focusProperties { onExit = { if (open) cancelFocusChange() } }
                     .focusGroup()
                     .rowNavScope()
+                    .glassHalo(shape, haze)
                     .clip(shape)
                     .glass(GlassRole.PANEL, colors.surface3, shape, haze)
                     .border(1.px, colors.line, shape)

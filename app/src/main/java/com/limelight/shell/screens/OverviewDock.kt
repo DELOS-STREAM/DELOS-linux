@@ -2,6 +2,7 @@ package com.limelight.shell.screens
 
 import com.limelight.shell.platform.Context
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.GlassRole
 import com.limelight.shell.platform.SystemClock
 import androidx.compose.animation.core.Animatable
@@ -467,7 +468,7 @@ private fun DockGlass(haze: HazeState, corner: Float, overlay: () -> Float, modi
     val k = stageUnit()
     val tint = Color(10, 16, 32)
     // Large glass casts no shadow: its edge separates it (G1)
-    Box(modifier.graphicsLayer { alpha = overlay() }.clip(shape).glass(GlassRole.PANEL, tint.copy(alpha = .2f), shape, haze))
+    Box(modifier.graphicsLayer { alpha = overlay() }.glassHalo(shape, haze).clip(shape).glass(GlassRole.PANEL, tint.copy(alpha = .2f), shape, haze))
     Box(
         modifier.graphicsLayer { alpha = overlay() }
             .background(Brush.verticalGradient(0f to Color.White.copy(alpha = .1f), .3f to Color.White.copy(alpha = .02f), 1f to Color.Transparent), shape)

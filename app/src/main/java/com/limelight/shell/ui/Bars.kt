@@ -143,7 +143,7 @@ private fun StatusBarBack(onBack: (() -> Unit)?) {
     InputKindVisibility(c.BACK_RULE, visible = onBack != null, after = c.BACK_GAP.px) {
         Box(
             Modifier.size(c.BACK_SIZE.px).pointerTap(999f) { back[0]?.invoke() }
-                .clip(CircleShape).glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape)
+                .glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape)
                 .semantics { contentDescription = label; role = Role.Button; onClick { back[0]?.invoke(); true } },
             contentAlignment = Alignment.Center,
         ) {
@@ -296,7 +296,7 @@ private fun PcDot(name: String, online: Boolean) {
     val description = stringResource(if (online) R.string.shell_side_connected else R.string.shell_side_offline, name)
     Row(
         Modifier.semantics { contentDescription = description }
-            .clip(CircleShape).glass(GlassRole.BADGE, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).padding(horizontal = 14.px, vertical = 8.px),
+            .glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.BADGE, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).padding(horizontal = 14.px, vertical = 8.px),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.px),
     ) {
@@ -419,6 +419,7 @@ fun SignalPill(signal: NetworkSignal, modifier: Modifier = Modifier) {
                 }
                 .semantics { liveRegion = LiveRegionMode.Polite; contentDescription = line }
                 .height(56.px)
+                .glassHalo(CircleShape)
                 .clip(CircleShape)
                 .glass(GlassRole.BADGE, colors.surface.copy(alpha = colors.surface.alpha * .45f), CircleShape)
                 .border(1.px, lerp(colors.line, stateColor, .36f), CircleShape)
@@ -511,7 +512,7 @@ fun LogoMark(size: Float = 40f) {
 private fun PcPill(name: String, online: Boolean) {
     val colors = LocalDelosColors.current
     Row(
-        Modifier.clip(CircleShape).glass(GlassRole.BADGE, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).padding(horizontal = 18.px, vertical = 8.px),
+        Modifier.glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.BADGE, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).padding(horizontal = 18.px, vertical = 8.px),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.px),
     ) {
@@ -525,7 +526,7 @@ private fun PcPill(name: String, online: Boolean) {
 private fun BadgePill(text: String) {
     val colors = LocalDelosColors.current
     BasicText(text, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx), maxLines = 1,
-        modifier = Modifier.clip(CircleShape).glass(GlassRole.BADGE, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).padding(horizontal = 18.px, vertical = 8.px))
+        modifier = Modifier.glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.BADGE, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).padding(horizontal = 18.px, vertical = 8.px))
 }
 
 private val ONLINE = androidx.compose.ui.graphics.Color(0xFF3DDC84)
@@ -546,6 +547,7 @@ internal fun TopNav(buttons: List<NavButton>, modifier: Modifier, buttonSize: Fl
             Box(
                 Modifier
                     .matchParentSize()
+                    .glassHalo(CircleShape)
                     .clip(CircleShape)
                     .glass(GlassRole.PANEL, colors.surface, CircleShape)
                     .border(1.px, colors.line, CircleShape),
@@ -633,7 +635,7 @@ private fun NavButtonView(button: NavButton, requester: FocusRequester, wrapLeft
             BasicText(
                 button.label,
                 style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 18.tpx),
-                modifier = Modifier.clip(CircleShape).glass(GlassRole.BADGE, colors.surface3, CircleShape).padding(horizontal = 14.px, vertical = 6.px),
+                modifier = Modifier.glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.BADGE, colors.surface3, CircleShape).padding(horizontal = 14.px, vertical = 6.px),
             )
         }
     }
@@ -853,6 +855,7 @@ private fun HintCell(hint: Hint, detail: HintDetail, onTap: ((Hint) -> Unit)?) {
                         drawRoundRect(ring, Offset(-2f * w + w / 2f, -2f * w + w / 2f), androidx.compose.ui.geometry.Size(size.width + 3f * w, size.height + 3f * w),
                             androidx.compose.ui.geometry.CornerRadius(size.height), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
                     }
+                    .glassHalo(CircleShape)
                     .clip(CircleShape)
                     .glass(GlassRole.CONTROL, colors.surface, CircleShape)
                     .border(1.px, colors.line, CircleShape)

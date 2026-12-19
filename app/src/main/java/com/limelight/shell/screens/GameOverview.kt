@@ -160,6 +160,7 @@ import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.edgeFade
 import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.PlaceholderArt
 import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
@@ -1329,6 +1330,7 @@ private fun OverviewButton(
             Modifier
                 .height(OverviewGaps.BUTTON_H.px)
                 .then(if (round) Modifier.width(OverviewSize.ROUND_SETTINGS.px).semantics { contentDescription = label } else Modifier)
+                .then(if (primary) Modifier else Modifier.glassHalo(CircleShape))
                 .clip(CircleShape)
                 .then(if (primary) Modifier.background(colors.accent) else Modifier.glass(GlassRole.CONTROL, colors.surface, CircleShape))
                 .then(if (primary) Modifier else Modifier.border(1.px, colors.line, CircleShape))
@@ -1516,7 +1518,7 @@ private fun AboutSection(
                                 // The page settles on the button again once the text has opened or closed
                                 scope.launch { delay(620); if (focused) onFocused("story") }
                             }, ring = RingStyle(), corner = 999f, focusScale = 1.06f, onFocusChange = { focused = it })
-                            .height(52.px).clip(CircleShape).glass(GlassRole.CONTROL, Color.White.copy(alpha = .06f), CircleShape).border(1.px, colors.line, CircleShape)
+                            .height(52.px).glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.CONTROL, Color.White.copy(alpha = .06f), CircleShape).border(1.px, colors.line, CircleShape)
                             .padding(horizontal = 22.px),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px),
                     ) {
@@ -1903,7 +1905,7 @@ private fun LinksSection(
                     Modifier
                         .part("link$index", section, parts, onFocused, onHover, onClick = { onOpen(link.url) }, ring = RingStyle(), corner = 999f,
                             focusScale = OverviewGaps.LINK_SCALE, group = "links", locked = true, onFocusChange = { focused = it })
-                        .height(OverviewGaps.LINK_H.px).clip(CircleShape).glass(GlassRole.CONTROL, Color.White.copy(alpha = .06f), CircleShape).border(1.px, colors.line, CircleShape)
+                        .height(OverviewGaps.LINK_H.px).glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.CONTROL, Color.White.copy(alpha = .06f), CircleShape).border(1.px, colors.line, CircleShape)
                         .padding(horizontal = 24.px),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px),
                 ) {
@@ -1976,7 +1978,7 @@ private fun SimilarSection(
                     if (owned != null) {
                         BasicText(
                             stringResource(R.string.overview_in_library),
-                            Modifier.padding(12.px).clip(CircleShape).glass(GlassRole.BADGE, Color(5, 10, 20).copy(alpha = .6f), CircleShape, art).padding(horizontal = 10.px, vertical = 4.px),
+                            Modifier.padding(12.px).glassHalo(CircleShape, art).clip(CircleShape).glass(GlassRole.BADGE, Color(5, 10, 20).copy(alpha = .6f), CircleShape, art).padding(horizontal = 10.px, vertical = 4.px),
                             style = TextStyle(color = colors.accent, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx),
                         )
                     }

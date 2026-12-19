@@ -238,7 +238,7 @@ class TutorialRemasterFitTest {
             // A focused cover at the row's start (Home), the stream menu's Upscaler tile, the Game info cue
             val anchors = listOf(HintBox(150f, bottom - 360f, 450f, bottom), HintBox(shape.width / 2f - 75f, bottom - 150f, shape.width / 2f + 75f, bottom),
                 HintBox(shape.width / 2f - 200f, bottom - 40f, shape.width / 2f + 200f, bottom))
-            for (place in listOf<HintPlace>(HintPlace.Bottom, HintPlace.TopStart, HintPlace.AboveEnd,
+            for (place in listOf<HintPlace>(HintPlace.Bottom, HintPlace.Center(), HintPlace.Center(200f), HintPlace.AboveEnd,
                 HintPlace.Above)) for (anchor in anchors) {
                 val width = minOf(HintLayout.width(place, shape.width, 0f, 0f), HintSize.MAX_WIDTH)
                 val height = 2 * 25f * GlyphText.LINE_EM + 16f * 1.2f + 34f + 36f + HintSize.CARET / 2f
@@ -250,6 +250,32 @@ class TutorialRemasterFitTest {
                 if (place is HintPlace.Above || place is HintPlace.AboveEnd) assertTrue("$where over its anchor $anchor: $box (content area ${area.top}..$bottom)",
                     HintLayout.landsOn(box, anchor))
             }
+        }
+    }
+
+    /**
+     * A first PlayStation stream (owner, 2026-12-19): the PlayStation card centred in the stream's content area, in the room above the
+     * stream menu's hint where both show, never over it and never above the area's top (the statistics, the stage's top), on every shape.
+     */
+    @Test
+    fun theCentredStreamHintStandsAboveTheBottomOne() {
+        for (shape in shapes) {
+            val area = contentArea(shape.height, 0f, 0f, ScreenHeader.EDGE, ScreenFooter.EDGE)
+            val bottom = shape.height - area.bottom
+            val width = 800f
+            val streamHint = 150f
+            val card = 360f
+            val low = HintLayout.place(HintPlace.Bottom, shape.width, area.top, bottom, 0f, 0f, width, streamHint, null)
+            val alone = HintLayout.place(HintPlace.Center(), shape.width, area.top, bottom, 0f, 0f, width, card, null)
+            assertEquals(shape.name, alone.top - area.top, bottom - alone.bottom, .01f)
+            assertEquals(shape.name, shape.width / 2f, (alone.left + alone.right) / 2f, .01f)
+            // Alone it takes no room below; with the stream's hint it waits for that one's height, then stands above it
+            assertEquals(0f, HintLayout.stackBelow(false, null))
+            assertEquals(null, HintLayout.stackBelow(true, null))
+            val both = HintLayout.place(HintPlace.Center(HintLayout.stackBelow(true, low.height)!!), shape.width, area.top, bottom, 0f, 0f, width, card, null)
+            assertTrue(shape.name, both.top >= area.top - .01f)
+            assertTrue("${shape.name}: $both over $low", both.bottom <= low.top - HintSize.STACK_GAP + .01f)
+            assertEquals(shape.name, both.top - area.top, low.top - HintSize.STACK_GAP - both.bottom, .01f)
         }
     }
 

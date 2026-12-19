@@ -244,9 +244,8 @@ private fun BoxScope.PickerGlass(place: PickerPlacement, caret: Float, haze: Haz
             drawBoxShadow(Rect(left * k, 0f, size.width - (if (place.hasCaret && place.caretRight) caret * k else 0f), size.height), P.CORNER * k, 40f * k, 90f * k, -20f * k, Color.Black.copy(alpha = .62f))
         },
     )
-    // Large glass (G1) over the shell: the card regular glass, its caret the same blur (CaretCardGlass); the stream's popover glass without one
-    if (haze != null && !TvLook.on) CaretCardGlass({ shape }, PaddingValues(start = left.px, end = (caret - left).px), RoundedCornerShape(P.CORNER.px),
-        colors.menuCardTint.copy(alpha = .80f), haze)
+    // Large glass (G1) over the shell: one glass in the card's outline with its caret (CaretCardGlass); the stream's popover glass without one
+    if (haze != null && !TvLook.on) CaretCardGlass({ shape }, colors.menuCardTint.copy(alpha = .80f), haze)
     Box(
         Modifier
             .matchParentSize()

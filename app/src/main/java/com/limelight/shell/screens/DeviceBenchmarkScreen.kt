@@ -138,6 +138,7 @@ import androidx.compose.ui.layout.layout
 import com.limelight.shell.ui.popEntrance
 import com.limelight.shell.ui.staggerEntrance
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.isTvDevice
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.textResources
@@ -884,7 +885,7 @@ private fun ResultTable(table: ResultTableData, range: TableRange, first: Float,
     val colors = LocalDelosColors.current
     val res = textResources()
     Column(
-        modifier.clip(RoundedCornerShape(34.px)).glass(GlassRole.PANEL, colors.surface, RoundedCornerShape(34.px)).border(1.px, colors.line, RoundedCornerShape(34.px))
+        modifier.glassHalo(RoundedCornerShape(34.px)).clip(RoundedCornerShape(34.px)).glass(GlassRole.PANEL, colors.surface, RoundedCornerShape(34.px)).border(1.px, colors.line, RoundedCornerShape(34.px))
             .padding(horizontal = padding.px, vertical = 16.px),
     ) {
         Row(Modifier.heightIn(min = 58.px), verticalAlignment = Alignment.CenterVertically) {
@@ -967,7 +968,7 @@ private fun ResultScrollTable(table: ResultTableData, ranges: List<String>, fit:
     val total = tops.last()
     val bleed = SCROLL_BLEED.px
     val shape = RoundedCornerShape(34.px)
-    Column(modifier.clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = fit.padding.px, vertical = 16.px)) {
+    Column(modifier.glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = fit.padding.px, vertical = 16.px)) {
         Row(Modifier.heightIn(min = 58.px), verticalAlignment = Alignment.CenterVertically) {
             TOOLS.forEach { (icon, name) -> Box(Modifier.width(fit.column.px)) { ToolHeading(icon, name) } }
         }
@@ -1050,7 +1051,7 @@ private fun ResultPager(table: ResultTableData, ranges: List<String>, fit: Bench
         }
     }
     val shape = RoundedCornerShape(34.px)
-    Column(modifier.clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = fit.padding.px, vertical = 12.px)) {
+    Column(modifier.glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = fit.padding.px, vertical = 12.px)) {
         PagerRow(fit, pageWidth, count, offset, turn, Modifier.heightIn(min = 56.px), fixed = { PagerCorner(count, page, onPage) }) { i ->
             SizeLine(table.rows[i], table.own)
         }
@@ -1133,7 +1134,7 @@ private fun PagerArrow(icon: String, target: Int?, onPage: ((Int) -> Unit)?) {
     val alpha by animateFloatAsState(if (target != null) 1f else PAGER_ARROW_OFF, if (reduced) snap<Float>() else tween(Motion.FADE, easing = Motion.Ease),
         label = "pagerArrow")
     Box(
-        Modifier.size(PAGER_ARROW.px).graphicsLayer { this.alpha = alpha }.clip(CircleShape).glass(GlassRole.CONTROL, colors.surface2, CircleShape).border(1.px, colors.line, CircleShape)
+        Modifier.size(PAGER_ARROW.px).graphicsLayer { this.alpha = alpha }.glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.CONTROL, colors.surface2, CircleShape).border(1.px, colors.line, CircleShape)
             .then(if (onPage != null && target != null) Modifier.pointerInput(target) { detectTapGestures { onPage(target) } } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -1212,7 +1213,7 @@ private fun SlideDots(slide: Int, onSlide: (Int) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
     ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_SHOULDER)
     Row(
-        Modifier.height(BenchmarkResultFit.DOTS.px).clip(shape).glass(GlassRole.BADGE, colors.surface2, shape).border(1.px, colors.line, shape).padding(horizontal = 21.px),
+        Modifier.height(BenchmarkResultFit.DOTS.px).glassHalo(shape).clip(shape).glass(GlassRole.BADGE, colors.surface2, shape).border(1.px, colors.line, shape).padding(horizontal = 21.px),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(SLIDES) { i ->

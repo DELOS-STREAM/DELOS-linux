@@ -1,5 +1,6 @@
 package com.limelight.shell.ui
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
@@ -18,27 +19,28 @@ class GlassLightTest {
         assertEquals(light.align(IntSize.Zero, IntSize(200, 100), LayoutDirection.Ltr), light.align(IntSize.Zero, IntSize(200, 100), LayoutDirection.Rtl))
     }
 
-    @Test fun lyingFlatOrTiltedForwardKeepsTheLightAboveTheMiddle() {
-        assertEquals(0f, glassTiltDegrees(0f, 0f, 0), 0f)
-        // Held upright toward the player: no sideways tilt, no turn
-        assertEquals(0f, glassTiltDegrees(0f, 9.81f, 0), 0f)
+    @Test fun lyingFlatTheLightRestsStraightUp() {
+        assertEquals(Offset(0f, -1f), glassTiltDirection(0f, 0f, 0))
     }
 
-    @Test fun aSidewaysTiltTurnsTheLightTowardTheSkyAtMostTheMaximum() {
-        // Natural orientation: the sky to the device's right (+x) turns the light clockwise, toward the right
-        assertEquals(GLASS_TILT_MAX_DEGREES, glassTiltDegrees(9.81f, 0f, 0), .01f)
-        assertEquals(-GLASS_TILT_MAX_DEGREES, glassTiltDegrees(-9.81f, 0f, 0), .01f)
-        assertEquals(GLASS_TILT_MAX_DEGREES / 2f, glassTiltDegrees(9.81f / 2f, 0f, 0), .01f)
-        // A shake beyond gravity still turns it no further
-        assertEquals(GLASS_TILT_MAX_DEGREES, glassTiltDegrees(30f, 0f, 0), .01f)
-        assertEquals(0f, glassTiltDegrees(Float.NaN, 0f, 0), 0f)
+    @Test fun aSmallTiltClearlyTurnsTheLightTowardTheRaisedSide() {
+        // 3 m/s² (some 18°) to the right: all the way to the right edge; half of it: half the way
+        val right = glassTiltDirection(3f, 0f, 0)
+        assertEquals(1f, right.x, .02f)
+        assertEquals(0f, right.y, .02f)
+        val half = glassTiltDirection(1.5f, 0f, 0)
+        assertEquals(kotlin.math.sin(Math.PI / 4).toFloat(), half.x, .03f)
+        // Top raised toward the player: the light stays up; top lowered: it goes down
+        assertEquals(-1f, glassTiltDirection(0f, 3f, 0).y, .02f)
+        assertEquals(1f, glassTiltDirection(0.01f, -3f, 0).y, .02f)
+        assertEquals(Offset(0f, -1f), glassTiltDirection(Float.NaN, 0f, 0))
     }
 
     @Test fun theTurnFollowsTheDisplaysRotation() {
         // The screen's right is the device's −y at 90°, −x at 180°, +y at 270°
-        assertEquals(GLASS_TILT_MAX_DEGREES, glassTiltDegrees(0f, -9.81f, 1), .01f)
-        assertEquals(GLASS_TILT_MAX_DEGREES, glassTiltDegrees(-9.81f, 0f, 2), .01f)
-        assertEquals(GLASS_TILT_MAX_DEGREES, glassTiltDegrees(0f, 9.81f, 3), .01f)
+        assertEquals(1f, glassTiltDirection(0f, -3f, 1).x, .02f)
+        assertEquals(1f, glassTiltDirection(-3f, 0f, 2).x, .02f)
+        assertEquals(1f, glassTiltDirection(0f, 3f, 3).x, .02f)
     }
 
     @Test fun theLightTurnsRoundTheMiddleAtItsDistance() {
@@ -50,13 +52,13 @@ class GlassLightTest {
 
     @Test fun readingsAreSmoothedAndAStillDeviceRedrawsNothing() {
         val filter = GlassTiltFilter()
-        // The first reading of a full tilt moves the light only part of the way
-        val first = filter.feed(9.81f, 0f, 0)!!
-        assertTrue(first.x < glassLightAt(GLASS_TILT_MAX_DEGREES).x)
+        // The first reading of a tilt to the right moves the light only part of the way
+        val first = filter.feed(3f, 0f, 0)!!
+        assertTrue(first.x < glassLightAt(90f).x)
         assertTrue(first.x > 0f)
-        // Held there, it settles at the full turn
-        repeat(100) { filter.feed(9.81f, 0f, 0) }
-        assertNull("a light already there is not redrawn", filter.feed(9.81f, 0f, 0))
+        // Held there, it settles at the right
+        repeat(100) { filter.feed(3f, 0f, 0) }
+        assertNull("a light already there is not redrawn", filter.feed(3f, 0f, 0))
         // Back to rest after the sensor stops
         filter.reset()
         assertNull(filter.feed(0f, 0f, 0))
