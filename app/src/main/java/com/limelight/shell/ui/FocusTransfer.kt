@@ -36,13 +36,26 @@ class FocusTransfer {
 @Composable
 fun rememberFocusTransfer(): FocusTransfer = remember { FocusTransfer() }
 
-/** The invisible holder of [transfer]; put it anywhere in the screen. */
+/**
+ * The invisible holder of [transfer]; put it anywhere in the screen. While [holds] (a tab row's old content still leaving,
+ * `TabTurn.leaving`), the D-pad's and the arrows' moves from it wait: they land neither on a leaving row nor on the header.
+ */
 @Composable
-fun FocusTransferTarget(transfer: FocusTransfer) {
+fun FocusTransferTarget(transfer: FocusTransfer, holds: () -> Boolean = { false }) {
     Box(
         Modifier.size(0.px)
             .focusRequester(transfer.requester)
-            .focusProperties { canFocus = transfer.armed }
+            .focusProperties {
+                canFocus = transfer.armed
+                if (holds()) {
+                    up = FocusRequester.Cancel
+                    down = FocusRequester.Cancel
+                    left = FocusRequester.Cancel
+                    right = FocusRequester.Cancel
+                    next = FocusRequester.Cancel
+                    previous = FocusRequester.Cancel
+                }
+            }
             .onFocusChanged { if (!it.isFocused) transfer.armed = false }
             .focusable(),
     )

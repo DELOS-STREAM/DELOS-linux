@@ -329,6 +329,8 @@ internal fun GameOverview(
     val ownHaze = remember { HazeState() }
     val viewerHaze = LocalBackdropHaze.current ?: ownHaze
     var viewer by remember { mutableStateOf<ViewerRequest?>(null) }
+    // The viewer was opened from a tablet's launch trailer in the band: it closes back onto that tile, the carousel stays where it is
+    var viewerFromBand by remember { mutableStateOf(false) }
     val viewerInput = remember { OverviewViewerInput() }
     DisposableEffect(viewer != null) {
         shell.overviewViewerInput = if (viewer != null) viewerInput::onInput else null
@@ -359,11 +361,12 @@ internal fun GameOverview(
     val sections = remember(details, links, media) { OverviewModel.sections(details, links, media) }
     // The header's layout (C / C2 on a compact stage: the ratings and stats open the page as the glance strip)
     val headerFit = rememberOverviewHeaderFit(pc, app, details, candidate, data?.hdr?.support)
-    // A tablet shows About and the media in its band under the header (OverviewBand): the page lists the other sections
+    // A tablet shows About and the launch trailer in its band under the header (OverviewBand): the page lists every other section,
+    // Screenshots and videos included (owner, 2026-12-19)
     val band = headerFit.band
-    val inBand: (OverviewModel.Section) -> Boolean = { band != null && (it == OverviewModel.Section.ABOUT || it == OverviewModel.Section.MEDIA) }
-    val pageSections = remember(sections, band) { sections.filterNot(inBand) }
-    val shownSections = if (headerFit.compact) listOf(OverviewModel.Section.GLANCE) + pageSections else pageSections
+    val trailer = remember(media) { OverviewModel.launchTrailer(media) }
+    val pageSections = remember(sections, band) { OverviewModel.pageSections(sections, banded = band != null, compact = false) }
+    val shownSections = OverviewModel.pageSections(sections, banded = band != null, compact = headerFit.compact)
     // A section comes to rest at the content area's top, never in the gap under the status bar
     val anchor = overviewSectionAnchor(stage.stageHeight, stage.safe.top, stage.safe.bottom)
     // A section that fits the content area rests at its anchor and ends clear of the bottom fade; a taller one scrolls by its element
@@ -432,7 +435,8 @@ internal fun GameOverview(
         hovered = false
         focus.focus(id, glide = !reduced, k = k)
         if (part != null && !hover && ControllerGlyphs.kind != InputKind.POINTER && ControllerGlyphs.kind != InputKind.TOUCH) {
-            val banded = band != null && (part.section == OverviewModel.Section.ABOUT.name || part.section == OverviewModel.Section.MEDIA.name)
+            // The band's parts (About and the trailer's tile) count as About's
+            val banded = band != null && part.section == OverviewModel.Section.ABOUT.name
             scope.launch { revealPart(focus, id, part, scroll, k, reduced, anchor, room, banded) }
         }
         if (part?.section == OverviewModel.Section.STREAMING.name && streaming.value < 1f) {
@@ -616,7 +620,8 @@ internal fun GameOverview(
                                         }
                                     }
                                     Spacer(Modifier.width(OverviewSize.BAND_COLUMNS_GAP.px))
-                                    if (OverviewModel.Section.MEDIA in sections) MediaGallery(media, band, parts, onPartFocused, { hovered = true }) { index, rect ->
+                                    if (trailer >= 0) BandTrailer(media, trailer, band, parts, onPartFocused, { hovered = true }) { index, rect ->
+                                        viewerFromBand = true
                                         viewer = ViewerRequest(index, rect)
                                     }
                                 }
@@ -643,6 +648,7 @@ internal fun GameOverview(
                                     )
                                     OverviewModel.Section.ABOUT -> AboutSection(details!!, storyOpen, { storyOpen = it }, parts, onPartFocused, { hovered = true })
                                     OverviewModel.Section.MEDIA -> MediaSection(media, trackAnchor, parts, onPartFocused, { hovered = true }) { index, rect ->
+                                        viewerFromBand = false
                                         viewer = ViewerRequest(index, rect)
                                     }
                                     OverviewModel.Section.DETAILS -> DetailsSection(details!!, candidate, parts, onPartFocused, { hovered = true })
@@ -682,17 +688,22 @@ internal fun GameOverview(
         viewer?.let { request ->
             OverviewViewer(
                 viewerMedia, request, viewerHaze, reducedMotion,
-                thumbRect = { index -> carouselIndex(index).takeIf { it >= 0 }?.let { thumbRect(focus, it, root) } },
+                thumbRect = { index ->
+                    carouselIndex(index).takeIf { it >= 0 }?.let { i ->
+                        if (!viewerFromBand) thumbRect(focus, "shot$i", root) else if (i == trailer) thumbRect(focus, BAND_TRAILER, root) else null
+                    }
+                },
                 onIndex = { index ->
                     viewer = viewer?.copy(index = index)
-                    // The carousel follows; a tablet's gallery has no carousel
-                    if (band == null) carouselIndex(index).takeIf { it >= 0 }?.let { scope.launch { trackAnchor.anchor(it, reducedMotion) } }
+                    // The carousel follows the viewer it opened
+                    if (!viewerFromBand) carouselIndex(index).takeIf { it >= 0 }?.let { scope.launch { trackAnchor.anchor(it, reducedMotion) } }
                 },
                 onClosed = {
                     val index = carouselIndex(viewer?.index ?: request.index).coerceAtLeast(0)
                     viewer = null
-                    // The tile of the picture it closed on; in a tablet's gallery, the still where that picture has no tile
-                    (focus.targets["shot$index"] ?: focus.targets["shot0"])?.requester?.let { runCatching { it.requestFocus() } }
+                    // The tile of the picture it closed on; opened from a tablet's band, its trailer tile
+                    val back = if (viewerFromBand) focus.targets[BAND_TRAILER] else focus.targets["shot$index"] ?: focus.targets["shot0"]
+                    back?.requester?.let { runCatching { it.requestFocus() } }
                 },
                 onCloseRequest = { viewer = viewer?.copy(closing = true) },
                 input = viewerInput,
@@ -702,10 +713,10 @@ internal fun GameOverview(
     }
 }
 
-/** Thumbnail [index] of the carousel on screen (root pixels), or null while it is scrolled away (only the visible ones are composed). */
-private fun thumbRect(focus: OverviewFocus, index: Int, root: LayoutCoordinates?): Rect? {
+/** The media tile [id] on screen (root pixels), or null while it is scrolled away (only a carousel's visible tiles are composed). */
+private fun thumbRect(focus: OverviewFocus, id: String, root: LayoutCoordinates?): Rect? {
     val r = root?.takeIf { it.isAttached } ?: return null
-    val c = focus.targets["shot$index"]?.coordinates?.takeIf { it.isAttached } ?: return null
+    val c = focus.targets[id]?.coordinates?.takeIf { it.isAttached } ?: return null
     return r.localBoundingBoxOf(c, clipBounds = false)
 }
 
@@ -763,7 +774,7 @@ private fun Header(
     sections: List<OverviewModel.Section>, ratings: () -> Float, pageMotion: () -> Pair<Float, Float>, playRequester: FocusRequester,
     onPlay: () -> Unit, onSettings: () -> Unit, coverArt: @Composable (App, Modifier) -> Unit, pull: () -> Float,
     register: (String) -> Unit, onFocused: (String) -> Unit, onHover: () -> Unit, playEffectActive: Boolean, cueActive: Boolean,
-    /** A tablet's band under the header (About and the gallery, [OverviewBand]): the first page grows to hold it, the cue under it. */
+    /** A tablet's band under the header (About and the launch trailer, [OverviewBand]): the first page grows to hold it, the cue under it. */
     band: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalDelosColors.current
@@ -822,7 +833,15 @@ private fun Header(
                     // The flying ring redraws every frame: in a layer of its own, so the header around it is not recorded again
                     .graphicsLayer()
                     .drawWithCache {
-                        val ring = FlightRing(k)
+                        // The card's own ring (FocusRing, drawFocusRing) at its focus scale: its accent band outside a gap in the background
+                        // colour, so where the flight meets the card the ring stands exactly where the card's stands (it jumped out by
+                        // the gap and the card's glow popped in when the card took over)
+                        val look = com.limelight.shell.ui.FocusRing()
+                        val unit = k * HomeCompact.FOCUS_SCALE
+                        val gap = look.gap * unit
+                        val band = look.width * unit
+                        val ring = FlightRing(k, band)
+                        val gapStroke = androidx.compose.ui.graphics.drawscope.Stroke(gap)
                         onDrawWithContent {
                             drawContent()
                             // The card's focus ring flies with it and fades out on the way (a finger sees the card's ring too)
@@ -836,7 +855,12 @@ private fun Header(
                                 val right = left + p.frameWidth * p.scale
                                 val bottom = top + p.frameHeight * p.scale
                                 val corner = Motion.lerp(OverviewMotion.TO_CORNER, OverviewMotion.FROM_CORNER, amount) * k
-                                ring.draw(this, left, top, right, bottom, corner, colors.accent.copy(alpha = amount), colors.glow.copy(alpha = colors.glow.alpha * amount))
+                                val g = gap / 2f
+                                drawRoundRect(colors.bg.copy(alpha = amount * p.alpha), Offset(left - g, top - g), Size(right - left + gap, bottom - top + gap),
+                                    CornerRadius(corner + g), style = gapStroke)
+                                val o = gap + band / 2f
+                                ring.draw(this, left - o, top - o, right + o, bottom + o, corner + o, colors.accent.copy(alpha = amount * p.alpha),
+                                    colors.glow.copy(alpha = colors.glow.alpha * amount * p.alpha))
                             }
                         }
                     }
@@ -1416,7 +1440,7 @@ private fun Modifier.part(
 private fun AboutSection(
     details: GameDetails, storyOpen: Boolean, onStory: (Boolean) -> Unit,
     parts: HashMap<String, PartFocus>, onFocused: (String) -> Unit, onHover: () -> Unit,
-    /** In a tablet's band beside the gallery ([OverviewBand.about] wide): no sides of its own, the facts under the summary. */
+    /** In a tablet's band beside the launch trailer ([OverviewBand.about] wide): no sides of its own, the facts under the summary. */
     inBand: Boolean = false,
     /** In a tablet's band: its heading is the first-use hint's alternate anchor, lifted while the cue is below the screen. */
     headingLift: Boolean = false,
@@ -1660,38 +1684,32 @@ private fun BoxScope.MediaPicture(
     }
 }
 
+/** The focus id of a tablet's launch trailer tile in the band ([BandTrailer]). */
+private const val BAND_TRAILER = "bandTrailer"
+
 /**
- * A tablet's gallery beside About ([OverviewBand]; prototype `build/tablet-proto/gameinfo.html`, B): the first picture large, under it
- * the next [OverviewBand.thumbs] as thumbnails; each is focusable as the carousel's tiles are and opens the viewer, which pages through
- * every picture and video.
+ * A tablet's launch trailer beside About ([OverviewBand], [OverviewModel.launchTrailer]; owner 2026-12-19): one 16:9 tile, no pictures
+ * under it, focusable as the carousel's tiles are and opening the viewer, which pages through every picture and video. It belongs to
+ * the band (About's part): the Screenshots and videos section on the page keeps every item, this one too.
  */
 @Composable
-private fun MediaGallery(
-    media: List<OverviewModel.Media>, band: OverviewBand, parts: HashMap<String, PartFocus>,
+private fun BandTrailer(
+    media: List<OverviewModel.Media>, index: Int, band: OverviewBand, parts: HashMap<String, PartFocus>,
     onFocused: (String) -> Unit, onHover: () -> Unit, onOpen: (Int, Rect?) -> Unit,
 ) {
     val colors = LocalDelosColors.current
-    val section = OverviewModel.Section.MEDIA
-    @Composable
-    fun Tile(index: Int, width: Float, height: Float) {
-        val tileHaze = remember { HazeState() }
+    val tileHaze = remember { HazeState() }
+    Box(Modifier.width(band.trailer.px), contentAlignment = Alignment.TopEnd) {
         Box(
             Modifier
                 .part(
-                    "shot$index", section, parts, onFocused, onHover, onClick = { onOpen(index, null) },
+                    BAND_TRAILER, OverviewModel.Section.ABOUT, parts, onFocused, onHover, onClick = { onOpen(index, null) },
                     ring = RingStyle(OverviewGaps.MEDIA_PAD, 28f - OverviewGaps.MEDIA_PAD), corner = 22f, focusScale = OverviewGaps.MEDIA_SCALE,
                 )
-                .size(width.px, height.px)
+                .size(band.still.px, band.stillHeight.px)
                 .clip(RoundedCornerShape(22.px))
                 .background(colors.surface2),
-        ) { MediaPicture(media[index], index, width, height, 1f, tileHaze) }
-    }
-    Column(Modifier.width(band.gallery.px).overviewSection(section.name), horizontalAlignment = Alignment.End) {
-        Tile(0, band.still, band.stillHeight)
-        val thumbs = minOf(band.thumbs, media.size - 1)
-        if (thumbs > 0) Row(Modifier.padding(top = band.stillGap.px).width(band.still.px), horizontalArrangement = Arrangement.spacedBy(band.thumbGap.px)) {
-            for (index in 1..thumbs) Tile(index, band.thumb, band.thumbHeight)
-        }
+        ) { MediaPicture(media[index], index, band.still, band.stillHeight, 1f, tileHaze) }
     }
 }
 
@@ -2033,7 +2051,8 @@ private class CoverPose {
             frameWidth = fw / s
             frameHeight = fh / s
             card = OverviewMotion.cardShown(p)
-            if (!controller.closing) alpha = OverviewMotion.flightAlpha(p, controller.fromAlpha)
+            // Closing, it fades out over the card in the hand back, the card shown again under it
+            alpha = if (controller.closing) OverviewMotion.handBack(controller.clock.value) else OverviewMotion.flightAlpha(p, controller.fromAlpha)
             shape = FrameShape(frameLeft, frameTop, frameWidth, frameHeight, f.corner * k * r / s)
             return this
         } else if (moving && from != null) {
@@ -2073,8 +2092,8 @@ private fun OverviewBackdrop(controller: OverviewController, hero: GameArt?, scr
     val depth = { BackdropDepth.at(scroll() / k, reduced) }
     val enter = {
         when {
-            controller.closing -> OverviewMotion.backdrop(controller.clock.value, opening = false)
-            controller.opening -> OverviewMotion.backdrop(controller.clock.value, opening = true)
+            controller.closing -> OverviewMotion.backdrop(controller.clock.value, opening = false, reduced = controller.reduced)
+            controller.opening -> OverviewMotion.backdrop(controller.clock.value, opening = true, reduced = controller.reduced)
             else -> 1f
         }
     }

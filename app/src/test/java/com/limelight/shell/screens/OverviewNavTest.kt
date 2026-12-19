@@ -183,7 +183,7 @@ class OverviewNavTest {
     @Test fun `closing brings the dashboard back with the cover, from where the opening left it, without a jump`() {
         // Fully away: every part comes back together on the closing flight's spring and has landed when the closing clock ends
         val end = OverviewController.closeTotal(reduced = false)
-        assertEquals(OverviewMotion.CLOSE_SETTLE, end)
+        assertEquals(OverviewMotion.CLOSE_SETTLE + OverviewMotion.HAND_BACK, end)
         assertEquals(1f, OverviewMotion.homeBack(0f, 1f, reduced = false), 0f)
         assertEquals(0f, OverviewMotion.homeBack(end.toFloat(), 1f, reduced = false), .002f)
         // It settles: a 2 % swing past home at most, and the dashboard's covers stay opaque
@@ -193,6 +193,23 @@ class OverviewNavTest {
         // A closing that interrupts the opening starts where the parts are, and never pushes them further away first
         assertEquals(.3f, OverviewMotion.homeBack(0f, .3f, reduced = false), 0f)
         assertTrue((0..end step 8).all { OverviewMotion.homeBack(it.toFloat(), .3f, reduced = false) <= .3f })
+    }
+
+    @Test fun `every part of the page has left when the closing clock ends, so the overview goes without a pop`() {
+        for (reduced in listOf(false, true)) {
+            val end = OverviewController.closeTotal(reduced).toFloat()
+            assertEquals(0f, OverviewMotion.page(end, opening = false, reduced = reduced).second, 0f)
+            assertEquals(0f, OverviewMotion.leave(end, reduced).second, 0f)
+            // The hero's backdrop too (reduced motion's clock is one fade: the backdrop stood at a third, then vanished)
+            assertEquals(0f, OverviewMotion.backdrop(end, opening = false, reduced = reduced), 0f)
+        }
+        // The flying cover has faded out over the card shown again under it (the card's ring and glow popped in as the overview went),
+        // and the card is shown only once the flight has settled on it (its place swings 2.5 times the spring's overshoot: at 1 % the
+        // card showed under a cover 15 px off, doubled)
+        val end = OverviewController.closeTotal(reduced = false)
+        assertEquals(0f, OverviewMotion.handBack(end.toFloat()), 0f)
+        assertEquals(1f, OverviewMotion.handBack(OverviewMotion.HAND_BACK_START.toFloat()), 0f)
+        assertEquals(1f, OverviewMotion.closeSpring(OverviewMotion.HAND_BACK_START.toFloat()), .002f)
     }
 
     @Test fun `springs overshoot once by the agreed amounts`() {

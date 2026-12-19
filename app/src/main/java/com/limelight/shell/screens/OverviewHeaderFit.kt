@@ -13,7 +13,8 @@ import kotlin.math.min
  * 72; the cover (scaled, L7) beside eyebrow, title, tags and Play + App settings, the whole header and the cue in the first screen; the
  * ratings and the stat row open the page as the glance strip. [C2]: the shortest stages; the tags move to the glance strip too, no cue.
  * [TABLET] (owner, 2026-12-18, #306; prototype `build/tablet-proto/gameinfo.html`, B "Header and gallery"): today's header with the cover
- * grown by the room share, then About and the media gallery side by side on the first page ([OverviewBand]).
+ * grown by the room share, then About and the launch trailer side by side on the first page ([OverviewBand]); the Screenshots and videos
+ * section stays on the page under them (owner, 2026-12-19).
  */
 internal enum class OverviewHeaderLayout { TABLET, TODAY, C, C2 }
 
@@ -35,18 +36,15 @@ internal data class OverviewHeaderNeed(
 
 /**
  * The tablet's band under the header (layout [OverviewHeaderLayout.TABLET]): About [about] wide at the start, [OverviewSize.BAND_COLUMNS_GAP]
- * from the gallery at the end: a [still] × [stillHeight] 16:9 picture and, [stillGap] under it, [thumbs] thumbnails [thumb] × [thumbHeight]
- * [thumbGap] apart (0: the still alone, where the room is short). The band starts [OverviewSize.BAND_GAP] under the header. Stage px.
+ * from the trailer's column [trailer] wide at the end, which holds the launch trailer ([OverviewModel.launchTrailer]) as one
+ * [still] × [stillHeight] 16:9 tile, no pictures under it. The band starts [OverviewSize.BAND_GAP] under the header. Stage px.
  */
-internal data class OverviewBand(
-    val about: Float, val gallery: Float, val still: Float, val stillHeight: Float, val stillGap: Float,
-    val thumbs: Int, val thumb: Float, val thumbHeight: Float, val thumbGap: Float,
-)
+internal data class OverviewBand(val about: Float, val trailer: Float, val still: Float, val stillHeight: Float)
 
 /** The header's layout: its [side] margins, the cover's [cover] width × [coverHeight], the [column]'s width, App settings round. */
 internal data class OverviewHeaderFit(
     val layout: OverviewHeaderLayout, val side: Float, val cover: Float, val coverHeight: Float, val column: Float, val roundSettings: Boolean,
-    /** The tablet's About and gallery band; null in every other layout. */
+    /** The tablet's band of About and the launch trailer; null in every other layout. */
     val band: OverviewBand? = null,
 ) {
     /** The compact sections (sides 72, About and Your streaming stacked where narrow, pictures × the compact scale) go with C. */
@@ -84,42 +82,25 @@ internal object OverviewSize {
     const val CARD_PAD = 40f
     const val STREAMING_PART_MIN = 420f
     const val STREAMING_GAP = 48f
-    /** Tablet: the band's gap under the header, About's share of the band (beside the gallery, [BAND_COLUMNS_GAP] apart). */
+    /** Tablet: the band's gap under the header, About's share of the band (beside the trailer, [BAND_COLUMNS_GAP] apart). */
     const val BAND_GAP = 56f
     const val ABOUT_SHARE = .55f
     const val BAND_COLUMNS_GAP = 64f
-    /** Tablet: the gallery's thumbnails under the still, and the least share of the gallery's width they keep it before they drop. */
-    const val THUMBS = 4
-    const val GALLERY_MIN = .65f
-    /** Tablet: the still alone is at least this high; lower, the tablet layout does not fit. */
+    /** Tablet: the trailer's still is at least this high; lower, the tablet layout does not fit. */
     const val STILL_MIN = 240f
 }
 
 /**
- * The tablet's band (L12: smaller before a change): the gallery at its full width where the room under the header holds it, else
- * scaled down to [OverviewSize.GALLERY_MIN] of its width, else the still alone down to [OverviewSize.STILL_MIN] high; null where not even that fits
- * [room]. Gaps keep the focus air of the media tiles (L11).
+ * The tablet's band (L12: smaller before a change): the trailer's still at its column's full width where the room under the header
+ * holds it, else smaller down to [OverviewSize.STILL_MIN] high; null where not even that fits [room].
  */
 internal fun overviewBand(stageWidth: Float, room: Float): OverviewBand? = with(OverviewSize) {
     val width = stageWidth - 2 * SIDE - BAND_COLUMNS_GAP
     val about = width * ABOUT_SHARE
-    val gallery = width - about
-    val look = OverviewGaps.MEDIA.look
-    val thumbGap = look.minGap(gallery / THUMBS)
-    fun thumbs(still: Float) = (still - (THUMBS - 1) * thumbGap) / THUMBS
-    val fullHeight = gallery * 9f / 16f
-    val stillGap = look.minGap(fullHeight)
-    val scale = min(1f, (room - stillGap) / (fullHeight + thumbs(gallery) * 9f / 16f))
-    if (scale >= GALLERY_MIN) {
-        // The still and its row of thumbnails scale together; the gaps keep their size
-        var still = gallery * scale
-        while (still > 0f && still * 9f / 16f + stillGap + thumbs(still) * 9f / 16f > room + .5f) still -= 1f
-        val thumb = thumbs(still)
-        return OverviewBand(about, gallery, still, still * 9f / 16f, stillGap, THUMBS, thumb, thumb * 9f / 16f, thumbGap)
-    }
-    val stillHeight = min(fullHeight, room)
+    val trailer = width - about
+    val stillHeight = min(trailer * 9f / 16f, room)
     if (stillHeight < STILL_MIN) return null
-    return OverviewBand(about, gallery, stillHeight * 16f / 9f, stillHeight, 0f, 0, 0f, 0f, 0f)
+    return OverviewBand(about, trailer, stillHeight * 16f / 9f, stillHeight)
 }
 
 /**

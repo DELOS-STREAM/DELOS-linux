@@ -153,7 +153,11 @@ fun PsModeSwitch(playStation: Boolean, onPick: (Boolean) -> Unit, y: Float, onBa
     val collapse = edges != null && run {
         fun width(text: String, style: androidx.compose.ui.text.TextStyle) = measurer.measure(text, style).size.width / k
         PsSwitchWidth.row(
-            width(pcLabel, pcStyle), width(psLabel, pcStyle), width("L1", shoulderStyle),
+            width(pcLabel, pcStyle), width(psLabel, pcStyle),
+            // The wider of the two badges as they are named now (the badges follow the controller: LB / RB, L1 / R1, [ / ])
+            listOf(com.limelight.shell.ui.GlyphRole.LEFT_SHOULDER, com.limelight.shell.ui.GlyphRole.RIGHT_SHOULDER).maxOf { role ->
+                width(com.limelight.shell.screens.shoulderBadgeText(role) ?: "", shoulderStyle)
+            },
         ) > edges.rightStartPx / k - edges.leftEndPx / k - 2f * gap
     }
     // One call for both cases: the row keeps its state when the bar's edges come in (the bar is laid out after the screen)
@@ -166,12 +170,12 @@ fun PsModeSwitch(playStation: Boolean, onPick: (Boolean) -> Unit, y: Float, onBa
         // Like every tab row, the tabs are switched with L1 / R1, a tap or a click, and are never a D-pad or keyboard focus stop (except on
         // a TV, [com.limelight.shell.screens.TabPill]): Up from the start circles keeps the focus on the circles. They keep their clicks
         // under a desktop window's drag area
-        com.limelight.shell.screens.ShoulderLabel("L1")
+        com.limelight.shell.screens.ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_SHOULDER)
         com.limelight.shell.screens.TabPill(Symbols.DESKTOP_WINDOWS, pcLabel, !playStation,
             Modifier.onStatusBarLine().padding(horizontal = PsSwitchWidth.TAB_SIDE.px), collapse = collapse, changeCue = null) { onPick(false) }
         com.limelight.shell.screens.TabPill(Symbols.PLAYSTATION_MARK, psLabel, playStation,
             Modifier.onStatusBarLine().padding(horizontal = PsSwitchWidth.TAB_SIDE.px), collapse = collapse, changeCue = null) { onPick(true) }
-        com.limelight.shell.screens.ShoulderLabel("R1")
+        com.limelight.shell.screens.ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_SHOULDER)
     }
 }
 

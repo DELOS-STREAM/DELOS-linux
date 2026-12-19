@@ -4,6 +4,7 @@ import com.limelight.shell.ui.StageMetrics
 import com.limelight.shell.ui.StageShape
 import com.limelight.shell.ui.TestPanel
 import com.limelight.shell.ui.TestPanels
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -19,6 +20,19 @@ import org.junit.Test
 class SettingsPanelFitTest {
     /** Line heights from the bundled fonts' hhea (fontTools): Unbounded's ascender + descender 1.24 em. */
     private val unboundedInk = 1.24f
+
+    @Test fun `the disc gives the help its overflow before the help scrolls, never under its floor`() {
+        // The Retroid Pocket Mini's BESIDE panel (compactScale .75): the full disc while the help fits
+        assertEquals(90f, SettingsPanelLayout.disc(90f, -12f), 0f)
+        assertEquals(90f, SettingsPanelLayout.disc(90f, 0f), 0f)
+        // Smaller by exactly what overflows, so nothing scrolls
+        assertEquals(70f, SettingsPanelLayout.disc(90f, 20f), 0f)
+        // Never under 56: what is left scrolls ("Aspect ratio" overflowed by 47 px there)
+        assertEquals(SettingsPanelLayout.DISC_MIN, SettingsPanelLayout.disc(90f, 47f), 0f)
+        assertEquals(SettingsPanelLayout.DISC_MIN, SettingsPanelLayout.disc(120f, 400f), 0f)
+        // A disc already under the floor (a tiny stage) keeps its size instead of growing
+        assertEquals(50f, SettingsPanelLayout.disc(50f, 30f), 0f)
+    }
 
     private val wide = listOf(TestPanels.ODIN, TestPanels.SIXTEEN_TEN, TestPanel("21:9", 2520f, 1080f, 369f))
     private val compact = TestPanels.SMALL + TestPanel("DDS bottom", 960f, 720f, 300f) + TestPanel("DDS top", 1200f, 720f, 300f)

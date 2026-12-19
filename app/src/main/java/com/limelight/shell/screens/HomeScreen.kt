@@ -433,6 +433,10 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         metadata.ensureDetails(pc, focused)
     }
     val tileCoordinates = remember(pc.uuid) { HashMap<Int, LayoutCoordinates>() }
+    // The portrait picture each composed tile holds (its cover, else the PC's box art): the overview's header starts from it, so the
+    // flight never crossfades the card into the placeholder while the header reloads a picture the memory cache has let go. State: an
+    // overview composed before its tile (shown again after the app settings) takes the picture once the tile has it
+    val tilePictures = remember(pc.uuid) { androidx.compose.runtime.mutableStateMapOf<Int, ImageBitmap>() }
     val titleProbe = remember { TitleProbe() }
     // The focused card as the row draws it (its image, its animation's current frame, its badge), recorded for the overview's flight
     val cardLayer = rememberGraphicsLayer()
@@ -560,6 +564,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
             pc, app, index = index,
             flight = cardLayer.takeIf { isFocused },
             lift = artLift.takeIf { isFocused },
+            pictures = tilePictures,
             custom = app.id in customGames,
             badge = when {
                 app.running -> TileBadge.RUNNING
@@ -708,13 +713,14 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                                 } else if (isFocused) {
                                     // A finger lifting the cover (a rubber band under the row's edge, fading near its cap), or Down's nudge
                                     // on a game without an overview. Opening, the card stays where the finger left it until the overview's
-                                    // cover has taken its place (OverviewController.coverPlaced), then hides
+                                    // cover has taken its place (OverviewController.coverPlaced), then hides until the closing hands it back
+                                    // (OverviewController.handedBack: it shows under the flying cover, which fades out over it)
                                     val drag = OverviewMotion.drag(lift, dragCap)
                                     val n = nudge.value
                                     translationY = (drag.lift + touchDemo.value) * k + Motion.CHEVRON_BUMP * k * (if (n < .5f) n * 2f else (1f - n) * 2f)
                                     scaleX = drag.scale / TILE_FOCUS_SCALE
                                     scaleY = drag.scale / TILE_FOCUS_SCALE
-                                    alpha = if (overview.app != null && overview.coverPlaced) 0f else drag.alpha
+                                    alpha = if (overview.app != null && overview.coverPlaced && !overview.handedBack) 0f else drag.alpha
                                     // Each draw call fades by itself: an offscreen layer would cut the cover's focus growth, ring and glow at
                                     // the item's bounds
                                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
@@ -772,7 +778,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
             }
         }
         OverviewLayer(overview) { shown ->
-            val cover = rememberCardImage(pc, shown)
+            val cover = rememberCardImage(pc, shown) ?: tilePictures[shown.id]
             GameOverview(
                 overview, pc, shown, library.apps, cover, appArt(pc, shown), cardLayer,
                 playtime = rememberPlaytime(profileStore, pc.uuid, shown.id, resumes), resumes = resumes, reducedMotion = appearance.reducedMotion,
@@ -1285,11 +1291,25 @@ internal fun rememberCardImage(pc: Pc, app: App): ImageBitmap? {
     return cover ?: box.takeIf { source == TileArtSource.BOX_ART }
 }
 
-/** A library card's art at any size: its image ([rememberCardImage]) or its placeholder art with the title. */
+/**
+ * A library card's art at any size: its image ([rememberCardImage]) or its placeholder art with the title. With [animated] (the screen's
+ * animated artwork: whether it may play and its ticker) a chosen animated cover plays over its still first frame as the Home row's tile
+ * does, decoded no bigger than the card.
+ */
 @Composable
-internal fun CardArt(pc: Pc, app: App, modifier: Modifier) {
+internal fun CardArt(pc: Pc, app: App, modifier: Modifier, animated: DashboardArt? = null) {
     val image = rememberCardImage(pc, app)
-    if (image != null) CoverImage(image, app.name, modifier) { null }
+    if (image != null && animated != null) {
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+            CoverImage(image, app.name, Modifier.fillMaxSize()) { null }
+            val artwork = LocalArtwork.current
+            val animation by rememberAnimatedArtwork(artwork, pc, app, ArtKind.COVER)
+            if (animation != null) {
+                AnimatedArtLayer(animation, animated.motionOn, animated.ticker, constraints.maxWidth, constraints.maxHeight, Modifier.fillMaxSize(),
+                    stamp = artwork.version.intValue)
+            }
+        }
+    } else if (image != null) CoverImage(image, app.name, modifier) { null }
     else {
         val art = appArt(pc, app)
         PlaceholderArt(art.hue, art.hue2, art.icon, modifier, glyphSize = 220f, title = app.name, titleSize = 22f, titleInset = 16f, titleBottom = 16f, titleFit = true)
@@ -1546,6 +1566,8 @@ private fun GameTile(
     flight: GraphicsLayer?,
     /** The focused cover lifted by a finger: how far (0…1, read while drawing); its art zooms and drifts against the lift. */
     lift: (() -> Float)?,
+    /** Where the tile leaves the portrait picture it holds, by app id, for the overview's header ([rememberCardImage] may miss it). */
+    pictures: MutableMap<Int, ImageBitmap>,
     /** The game has custom per-game settings: a small icon in the top-right corner. */
     custom: Boolean,
     badge: TileBadge?,
@@ -1583,6 +1605,10 @@ private fun GameTile(
     // The launch scene shows the portrait cover; the wide first tile its own wide cover
     val image = cover ?: box
     val shown = if (wide) wideCover ?: box else image
+    DisposableEffect(app.id, image) {
+        if (image != null) pictures[app.id] = image else pictures.remove(app.id)
+        onDispose { if (pictures[app.id] === image) pictures.remove(app.id) }
+    }
     val onArtwork = { shell.navigate(Screen.Artwork(pc, app)) }
     // The menu header's icon takes the game's main color: its cover's, worked out here as soon as the cover is decoded (not when
     // the game is focused or the menu opens), so it is there from the menu's first frame; the placeholder art's hue while the

@@ -54,15 +54,42 @@ class HomeStandardInfoTest {
             assertEquals(name, HomeStandard.TITLE_BOX, t.titleBox, 0f)
             assertEquals(name, HomeStandard.ABOUT_LINES, t.lines)
             assertTrue(name, t.titleBox + 2f * HomeStandard.TABLET_GAP + HomeCompact.blockHeight + t.lines * HomeStandard.ABOUT_LINE <= t.band + .01f)
-            // The two columns share the room between the sides
-            assertEquals(name, width - 2f * HomeStandard.SIDE, t.column + HomeStandard.COLUMNS_GAP + t.details, .01f)
+            // On the prototype's stages the right column is the room beside the left one (788.1 on the 2405 wide stage, DETAILS_WIDTH)
+            assertEquals(name, width - 2f * HomeStandard.SIDE, t.column + HomeStandard.COLUMNS_GAP + t.details, .2f)
             assertTrue(name, t.details > 0f)
         }
+        // The prototype's 2405 wide stage is the one the right column's width comes from
+        assertEquals(HomeStandard.DETAILS_WIDTH, HomeStandard.tablet(2405f, 1680f)!!.details, .5f)
         // Never on the Odin, a phone or Thor (TestPanels.notTablet; a compact stage has the compact home)
         for ((panel, sizes) in TestPanels.notTablet) for (size in sizes) {
             val plan = panel.plan(size)
             if (plan.shape != StageShape.COMPACT) assertNull("$panel at $size", HomeStandard.tablet(plan.stageWidth, plan.stageHeight))
         }
+    }
+
+    @Test
+    fun theRightColumnKeepsItsWidthAndEndsAtTheContentEnd() {
+        // Android tablets (16:10 2560 × 1600 at 320 and 274 dpi, 4:3 2732 × 2048 at 264 dpi) at every interface size: the ratings and the
+        // facts card stand in one right column DETAILS_WIDTH wide, narrower only where the room beside the left column is less, never
+        // closer than COLUMNS_GAP to the left column (the column ends at the content's end, SIDE from the edge)
+        val shapes = listOf(TestPanel("16:10 tablet", 2560f, 1600f, 320f), TestPanel("16:10 tablet", 2560f, 1600f, 274f),
+            TestPanel("4:3 tablet", 2732f, 2048f, 264f))
+            .flatMap { panel -> TestPanels.SIZES.map { "$panel at $it" to panel.plan(it) } }
+            .filter { it.second.shape != StageShape.COMPACT }
+        var tablets = 0
+        for ((name, plan) in shapes) {
+            val t = HomeStandard.tablet(plan.stageWidth, plan.stageHeight) ?: continue
+            tablets++
+            val room = plan.stageWidth - 2f * HomeStandard.SIDE - t.column - HomeStandard.COLUMNS_GAP
+            assertEquals(name, minOf(HomeStandard.DETAILS_WIDTH, room), t.details, .01f)
+            assertTrue(name, t.details > 0f)
+        }
+        assertTrue("tablets $tablets", tablets >= 2)
+        // A wide 4:3 stage (the iPad Pro 13's, 2672 × 2004) has more room than that: the column keeps the prototype's width at the
+        // content's end and the gap between the columns grows, rather than the column and its card widening with the stage
+        val wide = HomeStandard.tablet(2672f, 2004f)!!
+        assertEquals(HomeStandard.DETAILS_WIDTH, wide.details, 0f)
+        assertTrue(2672f - 2f * HomeStandard.SIDE - wide.column - wide.details > HomeStandard.COLUMNS_GAP)
     }
 
     @Test

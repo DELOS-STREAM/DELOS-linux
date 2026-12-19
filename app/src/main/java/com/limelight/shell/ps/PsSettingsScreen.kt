@@ -48,6 +48,7 @@ import com.limelight.shell.screens.SearchCircle
 import com.limelight.shell.screens.SettingsHeader
 import com.limelight.shell.screens.SettingsSearch
 import com.limelight.shell.screens.SettingsSearchEntry
+import com.limelight.shell.screens.rememberTabTurn
 import com.limelight.shell.screens.tabSwipe
 import com.limelight.shell.screens.settingSearchTerms
 import com.limelight.shell.platform.ShellText
@@ -121,7 +122,11 @@ fun PsSettingsScreen(
     // A device that hides every row of a tab (Ambient mode on DELOS for Linux and Edge blur on a TV) does not show the tab
     val tv = remember(context) { com.limelight.shell.ui.isTvDevice(context) }
     val shownTabs = remember(caps, tv) { PsSettingsTab.visible(caps?.hidden.orEmpty() + if (tv) setOf(EDGE_BLUR_KEY) else emptySet()) }
-    val tab = shownTabs[tabIndex.coerceIn(0, shownTabs.lastIndex)]
+    // The header, L1 / R1 and taps follow the selected tab at once; the content, its focus and its help the one it shows, which turns
+    // to the selected one (TabTurn)
+    val selected = shownTabs[tabIndex.coerceIn(0, shownTabs.lastIndex)]
+    val turn = rememberTabTurn(selected, { shownTabs.indexOf(it) }, shownTabs.size)
+    val tab = turn.shown
     val rowsOf: @Composable (PsSettingsTab) -> List<PsRow> = { shown ->
         val consoleRows = psRows(shown, profiles.catalog, stream, controllerSettings, values, caps, prefs, ps5)
         // Edge blur: the profile's one value, the same as the PC settings' Appearance row (a TV always draws the plain fade: no row)
@@ -199,10 +204,10 @@ fun PsSettingsScreen(
     val tabs = shownTabs.map { HeaderTab(it.icon, res.getString(it.label)) }
     // Search, as in the PC settings: X or the circle opens it on this console's rows; a result opens its tab and row here
     val focusedForSearch by rememberUpdatedState(focusedKey)
-    DisposableEffect(shell, tab) {
+    DisposableEffect(shell, selected) {
         val handler: () -> Unit = {
             feedback.play(Cue.OPEN)
-            shell.navigate(com.limelight.shell.Screen.PsSettingsSearch(ps5, tab.name, focusedForSearch))
+            shell.navigate(com.limelight.shell.Screen.PsSettingsSearch(ps5, selected.name, focusedForSearch))
         }
         shell.onSettingsSearch = handler
         onDispose { if (shell.onSettingsSearch === handler) shell.onSettingsSearch = null }
@@ -236,7 +241,7 @@ fun PsSettingsScreen(
     }
     val searchBreath = remember { com.limelight.shell.ui.FocusBreath() }
     Box(Modifier.fillMaxSize()) {
-        FocusTransferTarget(transfer)
+        FocusTransferTarget(transfer, holds = { turn.leaving })
         // "Settings", as on PC (#179): the status bar's badge says which ones
         SettingsHeader(SettingsLayout.top(stage), tabs, tabIndex.coerceIn(0, shownTabs.lastIndex), ::changeTab,
             title = { HeaderTitle(stringResource(R.string.settings_screen_title)) }, buttonBreath = searchBreath) {
@@ -246,12 +251,12 @@ fun PsSettingsScreen(
             // The list at full width and the description as a dock under it; where the dock leaves fewer than three whole rows the description
             // stands beside the list instead, the rows on two lines (SettingsFit)
             if (!hideDescription && SettingsFit.variant(stage, listTop + 14f) == SettingsFit.Variant.BESIDE) {
-                Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(),
+                Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
                     horizontalArrangement = Arrangement.spacedBy(SettingsFit.PANEL_GAP.px)) {
                     CompositionLocalProvider(LocalRowValueUnder provides true) { list(Modifier.weight(1f)) }
                     PsSettingsPanel(tab, focused, Modifier.width(SettingsFit.panelWidth(stage).px).fillMaxHeight(), AmbientSettings.read(values), appearance.reducedMotion, dock = false)
                 }
-            } else Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(),
+            } else Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
                 verticalArrangement = Arrangement.spacedBy(HelpDockLayout.LIST_GAP.px)) {
                 list(Modifier.weight(1f).fillMaxWidth())
                 if (!hideDescription) {
@@ -260,7 +265,7 @@ fun PsSettingsScreen(
                 }
             }
         } else {
-            Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px).tabSwipe(),
+            Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
                 if (!hideDescription) PsSettingsPanel(tab, focused, Modifier.width(com.limelight.shell.screens.SettingsFit.widePanel(stage).px).fillMaxHeight(), AmbientSettings.read(values), appearance.reducedMotion, dock = false)

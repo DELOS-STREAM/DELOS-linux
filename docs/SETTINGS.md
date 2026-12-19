@@ -324,7 +324,8 @@ Every
 catalog setting and choice has authored help. The right panel explains the currently selected
 choice, interactions, applicability and when changes take effect. Long text scrolls automatically
 between both ends with edge fades; the title stays fixed. The panel does not accept focus or controller scrolling.
-A finger can scroll it at any time (`AutoScrollingHelp`). The same help is used in the per-app settings.
+A finger can scroll it at any time (`AutoScrollingHelp`). With reduced motion it does not travel: it pages a view at a time,
+each page resting as long as the travel over it would take, and goes back to the top after the end. The same help is used in the per-app settings.
 Help texts are factual. A selected choice shows its own complete text (what the setting does, what the choice does, when to
 pick it and the limits that apply), never followed by the setting's shared description; a setting without choices shows its
 description (owner, 2026-12-01). There is no length budget: a longer text scrolls in the box. `SettingsHelpChoiceTest` checks

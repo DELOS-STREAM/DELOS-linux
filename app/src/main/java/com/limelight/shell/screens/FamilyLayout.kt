@@ -89,6 +89,18 @@ internal object SettingsPanelLayout {
     const val COMPACT_PAD_X = 36f
     const val DISC = 120f
 
+    /**
+     * The smallest the icon disc gets (stage px, L12 smaller before scrolling): where the scrolling area's content does not fit, the disc
+     * gives it room first, down to this; only what still does not fit scrolls.
+     */
+    const val DISC_MIN = 56f
+
+    /**
+     * The disc's size (stage px) at [full] (its size on the stage) when the scrolling area's content is [overflow] px taller than the area
+     * leaves it with the full disc (negative: it fits): [full] while it fits, smaller by the overflow, never under [DISC_MIN] (nor over [full]).
+     */
+    fun disc(full: Float, overflow: Float): Float = (full - overflow.coerceAtLeast(0f)).coerceIn(minOf(DISC_MIN, full), full)
+
     /** Between the panel's blocks. */
     const val GAP = 18f
 

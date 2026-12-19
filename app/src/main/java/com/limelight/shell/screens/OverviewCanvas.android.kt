@@ -8,13 +8,13 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 /**
- * The card's focus ring flying with the cover ([k] pixels per stage pixel): a 4 px stroke and its glow ([FlightGlow]), drawn on the
- * platform canvas.
+ * The card's focus ring flying with the cover ([k] pixels per stage pixel): a stroke [width] pixels wide (the card's own band) and its
+ * glow ([FlightGlow]), drawn on the platform canvas.
  */
-internal class FlightRing(k: Float) {
+internal class FlightRing(k: Float, width: Float) {
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         style = android.graphics.Paint.Style.STROKE
-        strokeWidth = 4f * k
+        strokeWidth = width
     }
     private val glow = FlightGlow(k)
 

@@ -71,11 +71,11 @@ internal object SettingsTabsPreview {
                 true
             }) {
             SelectionPillHost(Modifier.offset(y = 206.px).fillMaxWidth().height(66.px)) {
-                ShoulderLabel("L1")
+                ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_SHOULDER)
                 tabs.forEachIndexed { i, tab ->
                     TabPill(tab.icon, tab.label(textResources()), i == index, Modifier.padding(horizontal = 5.px)) { index = i }
                 }
-                ShoulderLabel("R1")
+                ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_SHOULDER)
             }
         }
     }

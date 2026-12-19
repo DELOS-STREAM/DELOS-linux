@@ -429,6 +429,12 @@ private fun StartPcCard(key: String, paired: List<Pc>, cover: Float, store: Prof
     val colors = LocalDelosColors.current
     val shape = androidx.compose.foundation.shape.RoundedCornerShape(34.px)
     val reduced = com.limelight.shell.ui.LocalReducedMotion.current
+    // The covers play their animated artwork as on Home: only while the start screen is shown and nothing covers it, never with reduced
+    // motion or the system's animations off (rememberArtworkMotion), never on a TV (ArtworkStore.animatedFile), not while the PlayStation
+    // world is shown; one ticker for the card
+    val artMotion = rememberArtworkMotion { it == com.limelight.shell.Screen.Start && !com.limelight.shell.ps.PsMode.preview }
+    val ticker = com.limelight.shell.ui.rememberAnimationTicker(artMotion.value)
+    val art = remember(ticker, artMotion) { DashboardArt(ticker, artMotion, androidx.compose.runtime.mutableStateOf(emptySet())) }
     androidx.compose.animation.Crossfade(key, label = "startPcCard",
         animationSpec = androidx.compose.animation.core.tween(if (reduced) com.limelight.shell.ui.Motion.FADE else 280)) { shownKey ->
         val shown = paired.firstOrNull { it.uuid == shownKey }
@@ -457,7 +463,7 @@ private fun StartPcCard(key: String, paired: List<Pc>, cover: Float, store: Prof
                     Row(horizontalArrangement = Arrangement.spacedBy(18.px)) {
                         recent.forEach { app ->
                             CardArt(shown, app, Modifier.size((cover * 2f / 3f).px, cover.px)
-                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.px)))
+                                .clip(androidx.compose.foundation.shape.RoundedCornerShape(16.px)), animated = art)
                         }
                     }
                 }

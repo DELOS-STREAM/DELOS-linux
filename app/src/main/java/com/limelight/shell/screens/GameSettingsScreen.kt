@@ -118,7 +118,11 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     LaunchedEffect(activity) {
         if (activity != null) caps = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }.also { stream.capabilities = it }
     }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    // The header, L1 / R1 and taps follow the selected tab at once; the content, its focus and its help the one it shows, which turns
+    // to the selected one (TabTurn)
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    val turn = rememberTabTurn(selected, { it }, GameSettingsStore.TABS.size)
+    val tab = turn.shown
     // The global settings' rows of this tab, in their sections; without a touchscreen no on-screen controls, as there
     val touchscreen = remember(activity) { activity?.let { hasTouchscreen(it) } != false }
     val shownFor = mapOf("video_format" to values["video_format"], "list_sgsr_quality" to values["list_sgsr_quality"])
@@ -152,13 +156,13 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val room = SettingsLayout.listRoom(compact) * k
     val bringIntoView = rememberMarginBringIntoView(scroll, before = room, after = room, stagePx = k, toEnds = true)
     fun changeTab(next: Int) {
-        if (next == tab) return
+        if (next == selected) return
         transfer.request()
-        tab = next
+        selected = next
     }
-    DisposableEffect(shell, tab) {
+    DisposableEffect(shell, selected) {
         val handler: (Int) -> Unit = { dir ->
-            changeTab(Math.floorMod(tab + dir, GameSettingsStore.TABS.size))
+            changeTab(Math.floorMod(selected + dir, GameSettingsStore.TABS.size))
             feedback.play(Cue.MOVE)
         }
         shell.onShoulder = handler
@@ -272,11 +276,11 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
         }
     val tabs = GameSettingsStore.TABS.mapIndexed { i, next -> HeaderTab(next.icon, next.label(res), tabCustom[i]) }
     Box(Modifier.fillMaxSize()) {
-        FocusTransferTarget(transfer)
+        FocusTransferTarget(transfer, holds = { turn.leaving })
         GameBanner(art, heroImage ?: coverImage ?: boxImage, com.limelight.shell.ui.heroBlur(appearance.heroBlur))
         // The eyebrow and the game's name (it keeps at least TITLE_MIN where the tabs need the room), the tabs and Reset all, which is flush
         // with the content's right edge like the settings' search; the count of the game's custom settings is the accent badge on the circle
-        SettingsHeader(headTop, tabs, tab, ::changeTab, title = { GameTitle(screen.pc.name, screen.app.name, Modifier) },
+        SettingsHeader(headTop, tabs, selected, ::changeTab, title = { GameTitle(screen.pc.name, screen.app.name, Modifier) },
             height = GameSettingsLayout.HEAD_HEIGHT, titleKeeps = GameSettingsLayout.TITLE_MIN, buttonBreath = resetBreath) {
             val searchSize = SettingsLayout.searchSize(stage)
             Box(Modifier.size(searchSize.px)) {
@@ -291,8 +295,8 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                 }
             }
         }
-        // The content under the header row switches the tab with a horizontal swipe (L16, tabSwipe)
-        Box(Modifier.fillMaxSize().padding(top = listTop.px).tabSwipe()) {
+        // The content under the header row turns with the tab and switches it with a horizontal swipe (L16, tabSwipe)
+        Box(Modifier.fillMaxSize().padding(top = listTop.px).tabSwipe(turn)) {
             CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalEntranceStagger provides rememberEntranceStagger(tab to game), LocalRowValueUnder provides beside) {
                 key(tab, game) {
                     // One ring glides between the rows; the host carries the list's size and viewport (room at the sides for the plate's glow, edges

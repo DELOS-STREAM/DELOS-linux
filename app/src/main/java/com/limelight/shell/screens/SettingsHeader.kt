@@ -104,22 +104,22 @@ internal fun rememberTabWidths(tabs: List<HeaderTab>): List<Float> {
 }
 
 /**
- * A row of tabs between its shoulder badges ([shoulders], L1 / R1): one [TabPill] per entry of [tabs], [selected] on the accent pill of the
- * surrounding [SelectionPillHost]. [collapse]: the unselected tabs show their icons alone ([SettingsHeaderLayout.collapses]). [shoulders]
- * null: the badges stand outside the strip ([SettingsHeader]). [starts]: an anchored row ([ScrollAnchor]) records each tab's start in the
+ * A row of tabs between its shoulder badges ([shoulders], [ShoulderLabel]): one [TabPill] per entry of [tabs], [selected] on the accent pill of
+ * the surrounding [SelectionPillHost]. [collapse]: the unselected tabs show their icons alone ([SettingsHeaderLayout.collapses]). [shoulders]
+ * false: the badges stand outside the strip ([SettingsHeader]). [starts]: an anchored row ([ScrollAnchor]) records each tab's start in the
  * strip (px) there, and its tabs do not bring themselves into view.
  */
 @Composable
-internal fun TabStrip(tabs: List<HeaderTab>, selected: Int, collapse: Boolean, shoulders: Pair<String, String>? = "L1" to "R1",
+internal fun TabStrip(tabs: List<HeaderTab>, selected: Int, collapse: Boolean, shoulders: Boolean = true,
                       starts: FloatArray? = null, onSelect: (Int) -> Unit) {
     val pad = SettingsHeaderLayout.callerPad(LocalStage.current)
-    shoulders?.let { ShoulderLabel(it.first) }
+    if (shoulders) ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_SHOULDER)
     tabs.forEachIndexed { i, tab ->
         val place = if (starts == null) Modifier else Modifier.onPlaced { if (i < starts.size) starts[i] = it.positionInParent().x }
         TabPill(tab.icon, tab.label, i == selected, place.padding(horizontal = pad.px), tab.badge, collapse = collapse,
             bringIntoView = starts == null) { onSelect(i) }
     }
-    shoulders?.let { ShoulderLabel(it.second) }
+    if (shoulders) ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_SHOULDER)
 }
 
 /** A settings screen's title on its header row ([SettingsHeaderLayout.TITLE_SIZE], one line). */
@@ -179,11 +179,11 @@ internal fun SettingsHeader(
         val right = width - edge - (action?.let { it.width + SettingsLayout.SEARCH_GAP * k } ?: 0f)
         val collapse = SettingsHeaderLayout.collapses((right - left) / k, widths)
         val loose = Constraints(maxHeight = rowHeight)
-        val l1 = subcompose(Slot.L1) { ShoulderLabel("L1") }.first().measure(loose)
-        val r1 = subcompose(Slot.R1) { ShoulderLabel("R1") }.first().measure(loose)
+        val l1 = subcompose(Slot.L1) { ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_SHOULDER) }.first().measure(loose)
+        val r1 = subcompose(Slot.R1) { ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_SHOULDER) }.first().measure(loose)
         val strip = subcompose(Slot.TABS) {
             SelectionPillHost(Modifier.height(targetPx(SettingsLayout.TABS_HEIGHT)).tabScroll(scroll)) {
-                TabStrip(tabs, selected, collapse, shoulders = null, starts = starts, onSelect = onSelect)
+                TabStrip(tabs, selected, collapse, shoulders = false, starts = starts, onSelect = onSelect)
             }
         }.first()
         val badges = l1.width + r1.width

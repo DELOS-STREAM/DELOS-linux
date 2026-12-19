@@ -666,9 +666,9 @@ private const val PROBE_BOTH_CELLS = 5
 private fun ResultProbes(texts: ResultTexts, frameRates: List<Int>, table: ResultTableData) {
     val res = textResources()
     Row(verticalAlignment = Alignment.CenterVertically) {
-        ShoulderLabel("L2")
+        ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_TRIGGER)
         frameRates.forEach { rate -> TabPill(null, res.getString(R.string.device_benchmark_fps, rate), false, Modifier.padding(horizontal = 5.px)) {} }
-        ShoulderLabel("R2")
+        ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_TRIGGER)
     }
     Column {
         TOOLS.forEach { (icon, name) -> ToolHeading(icon, name) }
@@ -845,11 +845,11 @@ private fun FrameRateTabs(tabsWidth: Dp, frameRates: List<Int>, shown: Int, onSh
     val res = textResources()
     Box(Modifier.width(tabsWidth)) {
         TabRow(0f, SettingsLayout.TABS_HEIGHT.px, left = 0f, right = stage.stageWidth) {
-            ShoulderLabel("L2")
+            ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_TRIGGER)
             frameRates.forEach { rate ->
                 TabPill(null, res.getString(R.string.device_benchmark_fps, rate), rate == shown, Modifier.padding(horizontal = 5.px)) { onShown(rate) }
             }
-            ShoulderLabel("R2")
+            ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_TRIGGER)
         }
     }
 }
@@ -1209,7 +1209,7 @@ private fun SlideDots(slide: Int, onSlide: (Int) -> Unit) {
     val shape = RoundedCornerShape(28.px)
     // The settings' L1 / R1 badges beside the dots: they move between the slides (owner, 2026-12-14)
     Row(verticalAlignment = Alignment.CenterVertically) {
-    ShoulderLabel("L1")
+    ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_SHOULDER)
     Row(
         Modifier.height(BenchmarkResultFit.DOTS.px).clip(shape).glass(colors.surface2).border(1.px, colors.line, shape).padding(horizontal = 21.px),
         verticalAlignment = Alignment.CenterVertically,
@@ -1226,7 +1226,7 @@ private fun SlideDots(slide: Int, onSlide: (Int) -> Unit) {
             }
         }
     }
-    ShoulderLabel("R1")
+    ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_SHOULDER)
     }
 }
 

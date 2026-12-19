@@ -211,6 +211,18 @@ internal object OverviewMotion {
     /** The closing flight's spring is within 0.2 % of the card by then: the closing clock runs at least this long. */
     const val CLOSE_SETTLE = 700
 
+    /**
+     * The hand back (DELOS for Apple's `handBack`): once the flight has settled on the card ([CLOSE_SETTLE]) the card shows again in its
+     * row, under the flying cover, which fades out over it in [HAND_BACK] ms ([handBack]); the closing clock ends with it. The card's own
+     * ring, glow, badges and title take over in a crossfade, never in the one frame the overview leaves in. Not earlier: the cover's
+     * place still swings past the card by 2.5 times the spring's overshoot, and a card shown under a cover still 15 px off doubled it.
+     */
+    const val HAND_BACK = 120
+    const val HAND_BACK_START = CLOSE_SETTLE
+
+    /** The flying cover's opacity [millis] into the closing: whole until [HAND_BACK_START], then out over [HAND_BACK] (ease-out). */
+    fun handBack(millis: Float): Float = 1f - Motion.progress(millis, HAND_BACK_START, HAND_BACK, EaseOut)
+
     /** The title, the page, the header's parts and the dashboard's covers and info row: 1.5 % overshoot, within about 1 % by [SETTLE]. */
     const val SETTLE_RESPONSE = .6f
     const val SETTLE_DAMPING = .8f
@@ -442,9 +454,14 @@ internal object OverviewMotion {
         return (if (reduced) 0f else Motion.RISE * .6f * p) to from * (1f - p)
     }
 
-    /** The blurred hero's values while opening (from the dashboard's look to [BackdropDepth] at the top) or closing. */
-    fun backdrop(millis: Float, opening: Boolean): Float =
-        if (opening) Motion.progress(millis, 0, BACKDROP_IN, EaseOut) else 1f - Motion.progress(millis, 0, BACKDROP_OUT, EaseOut)
+    /**
+     * The blurred hero's values while opening (from the dashboard's look to [BackdropDepth] at the top) or closing. Reduced motion
+     * closes it in one fade ([Motion.FADE]), the length of the reduced closing clock: it is gone when the overview goes, never cut.
+     */
+    fun backdrop(millis: Float, opening: Boolean, reduced: Boolean): Float = when {
+        opening -> Motion.progress(millis, 0, BACKDROP_IN, EaseOut)
+        else -> 1f - Motion.progress(millis, 0, if (reduced) Motion.FADE else BACKDROP_OUT, EaseOut)
+    }
 
     /** A count-up [delay] ms after [millis] began: 0 to 1 with ease-out-quart. */
     fun countUp(millis: Float, delay: Int, reduced: Boolean): Float {

@@ -20,12 +20,15 @@ import org.jetbrains.skia.Shader
 import org.jetbrains.skia.Surface
 import kotlin.math.roundToInt
 
-/** The card's focus ring flying with the cover ([k] pixels per stage pixel): a 4 px stroke and its glow, on the Skia canvas as Android draws it. */
-internal class FlightRing(k: Float) {
+/**
+ * The card's focus ring flying with the cover ([k] pixels per stage pixel): a stroke [width] pixels wide (the card's own band) and its
+ * glow, on the Skia canvas as Android draws it.
+ */
+internal class FlightRing(k: Float, width: Float) {
     private val paint = Paint().apply {
         isAntiAlias = true
         mode = PaintMode.STROKE
-        strokeWidth = 4f * k
+        strokeWidth = width
     }
     private val glow = FlightGlow(k)
 

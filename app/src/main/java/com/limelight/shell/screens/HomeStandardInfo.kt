@@ -23,8 +23,9 @@ internal class StandardInfo(
  * Home's tablet variant A, "Grown row" (owner, 2026-12-18, #306; prototype `build/tablet-proto/home.html`, A): the covers grow by the room
  * share ([coverScale], [RoomShare.COVER_CAP]); in the band above them ([bandTop], [band] high: the content area's top to
  * [HomeStandard.INFO_RING_GAP] above the focused cover's ring) a [column] wide left column holds the title box ([titleBox]), the info row
- * and [lines] lines of the game's description, and a [details] wide right column the critics' and players' rings, the age rating and the
- * facts (where they fit the band), both centred on the band. Stage px.
+ * and [lines] lines of the game's description, and a [details] wide right column ([HomeStandard.DETAILS_WIDTH], or the room beside the left
+ * column where that is less) the critics' and players' rings, the age rating and the facts (where they fit the band), both centred on the
+ * band; the right column ends at the content's end ([HomeStandard.SIDE] from the stage's edge). Stage px.
  */
 internal class HomeTablet(
     val coverScale: Float, val bandTop: Float, val band: Float, val titleBox: Float, val lines: Int, val column: Float, val details: Float,
@@ -113,6 +114,12 @@ internal object HomeStandard {
     const val DETAILS_GAP = 40f
 
     /**
+     * Tablet (A): the right column's width (the ratings and the facts card, which fills it whatever its text): the prototype's on the iPad
+     * Pro stage it was drawn for (2405 wide: the room beside the left column), less only where the room beside the left column is less.
+     */
+    const val DETAILS_WIDTH = 788f
+
+    /**
      * The row keeps its distance from the bottom of the stage on every stage height (owner's rule, 2026-11-16: the row is always at the
      * bottom with the same margin): the focused cover's ring ends at the content area's bottom, which the hint bar and the cutout
      * ([safeBottom]) move. On a taller stage (a 4:3 tablet is 1920 x 1440) the room above it grows and the title is centred in it.
@@ -148,7 +155,7 @@ internal object HomeStandard {
         val scale = RoomShare.of(stageWidth, area.height, RoomShare.COVER_CAP)
         val band = ringTop(stageHeight, safeBottom, scale) - INFO_RING_GAP - area.top
         val column = minOf(COLUMN_MAX, (stageWidth - 2f * SIDE) * COLUMN_SHARE)
-        val details = stageWidth - 2f * SIDE - column - COLUMNS_GAP
+        val details = minOf(DETAILS_WIDTH, stageWidth - 2f * SIDE - column - COLUMNS_GAP)
         for (lines in ABOUT_LINES downTo 1) {
             val box = minOf(TITLE_BOX, band - 2f * TABLET_GAP - HomeCompact.blockHeight - lines * ABOUT_LINE)
             if (box >= TITLE_NEED - .01f) return HomeTablet(scale, area.top, band, box, lines, column, details)

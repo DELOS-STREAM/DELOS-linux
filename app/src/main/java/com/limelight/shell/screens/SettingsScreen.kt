@@ -125,7 +125,16 @@ import com.limelight.shell.settings.StreamSettingsStore
 import com.limelight.binding.video.AmbientSettings
 import com.limelight.shell.ui.Cue
 import com.limelight.shell.ui.AutoScrollingHelp
+import com.limelight.shell.ui.ControllerGlyphs
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.animation.core.animateFloatAsState
 import com.limelight.shell.ui.Figtree
+import com.limelight.shell.ui.GlyphRole
+import com.limelight.shell.ui.shoulderBadge
+import com.limelight.shell.ui.shoulderName
 import com.limelight.shell.ui.FocusTransferTarget
 import com.limelight.shell.ui.rememberFocusTransfer
 import com.limelight.shell.ui.pointerTap
@@ -297,7 +306,11 @@ fun SettingsScreen(
     val k = stage.dpPerPx * LocalDensity.current.density
     // Keep the section heading (including its padding and the top fade) above its first row.
     // A smaller margin stops short of the list's start when moving up with the controller.
-    val tab = shell.settingsTab
+    // The header, L1 / R1 and taps follow the selected tab at once; the content, its focus and its help the one it shows, which turns
+    // to the selected one (TabTurn: the old content leaves, the new one comes in)
+    val selected = shell.settingsTab
+    val turn = rememberTabTurn(selected, { it.ordinal }, SettingsTab.entries.size)
+    val tab = turn.shown
     // Group sections so a category split across tabs still has one heading per tab.
     val rows = all.filter { it.tab == tab }.groupBy { it.section }.values.flatten()
     var focusedKey by remember(tab) { mutableStateOf<String?>(null) }
@@ -318,7 +331,8 @@ fun SettingsScreen(
     val room = SettingsLayout.listRoom(compact) * k
     val bringIntoView = rememberMarginBringIntoView(scroll, before = room, after = room, stagePx = k, toEnds = true)
     val window = LocalWindowInfo.current
-    val target = shell.settingsFocus?.takeIf { id -> rows.any { it.key == id } } ?: rows.firstOrNull()?.key
+    // No row to focus while the old content leaves: the focus waits in the transfer holder for the new one
+    val target = if (tab != selected) null else shell.settingsFocus?.takeIf { id -> rows.any { it.key == id } } ?: rows.firstOrNull()?.key
     LaunchedEffect(tab, target, navigation) {
         if (target != null) {
             snapshotFlow { window.isWindowFocused }.first { it }
@@ -329,11 +343,11 @@ fun SettingsScreen(
             navigation.requester(target).requestFocus()
         }
     }
-    DisposableEffect(shell, tab) {
+    DisposableEffect(shell, selected) {
         val handler: (Int) -> Unit = { dir ->
             focusTransfer.request()
             shell.settingsFocus = null
-            shell.settingsTab = tab.step(dir)
+            shell.settingsTab = selected.step(dir)
             feedback.play(Cue.TAB)
         }
         shell.onShoulder = handler
@@ -341,7 +355,7 @@ fun SettingsScreen(
     }
     val margin = SettingsLayout.margin(stage)
     val selectTab: (SettingsTab) -> Unit = { next ->
-        if (next != tab) {
+        if (next != selected) {
             focusTransfer.request()
             shell.settingsFocus = null
             shell.settingsTab = next
@@ -391,8 +405,8 @@ fun SettingsScreen(
     val listTop = SettingsLayout.listTop(stage)
     val bottom = SettingsLayout.bottom(stage)
     Box(Modifier.fillMaxSize()) {
-        FocusTransferTarget(focusTransfer)
-        SettingsHeader(SettingsLayout.top(stage), tabs, SettingsTab.entries.indexOf(tab), { selectTab(SettingsTab.entries[it]) },
+        FocusTransferTarget(focusTransfer, holds = { turn.leaving })
+        SettingsHeader(SettingsLayout.top(stage), tabs, SettingsTab.entries.indexOf(selected), { selectTab(SettingsTab.entries[it]) },
             title = { HeaderTitle(stringResource(R.string.settings_screen_title)) }, buttonBreath = searchBreath) {
             SearchCircle(searchBreath, navigation, focusedKey) { shell.onSettingsSearch?.invoke() }
         }
@@ -401,14 +415,14 @@ fun SettingsScreen(
             // screen together; where the dock leaves fewer than three whole rows the description stands beside the list instead, a row's value
             // under its name where the two do not fit one line (SettingsFit, RowValueFit)
             val rowsTop = listTop + 14f + SettingsLayout.SECTION_HEADING
-            // The content under the header switches the tab with a horizontal swipe (L16, tabSwipe)
+            // The content under the header turns with the tab and switches it with a horizontal swipe (L16, tabSwipe)
             if (!hideDescription && SettingsFit.variant(stage, rowsTop) == SettingsFit.Variant.BESIDE) {
-                Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(),
+                Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
                     horizontalArrangement = Arrangement.spacedBy(SettingsFit.PANEL_GAP.px)) {
                     CompositionLocalProvider(LocalRowValueUnder provides true) { list(Modifier.weight(1f)) }
                     DescriptionPanel(tab, focused, Modifier.width(SettingsFit.panelWidth(stage).px).fillMaxHeight(), appearance, backgroundPreview, AmbientSettings.read(values), dock = false)
                 }
-            } else Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(),
+            } else Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
                 verticalArrangement = Arrangement.spacedBy(HelpDockLayout.LIST_GAP.px)) {
                 list(Modifier.weight(1f).fillMaxWidth())
                 if (!hideDescription) {
@@ -418,7 +432,7 @@ fun SettingsScreen(
                 }
             }
         } else {
-            Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px).tabSwipe(),
+            Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
                 if (!hideDescription) DescriptionPanel(tab, focused, Modifier.width(SettingsFit.widePanel(stage).px), appearance, backgroundPreview, AmbientSettings.read(values), dock = false)
@@ -492,13 +506,24 @@ internal fun <K : Any> SearchCircle(breath: FocusBreath, list: com.limelight.she
         }, click = click)
 }
 
-/** The L1 / R1 hint beside a row of tabs; its border sits [SHOULDER_OUTSET] inside the room it takes. */
+/**
+ * The previous / next hint beside a row of tabs for the button at [role]: named as the hint bar names it (the connected controller's
+ * LB / RB, L1 / R1, L / R; the keyboard's [ and ]; a TV remote's Channel keys: [com.limelight.shell.ui.shoulderBadge]); its border sits
+ * [SHOULDER_OUTSET] inside the room it takes. An input without a key for it keeps the badge's room, empty.
+ */
 @Composable
-internal fun ShoulderLabel(label: String) {
+internal fun ShoulderLabel(role: GlyphRole) {
     val colors = LocalDelosColors.current
-    BasicText(label, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = SettingsLayout.TAB_SHOULDER.tpx),
-        modifier = Modifier.padding(horizontal = SHOULDER_OUTSET.px).border(1.px, colors.line, RoundedCornerShape(12.px)).padding(horizontal = 14.px, vertical = 7.px))
+    val badge = shoulderBadgeText(role)
+    BasicText(badge ?: ControllerGlyphs.family.shoulderName(role),
+        style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = SettingsLayout.TAB_SHOULDER.tpx),
+        modifier = Modifier.padding(horizontal = SHOULDER_OUTSET.px).graphicsLayer { alpha = if (badge == null) 0f else 1f }
+            .border(1.px, colors.line, RoundedCornerShape(12.px)).padding(horizontal = 14.px, vertical = 7.px))
 }
+
+/** The text of [ShoulderLabel] for [role] now (null: no key for it), read from the one glyph source. */
+internal fun shoulderBadgeText(role: GlyphRole): String? =
+    shoulderBadge(role, ControllerGlyphs.kind, ControllerGlyphs.family, ControllerGlyphs.remote)
 
 /** The room outside the border of a [ShoulderLabel]: the visible ends of a tab row sit this far inside the row (stage px). */
 internal const val SHOULDER_OUTSET = 10f
@@ -845,13 +870,27 @@ internal fun Modifier.settingsPanelPadding(): Modifier =
     if (LocalStage.current.shape == StageShape.COMPACT) padding(horizontal = SettingsPanelLayout.COMPACT_PAD_X.cpx, vertical = SettingsPanelLayout.PAD.cpx)
     else padding(SettingsPanelLayout.PAD.px)
 
-/** The description panel's icon disc: 120 px with the 64 px glyph; on a compact stage the disc scales with it and the glyph is 52. */
+/**
+ * The description panel's icon disc: 120 px with the 64 px glyph; on a compact stage the disc scales with it and the glyph is 52. [size]
+ * (stage px, [SettingsPanelLayout.disc]): smaller where the help needs the room, the glyph in proportion.
+ */
 @Composable
-internal fun SettingsPanelDisc(icon: String) {
+internal fun SettingsPanelDisc(icon: String, size: (() -> Float)? = null) {
     val colors = LocalDelosColors.current
-    val compact = LocalStage.current.shape == StageShape.COMPACT
-    Box(Modifier.size(SettingsPanelLayout.DISC.cpx).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
-        Symbol(icon, (if (compact) 52 else 64).tpx, colors.onAccent, filled = true)
+    val stage = LocalStage.current
+    val compact = stage.shape == StageShape.COMPACT
+    val full = SettingsPanelLayout.DISC * stage.compactScale
+    val k = stage.dpPerPx * LocalDensity.current.density
+    Box(
+        (if (size == null) Modifier.size(SettingsPanelLayout.DISC.cpx) else Modifier.layout { measurable, _ ->
+            val side = (size() * k).roundToInt()
+            val placeable = measurable.measure(Constraints.fixed(side, side))
+            layout(side, side) { placeable.place(0, 0) }
+        }).clip(CircleShape).background(colors.accent),
+        contentAlignment = Alignment.Center,
+    ) {
+        Symbol(icon, (if (compact) 52 else 64).tpx, colors.onAccent, filled = true,
+            modifier = if (size == null) Modifier else Modifier.graphicsLayer { val s = size() / full; scaleX = s; scaleY = s })
     }
 }
 
@@ -867,18 +906,41 @@ internal fun SettingsHelpPanel(
     modifier: Modifier, icon: String, identity: Any?,
     head: @Composable ColumnScope.() -> Unit, body: @Composable ColumnScope.() -> Unit, foot: (@Composable ColumnScope.() -> Unit)?,
 ) {
+    val stage = LocalStage.current
+    val k = stage.dpPerPx * LocalDensity.current.density
+    val full = SettingsPanelLayout.DISC * stage.compactScale
+    // Smaller before scrolling (L12): the disc gives the area what its content overflows, down to DISC_MIN, gliding there (at once with
+    // reduced motion); only the rest scrolls. Measured from the content's natural height (head, body and foot without the foot's spacer)
+    // against the area, with the disc as large as it is drawn now, so the target holds while the disc glides
+    var content by remember { mutableIntStateOf(0) }
+    var foots by remember { mutableIntStateOf(0) }
+    var viewportPx by remember { mutableIntStateOf(0) }
+    // The disc's size when the area was last measured: the area is what the panel leaves under that disc
+    var measuredDisc by remember(full) { mutableFloatStateOf(full) }
+    val hasFoot = foot != null
+    val target by remember(full, k, hasFoot) {
+        derivedStateOf {
+            if (viewportPx <= 0) full
+            // A disc smaller than full left the area that much taller: the overflow with the full disc adds it back
+            else SettingsPanelLayout.disc(full, (content + (if (hasFoot) foots else 0) - viewportPx) / k + (full - measuredDisc))
+        }
+    }
+    val disc = animateFloatAsState(target, if (LocalReducedMotion.current) snap() else tween(Motion.FADE, easing = Motion.Ease), label = "panelDisc")
     SettingsPanelFrame(modifier) {
-        SettingsPanelDisc(icon)
-        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        SettingsPanelDisc(icon) { disc.value }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewportPx = it.height; measuredDisc = disc.value }) {
             val viewport = maxHeight
             AutoScrollingHelp(identity, Modifier.fillMaxSize(), spacing = 0f, edgeFade = SettingsPanelLayout.FADE, firstPause = SettingsPanelLayout.FIRST_PAUSE_MS) {
                 // At least the area's height, so the foot rests at the bottom while everything fits and follows the help when it does not
                 Column(Modifier.fillMaxWidth().heightIn(min = viewport)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(SettingsPanelLayout.GAP.px), content = head)
-                    Column(Modifier.padding(top = SettingsPanelLayout.HELP_TOP.px), verticalArrangement = Arrangement.spacedBy(SettingsPanelLayout.GAP.px), content = body)
+                    Column(Modifier.onSizeChanged { content = it.height }) {
+                        Column(verticalArrangement = Arrangement.spacedBy(SettingsPanelLayout.GAP.px), content = head)
+                        Column(Modifier.padding(top = SettingsPanelLayout.HELP_TOP.px), verticalArrangement = Arrangement.spacedBy(SettingsPanelLayout.GAP.px), content = body)
+                    }
                     if (foot != null) {
                         Spacer(Modifier.weight(1f))
-                        Column(Modifier.padding(top = SettingsPanelLayout.FOOT_GAP.px), verticalArrangement = Arrangement.spacedBy(SettingsPanelLayout.GAP.px), content = foot)
+                        Column(Modifier.padding(top = SettingsPanelLayout.FOOT_GAP.px).onSizeChanged { foots = it.height },
+                            verticalArrangement = Arrangement.spacedBy(SettingsPanelLayout.GAP.px), content = foot)
                     }
                 }
             }

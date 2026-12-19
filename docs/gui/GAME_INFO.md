@@ -564,7 +564,7 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    the card takes the focus again and the hint bar shows the dashboard's hints, the page scrolls to its top (420 ms),
    then everything reverses: the cover flies back into its card on a spring of response 0.55 s, damping 0.78 (2 %
    overshoot; its place passes the card along the way it arrives by 2.5 times that, about 5 % of the distance, capped at
-   40 px, at the card's size; the closing clock runs 700 ms, until it is within 0.2 %) and lands exactly on the card where
+   40 px, at the card's size; the flight runs 700 ms, until it is within 0.2 %) and lands exactly on the card where
    its row comes to rest, asked again in every frame (`OverviewMotion.card`, `RowAnchor.restShift`: the row may still glide
    after a quick Down, its last step not yet drawn, or have moved while the overview was up), the page sinks
    120 px and fades (560 ms ease-in-out), the header's parts leave first (240 ms). The dashboard comes back with the
@@ -574,11 +574,19 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    header's parts, the name, the logos) leaves from where the opening left it, so nothing jumps. A pull down hands
    over the same way: the page follows the finger at 0.45 of its travel and the cover shrinks about its top-left corner
    (`1 − pull / 2400`); let go past 150 px, the flight back leaves from that shrunk cover where the page put it
-   (`OverviewMotion.releaseSlot`) with the cover's speed at that moment. The page leaves composition one frame after
-   the motion's last one.
+   (`OverviewMotion.releaseSlot`) with the cover's speed at that moment. Every part of the page fades with it: a tablet's
+   band, the compact glance strip and the sections as well as the header (M1); the backdrop fades over 640 ms. The page
+   leaves composition one frame after the motion's last one, never before every part has left (the closing clock covers
+   them all, reduced motion included; DELOS for Apple waits for the same total after its flight lands).
+   Once the flight has settled (700 ms), the card shows again in its row under the flying cover, which fades out over it in
+   120 ms (the hand back; the closing clock runs 820 ms): the card's own ring, glow, badge and chip take over in a crossfade.
+   The flying ring is the card's own (its 5 px band outside a 5 px gap in the background colour, at the focus scale), so it
+   stands where the card's stands. The flying cover carries the picture its card in the row holds (its animation's current
+   frame while it plays), and the header starts from that picture when it is the same portrait cover, so a picture the
+   memory cache has let go never flies or lands as the placeholder.
 7. **Reduced motion** keeps short fades and drops every spring and transform: the cover and the title fade in place
    (280 ms), nothing lifts, rises, drifts, pops or bobs, the rings are full at once and fade in (280 ms), the focus ring
-   jumps.
+   jumps. Closing, the page fades in 240 ms and the backdrop in 280 ms, the length of the closing clock.
 8. App settings opens the per-app settings; when they close the overview is there again without the flight.
 
 ### 9.2 Layout (1920 × 1080 stage)
@@ -647,12 +655,15 @@ Variant **A · Descent** of issue [#107](https://github.com/DELOS-STREAM/DELOS-a
    fades out between the content area's bottom and the hint glyphs' top (a plain fade, as a whole-screen scroll).
    On a tablet (a content area at least 1.25 × the Odin's; owner, 2026-12-18, #306, prototype `build/tablet-proto/gameinfo.html`,
    B "Header and gallery") the header keeps today's column with the cover grown by the room share (`RoomShare`, at most
-   1.25 ×), and About and the media come onto the first page side by side 56 px under it: About (55 %, the facts card under
-   the summary, the storyline opening in place) and the gallery: the first screenshot or video large, the next four as
-   thumbnails under it, each focusable and opening the viewer, which pages through all of them. Where the first page is short
-   the gallery gets smaller (down to 65 %), then shows the large picture alone (at least 240 px high); where not even that fits
-   the page keeps today's layout (`overviewHeaderFit`, `overviewBand`). The cue names the sections below the band; a focused
-   part of the band scrolls the page only as far as it must.
+   1.25 ×), and About and the launch trailer come onto the first page side by side 56 px under it: About (55 %, the facts
+   card under the summary, the storyline opening in place) and one 16:9 tile, the column's width, with no pictures under it
+   (owner, 2026-12-19): the game's launch trailer, else another trailer, else its first video, else its first screenshot
+   (`OverviewModel.launchTrailer`). It is focusable and opens the viewer, which pages through every picture and video, and
+   closes back onto it. Screenshots and videos stays on the page whole, in its usual place under the band, as on every other
+   shape; the band never takes an item out of it (`OverviewModel.pageSections`). Where the first page is short the trailer gets
+   smaller (at least 240 px high); where not even that fits the page keeps today's layout (`overviewHeaderFit`,
+   `overviewBand`). The cue names the sections below the band; a focused part of the band scrolls the page only as far as it
+   must.
 
 ### 9.3 Navigation
 

@@ -298,7 +298,11 @@ fun ArtworkScreen(screen: Screen.Artwork) {
         BuiltInArtworkScreen(pc, app)
         return
     }
-    var tab by remember { mutableStateOf(ArtTab.COVER) }
+    // The tab strip, L1 / R1 and taps follow the selected kind at once; the grid and what it loads the one it shows, which turns to the
+    // selected one (TabTurn: the old grid leaves, the new one comes in)
+    var selected by remember { mutableStateOf(ArtTab.COVER) }
+    val turn = rememberTabTurn(selected, { it.ordinal }, ArtTab.entries.size)
+    val tab = turn.shown
     // Per tab, for as long as this screen is open
     val filtersByTab = remember { mutableStateMapOf<ArtTab, ArtFilters>() }
     val filters = ArtFilterRules.normalized(tab.kind, filtersByTab[tab] ?: ArtFilters())
@@ -428,7 +432,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
     fun selectTab(next: ArtTab) {
         focusTransfer.request()
         if (sheetOpen) sheetOpen = false
-        tab = next
+        selected = next
     }
 
     val toggleSheet by rememberUpdatedState({ if (sheetOpen) closeSheet() else openSheet() })
@@ -437,7 +441,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
         val shoulder: (Int) -> Unit = { dir ->
             if (!sheetOpen) {
                 focusTransfer.request()
-                tab = tab.step(dir)
+                selected = selected.step(dir)
                 feedback.play(Cue.MOVE)
             }
         }
@@ -490,9 +494,9 @@ fun ArtworkScreen(screen: Screen.Artwork) {
     val tabWidths = rememberTabWidths(headerTabs)
     val collapse = compact && SettingsHeaderLayout.collapses(contentWidth - 24f - ArtworkLayout.CHIP_MIN, tabWidths)
     val tabs: @Composable () -> Unit = {
-        TabStrip(headerTabs, ArtTab.entries.indexOf(tab), collapse) { i ->
+        TabStrip(headerTabs, ArtTab.entries.indexOf(selected), collapse) { i ->
             val next = ArtTab.entries[i]
-            if (next != tab) selectTab(next) else runCatching { first.requestFocus() }
+            if (next != selected) selectTab(next) else runCatching { first.requestFocus() }
         }
     }
     val gameChip: @Composable (Modifier) -> Unit = { chipModifier ->
@@ -536,7 +540,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
     val resetTab = remember { { resetNow() } }
     PublishArtworkPages(pc, app, tab, described ?: Described.FirstChoice, chosen, filters, ready, sheetOpen, useImage, resetTab)
     Box(Modifier.fillMaxSize()) {
-        FocusTransferTarget(focusTransfer)
+        FocusTransferTarget(focusTransfer, holds = { turn.leaving })
         if (compact) {
             Row(
                 Modifier
@@ -626,9 +630,10 @@ fun ArtworkScreen(screen: Screen.Artwork) {
         // is the stage's width and the tiles are padded in by the margin (less the grid's overhang, where the rule's gaps need more than the
         // content's width): room inside the viewport for the focused tile's ring and glow
         val gridInset = if (compact) ArtworkLayout.GRID_INSET else 0f
-        // A horizontal swipe over the grid switches the kind (L16, tabSwipe), not while the filter sheet is open (as L1 / R1)
+        // The grid turns with the kind; a horizontal swipe over it switches the kind (L16, tabSwipe), not while the filter sheet is open
+        // (as L1 / R1)
         Box(Modifier.offset(y = (gridY + gridInset).px).width(stage.stageWidth.px).height((gridHeight - gridInset).coerceAtLeast(0f).px)
-            .tabSwipe(canStep = { !sheetOpen })) {
+            .tabSwipe(turn, canStep = { !sheetOpen })) {
             when (val c = choices) {
                 Choices.Loading -> GridMessage(Symbols.LOADING, stringResource(R.string.artwork_loading), null)
                 Choices.NoKey -> GridMessage(Symbols.KEY, stringResource(R.string.artwork_no_key_title), stringResource(R.string.artwork_no_key_note))
