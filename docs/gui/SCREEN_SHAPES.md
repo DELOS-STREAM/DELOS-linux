@@ -388,7 +388,10 @@ variant "help beside the list" instead (owner, 2026-12-15; `screens/SettingsFit.
 1. The description panel stands beside the list as on 16:9, 40 % of the content's width, 28 px from the list's box,
    from the list's top to the content area's bottom; padding and the 120 px disc scale with the stage, title 30 px, help
    22 px; the help, the impact legend (wrapping) and its sentence scroll by themselves.
-2. Each row's value goes under its name (`LocalRowValueUnder`); a switch and an action's chevron stay at the right.
+2. While any value row's name and value do not fit one line, every value row of the list stacks (`LocalRowValueUnder`,
+   `RowValueFit.under` per row, `RowStack` per list): the name, the value in a full-width selector pill under it, the
+   impact chips under the pill (docs/DESIGN_SYSTEM.md, "Selector pill"); a switch and an action's chevron stay at the
+   right on one line; a list where every row fits stays on one line.
 3. Debug info's rows leave their description to the panel.
 4. Controller and touch are unchanged; the panel takes no focus stop (Debug info's panel scrolls as on 16:9).
 

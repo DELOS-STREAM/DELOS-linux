@@ -138,6 +138,17 @@ sealed interface Screen {
 data class Otp(val pin: String, val passphrase: String)
 
 /**
+ * The tallest thing this screen's status bar can show (L1, [com.limelight.shell.ui.BarReach]): the navigation and the PC on the main
+ * screens, the settings badge (PC and PlayStation settings), the start screen's mode pill; else the back button where the screen goes
+ * back (shown without a controller) or a desktop window has its buttons; else only the brand.
+ */
+fun Screen.barReach(windowControls: Boolean): com.limelight.shell.ui.BarReach = when {
+    main || this == Screen.Start || this is Screen.PsSettings || this is Screen.PsSettingsSearch -> com.limelight.shell.ui.BarReach.PILLS
+    back != null || windowControls -> com.limelight.shell.ui.BarReach.BACK
+    else -> com.limelight.shell.ui.BarReach.BRAND
+}
+
+/**
  * A row of a context menu. A [danger] row (Quit, Remove) is red and its focus plate turns red: choosing it is the
  * confirmation, there is no dialog. An item with [children] opens them inside the same card (B goes back one level)
  * and has no [action].

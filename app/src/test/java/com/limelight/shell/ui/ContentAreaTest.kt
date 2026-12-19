@@ -33,6 +33,19 @@ class ContentAreaTest {
     }
 
     @Test
+    fun aBarWithoutPillsLetsTheContentUpByWhatItCannotShow() {
+        // The back button (68 centred in 104) stops 18 under the pills' line, the brand (40, its moon 1 past it) 31 (owner, 2026-12-19)
+        val stage = StageMetrics(1f, stageHeight = 1080f)
+        val pills = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).top
+        assertEquals(pills - 8f * BarZoom.DEFAULT, stage.copy(barReach = BarReach.BACK).contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).top, .001f)
+        assertEquals(pills - 21f * BarZoom.DEFAULT, stage.copy(barReach = BarReach.BRAND).contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).top, .001f)
+        // Nothing below the bar moves, nor a page without the bar
+        assertEquals(stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).bottom,
+            stage.copy(barReach = BarReach.BRAND).contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).bottom, 0f)
+        assertEquals(ScreenInsets.GAP_TOP, stage.copy(barReach = BarReach.BRAND).contentArea(ScreenHeader.EDGE, ScreenFooter.EDGE).top, 0f)
+    }
+
+    @Test
     fun aBlockFitsOnlyWithItsFullGaps() {
         val area = contentArea(722f, 0f, 0f, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
         assertTrue(area.fits(area.height))

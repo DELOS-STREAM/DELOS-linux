@@ -70,6 +70,7 @@ import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -412,8 +413,8 @@ fun SettingsScreen(
         }
         if (compact) {
             // Compact: the list takes the full width and the description is a dock under it, so the focused row and its help are always on
-            // screen together; where the dock leaves fewer than three whole rows the description stands beside the list instead, a row's value
-            // under its name where the two do not fit one line (SettingsFit, RowValueFit)
+            // screen together; where the dock leaves fewer than three whole rows the description stands beside the list instead, the value rows
+            // stacked while any of them does not fit its name and its value on one line (SettingsFit, RowValueFit, RowStack)
             val rowsTop = listTop + 14f + SettingsLayout.SECTION_HEADING
             // The content under the header turns with the tab and switches it with a horizontal swipe (L16, tabSwipe)
             if (!hideDescription && SettingsFit.variant(stage, rowsTop) == SettingsFit.Variant.BESIDE) {
@@ -731,12 +732,7 @@ private fun DescriptionPanel(
     }
     // What the three chips of the focused row mean: at the panel's bottom, right under the help on a compact stage's narrow panel
     val legend: @Composable ColumnScope.() -> Unit = { ImpactLegend() }
-    SettingsHelpPanel(modifier, focused?.icon ?: tab.icon, focused?.key to focused?.detail,
-        head = {
-            // The benchmark's result between the icon and the name (prototype variant A, owner 2026-12-13), clear of the icon
-            focused?.gpuFit?.let { GpuFitHelp(it, Modifier.padding(top = GPU_FIT_HELP_GAP.px)) }
-            BasicText(focused?.label ?: tab.label(res), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 30.tpx), modifier = Modifier.padding(top = 8.px))
-        },
+    SettingsHelpPanel(modifier, focused?.icon ?: tab.icon, focused?.key to focused?.detail, focused?.label ?: tab.label(res), focused?.gpuFit,
         body = {
             body()
             if (compact && focused?.impact != null) ImpactLegend(wrap = true)
@@ -896,45 +892,89 @@ internal fun SettingsPanelDisc(icon: String, size: (() -> Float)? = null) {
 
 /**
  * The description panel beside a list ([SettingsPanelFrame]: 16:9's 520 px panel, a compact stage's [SettingsFit.Variant.BESIDE] column) of
- * Settings, the PlayStation settings and the per-game settings. Only the icon disc stays put; [head] (the benchmark's result and the name, the
- * per-game source box), [body] (the help) and [foot] (the chips' legend, the autosave note) are ONE area under it that scrolls as a whole
- * ([SettingsPanelLayout]), as the compact dock's body does, so a long name, verdict or source box never leaves the help without room. While
- * everything fits it looks as it always did: [foot] at the panel's bottom, nothing faded.
+ * Settings, the PlayStation settings and the per-game settings. Only the icon disc stays put; the head (the benchmark's result [gpuFit], the
+ * [title] and the per-game [source] box), [body] (the help) and [foot] (the chips' legend, the autosave note) are ONE area under it that
+ * scrolls as a whole ([SettingsPanelLayout]), as the compact dock's body does, so a long name, verdict or source box never leaves the help
+ * without room. While everything fits it looks as it always did: [foot] at the panel's bottom, nothing faded.
+ *
+ * Smaller before scrolling (L12): where the area overflows, the disc gives it the overflow down to [SettingsPanelLayout.DISC_MIN], gliding
+ * there (at once with reduced motion); where even that does not fit (owner, 2026-12-19: the per-game panel on 4 in 4:3, PC and PlayStation
+ * help on the Thor), the name moves beside that smallest disc ([SettingsPanelLayout.TITLE_GAP] apart, centred on each other); only what
+ * still does not fit scrolls, from the top. The step is decided from what the area needs with the name above the smallest disc, measured
+ * in either arrangement (the name beside the disc is never shorter than above it), so it never flips back and forth.
  */
 @Composable
 internal fun SettingsHelpPanel(
-    modifier: Modifier, icon: String, identity: Any?,
-    head: @Composable ColumnScope.() -> Unit, body: @Composable ColumnScope.() -> Unit, foot: (@Composable ColumnScope.() -> Unit)?,
+    modifier: Modifier, icon: String, identity: Any?, title: String, gpuFit: com.limelight.shell.settings.GpuFitNote?,
+    body: @Composable ColumnScope.() -> Unit, foot: (@Composable ColumnScope.() -> Unit)?,
+    source: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
+    val colors = LocalDelosColors.current
     val stage = LocalStage.current
     val k = stage.dpPerPx * LocalDensity.current.density
     val full = SettingsPanelLayout.DISC * stage.compactScale
-    // Smaller before scrolling (L12): the disc gives the area what its content overflows, down to DISC_MIN, gliding there (at once with
-    // reduced motion); only the rest scrolls. Measured from the content's natural height (head, body and foot without the foot's spacer)
-    // against the area, with the disc as large as it is drawn now, so the target holds while the disc glides
+    val least = minOf(SettingsPanelLayout.DISC_MIN, full)
+    // Measured from the content's natural height (head, body and foot without the foot's spacer) against the area, with the disc as large
+    // as it is drawn now, so the target holds while the disc glides
     var content by remember { mutableIntStateOf(0) }
     var foots by remember { mutableIntStateOf(0) }
     var viewportPx by remember { mutableIntStateOf(0) }
+    var titlePx by remember { mutableIntStateOf(0) }
+    var headerPx by remember { mutableIntStateOf(0) }
     // The disc's size when the area was last measured: the area is what the panel leaves under that disc
     var measuredDisc by remember(full) { mutableFloatStateOf(full) }
+    var beside by remember { mutableStateOf(false) }
     val hasFoot = foot != null
+    // Above the name in the head: its padding, the gap after the benchmark's result or before the source box, the result's own padding
+    val nameAbove = SettingsPanelLayout.TITLE_TOP + (if (gpuFit != null || source != null) SettingsPanelLayout.GAP else 0f) +
+        (if (gpuFit != null) GPU_FIT_HELP_GAP else 0f)
+    // What the area overflows with the name above the smallest disc (stage px): above, measured as drawn; beside, the header's room back in
+    // the area (the frame's gap under it is the same either way), the name and what stands above it back in the head
+    val overflowAtLeast by remember(full, k, hasFoot, nameAbove) {
+        derivedStateOf {
+            val needs = content + (if (hasFoot) foots else 0)
+            when {
+                viewportPx <= 0 -> 0f
+                !beside -> (needs - viewportPx) / k + least - measuredDisc
+                else -> (needs + titlePx - viewportPx - headerPx) / k + nameAbove + least
+            }
+        }
+    }
+    // Switched after the frame that measured it, as the disc's size follows its measured overflow
+    val besideWanted = overflowAtLeast > 0f
+    SideEffect { beside = besideWanted }
     val target by remember(full, k, hasFoot) {
         derivedStateOf {
-            if (viewportPx <= 0) full
-            // A disc smaller than full left the area that much taller: the overflow with the full disc adds it back
-            else SettingsPanelLayout.disc(full, (content + (if (hasFoot) foots else 0) - viewportPx) / k + (full - measuredDisc))
+            when {
+                viewportPx <= 0 -> full
+                beside -> least
+                // A disc smaller than full left the area that much taller: the overflow with the full disc adds it back
+                else -> SettingsPanelLayout.disc(full, (content + (if (hasFoot) foots else 0) - viewportPx) / k + (full - measuredDisc))
+            }
         }
     }
     val disc = animateFloatAsState(target, if (LocalReducedMotion.current) snap() else tween(Motion.FADE, easing = Motion.Ease), label = "panelDisc")
+    val name: @Composable (Modifier) -> Unit = { m ->
+        BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 30.tpx), modifier = m)
+    }
     SettingsPanelFrame(modifier) {
-        SettingsPanelDisc(icon) { disc.value }
+        if (beside) Row(Modifier.fillMaxWidth().onSizeChanged { headerPx = it.height }, verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(SettingsPanelLayout.TITLE_GAP.px)) {
+            SettingsPanelDisc(icon) { disc.value }
+            Box(Modifier.weight(1f).onSizeChanged { titlePx = it.height }) { name(Modifier) }
+        } else SettingsPanelDisc(icon) { disc.value }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().onSizeChanged { viewportPx = it.height; measuredDisc = disc.value }) {
             val viewport = maxHeight
             AutoScrollingHelp(identity, Modifier.fillMaxSize(), spacing = 0f, edgeFade = SettingsPanelLayout.FADE, firstPause = SettingsPanelLayout.FIRST_PAUSE_MS) {
                 // At least the area's height, so the foot rests at the bottom while everything fits and follows the help when it does not
                 Column(Modifier.fillMaxWidth().heightIn(min = viewport)) {
                     Column(Modifier.onSizeChanged { content = it.height }) {
-                        Column(verticalArrangement = Arrangement.spacedBy(SettingsPanelLayout.GAP.px), content = head)
+                        Column(verticalArrangement = Arrangement.spacedBy(SettingsPanelLayout.GAP.px)) {
+                            // The benchmark's result between the icon and the name (prototype variant A, owner 2026-12-13), clear of the icon
+                            gpuFit?.let { GpuFitHelp(it, if (beside) Modifier else Modifier.padding(top = GPU_FIT_HELP_GAP.px)) }
+                            if (!beside) name(Modifier.padding(top = SettingsPanelLayout.TITLE_TOP.px))
+                            source?.invoke(this)
+                        }
                         Column(Modifier.padding(top = SettingsPanelLayout.HELP_TOP.px), verticalArrangement = Arrangement.spacedBy(SettingsPanelLayout.GAP.px), content = body)
                     }
                     if (foot != null) {

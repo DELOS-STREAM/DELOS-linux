@@ -15,8 +15,8 @@ import kotlin.math.roundToInt
  *   ([HelpDockLayout.wholeRows]): the list at full width, the dock under it (the 1:1 stage at 115 % and more).
  * - [Variant.BESIDE]: a compact stage where the dock leaves fewer (the AYN Thor's lower screen at every interface size, the shorter
  *   panels): the panel beside the list as on 16:9, [PANEL_SHARE] of the content's width and [PANEL_GAP] from the list, from the list's
- *   top to the content area's bottom; a row's value goes under its name only where the two do not fit on one line of the row
- *   (`LocalRowValueUnder`, `ui/RowValueFit.kt`), a switch or an action's chevron stays at the right, and Debug info's rows leave their
+ *   top to the content area's bottom; every value row stacks (its value in a selector pill under its name) while any of them does not fit
+ *   its name and its value on one line (`LocalRowValueUnder`, `ui/RowValueFit.kt · RowStack`), a switch or an action's chevron stays at the right, and Debug info's rows leave their
  *   description to the panel.
  */
 internal object SettingsFit {

@@ -7,6 +7,8 @@ import androidx.compose.animation.core.spring
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import com.limelight.shell.ui.LocalStage
+import com.limelight.shell.ui.LocalWindowControls
 import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.keepDirectionalFocus
 import com.limelight.shell.ui.sideMenuWidthPx
@@ -901,14 +903,17 @@ fun Shell(
                     val backdropLook = if (tv && shell.screen is Screen.Boot) appearance.copy(background = com.limelight.shell.settings.BackgroundKind.STILL) else appearance
                     ShellBackdrop(shell, backdropLook, colors, heroShown = shell.screen == Screen.Home, animate = shell.launch == null && shell.portal == null)
                 }
+                val windowControls = LocalWindowControls.current != null
                 AnimatedContent(
                     shell.screen,
                     // `.screen` (docs/GUI.md, "Motion"): the shared transition, only fades with reduced motion
                     transitionSpec = { screenTransition(appearance.reducedMotion) },
                     label = "screen",
                 ) { screen ->
-                    // A screen that is leaving never takes the focus from the one coming in (owner, 2026-12-15)
-                    CompositionLocalProvider(com.limelight.shell.ui.LocalScreenLeaving provides (screen != shell.screen)) {
+                    // A screen that is leaving never takes the focus from the one coming in (owner, 2026-12-15); its content area
+                    // follows what its own status bar can show (L1), the same for as long as it is open
+                    val screenStage = LocalStage.current.copy(barReach = screen.barReach(windowControls))
+                    CompositionLocalProvider(com.limelight.shell.ui.LocalScreenLeaving provides (screen != shell.screen), LocalStage provides screenStage) {
                     when (screen) {
                         Screen.Home -> HomeScreen(library, appearance, repo, profileStore, openMetadata)
                         Screen.Settings -> SettingsScreen(appearance, update, startup, startupStore::update, pcs, profileStore)

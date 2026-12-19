@@ -65,7 +65,8 @@ class TutorialRemasterFitTest {
         val bodySize = if (compact) 28f else 31f
         val head = lines(kicker, .75f, 22f, width) * 22f * 1.2f
         val heading = lines(title, .7f, titleSize, width) * titleSize * 1.08f
-        val text = lines(body, .48f, bodySize, width) * bodySize * 1.45f
+        // A body with a glyph has lines GlyphText.LINE_EM apart (its glyphs' air)
+        val text = lines(body, .48f, bodySize, width) * bodySize * maxOf(1.45f, GlyphText.LINE_EM)
         val pillHeight = if (pill) gap + 18f + 32f + 2 * 30f * 1.2f + 48f else 0f
         val continueLine = gap + TutorialText.CONTINUE_GAP + maxOf(TutorialText.CONTINUE_GLYPH, TutorialText.CONTINUE_SIZE * 1.2f)
         return head + gap + heading + gap + text + pillHeight + continueLine
@@ -240,14 +241,14 @@ class TutorialRemasterFitTest {
             for (place in listOf<HintPlace>(HintPlace.Bottom, HintPlace.TopStart, HintPlace.AboveEnd,
                 HintPlace.Above)) for (anchor in anchors) {
                 val width = minOf(HintLayout.width(place, shape.width, 0f, 0f), HintSize.MAX_WIDTH)
-                val height = 2 * 25f * 1.35f + 16f * 1.2f + 34f + 36f + HintSize.CARET / 2f
+                val height = 2 * 25f * GlyphText.LINE_EM + 16f * 1.2f + 34f + 36f + HintSize.CARET / 2f
                 val box = HintLayout.place(place, shape.width, area.top, bottom, 0f, 0f, width, height, anchor)
                 val where = "${shape.name} $place"
                 assertTrue(where, box.left >= HintSize.SIDE - .01f && box.right <= shape.width - HintSize.SIDE + .01f)
                 assertTrue(where, box.top >= area.top - .01f && box.bottom <= bottom + .01f)
-                // Over its anchor never; beside it, it lands onto it by HintSize.ONTO_SHARE of its width at most
+                // Over its anchor never; beside or above it, it lands onto it by HintSize.ONTO_SHARE at most
                 if (place is HintPlace.Above || place is HintPlace.AboveEnd) assertTrue("$where over its anchor $anchor: $box (content area ${area.top}..$bottom)",
-                    !box.overlaps(anchor) || box.left >= anchor.right - box.width * HintSize.ONTO_SHARE - .01f)
+                    HintLayout.landsOn(box, anchor))
             }
         }
     }

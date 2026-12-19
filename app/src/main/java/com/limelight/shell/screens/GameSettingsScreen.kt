@@ -240,26 +240,16 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     )
     PublishCompanionHelp(help)
     val hideDescription = hidesDescription(companionShowsHelp(), help)
-    val bottom = SettingsLayout.bottom(stage)
-    val margin = SettingsLayout.margin(stage)
     // One header row on the banner (the name, the tabs and Reset all as a circle; SettingsHeader); compact: the list at full width under it
-    // and the description as a dock under the list
+    // and the description as a dock under the list, or beside it where the dock leaves fewer than three whole rows
     val headTop = GameSettingsLayout.headTop(stage)
-    val listTop = GameSettingsLayout.listTop(stage)
-    val listInnerTop = if (compact) GameSettingsLayout.COMPACT_LIST_INNER_TOP else GameSettingsLayout.LIST_INNER_TOP
-    val listX = if (compact) margin - 18f else GameSettingsLayout.LIST_X
-    // Compact: where the dock would leave fewer than three whole rows the description stands beside the list instead, the rows on two lines
-    val beside = compact && !hideDescription && SettingsFit.variant(stage, listTop + listInnerTop) == SettingsFit.Variant.BESIDE
-    val panelWidth = SettingsFit.panelWidth(stage)
-    // The list spans the panel's room too while a companion window shows the description
-    val listWidth = when {
-        beside -> stage.stageWidth - margin - panelWidth - SettingsFit.PANEL_GAP - listX
-        compact -> stage.stageWidth - 2 * (margin - 18f)
-        hideDescription -> stage.stageWidth - 2 * GameSettingsLayout.LIST_X
-        else -> stage.stageWidth - GameSettingsLayout.LIST_WIDTH_LESS
-    }
-    val dockHeight = HelpDockLayout.height(stage.stageHeight, listTop + listInnerTop, bottom, SettingsLayout.tallRow(stage))
-    val listBottom = if (compact && !hideDescription && !beside) bottom + dockHeight + HelpDockLayout.LIST_GAP else bottom
+    val arrangement = GameSettingsLayout.arrangement(stage, hideDescription)
+    val listTop = arrangement.listTop
+    val listInnerTop = arrangement.listInnerTop
+    val listX = arrangement.listX
+    val beside = arrangement.beside
+    val listWidth = arrangement.listWidth
+    val listBottom = arrangement.listBottom
     // The header breathes (docs/DESIGN_SYSTEM.md, "Breathing row"): the tabs give way to a focused Reset all
     val resetBreath = remember { FocusBreath() }
     // Nothing to reset: dimmed and skipped. Up from the list's first row reaches it (FocusedListNavigation.exitUp: it stands out of the
@@ -355,12 +345,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                 }
             }
             if (!hideDescription) GameSettingsPanel(
-                when {
-                    beside -> Modifier.align(Alignment.TopEnd).padding(end = margin.px, bottom = bottom.px).width(panelWidth.px).fillMaxHeight()
-                    compact -> Modifier.align(Alignment.BottomCenter).padding(start = margin.px, end = margin.px, bottom = bottom.px).fillMaxWidth().height(dockHeight.px)
-                    else -> Modifier.align(Alignment.TopEnd).padding(top = (GameSettingsLayout.panelTop(stage) - listTop).px, end = SettingsLayout.TITLE_X.px, bottom = bottom.px)
-                        .width(SettingsFit.widePanel(stage).px).fillMaxHeight()
-                },
+                arrangement.panel(this, stage),
                 game = screen.app.name, focused = focused, isCustom = focused?.key in custom, touch = touch,
                 currentLabel = currentLabel, profileLabel = profileLabel,
                 detail = detail, tabCustom = tabCustom,
@@ -427,6 +412,49 @@ internal object GameSettingsLayout {
 
     /** The game's name keeps at least this much of the header row where the tabs need the room; the tabs scroll in the rest. */
     const val TITLE_MIN = 240f
+
+    /**
+     * Where the list and the description stand on [stage] (the screen and its debug preview share it, so the preview never draws another
+     * layout): wide, the list from [LIST_X] and the 520 px panel; compact, the list at the content's full width over the help dock, or
+     * beside the help panel where the dock leaves fewer than three whole rows ([SettingsFit]); [hideDescription]: a companion screen shows
+     * the help, the list takes its room.
+     */
+    fun arrangement(stage: StageMetrics, hideDescription: Boolean): Arrangement {
+        val compact = stage.shape == StageShape.COMPACT
+        val margin = SettingsLayout.margin(stage)
+        val listTop = listTop(stage)
+        val listInnerTop = if (compact) COMPACT_LIST_INNER_TOP else LIST_INNER_TOP
+        val listX = if (compact) margin - 18f else LIST_X
+        val beside = compact && !hideDescription && SettingsFit.variant(stage, listTop + listInnerTop) == SettingsFit.Variant.BESIDE
+        val panelWidth = SettingsFit.panelWidth(stage)
+        val listWidth = when {
+            beside -> stage.stageWidth - margin - panelWidth - SettingsFit.PANEL_GAP - listX
+            compact -> stage.stageWidth - 2 * (margin - 18f)
+            hideDescription -> stage.stageWidth - 2 * LIST_X
+            else -> stage.stageWidth - LIST_WIDTH_LESS
+        }
+        val bottom = SettingsLayout.bottom(stage)
+        val dockHeight = HelpDockLayout.height(stage.stageHeight, listTop + listInnerTop, bottom, SettingsLayout.tallRow(stage))
+        val listBottom = if (compact && !hideDescription && !beside) bottom + dockHeight + HelpDockLayout.LIST_GAP else bottom
+        return Arrangement(compact, beside, margin, listTop, listInnerTop, listX, listWidth, listBottom, panelWidth, dockHeight, bottom)
+    }
+
+    /** [arrangement]'s result, stage px. */
+    class Arrangement(
+        val compact: Boolean, val beside: Boolean, val margin: Float, val listTop: Float, val listInnerTop: Float, val listX: Float,
+        val listWidth: Float, val listBottom: Float, val panelWidth: Float, val dockHeight: Float, val bottom: Float,
+    ) {
+        /** The description's place in the screen's box: beside the list, the dock under it, or the wide panel. */
+        @Composable
+        fun panel(scope: BoxScope, stage: StageMetrics): Modifier = with(scope) {
+            when {
+                beside -> Modifier.align(Alignment.TopEnd).padding(end = margin.px, bottom = bottom.px).width(panelWidth.px).fillMaxHeight()
+                compact -> Modifier.align(Alignment.BottomCenter).padding(start = margin.px, end = margin.px, bottom = bottom.px).fillMaxWidth().height(dockHeight.px)
+                else -> Modifier.align(Alignment.TopEnd).padding(top = (panelTop(stage) - listTop).px, end = SettingsLayout.TITLE_X.px, bottom = bottom.px)
+                    .width(SettingsFit.widePanel(stage).px).fillMaxHeight()
+            }
+        }
+    }
 }
 
 /**
@@ -527,14 +555,8 @@ internal fun GameSettingsPanel(
         }
         return
     }
-    SettingsHelpPanel(modifier, focused?.icon ?: Symbols.TUNE, focused?.key to detail,
-        head = {
-            // The benchmark's result between the icon and the name (prototype variant A, owner 2026-12-13), clear of the icon
-            gpuFit?.let { GpuFitHelp(it, Modifier.padding(top = GPU_FIT_HELP_GAP.px)) }
-            BasicText(focused?.label ?: stringResource(R.string.settings_game_panel_title), style = TextStyle(color = colors.text, fontFamily = Unbounded,
-                fontWeight = FontWeight.SemiBold, fontSize = 30.tpx), modifier = Modifier.padding(top = 8.px))
-            source()
-        },
+    SettingsHelpPanel(modifier, focused?.icon ?: Symbols.TUNE, focused?.key to detail, focused?.label ?: stringResource(R.string.settings_game_panel_title), gpuFit,
+        source = { source() },
         body = {
             help()
             // A compact stage's narrow panel keeps the chips' legend right under the help

@@ -95,6 +95,10 @@ internal object SettingsPanelLayout {
      */
     const val DISC_MIN = 56f
 
+    /** A panel's name beside its smallest disc ([SettingsHelpPanel]'s last step before scrolling): this far from it; over the name in the head, this much padding. */
+    const val TITLE_GAP = 14f
+    const val TITLE_TOP = 8f
+
     /**
      * The disc's size (stage px) at [full] (its size on the stage) when the scrolling area's content is [overflow] px taller than the area
      * leaves it with the full disc (negative: it fits): [full] while it fits, smaller by the overflow, never under [DISC_MIN] (nor over [full]).

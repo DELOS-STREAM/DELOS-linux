@@ -12,9 +12,12 @@ import kotlin.math.ceil
  * Home's screens as boxes on each shape, the hint's text wrapping as Figtree does (≈ .48 em a character).
  */
 class HintPlacementTest {
+    /** The showcase's narrow stage (preview shape 1240x1080@420): no room for Home's tip beside the cover. */
+    private val NARROW = TestPanel("1240 × 1080", 1240f, 1080f, 420f)
+
     private val shapes = listOf(
         TestPanels.ODIN, TestPanel("phone", 2400f, 1080f, 420f), TestPanels.THOR, TestPanels.RETROID_MINI, TestPanel("4 in 4:3", 960f, 720f, 300f),
-        TestPanel("16:10 tablet", 2560f, 1600f, 274f), TestPanels.SIXTEEN_TEN,
+        TestPanel("16:10 tablet", 2560f, 1600f, 274f), TestPanels.SIXTEEN_TEN, NARROW,
     )
 
     /** The Game info hint's text (about 90 characters at 25 px) on lines as wide as the pill leaves, its Tip line and Close chip. */
@@ -22,7 +25,7 @@ class HintPlacementTest {
         val frame = 30f + 44f + 56f + 20f + 30f + 20f
         val text = 90 * 25f * .48f
         val lines = ceil(text / (max - frame)).coerceAtLeast(1f)
-        return minOf(max, frame + text) to 18f + 18f + 16f * 1.2f + 4f + lines * 25f * 1.35f + 10f + 34f
+        return minOf(max, frame + text) to 18f + 18f + 16f * 1.2f + 4f + lines * 25f * GlyphText.LINE_EM + HintSize.CLOSE_GAP + 34f
     }
 
     private class Screen(val area: HintBox, val anchor: HintBox)
@@ -44,6 +47,13 @@ class HintPlacementTest {
         return Screen(area, HintBox(area.left, area.bottom - .34f * height, area.left + .3f * width, area.bottom))
     }
 
+    /** Home on a standard stage, the wide first cover focused (the showcase's Elden Ring): the row's start, its prototype size. */
+    private fun wideHome(width: Float, height: Float): Screen {
+        val area = area(width, height)
+        val start = com.limelight.shell.screens.StandardCovers.start
+        return Screen(area, HintBox(start, area.bottom - com.limelight.shell.screens.HomeCompact.COVER_HEIGHT, start + com.limelight.shell.screens.HomeCompact.WIDE, area.bottom))
+    }
+
     private fun place(place: HintPlace, screen: Screen, width: Float, height: Float): HintLayout.Fit {
         val beside = if (place is HintPlace.AboveEnd) HintLayout.besideWidth(screen.anchor, width, 0f) else null
         val max = beside ?: HintLayout.width(place, width, 0f, 0f)
@@ -57,6 +67,14 @@ class HintPlacementTest {
 
     private fun inside(box: HintBox, area: HintBox) =
         box.left >= area.left - .5f && box.right <= area.right + .5f && box.top >= area.top - .5f && box.bottom <= area.bottom + .5f
+
+    /**
+     * [fit] lands onto [anchor] (HintLayout.landsOn), or stands above it pushed down by the area's top: at least a third on it, its
+     * caret's tip still inside it.
+     */
+    private fun lands(fit: HintLayout.Fit, anchor: HintBox, area: HintBox) = HintLayout.landsOn(fit.box, anchor) ||
+        fit.caret == HintCaret.Side.DOWN && fit.box.top <= area.top + .5f && fit.box.bottom >= anchor.top + fit.box.height * HintSize.ONTO_SHARE - .5f &&
+        fit.box.bottom <= anchor.bottom + .5f
 
     @Test
     fun gameInfosHintStaysInsideTheAreaOffItsCue() {
@@ -91,9 +109,36 @@ class HintPlacementTest {
             val fit = place(HintPlace.AboveEnd, screen, plan.stageWidth, plan.stageHeight)
             val where = "$panel at $size (${plan.stageWidth} × ${plan.stageHeight}): ${fit.box}"
             assertTrue(where, inside(fit.box, screen.area))
-            // Beside it, it lands onto the cover's edge (owner, 2026-12-19), never further
-            assertTrue("$where over the cover", !fit.box.overlaps(screen.anchor) || fit.box.left >= screen.anchor.right - fit.box.width * HintSize.ONTO_SHARE - .5f)
+            // Beside or above it, it lands onto the cover by a third (owner, 2026-12-19), never further
+            assertTrue("$where over the cover", lands(fit, screen.anchor, screen.area))
+            assertTrue("$where off the cover", fit.box.overlaps(screen.anchor))
         }
+    }
+
+    @Test
+    fun onANarrowStageHomesHintLandsOntoTheCoverFromAbove() {
+        // Owner, 2026-12-19: at 1240 × 1080 the tip floated above the cover, off it; with no room beside it, it stands above the cover
+        // with a third of its height on it, its pointer down into the cover, where the ripple starts
+        val plan = NARROW.plan()
+        val screen = wideHome(plan.stageWidth, plan.stageHeight)
+        val fit = place(HintPlace.AboveEnd, screen, plan.stageWidth, plan.stageHeight)
+        assertEquals(HintCaret.Side.DOWN, fit.caret)
+        // At least a third of it on the cover; more only where the area's top pushes it down (the taller glyph lines)
+        assertTrue(fit.box.toString(), fit.box.bottom >= screen.anchor.top + fit.box.height * HintSize.ONTO_SHARE - .5f)
+        assertTrue(fit.box.toString(), lands(fit, screen.anchor, screen.area))
+        assertTrue(fit.box.toString(), inside(fit.box, screen.area))
+        assertTrue(fit.caretX in screen.anchor.left..screen.anchor.right)
+    }
+
+    @Test
+    fun onTheOdinHomesHintLandsOntoTheWideCoverBesideIt() {
+        // The same wide cover on the Odin's 16:9 stage leaves room beside it: a third of the bubble's width on the cover's end
+        val plan = TestPanels.ODIN.plan()
+        val screen = wideHome(plan.stageWidth, plan.stageHeight)
+        val fit = place(HintPlace.AboveEnd, screen, plan.stageWidth, plan.stageHeight)
+        assertEquals(HintCaret.Side.START, fit.caret)
+        assertEquals(screen.anchor.right - fit.box.width * HintSize.ONTO_SHARE, fit.box.left, .5f)
+        assertTrue(fit.box.toString(), inside(fit.box, screen.area))
     }
 
     @Test
@@ -105,6 +150,7 @@ class HintPlacementTest {
         assertEquals(HintCaret.Side.START, fit.caret)
         assertEquals(screen.anchor.right - fit.box.width * HintSize.ONTO_SHARE, fit.box.left, .5f)
         assertTrue(fit.box.right <= HintSize.SIDE + plan.stageWidth - 2 * HintSize.SIDE + .5f)
+        assertTrue(fit.box.top >= screen.anchor.top && fit.box.bottom <= screen.anchor.bottom)
     }
 
     @Test
@@ -132,8 +178,8 @@ class HintPlacementTest {
 
     @Test
     fun whereItHasToMoveItStaysInsideTheAreaAndPointsAtItsAnchor() {
-        // Anchors all over small and large areas: over it (a down caret within its span), beside it (onto its edge), else without a caret;
-        // never outside the area (unless even the narrowest hint cannot fit) and never over its anchor beyond HintSize.ONTO_SHARE of its width
+        // Anchors all over small and large areas: above it (a down caret within its span), beside it (onto its edge), else without a caret;
+        // never outside the area (unless even the narrowest hint cannot fit) and never over its anchor beyond HintSize.ONTO_SHARE
         for (area in listOf(HintBox(72f, 150f, 1848f, 940f), HintBox(72f, 120f, 888f, 600f), HintBox(40f, 60f, 620f, 380f))) {
             for (fx in listOf(0f, .2f, .5f, .8f, 1f)) for (fy in listOf(0f, .3f, .7f, 1f)) for (aw in listOf(60f, 300f)) {
                 val left = area.left + (area.width - aw) * fx
@@ -145,8 +191,12 @@ class HintPlacementTest {
                 val fit = HintLayout.fit(preferred, HintCaret.Side.DOWN, area, anchor, width, ::measure)
                 val where = "$area $anchor: ${fit.box} ${fit.caret}"
                 if (fit.box != preferred) assertTrue(where, inside(fit.box, area))
-                assertTrue(where, fit.box == preferred || !fit.box.overlaps(anchor) || fit.box.left >= anchor.right - fit.box.width * HintSize.ONTO_SHARE - .5f)
-                if (fit.caret == HintCaret.Side.DOWN && fit.box != preferred) assertTrue(where, fit.caretX in anchor.left..anchor.right)
+                assertTrue(where, fit.box == preferred || lands(fit, anchor, area))
+                if (fit.caret == HintCaret.Side.DOWN && fit.box != preferred) {
+                    assertTrue(where, fit.caretX in anchor.left..anchor.right)
+                    // A fallback with a pointer lands onto its anchor by the share, the pointer's tip inside it
+                    assertTrue(where, fit.box.bottom >= anchor.top + fit.box.height * HintSize.ONTO_SHARE - .5f)
+                }
             }
         }
         // No anchor at all: where it stood, else anywhere in the area

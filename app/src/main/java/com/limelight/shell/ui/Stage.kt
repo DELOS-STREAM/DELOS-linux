@@ -49,6 +49,8 @@ data class StageMetrics(
     val shape: StageShape = StageShape.STANDARD,
     /** The display cutout in stage pixels on each edge; zero where the screen has none. */
     val safe: StageInsets = StageInsets.None,
+    /** What the status bar of the screen in this stage can show, for its [contentArea] (the shell sets it per screen). */
+    val barReach: BarReach = BarReach.PILLS,
 )
 
 val LocalStage = staticCompositionLocalOf { StageMetrics(dpPerPx = 1f) }

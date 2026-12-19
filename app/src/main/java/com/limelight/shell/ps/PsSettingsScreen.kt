@@ -565,13 +565,7 @@ private fun PsSettingsPanel(
         HelpDock(modifier, icon, title, focused?.key to detail, focused?.impact != null, footer = savedNote, body = body)
         return
     }
-    com.limelight.shell.screens.SettingsHelpPanel(modifier, icon, focused?.key to detail,
-        head = {
-            // The benchmark's result between the icon and the name (prototype variant A, owner 2026-12-13), clear of the icon
-            focused?.gpuFit?.let { com.limelight.shell.screens.GpuFitHelp(it, Modifier.padding(top = com.limelight.shell.screens.GPU_FIT_HELP_GAP.px)) }
-            BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 30.tpx),
-                modifier = Modifier.padding(top = 8.px))
-        },
+    com.limelight.shell.screens.SettingsHelpPanel(modifier, icon, focused?.key to detail, title, focused?.gpuFit,
         body = {
             body()
             // A compact stage's narrow panel keeps the chips' legend right under the help

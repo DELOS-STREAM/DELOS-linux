@@ -1,5 +1,6 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.ui.GlyphText
 import com.limelight.shell.ui.ScreenFooter
 import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.StageShape
@@ -48,7 +49,8 @@ class TutorialLessonFitTest {
 
     /** The text column [width] wide: kicker, title, body (16 apart), and the try pill with its 18 px and the 16 px gap. */
     private fun text(lang: Lang, width: Float, pill: Boolean): Float {
-        val body = lines(lang.body.length, .48f, 28f, width) * 28f * 1.45f
+        // A body with a glyph has lines GlyphText.LINE_EM apart (its glyphs' air)
+        val body = lines(lang.body.length, .48f, 28f, width) * 28f * maxOf(1.45f, GlyphText.LINE_EM)
         val title = lines(lang.title.length, .7f, 50f, width) * 50f * 1.08f
         return 22f * 1.2f + 16f + title + 16f + body + if (pill) 16f + 18f + 32f + 48f else 0f
     }
