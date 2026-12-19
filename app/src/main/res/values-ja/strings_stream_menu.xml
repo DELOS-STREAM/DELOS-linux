@@ -18,10 +18,12 @@
     <string name="stream_menu_tile_disconnect">切断</string>
     <string name="stream_menu_tile_quit">アプリ終了</string>
     <string name="stream_menu_overlay_compact">コンパクト</string>
+    <string name="stream_menu_overlay_full">フル</string>
 
     <string name="stream_menu_title_more">その他</string>
     <string name="stream_menu_title_keys">キーを送信</string>
     <string name="stream_menu_title_commands">サーバーコマンド</string>
+    <string name="stream_menu_title_overlay">統計</string>
     <string name="stream_menu_title_brightness">明るさ</string>
     <string name="stream_menu_title_bitrate">ストリームのビットレート</string>
     <string name="stream_menu_title_upscaler">DELOS Pearl</string>
@@ -52,6 +54,7 @@
     <string name="stream_menu_row_enabled">有効</string>
     <string name="stream_menu_row_supersampling_quality">スーパーサンプリング品質</string>
     <string name="stream_menu_row_mode">モード</string>
+    <string name="stream_menu_row_size">サイズ</string>
     <string name="stream_menu_row_neural_model">ニューラルモデル</string>
     <string name="stream_help_neural_model">@string/help_list_pearl_net</string>
     <string name="stream_menu_row_sharpness">シャープネス</string>

@@ -259,7 +259,9 @@
     <string name="title_checkbox_multi_touch_gestures">여러 손가락 탭</string>
     <string name="summary_checkbox_multi_touch_gestures">멀티터치 모드에서 손가락 3개로 탭하면 키보드, 4개로 탭하면 전체 키보드, 5개로 탭하면 빠른 메뉴가 열려요.</string>
     <string name="title_checkbox_enable_perf_overlay_lite">간단 통계</string>
-    <string name="summary_checkbox_enable_perf_overlay_lite">상단 가운데에 한 줄로 FPS, 대역폭, 네트워크 및 디코딩 지연, 손실 프레임을 표시해요. 스트림 메뉴의 오버레이 버튼으로 전체, 간단, 끄기를 전환해요.</string>
+    <string name="summary_checkbox_enable_perf_overlay_lite">상단 가운데에 한 줄로 FPS, 대역폭, 네트워크 및 디코딩 지연, 손실 프레임을 표시해요. 스트림 메뉴의 오버레이 페이지에서 전체와 간단을 전환해요.</string>
+    <string name="title_seekbar_stats_size">통계 크기</string>
+    <string name="summary_seekbar_stats_size">전체 패널과 간단 통계 줄을 작게 또는 크게 표시해요.</string>
     <string name="title_virtual_trackpad_settings">가상 트랙패드 설정</string>
     <string name="dialog_custom_resolution">해상도를 설정하고 설정 페이지를 나가면 적용돼요!</string>
     <string name="summary_custom_resolution">x로 구분해서 사용자 지정 해상도를 추가해요. 특이한 해상도는 작동하지 않을 수 있어요.\n예: 1920x1080\n기본 해상도가 아니면 노치 영역을 채우지 않을 수 있어요. 화면 비율이 같다면 직접 늘이기로 설정해 전체 화면을 채울 수 있어요</string>

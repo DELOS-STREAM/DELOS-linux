@@ -111,8 +111,9 @@
     <string name="help_seekbar_touch_sensitivity_opacity_y">멀티 터치 게임 입력의 세로 감도를 설정해요. 값이 높을수록 같은 손가락 움직임으로 더 많이 세로 이동하거나 회전하고, 낮을수록 더 세밀하게 조작할 수 있어요.</string>
     <string name="help_seekbar_touchpad_sensitivity_opacity">터치스크린 트랙패드 모드와 사용자 지정 가상 터치패드의 가로 포인터 속도를 설정해요. 높이면 짧은 스와이프로 데스크톱을 가로지르고, 낮추면 더 정확하게 위치를 잡을 수 있어요.</string>
     <string name="help_seekbar_touchpad_sensitivity_y_opacity">터치스크린 트랙패드 모드와 사용자 지정 가상 터치패드의 세로 포인터 속도를 설정해요. 높이면 위아래로 더 빠르게 움직이고, 낮추면 더 정확하게 위치를 잡을 수 있어요.</string>
-    <string name="help_checkbox_enable_perf_overlay">FPS, 1%% 최저 FPS, 비트레이트, 패킷 손실, 지연 시간 같은 스트리밍 통계를 표시해요. 고르지 않은 영상이나 네트워크 문제를 살펴볼 때 사용하세요. 총 지연 시간은 네트워크 왕복 시간의 절반, PC의 처리 시간, 그리고 프레임이 도착한 뒤 DELOS가 디스플레이에 넘길 때까지의 시간을 더한 값이에요. 컨트롤러, 게임, 디스플레이 자체의 지연은 포함하지 않으므로 버튼을 누른 뒤 결과가 보일 때까지의 전체 지연이 아니에요. 스트림 메뉴에서 전체, 간단히, 꺼짐을 전환해요.</string>
-    <string name="help_checkbox_enable_perf_overlay_lite">전체 패널 대신 상단 중앙에 간단한 통계 한 줄을 사용해요. 게임 화면을 더 많이 보고 싶을 때 선택하세요. 스트림 메뉴에서 전체 통계, 간단한 통계, 꺼짐을 전환해요.</string>
+    <string name="help_checkbox_enable_perf_overlay">FPS, 1%% 최저 FPS, 비트레이트, 패킷 손실, 지연 시간 같은 스트리밍 통계를 표시해요. 고르지 않은 영상이나 네트워크 문제를 살펴볼 때 사용하세요. 총 지연 시간은 네트워크 왕복 시간의 절반, PC의 처리 시간, 그리고 프레임이 도착한 뒤 DELOS가 디스플레이에 넘길 때까지의 시간을 더한 값이에요. 컨트롤러, 게임, 디스플레이 자체의 지연은 포함하지 않으므로 버튼을 누른 뒤 결과가 보일 때까지의 전체 지연이 아니에요. 스트림 메뉴의 오버레이 페이지에서 켜고 끄기, 전체와 간단 전환, 크기 조절을 할 수 있어요.</string>
+    <string name="help_checkbox_enable_perf_overlay_lite">전체 패널 대신 상단 중앙에 간단한 통계 한 줄을 사용해요. 게임 화면을 더 많이 보고 싶을 때 선택하세요. 스트림 메뉴의 오버레이 페이지에서 전체 통계와 간단한 통계를 전환해요.</string>
+    <string name="help_seekbar_stats_size">전체 통계 패널과 간단 통계 줄을 80~120 %% 범위에서 작게 또는 크게 표시해요. 크게 하면 읽기 쉽고, 작게 하면 게임 화면이 더 많이 보여요. 스트림 중에는 스트림 메뉴의 오버레이 페이지에서 바꿀 수 있어요.</string>
     <string name="help_video_format">PC가 영상을 압축할 때 사용할 코덱을 선택해요. PC 인코더와 이 기기의 디코더가 모두 지원해야 해요. 최신 코덱은 대역폭을 덜 쓸 수 있지만 호환성과 디코딩 부담은 기기마다 달라요.</string>
     <string name="help_checkbox_unlock_fps">이 화면의 주사율보다 높은 프레임 레이트 선택지를 영상 프레임 레이트에 추가해요. 추가 프레임을 보내면 PC와 디코더의 작업이 늘어나지만 디스플레이가 더 빨리 새로 고쳐지지는 않아요.</string>
     <string name="help_checkbox_reduce_refresh_rate">전력을 아끼도록 Android가 더 낮은 디스플레이 주사율을 선택하도록 허용해요. 약간의 지연이 생길 수 있어요. 플레이 중 높은 주사율을 유지하고 싶다면 꺼 두세요.</string>
@@ -206,7 +207,10 @@
 
     <string name="stream_help_resume">이 메뉴를 닫고 스트림을 이어서 진행해요.</string>
     <string name="stream_help_keyboard">DELOS 화면 키보드를 열거나 닫아요. 방향 패드로 이동, %1$s로 입력, %2$s로 닫기예요. 시스템 키보드(더보기)와는 달라요.</string>
-    <string name="stream_help_overlay">전체 통계, 간단 통계, 끄기를 순환해요. 하위 1%% FPS는 약 10초 동안 가장 느린 프레임을 기준으로 해요.</string>
+    <string name="stream_help_overlay">통계 켜기/끄기, 전체 또는 간단, 크기를 정해요. 하위 1%% FPS는 약 10초 동안 가장 느린 프레임을 기준으로 해요.</string>
+    <string name="stream_help_overlay_on">스트리밍 통계를 바로 표시하거나 숨겨요. 다음 스트림에도 유지돼요.</string>
+    <string name="stream_help_overlay_mode">전체: 모서리에 패널을 표시해요. 간단: 상단 가운데에 한 줄로 표시해요. 바로 적용되고 저장돼요.</string>
+    <string name="stream_help_overlay_size">통계를 80~120 %% 범위에서 작게 또는 크게 표시해요. 바로 적용되고 저장돼요.</string>
     <string name="stream_help_brightness">이번 스트림 동안 이 기기의 밝기를 조절해요. 끝나면 시스템 설정으로 돌아가요.</string>
     <string name="stream_help_screen_brightness">이 기기의 화면 밝기를 바로 바꿔요. 끝나면 시스템 설정으로 돌아가요. PC나 모니터에는 적용되지 않아요.</string>
     <string name="stream_help_bitrate">다시 연결하지 않고 새 비디오 비트레이트를 요청해요. Vibepollo가 필요하며 호스트가 상한을 둘 수 있어요. 이번 스트림 동안 유지돼요.</string>

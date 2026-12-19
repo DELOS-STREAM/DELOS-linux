@@ -61,7 +61,7 @@ class StatsBenchActivity : ComponentActivity() {
         when (intent.getStringExtra("overlay")) {
             "full", "compact" -> {
                 val compact = intent.getStringExtra("overlay") == "compact"
-                panel = StreamStatsPanel.attach(this, container, compact, enabled = true).also { it.onStreamArrived() }
+                panel = StreamStatsPanel.attach(this, container, compact, enabled = true, size = StatsSize.DEFAULT).also { it.onStreamArrived() }
                 feed()
             }
         }

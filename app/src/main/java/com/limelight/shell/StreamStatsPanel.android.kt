@@ -21,6 +21,7 @@ import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.StageInsets
 import com.limelight.shell.ui.delosColors
 import com.limelight.shell.ui.systemAccentHue
+import com.limelight.shell.ui.zoomed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
@@ -59,9 +60,15 @@ class StreamStatsPanel internal constructor(
     private val appearance: Appearance = Appearance(),
     /** Whether the stream is on screen already (the debug previews); the stream's panel waits for [onStreamArrived]. */
     arrivedAtStart: Boolean = true,
+    /** The overlay's size in percent ([StatsSize]). */
+    size: Int = StatsSize.DEFAULT,
 ) {
     private val content = StreamStatsContent(position, compact, colors, hidden = !arrivedAtStart)
     private val enabled = mutableStateOf(initiallyEnabled)
+    private val size = androidx.compose.runtime.mutableIntStateOf(StatsSize.clamp(size))
+
+    /** The overlay's zoom ([StatsSize.scale]): its stage is zoomed by it, the menu's boxes for it grow by it. */
+    private val scale: Float get() = StatsSize.scale(size.intValue)
     private val menuOpen = mutableStateOf(false)
     private val arrived = mutableStateOf(arrivedAtStart)
 
@@ -117,14 +124,14 @@ class StreamStatsPanel internal constructor(
     private fun fullStaysInMenu(safe: StageInsets): Boolean {
         if (!(position.top && position.start)) return false
         val stage = stageFor(safe)
-        return fullStatsClearOfMenu(safe, plan.stageWidth, plan.stageHeight, DockGeometry.forStage(stage))
+        return fullStatsClearOfMenu(safe, plan.stageWidth, plan.stageHeight, DockGeometry.forStage(stage), scale)
     }
 
     private fun stageFor(safe: StageInsets) = StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape, safe)
 
     /** The Compact notch stays over the open menu where it touches no part of it ([compactStatsClearOfMenu]). */
     private fun compactStaysInMenu(safe: StageInsets): Boolean =
-        compactStatsClearOfMenu(safe.top, plan.stageHeight, DockGeometry.forStage(stageFor(safe)))
+        compactStatsClearOfMenu(safe.top, plan.stageHeight, DockGeometry.forStage(stageFor(safe)), scale)
 
     /** Whether the panel lies at the top edge: the Compact notch always does, Full by its corner. */
     private val atTop: Boolean get() = position.top || content.compactState.value
@@ -139,7 +146,12 @@ class StreamStatsPanel internal constructor(
     internal fun menuBox(): StageBox? {
         if (!enabled.value || content.stats.value == null) return null
         val safe = streamSafe ?: StageInsets()
-        return if (staysInMenu(safe)) statsMenuBox(content.compactState.value, safe, plan.stageWidth) else null
+        return if (staysInMenu(safe)) statsMenuBox(content.compactState.value, safe, plan.stageWidth, scale) else null
+    }
+
+    /** The overlay's size in percent ([StatsSize]), from the stream menu's Overlay page: it redraws at once. */
+    fun setSize(percent: Int) {
+        size.intValue = StatsSize.clamp(percent)
     }
 
     /**
@@ -271,9 +283,10 @@ class StreamStatsPanel internal constructor(
         val safe = if (inMenu) streamSafe ?: own else own
         val stage = stageFor(safe)
         // The stage the rest of the new UI is laid out on (the stream menu's Stage plans it the same way), so the panel keeps its
-        // size and place relative to the menu on every window shape; the menu's copy decides with the stream window's insets
+        // size and place relative to the menu on every window shape; the menu's copy decides with the stream window's insets. The
+        // panel draws on it zoomed by its size
         CompositionLocalProvider(
-            LocalStage provides stage,
+            LocalStage provides stage.zoomed(scale),
             LocalReducedMotion provides appearance.reducedMotion,
             com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma,
             LocalDelosColors provides colors,
@@ -308,7 +321,7 @@ class StreamStatsPanel internal constructor(
         private const val COMPACT_CLOSE_HANDOVER_MS = 150L
 
         @JvmStatic
-        fun attach(activity: Activity, container: ViewGroup, compact: Boolean, enabled: Boolean): StreamStatsPanel {
+        fun attach(activity: Activity, container: ViewGroup, compact: Boolean, enabled: Boolean, size: Int): StreamStatsPanel {
             val view = ComposeView(activity)
             val settings = ProfileStore.currentSettings(activity)
             val appearance = AppearanceStore { settings }.appearance.value
@@ -316,7 +329,7 @@ class StreamStatsPanel internal constructor(
             val colors = if (activity.intent.hasExtra(PsConnection.EXTRA_CONSOLE)) playStationStatsColors()
                 else delosColors(appearance, systemAccentHue(activity))
             val panel = StreamStatsPanel(view, container, StatsPosition.read(com.limelight.shell.settings.GameSettingsStore.overlay(activity, settings)),
-                compact, colors, enabled, appearance, arrivedAtStart = false)
+                compact, colors, enabled, appearance, arrivedAtStart = false, size = size)
             panel.applyGravity()
             val metrics = activity.resources.displayMetrics
             panel.plan = StagePlanner.plan(metrics.widthPixels / metrics.density, metrics.heightPixels / metrics.density,

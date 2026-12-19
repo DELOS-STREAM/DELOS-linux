@@ -95,6 +95,9 @@ import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.focusEffects
+import com.limelight.shell.ui.GlassRole
+import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.smoothWheelScrolling
 import com.limelight.shell.ui.tpx
@@ -258,11 +261,11 @@ internal fun StreamMenuDock(
                 val box = Rect(m, m, m + g.tile * k, m + g.tile * k)
                 val corner = g.tileRadius * k
                 TileShadows(
-                    // 0 18px 40px -14px .55 at rest
-                    rest = renderOnce(side, density) { drawBoxShadow(box, corner, 18f * k, 40f * k, -14f * k, Color.Black.copy(alpha = .55f)) },
-                    // focused: 0 26px 56px -14px .6 and 0 0 60px -8px glow-soft
+                    // The one stream tile shadow (DESIGN_SYSTEM "Stream tile shadow", Apple StreamDock.swift DockTile.tile): at rest
+                    rest = renderOnce(side, density) { drawStreamTileShadow(box, corner, k, focused = false) },
+                    // focused: the deeper shadow and 0 0 60px -8px glow-soft
                     focused = renderOnce(side, density) {
-                        drawBoxShadow(box, corner, 26f * k, 56f * k, -14f * k, Color.Black.copy(alpha = .60f))
+                        drawStreamTileShadow(box, corner, k, focused = true)
                         drawBoxShadow(box, corner, 0f, 60f * k, -8f * k, accent.copy(alpha = .22f))
                     },
                 )
@@ -395,6 +398,14 @@ private fun DockHint(glyph: Glyph, label: String, shadow: Shadow) {
 }
 
 /**
+ * [text] with a number and the word, unit or % after it joined by a no-break space ("60 fps", "4.85 ms", "30 %"), so a caption line never
+ * ends on a number with its unit on the next line (owner, 2026-12-19; Apple `StreamDock.swift · DockCaption.unitsKept`).
+ */
+internal fun captionUnitsKept(text: String): String = NumberThenWord.replace(text) { "${it.groupValues[1]}\u00A0" }
+
+private val NumberThenWord = Regex("""(\d) (?=[\p{L}%])""")
+
+/**
  * The caption under the tiles: the complete help of the focused tile, centered, in a box as tall as three lines. A new
  * text slides up 18 px out of a 6 px blur; while a popover is open it is gone.
  */
@@ -424,7 +435,7 @@ private fun DockCaption(text: String, popOpen: Boolean, enter: () -> Float, exit
             },
     ) {
         BasicText(
-            text,
+            captionUnitsKept(text),
             style = TextStyle(
                 color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = L.CAPTION_SIZE.tpx,
                 lineHeight = L.CAPTION_LINE_HEIGHT.em, lineHeightStyle = CssLineHeight, textAlign = TextAlign.Center, lineBreak = LineBreak.Heading,
@@ -528,8 +539,8 @@ private fun TileRing(target: BarItem, enter: () -> Float, exit: () -> Float) {
 }
 
 /**
- * A tile of the dock with its label: 150 px of frosted glass (a 28 % dark undercoat stands in for the blur the
- * stream's window cannot give), the icon, and for toggles the On / Off pill. Focus lifts it to 1.12 with the
+ * A tile of the dock with its label: 150 px of small glass over the stream (G1; where live glass cannot run, the prototype's frosted
+ * fill over a 28 % dark undercoat), the icon, and for toggles the On / Off pill. Focus lifts it to 1.12 with the
  * prototype's spring, lights its glass, fills its icon and turns the label gold and 8 px lower; a toggle that is on has
  * accent glass and an accent icon. While a popover is open the tiles but the focused one dim. The entrance (each tile
  * 42 ms after the one before, rising 90 px from a 0.8 scale with the spring) and the exit (the last tile first) run on
@@ -572,6 +583,10 @@ private fun TileCell(
     val labelAlpha by animateFloatAsState(if (popOpen && !g.sunkLabels) 0f else if (dim) .4f else 1f, tween(Motion.FADE, easing = Motion.Ease), label = "labelAlpha")
     val iconColor by animateColorAsState(if (on) colors.accent else colors.text, tween(Motion.FADE, easing = Motion.Ease), label = "iconColor")
     val labelColor by animateColorAsState(if (focused) colors.accent else colors.text2, tween(Motion.FADE, easing = Motion.Ease), label = "labelColor")
+    // Small glass over the stream (G1) where live glass runs: Apple's clear tile glass in the scrim's tint over the video
+    val glassSource = LocalStreamGlass.current
+    val tileCorner = g.tileRadius.px
+    val tileShape = remember(tileCorner) { androidx.compose.foundation.shape.RoundedCornerShape(tileCorner) }
 
     Box(
         modifier
@@ -621,7 +636,8 @@ private fun TileCell(
                         if (lift < 1f) drawImage(shadows.rest, alpha = 1f - lift)
                         if (lift > 0f) drawImage(shadows.focused, alpha = lift)
                     }
-                    inset(m) {
+                    // Without live glass (a TV, no live blur): the prototype's frosted tile over its undercoat
+                    if (glassSource == null) inset(m) {
                         drawRoundRect(Backing.copy(alpha = L.tileBackingAlpha()), cornerRadius = CornerRadius(corner))
                         drawTileFill(corner)
                         drawTileFocusFill(corner, focusFill)
@@ -630,7 +646,20 @@ private fun TileCell(
                 },
             contentAlignment = Alignment.Center,
         ) {
-            Box(Modifier.size(g.tile.px), contentAlignment = Alignment.Center) {
+            Box(
+                Modifier
+                    .size(g.tile.px)
+                    .then(if (glassSource == null) Modifier else Modifier
+                        .glassHalo(tileShape, glassSource)
+                        .glass(GlassRole.CONTROL, colors.surface2, tileShape, glassSource)
+                        // Over the glass, as Apple's: the focused tile's lighter glass and a toggle's accent glass
+                        .drawBehind {
+                            val corner = g.tileRadius * k
+                            drawTileFocusFill(corner, focusFill)
+                            drawTileOnFill(corner, colors.accent, onFill)
+                        }),
+                contentAlignment = Alignment.Center,
+            ) {
                 Symbol(
                     spec.icon, g.icon.fsp, iconColor,
                     Modifier.graphicsLayer {

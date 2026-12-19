@@ -18,10 +18,12 @@
     <string name="stream_menu_tile_disconnect">Відключитись</string>
     <string name="stream_menu_tile_quit">Закрити застосунок</string>
     <string name="stream_menu_overlay_compact">Компактна</string>
+    <string name="stream_menu_overlay_full">Повна</string>
 
     <string name="stream_menu_title_more">Ще</string>
     <string name="stream_menu_title_keys">Надіслати клавіші</string>
     <string name="stream_menu_title_commands">Команди сервера</string>
+    <string name="stream_menu_title_overlay">Статистика</string>
     <string name="stream_menu_title_brightness">Яскравість</string>
     <string name="stream_menu_title_bitrate">Бітрейт стріму</string>
     <string name="stream_menu_title_upscaler">DELOS Pearl</string>
@@ -52,6 +54,7 @@
     <string name="stream_menu_row_enabled">Увімкнено</string>
     <string name="stream_menu_row_supersampling_quality">Якість суперсемплінгу</string>
     <string name="stream_menu_row_mode">Режим</string>
+    <string name="stream_menu_row_size">Розмір</string>
     <string name="stream_menu_row_neural_model">Нейронна модель</string>
     <string name="stream_help_neural_model">@string/help_list_pearl_net</string>
     <string name="stream_menu_row_sharpness">Різкість</string>

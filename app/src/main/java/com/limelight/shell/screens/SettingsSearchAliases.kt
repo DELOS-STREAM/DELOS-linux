@@ -116,6 +116,7 @@ internal object SearchAliases {
         "seekbar_touchpad_sensitivity_y_opacity" to "touchpad sensitivity y axis",
         "checkbox_enable_perf_overlay" to "show performance stats while streaming",
         "checkbox_enable_perf_overlay_lite" to "compact mode",
+        "seekbar_stats_size" to "statistics overlay size",
         "list_pyrowave_chroma" to "pyrowave chroma",
         "checkbox_unlock_fps" to "unlock all possible frame rates",
         "checkbox_reduce_refresh_rate" to "allow refresh rate reduction",

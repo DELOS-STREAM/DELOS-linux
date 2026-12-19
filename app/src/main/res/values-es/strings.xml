@@ -287,7 +287,9 @@
     <string name="title_checkbox_multi_touch_gestures">Toques con varios dedos</string>
     <string name="summary_checkbox_multi_touch_gestures">Activa el toque con 3 dedos para el teclado, con 4 dedos para el teclado completo y con 5 dedos para el menú rápido en modo multitáctil.</string>
     <string name="title_checkbox_enable_perf_overlay_lite">Estadísticas compactas</string>
-    <string name="summary_checkbox_enable_perf_overlay_lite">Una línea arriba en el centro: FPS, ancho de banda, retardo de red y de decodificación, fotogramas perdidos. El botón Superposición del menú del stream alterna entre completa, compacta y desactivada.</string>
+    <string name="summary_checkbox_enable_perf_overlay_lite">Una línea arriba en el centro: FPS, ancho de banda, retardo de red y de decodificación, fotogramas perdidos. La página Superposición del menú del stream alterna entre completa y compacta.</string>
+    <string name="title_seekbar_stats_size">Tamaño de las estadísticas</string>
+    <string name="summary_seekbar_stats_size">Dibuja el panel completo y la línea compacta más pequeños o más grandes.</string>
     <string name="title_virtual_trackpad_settings">Ajustes del panel táctil virtual</string>
     <string name="dialog_custom_resolution">Fija la resolución y sal de la página de ajustes para que surta efecto.</string>
     <string name="summary_custom_resolution">Añade una resolución personalizada, separada por x; las resoluciones raras pueden no funcionar.\nPor ejemplo: 1920x1080\nSi no es una resolución nativa, puede que por defecto no llene la zona del notch. Si la relación de aspecto es la misma, puedes estirar la pantalla manualmente para llenarla por completo</string>

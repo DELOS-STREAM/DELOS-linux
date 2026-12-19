@@ -77,6 +77,7 @@ internal object SettingsLayout {
         Section(SettingsTab.DISPLAY, R.string.settings_native_section_statistics, listOf(
             "checkbox_enable_perf_overlay",
             "checkbox_enable_perf_overlay_lite",
+            "seekbar_stats_size",
             "ui_stats_position",
         )),
         Section(SettingsTab.AUDIO, R.string.settings_section_stream_audio, listOf(

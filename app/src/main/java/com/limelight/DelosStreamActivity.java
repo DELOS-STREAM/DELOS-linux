@@ -541,7 +541,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
         performanceOverlayBig = findViewById(R.id.performanceOverlayBig);
         statsPanel = com.limelight.shell.StreamStatsPanel.attach(this, (android.view.ViewGroup) performanceOverlayView,
-                prefConfig.enablePerfOverlayLite, prefConfig.enablePerfOverlay);
+                prefConfig.enablePerfOverlayLite, prefConfig.enablePerfOverlay, prefConfig.statsSize);
 
         inputCaptureProvider = InputCaptureManager.getInputCaptureProvider(this);
 

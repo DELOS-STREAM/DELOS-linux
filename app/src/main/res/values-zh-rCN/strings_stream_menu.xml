@@ -18,10 +18,12 @@
     <string name="stream_menu_tile_disconnect">断开</string>
     <string name="stream_menu_tile_quit">退出应用</string>
     <string name="stream_menu_overlay_compact">紧凑</string>
+    <string name="stream_menu_overlay_full">完整</string>
 
     <string name="stream_menu_title_more">更多</string>
     <string name="stream_menu_title_keys">发送按键</string>
     <string name="stream_menu_title_commands">服务器命令</string>
+    <string name="stream_menu_title_overlay">统计信息</string>
     <string name="stream_menu_title_brightness">亮度</string>
     <string name="stream_menu_title_bitrate">串流码率</string>
     <string name="stream_menu_title_upscaler">DELOS Pearl</string>
@@ -52,6 +54,7 @@
     <string name="stream_menu_row_enabled">已启用</string>
     <string name="stream_menu_row_supersampling_quality">超采样质量</string>
     <string name="stream_menu_row_mode">模式</string>
+    <string name="stream_menu_row_size">大小</string>
     <string name="stream_menu_row_neural_model">神经模型</string>
     <string name="stream_help_neural_model">@string/help_list_pearl_net</string>
     <string name="stream_menu_row_sharpness">锐度</string>

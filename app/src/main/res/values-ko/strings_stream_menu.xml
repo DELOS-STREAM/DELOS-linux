@@ -18,10 +18,12 @@
     <string name="stream_menu_tile_disconnect">연결 끊기</string>
     <string name="stream_menu_tile_quit">앱 종료</string>
     <string name="stream_menu_overlay_compact">간단</string>
+    <string name="stream_menu_overlay_full">전체</string>
 
     <string name="stream_menu_title_more">더보기</string>
     <string name="stream_menu_title_keys">키 보내기</string>
     <string name="stream_menu_title_commands">서버 명령</string>
+    <string name="stream_menu_title_overlay">통계</string>
     <string name="stream_menu_title_brightness">밝기</string>
     <string name="stream_menu_title_bitrate">스트림 비트레이트</string>
     <string name="stream_menu_title_upscaler">DELOS Pearl</string>
@@ -52,6 +54,7 @@
     <string name="stream_menu_row_enabled">사용</string>
     <string name="stream_menu_row_supersampling_quality">슈퍼샘플링 품질</string>
     <string name="stream_menu_row_mode">모드</string>
+    <string name="stream_menu_row_size">크기</string>
     <string name="stream_menu_row_neural_model">신경망 모델</string>
     <string name="stream_help_neural_model">@string/help_list_pearl_net</string>
     <string name="stream_menu_row_sharpness">선명도</string>

@@ -287,7 +287,9 @@
     <string name="title_checkbox_multi_touch_gestures">Дотики кількома пальцями</string>
     <string name="summary_checkbox_multi_touch_gestures">У режимі мультитачу: дотик трьома пальцями — клавіатура, чотирма — повна клавіатура, п’ятьма — швидке меню.</string>
     <string name="title_checkbox_enable_perf_overlay_lite">Компактна статистика</string>
-    <string name="summary_checkbox_enable_perf_overlay_lite">Один рядок угорі по центру: FPS, смуга, затримка мережі та декодування, втрачені кадри. Кнопка «Оверлей» у меню стріму перемикає повний, компактний режим і вимкнення.</string>
+    <string name="summary_checkbox_enable_perf_overlay_lite">Один рядок угорі по центру: FPS, смуга, затримка мережі та декодування, втрачені кадри. Сторінка «Накладка» в меню стріму перемикає повний і компактний режим.</string>
+    <string name="title_seekbar_stats_size">Розмір статистики</string>
+    <string name="summary_seekbar_stats_size">Показує повну панель і компактний рядок меншими або більшими.</string>
     <string name="title_virtual_trackpad_settings">Налаштування віртуального трекпада</string>
     <string name="dialog_custom_resolution">Задай роздільну здатність і вийди зі сторінки налаштувань, щоб зміни набули чинності!</string>
     <string name="summary_custom_resolution">Додай власну роздільну здатність через x; дивні значення можуть не працювати.\nНаприклад: 1920x1080\nНерідна роздільна здатність типово може не заповнювати область вирізу. Якщо співвідношення сторін те саме, можна вручну ввімкнути розтягування на весь екран</string>

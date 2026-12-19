@@ -70,6 +70,26 @@ enum class StatsPosition(val label: String, @StringRes val labelRes: Int, val to
     }
 }
 
+/**
+ * How large the statistics overlay is drawn, in percent (owner, 2026-12-19): Settings → Display → Statistics and the stream menu's
+ * Overlay page, [MIN] to [MAX] in steps of [STEP]. Like the other stream settings it is kept per game over the profile, and on a console
+ * in the PlayStation settings. The overlay is laid out on its own stage zoomed by [scale] (`StageMetrics.zoomed`), so Full and Compact
+ * grow as a whole; the menu's boxes for the statistics scale with it (`statsMenuBox`).
+ */
+object StatsSize {
+    const val KEY = "seekbar_stats_size"
+    const val MIN = 80
+    const val MAX = 120
+    const val STEP = 5
+    const val DEFAULT = 100
+
+    /** [percent] inside [MIN]..[MAX] on the nearest step: a stored value from elsewhere never draws an odd size. */
+    @JvmStatic fun clamp(percent: Int): Int = (percent.coerceIn(MIN, MAX) - MIN + STEP / 2) / STEP * STEP + MIN
+
+    /** The overlay's zoom for [percent]. */
+    @JvmStatic fun scale(percent: Int): Float = clamp(percent) / 100f
+}
+
 /** The stream's numbers for the Delos statistics panel, filled by the decoder about once a second. */
 class StreamStats @JvmOverloads constructor(
     val width: Int,

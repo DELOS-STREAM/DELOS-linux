@@ -291,7 +291,9 @@
     <string name="title_checkbox_multi_touch_gestures">Appuis à plusieurs doigts</string>
     <string name="summary_checkbox_multi_touch_gestures">En mode multitouch : toucher à 3 doigts pour le clavier, à 4 doigts pour le clavier complet, à 5 doigts pour le menu rapide.</string>
     <string name="title_checkbox_enable_perf_overlay_lite">Statistiques compactes</string>
-    <string name="summary_checkbox_enable_perf_overlay_lite">Une ligne en haut au centre : FPS, bande passante, délai réseau et décodage, images perdues. Le bouton Overlay du menu du stream alterne entre complet, compact et désactivé.</string>
+    <string name="summary_checkbox_enable_perf_overlay_lite">Une ligne en haut au centre : FPS, bande passante, délai réseau et décodage, images perdues. La page Overlay du menu du stream alterne entre complet et compact.</string>
+    <string name="title_seekbar_stats_size">Taille des statistiques</string>
+    <string name="summary_seekbar_stats_size">Affiche le panneau complet et la ligne compacte plus petits ou plus grands.</string>
     <string name="title_virtual_trackpad_settings">Réglages du trackpad virtuel</string>
     <string name="dialog_custom_resolution">Définis la résolution et quitte la page des réglages pour l’appliquer !</string>
     <string name="summary_custom_resolution">Ajoute une résolution personnalisée, séparée par x ; les résolutions inhabituelles peuvent ne pas fonctionner.\nPar exemple : 1920x1080\nSi la résolution n’est pas native, elle peut ne pas remplir la zone de l’encoche par défaut. Si le format d’image est le même, tu peux régler manuellement l’étirement pour remplir tout l’écran</string>

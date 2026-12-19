@@ -59,13 +59,13 @@ class CompactStatsMenuTest {
         for (size in sizes) for ((name, s) in allShapes(size)) {
             val g = DockGeometry.forStage(s)
             if (g.compact) continue
-            val notch = compactStatsBottom(0f)
+            val notch = compactStatsBottom(0f, 1f)
             assertEquals(StreamMenuLayout.STATS_COMPACT_HEIGHT, notch, 0f)
             // The tallest card a page can have: its top edge is the popover's margin below the stage's top
             val cardTop = popoverCardBottom(s.stageHeight, g) - popoverMaxHeight(s.stageHeight, g)
             assertTrue("$name at $size card top $cardTop", notch < cardTop)
             assertTrue("$name at $size head top ${dockHeadTop(s.stageHeight, g)}", notch < dockHeadTop(s.stageHeight, g))
-            assertTrue("$name at $size stays", compactStatsClearOfMenu(safeTop = 0f, stageHeight = s.stageHeight, g = g))
+            assertTrue("$name at $size stays", compactStatsClearOfMenu(safeTop = 0f, stageHeight = s.stageHeight, g = g, scale = 1f))
         }
     }
 
@@ -73,9 +73,44 @@ class CompactStatsMenuTest {
     fun aDeepCutoutAtTheTopPushesItIntoTheCardSoItHides() {
         val g = DockGeometry.Standard
         // The notch moves down with the safe inset; the card's margin (120) is from the stage's top
-        assertTrue(compactStatsClearOfMenu(safeTop = 55f, stageHeight = 1080f, g = g))
-        assertFalse(compactStatsClearOfMenu(safeTop = 56f, stageHeight = 1080f, g = g))
-        assertFalse(compactStatsClearOfMenu(safeTop = 90f, stageHeight = 1080f, g = g))
+        assertTrue(compactStatsClearOfMenu(safeTop = 55f, stageHeight = 1080f, g = g, scale = 1f))
+        assertFalse(compactStatsClearOfMenu(safeTop = 56f, stageHeight = 1080f, g = g, scale = 1f))
+        assertFalse(compactStatsClearOfMenu(safeTop = 90f, stageHeight = 1080f, g = g, scale = 1f))
+    }
+
+    @Test
+    fun aLargerNotchHidesUnderAShallowerCutoutASmallerOneUnderADeeperOne() {
+        val g = DockGeometry.Standard
+        // 120 %: the notch is 76.8 high, so it ends above the card's 120 margin only under a cutout up to 43 px
+        assertTrue(compactStatsClearOfMenu(safeTop = 43f, stageHeight = 1080f, g = g, scale = StatsSize.scale(120)))
+        assertFalse(compactStatsClearOfMenu(safeTop = 44f, stageHeight = 1080f, g = g, scale = StatsSize.scale(120)))
+        // 80 %: 51.2 high, a cutout up to 68 px
+        assertTrue(compactStatsClearOfMenu(safeTop = 68f, stageHeight = 1080f, g = g, scale = StatsSize.scale(80)))
+        assertFalse(compactStatsClearOfMenu(safeTop = 69f, stageHeight = 1080f, g = g, scale = StatsSize.scale(80)))
+    }
+
+    @Test
+    fun theMenuBoxesGrowWithTheOverlayWhileTheWindowsInsetsStay() {
+        val safe = com.limelight.shell.ui.StageInsets(left = 30f, top = 10f, right = 20f)
+        val c = StreamMenuLayout
+        val full = statsMenuBox(compact = false, safe, 1920f, 1.2f)
+        assertEquals(c.STATS_EDGE_INSET * 1.2f + 30f, full.left, .01f)
+        assertEquals(c.STATS_EDGE_INSET * 1.2f + 10f, full.top, .01f)
+        assertEquals(c.STATS_FULL_WIDTH * 1.2f, full.right - full.left, .01f)
+        assertEquals(c.STATS_FULL_HEADER_HEIGHT * 1.2f, full.bottom - full.top, .01f)
+        val compact = statsMenuBox(compact = true, safe, 1920f, .8f)
+        assertEquals(c.STATS_EDGE_INSET * .8f + 30f, compact.left, .01f)
+        assertEquals(1920f - c.STATS_EDGE_INSET * .8f - 20f, compact.right, .01f)
+        assertEquals(10f, compact.top, 0f)
+        assertEquals(10f + c.STATS_COMPACT_HEIGHT * .8f, compact.bottom, .01f)
+    }
+
+    @Test
+    fun fullAt120PercentReachesTheCardOnThePrototypesDockSoItHides() {
+        val none = com.limelight.shell.ui.StageInsets()
+        // 16:9: 46 + 56 grow to 122.4 at 120 %, past the card's 120 margin; 115 % (117.3) still stays
+        assertFalse(fullStatsClearOfMenu(none, 1920f, 1080f, DockGeometry.Standard, StatsSize.scale(120)))
+        assertTrue(fullStatsClearOfMenu(none, 1920f, 1080f, DockGeometry.Standard, StatsSize.scale(115)))
     }
 
     @Test
@@ -83,8 +118,8 @@ class CompactStatsMenuTest {
         for (size in sizes) for ((name, s) in allShapes(size)) {
             val g = DockGeometry.forStage(s)
             if (!g.compact) continue
-            assertTrue("$name card top", popoverCardBottom(s.stageHeight, g) - popoverMaxHeight(s.stageHeight, g) <= compactStatsBottom(0f))
-            assertFalse("$name at $size", compactStatsClearOfMenu(safeTop = 0f, stageHeight = s.stageHeight, g = g))
+            assertTrue("$name card top", popoverCardBottom(s.stageHeight, g) - popoverMaxHeight(s.stageHeight, g) <= compactStatsBottom(0f, 1f))
+            assertFalse("$name at $size", compactStatsClearOfMenu(safeTop = 0f, stageHeight = s.stageHeight, g = g, scale = 1f))
         }
     }
 
@@ -95,18 +130,18 @@ class CompactStatsMenuTest {
             val g = DockGeometry.forStage(s)
             if (!g.compact) {
                 // The prototype's dock: the header (46 + 56) ends above the card's 120 margin
-                assertTrue("$name at $size", fullStatsClearOfMenu(none, s.stageWidth, s.stageHeight, g))
+                assertTrue("$name at $size", fullStatsClearOfMenu(none, s.stageWidth, s.stageHeight, g, 1f))
             } else {
                 // A compact dock's card (a compact stage, a stage narrower than the dock) reaches 48 px from the top: the header would lie
                 // over the card's back button and title, so Full hides
-                val header = statsMenuBox(compact = false, none, s.stageWidth)
+                val header = statsMenuBox(compact = false, none, s.stageWidth, 1f)
                 assertTrue("$name card top", popoverCardBottom(s.stageHeight, g) - popoverMaxHeight(s.stageHeight, g) < header.bottom)
-                assertFalse("$name at $size", fullStatsClearOfMenu(none, s.stageWidth, s.stageHeight, g))
+                assertFalse("$name at $size", fullStatsClearOfMenu(none, s.stageWidth, s.stageHeight, g, 1f))
             }
         }
         // A cutout at the top moves the header down with it: on the 16:9 dock 17 px is all it has (46 + 17 + 56 < 120)
-        assertTrue(fullStatsClearOfMenu(com.limelight.shell.ui.StageInsets(top = 17f), 1920f, 1080f, DockGeometry.Standard))
-        assertFalse(fullStatsClearOfMenu(com.limelight.shell.ui.StageInsets(top = 18f), 1920f, 1080f, DockGeometry.Standard))
+        assertTrue(fullStatsClearOfMenu(com.limelight.shell.ui.StageInsets(top = 17f), 1920f, 1080f, DockGeometry.Standard, 1f))
+        assertFalse(fullStatsClearOfMenu(com.limelight.shell.ui.StageInsets(top = 18f), 1920f, 1080f, DockGeometry.Standard, 1f))
     }
 
     @Test

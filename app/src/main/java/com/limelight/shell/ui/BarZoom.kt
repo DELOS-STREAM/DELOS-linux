@@ -21,13 +21,14 @@ object BarZoom {
 /** Draws [content] (a status bar or a hint bar) zoomed by [BarZoom.factor]. */
 @Composable
 fun ZoomedBar(content: @Composable () -> Unit) {
-    val stage = LocalStage.current
-    val zoom = BarZoom.factor
-    CompositionLocalProvider(
-        LocalStage provides stage.copy(
-            dpPerPx = stage.dpPerPx * zoom, safe = stage.safe.dividedBy(zoom),
-            stageWidth = stage.stageWidth / zoom, stageHeight = stage.stageHeight / zoom,
-        ),
-        content = content,
-    )
+    CompositionLocalProvider(LocalStage provides LocalStage.current.zoomed(BarZoom.factor), content = content)
 }
+
+/**
+ * The same window as a stage whose pixel is [zoom] times as big: what is laid out on it is drawn [zoom] times as large and still fills
+ * the window (the bars' zoom, the statistics overlay's size).
+ */
+fun StageMetrics.zoomed(zoom: Float): StageMetrics = if (zoom == 1f) this else copy(
+    dpPerPx = dpPerPx * zoom, safe = safe.dividedBy(zoom),
+    stageWidth = stageWidth / zoom, stageHeight = stageHeight / zoom,
+)

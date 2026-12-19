@@ -298,7 +298,9 @@
     <string name="title_checkbox_multi_touch_gestures">複数の指でタップ</string>
     <string name="summary_checkbox_multi_touch_gestures">マルチタッチモードで、3本指タップでキーボード、4本指タップでフルキーボード、5本指タップでクイックメニューを開きます。</string>
     <string name="title_checkbox_enable_perf_overlay_lite">コンパクト統計</string>
-    <string name="summary_checkbox_enable_perf_overlay_lite">上部中央に1行で表示します：FPS、帯域、ネットワークとデコードの遅延、欠落フレーム。ストリームメニューのオーバーレイボタンで、フル、コンパクト、オフを切り替えられます。</string>
+    <string name="summary_checkbox_enable_perf_overlay_lite">上部中央に1行で表示します：FPS、帯域、ネットワークとデコードの遅延、欠落フレーム。ストリームメニューのオーバーレイページで、フルとコンパクトを切り替えられます。</string>
+    <string name="title_seekbar_stats_size">統計のサイズ</string>
+    <string name="summary_seekbar_stats_size">フルパネルとコンパクト表示を小さく、または大きく表示します。</string>
     <string name="title_virtual_trackpad_settings">仮想トラックパッド設定</string>
     <string name="dialog_custom_resolution">解像度を設定し、設定ページを閉じると反映されます！</string>
     <string name="summary_custom_resolution">カスタム解像度をxで区切って追加します。極端な解像度は動作しない場合があります。\n例：1920x1080\nネイティブ以外の解像度では、既定でノッチ領域まで表示されないことがあります。縦横比が同じ場合は、手動でストレッチして全画面に合わせられます</string>

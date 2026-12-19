@@ -66,7 +66,8 @@ The library performance constraints are kept:
 
 1. LaunchOverlay and StreamLoader form one scene.
 2. AGSL dive effects use the older-device ring fallback.
-3. `StreamMenu` provides the configured button combo/edge gesture and the On/Compact/Off overlay cycle. The menu is
+3. `StreamMenu` provides the configured button combo/edge gesture and the On/Compact/Off overlay cycle (the Statistics
+   page's rows switch through it, `setOverlay`). The menu is
    specified in [STREAM_MENU.md](STREAM_MENU.md).
 4. `StreamExit` owns the accepted normal exit scene.
 
@@ -331,7 +332,7 @@ Input lives in `binding/input`.
 | `PcRepository` | Binds the computer service and exposes StateFlows. |
 | `HiddenApps` | The existing preferences that hold hidden apps. |
 | `ProfileStore` | Keeps a deleted profile's settings, per-app overrides and control layouts for the Undo period and restores them. |
-| `StreamMenu` | The configured button combo/edge gesture and the On/Compact/Off overlay cycle. |
+| `StreamMenu` | The configured button combo/edge gesture and the On/Compact/Off overlay cycle (the Statistics page's rows switch through it). |
 | `StreamExit` | Owns the accepted normal exit scene (the portal). |
 | `StreamOutcome` | The path of a stream that ends by itself. |
 | `StreamResult` (`StreamResult.kt`) | The result carried in the intent extras; `StreamResult.take` removes the extras; `describeStreamFailure` maps a failure to title, sentence and details. |

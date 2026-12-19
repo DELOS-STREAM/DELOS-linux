@@ -22,11 +22,13 @@
     <string name="stream_menu_tile_quit">Quit app</string>
     <!-- State pill of the Overlay tile: the statistics are shown as one line -->
     <string name="stream_menu_overlay_compact">Compact</string>
+    <string name="stream_menu_overlay_full">Full</string>
 
     <!-- Headings of the popover pages -->
     <string name="stream_menu_title_more">More</string>
     <string name="stream_menu_title_keys">Send keys</string>
     <string name="stream_menu_title_commands">Server commands</string>
+    <string name="stream_menu_title_overlay">Statistics</string>
     <string name="stream_menu_title_brightness">Brightness</string>
     <string name="stream_menu_title_bitrate">Stream bitrate</string>
     <string name="stream_menu_title_upscaler">DELOS Pearl</string>
@@ -61,6 +63,7 @@
     <string name="stream_menu_row_enabled">Enabled</string>
     <string name="stream_menu_row_supersampling_quality">Supersampling quality</string>
     <string name="stream_menu_row_mode">Mode</string>
+    <string name="stream_menu_row_size">Size</string>
     <string name="stream_menu_row_neural_model">Neural model</string>
     <string name="stream_help_neural_model">@string/help_list_pearl_net</string>
     <string name="stream_menu_row_sharpness">Sharpness</string>

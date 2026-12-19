@@ -113,8 +113,9 @@
     <string name="help_seekbar_touch_sensitivity_opacity_y">设置多点触控游戏输入的垂直灵敏度。数值越高，同样的手指移动产生的垂直移动或转向越大；数值越低，控制越精细。</string>
     <string name="help_seekbar_touchpad_sensitivity_opacity">设置触屏触控板模式和自定义虚拟触控板的水平指针速度。调高可用更短的滑动划过桌面；调低可更精确地定位。</string>
     <string name="help_seekbar_touchpad_sensitivity_y_opacity">设置触屏触控板模式和自定义虚拟触控板的垂直指针速度。调高可加快上下移动；调低可更精确地定位。</string>
-    <string name="help_checkbox_enable_perf_overlay">显示串流统计信息，如FPS、1%%低帧FPS、码率、丢包和延迟。可用于排查画面不流畅或网络问题。总延迟是网络往返时间的一半、电脑的处理时间，以及从一帧到达起、到 DELOS 将其交给显示屏为止的时间之和。它不包括手柄、游戏和显示屏自身的延迟，因此并非从按下按键到看到结果的完整延迟。串流菜单可在完整、精简和关闭之间切换。</string>
-    <string name="help_checkbox_enable_perf_overlay_lite">在顶部中央用一行精简统计信息代替完整面板。选择此项可露出更多游戏画面。串流菜单可在完整统计信息、精简统计信息和关闭之间切换。</string>
+    <string name="help_checkbox_enable_perf_overlay">显示串流统计信息，如FPS、1%%低帧FPS、码率、丢包和延迟。可用于排查画面不流畅或网络问题。总延迟是网络往返时间的一半、电脑的处理时间，以及从一帧到达起、到 DELOS 将其交给显示屏为止的时间之和。它不包括手柄、游戏和显示屏自身的延迟，因此并非从按下按键到看到结果的完整延迟。串流菜单的浮层页面可开关统计、在完整和紧凑之间切换并调整大小。</string>
+    <string name="help_checkbox_enable_perf_overlay_lite">在顶部中央用一行精简统计信息代替完整面板。选择此项可露出更多游戏画面。串流菜单的浮层页面可在完整统计信息和紧凑统计信息之间切换。</string>
+    <string name="help_seekbar_stats_size">将完整统计面板和紧凑行显示得更小或更大，范围 80 到 120 %%。越大越易读，越小露出的游戏画面越多。串流时可在串流菜单的浮层页面中更改。</string>
     <string name="help_video_format">选择电脑压缩视频所用的编解码器。电脑的编码器和此设备的解码器都必须支持。较新的编解码器可节省带宽，但兼容性和解码开销因设备而异。</string>
     <string name="help_checkbox_unlock_fps">在“视频帧率”中加入高于此屏幕刷新率的帧率选项。发送额外帧会增加电脑和解码器的负担；不会让屏幕刷新得更快。</string>
     <string name="help_checkbox_reduce_refresh_rate">允许Android选择较低的屏幕刷新率以节省电量。这可能增加一些延迟；如果希望游戏时屏幕保持较高刷新率，请关闭此项。</string>
@@ -211,7 +212,10 @@
     <string name="settings_gpu_fit_testing">正在进行后台基准测试…</string>
     <string name="stream_help_resume">关闭此菜单并继续串流。</string>
     <string name="stream_help_keyboard">打开或关闭 DELOS 屏幕键盘：方向键移动，%1$s输入，%2$s关闭。不是系统键盘（更多）。</string>
-    <string name="stream_help_overlay">在完整统计、精简统计、关闭之间循环切换。1%% Low FPS 涵盖约十秒内最慢的那些帧。</string>
+    <string name="stream_help_overlay">统计的开关、完整或紧凑，以及大小。1%% Low FPS 涵盖约十秒内最慢的那些帧。</string>
+    <string name="stream_help_overlay_on">立即显示或隐藏串流统计，并保留到之后的串流。</string>
+    <string name="stream_help_overlay_mode">完整：面板显示在角落。紧凑：顶部中央一行。立即生效并保留。</string>
+    <string name="stream_help_overlay_size">将统计显示得更小或更大，范围 80 到 120 %%。立即生效并保留。</string>
     <string name="stream_help_brightness">调节本设备在本次串流中的亮度；之后会恢复系统设置。</string>
     <string name="stream_help_screen_brightness">立即更改本设备的屏幕亮度；之后会恢复系统设置。不影响 PC 或显示器。</string>
     <string name="stream_help_bitrate">无需重新连接即可请求新的视频码率。需要 Vibepollo；电脑端可能限制上限。仅对本次串流有效。</string>

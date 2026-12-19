@@ -46,7 +46,7 @@ class ScreenshotButtonTest {
     /** The stats that stay over the menu on [s]: Full top-left rolled up and the Compact pill at the top, without a cutout. */
     private fun stats(s: StageMetrics, g: DockGeometry): List<StageBox> {
         val left = (s.stageWidth - g.width) / 2f
-        return listOf(false, true).map { statsMenuBox(it, StageInsets(), s.stageWidth).shifted(-left, 0f) }
+        return listOf(false, true).map { statsMenuBox(it, StageInsets(), s.stageWidth, 1f).shifted(-left, 0f) }
     }
 
     @Test

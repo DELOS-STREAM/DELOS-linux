@@ -219,8 +219,9 @@ private fun PickerSheet(request: RowPopupRequest, layerAt: Offset, haze: HazeSta
 
 /**
  * The popover's card behind the content, like the stream menu's popover (glass, outline and caret as one path, [cardCaretPath]) and its shadow. With a
- * [haze] (the shell: the screen behind is its source) the glass is the context menu's: the screen under it blurred under the card's navy tint, plus the
- * sheen; without one (the stream, which has no source) it is the stream popover's translucent glass.
+ * [haze] (the shell: the screen behind is its source; the stream menu: its glass sources, [com.limelight.shell.LocalStreamGlass]) the glass is the
+ * context menu's: what lies under it blurred under the card's navy tint, plus the sheen; without one (the stream menu without live glass) it is the
+ * stream popover's translucent fill.
  */
 @Composable
 private fun BoxScope.PickerGlass(place: PickerPlacement, caret: Float, haze: HazeState?, sheen: Color) {
@@ -238,13 +239,13 @@ private fun BoxScope.PickerGlass(place: PickerPlacement, caret: Float, haze: Haz
                 )
         }
     }
-    // Over the shell the card is large glass, which casts no shadow (G1); the stream's popover glass keeps its own
+    // Large glass casts no shadow (G1); the stream popover's fill without live glass keeps its own
     if (haze == null) Box(
         Modifier.matchParentSize().drawBehind {
             drawBoxShadow(Rect(left * k, 0f, size.width - (if (place.hasCaret && place.caretRight) caret * k else 0f), size.height), P.CORNER * k, 40f * k, 90f * k, -20f * k, Color.Black.copy(alpha = .62f))
         },
     )
-    // Large glass (G1) over the shell: one glass in the card's outline with its caret (CaretCardGlass); the stream's popover glass without one
+    // Large glass (G1): one glass in the card's outline with its caret (CaretCardGlass); without live glass the stream popover's fill
     if (haze != null && !TvLook.on) CaretCardGlass({ shape }, colors.menuCardTint.copy(alpha = .80f), haze)
     Box(
         Modifier

@@ -301,7 +301,9 @@
     <string name="title_checkbox_multi_touch_gestures">Klepnutí více prsty</string>
     <string name="summary_checkbox_multi_touch_gestures">V režimu multitouch: klepnutí třemi prsty otevře klávesnici, čtyřmi prsty plnou klávesnici a pěti prsty rychlé menu.</string>
     <string name="title_checkbox_enable_perf_overlay_lite">Kompaktní statistiky</string>
-    <string name="summary_checkbox_enable_perf_overlay_lite">Jeden řádek uprostřed nahoře: FPS, šířka pásma, zpoždění sítě a dekódování, ztracené snímky. Tlačítko Overlay v menu streamu přepíná mezi plným, kompaktním a vypnutým zobrazením.</string>
+    <string name="summary_checkbox_enable_perf_overlay_lite">Jeden řádek uprostřed nahoře: FPS, šířka pásma, zpoždění sítě a dekódování, ztracené snímky. Stránka Overlay v menu streamu přepíná mezi plným a kompaktním zobrazením.</string>
+    <string name="title_seekbar_stats_size">Velikost statistik</string>
+    <string name="summary_seekbar_stats_size">Zmenší nebo zvětší plný panel i kompaktní řádek.</string>
     <string name="title_virtual_trackpad_settings">Nastavení virtuálního trackpadu</string>
     <string name="dialog_custom_resolution">Nastav rozlišení a zavři stránku nastavení, aby se projevilo!</string>
     <string name="summary_custom_resolution">Přidej vlastní rozlišení oddělené znakem x; neobvyklá rozlišení nemusí fungovat.\nPříklad: 1920x1080\nPokud rozlišení není nativní, nemusí se ve výchozím stavu vyplnit oblast výřezu displeje. Při stejném poměru stran můžeš ručně nastavit roztažení, aby obraz vyplnil celou obrazovku</string>

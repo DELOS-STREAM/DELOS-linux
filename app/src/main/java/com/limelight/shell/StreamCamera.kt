@@ -65,6 +65,7 @@ internal fun StreamCamera(
 ) {
     val colors = LocalDelosColors.current
     val rm = LocalReducedMotion.current
+    val glassSource = LocalStreamGlass.current
     var focused by remember { mutableStateOf(false) }
     val focusFill by animateFloatAsState(if (focused) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "cameraFill")
     val label = stringResource(R.string.stream_menu_screenshot)
@@ -141,12 +142,18 @@ internal fun StreamCamera(
                 .focusEffects(capture, corner = side / 2f, focusScale = 1.04f, origin = TransformOrigin(1f, 0f),
                     clickCue = Cue.SCREENSHOT, onFocusChange = { focused = it })
                 .semantics { contentDescription = if (showSaved) savedLabel else label }
-                .drawBehind {
+                .then(if (glassSource == null) Modifier.drawBehind {
+                    // Without live glass (a TV, no live blur): the prototype's frosted pill over its undercoat
                     val corner = CornerRadius(size.height / 2f)
                     drawRoundRect(androidx.compose.ui.graphics.Color(0xFF05070F).copy(alpha = StreamMenuLayout.tileBackingAlpha()), cornerRadius = corner)
                     drawTileFill(size.height / 2f)
                     drawTileFocusFill(size.height / 2f, focusFill)
-                }
+                } else Modifier
+                    // The tiles' shadow at rest, then their small glass (G1) with the lighter glass of focus over it, as Apple's pill
+                    .drawBehind { drawStreamTileShadow(androidx.compose.ui.geometry.Rect(Offset.Zero, size), size.height / 2f, k, focused = false) }
+                    .glassHalo(PillShape, glassSource)
+                    .glass(GlassRole.CONTROL, colors.surface2, PillShape, glassSource)
+                    .drawBehind { drawTileFocusFill(size.height / 2f, focusFill) })
                 .padding(start = 30.px, end = 36.px),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(18.px),
@@ -186,6 +193,8 @@ internal fun StreamCamera(
         }
     }
 }
+
+private val PillShape = androidx.compose.foundation.shape.RoundedCornerShape(percent = 50)
 
 /** The camera pill's width in stage pixels: its padding, symbol and gap, and the wider of its two words (the pill keeps that width). */
 @Composable

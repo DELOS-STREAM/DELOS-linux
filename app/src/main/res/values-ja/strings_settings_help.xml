@@ -111,8 +111,9 @@
     <string name="help_seekbar_touch_sensitivity_opacity_y">マルチタッチによるゲーム入力の縦方向の感度を設定します。値を高くすると同じ指の動きで縦方向の移動や回転が大きくなり、低くするとより細かく操作できます。</string>
     <string name="help_seekbar_touchpad_sensitivity_opacity">タッチスクリーンのトラックパッドモードとカスタム仮想タッチパッドで、ポインターの横方向の速度を設定します。上げると短いスワイプでデスクトップを横切れ、下げるとより正確に位置を合わせられます。</string>
     <string name="help_seekbar_touchpad_sensitivity_y_opacity">タッチスクリーンのトラックパッドモードとカスタム仮想タッチパッドで、ポインターの縦方向の速度を設定します。上げると上下の移動が速くなり、下げるとより正確に位置を合わせられます。</string>
-    <string name="help_checkbox_enable_perf_overlay">FPS、1%%低FPS、ビットレート、パケットロス、遅延などのストリーミング統計を表示します。映像の不安定さやネットワークの問題を調べるのに役立ちます。合計遅延は、ネットワーク往復時間の半分、PCでの処理時間、そしてフレームが届いてから DELOS がディスプレイに渡すまでの時間の合計です。コントローラー、ゲーム、ディスプレイ自体の遅延は含まないため、ボタンを押してから結果が見えるまでの遅延全体ではありません。ストリームメニューで、フル、コンパクト、オフを切り替えられます。</string>
-    <string name="help_checkbox_enable_perf_overlay_lite">フルパネルの代わりに、画面上部中央に1行のコンパクトな統計を表示します。ゲーム画面をより多く見せたい場合に選んでください。ストリームメニューで、フル統計、コンパクト統計、オフを切り替えられます。</string>
+    <string name="help_checkbox_enable_perf_overlay">FPS、1%%低FPS、ビットレート、パケットロス、遅延などのストリーミング統計を表示します。映像の不安定さやネットワークの問題を調べるのに役立ちます。合計遅延は、ネットワーク往復時間の半分、PCでの処理時間、そしてフレームが届いてから DELOS がディスプレイに渡すまでの時間の合計です。コントローラー、ゲーム、ディスプレイ自体の遅延は含まないため、ボタンを押してから結果が見えるまでの遅延全体ではありません。ストリームメニューのオーバーレイページで、オン・オフ、フルとコンパクトの切り替え、サイズの変更ができます。</string>
+    <string name="help_checkbox_enable_perf_overlay_lite">フルパネルの代わりに、画面上部中央に1行のコンパクトな統計を表示します。ゲーム画面をより多く見せたい場合に選んでください。ストリームメニューのオーバーレイページで、フル統計とコンパクト統計を切り替えられます。</string>
+    <string name="help_seekbar_stats_size">フル統計パネルとコンパクト表示を80〜120 %%の範囲で小さく、または大きく表示します。大きいほど読みやすく、小さいほどゲーム画面が多く見えます。ストリーム中はストリームメニューのオーバーレイページで変更できます。</string>
     <string name="help_video_format">PCが映像の圧縮に使うコーデックを選択します。PCのエンコーダーとこのデバイスのデコーダーの両方が対応している必要があります。新しいコーデックは帯域を節約できますが、互換性やデコードの負荷はデバイスによって異なります。</string>
     <string name="help_checkbox_unlock_fps">この画面のリフレッシュレートを超えるフレームレートを「映像のフレームレート」の選択肢に追加します。余分なフレームを送るとPCとデコーダーの負荷が増えますが、ディスプレイのリフレッシュが速くなるわけではありません。</string>
     <string name="help_checkbox_reduce_refresh_rate">電力を節約するため、Androidが低いディスプレイリフレッシュレートを選べるようにします。多少遅延が増えることがあります。プレイ中に高いリフレッシュレートを維持したい場合はオフにしてください。</string>
@@ -206,7 +207,10 @@
 
     <string name="stream_help_resume">このメニューを閉じて、ストリームを続けます。</string>
     <string name="stream_help_keyboard">DELOS の画面キーボードを開閉します：十字キーで移動、%1$sで入力、%2$sで閉じます。システムキーボードではありません（その他）。</string>
-    <string name="stream_help_overlay">フル統計、コンパクト統計、オフを順に切り替えます。下位1%%のFPSは、約10秒間で最も遅いフレームが対象です。</string>
+    <string name="stream_help_overlay">統計のオン・オフ、フルかコンパクトか、サイズを設定します。下位1%%のFPSは、約10秒間で最も遅いフレームが対象です。</string>
+    <string name="stream_help_overlay_on">ストリーム統計をすぐに表示または非表示にし、次回以降のストリームにも保存します。</string>
+    <string name="stream_help_overlay_mode">フル：隅にパネルを表示。コンパクト：上部中央に1行で表示。すぐに反映され、保存されます。</string>
+    <string name="stream_help_overlay_size">統計を80〜120 %%の範囲で小さく、または大きく表示します。すぐに反映され、保存されます。</string>
     <string name="stream_help_brightness">このストリームの間、この端末の明るさを調整します。終了後はシステム設定に戻ります。</string>
     <string name="stream_help_screen_brightness">この端末の画面の明るさをすぐに変更します。終了後はシステム設定に戻ります。PCやモニターには影響しません。</string>
     <string name="stream_help_bitrate">再接続せずに、新しいビデオビットレートを要求します。Vibepolloが必要で、ホスト側で上限が設けられる場合があります。このストリームの間だけ有効です。</string>

@@ -53,6 +53,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.BoxScope
+import com.limelight.shell.ui.CaretCardGlass
+import com.limelight.shell.ui.drawHaloLine
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
@@ -203,6 +206,31 @@ internal fun DrawScope.paintPopoverGlass(a: Float, sheen: Color, k: Float) {
     drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.White.copy(alpha = .20f * a), startY = size.height - 150f * k, endY = size.height))
 }
 
+/**
+ * The popover's card as large glass over the stream (G1; Apple `RowPopover.swift · PopoverGlass`): ONE glass in the card's outline with its
+ * caret ([CaretCardGlass], the surface3 token, over the video the scrim's), Apple's pale accent sheen from the top, faded in with [alpha].
+ * It reads the caret's place, so only this recomposes while the caret glides.
+ */
+@Composable
+private fun BoxScope.PopoverCardGlass(geo: PopoverGeometry, k: Float, alpha: () -> Float, source: dev.chrisbanes.haze.HazeState) {
+    val colors = LocalDelosColors.current
+    val cx = geo.cx.value * k
+    val shape = remember(cx, k) {
+        androidx.compose.foundation.shape.GenericShape { s, _ -> addPath(caretCardPath(s.width, maxOf(s.height - L.CARET_HEIGHT * k, 120f * k), cx, k)) }
+    }
+    val outline = remember(shape) { { _: androidx.compose.ui.geometry.Size -> shape } }
+    val sheen = remember(colors.accent2) {
+        Brush.verticalGradient(0f to colors.accent2.copy(alpha = POPOVER_SHEEN), .52f to Color.Transparent, 1f to Color.Transparent)
+    }
+    Box(Modifier.matchParentSize().graphicsLayer { this.alpha = alpha() }) {
+        CaretCardGlass(outline, colors.surface3, source, fill = sheen, halo = false)
+    }
+}
+
+/** Apple's popover sheen (accent2 from the top, gone by 52 %) and its 1 px white rim. */
+private const val POPOVER_SHEEN = .14f
+private const val POPOVER_RIM = .11f
+
 /** A TV's popover card: as opaque as its context menu's (no blur behind it). */
 private const val TV_CARD_ALPHA = .94f
 
@@ -244,8 +272,10 @@ internal fun StreamMenuPopover(
 ) {
     val k = stageScale()
     val sheen = LocalDelosColors.current.accent2
+    val dpPerPx = LocalStage.current.dpPerPx
     val maxHeight = ((popoverMaxHeight(LocalStage.current.stageHeight, LocalDockGeometry.current) + L.CARET_HEIGHT) * k).roundToInt()
     val tvCard = remember { TvCardPath() }
+    val glassSource = LocalStreamGlass.current
     Box(
         modifier
             .offset { IntOffset((geo.x.value * k).roundToInt(), 0) }
@@ -267,6 +297,17 @@ internal fun StreamMenuPopover(
                     drawContent()
                     return@drawWithContent
                 }
+                if (glassSource != null) {
+                    // Large glass over the stream (G1): the glass is the card's first child ([PopoverCardGlass]); no drop shadow, the
+                    // dark hairline outside the outline, and Apple's 1 px rim over the content
+                    val path = caretCardPath(size.width, maxOf(body, 120f * k), geo.cx.value * k, k)
+                    drawHaloLine(path, a, dpPerPx)
+                    clipPath(path) {
+                        this@drawWithContent.drawContent()
+                        drawPath(path, Color.White.copy(alpha = POPOVER_RIM * a), style = Stroke(2f * k))
+                    }
+                    return@drawWithContent
+                }
                 // The shadow is a sibling of the card with its rounded rectangle (without the caret): 0 40px 90px -20px
                 drawBoxShadow(Rect(0f, 0f, size.width, body), L.POPOVER_RADIUS * k, 40f * k, 90f * k, -20f * k, Color.Black.copy(alpha = .62f * a))
                 clipPath(caretCardPath(size.width, maxOf(body, 120f * k), geo.cx.value * k, k)) {
@@ -284,6 +325,7 @@ internal fun StreamMenuPopover(
             .focusTrap(active)
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
+        if (glassSource != null) PopoverCardGlass(geo, k, alpha, glassSource)
         Column(
             Modifier
                 .fillMaxWidth()

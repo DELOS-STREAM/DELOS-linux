@@ -32,6 +32,7 @@ class StreamMenuLayoutTest {
         }
         assertEquals(BarItem.BITRATE, pageAfterBack(MenuPage.UPSCALER)?.focusCircle)
         assertEquals(BarItem.UPSCALER, pageAfterBack(MenuPage.FRAME_GEN)?.focusCircle)
+        assertEquals(BarItem.OVERLAY, pageAfterBack(MenuPage.OVERLAY)?.focusCircle)
         assertEquals(BarItem.BRIGHTNESS, pageAfterBack(MenuPage.BRIGHTNESS)?.focusCircle)
         assertEquals(BarItem.BRIGHTNESS, pageAfterBack(MenuPage.BITRATE)?.focusCircle)
         assertEquals(BarItem.MORE, pageAfterBack(MenuPage.MORE)?.focusCircle)
@@ -277,8 +278,20 @@ class StreamMenuLayoutTest {
         val chars = captionLineChars()
         for (item in BarItem.entries) for (supersampling in listOf(false, true)) for (status in statuses) {
             val key = circleHelpKey(item, supersampling)
-            assertFits("tile $key ($status)", streamMenuHelp(res, key, status, 0, 0), chars, c.CAPTION_LINES)
+            assertFits("tile $key ($status)", captionUnitsKept(streamMenuHelp(res, key, status, 0, 0)), chars, c.CAPTION_LINES)
         }
+    }
+
+    @Test
+    fun theCaptionKeepsANumberWithItsUnit() {
+        val nb = '\u00A0'
+        assertEquals("Best with a game at 60${nb}fps; 30${nb}fps shows artefacts.", captionUnitsKept("Best with a game at 60 fps; 30 fps shows artefacts."))
+        assertEquals("4.85${nb}ms and 30${nb}%", captionUnitsKept("4.85 ms and 30 %"))
+        // Czech and other scripts: a letter of any language follows the number
+        assertEquals("při 60${nb}snímcích", captionUnitsKept("při 60 snímcích"))
+        // Two numbers in a row and a number at the end stay breakable
+        assertEquals("1920 1080", captionUnitsKept("1920 1080"))
+        assertEquals("version 2", captionUnitsKept("version 2"))
     }
 
     @Test
@@ -296,6 +309,7 @@ class StreamMenuLayoutTest {
             // The labels of key combinations and commands come from the user and the host
             MenuPage.KEYS to listOf("Send keys", "Keys: Ctrl + Alt + Delete", "Keys: " + "K".repeat(40)),
             MenuPage.COMMANDS to listOf("Commands", "Command: Restart the game", "Command: " + "C".repeat(80)),
+            MenuPage.OVERLAY to listOf(MenuKey.OVERLAY_ON, MenuKey.OVERLAY_MODE, MenuKey.OVERLAY_SIZE),
             MenuPage.BRIGHTNESS to listOf("Screen brightness"),
             MenuPage.BITRATE to listOf("Bitrate", "Apply bitrate"),
             MenuPage.UPSCALER to listOf("Upscaling", "Supersampling on", "Supersampling quality", "Mode", "Sharpness"),

@@ -15,7 +15,9 @@ import android.view.WindowManager
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.LocalContext
 import kotlin.math.PI
@@ -25,13 +27,15 @@ import kotlin.math.sin
 /**
  * The glass light of a screen tree ([GlassLight]): one that follows the device's tilt where [moves] (not on a TV, not with reduced
  * motion) and the device has a gravity sensor, else [StaticGlassLight]. The sensor listens only while the activity is resumed and
- * some glass is on screen, at the game rate (about 50 readings a second, the gravity sensor's fused low-power output).
+ * some glass is on screen, at the game rate (about 50 readings a second, the gravity sensor's fused low-power output). [resumed] is
+ * the activity whose resume counts: a window of its own (the stream menu's dialog) passes the activity, as its own lifecycle does not
+ * pause with it.
  */
 @Composable
-fun rememberGlassLight(moves: Boolean): GlassLight {
+fun rememberGlassLight(moves: Boolean, resumed: LifecycleOwner = LocalLifecycleOwner.current): GlassLight {
     val context = LocalContext.current
     val light = remember(context, moves) { if (moves) TiltGlassLight.create(context) else null } ?: return StaticGlassLight
-    LifecycleResumeEffect(light) {
+    LifecycleResumeEffect(light, lifecycleOwner = resumed) {
         light.foreground(true)
         onPauseOrDispose { light.foreground(false) }
     }

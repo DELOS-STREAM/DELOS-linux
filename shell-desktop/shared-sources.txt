@@ -284,6 +284,7 @@ com/limelight/shell/settings/InterfaceSize.kt
 com/limelight/shell/DelosToastSession.kt
 com/limelight/shell/DeviceFlows.kt
 com/limelight/shell/LiveBackdrop.kt
+com/limelight/shell/StreamGlass.kt
 com/limelight/shell/ScreenshotEffect.kt
 com/limelight/shell/Shell.kt
 com/limelight/shell/ShellHost.kt

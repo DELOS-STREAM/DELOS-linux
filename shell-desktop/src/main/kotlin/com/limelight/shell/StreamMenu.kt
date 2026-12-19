@@ -318,6 +318,13 @@ class StreamMenu(private val game: StreamSession) {
         override val overlayOn get() = prefs.enablePerfOverlay
         override val overlayCompact get() = prefs.enablePerfOverlayLite
         override fun toggleOverlay() { game.toggleHUD() }
+        // The statistics redraw at once; kept like any other menu change here (this game's own value, the PlayStation settings on a console)
+        override val overlaySize get() = prefs.statsSize
+        override fun setOverlaySize(percent: Int) {
+            prefs.statsSize = StatsSize.clamp(percent)
+            game.statsPanel?.setSize(prefs.statsSize)
+            keepSetting(mapOf(StatsSize.KEY to prefs.statsSize))
+        }
         override val statsInMenu get() = if (menu && isOpen) game.statsPanel?.menuBox() else null
         // A desktop has no system on-screen keyboard: Steam's when Steam started DELOS, else the Delos keyboard (StreamSession.systemKeyboard)
         override fun toggleSystemKeyboard() { game.toggleKeyboard() }

@@ -316,7 +316,9 @@
     <string name="title_checkbox_multi_touch_gestures">Tippen mit mehreren Fingern</string>
     <string name="summary_checkbox_multi_touch_gestures">Aktiviert im Multitouch-Modus Tippen mit 3 Fingern für die Tastatur, mit 4 Fingern für die Volltastatur und mit 5 Fingern für das Schnellmenü.</string>
     <string name="title_checkbox_enable_perf_overlay_lite">Kompakte Statistik</string>
-    <string name="summary_checkbox_enable_perf_overlay_lite">Eine Zeile oben mittig: FPS, Bandbreite, Netzwerk- und Decodierverzögerung, verlorene Frames. Die Overlay-Taste im Stream-Menü wechselt zwischen voll, kompakt und aus.</string>
+    <string name="summary_checkbox_enable_perf_overlay_lite">Eine Zeile oben mittig: FPS, Bandbreite, Netzwerk- und Decodierverzögerung, verlorene Frames. Die Overlay-Seite im Stream-Menü wechselt zwischen voll und kompakt.</string>
+    <string name="title_seekbar_stats_size">Statistikgröße</string>
+    <string name="summary_seekbar_stats_size">Zeichnet das volle Panel und die kompakte Zeile kleiner oder größer.</string>
     <string name="title_virtual_trackpad_settings">Einstellungen des virtuellen Trackpads</string>
     <string name="dialog_custom_resolution">Lege die Auflösung fest und verlasse die Einstellungsseite, damit sie wirksam wird!</string>
     <string name="summary_custom_resolution">Füge eine eigene Auflösung hinzu, getrennt durch x; ungewöhnliche Auflösungen funktionieren evtl. nicht.\nBeispiel: 1920x1080\nBei einer nicht nativen Auflösung füllt sie den Notch-Bereich standardmäßig womöglich nicht. Bei gleichem Seitenverhältnis kannst du manuell Strecken einstellen, um den ganzen Bildschirm zu füllen</string>

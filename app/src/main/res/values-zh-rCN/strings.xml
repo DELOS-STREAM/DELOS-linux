@@ -291,7 +291,9 @@
     <string name="title_checkbox_multi_touch_gestures">多指点按</string>
     <string name="summary_checkbox_multi_touch_gestures">在多点触控模式下，三指轻点呼出键盘，四指轻点呼出完整键盘，五指轻点呼出快捷菜单。</string>
     <string name="title_checkbox_enable_perf_overlay_lite">紧凑统计</string>
-    <string name="summary_checkbox_enable_perf_overlay_lite">在顶部中央显示一行：FPS、带宽、网络和解码延迟、丢帧。串流菜单中的浮层按钮可在完整、紧凑和关闭之间切换。</string>
+    <string name="summary_checkbox_enable_perf_overlay_lite">在顶部中央显示一行：FPS、带宽、网络和解码延迟、丢帧。串流菜单的浮层页面可在完整和紧凑之间切换。</string>
+    <string name="title_seekbar_stats_size">统计大小</string>
+    <string name="summary_seekbar_stats_size">将完整面板和紧凑行显示得更小或更大。</string>
     <string name="title_virtual_trackpad_settings">虚拟触控板设置</string>
     <string name="dialog_custom_resolution">设置分辨率后，退出设置页面才能生效！</string>
     <string name="summary_custom_resolution">添加自定义分辨率，用 x 分隔，特殊的分辨率可能无法使用。\n例如：1920x1080\n如果不是屏幕原生分辨率，默认可能无法填满刘海区域。如果宽高比相同，可以手动设置为拉伸以填满全屏</string>

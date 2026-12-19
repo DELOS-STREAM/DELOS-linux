@@ -31,6 +31,7 @@ import com.limelight.shell.ui.StageMetrics
 import com.limelight.shell.ui.StagePlan
 import com.limelight.shell.ui.StagePlanner
 import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.zoomed
 
 /**
  * The desktop's statistics panel ([StreamStatsContent]) over the stream, as an overlay of its [StreamSession] (Android:
@@ -48,8 +49,14 @@ class StreamStatsPanel internal constructor(
     private val appearance: Appearance = Appearance(),
     /** Whether the stream is on screen already (the debug previews); the stream's panel waits for [onStreamArrived]. */
     arrivedAtStart: Boolean = true,
+    /** The overlay's size in percent ([StatsSize]). */
+    size: Int = StatsSize.DEFAULT,
 ) {
     private val content = StreamStatsContent(position, compact, colors, hidden = !arrivedAtStart)
+    private val size = mutableIntStateOf(StatsSize.clamp(size))
+
+    /** The overlay's zoom ([StatsSize.scale]): its stage is zoomed by it, the menu's boxes for it grow by it (StreamStatsPanel.android.kt). */
+    private val scale: Float get() = StatsSize.scale(size.intValue)
     private val main = Handler(Looper.getMainLooper())
     private val enabled = mutableStateOf(initiallyEnabled)
     private val menuOpen = mutableStateOf(false)
@@ -92,7 +99,7 @@ class StreamStatsPanel internal constructor(
     private fun fullStaysInMenu(): Boolean {
         val plan = plan ?: return false
         if (!(position.top && position.start)) return false
-        return fullStatsClearOfMenu(StageInsets(), plan.stageWidth, plan.stageHeight, DockGeometry.forStage(stageFor(plan)))
+        return fullStatsClearOfMenu(StageInsets(), plan.stageWidth, plan.stageHeight, DockGeometry.forStage(stageFor(plan)), scale)
     }
 
     private fun stageFor(plan: StagePlan) = StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape, StageInsets())
@@ -100,7 +107,7 @@ class StreamStatsPanel internal constructor(
     /** The Compact notch stays over the open menu where it touches no part of it ([compactStatsClearOfMenu]). */
     private fun compactStaysInMenu(): Boolean {
         val plan = plan ?: return false
-        return compactStatsClearOfMenu(0f, plan.stageHeight, DockGeometry.forStage(stageFor(plan)))
+        return compactStatsClearOfMenu(0f, plan.stageHeight, DockGeometry.forStage(stageFor(plan)), scale)
     }
 
     /** Whether the panel as it is now (Full or Compact) stays over the open menu. */
@@ -113,7 +120,12 @@ class StreamStatsPanel internal constructor(
     internal fun menuBox(): StageBox? {
         if (!enabled.value || content.stats.value == null) return null
         val plan = plan ?: return null
-        return if (staysInMenu()) statsMenuBox(content.compactState.value, StageInsets(), plan.stageWidth) else null
+        return if (staysInMenu()) statsMenuBox(content.compactState.value, StageInsets(), plan.stageWidth, scale) else null
+    }
+
+    /** The overlay's size in percent ([StatsSize]), from the stream menu's Overlay page: it redraws at once. */
+    fun setSize(percent: Int) {
+        size.intValue = StatsSize.clamp(percent)
     }
 
     /**
@@ -158,8 +170,9 @@ class StreamStatsPanel internal constructor(
         val current = StagePlanner.plan(window.width / density, window.height / density,
             com.limelight.shell.ui.StageSizing(com.limelight.shell.ui.rememberPanelMmPerDp(), appearance.stageSize))
         SideEffect { onStage(current) }
+        // The panel draws on it zoomed by its size
         CompositionLocalProvider(
-            LocalStage provides stageFor(current),
+            LocalStage provides stageFor(current).zoomed(scale),
             LocalReducedMotion provides appearance.reducedMotion,
             com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma,
             LocalDelosColors provides colors,
@@ -199,8 +212,9 @@ class StreamStatsPanel internal constructor(
             // The corner is a per-game setting: this game's launch values over the profile
             val colors = if (activity.playStation != null) com.limelight.shell.ps.playStationStatsColors()
                 else delosColors(appearance, com.limelight.shell.ui.systemAccentHue(activity))
+            // The size as the stream read it: this game's value over the profile, on a console the PlayStation settings
             val panel = StreamStatsPanel(StatsPosition.read(com.limelight.shell.settings.GameSettingsStore.overlay(activity, settings)),
-                compact, colors, enabled, appearance, arrivedAtStart = false)
+                compact, colors, enabled, appearance, arrivedAtStart = false, size = activity.prefConfig.statsSize)
             activity.addOverlay(StreamSession.Z_STATS) { panel.Hosted() }
             return panel
         }

@@ -173,6 +173,31 @@ enum class GlassRole(internal val large: Boolean, internal val pressable: Boolea
  */
 internal const val GLASS_TINT_SHARE = .5f
 
+/**
+ * True over the stream's video (Apple's `glassOverMedia`, `Glass.swift:29`): live glass there is tinted with the palette's scrim token at
+ * [GLASS_TINT_SHARE] of the given tint's alpha instead of with the tint itself (G1, "Over the stream's video"). The stream menu provides it.
+ */
+val LocalGlassOverMedia = staticCompositionLocalOf { false }
+
+/**
+ * The fill live glass lays over itself here: over the stream's video the scrim at the one share of [tint]'s alpha ([LocalGlassOverMedia]),
+ * else [tint]. Small glass lifts the scrim to [GLASS_LIFT_MEDIA] (half its saturation), as Liquid Glass lifts what it shows: measured on the
+ * iPad's stream menu (2026-12-19), its tiles over a dark game read 7 levels lighter than the picture beside them (28 over 21), where the
+ * dark scrim alone left them 60 % darker than the picture.
+ */
+@Composable
+private fun glassTint(tint: Color, large: Boolean): Color =
+    if (LocalGlassOverMedia.current) mediaGlassTint(tint, LocalDelosColors.current.scrim, large) else tint
+
+/** [glassTint] over the stream's video: [scrim] at the one share of [tint]'s alpha, lifted for small glass. */
+internal fun mediaGlassTint(tint: Color, scrim: Color, large: Boolean): Color {
+    val shared = scrim.copy(alpha = tint.alpha * GLASS_TINT_SHARE)
+    return if (large) shared else lifted(shared, GLASS_LIFT_MEDIA)
+}
+
+/** The lightness (HSL) small glass over the stream's video lifts the scrim to, see [glassTint]. */
+internal const val GLASS_LIFT_MEDIA = .15f
+
 /** Whether [tint] is one of the palette's surface tokens (any alpha), the tint [GLASS_TINT_SHARE] applies to. */
 internal fun paletteTint(tint: Color, colors: DelosColors): Boolean =
     listOf(colors.surface, colors.surface2, colors.surface3).any { it.red == tint.red && it.green == tint.green && it.blue == tint.blue }
@@ -261,11 +286,7 @@ fun Modifier.glassHalo(shape: Shape, source: HazeState? = LocalBackdropHaze.curr
 internal fun Modifier.haloLine(shape: Shape, dpPerPx: Float): Modifier = drawWithCache {
     val path = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
     val w = glassLinePx(HALO_WIDTH, dpPerPx)
-    val dark = Color.Black.copy(alpha = HALO_ALPHA)
-    // Full at the left and right ends, nothing across the middle: the top and bottom edges stay clear
-    val brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
-        0f to dark, HALO_SPREAD to Color.Transparent, (1f - HALO_SPREAD) to Color.Transparent, 1f to dark, startX = -w, endX = size.width + w,
-    )
+    val brush = haloBrush(size.width, w)
     val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * w)
     onDrawBehind {
         clipPath(path, androidx.compose.ui.graphics.ClipOp.Difference) { drawPath(path, brush, style = stroke) }
@@ -273,11 +294,30 @@ internal fun Modifier.haloLine(shape: Shape, dpPerPx: Float): Modifier = drawWit
 }
 
 /**
+ * The [haloLine] of a contour that changes while it is drawn (the stream popover's card, whose caret glides): drawn from [path] each time,
+ * at [alpha], outside the path only, in stage px at [dpPerPx] like [haloLine].
+ */
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHaloLine(path: androidx.compose.ui.graphics.Path, alpha: Float, dpPerPx: Float) {
+    val w = glassLinePx(HALO_WIDTH, dpPerPx)
+    clipPath(path, androidx.compose.ui.graphics.ClipOp.Difference) {
+        drawPath(path, haloBrush(size.width, w), alpha = alpha, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * w))
+    }
+}
+
+/** The halo's darkness across a [width] wide shape: full at the left and right ends, nothing across the middle (the top and bottom edges stay clear). */
+private fun haloBrush(width: Float, w: Float): androidx.compose.ui.graphics.Brush {
+    val dark = Color.Black.copy(alpha = HALO_ALPHA)
+    return androidx.compose.ui.graphics.Brush.horizontalGradient(
+        0f to dark, HALO_SPREAD to Color.Transparent, (1f - HALO_SPREAD) to Color.Transparent, 1f to dark, startX = -w, endX = width + w,
+    )
+}
+
+/**
  * The halo's width in stage px (the owner's 1 dp on the Odin, 2.3 of its stage px; the iPad's one pixel at 2x), its darkness at the sides,
  * and how far in from each side it fades out (share of the width).
  */
 private const val HALO_WIDTH = 2.3f
-private const val HALO_ALPHA = .83f
+private const val HALO_ALPHA = .71f
 private const val HALO_SPREAD = .12f
 
 /**
@@ -297,27 +337,31 @@ private const val MIN_GLASS_LINE = 1.5f
  * ([LocalBackdropHaze]) on a page, the screen's haze under an overlay, a picture's own haze over that picture. Without a source (inside
  * an overlay, which turns the background source off; a chip inside large glass) it is [tint] alone: never glass in glass. A TV keeps its
  * dense plate ([tvPlate]); where live blur cannot run (Android before 12, Battery Saver, Skiko's software renderer) the tint is 35 points
- * denser, as before. The regular glass's shade follows the DELOS theme, not the system's.
+ * denser, as before. The regular glass's shade follows the DELOS theme, not the system's. Over the stream's video live glass takes the
+ * scrim's tint ([LocalGlassOverMedia], [glassTint]).
  */
 @Composable
 fun Modifier.glass(role: GlassRole, tint: Color, shape: RoundedCornerShape, source: HazeState? = LocalBackdropHaze.current): Modifier {
     val context = com.limelight.shell.platform.LocalContext.current
     val tv = androidx.compose.runtime.remember(context) { isTvDevice(context) }
-    return when (glassLook(tv, source != null, !tv && liveBlurAllowed(context))) {
-        GlassLook.PLATE -> background(tvPlate(tint))
-        GlassLook.TINT -> background(tint)
-        GlassLook.DENSE -> background(denseTint(tint))
+    val look = glassLook(tv, source != null, !tv && liveBlurAllowed(context))
+    val overMedia = look == GlassLook.GLASS && LocalGlassOverMedia.current
+    val fill = if (overMedia) glassTint(tint, role.large) else tint
+    return when (look) {
+        GlassLook.PLATE -> background(tvPlate(fill))
+        GlassLook.TINT -> background(fill)
+        GlassLook.DENSE -> background(denseTint(fill))
         GlassLook.GLASS -> {
             val colors = LocalDelosColors.current
             val dark = colors.dark
-            val palette = paletteTint(tint, colors)
+            val palette = !overMedia && paletteTint(fill, colors)
             val light = LocalGlassLight.current
             if (light.moves) androidx.compose.runtime.DisposableEffect(light) {
                 light.shown()
                 onDispose { light.hidden() }
             }
             val dpPerPx = LocalStage.current.dpPerPx
-            val style = remember(role, tint, shape, dark, palette, light, dpPerPx) { glassStyle(role, tint, shape, dark, dpPerPx, palette, light) }
+            val style = remember(role, fill, shape, dark, palette, light, dpPerPx) { glassStyle(role, fill, shape, dark, dpPerPx, palette, light) }
             hazeGlass(HazeInput.Sources(source!!), style).bezelGlow(shape, role.large, light, dpPerPx)
         }
     }
@@ -415,14 +459,17 @@ fun BoxScope.CaretCardGlass(outline: (androidx.compose.ui.geometry.Size) -> Shap
         GlassLook.GLASS -> {
             val colors = LocalDelosColors.current
             val dark = colors.dark
-            val palette = paletteTint(tint, colors)
+            // Over the stream's video the scrim's tint, never lifted as a palette surface is
+            val overMedia = LocalGlassOverMedia.current
+            val palette = !overMedia && paletteTint(tint, colors)
             val light = LocalGlassLight.current
             if (light.moves) androidx.compose.runtime.DisposableEffect(light) {
                 light.shown()
                 onDispose { light.hidden() }
             }
             val dpPerPx = LocalStage.current.dpPerPx
-            val style = remember(tint, dark, palette, dpPerPx) { glassStyle(GlassRole.PANEL, tint, SquareShape, dark, dpPerPx, palette).then(OutlineGlassEdgeless) }
+            val over = glassTint(tint, large = true)
+            val style = remember(over, dark, palette, dpPerPx) { glassStyle(GlassRole.PANEL, over, SquareShape, dark, dpPerPx, palette).then(OutlineGlassEdgeless) }
             if (halo) Box(Modifier.matchParentSize().haloLine(contour, dpPerPx))
             Box(clipped.hazeGlass(HazeInput.Sources(source!!), style))
             Box(clipped.then(filled).bezelGlow(contour, large = true, light, dpPerPx))

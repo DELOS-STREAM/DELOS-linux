@@ -20,11 +20,13 @@
     <string name="stream_menu_tile_disconnect">Odpojit</string>
     <string name="stream_menu_tile_quit">Ukončit aplikaci</string>
     <string name="stream_menu_overlay_compact">Kompaktní</string>
+    <string name="stream_menu_overlay_full">Plné</string>
 
     <!-- Headings of the popover pages -->
     <string name="stream_menu_title_more">Více</string>
     <string name="stream_menu_title_keys">Odeslat klávesy</string>
     <string name="stream_menu_title_commands">Příkazy serveru</string>
+    <string name="stream_menu_title_overlay">Statistiky</string>
     <string name="stream_menu_title_brightness">Jas</string>
     <string name="stream_menu_title_bitrate">Bitrate streamu</string>
     <string name="stream_menu_title_upscaler">DELOS Pearl</string>
@@ -57,6 +59,7 @@
     <string name="stream_menu_row_enabled">Zapnuto</string>
     <string name="stream_menu_row_supersampling_quality">Kvalita supersamplingu</string>
     <string name="stream_menu_row_mode">Režim</string>
+    <string name="stream_menu_row_size">Velikost</string>
     <string name="stream_menu_row_neural_model">Neuronový model</string>
     <string name="stream_help_neural_model">@string/help_list_pearl_net</string>
     <string name="stream_menu_row_sharpness">Ostrost</string>

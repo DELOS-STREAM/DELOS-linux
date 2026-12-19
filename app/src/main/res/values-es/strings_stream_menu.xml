@@ -18,10 +18,12 @@
     <string name="stream_menu_tile_disconnect">Desconectar</string>
     <string name="stream_menu_tile_quit">Cerrar app</string>
     <string name="stream_menu_overlay_compact">Compacta</string>
+    <string name="stream_menu_overlay_full">Completa</string>
 
     <string name="stream_menu_title_more">Más</string>
     <string name="stream_menu_title_keys">Enviar teclas</string>
     <string name="stream_menu_title_commands">Comandos del servidor</string>
+    <string name="stream_menu_title_overlay">Estadísticas</string>
     <string name="stream_menu_title_brightness">Brillo</string>
     <string name="stream_menu_title_bitrate">Bitrate del stream</string>
     <string name="stream_menu_title_upscaler">DELOS Pearl</string>
@@ -52,6 +54,7 @@
     <string name="stream_menu_row_enabled">Activado</string>
     <string name="stream_menu_row_supersampling_quality">Calidad del supermuestreo</string>
     <string name="stream_menu_row_mode">Modo</string>
+    <string name="stream_menu_row_size">Tamaño</string>
     <string name="stream_menu_row_neural_model">Modelo neuronal</string>
     <string name="stream_help_neural_model">@string/help_list_pearl_net</string>
     <string name="stream_menu_row_sharpness">Nitidez</string>

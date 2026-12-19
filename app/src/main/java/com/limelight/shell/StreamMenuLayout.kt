@@ -28,7 +28,7 @@ internal enum class BarItem { RESUME, KEYBOARD, OVERLAY, BRIGHTNESS, BITRATE, UP
  * What the popover above the dock shows; [MAIN] is no popover (the dock alone).
  * Categories open from More; their nested controls reuse the same page navigation.
  */
-internal enum class MenuPage { MAIN, MORE, INPUT, CONTROLLER, DISPLAY, VISUALS, PC, CONSOLE, KEYS, COMMANDS, BRIGHTNESS, BITRATE, UPSCALER, FRAME_GEN, MOUSE, RUMBLE }
+internal enum class MenuPage { MAIN, MORE, INPUT, CONTROLLER, DISPLAY, VISUALS, PC, CONSOLE, KEYS, COMMANDS, OVERLAY, BRIGHTNESS, BITRATE, UPSCALER, FRAME_GEN, MOUSE, RUMBLE }
 
 /** B returns to the immediate parent: dock, More category list, or category controls. */
 internal fun MenuPage.parent(): MenuPage? = when (this) {
@@ -56,6 +56,7 @@ internal fun MenuPage.barItem(): BarItem? = when (this) {
     MenuPage.MORE, MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.VISUALS, MenuPage.PC, MenuPage.CONSOLE,
     MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE -> BarItem.MORE
     MenuPage.FRAME_GEN -> BarItem.UPSCALER
+    MenuPage.OVERLAY -> BarItem.OVERLAY
     MenuPage.BRIGHTNESS -> BarItem.BRIGHTNESS
     MenuPage.BITRATE -> BarItem.BRIGHTNESS
     MenuPage.UPSCALER -> BarItem.BITRATE
@@ -234,6 +235,19 @@ internal object MenuKey {
     const val ZOOM = "Zoom"
     const val ONSCREEN_CONTROLS = "On-screen controls"
     const val TOUCH_SENSITIVITY = "Touch sensitivity"
+    const val OVERLAY_ON = "Overlay on"
+    const val OVERLAY_MODE = "Overlay mode"
+    const val OVERLAY_SIZE = "Overlay size"
+}
+
+/**
+ * How many presses of the Overlay cycle (Full → Compact → Off → Full, [StreamMenuHost.toggleOverlay]) take the statistics from [on] /
+ * [compact] to [wantOn] / [wantCompact]: the Overlay page's rows go through the cycle, so every host keeps its one way of switching them.
+ * Off is one state whatever [compact] says.
+ */
+internal fun overlayPresses(on: Boolean, compact: Boolean, wantOn: Boolean, wantCompact: Boolean): Int {
+    fun step(on: Boolean, compact: Boolean) = if (!on) 0 else if (compact) 2 else 1
+    return Math.floorMod(step(wantOn, wantCompact) - step(on, compact), 3)
 }
 
 /** The More page's Gyro smoothing row: shown where the motion settings are, usable while a gyroscope source is on. */
@@ -450,9 +464,9 @@ internal object StreamMenuLayout {
     const val SCRIM_POPOVER_ALPHA = .22f
 
     /**
-     * The stream is another window (a `SurfaceView`): the menu cannot blur it, as the prototype's frosted glass does.
-     * These dark undercoats stand in for the missing blur so the glass stays readable on a bright picture; the
-     * prototype's own tint and white gradients are drawn over them unchanged.
+     * Where the menu draws no live glass (a TV, no live blur; else its glass is G1's, [LocalStreamGlass]): these dark undercoats stand in
+     * for the glass so the tiles and the card stay readable on a bright picture; the prototype's own tint and white gradients are drawn
+     * over them unchanged.
      */
     const val TILE_BACKING_ALPHA = .28f
     const val CARD_BACKING_ALPHA = .30f
@@ -639,6 +653,7 @@ internal fun popoverWidth(page: MenuPage, g: DockGeometry = DockGeometry.Standar
     val natural = when (page) {
         MenuPage.MAIN -> 0f
         MenuPage.BRIGHTNESS -> 780f
+        MenuPage.OVERLAY -> 860f
         MenuPage.BITRATE -> 860f
         MenuPage.UPSCALER -> 980f
         MenuPage.MORE, MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.VISUALS, MenuPage.PC, MenuPage.CONSOLE,
@@ -684,16 +699,19 @@ internal fun dockHeadTop(stageHeight: Float, g: DockGeometry): Float {
     return stageHeight - g.dockHeight - c.HEAD_BOTTOM - (c.TITLE_SIZE * c.TITLE_LINE_HEIGHT + c.HEAD_GAP + hints)
 }
 
-/** The bottom edge of the Compact statistics notch, which hangs from the stage's safe top ([safeTop]). */
-internal fun compactStatsBottom(safeTop: Float): Float = safeTop + StreamMenuLayout.STATS_COMPACT_HEIGHT
+/**
+ * The bottom edge of the Compact statistics notch, which hangs from the stage's safe top ([safeTop]), drawn at [scale] (the overlay's
+ * size, [StatsSize.scale]): its own stage is zoomed, so its height grows and the safe inset stays the same distance.
+ */
+internal fun compactStatsBottom(safeTop: Float, scale: Float): Float = safeTop + StreamMenuLayout.STATS_COMPACT_HEIGHT * scale
 
 /**
  * Whether the Compact statistics notch stays in view over the open stream menu (owner, 2026-12-05): only where it touches no part of
  * the menu: it ends above the tallest popover card ([DockGeometry.margin] below the stage's top) and above the dock's head
  * ([dockHeadTop]). It hides where it would not fit (a deep cutout at the top, a short stage).
  */
-internal fun compactStatsClearOfMenu(safeTop: Float, stageHeight: Float, g: DockGeometry): Boolean {
-    val bottom = compactStatsBottom(safeTop)
+internal fun compactStatsClearOfMenu(safeTop: Float, stageHeight: Float, g: DockGeometry, scale: Float): Boolean {
+    val bottom = compactStatsBottom(safeTop, scale)
     return bottom < g.margin && bottom < dockHeadTop(stageHeight, g)
 }
 
@@ -702,8 +720,8 @@ internal fun compactStatsClearOfMenu(safeTop: Float, stageHeight: Float, g: Dock
  * like the Compact notch ([compactStatsClearOfMenu]), only where the header ends above the tallest popover card ([DockGeometry.margin]
  * below the stage's top) and above the dock's head. A compact stage's card reaches 48 px from the top, so Full hides there.
  */
-internal fun fullStatsClearOfMenu(safe: com.limelight.shell.ui.StageInsets, stageWidth: Float, stageHeight: Float, g: DockGeometry): Boolean {
-    val bottom = statsMenuBox(compact = false, safe, stageWidth).bottom
+internal fun fullStatsClearOfMenu(safe: com.limelight.shell.ui.StageInsets, stageWidth: Float, stageHeight: Float, g: DockGeometry, scale: Float): Boolean {
+    val bottom = statsMenuBox(compact = false, safe, stageWidth, scale).bottom
     return bottom < g.margin && bottom < dockHeadTop(stageHeight, g)
 }
 
@@ -718,13 +736,15 @@ internal data class StageBox(val left: Float, val top: Float, val right: Float, 
 
 /**
  * Where the statistics overlay that stays over the open menu lies on a stage [stageWidth] across with the stream window's [safe] insets:
- * the Compact notch across the top, or Full in the top-left corner rolled up to its header.
+ * the Compact notch across the top, or Full in the top-left corner rolled up to its header. The overlay is drawn at [scale] (its size,
+ * [StatsSize.scale]) on a zoomed stage: its insets and sizes grow by [scale], the window's safe insets stay.
  */
-internal fun statsMenuBox(compact: Boolean, safe: com.limelight.shell.ui.StageInsets, stageWidth: Float): StageBox {
+internal fun statsMenuBox(compact: Boolean, safe: com.limelight.shell.ui.StageInsets, stageWidth: Float, scale: Float): StageBox {
     val c = StreamMenuLayout
-    val left = c.STATS_EDGE_INSET + safe.left
-    return if (compact) StageBox(left, safe.top, stageWidth - c.STATS_EDGE_INSET - safe.right, compactStatsBottom(safe.top))
-    else StageBox(left, c.STATS_EDGE_INSET + safe.top, left + c.STATS_FULL_WIDTH, c.STATS_EDGE_INSET + safe.top + c.STATS_FULL_HEADER_HEIGHT)
+    val inset = c.STATS_EDGE_INSET * scale
+    val left = inset + safe.left
+    return if (compact) StageBox(left, safe.top, stageWidth - inset - safe.right, compactStatsBottom(safe.top, scale))
+    else StageBox(left, inset + safe.top, left + c.STATS_FULL_WIDTH * scale, inset + safe.top + c.STATS_FULL_HEADER_HEIGHT * scale)
 }
 
 /**
@@ -950,6 +970,7 @@ internal fun pageTitle(res: ShellText, page: MenuPage, supersampling: Boolean): 
     MenuPage.CONSOLE -> res.getString(MoreSection.CONSOLE.title)
     MenuPage.KEYS -> res.getString(R.string.stream_menu_title_keys)
     MenuPage.COMMANDS -> res.getString(R.string.stream_menu_title_commands)
+    MenuPage.OVERLAY -> res.getString(R.string.stream_menu_title_overlay)
     MenuPage.BRIGHTNESS -> res.getString(R.string.stream_menu_title_brightness)
     MenuPage.BITRATE -> res.getString(R.string.stream_menu_title_bitrate)
     // DELOS Pearl in both cases; the subtitle says whether it upscales or supersamples
@@ -971,6 +992,7 @@ internal fun pageHelpKey(page: MenuPage): String = when (page) {
     MenuPage.CONSOLE -> MoreRow.CREATE
     MenuPage.KEYS -> MoreRow.KEYS
     MenuPage.COMMANDS -> MoreRow.COMMANDS
+    MenuPage.OVERLAY -> MenuKey.OVERLAY_ON
     MenuPage.BRIGHTNESS -> MenuKey.SCREEN_BRIGHTNESS
     MenuPage.BITRATE -> MenuKey.BITRATE
     MenuPage.UPSCALER -> MenuKey.UPSCALING
