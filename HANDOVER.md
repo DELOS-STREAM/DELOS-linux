@@ -1,5 +1,17 @@
 # Linux session handover
 
+## 2026-12-19 — issue #50 capture handoff
+
+Continued from `33aa07961`; no root cause established or application-source
+change. [PS5 stall capture](linux-desktop/docs/PS5_STALL_CAPTURE.md) gives exact
+prepared-worktree build/launch commands, stage interpretation and tester capture
+steps. Source trace identifies native-submit/output and receiver callbacks as
+boundaries requiring a during-stall trace; neither is a verified cause. Preserve
+the existing diagnostics and picture quality. No Android/Apple/artwork changes. Focused checks: 18 pass, no failures/skips;
+local image built, dependency and Java child-process smoke pass. Native libraries
+reused. No physical PS5 test or behavioral fix; await the prescribed capture.
+
+
 ## 2026-12-18 — #49/#50 diagnostics; #51 investigation only
 
 Isolated `fix/linux-170-post-release-bugs` from Linux main `075899b99`. No cause
