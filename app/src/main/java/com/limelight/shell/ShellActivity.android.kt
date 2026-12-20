@@ -381,6 +381,7 @@ class ShellActivity : ComponentActivity() {
         com.limelight.binding.audio.VolumeController.get(this).keepSoundOnDevice(
             profiles.settings().getBoolean(com.limelight.preferences.PreferenceConfiguration.SOUND_ON_DEVICE_STRING, true))
         feedback.reroute()
+        feedback.keepTracks(true)
         feedback.holdOutput(true)
         feedback.watchKishi(true)
         watchPads(true)
@@ -411,6 +412,7 @@ class ShellActivity : ComponentActivity() {
         if (::feedback.isInitialized) {
             feedback.stopIntro()
             feedback.holdOutput(false)
+            feedback.keepTracks(false)
             feedback.watchKishi(false)
             watchPads(false)
         }
