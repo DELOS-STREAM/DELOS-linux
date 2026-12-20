@@ -237,7 +237,7 @@
     <string name="settings_native_help_main_screen_automatic">Usa o painel integrado maior para a biblioteca de apps e a transmissão. O outro painel é a tela auxiliar. Escolha para a disposição normal de duas telas.</string>
     <string name="settings_native_help_main_screen_swapped">Usa o painel integrado menor para a biblioteca de apps e a transmissão. O painel maior se torna a tela auxiliar. Escolha para inverter a disposição normal de duas telas.</string>
     <string name="settings_back_game_bar_title">Voltar para Game Bar e Visão de Tarefas</string>
-    <string name="settings_back_game_bar_description">Toque em Voltar para Guide; segure para a Visão de Tarefas no Windows. Guide ainda abre o menu do stream.</string>
+    <string name="settings_back_game_bar_description">Toque em Voltar para Guide; segure para a Visão de Tarefas no Windows. O menu do stream abre com os botões do menu do stream.</string>
     <string name="settings_menu_buttons_windows_back_description">Pressione estes botões juntos e solte-os para abrir o menu do stream. Voltar usa os atalhos do Windows e Guide vai para o PC. Grave sua própria combinação ou escolha Não definido para desativar o atalho.</string>
     <string name="settings_section_video">Qualidade do vídeo</string>
     <string name="settings_section_timing">Sincronização e decodificação</string>

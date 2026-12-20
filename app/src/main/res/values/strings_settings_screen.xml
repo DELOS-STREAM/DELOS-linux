@@ -277,7 +277,7 @@
     <string name="settings_native_help_main_screen_automatic">Uses the larger built-in panel for the app library and stream. The other panel is the companion screen. Choose it for the normal dual-screen arrangement.</string>
     <string name="settings_native_help_main_screen_swapped">Uses the smaller built-in panel for the app library and stream. The larger panel becomes the companion screen. Choose it to reverse the normal dual-screen arrangement.</string>
     <string name="settings_back_game_bar_title">Back for Game Bar and Task View</string>
-    <string name="settings_back_game_bar_description">Tap Back for Guide; hold for Task View on Windows. Guide still opens the stream menu.</string>
+    <string name="settings_back_game_bar_description">Tap Back for Guide; hold for Task View on Windows. The stream menu opens with the stream menu buttons.</string>
     <string name="settings_menu_buttons_windows_back_description">Press these buttons together, then release them, to open the stream menu. Back uses the Windows mapping and Guide goes to the PC. Record your own combination, or choose Not set to turn the shortcut off.</string>
     <string name="settings_section_video">Video quality</string>
     <string name="settings_section_timing">Timing and decoding</string>

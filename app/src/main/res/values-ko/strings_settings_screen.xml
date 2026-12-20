@@ -232,7 +232,7 @@
     <string name="settings_native_help_main_screen_automatic">더 큰 내장 패널을 앱 라이브러리와 스트림에 사용해요. 다른 패널은 보조 화면이 돼요. 일반적인 듀얼 스크린 배치를 원하면 선택하세요.</string>
     <string name="settings_native_help_main_screen_swapped">더 작은 내장 패널을 앱 라이브러리와 스트림에 사용해요. 더 큰 패널은 보조 화면이 돼요. 일반적인 듀얼 스크린 배치를 반대로 하려면 선택하세요.</string>
     <string name="settings_back_game_bar_title">뒤로 버튼으로 Game Bar와 작업 보기</string>
-    <string name="settings_back_game_bar_description">뒤로를 짧게 누르면 Guide, 길게 누르면 Windows 작업 보기를 열어요. Guide는 계속 스트림 메뉴를 열어요.</string>
+    <string name="settings_back_game_bar_description">뒤로를 짧게 누르면 Guide, 길게 누르면 Windows 작업 보기를 열어요. 스트림 메뉴는 스트림 메뉴 버튼으로 열어요.</string>
     <string name="settings_menu_buttons_windows_back_description">이 버튼들을 함께 누른 뒤 놓으면 스트림 메뉴가 열려요. 뒤로는 Windows 단축키로 쓰이고 Guide는 PC로 전송돼요. 나만의 조합을 녹화하거나 설정 안 됨을 골라 단축키를 끌 수 있어요.</string>
     <string name="settings_section_video">영상 품질</string>
     <string name="settings_section_timing">타이밍 및 디코딩</string>

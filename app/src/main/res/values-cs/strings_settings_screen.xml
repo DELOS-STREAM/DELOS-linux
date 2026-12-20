@@ -253,7 +253,7 @@
     <string name="settings_native_help_main_screen_automatic">Použije větší vestavěný panel pro knihovnu aplikací a stream. Druhý panel slouží jako doprovodná obrazovka. Vyber pro běžné uspořádání dvou obrazovek.</string>
     <string name="settings_native_help_main_screen_swapped">Použije menší vestavěný panel pro knihovnu aplikací a stream. Větší panel se stane doprovodnou obrazovkou. Vyber pro obrácení běžného uspořádání dvou obrazovek.</string>
     <string name="settings_back_game_bar_title">Zpět pro Game Bar a Task View</string>
-    <string name="settings_back_game_bar_description">Klepnutím na Zpět pošli Guide, podržením otevři Task View ve Windows. Guide dál otevírá nabídku streamu.</string>
+    <string name="settings_back_game_bar_description">Klepnutím na Zpět pošli Guide, podržením otevři Task View ve Windows. Menu streamu otevřou tlačítka menu streamu.</string>
     <string name="settings_menu_buttons_windows_back_description">Stiskni tato tlačítka současně a pak je pusť, otevře se menu streamu. Zpět používá zkratky Windows a Guide jde do PC. Nahraj vlastní kombinaci, nebo zkratku vypni volbou Nenastaveno.</string>
     <string name="settings_section_video">Kvalita videa</string>
     <string name="settings_section_timing">Časování a dekódování</string>

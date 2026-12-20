@@ -240,7 +240,7 @@
     <string name="settings_native_help_main_screen_automatic">Використовує більшу вбудовану панель для бібліотеки застосунків і стріму. Інша панель стає допоміжним екраном. Обери це для звичайного розташування двох екранів.</string>
     <string name="settings_native_help_main_screen_swapped">Використовує меншу вбудовану панель для бібліотеки застосунків і стріму. Більша панель стає допоміжним екраном. Обери це, щоб поміняти звичайне розташування двох екранів.</string>
     <string name="settings_back_game_bar_title">Назад для Game Bar і подання завдань</string>
-    <string name="settings_back_game_bar_description">Натисни Назад для Guide, утримуй для подання завдань Windows. Guide і далі відкриває меню стриму.</string>
+    <string name="settings_back_game_bar_description">Натисни Назад для Guide, утримуй для подання завдань Windows. Меню стриму відкривають кнопки меню стриму.</string>
     <string name="settings_menu_buttons_windows_back_description">Натисни ці кнопки разом, а потім відпусти, щоб відкрити меню стріму. Назад використовує сполучення Windows, а Guide надсилається на ПК. Запиши власну комбінацію або вибери Не задано, щоб вимкнути скорочення.</string>
     <string name="settings_section_video">Якість відео</string>
     <string name="settings_section_timing">Синхронізація й декодування</string>

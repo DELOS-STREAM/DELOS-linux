@@ -232,7 +232,7 @@
     <string name="settings_native_help_main_screen_automatic">使用较大的内置面板显示应用库和串流，另一块面板作为副屏。适用于常规的双屏布局。</string>
     <string name="settings_native_help_main_screen_swapped">使用较小的内置面板显示应用库和串流，较大的面板作为副屏。选择此项可反转常规的双屏布局。</string>
     <string name="settings_back_game_bar_title">返回键打开 Game Bar 和任务视图</string>
-    <string name="settings_back_game_bar_description">短按返回发送 Guide，长按打开 Windows 任务视图。Guide 仍打开串流菜单。</string>
+    <string name="settings_back_game_bar_description">短按返回发送 Guide，长按打开 Windows 任务视图。串流菜单通过串流菜单按键打开。</string>
     <string name="settings_menu_buttons_windows_back_description">同时按下这些按键再松开即可打开串流菜单。返回键使用 Windows 快捷键，Guide 会发送到电脑。可录制自己的组合，或选择未设置关闭此快捷键。</string>
     <string name="settings_section_video">视频质量</string>
     <string name="settings_section_timing">时序与解码</string>

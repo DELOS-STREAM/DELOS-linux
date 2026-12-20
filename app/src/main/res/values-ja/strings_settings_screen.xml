@@ -232,7 +232,7 @@
     <string name="settings_native_help_main_screen_automatic">大きい方の内蔵パネルをアプリライブラリとストリームに使用します。もう一方のパネルはコンパニオン画面になります。通常のデュアルスクリーン配置にする場合に選択してください。</string>
     <string name="settings_native_help_main_screen_swapped">小さい方の内蔵パネルをアプリライブラリとストリームに使用します。大きい方のパネルはコンパニオン画面になります。通常のデュアルスクリーン配置を入れ替える場合に選択してください。</string>
     <string name="settings_back_game_bar_title">戻るでGame Barとタスクビュー</string>
-    <string name="settings_back_game_bar_description">戻るを短く押すとGuide、長押しでWindowsのタスクビューを開きます。Guideは引き続きストリームメニューを開きます。</string>
+    <string name="settings_back_game_bar_description">戻るを短く押すとGuide、長押しでWindowsのタスクビューを開きます。ストリームメニューはストリームメニューボタンで開きます。</string>
     <string name="settings_menu_buttons_windows_back_description">これらのボタンを同時に押してから離すとストリームメニューが開きます。戻るはWindowsのショートカットに使い、GuideはPCに送られます。独自の組み合わせを登録するか、未設定を選ぶとショートカットをオフにできます。</string>
     <string name="settings_section_video">映像品質</string>
     <string name="settings_section_timing">タイミングとデコード</string>

@@ -237,7 +237,7 @@
     <string name="settings_native_help_main_screen_automatic">Usa el panel integrado más grande para la biblioteca de apps y el stream. El otro panel es la pantalla complementaria. Elígelo para la disposición habitual de doble pantalla.</string>
     <string name="settings_native_help_main_screen_swapped">Usa el panel integrado más pequeño para la biblioteca de apps y el stream. El panel más grande pasa a ser la pantalla complementaria. Elígelo para invertir la disposición habitual de doble pantalla.</string>
     <string name="settings_back_game_bar_title">Atrás para Game Bar y Vista de tareas</string>
-    <string name="settings_back_game_bar_description">Toca Atrás para Guide; mantenlo para Vista de tareas en Windows. Guide sigue abriendo el menú del stream.</string>
+    <string name="settings_back_game_bar_description">Toca Atrás para Guide; mantenlo para Vista de tareas en Windows. El menú del stream se abre con los botones del menú del stream.</string>
     <string name="settings_menu_buttons_windows_back_description">Pulsa estos botones a la vez y suéltalos para abrir el menú del stream. Atrás usa los atajos de Windows y Guide va al PC. Graba tu propia combinación o elige Sin definir para desactivar el atajo.</string>
     <string name="settings_section_video">Calidad de vídeo</string>
     <string name="settings_section_timing">Temporización y decodificación</string>

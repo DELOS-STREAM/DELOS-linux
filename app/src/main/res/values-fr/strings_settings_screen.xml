@@ -227,7 +227,7 @@
     <string name="settings_native_help_main_screen_automatic">Utilise le plus grand panneau intégré pour la bibliothèque d\'applis et le stream. L\'autre panneau sert d\'écran compagnon. Choisis-la pour la disposition double écran habituelle.</string>
     <string name="settings_native_help_main_screen_swapped">Utilise le plus petit panneau intégré pour la bibliothèque d\'applis et le stream. Le plus grand panneau devient l\'écran compagnon. Choisis-la pour inverser la disposition double écran habituelle.</string>
     <string name="settings_back_game_bar_title">Retour pour Game Bar et Vue des tâches</string>
-    <string name="settings_back_game_bar_description">Touche Retour pour Guide ; maintiens pour Vue des tâches sous Windows. Guide ouvre toujours le menu du stream.</string>
+    <string name="settings_back_game_bar_description">Touche Retour pour Guide ; maintiens pour Vue des tâches sous Windows. Le menu du stream s’ouvre avec les boutons du menu du stream.</string>
     <string name="settings_menu_buttons_windows_back_description">Appuie sur ces boutons ensemble, puis relâche-les pour ouvrir le menu du stream. Retour utilise les raccourcis Windows et Guide va au PC. Enregistre ta propre combinaison ou choisis Non défini pour désactiver le raccourci.</string>
     <string name="settings_section_video">Qualité vidéo</string>
     <string name="settings_section_timing">Synchronisation et décodage</string>
