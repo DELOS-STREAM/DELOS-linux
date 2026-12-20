@@ -3,19 +3,12 @@
     <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
     <string name="hint_tip">ヒント</string>
     <string name="hint_close">閉じる</string>
-    <string name="hint_stream_hand">{BACK}か{GUIDE}を短く押すと、ストリームメニューが開きます。</string>
-    <string name="hint_stream_xbox">{GUIDE}を短く押すと、ストリームメニューが開きます。</string>
-    <string name="hint_stream_ps">{GUIDE}を短く押すと、ストリームメニューが開きます。</string>
-    <string name="hint_stream_guide">{GUIDE}を短く押すと、ストリームメニューが開きます。</string>
-    <string name="hint_stream_guide_only">{GUIDE}を短く押すと、ストリームメニューが開きます。</string>
     <string name="hint_stream_deck">**L4**を短く押すと、ストリームメニューが開きます。</string>
     <string name="hint_stream_chord">**%1$s** を同時に押してから離すと、ストリームメニューが開きます。</string>
     <string name="hint_stream_touch">画面の下端から**上にスワイプ**すると、ストリームメニューが開きます。</string>
     <string name="hint_stream_keys">**%1$s** を押すと、ストリームメニューが開きます。</string>
     <string name="hint_stream_remote">{B}を押すと、ストリームメニューが開きます。遊ぶにはコントローラーを接続してください。</string>
-    <string name="hint_guide_xbox">{GUIDE}を0.5秒長押しすると、PCにGuideボタンが送信され、SteamオーバーレイやGame Barを開けます。</string>
-    <string name="hint_guide_ps">{GUIDE}を0.5秒長押しすると、PCにGuideボタンが送信され、SteamオーバーレイやGame Barを開けます。</string>
-    <string name="hint_guide_other">{GUIDE}を0.5秒長押しすると、PCにGuideボタンが送信され、SteamオーバーレイやGame Barを開けます。</string>
+    <string name="hint_guide_pc">{GUIDE}を押すと、PCに**Guide**ボタンが送信され、SteamオーバーレイやGame Barを開けます。</string>
     <string name="hint_guide_deck">**L4**を0.5秒長押しすると、PCにGuideボタンが送信され、SteamオーバーレイやGame Barを開けます。</string>
     <string name="hint_windows_back">Windowsでは、戻るでGame Barとタスクビューを送ることもできます：設定 › 操作。</string>
     <string name="hint_pearl_fits">DELOS Pearlはこの端末で快適に動作します：最大%1$dp、%2$d FPS。アップスケーラーで変更できます。</string>
@@ -34,15 +27,15 @@
     <string name="hint_ps_ps">PSボタン</string>
     <string name="hint_ps_touchpad">タッチパッド</string>
     <string name="hint_ps_create">クリエイト</string>
-    <string name="hint_ps_hold_ps">PSを長押し</string>
-    <string name="hint_ps_hold_guide">Guideを長押し</string>
+    <string name="hint_ps_press_ps">PSを押す</string>
+    <string name="hint_ps_press_guide">Guideを押す</string>
     <string name="hint_ps_press_l4">L4を押す</string>
     <string name="hint_ps_tap_view">Viewを短く押す</string>
     <string name="hint_ps_hold_view">Viewを長押し</string>
     <string name="hint_ps_note_pad">コントローラーにタッチパッドやクリエイトボタンがないため、これらで代用します。</string>
     <string name="hint_ps_note_handheld">携帯ゲーム機にはタッチパッドやクリエイトボタンがないため、これらで代用します。</string>
     <string name="hint_ps_note_deck">Steam DeckにはPSボタン、タッチパッド、クリエイトボタンがないため、これらで代用します。</string>
-    <string name="hint_ps_note_ps">タッチパッドとクリエイトはPlayStationと同じように使えます。PSを短く押すとストリームメニューが開きます。</string>
+    <string name="hint_ps_note_ps">タッチパッドとクリエイトはPlayStationと同じように使えます。</string>
     <string name="hint_ps_note_tv">Homeボタンはテレビが使うため、PSを送れません。</string>
     <string name="hint_ps_remote">PlayStationで遊ぶには、コントローラーを接続してください。</string>
 </resources>

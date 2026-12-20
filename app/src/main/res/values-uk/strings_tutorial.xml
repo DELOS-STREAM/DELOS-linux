@@ -32,12 +32,10 @@
     <string name="tutorial_info_try">Натисни вниз</string>
     <string name="tutorial_options_try">Натисни праву кнопку меню</string>
     <string name="tutorial_stream_title">Меню стріму</string>
-    <string name="tutorial_stream_body">Під час гри коротко натисни {BACK} або {GUIDE}, щоб відкрити меню стріму: клавіатуру, оверлей продуктивності, бітрейт, апскейлер тощо. Гра не отримає це натискання.</string>
-    <string name="tutorial_stream_try">Коротко натисни Назад або Guide</string>
-    <string name="tutorial_stream_tv_body">Під час гри натисни %1$s разом, а потім відпусти кнопки, щоб відкрити меню стріму: клавіатуру, оверлей продуктивності, бітрейт тощо. На TV Guide/Home використовує Android.</string>
-    <string name="tutorial_stream_tv_try">Натисни %1$s разом і відпусти</string>
-    <string name="tutorial_hold_title">Утримуй для Guide</string>
-    <string name="tutorial_hold_body">Утримуй Назад або Guide пів секунди, щоб надіслати на ПК кнопку Guide: для оверлею Steam або Game Bar.</string>
+    <string name="tutorial_stream_chord_body">Під час гри натисни %1$s разом, а потім відпусти кнопки, щоб відкрити меню стріму: клавіатуру, оверлей продуктивності, бітрейт тощо. Guide надсилається на ПК.</string>
+    <string name="tutorial_stream_chord_try">Натисни %1$s разом і відпусти</string>
+    <string name="hint_guide_title">Guide на ПК</string>
+    <string name="hint_guide_handheld">Натисни Guide або утримуй Назад пів секунди, щоб надіслати на ПК кнопку Guide: для оверлею Steam або Game Bar.</string>
     <string name="tutorial_guide_sent">Guide надіслано на ПК</string>
     <string name="tutorial_leave_title">Відключитись чи закрити</string>
     <string name="tutorial_leave_body">Відключитись залишає гру запущеною на ПК, тож ти зможеш повернутися пізніше. Закрити застосунок закриває гру на ПК без запитання.</string>
@@ -79,8 +77,6 @@
     <string name="tutorial_end_replay_kicker">Готово</string>
     <string name="tutorial_end_replay">Це все</string>
     <string name="tutorial_end_replay_note">Навчання можна будь-коли повторити в Налаштування › Про застосунок.</string>
-    <string name="tutorial_stream_guide_only_body">Натисни Guide, щоб відкрити меню стриму. У Windows кнопка Назад призначена для Game Bar і подання завдань.</string>
-    <string name="tutorial_stream_guide_only_try">Натисни Guide</string>
 
     <!-- The tutorial remaster (owner, 2026-12-16): the inputs, the five lessons per input. -->
     <string name="tutorial_remote">Пульт</string>
@@ -118,16 +114,10 @@
     <string name="tutorial_options_try_ps">Натисни Options</string>
     <string name="tutorial_options_try_keys">Клацни гру правою кнопкою або натисни O</string>
     <string name="tutorial_options_try_remote">Утримуй OK</string>
-    <string name="tutorial_stream_body_xbox">Під час гри коротко натисни {GUIDE}, щоб відкрити меню стріму: клавіатуру, оверлей продуктивності, бітрейт, апскейлер тощо. Гра не отримає це натискання.</string>
-    <string name="tutorial_stream_body_ps">Під час гри коротко натисни {GUIDE}, щоб відкрити меню стріму: клавіатуру, оверлей продуктивності, бітрейт, апскейлер тощо. Гра не отримає це натискання.</string>
-    <string name="tutorial_stream_body_guide">Під час гри коротко натисни кнопку Home або Guide на геймпаді, щоб відкрити меню стріму: клавіатуру, оверлей продуктивності, бітрейт, апскейлер тощо. Гра не отримає це натискання.</string>
     <string name="tutorial_stream_body_deck">Під час гри коротко натисни L4, щоб відкрити меню стріму: клавіатуру, оверлей продуктивності, бітрейт, апскейлер тощо. Гра не отримає це натискання.</string>
     <string name="tutorial_stream_body_keys">Під час гри натисни %1$s, щоб відкрити меню стріму: клавіатуру, оверлей продуктивності, бітрейт, апскейлер тощо. Усі інші клавіші отримує гра.</string>
     <string name="tutorial_stream_body_remote">Під час гри натисни {B}, щоб відкрити меню стріму: оверлей продуктивності, бітрейт тощо. Щоб грати, підключи геймпад; для налаштування DELOS вистачить пульта.</string>
     <string name="tutorial_stream_back_gesture">Його також відкриває жест або кнопка Назад твого пристрою.</string>
-    <string name="tutorial_stream_try_xbox">Коротко натисни кнопку Xbox</string>
-    <string name="tutorial_stream_try_ps">Коротко натисни кнопку PS</string>
-    <string name="tutorial_stream_try_guide">Коротко натисни Home або Guide</string>
     <string name="tutorial_stream_try_deck">Коротко натисни L4</string>
     <string name="tutorial_stream_try_keys">Натисни %1$s</string>
     <string name="tutorial_stream_try_remote">Натисни Назад</string>

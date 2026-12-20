@@ -32,12 +32,10 @@
     <string name="tutorial_info_try">Pulsa abajo</string>
     <string name="tutorial_options_try">Pulsa el botón de menú derecho</string>
     <string name="tutorial_stream_title">El menú del stream</string>
-    <string name="tutorial_stream_body">Mientras juegas, pulsa brevemente {BACK} o {GUIDE} para abrir el menú del stream: teclado, overlay de rendimiento, bitrate, escalador y más. El juego no recibe esa pulsación.</string>
-    <string name="tutorial_stream_try">Pulsa brevemente Atrás o Guide</string>
-    <string name="tutorial_stream_tv_body">Mientras juegas, pulsa %1$s a la vez y suelta los botones para abrir el menú del stream: teclado, overlay de rendimiento, bitrate y más. Guide/Home pertenece a Android en TV.</string>
-    <string name="tutorial_stream_tv_try">Pulsar %1$s a la vez y soltar</string>
-    <string name="tutorial_hold_title">Mantén pulsado para enviar Guide</string>
-    <string name="tutorial_hold_body">Mantén pulsado Atrás o Guide durante medio segundo para enviar Guide al PC: el overlay de Steam o la Game Bar.</string>
+    <string name="tutorial_stream_chord_body">Mientras juegas, pulsa %1$s a la vez y suelta los botones para abrir el menú del stream: teclado, overlay de rendimiento, bitrate y más. Guide va a tu PC.</string>
+    <string name="tutorial_stream_chord_try">Pulsar %1$s a la vez y soltar</string>
+    <string name="hint_guide_title">Guide en tu PC</string>
+    <string name="hint_guide_handheld">Pulsa Guide o mantén pulsado Atrás medio segundo para enviar Guide al PC: el overlay de Steam o la Game Bar.</string>
     <string name="tutorial_guide_sent">Guide enviado al PC</string>
     <string name="tutorial_leave_title">Desconectar o cerrar</string>
     <string name="tutorial_leave_body">Desconectar deja el juego abierto en tu PC para que puedas volver más tarde. Cerrar app cierra el juego en tu PC sin preguntar.</string>
@@ -79,8 +77,6 @@
     <string name="tutorial_end_replay_kicker">Todo listo</string>
     <string name="tutorial_end_replay">Eso es todo</string>
     <string name="tutorial_end_replay_note">Puedes repetir este tutorial cuando quieras en Ajustes › Acerca de.</string>
-    <string name="tutorial_stream_guide_only_body">Toca Guide para abrir el menú del stream. Atrás se reserva para Game Bar y Vista de tareas en Windows.</string>
-    <string name="tutorial_stream_guide_only_try">Toca Guide</string>
 
     <!-- The tutorial remaster (owner, 2026-12-16): the inputs, the five lessons per input. -->
     <string name="tutorial_remote">Mando a distancia</string>
@@ -118,16 +114,10 @@
     <string name="tutorial_options_try_ps">Pulsa Options</string>
     <string name="tutorial_options_try_keys">Haz clic derecho en el juego o pulsa O</string>
     <string name="tutorial_options_try_remote">Mantén OK</string>
-    <string name="tutorial_stream_body_xbox">Mientras juegas, pulsa brevemente {GUIDE} para abrir el menú del stream: teclado, overlay de rendimiento, bitrate, escalador y más. El juego no recibe esa pulsación.</string>
-    <string name="tutorial_stream_body_ps">Mientras juegas, pulsa brevemente {GUIDE} para abrir el menú del stream: teclado, overlay de rendimiento, bitrate, escalador y más. El juego no recibe esa pulsación.</string>
-    <string name="tutorial_stream_body_guide">Mientras juegas, pulsa brevemente el botón Home o Guide del mando para abrir el menú del stream: teclado, overlay de rendimiento, bitrate, escalador y más. El juego no recibe esa pulsación.</string>
     <string name="tutorial_stream_body_deck">Mientras juegas, pulsa brevemente L4 para abrir el menú del stream: teclado, overlay de rendimiento, bitrate, escalador y más. El juego no recibe esa pulsación.</string>
     <string name="tutorial_stream_body_keys">Mientras juegas, pulsa %1$s para abrir el menú del stream: teclado, overlay de rendimiento, bitrate, escalador y más. Todas las demás teclas van al juego.</string>
     <string name="tutorial_stream_body_remote">Mientras juegas, pulsa {B} para abrir el menú del stream: overlay de rendimiento, bitrate y más. Para jugar, conecta un mando; para configurar DELOS basta con el mando a distancia.</string>
     <string name="tutorial_stream_back_gesture">También lo abre el gesto o el botón Atrás de tu dispositivo.</string>
-    <string name="tutorial_stream_try_xbox">Pulsa brevemente el botón Xbox</string>
-    <string name="tutorial_stream_try_ps">Pulsa brevemente el botón PS</string>
-    <string name="tutorial_stream_try_guide">Pulsa brevemente Home o Guide</string>
     <string name="tutorial_stream_try_deck">Pulsa brevemente L4</string>
     <string name="tutorial_stream_try_keys">Pulsa %1$s</string>
     <string name="tutorial_stream_try_remote">Pulsa Atrás</string>

@@ -121,8 +121,7 @@
 
     <!-- Native settings: Controls, Display, Devices -->
     <string name="settings_native_menu_buttons_title">Stream menu buttons</string>
-    <string name="settings_native_menu_buttons_description">A short press of Guide or Back opens the stream menu; holding it sends Guide to the PC. Record an additional combination of buttons pressed together if those buttons are hard to reach. No custom combination is set by default.</string>
-    <string name="settings_tv_menu_buttons_description">On TV, Select + Start opens the stream menu by default; Guide/Home belongs to Android. Record your own combination or choose Not set to disable it.</string>
+    <string name="settings_native_menu_buttons_description">Press these buttons together, then release them, to open the stream menu; a tap of Back opens it too. Guide goes to the PC, and holding Back sends it as well. Record your own combination, or choose Not set to turn the shortcut off.</string>
     <string name="settings_native_menu_buttons_record">Record buttons</string>
     <string name="settings_native_menu_swipe_title">Swipe up to open the menu</string>
     <string name="settings_native_menu_swipe_description">Opens the stream menu when you swipe up from the bottom edge. Touches that begin in this edge area are reserved for the gesture and do not reach the game. Disable it if that interferes with touch controls.</string>
@@ -279,7 +278,7 @@
     <string name="settings_native_help_main_screen_swapped">Uses the smaller built-in panel for the app library and stream. The larger panel becomes the companion screen. Choose it to reverse the normal dual-screen arrangement.</string>
     <string name="settings_back_game_bar_title">Back for Game Bar and Task View</string>
     <string name="settings_back_game_bar_description">Tap Back for Guide; hold for Task View on Windows. Guide still opens the stream menu.</string>
-    <string name="settings_menu_buttons_guide_only_description">Tap Guide for the stream menu. You can also record a button combination. Back uses the Windows mapping.</string>
+    <string name="settings_menu_buttons_windows_back_description">Press these buttons together, then release them, to open the stream menu. Back uses the Windows mapping and Guide goes to the PC. Record your own combination, or choose Not set to turn the shortcut off.</string>
     <string name="settings_section_video">Video quality</string>
     <string name="settings_section_timing">Timing and decoding</string>
     <string name="settings_section_network">Network</string>

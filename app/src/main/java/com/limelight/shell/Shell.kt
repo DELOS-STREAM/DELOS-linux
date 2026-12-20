@@ -215,7 +215,9 @@ fun Shell(
     var blurSource by remember { mutableStateOf(false) }
     // The glass cards over the screen (the problem offer, the update offer, the button capture) blur what lies under them through the same source as the layers
     var updateGlass by remember { mutableStateOf(false) }
-    val screenGlass = shell.layer != null || shell.hint != null || shell.portal != null || shell.picker != null || shell.buttonCapture != null || (shell.offerShown && shell.problem != null) || updateGlass
+    // The artwork and metadata progress card too: without the source it blurred only the background, not the covers under it
+    var progressGlass by remember { mutableStateOf(false) }
+    val screenGlass = shell.layer != null || shell.hint != null || shell.portal != null || shell.picker != null || shell.buttonCapture != null || (shell.offerShown && shell.problem != null) || updateGlass || progressGlass
     LaunchedEffect(screenGlass) {
         if (screenGlass) {
             blurSource = true
@@ -1115,8 +1117,10 @@ fun Shell(
             // Not over the intro and the tutorial: they own the whole window
             val artworkProgress = artwork.progress.value
             val fullWindow = shell.screen is Screen.Boot || shell.screen is Screen.Tutorial || shell.screen is Screen.DeviceBenchmark
-            ArtworkProgressBar((artworkProgress ?: metadata.progress.value).takeUnless { fullWindow },
-                label = res.getString(if (artworkProgress != null) R.string.shell_progress_artwork else R.string.shell_progress_metadata))
+            val progress = (artworkProgress ?: metadata.progress.value).takeUnless { fullWindow }
+            LaunchedEffect(progress != null) { progressGlass = progress != null }
+            ArtworkProgressBar(progress, label = res.getString(if (artworkProgress != null) R.string.shell_progress_artwork else R.string.shell_progress_metadata),
+                source = haze.takeIf { blurSource })
             ShellHints(shell, library, pcs, tracker, keys)
             val launch = shell.launch
             val launchLogo = launch?.let { rememberArtwork(artwork, it.pc, it.app, ArtKind.LOGO).value }

@@ -32,12 +32,10 @@
     <string name="tutorial_info_try">Stiskni dolů</string>
     <string name="tutorial_options_try">Stiskni pravé tlačítko menu</string>
     <string name="tutorial_stream_title">Menu streamu</string>
-    <string name="tutorial_stream_body">Při hraní krátce stiskni {BACK} nebo {GUIDE} a otevřeš menu streamu: klávesnici, Overlay s výkonem, bitrate, upscaler a další. Hra tento stisk nedostane.</string>
-    <string name="tutorial_stream_try">Krátce stiskni Zpět nebo Guide</string>
-    <string name="tutorial_stream_tv_body">Při hraní stiskni současně %1$s a pak tlačítka pusť. Otevřeš menu streamu s klávesnicí, Overlay s výkonem, bitrate a dalšími funkcemi. Guide/Home na TV patří systému Android.</string>
-    <string name="tutorial_stream_tv_try">Stiskni současně %1$s a pak pusť</string>
-    <string name="tutorial_hold_title">Podržením pošli Guide</string>
-    <string name="tutorial_hold_body">Podrž Zpět nebo Guide půl sekundy a do PC se pošle tlačítko Guide: otevře Overlay služby Steam nebo Game Bar.</string>
+    <string name="tutorial_stream_chord_body">Při hraní stiskni současně %1$s a pak tlačítka pusť. Otevřeš menu streamu s klávesnicí, Overlay s výkonem, bitrate a dalšími funkcemi. Guide jde do PC.</string>
+    <string name="tutorial_stream_chord_try">Stiskni současně %1$s a pak pusť</string>
+    <string name="hint_guide_title">Guide v PC</string>
+    <string name="hint_guide_handheld">Stiskni Guide nebo podrž Zpět půl sekundy a do PC se pošle tlačítko Guide: otevře Overlay služby Steam nebo Game Bar.</string>
     <string name="tutorial_guide_sent">Guide odesláno do PC</string>
     <string name="tutorial_leave_title">Odpojit, nebo ukončit</string>
     <string name="tutorial_leave_body">Volba Odpojit nechá hru běžet na PC, takže se můžeš později vrátit. Volba Ukončit aplikaci hru na PC bez ptaní zavře.</string>
@@ -79,8 +77,6 @@
     <string name="tutorial_end_replay_kicker">Hotovo</string>
     <string name="tutorial_end_replay">To je všechno</string>
     <string name="tutorial_end_replay_note">Průvodce si můžeš kdykoli zopakovat v Nastavení › O aplikaci.</string>
-    <string name="tutorial_stream_guide_only_body">Klepnutím na Guide otevři nabídku streamu. Zpět je ve Windows vyhrazené pro Game Bar a Task View.</string>
-    <string name="tutorial_stream_guide_only_try">Klepni na Guide</string>
 
     <!-- The tutorial remaster (owner, 2026-12-16): the inputs, the five lessons per input. -->
     <string name="tutorial_remote">Ovladač TV</string>
@@ -118,16 +114,10 @@
     <string name="tutorial_options_try_ps">Stiskni Options</string>
     <string name="tutorial_options_try_keys">Klikni na hru pravým tlačítkem nebo stiskni O</string>
     <string name="tutorial_options_try_remote">Podrž OK</string>
-    <string name="tutorial_stream_body_xbox">Při hraní otevřeš menu streamu krátkým stiskem {GUIDE}: klávesnici, Overlay s výkonem, bitrate, upscaler a další. Hra tento stisk nedostane.</string>
-    <string name="tutorial_stream_body_ps">Při hraní otevřeš menu streamu krátkým stiskem {GUIDE}: klávesnici, Overlay s výkonem, bitrate, upscaler a další. Hra tento stisk nedostane.</string>
-    <string name="tutorial_stream_body_guide">Při hraní otevřeš menu streamu krátkým stiskem tlačítka Home nebo Guide na gamepadu: klávesnici, Overlay s výkonem, bitrate, upscaler a další. Hra tento stisk nedostane.</string>
     <string name="tutorial_stream_body_deck">Při hraní otevřeš menu streamu krátkým stiskem L4: klávesnici, Overlay s výkonem, bitrate, upscaler a další. Hra tento stisk nedostane.</string>
     <string name="tutorial_stream_body_keys">Při hraní otevřeš menu streamu klávesami %1$s: klávesnici, Overlay s výkonem, bitrate, upscaler a další. Všechny ostatní klávesy dostane hra.</string>
     <string name="tutorial_stream_body_remote">Při hraní otevřeš menu streamu tlačítkem {B}: Overlay s výkonem, bitrate a další. Ke hraní připoj gamepad; k nastavení aplikace DELOS ti stačí ovladač TV.</string>
     <string name="tutorial_stream_back_gesture">Otevře ho i gesto nebo tlačítko Zpět tvého zařízení.</string>
-    <string name="tutorial_stream_try_xbox">Krátce stiskni tlačítko Xbox</string>
-    <string name="tutorial_stream_try_ps">Krátce stiskni tlačítko PS</string>
-    <string name="tutorial_stream_try_guide">Krátce stiskni Home nebo Guide</string>
     <string name="tutorial_stream_try_deck">Krátce stiskni L4</string>
     <string name="tutorial_stream_try_keys">Stiskni %1$s</string>
     <string name="tutorial_stream_try_remote">Stiskni Zpět</string>

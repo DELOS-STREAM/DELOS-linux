@@ -108,8 +108,7 @@
 
     <!-- Native settings: Controls, Display, Devices -->
     <string name="settings_native_menu_buttons_title">Tasten fürs Stream-Menü</string>
-    <string name="settings_native_menu_buttons_description">Ein kurzer Druck auf Guide oder Zurück öffnet das Stream-Menü; Gedrückthalten sendet Guide an den PC. Nimm eine zusätzliche Kombination gleichzeitig gedrückter Tasten auf, falls diese Tasten schwer erreichbar sind. Standardmäßig ist keine eigene Kombination festgelegt.</string>
-    <string name="settings_tv_menu_buttons_description">Auf dem TV öffnet Select + Start standardmäßig das Stream-Menü; Guide/Home gehört zu Android. Nimm eine eigene Kombination auf oder wähle Nicht festgelegt, um sie zu deaktivieren.</string>
+    <string name="settings_native_menu_buttons_description">Drücke diese Tasten gleichzeitig und lasse sie los, um das Stream-Menü zu öffnen; auch ein kurzer Druck auf Zurück öffnet es. Guide geht an den PC, ebenso langes Drücken von Zurück. Nimm deine eigene Kombination auf oder wähle Nicht gesetzt, um die Tastenkombination auszuschalten.</string>
     <string name="settings_native_menu_buttons_record">Tasten aufzeichnen</string>
     <string name="settings_native_menu_swipe_title">Nach oben wischen öffnet das Menü</string>
     <string name="settings_native_menu_swipe_description">Öffnet das Stream-Menü, wenn du vom unteren Rand nach oben wischst. Berührungen, die in diesem Randbereich beginnen, sind für die Geste reserviert und erreichen das Spiel nicht. Deaktiviere es, falls es die Touch-Steuerung stört.</string>
@@ -264,7 +263,7 @@
     <string name="settings_native_help_main_screen_swapped">Nutzt das kleinere eingebaute Display für die App-Bibliothek und den Stream. Das größere Display wird zum Begleitbildschirm. Wähle dies, um die normale Dual-Screen-Anordnung umzukehren.</string>
     <string name="settings_back_game_bar_title">Zurück für Game Bar und Task View</string>
     <string name="settings_back_game_bar_description">Tippe Zurück für Guide; halte es für Task View unter Windows. Guide öffnet weiter das Stream-Menü.</string>
-    <string name="settings_menu_buttons_guide_only_description">Tippe Guide für das Stream-Menü. Du kannst auch eine Tastenkombination festlegen. Zurück nutzt Windows-Kürzel.</string>
+    <string name="settings_menu_buttons_windows_back_description">Drücke diese Tasten gleichzeitig und lasse sie los, um das Stream-Menü zu öffnen. Zurück nutzt Windows-Kürzel und Guide geht an den PC. Nimm deine eigene Kombination auf oder wähle Nicht gesetzt, um die Tastenkombination auszuschalten.</string>
     <string name="settings_section_video">Videoqualität</string>
     <string name="settings_section_timing">Timing und Dekodierung</string>
     <string name="settings_section_network">Netzwerk</string>

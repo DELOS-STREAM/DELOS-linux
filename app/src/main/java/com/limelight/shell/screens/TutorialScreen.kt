@@ -410,7 +410,7 @@ private fun handleKey(
             return true
         }
         ShellKeys.KEYCODE_BUTTON_MODE -> {
-            // Guide: a tap opens the stream menu where Guide is the lesson's control; a hold would be Guide on the PC (the chip)
+            // Guide (the Deck's L4): a tap opens the stream menu where it is the lesson's control; a hold would be Guide on the PC
             if (c.lesson == LessonId.STREAM && !c.device.tv && GUIDE in c.control?.glyphs.orEmpty().flatten()) {
                 if (down) c.state.guideSince = event.downTime
                 else if (event.action == AndroidKey.ACTION_UP) {

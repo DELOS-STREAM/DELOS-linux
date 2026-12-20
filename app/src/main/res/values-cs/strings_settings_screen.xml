@@ -106,8 +106,7 @@
 
     <!-- Native settings: Controls, Display, Devices -->
     <string name="settings_native_menu_buttons_title">Tlačítka menu streamu</string>
-    <string name="settings_native_menu_buttons_description">Krátké stisknutí Guide nebo Back otevře menu streamu; podržení pošle Guide do PC. Pokud jsou tato tlačítka špatně dosažitelná, nahraj další kombinaci současně stisknutých tlačítek. Ve výchozím stavu není nastavena žádná vlastní kombinace.</string>
-    <string name="settings_tv_menu_buttons_description">Na TV otevírá menu streamu ve výchozím stavu Select + Start; Guide/Home patří systému Android. Nahraj vlastní kombinaci, nebo ji vypni volbou „Nenastaveno“.</string>
+    <string name="settings_native_menu_buttons_description">Stiskni tato tlačítka současně a pak je pusť, otevře se menu streamu; otevře ho i krátký stisk Zpět. Guide jde do PC, pošle ho tam i podržení Zpět. Nahraj vlastní kombinaci, nebo zkratku vypni volbou Nenastaveno.</string>
     <string name="settings_native_menu_buttons_record">Nahrát tlačítka</string>
     <string name="settings_native_menu_swipe_title">Přejetí nahoru otevře menu</string>
     <string name="settings_native_menu_swipe_description">Otevře menu streamu přejetím nahoru od spodního okraje. Dotyky začínající v této oblasti okraje jsou vyhrazeny pro gesto a do hry se nedostanou. Vypni to, pokud to ruší dotykové ovládání.</string>
@@ -255,7 +254,7 @@
     <string name="settings_native_help_main_screen_swapped">Použije menší vestavěný panel pro knihovnu aplikací a stream. Větší panel se stane doprovodnou obrazovkou. Vyber pro obrácení běžného uspořádání dvou obrazovek.</string>
     <string name="settings_back_game_bar_title">Zpět pro Game Bar a Task View</string>
     <string name="settings_back_game_bar_description">Klepnutím na Zpět pošli Guide, podržením otevři Task View ve Windows. Guide dál otevírá nabídku streamu.</string>
-    <string name="settings_menu_buttons_guide_only_description">Nabídku streamu otevři tlačítkem Guide. Můžeš přidat vlastní kombinaci tlačítek. Zpět používá zkratky Windows.</string>
+    <string name="settings_menu_buttons_windows_back_description">Stiskni tato tlačítka současně a pak je pusť, otevře se menu streamu. Zpět používá zkratky Windows a Guide jde do PC. Nahraj vlastní kombinaci, nebo zkratku vypni volbou Nenastaveno.</string>
     <string name="settings_section_video">Kvalita videa</string>
     <string name="settings_section_timing">Časování a dekódování</string>
     <string name="settings_section_network">Síť</string>

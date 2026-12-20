@@ -262,17 +262,19 @@ The design is "Console tiles" (prototype B, approved):
 ### 2.2 Ownership and entry points
 
 - `StreamMenu` owns every stream-menu entry point, including controller, touch and Back.
-- Guide/Home and Back (issue [#102](https://github.com/DELOS-STREAM/DELOS-android/issues/102)): a **tap** of the controller's
-  Guide/Home button or of the device's built-in Back button opens the stream menu and sends nothing to the PC; a
-  **hold** of 500 ms sends Guide to the PC (Steam overlay, Game Bar). The hold is decided while the button is held:
-  Guide goes down on the PC when the 500 ms pass and comes up with the button. `GuideTapHold` (pure state, the
-  caller's clock, unit tested) decides; `ControllerHandler` keeps one per button and the hold timer. A Back that
-  Android delivers as a system key instead of a controller key (`onBackPressed`) only opens the menu.
-- The stream menu buttons (Settings → Controls → Stream menu) default to **Select + Start on Android TV**, where
-  Guide/Home belongs to Android and may return to the launcher. Hold both buttons together and release them all to
-  open or close the menu. Other devices have **none by default** (L3 + R3 was the default until 1.1.0).
-  Recorded combinations are kept on every device. The row's list explicitly disables the shortcut (Not set) or records
-  new buttons; only an absent saved choice uses the device default.
+- The controller's **Guide/Home** button is **Guide on the PC** from the press, a short press too (Steam overlay, Game Bar; on a
+  PlayStation stream PS), and never opens the stream menu (owner, 2026-12-20,
+  [#320](https://github.com/DELOS-STREAM/DELOS-android/issues/320); until 1.7.1 a tap opened the menu and a hold sent Guide).
+  `GuideTapHold.pressGuide`.
+- Back (issue [#102](https://github.com/DELOS-STREAM/DELOS-android/issues/102)): a **tap** of the device's built-in Back
+  button opens the stream menu and sends nothing to the PC; a **hold** of 500 ms sends Guide to the PC. The hold is decided
+  while the button is held: Guide goes down on the PC when the 500 ms pass and comes up with the button. `GuideTapHold`
+  (pure state, the caller's clock, unit tested) decides; `ControllerHandler` keeps one per button and the hold timer. A Back
+  that Android delivers as a system key instead of a controller key (`onBackPressed`) only opens the menu.
+- The stream menu buttons (Settings → Controls → Stream menu) default to **Select + Start on every device** (until 1.7.1 only on
+  Android TV; L3 + R3 until 1.1.0). Hold both buttons together and release them all to open or close the menu. Recorded
+  combinations are kept. The row's list explicitly disables the shortcut (Not set) or records new buttons; only an absent saved
+  choice uses the default.
 - The keyboard's **Ctrl+Shift+M** opens the menu, or closes it when open, on every platform (owner, 2026-12-16;
   `settings/StreamMenuKeyboard.kt · StreamMenuKeyboard.Combo`, test `StreamMenuKeyboardTest`): the M's press, repeats and
   release never reach the PC; Ctrl and Shift, pressed before it, are released to the PC as usual. Not Ctrl+Alt: on Czech

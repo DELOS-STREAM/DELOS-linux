@@ -3,19 +3,12 @@
     <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
     <string name="hint_tip">Tip</string>
     <string name="hint_close">Close</string>
-    <string name="hint_stream_hand">**Tap** {BACK} or {GUIDE} to open the stream menu.</string>
-    <string name="hint_stream_xbox">**Tap** {GUIDE} to open the stream menu.</string>
-    <string name="hint_stream_ps">**Tap** {GUIDE} to open the stream menu.</string>
-    <string name="hint_stream_guide">**Tap** {GUIDE} to open the stream menu.</string>
-    <string name="hint_stream_guide_only">**Tap** {GUIDE} to open the stream menu.</string>
     <string name="hint_stream_deck">Tap **L4** to open the stream menu.</string>
     <string name="hint_stream_chord">Press **%1$s** together, then release, to open the stream menu.</string>
     <string name="hint_stream_touch">**Swipe up** from the bottom edge to open the stream menu.</string>
     <string name="hint_stream_keys">Press **%1$s** to open the stream menu.</string>
     <string name="hint_stream_remote">Press {B} to open the stream menu. To play, connect a controller.</string>
-    <string name="hint_guide_xbox">**Hold** {GUIDE} for half a second and your PC gets the **Guide** button: the Steam overlay or the Game Bar.</string>
-    <string name="hint_guide_ps">**Hold** {GUIDE} for half a second and your PC gets the **Guide** button: the Steam overlay or the Game Bar.</string>
-    <string name="hint_guide_other">**Hold** {GUIDE} for half a second and your PC gets the **Guide** button: the Steam overlay or the Game Bar.</string>
+    <string name="hint_guide_pc">Press {GUIDE} and your PC gets the **Guide** button: the Steam overlay or the Game Bar.</string>
     <string name="hint_guide_deck">**Hold L4** for half a second and your PC gets the **Guide** button: the Steam overlay or the Game Bar.</string>
     <string name="hint_windows_back">On Windows, Back can send Game Bar and Task View instead: Settings › Controls.</string>
     <string name="hint_pearl_fits">DELOS Pearl runs well on this device: up to %1$dp at %2$d FPS. Change it under Upscaler.</string>
@@ -34,15 +27,15 @@
     <string name="hint_ps_ps">PS button</string>
     <string name="hint_ps_touchpad">Touchpad</string>
     <string name="hint_ps_create">Create</string>
-    <string name="hint_ps_hold_ps">Hold PS</string>
-    <string name="hint_ps_hold_guide">Hold Guide</string>
+    <string name="hint_ps_press_ps">Press PS</string>
+    <string name="hint_ps_press_guide">Press Guide</string>
     <string name="hint_ps_press_l4">Press L4</string>
     <string name="hint_ps_tap_view">Tap View</string>
     <string name="hint_ps_hold_view">Hold View</string>
     <string name="hint_ps_note_pad">Your controller has no touchpad or Create button, so these stand in for them.</string>
     <string name="hint_ps_note_handheld">A handheld has no touchpad or Create button, so these stand in for them.</string>
     <string name="hint_ps_note_deck">The Steam Deck has no PS, touchpad or Create button, so these stand in for them.</string>
-    <string name="hint_ps_note_ps">The touchpad and Create work as on your PlayStation. A tap on PS opens the stream menu.</string>
+    <string name="hint_ps_note_ps">The touchpad and Create work as on your PlayStation.</string>
     <string name="hint_ps_note_tv">Your TV keeps the Home button for itself, so it can’t send PS.</string>
     <string name="hint_ps_remote">To play on your PlayStation, connect a controller.</string>
 </resources>

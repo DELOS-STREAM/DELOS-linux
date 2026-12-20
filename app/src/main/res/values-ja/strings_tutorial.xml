@@ -32,12 +32,10 @@
     <string name="tutorial_info_try">下を押す</string>
     <string name="tutorial_options_try">右のメニューボタンを押す</string>
     <string name="tutorial_stream_title">ストリームメニュー</string>
-    <string name="tutorial_stream_body">プレイ中に{BACK}か{GUIDE}を短く押すと、ストリームメニューが開きます。キーボード、パフォーマンス表示、ビットレート、アップスケーラーなどを使えます。この入力はゲームには送られません。</string>
-    <string name="tutorial_stream_try">戻るかGuideを短く押す</string>
-    <string name="tutorial_stream_tv_body">プレイ中に%1$sを同時に押してから離すと、ストリームメニューが開きます。キーボード、パフォーマンス表示、ビットレートなどを使えます。TVではGuide/HomeはAndroidが使用します。</string>
-    <string name="tutorial_stream_tv_try">%1$sを同時に押してから離す</string>
-    <string name="tutorial_hold_title">長押しでGuideを送信</string>
-    <string name="tutorial_hold_body">戻るかGuideを0.5秒長押しすると、PCにGuideボタンが送信され、SteamオーバーレイやGame Barを開けます。</string>
+    <string name="tutorial_stream_chord_body">プレイ中に%1$sを同時に押してから離すと、ストリームメニューが開きます。キーボード、パフォーマンス表示、ビットレートなどを使えます。GuideはPCに送られます。</string>
+    <string name="tutorial_stream_chord_try">%1$sを同時に押してから離す</string>
+    <string name="hint_guide_title">PCのGuide</string>
+    <string name="hint_guide_handheld">Guideを押すか、戻るを0.5秒長押しすると、PCにGuideボタンが送信され、SteamオーバーレイやGame Barを開けます。</string>
     <string name="tutorial_guide_sent">PCにGuideを送信しました</string>
     <string name="tutorial_leave_title">切断と終了</string>
     <string name="tutorial_leave_body">切断ではPC上のゲームは動いたままなので、後で再開できます。アプリ終了では、確認なしでPC上のゲームを閉じます。</string>
@@ -79,8 +77,6 @@
     <string name="tutorial_end_replay_kicker">完了</string>
     <string name="tutorial_end_replay">これで全部です</string>
     <string name="tutorial_end_replay_note">このチュートリアルは設定 › バージョン情報からいつでも見直せます。</string>
-    <string name="tutorial_stream_guide_only_body">Guideを短く押すとストリームメニューを開きます。Windowsでは戻るはGame Barとタスクビュー用になります。</string>
-    <string name="tutorial_stream_guide_only_try">Guideを短く押す</string>
 
     <!-- The tutorial remaster (owner, 2026-12-16): the inputs, the five lessons per input. -->
     <string name="tutorial_remote">リモコン</string>
@@ -118,16 +114,10 @@
     <string name="tutorial_options_try_ps">OPTIONSボタンを押す</string>
     <string name="tutorial_options_try_keys">ゲームを右クリックするかOを押す</string>
     <string name="tutorial_options_try_remote">OKを長押し</string>
-    <string name="tutorial_stream_body_xbox">プレイ中に{GUIDE}を短く押すと、ストリームメニューが開きます。キーボード、パフォーマンス表示、ビットレート、アップスケーラーなどを使えます。この入力はゲームには送られません。</string>
-    <string name="tutorial_stream_body_ps">プレイ中に{GUIDE}を短く押すと、ストリームメニューが開きます。キーボード、パフォーマンス表示、ビットレート、アップスケーラーなどを使えます。この入力はゲームには送られません。</string>
-    <string name="tutorial_stream_body_guide">プレイ中にコントローラーのHomeボタンかGuideボタンを短く押すと、ストリームメニューが開きます。キーボード、パフォーマンス表示、ビットレート、アップスケーラーなどを使えます。この入力はゲームには送られません。</string>
     <string name="tutorial_stream_body_deck">プレイ中にL4を短く押すと、ストリームメニューが開きます。キーボード、パフォーマンス表示、ビットレート、アップスケーラーなどを使えます。この入力はゲームには送られません。</string>
     <string name="tutorial_stream_body_keys">プレイ中に %1$s を押すと、ストリームメニューが開きます。キーボード、パフォーマンス表示、ビットレート、アップスケーラーなどを使えます。ほかのキーはすべてゲームに送られます。</string>
     <string name="tutorial_stream_body_remote">プレイ中に{B}を押すと、ストリームメニューが開きます。パフォーマンス表示やビットレートなどを使えます。ゲームを遊ぶにはコントローラーを接続してください。DELOSの設定はリモコンだけでできます。</string>
     <string name="tutorial_stream_back_gesture">端末の戻るジェスチャーや戻るボタンでも開きます。</string>
-    <string name="tutorial_stream_try_xbox">Xboxボタンを短く押す</string>
-    <string name="tutorial_stream_try_ps">PSボタンを短く押す</string>
-    <string name="tutorial_stream_try_guide">HomeかGuideを短く押す</string>
     <string name="tutorial_stream_try_deck">L4を短く押す</string>
     <string name="tutorial_stream_try_keys">%1$s を押す</string>
     <string name="tutorial_stream_try_remote">戻るを押す</string>

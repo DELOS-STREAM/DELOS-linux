@@ -2946,7 +2946,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             keyCode = handleFlipFaceButtons(keyCode);
         }
 
-        // Delos: Guide/Home and Back are a tap (the stream menu) or a hold (Guide on the PC), issue #102
+        // Delos: Guide/Home comes up on the PC with the button; Back is a tap (the stream menu) or a hold (Guide on the PC), issue #102
         TapHoldButton tapHold = context.tapHold(keyCode);
         if (tapHold != null) {
             tapHold.cancelTimer();
@@ -3217,11 +3217,14 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             keyCode = handleFlipFaceButtons(keyCode);
         }
 
-        // Delos: Guide/Home and Back are decided on release (a tap: the stream menu) or after the hold time (Guide), issue #102
+        // Delos: Guide/Home is Guide on the PC from the press (DELOS-android#320); Back is decided on release (a tap: the stream menu)
+        // or after the hold time (Guide), issue #102
         TapHoldButton tapHold = context.tapHold(keyCode);
         if (tapHold != null) {
             if (keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
                 context.hasMode = true;
+                if (tapHold.gesture.pressGuide(event.getEventTime())) refreshGuideState(context);
+                return true;
             }
             if (tapHold.gesture.onDown(event.getEventTime(), keyCode == KeyEvent.KEYCODE_BACK
                     && prefConfig.backGameBar && !(conn instanceof com.limelight.ps.PsConnection))) {
@@ -3573,26 +3576,14 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     /** How far a stick moves (of 1) to be a menu direction. */
     private static final float MENU_STICK = 0.6f;
 
-    /** Delos: an edge of a USB controller's Guide/PS button, on the main thread: the same tap/hold as handleButtonDown/Up. */
+    /** Delos: an edge of a USB controller's Guide/PS button, on the main thread: Guide on the PC, as handleButtonDown/Up. */
     private void usbGuideEdge(InputDeviceContext context, boolean down) {
         TapHoldButton tapHold = context.guideTapHold;
-        long now = SystemClock.uptimeMillis();
         if (down) {
-            if (tapHold.gesture.onDown(now)) {
-                tapHold.timer = () -> {
-                    tapHold.timer = null;
-                    if (tapHold.gesture.onHoldTimeout(SystemClock.uptimeMillis()) == GuideTapHold.Action.GUIDE_DOWN) refreshGuideState(context);
-                };
-                mainThreadHandler.postAtTime(tapHold.timer, now + tapHold.gesture.holdMs());
-            }
+            if (tapHold.gesture.pressGuide(SystemClock.uptimeMillis())) refreshGuideState(context);
             return;
         }
-        tapHold.cancelTimer();
-        switch (tapHold.gesture.onUp()) {
-            case GUIDE_UP: refreshGuideState(context); break;
-            case TAP_MENU: gestures.showGameMenu(); break;
-            default: break;
-        }
+        if (tapHold.gesture.onUp() == GuideTapHold.Action.GUIDE_UP) refreshGuideState(context);
     }
 
     @Override

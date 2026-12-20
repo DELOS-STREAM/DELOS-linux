@@ -3,19 +3,12 @@
     <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
     <string name="hint_tip">Astuce</string>
     <string name="hint_close">Fermer</string>
-    <string name="hint_stream_hand">Appuie brièvement sur {BACK} ou {GUIDE} pour ouvrir le menu du stream.</string>
-    <string name="hint_stream_xbox">Appuie brièvement sur {GUIDE} pour ouvrir le menu du stream.</string>
-    <string name="hint_stream_ps">Appuie brièvement sur {GUIDE} pour ouvrir le menu du stream.</string>
-    <string name="hint_stream_guide">Appuie brièvement sur {GUIDE} pour ouvrir le menu du stream.</string>
-    <string name="hint_stream_guide_only">Appuie brièvement sur {GUIDE} pour ouvrir le menu du stream.</string>
     <string name="hint_stream_deck">Appuie brièvement sur **L4** pour ouvrir le menu du stream.</string>
     <string name="hint_stream_chord">Appuie en même temps sur **%1$s**, puis relâche pour ouvrir le menu du stream.</string>
     <string name="hint_stream_touch">**Balaye vers le haut** depuis le bord inférieur pour ouvrir le menu du stream.</string>
     <string name="hint_stream_keys">Appuie sur **%1$s** pour ouvrir le menu du stream.</string>
     <string name="hint_stream_remote">Appuie sur {B} pour ouvrir le menu du stream. Pour jouer, connecte une manette.</string>
-    <string name="hint_guide_xbox">Maintiens {GUIDE} une demi-seconde pour envoyer Guide au PC : l’overlay Steam ou la Game Bar.</string>
-    <string name="hint_guide_ps">Maintiens {GUIDE} une demi-seconde pour envoyer Guide au PC : l’overlay Steam ou la Game Bar.</string>
-    <string name="hint_guide_other">Maintiens {GUIDE} une demi-seconde pour envoyer Guide au PC : l’overlay Steam ou la Game Bar.</string>
+    <string name="hint_guide_pc">Appuie sur {GUIDE} pour envoyer **Guide** au PC : l’overlay Steam ou la Game Bar.</string>
     <string name="hint_guide_deck">Maintiens **L4** une demi-seconde pour envoyer Guide au PC : l’overlay Steam ou la Game Bar.</string>
     <string name="hint_windows_back">Sous Windows, Retour peut envoyer la Game Bar et la Vue des tâches à la place : Réglages › Commandes.</string>
     <string name="hint_pearl_fits">DELOS Pearl fonctionne bien sur cet appareil : jusqu’à %1$dp à %2$d FPS. Modifie-le dans Upscaler.</string>
@@ -34,15 +27,15 @@
     <string name="hint_ps_ps">Bouton PS</string>
     <string name="hint_ps_touchpad">Pavé tactile</string>
     <string name="hint_ps_create">Créer</string>
-    <string name="hint_ps_hold_ps">Maintiens PS</string>
-    <string name="hint_ps_hold_guide">Maintiens Guide</string>
+    <string name="hint_ps_press_ps">Appuie sur PS</string>
+    <string name="hint_ps_press_guide">Appuie sur Guide</string>
     <string name="hint_ps_press_l4">Appuie sur L4</string>
     <string name="hint_ps_tap_view">Appuie brièvement sur View</string>
     <string name="hint_ps_hold_view">Maintiens View</string>
     <string name="hint_ps_note_pad">Ta manette n’a ni pavé tactile ni bouton Créer : ces boutons les remplacent.</string>
     <string name="hint_ps_note_handheld">Une console portable n’a ni pavé tactile ni bouton Créer : ces boutons les remplacent.</string>
     <string name="hint_ps_note_deck">Le Steam Deck n’a ni bouton PS, ni pavé tactile, ni bouton Créer : ces boutons les remplacent.</string>
-    <string name="hint_ps_note_ps">Le pavé tactile et Créer fonctionnent comme sur ta PlayStation. Un appui bref sur PS ouvre le menu du stream.</string>
+    <string name="hint_ps_note_ps">Le pavé tactile et Créer fonctionnent comme sur ta PlayStation.</string>
     <string name="hint_ps_note_tv">Ta TV garde le bouton Home pour elle : il ne peut pas envoyer PS.</string>
     <string name="hint_ps_remote">Pour jouer sur ta PlayStation, connecte une manette.</string>
 </resources>

@@ -97,8 +97,7 @@
     <string name="settings_native_sounds_description">Відтворює тихі клацання під час навігації меню застосунку DELOS. Вимкни для беззвучної навігації; звук гри в стрімі не змінюється.</string>
 
     <string name="settings_native_menu_buttons_title">Кнопки меню стріму</string>
-    <string name="settings_native_menu_buttons_description">Коротке натискання Guide або Back відкриває меню стріму; утримання надсилає Guide на ПК. Запиши додаткову комбінацію одночасно натиснутих кнопок, якщо до цих кнопок важко дотягнутися. Типово власну комбінацію не задано.</string>
-    <string name="settings_tv_menu_buttons_description">На телевізорі Select + Start типово відкриває меню стріму; Guide/Home належить Android. Запиши власну комбінацію або вибери «Не задано», щоб вимкнути її.</string>
+    <string name="settings_native_menu_buttons_description">Натисни ці кнопки разом, а потім відпусти, щоб відкрити меню стріму; коротке натискання Назад теж його відкриває. Guide надсилається на ПК, як і утримання Назад. Запиши власну комбінацію або вибери Не задано, щоб вимкнути скорочення.</string>
     <string name="settings_native_menu_buttons_record">Записати кнопки</string>
     <string name="settings_native_menu_swipe_title">Свайп угору відкриває меню</string>
     <string name="settings_native_menu_swipe_description">Відкриває меню стріму, коли проводиш угору від нижнього краю. Дотики, що починаються в цій зоні, зарезервовано для жесту, і вони не доходять до гри. Вимкни, якщо це заважає сенсорному керуванню.</string>
@@ -242,7 +241,7 @@
     <string name="settings_native_help_main_screen_swapped">Використовує меншу вбудовану панель для бібліотеки застосунків і стріму. Більша панель стає допоміжним екраном. Обери це, щоб поміняти звичайне розташування двох екранів.</string>
     <string name="settings_back_game_bar_title">Назад для Game Bar і подання завдань</string>
     <string name="settings_back_game_bar_description">Натисни Назад для Guide, утримуй для подання завдань Windows. Guide і далі відкриває меню стриму.</string>
-    <string name="settings_menu_buttons_guide_only_description">Натисни Guide для меню стриму. Також можна записати комбінацію кнопок. Назад використовує сполучення Windows.</string>
+    <string name="settings_menu_buttons_windows_back_description">Натисни ці кнопки разом, а потім відпусти, щоб відкрити меню стріму. Назад використовує сполучення Windows, а Guide надсилається на ПК. Запиши власну комбінацію або вибери Не задано, щоб вимкнути скорочення.</string>
     <string name="settings_section_video">Якість відео</string>
     <string name="settings_section_timing">Синхронізація й декодування</string>
     <string name="settings_section_network">Мережа</string>

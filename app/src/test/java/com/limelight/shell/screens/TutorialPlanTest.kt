@@ -76,13 +76,19 @@ class TutorialPlanTest {
 
     @Test
     fun `the stream lesson asks for the control the device has`() {
-        assertEquals(listOf(listOf(PAD_BACK), listOf(GUIDE)), TutorialPlan.streamControl(TutorialInput.CONTROLLER, odin)!!.glyphs)
-        assertTrue(TutorialPlan.streamControl(TutorialInput.CONTROLLER, odin)!!.backIsAction)
-        // The Windows Back preference keeps Back for the Game Bar: Guide alone
+        // A pad: the stream menu buttons together (Guide is the PC's, DELOS-android#320), and a handheld's Back
+        val selectStart = setOf(ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_START)
+        val handheld = TutorialPlan.streamControl(TutorialInput.CONTROLLER, odin)!!
+        assertEquals(selectStart, handheld.chord)
+        assertTrue(handheld.glyphs.none { GUIDE in it })
+        assertTrue(handheld.backIsAction)
+        // The Windows Back preference keeps Back for the Game Bar: the buttons alone
         val windows = TutorialPlan.streamControl(TutorialInput.CONTROLLER, odin.copy(windowsBack = true))!!
-        assertEquals(listOf(listOf(GUIDE)), windows.glyphs)
+        assertEquals(selectStart, windows.chord)
         assertFalse(windows.backIsAction)
-        // A Steam Deck: L4 is its Guide; no system Back
+        // Buttons the player turned off: no lesson that asks for them
+        assertNull(TutorialPlan.streamControl(TutorialInput.CONTROLLER, odin.copy(menuButtons = emptySet())))
+        // A Steam Deck: L4 (its Steam button is Steam's); no system Back
         assertEquals(listOf(listOf(GUIDE)), TutorialPlan.streamControl(TutorialInput.CONTROLLER, deck)!!.glyphs)
         // A TV: the stored chord, no Guide
         assertEquals(tv.menuButtons, TutorialPlan.streamControl(TutorialInput.CONTROLLER, tv)!!.chord)
@@ -92,9 +98,10 @@ class TutorialPlanTest {
         assertTrue(remote.backIsAction)
         // A keyboard: Ctrl+Shift+M (three caps in one chord)
         assertEquals(3, TutorialPlan.streamControl(TutorialInput.KEYBOARD, desktop)!!.glyphs.single().size)
-        // A pad on a phone: Guide, or the phone's Back gesture (one sentence more); on a computer Guide alone
-        assertEquals(2, TutorialPlan.streamControl(TutorialInput.CONTROLLER, phoneXbox)!!.glyphs.size)
-        assertEquals(1, TutorialPlan.streamControl(TutorialInput.CONTROLLER, desktop)!!.glyphs.size)
+        // A pad on a phone: the buttons, or the phone's Back gesture (one sentence more); on a computer the buttons alone
+        assertTrue(TutorialPlan.streamControl(TutorialInput.CONTROLLER, phoneXbox)!!.backIsAction)
+        assertFalse(TutorialPlan.streamControl(TutorialInput.CONTROLLER, desktop)!!.backIsAction)
+        assertEquals(selectStart, TutorialPlan.streamControl(TutorialInput.CONTROLLER, desktop)!!.chord)
     }
 
     @Test

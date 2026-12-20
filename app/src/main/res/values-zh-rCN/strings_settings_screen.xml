@@ -95,8 +95,7 @@
     <string name="settings_native_sounds_description">在 DELOS 菜单中导航时播放轻微的点击提示音。关闭后导航无声；串流游戏音频不受影响。</string>
 
     <string name="settings_native_menu_buttons_title">串流菜单按键</string>
-    <string name="settings_native_menu_buttons_description">短按Guide或Back键打开串流菜单；长按则向电脑发送Guide。如果这些按键不方便按，可录制一个同时按下的额外按键组合。默认未设置自定义组合。</string>
-    <string name="settings_tv_menu_buttons_description">在电视上，默认按Select + Start打开串流菜单；Guide/Home键由Android使用。可录制自己的组合，或选择“未设置”以禁用。</string>
+    <string name="settings_native_menu_buttons_description">同时按下这些按键再松开即可打开串流菜单；短按返回键也可打开。Guide 会发送到电脑，长按返回键也会发送。可录制自己的组合，或选择未设置关闭此快捷键。</string>
     <string name="settings_native_menu_buttons_record">录制按键</string>
     <string name="settings_native_menu_swipe_title">上滑打开菜单</string>
     <string name="settings_native_menu_swipe_description">从底部边缘向上滑动时打开串流菜单。从该边缘区域开始的触摸会保留给手势，不会传给游戏。如果影响触控操作，请禁用此项。</string>
@@ -234,7 +233,7 @@
     <string name="settings_native_help_main_screen_swapped">使用较小的内置面板显示应用库和串流，较大的面板作为副屏。选择此项可反转常规的双屏布局。</string>
     <string name="settings_back_game_bar_title">返回键打开 Game Bar 和任务视图</string>
     <string name="settings_back_game_bar_description">短按返回发送 Guide，长按打开 Windows 任务视图。Guide 仍打开串流菜单。</string>
-    <string name="settings_menu_buttons_guide_only_description">按 Guide 打开串流菜单，也可录制按键组合。返回键使用 Windows 快捷键。</string>
+    <string name="settings_menu_buttons_windows_back_description">同时按下这些按键再松开即可打开串流菜单。返回键使用 Windows 快捷键，Guide 会发送到电脑。可录制自己的组合，或选择未设置关闭此快捷键。</string>
     <string name="settings_section_video">视频质量</string>
     <string name="settings_section_timing">时序与解码</string>
     <string name="settings_section_network">网络</string>

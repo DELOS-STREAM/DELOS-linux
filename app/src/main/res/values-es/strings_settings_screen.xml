@@ -96,8 +96,7 @@
     <string name="settings_native_sounds_description">Reproduce clics suaves al navegar por los menús de DELOS. Desactívalo para navegar en silencio; el audio del juego transmitido no se ve afectado.</string>
 
     <string name="settings_native_menu_buttons_title">Botones del menú del stream</string>
-    <string name="settings_native_menu_buttons_description">Una pulsación corta de Guide o Atrás abre el menú del stream; mantenerlo pulsado envía Guide al PC. Graba una combinación adicional de botones pulsados a la vez si esos botones son difíciles de alcanzar. De forma predeterminada no hay ninguna combinación personalizada.</string>
-    <string name="settings_tv_menu_buttons_description">En la TV, Select + Start abre el menú del stream de forma predeterminada; Guide/Inicio pertenece a Android. Graba tu propia combinación o elige Sin configurar para desactivarla.</string>
+    <string name="settings_native_menu_buttons_description">Pulsa estos botones a la vez y suéltalos para abrir el menú del stream; una pulsación corta de Atrás también lo abre. Guide va al PC, y mantener pulsado Atrás también lo envía. Graba tu propia combinación o elige Sin definir para desactivar el atajo.</string>
     <string name="settings_native_menu_buttons_record">Grabar botones</string>
     <string name="settings_native_menu_swipe_title">Deslizar hacia arriba para abrir el menú</string>
     <string name="settings_native_menu_swipe_description">Abre el menú del stream al deslizar hacia arriba desde el borde inferior. Los toques que empiezan en esa zona se reservan para el gesto y no llegan al juego. Desactívalo si interfiere con los controles táctiles.</string>
@@ -239,7 +238,7 @@
     <string name="settings_native_help_main_screen_swapped">Usa el panel integrado más pequeño para la biblioteca de apps y el stream. El panel más grande pasa a ser la pantalla complementaria. Elígelo para invertir la disposición habitual de doble pantalla.</string>
     <string name="settings_back_game_bar_title">Atrás para Game Bar y Vista de tareas</string>
     <string name="settings_back_game_bar_description">Toca Atrás para Guide; mantenlo para Vista de tareas en Windows. Guide sigue abriendo el menú del stream.</string>
-    <string name="settings_menu_buttons_guide_only_description">Toca Guide para el menú del stream. También puedes grabar una combinación de botones. Atrás usa los atajos de Windows.</string>
+    <string name="settings_menu_buttons_windows_back_description">Pulsa estos botones a la vez y suéltalos para abrir el menú del stream. Atrás usa los atajos de Windows y Guide va al PC. Graba tu propia combinación o elige Sin definir para desactivar el atajo.</string>
     <string name="settings_section_video">Calidad de vídeo</string>
     <string name="settings_section_timing">Temporización y decodificación</string>
     <string name="settings_section_network">Red</string>

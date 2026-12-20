@@ -96,8 +96,7 @@
     <string name="settings_native_sounds_description">Reproduz cliques suaves ao navegar pelos menus do app DELOS. Desative para navegar em silêncio; o áudio do jogo transmitido não é afetado.</string>
 
     <string name="settings_native_menu_buttons_title">Botões do menu do stream</string>
-    <string name="settings_native_menu_buttons_description">Um toque curto em Guide ou Voltar abre o menu do stream; mantê-lo pressionado envia Guide ao PC. Grave uma combinação adicional de botões pressionados juntos se esses botões forem difíceis de alcançar. Nenhuma combinação personalizada é definida por padrão.</string>
-    <string name="settings_tv_menu_buttons_description">Na TV, Select + Start abre o menu do stream por padrão; Guide/Home pertence ao Android. Grave sua própria combinação ou escolha Não definido para desativá-la.</string>
+    <string name="settings_native_menu_buttons_description">Pressione estes botões juntos e solte-os para abrir o menu do stream; um toque curto em Voltar também o abre. Guide vai para o PC, e segurar Voltar também o envia. Grave sua própria combinação ou escolha Não definido para desativar o atalho.</string>
     <string name="settings_native_menu_buttons_record">Gravar botões</string>
     <string name="settings_native_menu_swipe_title">Deslizar para cima abre o menu</string>
     <string name="settings_native_menu_swipe_description">Abre o menu do stream quando você desliza de baixo para cima a partir da borda inferior. Toques que começam nessa área da borda ficam reservados para o gesto e não chegam ao jogo. Desative se isso atrapalhar os controles de toque.</string>
@@ -239,7 +238,7 @@
     <string name="settings_native_help_main_screen_swapped">Usa o painel integrado menor para a biblioteca de apps e a transmissão. O painel maior se torna a tela auxiliar. Escolha para inverter a disposição normal de duas telas.</string>
     <string name="settings_back_game_bar_title">Voltar para Game Bar e Visão de Tarefas</string>
     <string name="settings_back_game_bar_description">Toque em Voltar para Guide; segure para a Visão de Tarefas no Windows. Guide ainda abre o menu do stream.</string>
-    <string name="settings_menu_buttons_guide_only_description">Toque em Guide para o menu do stream. Você também pode gravar uma combinação de botões. Voltar usa os atalhos do Windows.</string>
+    <string name="settings_menu_buttons_windows_back_description">Pressione estes botões juntos e solte-os para abrir o menu do stream. Voltar usa os atalhos do Windows e Guide vai para o PC. Grave sua própria combinação ou escolha Não definido para desativar o atalho.</string>
     <string name="settings_section_video">Qualidade do vídeo</string>
     <string name="settings_section_timing">Sincronização e decodificação</string>
     <string name="settings_section_network">Rede</string>

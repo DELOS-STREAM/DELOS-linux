@@ -34,10 +34,11 @@ During a stream ([STREAM_MENU.md](STREAM_MENU.md#22-ownership-and-entry-points))
 
 | Input | Action |
 |---|---|
-| **Tap of Guide/Home or Back** (where delivered to DELOS) | Opens the **stream menu**; nothing is sent to the PC. On Android TV, Guide/Home belongs to the system and may open its launcher instead. |
-| **Hold of Guide/Home or Back** (500 ms, where delivered to DELOS) | Sends **Guide** to the PC while held (Steam overlay, Game Bar). |
+| **Guide/Home** (where delivered to DELOS) | **Guide** on the PC from the press (Steam overlay, Game Bar), a short press too; never the stream menu (owner, 2026-12-20, #320). On Android TV the system may keep Guide/Home for its launcher. |
+| **Tap of Back** (where delivered to DELOS) | Opens the **stream menu**; nothing is sent to the PC. |
+| **Hold of Back** (500 ms) | Sends **Guide** to the PC while held. |
 | **Back for Game Bar and Task View** (Settings → Controls, off by default) | On PC streams, Back tap sends an 80 ms Guide pulse; Back hold sends Win+Tab after 300 ms, while still held. Guide/Home keeps its default mapping. PlayStation streams ignore this switch. |
-| **Stream menu buttons** (Settings → Controls → Stream menu) | **Select + Start by default on Android TV**, no default chord elsewhere. Hold the buttons together, then release all to open or close the stream menu. Recorded combinations override the default; Not set explicitly disables it, including on TV. L3 + R3 is no longer the default. |
+| **Stream menu buttons** (Settings → Controls → Stream menu) | **Select + Start by default on every device** (until 1.7.1 only on Android TV). Hold the buttons together, then release all to open or close the stream menu. Recorded combinations override the default; Not set explicitly disables it. L3 + R3 is no longer the default. |
 
 ### Wired DualSense rumble
 
@@ -457,9 +458,9 @@ On a device, `adb logcat -s DelosIme` shows the keyboard-avoidance values of a d
 
 The checks that apply to every GUI document are in [GUI.md](../GUI.md#not-verified).
 
-- Guide/Home and Back during a stream (tap = stream menu, hold of 500 ms = Guide on the PC): unit tested
-  (`GuideTapHoldTest`), not yet checked in a stream on the Odin (the built-in Back, a controller's Guide, the Steam
-  overlay or Game Bar opening on the PC).
+- Guide during a stream (Guide on the PC from the press) and Back (tap = stream menu, hold of 500 ms = Guide on the PC): unit
+  tested (`GuideTapHoldTest`, `ControllerMappingTest.guideReachesThePcFromThePress`), not yet checked in a stream on the Odin
+  (the built-in Back, a controller's Guide, the Steam overlay or Game Bar opening on the PC).
 
 ## Related
 

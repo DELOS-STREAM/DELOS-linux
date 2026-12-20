@@ -32,12 +32,10 @@
     <string name="tutorial_info_try">Drücke nach unten</string>
     <string name="tutorial_options_try">Drücke die rechte Menütaste</string>
     <string name="tutorial_stream_title">Das Stream-Menü</string>
-    <string name="tutorial_stream_body">Drücke beim Spielen kurz {BACK} oder {GUIDE}, um das Stream-Menü zu öffnen: Tastatur, Leistungs-Overlay, Bitrate, Upscaler und mehr. Das Spiel erhält diesen Tastendruck nicht.</string>
-    <string name="tutorial_stream_try">Drücke kurz Zurück oder Guide</string>
-    <string name="tutorial_stream_tv_body">Drücke beim Spielen %1$s gleichzeitig und lasse die Tasten los, um das Stream-Menü zu öffnen: Tastatur, Leistungs-Overlay, Bitrate und mehr. Guide/Home gehört auf dem TV Android.</string>
-    <string name="tutorial_stream_tv_try">%1$s gleichzeitig drücken, dann loslassen</string>
-    <string name="tutorial_hold_title">Für Guide gedrückt halten</string>
-    <string name="tutorial_hold_body">Halte Zurück oder Guide eine halbe Sekunde lang gedrückt, um Guide an deinen PC zu senden: für das Steam-Overlay oder die Game Bar.</string>
+    <string name="tutorial_stream_chord_body">Drücke beim Spielen %1$s gleichzeitig und lasse die Tasten los, um das Stream-Menü zu öffnen: Tastatur, Leistungs-Overlay, Bitrate und mehr. Guide geht an deinen PC.</string>
+    <string name="tutorial_stream_chord_try">%1$s gleichzeitig drücken, dann loslassen</string>
+    <string name="hint_guide_title">Guide am PC</string>
+    <string name="hint_guide_handheld">Drücke Guide oder halte Zurück eine halbe Sekunde gedrückt, um Guide an deinen PC zu senden: für das Steam-Overlay oder die Game Bar.</string>
     <string name="tutorial_guide_sent">Guide an deinen PC gesendet</string>
     <string name="tutorial_leave_title">Trennen oder beenden</string>
     <string name="tutorial_leave_body">Trennen lässt das Spiel auf deinem PC weiterlaufen, damit du später weiterspielen kannst. App beenden schließt das Spiel auf deinem PC ohne Nachfrage.</string>
@@ -79,8 +77,6 @@
     <string name="tutorial_end_replay_kicker">Geschafft</string>
     <string name="tutorial_end_replay">Das war alles</string>
     <string name="tutorial_end_replay_note">Du kannst das Tutorial jederzeit unter Einstellungen › Über erneut ansehen.</string>
-    <string name="tutorial_stream_guide_only_body">Tippe Guide für das Stream-Menü. Zurück ist unter Windows für Game Bar und Task View reserviert.</string>
-    <string name="tutorial_stream_guide_only_try">Tippe Guide</string>
 
     <!-- The tutorial remaster (owner, 2026-12-16): the inputs, the five lessons per input. -->
     <string name="tutorial_remote">Fernbedienung</string>
@@ -118,16 +114,10 @@
     <string name="tutorial_options_try_ps">Drücke Options</string>
     <string name="tutorial_options_try_keys">Klicke mit rechts auf das Spiel oder drücke O</string>
     <string name="tutorial_options_try_remote">Halte OK gedrückt</string>
-    <string name="tutorial_stream_body_xbox">Drücke beim Spielen kurz {GUIDE}, um das Stream-Menü zu öffnen: Tastatur, Leistungs-Overlay, Bitrate, Upscaler und mehr. Das Spiel erhält diesen Tastendruck nicht.</string>
-    <string name="tutorial_stream_body_ps">Drücke beim Spielen kurz {GUIDE}, um das Stream-Menü zu öffnen: Tastatur, Leistungs-Overlay, Bitrate, Upscaler und mehr. Das Spiel erhält diesen Tastendruck nicht.</string>
-    <string name="tutorial_stream_body_guide">Drücke beim Spielen kurz die Home- oder Guide-Taste deines Controllers, um das Stream-Menü zu öffnen: Tastatur, Leistungs-Overlay, Bitrate, Upscaler und mehr. Das Spiel erhält diesen Tastendruck nicht.</string>
     <string name="tutorial_stream_body_deck">Drücke beim Spielen kurz L4, um das Stream-Menü zu öffnen: Tastatur, Leistungs-Overlay, Bitrate, Upscaler und mehr. Das Spiel erhält diesen Tastendruck nicht.</string>
     <string name="tutorial_stream_body_keys">Drücke beim Spielen %1$s, um das Stream-Menü zu öffnen: Tastatur, Leistungs-Overlay, Bitrate, Upscaler und mehr. Alle anderen Tasten gehen an das Spiel.</string>
     <string name="tutorial_stream_body_remote">Drücke beim Spielen {B}, um das Stream-Menü zu öffnen: Leistungs-Overlay, Bitrate und mehr. Zum Spielen verbinde einen Controller; zum Einrichten von DELOS reicht die Fernbedienung.</string>
     <string name="tutorial_stream_back_gesture">Auch die Zurück-Geste oder Zurück-Taste deines Geräts öffnet es.</string>
-    <string name="tutorial_stream_try_xbox">Drücke kurz die Xbox-Taste</string>
-    <string name="tutorial_stream_try_ps">Drücke kurz die PS-Taste</string>
-    <string name="tutorial_stream_try_guide">Drücke kurz Home oder Guide</string>
     <string name="tutorial_stream_try_deck">Drücke kurz L4</string>
     <string name="tutorial_stream_try_keys">Drücke %1$s</string>
     <string name="tutorial_stream_try_remote">Drücke Zurück</string>

@@ -3,19 +3,12 @@
     <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
     <string name="hint_tip">提示</string>
     <string name="hint_close">关闭</string>
-    <string name="hint_stream_hand">短按{BACK}或 {GUIDE} 打开串流菜单。</string>
-    <string name="hint_stream_xbox">短按 {GUIDE}打开串流菜单。</string>
-    <string name="hint_stream_ps">短按 {GUIDE}打开串流菜单。</string>
-    <string name="hint_stream_guide">短按{GUIDE}打开串流菜单。</string>
-    <string name="hint_stream_guide_only">短按 {GUIDE} 打开串流菜单。</string>
     <string name="hint_stream_deck">短按 **L4** 打开串流菜单。</string>
     <string name="hint_stream_chord">同时按下 **%1$s** 再松开，即可打开串流菜单。</string>
     <string name="hint_stream_touch">从底部边缘**向上滑动**即可打开串流菜单。</string>
     <string name="hint_stream_keys">按 **%1$s** 打开串流菜单。</string>
     <string name="hint_stream_remote">按{B}打开串流菜单。玩游戏请连接手柄。</string>
-    <string name="hint_guide_xbox">长按 {GUIDE}半秒，即可向 PC 发送 Guide 按键，打开 Steam 浮层或 Game Bar。</string>
-    <string name="hint_guide_ps">长按 {GUIDE}半秒，即可向 PC 发送 Guide 按键，打开 Steam 浮层或 Game Bar。</string>
-    <string name="hint_guide_other">长按 {GUIDE} 半秒，即可向 PC 发送 Guide 按键，打开 Steam 浮层或 Game Bar。</string>
+    <string name="hint_guide_pc">按下 {GUIDE}，即可向 PC 发送 **Guide** 按键，打开 Steam 浮层或 Game Bar。</string>
     <string name="hint_guide_deck">长按 **L4** 半秒，即可向 PC 发送 Guide 按键，打开 Steam 浮层或 Game Bar。</string>
     <string name="hint_windows_back">在 Windows 上，返回键也可以改为发送 Game Bar 和任务视图：设置 › 操控。</string>
     <string name="hint_pearl_fits">DELOS Pearl 在此设备上运行良好：最高 %1$dp、%2$d FPS。可在超分辨率中更改。</string>
@@ -34,15 +27,15 @@
     <string name="hint_ps_ps">PS 键</string>
     <string name="hint_ps_touchpad">触摸板</string>
     <string name="hint_ps_create">创建</string>
-    <string name="hint_ps_hold_ps">长按 PS</string>
-    <string name="hint_ps_hold_guide">长按 Guide</string>
+    <string name="hint_ps_press_ps">按 PS</string>
+    <string name="hint_ps_press_guide">按 Guide</string>
     <string name="hint_ps_press_l4">按 L4</string>
     <string name="hint_ps_tap_view">短按 View</string>
     <string name="hint_ps_hold_view">长按 View</string>
     <string name="hint_ps_note_pad">你的手柄没有触摸板或创建键，由这些按键代替。</string>
     <string name="hint_ps_note_handheld">掌机没有触摸板或创建键，由这些按键代替。</string>
     <string name="hint_ps_note_deck">Steam Deck 没有 PS 键、触摸板或创建键，由这些按键代替。</string>
-    <string name="hint_ps_note_ps">触摸板和创建键的用法与 PlayStation 上相同。短按 PS 打开串流菜单。</string>
+    <string name="hint_ps_note_ps">触摸板和创建键的用法与 PlayStation 上相同。</string>
     <string name="hint_ps_note_tv">电视会占用 Home 键，因此无法发送 PS。</string>
     <string name="hint_ps_remote">要在 PlayStation 上游玩，请连接手柄。</string>
 </resources>

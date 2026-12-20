@@ -3,19 +3,12 @@
     <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
     <string name="hint_tip">Consejo</string>
     <string name="hint_close">Cerrar</string>
-    <string name="hint_stream_hand">Pulsa brevemente {BACK} o {GUIDE} para abrir el menú del stream.</string>
-    <string name="hint_stream_xbox">Pulsa brevemente {GUIDE} para abrir el menú del stream.</string>
-    <string name="hint_stream_ps">Pulsa brevemente {GUIDE} para abrir el menú del stream.</string>
-    <string name="hint_stream_guide">Pulsa brevemente {GUIDE} para abrir el menú del stream.</string>
-    <string name="hint_stream_guide_only">Pulsa brevemente {GUIDE} para abrir el menú del stream.</string>
     <string name="hint_stream_deck">Pulsa brevemente **L4** para abrir el menú del stream.</string>
     <string name="hint_stream_chord">Pulsa **%1$s** a la vez y suelta para abrir el menú del stream.</string>
     <string name="hint_stream_touch">**Desliza hacia arriba** desde el borde inferior para abrir el menú del stream.</string>
     <string name="hint_stream_keys">Pulsa **%1$s** para abrir el menú del stream.</string>
     <string name="hint_stream_remote">Pulsa {B} para abrir el menú del stream. Para jugar, conecta un mando.</string>
-    <string name="hint_guide_xbox">Mantén pulsado {GUIDE} medio segundo para enviar Guide al PC: el overlay de Steam o la Game Bar.</string>
-    <string name="hint_guide_ps">Mantén pulsado {GUIDE} medio segundo para enviar Guide al PC: el overlay de Steam o la Game Bar.</string>
-    <string name="hint_guide_other">Mantén pulsado {GUIDE} medio segundo para enviar Guide al PC: el overlay de Steam o la Game Bar.</string>
+    <string name="hint_guide_pc">Pulsa {GUIDE} para enviar **Guide** al PC: el overlay de Steam o la Game Bar.</string>
     <string name="hint_guide_deck">Mantén pulsado **L4** medio segundo para enviar Guide al PC: el overlay de Steam o la Game Bar.</string>
     <string name="hint_windows_back">En Windows, Atrás puede enviar Game Bar y Vista de tareas en su lugar: Ajustes › Controles.</string>
     <string name="hint_pearl_fits">DELOS Pearl funciona bien en este dispositivo: hasta %1$dp a %2$d FPS. Cámbialo en Escalador.</string>
@@ -34,15 +27,15 @@
     <string name="hint_ps_ps">Botón PS</string>
     <string name="hint_ps_touchpad">Panel táctil</string>
     <string name="hint_ps_create">Crear</string>
-    <string name="hint_ps_hold_ps">Mantén PS</string>
-    <string name="hint_ps_hold_guide">Mantén Guide</string>
+    <string name="hint_ps_press_ps">Pulsa PS</string>
+    <string name="hint_ps_press_guide">Pulsa Guide</string>
     <string name="hint_ps_press_l4">Pulsa L4</string>
     <string name="hint_ps_tap_view">Pulsa brevemente View</string>
     <string name="hint_ps_hold_view">Mantén View</string>
     <string name="hint_ps_note_pad">Tu mando no tiene panel táctil ni botón Crear, así que estos los sustituyen.</string>
     <string name="hint_ps_note_handheld">Una consola portátil no tiene panel táctil ni botón Crear, así que estos los sustituyen.</string>
     <string name="hint_ps_note_deck">El Steam Deck no tiene botón PS, panel táctil ni botón Crear, así que estos los sustituyen.</string>
-    <string name="hint_ps_note_ps">El panel táctil y Crear funcionan como en tu PlayStation. Pulsar brevemente PS abre el menú del stream.</string>
+    <string name="hint_ps_note_ps">El panel táctil y Crear funcionan como en tu PlayStation.</string>
     <string name="hint_ps_note_tv">Tu TV se reserva el botón Home, así que no puede enviar PS.</string>
     <string name="hint_ps_remote">Para jugar en tu PlayStation, conecta un mando.</string>
 </resources>

@@ -7,22 +7,22 @@ import com.limelight.shell.platform.ShellText
 import com.limelight.shell.platform.KeyEvent
 import com.limelight.R
 import com.limelight.shell.data.ProfileStore
-import com.limelight.shell.ui.isTvDevice
 
 /**
- * How the Delos stream menu opens besides a tap of Guide/Home or Back (issue #102): the buttons pressed together
- * (Select + Start by default on TV, where Guide/Home belongs to Android; none elsewhere). Until 1.1.0 the default was
- * L3 + R3; recorded combinations are kept. The shortcut and bottom-edge touchscreen swipe are kept with the profile.
+ * How a controller opens the DELOS stream menu: the buttons pressed together (Select + Start by default on every device; until
+ * 1.7.1 only on TV, where a tap of Guide/Home opened it elsewhere, and until 1.1.0 L3 + R3; recorded combinations are kept), and a
+ * tap of Back (issue #102). Guide/Home is Guide on the PC (owner, 2026-12-20, DELOS-android#320). The shortcut and the bottom-edge
+ * touchscreen swipe are kept with the profile.
  */
 object StreamMenuSettings {
     const val KEY_BUTTONS = "ui_stream_menu_buttons"
     const val KEY_SWIPE = "ui_stream_menu_swipe"
 
-    private val TV_BUTTONS = setOf(ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_START)
+    private val DEFAULT_BUTTONS = setOf(ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_START)
 
-    /** An absent choice uses the device default; an explicitly empty choice disables the shortcut. */
-    fun buttons(prefs: SharedPreferences, tv: Boolean = false): Set<Int> {
-        val saved = prefs.getString(KEY_BUTTONS, null) ?: return if (tv) TV_BUTTONS else emptySet()
+    /** An absent choice is Select + Start; an explicitly empty choice disables the shortcut. */
+    fun buttons(prefs: SharedPreferences): Set<Int> {
+        val saved = prefs.getString(KEY_BUTTONS, null) ?: return DEFAULT_BUTTONS
         return saved.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet()
     }
 
@@ -38,7 +38,7 @@ object StreamMenuSettings {
     }
 
     /** For the stream window: the current profile's choice. */
-    @JvmStatic fun buttons(context: Context): Set<Int> = buttons(ProfileStore.currentSettings(context), isTvDevice(context))
+    @JvmStatic fun buttons(context: Context): Set<Int> = buttons(ProfileStore.currentSettings(context))
 
     @JvmStatic fun swipe(context: Context): Boolean = swipe(ProfileStore.currentSettings(context))
 

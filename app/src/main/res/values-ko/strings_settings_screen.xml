@@ -95,8 +95,7 @@
     <string name="settings_native_sounds_description">DELOS 메뉴를 탐색할 때 조용한 클릭음을 재생해요. 소리 없이 탐색하려면 꺼 주세요. 스트리밍되는 게임 오디오에는 영향이 없어요.</string>
 
     <string name="settings_native_menu_buttons_title">스트림 메뉴 버튼</string>
-    <string name="settings_native_menu_buttons_description">Guide 또는 Back을 짧게 누르면 스트림 메뉴가 열리고, 길게 누르면 PC로 Guide가 전송돼요. 이 버튼을 누르기 어렵다면 동시에 누를 버튼 조합을 추가로 녹화하세요. 기본적으로 사용자 지정 조합은 설정되어 있지 않아요.</string>
-    <string name="settings_tv_menu_buttons_description">TV에서는 기본적으로 Select + Start로 스트림 메뉴가 열리며, Guide/Home은 Android에서 사용해요. 원하는 조합을 녹화하거나 설정 안 함을 선택해 비활성화하세요.</string>
+    <string name="settings_native_menu_buttons_description">이 버튼들을 함께 누른 뒤 놓으면 스트림 메뉴가 열려요. 뒤로를 짧게 눌러도 열려요. Guide는 PC로 전송되고, 뒤로를 길게 눌러도 전송돼요. 나만의 조합을 녹화하거나 설정 안 됨을 골라 단축키를 끌 수 있어요.</string>
     <string name="settings_native_menu_buttons_record">버튼 기록</string>
     <string name="settings_native_menu_swipe_title">위로 스와이프해서 메뉴 열기</string>
     <string name="settings_native_menu_swipe_description">아래쪽 가장자리에서 위로 스와이프하면 스트림 메뉴가 열려요. 이 가장자리 영역에서 시작한 터치는 제스처용으로 예약되어 게임에 전달되지 않아요. 터치 컨트롤에 방해가 되면 꺼 주세요.</string>
@@ -234,7 +233,7 @@
     <string name="settings_native_help_main_screen_swapped">더 작은 내장 패널을 앱 라이브러리와 스트림에 사용해요. 더 큰 패널은 보조 화면이 돼요. 일반적인 듀얼 스크린 배치를 반대로 하려면 선택하세요.</string>
     <string name="settings_back_game_bar_title">뒤로 버튼으로 Game Bar와 작업 보기</string>
     <string name="settings_back_game_bar_description">뒤로를 짧게 누르면 Guide, 길게 누르면 Windows 작업 보기를 열어요. Guide는 계속 스트림 메뉴를 열어요.</string>
-    <string name="settings_menu_buttons_guide_only_description">Guide로 스트림 메뉴를 열어요. 버튼 조합도 등록할 수 있어요. 뒤로는 Windows 단축키로 사용돼요.</string>
+    <string name="settings_menu_buttons_windows_back_description">이 버튼들을 함께 누른 뒤 놓으면 스트림 메뉴가 열려요. 뒤로는 Windows 단축키로 쓰이고 Guide는 PC로 전송돼요. 나만의 조합을 녹화하거나 설정 안 됨을 골라 단축키를 끌 수 있어요.</string>
     <string name="settings_section_video">영상 품질</string>
     <string name="settings_section_timing">타이밍 및 디코딩</string>
     <string name="settings_section_network">네트워크</string>

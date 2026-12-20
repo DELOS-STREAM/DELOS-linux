@@ -90,8 +90,7 @@
     <string name="settings_native_sounds_title">Sons de l’interface</string>
     <string name="settings_native_sounds_description">Joue de légers clics de retour lors de la navigation dans les menus de l\'app DELOS. Désactive-le pour naviguer en silence ; le son du jeu streamé n\'est pas affecté.</string>
     <string name="settings_native_menu_buttons_title">Boutons du menu du stream</string>
-    <string name="settings_native_menu_buttons_description">Un appui court sur Guide ou Retour ouvre le menu du stream ; un appui long envoie Guide au PC. Enregistre une combinaison supplémentaire de boutons pressés ensemble si ces boutons sont difficiles à atteindre. Aucune combinaison personnalisée n\'est définie par défaut.</string>
-    <string name="settings_tv_menu_buttons_description">Sur TV, Select + Start ouvre le menu du stream par défaut ; Guide/Home est réservé à Android. Enregistre ta propre combinaison ou choisis Non défini pour la désactiver.</string>
+    <string name="settings_native_menu_buttons_description">Appuie sur ces boutons ensemble, puis relâche-les pour ouvrir le menu du stream ; un appui court sur Retour l’ouvre aussi. Guide va au PC, et un appui long sur Retour l’envoie aussi. Enregistre ta propre combinaison ou choisis Non défini pour désactiver le raccourci.</string>
     <string name="settings_native_menu_buttons_record">Enregistrer des boutons</string>
     <string name="settings_native_menu_swipe_title">Glisser vers le haut pour ouvrir le menu</string>
     <string name="settings_native_menu_swipe_description">Ouvre le menu du stream quand tu balaies vers le haut depuis le bord inférieur. Les touches qui commencent dans cette zone sont réservées au geste et n\'atteignent pas le jeu. Désactive-le si cela gêne les commandes tactiles.</string>
@@ -229,7 +228,7 @@
     <string name="settings_native_help_main_screen_swapped">Utilise le plus petit panneau intégré pour la bibliothèque d\'applis et le stream. Le plus grand panneau devient l\'écran compagnon. Choisis-la pour inverser la disposition double écran habituelle.</string>
     <string name="settings_back_game_bar_title">Retour pour Game Bar et Vue des tâches</string>
     <string name="settings_back_game_bar_description">Touche Retour pour Guide ; maintiens pour Vue des tâches sous Windows. Guide ouvre toujours le menu du stream.</string>
-    <string name="settings_menu_buttons_guide_only_description">Touche Guide pour le menu du stream. Tu peux aussi enregistrer une combinaison de boutons. Retour utilise les raccourcis Windows.</string>
+    <string name="settings_menu_buttons_windows_back_description">Appuie sur ces boutons ensemble, puis relâche-les pour ouvrir le menu du stream. Retour utilise les raccourcis Windows et Guide va au PC. Enregistre ta propre combinaison ou choisis Non défini pour désactiver le raccourci.</string>
     <string name="settings_section_video">Qualité vidéo</string>
     <string name="settings_section_timing">Synchronisation et décodage</string>
     <string name="settings_section_network">Réseau</string>

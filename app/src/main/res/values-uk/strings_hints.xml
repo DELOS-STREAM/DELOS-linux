@@ -3,19 +3,12 @@
     <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
     <string name="hint_tip">Порада</string>
     <string name="hint_close">Закрити</string>
-    <string name="hint_stream_hand">Коротко натисни {BACK} або {GUIDE}, щоб відкрити меню стріму.</string>
-    <string name="hint_stream_xbox">Коротко натисни {GUIDE}, щоб відкрити меню стріму.</string>
-    <string name="hint_stream_ps">Коротко натисни {GUIDE}, щоб відкрити меню стріму.</string>
-    <string name="hint_stream_guide">Коротко натисни {GUIDE}, щоб відкрити меню стріму.</string>
-    <string name="hint_stream_guide_only">Коротко натисни {GUIDE}, щоб відкрити меню стріму.</string>
     <string name="hint_stream_deck">Коротко натисни **L4**, щоб відкрити меню стріму.</string>
     <string name="hint_stream_chord">Натисни **%1$s** разом і відпусти, щоб відкрити меню стріму.</string>
     <string name="hint_stream_touch">**Проведи вгору** від нижнього краю, щоб відкрити меню стріму.</string>
     <string name="hint_stream_keys">Натисни **%1$s**, щоб відкрити меню стріму.</string>
     <string name="hint_stream_remote">Натисни {B}, щоб відкрити меню стріму. Щоб грати, підключи геймпад.</string>
-    <string name="hint_guide_xbox">Утримуй {GUIDE} пів секунди, щоб надіслати на ПК кнопку Guide: для оверлею Steam або Game Bar.</string>
-    <string name="hint_guide_ps">Утримуй {GUIDE} пів секунди, щоб надіслати на ПК кнопку Guide: для оверлею Steam або Game Bar.</string>
-    <string name="hint_guide_other">Утримуй {GUIDE} пів секунди, щоб надіслати на ПК кнопку Guide: для оверлею Steam або Game Bar.</string>
+    <string name="hint_guide_pc">Натисни {GUIDE}, щоб надіслати на ПК кнопку **Guide**: для оверлею Steam або Game Bar.</string>
     <string name="hint_guide_deck">Утримуй **L4** пів секунди, щоб надіслати на ПК кнопку Guide: для оверлею Steam або Game Bar.</string>
     <string name="hint_windows_back">У Windows Назад може натомість надсилати Game Bar і Подання завдань: Налаштування › Керування.</string>
     <string name="hint_pearl_fits">DELOS Pearl добре працює на цьому пристрої: до %1$dp при %2$d FPS. Зміни це в апскейлері.</string>
@@ -34,15 +27,15 @@
     <string name="hint_ps_ps">Кнопка PS</string>
     <string name="hint_ps_touchpad">Сенсорна панель</string>
     <string name="hint_ps_create">Створити</string>
-    <string name="hint_ps_hold_ps">Утримуй PS</string>
-    <string name="hint_ps_hold_guide">Утримуй Guide</string>
+    <string name="hint_ps_press_ps">Натисни PS</string>
+    <string name="hint_ps_press_guide">Натисни Guide</string>
     <string name="hint_ps_press_l4">Натисни L4</string>
     <string name="hint_ps_tap_view">Коротко натисни View</string>
     <string name="hint_ps_hold_view">Утримуй View</string>
     <string name="hint_ps_note_pad">Твій геймпад не має сенсорної панелі чи кнопки Створити, тож їх замінюють ці кнопки.</string>
     <string name="hint_ps_note_handheld">Портативна консоль не має сенсорної панелі чи кнопки Створити, тож їх замінюють ці кнопки.</string>
     <string name="hint_ps_note_deck">Steam Deck не має кнопки PS, сенсорної панелі чи кнопки Створити, тож їх замінюють ці кнопки.</string>
-    <string name="hint_ps_note_ps">Сенсорна панель і Створити працюють як на PlayStation. Коротке натискання PS відкриває меню стріму.</string>
+    <string name="hint_ps_note_ps">Сенсорна панель і Створити працюють як на PlayStation.</string>
     <string name="hint_ps_note_tv">Кнопку Home використовує телевізор, тож вона не може надіслати PS.</string>
     <string name="hint_ps_remote">Щоб грати на PlayStation, підключи геймпад.</string>
 </resources>

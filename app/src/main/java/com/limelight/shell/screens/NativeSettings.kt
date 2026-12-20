@@ -290,8 +290,7 @@ internal fun nativeSettings(
     /** [choiceHelp] explains the selected choice of a choice row (see [NativeSettingsHelp.choice]). */
     fun row(key: String, icon: String, title: String, value: RowValue, description: String, enabled: Boolean = true,
             tab: SettingsTab = SettingsTab.APPEARANCE, section: String = interfaceSection, choiceHelp: String = "", attached: Boolean = false) {
-        val help = if (key == "ui_stream_menu_buttons" && (tv || settings.getBoolean(PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING, false)))
-            description else SettingsHelp.description(res, key, description)
+        val help = if (key == "ui_stream_menu_buttons") description else SettingsHelp.description(res, key, description)
         val group = com.limelight.shell.settings.SettingsLayout.section(key)
         list += SettingsItem(key, group?.tab ?: tab, group?.let { res.getString(it.title) } ?: section, icon, title, help, value, enabled,
             NativeSettingsHelp.details(help, value, choiceHelp), attached = attached)
@@ -350,19 +349,16 @@ internal fun nativeSettings(
     row(PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING, Symbols.DESKTOP_WINDOWS,
         res.getString(R.string.settings_back_game_bar_title), backGameBar,
         res.getString(R.string.settings_back_game_bar_description), tab = SettingsTab.CONTROLS, section = streamMenuSection)
-    // TV defaults to Select + Start; an explicit Not set choice disables the shortcut on every device.
-    val menuButtons = StreamMenuSettings.buttons(settings, tv)
+    // Select + Start by default; an explicit Not set choice disables the shortcut.
+    val menuButtons = StreamMenuSettings.buttons(settings)
     val recordMenuButtons = { shell.buttonCapture = { buttons -> StreamMenuSettings.setButtons(settings, buttons) } }
     row("ui_stream_menu_buttons", Symbols.STREAM_MENU_BUTTONS, res.getString(R.string.settings_native_menu_buttons_title),
         RowValue.Choice(if (menuButtons.isEmpty()) res.getString(R.string.row_not_set) else StreamMenuSettings.label(res, menuButtons), { recordMenuButtons() },
             options = listOf(res.getString(R.string.row_not_set), res.getString(R.string.settings_native_menu_buttons_record)),
             selected = if (menuButtons.isEmpty()) 0 else -1,
             onPick = { i -> if (i == 0) StreamMenuSettings.clearButtons(settings) else recordMenuButtons() }),
-        res.getString(when {
-            tv -> R.string.settings_tv_menu_buttons_description
-            backGameBar.on -> R.string.settings_menu_buttons_guide_only_description
-            else -> R.string.settings_native_menu_buttons_description
-        }) + StreamMenuSettings.keyboardShortcutSentence(res),
+        res.getString(if (backGameBar.on) R.string.settings_menu_buttons_windows_back_description else R.string.settings_native_menu_buttons_description) +
+            StreamMenuSettings.keyboardShortcutSentence(res),
         tab = SettingsTab.CONTROLS, section = streamMenuSection)
     row("ui_stream_menu_swipe", Symbols.SWIPE_UP, res.getString(R.string.settings_native_menu_swipe_title), RowValue.Toggle(StreamMenuSettings.swipe(settings)) { on ->
         settings.edit().putBoolean(StreamMenuSettings.KEY_SWIPE, on).apply()
