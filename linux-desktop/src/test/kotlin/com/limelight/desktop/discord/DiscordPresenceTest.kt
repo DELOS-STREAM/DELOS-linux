@@ -9,10 +9,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import com.limelight.shell.settings.DiscordPlace
 
 /** What DELOS for Linux shows on Discord (DELOS-private#8): "Playing <game> · via DELOS", its cover and time, or the library. */
 class DiscordPresenceTest {
-    private val texts = PresenceTexts(library = "Browsing the library", via = "via DELOS")
+    private val texts = PresenceTexts(DiscordPlace.entries.associateWith { it.name }, via = "via DELOS")
 
     @Test fun aStreamShowsTheGameItsSteamCoverAndTheTimeSinceItStarted() {
         val activity = presenceActivity(PresenceState.Streaming("Elden Ring", 1_700_000_000_123, 1245620), texts)!!
@@ -31,10 +32,11 @@ class DiscordPresenceTest {
         assertFalse(assets.has("small_image"))
     }
 
-    @Test fun theLibraryHasNoGameAndOffClearsThePresence() {
-        val library = presenceActivity(PresenceState.Library, texts)!!
-        assertEquals("Browsing the library", library.getString("details"))
-        assertFalse(library.has("timestamps"))
+    @Test fun outsideAStreamThePlaceShowsWithoutAGameAndOffClearsThePresence() {
+        val settings = presenceActivity(PresenceState.Menu(DiscordPlace.SETTINGS), texts)!!
+        assertEquals("SETTINGS", settings.getString("details"))
+        assertFalse(settings.has("timestamps"))
+        assertFalse("the member list reads DELOS, not the line", settings.has("status_display_type"))
         assertNull(presenceActivity(PresenceState.Off, texts))
     }
 

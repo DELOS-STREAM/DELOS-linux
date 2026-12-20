@@ -111,7 +111,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
 
     /** Discord's Rich Presence of DELOS (DELOS-private#8): the library or the game streamed, while the row allows it. */
     private val presence = com.limelight.desktop.discord.DiscordPresence(DISCORD_APP_ID, {
-        com.limelight.desktop.discord.PresenceTexts(app.getString(com.limelight.R.string.discord_presence_library),
+        com.limelight.desktop.discord.PresenceTexts(com.limelight.shell.settings.DiscordPlace.entries.associateWith { app.getString(it.text) },
             app.getString(com.limelight.R.string.discord_presence_via))
     })
 
@@ -231,7 +231,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         if (!profiles.settings().getBoolean(com.limelight.shell.settings.DISCORD_PRESENCE_KEY, true)) {
             return com.limelight.desktop.discord.PresenceState.Off
         }
-        active ?: return com.limelight.desktop.discord.PresenceState.Library
+        active ?: return com.limelight.desktop.discord.PresenceState.Menu(com.limelight.shell.settings.discordPlace(shell.screen))
         val game = active.intent.getStringExtra(com.limelight.DelosStreamActivity.EXTRA_APP_NAME)?.takeIf { it.isNotBlank() } ?: "DELOS" // l10n-ignore
         val pcUuid = active.intent.getStringExtra(com.limelight.DelosStreamActivity.EXTRA_PC_UUID)
         val library = repo.library.value as? com.limelight.shell.data.Library.Ready

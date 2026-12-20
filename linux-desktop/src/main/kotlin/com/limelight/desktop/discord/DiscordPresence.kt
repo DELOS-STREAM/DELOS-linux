@@ -2,24 +2,26 @@
 package com.limelight.desktop.discord
 
 import com.limelight.diag.DiagLog
+import com.limelight.shell.settings.DiscordPlace
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
 
 /**
- * What the player's Discord profile shows of DELOS (DELOS-private#8; owner, 2026-12-20): nothing ([Off]), the library ([Library]) or
- * the game streamed ([Streaming]: "Playing Elden Ring · via DELOS", its cover and the time since the stream started).
+ * What the player's Discord profile shows of DELOS (DELOS-private#8; owner, 2026-12-20): nothing ([Off]), where in DELOS the player is
+ * ([Menu]: "Playing DELOS · Adjusting the settings") or the game streamed ([Streaming]: "Playing Elden Ring · via DELOS", its cover
+ * and the time since the stream started).
  */
 internal sealed interface PresenceState {
     data object Off : PresenceState
-    data object Library : PresenceState
+    data class Menu(val place: DiscordPlace) : PresenceState
     /** [steamAppId] picks the game's cover on Steam's CDN; [startedAtMs] is the stream's start (epoch milliseconds). */
     data class Streaming(val game: String, val startedAtMs: Long, val steamAppId: Long?) : PresenceState
 }
 
-/** The texts the presence shows, in DELOS's language. */
-internal data class PresenceTexts(val library: String, val via: String)
+/** The texts the presence shows, in DELOS's language: each place's line and the stream's "via DELOS". */
+internal data class PresenceTexts(val places: Map<DiscordPlace, String>, val via: String)
 
 /**
  * The activity Discord shows for [state], or null to clear it. The member list shows the game itself (status_display_type 2: the
@@ -28,9 +30,9 @@ internal data class PresenceTexts(val library: String, val via: String)
  */
 internal fun presenceActivity(state: PresenceState, texts: PresenceTexts): JSONObject? = when (state) {
     PresenceState.Off -> null
-    PresenceState.Library -> JSONObject()
+    is PresenceState.Menu -> JSONObject()
         .put("type", 0)
-        .put("details", texts.library)
+        .put("details", texts.places.getValue(state.place))
         .put("assets", JSONObject().put("large_image", DELOS_ICON).put("large_text", "DELOS")) // l10n-ignore: product name
     is PresenceState.Streaming -> JSONObject()
         .put("type", 0)
