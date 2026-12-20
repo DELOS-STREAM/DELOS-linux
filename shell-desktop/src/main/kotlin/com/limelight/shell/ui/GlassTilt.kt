@@ -2,6 +2,9 @@ package com.limelight.shell.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
 import javax.swing.SwingUtilities
 
@@ -10,8 +13,8 @@ import javax.swing.SwingUtilities
  * platform sets [gravity] at start where a pad with an accelerometer can stand for the device (the Steam Deck's built-in controller).
  */
 object DesktopTilt {
-    @Volatile
-    var gravity: DesktopGravity? = null
+    // A state: a source set after the shell first composed still reaches its glass
+    var gravity: DesktopGravity? by mutableStateOf(null)
 }
 
 /**
