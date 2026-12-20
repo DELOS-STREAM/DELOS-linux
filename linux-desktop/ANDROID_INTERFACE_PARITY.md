@@ -1,7 +1,12 @@
 # Linux desktop interface parity
 
-The Android interface is the visual and behavioral reference. This adaptation
-tracks Android `origin/main` at `970cc272f319d76ac91b76df3f05ba8178b41516` (2026-11-29).
+The Android interface is the visual and behavioral reference.
+
+**Since December 2026 the interface is shared, not adapted:** DELOS for Linux compiles Android's shell sources directly (the
+files listed in `shell-desktop/shared-sources.txt` of DELOS-android, merged with Android `main`), so every screen, setting,
+metadata view, filter, search and help is Android's own code. What Linux still lacks is only what its platform layer does not
+provide; it is listed in `shell-desktop/.../settings/SettingsDevice.kt` (`platformUnported*`) and in the PyroWave notes below.
+The milestone notes after this paragraph describe the earlier adaptation (Android `970cc272`, 2026-11-29) and are kept as history.
 The matching screen and design references are `HomeScreen.kt`,
 `DeviceScreens.kt`, `ui/Controls.kt`, `docs/GUI.md`,
 `docs/gui/SHELL_ARCHITECTURE.md`, `docs/gui/START_AND_HOME.md`,
@@ -80,7 +85,8 @@ R16 planes for a 10-bit stream), tagged BT.2020 PQ while the PC is in HDR mode a
 the presenter uploads them to its own Vulkan device (the planes pass through the CPU: PyroWave's device does not share its
 images with libplacebo's). Not ported yet:
 
-- PyroWave's upscaler (SGSR 1/2, Sharpen only); its settings rows are hidden on Linux (`platformUnportedKeys`).
+- PyroWave's own upscaler passes (SGSR 1/2, Sharpen only) where the presenter has no DELOS output; DELOS Pearl and Tide ship on
+  Linux since 1.7.0 and their rows show wherever the presenter reports the DELOS output (`SettingsDevice.kt`).
 - Android's launch-arrival transition inside the PyroWave renderer.
 
 ## Validation
