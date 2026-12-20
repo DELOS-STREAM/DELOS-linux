@@ -112,11 +112,11 @@ class NativeMoonlightConnection(
                 }.orEmpty()
                 require(selectedPresentation in setOf("compose", "egl", "sdl", "compare", "hdr"))
                 log("graphics selection decoder=${selectedApi.ifBlank { if (preferHardwareDecoder) "AUTO hardware" else "software" }} renderer=${graphicsSelection?.renderer?.implementation ?: "compose"} presentation=$selectedPresentation conversion=${graphicsSelection?.conversionPath?.joinToString("->") ?: "not-probed"} status=${graphicsSelection?.eligibility ?: "fallback"}; exact presentation passed to native bridge")
-                log("LiStartConnection beginning for appId=${session.app.id} verb=${session.verb} endpoint=$address ${settings.width}x${settings.height}@${settings.framesPerSecond} bitrate=${settings.bitrateKbps}kbps formats=0x${supportedVideoFormats.toString(16)} decoder=${if (preferHardwareDecoder) "automatic hardware with software fallback" else "software"}; session URL and input keys omitted")
+                log("LiStartConnection beginning for appId=${session.app.id} verb=${session.verb} endpoint=$address ${settings.width}x${settings.height}@${settings.framesPerSecond} (stream ${settings.streamFramesPerSecond}) bitrate=${settings.bitrateKbps}kbps formats=0x${supportedVideoFormats.toString(16)} decoder=${if (preferHardwareDecoder) "automatic hardware with software fallback" else "software"}; session URL and input keys omitted")
                 val result = nativeStart(
                     sessionId, address, session.serverAppVersion, session.serverGfeVersion, session.sessionUrl,
                     session.serverCodecModeSupport, settings.width, settings.height,
-                    settings.framesPerSecond, settings.bitrateKbps, 1392,
+                    settings.streamFramesPerSecond, settings.bitrateKbps, 1392,
                     audioConfiguration(settings.audioChannels, settings.audioChannelMask),
                     supportedVideoFormats, settings.framesPerSecond * 100,
                     selectedApi, selectedPresentation, graphicsSelection?.renderer?.implementation.orEmpty(),

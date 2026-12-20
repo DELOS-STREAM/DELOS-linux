@@ -57,6 +57,26 @@ class NativeStreamTest {
         assertEquals(0b11, request.controllerMask)
     }
 
+    @Test fun warpAsksThePcForTwiceOrFourTimesTheFrameRate() {
+        // Warp Drive and Warp 2 (StreamDisplayPlanner.java:313): the connection's frame rate grows, the launch's mode keeps the setting's,
+        // and the window shows the newest frame (minimum latency)
+        val directory = java.nio.file.Files.createTempDirectory("delos-warp").toFile()
+        try {
+            val context = com.limelight.shell.platform.Context(directory, directory, com.limelight.shell.platform.ShellText("en"))
+            val cases = mapOf("balanced" to 60, "warp" to 120, "warp2" to 240)
+            for ((pacing, streamFps) in cases) {
+                val prefs = com.limelight.shell.platform.JsonSharedPreferences(java.io.File(directory, "prefs-$pacing.json"))
+                prefs.edit().putString("frame_pacing", pacing).putString("list_fps", "60").apply()
+                val config = PreferenceConfiguration.readPreferences(context, prefs)
+                val request = NativeStream.streamRequest(config, attachedPads = 0)
+                assertEquals(60 to streamFps, request.framesPerSecond to request.streamFramesPerSecond, "frame_pacing=$pacing")
+                if (pacing != "balanced") assertEquals(PreferenceConfiguration.FRAME_PACING_MIN_LATENCY, config.framePacing)
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun theSurroundSettingAsksThePcForItsChannels() {
         // list_audio_config as on Android: 7.1 asks for eight channels with the 7.1 speaker mask, 5.1 for six, stereo for two
         val directory = java.nio.file.Files.createTempDirectory("delos-surround").toFile()

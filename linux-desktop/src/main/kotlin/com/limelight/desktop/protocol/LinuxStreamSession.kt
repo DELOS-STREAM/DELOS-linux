@@ -18,6 +18,12 @@ data class LinuxStreamRequest(
     val virtualDisplay: Boolean = false,
     val hdr: Boolean = false,
     val fullRange: Boolean = false,
+    /**
+     * The frame rate the PC is asked to render and send (Android: StreamConfiguration.getRefreshRate, StreamDisplayPlanner's
+     * streamFrameRate): [framesPerSecond] times Warp Drive's factor (2, Warp 2's 4), else [framesPerSecond]. The launch's mode keeps
+     * [framesPerSecond] (StreamConfiguration.getLaunchRefreshRate).
+     */
+    val streamFramesPerSecond: Int = framesPerSecond,
 ) {
     init {
         require(width in 640..4096 && height in 360..4096) { "Unsupported stream dimensions" }

@@ -307,7 +307,8 @@ internal class NativeStream(
             serverAppVersion = session.serverAppVersion
             goOn("the connection")
             DiagLog.i("Stream", "Starting ${app.name} on ${host.displayName}, engine: native (DELOS window): " + // l10n-ignore
-                "${request.width}x${request.height} ${request.framesPerSecond} FPS ${request.bitrateKbps} kbps") // l10n-ignore
+                "${request.width}x${request.height} ${request.framesPerSecond} FPS (stream ${request.streamFramesPerSecond}) " + // l10n-ignore
+                "${request.bitrateKbps} kbps") // l10n-ignore
             val av1Decodable = prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_AV1 &&
                 NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_AV1_MAIN8)
             startWarnings(prefConfig, av1Decodable, hdr, pyroWave).forEach { warning ->
@@ -1424,6 +1425,9 @@ internal class NativeStream(
                 virtualDisplay = prefs.useVirtualDisplay,
                 hdr = hdr,
                 fullRange = prefs.fullRange,
+                // Warp Drive and Warp 2 (StreamDisplayPlanner.java:313-315): the PC renders at twice or four times the frame rate,
+                // the window shows the newest frame (their Frame pacing is minimum latency, PreferenceConfiguration.getFramePacingValue)
+                streamFramesPerSecond = (prefs.fps * prefs.framePacingWarpFactor.coerceAtLeast(1)).roundToInt(),
             )
         }
 
