@@ -360,9 +360,35 @@ void padMotion(uint8_t number, uint8_t type, float x, float y, float z) {
     finishSinkCall(env);
 }
 
-/** ControllerHandler.getActiveControllerMask: only player 1 with multi-controller off. */
+// The stream's on-screen controls (Android: ControllerHandler's defaultContext, reportOscState): player 1's state from the stream
+// window's touch overlay (VirtualController). [oscOn] while they show: player 1 is then in the active mask, and the pads that are
+// player 1 are sent fused with [oscState] (sendControllerInputPacket fuses every context with the same number).
+bool oscOn = false;
+ControllerState oscState{};
+
+/** ControllerHandler.getActiveControllerMask: only player 1 with multi-controller off; player 1 while the on-screen controls show. */
 uint16_t activeControllerMask() {
-    return multiController ? static_cast<uint16_t>(currentControllers | initialControllers) : 1;
+    return multiController ? static_cast<uint16_t>(currentControllers | initialControllers | (oscOn ? 1 : 0)) : 1;
+}
+
+/** ControllerHandler.maxByMagnitude: of two axis values, the one further from rest. */
+template <typename T> T maxByMagnitude(T a, T b) { return std::abs(int(a)) >= std::abs(int(b)) ? a : b; }
+
+/**
+ * [state] of controller [number] as the PC gets it: player 1's fused with the on-screen controls' (sendControllerInputPacket), its
+ * buttons together and of each axis and trigger the one further from rest. Nothing of them while the stream menu holds the pads.
+ */
+ControllerState withOnScreenControls(short number, const ControllerState& state) {
+    if (!oscOn || number != 0 || streamHeld) return state;
+    ControllerState fused = state;
+    fused.buttons |= oscState.buttons;
+    fused.leftTrigger = std::max(state.leftTrigger, oscState.leftTrigger);
+    fused.rightTrigger = std::max(state.rightTrigger, oscState.rightTrigger);
+    fused.leftX = maxByMagnitude(state.leftX, oscState.leftX);
+    fused.leftY = maxByMagnitude(state.leftY, oscState.leftY);
+    fused.rightX = maxByMagnitude(state.rightX, oscState.rightX);
+    fused.rightY = maxByMagnitude(state.rightY, oscState.rightY);
+    return fused;
 }
 
 /** ControllerHandler.getAttachedControllerMask: a bit for each of [count] pads, from player 1. */
@@ -1111,7 +1137,8 @@ void releaseEmulatedMouse(Pad& pad) {
     pad.mouseLastButtons = 0;
 }
 
-int sendControllerState(short number, const ControllerState& state) {
+int sendControllerState(short number, const ControllerState& own) {
+    const ControllerState state = withOnScreenControls(number, own);
     const uint16_t activeMask = activeControllerMask();
     ++forwardedControllerEvents;
     lastInputReturnCode = padInput(number, activeMask, state.buttons,
@@ -1794,6 +1821,11 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     }
     if (streamForwarding && !shouldForward) releaseForwardedPads(); // Release held remote buttons and axes before teardown.
     if (!shouldForward) stopRumble();
+    // The on-screen controls belong to the stream that showed them
+    if (!shouldForward) {
+        oscOn = false;
+        oscState = ControllerState{};
+    }
     firstRumbleLogged = false;
     streamForwarding = shouldForward;
     streamHeld = false;
@@ -1848,6 +1880,35 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamInput(JNIEnv*, job
     streamHeld = held == JNI_TRUE;
     guideDown = guide == JNI_TRUE;
     guideInstance = static_cast<SDL_JoystickID>(instance);
+}
+
+// The on-screen controls' state (ControllerHandler.reportOscState): [on] while they show, then player 1 is sent at once with them,
+// fused with the pad that is player 1 (its last state), as the pads' own changes are from now on.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetOscState(JNIEnv*, jobject, jboolean on, jint buttons, jint leftTrigger,
+                                                                jint rightTrigger, jint leftX, jint leftY, jint rightX, jint rightY) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    const bool wasOn = oscOn;
+    oscOn = on == JNI_TRUE;
+    oscState = oscOn ? ControllerState{buttons, static_cast<Uint8>(leftTrigger), static_cast<Uint8>(rightTrigger), static_cast<short>(leftX),
+                                       static_cast<short>(leftY), static_cast<short>(rightX), static_cast<short>(rightY)}
+                     : ControllerState{};
+    if (!streamForwarding || (!wasOn && !oscOn)) return;
+    ControllerState player1{};
+    for (const Pad& pad : pads) {
+        if (pad.assigned && pad.number == 0 && pad.announced && pad.previousValid) {
+            player1 = pad.previous;
+            break;
+        }
+    }
+    sendControllerState(0, player1);
+}
+
+// A finger on the on-screen touchpad (ControllerHandler.reportOscTouch): player 1's touchpad contact, LI_TOUCH_EVENT_* [kind].
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeOscTouch(JNIEnv*, jobject, jint kind, jint pointerId, jfloat x, jfloat y) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    if (streamForwarding && oscOn) padTouch(0, static_cast<uint8_t>(kind), static_cast<uint32_t>(pointerId), x, y, 1.0f);
 }
 
 // A PlayStation stream's pads ([sink]: SdlController.PadSink) instead of moonlight-common-c's, or the PC's again (null).

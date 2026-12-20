@@ -224,6 +224,20 @@ object SdlController {
     fun setPadSink(sink: PadSink?): Boolean = initialized && runCatching { nativeSetPadSink(sink) }.getOrDefault(false)
 
     /**
+     * The stream's on-screen controls (ControllerHandler.reportOscState): player 1's buttons, triggers (0–255) and sticks while they
+     * show ([on]), fused with the pad that is player 1 and sent at once; player 1 stays in the active mask while they show. Off lets
+     * go of what they held. Only a running stream's forwarding sends.
+     */
+    fun setOscState(on: Boolean, buttons: Int, leftTrigger: Int, rightTrigger: Int, leftX: Int, leftY: Int, rightX: Int, rightY: Int) {
+        if (initialized) runCatching { nativeSetOscState(on, buttons, leftTrigger, rightTrigger, leftX, leftY, rightX, rightY) }
+    }
+
+    /** A finger on the on-screen touchpad (ControllerHandler.reportOscTouch): player 1's touchpad contact, x and y 0–1 over the pad. */
+    fun oscTouch(eventType: Int, pointerId: Int, x: Float, y: Float) {
+        if (initialized) runCatching { nativeOscTouch(eventType, pointerId, x, y) }
+    }
+
+    /**
      * The pad settings for the next stream: [motion] ("External gamepad gyroscope": pads announce and forward their gyroscope and
      * accelerometer), [otherPads] ("Gyroscope on other gamepads": also a pad that is not a PlayStation pad, which the PC then shows as
      * one; PadArrival), [touchpadAsMouse] (also a touchpad the PC was told of moves the PC's mouse instead of sending touch contacts;
@@ -425,6 +439,9 @@ object SdlController {
     private external fun nativeSetStreamingForwarding(enabled: Boolean, sessionId: String, multiController: Boolean)
     private external fun nativeSetStreamInput(held: Boolean, guide: Boolean, guideInstance: Int)
     private external fun nativeSetPadSink(sink: PadSink?): Boolean
+    private external fun nativeSetOscState(on: Boolean, buttons: Int, leftTrigger: Int, rightTrigger: Int, leftX: Int, leftY: Int, rightX: Int,
+                                           rightY: Int)
+    private external fun nativeOscTouch(eventType: Int, pointerId: Int, x: Float, y: Float)
     private external fun nativeSetMouseEmulation(instance: Int, on: Boolean, scrollStick: Int)
     private external fun nativeMappingSmoke(): IntArray
     private external fun nativeNumberingSmoke(): IntArray

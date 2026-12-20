@@ -162,6 +162,53 @@ internal class NativeStream(
     var menu: StreamMenu? = null
         private set
 
+    /**
+     * The on-screen controls (DelosStreamActivity.virtualController) over the picture of a computer with a touch screen
+     * ([VirtualControllerOverlay]); null until they are switched on. UI thread state.
+     */
+    var virtualController by mutableStateOf<com.limelight.binding.input.virtual_controller.VirtualController?>(null)
+        private set
+
+    /** ControllerHandler.reportOscState and reportOscTouch: player 1 through the pads' forwarding, while the stream runs. */
+    private val onScreenControls = object : com.limelight.binding.input.virtual_controller.VirtualController.Sink {
+        override fun reportOscState(buttonFlags: Int, leftStickX: Int, leftStickY: Int, rightStickX: Int, rightStickY: Int,
+                                    leftTrigger: Int, rightTrigger: Int) {
+            if (!streaming || input.inputBlocked) return
+            SdlController.setOscState(virtualController?.shown == true, buttonFlags, leftTrigger, rightTrigger, leftStickX, leftStickY,
+                rightStickX, rightStickY)
+        }
+
+        override fun reportOscTouch(eventType: Int, pointerId: Int, x: Float, y: Float) {
+            if (streaming && !input.inputBlocked) SdlController.oscTouch(eventType, pointerId, x, y)
+        }
+    }
+
+    private fun initVirtualController() {
+        virtualController = com.limelight.binding.input.virtual_controller.VirtualController(onScreenControls, this, psConsoleId != null) {
+            prefConfig
+        }.also { it.show() }
+    }
+
+    /** Whether the on-screen gamepad is really up (not the stored preference): the stream menu's On-screen controls tile. */
+    fun isVirtualControllerShown(): Boolean = virtualController?.shown == true
+
+    /** The stream menu's On-screen controls tile (DelosStreamActivity.toggleVirtualController). UI thread. */
+    fun toggleVirtualController() {
+        val controller = virtualController
+        if (controller == null) {
+            initVirtualController()
+            prefConfig.onscreenController = true
+            return
+        }
+        prefConfig.onscreenController = controller.switchShowHide() != 0
+    }
+
+    /** The stream menu's opacity slider: the running on-screen controls take [percent] at once, and so does every later layout of them. */
+    fun setVirtualControllerOpacity(percent: Int) {
+        prefConfig.oscOpacity = percent
+        virtualController?.setOpacity(percent)
+    }
+
     private val lock = Any()
     private var connection: NativeMoonlightConnection? = null
     private var transport: LinuxGameStreamTransport? = null
@@ -226,6 +273,9 @@ internal class NativeStream(
         loader = StreamLoader.show(this, prefConfig)
         stats = StreamStatsPanel.attach(this, prefConfig.enablePerfOverlayLite, prefConfig.enablePerfOverlay)
         menu = StreamMenu(this)
+        // The on-screen controls (DelosStreamActivity.onCreate) on a touch screen, unless an attached gamepad hides them
+        if (prefConfig.onscreenController && com.limelight.shell.ui.hasTouchscreen(this) &&
+            (!prefConfig.hideOSCWhenHasGamepad || SdlController.connectedControllers() == 0)) initVirtualController()
         Thread(::connect, "DELOS stream").apply { isDaemon = true }.start()
     }
 
@@ -603,6 +653,8 @@ internal class NativeStream(
                 // Sync the local clipboard to the PC (DelosStreamActivity.connectionStarted)
                 clipboardSync.handleFocusChange(true)
             }
+            // Player 1 is the on-screen controls' too from now on (ControllerHandler's active mask)
+            virtualController?.sendControllerInputContext()
         }
         // An HDR stream's first frame is the HDR watchdog's (watchHdr): its frames never reach the DELOS window's renderer
         if (hdrWindow == null) watchFirstFrame()
@@ -767,6 +819,7 @@ internal class NativeStream(
         if (closingHdrWindow != null) {
             DiagLog.i("Stream", "HDR: the DELOS window drew ${renderer.renderCounters().composeDrawCallbacks} stream pictures") // l10n-ignore
         }
+        virtualController?.release()
         input.stop()
         rumble.stop()
         voiceCoils.stop()
@@ -1422,7 +1475,8 @@ internal class NativeStream(
                 localAudio = prefs.playHostAudio,
                 audioChannels = channels,
                 audioChannelMask = audio?.channelMask ?: 0x3,
-                controllerMask = SdlController.attachedGamepadMask(attachedPads, prefs.multiController),
+                // With the on-screen controls on, player 1 is always there (DelosStreamActivity's gamepad mask)
+                controllerMask = SdlController.attachedGamepadMask(attachedPads, prefs.multiController) or (if (prefs.onscreenController) 1 else 0),
                 virtualDisplay = prefs.useVirtualDisplay,
                 hdr = hdr,
                 fullRange = prefs.fullRange,

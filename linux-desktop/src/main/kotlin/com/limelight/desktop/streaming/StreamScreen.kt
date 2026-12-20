@@ -189,6 +189,14 @@ internal fun StreamLayer(stream: NativeStream, hdr: Boolean) {
             renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Clamp) else null
         }
         StreamVideo(stream, video, hdr)
+        // The on-screen controls over the picture, unzoomed and unblurred, in the window that keeps the stream's books
+        val controller = stream.virtualController
+        if (controller != null && hdr == (stream.hdrStreamWindow != null)) {
+            val density = LocalDensity.current.density
+            VirtualControllerOverlay(controller) { kind, x, y ->
+                stream.input.touch(kind, if (kind == StreamTouchSwipe.Kind.RELEASE) 0 else 1, x, y, controller.panelHeight, density)
+            }
+        }
         stream.Overlays()
     }
 }
