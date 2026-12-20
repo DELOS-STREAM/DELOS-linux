@@ -241,6 +241,8 @@ fun runLinuxShell(args: Array<String>) {
             },
         ) {
             LaunchedEffect(window) { window.minimumSize = java.awt.Dimension(WindowChrome.MIN_WIDTH, WindowChrome.MIN_HEIGHT) }
+            // DELOS_FRAME_LOG=1 or ~/.cache/delos/frame-log (measuring only): the shell's frame intervals every 2 s in the diagnostic log; it keeps every frame drawn
+            if (System.getenv("DELOS_FRAME_LOG") == "1" || java.io.File(System.getProperty("user.home"), ".cache/delos/frame-log").exists()) LaunchedEffect(Unit) { ShellFrameLog.run() }
             // KWin owns fullscreen geometry through LinuxWindowMode: Compose's simulated fullscreen can leave the panel visible
             val windowMode = remember(window) { LinuxWindowMode(window, desktopSettings.settings.fullscreen) }
             DisposableEffect(windowMode) {
