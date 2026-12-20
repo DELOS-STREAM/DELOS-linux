@@ -124,6 +124,9 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     /** gamescope runs this session (Steam Deck Game Mode): DELOS is the app on screen unless Steam's menus take the focus. */
     private val inGamescope = com.limelight.desktop.nativeapi.NativeHdrPresentation.gamescope
 
+    /** A pad's press Steam's desktop layout also sends as a keyboard key: taken once ([PadKeyEcho]). UI thread. */
+    private val padKeyEcho = PadKeyEcho()
+
     /** Keys held down (Android key code to the time it went down), for the repeat count of AWT's auto-repeat. */
     private val keysDown = HashMap<Int, Long>()
     private val keyRepeats = HashMap<Int, Int>()
@@ -227,6 +230,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private fun dispatchKey(event: AwtKeyEvent, keyCode: Int): Boolean {
         val down = event.id == AwtKeyEvent.KEY_PRESSED
         val now = SystemClock.uptimeMillis()
+        if (!padKeyEcho.pass(PadKeyEcho.Source.KEYBOARD, keyCode, down, now)) return true
         val repeat: Int
         val downTime: Long
         if (down) {
@@ -559,6 +563,9 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                 val target = when {
                     LinuxPsSignIn.padKey(output.event) -> PadTarget.SIGN_IN
                     !focused() -> PadTarget.UNFOCUSED
+                    // The same press already came as a keyboard key (Steam's desktop layout): taken once, not logged as a new route
+                    !padKeyEcho.pass(PadKeyEcho.Source.PAD, output.event.keyCode, output.event.action == KeyEvent.ACTION_DOWN,
+                        SystemClock.uptimeMillis()) -> return
                     stream != null -> {
                         stream.input.onPadKey(output.event)
                         PadTarget.STREAM
