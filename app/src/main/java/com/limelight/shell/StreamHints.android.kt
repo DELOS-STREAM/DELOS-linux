@@ -177,8 +177,8 @@ internal fun StreamHintLayer(activity: ComponentActivity, shown: List<Pair<HintK
 
 /**
  * The hint in a window of its own size, placed by [place] in the stream's content area ([HintLayout.place], as the plate's
- * [FirstUseHintLayer]); the platform blurs what lies under the window's background (the stream's picture), cut to the card's corners
- * ([HintSize.CORNER]), and nothing else. It is a bubble (M1, Motion "Bubble"): the window grows out of its centre from
+ * [FirstUseHintLayer]); the platform blurs what lies under the window's background (the stream's picture), cut to the card's capsule
+ * (half its height round at each end), and nothing else. It is a bubble (M1, Motion "Bubble"): the window grows out of its centre from
  * [Motion.BUBBLE_FROM] on the bubble spring and fades in, its blur with it, and shrinks and fades out as it goes. [onHeight]: its height
  * (stage px). Where cross-window blur is off, the plate in the stream window.
  */
@@ -204,7 +204,7 @@ private fun HintWindow(activity: ComponentActivity, kind: HintKind, content: Hin
     val area = stage.contentArea(ScreenHeader.EDGE, ScreenFooter.EDGE)
     val tint = LocalDelosColors.current.bg.copy(alpha = .2f).toArgb()
     var size by remember { mutableStateOf(IntSize.Zero) }
-    val radius = minOf(HintSize.CORNER * k, size.height / 2f)
+    val radius = size.height / 2f
     val blur = (HintSize.BLUR * k).roundToInt()
     val parent = rememberCompositionContext()
     val latest by rememberUpdatedState(content)

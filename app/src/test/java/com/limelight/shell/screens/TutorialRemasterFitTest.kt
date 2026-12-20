@@ -282,7 +282,7 @@ class TutorialRemasterFitTest {
     @Test
     fun theCaretIsOneOutlineInsideTheHint() {
         for (caret in listOf(-50f, 0f, 120f, 400f, 2000f)) {
-            val commands = HintCaretOutline.commands(800f, 140f, 34f, caret, 11f)
+            val commands = HintCaretOutline.commands(800f, 140f, caret, 11f)
             assertEquals("one contour", 1, commands.count { it is HintCaretOutline.Command.Move })
             val points = commands.flatMap {
                 when (it) {
@@ -293,9 +293,9 @@ class TutorialRemasterFitTest {
                 }
             }
             assertTrue(points.all { (x, y) -> x in 0f..800f && y in 0f..140f })
-            // The tail's tip reaches the bottom away from the corners
+            // The tail's tip reaches the bottom on the straight edge, away from the round ends (half the box's 129 px height)
             val tip = points.maxBy { it.second }
-            assertTrue("caret $caret tip ${tip.first}", tip.first in 34f..766f)
+            assertTrue("caret $caret tip ${tip.first}", tip.first in 64.5f..735.5f)
         }
     }
 
@@ -303,7 +303,7 @@ class TutorialRemasterFitTest {
     @Test
     fun theCaretOutlineHasNoCorner() {
         for ((height, tip) in listOf(140f to 11f, 120f to 16f, 96f to 16f)) {
-            val commands = HintCaretOutline.commands(800f, height, 999f, 400f, tip)
+            val commands = HintCaretOutline.commands(800f, height, 400f, tip)
             // Each piece as (start direction, end direction), from the point the previous one ended at
             var at = 0f to 0f
             val dirs = mutableListOf<Pair<Pair<Float, Float>, Pair<Float, Float>>>()
@@ -323,11 +323,11 @@ class TutorialRemasterFitTest {
         }
     }
 
-    /** A corner of the box is a quarter circle as every other pill's: its middle lies on the circle, not outside it. */
+    /** The box's ends are half circles of half its height (a capsule): a quarter's middle lies on the circle, not outside it. */
     @Test
     fun theCaretOutlineCornersAreRound() {
         val r = 50f
-        val corner = HintCaretOutline.commands(800f, 116f, r, 400f, 16f).filterIsInstance<HintCaretOutline.Command.Cubic>().first()
+        val corner = HintCaretOutline.commands(800f, 2 * r + 16f, 400f, 16f).filterIsInstance<HintCaretOutline.Command.Cubic>().first()
         val x = .125f * (750f) + .375f * corner.c1x + .375f * corner.c2x + .125f * corner.x
         val y = .125f * 0f + .375f * corner.c1y + .375f * corner.c2y + .125f * corner.y
         assertEquals(r.toDouble(), kotlin.math.hypot((x - 750f).toDouble(), (y - r).toDouble()), .1)

@@ -958,6 +958,11 @@ private fun Header(
       }
         // The cue: the sections below, with a bobbing caret (none on the shortest stages, C2)
         val cue = OverviewModel.cue(sections)
+        // The shortest stages (C2) draw no cue; Game info's first-use hint still shows: an empty lift (nothing in sight to point at) puts it
+        // at the content area's bottom, pointing down, over the buttons (owner, 2026-12-20: as low as the content area allows)
+        if (cue.isNotEmpty() && fit.layout == OverviewHeaderLayout.C2) {
+            Box(Modifier.align(Alignment.BottomCenter).size(0.px).hintLift(com.limelight.shell.ui.HintKind.GAME_INFO))
+        }
         if (cue.isNotEmpty() && fit.layout != OverviewHeaderLayout.C2) {
             val names = cue.map {
                 stringResource(

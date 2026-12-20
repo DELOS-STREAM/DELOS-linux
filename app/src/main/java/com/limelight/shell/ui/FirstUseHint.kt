@@ -172,6 +172,7 @@ val HintPlace.anchored: Boolean get() = this is HintPlace.Above || this is HintP
 object HintSize {
     const val MAX_WIDTH = 980f
     const val CARD_MAX_WIDTH = 1000f
+
     /** The live blur behind the glass (CSS `blur(44px)`), its saturation and the gap between a caret's tip and its anchor. */
     const val BLUR = 44f
     const val SATURATION = 1.7f
@@ -187,10 +188,26 @@ object HintSize {
     const val SIDE = 72f
 
     /**
-     * Every hint's corner (owner, 2026-12-19: a tall PlayStation card drawn as a full pill was a huge oval): a one-line hint is the full
-     * pill (its height is under twice this), a taller one keeps the same round corners on straight sides, never a bigger arc.
+     * Every hint is a capsule (owner, 2026-12-19 evening, replacing the same day's one 84 px corner on straight sides): both ends a half
+     * circle of half its height, whatever its size, within its own widths ([MAX_WIDTH], [CARD_MAX_WIDTH]); its content keeps clear of the
+     * round ends ([HintCapsule.sides]). It is never widened past its widths (owner, 2026-12-19 evening: the sizes stay the design system's).
+     *
+     * The least air between the round ends and the text and the controls at the end, measured across, and round the Tip disc, which
+     * sits above the capsule's middle (the Close chip is under the text) and is round as the end is: the sides grow with the radius where
+     * the arc comes closer ([HintCapsule.sides]).
      */
-    const val CORNER = 84f
+    const val END_AIR = 24f
+    const val DISC_AIR = 12f
+
+    /** The controls drawn at the text's end ([HintContent.sideGlyphs]), their height. */
+    const val END_GLYPHS = 30
+
+    /** The Tip disc's diameter and the gap after it: where the text column starts after the start padding. */
+    const val DISC = 56f
+    const val DISC_GAP = 20f
+
+    /** From the text column's top to its first line of text: the TIP kicker (16 px) and the 4 px under it. */
+    const val KICKER = 24f
 
     /** The air between two of a stream's hints that stand one above the other ([HintPlace.Center] over [HintPlace.Bottom]). */
     const val STACK_GAP = 32f
@@ -319,34 +336,66 @@ internal fun hintRim(accent2: Color): Color {
 }
 
 /**
- * The first-use hint (new element, docs/DESIGN_SYSTEM.md "First-use hint"): a glass pill, or a card for rows and a note, with the
+ * The capsule's round ends (pure; tested by `HintCaretShapeTest`): how far in from its sides they come, and the side paddings that keep
+ * the card's content clear of them (owner, 2026-12-19 evening: every hint a capsule, its content never touching the round ends).
+ */
+object HintCapsule {
+    /** How far the round end of a capsule [height] tall lies in from its side at [y] from its top. */
+    fun inset(height: Float, y: Float): Float {
+        val r = height / 2f
+        val d = r - y.coerceIn(0f, height)
+        return r - kotlin.math.sqrt(maxOf(0f, r * r - d * d))
+    }
+
+    /**
+     * The start and end padding of a capsule [height] tall (its pointer not included) whose text block lies from [top] down [block], at
+     * least [start] and [end]: the Tip disc about the block's middle keeps [HintSize.DISC_AIR] from the arc, the text column's corners,
+     * its first line of text after the kicker, its last line and the controls at the end [HintSize.END_AIR].
+     */
+    fun sides(height: Float, top: Float, block: Float, start: Float, end: Float): Pair<Float, Float> {
+        val air = HintSize.END_AIR
+        val r = height / 2f
+        val bottom = top + block
+        val middle = top + block / 2f
+        val column = HintSize.DISC + HintSize.DISC_GAP
+        // The disc inside the end's circle by its air: its centre within r - disc - air of the circle's
+        val disc = HintSize.DISC / 2f
+        val room = r - disc - HintSize.DISC_AIR
+        val dy = kotlin.math.abs(r - middle)
+        val discStart = r - disc - kotlin.math.sqrt(maxOf(0f, room * room - dy * dy))
+        val s = maxOf(start, discStart, inset(height, top) + air - column, inset(height, bottom) + air - column)
+        val e = maxOf(end, inset(height, top + HintSize.KICKER) + air, inset(height, bottom) + air,
+            inset(height, middle - HintSize.END_GLYPHS / 2f) + air)
+        return s to e
+    }
+}
+
+/**
+ * The first-use hint (new element, docs/DESIGN_SYSTEM.md "First-use hint"): a glass capsule, a card for rows and a note too, with the
  * accent2 Tip disc, the text, the controls that do it at its end, and its Close chip at its bottom centre (B, a remote's Back, an X disc
  * for a finger) that a tap or a click presses too. It never takes the focus and blocks no input but B; it has no timer: it stays until
- * its feature is used or it is closed. [caret]: the x (stage px from the hint's start) a caret under it points down from.
+ * its feature is used or it is closed. [caret]: where its pointer comes out.
  */
 @Composable
 fun FirstUseHintCard(content: HintContent, haze: HazeState?, onClose: () -> Unit, modifier: Modifier = Modifier, caret: HintCaret? = null, translucent: Boolean = false,
                      onGlass: ((Path?) -> Unit)? = null, shimmer: (() -> Float)? = null) {
     val colors = LocalDelosColors.current
-    // The full pill for a one-line hint (owner, 2026-12-15: ends fully round, never a 34 px card); a taller card keeps the same round
-    // corners on straight sides (owner, 2026-12-19: a full pill four rows tall was a huge oval)
-    val corner = HintSize.CORNER
+    // A capsule in every hint (owner, 2026-12-19 evening): both ends a half circle of half its height, the pointer one contour with it
     val stage = LocalStage.current
     val k = stage.dpPerPx * androidx.compose.ui.platform.LocalDensity.current.density
-    val round = corner.px
-    val shape = remember(corner, caret, k, round) {
-        if (caret != null) HintCaretShape(corner * k, caret.at * k, HintSize.CARET / 2f * k, caret.side == HintCaret.Side.START) else RoundedCornerShape(round)
+    val shape = remember(caret, k) {
+        if (caret != null) HintCaretShape(caret.at * k, HintSize.CARET / 2f * k, caret.side == HintCaret.Side.START) else CircleShape
     }
     val density = androidx.compose.ui.platform.LocalDensity.current
     val direction = androidx.compose.ui.platform.LocalLayoutDirection.current
     if (onGlass != null) DisposableEffect(Unit) { onDispose { onGlass(null) } }
     val down = if (caret?.side == HintCaret.Side.DOWN) HintSize.CARET / 2f else 0f
-    val side = if (caret?.side == HintCaret.Side.START) HintSize.CARET / 2f else 0f
-    // The round corners need more air than the prototype's card corners: the Tip disc and the end glyphs keep clear of the arc
-    // (owner, 2026-12-15)
-    val sides = if (content.card) Modifier.padding(start = 44.px, end = 56.px) else Modifier.padding(start = 30.px, end = 44.px)
-    val pad = if (content.card) Modifier.padding(start = side.px, top = 26.px, bottom = (28f + down).px)
-    else Modifier.padding(start = side.px, top = 18.px, bottom = (18f + down).px)
+    val lead = if (caret?.side == HintCaret.Side.START) HintSize.CARET / 2f else 0f
+    // The least sides (owner, 2026-12-15: the Tip disc and the end glyphs keep clear of the round ends); a taller capsule's ends come
+    // further in, and the sides grow with them (HintCapsule.sides)
+    val base = if (content.card) 44f to 56f else 30f to 44f
+    val top = if (content.card) 26f else 18f
+    val bottom = (if (content.card) 28f else 18f) + down
     Box(
         modifier.widthIn(max = (if (content.card) HintSize.CARD_MAX_WIDTH else HintSize.MAX_WIDTH).px)
             // The glass's outline in window px, for a host that blurs what lies under it itself ([BackdropUnderHint])
@@ -358,32 +407,53 @@ fun FirstUseHintCard(content: HintContent, haze: HazeState?, onClose: () -> Unit
             .semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
     ) {
     HintGlassBody(haze, translucent, shape)
-    // The Close chip is the bubble's action at its bottom centre, the body's middle (owner, 2026-12-19: the same place in every hint)
-    Column(pad, horizontalAlignment = Alignment.CenterHorizontally) {
-    Row(
-        sides,
-        horizontalArrangement = Arrangement.spacedBy(20.px),
-        // The Tip disc is centred on the text block in every hint, rows or not (owner, 2026-12-15)
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(56.px).clip(CircleShape).background(colors.accent2.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
-            Symbol(content.icon, 30.tpx, colors.accent2, filled = true)
-        }
-        Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.px)) {
-            BasicText(stringResource(R.string.hint_tip).uppercase(), style = TextStyle(color = colors.accent2, fontFamily = Figtree,
-                fontWeight = FontWeight.Bold, fontSize = 16.tpx, letterSpacing = .2.em))
-            GlyphTextView(content.text, TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 25.tpx, lineHeight = 1.35.em))
-            if (content.rows.isNotEmpty()) Column(Modifier.padding(top = 10.px), verticalArrangement = Arrangement.spacedBy(10.px)) {
-                content.rows.forEach { row -> HintRowLine(row) }
+    // The Close chip is the bubble's action at its bottom centre, the body's middle (owner, 2026-12-19: the same place in every hint). The
+    // text block's height for a width is asked first (intrinsics), so the sides that keep it clear of the round ends are known before it
+    // is measured once
+    androidx.compose.ui.layout.Layout({
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(HintSize.DISC_GAP.px),
+            // The Tip disc is centred on the text block in every hint, rows or not (owner, 2026-12-15)
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(Modifier.size(56.px).clip(CircleShape).background(colors.accent2.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
+                Symbol(content.icon, 30.tpx, colors.accent2, filled = true)
             }
-            content.note?.let {
-                BasicText(it, Modifier.padding(top = 4.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.35.em))
+            Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.px)) {
+                BasicText(stringResource(R.string.hint_tip).uppercase(), style = TextStyle(color = colors.accent2, fontFamily = Figtree,
+                    fontWeight = FontWeight.Bold, fontSize = 16.tpx, letterSpacing = .2.em))
+                GlyphTextView(content.text, TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 25.tpx, lineHeight = 1.35.em))
+                if (content.rows.isNotEmpty()) Column(Modifier.padding(top = 10.px), verticalArrangement = Arrangement.spacedBy(10.px)) {
+                    content.rows.forEach { row -> HintRowLine(row) }
+                }
+                content.note?.let {
+                    BasicText(it, Modifier.padding(top = 4.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.35.em))
+                }
             }
+            val side = content.sideGlyphs
+            if (side.isNotEmpty()) GlyphAlternatives(side, HintSize.END_GLYPHS)
         }
-        val side = content.sideGlyphs
-        if (side.isNotEmpty()) GlyphAlternatives(side, 30)
-    }
-    Box(Modifier.padding(top = HintSize.CLOSE_GAP.px)) { HintCloseChip(onClose) }
+        HintCloseChip(onClose)
+    }) { (row, close), constraints ->
+        val chip = close.measure(Constraints())
+        val gap = HintSize.CLOSE_GAP * k
+        fun inner(s: Float, e: Float) = (constraints.maxWidth - (lead + s + e) * k).roundToInt().coerceAtLeast(0)
+        var sides = base
+        for (pass in 0 until 3) {
+            val (s, e) = sides
+            val block = row.maxIntrinsicHeight(inner(s, e)) / k
+            val need = HintCapsule.sides(top + block + (gap + chip.height) / k + bottom - down, top, block, base.first, base.second)
+            if (need.first <= s + .5f && need.second <= e + .5f) break
+            sides = maxOf(need.first, s) to maxOf(need.second, e)
+        }
+        val (s, e) = sides
+        val text = row.measure(Constraints(maxWidth = inner(s, e)))
+        val width = maxOf((lead + s + e) * k + text.width, lead * k + chip.width).roundToInt().coerceIn(constraints.minWidth, constraints.maxWidth)
+        val height = ((top + bottom) * k + text.height + gap + chip.height).roundToInt()
+        layout(width, height) {
+            text.placeRelative(((lead + s) * k).roundToInt(), (top * k).roundToInt())
+            chip.placeRelative(((lead * k + width - chip.width) / 2f).roundToInt(), (top * k + text.height + gap).roundToInt())
+        }
     }
     }
 }
@@ -445,12 +515,12 @@ private fun HintCloseChip(onClose: () -> Unit) {
 }
 
 /**
- * The outline of a hint with its caret as ONE contour (owner, 2026-12-16): the rounded box and a tail under it with concave fillets at
- * its base and a rounded tip, so the clip, the blur, the fill and the 1 px border all follow the same line and no seam crosses the tail's
- * base. Pure (tested by `TutorialRemasterFitTest`): [commands] in px for a box [width] × [height] (the tail included, [tip] tall), corner
- * [corner], the tail's middle at [caretX], clamped away from the corners. The contour has no corner anywhere (owner, 2026-12-18: the
- * outline read jagged): the corners are circular arcs as every other pill's ([Command.Cubic]), and each piece of the tail leaves in the
- * direction the one before it arrives.
+ * The outline of a hint with its caret as ONE contour (owner, 2026-12-16): the capsule and a tail under it with concave fillets at its
+ * base and a rounded tip, so the clip, the blur, the fill and the 1 px border all follow the same line and no seam crosses the tail's
+ * base. Pure (tested by `TutorialRemasterFitTest`): [commands] in px for a box [width] × [height] (the tail included, [tip] tall), its ends
+ * half circles of half the box's height (owner, 2026-12-19 evening: every hint a capsule), the tail's middle at [caretX], clamped to the
+ * straight edge between the round ends. The contour has no corner anywhere (owner, 2026-12-18: the outline read jagged): the ends are
+ * circular arcs as every other pill's ([Command.Cubic]), and each piece of the tail leaves in the direction the one before it arrives.
  */
 object HintCaretOutline {
     sealed interface Command {
@@ -463,12 +533,10 @@ object HintCaretOutline {
     /** A cubic's handle for a quarter circle, as a fraction of its radius. */
     private const val ARC = .5522848f
 
-    fun commands(width: Float, height: Float, corner: Float, caretX: Float, tip: Float): List<Command> {
+    fun commands(width: Float, height: Float, caretX: Float, tip: Float): List<Command> {
         val box = height - tip
-        val r = minOf(corner, box / 2f, width / 2f)
-        val half = tip
-        val fillet = tip * .5f
-        val cx = caretX.coerceIn(r + half + fillet, maxOf(r + half + fillet, width - r - half - fillet))
+        val r = minOf(box / 2f, width / 2f)
+        val cx = caretX.coerceIn(r + baseHalf(tip), maxOf(r + baseHalf(tip), width - r - baseHalf(tip)))
         val a = r * (1f - ARC)
         return listOf(
             Command.Move(r, 0f), Command.Line(width - r, 0f), Command.Cubic(width - a, 0f, width, a, width, r),
@@ -514,17 +582,22 @@ object HintCaretOutline {
     }
 }
 
-/** Where a hint's caret points: [DOWN] from its lower edge at [at] px from the start, or [START] from its start edge at [at] px from the top. */
+/**
+ * Where a hint's caret points: [DOWN] from its lower edge at [at] px from the start, or [START] from its start end's apex, [at] px from
+ * the top (half its height).
+ */
 data class HintCaret(val side: Side, val at: Float) { enum class Side { DOWN, START } }
 
-/** A hint's box with its caret as one [HintCaretOutline] contour, [corner] and [tip] px, the caret at [caretX] px from the start. */
-internal class HintCaretShape(private val corner: Float, private val caretX: Float, private val tip: Float, private val start: Boolean = false) : Shape {
+/**
+ * A hint's capsule with its caret as one contour, the caret [tip] px long: down from the lower edge at [caretX] px from the start
+ * ([HintCaretOutline]), or ([start]) out of the start end's apex.
+ */
+internal class HintCaretShape(private val caretX: Float, private val tip: Float, private val start: Boolean = false) : Shape {
     override fun createOutline(size: androidx.compose.ui.geometry.Size, layoutDirection: androidx.compose.ui.unit.LayoutDirection,
                                density: androidx.compose.ui.unit.Density): androidx.compose.ui.graphics.Outline {
         val path = Path()
-        // A pill whose start end is one round arc: the caret comes out of its apex. A taller card has a straight start side ([HintSize.CORNER])
-        // and takes the DOWN contour turned below
-        if (start && corner >= size.height / 2f) {
+        // The start end is one round arc: the caret comes out of its apex
+        if (start) {
             // A pill with its caret coming out of the round start end's apex (owner, 2026-12-15: the caret is part of the one contour, the
             // border runs round it). The tail is the DOWN caret's ([HintCaretOutline.tail]) turned a quarter, the same size, fillets and
             // rounded tip (owner, 2026-12-18: one pointer shape in every direction); the end has no straight edge, so its base sits on the arc
@@ -549,16 +622,11 @@ internal class HintCaretShape(private val corner: Float, private val caretX: Flo
             path.close()
             return androidx.compose.ui.graphics.Outline.Generic(path)
         }
-        // START: the same contour turned a quarter: (u, v) of a DOWN outline width × height swapped is (width - v, u)
-        val w = if (start) size.height else size.width
-        val h = if (start) size.width else size.height
-        fun x(u: Float, v: Float) = if (start) size.width - v else u
-        fun y(u: Float, v: Float) = if (start) u else v
-        for (c in HintCaretOutline.commands(w, h, corner, caretX, tip)) when (c) {
-            is HintCaretOutline.Command.Move -> path.moveTo(x(c.x, c.y), y(c.x, c.y))
-            is HintCaretOutline.Command.Line -> path.lineTo(x(c.x, c.y), y(c.x, c.y))
-            is HintCaretOutline.Command.Quad -> path.quadraticTo(x(c.cx, c.cy), y(c.cx, c.cy), x(c.x, c.y), y(c.x, c.y))
-            is HintCaretOutline.Command.Cubic -> path.cubicTo(x(c.c1x, c.c1y), y(c.c1x, c.c1y), x(c.c2x, c.c2y), y(c.c2x, c.c2y), x(c.x, c.y), y(c.x, c.y))
+        for (c in HintCaretOutline.commands(size.width, size.height, caretX, tip)) when (c) {
+            is HintCaretOutline.Command.Move -> path.moveTo(c.x, c.y)
+            is HintCaretOutline.Command.Line -> path.lineTo(c.x, c.y)
+            is HintCaretOutline.Command.Quad -> path.quadraticTo(c.cx, c.cy, c.x, c.y)
+            is HintCaretOutline.Command.Cubic -> path.cubicTo(c.c1x, c.c1y, c.c2x, c.c2y, c.x, c.y)
         }
         path.close()
         return androidx.compose.ui.graphics.Outline.Generic(path)
@@ -723,7 +791,8 @@ object HintLayout {
         // Above the anchor at [y], its caret down into it (within the anchor's span and the pill's straight lower edge: HintCaretOutline
         // keeps it off the round ends), slid along it, nearest to the anchor's middle
         fun above(anchor: HintBox, w: Float, bh: Float, y: Float, ok: (HintBox) -> Boolean): Fit? {
-            val m = minOf(bh / 2f, HintSize.CORNER) + HintCaretOutline.baseHalf(tip)
+            // The capsule's round ends take half its height on each side; the caret stays on the straight edge between them
+            val m = bh / 2f + HintCaretOutline.baseHalf(tip)
             val best = xs(w).plus(listOf(anchor.left - w + m, anchor.right - m).map { it.coerceIn(area.left, maxOf(area.left, area.right - w)) })
                 .filter { x -> maxOf(anchor.left, x + m) <= minOf(anchor.right, x + w - m) }
                 .map { x -> HintBox(x, y, x + w, y + bh + tip) }
@@ -830,11 +899,15 @@ private fun HintPlacement(place: HintPlace, area: ContentArea, stage: StageMetri
         val probe = subcompose("probe") { hint(null, null) }.first().measure(Constraints(maxWidth = (probeWidth * k).toInt().coerceAtLeast(1)))
         // Every hint with an anchor points at it (owner, 2026-12-15): down when it stands over the anchor, to the start when beside it
         val beside = besideProbe
-        val downRoom = if (anchorBox != null && !beside) HintSize.CARET / 2f else 0f
+        // An Above hint whose anchor is out of sight stands at the content area's bottom pointing down, at what lies below
+        // (owner, 2026-12-20: Game info on the shortest stages, which draw no cue)
+        val pointsBelow = anchorBox == null && place is HintPlace.Above
+        val downRoom = if (anchorBox != null && !beside || pointsBelow) HintSize.CARET / 2f else 0f
         val sideRoom = if (beside) HintSize.CARET / 2f else 0f
         val preferred = HintLayout.place(place, stageWidth, area.top, stageHeight - area.bottom, stage.safe.left, stage.safe.right,
             probe.width / k + sideRoom, probe.height / k + downRoom, anchorBox)
         val preferredSide = when {
+            pointsBelow -> HintCaret.Side.DOWN
             anchorBox == null -> null
             beside -> HintCaret.Side.START
             else -> HintCaret.Side.DOWN
@@ -849,8 +922,9 @@ private fun HintPlacement(place: HintPlace, area: ContentArea, stage: StageMetri
         onPlaced?.invoke(box)
         val at = when (fit.caret) {
             null -> 0f
-            HintCaret.Side.START -> (anchorBox!!.top + anchorBox.bottom) / 2f - box.top
-            HintCaret.Side.DOWN -> fit.caretX - box.left
+            // Out of the round start end's apex
+            HintCaret.Side.START -> box.height / 2f
+            HintCaret.Side.DOWN -> if (pointsBelow) box.width / 2f else fit.caretX - box.left
         }
         // The card follows its anchor (owner, 2026-12-18: the Home tip jumped when the focus went from the wide cover to the next): it
         // moves with it, and glides from where it stood when the anchor is another element, its caret sliding along its edge; a caret on
