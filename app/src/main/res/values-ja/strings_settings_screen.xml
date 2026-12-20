@@ -252,7 +252,7 @@
     <string name="settings_section_colors">テーマと色</string>
     <string name="settings_section_backgrounds">背景</string>
     <string name="discord_presence_title">Discordのステータス</string>
-    <string name="discord_presence_description">ストリーミング中のゲーム、カバー、プレイ時間、またはDELOSで今いる場所をDiscordのプロフィールに表示します。このコンピューターにDiscordアプリが必要です。</string>
+    <string name="discord_presence_description">ストリーミング中のゲーム、カバー、プレイ時間、または DELOS で今いる場所をDiscordのプロフィールに表示します。このコンピューターにDiscordアプリが必要です。</string>
     <string name="discord_presence_library">ライブラリを閲覧中</string>
     <string name="discord_presence_start">プレイする場所を選択中</string>
     <string name="discord_presence_settings">設定を調整中</string>

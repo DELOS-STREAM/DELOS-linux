@@ -90,7 +90,7 @@
     <string name="help_checkbox_enable_pip">使用其他 Android 应用时，在画中画小窗口中继续显示串流。小窗口仅供观看；要控制电脑，请返回完整串流。</string>
     <string name="help_checkbox_window_fullscreen">DELOS 以全屏方式打开，而不是在窗口中打开。随时可按 F11 在全屏和窗口之间切换。</string>
     <string name="help_checkbox_show_onscreen_controls">在画面上显示虚拟手柄，用于触控游玩。游玩时也可以通过串流菜单显示或隐藏这些按键。</string>
-    <string name="help_checkbox_hide_osc_when_has_gamepad">Android 检测到实体手柄时自动隐藏虚拟手柄。该手柄断开后，触控按键会重新出现。</string>
+    <string name="help_checkbox_hide_osc_when_has_gamepad">连接实体手柄时自动隐藏虚拟手柄。该手柄断开后，触控按键会重新出现。</string>
     <string name="help_checkbox_vibrate_osc">按下虚拟手柄按键时，通过此设备的振动马达提供触感反馈。这不控制游戏发送的震动。</string>
     <string name="help_checkbox_only_show_L3R3">用仅含 L3 和 R3（摇杆按下键）的按键替代完整虚拟手柄。适合需要在屏幕上使用这两个键、但用其他方式控制移动的情况。</string>
     <string name="help_checkbox_show_guide_button">在虚拟手柄上添加 Guide/Home 按键。按键打开的内容取决于电脑和平台；不保证某个特定浮层可用。</string>

@@ -88,7 +88,7 @@
     <string name="help_checkbox_enable_pip">Mantém o stream visível em uma pequena janela picture-in-picture enquanto você usa outros apps do Android. A janela pequena é só para assistir; volte ao stream completo para controlar o PC.</string>
     <string name="help_checkbox_window_fullscreen">O DELOS abre ocupando a tela inteira em vez de uma janela. F11 alterna entre tela cheia e janela a qualquer momento.</string>
     <string name="help_checkbox_show_onscreen_controls">Exibe um controle virtual sobre o vídeo para jogar pelo toque. O menu do stream também pode mostrar ou ocultar esses controles durante o jogo.</string>
-    <string name="help_checkbox_hide_osc_when_has_gamepad">Oculta automaticamente o controle virtual enquanto o Android detecta um controle físico. Os controles de toque voltam quando esse controle é desconectado.</string>
+    <string name="help_checkbox_hide_osc_when_has_gamepad">Oculta automaticamente o controle virtual enquanto um controle físico estiver conectado. Os controles de toque voltam quando esse controle é desconectado.</string>
     <string name="help_checkbox_vibrate_osc">Dá resposta tátil pelo motor de vibração deste dispositivo ao pressionar botões do controle virtual. Isso não controla a vibração enviada pelo jogo.</string>
     <string name="help_checkbox_only_show_L3R3">Substitui o controle virtual completo apenas por L3 e R3, os botões de clique dos analógicos. Útil quando você precisa desses botões na tela, mas usa outros controles para se mover.</string>
     <string name="help_checkbox_show_guide_button">Adiciona um botão Guide/Home ao controle virtual. O que o botão abre depende do PC e da plataforma; não há garantia de que uma sobreposição específica esteja disponível.</string>

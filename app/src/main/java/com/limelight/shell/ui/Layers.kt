@@ -3,6 +3,7 @@ package com.limelight.shell.ui
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -624,70 +625,75 @@ internal fun Modifier.focusTrap(active: Boolean): Modifier {
     return focusProperties { onExit = { if (current) cancelFocusChange() } }.focusGroup().rowNavScope()
 }
 
-/**
- * Width of the side menu in stage pixels (the prototype's 620 plus room for the longest quick-setting row, Background
- * with Caustics, at the largest interface scale: the row's label and value need about 402 stage pixels at 130 % and
- * the panel leaves 680 - 248 = 432).
- */
-private const val SIDE_MENU_WIDTH = 680f
-
-/** The side menu's horizontal padding inside the panel, each side, stage pixels. */
-private const val SIDE_MENU_PADDING = 40f
-
-/** The widest the side menu grows for its header's texts, as a share of the stage's width (never narrower than [SIDE_MENU_WIDTH]). */
-private const val SIDE_MENU_MAX_SHARE = .6f
-
-/**
- * The side menu's width on this stage, stage pixels: [SIDE_MENU_WIDTH], or wider when the header's texts at their full size need more
- * ([need], from `sideMenuHeaderNeed`: a long streaming time, a long last-stream text, a long language, a large interface scale), up to
- * [SIDE_MENU_MAX_SHARE] of the stage (L5: the layout makes room, the text keeps its size); plus the room a display cutout on the left
- * edge takes (a phone's punch hole in landscape), so its rows stand beside the cutout with their full width.
- */
-internal fun sideMenuWidth(need: Float, stageWidth: Float, safeLeft: Float): Float {
-    val wanted = need + 2 * SIDE_MENU_PADDING
-    return wanted.coerceIn(SIDE_MENU_WIDTH, maxOf(SIDE_MENU_WIDTH, stageWidth * SIDE_MENU_MAX_SHARE)) + safeLeft
+/** The side menu's [SideMenuStyle] on this stage and device (a TV, `isTvDevice`, always gets the box). */
+@Composable
+internal fun sideMenuStyle(): SideMenuStyle {
+    val context = com.limelight.shell.platform.LocalContext.current
+    val tv = remember(context) { isTvDevice(context) }
+    return SideMenuStyle.of(tv, LocalStage.current)
 }
 
+/**
+ * How far a touch drag moves the side menu from closed to open, in pixels of the window: the right edge of its frame (the edge
+ * panel's width, the box's gap and width), what the drag measures its travel against (`TopNav.swift · dragOffset`).
+ */
 @Composable
-private fun sideMenuWidth(need: Float): Float = LocalStage.current.let { sideMenuWidth(need, it.stageWidth, it.safe.left) }
-
-/** The side menu's width in pixels of the window (what a touch drag of the menu measures its travel against). */
-@Composable
-fun sideMenuWidthPx(need: Float): Float = with(LocalDensity.current) { sideMenuWidth(need).px.toPx() }
+fun sideMenuTravelPx(need: Float): Float = with(LocalDensity.current) { sideMenuStyle().frame(LocalStage.current, need).right.px.toPx() }
 
 /**
- * The side menu (left menu button), sliding in from the left: profile header and quick settings.
+ * The side menu (left menu button), from the left: profile header and quick settings. The edge panel slides in on the left edge; on
+ * a TV and in a large window the floating glass box materialises instead ([SideMenuStyle], [sideBoxEnter]).
  * [header] and [content] are supplied by the shell; the first focusable of [content] should use
  * [firstFocus]. While a touch drag moves the menu, [drag] is its opening progress (0 closed, 1 open, a little more when
- * pulled further): the panel follows it instead of its enter and exit transitions.
+ * pulled further): the panel follows it instead of its enter and exit transitions. [haze] is the whole screen (the edge panel's
+ * glass); [backdrop] the shell's background alone (`LocalBackdropHaze`), the box's glass source, null on a TV.
  */
 @Composable
 fun SideMenuLayer(
     visible: Boolean,
     haze: HazeState,
     need: Float,
+    backdrop: HazeState?,
     drag: (() -> Float)? = null,
     header: @Composable () -> Unit,
     content: @Composable ColumnScope.(firstFocus: FocusRequester) -> Unit,
 ) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
+    val context = com.limelight.shell.platform.LocalContext.current
+    val tv = remember(context) { isTvDevice(context) }
+    val stage = LocalStage.current
+    val style = SideMenuStyle.of(tv, stage)
+    // A compact stage's hints start left of the panel's right edge: the panel ends above the hint bar there, so nothing lies under the hints.
+    val footer = if (stage.compact) ScreenFooter.HINT_BAR else ScreenFooter.EDGE
+    val panelBottom = if (stage.compact) ScreenInsets.footer(footer, stage.safe.bottom) else 0f
+    val box = SideMenuStyle.BOX.frame(stage, need, panelBottom)
+    // The box scales around its left middle: the layer it animates is the frame's size at the stage's top left, the box offset in it
+    val boxOrigin = androidx.compose.ui.graphics.TransformOrigin(0f, (box.top + box.height / 2) / box.height)
     AnimatedVisibility(
         visible,
-        enter = if (drag != null) EnterTransition.None else sideEnter(reduced),
-        exit = if (drag != null) ExitTransition.None else sideExit(reduced),
+        enter = when {
+            drag != null -> EnterTransition.None
+            style == SideMenuStyle.BOX -> sideBoxEnter(reduced, tv, boxOrigin)
+            else -> sideEnter(reduced)
+        },
+        exit = when {
+            drag != null -> ExitTransition.None
+            style == SideMenuStyle.BOX -> sideBoxExit(reduced, tv, boxOrigin)
+            else -> sideExit(reduced)
+        },
     ) {
         val first = remember { FocusRequester() }
         InitialFocus(first)
-        // A compact stage's hints start left of the panel's right edge: the panel ends above the hint bar there, so nothing lies under the hints.
-        // The panel covers the status bar (and, elsewhere, the hint bar): its content keeps the content area's gap from the edges it
+        if (style == SideMenuStyle.BOX) {
+            SideMenuBox(visible, backdrop, box, drag, blur = !reduced && !tv, first, header, content)
+            return@AnimatedVisibility
+        }
+        // The edge panel covers the status bar (and, elsewhere, the hint bar): its content keeps the content area's gap from the edges it
         // reaches, the cutout included (docs/DESIGN_SYSTEM.md L1–L2)
-        val stage = LocalStage.current
-        val footer = if (stage.compact) ScreenFooter.HINT_BAR else ScreenFooter.EDGE
-        val panelBottom = if (stage.compact) ScreenInsets.footer(footer, stage.safe.bottom) else 0f
         val bottom = panelBottom.px
         val area = stage.contentArea(ScreenHeader.EDGE, footer)
-        val width = sideMenuWidth(need).px
+        val width = sideMenuWidth(need, stage.stageWidth, stage.safe.left).px
         // The panel reaches this far past the left edge, so a panel pulled beyond fully open shows more of itself, never a gap
         val overhang = (SIDE_MENU_WIDTH * SideMenuSwipe.RUBBER).px
         Box(
@@ -716,6 +722,68 @@ fun SideMenuLayer(
             }
             // border-right: 1px line
             Box(Modifier.align(Alignment.CenterEnd).fillMaxHeight().width(1.px).background(colors.line))
+        }
+    }
+}
+
+/**
+ * The side menu as a rounded glass box floating at [frame] (stage pixels; [SideMenuStyle.BOX]), on exactly the settings help panel's glass
+ * (owner, 2026-12-20; `SettingsScreen.kt · SettingsPanelFrame`): PANEL glass tinted `surface` over the shell's background alone
+ * ([backdrop]), so the screen's own elements behind it (the start screen's circles) are covered by the blurred background, not seen
+ * through the glass as they are with the whole screen as its source. Inside the safe area already, so its
+ * content keeps [SIDE_MENU_PADDING] on all four sides (`SideMenuStyle.swift · contentInsets`). A drag moves it by the right edge of its
+ * frame from fully off the left edge (0) to a damped pull past open, as the edge panel. With [blur] it sharpens from [SideMenuStyle.BOX_BLUR]
+ * as it materialises and blurs again as it dissolves (`TopNav.swift · SideBoxMaterialize`; never on a TV or with reduced motion).
+ */
+@Composable
+private fun androidx.compose.animation.AnimatedVisibilityScope.SideMenuBox(
+    visible: Boolean,
+    backdrop: HazeState?,
+    frame: SideMenuFrame,
+    drag: (() -> Float)?,
+    blur: Boolean,
+    first: FocusRequester,
+    header: @Composable () -> Unit,
+    content: @Composable ColumnScope.(firstFocus: FocusRequester) -> Unit,
+) {
+    val colors = LocalDelosColors.current
+    val stage = LocalStage.current
+    val shape = RoundedCornerShape(SideMenuStyle.BOX.cornerRadius.px)
+    val sharpness = if (blur) transition.animateFloat(
+        transitionSpec = {
+            if (targetState == androidx.compose.animation.EnterExitState.Visible) androidx.compose.animation.core.spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS)
+            else tween(Motion.EXIT, easing = Motion.In)
+        },
+        label = "sideBoxBlur",
+    ) { if (it == androidx.compose.animation.EnterExitState.Visible) 1f else 0f } else null
+    val left = frame.left.px
+    val top = frame.top.px
+    val right = frame.right.px
+    Box(
+        Modifier
+            .offset {
+                val p = drag?.invoke() ?: 1f
+                IntOffset((left.toPx() + (p - 1f).coerceAtMost(SideMenuSwipe.RUBBER) * right.toPx()).roundToInt(), top.roundToPx())
+            }
+            .size(frame.width.px, frame.height.px)
+            .then(if (sharpness == null) Modifier else Modifier.graphicsLayer {
+                val radius = (1f - sharpness.value.coerceIn(0f, 1f)) * SideMenuStyle.BOX_BLUR * stage.dpPerPx * density
+                renderEffect = if (radius > .5f) androidx.compose.ui.graphics.BlurEffect(radius, radius, androidx.compose.ui.graphics.TileMode.Decal) else null
+            })
+            .focusTrap(visible)
+            .glassHalo(shape, backdrop)
+            .clip(shape)
+            .glass(GlassRole.PANEL, colors.surface, shape, backdrop)
+            .border(1.px, colors.line, shape),
+    ) {
+        Column(
+            Modifier.fillMaxSize().padding(SIDE_MENU_PADDING.px),
+            verticalArrangement = Arrangement.spacedBy(10.px),
+        ) {
+            EntranceScope {
+                header()
+                content(first)
+            }
         }
     }
 }

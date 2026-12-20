@@ -88,7 +88,7 @@
     <string name="help_checkbox_enable_pip">Mantiene el stream visible en una pequeña ventana imagen en imagen mientras usas otras apps de Android. La ventana pequeña es solo para ver; vuelve al stream completo para controlar el PC.</string>
     <string name="help_checkbox_window_fullscreen">DELOS se abre ocupando toda la pantalla en lugar de en una ventana. F11 cambia entre pantalla completa y ventana en cualquier momento.</string>
     <string name="help_checkbox_show_onscreen_controls">Muestra un mando virtual sobre el vídeo para jugar con la pantalla táctil. El menú del stream también puede mostrar u ocultar estos controles durante la partida.</string>
-    <string name="help_checkbox_hide_osc_when_has_gamepad">Oculta automáticamente el mando virtual mientras Android detecta un mando físico. Los controles táctiles vuelven cuando ese mando se desconecta.</string>
+    <string name="help_checkbox_hide_osc_when_has_gamepad">Oculta automáticamente el mando virtual mientras haya un mando físico conectado. Los controles táctiles vuelven cuando ese mando se desconecta.</string>
     <string name="help_checkbox_vibrate_osc">Da respuesta táctil con el motor de vibración de este dispositivo al pulsar botones del mando virtual. No controla la vibración enviada por el juego.</string>
     <string name="help_checkbox_only_show_L3R3">Sustituye el mando virtual completo por solo L3 y R3, los botones de pulsar los sticks. Útil si necesitas estos botones en pantalla pero usas otros controles para moverte.</string>
     <string name="help_checkbox_show_guide_button">Añade un botón Guide/Home al mando virtual. Lo que abre depende del host y la plataforma; no garantiza que haya disponible una superposición concreta.</string>

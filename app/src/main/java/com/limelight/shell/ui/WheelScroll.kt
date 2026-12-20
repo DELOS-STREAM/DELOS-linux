@@ -29,16 +29,18 @@ import kotlin.math.abs
 import kotlin.math.round
 
 /**
- * Smooth mouse-wheel scrolling on the desktop (owner, 2026-12-14; the Mac's `WheelScroll.swift`, the DELOS website's inertial
+ * Smooth mouse-wheel scrolling (owner, 2026-12-14 on the desktop, 2026-12-20 on Android for Chromebooks, DeX and mouse users; the
+ * Mac's `WheelScroll.swift`, the DELOS website's inertial
  * wheel): a wheel moves a list in steps, so each notch instead adds [Motion.WHEEL_LINE] stage pixels to a target the content follows
  * on a [WheelSpring]; notches that come fast add up and grow ([WheelBoost]), so a fast spin runs further and faster. Put on every
  * scroll container of the shell, before its `verticalScroll` / `horizontalScroll` (or on a lazy list's modifier): the container
  * nearest the pointer that scrolls along the wheel takes the notch, and a plain wheel over a row that only scrolls sideways and is
- * at least half the window wide (the home screen's covers) scrolls it sideways (a mouse has no sideways wheel). Android leaves the
- * wheel to the platform (`WheelScroll.android.kt`).
+ * at least half the window wide (the home screen's covers) scrolls it sideways (a mouse has no sideways wheel). Shared by Android
+ * and the desktop; only which device a scroll comes from is the platform's ([fromWheelDevice], `WheelDevice.android.kt` and the
+ * desktop's `WheelDevice.kt`).
  *
- * What stays the platform's ([WheelScroller.notch]): a touchpad's smooth scrolling and its momentum, a scroll with Ctrl, Alt or
- * Meta held, and every scroll with reduced motion.
+ * What stays the platform's ([WheelScroller.notch]): a touchpad's smooth scrolling and its momentum (and on Android every scroll
+ * that is not a mouse's: a rotary encoder, a touch), a scroll with Ctrl, Alt or Meta held, and every scroll with reduced motion.
  */
 fun Modifier.smoothWheelScrolling(state: ScrollableState, vertical: Boolean = true): Modifier = composed {
     val container = remember(state, vertical) { WheelContainer(state, vertical) }
@@ -135,12 +137,13 @@ internal object WheelScroller {
 
     /**
      * [event] as a mouse wheel's notch, or null when it stays the platform's. The touchpad rule (owner, 2026-12-14): X11, XWayland
-     * and Wayland do not say which device scrolls, so a scroll whose deltas are whole notches is a wheel, and one with a fraction of
+     * and Wayland do not say which device scrolls (Android does: [fromWheelDevice] keeps only a mouse's), so a scroll whose deltas
+     * are whole notches (Android's `AXIS_VSCROLL` of a plain wheel is ±1 a notch) is a wheel, and one with a fraction of
      * a notch (a touchpad's smooth scrolling and its momentum, a high-resolution wheel through a precise toolkit) is a touchpad's;
      * [TOUCHPAD_HOLD_MS] after a fraction even a whole one stays the touchpad's. A scroll with Ctrl, Alt or Meta held is never a notch.
      */
     fun notch(event: PointerEvent): WheelNotch? {
-        if (event.type != PointerEventType.Scroll) return null
+        if (event.type != PointerEventType.Scroll || !event.fromWheelDevice()) return null
         val change = event.changes.firstOrNull() ?: return null
         claimed?.let { if (it.time == change.uptimeMillis && it.id == change.id.value) return it }
         val modifiers = event.keyboardModifiers

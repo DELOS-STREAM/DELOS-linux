@@ -85,10 +85,9 @@ internal val platformSdk: Int get() = 0
 
 /**
  * Rows whose feature DELOS for Linux has not ported though the computer has what they need (a touch screen), hidden through
- * [SettingsCapabilities.hidden]: the touchpad's trackpad settings (a Linux touchpad is X's mouse), drag and drop on it and the
- * on-screen controls (Android's VirtualController is a tree of Android views, which the desktop window cannot host). The touchscreen
- * modes, the trackpad mode's sensitivity, the touch sensitivity of direct touches, the touch-driven zoom and the multi-finger
- * gestures are ported, so their rows stay.
+ * [SettingsCapabilities.hidden]: the touchpad's trackpad settings (a Linux touchpad is X's mouse) and drag and drop on it. The
+ * touchscreen modes, the trackpad mode's sensitivity, the touch sensitivity of direct touches, the touch-driven zoom, the multi-finger
+ * gestures and the on-screen controls (DELOS for Linux draws its own, with their opacity) are ported, so their rows stay.
  */
 private val platformUnportedRows: Set<String> = setOf(
     "seekbar_trackpad_sensitivity_x",
@@ -96,7 +95,6 @@ private val platformUnportedRows: Set<String> = setOf(
     "checkbox_trackpad_swap_axis",
     "checkbox_trackpad_drag_drop_vibration",
     "seekbar_trackpad_drag_drop_threshold",
-    OscOpacity.KEY,
 
     // The native stream owns presentation, decoding and audio buffering; it does not apply these Android controls.
     "pref_low_latency_frame_balance",
@@ -127,11 +125,14 @@ internal val platformUnportedKeys: Set<String> get() = platformUnportedRows +
     (if (DesktopDecoders.delosOutput) emptyList() else UPSCALER_KEYS) +
     (if (DesktopDecoders.frameGeneration) emptyList() else listOf("list_frame_generation"))
 
-/** Catalog categories whose every row belongs to a feature DELOS for Linux has not ported: the on-screen controls and the key-layout overlay. */
-internal val platformUnportedCategories: Set<String> = TouchOnlySettings.CATEGORIES
+/**
+ * Catalog categories whose every row belongs to a feature DELOS for Linux has not ported: the special keys' layout overlay. The on-screen
+ * controls' category is ported (the Linux stream draws them).
+ */
+internal val platformUnportedCategories: Set<String> = setOf("category_special_key_layout")
 
-/** Warp is not implemented by desktop presentation. */
-internal val platformUnportedFramePacing: Set<String> = setOf("warp", "warp2")
+/** Frame pacing modes the desktop presentation does not run: none, Warp and Warp 2 are ported. */
+internal val platformUnportedFramePacing: Set<String> = emptySet()
 
 /** The API level that decides the external gamepad's motion rows: SDL forwards a pad's gyroscope and accelerometer, as Android 13 does. */
 internal val gamepadSensorSdk: Int get() = 33

@@ -96,7 +96,7 @@
     <string name="help_checkbox_enable_pip">Keeps the stream visible in a small picture-in-picture window while using other Android apps. The small window is for watching only; return to the full stream to control the PC.</string>
     <string name="help_checkbox_window_fullscreen">DELOS opens filling the whole screen instead of in a window. F11 switches between full screen and a window at any time.</string>
     <string name="help_checkbox_show_onscreen_controls">Displays a virtual gamepad over the video for touch play. The stream menu can also show or hide these controls during play.</string>
-    <string name="help_checkbox_hide_osc_when_has_gamepad">Automatically hides the virtual gamepad while Android detects a physical controller. The touch controls return after that controller disconnects.</string>
+    <string name="help_checkbox_hide_osc_when_has_gamepad">Automatically hides the virtual gamepad while a physical controller is connected. The touch controls return after that controller disconnects.</string>
     <string name="help_checkbox_vibrate_osc">Gives touch feedback through this device\'s vibration motor when you press virtual gamepad buttons. This does not control rumble sent by the game.</string>
     <string name="help_checkbox_only_show_L3R3">Replaces the full virtual gamepad with only L3 and R3, the stick-click buttons. Useful when you need these buttons on screen but use other controls for movement.</string>
     <string name="help_checkbox_show_guide_button">Adds a Guide/Home button to the virtual gamepad. What the button opens depends on the host and platform; it does not guarantee that a particular overlay is available.</string>

@@ -517,3 +517,6 @@ com/limelight/shell/settings/FirstUseHintStore.kt
 com/limelight/shell/FirstUseHintHost.kt
 com/limelight/shell/FirstUseHintTexts.kt
 com/limelight/shell/ui/GlyphText.kt
+com/limelight/shell/ui/WheelSpring.kt
+com/limelight/shell/ui/WheelScroll.kt
+com/limelight/shell/ui/SideMenuStyle.kt

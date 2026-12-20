@@ -88,7 +88,7 @@
     <string name="help_checkbox_enable_pip">他のAndroidアプリを使用している間も、ピクチャーインピクチャーの小さなウィンドウでストリームを表示し続けます。小さなウィンドウは視聴専用です。PCを操作するには全画面のストリームに戻ってください。</string>
     <string name="help_checkbox_window_fullscreen">DELOS をウィンドウではなく画面全体で開きます。F11 でいつでも全画面とウィンドウを切り替えられます。</string>
     <string name="help_checkbox_show_onscreen_controls">タッチ操作用に、映像の上に仮想コントローラーを表示します。プレイ中はストリームメニューからも表示・非表示を切り替えられます。</string>
-    <string name="help_checkbox_hide_osc_when_has_gamepad">Androidが物理コントローラーを検出している間、仮想コントローラーを自動的に非表示にします。コントローラーの接続が切れると、タッチ操作が再び表示されます。</string>
+    <string name="help_checkbox_hide_osc_when_has_gamepad">物理コントローラーが接続されている間、仮想コントローラーを自動的に非表示にします。コントローラーの接続が切れると、タッチ操作が再び表示されます。</string>
     <string name="help_checkbox_vibrate_osc">仮想コントローラーのボタンを押したときに、このデバイスの振動モーターでタッチフィードバックを返します。ゲームから送られる振動は制御しません。</string>
     <string name="help_checkbox_only_show_L3R3">フルの仮想コントローラーの代わりに、スティック押し込みボタンのL3とR3のみを表示します。これらのボタンを画面に置きたいが、移動には他の操作方法を使う場合に便利です。</string>
     <string name="help_checkbox_show_guide_button">仮想コントローラーにGuide/Homeボタンを追加します。ボタンで開くものはホストとプラットフォームによって異なり、特定のオーバーレイが使えるとは限りません。</string>

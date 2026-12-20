@@ -44,13 +44,13 @@ class WheelSpring(at: Double) {
         return false
     }
 
-    /** Desktop only: the content's start turned out [by] pixels off (a lazy list learns it late); position and target move with it. */
+    /** Not on the Mac: the content's start turned out [by] pixels off (a lazy list learns it late); position and target move with it. */
     fun shift(by: Double) {
         position += by
         target += by
     }
 
-    /** Desktop only: the content stopped at [at] short of the spring (an end it did not know of); it rests there. */
+    /** Not on the Mac: the content stopped at [at] short of the spring (an end it did not know of); it rests there. */
     fun stop(at: Double) {
         position = at
         target = at

@@ -89,7 +89,7 @@
     <string name="help_checkbox_enable_pip">Nechá stream viditelný v malém okně obrazu v obraze, zatímco používáš jiné aplikace Android. Malé okno slouží jen ke sledování; k ovládání PC se vrať do celého streamu.</string>
     <string name="help_checkbox_window_fullscreen">Aplikace DELOS se otevře přes celou obrazovku místo v okně. F11 kdykoli přepne mezi celou obrazovkou a oknem.</string>
     <string name="help_checkbox_show_onscreen_controls">Zobrazí nad videem virtuální gamepad pro hraní dotykem. Toto ovládání lze během hraní zobrazit nebo skrýt i v menu streamu.</string>
-    <string name="help_checkbox_hide_osc_when_has_gamepad">Automaticky skryje virtuální gamepad, když Android rozpozná fyzický gamepad. Dotykové ovládání se vrátí po jeho odpojení.</string>
+    <string name="help_checkbox_hide_osc_when_has_gamepad">Automaticky skryje virtuální gamepad, dokud je připojený fyzický gamepad. Dotykové ovládání se vrátí po jeho odpojení.</string>
     <string name="help_checkbox_vibrate_osc">Při stisku tlačítek virtuálního gamepadu dává odezvu vibračním motorem tohoto zařízení. Neovládá vibrace posílané hrou.</string>
     <string name="help_checkbox_only_show_L3R3">Nahradí celý virtuální gamepad jen tlačítky L3 a R3 (stisk páček). Hodí se, když tato tlačítka potřebuješ na obrazovce, ale k pohybu používáš jiné ovládání.</string>
     <string name="help_checkbox_show_guide_button">Přidá na virtuální gamepad tlačítko Guide/Home. Co otevře, záleží na PC a platformě; nezaručuje dostupnost konkrétního overlaye.</string>

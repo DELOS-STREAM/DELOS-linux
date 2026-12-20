@@ -785,6 +785,24 @@ fun sideExit(reduced: Boolean): ExitTransition =
     else fadeOut(tween(Motion.EXIT, easing = Motion.Ease)) + slideOutHorizontally(tween(Motion.EXIT, easing = Motion.In)) { -it / 10 }
 
 /**
+ * The floating side menu box ([SideMenuStyle.BOX]) materialises from the left edge (`TopNav.swift · SideMenu.transition`, box): it grows
+ * from [SideMenuStyle.BOX_FROM_SCALE] towards the edge around [origin] (the box's left middle) and comes a tenth of its width, on the
+ * geometry spring, with the fade (its sharpening from a blur is `SideMenuBox`'s); it leaves the same way back over [Motion.EXIT] (`In`).
+ * Reduced motion and a TV (the reduced look: no slides) only fade.
+ */
+fun sideBoxEnter(reduced: Boolean, tv: Boolean, origin: TransformOrigin): EnterTransition =
+    if (reduced || tv) fadeIn(tween(Motion.FADE, easing = Motion.Ease))
+    else fadeIn(tween(Motion.FADE, easing = Motion.Ease)) +
+        scaleIn(androidx.compose.animation.core.spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS), SideMenuStyle.BOX_FROM_SCALE, origin) +
+        slideInHorizontally(androidx.compose.animation.core.spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS)) { -it / 10 }
+
+fun sideBoxExit(reduced: Boolean, tv: Boolean, origin: TransformOrigin): ExitTransition =
+    if (reduced || tv) fadeOut(tween(Motion.EXIT, easing = Motion.Ease))
+    else fadeOut(tween(Motion.EXIT, easing = Motion.Ease)) +
+        scaleOut(tween(Motion.EXIT, easing = Motion.In), SideMenuStyle.BOX_FROM_SCALE, origin) +
+        slideOutHorizontally(tween(Motion.EXIT, easing = Motion.In)) { -it / 10 }
+
+/**
  * One screen replaced by another (`.screen`): the new one fades in while it settles from a slight zoom, the old one
  * leaves quickly. Reduced motion: only the fades. A TV switches at once (owner, 2026-11-30): two full-screen screens fading through
  * offscreen layers while the new one is built ran its Mali GPU at 30 fps (docs/gui/PERFORMANCE.md).

@@ -11,7 +11,7 @@ import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.LocalWindowControls
 import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.keepDirectionalFocus
-import com.limelight.shell.ui.sideMenuWidthPx
+import com.limelight.shell.ui.sideMenuTravelPx
 import com.limelight.shell.platform.ShellText
 import androidx.annotation.StringRes
 import com.limelight.shell.platform.LocalConfiguration
@@ -626,7 +626,7 @@ fun Shell(
     // The side menu widens for its header's texts (the streaming time never shrinks or gets cut)
     val sidePlaytime = rememberProfilePlaytime(profileStore)
     val sideNeed = sideMenuHeaderNeed(sidePlaytime)
-    val sideWidth by rememberUpdatedState(sideMenuWidthPx(sideNeed))
+    val sideWidth by rememberUpdatedState(sideMenuTravelPx(sideNeed))
     val density = LocalDensity.current
     val sideFling by rememberUpdatedState(with(density) { SideMenuSwipe.FLING_DP_PER_S.dp.toPx() })
 
@@ -1040,6 +1040,7 @@ fun Shell(
                     shell.layer == Layer.Side,
                     haze,
                     sideNeed,
+                    backdrop = backdropHaze.takeUnless { tv },
                     drag = if (sideDrag.engaged) ({ sideDrag.progress }) else null,
                     header = {
                         SideMenuHeader(
