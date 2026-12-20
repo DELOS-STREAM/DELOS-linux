@@ -190,10 +190,12 @@ internal class NativeStream(
     }
 
     /** Whether the on-screen gamepad is really up (not the stored preference): the stream menu's On-screen controls tile. */
-    fun isVirtualControllerShown(): Boolean = virtualController?.shown == true
+    override val onscreenControlsSupported = true
+
+    override fun isVirtualControllerShown(): Boolean = virtualController?.shown == true
 
     /** The stream menu's On-screen controls tile (DelosStreamActivity.toggleVirtualController). UI thread. */
-    fun toggleVirtualController() {
+    override fun toggleVirtualController() {
         val controller = virtualController
         if (controller == null) {
             initVirtualController()
@@ -204,7 +206,7 @@ internal class NativeStream(
     }
 
     /** The stream menu's opacity slider: the running on-screen controls take [percent] at once, and so does every later layout of them. */
-    fun setVirtualControllerOpacity(percent: Int) {
+    override fun setVirtualControllerOpacity(percent: Int) {
         prefConfig.oscOpacity = percent
         virtualController?.setOpacity(percent)
     }
