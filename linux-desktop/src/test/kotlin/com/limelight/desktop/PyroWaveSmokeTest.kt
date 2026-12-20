@@ -43,10 +43,12 @@ class PyroWaveSmokeTest {
         }
     }
 
-    @Test fun pyroWaveIsOfferedExactlyWhereItDecodesAndNeverIn10Bits() {
+    @Test fun pyroWaveIsOfferedExactlyWhereItDecodesItsHdr10In420Only() {
         assumeTrue(System.getProperty("os.name") == "Linux" && NativeMoonlightCore.load())
         val decodes = NativeMoonlightCore.pyroWaveSmoke(64, 64, false).startsWith("PASS")
         assertEquals(decodes, NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_PYROWAVE))
-        assertEquals(false, NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_PYROWAVE_HDR10))
+        // HDR10 (16-bit planes into the HDR stream window) wherever 4:2:0 decodes; never 4:4:4 HDR10, as Android's PyroWaveFormats
+        assertEquals(decodes, NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_PYROWAVE_HDR10))
+        assertEquals(false, NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_PYROWAVE_HDR10_444))
     }
 }

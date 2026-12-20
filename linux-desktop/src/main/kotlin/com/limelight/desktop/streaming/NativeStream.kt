@@ -263,11 +263,12 @@ internal class NativeStream(
             // window that does not open counts as a display without HDR10.
             val probed = if (prefConfig.enableHdr) NativeHdrPresentation.probe() else HdrSupport.NONE
             goOn("the HDR stream window")
-            // PyroWave when chosen and this computer decodes it (Vulkan); the PC falls back to the usual codecs without it. SDR only
-            // here, so a PyroWave stream opens no HDR stream window
+            // PyroWave when chosen and this computer decodes it (Vulkan); the PC falls back to the usual codecs without it. Its HDR10
+            // (DelosStreamActivity: a PyroWave stream offers HDR whenever the display shows it) is shown in the HDR stream window too
             val pyroWave = prefConfig.videoFormat == PreferenceConfiguration.FormatOption.PYROWAVE &&
                 NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_PYROWAVE)
-            val hdr = if (!pyroWave && probed.streamable && hdrCodecOffered(prefConfig, probed)) openHdrWindow(probed) else probed
+            val pyroWaveHdr = pyroWave && NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_PYROWAVE_HDR10)
+            val hdr = if (hdrWindowWanted(prefConfig, probed, pyroWaveHdr)) openHdrWindow(probed) else probed
             goOn("the frame pacing")
             val hdrStream = hdrWindow != null
             hdrWindow.let { window -> runOnUiThread { hdrStreamWindow = window; entrance.decided(window != null) } }
@@ -1435,8 +1436,9 @@ internal class NativeStream(
          * The formats offered to the PC (DelosStreamActivity): H.264 always, HEVC unless H.264 is forced, AV1 only when it is forced
          * and this machine decodes it ([av1Decodable]). The 10-bit formats (HEVC Main10, AV1 Main10) go with HDR only: HDR on, a
          * display that shows HDR10 and a decoder with the Main10 profile ([hdr], the HDR stream window open), as on Android. PyroWave
-         * when it is chosen and this computer decodes it ([pyroWave]), in 8 bits only (PyroWave HDR10 is not ported): 4:2:0 always, as
-         * the fallback, and 4:4:4 when chosen, except with HDR on, as Android never offers 4:4:4 with HDR (PyroWaveFormats).
+         * when it is chosen and this computer decodes it ([pyroWave]) as PyroWaveFormats offers it: 4:2:0 always, as the fallback;
+         * HDR10 with HDR on and the HDR stream window open ([hdr]'s HDR10, whatever the Main10 decoders), else 4:4:4 when chosen, as
+         * Android never offers 4:4:4 with HDR.
          */
         fun supportedVideoFormats(prefs: PreferenceConfiguration, av1Decodable: Boolean = false, hdr: HdrSupport = HdrSupport.NONE,
                                   pyroWave: Boolean = false): Int {
@@ -1450,9 +1452,17 @@ internal class NativeStream(
                 formats = formats or MoonBridge.VIDEO_FORMAT_AV1_MAIN8
                 if (willStreamHdr && hdr.main10Av1) formats = formats or MoonBridge.VIDEO_FORMAT_AV1_MAIN10
             }
-            if (pyroWave) formats = formats or PyroWaveFormats.offered(false, prefs.pyroWaveChroma444 && !prefs.enableHdr)
+            if (pyroWave) formats = formats or PyroWaveFormats.offered(prefs.enableHdr && hdr.hdr10, prefs.pyroWaveChroma444)
             return formats
         }
+
+        /**
+         * Whether the stream opens the HDR stream window: HDR on, a display that shows HDR10 ([hdr]), and a 10-bit format offered that
+         * this computer decodes: PyroWave's HDR10 when PyroWave is chosen and decodes it ([pyroWaveHdr], DelosStreamActivity keeps HDR
+         * for PyroWave whatever the Main10 decoders), else HEVC or AV1 Main10 ([hdrCodecOffered]).
+         */
+        fun hdrWindowWanted(prefs: PreferenceConfiguration, hdr: HdrSupport, pyroWaveHdr: Boolean): Boolean =
+            prefs.enableHdr && hdr.hdr10 && (pyroWaveHdr || hdr.streamable && hdrCodecOffered(prefs, hdr))
 
         /**
          * Whether the stream's codec choice offers a 10-bit format this computer decodes in hardware ([hdr]): HEVC Main10 unless
@@ -1465,16 +1475,16 @@ internal class NativeStream(
         /**
          * The warnings at a stream's start, as DelosStreamActivity shows them: HDR is on but the display cannot show HDR10 (no HDR
          * stream window here: no HDR10 colour space for it, an X11 session, no presenter), or it can but the decoder has no Main10
-         * profile ([hdr]) or the decoder is PyroWave's ([pyroWave], SDR here); AV1 is forced without a decoder for it; PyroWave is chosen
-         * but this computer cannot decode it, or is chosen in 4:4:4 with HDR on (4:2:0 then, as on Android).
+         * profile ([hdr]) and the stream is not PyroWave's ([pyroWave], whose HDR10 its own decoder makes); AV1 is forced without a
+         * decoder for it; PyroWave is chosen but this computer cannot decode it, or is chosen in 4:4:4 for an HDR stream (4:2:0 then).
          */
         fun startWarnings(prefs: PreferenceConfiguration, av1Decodable: Boolean, hdr: HdrSupport = HdrSupport.NONE,
                           pyroWave: Boolean = false): List<Int> = buildList {
             if (prefs.enableHdr && !hdr.hdr10) add(R.string.stream_warn_display_no_hdr10)
-            else if (prefs.enableHdr && (pyroWave || !hdr.main10Hevc && !hdr.main10Av1)) add(R.string.stream_warn_decoder_no_hdr10)
+            else if (prefs.enableHdr && !pyroWave && !hdr.main10Hevc && !hdr.main10Av1) add(R.string.stream_warn_decoder_no_hdr10)
             if (prefs.videoFormat == PreferenceConfiguration.FormatOption.FORCE_AV1 && !av1Decodable) add(R.string.stream_warn_no_av1_decoder)
             if (prefs.videoFormat == PreferenceConfiguration.FormatOption.PYROWAVE && !pyroWave) add(R.string.stream_warn_pyrowave_unavailable)
-            if (pyroWave && prefs.enableHdr && prefs.pyroWaveChroma444) add(R.string.stream_warn_pyrowave_444_hdr)
+            if (pyroWave && prefs.enableHdr && hdr.hdr10 && prefs.pyroWaveChroma444) add(R.string.stream_warn_pyrowave_444_hdr)
         }
 
         fun codecName(format: Int): String = when {
