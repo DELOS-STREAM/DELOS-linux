@@ -28,6 +28,9 @@ internal fun imageBounds(bytes: ByteArray): IntSize {
     return IntSize(bounds.outWidth, bounds.outHeight)
 }
 
+/** The decoded artwork kept in memory ([ArtworkStore]): a phone's or handheld's share. */
+internal const val ART_MEMORY_KIB = 96 * 1024
+
 /**
  * The image file at [path] decoded at 1/[sample] of its size (a power of two); with [upload] it is uploaded to the GPU now, off the
  * main thread, rather than on its first draw. Null when it cannot be decoded.

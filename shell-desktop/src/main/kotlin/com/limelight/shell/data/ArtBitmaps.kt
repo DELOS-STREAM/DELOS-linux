@@ -30,6 +30,13 @@ internal fun imageBounds(bytes: ByteArray): IntSize =
     runCatching { Codec.makeFromData(Data.makeFromBytes(bytes)).use { IntSize(it.width, it.height) } }.getOrDefault(NO_BOUNDS)
 
 /**
+ * The decoded artwork kept in memory ([ArtworkStore]). A game's cover, background and logo take about 7 MB, so Android's 96 MB held
+ * some 14 games: on the Steam Deck every pass of a fast Home scroll decoded them all again (owner, 2026-12-20: hitches up to 190 ms;
+ * 512 MB, measured: the decoding left the scroll's profile). A PC or a Steam Deck has the memory.
+ */
+internal const val ART_MEMORY_KIB = 512 * 1024
+
+/**
  * The image file at [path] decoded at 1/[sample] of its size (a power of two); null when it cannot be decoded. [upload] has no
  * effect here: Skia's raster images have nothing to upload ahead of their first draw.
  */
