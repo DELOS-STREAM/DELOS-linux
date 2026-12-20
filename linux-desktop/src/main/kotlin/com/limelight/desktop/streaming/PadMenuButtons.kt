@@ -6,8 +6,10 @@ import com.limelight.shell.platform.ShellKeys
 
 /**
  * ControllerHandler's pad shortcuts during a stream, 1:1 (issue #102), each button with its own state:
- * - Guide/Home: a tap opens the stream menu and sends nothing to the PC, a hold of [GuideTapHold.HOLD_MS] is Guide.
- * - The device's own Back key (KEYCODE_BACK, never a pad's Select): the same; with "Back opens Game Bar" ([onKey]'s windowsBack,
+ * - Guide/Home: Guide on the PC from the press, never the stream menu ([GuideTapHold.pressGuide]; owner, 2026-12-20,
+ *   DELOS-android#320; the menu opens with its buttons pressed together, StreamMenuSettings).
+ * - The device's own Back key (KEYCODE_BACK, never a pad's Select): a tap opens the stream menu and sends nothing to the PC, a hold
+ *   of [GuideTapHold.HOLD_MS] is Guide; with "Back opens Game Bar" ([onKey]'s windowsBack,
  *   backGameBar, every PC stream) a tap is a short Guide pulse and a hold Task View.
  * - Start: a quick second Start ([QUICK_MENU_FIRST_STAGE_MS]) held past [START_DOWN_TIME_MOUSE_MODE_MS] opens the menu; a single
  *   Start held that long toggles mouse emulation (when the setting allows it). Start itself reaches the PC as it is.
@@ -72,7 +74,7 @@ internal class PadMenuButtons(
      */
     fun onKey(keyCode: Int, down: Boolean, repeatCount: Int, canceled: Boolean, pad: Int, windowsBack: Boolean, mouseEmulation: Boolean): Boolean {
         when (keyCode) {
-            ShellKeys.KEYCODE_BUTTON_MODE -> edge(guide, down, repeatCount, canceled, pad, false)
+            ShellKeys.KEYCODE_BUTTON_MODE -> guideEdge(down, canceled, pad)
             ShellKeys.KEYCODE_BACK -> edge(back, down, repeatCount, canceled, pad, windowsBack)
             ShellKeys.KEYCODE_BUTTON_START, ShellKeys.KEYCODE_MENU -> {
                 start(down, repeatCount, pad, mouseEmulation)
@@ -126,6 +128,18 @@ internal class PadMenuButtons(
             DeckShortcut.MOUSE_EMULATION -> if (down) toggleMouseEmulation(pad)
             DeckShortcut.TASK_VIEW -> if (down) taskView()
         }
+    }
+
+    /** Guide/Home: down on the PC with the press, up with the release (a repeat changes nothing). */
+    private fun guideEdge(down: Boolean, canceled: Boolean, pad: Int) {
+        if (down) {
+            if (guide.gesture.pressGuide(clock())) {
+                guide.pad = pad
+                changed()
+            }
+            return
+        }
+        if (if (canceled) guide.gesture.reset() else guide.gesture.onUp() == GuideTapHold.Action.GUIDE_UP) changed()
     }
 
     private fun edge(button: Button, down: Boolean, repeatCount: Int, canceled: Boolean, pad: Int, windowsBack: Boolean) {

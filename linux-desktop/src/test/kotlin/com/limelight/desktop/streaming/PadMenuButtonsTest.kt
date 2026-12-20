@@ -101,17 +101,20 @@ class PadMenuButtonsTest {
         assertFalse(buttons.guideDown)
     }
 
-    @Test fun guideTapOpensTheMenuAndHoldIsGuide() {
+    /** Guide is the PC's from the press, a short one too, and never opens the menu (DELOS-android#320). */
+    @Test fun guideIsGuideOnThePcFromThePress() {
         assertTrue(key(ShellKeys.KEYCODE_BUTTON_MODE, true, pad = 1))
-        key(ShellKeys.KEYCODE_BUTTON_MODE, false, pad = 1)
-        assertEquals(1, menus)
-        key(ShellKeys.KEYCODE_BUTTON_MODE, true, pad = 1)
-        advance(GuideTapHold.HOLD_MS.toLong())
         assertTrue(buttons.guideDown)
         assertEquals(1, buttons.guidePad)
         key(ShellKeys.KEYCODE_BUTTON_MODE, false, pad = 1)
         assertFalse(buttons.guideDown)
-        assertEquals(1, menus)
+        key(ShellKeys.KEYCODE_BUTTON_MODE, true, pad = 1)
+        advance(GuideTapHold.HOLD_MS.toLong())
+        assertTrue(buttons.guideDown)
+        key(ShellKeys.KEYCODE_BUTTON_MODE, false, pad = 1)
+        assertFalse(buttons.guideDown)
+        assertEquals(0, menus)
+        assertTrue(timers.isEmpty())
     }
 
     @Test fun theDevicesBackKeyTapsTheMenuAndHoldsGuide() {
