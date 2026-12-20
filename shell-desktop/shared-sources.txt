@@ -32,6 +32,7 @@ com/limelight/shell/screens/OverviewViewerDecisions.kt
 com/limelight/shell/screens/SettingsSearchReadings.kt
 com/limelight/shell/screens/TrailerQuality.kt
 com/limelight/shell/settings/AspectRatios.kt
+com/limelight/shell/settings/DiscordPresenceSetting.kt
 com/limelight/shell/settings/PhoneOnlySettings.kt
 com/limelight/shell/ui/FocusedListPolicy.kt
 com/limelight/shell/ui/HyperspaceConfig.kt

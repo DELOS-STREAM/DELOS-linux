@@ -246,4 +246,8 @@
     <string name="settings_section_clipboard">Presse-papiers</string>
     <string name="settings_section_colors">Thème et couleurs</string>
     <string name="settings_section_backgrounds">Arrière-plans</string>
+    <string name="discord_presence_title">Statut Discord</string>
+    <string name="discord_presence_description">Affiche sur ton profil Discord le jeu que tu streames, sa jaquette et depuis combien de temps tu joues, ou que tu parcours ta bibliothèque. Nécessite l’application Discord sur cet ordinateur.</string>
+    <string name="discord_presence_library">Parcourt la bibliothèque</string>
+    <string name="discord_presence_via">via DELOS</string>
 </resources>

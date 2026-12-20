@@ -272,4 +272,8 @@
     <string name="settings_section_clipboard">Schránka</string>
     <string name="settings_section_colors">Motiv a barvy</string>
     <string name="settings_section_backgrounds">Pozadí</string>
+    <string name="discord_presence_title">Stav na Discordu</string>
+    <string name="discord_presence_description">Ukazuje na tvém profilu na Discordu hru, kterou streamuješ, její obal a jak dlouho hraješ, nebo že si prohlížíš knihovnu. Potřebuje aplikaci Discord na tomto počítači.</string>
+    <string name="discord_presence_library">Prohlíží knihovnu</string>
+    <string name="discord_presence_via">přes DELOS</string>
 </resources>

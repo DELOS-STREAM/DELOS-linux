@@ -296,7 +296,7 @@ class ShellActivity : ComponentActivity() {
             }
         }
         val shellEvent = when {
-            InputKinds.fromPad(event.source) -> event.also(::logUnknownPadKey)
+            InputKinds.fromPad(event.source) -> event.also(::logPadKey)
             InputKinds.isKeyboard(event.device) -> keyboardAsPad(event)
             tvRemote(event) -> remoteAsPad(event)
             else -> event
@@ -313,11 +313,12 @@ class ShellActivity : ComponentActivity() {
     private val loggedPadKeys = HashSet<Long>()
 
     /**
-     * A pad key the shell has no use for (issue #153: an 8BitDo pad's View button did nothing on an NVIDIA Shield) goes to the diagnostic
-     * log once per pad and key, with the scan code and the pad's ids, so a shared log tells which code the button sends.
+     * Every pad key goes to the diagnostic log once per pad and key, with the scan code and the pad's ids, so a shared log tells which
+     * code each button sends (issue #153: an 8BitDo pad's View button did nothing on an NVIDIA Shield, and a log with only the keys the
+     * shell has no use for showed nothing when the button sends one it knows, such as Back).
      */
-    private fun logUnknownPadKey(event: KeyEvent) {
-        if (event.action != KeyEvent.ACTION_DOWN || event.keyCode in SHELL_PAD_KEYS) return
+    private fun logPadKey(event: KeyEvent) {
+        if (event.action != KeyEvent.ACTION_DOWN) return
         if (!loggedPadKeys.add(event.deviceId.toLong() shl 32 or event.keyCode.toLong())) return
         val device = event.device
         com.limelight.diag.DiagLog.i("Shell", "Pad key ${KeyEvent.keyCodeToString(event.keyCode)} scan ${event.scanCode} from " + // l10n-ignore
@@ -435,12 +436,3 @@ class ShellActivity : ComponentActivity() {
     }
 }
 
-
-/** The pad keys the shell uses: any other key a pad sends is logged once (ShellActivity.logUnknownPadKey). */
-private val SHELL_PAD_KEYS = setOf(
-    ShellKeys.KEYCODE_BUTTON_A, ShellKeys.KEYCODE_BUTTON_B, ShellKeys.KEYCODE_BUTTON_X, ShellKeys.KEYCODE_BUTTON_Y,
-    ShellKeys.KEYCODE_BUTTON_L1, ShellKeys.KEYCODE_BUTTON_R1, ShellKeys.KEYCODE_BUTTON_L2, ShellKeys.KEYCODE_BUTTON_R2,
-    ShellKeys.KEYCODE_BUTTON_THUMBL, ShellKeys.KEYCODE_BUTTON_THUMBR, ShellKeys.KEYCODE_BUTTON_START, ShellKeys.KEYCODE_BUTTON_SELECT,
-    ShellKeys.KEYCODE_BUTTON_MODE, ShellKeys.KEYCODE_DPAD_UP, ShellKeys.KEYCODE_DPAD_DOWN, ShellKeys.KEYCODE_DPAD_LEFT,
-    ShellKeys.KEYCODE_DPAD_RIGHT, ShellKeys.KEYCODE_DPAD_CENTER,
-)

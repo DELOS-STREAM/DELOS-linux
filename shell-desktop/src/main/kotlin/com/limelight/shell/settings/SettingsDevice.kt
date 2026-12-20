@@ -77,6 +77,9 @@ object DesktopWindow {
     @Volatile var fullscreenChoice: Boolean = false
 }
 
+/** Whether DELOS can show its game on Discord ([DISCORD_PRESENCE_KEY]): DELOS for Linux talks to the local Discord app. */
+internal val discordPresenceAvailable: Boolean get() = true
+
 /** The platform's API level: 0 on DELOS for Linux, so the rows of Android-only features (by API level) stay hidden. */
 internal val platformSdk: Int get() = 0
 

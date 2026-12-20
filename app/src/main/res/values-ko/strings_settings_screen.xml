@@ -251,4 +251,8 @@
     <string name="settings_section_clipboard">클립보드</string>
     <string name="settings_section_colors">테마와 색상</string>
     <string name="settings_section_backgrounds">배경</string>
+    <string name="discord_presence_title">Discord 상태</string>
+    <string name="discord_presence_description">스트리밍 중인 게임과 커버, 플레이 시간, 또는 라이브러리를 둘러보는 중임을 Discord 프로필에 표시해요. 이 컴퓨터에 Discord 앱이 필요해요.</string>
+    <string name="discord_presence_library">라이브러리 둘러보는 중</string>
+    <string name="discord_presence_via">DELOS로</string>
 </resources>

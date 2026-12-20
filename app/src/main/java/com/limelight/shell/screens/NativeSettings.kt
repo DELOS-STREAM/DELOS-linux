@@ -364,6 +364,13 @@ internal fun nativeSettings(
         settings.edit().putBoolean(StreamMenuSettings.KEY_SWIPE, on).apply()
     }, res.getString(R.string.settings_native_menu_swipe_description),
         tab = SettingsTab.CONTROLS, section = streamMenuSection)
+    // Discord's Rich Presence (DELOS-private#8; owner, 2026-12-20: on by default): only where the platform talks to Discord
+    if (com.limelight.shell.settings.discordPresenceAvailable) {
+        row(com.limelight.shell.settings.DISCORD_PRESENCE_KEY, Symbols.GROUP, res.getString(R.string.discord_presence_title),
+            RowValue.Toggle(settings.getBoolean(com.limelight.shell.settings.DISCORD_PRESENCE_KEY, true)) { on ->
+                settings.edit().putBoolean(com.limelight.shell.settings.DISCORD_PRESENCE_KEY, on).apply()
+            }, res.getString(R.string.discord_presence_description))
+    }
     // The on-screen controls' opacity, the same profile value as the stream menu's More slider; only where there is a touchscreen to use them
     // (the other on-screen controls settings are phone-only, see PhoneOnlySettings)
     if (hasTouchscreen(context) && OscOpacity.KEY !in com.limelight.shell.settings.platformUnportedKeys) {

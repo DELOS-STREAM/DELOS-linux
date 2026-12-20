@@ -61,6 +61,9 @@ internal val platformUnportedKeys: Set<String> get() = emptySet()
 /** The HDR setting's note that a desktop may offer only EDR (DELOS for Linux, [SettingsHelp]); none on Android. */
 internal val platformHdrEdrNote: Boolean get() = false
 
+/** Whether DELOS can show its game on Discord ([DISCORD_PRESENCE_KEY]): not on Android, where Discord takes no Rich Presence from apps. */
+internal val discordPresenceAvailable: Boolean get() = false
+
 /** Catalog categories whose feature this platform has not ported: none on Android. */
 internal val platformUnportedCategories: Set<String> get() = emptySet()
 

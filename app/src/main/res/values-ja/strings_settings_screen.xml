@@ -251,4 +251,8 @@
     <string name="settings_section_clipboard">クリップボード</string>
     <string name="settings_section_colors">テーマと色</string>
     <string name="settings_section_backgrounds">背景</string>
+    <string name="discord_presence_title">Discordのステータス</string>
+    <string name="discord_presence_description">ストリーミング中のゲーム、カバー、プレイ時間、またはライブラリを見ていることをDiscordのプロフィールに表示します。このコンピューターにDiscordアプリが必要です。</string>
+    <string name="discord_presence_library">ライブラリを閲覧中</string>
+    <string name="discord_presence_via">DELOS経由</string>
 </resources>

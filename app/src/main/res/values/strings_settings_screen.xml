@@ -296,4 +296,8 @@
     <string name="settings_section_clipboard">Clipboard</string>
     <string name="settings_section_colors">Theme and colors</string>
     <string name="settings_section_backgrounds">Backgrounds</string>
+    <string name="discord_presence_title">Discord status</string>
+    <string name="discord_presence_description">Shows on your Discord profile the game you are streaming, its cover and how long you have played, or that you are browsing your library. Needs the Discord app on this computer.</string>
+    <string name="discord_presence_library">Browsing the library</string>
+    <string name="discord_presence_via">via DELOS</string>
 </resources>

@@ -259,4 +259,8 @@
     <string name="settings_section_clipboard">Буфер обміну</string>
     <string name="settings_section_colors">Тема й кольори</string>
     <string name="settings_section_backgrounds">Тло</string>
+    <string name="discord_presence_title">Статус у Discord</string>
+    <string name="discord_presence_description">Показує у твоєму профілі Discord гру, яку ти стрімиш, її обкладинку і скільки ти граєш, або що ти переглядаєш бібліотеку. Потрібен застосунок Discord на цьому комп’ютері.</string>
+    <string name="discord_presence_library">Переглядає бібліотеку</string>
+    <string name="discord_presence_via">через DELOS</string>
 </resources>

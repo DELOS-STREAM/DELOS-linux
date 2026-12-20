@@ -281,4 +281,8 @@
     <string name="settings_section_clipboard">Zwischenablage</string>
     <string name="settings_section_colors">Design und Farben</string>
     <string name="settings_section_backgrounds">Hintergründe</string>
+    <string name="discord_presence_title">Discord-Status</string>
+    <string name="discord_presence_description">Zeigt in deinem Discord-Profil das Spiel, das du streamst, sein Cover und wie lange du spielst, oder dass du deine Bibliothek durchsuchst. Braucht die Discord-App auf diesem Computer.</string>
+    <string name="discord_presence_library">Stöbert in der Bibliothek</string>
+    <string name="discord_presence_via">über DELOS</string>
 </resources>
