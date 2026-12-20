@@ -20,6 +20,7 @@ extern "C" {
 #include <limits>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
 #include <fcntl.h>
 #include <linux/hidraw.h>
@@ -1550,6 +1551,37 @@ void drainPadEvents() {
         }
     }
 }
+
+// How many queued events nativeQueuedEvents looks at (sdl2-compat hands out at most 1000 at once), and how many types it names
+constexpr int QUEUE_PEEK = 1000;
+constexpr size_t QUEUE_TYPES = 4;
+
+// What SDL's event queue holds, for the diagnostic log (SdlQueueWatch): the number of queued events (at most QUEUE_PEEK), then up to
+// QUEUE_TYPES of their types with how many of each, the most frequent first; {-1} when SDL's event queue is shut down. Nothing is
+// taken off the queue. Under sdlMutex.
+std::vector<jint> queuedEventRecords() {
+    static SDL_Event peeked[QUEUE_PEEK];
+    const int count = SDL_PeepEvents(peeked, QUEUE_PEEK, SDL_PEEKEVENT, SDL_FIRSTEVENT, SDL_LASTEVENT);
+    std::vector<jint> records{static_cast<jint>(count < 0 ? -1 : count)};
+    std::vector<std::pair<Uint32, jint>> types;
+    for (int i = 0; i < count; ++i) {
+        const auto type = std::find_if(types.begin(), types.end(), [&](const auto& seen) { return seen.first == peeked[i].type; });
+        if (type != types.end()) ++type->second;
+        else types.emplace_back(peeked[i].type, 1);
+    }
+    std::stable_sort(types.begin(), types.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    for (size_t i = 0; i < types.size() && i < QUEUE_TYPES; ++i) {
+        records.push_back(static_cast<jint>(types[i].first));
+        records.push_back(types[i].second);
+    }
+    return records;
+}
+
+jintArray toIntArray(JNIEnv* env, const std::vector<jint>& values) {
+    jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));
+    if (result != nullptr && !values.empty()) env->SetIntArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+    return result;
+}
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -1598,6 +1630,13 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
     if (result && !pendingEvents.empty()) env->SetIntArrayRegion(result, 0, static_cast<jsize>(pendingEvents.size()), pendingEvents.data());
     pendingEvents.clear();
     return result;
+}
+
+// What the poll left in SDL's event queue (queuedEventRecords), for the diagnostic log's watch of it
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeQueuedEvents(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    return toIntArray(env, queuedEventRecords());
 }
 
 extern "C" JNIEXPORT jstring JNICALL
@@ -2310,4 +2349,23 @@ Java_com_limelight_desktop_input_SdlController_nativeQueueSmoke(JNIEnv* env, job
     jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));
     if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
     return result;
+}
+
+// Leaves 600 user events and two joystick axis events in an otherwise empty SDL event queue: what nativeQueuedEvents reports of them
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeQueuedEventsSmoke(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    if (SDL_InitSubSystem(SDL_INIT_EVENTS) != 0) return nullptr;
+    SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    SDL_Event user{};
+    user.type = SDL_USEREVENT;
+    for (int i = 0; i < 600; ++i) SDL_PushEvent(&user);
+    SDL_Event axis{};
+    axis.type = SDL_JOYAXISMOTION;
+    SDL_PushEvent(&axis);
+    SDL_PushEvent(&axis);
+    const std::vector<jint> values = queuedEventRecords();
+    SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    SDL_QuitSubSystem(SDL_INIT_EVENTS);
+    return toIntArray(env, values);
 }

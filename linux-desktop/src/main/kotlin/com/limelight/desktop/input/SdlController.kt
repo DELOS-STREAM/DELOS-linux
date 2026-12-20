@@ -99,6 +99,13 @@ object SdlController {
         return decode(nativePoll(), ::nativeControllerName)
     }
 
+    /**
+     * What SDL's event queue still holds, for the diagnostic log ([SdlQueueWatch]): how many events (at most the first 1000 are looked
+     * at), then up to four of their types with how many of each, the most frequent first; {-1} when SDL's event queue is shut down;
+     * null without SDL. Nothing is taken off the queue. Pad thread.
+     */
+    fun queuedEvents(): IntArray? = if (initialized) runCatching { nativeQueuedEvents() }.getOrNull() else null
+
     /** The SDL library in use ("2.32.70"), for the diagnostic log. */
     fun version(): String = if (libraryLoaded) runCatching { nativeVersion() }.getOrDefault("?") else "?"
 
@@ -351,6 +358,12 @@ object SdlController {
         return if (libraryLoaded) nativeQueueSmoke() else null
     }
 
+    /** [queuedEvents] of 600 user events and two joystick axis events left in SDL's queue (see sdl_controller.cpp); null without the bridge. */
+    internal fun queuedEventsSmoke(): IntArray? {
+        if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
+        return if (libraryLoaded) nativeQueuedEventsSmoke() else null
+    }
+
     /** The adapter the linker refused stays refused in this process: one attempt, one recorded failure (NativeLoadFailures). */
     @Volatile private var loadFailed = false
 
@@ -423,6 +436,8 @@ object SdlController {
     private external fun nativeSetShellPointer(on: Boolean)
     private external fun nativeSetShellWheelTicks(on: Boolean)
     private external fun nativeQueueSmoke(): IntArray?
+    private external fun nativeQueuedEvents(): IntArray?
+    private external fun nativeQueuedEventsSmoke(): IntArray?
     private external fun nativeVersion(): String
     private external fun nativeClose()
 }
