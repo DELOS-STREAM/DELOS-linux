@@ -252,7 +252,11 @@
     <string name="settings_section_colors">主题与颜色</string>
     <string name="settings_section_backgrounds">背景</string>
     <string name="discord_presence_title">Discord 状态</string>
-    <string name="discord_presence_description">在你的 Discord 个人资料中显示正在串流的游戏、封面和已玩时长，或显示你正在浏览游戏库。需要这台电脑上有 Discord 应用。</string>
+    <string name="discord_presence_description">在你的 Discord 个人资料中显示正在串流的游戏、封面和已玩时长，或显示你在 DELOS 中的位置。需要这台电脑上有 Discord 应用。</string>
     <string name="discord_presence_library">正在浏览游戏库</string>
+    <string name="discord_presence_start">正在选择在哪里玩</string>
+    <string name="discord_presence_settings">正在调整设置</string>
+    <string name="discord_presence_pairing">正在配对设备</string>
+    <string name="discord_presence_setup">正在设置 DELOS</string>
     <string name="discord_presence_via">通过 DELOS</string>
 </resources>

@@ -282,7 +282,11 @@
     <string name="settings_section_colors">Design und Farben</string>
     <string name="settings_section_backgrounds">Hintergründe</string>
     <string name="discord_presence_title">Discord-Status</string>
-    <string name="discord_presence_description">Zeigt in deinem Discord-Profil das Spiel, das du streamst, sein Cover und wie lange du spielst, oder dass du deine Bibliothek durchsuchst. Braucht die Discord-App auf diesem Computer.</string>
+    <string name="discord_presence_description">Zeigt in deinem Discord-Profil das Spiel, das du streamst, sein Cover und wie lange du spielst, oder wo du gerade in DELOS bist. Braucht die Discord-App auf diesem Computer.</string>
     <string name="discord_presence_library">Stöbert in der Bibliothek</string>
+    <string name="discord_presence_start">Wählt, wo gespielt wird</string>
+    <string name="discord_presence_settings">Passt die Einstellungen an</string>
+    <string name="discord_presence_pairing">Koppelt ein Gerät</string>
+    <string name="discord_presence_setup">Richtet DELOS ein</string>
     <string name="discord_presence_via">über DELOS</string>
 </resources>

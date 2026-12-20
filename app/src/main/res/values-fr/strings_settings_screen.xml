@@ -247,7 +247,11 @@
     <string name="settings_section_colors">Thème et couleurs</string>
     <string name="settings_section_backgrounds">Arrière-plans</string>
     <string name="discord_presence_title">Statut Discord</string>
-    <string name="discord_presence_description">Affiche sur ton profil Discord le jeu que tu streames, sa jaquette et depuis combien de temps tu joues, ou que tu parcours ta bibliothèque. Nécessite l’application Discord sur cet ordinateur.</string>
+    <string name="discord_presence_description">Affiche sur ton profil Discord le jeu que tu streames, sa jaquette et depuis combien de temps tu joues, ou où tu te trouves dans DELOS. Nécessite l’application Discord sur cet ordinateur.</string>
     <string name="discord_presence_library">Parcourt la bibliothèque</string>
+    <string name="discord_presence_start">Choisit où jouer</string>
+    <string name="discord_presence_settings">Règle les paramètres</string>
+    <string name="discord_presence_pairing">Associe un appareil</string>
+    <string name="discord_presence_setup">Configure DELOS</string>
     <string name="discord_presence_via">via DELOS</string>
 </resources>

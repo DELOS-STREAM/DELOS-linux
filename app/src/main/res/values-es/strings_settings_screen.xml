@@ -257,7 +257,11 @@
     <string name="settings_section_colors">Tema y colores</string>
     <string name="settings_section_backgrounds">Fondos</string>
     <string name="discord_presence_title">Estado de Discord</string>
-    <string name="discord_presence_description">Muestra en tu perfil de Discord el juego que estás transmitiendo, su portada y cuánto tiempo llevas jugando, o que estás viendo tu biblioteca. Necesita la app de Discord en este ordenador.</string>
+    <string name="discord_presence_description">Muestra en tu perfil de Discord el juego que estás transmitiendo, su portada y cuánto tiempo llevas jugando, o en qué parte de DELOS estás. Necesita la app de Discord en este ordenador.</string>
     <string name="discord_presence_library">Viendo la biblioteca</string>
+    <string name="discord_presence_start">Eligiendo dónde jugar</string>
+    <string name="discord_presence_settings">Ajustando la configuración</string>
+    <string name="discord_presence_pairing">Emparejando un dispositivo</string>
+    <string name="discord_presence_setup">Configurando DELOS</string>
     <string name="discord_presence_via">vía DELOS</string>
 </resources>
