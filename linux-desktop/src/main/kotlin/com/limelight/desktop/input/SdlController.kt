@@ -258,6 +258,19 @@ object SdlController {
         if (initialized) runCatching { nativeSetShellWheelTicks(on) }
     }
 
+    /** The Steam Deck's accelerometer on for the glass light ([DeckGravity]), or back to what the host wants; pad thread. */
+    fun setGlassTilt(on: Boolean) {
+        if (initialized) runCatching { nativeSetGlassTilt(on) }
+    }
+
+    /** The Steam Deck's newest accelerometer reading (x, y, z in m/s², SDL's axes) while the glass follows the tilt, else null; pad thread. */
+    fun glassGravity(): FloatArray? = if (initialized) runCatching { nativeGlassGravity() }.getOrNull() else null
+
+    /** Asks the Steam Deck's controller for raw motion data again (Steam switches it off); pad thread. */
+    fun wakeDeckImu() {
+        if (initialized) runCatching { nativeWakeDeckImu() }
+    }
+
     /** The motion samples since the last call, six floats each ([PadMotion]); pad thread. */
     fun pollMotion(): FloatArray = if (initialized) runCatching { nativePollMotion() }.getOrDefault(FloatArray(0)) else FloatArray(0)
 
@@ -379,6 +392,9 @@ object SdlController {
     private external fun nativeSetMotionEventState(number: Int, type: Int, rateHz: Int)
     private external fun nativeSetPadOptions(motion: Boolean, otherPads: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean, batteryReport: Boolean)
     private external fun nativePollMotion(): FloatArray
+    private external fun nativeSetGlassTilt(on: Boolean)
+    private external fun nativeGlassGravity(): FloatArray?
+    private external fun nativeWakeDeckImu()
     private external fun nativeSendMotion(instance: Int, type: Int, x: Float, y: Float, z: Float)
     private external fun nativeSetLed(number: Int, r: Int, g: Int, b: Int)
     private external fun nativeSetAdaptiveTriggers(number: Int, flags: Int, typeLeft: Int, typeRight: Int, left: ByteArray, right: ByteArray)

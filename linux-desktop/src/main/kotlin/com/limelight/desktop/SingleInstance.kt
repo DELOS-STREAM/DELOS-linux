@@ -40,10 +40,20 @@ internal class SingleInstance private constructor(private val server: ServerSock
         /** The longest line read from a second start: a link is far shorter, anything longer is not one. */
         const val MAX_LINE = 4096
 
-        /** `$XDG_RUNTIME_DIR/delos.sock` (the user's private runtime folder), else in DELOS's cache folder. */
+        /**
+         * `$XDG_RUNTIME_DIR/delos-<display>.sock` (the user's private runtime folder), else in DELOS's cache folder: one per display
+         * session ([sessionKey]). A DELOS left running in another session (the Steam Deck's desktop, after a switch to Game Mode) has
+         * no window there to bring to the front, so a start in this one never hands itself over to it (owner, 2026-12-20: DELOS did
+         * not start on the Steam Deck).
+         */
         fun socketPath(env: Map<String, String> = System.getenv()): Path =
             (env["XDG_RUNTIME_DIR"]?.takeIf { it.isNotBlank() && Path.of(it).isAbsolute }?.let(::File) ?: LinuxDataDirs.cache(env))
-                .toPath().resolve("delos.sock")
+                .toPath().resolve("delos-${sessionKey(env)}.sock")
+
+        /** The display session a DELOS shows in: its Wayland display, else its X display, as a file-name-safe key. */
+        fun sessionKey(env: Map<String, String>): String =
+            (env["WAYLAND_DISPLAY"]?.takeIf { it.isNotBlank() } ?: env["DISPLAY"]?.takeIf { it.isNotBlank() } ?: "none")
+                .replace(Regex("[^A-Za-z0-9._-]"), "_")
 
         /** Hands [link] (null: come to the front) to the DELOS running at [path]; false when none runs there. */
         fun forward(path: Path, link: String?): Boolean = try {

@@ -168,6 +168,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             desktopMouse = (window as? androidx.compose.ui.awt.ComposeWindow)?.let(DesktopTrackpadMouse::start)
         }
         gamescopeFocus = GamescopeFocus.start(inGamescope, System.getenv("SteamAppId"), ::gamescopeFocusChanged)
+        // The glass light follows the Steam Deck's tilt (DeckGravity, read on the pad thread)
+        com.limelight.shell.ui.DesktopTilt.gravity = DeckGravity
         padThread = Thread(::pollPads, "DELOS controllers").apply { isDaemon = true; start() }
     }
 
@@ -415,6 +417,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                     }
                     // "Gyro smoothing" is read live, as Android's sensor threads read the volatile preference at every sample
                     motion.forward(SdlController.pollMotion(), shell.streams.active?.prefConfig?.gyroSmoothing ?: 0)
+                    DeckGravity.poll(now)
                     val out = events.flatMap { pads.handle(it, now) } + pads.tick(now)
                     if (out.isNotEmpty()) EventQueue.invokeLater { out.forEach(::onPad) }
                 }

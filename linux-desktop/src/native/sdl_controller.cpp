@@ -21,6 +21,10 @@ extern "C" {
 #include <mutex>
 #include <string>
 #include <vector>
+#include <fcntl.h>
+#include <linux/hidraw.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
 
 namespace {
 // What nativePoll hands to Kotlin: records of four ints (kind, SDL instance id, two values), in event order.
@@ -270,6 +274,20 @@ struct Pad {
     bool voiceCoils = false;
 };
 std::vector<Pad> pads;
+
+// The glass light follows the device's tilt (SdlController.setGlassTilt; shell-desktop GlassTilt.kt): while on, the Steam Deck's own
+// controller keeps its accelerometer on and its newest reading (m/s², SDL's controller axes) waits for nativeGlassGravity. Only the
+// built-in controller stands for the device: an external pad's tilt is not the screen's.
+bool glassTilt = false;
+bool glassGravityRead = false;
+float glassGravity[3] = {0, 0, 0};
+
+}  // namespace
+/** [pad]'s sensor of LI_MOTION_TYPE_* [type] on while the host wants it, or (the accelerometer) while the glass follows the tilt. */
+void applyMotion(Pad& pad, int type);
+/** The Steam Deck pad [pad]'s accelerometer on while the glass follows the tilt, else as the host wants it (applyMotion). */
+void applyGlassTilt(Pad& pad);
+namespace {
 // The PC may send waveform haptics for a pad with voice coils (SdlController.setVoiceCoils: the DualSense USB setting)
 bool voiceCoilsAllowed = true;
 
@@ -515,6 +533,7 @@ void openControllers() {
                     && usbAudioBehind(SDL_JoystickPath(SDL_GameControllerGetJoystick(controller)), "/sys");
                 learnTrackpads(pad);
                 pads.push_back(pad);
+                if (pad.steamDeck && glassTilt) applyGlassTilt(pads.back());
                 pushEvent(EVENT_ADDED, instance, SDL_GameControllerGetVendor(controller), SDL_GameControllerGetProduct(controller));
             }
         }
@@ -1511,7 +1530,16 @@ void drainPadEvents() {
                 break;
             case SDL_JOYHATMOTION: recordJoystick(event, event.jhat.which, event.jhat.hat, event.jhat.value); break;
 #if SDL_VERSION_ATLEAST(2, 0, 14)
-            case SDL_CONTROLLERSENSORUPDATE: queueMotion(event.csensor); break;
+            case SDL_CONTROLLERSENSORUPDATE:
+                if (glassTilt && event.csensor.sensor == SDL_SENSOR_ACCEL) {
+                    for (const Pad& pad : pads) {
+                        if (pad.instance != event.csensor.which || !pad.steamDeck) continue;
+                        std::copy(event.csensor.data, event.csensor.data + 3, glassGravity);
+                        glassGravityRead = true;
+                    }
+                }
+                queueMotion(event.csensor);
+                break;
             case SDL_CONTROLLERTOUCHPADDOWN:
             case SDL_CONTROLLERTOUCHPADMOTION:
             case SDL_CONTROLLERTOUCHPADUP: handleTouchpad(event.ctouchpad, event.type); break;
@@ -1749,8 +1777,9 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
         pad.accelSentAt = pad.gyroSentAt = 0;
         pad.batteryState = pad.batteryPercent = -1;
 #if SDL_VERSION_ATLEAST(2, 0, 14)
-        SDL_GameControllerSetSensorEnabled(pad.controller, SDL_SENSOR_ACCEL, SDL_FALSE);
-        SDL_GameControllerSetSensorEnabled(pad.controller, SDL_SENSOR_GYRO, SDL_FALSE);
+        // Off with the rates, except the Steam Deck's accelerometer while the glass light follows the tilt (applyMotion)
+        applyMotion(pad, LI_MOTION_TYPE_ACCEL);
+        applyMotion(pad, LI_MOTION_TYPE_GYRO);
 #endif
     }
     trackpadOwnerUntil[0] = 0;
@@ -1824,9 +1853,55 @@ void applyMotion(Pad& pad, int type) {
 #if SDL_VERSION_ATLEAST(2, 0, 14)
     const bool gyro = type == LI_MOTION_TYPE_GYRO;
     const SDL_SensorType sensor = gyro ? SDL_SENSOR_GYRO : SDL_SENSOR_ACCEL;
-    const bool on = gamepadMotion && (gyro ? pad.gyroRateHz : pad.accelRateHz) > 0;
+    // The Steam Deck's accelerometer also while the glass light follows the tilt (applyGlassTilt)
+    const bool on = gamepadMotion && (gyro ? pad.gyroRateHz : pad.accelRateHz) > 0 || !gyro && glassTilt && pad.steamDeck;
     if (SDL_GameControllerHasSensor(pad.controller, sensor)) SDL_GameControllerSetSensorEnabled(pad.controller, sensor, on ? SDL_TRUE : SDL_FALSE);
 #endif
+}
+
+void applyGlassTilt(Pad& pad) { applyMotion(pad, LI_MOTION_TYPE_ACCEL); }
+
+// The glass light follows the tilt ([on]): the Steam Deck's accelerometer on, else back to what the host wants.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetGlassTilt(JNIEnv*, jobject, jboolean on) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    glassTilt = on == JNI_TRUE;
+    glassGravityRead = false;
+    for (Pad& pad : pads) if (pad.steamDeck) applyGlassTilt(pad);
+}
+
+// Asks the Steam Deck's controller for raw accelerometer and gyroscope data (owner, 2026-12-20: the readings were zeros). Steam switches
+// the controller's IMU off while the layout of what it runs binds no gyro, and SDL's sensor request does not turn it back on; a
+// SETTING_IMU_MODE feature report does (SDL's steam/controller_constants.h: ID_SET_SETTINGS_VALUES 0x87, setting 48,
+// SETTING_GYRO_MODE_SEND_RAW_ACCEL | SEND_RAW_GYRO: report id 0, type, length, then the setting and its 16-bit value), written as a
+// feature report to the controller's hidraw node (SDL's effect passthrough does not carry it: tested on the Steam Deck, 2026-12-20).
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeWakeDeckImu(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    for (Pad& pad : pads) {
+        if (!pad.steamDeck) continue;
+        const char* path = SDL_JoystickPath(SDL_GameControllerGetJoystick(pad.controller));
+        if (path == nullptr || std::strncmp(path, "/dev/hidraw", 11) != 0) continue;
+        const int fd = open(path, O_RDWR | O_CLOEXEC);
+        if (fd < 0) continue;
+        unsigned char report[65] = {};
+        report[1] = 0x87;
+        report[2] = 3;
+        report[3] = 48;
+        report[4] = 0x18;
+        ioctl(fd, HIDIOCSFEATURE(sizeof(report)), report);
+        close(fd);
+    }
+}
+
+// The Steam Deck's newest accelerometer reading (x, y, z in m/s², SDL's controller axes) while the glass follows the tilt, else null.
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeGlassGravity(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    if (!glassTilt || !glassGravityRead) return nullptr;
+    jfloatArray result = env->NewFloatArray(3);
+    if (result) env->SetFloatArrayRegion(result, 0, 3, glassGravity);
+    return result;
 }
 
 // The host wants controller [number]'s LI_MOTION_TYPE_* [type] at [rateHz] (0: off), capped at 200 Hz as on Android

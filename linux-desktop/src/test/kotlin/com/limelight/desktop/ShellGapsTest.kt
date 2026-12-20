@@ -38,6 +38,16 @@ class ShellGapsTest {
         } finally { dir.toFile().deleteRecursively() }
     }
 
+    @Test fun aStartInGameModeNeverHandsItselfToADelosLeftOnTheDesktop() {
+        // Owner, 2026-12-20: a DELOS left running on the Steam Deck's desktop swallowed every start in Game Mode
+        val desktop = SingleInstance.socketPath(mapOf("XDG_RUNTIME_DIR" to "/run/user/1000", "WAYLAND_DISPLAY" to "wayland-0", "DISPLAY" to ":0"))
+        val gameMode = SingleInstance.socketPath(mapOf("XDG_RUNTIME_DIR" to "/run/user/1000", "WAYLAND_DISPLAY" to "gamescope-0", "DISPLAY" to ":1"))
+        assertNotEquals(desktop, gameMode)
+        // The same session finds the running DELOS; an X-only session keys by its display, safely
+        assertEquals(desktop, SingleInstance.socketPath(mapOf("XDG_RUNTIME_DIR" to "/run/user/1000", "WAYLAND_DISPLAY" to "wayland-0")))
+        assertEquals("delos-_0.sock", SingleInstance.socketPath(mapOf("XDG_RUNTIME_DIR" to "/run/user/1000", "DISPLAY" to ":0")).fileName.toString())
+    }
+
     @Test fun aStaleSocketOfACrashedDelosIsReplaced() {
         val dir = Files.createTempDirectory("delos-sock")
         val socket = dir.resolve("delos.sock")
