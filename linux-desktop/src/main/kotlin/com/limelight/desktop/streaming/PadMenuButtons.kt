@@ -225,5 +225,16 @@ internal class PadMenuButtons(
             2 to DeckShortcut.MOUSE_EMULATION, // R5
             3 to DeckShortcut.TASK_VIEW, // L5
         )
+
+        /**
+         * The key the shell hears outside a stream for the Deck's back button [index] (SDL's PADDLE1..4), or null: R4 is the stream
+         * menu's ([ShellKeys.KEYCODE_DECK_R4], the tutorial's stream lesson on the Deck waits for it; owner, 2026-12-21: the lesson said
+         * L4), L4 Guide's ([ShellKeys.KEYCODE_BUTTON_MODE], as in a stream); R5 and L5 act only in a stream.
+         */
+        fun shellKey(index: Int): Int? = when (DECK_BACK_BUTTONS[index]) {
+            DeckShortcut.MENU -> ShellKeys.KEYCODE_DECK_R4
+            DeckShortcut.GUIDE -> ShellKeys.KEYCODE_BUTTON_MODE
+            else -> null
+        }
     }
 }

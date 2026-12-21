@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import com.limelight.shell.StreamMenuSwipeGesture
 import com.limelight.desktop.input.AndroidKeyTranslator
 import com.limelight.desktop.input.HostKey
+import com.limelight.desktop.input.HostKeys
 import com.limelight.desktop.input.LinuxKeyTranslator
 import com.limelight.desktop.input.SdlController
 import com.limelight.desktop.input.VideoPointerMapper
@@ -81,6 +82,8 @@ internal class StreamInput(
     private val swipeEnabled by lazy { StreamMenuSettings.swipe(stream) }
     /** "Right Alt as Meta" (StreamKeyHandler). */
     private val rightAlt = com.limelight.desktop.input.RightAltAsMeta { stream.prefConfig.rightAltAsMeta }
+    /** The window's keys as the PC gets them; in gamescope Steam's on-screen keyboard's characters go as text (LinuxKeyTranslator). */
+    private val hostKeys = HostKeys(com.limelight.desktop.nativeapi.NativeHdrPresentation.gamescope)
 
     /** The PC's mouse as the touch contexts drive it: the same gate and held-button bookkeeping as the window's mouse. */
     private val touchMouse = object : MouseInput {
@@ -252,7 +255,8 @@ internal class StreamInput(
         val down = event.action == KeyEvent.ACTION_DOWN
         if (combos.onKey(event.keyCode, down, StreamKeyCombos.modifierMask(awt.keyCode))) return true
         val live = stream.liveConnection ?: return true
-        when (val key = LinuxKeyTranslator.translate(LinuxKeyTranslator.xKeyCode(awt), awt.keyCode, awt.keyLocation, awt.keyChar)) {
+        val shortcut = (WindowsKeyCode.modifiers(awt.modifiersEx) or combos.modifiers) and SHORTCUT_MODIFIERS != 0
+        when (val key = hostKeys.translate(LinuxKeyTranslator.xKeyCode(awt), awt.keyCode, awt.keyLocation, awt.keyChar, down, shortcut)) {
             // StreamKeyHandler: the text goes before the repeat check (the PC does not repeat text), its release sends nothing
             is HostKey.Text -> if (down) live.sendUtf8Text(key.text)
             // Repeats are dropped: the PC repeats a held key itself (StreamKeyHandler.handleKeyDown); "Right Alt as Meta" maps the key
@@ -429,6 +433,8 @@ internal class StreamInput(
     companion object {
         /** ControllerHandler.TASK_VIEW_KEYS: Win+Tab (VK_LWIN, VK_TAB). */
         private val TASK_VIEW_KEYS = shortArrayOf(0x5B, 0x09)
+        /** The modifiers of a shortcut, whose keys reach the PC as keys even from Steam's on-screen keyboard. */
+        private const val SHORTCUT_MODIFIERS = StreamKeyCombos.MODIFIER_CTRL or StreamKeyCombos.MODIFIER_ALT or StreamKeyCombos.MODIFIER_META
         const val BUTTON_LEFT = 1
         const val BUTTON_MIDDLE = 2
         const val BUTTON_RIGHT = 3

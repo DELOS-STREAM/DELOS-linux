@@ -76,7 +76,12 @@ import java.util.Locale
  * input/LinuxKeyInput), and [Context.startActivity], which reaches [startActivity] here: a stream request starts the stream
  * ([LinuxStreams]), the shell's own request (a stream's result) comes back to the shell.
  */
-class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale = Locale.getDefault()) {
+class LinuxShell(
+    dataDir: File,
+    cacheDir: File,
+    /** The language tags "System default" follows, best first ([SteamLanguage.systemLanguages]). */
+    private val systemLanguages: List<String> = listOf(Locale.getDefault().toLanguageTag()),
+) {
     /** The app's [Context]; its texts follow the app language ([AppLanguage]), which Linux keeps in the app's own preferences. */
     private class AppContext(dataDir: File, cacheDir: File, text: ShellText) : Context(dataDir, cacheDir, text) {
         override var resources: ShellText = text
@@ -310,8 +315,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
 
     /** The texts of the app language ([AppLanguage.selected]), or of the system's language when it follows the system. */
     private fun applyLanguage() {
-        val choice = AppLanguage.selected(app)
-        val language = if (choice == AppLanguage.SYSTEM) AppLanguage.effectiveTag(listOf(systemLocale.toLanguageTag())) else choice
+        val language = appLanguage(AppLanguage.selected(app), systemLanguages)
         if (language == app.resources.language) return
         app.resources = ShellText(language)
         text = app.resources
@@ -596,6 +600,13 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         const val SHELL_ACTIVITY = "com.limelight.shell.ShellActivity"
         private const val APP_LANGUAGE_FILE = "app_language"
 
+        /**
+         * The language of the app for the player's [choice]: the first of [systemLanguages] DELOS has (Steam's under Steam, then the
+         * session's) only while it follows the system ([AppLanguage.SYSTEM]); a language the player chose always wins.
+         */
+        internal fun appLanguage(choice: String, systemLanguages: List<String>): String =
+            if (choice == AppLanguage.SYSTEM) AppLanguage.effectiveTag(systemLanguages) else choice
+
         /** Android's KeyEvent.META_META_ON (the platform KeyEvent names only Ctrl, Alt and Shift). */
         const val META_META_ON = 0x10000
 
@@ -605,7 +616,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
             ShellKeys.KEYCODE_BUTTON_L1, ShellKeys.KEYCODE_BUTTON_R1, ShellKeys.KEYCODE_BUTTON_L2, ShellKeys.KEYCODE_BUTTON_R2,
             ShellKeys.KEYCODE_BUTTON_THUMBL, ShellKeys.KEYCODE_BUTTON_THUMBR, ShellKeys.KEYCODE_BUTTON_START, ShellKeys.KEYCODE_BUTTON_SELECT,
             ShellKeys.KEYCODE_BUTTON_MODE, ShellKeys.KEYCODE_DPAD_UP, ShellKeys.KEYCODE_DPAD_DOWN, ShellKeys.KEYCODE_DPAD_LEFT,
-            ShellKeys.KEYCODE_DPAD_RIGHT, ShellKeys.KEYCODE_DPAD_CENTER,
+            ShellKeys.KEYCODE_DPAD_RIGHT, ShellKeys.KEYCODE_DPAD_CENTER, ShellKeys.KEYCODE_DECK_R4,
         )
     }
 }

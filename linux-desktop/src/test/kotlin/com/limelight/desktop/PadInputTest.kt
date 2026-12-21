@@ -25,6 +25,15 @@ class PadInputTest {
         assertEquals(ShellKeys.KEYCODE_BUTTON_SELECT, keys(deck.handle(PadEvent.Button(5, ShellKeyMap.SDL_BACK, true), 20)).single().keyCode)
     }
 
+    @Test fun theSteamDecksSteamButtonIsSteamsAndAnotherPadsGuideStaysGuide() {
+        val deck = PadInput().apply { handle(PadEvent.Added(5, 0x28de, 0x1205, "Steam Deck"), 0) }
+        // Steam + X is Steam's shortcut: the Steam button reaches neither the shell nor the stream (the PC's Guide), L4 is Guide
+        assertEquals(emptyList<PadInput.Output>(), deck.handle(PadEvent.Button(5, ShellKeyMap.SDL_GUIDE, true), 10))
+        assertEquals(emptyList<PadInput.Output>(), deck.handle(PadEvent.Button(5, ShellKeyMap.SDL_GUIDE, false), 20))
+        // An Xbox pad connected to the Deck: its Guide is Guide
+        assertEquals(ShellKeys.KEYCODE_BUTTON_MODE, keys(connected().handle(PadEvent.Button(3, ShellKeyMap.SDL_GUIDE, true), 10)).single().keyCode)
+    }
+
     @Test fun anotherPadsPaddlesAreNotTheMenusButtons() {
         assertEquals(emptyList<PadInput.Output>(), connected().handle(PadEvent.Button(3, PadInput.SDL_PADDLE1, true), 10))
     }

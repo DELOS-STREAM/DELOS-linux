@@ -3,6 +3,7 @@ package com.limelight.desktop
 
 import com.limelight.desktop.input.AndroidKeyTranslator
 import com.limelight.desktop.input.HostKey
+import com.limelight.desktop.input.HostKeys
 import com.limelight.desktop.input.LinuxKeyTranslator
 import java.awt.event.KeyEvent
 import kotlin.test.Test
@@ -44,6 +45,38 @@ class LinuxKeyTranslatorTest {
         // Nothing for a dead key or a control character without a code
         assertNull(LinuxKeyTranslator.translate(0, KeyEvent.VK_DEAD_CIRCUMFLEX, KeyEvent.KEY_LOCATION_STANDARD, KeyEvent.CHAR_UNDEFINED))
         assertNull(LinuxKeyTranslator.translate(0, KeyEvent.VK_UNDEFINED, KeyEvent.KEY_LOCATION_UNKNOWN, '\u0007'))
+    }
+
+    @Test fun steamsOnScreenKeyboardInGamescopeTypesItsCharactersAsText() {
+        fun steam(evdev: Int, char: Char, awt: Int = KeyEvent.VK_UNDEFINED, shortcut: Boolean = false) =
+            LinuxKeyTranslator.translate(x(evdev), awt, KeyEvent.KEY_LOCATION_STANDARD, char, steamKeyboard = true, shortcut = shortcut)
+        // gamescope's own keymap puts ě, ř, ß on KEY_1, KEY_2, ... for a moment: by their place a Czech PC typed + and ě
+        assertEquals(HostKey.Text("ě"), steam(2, 'ě'))
+        assertEquals(HostKey.Text("ř"), steam(3, 'ř'))
+        assertEquals(HostKey.Text("ß"), steam(4, 'ß'))
+        // @ is Shift+2 of gamescope's US keymap: a Czech PC typed 2
+        assertEquals(HostKey.Text("@"), steam(3, '@', KeyEvent.VK_AT))
+        // A letter on its own key stays a key (games); one gamescope put on another key for a moment is text
+        assertEquals(HostKey.Virtual(0x41, normalized = true), steam(30, 'a', KeyEvent.VK_A))
+        assertEquals(HostKey.Virtual(0x41, normalized = true), steam(30, 'A', KeyEvent.VK_A))
+        assertEquals(HostKey.Virtual(0x32, normalized = true), steam(3, '2', KeyEvent.VK_2))
+        assertEquals(HostKey.Text("a"), steam(2, 'a'))
+        // Enter and Backspace are keys; a shortcut keeps its keys
+        assertEquals(HostKey.Virtual(0x0D, normalized = true), steam(28, '\n', KeyEvent.VK_ENTER))
+        assertEquals(HostKey.Virtual(0x08, normalized = true), steam(14, '\b', KeyEvent.VK_BACK_SPACE))
+        assertEquals(HostKey.Virtual(0xBD, normalized = true), steam(12, '-', KeyEvent.VK_MINUS, shortcut = true))
+        // Outside gamescope a keyboard's keys still go by their place (a Czech keyboard on a Czech PC)
+        assertEquals(HostKey.Virtual(0x32, normalized = true), LinuxKeyTranslator.translate(x(3), KeyEvent.VK_UNDEFINED, KeyEvent.KEY_LOCATION_STANDARD, 'ě'))
+    }
+
+    @Test fun aKeyThatWentDownAsAKeyIsReleasedAsAKey() {
+        val keys = HostKeys(steamKeyboard = true)
+        // 1 held, then Shift: its release types ! (text) but the PC must let go of 1
+        assertEquals(HostKey.Virtual(0x31, normalized = true), keys.translate(x(2), KeyEvent.VK_1, KeyEvent.KEY_LOCATION_STANDARD, '1', pressed = true, shortcut = false))
+        assertEquals(HostKey.Virtual(0x31, normalized = true), keys.translate(x(2), KeyEvent.VK_1, KeyEvent.KEY_LOCATION_STANDARD, '!', pressed = false, shortcut = false))
+        // A character that went as text: its release is text too (sends nothing)
+        assertEquals(HostKey.Text("ě"), keys.translate(x(2), KeyEvent.VK_UNDEFINED, KeyEvent.KEY_LOCATION_STANDARD, 'ě', pressed = true, shortcut = false))
+        assertEquals(HostKey.Text("ě"), keys.translate(x(2), KeyEvent.VK_UNDEFINED, KeyEvent.KEY_LOCATION_STANDARD, 'ě', pressed = false, shortcut = false))
     }
 
     @Test fun theXKeyCodeIsReadFromTheEvent() {

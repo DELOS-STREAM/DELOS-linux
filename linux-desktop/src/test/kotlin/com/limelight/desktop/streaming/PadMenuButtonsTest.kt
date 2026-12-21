@@ -11,6 +11,14 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 class PadMenuButtonsTest {
+    @Test fun outsideAStreamR4IsTheStreamMenusKeyAndL4Guides() {
+        // The tutorial's stream lesson on the Deck waits for R4, as a stream opens its menu with it; L4 is Guide in both
+        assertEquals(ShellKeys.KEYCODE_DECK_R4, PadMenuButtons.shellKey(0))
+        assertEquals(ShellKeys.KEYCODE_BUTTON_MODE, PadMenuButtons.shellKey(1))
+        assertEquals(null, PadMenuButtons.shellKey(2))
+        assertEquals(null, PadMenuButtons.shellKey(3))
+    }
+
     private var now = 0L
     private val timers = mutableListOf<Pair<Long, () -> Unit>>()
     private var menus = 0

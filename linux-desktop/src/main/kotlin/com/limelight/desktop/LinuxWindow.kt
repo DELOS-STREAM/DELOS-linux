@@ -123,8 +123,8 @@ fun runLinuxShell(args: Array<String>) {
     val single = options.abStream == null && !options.smokeWindow
     if (single && SingleInstance.forward(socket, options.link)) return
     check(!java.awt.GraphicsEnvironment.isHeadless()) { "No graphical session is available. Run DELOS from a desktop session." }
-    // Read before anything sets the app language as the JVM's default
-    val systemLocale = Locale.getDefault()
+    // Read before anything sets the app language as the JVM's default; under Steam, Steam's own language comes first
+    val systemLanguages = SteamLanguage.systemLanguages(Locale.getDefault())
     val dataDir = LinuxDataDirs.data()
     LegacyMigration.run(dataDir)
     val settingsStore = LinuxDesktopSettingsStore()
@@ -194,7 +194,7 @@ fun runLinuxShell(args: Array<String>) {
     com.limelight.binding.video.LinuxGpuBenchmark.install()
     application {
         val shell = remember {
-            LinuxShell(dataDir, LinuxDataDirs.cache(), systemLocale).also { created ->
+            LinuxShell(dataDir, LinuxDataDirs.cache(), systemLanguages).also { created ->
                 linkTarget = created
                 options.link?.let(created::openLink)
                 waitingLinks.forEach(created::openLink)

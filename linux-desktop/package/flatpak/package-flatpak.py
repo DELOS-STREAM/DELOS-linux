@@ -288,6 +288,8 @@ def prepare(archive, work, revision, dependency_notices=None, source_replacement
         '--unset-env=LIBVA_DRIVER_NAME', '--unset-env=LIBVA_DRIVERS_PATH',
         '--filesystem=xdg-pictures/DELOS:create', '--filesystem=xdg-download:rw',
         '--filesystem=xdg-run/gamescope-0:ro',
+        # Steam's language for "System default" under Steam (SteamLanguage.kt): Steam's registry file alone, read-only
+        '--filesystem=~/.steam/registry.vdf:ro',
         '--system-talk-name=org.freedesktop.NetworkManager',
         # The update from inside DELOS (DELOS-STREAM/DELOS-linux#47; owner, 2026-12-18) installs the new bundle with the host's flatpak
         # (flatpak-spawn --host): this lets DELOS run commands outside its sandbox (SECURITY.md)

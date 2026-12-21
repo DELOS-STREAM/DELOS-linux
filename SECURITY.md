@@ -283,7 +283,11 @@ The local SteamOS test bundle grants network/IPC, X11/Wayland, PulseAudio and
 device access for streaming, graphics and controllers; Downloads and the DELOS
 Pictures directory serve exports. The optional gamescope WSI uses one user
 graphics socket (`xdg-run/gamescope-0`, read-only mount), with its independently
-packaged Valve library inside `/app`. It does not expose the host OS tree or the
-user's home. NetworkManager bus access serves the read-only query above. App data
+packaged Valve library inside `/app`. Steam's registry file
+(`~/.steam/registry.vdf`, read-only mount of that one file) gives the language of
+Steam's interface for DELOS's "System default" language when Steam starts DELOS;
+only its `language` value is read and nothing of it is stored. It does not expose
+the host OS tree or the rest of the user's home. NetworkManager bus access serves
+the read-only query above. App data
 and pairing remain in the Flatpak identity's private XDG directories. These
 packaging permissions do not modify system configuration or other services.

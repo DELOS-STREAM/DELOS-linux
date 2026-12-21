@@ -585,23 +585,25 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                     if (paddleReachesStream(output.down, if (inGamescope) GamescopeFocus.focused else window.isFocused, !inGamescope && hdrWindowFocused())) {
                         stream.input.onPaddle(output.deviceId, output.index, output.down)
                     }
-                } else if (PadMenuButtons.DECK_BACK_BUTTONS[output.index] == PadMenuButtons.DeckShortcut.GUIDE) {
-                    // Outside a stream the shell hears L4 as the Guide it is in one: the tutorial's stream menu lesson waits for it (owner,
-                    // 2026-12-16: L4 did nothing there)
-                    shellGuide(output.deviceId, output.down)
+                } else {
+                    shellPaddleKey(PadMenuButtons.shellKey(output.index) ?: return, output.deviceId, output.down)
                 }
             }
         }
     }
 
-    private var guideDownTime = 0L
+    /** When each back button the shell hears ([PadMenuButtons.shellKey]) went down, by its key code. */
+    private val paddleDownTimes = HashMap<Int, Long>()
 
-    /** The Deck's L4 outside a stream: Guide's key ([ShellKeys.KEYCODE_BUTTON_MODE]) to the shell, as a pad's Guide button sends it. */
-    private fun shellGuide(deviceId: Int, down: Boolean) {
+    /**
+     * A Deck back button outside a stream as the key the shell hears for it ([PadMenuButtons.shellKey]): R4 the stream menu's (the
+     * tutorial's stream lesson waits for it), L4 Guide's, as a pad's Guide button sends it.
+     */
+    private fun shellPaddleKey(keyCode: Int, deviceId: Int, down: Boolean) {
         if (LinuxPsSignIn.showing || (down && !focused())) return
         val now = SystemClock.uptimeMillis()
-        if (down) guideDownTime = now
-        val event = KeyEvent(guideDownTime, now, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, ShellKeys.KEYCODE_BUTTON_MODE, 0,
+        if (down) paddleDownTimes[keyCode] = now
+        val event = KeyEvent(paddleDownTimes[keyCode] ?: now, now, if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP, keyCode, 0,
             deviceId = deviceId, source = InputDevice.SOURCE_GAMEPAD or InputDevice.SOURCE_KEYBOARD)
         shell.dispatchKey(event, typing())?.let { deliver(it, null) }
     }

@@ -11,7 +11,7 @@ for the native mapping and physical acceptance limits.
 
 | Input | Tap / short press | Hold |
 | --- | --- | --- |
-| Guide/Home | Opens the stream menu; the PC gets nothing | 500 ms: Guide on the PC until released |
+| Guide/Home | Guide on the PC from the press, until released; never the stream menu (DELOS-android#320) | |
 | The device's own Back key (`KEYCODE_BACK`, not a pad's Select) | Opens the stream menu | 500 ms: Guide on the PC |
 | Back with "Back opens Game Bar" | A short Guide pulse | 300 ms: Task View (Win+Tab) |
 | Start, pressed twice quickly (second press within 200 ms of the first release, held 750 ms) | | Opens the stream menu |
@@ -24,8 +24,11 @@ fixed amount and Y doubles it.
 
 ## Steam Deck built-in controller (Valve 28de:1205)
 
-The Steam button belongs to Steam, so the four back buttons stand in for the shortcuts above. A press runs the shortcut; the back
-buttons never reach the PC. The table is `PadMenuButtons.DECK_BACK_BUTTONS`.
+The Steam button belongs to Steam (its menu and its chords such as Steam + X for the on-screen keyboard), so it reaches neither the
+shell nor the PC (`PadInput`; until 1.7.2 it went to the PC as Guide and Steam + X opened the PC's Game Bar); a pad connected to the
+Deck keeps its Guide. The four back buttons stand in for the shortcuts above. A press runs the shortcut; the back buttons never
+reach the PC. The table is `PadMenuButtons.DECK_BACK_BUTTONS`. Outside a stream the shell hears R4 as the stream menu's key
+(`ShellKeys.KEYCODE_DECK_R4`, which completes the tutorial's stream lesson on the Deck) and L4 as Guide (`PadMenuButtons.shellKey`).
 
 | Back button | SDL | Stands in for |
 | --- | --- | --- |
@@ -33,6 +36,28 @@ buttons never reach the PC. The table is `PadMenuButtons.DECK_BACK_BUTTONS`.
 | L4 | PADDLE2 | Guide on the PC while held (holding Guide, Start+Select) |
 | R5 | PADDLE3 | Mouse emulation on or off (holding Start) |
 | L5 | PADDLE4 | Task View, Win+Tab ("Back opens Game Bar" hold) |
+
+## Text from Steam's on-screen keyboard
+
+In gamescope (Game Mode) Steam's on-screen keyboard types through gamescope's input method: a character of gamescope's US keymap is
+that keymap's key (`@` is Shift+2), any other one a key from evdev KEY_1 on that a keymap of its own maps to it for a moment
+(gamescope `src/ime.cpp`). Sent by their place, a PC with another layout typed other characters (on a Czech PC `ě` was `+` and `@`
+was `2`). So in gamescope a typed character reaches the PC as UTF-8 text (`LiSendUtf8TextEvent`, typed as Unicode) unless it is an
+ASCII letter, digit or space on its own US key, or Ctrl, Alt or Meta is held (`LinuxKeyTranslator`, `HostKeys`); Enter, Backspace
+and every key without a character stay keys, and a key that went down as a key is released as one. Outside gamescope a keyboard's
+keys go by their place as before. Limit: Steam's keyboard and a USB keyboard look the same to DELOS, so in Game Mode a USB
+keyboard's symbol keys (`-`, `,`, Shift+1) also reach the PC as text, not as keys; letters, digits and space stay keys, and with them
+the PC's layout still decides (digits on a Czech PC's number row, Y and Z on a German one).
+
+## Language under Steam
+
+"System default" follows Steam's own interface language when Steam started DELOS (Game Mode, Big Picture, a Steam shortcut:
+`SteamClient.running`), then the session's locale (`SteamLanguage`, `LinuxShell.appLanguage`): Game Mode in Czech on a desktop in
+English shows DELOS in Czech. Steam sets no language variable for what it starts; the language is read from Steam's registry file,
+`~/.steam/registry.vdf` (Registry/HKCU/Software/Valve/Steam/language, a Steamworks API language code such as `czech`), which the
+Flatpak mounts read-only; a native install also reads Flathub Steam's copy. A language DELOS does not have, or no file, leaves the
+session's locale.
+A language chosen in Settings always wins.
 
 ## Motion
 

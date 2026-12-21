@@ -56,8 +56,17 @@ Return to Gaming Mode and start the shortcut. Use the normal Gamepad controller
 layout first. Do not add duplicate back-button mappings or change global Steam
 Input settings to mask a failure. Test built-in controls independently in both
 modes. The current DELOS mappings are R4 menu, L4 Guide, R5 mouse emulation,
-L5 Task View, right trackpad mouse and left trackpad scroll. Record missing,
-doubled or stuck inputs and whether Steam's own menu had focus.
+L5 Task View, right trackpad mouse and left trackpad scroll. The Steam button
+stays Steam's: it opens Steam's menu and Steam + X its keyboard, and the PC
+gets nothing from it. Record missing, doubled or stuck inputs and whether
+Steam's own menu had focus.
+
+With DELOS's language left on System default, DELOS uses Steam's own
+language when Steam starts it (Game Mode), even when Desktop Mode is in
+another language. In a stream, text typed on Steam's keyboard (Steam + X)
+reaches the PC as typed, accents and symbols such as `@` included, whatever
+the PC's keyboard layout; letters, digits and space still go as keys (see
+docs/LINUX_CONTROLS.md, "Text from Steam's on-screen keyboard").
 
 ## Test matrix
 
