@@ -147,6 +147,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         com.limelight.shell.ui.DesktopCuePads.pads = cuePads
         KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(keyboard)
         shell.streams.windowKey = ::hdrWindowKey
+        shell.streams.windowText = { text -> shell.streams.active?.input?.onText(text) }
         shell.streams.window = window
         Toolkit.getDefaultToolkit().addAWTEventListener(mouse,
             AWTEvent.MOUSE_EVENT_MASK or AWTEvent.MOUSE_MOTION_EVENT_MASK or AWTEvent.MOUSE_WHEEL_EVENT_MASK)

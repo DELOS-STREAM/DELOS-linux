@@ -84,6 +84,24 @@ object SdlKeys {
         }
     }
 
+    /**
+     * Whether SDL's key code [keycode] types a character: SDL names such a key by that character's code point; Enter, Tab, Backspace,
+     * Escape and Delete are control characters, every other key without a character carries SDLK_SCANCODE_MASK.
+     */
+    fun printable(keycode: Int): Boolean = keycode >= ' '.code && keycode != DELETE && keycode and SCANCODE_MASK == 0
+
+    /** Whether SDL's key modifiers [mod] hold Ctrl, Alt or the Windows key: the keys are a shortcut, not typing. */
+    fun shortcut(mod: Int): Boolean = mod and (KMOD_LCTRL or KMOD_RCTRL or KMOD_LALT or KMOD_RALT or KMOD_LGUI or KMOD_RGUI) != 0
+
+    /** The text of the window's INPUT_TEXT event at [at] of [events]: its code points after the type, up to the first 0. */
+    fun text(events: IntArray, at: Int): String = buildString {
+        for (field in 1 until com.limelight.desktop.nativeapi.NativeHdrPresentation.INPUT_FIELDS) {
+            val point = events[at + field]
+            if (point == 0) break
+            appendCodePoint(point)
+        }
+    }
+
     /** AWT's extended modifiers of SDL's key modifier state [mod] (KMOD_*). */
     fun modifiersEx(mod: Int): Int =
         (if (mod and (KMOD_LSHIFT or KMOD_RSHIFT) != 0) InputEvent.SHIFT_DOWN_MASK else 0) or
@@ -99,4 +117,27 @@ object SdlKeys {
     private const val KMOD_RALT = 0x0200
     private const val KMOD_LGUI = 0x0400
     private const val KMOD_RGUI = 0x0800
+    private const val DELETE = 0x7F
+    private const val SCANCODE_MASK = 1 shl 30
+}
+
+/**
+ * The HDR stream window's keys while Steam's on-screen keyboard may be typing ([typing]): SDL reports a key's press, then the text it
+ * typed. While the keyboard is open a key that types a character goes only as that text (StreamInput.onText), so [pass] drops its press
+ * and release, unless Ctrl, Alt or the Windows key is held (a shortcut); a key whose press went as a key is released as one, whatever
+ * [typing] says by then.
+ */
+internal class TypedKeys(private val typing: () -> Boolean) {
+    private val dropped = HashSet<Int>()
+
+    /** Whether the key of SDL [scancode] going [down] or up goes on as a key; [printable] and [shortcut] as SdlKeys reads them. */
+    fun pass(scancode: Int, printable: Boolean, down: Boolean, shortcut: Boolean): Boolean {
+        if (!down) return !dropped.remove(scancode)
+        if (printable && !shortcut && typing()) {
+            dropped += scancode
+            return false
+        }
+        dropped -= scancode
+        return true
+    }
 }

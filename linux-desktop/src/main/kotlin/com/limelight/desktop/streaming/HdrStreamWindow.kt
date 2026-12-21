@@ -44,6 +44,8 @@ internal class HdrStreamWindow(
     private var cursor: Boolean? = null
     private val samples = LongArray(NativeHdrPresentation.SAMPLE_FIELDS * 256)
     private val counters = HdrWindowCounters()
+    /** The window's keys that typed text while Steam's on-screen keyboard is open: only the text goes ([StreamInput.onText]). */
+    private val typedKeys = com.limelight.desktop.input.TypedKeys { com.limelight.desktop.input.GamescopeFocus.steamKeyboard }
     private val effect = FloatArray(NativeHdrPresentation.EFFECT_FLOATS).also {
         it[NativeHdrPresentation.EFFECT_ZOOM] = 1f
         it[NativeHdrPresentation.EFFECT_ARRIVAL_SCALE_X] = 1f
@@ -342,9 +344,12 @@ internal class HdrStreamWindow(
             fun x(points: Int, width: Int) = if (size != null && width > 0) points * size.width / width.toFloat() else points.toFloat()
             fun y(points: Int, height: Int) = if (size != null && height > 0) points * size.height / height.toFloat() else points.toFloat()
             when (events[at]) {
-                NativeHdrPresentation.INPUT_KEY -> SdlKeys.toAwt(events[at + 1], events[at + 2])?.let { key ->
-                    host?.key(key, events[at + 3] == 1, SdlKeys.modifiersEx(events[at + 5]))
+                NativeHdrPresentation.INPUT_KEY -> {
+                    val down = events[at + 3] == 1
+                    if (!typedKeys.pass(events[at + 1], SdlKeys.printable(events[at + 2]), down, SdlKeys.shortcut(events[at + 5]))) continue
+                    SdlKeys.toAwt(events[at + 1], events[at + 2])?.let { key -> host?.key(key, down, SdlKeys.modifiersEx(events[at + 5])) }
                 }
+                NativeHdrPresentation.INPUT_TEXT -> host?.text(SdlKeys.text(events, at))
                 NativeHdrPresentation.INPUT_MOTION ->
                     if (relative == true) input.pointerMoved(events[at + 3], events[at + 4])
                     else scene?.mouseMoved(x(events[at + 1], events[at + 5]), y(events[at + 2], events[at + 6]))
@@ -501,4 +506,7 @@ internal interface StreamWindowHost {
      * AWT's extended modifiers. UI thread.
      */
     fun key(key: SdlKeys.AwtKey, down: Boolean, modifiersEx: Int)
+
+    /** Text the window's input method typed (Steam's on-screen keyboard), for the stream ([StreamInput.onText]). UI thread. */
+    fun text(text: String)
 }

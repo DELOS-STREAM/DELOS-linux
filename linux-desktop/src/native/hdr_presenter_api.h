@@ -258,6 +258,8 @@ enum DelosHdrInput {
     DELOS_HDR_INPUT_CLOSE = 6,
     /** a finger: action (0 down, 1 move, 2 up), finger id, x and y in millionths of the window's width and height */
     DELOS_HDR_INPUT_TOUCH = 7,
+    /** text the window's input method typed (SDL text input, Steam's on-screen keyboard): up to six code points, 0 after the last */
+    DELOS_HDR_INPUT_TEXT = 8,
 };
 #define DELOS_HDR_INPUT_FIELDS 7
 

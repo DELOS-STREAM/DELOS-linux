@@ -39,15 +39,22 @@ reach the PC. The table is `PadMenuButtons.DECK_BACK_BUTTONS`. Outside a stream 
 
 ## Text from Steam's on-screen keyboard
 
-In gamescope (Game Mode) Steam's on-screen keyboard types through gamescope's input method: a character of gamescope's US keymap is
-that keymap's key (`@` is Shift+2), any other one a key from evdev KEY_1 on that a keymap of its own maps to it for a moment
-(gamescope `src/ime.cpp`). Sent by their place, a PC with another layout typed other characters (on a Czech PC `ě` was `+` and `@`
-was `2`). So in gamescope a typed character reaches the PC as UTF-8 text (`LiSendUtf8TextEvent`, typed as Unicode) unless it is an
-ASCII letter, digit or space on its own US key, or Ctrl, Alt or Meta is held (`LinuxKeyTranslator`, `HostKeys`); Enter, Backspace
-and every key without a character stay keys, and a key that went down as a key is released as one. Outside gamescope a keyboard's
-keys go by their place as before. Limit: Steam's keyboard and a USB keyboard look the same to DELOS, so in Game Mode a USB
-keyboard's symbol keys (`-`, `,`, Shift+1) also reach the PC as text, not as keys; letters, digits and space stay keys, and with them
-the PC's layout still decides (digits on a Czech PC's number row, Y and Z on a German one).
+A keyboard's keys reach the PC by their place on the keyboard, as in Moonlight: the PC's own layout decides what they type, and a game
+reads them held (WASD). That stays so for every real keyboard: a PC's, a docked Steam Deck's USB or Bluetooth keyboard.
+
+Steam's on-screen keyboard (Steam + X in Game Mode) has no places: gamescope's input method presses a key of its US keymap for a
+character that keymap has (`@` is Shift+2, `2` the key 2) and, for any other, a key from evdev KEY_1 that a keymap of its own maps to
+it for a moment (gamescope `src/ime.cpp`). By their place a Czech PC typed `ě` as `+`, `@` as `2` and `2` as `ě`. So while Steam's
+keyboard is open, every character it types reaches the PC as UTF-8 text (`LiSendUtf8TextEvent`, typed as Unicode whatever the PC's
+layout); Enter, Backspace, the arrows and a key with Ctrl, Alt or Meta held stay keys, and a key that went down as a key is released
+as one.
+
+DELOS knows the keyboard is open from gamescope: Steam's overlay window holds `STEAM_INPUT_FOCUS` 2 while its touch keyboard types
+into the app beneath it (gamescope `src/steamcompmgr.cpp`; read on a Steam Deck, 0 closed and 2 open), read with DELOS's focus every
+100 ms (`GamescopeFocus.steamKeyboard`, `SteamKeyboardRoot`). The HDR stream window (an SDL window) takes the text from SDL's text
+input, which DELOS turns on only in gamescope, and drops the keys that typed it (`TypedKeys`, `StreamInput.onText`); the DELOS window
+takes the character AWT gives the key (`LinuxKeyTranslator`, `HostKeys`). Limit: in Desktop Mode Steam's keyboard types through the
+desktop's keymap and DELOS cannot tell it from a keyboard, so its keys go by their place there.
 
 ## Language under Steam
 

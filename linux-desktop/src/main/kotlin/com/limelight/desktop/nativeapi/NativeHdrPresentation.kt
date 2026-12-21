@@ -220,6 +220,7 @@ object NativeHdrPresentation {
     const val INPUT_FOCUS = 5
     const val INPUT_CLOSE = 6
     const val INPUT_TOUCH = 7
+    const val INPUT_TEXT = 8
     const val STAT_PRESENTED = 0
     const val STAT_DROPPED = 1
     const val STAT_WAIT_NANOS = 2

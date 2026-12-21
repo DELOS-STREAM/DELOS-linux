@@ -48,12 +48,43 @@ internal class TouchModeClaim(roots: Int) {
 }
 
 /**
+ * Whether Steam's touch keyboard is open on one gamescope root ([open]): Steam's overlay window (the top-level window holding
+ * STEAM_OVERLAY) holds STEAM_INPUT_FOCUS [TOUCH_KEYBOARD] while its keyboard types into the app beneath it (gamescope
+ * `src/steamcompmgr.cpp`: "Steam's touch keyboard (mode 2) types into what is beneath it"; read on a Steam Deck in Game Mode,
+ * 2026-12-21: 0 with the keyboard closed, 2 while open). The overlay window is looked for once and kept while the root still lists it; a
+ * root without one is looked at again only every [SCAN_MS] (Steam restarting, the games' root that never has one).
+ */
+internal class SteamKeyboardRoot {
+    private var overlay = 0L
+    private var nextScan = 0L
+
+    /** Whether the keyboard is open, given the root's top-level windows [children] at [nowMs], [isOverlay] and a window's [mode]. */
+    fun open(children: LongArray, nowMs: Long, isOverlay: (Long) -> Boolean, mode: (Long) -> Long?): Boolean {
+        if (overlay == 0L || overlay !in children) {
+            overlay = 0L
+            if (nowMs < nextScan) return false
+            nextScan = nowMs + SCAN_MS
+            overlay = children.firstOrNull(isOverlay) ?: return false
+        }
+        return mode(overlay) == TOUCH_KEYBOARD
+    }
+
+    companion object {
+        /** STEAM_INPUT_FOCUS of Steam's touch keyboard. */
+        const val TOUCH_KEYBOARD = 2L
+        const val SCAN_MS = 2_000L
+    }
+}
+
+/**
  * DELOS's focus in gamescope (Steam Deck Game Mode), read every [POLL_MS] from every local X root (the sockets in /tmp/.X11-unix):
  * DELOS has it while gamescope's GAMESCOPE_FOCUSED_APP is DELOS's Steam app id (SteamAppId); Steam's menus and overlay take it
  * (app 769). gamescope still lets DELOS's SDL read the pads then, so [focused] decides whether pad input counts, and [onChange]
  * hears each change (on this class's thread). While DELOS has the focus, touches stay touches ([TouchModeClaim]): without that a
  * finger is a mouse there and no swipe or multi-finger gesture works. [close] gives the touch modes back. A watch that fails gives
- * them back too, and DELOS's focus is unknown again, as before it was read: the pads count.
+ * them back too, and DELOS's focus is unknown again, as before it was read: the pads count. It also reads whether Steam's touch
+ * keyboard is open ([steamKeyboard], [SteamKeyboardRoot]; gamescope's focused app is Steam's meanwhile, so DELOS's pads rest while
+ * the keyboard is up).
  */
 internal class GamescopeFocus internal constructor(
     private val x: Xlib,
@@ -65,6 +96,9 @@ internal class GamescopeFocus internal constructor(
     private val roots = displays.map(x::XDefaultRootWindow)
     private val modeAtoms = displays.map { x.XInternAtom(it, "STEAM_TOUCH_CLICK_MODE", false) }
     private val focusAtoms = displays.map { x.XInternAtom(it, "GAMESCOPE_FOCUSED_APP", false) }
+    private val overlayAtoms = displays.map { x.XInternAtom(it, "STEAM_OVERLAY", false) }
+    private val inputFocusAtoms = displays.map { x.XInternAtom(it, "STEAM_INPUT_FOCUS", false) }
+    private val keyboardRoots = List(displays.size) { SteamKeyboardRoot() }
     private val current = IntArray(displays.size)
     private val value = Memory(Native.LONG_SIZE.toLong())
     @Volatile private var running = true
@@ -78,6 +112,7 @@ internal class GamescopeFocus internal constructor(
         try {
             while (running) {
                 update(focused())
+                keyboard(keyboardOpen())
                 Thread.sleep(POLL_MS)
             }
         } catch (_: InterruptedException) {
@@ -98,6 +133,7 @@ internal class GamescopeFocus internal constructor(
                 } else {
                     runCatching { update(false) }
                 }
+                keyboard(false)
                 for (display in displays) x.XCloseDisplay(display)
             }
         }
@@ -115,7 +151,7 @@ internal class GamescopeFocus internal constructor(
 
     /** Each root's touch mode as [TouchModeClaim] wants it while DELOS has the focus ([delos]) or not. */
     private fun claimTouch(delos: Boolean) {
-        for (i in displays.indices) current[i] = read(i, modeAtoms[i])?.toInt() ?: TouchModeClaim.ABSENT
+        for (i in displays.indices) current[i] = read(i, roots[i], modeAtoms[i])?.toInt() ?: TouchModeClaim.ABSENT
         val writes = claim.step(delos, current)
         for (i in displays.indices) {
             val write = writes[i]
@@ -126,16 +162,48 @@ internal class GamescopeFocus internal constructor(
         }
     }
 
-    private fun focused(): Boolean = displays.indices.any { read(it, focusAtoms[it]) == appId }
+    private fun focused(): Boolean = displays.indices.any { read(it, roots[it], focusAtoms[it]) == appId }
 
-    /** The first CARDINAL of [atom] on root [i], unsigned; null when the root has none. */
-    private fun read(i: Int, atom: NativeLong): Long? {
+    private fun keyboard(open: Boolean) {
+        if (open == steamKeyboard) return
+        DiagLog.i(TAG, if (open) "Steam's keyboard opened: typed characters reach the PC as text" else "Steam's keyboard closed: keys go by their place") // l10n-ignore
+        steamKeyboard = open
+    }
+
+    private fun keyboardOpen(): Boolean {
+        val now = System.nanoTime() / 1_000_000
+        var open = false
+        for (i in displays.indices) {
+            val children = children(i) ?: continue
+            if (keyboardRoots[i].open(children, now, { read(i, NativeLong(it), overlayAtoms[i]) != null },
+                    { read(i, NativeLong(it), inputFocusAtoms[i]) })) open = true
+        }
+        return open
+    }
+
+    /** The top-level windows of root [i]; null when X lists none. */
+    private fun children(i: Int): LongArray? {
+        val root = NativeLongByReference()
+        val parent = NativeLongByReference()
+        val list = PointerByReference()
+        val count = IntByReference()
+        if (x.XQueryTree(displays[i], roots[i], root, parent, list, count) == 0) return null
+        val pointer = list.value ?: return null
+        try {
+            return LongArray(count.value) { pointer.getNativeLong(it.toLong() * Native.LONG_SIZE).toLong() }
+        } finally {
+            x.XFree(pointer)
+        }
+    }
+
+    /** The first CARDINAL of [atom] on [window] of root [i], unsigned; null when the window has none. */
+    private fun read(i: Int, window: NativeLong, atom: NativeLong): Long? {
         val type = NativeLongByReference()
         val format = IntByReference()
         val items = NativeLongByReference()
         val after = NativeLongByReference()
         val data = PointerByReference()
-        if (x.XGetWindowProperty(displays[i], roots[i], atom, NativeLong(0), NativeLong(1), false, XA_CARDINAL, type, format, items,
+        if (x.XGetWindowProperty(displays[i], window, atom, NativeLong(0), NativeLong(1), false, XA_CARDINAL, type, format, items,
                 after, data) != 0) return null
         val pointer = data.value ?: return null
         try {
@@ -165,6 +233,8 @@ internal class GamescopeFocus internal constructor(
             data: Pointer, count: Int): Int
         fun XFree(data: Pointer): Int
         fun XFlush(display: Pointer): Int
+        fun XQueryTree(display: Pointer, window: NativeLong, root: NativeLongByReference, parent: NativeLongByReference,
+            children: PointerByReference, count: IntByReference): Int
     }
 
     companion object {
@@ -174,6 +244,13 @@ internal class GamescopeFocus internal constructor(
 
         /** Whether DELOS has gamescope's focus; always outside gamescope or before it is known. Any thread. */
         @Volatile var focused = true
+            private set
+
+        /**
+         * Whether Steam's touch keyboard (Steam + X) is open over DELOS now: its characters then reach the PC as text
+         * ([LinuxKeyTranslator]); false outside gamescope or when it is not known. Any thread.
+         */
+        @Volatile var steamKeyboard = false
             private set
         private val XA_CARDINAL = NativeLong(6)
         private const val PROP_MODE_REPLACE = 0

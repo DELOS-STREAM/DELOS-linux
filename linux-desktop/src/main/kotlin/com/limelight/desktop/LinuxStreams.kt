@@ -33,6 +33,9 @@ class LinuxStreams(private val app: Context) {
      */
     @Volatile var windowKey: ((key: SdlKeys.AwtKey, down: Boolean, modifiersEx: Int) -> Unit)? = null
 
+    /** Where text an HDR stream's own window typed goes (Steam's on-screen keyboard; LinuxInput hands it to the stream). UI thread. */
+    @Volatile var windowText: ((String) -> Unit)? = null
+
     /** The DELOS window (LinuxInput): an HDR stream's window opens on its display. */
     @Volatile var window: java.awt.Window? = null
 
@@ -40,6 +43,10 @@ class LinuxStreams(private val app: Context) {
         override val window: java.awt.Window? get() = this@LinuxStreams.window
         override fun key(key: SdlKeys.AwtKey, down: Boolean, modifiersEx: Int) {
             windowKey?.invoke(key, down, modifiersEx)
+        }
+
+        override fun text(text: String) {
+            windowText?.invoke(text)
         }
     }
 

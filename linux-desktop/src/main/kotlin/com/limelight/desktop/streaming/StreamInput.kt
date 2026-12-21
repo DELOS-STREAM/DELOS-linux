@@ -82,8 +82,8 @@ internal class StreamInput(
     private val swipeEnabled by lazy { StreamMenuSettings.swipe(stream) }
     /** "Right Alt as Meta" (StreamKeyHandler). */
     private val rightAlt = com.limelight.desktop.input.RightAltAsMeta { stream.prefConfig.rightAltAsMeta }
-    /** The window's keys as the PC gets them; in gamescope Steam's on-screen keyboard's characters go as text (LinuxKeyTranslator). */
-    private val hostKeys = HostKeys(com.limelight.desktop.nativeapi.NativeHdrPresentation.gamescope)
+    /** The window's keys as the PC gets them; while Steam's on-screen keyboard is open its characters go as text (LinuxKeyTranslator). */
+    private val hostKeys = HostKeys { com.limelight.desktop.input.GamescopeFocus.steamKeyboard }
 
     /** The PC's mouse as the touch contexts drive it: the same gate and held-button bookkeeping as the window's mouse. */
     private val touchMouse = object : MouseInput {
@@ -267,6 +267,16 @@ internal class StreamInput(
             null -> Unit
         }
         return true
+    }
+
+    /**
+     * Text the HDR stream window's input method typed (SDL's text input): while Steam's on-screen keyboard is open it reaches the PC as
+     * UTF-8 and the keys that typed it do not ([com.limelight.desktop.input.TypedKeys]); else those keys went by their place and the
+     * text is not sent again.
+     */
+    fun onText(text: String) {
+        if (blocked || stream.menu?.isOpen == true || !com.limelight.desktop.input.GamescopeFocus.steamKeyboard) return
+        stream.liveConnection?.sendUtf8Text(text)
     }
 
     /**

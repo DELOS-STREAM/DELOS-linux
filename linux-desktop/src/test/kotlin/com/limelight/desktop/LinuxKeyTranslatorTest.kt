@@ -47,33 +47,33 @@ class LinuxKeyTranslatorTest {
         assertNull(LinuxKeyTranslator.translate(0, KeyEvent.VK_UNDEFINED, KeyEvent.KEY_LOCATION_UNKNOWN, '\u0007'))
     }
 
-    @Test fun steamsOnScreenKeyboardInGamescopeTypesItsCharactersAsText() {
+    @Test fun whileSteamsKeyboardIsOpenEveryTypedCharacterGoesAsText() {
         fun steam(evdev: Int, char: Char, awt: Int = KeyEvent.VK_UNDEFINED, shortcut: Boolean = false) =
             LinuxKeyTranslator.translate(x(evdev), awt, KeyEvent.KEY_LOCATION_STANDARD, char, steamKeyboard = true, shortcut = shortcut)
         // gamescope's own keymap puts ě, ř, ß on KEY_1, KEY_2, ... for a moment: by their place a Czech PC typed + and ě
         assertEquals(HostKey.Text("ě"), steam(2, 'ě'))
-        assertEquals(HostKey.Text("ř"), steam(3, 'ř'))
         assertEquals(HostKey.Text("ß"), steam(4, 'ß'))
-        // @ is Shift+2 of gamescope's US keymap: a Czech PC typed 2
+        // @ is Shift+2 of gamescope's US keymap (a Czech PC typed 2), 2 the key 2 (ě there), y the key Y (z on a German PC)
         assertEquals(HostKey.Text("@"), steam(3, '@', KeyEvent.VK_AT))
-        // A letter on its own key stays a key (games); one gamescope put on another key for a moment is text
-        assertEquals(HostKey.Virtual(0x41, normalized = true), steam(30, 'a', KeyEvent.VK_A))
-        assertEquals(HostKey.Virtual(0x41, normalized = true), steam(30, 'A', KeyEvent.VK_A))
-        assertEquals(HostKey.Virtual(0x32, normalized = true), steam(3, '2', KeyEvent.VK_2))
-        assertEquals(HostKey.Text("a"), steam(2, 'a'))
+        assertEquals(HostKey.Text("2"), steam(3, '2', KeyEvent.VK_2))
+        assertEquals(HostKey.Text("y"), steam(21, 'y', KeyEvent.VK_Y))
+        assertEquals(HostKey.Text(" "), steam(57, ' ', KeyEvent.VK_SPACE))
         // Enter and Backspace are keys; a shortcut keeps its keys
         assertEquals(HostKey.Virtual(0x0D, normalized = true), steam(28, '\n', KeyEvent.VK_ENTER))
         assertEquals(HostKey.Virtual(0x08, normalized = true), steam(14, '\b', KeyEvent.VK_BACK_SPACE))
-        assertEquals(HostKey.Virtual(0xBD, normalized = true), steam(12, '-', KeyEvent.VK_MINUS, shortcut = true))
-        // Outside gamescope a keyboard's keys still go by their place (a Czech keyboard on a Czech PC)
+        assertEquals(HostKey.Virtual(0x56, normalized = true), steam(47, 'v', KeyEvent.VK_V, shortcut = true))
+        // Closed, a keyboard's keys go by their place, so a game reads them held (a Czech keyboard's ě key is the PC's 2 key)
         assertEquals(HostKey.Virtual(0x32, normalized = true), LinuxKeyTranslator.translate(x(3), KeyEvent.VK_UNDEFINED, KeyEvent.KEY_LOCATION_STANDARD, 'ě'))
+        assertEquals(HostKey.Virtual(0x57, normalized = true), LinuxKeyTranslator.translate(x(17), KeyEvent.VK_W, KeyEvent.KEY_LOCATION_STANDARD, 'w'))
     }
 
     @Test fun aKeyThatWentDownAsAKeyIsReleasedAsAKey() {
-        val keys = HostKeys(steamKeyboard = true)
-        // 1 held, then Shift: its release types ! (text) but the PC must let go of 1
-        assertEquals(HostKey.Virtual(0x31, normalized = true), keys.translate(x(2), KeyEvent.VK_1, KeyEvent.KEY_LOCATION_STANDARD, '1', pressed = true, shortcut = false))
-        assertEquals(HostKey.Virtual(0x31, normalized = true), keys.translate(x(2), KeyEvent.VK_1, KeyEvent.KEY_LOCATION_STANDARD, '!', pressed = false, shortcut = false))
+        var open = false
+        val keys = HostKeys { open }
+        // W held in a game, then Steam's keyboard opens: the PC must still let go of W
+        assertEquals(HostKey.Virtual(0x57, normalized = true), keys.translate(x(17), KeyEvent.VK_W, KeyEvent.KEY_LOCATION_STANDARD, 'w', pressed = true, shortcut = false))
+        open = true
+        assertEquals(HostKey.Virtual(0x57, normalized = true), keys.translate(x(17), KeyEvent.VK_W, KeyEvent.KEY_LOCATION_STANDARD, 'w', pressed = false, shortcut = false))
         // A character that went as text: its release is text too (sends nothing)
         assertEquals(HostKey.Text("ě"), keys.translate(x(2), KeyEvent.VK_UNDEFINED, KeyEvent.KEY_LOCATION_STANDARD, 'ě', pressed = true, shortcut = false))
         assertEquals(HostKey.Text("ě"), keys.translate(x(2), KeyEvent.VK_UNDEFINED, KeyEvent.KEY_LOCATION_STANDARD, 'ě', pressed = false, shortcut = false))

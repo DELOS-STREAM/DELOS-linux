@@ -60,6 +60,9 @@ class GamescopeFocusTest {
 
         override fun XFree(data: Pointer) = 0
         override fun XFlush(display: Pointer) = 0
+        /** No Steam overlay window: Steam's keyboard stays closed. */
+        override fun XQueryTree(display: Pointer, window: NativeLong, root: NativeLongByReference, parent: NativeLongByReference,
+            children: PointerByReference, count: IntByReference) = 0
     }
 
     private val changes = CopyOnWriteArrayList<Boolean>()

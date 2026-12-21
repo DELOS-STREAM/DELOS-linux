@@ -2849,6 +2849,29 @@ int watchEvents(void*, SDL_Event* event) {
             input.push({DELOS_HDR_INPUT_KEY, static_cast<int32_t>(event->key.keysym.scancode), static_cast<int32_t>(event->key.keysym.sym),
                         event->type == SDL_KEYDOWN ? 1 : 0, event->key.repeat != 0 ? 1 : 0, static_cast<int32_t>(event->key.keysym.mod), 0});
             return 0;
+        case SDL_TEXTINPUT: {
+            if (event->text.windowID != ours) return 0;
+            // UTF-8 as code points, six per event
+            InputQueue::Event text{DELOS_HDR_INPUT_TEXT, 0, 0, 0, 0, 0, 0};
+            size_t filled = 0;
+            const auto* at = reinterpret_cast<const unsigned char*>(event->text.text);
+            while (*at != 0) {
+                uint32_t point = *at++;
+                if ((point & 0xC0) == 0x80) continue;
+                int more = point >= 0xF0 ? 3 : point >= 0xE0 ? 2 : point >= 0xC0 ? 1 : 0;
+                point &= more == 3 ? 0x07 : more == 2 ? 0x0F : more == 1 ? 0x1F : 0x7F;
+                for (; more > 0 && (*at & 0xC0) == 0x80; --more) point = (point << 6) | (*at++ & 0x3F);
+                if (more != 0) continue;
+                text[1 + filled++] = static_cast<int32_t>(point);
+                if (filled == DELOS_HDR_INPUT_FIELDS - 1) {
+                    input.push(text);
+                    text = {DELOS_HDR_INPUT_TEXT, 0, 0, 0, 0, 0, 0};
+                    filled = 0;
+                }
+            }
+            if (filled > 0) input.push(text);
+            return 0;
+        }
         case SDL_MOUSEMOTION:
             if (event->motion.windowID != ours || event->motion.which == SDL_TOUCH_MOUSEID) return 0;
             input.push({DELOS_HDR_INPUT_MOTION, event->motion.x, event->motion.y, event->motion.xrel, event->motion.yrel,
@@ -2978,6 +3001,8 @@ bool openWindow(int width, int height, const int32_t display[4], char* report, i
     state.measure();
     // No system cursor over the launch: the stream shows it only when its pointer mode wants it (setPointer)
     SDL_ShowCursor(SDL_DISABLE);
+    // Steam's on-screen keyboard types text (SDL_TEXTINPUT, watchEvents); only in gamescope, where no input method can take a game's keys
+    if (inGamescope()) SDL_StartTextInput();
     // KDE Plasma: out of the task bar and the window switcher, as the player sees one DELOS window
     DelosHdrSession::keepOutOfTaskbar(state.window);
     // gamescope shows PQ as it is: the interface's white is the brightness it shows SDR windows at

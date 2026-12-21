@@ -63,10 +63,12 @@ Steam's own menu had focus.
 
 With DELOS's language left on System default, DELOS uses Steam's own
 language when Steam starts it (Game Mode), even when Desktop Mode is in
-another language. In a stream, text typed on Steam's keyboard (Steam + X)
-reaches the PC as typed, accents and symbols such as `@` included, whatever
-the PC's keyboard layout; letters, digits and space still go as keys (see
-docs/LINUX_CONTROLS.md, "Text from Steam's on-screen keyboard").
+another language. In a stream in Game Mode, text typed on Steam's keyboard
+(Steam + X) reaches the PC exactly as typed, whatever the PC's keyboard
+layout: letters, digits, accents and symbols such as `@`. A USB or Bluetooth
+keyboard (a docked Deck) still sends keys by their place, so games read them
+held; check both on a PC with a non-US layout (see docs/LINUX_CONTROLS.md,
+"Text from Steam's on-screen keyboard").
 
 ## Test matrix
 
