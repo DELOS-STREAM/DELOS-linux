@@ -11,6 +11,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.limelight.shell.platform.PreferenceManager
 import com.google.gson.Gson
+import com.limelight.diag.DiagLog
 import java.io.File
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -103,13 +104,12 @@ class GameMetadataStore internal constructor(
         }
         val now = clock()
         val pending = games.filter { refreshDue(entry(pc, it).data, now) }
-        if (pending.isEmpty()) return
-        if (!providers.proxyAvailable) {
+        if (pending.isNotEmpty() && !providers.proxyAvailable) {
             for (app in pending) ensure(pc, app)
             return
         }
         val gate = Semaphore(LIBRARY_CONCURRENCY)
-        withProgressBatch(pending.size) { batch ->
+        if (pending.isNotEmpty()) withProgressBatch(pending.size) { batch ->
             coroutineScope {
                 for (app in pending) launch {
                     gate.withPermit {
@@ -118,6 +118,13 @@ class GameMetadataStore internal constructor(
                     }
                 }
             }
+        }
+        // Then every matched game's details, quietly, a few at a time: the library's description, ratings and facts show for
+        // each game as it is focused, not only for one focused for a second (owner, 2026-12-21: many games had none)
+        val details = games.filter { detailsDue(entry(pc, it).data ?: return@filter false, clock()) }
+        if (details.isEmpty() || !providers.proxyAvailable) return
+        coroutineScope {
+            for (app in details) launch { gate.withPermit { ensureDetails(pc, app) } }
         }
     }
 
@@ -154,9 +161,10 @@ class GameMetadataStore internal constructor(
                 publish(key, previous.copy(data = answered))
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
+            } catch (error: Exception) {
                 // A cancelled call can surface as an I/O error; that is not a provider failure.
                 currentCoroutineContext().ensureActive()
+                DiagLog.w("Metadata", "Game details failed for IGDB ${candidate.id}: ${error.javaClass.simpleName}: ${error.message}")
                 val failed = data.copy(detailsFailedAt = clock())
                 try {
                     withContext(io) { write(pc, app, failed) }

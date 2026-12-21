@@ -105,7 +105,11 @@ internal object HomeStandard {
     const val ABOUT_LINE = ABOUT_SIZE * 1.5f
     const val ABOUT_LINES = 3
 
-    /** Tablet (A): the left column is this share of the room between the sides, at most [COLUMN_MAX], [COLUMNS_GAP] from the right one. */
+    /**
+     * Tablet (A): the right column's width comes from this share of the room between the sides (at most [COLUMN_MAX]); the left
+     * column then takes all the room beside it, [COLUMNS_GAP] from it, so on a wider stage the info row's badges and the description
+     * get the room instead of an empty gap (owner, 2026-12-21: the badges scrolled beside free room on a 16:9 TV).
+     */
     const val COLUMN_SHARE = .58f
     const val COLUMN_MAX = 1240f
     const val COLUMNS_GAP = 96f
@@ -154,8 +158,9 @@ internal object HomeStandard {
         if (!RoomShare.tablet(compact = false, area.height)) return null
         val scale = RoomShare.of(stageWidth, area.height, RoomShare.COVER_CAP)
         val band = ringTop(stageHeight, safeBottom, scale) - INFO_RING_GAP - area.top
-        val column = minOf(COLUMN_MAX, (stageWidth - 2f * SIDE) * COLUMN_SHARE)
-        val details = minOf(DETAILS_WIDTH, stageWidth - 2f * SIDE - column - COLUMNS_GAP)
+        val room = stageWidth - 2f * SIDE
+        val details = minOf(DETAILS_WIDTH, room - minOf(COLUMN_MAX, room * COLUMN_SHARE) - COLUMNS_GAP)
+        val column = room - COLUMNS_GAP - details
         for (lines in ABOUT_LINES downTo 1) {
             val box = minOf(TITLE_BOX, band - 2f * TABLET_GAP - HomeCompact.blockHeight - lines * ABOUT_LINE)
             if (box >= TITLE_NEED - .01f) return HomeTablet(scale, area.top, band, box, lines, column, details)

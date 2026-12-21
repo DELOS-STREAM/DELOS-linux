@@ -460,6 +460,7 @@ com/limelight/shell/ui/GameTags.kt
 com/limelight/shell/ui/GenreIcons.kt
 com/limelight/shell/ui/GlassLight.kt
 com/limelight/shell/ui/HeroBitmap.kt
+com/limelight/shell/ui/Legibility.kt
 com/limelight/shell/ui/HeroMotion.kt
 com/limelight/shell/ui/HintFit.kt
 com/limelight/shell/ui/HintKinds.kt

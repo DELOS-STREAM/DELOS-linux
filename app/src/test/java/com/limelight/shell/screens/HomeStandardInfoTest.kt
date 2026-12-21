@@ -85,11 +85,13 @@ class HomeStandardInfoTest {
             assertTrue(name, t.details > 0f)
         }
         assertTrue("tablets $tablets", tablets >= 2)
-        // A wide 4:3 stage (the iPad Pro 13's, 2672 × 2004) has more room than that: the column keeps the prototype's width at the
-        // content's end and the gap between the columns grows, rather than the column and its card widening with the stage
+        // A wider stage (the iPad Pro 13's 2672 × 2004, a 16:9 TV) has more room than that: the right column keeps its width at the
+        // content's end and the left column takes the rest, COLUMNS_GAP from it, so its badges and description get the room (owner,
+        // 2026-12-21)
         val wide = HomeStandard.tablet(2672f, 2004f)!!
         assertEquals(HomeStandard.DETAILS_WIDTH, wide.details, 0f)
-        assertTrue(2672f - 2f * HomeStandard.SIDE - wide.column - wide.details > HomeStandard.COLUMNS_GAP)
+        assertEquals(2672f - 2f * HomeStandard.SIDE - HomeStandard.COLUMNS_GAP - wide.details, wide.column, .01f)
+        assertTrue(wide.column > HomeStandard.COLUMN_MAX)
     }
 
     @Test

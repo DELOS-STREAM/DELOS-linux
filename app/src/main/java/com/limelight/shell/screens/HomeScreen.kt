@@ -127,6 +127,8 @@ import com.limelight.shell.Screen
 import com.limelight.shell.data.ArtKind
 import com.limelight.shell.ui.Spinner
 import com.limelight.shell.ui.HeroBitmaps
+import com.limelight.shell.ui.StageMetrics
+import androidx.compose.ui.graphics.luminance
 import com.limelight.shell.data.LocalArtwork
 import com.limelight.shell.data.LocalBoxArt
 import com.limelight.shell.data.rememberAnimatedArtwork
@@ -596,6 +598,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
             GameInfo(pc, infoGame, remember(apps, infoGame) { apps.indexOf(infoGame) }, home, standard, playtime, resumes,
                 // The block (logo, GAME INFO label and pill row) sits high enough that the pills clear the focused cover
                 modifier = Modifier.graphicsLayer { alpha = infoDim }.padding(start = infoStart.px, top = infoTop.px), reducedMotion = appearance.reducedMotion,
+                heroOpacity = if (appearance.heroBackground) appearance.heroOpacity / 100f else 0f,
                 // The same condition as the animated background's: the genre takes the game's colors only while it does
                 matchGameColors = appearance.matchGameColors && !appearance.materialYou,
                 overview = overview, titleProbe = titleProbe)
@@ -965,6 +968,7 @@ private fun gameMenuHeader(res: ShellText, app: App, hidden: Boolean, running: A
 private fun GameInfo(
     pc: Pc, app: App, index: Int, home: HomeCompactLayout?, standard: StandardInfo, playtime: Playtime, resumes: Int,
     modifier: Modifier, reducedMotion: Boolean, matchGameColors: Boolean, overview: OverviewController, titleProbe: TitleProbe,
+    heroOpacity: Float = 0f,
 ) {
     val k = LocalStage.current.dpPerPx * LocalDensity.current.density
     // Which way the title and the info row slide as the game changes ([index]: its cover's place in the row): along the focus's move,
@@ -1211,7 +1215,9 @@ private fun GameInfo(
                 targetState = shownDetails, modifier = infoRise.width(tablet.details.px).staggerEntrance(), transitionSpec = detailsChange,
                 contentKey = detailsKey, label = "homeDetails",
             ) { shown ->
-                shown.details?.let { HomeTabletDetails(it, tablet.band, reducedMotion) }
+                // The ratings' and the facts' grey labels stay legible over the game background under them (Legibility)
+                val legible = legibleOverHero(colors, stage, tablet, heroOpacity)
+                shown.details?.let { CompositionLocalProvider(LocalDelosColors provides legible) { HomeTabletDetails(it, tablet.band, reducedMotion) } }
             }
         }
     } else if (beside) {
@@ -1226,6 +1232,29 @@ private fun GameInfo(
         Spacer(Modifier.height(titleGap.px))
         info(home?.blockAbove ?: false, Modifier.widthIn(max = (if (compact) stage.stageWidth - 2f * Compact.SIDE else 1620f).px))
     }
+}
+
+/**
+ * [colors] with the dim text ([DelosColors.text3]) as legible as [Legibility] asks over the game background where a tablet home's right
+ * column lies ([HeroLuma] of the shown background, at [heroOpacity] over the theme color); [colors] itself before the background is
+ * measured or without one.
+ */
+@Composable
+private fun legibleOverHero(colors: com.limelight.shell.ui.DelosColors, stage: StageMetrics, tablet: HomeTablet, heroOpacity: Float): com.limelight.shell.ui.DelosColors {
+    val key = LocalShell.current.hero?.id ?: return colors
+    val luma = HeroBitmaps.luma(key) ?: return colors
+    if (heroOpacity <= 0f) return colors
+    val area = com.limelight.shell.ui.HeroArea.of(stage)
+    // The hero area is the stage with a margin round it, centred on it
+    val dx = (area.width - stage.stageWidth) / 2f
+    val dy = (area.height - stage.stageHeight) / 2f
+    val right = stage.stageWidth - HomeStandard.SIDE
+    val background = luma.over(
+        (right - tablet.details + dx) / area.width, (tablet.bandTop + dy) / area.height,
+        (right + dx) / area.width, (tablet.bandTop + tablet.band + dy) / area.height,
+        under = colors.bg.luminance(), opacity = heroOpacity,
+    )
+    return colors.copy(text3 = com.limelight.shell.ui.Legibility.toward(colors.text3, colors.text, background))
 }
 
 /**

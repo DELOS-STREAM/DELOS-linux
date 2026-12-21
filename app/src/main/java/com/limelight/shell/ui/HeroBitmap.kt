@@ -11,6 +11,60 @@ import kotlin.math.roundToInt
  */
 data class GameColors(val hues: List<Float>, val saturations: List<Float>)
 
+/**
+ * How bright a game background is where, as drawn (blurred and faded, before the theme color under it): a coarse grid of the
+ * relative luminance times the coverage ([premultiplied]) and of the coverage ([alpha]), [columns] × [rows] cells over the hero area.
+ * Text over the background reads it to stay legible ([Legibility]; owner, 2026-12-21).
+ */
+class HeroLuma(val columns: Int, val rows: Int, private val premultiplied: FloatArray, private val alpha: FloatArray) {
+    /**
+     * The luminance over the hero area's fractions [left]…[right] × [top]…[bottom] with [under] (the luminance of what lies under the
+     * background, the theme color) where the background does not cover it, at [opacity].
+     */
+    fun over(left: Float, top: Float, right: Float, bottom: Float, under: Float, opacity: Float): Float {
+        val c0 = (left * columns).toInt().coerceIn(0, columns - 1)
+        val c1 = (right * columns).toInt().coerceIn(c0 + 1, columns)
+        val r0 = (top * rows).toInt().coerceIn(0, rows - 1)
+        val r1 = (bottom * rows).toInt().coerceIn(r0 + 1, rows)
+        var p = 0f
+        var a = 0f
+        for (r in r0 until r1) for (c in c0 until c1) {
+            p += premultiplied[r * columns + c]
+            a += alpha[r * columns + c]
+        }
+        val n = ((r1 - r0) * (c1 - c0)).toFloat()
+        val covered = p / n + (1f - a / n) * under
+        return opacity * covered + (1f - opacity) * under
+    }
+
+    companion object {
+        /** One cell per this many pixels each way. */
+        private const val CELL = 12
+
+        /** The grid of ARGB [pixels], [width] × [height]. */
+        fun of(pixels: IntArray, width: Int, height: Int): HeroLuma {
+            val columns = (width + CELL - 1) / CELL
+            val rows = (height + CELL - 1) / CELL
+            val premultiplied = FloatArray(columns * rows)
+            val alpha = FloatArray(columns * rows)
+            val counts = IntArray(columns * rows)
+            for (y in 0 until height step 2) for (x in 0 until width step 2) {
+                val argb = pixels[y * width + x]
+                val a = (argb ushr 24 and 0xFF) / 255f
+                val cell = (y / CELL) * columns + x / CELL
+                premultiplied[cell] += a * Legibility.luminance(argb ushr 16 and 0xFF, argb ushr 8 and 0xFF, argb and 0xFF)
+                alpha[cell] += a
+                counts[cell]++
+            }
+            for (i in counts.indices) if (counts[i] > 0) {
+                premultiplied[i] /= counts[i]
+                alpha[i] /= counts[i]
+            }
+            return HeroLuma(columns, rows, premultiplied, alpha)
+        }
+    }
+}
+
 /** A color in Material's HCT space: its CAM16 [hue] (degrees) and [chroma], and its L* [tone] (0..100). */
 internal class HctColor(val hue: Double, val chroma: Double, val tone: Double)
 
@@ -46,6 +100,10 @@ object HeroBitmaps {
      * animated background and the title's gradient.
      */
     private val hues = mutableStateMapOf<String, GameColors?>()
+    private val lumas = mutableStateMapOf<String, HeroLuma>()
+
+    /** How bright [key]'s game background is where (its [HeroLuma]), once it has been rendered; null before. */
+    fun luma(key: String): HeroLuma? = lumas[key]
 
     /** The image each game's hue was taken from: another one (SteamGridDB) takes it again. */
     private val hueSources = HashMap<String, Int>()
@@ -155,6 +213,8 @@ object HeroBitmaps {
             boxBlur(pixels, WIDTH, height, radius, horizontal = false)
         }
         fadeDiagonally(pixels, height)
+        val luma = HeroLuma.of(pixels, WIDTH, height)
+        com.limelight.shell.platform.Handler(com.limelight.shell.platform.Looper.getMainLooper()).post { lumas[key] = luma }
     }
 
     /**

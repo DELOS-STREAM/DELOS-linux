@@ -851,6 +851,20 @@ class GameMetadataStoreTest {
         assertEquals(MetadataProblem.UNAVAILABLE, store.entry(pc, game).error)
     }
 
+    @Test fun theLibraryRefreshAlsoFetchesEveryMatchedGamesDetails() = runBlocking {
+        // The library's description, ratings and facts are there for every game, not only for one focused for a second
+        val providers = FakeProviders().apply {
+            onSearch = { listOf(candidate) }
+            onDetails = { detailsFixture(it, "Game") }
+        }
+        val store = newStore(providers)
+        store.ensureLibrary(pc, listOf(game))
+        assertEquals(1, providers.detailsCalls.get())
+        assertEquals(10L, store.entry(pc, game).data?.details?.id)
+        store.ensureLibrary(pc, listOf(game))
+        assertEquals("fresh details are not asked for again", 1, providers.detailsCalls.get())
+    }
+
     @Test fun detailsAreFetchedForTheMatchStoredAndReusedByAFreshStore() = runBlocking {
         val providers = FakeProviders().apply {
             onSearch = { listOf(candidate) }
