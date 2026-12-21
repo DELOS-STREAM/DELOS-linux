@@ -76,8 +76,15 @@ internal class StreamInput(
         },
         toggleMouseEmulation = ::toggleMouseEmulation,
         taskView = { stream.sendKeys(TASK_VIEW_KEYS) },
-        changed = ::syncPad,
+        changed = ::guideChanged,
     )
+
+    /** The PC's Guide changed: the pads learn it, and a Guide that reached the PC (Guide, a held Back, the Deck's L4) ends the Guide hint. */
+    private fun guideChanged() {
+        if (menuButtons.guideDown) stream.menu?.guideSent()
+        syncPad()
+    }
+
     private val swipe = StreamTouchSwipe()
     private val swipeEnabled by lazy { StreamMenuSettings.swipe(stream) }
     /** "Right Alt as Meta" (StreamKeyHandler). */
