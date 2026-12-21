@@ -32,11 +32,15 @@ bash "$HOME/.local/opt/delos-linux.recovery.sh" --no-steam --rollback
 ```
 
 Rollback validates the retained bundle before exchanging it. Running rollback
-again exchanges the two versions again. Keep the version directories and helper;
-do not remove them during troubleshooting. They use disk space until deliberately
-removed. The shared native cache is quarantined so each version extracts its own
-native libraries. Settings and pairing data are never copied or removed by an
-upgrade or rollback. Explicit uninstallation keeps upstream PSN sign-out behavior.
+again exchanges the two versions again. Keep the version directory and helper;
+do not remove them during troubleshooting. Only one previous version is kept: once
+an upgrade or rollback is committed, every other version directory is deleted. The
+shared native cache is quarantined so each version extracts its own native
+libraries; only the newest quarantined cache is kept. Settings and pairing data are
+never copied or removed by an upgrade or rollback. Uninstalling (`uninstall-user.sh`
+or `delos-installer.sh --uninstall`) also removes the retained version, the rollback
+link, the recovery helper, an unfinished transaction, the lock file and the
+quarantined native caches, and keeps the upstream PSN sign-out behavior.
 
 ## Preview and other package formats
 

@@ -156,6 +156,60 @@ class PortableTransactionTest(InstallerFixture):
         self.run_installer('--rollback')
         self.installed('previous-stable')
 
+    def native_cache(self, text):
+        cache = self.fixture_home / '.cache/delos/native/linux-x86_64'
+        cache.mkdir(parents=True, exist_ok=True)
+        (cache / 'libmoonlight-common-c.so').write_bytes(text)
+
+    def retained(self):
+        versions = sorted(self.install.parent.glob('delos-linux.version.*'))
+        caches = sorted((self.fixture_home / '.cache/delos').glob('native.before-install.*'))
+        return versions, caches
+
+    def test_upgrades_and_rollbacks_keep_one_previous_version_and_one_native_cache(self):
+        third = self.bundle('third')
+        self.run_installer(self.old)
+        for bundle, text in ((self.new, b'cache-1'), (third, b'cache-2')):
+            self.native_cache(text)
+            self.run_installer(bundle)
+        self.installed('third')
+        versions, caches = self.retained()
+        self.assertEqual(1, len(versions), versions)
+        self.assertEqual(versions[0], Path(str(self.install) + '.rollback').resolve())
+        self.assertEqual('candidate', (versions[0] / 'VERSION').read_text())
+        self.assertEqual(1, len(caches), caches)
+        self.assertEqual(b'cache-2', (caches[0] / 'linux-x86_64/libmoonlight-common-c.so').read_bytes())
+        self.run_installer('--rollback')
+        self.installed('candidate')
+        versions, _ = self.retained()
+        self.assertEqual(['third'], [(v / 'VERSION').read_text() for v in versions])
+
+    def test_both_removal_paths_remove_everything_the_installer_kept(self):
+        for remove in ([ROOT / 'linux-desktop/package/linux/uninstall-user.sh'],
+                       [ROOT / 'linux-desktop/package/linux/delos-installer.sh', '--yes', '--no-kishi', '--uninstall']):
+            self.run_installer(self.old)
+            self.native_cache(b'cache')
+            self.run_installer(self.new)
+            result = subprocess.run(['bash', *map(str, remove)], env=self.environment,
+                                    capture_output=True, text=True, timeout=25)
+            self.assertEqual(0, result.returncode, result.stdout + result.stderr)
+            self.assertEqual([], sorted(p.name for p in self.install.parent.glob('delos-linux*')))
+            self.assertEqual(([], []), self.retained())
+            self.assertFalse(self.desktop.exists())
+            self.assertEqual('{"preserve": "configuration"}\n', self.config.read_text())
+            self.assertEqual('synthetic pairing fixture\n', self.pairing.read_text())
+
+    def test_app_image_without_bin_java_installs_and_one_without_a_runtime_does_not(self):
+        # jpackage's app image (createDistributable): its launcher loads libjli.so, the runtime has no bin/java
+        image = self.bundle('app-image')
+        (image / 'lib/runtime/bin/java').unlink()
+        (image / 'lib/runtime/lib/libjli.so').write_bytes(b'')
+        self.run_installer(image)
+        self.installed('app-image')
+        (self.new / 'lib/runtime/bin/java').unlink()
+        self.run_installer(self.new, success=False)
+        self.installed('app-image')
+
     def test_missing_or_invalid_rollback_keeps_current_app(self):
         self.run_installer(self.old)
         self.run_installer('--rollback', success=False)

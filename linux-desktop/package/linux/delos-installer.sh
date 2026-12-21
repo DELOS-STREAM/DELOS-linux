@@ -684,7 +684,11 @@ uninstall_delos() {
             exec 9>"$portable_root.install.lock"
             flock -n 9 || exit 75
             rm -rf -- "$portable_root"
+            # The retained version, rollback link, recovery helper, an unfinished transaction and the native caches moved aside
+            rm -rf -- "$portable_root".version.* "$portable_root.transaction" "${XDG_CACHE_HOME:-$HOME/.cache}/delos"/native.before-install.*
+            rm -f -- "$portable_root.rollback" "$portable_root.recovery.sh"
             rm -f -- "${XDG_DATA_HOME:-$HOME/.local/share}/applications/delos-linux.desktop"
+            rm -f -- "$portable_root.install.lock"
         ) || fail "Another DELOS installation is active; portable removal was refused."
         removed+=("standard install")
     fi

@@ -59,9 +59,14 @@ ATOMIC
 validate_bundle() {
     local root=$1 executable
     [[ -d $root && ! -L $root ]] || return 1
-    for executable in bin/delos-linux lib/runtime/bin/java lib/runtime/lib/jexec lib/runtime/lib/jspawnhelper; do
+    for executable in bin/delos-linux lib/runtime/lib/jexec lib/runtime/lib/jspawnhelper; do
         [[ -x $root/$executable ]] || { printf 'Invalid bundle: missing executable %s\n' "$executable" >&2; return 1; }
     done
+    # The release package's launcher (delos-linux.sh) starts lib/runtime/bin/java; jpackage's app image (createDistributable)
+    # has no bin/java, its native launcher loads lib/runtime/lib/libjli.so
+    if [[ -e $root/lib/runtime/bin/java || ! -f $root/lib/runtime/lib/libjli.so ]]; then
+        [[ -x $root/lib/runtime/bin/java ]] || { printf 'Invalid bundle: missing executable %s\n' lib/runtime/bin/java >&2; return 1; }
+    fi
     if [[ -f $root/check-native-deps.sh ]]; then
         bash "$root/check-native-deps.sh" "$root" || return 1
     fi
@@ -102,6 +107,22 @@ recover_transaction() {
     [[ $copied != 1 ]] || rm -rf -- "$candidate"
     rm -rf -- "$journal"
     printf 'Recovered the previous DELOS installation\n'
+}
+
+# One previous version and one set of quarantined native bytes stay after a committed transaction: the rollback target
+# and the newest cache moved aside. Every upgrade left a full app copy and a cache before, so a Deck kept several.
+prune_retained() {
+    local keep= dir newest= cache_root="${XDG_CACHE_HOME:-$HOME/.cache}/delos"
+    [[ ! -L $rollback_link ]] || keep=$(readlink -f -- "$rollback_link")
+    for dir in "$install_root".version.*; do
+        [[ -d $dir && ! -L $dir && $dir != "$keep" ]] || continue
+        rm -rf -- "$dir"
+    done
+    newest=$(ls -1dt -- "$cache_root"/native.before-install.* 2>/dev/null | head -n1 || true)
+    for dir in "$cache_root"/native.before-install.*; do
+        [[ -d $dir && ! -L $dir && $dir != "$newest" ]] || continue
+        rm -rf -- "$dir"
+    done
 }
 
 candidate=
@@ -173,6 +194,7 @@ fi
 copied=0
 rm -rf -- "$journal"
 trap - EXIT INT TERM
+prune_retained
 if command -v xdg-mime >/dev/null 2>&1; then xdg-mime default delos-linux.desktop x-scheme-handler/art || true; fi
 if command -v update-desktop-database >/dev/null 2>&1; then update-desktop-database "$applications_dir" >/dev/null 2>&1 || true; fi
 printf 'Installed DELOS under %s\n' "$install_root"
