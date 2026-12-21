@@ -52,9 +52,9 @@
     <string name="link_test_detail">Mede o que esta rede suporta a partir de %1$s: tráfego de teste por cerca de 2 segundos por etapa, a até várias centenas de Mbps. Fique em %2$s, sem nada mais em execução.</string>
     <string name="link_use_action">Usar bitrate recomendado</string>
     <string name="link_use_done_toast">Bitrate definido para %1$s</string>
-    <string name="link_use_detail">Preenche o bitrate com %1$s: %2$s. O app Delos nunca altera o bitrate sozinho.</string>
+    <string name="link_use_detail">Preenche o bitrate com %1$s: %2$s. O app DELOS nunca altera o bitrate sozinho.</string>
 
-    <string name="link_unavailable_newer_delos">Este PC precisa de uma versão mais nova do app Delos para o teste de link.</string>
+    <string name="link_unavailable_newer_delos">Este PC precisa de uma versão mais nova do app DELOS para o teste de link.</string>
     <string name="link_unavailable_host_outdated">O Vibepollo deste PC ainda não consegue testar o link. Atualize-o.</string>
 
     <string name="link_stream_help_dropping">O link perde quadros a %1$s. %2$s preenche o controle deslizante, Aplicar o envia.</string>
@@ -71,11 +71,11 @@
     <string name="link_failure_stream_active">O PC está transmitindo. Encerre o stream e teste de novo.</string>
     <string name="link_failure_denied">O PC não permitiu o teste. Pareie este dispositivo novamente.</string>
     <string name="link_failure_udp_blocked">Nenhum dado de teste chegou. O UDP pode estar bloqueado nesta rede.</string>
-    <string name="link_failure_network">O app Delos não conseguiu acessar o PC.</string>
+    <string name="link_failure_network">O app DELOS não conseguiu acessar o PC.</string>
     <string name="link_failure_timeout">O PC não concluiu o teste a tempo.</string>
     <string name="link_failure_host_error">O PC não conseguiu executar o teste.</string>
     <string name="link_failure_invalid_response">O PC enviou um resultado de teste inutilizável.</string>
-    <string name="link_failure_not_connected">O app Delos ainda está conectando a %1$s.</string>
+    <string name="link_failure_not_connected">O app DELOS ainda está conectando a %1$s.</string>
 
     <string name="link_verdict_receiver_suspect">Este dispositivo não conseguiu receber %1$s tão rápido</string>
     <string name="link_verdict_loss">Perdeu %1$.1f%% dos pacotes de teste a %2$s</string>

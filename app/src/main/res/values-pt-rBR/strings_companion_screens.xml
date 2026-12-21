@@ -11,10 +11,10 @@
     <string name="companion_screen_artwork">Imagens</string>
     <string name="companion_screen_profile">Perfil</string>
     <string name="companion_screen_create_profile">Novo perfil</string>
-    <string name="companion_screen_boot">Boas-vindas ao Delos</string>
+    <string name="companion_screen_boot">Boas-vindas ao DELOS</string>
     <string name="companion_purpose_home">Seus apps no PC conectado.</string>
     <string name="companion_purpose_start">Escolha o PC para jogar.</string>
-    <string name="companion_purpose_devices">Os PCs pareados com o Delos.</string>
+    <string name="companion_purpose_devices">Os PCs pareados com o DELOS.</string>
     <string name="companion_purpose_pair_pc">Encontre um PC na rede e faça o pareamento.</string>
     <string name="companion_purpose_pin">Confirme o pareamento no seu PC.</string>
     <string name="companion_purpose_settings">Escolha uma configuração na tela principal.</string>

@@ -76,12 +76,14 @@ class OverviewNavTest {
     }
 
     @Test fun `the header scrolls to the top, a short section to its anchor, a tall one just enough`() {
-        assertEquals(0f, OverviewScroll.page(800f, header = true, 484f, 560f, 0f, 920f, 1080f, 3000f, 158f))
-        assertEquals(990f - 176.8f, OverviewScroll.page(0f, header = false, 1040f, 1170f, 990f, 1300f, 1080f, 3000f, 176.8f))
-        // A section taller than the view less 260: the element comes into view with 160 around it
-        assertEquals(2200f + 160f - 1080f, OverviewScroll.page(0f, header = false, 2000f, 2200f, 1000f, 2400f, 1080f, 3000f, 158f))
+        assertEquals(0f, OverviewScroll.page(800f, header = true, 484f, 560f, 0f, 920f, 1080f, 3000f, 158f, 760f))
+        assertEquals(990f - 176.8f, OverviewScroll.page(0f, header = false, 1040f, 1170f, 990f, 1300f, 1080f, 3000f, 176.8f, 760f))
+        // A section taller than the content area: the element comes into view with 160 around it
+        assertEquals(2200f + 160f - 1080f, OverviewScroll.page(0f, header = false, 2000f, 2200f, 1000f, 2400f, 1080f, 3000f, 158f, 760f))
+        // Shorter than the view less 260 but taller than the content area: anchored it would end in the bottom fade
+        assertEquals(1500f + 160f - 1080f, OverviewScroll.page(0f, header = false, 1400f, 1500f, 1000f, 1790f, 1080f, 3000f, 176.8f, 760f))
         // Clamped at the end of the page
-        assertEquals(500f, OverviewScroll.page(0f, header = false, 2000f, 2100f, 1990f, 2300f, 1080f, 500f, 158f))
+        assertEquals(500f, OverviewScroll.page(0f, header = false, 2000f, 2100f, 1990f, 2300f, 1080f, 500f, 158f, 760f))
     }
 
     @Test fun `reveal moves only as far as needed`() {
@@ -181,7 +183,7 @@ class OverviewNavTest {
     @Test fun `closing brings the dashboard back with the cover, from where the opening left it, without a jump`() {
         // Fully away: every part comes back together on the closing flight's spring and has landed when the closing clock ends
         val end = OverviewController.closeTotal(reduced = false)
-        assertEquals(OverviewMotion.CLOSE_SETTLE, end)
+        assertEquals(OverviewMotion.CLOSE_SETTLE + OverviewMotion.HAND_BACK, end)
         assertEquals(1f, OverviewMotion.homeBack(0f, 1f, reduced = false), 0f)
         assertEquals(0f, OverviewMotion.homeBack(end.toFloat(), 1f, reduced = false), .002f)
         // It settles: a 2 % swing past home at most, and the dashboard's covers stay opaque
@@ -191,6 +193,23 @@ class OverviewNavTest {
         // A closing that interrupts the opening starts where the parts are, and never pushes them further away first
         assertEquals(.3f, OverviewMotion.homeBack(0f, .3f, reduced = false), 0f)
         assertTrue((0..end step 8).all { OverviewMotion.homeBack(it.toFloat(), .3f, reduced = false) <= .3f })
+    }
+
+    @Test fun `every part of the page has left when the closing clock ends, so the overview goes without a pop`() {
+        for (reduced in listOf(false, true)) {
+            val end = OverviewController.closeTotal(reduced).toFloat()
+            assertEquals(0f, OverviewMotion.page(end, opening = false, reduced = reduced).second, 0f)
+            assertEquals(0f, OverviewMotion.leave(end, reduced).second, 0f)
+            // The hero's backdrop too (reduced motion's clock is one fade: the backdrop stood at a third, then vanished)
+            assertEquals(0f, OverviewMotion.backdrop(end, opening = false, reduced = reduced), 0f)
+        }
+        // The flying cover has faded out over the card shown again under it (the card's ring and glow popped in as the overview went),
+        // and the card is shown only once the flight has settled on it (its place swings 2.5 times the spring's overshoot: at 1 % the
+        // card showed under a cover 15 px off, doubled)
+        val end = OverviewController.closeTotal(reduced = false)
+        assertEquals(0f, OverviewMotion.handBack(end.toFloat()), 0f)
+        assertEquals(1f, OverviewMotion.handBack(OverviewMotion.HAND_BACK_START.toFloat()), 0f)
+        assertEquals(1f, OverviewMotion.closeSpring(OverviewMotion.HAND_BACK_START.toFloat()), .002f)
     }
 
     @Test fun `springs overshoot once by the agreed amounts`() {
@@ -443,6 +462,21 @@ class OverviewNavTest {
         // next cover's side of it (the step the row took after its last layout is part of the way)
         assertRect(card, atDown, .01f)
         assertRect(card, rest(), .01f)
+    }
+
+    @Test fun `Home's first-use hint aims at the focused cover grown by its focus scale once`() {
+        // The lift reports the item's laid-out box, none of the cover's own layers applied; the aim adds the focus growth exactly once
+        // (DELOS for Apple grew an already grown frame again: a 82 px light band left of the wide cover, 2026-12-18)
+        val s = HomeCompact.FOCUS_SCALE
+        val wide = homeHintAim(r(100f, 400f, 1494f, 360f), 0f, first = true)
+        assertEquals(100f + 1494f, wide.right, .01f)
+        assertEquals(1494f * s, wide.width, .01f)
+        assertEquals(360f * s, wide.height, .01f)
+        val cover = homeHintAim(r(1700f, 400f, 300f, 360f), 0f, first = false)
+        assertEquals(1700f + 150f, cover.center.x, .01f)
+        assertEquals(300f * s, cover.width, .01f)
+        // Where the row still glides 40 px forward, it aims where the cover comes to rest
+        assertEquals(cover.left - 40f, homeHintAim(r(1700f, 400f, 300f, 360f), 40f, first = false).left, .01f)
     }
 
     @Test fun `a finger's release hands the cover's place and speed to the flight's spring`() {

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="diag_problem_java_crash">L’app Delos s’est arrêtée de façon inattendue la dernière fois.</string>
-    <string name="diag_problem_native_crash">L’app Delos a planté dans son code natif la dernière fois.</string>
-    <string name="diag_problem_anr">L’app Delos a cessé de répondre la dernière fois.</string>
-    <string name="diag_problem_unclean_exit">L’app Delos ne s’est pas fermée normalement la dernière fois.</string>
+    <string name="diag_problem_java_crash">L’app DELOS s’est arrêtée de façon inattendue la dernière fois.</string>
+    <string name="diag_problem_native_crash">L’app DELOS a planté dans son code natif la dernière fois.</string>
+    <string name="diag_problem_anr">L’app DELOS a cessé de répondre la dernière fois.</string>
+    <string name="diag_problem_unclean_exit">L’app DELOS ne s’est pas fermée normalement la dernière fois.</string>
     <string name="diag_problem_stream_failed">Le dernier stream n’a pas pu s’exécuter.</string>
     <string name="diag_problem_summary_crash">Plantage</string>
     <string name="diag_problem_summary_crash_with">Plantage : %1$s</string>

@@ -30,22 +30,44 @@ shape simulator, the screen previews and the contact sheets.
 
 ## 2. Stage planner
 
-`Stage()` hands the window size in dp to `StagePlanner.plan` (`ui/StagePlanner.kt`). The planner returns the dp per
-stage pixel, the stage size in stage pixels and a `StageShape`. `LocalStage` (`StageMetrics`) carries `stageWidth`,
-`stageHeight`, `shape` and the cutout `safe` insets next to `dpPerPx`.
+`Stage(size)` hands the window size in dp, the panel's physical size and the interface size to `StagePlanner.plan`
+(`ui/StagePlanner.kt`, `StageSizing`). The planner returns the dp per stage pixel, the stage size in stage pixels and a
+`StageShape`. `LocalStage` (`StageMetrics`) carries `stageWidth`, `stageHeight`, `shape` and the cutout `safe` insets next
+to `dpPerPx`. Text and boxes are always their stage-pixel size; nothing scales text alone.
 
 | Element | Value |
 |---|---|
-| Scale | `min(w / 1920, h / 1080)`, unless that is under the legibility floor |
-| Legibility floor | 0.43 dp per stage px |
-| Reference panel | AYN Odin 2 Portal: 1920 × 1080 at the 369 dpi it reports = 832.5 × 468.3 dp, 0.4336 dp per stage px |
-| Distance of the floor from the reference | The floor sits 0.8 % below it, so text is never physically smaller than there |
+| Reference panel | AYN Odin 2 Portal: 1920 × 1080 px across 152.9 mm (xdpi 318.976; it reports 369 dpi) = one stage px of 0.0796 mm (`REFERENCE_MM_PER_PX`) |
+| Physical size (Automatic) | A stage px as large as on the Odin, from the panel's real size (`StageSizing.mmPerDp`) |
+| More room | The stage grows with the window (`min(w / 1920, h / 1080)`) up to 120 % of the Odin's size on a handheld (`MAX_PHYSICAL`) and 145 % on a tablet, held further away (`MAX_PHYSICAL_TABLET`, panels 9 in across and more; a linear ramp from 8 in, `maxPhysical`; owner, 2026-12-18, #306); beyond it the stage holds more stage px |
+| Smallest stage | 1080 × 720 (`MIN_STAGE_WIDTH`, `MIN_STAGE_HEIGHT`): the compact layouts' verified room (Pocket Micro); a smaller panel shrinks the text instead |
+| Bars | The status bar and the hint bars are zoomed by 1.15 (`BarZoom`); the content area counts the zoomed height |
+| Smallest supported display | 4 in 4:3 (owner, 2026-12-18; Anbernic RG405M 640 × 480, RG406V 960 × 720): its 1080 × 810 stage draws the text at 95 % of the Odin's. Every screen is checked down to it; smaller panels still run, smaller and unchecked |
+| Interface scale | Settings → Appearance: Automatic (100 %) or 80–120 % in steps of 5, multiplying the result; the stage reflows |
+| Unknown panel size | `min(w / 1920, h / 1080)`, never under 0.43 dp per stage px (the Odin's 0.4336 dp, the legibility floor of dp alone) |
 
-1. Under the floor the scale stays at 0.43 and the stage shrinks (fewer stage pixels across). This is reflow, not
-   scaling.
-2. Every 16:9 window of 826 dp width or more gets exactly 1920 × 1080 and the same `dpPerPx` as without the floor.
-   This covers the Odin, the Thor's top panel and every 1080p panel at or below about 372 dpi.
-3. 4:3 is 1920 × 1440 and 21:9 is 2520 × 1080, also unchanged by the floor.
+1. **Panel size** (`ui/PanelSize.kt`, `panelMmPerDp`): Android reads the display's real size and dpi (`getRealMetrics`
+   xdpi / ydpi), DELOS for Linux the only connected screen's EDID (its first detailed timing: pixels and millimetres).
+   Only a panel held in the hands counts, 2.5 to 13.5 in across (handheld, phone, tablet). A TV (Android TV, Linux Big
+   Picture on a TV), a monitor, several connected screens, or a report that is not believable (x and y dpi more than
+   20 % apart, a real ppi off the reported density by more than a factor of 2) use the dp rule.
+2. **Why** (owner, 2026-12-18): a vendor's reported density is its own choice, so the same dp is a different size on
+   different panels. Before, a 3.5 in 720p handheld's text was 64 % of the Odin's and a 4 in one's 57 %; the Steam Deck's
+   (7 in 800p at scale 1) was already 97 %.
+3. The Odin keeps exactly 1920 × 1080: its x and y dpi differ by 0.6 %, so a panel within 1 % of the reference keeps the
+   exact fit (`PHYSICAL_TOLERANCE`). Under the smallest stage the stage stays at 1080 × 720 and the text gets smaller: a
+   3.5 in 960 × 640 panel draws it at 86 % of the Odin's. That is reflow down to the compact layouts' room, then scaling.
+4. A larger interface size is a smaller stage (fewer stage px), so every layout rule (L1–L13) holds at every size by
+   the same reflow as on a smaller screen; the smallest stage limits it too.
+
+| Panel | Stage | Text vs. the Odin |
+|---|---|---|
+| Odin 2 Portal 7 in 1080p | 1920 × 1080 | 100 % |
+| Steam Deck 7 in 800p (scale 1) | 1893 × 1183 | 100 % |
+| Phone 6.2 in 2400 × 1080 | 1803 × 811 | 100 % |
+| Pocket Micro 3.5 in 960 × 640 | 1080 × 720 | 86 % |
+| Tablet 11 in 2560 × 1600 | 2052 × 1283 | 145 % |
+| Tablet 13 in 2732 × 2048 | 2276 × 1707 | 145 % |
 
 ### 2.1 Safe area
 
@@ -166,16 +188,15 @@ The owner's rules for a compact stage:
 | Element | Value |
 |---|---|
 | `StageMetrics.compactScale` | Stage height / 1080, 0.62 at the least; scales avatars, circles and the gaps of centered screens |
-| Interface scale | 1.0 by default (100 %); zooms both bars |
-| Status bar height counted by a compact layout | 104 × scale |
-| Hint bar height counted by a compact layout | 92 × scale |
+| Status bar height counted by a compact layout | 104 |
+| Hint bar height counted by a compact layout | 92 |
 
 The geometry is in pure functions with unit tests over the stages 1099 × 957, 1488 × 893, 1191 × 893, 1108 × 831,
 1051 × 1051 and 1082 × 722.
 
 ### 6.2 Status bar
 
-`CompactStatusBar` in `ui/Bars.kt`, `ui/StatusBarFit.kt`.
+`FittedStatusBar` in `ui/Bars.kt`, `ui/StatusBarFit.kt`. Points 4 and 6 hold on every stage, points 1 to 3 on a compact one.
 
 1. The navigation's buttons are 56 px (64 elsewhere).
 2. The connected PC is only its status dot with the PC glyph: green online, gray offline. Its name is in Home's hint
@@ -185,12 +206,18 @@ The geometry is in pure functions with unit tests over the stages 1099 × 957, 1
    1. On the middle of the bar, while that leaves 24 px to the brand cluster and to the status cluster. The status
       cluster (the cellular signal on a device with a modem, Wi-Fi, battery, clock) is measured, so a 12-hour clock and "100%" count.
    2. Otherwise in the middle of the free space between the two clusters.
-   3. When even that is too narrow (interface scale 1.3), the gaps inside the navigation (14 → 6) and the status
+   3. When even that is too narrow (the smallest stages), the gaps inside the navigation (14 → 6) and the status
       cluster (28 → 16) tighten.
    4. Last, the battery's percentage goes.
+
+   A desktop window's buttons (minimise, full screen, close; DELOS for Linux) belong to the cluster on their side, so
+   the navigation keeps its 24 px to them too (test `StatusBarWindowButtonsTest`).
 5. The start screen's profile chip follows the same rule on the bar's line (`CompactProfileChip`;
    `LocalStatusBarEdges` tells it where the status cluster starts). Its name is cut by an ellipsis when the room is
    shorter.
+6. Off a compact stage the start screen's **PC | PlayStation** switch sits on the bar's line between the clusters
+   (`LocalStatusBarEdges`, `TabRowLayout.between`), 24 bar px from each: centred on the stage while that leaves the
+   gap, else in the middle of the room; a switch wider than the room scrolls in it.
 
 ### 6.3 Hint bar
 
@@ -212,8 +239,8 @@ The geometry is in pure functions with unit tests over the stages 1099 × 957, 1
 1. Centered screens (`CenterColumn`) keep clear of both bars and scroll when still too tall.
 2. Headlines are 48 (not 64) and at most the stage's width less 2 × 72. A long one, "Enter this PIN on <PC>", wraps.
 3. The avatar picker has 4 columns where they fit; else all sixteen avatars in one row that scrolls sideways, lined up with
-   the status bar like the start screen's beside row (`CreateProfileFit`, `LogoRow`); on Thor's lower screen at 130 % the
-   heading drops its note.
+   the status bar like the start screen's beside row (`CreateProfileFit`, `LogoRow`); on the lowest stages the heading drops
+   its note.
 
 ### 6.5 Circle rows
 
@@ -323,13 +350,13 @@ function picks the variant from measured text sizes where it does not.
 |---|---|---|
 | Today | The column beside the pad holds the 702 px of boxes and the area holds everything (16:9, 16:10, 20:9, 4:3) | Steps, eyebrow, title, note, eight boxes, hint line; the 3 × 4 pad right |
 | One column | It fits with keys at least 80 high, or 64 with the title beside the steps (1:1 and Thor at every size, Retroid Mini 100 %) | Compact steps (done steps as ✓ discs, only the current labelled), eyebrow, title, note at full width; the boxes in one row (the line beside them where 300 px are left); the pad as two rows of six (1–5 Clear, 6–0 ⌫), keys (width − 5 gaps) / 6 wide, at most 136 |
-| Scrolling text | Everywhere else (Pocket Micro, Retroid Mini 120 / 130 %) | The 3 × 4 pad right, keys as high as the area allows (136:92, 64–92); the text left scrolls under a 40 px fade: steps, title, boxes (2 × 4 where the column is under 702), the line, the note, the eyebrow; the steps go to the end where the boxes would leave the first view; the boxes are brought into view at each digit |
+| Scrolling text | Everywhere else (the lowest stages: Pocket Micro, a larger interface size on the Retroid Mini) | The 3 × 4 pad right, keys as high as the area allows (136:92, 64–92); the text left scrolls under a 40 px fade: steps, title, boxes (2 × 4 where the column is under 702), the line, the note, the eyebrow; the steps go to the end where the boxes would leave the first view; the boxes are brought into view at each digit |
 
 Preview: `pair_ps --es preview_state pin` or `pin_typed`.
 
 **Device benchmark running page** (`screens/BenchmarkResultFit.kt · runningOrbitScale`, prototype `benchmark` A): the orbit and the mark scale
 0.5–1 so the rest of the column (kicker, step row, bar, percentage; 6 / 22 / 28 / 14 apart) keeps its size in the content area.
-Pocket Micro 0.61 / 0.54 / 0.50, Retroid Mini 0.82 / 0.76 / 0.72, Thor 130 % 0.97; every other shape and size keeps the full orbit.
+The lowest stages take a smaller orbit (Pocket Micro about 0.6, Retroid Mini about 0.8); every other shape keeps the full orbit.
 Preview: `benchmark --es preview_state running`.
 
 ### 6.10 Problem card and toast
@@ -338,9 +365,9 @@ The problem card and the toast are 48 px from the edge, under the status bar.
 
 ## 7. Compact settings family
 
-Issue #9. The family covers `StageShape.COMPACT`: 1:1 up to small 16:9 panels, stage about 1050 to 1490 px wide.
+Issue #9. The family covers `StageShape.COMPACT`: 1:1 up to small 16:9 panels, stage about 960 to 1490 px wide.
 
-1. Text keeps its stage size (the legibility floor); the room around it shrinks.
+1. Text keeps its stage size ([Stage planner](#2-stage-planner)); the room around it shrinks.
 2. `ui/CompactRows.kt` has `cpx` (stage px × `compactScale`, see [Compact stages](#6-compact-stages)) and `targetPx`
    (never under 64 px for a touched or focused element, never above the original).
 3. The outer margin is the 48 px floor plus the cutout (`SettingsLayout.margin`).
@@ -361,13 +388,16 @@ variant "help beside the list" instead (owner, 2026-12-15; `screens/SettingsFit.
 1. The description panel stands beside the list as on 16:9, 40 % of the content's width, 28 px from the list's box,
    from the list's top to the content area's bottom; padding and the 120 px disc scale with the stage, title 30 px, help
    22 px; the help, the impact legend (wrapping) and its sentence scroll by themselves.
-2. Each row's value goes under its name (`LocalRowValueUnder`); a switch and an action's chevron stay at the right.
+2. While any value row's name and value do not fit one line, every value row of the list stacks (`LocalRowValueUnder`,
+   `RowValueFit.under` per row, `RowStack` per list): the name, the value in a full-width selector pill under it, the
+   impact chips under the pill (docs/DESIGN_SYSTEM.md, "Selector pill"); a switch and an action's chevron stay at the
+   right on one line, a long name beside them wrapping onto a second line; a list where every row fits stays on one line.
 3. Debug info's rows leave their description to the panel.
 4. Controller and touch are unchanged; the panel takes no focus stop (Debug info's panel scrolls as on 16:9).
 
 | Element | Value |
 |---|---|
-| Dock height | About a quarter of the stage's height, 210 to 270 px (the owner's request) |
+| Dock height | One height per list, never per row: what the list's longest help needs, at most about a quarter of the stage's height (210 to 270 px, the owner's request); the dock's top never moves while the focus walks the rows and the list takes the rest |
 | Dock header: icon disc | 48 px |
 | Dock header: name | 22 px, one line |
 | Dock header: impact legend | At the right, when the whole name fits beside it |
@@ -744,10 +774,11 @@ Other extras of the previews:
 | Extra | Preview | Specified in |
 |---|---|---|
 | `--ei preview_pcs <n>` | Circle rows | [Circle rows](#65-circle-rows) |
+| `--es preview_theme light` | Every shell preview in the light theme | — |
 | `--es preview_saved_from <W>x<H>` | `stream_osc` | [Saved layouts](#92-saved-layouts) |
 | `--es preview_state <fit|fill|stretch>`, `--es preview_video <W>x<H>` | `stream_video` | [Video rectangle](#95-video-rectangle) |
 | `--es preview_shape`, `--es preview_cutout` | Every preview | [Adb extras](#103-adb-extras) |
-| `--ei preview_ui_scale <100\|115\|120\|130>` | Every preview: the interface size instead of the profile's | [Contact sheets](#12-contact-sheets) |
+| `--ei preview_interface_size <80…120>` | Every preview: the interface size instead of the profile's | [Contact sheets](#12-contact-sheets) |
 | `--es preview_locale <tag>` | Every preview: the app language (`cs`, `de`, `es`, `fr`, `ja`, `ko`, `pt-BR`, `uk`, `zh-CN`, `en`) for this window only, nothing saved | [Contact sheets](#12-contact-sheets) |
 
 ## 12. Contact sheets
@@ -756,7 +787,7 @@ The tools are in `tools/layout/`.
 
 | File | Role |
 |---|---|
-| `shapes.txt` | Lists the shapes: names, `W x H @ dpi`, optional cutout. A mirror of the sheet shapes of `ShapeCatalog` |
+| `shapes.txt` | Lists the shapes: names, `W x H @ dpi [/ ppi]` (the real ppi where it differs from the reported dpi), optional cutout. A mirror of the sheet shapes of `ShapeCatalog` |
 | `screens.txt` | Lists the previews |
 | `sheets.sh` | Takes the screenshots and builds the contact sheets. Needs the fail-closed adb wrapper and the stream gate helper |
 
@@ -775,8 +806,8 @@ tools/layout/sheets.sh compare <labelA> <labelB>
 1. `sheets.sh` takes a screenshot first and refuses to run when the gate reports a stream. The gate is asked again
    before every launch.
 2. It starts previews by intent only and never presses anything (the previews that press keys do it inside the app).
-   The run is shapes × interface sizes × languages: `--ui-scales ",120"` and `--locales ",de,ja"` (`""` = the profile's
-   size, the device's language) add `--ei preview_ui_scale` and `--es preview_locale` to every line of `screens.txt`,
+   The run is shapes × interface sizes × languages: `--sizes ",120"` and `--locales ",de,ja"` (`""` = the profile's
+   size, the device's language) add `--ei preview_interface_size` and `--es preview_locale` to every line of `screens.txt`,
    which stays one line per screen. A variant lands in `<shape>~s120-de/` (`native~…` for `baseline`), so the contact
    sheets show it as a shape of its own. `crashcheck.sh <serial> "100,120" "cs,de"` loops the same axes.
 3. It starts the normal shell again at the end.
@@ -798,7 +829,7 @@ tools/layout/sheets.sh compare <labelA> <labelB>
 | `HelpDock`, `HelpDockLayout` | The description dock under the compact settings lists |
 | `CompactLetterPicker` | The two rows of letter keys of the compact Settings search |
 | `ArtworkLayout` | Compact Artwork layout |
-| `CompactStatusBar` in `ui/Bars.kt`, `ui/StatusBarFit.kt` (`fitStatusBar`), `CompactProfileChip`, `LocalStatusBarEdges` | Compact status bar |
+| `FittedStatusBar` in `ui/Bars.kt`, `ui/StatusBarFit.kt` (`fitStatusBar`), `CompactProfileChip`, `LocalStatusBarEdges` | Compact status bar |
 | `HintBar`, `HintFit.kt`, `Hint.shortLabel`, `Hint.keep` | Compact hint bar |
 | `CenterColumn` | Centered screens |
 | `Circles`, `CircleItem`, `ui/CircleRowFit.kt`, `CircleRowLayout.peekGap` | Circle rows |

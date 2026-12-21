@@ -38,6 +38,7 @@ import com.limelight.shell.data.Pc
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.BackgroundKind
 import com.limelight.shell.settings.ClockFormat
+import com.limelight.shell.settings.InterfaceSize
 import com.limelight.shell.settings.EdgeBlur
 import com.limelight.shell.settings.Palette
 import com.limelight.shell.settings.SettingImpact
@@ -110,7 +111,7 @@ internal fun rememberGpuFit(values: Map<String, *>): com.limelight.shell.setting
         cost = measureGpuFit(context, store, size)
         testing = false
     }
-    return com.limelight.shell.settings.GpuVerdict.of(stream, display, cost, store.base(stream.hdr)).copy(testing = testing && cost == null)
+    return com.limelight.shell.settings.GpuVerdict.of(stream, display, cost, store.slowdown(), store.base(stream.hdr)).copy(testing = testing && cost == null)
 }
 
 /** How long the settings rest before a benchmark runs, so stepping through resolutions measures only the one chosen. */
@@ -187,7 +188,7 @@ internal suspend fun runDeviceBenchmark(
             }
         } ?: return@withContext null
         if (result.costs.isEmpty()) return@withContext null
-        store.recordDeviceBenchmark(result.costs, result.heat)
+        store.recordDeviceBenchmark(result.costs, result.slowdown)
         DeviceBenchmarkOutcome(plan, display, own, result)
     } finally {
         gpuBenchmarkLock.unlock()
@@ -231,12 +232,32 @@ internal fun settingSearchTerms(res: ShellText, spec: SettingSpec): String =
  * match too, so the letter picker of Japanese, Korean and Chinese reaches every title (see [SearchText]).
  */
 internal fun searchSettings(res: ShellText, items: List<SettingsItem>, query: String): List<SettingsItem> {
+    val matches = searchMatcher(res, query)
+    return items.filter { matches(it.searchEntry(res) {}) }
+}
+
+/**
+ * A row the settings search finds (the PC and the PlayStation settings): its tab's name ([place]) and [section], the texts it is found by
+ * besides its label ([text]) and what opens it.
+ */
+internal class SettingsSearchEntry(
+    val key: String, val icon: String, val label: String, val place: String, val section: String, val text: String, val open: () -> Unit,
+)
+
+/** A settings row as a search entry: its help, details and search terms are its [SettingsSearchEntry.text]. */
+internal fun SettingsItem.searchEntry(res: ShellText, open: () -> Unit) =
+    SettingsSearchEntry(key, icon, label, tab.label(res), section, "$description $detail $searchTerms", open)
+
+/** The entries whose texts contain every word of [query] ([searchSettings]). */
+internal fun searchEntries(res: ShellText, entries: List<SettingsSearchEntry>, query: String): List<SettingsSearchEntry> =
+    entries.filter(searchMatcher(res, query))
+
+/** Whether an entry's texts contain every word of [query]. */
+private fun searchMatcher(res: ShellText, query: String): (SettingsSearchEntry) -> Boolean {
     val words = query.trim().lowercase(Locale.ROOT).split(Regex("\\s+"))
     val language = res.configuration.locales.get(0).language
-    return items.filter { item ->
-        val tab = item.tab.label(res)
-        val text = "${item.label} ${item.description} ${item.detail} ${item.searchTerms} ${item.section} $tab"
-        val matcher = SearchText.matcher(text, "${item.label} ${item.section} $tab", language)
+    return { entry ->
+        val matcher = SearchText.matcher("${entry.label} ${entry.text} ${entry.section} ${entry.place}", "${entry.label} ${entry.section} ${entry.place}", language)
         words.all { matcher.matches(it) }
     }
 }
@@ -269,8 +290,7 @@ internal fun nativeSettings(
     /** [choiceHelp] explains the selected choice of a choice row (see [NativeSettingsHelp.choice]). */
     fun row(key: String, icon: String, title: String, value: RowValue, description: String, enabled: Boolean = true,
             tab: SettingsTab = SettingsTab.APPEARANCE, section: String = interfaceSection, choiceHelp: String = "", attached: Boolean = false) {
-        val help = if (key == "ui_stream_menu_buttons" && (tv || settings.getBoolean(PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING, false)))
-            description else SettingsHelp.description(res, key, description)
+        val help = if (key == "ui_stream_menu_buttons") description else SettingsHelp.description(res, key, description)
         val group = com.limelight.shell.settings.SettingsLayout.section(key)
         list += SettingsItem(key, group?.tab ?: tab, group?.let { res.getString(it.title) } ?: section, icon, title, help, value, enabled,
             NativeSettingsHelp.details(help, value, choiceHelp), attached = attached)
@@ -304,8 +324,15 @@ internal fun nativeSettings(
         res.getString(R.string.settings_native_hero_blur_description), a.heroBackground)
     if (!tv) row("ui_hero_opacity", Symbols.OPACITY, res.getString(R.string.settings_native_hero_opacity_title), RowValue.Slider(a.heroOpacity, 0, 100, 5, " %") { v -> update { it.copy(heroOpacity = v) } },
         res.getString(R.string.settings_native_hero_opacity_description), a.heroBackground)
-    row("ui_scale", Symbols.FORMAT_SIZE, res.getString(R.string.settings_native_scale_title), RowValue.Slider(a.uiScale, 100, 130, 5, " %") { v -> update { it.copy(uiScale = v) } },
-        res.getString(R.string.settings_native_scale_description))
+    // Automatic in the middle of 80–120 %; choosing it again is the reset (InterfaceSize)
+    val sizeLabel = { percent: Int ->
+        if (percent == InterfaceSize.AUTOMATIC) res.getString(R.string.settings_native_interface_size_automatic) else res.getString(R.string.update_card_percent, percent)
+    }
+    row("ui_interface_size", Symbols.FORMAT_SIZE, res.getString(R.string.settings_native_interface_size_title),
+        RowValue.Choice(sizeLabel(a.interfaceSize), { dir -> update { it.copy(interfaceSize = InterfaceSize.step(it.interfaceSize, dir)) } },
+            options = InterfaceSize.options.map(sizeLabel), selected = InterfaceSize.options.indexOf(a.interfaceSize),
+            onPick = { i -> update { it.copy(interfaceSize = InterfaceSize.options[i]) } }),
+        res.getString(R.string.settings_native_interface_size_description))
     if (!tv) row("ui_reduced_motion", Symbols.REDUCED_MOTION, res.getString(R.string.settings_native_animations_title),
         RowValue.Choice(res.getString(if (a.reducedMotion) R.string.settings_native_animations_reduced else R.string.settings_native_animations_full), { update { it.copy(reducedMotion = !it.reducedMotion) } },
             options = listOf(res.getString(R.string.settings_native_animations_full), res.getString(R.string.settings_native_animations_reduced)),
@@ -322,24 +349,28 @@ internal fun nativeSettings(
     row(PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING, Symbols.DESKTOP_WINDOWS,
         res.getString(R.string.settings_back_game_bar_title), backGameBar,
         res.getString(R.string.settings_back_game_bar_description), tab = SettingsTab.CONTROLS, section = streamMenuSection)
-    // TV defaults to Select + Start; an explicit Not set choice disables the shortcut on every device.
-    val menuButtons = StreamMenuSettings.buttons(settings, tv)
+    // Select + Start by default; an explicit Not set choice disables the shortcut.
+    val menuButtons = StreamMenuSettings.buttons(settings)
     val recordMenuButtons = { shell.buttonCapture = { buttons -> StreamMenuSettings.setButtons(settings, buttons) } }
     row("ui_stream_menu_buttons", Symbols.STREAM_MENU_BUTTONS, res.getString(R.string.settings_native_menu_buttons_title),
         RowValue.Choice(if (menuButtons.isEmpty()) res.getString(R.string.row_not_set) else StreamMenuSettings.label(res, menuButtons), { recordMenuButtons() },
             options = listOf(res.getString(R.string.row_not_set), res.getString(R.string.settings_native_menu_buttons_record)),
             selected = if (menuButtons.isEmpty()) 0 else -1,
             onPick = { i -> if (i == 0) StreamMenuSettings.clearButtons(settings) else recordMenuButtons() }),
-        res.getString(when {
-            tv -> R.string.settings_tv_menu_buttons_description
-            backGameBar.on -> R.string.settings_menu_buttons_guide_only_description
-            else -> R.string.settings_native_menu_buttons_description
-        }) + StreamMenuSettings.keyboardShortcutSentence(res),
+        res.getString(if (backGameBar.on) R.string.settings_menu_buttons_windows_back_description else R.string.settings_native_menu_buttons_description) +
+            StreamMenuSettings.keyboardShortcutSentence(res),
         tab = SettingsTab.CONTROLS, section = streamMenuSection)
     row("ui_stream_menu_swipe", Symbols.SWIPE_UP, res.getString(R.string.settings_native_menu_swipe_title), RowValue.Toggle(StreamMenuSettings.swipe(settings)) { on ->
         settings.edit().putBoolean(StreamMenuSettings.KEY_SWIPE, on).apply()
     }, res.getString(R.string.settings_native_menu_swipe_description),
         tab = SettingsTab.CONTROLS, section = streamMenuSection)
+    // Discord's Rich Presence (DELOS-private#8; owner, 2026-12-20: on by default): only where the platform talks to Discord
+    if (com.limelight.shell.settings.discordPresenceAvailable) {
+        row(com.limelight.shell.settings.DISCORD_PRESENCE_KEY, Symbols.GROUP, res.getString(R.string.discord_presence_title),
+            RowValue.Toggle(settings.getBoolean(com.limelight.shell.settings.DISCORD_PRESENCE_KEY, true)) { on ->
+                settings.edit().putBoolean(com.limelight.shell.settings.DISCORD_PRESENCE_KEY, on).apply()
+            }, res.getString(R.string.discord_presence_description))
+    }
     // The on-screen controls' opacity, the same profile value as the stream menu's More slider; only where there is a touchscreen to use them
     // (the other on-screen controls settings are phone-only, see PhoneOnlySettings)
     if (hasTouchscreen(context) && OscOpacity.KEY !in com.limelight.shell.settings.platformUnportedKeys) {
@@ -538,6 +569,14 @@ internal fun nativeSettings(
         row("about_edge_blur_cost_debug", Symbols.DEBUG, "Edge blur cost", // l10n-ignore: debug build only
             RowValue.Toggle(com.limelight.shell.ui.EdgeDissolve.costLine) { on -> com.limelight.shell.ui.EdgeDissolve.costLine = on },
             "Debug builds only: strips blurred per second and their pixels, at the top of the screen. Off at every start.", // l10n-ignore: debug build only
+            tab = SettingsTab.ABOUT, section = updateSection)
+        // Every first-use hint again, without replaying the tutorial (the replay clears the same store)
+        var hintsReset by remember { mutableStateOf(false) }
+        row("about_hints_reset_debug", Symbols.DEBUG, "Show first-use hints again", // l10n-ignore: debug build only
+            RowValue.Text(if (hintsReset) "Done" else "Reset") { // l10n-ignore: debug build only
+                com.limelight.shell.settings.FirstUseHintStore(context).resetAll()
+                hintsReset = true
+            }, "Debug builds only: every first-use hint shows again the next time its screen opens.", // l10n-ignore: debug build only
             tab = SettingsTab.ABOUT, section = updateSection)
     }
     var diagnosticLogs by remember { mutableStateOf(DiagLog.enabled) }

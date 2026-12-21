@@ -48,7 +48,7 @@ fun StreamExit.play(game: StreamSession, quit: Boolean, end: Runnable) {
             game.videoScale.animateTo(game.videoScale.value * StreamExit.ZOOM, tween(StreamExit.ZOOM_MS.toInt(), easing = CubicBezierEasing(.16f, 1f, .3f, 1f)))
         }
         CompositionLocalProvider(LocalDelosColors provides colors) {
-            Stage(textScale = appearance.uiScale / 100f) { Scene(appearance, colors, shown.value) }
+            Stage(appearance.stageSize) { Scene(appearance, colors, shown.value) }
         }
     }
     shown.value = portal

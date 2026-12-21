@@ -7,6 +7,7 @@ import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
+import com.limelight.shell.ui.finished
 import com.limelight.shell.platform.Context
 import org.jetbrains.skia.Codec
 import org.jetbrains.skia.Data
@@ -27,6 +28,13 @@ internal fun imageBounds(path: String): IntSize = runCatching { imageBounds(File
 /** The size in the header of the encoded image [bytes], without decoding it (-1 x -1 when it cannot be read). */
 internal fun imageBounds(bytes: ByteArray): IntSize =
     runCatching { Codec.makeFromData(Data.makeFromBytes(bytes)).use { IntSize(it.width, it.height) } }.getOrDefault(NO_BOUNDS)
+
+/**
+ * The decoded artwork kept in memory ([ArtworkStore]). A game's cover, background and logo take about 7 MB, so Android's 96 MB held
+ * some 14 games: on the Steam Deck every pass of a fast Home scroll decoded them all again (owner, 2026-12-20: hitches up to 190 ms;
+ * 512 MB, measured: the decoding left the scroll's profile). A PC or a Steam Deck has the memory.
+ */
+internal const val ART_MEMORY_KIB = 512 * 1024
 
 /**
  * The image file at [path] decoded at 1/[sample] of its size (a power of two); null when it cannot be decoded. [upload] has no
@@ -55,7 +63,7 @@ internal fun scaledImage(image: ImageBitmap, width: Int, height: Int): ImageBitm
         dstOffset = IntOffset.Zero,
         paint = Paint().apply { filterQuality = FilterQuality.Low },
     )
-    return out
+    return out.finished()
 }
 
 /** The ARGB pixels of [image] scaled with filtering to [width] x [height], row by row. */

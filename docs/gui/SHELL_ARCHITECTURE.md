@@ -66,7 +66,8 @@ The library performance constraints are kept:
 
 1. LaunchOverlay and StreamLoader form one scene.
 2. AGSL dive effects use the older-device ring fallback.
-3. `StreamMenu` provides the configured button combo/edge gesture and the On/Compact/Off overlay cycle. The menu is
+3. `StreamMenu` provides the configured button combo/edge gesture and the On/Compact/Off overlay cycle (the Statistics
+   page's rows switch through it, `setOverlay`). The menu is
    specified in [STREAM_MENU.md](STREAM_MENU.md).
 4. `StreamExit` owns the accepted normal exit scene.
 
@@ -91,8 +92,8 @@ The library performance constraints are kept:
 
 ### 2.1 Stage and focus
 
-1. `Stage` provides the prototype's 1920×1080 design coordinates and the interface scale. The coordinates are planned
-   per window, see [SCREEN_SHAPES.md](SCREEN_SHAPES.md).
+1. `Stage` provides the prototype's 1920×1080 design coordinates, planned per window from its size, the panel's physical
+   size and the interface size, see [SCREEN_SHAPES.md](SCREEN_SHAPES.md).
 2. The reusable focus modifier applies to touch as well as controller elements.
 
 ### 2.2 Global keys
@@ -326,12 +327,12 @@ Input lives in `binding/input`.
 | `GameLauncher` | `GameLauncher.startIntent` wraps the start intent to attach per-app settings; shared with launcher shortcuts. |
 | `GameActions` | `GameActions.start` starts the game for **Try again**. |
 | `ComputerManagerService`, `NvHTTP`, `PairingManager`, `PreferenceConfiguration`, `ProfilesManager`, `ShortcutHelper` | Existing Java/backend behavior the shell reuses. |
-| `Stage` | The prototype's 1920×1080 design coordinates and the interface scale. |
+| `Stage` | The prototype's 1920×1080 design coordinates, sized by the panel and the interface size. |
 | `GlobalKeys` | Handles input before focus dispatch. |
 | `PcRepository` | Binds the computer service and exposes StateFlows. |
 | `HiddenApps` | The existing preferences that hold hidden apps. |
 | `ProfileStore` | Keeps a deleted profile's settings, per-app overrides and control layouts for the Undo period and restores them. |
-| `StreamMenu` | The configured button combo/edge gesture and the On/Compact/Off overlay cycle. |
+| `StreamMenu` | The configured button combo/edge gesture and the On/Compact/Off overlay cycle (the Statistics page's rows switch through it). |
 | `StreamExit` | Owns the accepted normal exit scene (the portal). |
 | `StreamOutcome` | The path of a stream that ends by itself. |
 | `StreamResult` (`StreamResult.kt`) | The result carried in the intent extras; `StreamResult.take` removes the extras; `describeStreamFailure` maps a failure to title, sentence and details. |

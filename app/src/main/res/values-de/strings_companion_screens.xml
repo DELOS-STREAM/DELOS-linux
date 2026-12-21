@@ -11,10 +11,10 @@
     <string name="companion_screen_artwork">Artwork</string>
     <string name="companion_screen_profile">Profil</string>
     <string name="companion_screen_create_profile">Neues Profil</string>
-    <string name="companion_screen_boot">Willkommen bei Delos</string>
+    <string name="companion_screen_boot">Willkommen bei DELOS</string>
     <string name="companion_purpose_home">Deine Apps auf dem verbundenen PC.</string>
     <string name="companion_purpose_start">Wähle den PC zum Spielen.</string>
-    <string name="companion_purpose_devices">Die mit Delos gekoppelten PCs.</string>
+    <string name="companion_purpose_devices">Die mit DELOS gekoppelten PCs.</string>
     <string name="companion_purpose_pair_pc">Finde einen PC im Netzwerk und koppel ihn.</string>
     <string name="companion_purpose_pin">Bestätige die Kopplung am PC.</string>
     <string name="companion_purpose_settings">Wähle eine Einstellung auf dem Hauptbildschirm.</string>

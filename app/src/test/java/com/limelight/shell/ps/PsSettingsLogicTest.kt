@@ -75,7 +75,7 @@ class PsSettingsLogicTest {
             "list_resolution", "list_fps", "seekbar_bitrate_kbps", "video_format", "checkbox_enable_hdr", "frame_pacing",
             "checkbox_sgsr", "list_sgsr_quality", "list_pearl_net", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level",
             "list_frame_generation", "gpu_benchmark_run", "checkbox_ignore_gpu_fit",
-            "list_video_scale_mode", "list_display_cutout", "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite",
+            "list_video_scale_mode", "list_display_cutout", "checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "seekbar_stats_size",
             "checkbox_prevent_packet_loss", "checkbox_enable_pip", "checkbox_enable_rumble", "list_rumble_feel",
             "controller_rumble_intensity", "checkbox_vibrate_fallback", "seekbar_deadzone", "checkbox_gamepad_motion_fallback",
             "checkbox_force_device_motion", "seekbar_gyro_smoothing", "checkbox_flip_face_buttons",

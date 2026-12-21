@@ -73,7 +73,7 @@
     <string name="settings_native_section_startup">Startup</string>
     <string name="settings_native_section_paired_pcs">Paired PCs</string>
     <string name="settings_native_section_steamgriddb" translatable="false">SteamGridDB</string>
-    <string name="settings_native_section_delos" translatable="false">Delos</string>
+    <string name="settings_native_section_delos" translatable="false">DELOS</string>
     <string name="settings_native_section_diagnostics">Diagnostics</string>
     <string name="settings_native_section_game_data">Game data</string>
     <string name="settings_native_no_browser_toast">No browser is available</string>
@@ -82,9 +82,9 @@
     <string name="settings_native_theme_title">Theme</string>
     <string name="settings_native_theme_dark">Dark</string>
     <string name="settings_native_theme_light">Light</string>
-    <string name="settings_native_theme_description">Chooses dark or light surfaces for Delos menus. This changes interface contrast, not the colors or brightness of the streamed game.</string>
+    <string name="settings_native_theme_description">Chooses dark or light surfaces for DELOS menus. This changes interface contrast, not the colors or brightness of the streamed game.</string>
     <string name="settings_native_material_you_title">Material You colors</string>
-    <string name="settings_native_material_you_description">Uses Android\'s wallpaper-derived colors for the interface instead of a Delos palette. Turn it off to choose colors manually.</string>
+    <string name="settings_native_material_you_description">Uses Android\'s wallpaper-derived colors for the interface instead of a DELOS palette. Turn it off to choose colors manually.</string>
     <!-- %1$s: the name of the fallback palette ("Seafoam") -->
     <string name="settings_native_material_you_fallback_description">The system does not provide wallpaper colors on this device, so the interface uses the %1$s palette instead. Turn Material You colors off to choose another palette.</string>
     <string name="settings_native_palette_title">Color palette</string>
@@ -107,21 +107,21 @@
     <string name="settings_option_edge_blur_strong">Strong</string>
     <string name="settings_native_hero_opacity_title">App background opacity</string>
     <string name="settings_native_hero_opacity_description">Controls how strongly the selected app\'s artwork shows behind the library. Lower values make it subtler; higher values show it more clearly. Requires App background.</string>
-    <string name="settings_native_scale_title">Interface scale</string>
-    <string name="settings_native_scale_description">Changes the size of interface text, the status bar and button hints. Increase it for easier reading or reduce it to fit more comfortably on your screen. Stream resolution is unchanged.</string>
+    <string name="settings_native_interface_size_title">Interface scale</string>
+    <string name="settings_native_interface_size_description">Automatic sizes the interface from your screen\'s real size, so text is as large on every handheld. Pick a percentage to make the whole interface smaller or larger; Automatic resets it. Stream resolution is unchanged.</string>
+    <string name="settings_native_interface_size_automatic">Automatic</string>
     <string name="settings_native_animations_title">Animations</string>
     <string name="settings_native_animations_reduced">Reduced</string>
     <string name="settings_native_animations_full">Full</string>
     <string name="settings_native_animations_description">Chooses how much movement appears in interface transitions and focus effects. Reduced uses less motion; this does not change the frame rate of the streamed game.</string>
     <string name="settings_native_haptics_title">Interface haptics</string>
-    <string name="settings_native_haptics_description">Adds vibration feedback when navigating and selecting in Delos. Requires a usable vibration motor. This is separate from controller rumble sent by games.</string>
+    <string name="settings_native_haptics_description">Adds vibration feedback when navigating and selecting in DELOS. Requires a usable vibration motor. This is separate from controller rumble sent by games.</string>
     <string name="settings_native_sounds_title">Interface sounds</string>
-    <string name="settings_native_sounds_description">Plays quiet feedback clicks while navigating Delos menus. Turn it off for silent navigation; streamed game audio is unaffected.</string>
+    <string name="settings_native_sounds_description">Plays quiet feedback clicks while navigating DELOS menus. Turn it off for silent navigation; streamed game audio is unaffected.</string>
 
     <!-- Native settings: Controls, Display, Devices -->
     <string name="settings_native_menu_buttons_title">Stream menu buttons</string>
-    <string name="settings_native_menu_buttons_description">A short press of Guide or Back opens the stream menu; holding it sends Guide to the PC. Record an additional combination of buttons pressed together if those buttons are hard to reach. No custom combination is set by default.</string>
-    <string name="settings_tv_menu_buttons_description">On TV, Select + Start opens the stream menu by default; Guide/Home belongs to Android. Record your own combination or choose Not set to disable it.</string>
+    <string name="settings_native_menu_buttons_description">Press these buttons together, then release them, to open the stream menu; a tap of Back opens it too. Guide goes to the PC, and holding Back sends it as well. Record your own combination, or choose Not set to turn the shortcut off.</string>
     <string name="settings_native_menu_buttons_record">Record buttons</string>
     <string name="settings_native_menu_swipe_title">Swipe up to open the menu</string>
     <string name="settings_native_menu_swipe_description">Opens the stream menu when you swipe up from the bottom edge. Touches that begin in this edge area are reserved for the gesture and do not reach the game. Disable it if that interferes with touch controls.</string>
@@ -136,9 +136,9 @@
     <string name="settings_native_default_pc_none">None</string>
     <string name="settings_native_default_pc_description">Marks the paired PC you use most as the preferred device on the start screen. It is also the target used by Skip the start screen; choosing it does not make an offline PC reachable.</string>
     <string name="settings_native_skip_start_title">Skip the start screen</string>
-    <string name="settings_native_skip_start_description">Tries to connect to your default device when Delos starts instead of waiting on the start screen. Set a default device first; it must be reachable for the connection to succeed.</string>
+    <string name="settings_native_skip_start_description">Tries to connect to your default device when DELOS starts instead of waiting on the start screen. Set a default device first; it must be reachable for the connection to succeed.</string>
     <string name="settings_native_manage_devices_title">Manage devices</string>
-    <string name="settings_native_manage_devices_description">Opens your PC list so you can connect, rename a device, send a wake request, unpair it or remove it from Delos. Removing a PC does not delete apps on that PC.</string>
+    <string name="settings_native_manage_devices_description">Opens your PC list so you can connect, rename a device, send a wake request, unpair it or remove it from DELOS. Removing a PC does not delete apps on that PC.</string>
     <string name="settings_native_pair_title">Pair a new PC</string>
     <string name="settings_native_pair_description">Starts adding a PC that runs Vibepollo, Apollo or Sunshine. The PC must be reachable, and you must approve pairing on the host before streaming.</string>
 
@@ -151,7 +151,7 @@
     <string name="settings_native_sgdb_key_save">Save</string>
     <string name="settings_native_sgdb_key_saved_toast">API key saved</string>
     <string name="settings_native_sgdb_off_toast">SteamGridDB is off</string>
-    <string name="settings_native_sgdb_key_description">Stores your personal SteamGridDB API key so Delos can download covers, wide covers, backgrounds and logos. The key stays on this device and is shared by its profiles. Leave it empty to stop using SteamGridDB.</string>
+    <string name="settings_native_sgdb_key_description">Stores your personal SteamGridDB API key so DELOS can download covers, wide covers, backgrounds and logos. The key stays on this device and is shared by its profiles. Leave it empty to stop using SteamGridDB.</string>
     <string name="settings_native_sgdb_auto_title">Download automatically</string>
     <string name="settings_native_sgdb_auto_description">Downloads the best-rated SteamGridDB artwork for newly loaded apps when the library opens. Requires your SteamGridDB API key and a network connection. Use manual artwork selection if the automatic match is wrong.</string>
     <string name="settings_native_connect_first_toast">Connect to a PC first</string>
@@ -175,19 +175,19 @@
 
     <!-- Native settings: About -->
     <string name="settings_native_version_title">Version</string>
-    <string name="settings_native_version_description">Shows the installed version of Delos. Include this version when reporting a problem so the affected build can be identified.</string>
+    <string name="settings_native_version_description">Shows the installed version of DELOS. Include this version when reporting a problem so the affected build can be identified.</string>
     <string name="settings_native_based_title">Based on</string>
-    <string name="settings_native_based_description">Identifies the open-source game-streaming projects Delos is based on. Their code is distributed under the GNU General Public License version 3.</string>
+    <string name="settings_native_based_description">Identifies the open-source game-streaming projects DELOS is based on. Their code is distributed under the GNU General Public License version 3.</string>
     <string name="settings_native_welcome_title">Replay the welcome</string>
     <string name="settings_native_welcome_description">Replays the introduction and controller tutorial. Use it to revisit navigation instructions; your profiles, settings and paired PCs are not reset.</string>
     <string name="settings_native_diag_logs_title">Keep diagnostic logs</string>
     <string name="settings_native_diag_logs_description">Records recent events and errors in a small local log for troubleshooting. Nothing is uploaded automatically. Turning this off stops new entries; share a log yourself from Debug info when needed.</string>
     <string name="settings_native_igdb_title">Game metadata · IGDB</string>
-    <string name="settings_native_igdb_description">Identifies IGDB as a source of game information and genres shown in Delos. These details describe the game, not the capabilities of your current stream.</string>
+    <string name="settings_native_igdb_description">Identifies IGDB as a source of game information and genres shown in DELOS. These details describe the game, not the capabilities of your current stream.</string>
     <string name="settings_native_pcgw_title">Technical data · PCGamingWiki</string>
-    <string name="settings_native_pcgw_description">Uses PCGamingWiki information as evidence of native HDR support in a game. The displayed status is the interpretation by Delos, not a test of your PC or display. Source license: CC BY-NC-SA 3.0.</string>
+    <string name="settings_native_pcgw_description">Uses PCGamingWiki information as evidence of native HDR support in a game. The displayed status is the interpretation by DELOS, not a test of your PC or display. Source license: CC BY-NC-SA 3.0.</string>
     <string name="settings_native_steam_title">Genre and theme tags · Steam store</string>
-    <string name="settings_native_steam_description">Uses public Steam user tags for card genres and themes when a Steam page is available, through the Delos metadata service. This is unofficial data and tags can change. IGDB is used when Steam tags are unavailable.</string>
+    <string name="settings_native_steam_description">Uses public Steam user tags for card genres and themes when a Steam page is available, through the DELOS metadata service. This is unofficial data and tags can change. IGDB is used when Steam tags are unavailable.</string>
     <string name="settings_native_hltb_title">Completion times · HowLongToBeat</string>
     <string name="settings_native_hltb_description">Shows the headline completion-time estimate from HowLongToBeat. Treat it as a guide, not a promise for your playthrough. Uses an unofficial client adapted from howlongtobeatpy (MIT, © 2018 Michele).</string>
 
@@ -277,8 +277,8 @@
     <string name="settings_native_help_main_screen_automatic">Uses the larger built-in panel for the app library and stream. The other panel is the companion screen. Choose it for the normal dual-screen arrangement.</string>
     <string name="settings_native_help_main_screen_swapped">Uses the smaller built-in panel for the app library and stream. The larger panel becomes the companion screen. Choose it to reverse the normal dual-screen arrangement.</string>
     <string name="settings_back_game_bar_title">Back for Game Bar and Task View</string>
-    <string name="settings_back_game_bar_description">Tap Back for Guide; hold for Task View on Windows. Guide still opens the stream menu.</string>
-    <string name="settings_menu_buttons_guide_only_description">Tap Guide for the stream menu. You can also record a button combination. Back uses the Windows mapping.</string>
+    <string name="settings_back_game_bar_description">Tap Back for Guide; hold for Task View on Windows. The stream menu opens with the stream menu buttons.</string>
+    <string name="settings_menu_buttons_windows_back_description">Press these buttons together, then release them, to open the stream menu. Back uses the Windows mapping and Guide goes to the PC. Record your own combination, or choose Not set to turn the shortcut off.</string>
     <string name="settings_section_video">Video quality</string>
     <string name="settings_section_timing">Timing and decoding</string>
     <string name="settings_section_network">Network</string>
@@ -296,4 +296,12 @@
     <string name="settings_section_clipboard">Clipboard</string>
     <string name="settings_section_colors">Theme and colors</string>
     <string name="settings_section_backgrounds">Backgrounds</string>
+    <string name="discord_presence_title">Discord status</string>
+    <string name="discord_presence_description">Shows on your Discord profile the game you are streaming, its cover and how long you have played, or where you are in DELOS. Needs the Discord app on this computer.</string>
+    <string name="discord_presence_library">Browsing the library</string>
+    <string name="discord_presence_start">Choosing where to play</string>
+    <string name="discord_presence_settings">Adjusting the settings</string>
+    <string name="discord_presence_pairing">Pairing a device</string>
+    <string name="discord_presence_setup">Setting up DELOS</string>
+    <string name="discord_presence_via">via DELOS</string>
 </resources>

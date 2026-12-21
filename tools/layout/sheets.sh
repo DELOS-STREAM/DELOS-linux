@@ -18,11 +18,11 @@
 #
 # Options: --screens "id,id"  only these screens (ids from screens.txt)      --only-shapes "name,name"  only these shapes (shapes mode)
 #          --shapes-file F    --screens-file F                               --wait-extra SECONDS  added to every wait (slow device)
-#          --ui-scales "N,N"  interface sizes in % (100, 115, 120, 130) instead of the profile's (--ei preview_ui_scale)
+#          --sizes "N,N"      interface sizes in % (80 to 120; 100 is Automatic) instead of the profile's (--ei preview_interface_size)
 #          --locales "t,t"    app languages (cs, de, es, fr, ja, ko, pt-BR, uk, zh-CN, en) instead of the device's (--es preview_locale)
 #                             The run is shapes × scales × locales: every combination other than the plain one lands in
 #                             <shape>~s<scale>-<locale>/ (native~… in baseline mode), next to the plain <shape>/ when "" is in a list
-#                             (e.g. --ui-scales ",120" adds 120 % to the profile's size). screens.txt stays one line per screen.
+#                             (e.g. --sizes ",120" adds 120 % to the profile's size). screens.txt stays one line per screen.
 #          --tolerance N      (compare) per-channel difference that still counts as equal, default 0
 #          --mask x0,y0,x1,y1 (compare) ignore this rectangle, fractions of the image (default 0.78,0,1,0.1 = the status bar's Wi-Fi, battery and clock;
 #                              "none" compares everything)
@@ -41,7 +41,7 @@ SCREENS_FILE="$HERE/screens.txt"
 ONLY_SCREENS=""
 ONLY_SHAPES=""
 WAIT_EXTRA=0
-UI_SCALES=""
+SIZES=""
 LOCALES=""
 TOLERANCE=0
 MASK="0.78,0,1,0.1"
@@ -59,7 +59,7 @@ while [ $# -gt 0 ]; do
     --screens) ONLY_SCREENS="${2:-}"; shift 2 ;;
     --only-shapes) ONLY_SHAPES="${2:-}"; shift 2 ;;
     --wait-extra) WAIT_EXTRA="${2:-0}"; shift 2 ;;
-    --ui-scales) UI_SCALES="${2:-}"; shift 2 ;;
+    --sizes) SIZES="${2:-}"; shift 2 ;;
     --locales) LOCALES="${2:-}"; shift 2 ;;
     --tolerance) TOLERANCE="${2:-0}"; shift 2 ;;
     --mask) MASK="${2:-}"; shift 2 ;;
@@ -173,15 +173,15 @@ SCREENS="$(read_screens)"
 
 # The variants: every interface size × every language ("" = the profile's / the device's); "|" alone is the plain run
 VARIANTS=()
-IFS=',' read -r -a SCALE_LIST <<< "${UI_SCALES:-}"; [ "${#SCALE_LIST[@]}" -gt 0 ] || SCALE_LIST=("")
+IFS=',' read -r -a SCALE_LIST <<< "${SIZES:-}"; [ "${#SCALE_LIST[@]}" -gt 0 ] || SCALE_LIST=("")
 IFS=',' read -r -a LOCALE_LIST <<< "${LOCALES:-}"; [ "${#LOCALE_LIST[@]}" -gt 0 ] || LOCALE_LIST=("")
 # A trailing comma ("100,") leaves read without the last empty field
-case "$UI_SCALES" in *,) SCALE_LIST+=("") ;; esac
+case "$SIZES" in *,) SCALE_LIST+=("") ;; esac
 case "$LOCALES" in *,) LOCALE_LIST+=("") ;; esac
 for scale in "${SCALE_LIST[@]}"; do
   for locale in "${LOCALE_LIST[@]}"; do
     scale="$(trim "$scale")"; locale="$(trim "$locale")"
-    case "$scale" in ""|[0-9]*) ;; *) die "bad --ui-scales value '$scale'" ;; esac
+    case "$scale" in ""|[0-9]*) ;; *) die "bad --sizes value '$scale'" ;; esac
     case "$locale" in */*|.*) die "bad --locales value '$locale'" ;; esac
     VARIANTS+=("$scale|$locale")
   done
@@ -190,7 +190,7 @@ done
 VARIANT_EXTRAS=""
 for variant in "${VARIANTS[@]}"; do
   IFS='|' read -r scale locale <<< "$variant"
-  VARIANT_EXTRAS="${scale:+--ei preview_ui_scale $scale}${scale:+${locale:+ }}${locale:+--es preview_locale $locale}"
+  VARIANT_EXTRAS="${scale:+--ei preview_interface_size $scale}${scale:+${locale:+ }}${locale:+--es preview_locale $locale}"
   suffix=""
   if [ -n "$scale$locale" ]; then suffix="~${scale:+s$scale}${scale:+${locale:+-}}$locale"; fi
   [ -z "$suffix" ] || echo "variant ${suffix#\~}: $VARIANT_EXTRAS"

@@ -266,7 +266,7 @@ class StreamLoader private constructor(
             loader.detach = addStreamOverlay(activity) {
                 CompositionLocalProvider(LocalDelosColors provides colors) {
                     // A return that turns into a new connection (the kept session was lost) shows the moving tunnel like any start
-                    Stage(textScale = appearance.uiScale / 100f) { LoaderScene(loader, card, calm, animated = !still) }
+                    Stage(appearance.stageSize) { LoaderScene(loader, card, calm, animated = !still) }
                 }
             }
             return loader

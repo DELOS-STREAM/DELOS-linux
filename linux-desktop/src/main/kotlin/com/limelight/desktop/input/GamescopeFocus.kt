@@ -52,9 +52,10 @@ internal class TouchModeClaim(roots: Int) {
  * DELOS has it while gamescope's GAMESCOPE_FOCUSED_APP is DELOS's Steam app id (SteamAppId); Steam's menus and overlay take it
  * (app 769). gamescope still lets DELOS's SDL read the pads then, so [focused] decides whether pad input counts, and [onChange]
  * hears each change (on this class's thread). While DELOS has the focus, touches stay touches ([TouchModeClaim]): without that a
- * finger is a mouse there and no swipe or multi-finger gesture works. [close] gives the touch modes back.
+ * finger is a mouse there and no swipe or multi-finger gesture works. [close] gives the touch modes back. A watch that fails gives
+ * them back too, and DELOS's focus is unknown again, as before it was read: the pads count.
  */
-internal class GamescopeFocus private constructor(
+internal class GamescopeFocus internal constructor(
     private val x: Xlib,
     private val displays: List<Pointer>,
     private val appId: Long,
@@ -69,7 +70,11 @@ internal class GamescopeFocus private constructor(
     @Volatile private var running = true
     private val thread = Thread(::run, "DELOS gamescope focus").apply { isDaemon = true }
 
+    /** Starts the watch's thread. */
+    internal fun watch(): GamescopeFocus = apply { thread.start() }
+
     private fun run() {
+        var failed = false
         try {
             while (running) {
                 update(focused())
@@ -78,10 +83,21 @@ internal class GamescopeFocus private constructor(
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
         } catch (failure: Throwable) {
-            DiagLog.w(TAG, "gamescope focus stopped: ${failure.message}") // l10n-ignore
+            failed = true
+            DiagLog.w(TAG, "gamescope focus stopped: ${failure.message}; the pads count from now on") // l10n-ignore
         } finally {
             synchronized(this) {
-                runCatching { update(false) }
+                if (failed) {
+                    // The last read focus stayed: one taken while Steam's menu was over DELOS ignored the pads for the rest of the
+                    // session (DELOS-STREAM/DELOS-linux#49)
+                    runCatching { claimTouch(false) }
+                    if (!focused) {
+                        focused = true
+                        onChange(true)
+                    }
+                } else {
+                    runCatching { update(false) }
+                }
                 for (display in displays) x.XCloseDisplay(display)
             }
         }
@@ -94,8 +110,13 @@ internal class GamescopeFocus private constructor(
             focused = nowFocused
             onChange(nowFocused)
         }
+        claimTouch(nowFocused)
+    }
+
+    /** Each root's touch mode as [TouchModeClaim] wants it while DELOS has the focus ([delos]) or not. */
+    private fun claimTouch(delos: Boolean) {
         for (i in displays.indices) current[i] = read(i, modeAtoms[i])?.toInt() ?: TouchModeClaim.ABSENT
-        val writes = claim.step(nowFocused, current)
+        val writes = claim.step(delos, current)
         for (i in displays.indices) {
             val write = writes[i]
             if (write == TouchModeClaim.KEEP) continue
@@ -167,7 +188,7 @@ internal class GamescopeFocus private constructor(
                 val displays = names.sorted().mapNotNull { x.XOpenDisplay(":$it") }
                 if (displays.isEmpty()) return unavailable("no X root")
                 DiagLog.i(TAG, "gamescope focus: ${displays.size} X roots") // l10n-ignore
-                GamescopeFocus(x, displays, appId, onChange).also { it.thread.start() }
+                GamescopeFocus(x, displays, appId, onChange).watch()
             }.onFailure { DiagLog.w(TAG, "gamescope focus unavailable: ${it.message}") }.getOrNull() // l10n-ignore
         }
 

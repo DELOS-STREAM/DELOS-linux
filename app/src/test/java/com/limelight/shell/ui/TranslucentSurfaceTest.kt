@@ -78,6 +78,9 @@ class TranslucentSurfaceTest {
         val ALLOWED = listOf(
             // Over the stream's video (a SurfaceView): nothing can blur it, the documented fallback is the darker tint
             Allowed("StatsOverlay.kt", ".background(colors.bg.copy(alpha = .62f))", "Full statistics deliberately leave the stream unblurred"),
+            Allowed("StatsOverlay.kt", "it.background(colors.bg.copy(alpha = .72f)", "the Compact notch over the stream: its own window blurs, or nothing can"),
+            // A TV draws no blur at all (docs/gui/PERFORMANCE.md): the row popup's card is the context menu's dense tint there
+            Allowed("ui/RowPicker.kt", "Modifier.background(colors.menuCardTint.copy(alpha = .94f))", "TV: no blur, a dense plate"),
             Allowed("ui/EdgeDissolve.kt", ".background(Color(0xCC000000))", "Debug-only cost line; a blur would add the cost it measures"),
             // A TV draws no blur at all (docs/gui/PERFORMANCE.md): the overview's glass is a dense plate there
             Allowed("screens/OverviewParts.kt", "background(tint.copy(alpha = .88f), shape)", "TV: no blur, a dense plate"),
@@ -97,7 +100,7 @@ class TranslucentSurfaceTest {
             // Dividers, tracks, bar segments, dots
             Allowed("ui/FirstUseHint.kt", "size(56.px).clip(CircleShape).background(colors.accent2.copy(alpha = .16f))", "an accent disc inside the glass hint, not a surface"),
             Allowed("ui/FirstUseHint.kt", "key = \"hintClose\", onTap = onClose).clip(CircleShape).background(Color.White.copy(alpha = .08f))", "an accent chip inside the glass hint, not a surface"),
-            Allowed("ui/FirstUseHint.kt", "size(24.px).clip(CircleShape).background(Color.White.copy(alpha = .14f))", "an accent disc inside the glass hint, not a surface"),
+            Allowed("ui/FirstUseHint.kt", "size(HintSize.CLOSE_GLYPH.px).clip(CircleShape).background(Color.White.copy(alpha = .14f))", "an accent disc inside the glass hint, not a surface"),
             Allowed("screens/TutorialParts.kt", "size(64.px).clip(CircleShape).background(Color.White.copy(alpha = .3f))", "an accent disc inside the glass hint, not a surface"),
             Allowed("screens/TutorialParts.kt", "i < index -> colors.accent.copy(alpha = .55f)", "the tutorial's progress dots"),
             Allowed("screens/TutorialParts.kt", ".background(TutorialGreen.copy(alpha = .14f))", "the small Connected badge on a choice card's glass"),
@@ -105,6 +108,8 @@ class TranslucentSurfaceTest {
             Allowed("screens/InfoBar.kt", "width(2.px).height(28.px)", "divider"),
             Allowed("screens/HomeScreen.kt", ".background(textColor.copy(alpha = .55f))", "divider"),
             Allowed("screens/GameOverview.kt", "width(2.px).height(38.px)", "divider"),
+            Allowed("screens/GameOverview.kt", ".background(Color.White.copy(alpha = .04f)).border(1.px, Color.White.copy(alpha = .06f), shape)", "a facts tile's quiet plate inside the card's glass"),
+            Allowed("screens/GameOverview.kt", ".background(colors.accent2.copy(alpha = .12f))", "a facts tile's icon disc inside the card's glass"),
             Allowed("ui/Rows.kt", "width = trackWidth.px", "slider track"),
             Allowed("ui/ArtworkProgressBar.kt", "height(8.px).clip(CircleShape).background(colors.surface2)", "progress track"),
             Allowed("ui/ImpactChips.kt", "colors.text3.copy(alpha = .3f)", "bar segment"),

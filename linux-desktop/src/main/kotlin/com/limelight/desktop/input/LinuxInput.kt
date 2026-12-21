@@ -61,6 +61,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
      */
     @Volatile private var trackpadScene: ComposeTouch? = null
     private val trackpadPointer = TrackpadPointer()
+    /** Desktop Mode with DELOS started by Steam: the trackpads are the desktop's mouse while DELOS has the focus ([DesktopTrackpadMouse]). */
+    @Volatile private var desktopMouse: DesktopTrackpadMouse? = null
     /** The window shows, moves or changes size: its X windows may be new, their touches are taken over again. */
     private val windowChanged = object : java.awt.event.ComponentAdapter() {
         override fun componentShown(event: java.awt.event.ComponentEvent) = watchWindow()
@@ -122,6 +124,9 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     /** gamescope runs this session (Steam Deck Game Mode): DELOS is the app on screen unless Steam's menus take the focus. */
     private val inGamescope = com.limelight.desktop.nativeapi.NativeHdrPresentation.gamescope
 
+    /** A pad's press Steam's desktop layout also sends as a keyboard key: taken once ([PadKeyEcho]). UI thread. */
+    private val padKeyEcho = PadKeyEcho()
+
     /** Keys held down (Android key code to the time it went down), for the repeat count of AWT's auto-repeat. */
     private val keysDown = HashMap<Int, Long>()
     private val keyRepeats = HashMap<Int, Int>()
@@ -131,6 +136,12 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     /** What the diagnostic log was told of the controllers (pad thread): how many of their first changes, which unmapped buttons. */
     private var padLines = 0
     private val unmappedLogged = HashSet<Long>()
+
+    /** Tells the diagnostic log when the controllers' loop or the window's thread stands still, and when it runs again. */
+    private val watchdog = InputWatchdog { padThread }
+
+    /** Where the pads' keys went last ([notePadRoute]). Window thread. */
+    private var padRoute: PadRoute? = null
 
     fun start() {
         com.limelight.shell.ui.DesktopCuePads.pads = cuePads
@@ -162,13 +173,20 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         if (inGamescope) {
             trackpadScene = (window as? androidx.compose.ui.awt.ComposeWindow)?.let(ComposeTouch::of)
             if (trackpadScene != null && shadowQueue == null) shadowQueue = ShadowQueue().also(Toolkit.getDefaultToolkit().systemEventQueue::push)
+        } else if (System.getenv("SteamAppId")?.toLongOrNull()?.let { it > 0 } == true && Toolkit.getDefaultToolkit().javaClass.name == X_TOOLKIT) {
+            desktopMouse = (window as? androidx.compose.ui.awt.ComposeWindow)?.let(DesktopTrackpadMouse::start)
         }
         gamescopeFocus = GamescopeFocus.start(inGamescope, System.getenv("SteamAppId"), ::gamescopeFocusChanged)
+        // The glass light follows the Steam Deck's tilt (DeckGravity, read on the pad thread)
+        com.limelight.shell.ui.DesktopTilt.gravity = DeckGravity
         padThread = Thread(::pollPads, "DELOS controllers").apply { isDaemon = true; start() }
+        watchdog.start()
     }
 
     override fun close() {
         running = false
+        // The controllers' loop stops now: no stall to report
+        watchdog.close()
         if (com.limelight.shell.ui.DesktopCuePads.pads === cuePads) com.limelight.shell.ui.DesktopCuePads.pads = null
         // SDL is shut down on the pad thread (finally in pollPads) before the process exits: a pad thread still inside SDL
         // while the JVM unloads ended every exit with "pure virtual method called" and SIGABRT (a crash report on KDE)
@@ -176,6 +194,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         if (touches != null) LinuxPsSignIn.touchWindow = null
         touches?.close()
         gamescopeFocus?.close()
+        desktopMouse?.release()
         shadowQueue?.remove()
         window.removeComponentListener(windowChanged)
         window.removeWindowListener(windowOpened)
@@ -211,6 +230,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private fun dispatchKey(event: AwtKeyEvent, keyCode: Int): Boolean {
         val down = event.id == AwtKeyEvent.KEY_PRESSED
         val now = SystemClock.uptimeMillis()
+        if (!padKeyEcho.pass(PadKeyEcho.Source.KEYBOARD, keyCode, down, now)) return true
         val repeat: Int
         val downTime: Long
         if (down) {
@@ -237,10 +257,12 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     /**
      * Hands [event] to the focused element as a Compose key event. A key the shell did not change keeps AWT's own fields (its
      * character, location and modifiers); a key it turned into a pad button, and a pad's own button, is the Compose key of that button.
+     * Whether DELOS has the focus is [focused]'s answer, the one the pads' keys passed: in gamescope AWT's focus says nothing, and a
+     * window AWT took for unfocused there dropped every key of the shell (DELOS-STREAM/DELOS-linux#49). Returns whether an element got it.
      */
-    private fun deliver(event: KeyEvent, original: AwtKeyEvent?) {
+    private fun deliver(event: KeyEvent, original: AwtKeyEvent?): Boolean {
         val owner = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusOwner
-        val target: Component = keyTarget(owner, window.isFocused, window.mostRecentFocusOwner) ?: return
+        val target: Component = keyTarget(owner, focused(), window.mostRecentFocusOwner) ?: return false
         // The window has the focus back but AWT gave it to none of its components (a full-screen switch on KWin): the last one takes it again
         if (target !== owner) target.requestFocusInWindow()
         val down = event.action == KeyEvent.ACTION_DOWN
@@ -254,13 +276,14 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                 original?.modifiersEx ?: 0, code, AwtKeyEvent.CHAR_UNDEFINED, location, event)
         }
         target.dispatchEvent(awt)
-        if (event.keyCode != ShellKeys.KEYCODE_BUTTON_B && event.keyCode != ShellKeys.KEYCODE_BACK) return
+        if (event.keyCode != ShellKeys.KEYCODE_BUTTON_B && event.keyCode != ShellKeys.KEYCODE_BACK) return true
         if (down) {
             if (event.repeatCount == 0 && !awt.isConsumed) backPending += event.deviceId
             else if (awt.isConsumed) backPending -= event.deviceId
         } else if (backPending.remove(event.deviceId) && !awt.isConsumed && !event.isCanceled) {
             shell.systemBack()
         }
+        return true
     }
 
     /** Whether a text field has the keyboard: Compose for Desktop takes text input (an input method) only then. */
@@ -380,33 +403,60 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         if (controllers) DiagLog.i("Input", "SDL ${SdlController.version()} reads the controllers") // l10n-ignore
         if (controllers) cuePads.refresh()
         else DiagLog.w("Input", "SDL game controller support is unavailable; controllers will not work") // l10n-ignore
-        if (controllers && trackpadScene != null) SdlController.setShellPointer(true)
         var wheelTicks = true
+        var shellPointer = false
+        val sdlQueue = SdlQueueWatch { level, line -> DiagLog.log(level, "Input", line) }
+        var queueCheckedAt = 0L
+        // The failures of a poll the log has heard of: each kind once
+        val failuresLogged = HashSet<String>()
         try {
             while (running) {
-                SdlThread.drain()
-                if (controllers) {
-                    // The media viewer pages by the wheel finger: no haptic tick per notch under it (owner, 2026-12-16)
-                    val ticks = !WheelTouch.listening
-                    if (ticks != wheelTicks) {
-                        wheelTicks = ticks
-                        SdlController.setShellWheelTicks(ticks)
+                val now = SystemClock.uptimeMillis()
+                watchdog.padBeat(now)
+                try {
+                    SdlThread.drain()
+                    if (controllers) {
+                        // DELOS's pointer from the trackpads: always in Game Mode; on a desktop (desktopMouse) only while one of DELOS's
+                        // windows has the focus, as Steam's own desktop layout makes them the mouse whenever another app has it
+                        val pointer = trackpadScene != null || desktopMouse != null && (focused() || LinuxPsSignIn.focused)
+                        if (pointer != shellPointer) {
+                            shellPointer = pointer
+                            SdlController.setShellPointer(pointer)
+                        }
+                        // The media viewer pages by the wheel finger: no haptic tick per notch under it (owner, 2026-12-16)
+                        val ticks = !WheelTouch.listening
+                        if (ticks != wheelTicks) {
+                            wheelTicks = ticks
+                            SdlController.setShellWheelTicks(ticks)
+                        }
+                        val events = SdlController.poll()
+                        events.forEach(::logPad)
+                        events.forEach { if (it is PadEvent.Removed) motion.forget(it.instance) }
+                        if (events.any { it is PadEvent.Added || it is PadEvent.Removed }) cuePads.refresh()
+                        if (events.any(::isTrackpadPointer)) {
+                            val pointer = events.filter(::isTrackpadPointer)
+                            EventQueue.invokeLater { onTrackpad(pointer) }
+                        }
+                        // "Gyro smoothing" is read live, as Android's sensor threads read the volatile preference at every sample
+                        motion.forward(SdlController.pollMotion(), shell.streams.active?.prefConfig?.gyroSmoothing ?: 0)
+                        DeckGravity.poll(now)
+                        val out = events.flatMap { pads.handle(it, now) } + pads.tick(now)
+                        if (out.isNotEmpty()) EventQueue.invokeLater { out.forEach(::onPad) }
                     }
-                    val now = SystemClock.uptimeMillis()
-                    val events = SdlController.poll()
-                    events.forEach(::logPad)
-                    events.forEach { if (it is PadEvent.Removed) motion.forget(it.instance) }
-                    if (events.any { it is PadEvent.Added || it is PadEvent.Removed }) cuePads.refresh()
-                    if (events.any(::isTrackpadPointer)) {
-                        val pointer = events.filter(::isTrackpadPointer)
-                        EventQueue.invokeLater { onTrackpad(pointer) }
+                    com.limelight.desktop.nativeapi.NativeHdrPresentation.pumpEvents()
+                    // What the poll and the window's pump leave in SDL's queue: a backlog that fills it costs the pads their events
+                    if (controllers && now - queueCheckedAt >= QUEUE_CHECK_MS) {
+                        queueCheckedAt = now
+                        sdlQueue.note(SdlController.queuedEvents())
                     }
-                    // "Gyro smoothing" is read live, as Android's sensor threads read the volatile preference at every sample
-                    motion.forward(SdlController.pollMotion(), shell.streams.active?.prefConfig?.gyroSmoothing ?: 0)
-                    val out = events.flatMap { pads.handle(it, now) } + pads.tick(now)
-                    if (out.isNotEmpty()) EventQueue.invokeLater { out.forEach(::onPad) }
+                } catch (failure: Exception) {
+                    if (failure is InterruptedException) throw failure
+                    // A failed poll used to end this loop, and with it every controller and the HDR window's events for the rest of
+                    // the session (DELOS-STREAM/DELOS-linux#49): it is logged, once for each kind, and the next poll runs
+                    if (failuresLogged.add("${failure.javaClass.name} at ${failure.stackTrace.firstOrNull()}")) {
+                        DiagLog.e("Input", "A controller poll failed; the controllers keep running", failure) // l10n-ignore
+                    }
                 }
-                com.limelight.desktop.nativeapi.NativeHdrPresentation.pumpEvents()
                 Thread.sleep(PAD_POLL_MS)
             }
         } catch (_: InterruptedException) {
@@ -424,13 +474,21 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
      * wheel and press first (the hints switch to the mouse), then the scene gets it, and the drawn pointer follows. Window thread.
      */
     private fun onTrackpad(batch: List<PadEvent>) {
-        val scene = trackpadScene ?: return
         // The wheel trackpad's finger: the viewer's paging starts a swipe on a touch and ends it on the lift (WheelTouch)
         for (event in batch) if (event is PadEvent.WheelFinger && event.state != PadEvent.WheelFinger.STOPPED && focused()) {
             // Compose's wheel: right is forward, as TrackpadPointer turns the native wheel
             if (event.state == PadEvent.WheelFinger.MOVE) WheelTouch.travel(event.travel / 1000f)
             else WheelTouch.finger(event.state == PadEvent.WheelFinger.DOWN)
         }
+        // On a desktop the system pointer moves and clicks; X tells the shell of those as of any mouse (onAwtMouse)
+        desktopMouse?.let { mouse ->
+            if (mouse.handle(batch)) {
+                shell.pointer(MotionEvent(MotionEvent.ACTION_SCROLL, InputDevice.SOURCE_MOUSE, MOUSE_ID,
+                    toolTypes = intArrayOf(MotionEvent.TOOL_TYPE_MOUSE)), touch = false)
+            }
+            return
+        }
+        val scene = trackpadScene ?: return
         val size = scene.size() ?: return
         // Steam's menus over DELOS have the pads: only a release still reaches the scene, so no button stays down
         val events = trackpadPointer.events(batch, size.x, size.y)
@@ -500,9 +558,24 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             is PadInput.Output.Motion -> if (focused() && !LinuxPsSignIn.showing) shell.padMotion(output.event)
             // Like Android, keys go to the focused window only (the DELOS window, or an HDR stream's window); a stream's menu and Guide
             // get them first, the pad's state reaches the PC through SDL
-            is PadInput.Output.Key -> if (!LinuxPsSignIn.padKey(output.event) && focused()) {
+            is PadInput.Output.Key -> {
                 val stream = shell.streams.active
-                if (stream != null) stream.input.onPadKey(output.event) else shell.dispatchKey(output.event, typing())?.let { deliver(it, null) }
+                val target = when {
+                    LinuxPsSignIn.padKey(output.event) -> PadTarget.SIGN_IN
+                    !focused() -> PadTarget.UNFOCUSED
+                    // The same press already came as a keyboard key (Steam's desktop layout): taken once, not logged as a new route
+                    !padKeyEcho.pass(PadKeyEcho.Source.PAD, output.event.keyCode, output.event.action == KeyEvent.ACTION_DOWN,
+                        SystemClock.uptimeMillis()) -> return
+                    stream != null -> {
+                        stream.input.onPadKey(output.event)
+                        PadTarget.STREAM
+                    }
+                    else -> {
+                        val forward = shell.dispatchKey(output.event, typing())
+                        if (forward == null || deliver(forward, null)) PadTarget.SHELL else PadTarget.NO_TARGET
+                    }
+                }
+                notePadRoute(target, stream)
             }
             // The Steam Deck's back buttons drive a stream (its menu): from the focused window as the other keys (the HDR stream
             // window's too, else R4 never opened its menu), and a release always reaches it so no press stays decided
@@ -535,6 +608,42 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
 
     private fun focused() = if (inGamescope) GamescopeFocus.focused else window.isFocused || hdrWindowFocused()
 
+    /** Where a pad's key went ([notePadRoute]). */
+    private enum class PadTarget(val line: String) {
+        SHELL("Pad keys reach the shell"), // l10n-ignore
+        STREAM("Pad keys reach the stream"), // l10n-ignore
+        SIGN_IN("Pad keys go to Sony's sign-in window"), // l10n-ignore
+        UNFOCUSED("Pad keys are dropped: DELOS does not have the focus"), // l10n-ignore
+        NO_TARGET("Pad keys are dropped: no element of the window takes them"), // l10n-ignore
+    }
+
+    /** Where a pad's key went and what decided it ([notePadRoute]). */
+    private data class PadRoute(
+        val target: PadTarget,
+        val windowFocused: Boolean,
+        val hdrWindowFocused: Boolean,
+        val gamescopeFocused: Boolean,
+        val menuOpen: Boolean,
+        val streamBlocked: Boolean,
+    )
+
+    /**
+     * Tells the diagnostic log where the pads' keys go when that changes (a stream starts or ends, its menu opens or closes, DELOS
+     * loses the focus or its keys find no element), never at every key: a controller that stops working shows there whether its keys
+     * still arrive and what took or dropped them (DELOS-STREAM/DELOS-linux#49). Window thread.
+     */
+    private fun notePadRoute(target: PadTarget, stream: com.limelight.desktop.streaming.NativeStream?) {
+        val route = PadRoute(target, window.isFocused, hdrWindowFocused(), GamescopeFocus.focused, stream?.menu?.isOpen == true,
+            stream?.input?.inputBlocked == true)
+        if (route == padRoute) return
+        padRoute = route
+        val focusedWindow = KeyboardFocusManager.getCurrentKeyboardFocusManager().focusedWindow?.javaClass?.simpleName ?: "another app" // l10n-ignore
+        DiagLog.i("Input", "${target.line} (DELOS window focused: ${route.windowFocused}, HDR stream window focused: " + // l10n-ignore
+            "${route.hdrWindowFocused}${if (inGamescope) ", gamescope focus: ${route.gamescopeFocused}" else ""}" + // l10n-ignore
+            "${if (stream != null) ", stream menu open: ${route.menuOpen}, stream input blocked: ${route.streamBlocked}" else ""}" + // l10n-ignore
+            ", focused window: $focusedWindow)") // l10n-ignore
+    }
+
     private fun hdrWindowFocused() = shell.streams.active?.hdrStreamWindow?.focused == true
 
     private fun metaState(modifiers: Int): Int =
@@ -554,6 +663,9 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
 
         /** How often SDL is asked for controller events (about two polls per 120 Hz frame). */
         private const val PAD_POLL_MS = 4L
+
+        /** How often the diagnostic log's watch looks at what the poll leaves in SDL's event queue ([SdlQueueWatch]). */
+        private const val QUEUE_CHECK_MS = 1_000L
 
         /**
          * How long Steam's menus stay over a console stream before it is parked: the Quick Access menu for a moment (brightness, volume)

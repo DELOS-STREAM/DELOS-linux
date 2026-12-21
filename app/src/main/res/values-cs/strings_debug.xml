@@ -49,7 +49,7 @@
     </plurals>
     <string name="debug_log_reading">Čtu…</string>
     <string name="debug_log_off">Vypnuto</string>
-    <string name="debug_log_description">Události a chyby, které si aplikace Delos uložila na tomto zařízení, s odstraněnými adresami a jmény. Přesně tohle odešle Sdílet.</string>
+    <string name="debug_log_description">Události a chyby, které si aplikace DELOS uložila na tomto zařízení, s odstraněnými adresami a jmény. Přesně tohle odešle Sdílet.</string>
     <string name="debug_log_preview_reading">Čtu záznam…</string>
     <string name="debug_share_label">Sdílet diagnostický záznam</string>
     <string name="debug_share_description">Otevře sdílecí nabídku Androidu s textem zobrazeným v náhledu. Nic se neodešle, dokud nevybereš aplikaci.</string>
@@ -166,10 +166,10 @@
     <string name="debug_display_role_built_in">Zabudovaný</string>
     <string name="debug_display_role_external">Externí</string>
     <string name="debug_display_role_virtual">Virtuální</string>
-    <string name="debug_display_main_description">Výchozí displej. Používá ho rozhraní Delos a stream, pokud ho režim externího displeje nepřesune jinam.</string>
-    <string name="debug_display_built_in_description">Druhý panel, který je součástí tohoto zařízení. Delos na něj nikdy nestreamuje jako na externí displej. Špatně? Změň „Druhý displej“ v nastavení obrazu.</string>
+    <string name="debug_display_main_description">Výchozí displej. Používá ho rozhraní DELOS a stream, pokud ho režim externího displeje nepřesune jinam.</string>
+    <string name="debug_display_built_in_description">Druhý panel, který je součástí tohoto zařízení. DELOS na něj nikdy nestreamuje jako na externí displej. Špatně? Změň „Druhý displej“ v nastavení obrazu.</string>
     <string name="debug_display_external_description">Monitor nebo TV připojené k tomuto zařízení. Režim externího displeje na něj může streamovat. Špatně? Změň „Druhý displej“ v nastavení obrazu.</string>
-    <string name="debug_display_virtual_description">Překryvný, virtuální nebo soukromý displej. Delos na něj nikdy nedává stream.</string>
+    <string name="debug_display_virtual_description">Překryvný, virtuální nebo soukromý displej. DELOS na něj nikdy nedává stream.</string>
     <string name="debug_share_saved_toast">Uloženo do %1$s</string>
     <string name="debug_open_folder">Otevřít složku</string>
 </resources>

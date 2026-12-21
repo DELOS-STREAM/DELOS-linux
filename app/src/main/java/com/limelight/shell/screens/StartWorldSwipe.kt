@@ -44,11 +44,11 @@ internal object StartWorldSwipe {
 
     fun playStation(position: Float): Boolean = position >= .5f
 
-    /** A drag of this share of a page turns it, without a flick (owner, 2026-12-16: half a page was far too much). */
-    const val COMMIT = .2f
+    /** A drag of this share of a page turns it, without a flick (owner, 2026-12-16: half a page was far too much): the tab swipe's. */
+    const val COMMIT = TabSwipe.COMMIT
 
-    /** A flick turns the page when the finger still moves this share of a page per second ([target]'s [pageWidth]). */
-    const val FLING = .3f
+    /** A flick turns the page when the finger still moves this share of a page per second ([target]'s [pageWidth]): the tab swipe's. */
+    const val FLING = TabSwipe.FLING
 
     /**
      * The page (true: the second) a let-go swipe that began on [from] settles on: a flick ([velocity] faster than [FLING] pages

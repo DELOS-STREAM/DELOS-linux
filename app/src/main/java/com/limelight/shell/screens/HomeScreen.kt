@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.animation.core.spring
+import com.limelight.shell.ui.GlassRole
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.ui.platform.LocalDensity
@@ -18,6 +19,10 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.EnterExitState
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
@@ -35,6 +40,7 @@ import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import com.limelight.shell.ui.AnchorRow
 import com.limelight.shell.ui.rememberRowAnchor
+import com.limelight.shell.ui.hintLift
 import com.limelight.shell.ui.LocalAnchoredRow
 import com.limelight.shell.ui.anchorRowFade
 import com.limelight.shell.ui.directionalFadeThrough
@@ -46,6 +52,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,6 +75,10 @@ import com.limelight.shell.settings.GameSettingsStore
 import com.limelight.shell.ui.accent3OnDark
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
@@ -94,6 +105,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -115,6 +127,8 @@ import com.limelight.shell.Screen
 import com.limelight.shell.data.ArtKind
 import com.limelight.shell.ui.Spinner
 import com.limelight.shell.ui.HeroBitmaps
+import com.limelight.shell.ui.StageMetrics
+import androidx.compose.ui.graphics.luminance
 import com.limelight.shell.data.LocalArtwork
 import com.limelight.shell.data.LocalBoxArt
 import com.limelight.shell.data.rememberAnimatedArtwork
@@ -146,6 +160,7 @@ import kotlin.math.roundToInt
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.Compact
+import com.limelight.shell.ui.contentAreaPadding
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.compact
 import com.limelight.shell.ui.CoverTitle
@@ -181,6 +196,7 @@ import androidx.compose.ui.input.pointer.util.VelocityTracker
 import kotlinx.coroutines.Job
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.layout
 import com.limelight.shell.ui.ControllerGlyphs
 import com.limelight.shell.ui.Glyph
@@ -190,7 +206,6 @@ import com.limelight.shell.ui.InputKind
 import com.limelight.shell.ui.EaseOut
 import kotlin.math.abs
 import androidx.compose.runtime.staticCompositionLocalOf
-import com.limelight.shell.ui.backdropBlur
 import com.limelight.shell.ui.smoothWheelScrolling
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.hazeSource
@@ -259,7 +274,6 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
     val stage = LocalStage.current
     val boxArt = LocalBoxArt.current
     val pc = library.pc
-    val uiScale = appearance.uiScale / 100f
     val tv = com.limelight.shell.platform.LocalContext.current.let { context -> remember(context) { com.limelight.shell.ui.isTvDevice(context) } }
 
     val focusedIndex = apps.indexOfFirst { homeKey(pc, it) == shell.homeGame }.takeIf { it >= 0 } ?: 0
@@ -373,10 +387,21 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
 
     // The covers' sizes: the prototype's, or the compact stage's, which lays the whole screen out top-down (HomeCompact)
     val compact = stage.compact
-    val home = remember(stage.stageWidth, stage.stageHeight, stage.shape, stage.safe, uiScale) {
-        if (stage.compact) HomeCompact.layout(stage.stageWidth, stage.stageHeight, uiScale, stage.safe.top, stage.safe.bottom) else null
+    val home = remember(stage.stageWidth, stage.stageHeight, stage.shape, stage.safe) {
+        if (stage.compact) HomeCompact.layout(stage.stageWidth, stage.stageHeight, stage.safe.top, stage.safe.bottom) else null
     }
-    val covers = remember(home) { if (home != null) CoverGeometry(home.coverScale, HomeCompact.rowStart(home.coverScale)) else StandardCovers }
+    // A tablet's covers grow by the room share (HomeStandard.tablet, variant A)
+    val standard = remember(stage.safe.top, stage.safe.bottom, stage.stageHeight, stage.stageWidth) {
+        HomeStandard.layout(stage.safe.top, stage.stageHeight, stage.safe.bottom, stage.stageWidth)
+    }
+    val tablet = if (compact) null else standard.tablet
+    val covers = remember(home, tablet) {
+        when {
+            home != null -> CoverGeometry(home.coverScale, HomeCompact.rowStart(home.coverScale))
+            tablet != null -> CoverGeometry(tablet.coverScale, HomeStandard.SIDE)
+            else -> StandardCovers
+        }
+    }
     // The focused game's streaming time (docs/GUI.md): the stat block is always there, an app never streamed shows 0 hours and Never
     val resumes = rememberResumes()
     // The info block (title, pills, streaming time) follows the focus one frame later: a move's first frame then recomposes only the
@@ -388,7 +413,6 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         infoGame = focused
     }
     val playtime = rememberPlaytime(profileStore, pc.uuid, infoGame.id, resumes)
-    val standard = remember(uiScale, stage.safe.top, stage.safe.bottom, stage.stageHeight) { HomeStandard.layout(uiScale, stage.safe.top, stage.stageHeight, stage.safe.bottom) }
 
     // The game overview below the dashboard (docs/gui/GAME_INFO.md, "Game overview"): Down, a swipe up on the cover or the hint opens it
     val overview = remember(pc.uuid) { OverviewController(scope) }
@@ -411,6 +435,10 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         metadata.ensureDetails(pc, focused)
     }
     val tileCoordinates = remember(pc.uuid) { HashMap<Int, LayoutCoordinates>() }
+    // The portrait picture each composed tile holds (its cover, else the PC's box art): the overview's header starts from it, so the
+    // flight never crossfades the card into the placeholder while the header reloads a picture the memory cache has let go. State: an
+    // overview composed before its tile (shown again after the app settings) takes the picture once the tile has it
+    val tilePictures = remember(pc.uuid) { androidx.compose.runtime.mutableStateMapOf<Int, ImageBitmap>() }
     val titleProbe = remember { TitleProbe() }
     // The focused card as the row draws it (its image, its animation's current frame, its badge), recorded for the overview's flight
     val cardLayer = rememberGraphicsLayer()
@@ -522,12 +550,12 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         }
     }
 
-    // Home's first-use hint (owner, 2026-12-16): in the hero's free area at the content area's top end, the focused cover lit with it;
+    // Home's first-use hint (owner, 2026-12-16): beside the focused cover, which is lifted above its scrim (Modifier.hintLift below);
     // Game info or the game's options end it
-    var focusedRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val firstUse = com.limelight.shell.rememberFirstUseHint(com.limelight.shell.ui.HintKind.HOME, ready = apps.isNotEmpty() && focusedRect != null,
+    val firstUse = com.limelight.shell.rememberFirstUseHint(com.limelight.shell.ui.HintKind.HOME,
+        ready = com.limelight.shell.ui.LocalHintLifts.current?.has(com.limelight.shell.ui.HintKind.HOME) == true,
         content = com.limelight.shell.homeHint(),
-        place = focusedRect?.takeIf { overview.app == null && shell.layer == null && shell.launch == null }?.let { com.limelight.shell.ui.HintPlace.AboveEnd(it) })
+        place = if (overview.app != null || shell.layer != null || shell.launch != null) null else com.limelight.shell.ui.HintPlace.AboveEnd)
     LaunchedEffect(overview.app, shell.layer) { if (overview.app != null || shell.layer is Layer.Context) firstUse.finish() }
 
     // The row reads the focused index through this state, per tile (derivedStateOf below): a move then recomposes the two covers whose
@@ -538,6 +566,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
             pc, app, index = index,
             flight = cardLayer.takeIf { isFocused },
             lift = artLift.takeIf { isFocused },
+            pictures = tilePictures,
             custom = app.id in customGames,
             badge = when {
                 app.running -> TileBadge.RUNNING
@@ -556,18 +585,24 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
 
     // The covers of the first screenful enter one after the other (docs/GUI.md, "Motion"); the ones a scroll brings in later are just there
     val intro = remember(pc.uuid) { EntranceStagger(enabled = true, cap = Motion.STAGGER_CAP, lateAfterMs = Motion.STAGGER_WINDOW) }
+    // The info block above them enters in step with the first covers (its own places, so the covers keep theirs): the info row, then a
+    // tablet's description and its details column (M1)
+    val infoIntro = remember(pc.uuid) { EntranceStagger(enabled = true, cap = Motion.STAGGER_CAP, lateAfterMs = Motion.STAGGER_WINDOW) }
     CompositionLocalProvider(LocalDashboardArt provides dashboardArt) { Box(Modifier.fillMaxSize()) {
         // Behind an open context menu the info block dims to 40 %
         val infoDim by animateFloatAsState(if (shell.layer is Layer.Context) .4f else 1f, tween(Motion.FADE, easing = Motion.Ease), label = "infoDim")
         // A compact stage lays the block out between the status bar and the covers (HomeCompact)
         val infoStart = if (compact) Compact.SIDE else HomeStandard.SIDE
         val infoTop = home?.titleTop ?: standard.titleTop
-        GameInfo(pc, infoGame, remember(apps, infoGame) { apps.indexOf(infoGame) }, home, standard, playtime, resumes,
-            // The block (logo, GAME INFO label and pill row) sits high enough that the pills clear the focused cover
-            modifier = Modifier.graphicsLayer { alpha = infoDim }.padding(start = infoStart.px, top = infoTop.px), reducedMotion = appearance.reducedMotion,
-            // The same condition as the animated background's: the genre takes the game's colors only while it does
-            matchGameColors = appearance.matchGameColors && !appearance.materialYou,
-            overview = overview, titleProbe = titleProbe)
+        CompositionLocalProvider(LocalEntranceStagger provides infoIntro) {
+            GameInfo(pc, infoGame, remember(apps, infoGame) { apps.indexOf(infoGame) }, home, standard, playtime, resumes,
+                // The block (logo, GAME INFO label and pill row) sits high enough that the pills clear the focused cover
+                modifier = Modifier.graphicsLayer { alpha = infoDim }.padding(start = infoStart.px, top = infoTop.px), reducedMotion = appearance.reducedMotion,
+                heroOpacity = if (appearance.heroBackground) appearance.heroOpacity / 100f else 0f,
+                // The same condition as the animated background's: the genre takes the game's colors only while it does
+                matchGameColors = appearance.matchGameColors && !appearance.materialYou,
+                overview = overview, titleProbe = titleProbe)
+        }
         // A long-pressed cover opens its menu where the row's glide lays it to rest (focusEffects)
         CompositionLocalProvider(LocalBringIntoViewSpec provides NoAutoScroll, LocalEntranceStagger provides intro, LocalAnchoredRow provides rowAnchor) {
             val density = LocalDensity.current.density
@@ -584,7 +619,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                     .smoothWheelScrolling(rowState, vertical = false)
                     .wheelScrollsRow(rowState)
                     // The scroll area reaches down to the stage's bottom edge: the focused cover's glow (about 110 px under a 450 px cover) is never cut
-                    .padding(top = (if (home != null) home.coverTop - COMPACT_ROW_PAD else HomeStandard.rowTop(uiScale, stage.stageHeight, stage.safe.bottom)).px)
+                    .padding(top = (if (home != null) home.coverTop - COMPACT_ROW_PAD else HomeStandard.rowTop(stage.stageHeight, stage.safe.bottom, covers.scale)).px)
                     .graphicsLayer {
                         alpha = rowAlpha.value
                         translationX = rowBounce.value
@@ -652,7 +687,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                 // from the left one
                 contentPadding = PaddingValues(
                     start = covers.start.px, end = covers.endPadding.px, top = (if (compact) COMPACT_ROW_PAD else HomeStandard.ROW_PAD).px,
-                    bottom = (if (home != null) stage.stageHeight - home.coverBottom else STANDARD_ROW_BOTTOM).px,
+                    bottom = (if (home != null) stage.stageHeight - home.coverBottom else STANDARD_ROW_BOTTOM * covers.scale).px,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(covers.gap.px),
             ) {
@@ -663,11 +698,12 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                     }
                     Box(
                         Modifier
-                            .onGloballyPositioned {
-                                tileCoordinates[app.id] = it
-                                // The cover as drawn (focus growth and the row's rest shift included), so a hint's spotlight and caret hit it exactly
-                                if (isFocused) focusedRect = OverviewMotion.card(it.rootRect(), rowAnchor.restShift(app.id, it), i == 0, TILE_FOCUS_SCALE)
-                            }
+                            // The focused cover is what Home's first-use hint lifts above its scrim (outermost: its own layers are in the copy);
+                            // the hint's caret aims at where the cover comes to rest, grown by its focus scale once
+                            .then(if (isFocused) Modifier.hintLift(com.limelight.shell.ui.HintKind.HOME) { laid, c ->
+                                homeHintAim(laid, rowAnchor.restShift(app.id, c), i == 0)
+                            } else Modifier)
+                            .onGloballyPositioned { tileCoordinates[app.id] = it }
                             .graphicsLayer {
                                 // The other covers lift away one after another as the overview opens; the focused one is the cover that flies
                                 if (overview.app != null && !isFocused) {
@@ -680,13 +716,14 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                                 } else if (isFocused) {
                                     // A finger lifting the cover (a rubber band under the row's edge, fading near its cap), or Down's nudge
                                     // on a game without an overview. Opening, the card stays where the finger left it until the overview's
-                                    // cover has taken its place (OverviewController.coverPlaced), then hides
+                                    // cover has taken its place (OverviewController.coverPlaced), then hides until the closing hands it back
+                                    // (OverviewController.handedBack: it shows under the flying cover, which fades out over it)
                                     val drag = OverviewMotion.drag(lift, dragCap)
                                     val n = nudge.value
                                     translationY = (drag.lift + touchDemo.value) * k + Motion.CHEVRON_BUMP * k * (if (n < .5f) n * 2f else (1f - n) * 2f)
                                     scaleX = drag.scale / TILE_FOCUS_SCALE
                                     scaleY = drag.scale / TILE_FOCUS_SCALE
-                                    alpha = if (overview.app != null && overview.coverPlaced) 0f else drag.alpha
+                                    alpha = if (overview.app != null && overview.coverPlaced && !overview.handedBack) 0f else drag.alpha
                                     // Each draw call fades by itself: an offscreen layer would cut the cover's focus growth, ring and glow at
                                     // the item's bounds
                                     compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.ModulateAlpha
@@ -724,7 +761,10 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                     ) {
                         // The cover's picture is the blur source of the glass on it: its badges and the "Game info" chip. None on a TV:
                         // the glass is its tint there (a blur per cover cost the TV's GPU every frame of a move, docs/gui/PERFORMANCE.md)
-                        CompositionLocalProvider(LocalCoverArt provides (if (tv) null else remember { HazeState() })) {
+                        // The focused cover's placeholder title rises clear of its "Game info" chip (CoverChipClear)
+                        // (the focused cover grows about its centre, the first, wide one about its right edge's middle: GameTile's origin)
+                        val chip = if (isFocused) remember(i == 0) { com.limelight.shell.ui.CoverChip(GAME_INFO_CHIP_BOTTOM, TILE_FOCUS_SCALE, if (i == 0) 1f else .5f) } else null
+                        CompositionLocalProvider(LocalCoverArt provides (if (tv) null else remember { HazeState() }), com.limelight.shell.ui.LocalCoverChip provides chip) {
                             tile(i, app, isFocused)
                             // "Game info" on the focused cover's lower edge: it never covers the hint bar's library note below the row
                             if (isFocused) GameInfoHint(
@@ -733,6 +773,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                                 onOpen = { openOverview(app) },
                                 // Above the cover, which a focus look lifts to z 1 (focusEffects)
                                 modifier = Modifier.align(Alignment.BottomCenter).zIndex(2f),
+                                chip = chip,
                             )
                         }
                     }
@@ -740,7 +781,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
             }
         }
         OverviewLayer(overview) { shown ->
-            val cover = rememberCardImage(pc, shown)
+            val cover = rememberCardImage(pc, shown) ?: tilePictures[shown.id]
             GameOverview(
                 overview, pc, shown, library.apps, cover, appArt(pc, shown), cardLayer,
                 playtime = rememberPlaytime(profileStore, pc.uuid, shown.id, resumes), resumes = resumes, reducedMotion = appearance.reducedMotion,
@@ -795,7 +836,7 @@ private const val COMPACT_ROW_PAD = Compact.MARGIN
  * [HomeCompact.WIDE], so it keeps its ratio too), its gap and corner scale with it, and [start] is the first cover's left edge.
  * Everywhere but on a compact stage the scale is 1 and the start 150, which are the prototype's numbers.
  */
-private class CoverGeometry(val scale: Float, val start: Float) {
+internal class CoverGeometry(val scale: Float, val start: Float) {
     val tile = HomeCompact.TILE * scale
     val height = HomeCompact.COVER_HEIGHT * scale
     /** Between two covers: [HomeCompact.COVER]'s 46 scaled, at least the focus rule's for covers that size ([HomeCompact.coverGap]). */
@@ -807,16 +848,17 @@ private class CoverGeometry(val scale: Float, val start: Float) {
      * The right margin at the end of the row, mirroring the start: the focused wide first cover grows only to
      * the left (so it never covers its neighbour), which brings its left edge closer to the screen's edge,
      * while the other covers grow evenly. So the last cover, focused, is as far from the right edge as the
-     * first game, focused, is from the left one (about 97 px at the prototype's size).
+     * first game, focused, is from the left one (about 97 px at the prototype's size). Reads [HomeCompact.FOCUS_SCALE] itself: this
+     * file's [TILE_FOCUS_SCALE] is declared after [StandardCovers] and still 0 while that is built (it made the end 988 px wide).
      */
-    val endPadding = start - wide * (TILE_FOCUS_SCALE - 1f) + tile * (TILE_FOCUS_SCALE - 1f) / 2f
+    val endPadding = start - wide * (HomeCompact.FOCUS_SCALE - 1f) + tile * (HomeCompact.FOCUS_SCALE - 1f) / 2f
 
     /** Where item [index] starts in the row, from the start of its content (stage pixels). */
     fun itemStart(index: Int): Float = if (index == 0) 0f else wide + gap + (index - 1) * (tile + gap)
 }
 
 /** The prototype's covers: a compact stage has its own ([HomeCompact]). */
-private val StandardCovers = CoverGeometry(1f, 150f)
+internal val StandardCovers = CoverGeometry(1f, 150f)
 
 /** The room under the standard row's covers: the focused cover's glow (about 110 px under a 450 px cover) is never cut. */
 private const val STANDARD_ROW_BOTTOM = 110f
@@ -826,6 +868,15 @@ private const val WRAP_GLIDE_ITEMS = 12
 
 /** How much a cover grows when focused (focusEffects' default, [HomeCompact.COVER]'s look). */
 private val TILE_FOCUS_SCALE = HomeCompact.FOCUS_SCALE
+
+/**
+ * Where Home's first-use hint aims: the focused cover laid out at [laid] (its item's box, none of its own layers applied, as
+ * [com.limelight.shell.ui.hintLift] reports it) where it comes to rest ([shift]: what the row still glides) and grown by the focus scale
+ * once ([first]: the wide first cover grows about its right edge). Never a box that already holds the scale: grown twice, the aim lands
+ * left of the cover (DELOS for Apple's light band left of the cover, 2026-12-18).
+ */
+internal fun homeHintAim(laid: androidx.compose.ui.geometry.Rect, shift: Float, first: Boolean): androidx.compose.ui.geometry.Rect =
+    OverviewMotion.card(laid, shift, first, TILE_FOCUS_SCALE)
 
 /**
  * The ids of [apps] with custom per-game settings in the current profile ([GameSettingsStore.customAppIds]), recomputed when the
@@ -917,6 +968,7 @@ private fun gameMenuHeader(res: ShellText, app: App, hidden: Boolean, running: A
 private fun GameInfo(
     pc: Pc, app: App, index: Int, home: HomeCompactLayout?, standard: StandardInfo, playtime: Playtime, resumes: Int,
     modifier: Modifier, reducedMotion: Boolean, matchGameColors: Boolean, overview: OverviewController, titleProbe: TitleProbe,
+    heroOpacity: Float = 0f,
 ) {
     val k = LocalStage.current.dpPerPx * LocalDensity.current.density
     // Which way the title and the info row slide as the game changes ([index]: its cover's place in the row): along the focus's move,
@@ -950,7 +1002,6 @@ private fun GameInfo(
         }
     }
     val colors = LocalDelosColors.current
-    val art = appArt(pc, app)
     // A compact stage shows the title smaller in a shorter box ([home] says how tall); the title box is centred between the status bar and the info row
     val stage = LocalStage.current
     val compact = home != null
@@ -964,24 +1015,27 @@ private fun GameInfo(
     // that is only as tall as the full-size title needs
     val beside = !compact && standard.beside
     val inkCentred = !compact && standard.inkCentred
-    val title: @Composable () -> Unit = {
-        val logo by rememberArtworkResult(LocalArtwork.current, pc, app, ArtKind.LOGO)
-        val logoImage = logo.image
+    // One face of one game's title (the logo, the name or the kept space); [leaving]: one on its way out ([leave] its look), which no
+    // longer feeds the overview's title flight
+    val titleFaceOf: @Composable (shown: App, face: TitleFaceShown, leaving: Boolean, leave: Modifier) -> Unit = { shown, face, leaving, leave ->
+        val logoImage = face.image
         // The SteamGridDB logo stands in for the icon and the name
-        if (logoImage != null) Box(Modifier.height(titleBox.px).then(logoShown).padding(vertical = logoPad.px), contentAlignment = Alignment.CenterStart) {
-            Box(Modifier.gameTitleEntrance(homeKey(pc, app), logoImage, reducedMotion, travel)) {
+        if (logoImage != null) Box(leave.height(titleBox.px).then(logoShown).padding(vertical = logoPad.px), contentAlignment = Alignment.CenterStart) {
+            Box(Modifier.gameTitleEntrance(homeKey(pc, shown), logoImage, reducedMotion, travel)) {
                 Image(
-                    logoImage, contentDescription = app.name, contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
+                    logoImage, contentDescription = shown.name, contentScale = ContentScale.Fit, alignment = Alignment.CenterStart,
                     modifier = Modifier.height(logoHeight.px).widthIn(max = logoWidth.px).onGloballyPositioned {
                         // The overview's header logo takes over from here (crossfading) only when it is a logo too
-                        titleProbe.coordinates = it
-                        titleProbe.fontSize = null
+                        if (!leaving) {
+                            titleProbe.coordinates = it
+                            titleProbe.fontSize = null
+                        }
                     },
                 )
                 // The chosen animated logo plays over its first frame, fitted into the same box (start-aligned like the still)
                 val artwork = LocalArtwork.current
                 val animatedArt = LocalDashboardArt.current
-                val animation by rememberAnimatedArtwork(artwork, pc, app, ArtKind.LOGO)
+                val animation by rememberAnimatedArtwork(artwork, pc, shown, ArtKind.LOGO)
                 if (animatedArt != null && animation != null) {
                     val k = LocalStage.current.dpPerPx * LocalDensity.current.density
                     AnimatedArtLayer(
@@ -991,17 +1045,17 @@ private fun GameInfo(
                 }
             }
         // The title is centred in its box like a logo
-        } else if (logo.resolved) Row(Modifier.height(titleBox.px).then(titleShown), verticalAlignment = Alignment.CenterVertically) {
-            val size = HomeStandard.titleSize(app.name, compact)
+        } else if (face.face == TitleFace.NAME) Row(leave.height(titleBox.px).then(titleShown), verticalAlignment = Alignment.CenterVertically) {
+            val size = HomeStandard.titleSize(shown.name, compact)
             // The line is taller than the ink: lifted by this, the ink is centred on the box
-            val inkLift = Modifier.wrapContentHeight(unbounded = true).offset(y = (-HomeStandard.TITLE_INK_SHIFT * size * stage.textScale).px)
+            val inkLift = Modifier.wrapContentHeight(unbounded = true).offset(y = (-HomeStandard.TITLE_INK_SHIFT * size).px)
             BasicText(
-                app.name,
+                shown.name,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(
                     // The color of the game background (its main hue once rendered), else the game's own
-                    brush = Brush.verticalGradient(.25f to colors.text, 1f to hsl(HeroBitmaps.hue(homeKey(pc, app)) ?: art.hue2, 70f, 58f)),
+                    brush = Brush.verticalGradient(.25f to colors.text, 1f to hsl(HeroBitmaps.hue(homeKey(pc, shown)) ?: appArt(pc, shown).hue2, 70f, 58f)),
                     fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = size.tpx, letterSpacing = (-.01).em,
                 ),
                 // A compact stage's box may be lower than the line of the title: the line is centred on it, not cut to it. Beside the info
@@ -1017,16 +1071,54 @@ private fun GameInfo(
                         }
                     )
                     .onGloballyPositioned {
-                        titleProbe.coordinates = it
-                        titleProbe.fontSize = size.toFloat()
+                        if (!leaving) {
+                            titleProbe.coordinates = it
+                            titleProbe.fontSize = size.toFloat()
+                        }
                     }
-                    .gameTitleEntrance(homeKey(pc, app), null, reducedMotion, travel),
+                    .gameTitleEntrance(homeKey(pc, shown), null, reducedMotion, travel),
             )
-        } else Box(Modifier.height(titleBox.px)) // Keep the title space while the logo lookup is pending.
+        } else Box(leave.height(titleBox.px)) // Keep the title space while the logo lookup is pending.
+    }
+    // One game's title; [leaving]: the previous game's, on its way out. Its face changes with a crossfade (M1; Apple `TitleFace`): the old
+    // face fades out over FADE on Ease, taking no room, while the new one makes its entrance; a renewed logo keeps the face and is
+    // swapped in place
+    val titleOf: @Composable (shown: App, leaving: Boolean) -> Unit = { shown, leaving ->
+        val logo by rememberArtworkResult(LocalArtwork.current, pc, shown, ArtKind.LOGO)
+        LeavingContent(TitleFaceShown(TitleFace.of(logo.image != null, logo.resolved), logo.image), { it.face }, Motion.FADE, 0) { face, out, _ ->
+            val faceLeave = if (out == null) Modifier else Modifier.noRoom().graphicsLayer {
+                alpha = Motion.faceLeave(out())
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }
+            titleFaceOf(shown, face, leaving || out != null, faceLeave)
+        }
+    }
+    // Another game (M1): the old title leaves the way the info row's old content does (Motion.infoLeave: out over INFO_OUT, sliding
+    // INFO_SLIDE against the move it left with), over the place of the new one, which enters (gameTitleEntrance); it takes no room, so
+    // nothing beside or under it moves. Its composition moves into the leaving place, so it keeps its logo to the end, and quick moves
+    // let every old title fade to its end
+    val title: @Composable () -> Unit = {
+        LeavingContent(app, { homeKey(pc, it) }, Motion.INFO_OUT, travel) { shown, out, leftWith ->
+            Box(
+                if (out == null) Modifier
+                else Modifier.noRoom().graphicsLayer {
+                    val look = Motion.infoLeave(out(), leftWith)
+                    alpha = look.alpha
+                    translationX = look.dx * k
+                    // Drawn without a layer of its own: the logo and the text's gradient are not cut to the zero-size box
+                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                },
+            ) { titleOf(shown, out != null) }
+        }
     }
     // The info row of one game; [badgesX] / [drives]: InfoBar
     val infoOf: @Composable (app: App, playtime: Playtime, above: Boolean, badgesX: InfoGlide, drives: Boolean) -> Unit = { app, playtime, above, badgesX, drives ->
         val metadata = LocalGameMetadata.current.entry(pc, app).data
+        // Metadata that arrives while the game is shown: its badges fade in like the info change's arriving half (M1); a game shown with
+        // its metadata already there has them at once
+        val late = remember { if (metadata == null) Animatable(0f) else null }
+        if (late != null && metadata != null) LaunchedEffect(Unit) { late.animateTo(1f, tween(Motion.FADE, Motion.INFO_IN_DELAY, Motion.Ease)) }
+        val badgesAlpha: (() -> Float)? = if (late != null && metadata != null) ({ late.value }) else null
         // Up to two genres and two themes: Steam's user tags when the game has them, else IGDB's lists (the filter
         // still offers every IGDB genre and theme); the facts come first
         val genres = remember(metadata) {
@@ -1054,6 +1146,7 @@ private fun GameInfo(
             },
             badgesX = badgesX,
             drives = drives,
+            badgesAlpha = badgesAlpha,
         ) {
             if (app.running) Chip(Symbols.RUNNING, stringResource(R.string.home_chip_running_on, pc.name))
             when (hdrKind) {
@@ -1074,7 +1167,8 @@ private fun GameInfo(
     val info: @Composable (above: Boolean, infoModifier: Modifier) -> Unit = { above, infoModifier ->
         AnimatedContent(
             targetState = ShownInfo(app, playtime),
-            modifier = infoRise.then(infoModifier),
+            // Home's entrance (M1): it rises in with the first covers
+            modifier = infoRise.then(infoModifier).staggerEntrance(),
             transitionSpec = { directionalFadeThrough(travel, k) using null },
             contentKey = { homeKey(pc, it.app) },
             label = "homeInfo",
@@ -1084,7 +1178,49 @@ private fun GameInfo(
     }
     // B+: the title box's width glides with the game, carrying the info row beside it (not with reduced motion)
     val titleWidth = rememberInfoGlide(animate = beside && !reducedMotion)
-    if (beside) {
+    val tablet = if (compact) null else standard.tablet
+    if (tablet != null) {
+        // A tablet (variant A, HomeStandard.tablet): the title, the info row and the description in the left column, the ratings and the facts
+        // in the right one, both centred on the band above the grown covers. Both enter with Home (M1) and fade through with the game along
+        // the move; details that arrive while the game is shown fade in (the fade alone), as does a box a game has and the last did not
+        val details = LocalGameMetadata.current.entry(pc, app).data?.details
+        val shownDetails = TabletDetails(app, details)
+        // The columns' heights glide to the new content on the geometry spring, so the band's centring never jumps (not with reduced motion)
+        val detailsSize = if (reducedMotion) null else SizeTransform(clip = false) { _, _ ->
+            spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS, androidx.compose.ui.unit.IntSize.VisibilityThreshold)
+        }
+        val detailsChange: AnimatedContentTransitionScope<TabletDetails>.() -> ContentTransform = {
+            directionalFadeThrough(if (homeKey(pc, initialState.app) == homeKey(pc, targetState.app)) 0 else travel, k) using detailsSize
+        }
+        val detailsKey: (TabletDetails) -> Any = { homeKey(pc, it.app) to (it.details != null) }
+        Row(modifier.padding(end = HomeStandard.SIDE.px).height(tablet.band.px), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.width(tablet.column.px)) {
+                title()
+                Spacer(Modifier.height(titleGap.px))
+                info(false, Modifier.fillMaxWidth())
+                AnimatedContent(
+                    targetState = shownDetails, modifier = infoRise.staggerEntrance(), transitionSpec = detailsChange,
+                    contentKey = detailsKey, label = "homeAbout",
+                ) { shown ->
+                    val summary = shown.details?.summary
+                    if (summary != null) BasicText(
+                        summary, Modifier.padding(top = HomeStandard.TABLET_GAP.px), maxLines = tablet.lines, overflow = TextOverflow.Ellipsis,
+                        style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = HomeStandard.ABOUT_SIZE.tpx, lineHeight = 1.5.em,
+                            shadow = Shadow(Color.Black.copy(alpha = .55f), Offset(0f, 2f * k), 8f * k)),
+                    )
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            AnimatedContent(
+                targetState = shownDetails, modifier = infoRise.width(tablet.details.px).staggerEntrance(), transitionSpec = detailsChange,
+                contentKey = detailsKey, label = "homeDetails",
+            ) { shown ->
+                // The ratings' and the facts' grey labels stay legible over the game background under them (Legibility)
+                val legible = legibleOverHero(colors, stage, tablet, heroOpacity)
+                shown.details?.let { CompositionLocalProvider(LocalDelosColors provides legible) { HomeTabletDetails(it, tablet.band, reducedMotion) } }
+            }
+        }
+    } else if (beside) {
         // The badges take the room up to the covers' end margin (they scroll where they do not fit, BadgesFit)
         Row(modifier.padding(end = HomeStandard.SIDE.px), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.glideWidth(titleWidth)) { title() }
@@ -1098,8 +1234,64 @@ private fun GameInfo(
     }
 }
 
+/**
+ * [colors] with the dim text ([DelosColors.text3]) as legible as [Legibility] asks over the game background where a tablet home's right
+ * column lies ([HeroLuma] of the shown background, at [heroOpacity] over the theme color); [colors] itself before the background is
+ * measured or without one.
+ */
+@Composable
+private fun legibleOverHero(colors: com.limelight.shell.ui.DelosColors, stage: StageMetrics, tablet: HomeTablet, heroOpacity: Float): com.limelight.shell.ui.DelosColors {
+    val key = LocalShell.current.hero?.id ?: return colors
+    val luma = HeroBitmaps.luma(key) ?: return colors
+    if (heroOpacity <= 0f) return colors
+    val area = com.limelight.shell.ui.HeroArea.of(stage)
+    // The hero area is the stage with a margin round it, centred on it
+    val dx = (area.width - stage.stageWidth) / 2f
+    val dy = (area.height - stage.stageHeight) / 2f
+    val right = stage.stageWidth - HomeStandard.SIDE
+    val background = luma.over(
+        (right - tablet.details + dx) / area.width, (tablet.bandTop + dy) / area.height,
+        (right + dx) / area.width, (tablet.bandTop + tablet.band + dy) / area.height,
+        under = colors.bg.luminance(), opacity = heroOpacity,
+    )
+    return colors.copy(text3 = com.limelight.shell.ui.Legibility.toward(colors.text3, colors.text, background))
+}
+
+/**
+ * A tablet home's right column (variant A, [HomeTablet]): the critics' and players' rings and the age rating as Game info's header shows
+ * them, their rings filling as the game comes in, and under them About's facts card while it fits the [band] (stage px).
+ */
+@Composable
+private fun HomeTabletDetails(details: com.limelight.shell.data.GameDetails, band: Float, reduced: Boolean) {
+    val clock = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        val total = if (reduced) Motion.FADE else OverviewMotion.RATINGS_TOTAL
+        clock.animateTo(total.toFloat(), tween(total, easing = androidx.compose.animation.core.LinearEasing))
+    }
+    val density = LocalDensity.current
+    val gap = with(density) { HomeStandard.DETAILS_GAP.px.roundToPx() }
+    val room = with(density) { band.px.roundToPx() }
+    androidx.compose.ui.layout.Layout(
+        content = {
+            HeaderRatings(details, clock::value, reduced, Modifier)
+            FactsCard(details, Modifier)
+        },
+    ) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
+        val ratings = measurables[0].measure(loose)
+        val facts = measurables.getOrNull(1)?.measure(loose.copy(minWidth = constraints.maxWidth))?.takeIf { ratings.height + gap + it.height <= room }
+        layout(constraints.maxWidth, if (facts == null) ratings.height else ratings.height + gap + facts.height) {
+            ratings.place(0, 0)
+            facts?.place(0, ratings.height + gap)
+        }
+    }
+}
+
 /** What Home's info row shows: one game and its streaming time (the row fades through when the game changes, not when the time does). */
 private data class ShownInfo(val app: App, val playtime: Playtime)
+
+/** What a tablet home's description and details column show: one game and its details once they are there (they fade in when they arrive). */
+private data class TabletDetails(val app: App, val details: com.limelight.shell.data.GameDetails?)
 
 /** The dashboard's title where it was last laid out, text or logo, and the text's font size (null for a logo), for the overview's title flight. */
 internal class TitleProbe {
@@ -1128,11 +1320,25 @@ internal fun rememberCardImage(pc: Pc, app: App): ImageBitmap? {
     return cover ?: box.takeIf { source == TileArtSource.BOX_ART }
 }
 
-/** A library card's art at any size: its image ([rememberCardImage]) or its placeholder art with the title. */
+/**
+ * A library card's art at any size: its image ([rememberCardImage]) or its placeholder art with the title. With [animated] (the screen's
+ * animated artwork: whether it may play and its ticker) a chosen animated cover plays over its still first frame as the Home row's tile
+ * does, decoded no bigger than the card.
+ */
 @Composable
-internal fun CardArt(pc: Pc, app: App, modifier: Modifier) {
+internal fun CardArt(pc: Pc, app: App, modifier: Modifier, animated: DashboardArt? = null) {
     val image = rememberCardImage(pc, app)
-    if (image != null) CoverImage(image, app.name, modifier) { null }
+    if (image != null && animated != null) {
+        androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+            CoverImage(image, app.name, Modifier.fillMaxSize()) { null }
+            val artwork = LocalArtwork.current
+            val animation by rememberAnimatedArtwork(artwork, pc, app, ArtKind.COVER)
+            if (animation != null) {
+                AnimatedArtLayer(animation, animated.motionOn, animated.ticker, constraints.maxWidth, constraints.maxHeight, Modifier.fillMaxSize(),
+                    stamp = artwork.version.intValue)
+            }
+        }
+    } else if (image != null) CoverImage(image, app.name, modifier) { null }
     else {
         val art = appArt(pc, app)
         PlaceholderArt(art.hue, art.hue2, art.icon, modifier, glyphSize = 220f, title = app.name, titleSize = 22f, titleInset = 16f, titleBottom = 16f, titleFit = true)
@@ -1147,22 +1353,25 @@ internal fun CardArt(pc: Pc, app: App, modifier: Modifier) {
  * letting go opens the overview).
  */
 @Composable
-internal fun GameInfoHint(visible: Boolean, progress: () -> Float, onOpen: () -> Unit, modifier: Modifier) {
+internal fun GameInfoHint(visible: Boolean, progress: () -> Float, onOpen: () -> Unit, modifier: Modifier, chip: com.limelight.shell.ui.CoverChip? = null) {
     val kind = ControllerGlyphs.kind
     val k = LocalStage.current.dpPerPx * LocalDensity.current.density
     val shown by animateFloatAsState(if (visible) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "gameInfoHint")
+    // The cover's placeholder title reads the chip's size and fade, and clears it (CoverChipClear)
+    chip?.shown = { shown }
     val slide by animateFloatAsState(if (visible) 1f else 0f, tween(500, easing = EaseOut), label = "gameInfoHintSlide")
     val pointer = kind == InputKind.TOUCH || kind == InputKind.POINTER
     var hovered by remember { mutableStateOf(false) }
     Row(
         modifier
-            .padding(bottom = 22.px)
+            .padding(bottom = GAME_INFO_CHIP_BOTTOM.px)
+            .then(if (chip != null) Modifier.onSizeChanged { chip.width = it.width; chip.height = it.height } else Modifier)
             .graphicsLayer {
                 alpha = shown
                 translationY = 8f * k * (1f - slide)
             }
             .clip(CircleShape)
-            .coverGlass(if (hovered) Color(0xC7050A14) else Color(0x8C050A14))
+            .coverGlass(if (hovered) Color(0xC7050A14) else Color(0x8C050A14), GlassRole.CONTROL)
             .then(
                 if (pointer && visible) Modifier
                     .pointerInput(Unit) {
@@ -1241,6 +1450,86 @@ private fun SwipeUpCue(visible: Boolean, progress: () -> Float) {
 
 private const val SWIPE_CUE_MS = 1800
 
+/** The "Game info" chip's distance from the focused cover's lower edge (stage px). */
+private const val GAME_INFO_CHIP_BOTTOM = 22f
+
+/**
+ * What Home's title box shows for one game (Apple `TitleFace`): its logo, its name, or nothing while the logo is looked for. A change
+ * of face crossfades ([LeavingContent]); a renewed logo keeps the face and is swapped in place.
+ */
+internal enum class TitleFace {
+    LOGO, NAME, PENDING;
+
+    companion object {
+        fun of(logo: Boolean, resolved: Boolean): TitleFace = if (logo) LOGO else if (resolved) NAME else PENDING
+    }
+}
+
+/** One face of the title and its logo when it is one. */
+internal data class TitleFaceShown(val face: TitleFace, val image: ImageBitmap?)
+
+/**
+ * What a [LeavingContent] shows: the current item and those on their way out, each with its own place ([serial]: a composition that
+ * moves from current to leaving keeps its state) and, once leaving, the [leftWith] it was given then (Home's title: the move's travel).
+ */
+internal class LeavingItems<T>(first: T, private val keyOf: (T) -> Any) {
+    class Item<T>(val value: T, val serial: Int, val leftWith: Int = 0)
+
+    var current = Item(first, 0)
+        private set
+    val leaving = mutableStateListOf<Item<T>>()
+    private var serial = 0
+
+    /**
+     * [value] is shown now: another item (by its key) sends the current one away with [leftWith], to fade to its end however many
+     * follow; the same one only takes the new value. An item that comes back while it is still leaving gets a new place, so it enters
+     * afresh while its old self goes on fading.
+     */
+    fun show(value: T, leftWith: Int): Item<T> {
+        if (keyOf(value) != keyOf(current.value)) {
+            leaving.add(Item(current.value, current.serial, leftWith))
+            current = Item(value, ++serial)
+        } else if (value != current.value) current = Item(value, current.serial)
+        return current
+    }
+
+    /** [item] has faded out. */
+    fun gone(item: Item<T>) {
+        leaving.remove(item)
+    }
+}
+
+/**
+ * [current] and what it replaced while that leaves (M1): items with another key (by [keyOf]) leave over [durationMs], drawn by
+ * [content] with their elapsed time (`out`, ms; null for the current one) and the [leftWith] they left with, over the current one's place.
+ * The content makes a leaving item take no room ([noRoom]); its composition is the one it had while current, so it keeps what it showed.
+ */
+@Composable
+private fun <T> LeavingContent(
+    current: T, keyOf: (T) -> Any, durationMs: Int, leftWith: Int,
+    content: @Composable (value: T, out: (() -> Float)?, leftWith: Int) -> Unit,
+) {
+    val items = remember { LeavingItems(current, keyOf) }
+    val shown = items.show(current, leftWith)
+    Box {
+        for (item in items.leaving + shown) key(item.serial) {
+            val leaving = item !== shown
+            val out = remember(leaving) { Animatable(0f) }
+            if (leaving) LaunchedEffect(Unit) {
+                out.animateTo(durationMs.toFloat(), tween(durationMs, easing = LinearEasing))
+                items.gone(item)
+            }
+            content(item.value, if (leaving) ({ out.value }) else null, item.leftWith)
+        }
+    }
+}
+
+/** Measured as it is but taking no room: drawn from its parent's top start, over what is there (a leaving title, [LeavingContent]). */
+private fun Modifier.noRoom(): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    layout(0, 0) { placeable.place(0, 0) }
+}
+
 /** Both artwork logos and confirmed text fallbacks share the same selection entrance. */
 @Composable
 private fun Modifier.gameTitleEntrance(game: String, image: ImageBitmap?, reducedMotion: Boolean, travel: Int): Modifier {
@@ -1264,7 +1553,7 @@ private fun Modifier.gameTitleEntrance(game: String, image: ImageBitmap?, reduce
 @Composable
 internal fun Chip(icon: String, label: String, iconTint: Color? = null) {
     val colors = LocalDelosColors.current
-    Pill(listOf(PillEntry(icon, label)), colors.text2, iconTint ?: colors.text2, Modifier.glass(colors.surface), colors.line)
+    Pill(listOf(PillEntry(icon, label)), colors.text2, iconTint ?: colors.text2, Modifier.glass(GlassRole.BADGE, colors.surface, CircleShape), colors.line)
 }
 
 /**
@@ -1289,8 +1578,8 @@ internal fun Pill(entries: List<PillEntry>, textColor: Color, iconColor: Color, 
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
-                Symbol(entry.icon, 22.tpx, iconColor)
-                BasicText(entry.label, style = TextStyle(color = textColor, fontFamily = Figtree, fontSize = 19.tpx))
+                Symbol(entry.icon, 23.tpx, iconColor)
+                BasicText(entry.label, style = TextStyle(color = textColor, fontFamily = Figtree, fontSize = 20.tpx))
             }
         }
     }
@@ -1306,6 +1595,8 @@ private fun GameTile(
     flight: GraphicsLayer?,
     /** The focused cover lifted by a finger: how far (0…1, read while drawing); its art zooms and drifts against the lift. */
     lift: (() -> Float)?,
+    /** Where the tile leaves the portrait picture it holds, by app id, for the overview's header ([rememberCardImage] may miss it). */
+    pictures: MutableMap<Int, ImageBitmap>,
     /** The game has custom per-game settings: a small icon in the top-right corner. */
     custom: Boolean,
     badge: TileBadge?,
@@ -1343,6 +1634,10 @@ private fun GameTile(
     // The launch scene shows the portrait cover; the wide first tile its own wide cover
     val image = cover ?: box
     val shown = if (wide) wideCover ?: box else image
+    DisposableEffect(app.id, image) {
+        if (image != null) pictures[app.id] = image else pictures.remove(app.id)
+        onDispose { if (pictures[app.id] === image) pictures.remove(app.id) }
+    }
     val onArtwork = { shell.navigate(Screen.Artwork(pc, app)) }
     // The menu header's icon takes the game's main color: its cover's, worked out here as soon as the cover is decoded (not when
     // the game is focused or the menu opens), so it is there from the menu's first frame; the placeholder art's hue while the
@@ -1496,9 +1791,12 @@ private val LocalCoverArt = staticCompositionLocalOf<HazeState?> { null }
 @Composable
 private fun Modifier.coverArtSource(): Modifier = LocalCoverArt.current?.let { hazeSource(it) } ?: this
 
-/** The dark glass of a cover's badges: the picture under it blurred for real under [tint] (just [tint] where no cover records itself). */
+/**
+ * The dark round glass of a cover's badges (small, G1: [role] [GlassRole.BADGE], the Game info chip a [GlassRole.CONTROL]): clear glass
+ * over the picture under it, under [tint] (just [tint] where no cover records itself).
+ */
 @Composable
-private fun Modifier.coverGlass(tint: Color): Modifier = LocalCoverArt.current?.let { backdropBlur(it, 16f, tint) } ?: background(tint)
+private fun Modifier.coverGlass(tint: Color, role: GlassRole = GlassRole.BADGE): Modifier = glass(role, tint, CircleShape, LocalCoverArt.current)
 
 /** A centered message for the empty, loading and offline states. */
 @Composable
@@ -1506,7 +1804,8 @@ private fun HomeMessage(icon: String, title: String, text: String?) {
     val colors = LocalDelosColors.current
     // A compact stage keeps the message off the edges and sets its icon and headline smaller
     val compact = LocalStage.current.compact
-    Box(Modifier.fillMaxSize().then(if (compact) Modifier.padding(horizontal = Compact.MARGIN.px) else Modifier), contentAlignment = Alignment.Center) {
+    // Centred in the content area, clear of the status bar and the hint bar (docs/DESIGN_SYSTEM.md L1–L2)
+    Box(Modifier.fillMaxSize().contentAreaPadding().then(if (compact) Modifier.padding(horizontal = Compact.MARGIN.px) else Modifier), contentAlignment = Alignment.Center) {
         Column(Modifier.staggerEntrance(0, Motion.MENU_DELAY), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.px)) {
             Symbol(icon, (if (compact) 84 else 110).tpx, colors.accent, filled = true)
             BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (if (compact) 42 else 52).tpx, textAlign = if (compact) TextAlign.Center else TextAlign.Unspecified))

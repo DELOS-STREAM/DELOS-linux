@@ -22,7 +22,7 @@ object LegacyMigration {
     private const val MARKER = "linux-preview-migrated"
     private val IDENTITY_FILES = listOf("client.crt", "client.key", "uniqueid")
 
-    fun run(dataDir: File, oldConfig: Path = LinuxProfileStore.defaultConfigDirectory()) {
+    fun run(dataDir: File, oldConfig: Path = LinuxConfigDirectory.default()) {
         val files = File(dataDir, "files")
         val marker = File(files, MARKER)
         if (marker.exists()) return

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.toMutableStateList
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -33,6 +34,7 @@ import com.limelight.shell.data.LocalIgdbImages
 import com.limelight.shell.ps.PsPairStep
 import com.limelight.shell.screens.appArt
 import com.limelight.shell.settings.Appearance
+import com.limelight.shell.settings.InterfaceSize
 import com.limelight.shell.settings.SettingsTab
 import com.limelight.shell.ui.Backdrop
 import com.limelight.shell.ui.DelosColors
@@ -53,7 +55,6 @@ import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlin.math.roundToInt
 
 /**
  * Debug builds only: the app's screens with fixed fake data (no network, no paired PC, nothing written to the user's profile data), for the
@@ -100,20 +101,34 @@ import kotlin.math.roundToInt
  *   `--es preview_input controller|touch|keyboard|remote` the lessons of that input; `--es preview_run first|returning|replay` (`--ez preview_first
  *   true` is `first`): the first launch's end names the device benchmark (`--ez preview_benchmark_next false` drops that).
  * - Every shell preview takes `--es preview_hint home|game_info`: that first-use hint shows whatever the store says (`home`, `overview`).
- *   `hint --es preview_hint stream|stream_menu|playstation`: the stream's hints over a game scene, for the input in use.
+ *   `hint --es preview_hint stream|stream_menu|playstation`: the stream's hints over a game scene, for the input in use, laid out by the
+ *   stream's own [StreamHintLayer]; `playstation --es preview_state both`: a first PlayStation stream's two hints together;
+ *   `--es preview_input controller|keyboard|pointer|touch`: as if that input was used last (a headless emulator has no pad).
  * - `stream_stats` (`preview_state` full|compact, `preview_position` TOP_LEFT|TOP_RIGHT|BOTTOM_LEFT|BOTTOM_RIGHT): the real statistics panel over the game scene, with fixed numbers.
  * - `stream_osc`, `stream_video`: the stream's own geometry (the real on-screen controls, the video rectangle), see [StreamShapePreview].
  * - `overview_viewer`: the real viewer with public Hades Steam trailers and screenshots (network required).
  * - `update`, `launch`, `volume_hud`, `stream_toast`, `stream_exit_window`: single layers over a background, see [LayerPreviews].
- * Every shell preview takes `--ez preview_menu true`: Options (Start) 3 s after the start, the focused element's context menu (a PC's, a console's).
+ * Every shell preview takes `--ez preview_menu true`: Options (Start) 3 s after the start, the focused element's context menu (a PC's, a console's),
+ * and `--es preview_theme light`: the light theme instead of the dark one.
  * All of them but `loader`, `result`, the stream ones and [LayerPreviews] run the real `Shell` in a [PreviewWorld] (docs/GUI.md, "Screen previews");
  * `loader`, `result` and `stream_stats` draw `LaunchScene`, `StreamResultLayer` and `StreamStatsPanel` alone. Any other name is not handled here.
- * Every preview of `ShellActivity` takes `--ei preview_ui_scale 100|115|120|130` and `--es preview_locale <tag>` ([Variant]).
+ * Every preview of `ShellActivity` takes `--ei preview_interface_size 80…120` and `--es preview_locale <tag>` ([Variant]).
  */
+/** `--es preview_input controller|keyboard|pointer|touch` (`hint`, `stream_menu`): as if that input was used last (an emulator has no pad). */
+internal fun previewInput(intent: Intent) {
+    intent.getStringExtra("preview_input")?.let { name ->
+        com.limelight.shell.ui.InputKind.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }?.let(com.limelight.shell.ui.ControllerGlyphs::preview)
+    }
+}
+
+/** The interface size a preview's world takes as its profile's ([ScreenPreviews.Variant]); Automatic unless the launch asks for another. */
+internal val LocalPreviewSize = androidx.compose.runtime.staticCompositionLocalOf { InterfaceSize.AUTOMATIC }
+
 internal object ScreenPreviews {
     fun from(intent: Intent, @Suppress("UNUSED_PARAMETER") shell: ShellState): (@Composable () -> Unit)? {
         resetHooks()
         PreviewFixtures.pairedPcs = intent.getIntExtra("preview_pcs", 0)
+        PreviewFixtures.light = intent.getStringExtra("preview_theme") == "light"
         val name = intent.getStringExtra("preview_screen") ?: return null
         val state = intent.getStringExtra("preview_state")
         FirstUseHintPreview.kind = intent.getStringExtra("preview_hint")?.let { k -> com.limelight.shell.ui.HintKind.entries.firstOrNull { it.key == k } }
@@ -195,8 +210,9 @@ internal object ScreenPreviews {
                 shellPreview(ShellRoute { Screen.Tutorial(back = if (run == com.limelight.shell.screens.TutorialRun.FIRST) null else Screen.Settings, run = run) })
             }
             "hint" -> {
+                previewInput(intent)
                 val kind = FirstUseHintPreview.kind;
-                { StreamHintPreview(kind ?: com.limelight.shell.ui.HintKind.STREAM) }
+                { StreamHintPreview(kind ?: com.limelight.shell.ui.HintKind.STREAM, both = state == "both") }
             }
             "pair_pc" -> shellPreview(ShellRoute { Screen.PairPc(back = Screen.Start) })
             "loader" -> loaderPreview
@@ -214,15 +230,20 @@ internal object ScreenPreviews {
     }
 
     /**
-     * Draws [content] at the interface size of `--ei preview_ui_scale 100|115|120|130` (any value, kept within the setting's 100 to 130 %)
-     * instead of the profile's (a stage of its own inside the window's, which the previews read their scale from), and in the app
+     * Draws [content] at the interface size of `--ei preview_interface_size 80…120` (any value, kept on the setting's steps, 100 Automatic)
+     * instead of the profile's (a stage of its own inside the window's; the previews' worlds take it as their profile's size), and in the app
      * language of `--es preview_locale <tag>` (`cs`, `de`, `es`, `fr`, `ja`, `ko`, `pt-BR`, `uk`, `zh-CN`, `en`) instead of the chosen one:
      * the activity's context with resources of that locale, for this window only; nothing is saved.
      */
     @Composable
     fun Variant(intent: Intent, content: @Composable () -> Unit) {
-        val scale = intent.getIntExtra("preview_ui_scale", 0)
-        val scaled: @Composable () -> Unit = { if (scale <= 0) content() else Stage(textScale = scale.coerceIn(100, 130) / 100f, content) }
+        val asked = intent.getIntExtra("preview_interface_size", 0)
+        val scaled: @Composable () -> Unit = {
+            if (asked <= 0) content() else {
+                val size = InterfaceSize.read(asked)
+                CompositionLocalProvider(LocalPreviewSize provides size) { Stage(InterfaceSize.factor(size), content) }
+            }
+        }
         val tag = intent.getStringExtra("preview_locale")?.takeIf { it.isNotBlank() } ?: return scaled()
         val base = LocalContext.current
         val current = androidx.compose.ui.platform.LocalConfiguration.current
@@ -385,8 +406,8 @@ internal object ScreenPreviews {
     private fun ShellPreview(route: ShellRoute) {
         val base = LocalContext.current
         val activity = LocalActivity.current ?: return
-        val textScale = LocalStage.current.textScale
-        val world = remember(route) { PreviewWorld(base, activity, route, textScale) }
+        val size = LocalPreviewSize.current
+        val world = remember(route) { PreviewWorld(base, activity, route, size) }
         DisposableEffect(world) {
             CompanionPreview.liveShell = world.shell // the companion window of a real second display follows this shell
             CompanionPreview.liveAppearance = world.appearanceStore.appearance // and its theme, palette and scale
@@ -427,11 +448,11 @@ internal object ScreenPreviews {
         }
     }
 
-    /** The defaults, dark, at the interface scale of the window, and the palette they give: what the previews without a world draw in. */
+    /** The defaults, dark, at the interface size of the window, and the palette they give: what the previews without a world draw in. */
     @Composable
     internal fun PreviewTheme(content: @Composable (Appearance, DelosColors) -> Unit) {
-        val textScale = LocalStage.current.textScale
-        val appearance = remember(textScale) { Appearance(dark = true, uiScale = (textScale * 100f).roundToInt().coerceIn(100, 130)) }
+        val size = LocalPreviewSize.current
+        val appearance = remember(size) { Appearance(dark = true, interfaceSize = size) }
         val colors = remember(appearance) { delosColors(appearance, null) }
         CompositionLocalProvider(
             LocalDelosColors provides colors, LocalReducedMotion provides false, LocalFocusTracker provides remember { FocusTracker() },
@@ -453,22 +474,36 @@ internal object ScreenPreviews {
         }
     }
 
-    /** A stream's first-use hint ([kind]: the first stream, the first stream menu, the first PlayStation stream) over the game scene. */
+    /**
+     * A stream's first-use hint ([kind]: the first stream, the first stream menu, the first PlayStation stream; [both]: the first stream's
+     * and the PlayStation one together) over the game scene. The stream's own hints are laid out by the stream's [StreamHintLayer] in
+     * the stream's colours (PlayStation's on a PlayStation stream); the stream menu's alone at the bottom (its real place is over the
+     * menu's Upscaler tile: `stream_menu --es preview_hint stream_menu`).
+     */
     @Composable
-    private fun StreamHintPreview(kind: com.limelight.shell.ui.HintKind) = PreviewTheme { _, _ ->
+    private fun StreamHintPreview(kind: com.limelight.shell.ui.HintKind, both: Boolean) = PreviewTheme { _, colors ->
         val res = textResources()
         val context = com.limelight.shell.platform.LocalContext.current
         val device = rememberTutorialDevice(remember(context) { hintPrefs(context) })
         val input = currentTutorialInput()
-        val content = when (kind) {
-            com.limelight.shell.ui.HintKind.STREAM_MENU -> streamMenuHint(res, input, device, null)
-            com.limelight.shell.ui.HintKind.PLAYSTATION -> playStationHint(res, input, device)
-            else -> streamHint(res, input, device)
-        }
-        val place = if (kind == com.limelight.shell.ui.HintKind.PLAYSTATION) com.limelight.shell.ui.HintPlace.TopStart else com.limelight.shell.ui.HintPlace.Bottom
+        val activity = LocalActivity.current as? androidx.activity.ComponentActivity ?: return@PreviewTheme
         Box(Modifier.fillMaxSize()) {
             com.limelight.shell.screens.TutorialGameScreen(Modifier.fillMaxSize(), "")
-            com.limelight.shell.ui.FirstUseHintLayer(content, place, null, com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE) {}
+            if (kind == com.limelight.shell.ui.HintKind.STREAM_MENU) {
+                com.limelight.shell.ui.FirstUseHintLayer(kind, streamMenuHint(res, input, device, null), com.limelight.shell.ui.HintPlace.Bottom, null,
+                    com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE) {}
+            } else {
+                val shown = remember(res, input, device, kind, both) {
+                    buildList {
+                        if (kind == com.limelight.shell.ui.HintKind.STREAM || both) streamHint(res, input, device)?.let { add(com.limelight.shell.ui.HintKind.STREAM to it) }
+                        if (kind == com.limelight.shell.ui.HintKind.PLAYSTATION) playStationHint(res, input, device)?.let { add(com.limelight.shell.ui.HintKind.PLAYSTATION to it) }
+                    }.toMutableStateList()
+                }
+                val playStation = kind == com.limelight.shell.ui.HintKind.PLAYSTATION
+                CompositionLocalProvider(LocalDelosColors provides if (playStation) com.limelight.shell.ps.playStationColors() else colors) {
+                    StreamHintLayer(activity, shown) { closed -> shown.removeAll { it.first == closed } }
+                }
+            }
         }
     }
 
@@ -553,5 +588,5 @@ private fun benchmarkOutcome(): com.limelight.shell.screens.DeviceBenchmarkOutco
         val megapixels = size.outputWidth * size.outputHeight / 1e6f * (if (size.tenBit) 1.2f else 1f)
         size.key() to com.limelight.binding.video.GpuFit.Cost(1.6f * megapixels, 1.1f * megapixels, .3f * megapixels, .4f)
     }
-    return com.limelight.shell.screens.DeviceBenchmarkOutcome(plan, display, own, com.limelight.binding.video.GpuFit.Result(costs, 1.04f))
+    return com.limelight.shell.screens.DeviceBenchmarkOutcome(plan, display, own, com.limelight.binding.video.GpuFit.Result(costs, com.limelight.binding.video.GpuFit.Slowdown(1.04f, 1.04f, 1.04f, 1.04f)))
 }

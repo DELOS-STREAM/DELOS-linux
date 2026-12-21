@@ -583,8 +583,8 @@ open class ArtworkStore(context: Context) {
         const val KEY_API = "sgdb_api_key"
         const val KEY_AUTO = "sgdb_automatic"
         const val MATCH = "match.json"
-        /** Covers, wide covers and a few backgrounds. */
-        const val MEMORY_KIB = 96 * 1024
+        /** Covers, wide covers, backgrounds and logos: the platform's share ([ART_MEMORY_KIB]). */
+        const val MEMORY_KIB = ART_MEMORY_KIB
     }
 }
 

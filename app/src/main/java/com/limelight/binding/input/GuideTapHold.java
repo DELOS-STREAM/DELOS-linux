@@ -1,10 +1,12 @@
 package com.limelight.binding.input;
 
 /**
- * Guide/Home and Back during a stream (issue #102): a tap opens the Delos stream menu and sends nothing to the PC; a hold of
- * {@link #HOLD_MS} sends Guide to the PC (Steam overlay, Game Bar), pressed as soon as the hold time passes, while the button
- * is still down, and released with the button. Pure state with the caller's clock, no Android types: the controller handler
- * feeds it the button edges and the hold timer (one instance per button) and does what it returns.
+ * Back during a stream (issue #102): a tap opens the DELOS stream menu and sends nothing to the PC; a hold of {@link #HOLD_MS}
+ * sends Guide to the PC (Steam overlay, Game Bar), pressed as soon as the hold time passes, while the button is still down, and
+ * released with the button. The Guide/Home button itself is Guide on the PC from the press ({@link #pressGuide}; owner,
+ * 2026-12-20, DELOS-android#320): the stream menu opens with its buttons pressed together or Back. Pure state with the caller's
+ * clock, no Android types: the controller handler feeds it the button edges and the hold timer (one instance per button) and
+ * does what it returns.
  * The optional Windows Back mode returns a short Guide pulse request on tap or Task View on hold; its caller gates
  * that mode to PC streams and owns pulse timing and keyboard delivery.
  */
@@ -54,6 +56,17 @@ public final class GuideTapHold {
         guide = false;
         this.windowsBack = windowsBack;
         decided = false;
+        downAt = nowMs;
+        return true;
+    }
+
+    /** A button that is Guide on the PC from the press (Guide/Home): returns whether Guide went down now (a repeat changes nothing). */
+    public boolean pressGuide(long nowMs) {
+        if (down) return false;
+        down = true;
+        guide = true;
+        windowsBack = false;
+        decided = true;
         downAt = nowMs;
         return true;
     }

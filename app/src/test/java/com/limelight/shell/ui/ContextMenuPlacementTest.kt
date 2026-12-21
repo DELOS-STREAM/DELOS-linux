@@ -154,8 +154,10 @@ class ContextMenuPlacementTest {
 
     @Test
     fun aCompactStagesCardStaysInTheContentAreaAndKeeps48FromTheSides() {
-        for ((w, h) in compactStages) for (scale in listOf(1f, 1.15f, 1.3f)) {
-            val area = l.area(h, scale)
+        // The bars are zoomed by BarZoom
+        val scale = BarZoom.DEFAULT
+        for ((w, h) in compactStages) {
+            val area = l.area(h)
             val bottom = area.bottom
             val top = area.top
             assertEquals((Compact.HINT_BAR - ScreenInsets.HINT_BAR_INSET) * scale + ScreenInsets.GAP_BOTTOM, bottom, .001f)
@@ -179,14 +181,14 @@ class ContextMenuPlacementTest {
             assertTrue("$w x $h at $scale leaves a card of at least two and a half rows: $maxHeight", maxHeight >= 110f + 2.5f * 68f)
         }
         // The cutout at the bottom comes on top
-        assertEquals((Compact.HINT_BAR - ScreenInsets.HINT_BAR_INSET) + 20f + ScreenInsets.GAP_BOTTOM, l.area(1080f, 1f, safeBottom = 20f).bottom, 0f)
+        assertEquals((Compact.HINT_BAR - ScreenInsets.HINT_BAR_INSET) * scale + 20f + ScreenInsets.GAP_BOTTOM, l.area(1080f, safeBottom = 20f).bottom, .001f)
     }
 
     @Test
     fun aCompactStagesMenuOfACircleGoesBesideItWhenItFitsNeitherUnderNorAbove() {
         // The first PC's circle on the 1051 x 1051 stage: 214 px at 116, 420; a card of 374 fits neither under it (the hint bar) nor above it
         val circle = Rect(116f, 420f, 330f, 634f)
-        val area = l.area(1051f, 1.15f)
+        val area = l.area(1051f)
         val bottom = area.bottom
         val p = placeContextMenu(circle, 470f, 374f, true, 1051f, 1051f, l.COMPACT_MARGIN, area.top, bottom, besideWhenCramped = true)
         assertEquals(CaretSide.Left, p.side)

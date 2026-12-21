@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -40,6 +41,7 @@ import com.limelight.shell.ui.ControllerGlyphs
 import com.limelight.shell.ui.InputKind
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.Constraints
 import kotlin.math.roundToInt
@@ -117,7 +119,11 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     LaunchedEffect(activity) {
         if (activity != null) caps = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }.also { stream.capabilities = it }
     }
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    // The header, L1 / R1 and taps follow the selected tab at once; the content, its focus and its help the one it shows, which turns
+    // to the selected one (TabTurn)
+    var selected by rememberSaveable { mutableIntStateOf(0) }
+    val turn = rememberTabTurn(selected, { it }, GameSettingsStore.TABS.size)
+    val tab = turn.shown
     // The global settings' rows of this tab, in their sections; without a touchscreen no on-screen controls, as there
     val touchscreen = remember(activity) { activity?.let { hasTouchscreen(it) } != false }
     val shownFor = mapOf("video_format" to values["video_format"], "list_sgsr_quality" to values["list_sgsr_quality"])
@@ -151,13 +157,13 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val room = SettingsLayout.listRoom(compact) * k
     val bringIntoView = rememberMarginBringIntoView(scroll, before = room, after = room, stagePx = k, toEnds = true)
     fun changeTab(next: Int) {
-        if (next == tab) return
+        if (next == selected) return
         transfer.request()
-        tab = next
+        selected = next
     }
-    DisposableEffect(shell, tab) {
+    DisposableEffect(shell, selected) {
         val handler: (Int) -> Unit = { dir ->
-            changeTab(Math.floorMod(tab + dir, GameSettingsStore.TABS.size))
+            changeTab(Math.floorMod(selected + dir, GameSettingsStore.TABS.size))
             feedback.play(Cue.MOVE)
         }
         shell.onShoulder = handler
@@ -210,14 +216,19 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val gpu = rememberGpuFit(values)
     // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14)
     androidx.compose.runtime.LaunchedEffect(gpu) { gpu?.let { stream.turnOffWhatDoesNotFit(it) } }
-    val detail = focused?.let {
-        gameSettingDetails(res, it, values, caps?.choices(res, it, values) ?: it.choices, budget) +
-            if (it.key == "seekbar_bitrate_kbps" && linkNote != null) "\n\n$linkNote" else ""
+    // What the help says of a row: where its value comes from, its help and its benchmark note (the docked help measures every row's)
+    fun rowHelp(spec: SettingSpec): GameRowHelp {
+        val choices = caps?.choices(res, spec, values) ?: spec.choices
+        return GameRowHelp(spec, spec.key in custom, profileValueLabel(res, spec, values[spec.key] ?: spec.default, choices),
+            profileValueLabel(res, spec, profileValues[spec.key] ?: spec.default, choices),
+            gameSettingDetails(res, spec, values, choices, budget) + if (spec.key == "seekbar_bitrate_kbps" && linkNote != null) "\n\n$linkNote" else "",
+            SettingsHelp.gpuFit(res, spec.key, values, gpu), impact(spec.key, values) != null)
     }
-    val gpuFit = focused?.let { SettingsHelp.gpuFit(res, it.key, values, gpu) }
-    val focusedChoices = focused?.let { caps?.choices(res, it, values) ?: it.choices }.orEmpty()
-    val currentLabel = focused?.let { profileValueLabel(res, it, values[it.key] ?: it.default, focusedChoices) }
-    val profileLabel = focused?.let { profileValueLabel(res, it, profileValues[it.key] ?: it.default, focusedChoices) }
+    val focusedHelp = focused?.let(::rowHelp)
+    val detail = focusedHelp?.detail
+    val gpuFit = focusedHelp?.gpuFit
+    val currentLabel = focusedHelp?.currentLabel
+    val profileLabel = focusedHelp?.profileLabel
     // On a dual-screen device the second panel shows the focused option's description, large; the list then has the room of the panel (docs/DUAL_SCREEN.md)
     val helpTitle = focused?.label ?: res.getString(R.string.settings_game_panel_title)
     val helpBody = listOfNotNull(gpuFit?.text, detail?.takeIf { it.isNotBlank() } ?: res.getString(R.string.settings_game_only_this_game, screen.app.name))
@@ -235,193 +246,144 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     )
     PublishCompanionHelp(help)
     val hideDescription = hidesDescription(companionShowsHelp(), help)
-    val bottom = SettingsLayout.bottom(stage)
-    val margin = SettingsLayout.margin(stage)
-    // Compact: one header row on a shorter banner (the name, the tabs and Reset all as a circle), the list at full width under it and the
-    // description as a dock under the list
+    // One header row on the banner (the name, the tabs and Reset all as a circle; SettingsHeader); compact: the list at full width under it
+    // and the description as a dock under the list, or beside it where the dock leaves fewer than three whole rows
     val headTop = GameSettingsLayout.headTop(stage)
-    val headHeight = GameSettingsLayout.headHeight(stage)
-    val listTop = GameSettingsLayout.listTop(stage)
-    val listInnerTop = if (compact) GameSettingsLayout.COMPACT_LIST_INNER_TOP else GameSettingsLayout.LIST_INNER_TOP
-    val listX = if (compact) margin - 18f else GameSettingsLayout.LIST_X
-    // Compact: where the dock would leave fewer than three whole rows the description stands beside the list instead, the rows on two lines
-    val beside = compact && !hideDescription && SettingsFit.variant(stage, listTop + listInnerTop) == SettingsFit.Variant.BESIDE
-    val panelWidth = SettingsFit.panelWidth(stage)
-    // The list spans the panel's room too while a companion window shows the description
-    val listWidth = when {
-        beside -> stage.stageWidth - margin - panelWidth - SettingsFit.PANEL_GAP - listX
-        compact -> stage.stageWidth - 2 * (margin - 18f)
-        hideDescription -> stage.stageWidth - 2 * GameSettingsLayout.LIST_X
-        else -> stage.stageWidth - GameSettingsLayout.LIST_WIDTH_LESS
-    }
-    val dockHeight = HelpDockLayout.height(stage.stageHeight, listTop + listInnerTop, bottom, SettingsLayout.tallRow(stage))
-    val listBottom = if (compact && !hideDescription && !beside) bottom + dockHeight + HelpDockLayout.LIST_GAP else bottom
-    // The header breathes (docs/DESIGN_SYSTEM.md, "Breathing row"): the custom-settings chip (and the compact tabs) give way to a focused
-    // Reset all, the tab row to a TV's focused tab
+    val arrangement = GameSettingsLayout.arrangement(stage, hideDescription)
+    val listTop = arrangement.listTop
+    val listInnerTop = arrangement.listInnerTop
+    val beside = arrangement.beside
+    // The help dock takes the height of the list's longest help: the list ends over its laid-out top (GameSettingsLayout.Arrangement.listBox)
+    val dockShown = remember { mutableIntStateOf(0) }
+    // The header breathes (docs/DESIGN_SYSTEM.md, "Breathing row"): the tabs give way to a focused Reset all
     val resetBreath = remember { FocusBreath() }
-    val tabsBreath = remember { FocusBreath() }
-    val stagePx = stageUnit()
-    var resetWidth by remember { mutableFloatStateOf(0f) }
-    // Nothing to reset: dimmed and skipped. Down returns to the row last focused, not the nearest one
-    val resetModifier = Modifier.onSizeChanged { resetWidth = it.width / stagePx }.breathingItem(FocusSpacing.PILL, breath = resetBreath)
+    // Nothing to reset: dimmed and skipped. Up from the list's first row reaches it (FocusedListNavigation.exitUp: it stands out of the
+    // list's beam); Down returns to the row last focused, not the nearest one
+    val resetRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+    navigation.exitUp = resetRequester
+    val resetModifier = Modifier.breathingItem(FocusSpacing.PILL, breath = resetBreath)
         .alpha(if (custom.isEmpty()) .4f else 1f)
         .onFocusChanged { onBanner = it.hasFocus }
+        .focusRequester(resetRequester)
         .focusProperties {
             canFocus = custom.isNotEmpty()
-            down = (focusedKey?.takeIf { key -> rows.any { it.key == key } } ?: rows.firstOrNull()?.key)
-                ?.let { navigation.requester(it) } ?: androidx.compose.ui.focus.FocusRequester.Default
+            down = navigation.downTarget(focusedKey)
         }
-    val tabs: @Composable () -> Unit = {
-        ShoulderLabel("L1")
-        GameSettingsStore.TABS.forEachIndexed { i, next ->
-            TabPill(next.icon, next.label(res), tab == i, Modifier.padding(horizontal = 5.px), tabCustom[i], collapse = compact) { changeTab(i) }
-        }
-        ShoulderLabel("R1")
-    }
+    val tabs = GameSettingsStore.TABS.mapIndexed { i, next -> HeaderTab(next.icon, next.label(res), tabCustom[i]) }
     Box(Modifier.fillMaxSize()) {
-        FocusTransferTarget(transfer)
+        FocusTransferTarget(transfer, holds = { turn.leaving })
         GameBanner(art, heroImage ?: coverImage ?: boxImage, com.limelight.shell.ui.heroBlur(appearance.heroBlur))
-        if (compact) {
-            // The eyebrow and the game's name, the tabs (centred on the stage while the name leaves them the room, else flush against the
-            // circle) and Reset all, which is flush with the content's right edge like the global settings' search
-            // The count of the game's custom settings (the chip of the 16:9 header) is the accent badge on the circle
-            CompactGameHeader(screen.pc.name, screen.app.name, headTop, headHeight, tabs,
-                give = { gap -> SettingsLayout.circleGive(SettingsLayout.searchSize(stage), gap, resetBreath.progress) }) {
-                val searchSize = SettingsLayout.searchSize(stage)
-                Box(Modifier.size(searchSize.px)) {
-                    CircleIconButton(Symbols.RESET, stringResource(R.string.settings_game_reset_all) + " · " + customSettingsLabel(res, custom.size),
-                        resetModifier.size(searchSize.px), clickCue = if (custom.isEmpty()) null else Cue.SELECT, click = resetAll)
-                    if (custom.isNotEmpty()) {
-                        val colors = LocalDelosColors.current
-                        Box(Modifier.align(Alignment.TopEnd).offset(y = (-10).px).zIndex(5f).defaultMinSize(minWidth = 30.px, minHeight = 30.px)
-                            .clip(CircleShape).background(colors.accent).padding(horizontal = 8.px), contentAlignment = Alignment.Center) {
-                            BasicText("${custom.size}", style = TextStyle(color = colors.onAccent, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 18.tpx))
-                        }
+        // The eyebrow and the game's name (it keeps at least TITLE_MIN where the tabs need the room), the tabs and Reset all, which is flush
+        // with the content's right edge like the settings' search; the count of the game's custom settings is the accent badge on the circle
+        SettingsHeader(headTop, tabs, selected, ::changeTab, title = { GameTitle(screen.pc.name, screen.app.name, Modifier) },
+            height = GameSettingsLayout.HEAD_HEIGHT, titleKeeps = GameSettingsLayout.TITLE_MIN, buttonBreath = resetBreath) {
+            val searchSize = SettingsLayout.searchSize(stage)
+            Box(Modifier.size(searchSize.px)) {
+                CircleIconButton(Symbols.RESET, stringResource(R.string.settings_game_reset_all) + " · " + customSettingsLabel(res, custom.size),
+                    resetModifier.size(searchSize.px), clickCue = if (custom.isEmpty()) null else Cue.SELECT, click = resetAll)
+                if (custom.isNotEmpty()) {
+                    val colors = LocalDelosColors.current
+                    Box(Modifier.align(Alignment.TopEnd).offset(y = (-10).px).zIndex(5f).defaultMinSize(minWidth = 30.px, minHeight = 30.px)
+                        .clip(CircleShape).background(colors.accent).padding(horizontal = 8.px), contentAlignment = Alignment.Center) {
+                        BasicText("${custom.size}", style = TextStyle(color = colors.onAccent, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 18.tpx))
                     }
                 }
             }
-        } else {
-            // The eyebrow, the game's name, the custom-settings chip and Reset all, on the banner
-            GameHeader(screen.pc.name, screen.app.name, custom.size, Modifier.offset(margin.px, headTop.px)
-                .width((stage.stageWidth - 2 * margin).px).height(headHeight.px),
-                chipGive = { resetBreath.progress * Breathing.target(FocusSpacing.PILL, resetWidth, GameSettingsLayout.CHIP_TO_RESET) }) {
-                PillButton(stringResource(R.string.settings_game_reset_all), Symbols.RESET, resetAll, resetModifier,
-                    compact = true, clickCue = if (custom.isEmpty()) null else Cue.SELECT)
-            }
-            // Centred on the stage, like the global settings' tabs
-            TabRow(GameSettingsLayout.tabsTop(stage), SettingsLayout.TABS_HEIGHT.px, left = margin, right = stage.stageWidth - margin,
-                drop = { GameSettingsLayout.HEAD_TABS.opening(0f, tabsBreath.progress) }, breath = tabsBreath, content = tabs)
         }
-        CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalEntranceStagger provides rememberEntranceStagger(tab to game), LocalRowValueUnder provides beside) {
-            key(tab, game) {
-                // One ring glides between the rows; the host carries the list's size and viewport (room at the sides for the plate's glow, edges
-                // that fade while rows continue behind them), so the ring fades with the rows
-                SettingRowList(Modifier.padding(start = listX.px, top = listTop.px, bottom = listBottom.px)
-                    .width(listWidth.px).fillMaxHeight().settingListViewport(stage, scroll, SettingsLayout.listFade(compact))) {
-                    Column(
-                        modifier = Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(scroll).verticalScroll(scroll)
-                            .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = listInnerTop.px, bottom = 140.px),
-                        verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px)) {
-                        // The global settings' section headings, over the first row of each section
-                        var previous = ""
-                        val autoAudio = com.limelight.shell.settings.rememberAutoAudio()
-                        rows.forEach { spec ->
-                            if (spec.section != previous) {
-                                key("section-${spec.section}") { SectionHeading(spec.section) }
-                                previous = spec.section
-                            }
-                            key(spec.key) {
-                                val current = values[spec.key] ?: spec.default
-                                val choices = if (spec.kind == SettingKind.CHOICE) (caps?.choices(res, spec, values) ?: spec.choices).withAutoAudio(res, spec.key, autoAudio) else spec.choices
-                                val value = when (spec.kind) {
-                                    SettingKind.TOGGLE -> RowValue.Toggle(current as? Boolean ?: false) { stream.write(spec, it) }
-                                    SettingKind.CHOICE -> RowValue.Choice(spec.choiceLabel(res, current, choices), { dir ->
-                                        nextSettingChoice(current, choices, dir)?.let { stream.write(spec, it.value) }
-                                    }, options = choices.map { it.label }, selected = choices.indexOfFirst { it.value == current },
-                                        onPick = { i -> choices.getOrNull(i)?.let { stream.write(spec, it.value) } })
-                                    SettingKind.SLIDER -> RowValue.Slider((current as? Number)?.toInt() ?: spec.min,
-                                        spec.min, spec.max, spec.step, spec.unit, spec.divisor,
-                                        minText = if (spec.key == "seekbar_gyro_smoothing") res.getString(R.string.settings_screen_gyro_off, 0) else null) { stream.write(spec, it) }
-                                    SettingKind.TEXT -> RowValue.Text(textValueLabel(res, spec.key, current)) { act(spec) }
-                                    else -> RowValue.Info(current?.toString().orEmpty())
+        // The content under the header row turns with the tab and switches it with a horizontal swipe (L16, tabSwipe)
+        Box(Modifier.fillMaxSize().padding(top = listTop.px).tabSwipe(turn)) {
+            CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalEntranceStagger provides rememberEntranceStagger(tab to game), LocalRowValueUnder provides beside) {
+                key(tab, game) {
+                    // One ring glides between the rows; the host carries the list's size and viewport (room at the sides for the plate's glow, edges
+                    // that fade while rows continue behind them), so the ring fades with the rows
+                    SettingRowList(arrangement.listBox(dockShown).fillMaxHeight().settingListViewport(stage, scroll, SettingsLayout.listFade(compact))) {
+                        Column(
+                            modifier = Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(scroll).verticalScroll(scroll)
+                                .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = listInnerTop.px, bottom = 140.px),
+                            verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px)) {
+                            // The global settings' section headings, over the first row of each section
+                            var previous = ""
+                            val autoAudio = com.limelight.shell.settings.rememberAutoAudio()
+                            rows.forEach { spec ->
+                                if (spec.section != previous) {
+                                    key("section-${spec.section}") { SectionHeading(spec.section) }
+                                    previous = spec.section
                                 }
-                                val isCustom = spec.key in custom
-                                val hint = bitrateHint.takeIf { spec.key == "seekbar_bitrate_kbps" }
-                                val profileLine = res.getString(R.string.settings_game_profile_line, profileValueLabel(res, spec, profileValues[spec.key] ?: spec.default, choices))
-                                val enabled = caps != null && stream.enabled(spec, caps, gpu)
-                                // A custom row resets from START: a choice's list of values ends with the reset, a slider's menu opens its popup
-                                // or resets, another row's menu resets; X resets it directly
-                                val adjust = rowPopupFor(spec.label, value).takeIf { value is RowValue.Slider && enabled && picker != null }
-                                    ?.let { popup -> listOf(MenuItem(Symbols.TUNE, res.getString(R.string.shell_hint_adjust)) { picker?.invoke(popup) }) }.orEmpty()
-                                val menu = if (isCustom) ContextMenu(spec.label, adjust + MenuItem(Symbols.RESET, res.getString(R.string.settings_game_reset_menu)) { resetRow(spec.key) }) else null
-                                SettingRow(spec.icon, spec.label, value, Modifier.focusedListRow(navigation, spec.key),
-                                    // Compact: the dock under the list says where the focused value comes from, so a plain row keeps only the hint
-                                    description = (if (compact) hint else dotJoin(res, res.getString(R.string.settings_game_from_profile), hint)).takeIf { !isCustom },
-                                    override = if (isCustom) RowOverride(dotJoin(res, profileLine, hint), touch) { resetRow(spec.key) } else null,
-                                    enabled = enabled, contextMenu = menu,
-                                    impact = impact(spec.key, values), beta = isBetaSetting(spec.key),
-                                    subtitle = settingSubtitle(res, spec.key), status = SettingsHelp.gpuFit(res, spec.key, values, gpu)?.takeIf { SettingsHelp.showsGpuFitDot(spec.key) }?.state?.tone(),
-                                    onFocused = { focusedKey = spec.key },
-                                    popupReset = if (isCustom) ({ resetRow(spec.key) }) else null)
+                                key(spec.key) {
+                                    val current = values[spec.key] ?: spec.default
+                                    val choices = if (spec.kind == SettingKind.CHOICE) (caps?.choices(res, spec, values) ?: spec.choices).withAutoAudio(res, spec.key, autoAudio) else spec.choices
+                                    val value = when (spec.kind) {
+                                        SettingKind.TOGGLE -> RowValue.Toggle(current as? Boolean ?: false) { stream.write(spec, it) }
+                                        SettingKind.CHOICE -> RowValue.Choice(spec.choiceLabel(res, current, choices), { dir ->
+                                            nextSettingChoice(current, choices, dir)?.let { stream.write(spec, it.value) }
+                                        }, options = choices.map { it.label }, selected = choices.indexOfFirst { it.value == current },
+                                            onPick = { i -> choices.getOrNull(i)?.let { stream.write(spec, it.value) } })
+                                        SettingKind.SLIDER -> RowValue.Slider((current as? Number)?.toInt() ?: spec.min,
+                                            spec.min, spec.max, spec.step, spec.unit, spec.divisor,
+                                            minText = if (spec.key == "seekbar_gyro_smoothing") res.getString(R.string.settings_screen_gyro_off, 0) else null) { stream.write(spec, it) }
+                                        SettingKind.TEXT -> RowValue.Text(textValueLabel(res, spec.key, current)) { act(spec) }
+                                        else -> RowValue.Info(current?.toString().orEmpty())
+                                    }
+                                    val isCustom = spec.key in custom
+                                    val hint = bitrateHint.takeIf { spec.key == "seekbar_bitrate_kbps" }
+                                    val profileLine = res.getString(R.string.settings_game_profile_line, profileValueLabel(res, spec, profileValues[spec.key] ?: spec.default, choices))
+                                    val enabled = caps != null && stream.enabled(spec, caps, gpu)
+                                    // A custom row resets from START: a choice's list of values ends with the reset, a slider's menu opens its popup
+                                    // or resets, another row's menu resets; X resets it directly
+                                    val adjust = rowPopupFor(spec.label, value).takeIf { value is RowValue.Slider && enabled && picker != null }
+                                        ?.let { popup -> listOf(MenuItem(Symbols.TUNE, res.getString(R.string.shell_hint_adjust)) { picker?.invoke(popup) }) }.orEmpty()
+                                    val menu = if (isCustom) ContextMenu(spec.label, adjust + MenuItem(Symbols.RESET, res.getString(R.string.settings_game_reset_menu)) { resetRow(spec.key) }) else null
+                                    SettingRow(spec.icon, spec.label, value, Modifier.focusedListRow(navigation, spec.key),
+                                        // Compact: the dock under the list says where the focused value comes from, so a plain row keeps only the hint
+                                        description = (if (compact) hint else dotJoin(res, res.getString(R.string.settings_game_from_profile), hint)).takeIf { !isCustom },
+                                        override = if (isCustom) RowOverride(dotJoin(res, profileLine, hint), touch) { resetRow(spec.key) } else null,
+                                        enabled = enabled, contextMenu = menu,
+                                        impact = impact(spec.key, values), beta = isBetaSetting(spec.key),
+                                        subtitle = settingSubtitle(res, spec.key), status = SettingsHelp.gpuFit(res, spec.key, values, gpu)?.takeIf { SettingsHelp.showsGpuFitDot(spec.key) }?.state?.tone(),
+                                        onFocused = { focusedKey = spec.key },
+                                        popupReset = if (isCustom) ({ resetRow(spec.key) }) else null)
+                                }
                             }
                         }
                     }
                 }
             }
+            if (!hideDescription) GameSettingsPanel(
+                arrangement.panel(this, stage, dockShown),
+                game = screen.app.name, focused = focused, isCustom = focused?.key in custom, touch = touch,
+                currentLabel = currentLabel, profileLabel = profileLabel,
+                detail = detail, tabCustom = tabCustom,
+                showImpactLegend = focusedHelp?.legend == true, gpuFit = gpuFit,
+                dock = compact && !beside,
+                dockRows = if (arrangement.docked) rows.map(::rowHelp) else emptyList(),
+            )
         }
-        if (!hideDescription) GameSettingsPanel(
-            when {
-                beside -> Modifier.align(Alignment.TopEnd).padding(top = listTop.px, end = margin.px, bottom = bottom.px).width(panelWidth.px).fillMaxHeight()
-                compact -> Modifier.align(Alignment.BottomCenter).padding(start = margin.px, end = margin.px, bottom = bottom.px).fillMaxWidth().height(dockHeight.px)
-                else -> Modifier.align(Alignment.TopEnd).padding(top = GameSettingsLayout.panelTop(stage).px, end = SettingsLayout.TITLE_X.px, bottom = bottom.px)
-                    .width(520.px).fillMaxHeight()
-            },
-            game = screen.app.name, focused = focused, isCustom = focused?.key in custom, touch = touch,
-            currentLabel = currentLabel, profileLabel = profileLabel,
-            detail = detail, tabCustom = tabCustom,
-            showImpactLegend = focused != null && impact(focused.key, values) != null, gpuFit = gpuFit,
-            dock = compact && !beside,
-        )
     }
 }
 
 /**
- * Where the per-game screen puts its banner, title block, tabs, list and panel (stage px; docs/GUI.md). The header starts at the
- * settings family's top ([SettingsLayout.top]: the content area under the status bar); the tabs, the list and the panel keep their
- * distances under it. The header grows with the interface size where its two lines no longer fit ([headHeight]), and everything under
- * it moves down by as much.
+ * Where the per-game screen puts its banner, header row, list and panel (stage px; docs/GUI.md). The header row ([SettingsHeader]: the
+ * title block, the tabs and Reset all) starts at the settings family's top ([SettingsLayout.top]: the content area under the status bar);
+ * the list and the panel keep their distances under it, which are the global settings' ([SettingsLayout.listTop]).
  */
 internal object GameSettingsLayout {
-    /** The header's height at interface size 1 (16:9); taller where the title block needs it ([headHeight]). */
-    const val HEAD_HEIGHT = 92f
-
-    /**
-     * The header over the tab row: a breathing gap (docs/DESIGN_SYSTEM.md, "Breathing row") resting at the focus air under the title block,
-     * opening while a TV's tab has the focus (the tab row moves down). Reset all is centred on the header, at least 14 px inside its bottom,
-     * so its focus edge keeps the focus air from the tabs without opening it (GameSettingsHeaderTest).
-     */
-    val HEAD_TABS = BreathingPair(null, 0f, TabFocus.LOOK, SettingsLayout.TABS_HEIGHT, FocusSpacing.AIR)
-    val HEAD_TO_TABS: Float = HEAD_HEIGHT + HEAD_TABS.rest
-
-    /** The banner reaches this far under the header's top (its art fades out under the tabs, 84 px under their top). */
-    val BANNER_BELOW_HEAD: Float = HEAD_TO_TABS + 84f
-
-    /**
-     * The custom-settings chip beside Reset all at rest, a breathing gap along the header: the chip gives way toward the name while Reset
-     * all has the focus.
-     */
-    const val CHIP_TO_RESET = FocusSpacing.AIR
-
     /** The title block: the eyebrow (Figtree at its own line, 1.2 em: figtree.ttf hhea), [TITLE_GAP] and the game's name (Unbounded). */
     const val EYEBROW_SIZE = 16f
     const val EYEBROW_LINE = 1.2f
     const val TITLE_GAP = 4f
-    const val NAME_SIZE = 46f
+    const val NAME_SIZE = SettingsHeaderLayout.TITLE_SIZE
     const val NAME_LINE = 1.35f
 
-    /** The list's top edge under the header's (90 px under the tabs' top; its top fade is 14 px) and the padding inside it. */
-    val HEAD_TO_LIST: Float = HEAD_TO_TABS + 90f
+    /** The title block's height: the eyebrow's line, the gap and the name's line. */
+    const val TITLE_HEIGHT = EYEBROW_SIZE * EYEBROW_LINE + NAME_SIZE * NAME_LINE + TITLE_GAP
+
+    /**
+     * From the header row's bottom to the list's top edge, and the list's padding over its first row: its first row 44 px under the row
+     * (compact 20), as in the global settings.
+     */
+    const val HEAD_TO_LIST = 14f
     const val LIST_INNER_TOP = 30f
+    const val COMPACT_LIST_INNER_TOP = 20f
     const val LIST_X = 132f
 
     /**
@@ -429,46 +391,98 @@ internal object GameSettingsLayout {
      * It is the panel's 520 px plus the right margin of 150, the gap of 38 and [LIST_X].
      */
     const val LIST_WIDTH_LESS = 840f
-    val HEAD_TO_PANEL: Float = HEAD_TO_TABS + 106f
 
-    /**
-     * The compact stage: a shorter banner and ONE header row at the content area's top: the name at the left, the 66 px tabs (64 touch
-     * minimum) and the Reset all circle. The list at full width starts where the row ends, its first row [COMPACT_LIST_INNER_TOP] further
-     * down: about 30 px under the tabs.
-     */
-    const val COMPACT_BANNER_BELOW_HEAD = 96f
-    const val COMPACT_HEAD_HEIGHT = 88f
-    const val COMPACT_LIST_INNER_TOP = 20f
+    /** The 520 px panel's top under the list's: level with the list's first row less the 14 px the global settings' list keeps over it. */
+    const val PANEL_BELOW_LIST = LIST_INNER_TOP - 14f
+
+    /** The banner reaches this far under the header row (its art fades out under the list's top); compact: a shorter banner. */
+    const val BANNER_BELOW_HEAD = 84f
+    const val COMPACT_BANNER_BELOW_HEAD = 8f
 
     /** The header's top: the settings family's ([SettingsLayout.top]). */
     fun headTop(stage: StageMetrics): Float = SettingsLayout.top(stage)
 
-    /** The title block's height at [textScale]: the eyebrow's line, the gap and the name's line, both lines zoomed with the interface size. */
-    fun titleHeight(textScale: Float): Float = (EYEBROW_SIZE * EYEBROW_LINE + NAME_SIZE * NAME_LINE) * textScale + TITLE_GAP
+    /** The header row's height: the tab row's, or the title block's where that is taller. */
+    val HEAD_HEIGHT: Float = maxOf(SettingsLayout.TABS_HEIGHT, TITLE_HEIGHT)
 
-    /** The header's height: [HEAD_HEIGHT] (compact [COMPACT_HEAD_HEIGHT]) or the title block's where that is taller. */
-    fun headHeight(stage: StageMetrics): Float =
-        maxOf(if (stage.shape == StageShape.COMPACT) COMPACT_HEAD_HEIGHT else HEAD_HEIGHT, titleHeight(stage.textScale))
-
-    /** How far the header grew past its base height; the tabs, the list, the panel and the banner move down by as much. */
-    private fun growth(stage: StageMetrics): Float =
-        headHeight(stage) - if (stage.shape == StageShape.COMPACT) COMPACT_HEAD_HEIGHT else HEAD_HEIGHT
-
-    /** The tab row's top on the taller shapes (compact: the tabs are in the header row). */
-    fun tabsTop(stage: StageMetrics): Float = headTop(stage) + HEAD_TO_TABS + growth(stage)
+    /** The list's top edge, under the header row. */
+    fun listTop(stage: StageMetrics): Float = headTop(stage) + HEAD_HEIGHT + if (stage.shape == StageShape.COMPACT) 0f else HEAD_TO_LIST
 
     /** The 520 px panel's top on the taller shapes. */
-    fun panelTop(stage: StageMetrics): Float = headTop(stage) + HEAD_TO_PANEL + growth(stage)
+    fun panelTop(stage: StageMetrics): Float = listTop(stage) + PANEL_BELOW_LIST
 
-    /** The list's top edge: under the header row (compact) or under the header and the tabs. */
-    fun listTop(stage: StageMetrics): Float = headTop(stage) + growth(stage) + if (stage.shape == StageShape.COMPACT) COMPACT_HEAD_HEIGHT else HEAD_TO_LIST
-
-    /** The banner's height: it holds the header (and the tabs on the taller shapes). */
+    /** The banner's height: it holds the header row. */
     fun bannerHeight(stage: StageMetrics): Float =
-        headTop(stage) + growth(stage) + if (stage.shape == StageShape.COMPACT) COMPACT_BANNER_BELOW_HEAD else BANNER_BELOW_HEAD
+        headTop(stage) + HEAD_HEIGHT + if (stage.shape == StageShape.COMPACT) COMPACT_BANNER_BELOW_HEAD else BANNER_BELOW_HEAD
 
-    /** The game's name keeps at least this much of the compact header row; the tabs scroll in the rest. */
+    /** The game's name keeps at least this much of the header row where the tabs need the room; the tabs scroll in the rest. */
     const val TITLE_MIN = 240f
+
+    /**
+     * Where the list and the description stand on [stage] (the screen and its debug preview share it, so the preview never draws another
+     * layout): wide, the list from [LIST_X] and the 520 px panel; compact, the list at the content's full width over the help dock, or
+     * beside the help panel where the dock leaves fewer than three whole rows ([SettingsFit]); [hideDescription]: a companion screen shows
+     * the help, the list takes its room.
+     */
+    fun arrangement(stage: StageMetrics, hideDescription: Boolean): Arrangement {
+        val compact = stage.shape == StageShape.COMPACT
+        val margin = SettingsLayout.margin(stage)
+        val listTop = listTop(stage)
+        val listInnerTop = if (compact) COMPACT_LIST_INNER_TOP else LIST_INNER_TOP
+        val listX = if (compact) margin - 18f else LIST_X
+        val beside = compact && !hideDescription && SettingsFit.variant(stage, listTop + listInnerTop) == SettingsFit.Variant.BESIDE
+        val panelWidth = SettingsFit.panelWidth(stage)
+        val listWidth = when {
+            beside -> stage.stageWidth - margin - panelWidth - SettingsFit.PANEL_GAP - listX
+            compact -> stage.stageWidth - 2 * (margin - 18f)
+            hideDescription -> stage.stageWidth - 2 * LIST_X
+            else -> stage.stageWidth - LIST_WIDTH_LESS
+        }
+        val bottom = SettingsLayout.bottom(stage)
+        val docked = compact && !hideDescription && !beside
+        // The dock's height at most: it is as tall as the list's longest help needs (HelpDock)
+        val dockHeight = HelpDockLayout.height(stage.stageHeight, listTop + listInnerTop, bottom, SettingsLayout.tallRow(stage))
+        val listBottom = if (docked) bottom + dockHeight + HelpDockLayout.LIST_GAP else bottom
+        return Arrangement(compact, beside, docked, margin, listTop, listInnerTop, listX, listWidth, listBottom, panelWidth, dockHeight, bottom)
+    }
+
+    /** [arrangement]'s result, stage px; [listBottom] over a [docked] help is the room under the list while the dock has its full height. */
+    class Arrangement(
+        val compact: Boolean, val beside: Boolean, val docked: Boolean, val margin: Float, val listTop: Float, val listInnerTop: Float, val listX: Float,
+        val listWidth: Float, val listBottom: Float, val panelWidth: Float, val dockHeight: Float, val bottom: Float,
+    ) {
+        /**
+         * The list's box: [listX] from the left and [listWidth] wide, ending [listBottom] over the screen's bottom; over the help dock,
+         * [HelpDockLayout.LIST_GAP] over the dock's laid-out top instead ([dockShown], window px, 0 before the dock is laid out), so the list takes
+         * the room the dock does not need where the list's helps are short (L15). Read while laying out: the list follows the dock without
+         * recomposing.
+         */
+        @Composable
+        fun listBox(dockShown: IntState): Modifier {
+            if (!docked) return Modifier.padding(start = listX.px, bottom = listBottom.px).width(listWidth.px)
+            val under = (bottom + HelpDockLayout.LIST_GAP).px
+            val full = dockHeight.px
+            return Modifier.padding(start = listX.px).width(listWidth.px).layout { measurable, constraints ->
+                val dock = dockShown.intValue
+                val cut = under.roundToPx() + if (dock > 0) dock else full.roundToPx()
+                val height = (constraints.maxHeight - cut).coerceAtLeast(0)
+                val placeable = measurable.measure(constraints.copy(minHeight = minOf(constraints.minHeight, height), maxHeight = height))
+                layout(placeable.width, placeable.height + cut) { placeable.place(0, 0) }
+            }
+        }
+
+        /** The description's place in the screen's box: beside the list, the dock under it (its height reported to [dockShown]), or the wide panel. */
+        @Composable
+        fun panel(scope: BoxScope, stage: StageMetrics, dockShown: MutableIntState): Modifier = with(scope) {
+            when {
+                beside -> Modifier.align(Alignment.TopEnd).padding(end = margin.px, bottom = bottom.px).width(panelWidth.px).fillMaxHeight()
+                compact -> Modifier.align(Alignment.BottomCenter).padding(start = margin.px, end = margin.px, bottom = bottom.px)
+                    .onSizeChanged { dockShown.intValue = it.height }.fillMaxWidth().heightIn(max = dockHeight.px)
+                else -> Modifier.align(Alignment.TopEnd).padding(top = (panelTop(stage) - listTop).px, end = SettingsLayout.TITLE_X.px, bottom = bottom.px)
+                    .width(SettingsFit.widePanel(stage).px).fillMaxHeight()
+            }
+        }
+    }
 }
 
 /**
@@ -511,26 +525,9 @@ internal fun GameBanner(art: GameArt, image: ImageBitmap?, blurPx: Int) {
     }
 }
 
-/** The title block on the banner: the eyebrow, the game's name and, on the right, the custom-settings chip and [action] (Reset all). */
+/** The eyebrow ("Game settings · the PC") over the game's name, each on one line: the per-game header row's title ([SettingsHeader]). */
 @Composable
-internal fun GameHeader(pc: String, game: String, customCount: Int, modifier: Modifier, chipGive: () -> Float, action: @Composable () -> Unit) {
-    val colors = LocalDelosColors.current
-    val res = textResources()
-    val k = stageUnit()
-    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        GameTitle(pc, game, Modifier.weight(1f))
-        Spacer(Modifier.width(16.px))
-        // [GameSettingsLayout.CHIP_TO_RESET] before Reset all, more while it has the focus: the name gives up the room
-        Box(Modifier.breathingSpace(k) { GameSettingsLayout.CHIP_TO_RESET + chipGive() }) {
-            Chip(if (customCount == 0) Symbols.CHECK_CIRCLE else Symbols.TUNE, customSettingsLabel(res, customCount), if (customCount == 0) null else colors.accent3)
-        }
-        action()
-    }
-}
-
-/** The eyebrow ("Game settings · the PC") over the game's name, each on one line. */
-@Composable
-private fun GameTitle(pc: String, game: String, modifier: Modifier) {
+internal fun GameTitle(pc: String, game: String, modifier: Modifier) {
     val colors = LocalDelosColors.current
     val k = stageUnit()
     // The prototype's text shadows (0 2 10 and 0 4 24) keep the text legible on a bright hero
@@ -544,52 +541,11 @@ private fun GameTitle(pc: String, game: String, modifier: Modifier) {
     }
 }
 
-/**
- * The compact header row at [y]: the title block at the left, the [tabs] and [action] (Reset all as a circle) flush with the content's right
- * edge. The tabs are placed by [TabRowLayout]: exactly centred on the stage while the name leaves them the room, otherwise their R1 badge
- * sits [SettingsLayout.SEARCH_GAP] before the circle; the name has what is left of them and ends in an ellipsis when that is too little.
- */
-@Composable
-private fun CompactGameHeader(
-    pc: String, game: String, y: Float, height: Float, tabs: @Composable () -> Unit, give: (Float) -> Float, action: @Composable () -> Unit,
-) {
-    val stage = LocalStage.current
-    val margin = SettingsLayout.margin(stage)
-    val scroll = rememberScrollState()
-    Layout(
-        content = {
-            GameTitle(pc, game, Modifier)
-            SelectionPillHost(Modifier.height(targetPx(SettingsLayout.TABS_HEIGHT)).tabScroll(scroll), content = tabs)
-            action()
-        },
-        modifier = Modifier.offset(y = y.px).fillMaxWidth().height(height.px),
-    ) { measurables, constraints ->
-        val k = stage.dpPerPx * density
-        val width = constraints.maxWidth
-        val rowHeight = constraints.maxHeight
-        val button = measurables[2].measure(Constraints(maxHeight = rowHeight))
-        val edge = margin * k
-        val gap = 24f * k
-        val outset = SHOULDER_OUTSET * k
-        // The name keeps at least TITLE_MIN of the row; the tabs scroll in what is left between it and the circle
-        val titleRoom = minOf(measurables[0].maxIntrinsicWidth(rowHeight).toFloat(), GameSettingsLayout.TITLE_MIN * k)
-        val natural = measurables[1].maxIntrinsicWidth(rowHeight)
-        val placement = TabRowLayout.place(
-            width.toFloat(), natural.toFloat(), outset,
-            left = edge + titleRoom + gap, right = width - edge - button.width - SettingsLayout.SEARCH_GAP * k,
-        )
-        val row = measurables[1].measure(Constraints(maxWidth = placement.width.roundToInt(), maxHeight = rowHeight))
-        val x = placement.x
-        val title = measurables[0].measure(Constraints(maxWidth = (x + outset - gap - edge).roundToInt().coerceAtLeast(0), maxHeight = rowHeight))
-        // The circle's focus keeps the focus air from the R1 badge: the tabs give way toward the start (SettingsLayout.circleGive)
-        val circleGap = (width - edge - button.width - (x + placement.width - outset)) / k
-        layout(width, rowHeight) {
-            title.place(edge.roundToInt(), (rowHeight - title.height) / 2)
-            row.place((x - give(circleGap) * k).roundToInt(), (rowHeight - row.height) / 2)
-            button.place((width - edge).roundToInt() - button.width, (rowHeight - button.height) / 2)
-        }
-    }
-}
+/** What the per-game help says of one row: where its value comes from, its help, its benchmark note and whether its chips' legend shows. */
+internal class GameRowHelp(
+    val spec: SettingSpec, val isCustom: Boolean, val currentLabel: String?, val profileLabel: String?, val detail: String?,
+    val gpuFit: com.limelight.shell.settings.GpuFitNote?, val legend: Boolean,
+)
 
 /**
  * The description panel of the global settings (520 px, [SettingsHelpPanel]) for a game: the focused option's icon, name, where its
@@ -604,6 +560,8 @@ internal fun GameSettingsPanel(
     gpuFit: com.limelight.shell.settings.GpuFitNote? = null,
     /** The compact dock under the list; otherwise the panel beside it (16:9, or a compact stage's [SettingsFit.Variant.BESIDE]). */
     dock: Boolean,
+    /** Every row's help: the dock takes the height of the longest ([HelpDock]). */
+    dockRows: List<GameRowHelp> = emptyList(),
 ) {
     val colors = LocalDelosColors.current
     val res = textResources()
@@ -612,10 +570,8 @@ internal fun GameSettingsPanel(
         SourceBox(gameSettingsSource(res, focused, isCustom, touch, currentLabel, profileLabel, tabCustom))
     }
     val help: @Composable () -> Unit = {
-        // The compact dock has no room between its icon and name: the benchmark's result opens its body
-        if (dock) gpuFit?.let { GpuFitHelp(it) }
         BasicText(detail?.takeIf { it.isNotBlank() } ?: stringResource(R.string.settings_game_only_this_game, game),
-            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (dock) 21 else 22).tpx, lineHeight = 1.45.em))
+            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 22.tpx, lineHeight = 1.45.em))
     }
     val savedNote: @Composable ColumnScope.() -> Unit = {
         Row(Modifier.padding(top = (if (dock) 0 else 10).px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
@@ -626,21 +582,20 @@ internal fun GameSettingsPanel(
     if (dock) {
         // One scrolling body under the header: where the value comes from (custom for this game, with the profile's value, or the profile's)
         // first, then the help, what the impact chips mean and the autosave note
-        HelpDock(modifier, focused?.icon ?: Symbols.TUNE, focused?.label ?: stringResource(R.string.settings_game_panel_title), focused?.key to detail,
-            showImpactLegend, footer = savedNote) {
-            source()
-            help()
+        val shown = focused?.let { GameRowHelp(it, isCustom, currentLabel, profileLabel, detail, gpuFit, showImpactLegend) }
+        val panelTitle = stringResource(R.string.settings_game_panel_title)
+        val onlyThisGame = stringResource(R.string.settings_game_only_this_game, game)
+        HelpDock(modifier, dockRows, shown, { h -> DockEntry(h?.spec?.icon ?: Symbols.TUNE, h?.spec?.label ?: panelTitle, h?.spec?.key to h?.detail, h?.legend == true) },
+            footer = savedNote) { h ->
+            SourceBox(gameSettingsSource(res, h?.spec, h?.isCustom == true, touch, h?.currentLabel, h?.profileLabel, tabCustom))
+            h?.gpuFit?.let { GpuFitHelp(it) }
+            BasicText(h?.detail?.takeIf { it.isNotBlank() } ?: onlyThisGame,
+                style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.45.em))
         }
         return
     }
-    SettingsHelpPanel(modifier, focused?.icon ?: Symbols.TUNE, focused?.key to detail,
-        head = {
-            // The benchmark's result between the icon and the name (prototype variant A, owner 2026-12-13), clear of the icon
-            gpuFit?.let { GpuFitHelp(it, Modifier.padding(top = GPU_FIT_HELP_GAP.px)) }
-            BasicText(focused?.label ?: stringResource(R.string.settings_game_panel_title), style = TextStyle(color = colors.text, fontFamily = Unbounded,
-                fontWeight = FontWeight.SemiBold, fontSize = 30.tpx), modifier = Modifier.padding(top = 8.px))
-            source()
-        },
+    SettingsHelpPanel(modifier, focused?.icon ?: Symbols.TUNE, focused?.key to detail, focused?.label ?: stringResource(R.string.settings_game_panel_title), gpuFit,
+        source = { source() },
         body = {
             help()
             // A compact stage's narrow panel keeps the chips' legend right under the help

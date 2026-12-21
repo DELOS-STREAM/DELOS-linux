@@ -36,7 +36,7 @@ class StreamFailureTextTest {
     @Test
     fun permissionDeniedAndTimeoutKeepTheirHints() {
         val denied = start(403)
-        assertEquals("The PC didn't allow Delos to start the app.", denied.sentence)
+        assertEquals("The PC didn't allow DELOS to start the app.", denied.sentence)
         assertTrue(denied.details.endsWith("Permission Denied (Launch Apps)"))
 
         val timeout = start(-408)
@@ -73,11 +73,11 @@ class StreamFailureTextTest {
     @Test
     fun portsAndABlockedNetworkAreHintsInTheDetails() {
         val text = start(-1, ports = "TCP 47984\nUDP 47998", blocked = true)
-        assertEquals("This network seems to block Delos.", text.sentence)
+        assertEquals("This network seems to block DELOS.", text.sentence)
         assertTrue("Streaming over the Internet may not work while connected to this network." in text.details)
         assertTrue(text.details.endsWith("Check your firewall and port forwarding rules for port(s):\nTCP 47984\nUDP 47998"))
         // A permission error is more specific than a network that may be blocking
-        assertEquals("The PC didn't allow Delos to start the app.", start(403, blocked = true).sentence)
+        assertEquals("The PC didn't allow DELOS to start the app.", start(403, blocked = true).sentence)
     }
 
     @Test
@@ -121,8 +121,8 @@ class StreamFailureTextTest {
     fun aBlockedNetworkSupersedesAnyOtherTerminationReason() {
         val text = lost(MoonBridge.ML_ERROR_NO_VIDEO_FRAME, ports = "UDP 47998", blocked = true)
         assertEquals("Connection lost", text.title)
-        assertEquals("This network seems to block Delos.", text.sentence)
-        assertTrue("is blocking Delos" in text.details)
+        assertEquals("This network seems to block DELOS.", text.sentence)
+        assertTrue("is blocking DELOS" in text.details)
         assertFalse("Reduce your video bitrate" in text.details)
         assertTrue(text.details.endsWith("port(s):\nUDP 47998"))
     }

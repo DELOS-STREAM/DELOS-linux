@@ -259,4 +259,12 @@ class SdlControllerTest {
         val press = SdlController.decode(smoke.copyOfRange(2, smoke.size)) { "" }.single() as PadEvent.Button
         assertEquals(ShellKeyMap.SDL_DPAD_UP to true, press.button to press.down)
     }
+
+    /** The diagnostic log's watch of SDL's queue (DELOS-linux#49) sees how many events wait and which kinds fill it. */
+    @Test fun theQueueReportCountsTheWaitingEventsAndNamesTheMostFrequentKindFirst() {
+        val result = SdlController.queuedEventsSmoke()
+        assumeTrue("The SDL controller bridge is not built here", result != null)
+        // 600 SDL_USEREVENT (0x8000), 2 SDL_JOYAXISMOTION (0x600)
+        assertArrayEquals(intArrayOf(602, 0x8000, 600, 0x600, 2), result)
+    }
 }

@@ -103,6 +103,35 @@ An update is never installed without the user pressing **Update** and without An
 Obtainium reads the same GitHub releases and the same signing key. Both can be used on one device: whichever installs first,
 the other sees the same version as installed. Nothing in the updater depends on Obtainium.
 
+### DELOS for Linux
+
+DELOS for Linux uses the same controller, schedule, offer card and Settings rows; the check, the file and the install are its own
+(`shell-desktop/src/main/kotlin/com/limelight/update/`).
+
+1. **Check** (`LinuxReleaseCheck`): `GET https://api.github.com/repos/DELOS-STREAM/DELOS-linux/releases?per_page=30`, the highest
+   `vX.Y.Z` release that is neither a draft nor a pre-release, offered when it is newer than `BuildConfig.VERSION_NAME`. A debug
+   build asks nothing.
+2. **Install kind** (`LinuxInstall.detect`), read once per process:
+
+   | Kind | Found by | Release file | Install | Start again |
+   |---|---|---|---|---|
+   | Standard | the app bundle is `~/.local/opt/delos-linux` | `delos-linux-<version>-x86_64.tar.gz` | `tar -xzf`, then the archive's own `install-user.sh`, which swaps the new bundle in | `setsid -f ~/.local/opt/delos-linux/bin/delos-linux` |
+   | Flatpak | `FLATPAK_ID` is `io.github.delos_stream.Delos` | `delos-linux-<version>-x86_64.flatpak` | `flatpak-spawn --host flatpak install --user -y --reinstall --bundle` | `flatpak-spawn --host flatpak run io.github.delos_stream.Delos` |
+   | Arch | the app bundle is `/opt/delos-linux` | `delos-linux-<version>-<rel>-x86_64.pkg.tar.zst` | `pkexec pacman -U --noconfirm` (the system asks for the password) | `setsid -f /usr/bin/delos-linux` |
+
+   Any other place (a development run, an archive unpacked elsewhere) or another CPU than x86-64 is offered with its release page
+   and **Open release page**, as before 1.8.0.
+3. **Checksum**: the file's line of the release's `SHA256SUMS`. A newer release without the file or the line is "no download for
+   this device". Files are at most 600 MB (`LinuxInstall.MAX_BYTES`) and named as `LinuxInstall.FILE_NAME` allows.
+4. **Install** (`LinuxPackageInstaller`): the verified file is installed while the card shows, never during a stream; the commands run
+   one after the other with their output in the log, and a step that fails stops the install (the card: the update could not be
+   installed, DELOS stays as it was). Closing pkexec's password window is a cancel: the card returns to the offer.
+5. **Start again**: after a successful install the window closes its single instance, starts the installed DELOS with the command
+   above and ends (`Updates.restart`, set by DELOS for Linux's window). In Steam's Game Mode it only ends: Steam starts it again
+   from the library.
+6. The card's sentences name DELOS, not Android (`UpdateCardTexts.kt`): it downloads, checks, installs and starts again; the Arch
+   package adds that the system asks for the password.
+
 ### Testing
 
 A debug build offers nothing unless a test server is set: Settings > About > Updates > **Update test server** (debug builds
@@ -139,6 +168,9 @@ device, or the error.
 | `update/PackageApkInstaller.kt`, `update/UpdateInstallReceiver.kt` | `PackageInstaller` session and its result |
 | `update/Updates.kt` | The process-wide controller |
 | `shell/ui/UpdateOfferCard.kt`, `shell/Shell.kt` | The card and its hook |
+| `shell/ui/UpdateCardTexts.android.kt`, shell-desktop `shell/ui/UpdateCardTexts.kt` | The card's sentences that name the installing system |
+| shell-desktop `update/Updates.kt` | DELOS for Linux: the controller, `LinuxReleaseCheck`, the restart hook |
+| shell-desktop `update/LinuxInstall.kt`, `update/LinuxPackageInstaller.kt` | DELOS for Linux: install kinds, release files, install and restart commands |
 | `shell/screens/NativeSettings.kt`, `shell/screens/UpdateStatusText.kt` | The About rows |
 | `res/values*/strings_updates.xml` | Texts in ten languages |
 
@@ -158,6 +190,8 @@ Unit tests (`app/src/test/java/com/limelight/update/`, `shell/ui/UpdateOfferCard
 | `UpdateControllerTest` | Offer, "Later", permission, download, checksum mismatch, cancel, install outcomes |
 | `UpdateStoreTest` | Defaults and stored values |
 | `UpdateOfferCardTest` | Card buttons per state, progress, failure texts, the Check now texts |
+| shell-desktop `LinuxReleaseCheckTest` | DELOS for Linux: newest `vX.Y.Z`, the package and checksum per install kind, release page for an unknown install, no download |
+| shell-desktop `LinuxInstallTest` | DELOS for Linux: install detection, file names, install commands, failure, cancel at the password window, restart |
 
 The network is a fake `OkHttpClient` interceptor; no test makes a request.
 
@@ -169,6 +203,8 @@ The network is a fake `OkHttpClient` interceptor; no test makes a request.
   from the documented `INSTALL_FAILED_UPDATE_INCOMPATIBLE`).
 - The card on every screen shape and on the dual-screen device.
 - The `armeabi-v7a` asset, and updating over an APK installed by Obtainium.
+- DELOS for Linux: the Flatpak and the Arch package updates, the password window of pkexec on each desktop, and the restart in
+  Steam's Game Mode.
 
 ## Related
 

@@ -2,13 +2,16 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/logo-dark.png">
-  <img src="docs/readme/logo-light.png" alt="Delos" width="420">
+  <img src="docs/readme/logo-light.png" alt="DELOS" width="420">
 </picture>
 
 **Game streaming for Linux handhelds and desktops**, with a console-like interface you can drive entirely with a gamepad.
 
+[![Latest release](https://img.shields.io/github/v/release/DELOS-STREAM/DELOS-linux?display_name=tag&sort=semver&color=4fd2ee&labelColor=151b2b&label=release)](https://github.com/DELOS-STREAM/DELOS-linux/releases/latest)
+[![Downloads](https://img.shields.io/github/downloads/DELOS-STREAM/DELOS-linux/total?color=4fd2ee&labelColor=151b2b&label=downloads)](https://github.com/DELOS-STREAM/DELOS-linux/releases)
 [![License: GPL v3](https://img.shields.io/github/license/DELOS-STREAM/DELOS-linux?color=fbbd44&labelColor=151b2b)](LICENSE)
 [![Steam Deck](https://img.shields.io/badge/Steam%20Deck-SteamOS-4fd2ee?logo=steam&logoColor=white&labelColor=151b2b)](docs/HANDOFF_LEE.md#4-build-and-test)
+[![Stars](https://img.shields.io/github/stars/DELOS-STREAM/DELOS-linux?style=flat&color=fbbd44&labelColor=151b2b)](https://github.com/DELOS-STREAM/DELOS-linux/stargazers)
 [![Open issues](https://img.shields.io/github/issues/DELOS-STREAM/DELOS-linux?color=e8639a&labelColor=151b2b)](https://github.com/DELOS-STREAM/DELOS-linux/issues)
 [![Last commit](https://img.shields.io/github/last-commit/DELOS-STREAM/DELOS-linux/main?color=4fd2ee&labelColor=151b2b)](https://github.com/DELOS-STREAM/DELOS-linux/commits/main)
 
@@ -16,7 +19,7 @@
 [![Support on Ko-fi](https://img.shields.io/badge/Ko--fi-support-ff5e5b?logo=kofi&logoColor=white&labelColor=151b2b)](https://ko-fi.com/meiton)
 [![Website](https://img.shields.io/badge/website-delos--stream.com-fbbd44?logo=googlechrome&logoColor=white&labelColor=151b2b)](https://delos-stream.com)
 
-<img src="docs/readme/dashboard.webp" alt="The Delos library" width="820">
+<img src="docs/readme/dashboard.webp" alt="The DELOS library" width="820">
 
 </div>
 
@@ -48,7 +51,7 @@ Android one, so the platforms stay alike. Linux adds its own video, HDR, audio, 
 | 🐧 | **Systems** | SteamOS on the Steam Deck (Desktop Mode and Game Mode), Arch and CachyOS. Wayland (KDE Plasma, GNOME) and gamescope; x86-64. |
 | 🎨 | **GPUs** | VA-API hardware decoding (AMD, Intel); software decoding as the fallback. |
 
-## 🎮 Highlights on Linux
+## 🎮 Highlights
 
 | | Area | What you get |
 |---|---|---|
@@ -64,19 +67,32 @@ Android one, so the platforms stay alike. Linux adds its own video, HDR, audio, 
 | 🎮 | **PlayStation Remote Play** | Your PS5 next to your PCs, in the same stream screen; the session waits five minutes in the background. |
 | 🖼️ | **Everything else** | The library, artwork, per-app settings, Ambient mode, the volume dial, screenshots (saved to Pictures/DELOS), ten languages: the Android features. |
 
-Android-only: Camera cutout and the Android TV home screen row. DELOS
-for Linux tells you about a newer version and opens its release page; the installer installs it. The full list of gaps:
+Android-only: Camera cutout and the Android TV home screen row. The full list of gaps:
 [#10](https://github.com/DELOS-STREAM/DELOS-linux/issues/10).
 
-## 📥 Install
+## ❓ Quick answers
+
+- **What host do I need?** Vibepollo on Windows (tested); Apollo and Sunshine use the same protocol and are expected to work.
+- **Which controllers work?** The Steam Deck's own controls, with its back buttons and trackpads, and other gamepads, with gyro as an option. The haptics of a wired DualSense and a wired Razer Kishi V3 Pro or Pro XL are new and not yet verified on Linux hardware.
+- **Does it do HDR?** Yes: one HDR window for the whole stream (Vulkan + libplacebo); full HDR in Game Mode and on HDR displays; on the Steam Deck desktop KDE offers EDR only.
+- **PlayStation?** A PlayStation 5 through Remote Play at home or over the internet through PSN; the session waits five minutes in the background.
+- **Where is the changelog?** [CHANGELOG.md](CHANGELOG.md) points to the shared DELOS changelog; the Linux changes are under **Linux**.
+
+## 📥 Get DELOS
+
+DELOS for Linux is installed with the installer below, or built from source.
+
+### Install
 
 Download **`DELOS-Installer.desktop`** from the [release](https://github.com/DELOS-STREAM/DELOS-linux/releases) and
-double-click it (on the Steam Deck in Desktop Mode; allow it to run when asked). The installer names your system, offers
-the package that fits it, downloads it, checks its SHA-256, installs it and, if you tick the box, adds DELOS to Steam
-with its artwork for Game Mode and Big Picture. Run it again to update or remove DELOS. In a terminal, the same installer:
+double-click it (on the Steam Deck in Desktop Mode; allow it to run when asked). It opens a DELOS window (the first time
+after a short download with a progress bar) that names your system, offers the package that fits it, always installs the
+newest release, checks its SHA-256 and, if you leave it on, adds DELOS to Steam with its artwork for Game Mode and Big
+Picture. Run it again to update, repair or remove DELOS; DELOS itself also updates from Settings → About → Updates. In a
+terminal, the same installer (`--classic` keeps the old dialogs, `--status` only reports what is installed):
 
 ```sh
-curl -fsSL https://github.com/DELOS-STREAM/DELOS-linux/releases/download/<tag>/delos-installer.sh | bash
+curl -fsSL https://github.com/DELOS-STREAM/DELOS-linux/releases/latest/download/delos-installer.sh | bash
 # without questions:            ... | bash -s -- --yes --steam
 # remove DELOS:                 ... | bash -s -- --uninstall
 ```
@@ -93,7 +109,7 @@ or `flatpak uninstall` alone leave the sign-in, so use Sign out of PSN in the Pl
 
 Details for maintainers: [RELEASE_PROCESS.md](RELEASE_PROCESS.md#release-workflow-and-packages).
 
-## 🛠️ Build from source
+### Build from source
 
 Requirements: JDK 17, CMake, a C/C++ toolchain, pkg-config, SDL2, FFmpeg development libraries (`libavcodec`,
 `libavutil`, `libswscale`, `libavformat`, `libswresample`), Opus, PulseAudio client libraries, OpenSSL, VA-API drivers,
@@ -134,16 +150,16 @@ runs. The diagnostic log is `~/.local/share/delos/files/diagnostics/diag-0.log` 
 
 ## 🤝 Community and contributing
 
-The goal is to maintain Delos for the long term, build a community around it and keep improving it from your feedback. Join the [Discord server](https://discord.gg/XabhKyw4w6) for help, ideas and release news. Found a problem or have an idea? Open an [issue](https://github.com/DELOS-STREAM/DELOS-linux/issues/new) or post in the Discord help forums. Code contributions are welcome too: see [CONTRIBUTING.md](CONTRIBUTING.md); building from source is described in [docs/BUILDING.md](docs/BUILDING.md) and the rest of the documentation starts at [docs/README.md](docs/README.md). Security problems are reported privately: [SECURITY.md](SECURITY.md). Delos keeps a small diagnostic log on your device (never uploaded); details in [docs/DIAGNOSTICS.md](docs/DIAGNOSTICS.md).
+The goal is to maintain DELOS for the long term, build a community around it and keep improving it from your feedback. Join the [Discord server](https://discord.gg/XabhKyw4w6) for help, ideas and release news. Found a problem or have an idea? Open an [issue](https://github.com/DELOS-STREAM/DELOS-linux/issues/new) or post in the Discord help forums. Code contributions are welcome too: see [CONTRIBUTING.md](CONTRIBUTING.md); building from source is described in [docs/BUILDING.md](docs/BUILDING.md) and the rest of the documentation starts at [docs/README.md](docs/README.md). Security problems are reported privately: [SECURITY.md](SECURITY.md). DELOS keeps a small diagnostic log on your device (never uploaded); details in [docs/DIAGNOSTICS.md](docs/DIAGNOSTICS.md).
 
 ## 📜 License and credits
 
-DELOS for Linux is made by the DELOS team: [@waspsoton](https://github.com/waspsoton) maintains it, with [@Meitoncz](https://github.com/Meitoncz) as lead developer. Delos is licensed under the [GNU General Public License v3.0](LICENSE), like Moonlight and Artemis. It stands on the work of many people, above all the Moonlight authors, ClassicOldSong (Artemis and Apollo) and Nonary (Vibepollo); the full list is in [docs/CREDITS.md](docs/CREDITS.md).
+DELOS for Linux is made by the DELOS team: [@waspsoton](https://github.com/waspsoton) maintains it, with [@Meitoncz](https://github.com/Meitoncz) as lead developer. DELOS is licensed under the [GNU General Public License v3.0](LICENSE), like Moonlight and Artemis. It stands on the work of many people, above all the Moonlight authors, ClassicOldSong (Artemis and Apollo) and Nonary (Vibepollo); the full list is in [docs/CREDITS.md](docs/CREDITS.md).
 
 ## ™️ PlayStation notice
 
-The PlayStation Remote Play support in Delos is an unofficial, community-made feature. Delos is not affiliated with, endorsed, sponsored or approved by Sony Interactive Entertainment Inc. or any of its affiliates.
+The PlayStation Remote Play support in DELOS is an unofficial, community-made feature. DELOS is not affiliated with, endorsed, sponsored or approved by Sony Interactive Entertainment Inc. or any of its affiliates.
 
-"PlayStation", "PS5", "PS4", "DualSense", "DUALSHOCK" and "Remote Play" are registered trademarks or trademarks of Sony Interactive Entertainment Inc. Delos uses these names only to say what it works with.
+"PlayStation", "PS5", "PS4", "DualSense", "DUALSHOCK" and "Remote Play" are registered trademarks or trademarks of Sony Interactive Entertainment Inc. DELOS uses these names only to say what it works with.
 
 The feature is an independent implementation written from a protocol description. It contains no Sony source code and no Sony SDK. Details are in [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md).

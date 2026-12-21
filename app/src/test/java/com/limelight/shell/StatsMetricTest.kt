@@ -28,6 +28,16 @@ class StatsMetricTest {
         assertEquals("MediaTek", statsDecoderName("c2.mtk.avc.decoder"))
         assertEquals("Android", statsDecoderName("c2.android.av1.decoder"))
         assertEquals("Acme", statsDecoderName("c2.acme.hevc.decoder"))
+        // TV boxes, tablets and PCs: each maker by any of its MediaCodec prefixes
+        mapOf(
+            "OMX.qcom.video.decoder.avc" to "Qualcomm", "c2.sec.hevc.decoder" to "Samsung", "OMX.MTK.VIDEO.DECODER.HEVC" to "MediaTek",
+            "c2.google.av1.decoder" to "Android", "OMX.amlogic.hevc.decoder.awesome2" to "Amlogic", "c2.rk.hevc.decoder" to "Rockchip",
+            "OMX.rockchip.avc.decoder" to "Rockchip", "OMX.realtek.video.decoder" to "Realtek", "c2.rtk.hevc.decoder" to "Realtek",
+            "OMX.Nvidia.h265.decode" to "NVIDIA", "OMX.hisi.video.decoder.hevc" to "HiSilicon", "c2.unisoc.avc.decoder" to "Unisoc",
+            "OMX.sprd.h264.decoder" to "Unisoc", "c2.imx.hevc.decoder" to "NXP", "OMX.brcm.video.h264.decoder" to "Broadcom",
+            "c2.broadcom.hevc.decoder" to "Broadcom", "c2.intel.hevc.decoder" to "Intel", "c2.mediatek.av1.decoder" to "MediaTek",
+            "c2.exynos.hevc.decoder" to "Samsung",
+        ).forEach { (codec, maker) -> assertEquals(codec, maker, statsDecoderName(codec)) }
     }
 
     @Test fun readingsUseThePrototypeFormatsAndDashesForWhatWasNotMeasured() {
@@ -55,6 +65,29 @@ class StatsMetricTest {
         assertEquals("Qualcomm", v[StatsMetric.DECODER.ordinal])
         assertEquals("—", v[StatsMetric.ENCRYPTION.ordinal])
         for (metric in StatsMetric.entries) assertEquals(metric.name, true, v[metric.ordinal].length <= metric.slots)
+    }
+
+    @Test fun beforeTheFirstMeasurementEveryMeasuredReadingIsADash() {
+        val previous = Locale.getDefault()
+        Locale.setDefault(Locale.US)
+        try {
+            // An SDR stream on a VRR panel, encrypted, whose renderer has not measured anything yet and that runs no frame generation
+            val s = StreamStats(1280, 720, 60f, 59f, 58f, "H.264", false, "OMX.amlogic.avc.decoder", null, 0f, 12, 2, 3.2f, 0f,
+                -1f, -1f, -1f, -1f, vrr = true)
+            val v = statsValues(s, "Active", "Off", "AES")
+            for (metric in listOf(StatsMetric.LOW, StatsMetric.JITTER, StatsMetric.DECODE, StatsMetric.TARGET, StatsMetric.RECEIVE_RATE,
+                StatsMetric.GAME_SHOWN, StatsMetric.HOST)) assertEquals(metric.name, "—", v[metric.ordinal])
+            assertEquals("59 fps", v[StatsMetric.RECEIVED.ordinal])
+            assertEquals("12.0 ms", v[StatsMetric.RTT.ordinal])
+            assertEquals("0.00 %", v[StatsMetric.LOSS.ordinal])
+            assertEquals("1280×720", v[StatsMetric.RESOLUTION.ordinal])
+            assertEquals("SDR", v[StatsMetric.RANGE.ordinal])
+            assertEquals("Amlogic", v[StatsMetric.DECODER.ordinal])
+            // The VRR word is cut to its slot; the encryption label stands as given
+            assertEquals("Acti", v[StatsMetric.VRR.ordinal])
+            assertEquals("AES", v[StatsMetric.ENCRYPTION.ordinal])
+            for (metric in StatsMetric.entries) assertEquals(metric.name, true, v[metric.ordinal].length <= metric.slots)
+        } finally { Locale.setDefault(previous) }
     }
 
     @Test fun pinsAndTheRowShowEveryReadingExactlyOnce() {

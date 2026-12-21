@@ -43,7 +43,7 @@
     </plurals>
     <string name="debug_log_reading">Leyendo…</string>
     <string name="debug_log_off">Desactivado</string>
-    <string name="debug_log_description">Eventos y errores que Delos ha guardado en este dispositivo, sin direcciones ni nombres. Esto es lo que envía Compartir.</string>
+    <string name="debug_log_description">Eventos y errores que DELOS ha guardado en este dispositivo, sin direcciones ni nombres. Esto es lo que envía Compartir.</string>
     <string name="debug_log_preview_reading">Leyendo el registro…</string>
     <string name="debug_share_label">Compartir registro de diagnóstico</string>
     <string name="debug_share_description">Abre el menú de compartir de Android con el texto de la vista previa. No se envía nada hasta que elijas una app.</string>
@@ -153,10 +153,10 @@
     <string name="debug_display_role_built_in">Integrada</string>
     <string name="debug_display_role_external">Externa</string>
     <string name="debug_display_role_virtual">Virtual</string>
-    <string name="debug_display_main_description">La pantalla predeterminada. La interfaz de Delos y, salvo que el modo de pantalla externa lo mueva, el stream la usan.</string>
-    <string name="debug_display_built_in_description">Un segundo panel que forma parte de este dispositivo. Delos nunca hace stream a él como a una pantalla externa. ¿Mal? Cambia «Segunda pantalla» en los ajustes de pantalla.</string>
+    <string name="debug_display_main_description">La pantalla predeterminada. La interfaz de DELOS y, salvo que el modo de pantalla externa lo mueva, el stream la usan.</string>
+    <string name="debug_display_built_in_description">Un segundo panel que forma parte de este dispositivo. DELOS nunca hace stream a él como a una pantalla externa. ¿Mal? Cambia «Segunda pantalla» en los ajustes de pantalla.</string>
     <string name="debug_display_external_description">Un monitor o TV conectado a este dispositivo. El modo de pantalla externa puede hacer stream a él. ¿Mal? Cambia «Segunda pantalla» en los ajustes de pantalla.</string>
-    <string name="debug_display_virtual_description">Una pantalla superpuesta, virtual o privada. Delos nunca pone el stream en ella.</string>
+    <string name="debug_display_virtual_description">Una pantalla superpuesta, virtual o privada. DELOS nunca pone el stream en ella.</string>
     <string name="debug_share_saved_toast">Guardado en %1$s</string>
     <string name="debug_open_folder">Abrir carpeta</string>
 </resources>

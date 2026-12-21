@@ -101,14 +101,12 @@ private fun kindColors(kind: ToastKind, colors: DelosColors): KindColors = when 
     ToastKind.ACTION -> KindColors(hsl(colors.accent3Hue, 100f, 80f), hsl(colors.accent3Hue, 60f, 15f))
 }
 
-/** Sizes of the toast: every number of the prototype is `N * interface scale` stage pixels. */
+/** Sizes of the toast: every number of the prototype is stage pixels. */
 private class ToastMetrics(stage: StageMetrics, density: Float, val fontScale: Float) {
-    val dpPerU = stage.dpPerPx * stage.textScale
-    val pxPerU = dpPerU * density
-    val pxPerStage = stage.dpPerPx * density
-    val scale = stage.textScale
-    fun dp(units: Float): Dp = (units * dpPerU).dp
-    fun sp(units: Float) = (units * dpPerU / fontScale).sp
+    private val dpPerStage = stage.dpPerPx
+    val pxPerStage = dpPerStage * density
+    fun dp(units: Float): Dp = (units * dpPerStage).dp
+    fun sp(units: Float) = (units * dpPerStage / fontScale).sp
 }
 
 private const val CARD_RADIUS = 20f
@@ -164,11 +162,11 @@ fun ToastHost(
     val density = LocalDensity.current
     val metrics = remember(stage, density.density, density.fontScale) { ToastMetrics(stage, density.density, density.fontScale) }
     val colors = LocalDelosColors.current
-    // Under the header: the status bar zoomed by the interface scale, below the cutout ([TOAST_TOP_GAP] apart), unless the host says otherwise
-    val top = topInset ?: (ScreenInsets.header(ScreenHeader.STATUS_BAR, stage.textScale, stage.safe.top) + TOAST_TOP_GAP)
+    // Under the header: the status bar, below the cutout ([TOAST_TOP_GAP] apart), unless the host says otherwise
+    val top = topInset ?: (ScreenInsets.header(ScreenHeader.STATUS_BAR, stage.safe.top) + TOAST_TOP_GAP)
     BoxWithConstraints(Modifier.fillMaxSize().padding(top = top.px,
         end = (rightInset ?: if (stage.compact) Compact.MARGIN else 44f).px), contentAlignment = Alignment.TopEnd) {
-        val textMaxPx = toastTextMaxWidth(constraints.maxWidth / metrics.pxPerStage + 44f, metrics.scale) * metrics.pxPerStage
+        val textMaxPx = toastTextMaxWidth(constraints.maxWidth / metrics.pxPerStage + 44f) * metrics.pxPerStage
         val latest = slots.last()
         slots.forEach { slot ->
             key(slot) {
@@ -223,7 +221,7 @@ private fun ToastCard(
     // The sweep: a band whose opacity follows a raised cosine (zero, with zero slope, at both ends), so it has no edge; the rect around it is padded by what the 12 degree tilt shifts it
     val sweepBrush = remember(m) {
         val band = SWEEP_BAND * m.pxPerStage
-        val pad = SWEEP_PAD * m.pxPerU
+        val pad = SWEEP_PAD * m.pxPerStage
         val stops = Array(SWEEP_STOPS + 1) { i ->
             val t = i / SWEEP_STOPS.toFloat()
             t to Color.White.copy(alpha = SWEEP_PEAK * .5f * (1f - cos(2f * Math.PI.toFloat() * t)))
@@ -232,7 +230,7 @@ private fun ToastCard(
     }
     val lineBrush = remember(gold) { Brush.horizontalGradient(listOf(lerp(gold, Color(0xFFB87800), .6f), gold)) }
     val shadowHalo = remember(m) {
-        Halo(Color.Black, ToastTiming.SHADOW_PEAK, ToastTiming.SHADOW_REACH * m.pxPerStage, CARD_RADIUS * m.pxPerU - ToastTiming.SHADOW_INSET * m.pxPerStage)
+        Halo(Color.Black, ToastTiming.SHADOW_PEAK, ToastTiming.SHADOW_REACH * m.pxPerStage, CARD_RADIUS * m.pxPerStage - ToastTiming.SHADOW_INSET * m.pxPerStage)
     }
     val hold = slot.holdMs
 
@@ -273,14 +271,14 @@ private fun ToastCard(
                 val spread = ToastTiming.GLOW_REACH_FROM + (1f - ToastTiming.GLOW_REACH_FROM) * Motion.progress(age, 0, hold.toInt().coerceAtLeast(1), EaseOut)
                 val reachPx = ToastTiming.GLOW_REACH * m.pxPerStage * spread
                 val glowSteps = (reachPx / GLOW_RING).toInt().coerceAtLeast(1)
-                val cardRadius = CARD_RADIUS * m.pxPerU
+                val cardRadius = CARD_RADIUS * m.pxPerStage
                 for (i in 1..glowSteps) {
                     val a = (ToastTiming.GLOW_PEAK * ToastTiming.haloFalloff(i / glowSteps.toFloat()) * glow).coerceIn(0f, 1f)
                     if (a < .004f) continue
                     val o = i * GLOW_RING - GLOW_RING / 2f
                     drawRoundRect(look.fill.copy(alpha = a), Offset(-o, -o), Size(size.width + 2f * o, size.height + 2f * o), CornerRadius(cardRadius + o), style = Stroke(GLOW_RING * 1.1f))
                 }
-                drawRoundRect(look.fill.copy(alpha = .35f * glow), Offset(-m.pxPerStage, -m.pxPerStage), Size(size.width + 2f * m.pxPerStage, size.height + 2f * m.pxPerStage), CornerRadius(CARD_RADIUS * m.pxPerU + m.pxPerStage), style = Stroke(m.pxPerStage))
+                drawRoundRect(look.fill.copy(alpha = .35f * glow), Offset(-m.pxPerStage, -m.pxPerStage), Size(size.width + 2f * m.pxPerStage, size.height + 2f * m.pxPerStage), CornerRadius(CARD_RADIUS * m.pxPerStage + m.pxPerStage), style = Stroke(m.pxPerStage))
             }
             .then(if (isLatest) Modifier.semantics(mergeDescendants = true) { liveRegion = live; contentDescription = description } else Modifier),
     ) {
@@ -288,7 +286,7 @@ private fun ToastCard(
             Modifier
                 .height(IntrinsicSize.Min)
                 // A toast with an action is a button for the pointer: the shared hover look (its press is the toast's own, Y's too)
-                .then(if (action != null) Modifier.hoverLook(CARD_RADIUS * m.pxPerU / m.pxPerStage) else Modifier)
+                .then(if (action != null) Modifier.hoverLook(CARD_RADIUS) else Modifier)
                 .graphicsLayer {
                     val age = ageOf()
                     alpha = if (age < 0f) 0f else opacity(age)
@@ -298,7 +296,7 @@ private fun ToastCard(
                 }
                 .then(if (action != null) Modifier.pointerInput(slot) { detectTapGestures { onTap() } } else Modifier)
                 .drawWithContent {
-                    val radius = CornerRadius(CARD_RADIUS * m.pxPerU)
+                    val radius = CornerRadius(CARD_RADIUS * m.pxPerStage)
                     drawRoundRect(cardBrush, cornerRadius = radius)
                     drawRoundRect(CardRing, topLeft = Offset(.5f, .5f), size = Size(size.width - 1f, size.height - 1f), cornerRadius = radius, style = Stroke(1f))
                     drawContent()
@@ -307,7 +305,7 @@ private fun ToastCard(
                         val sweep = Motion.progress(ageOf(), ToastTiming.SWEEP_AT, ToastTiming.SWEEP_MS, EaseOut)
                         val strength = sin(Math.PI.toFloat() * sweep)
                         if (strength > 0f) {
-                            val pad = SWEEP_PAD * m.pxPerU
+                            val pad = SWEEP_PAD * m.pxPerStage
                             val x = size.width * Motion.lerp(-.4f, 1.4f, sweep)
                             translate(x - pad, 0f) { drawRect(sweepBrush, size = Size(SWEEP_BAND * m.pxPerStage + 2f * pad, size.height), alpha = strength) }
                         }

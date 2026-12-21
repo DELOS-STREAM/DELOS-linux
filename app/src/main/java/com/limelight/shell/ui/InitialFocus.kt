@@ -10,6 +10,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusManager
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.onFocusChanged
@@ -64,4 +72,29 @@ fun Modifier.holdFocus(requester: FocusRequester, active: Boolean): Modifier {
         runCatching { requester.requestFocus() }
     }
     return onFocusChanged { inside = it.hasFocus }.focusProperties { onExit = { if (active) cancelFocusChange() } }
+}
+
+/**
+ * The shell's root: a D-pad or arrow-key move never loses the focus. Compose moves the focus as always ([FocusManager.moveFocus], with
+ * every screen's focus properties); where nothing lies in that direction (Up from the start screen's circles, the top row of a screen)
+ * the key is still taken, so the focus stays where it is. Left to Android's view system, the window took the focus back and Compose
+ * cleared its own: nothing focused, no ring on screen, until the next press (Odin, Steam Deck).
+ */
+@Composable
+fun Modifier.keepDirectionalFocus(): Modifier {
+    val focusManager = LocalFocusManager.current
+    return onKeyEvent { event ->
+        val direction = directionOf(event.key) ?: return@onKeyEvent false
+        if (event.type == KeyEventType.KeyDown) focusManager.moveFocus(direction)
+        true
+    }
+}
+
+/** The focus direction of an arrow key (the D-pad's and a keyboard's), null for any other key. */
+internal fun directionOf(key: Key): FocusDirection? = when (key) {
+    Key.DirectionUp -> FocusDirection.Up
+    Key.DirectionDown -> FocusDirection.Down
+    Key.DirectionLeft -> FocusDirection.Left
+    Key.DirectionRight -> FocusDirection.Right
+    else -> null
 }

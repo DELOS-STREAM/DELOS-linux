@@ -5,7 +5,7 @@
     <string name="settings_tab_display">디스플레이</string>
     <string name="settings_tab_display_description">스트림이 화면을 채우는 방식과 플레이 중 표시할 정보를 설정해요.</string>
     <string name="settings_tab_audio">오디오</string>
-    <string name="settings_tab_audio_description">PC 소리와 Delos 인터페이스 효과음을 설정해요.</string>
+    <string name="settings_tab_audio_description">PC 소리와 DELOS 인터페이스 효과음을 설정해요.</string>
     <string name="settings_tab_controls">컨트롤</string>
     <string name="settings_tab_controls_description">게임패드, 마우스, 터치, 키보드, 화면 컨트롤을 설정해요.</string>
     <string name="settings_tab_appearance">외관</string>
@@ -13,9 +13,9 @@
     <string name="settings_tab_covers">커버</string>
     <string name="settings_tab_covers_description">PC 또는 SteamGridDB의 커버, 와이드 커버, 배경, 로고를 설정해요.</string>
     <string name="settings_tab_devices">기기</string>
-    <string name="settings_tab_devices_description">페어링된 PC와 Delos 시작 시 동작을 설정해요.</string>
+    <string name="settings_tab_devices_description">페어링된 PC와 DELOS 시작 시 동작을 설정해요.</string>
     <string name="settings_tab_about">정보</string>
-    <string name="settings_tab_about_description">Delos 는 Artemis와 Moonlight의 포크이며 GPLv3 라이선스를 따라요.</string>
+    <string name="settings_tab_about_description">DELOS 는 Artemis와 Moonlight의 포크이며 GPLv3 라이선스를 따라요.</string>
 
     <string name="settings_option_background_aurora">오로라</string>
     <string name="settings_option_background_tide">조수</string>
@@ -30,7 +30,7 @@
     <string name="settings_option_background_still">정지</string>
 
 
-    <string name="settings_option_palette_delos">Delos</string>
+    <string name="settings_option_palette_delos">DELOS</string>
     <string name="settings_option_palette_ember">재</string>
     <string name="settings_option_palette_rose">작약</string>
     <string name="settings_option_palette_orchid">성운</string>

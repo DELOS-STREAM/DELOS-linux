@@ -57,6 +57,26 @@ class NativeStreamTest {
         assertEquals(0b11, request.controllerMask)
     }
 
+    @Test fun warpAsksThePcForTwiceOrFourTimesTheFrameRate() {
+        // Warp Drive and Warp 2 (StreamDisplayPlanner.java:313): the connection's frame rate grows, the launch's mode keeps the setting's,
+        // and the window shows the newest frame (minimum latency)
+        val directory = java.nio.file.Files.createTempDirectory("delos-warp").toFile()
+        try {
+            val context = com.limelight.shell.platform.Context(directory, directory, com.limelight.shell.platform.ShellText("en"))
+            val cases = mapOf("balanced" to 60, "warp" to 120, "warp2" to 240)
+            for ((pacing, streamFps) in cases) {
+                val prefs = com.limelight.shell.platform.JsonSharedPreferences(java.io.File(directory, "prefs-$pacing.json"))
+                prefs.edit().putString("frame_pacing", pacing).putString("list_fps", "60").apply()
+                val config = PreferenceConfiguration.readPreferences(context, prefs)
+                val request = NativeStream.streamRequest(config, attachedPads = 0)
+                assertEquals(60 to streamFps, request.framesPerSecond to request.streamFramesPerSecond, "frame_pacing=$pacing")
+                if (pacing != "balanced") assertEquals(PreferenceConfiguration.FRAME_PACING_MIN_LATENCY, config.framePacing)
+            }
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
     @Test fun theSurroundSettingAsksThePcForItsChannels() {
         // list_audio_config as on Android: 7.1 asks for eight channels with the 7.1 speaker mask, 5.1 for six, stereo for two
         val directory = java.nio.file.Files.createTempDirectory("delos-surround").toFile()
@@ -107,7 +127,7 @@ class NativeStreamTest {
         }
     }
 
-    @Test fun pyroWaveIsOfferedIn8BitsWhenChosenAndDecodable() {
+    @Test fun pyroWaveIsOfferedWhenChosenAndDecodableInHdr10WithTheHdrWindow() {
         val prefs = PreferenceConfiguration().apply { videoFormat = PreferenceConfiguration.FormatOption.PYROWAVE }
         val usual = MoonBridge.VIDEO_FORMAT_H264 or MoonBridge.VIDEO_FORMAT_H265
         // The usual codecs stay as the PC's fallback; 4:2:0 always, 4:4:4 when chosen
@@ -117,12 +137,21 @@ class NativeStreamTest {
         prefs.pyroWaveChroma444 = true
         assertEquals(usual or MoonBridge.VIDEO_FORMAT_PYROWAVE or MoonBridge.VIDEO_FORMAT_PYROWAVE_444,
             NativeStream.supportedVideoFormats(prefs, pyroWave = true))
-        // HDR on: never 10-bit PyroWave here, 4:2:0 only (as Android with HDR), and the player is told both
+        // HDR on without the HDR stream window (an SDR display): the stream is SDR, 4:4:4 stays (DelosStreamActivity's willStreamHdr)
         prefs.enableHdr = true
+        assertEquals(usual or MoonBridge.VIDEO_FORMAT_PYROWAVE or MoonBridge.VIDEO_FORMAT_PYROWAVE_444,
+            NativeStream.supportedVideoFormats(prefs, hdr = HdrSupport.NONE, pyroWave = true))
+        // With it: PyroWave's HDR10, 4:2:0 only (PyroWaveFormats), and the player is told that 4:4:4 gave way
         val hdr = HdrSupport(hdr10 = true, main10Hevc = true, main10Av1 = true, report = "")
-        assertEquals(usual or MoonBridge.VIDEO_FORMAT_PYROWAVE, NativeStream.supportedVideoFormats(prefs, hdr = HdrSupport.NONE, pyroWave = true))
-        assertEquals(listOf(com.limelight.R.string.stream_warn_decoder_no_hdr10, com.limelight.R.string.stream_warn_pyrowave_444_hdr),
-            NativeStream.startWarnings(prefs, false, hdr, pyroWave = true))
+        assertEquals(usual or MoonBridge.VIDEO_FORMAT_H265_MAIN10 or MoonBridge.VIDEO_FORMAT_PYROWAVE or MoonBridge.VIDEO_FORMAT_PYROWAVE_HDR10,
+            NativeStream.supportedVideoFormats(prefs, hdr = hdr, pyroWave = true))
+        assertEquals(listOf(com.limelight.R.string.stream_warn_pyrowave_444_hdr), NativeStream.startWarnings(prefs, false, hdr, pyroWave = true))
+        // PyroWave makes its own HDR10: no Main10 decoder is needed for the window, nor is the player told of one
+        val noMain10 = HdrSupport(hdr10 = true, main10Hevc = false, main10Av1 = false, report = "")
+        assertTrue(NativeStream.hdrWindowWanted(prefs, noMain10, pyroWaveHdr = true))
+        assertFalse(NativeStream.hdrWindowWanted(prefs, noMain10, pyroWaveHdr = false))
+        assertFalse(NativeStream.hdrWindowWanted(prefs, HdrSupport.NONE, pyroWaveHdr = true))
+        assertEquals(listOf(com.limelight.R.string.stream_warn_pyrowave_444_hdr), NativeStream.startWarnings(prefs, false, noMain10, pyroWave = true))
         assertEquals("PyroWave", NativeStream.codecName(MoonBridge.VIDEO_FORMAT_PYROWAVE_444))
     }
 

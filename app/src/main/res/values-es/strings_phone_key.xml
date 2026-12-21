@@ -5,7 +5,7 @@
     <string name="phone_key_note">Escanea el código y pega la clave en el móvil. Usa la misma red de confianza en ambos dispositivos.</string>
     <string name="phone_key_step_open">Escanea con la cámara del móvil o abre esta dirección:</string>
     <string name="phone_key_step_paste">Pega la clave API de SteamGridDB y pulsa Enviar.</string>
-    <string name="phone_key_step_save">Delos comprueba y guarda la clave aquí.</string>
+    <string name="phone_key_step_save">DELOS comprueba y guarda la clave aquí.</string>
     <string name="phone_key_waiting">Esperando la clave del móvil…</string>
     <string name="phone_key_checking">Clave recibida. Comprobando con SteamGridDB…</string>
     <string name="phone_key_saved">Clave guardada. Las portadas de SteamGridDB están activadas.</string>

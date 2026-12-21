@@ -257,13 +257,20 @@ decide on every device.
    resolution classes of the profile's aspect ratio from HD up to the display's lines (at least Full HD, at most 4K) in SDR,
    and Full HD in HDR when the display shows HDR (`DeviceBenchmark.plan`), about 15 to 30 s; B skips and stops it. The result
    shows per size DELOS Pearl, DELOS Tide alone and both together at the profile's frame rate, with the HDR line and whether
-   the chip held its speed once warm.
-2. The measurement (`GpuBenchmark`, a headless GL ES 3.1 context) loads the chip as a stream does: Pearl flat out for 3 s
+   the chip held its speed under sustained load.
+2. The measurement (`GpuBenchmark`, a headless GL ES 3.1 context) loads the chip as a stream does: Pearl flat out for 1 s
    first so its clocks are up, then each pass back to back for 1 s (0.5 s for the presentation) with two queued and never
    drained in between, its cost the wall time per pass: Pearl's picture from the stream to its internal size with every
    step on, Tide's first frame of a pair (the new picture, motion estimation and its frame) and a further step at the
-   display's size, and one presentation pass. The heat check measures Pearl at the first size again at the end; a chip more
-   than 5 % slower then has every cost scaled by that (and so does every single size Settings measures later).
+   display's size, and one presentation pass. A device benchmark keeps two speeds apart (owner, 2026-12-16: the fanless
+   iPad Pro M5 halves its GPU speed after about 20 s flat out, and one factor over every cost turned the whole result red):
+   - Full speed: before each size a 150 ms Pearl probe at the first size; while it is more than 10 % slower than the first
+     probe, the chip rests in 1 s steps (20 s at most), so every size is measured at full speed. A rest of 5 s or more
+     restarts the count of the hold below.
+   - Sustained speed: after the sizes the chip holds Pearl at full load until its speed settles (until 25 s of load since
+     the last rest, sooner once it is slower and two 1 s holds agree within 3 %), then the first size is measured again.
+     Each pass's slow-down (`GpuFit.Slowdown`, 1 below 5 %) is kept beside the full-speed costs and applies to every size,
+     also those Settings measures on their own later.
 3. Sizes not in the device benchmark are measured on their own: four seconds after the app starts the current profile's
    and both consoles' sizes (`prewarmGpuFit`), and in Settings (PC, per-app or PlayStation) any other size once its values
    rest for 600 ms; while a size is being measured its rows show a pulsing yellow dot and the help a "Running the background
@@ -275,7 +282,8 @@ decide on every device.
    and highest refresh rate (`GpuFitStore`, file `delos_gpu_fit`) until the benchmark revision changes; a device benchmark
    replaces earlier costs.
 5. The rule (`GpuFit`): the work's share of a game frame (`1000 / fps` ms). Up to 80 % it fits (green), up to 100 % it is on
-   the edge (yellow), above it does not fit (red). Pearl: the base (the presentation pass, or a larger per-frame cost that
+   the edge (yellow), above it does not fit (red). With a slow-down both speeds count: green when the work fits at the
+   sustained speed, red only when it does not fit even at full speed, yellow between; the result's ms are at full speed. Pearl: the base (the presentation pass, or a larger per-frame cost that
    streams measured, as DELOS for Linux's HDR window without the DELOS output's own turns) plus one Pearl picture. Tide:
    the base on every refresh a game frame spans, Pearl's picture when Pearl runs, the first frame of the pair and every
    further step. Tide has no room when a game frame spans fewer than two refreshes (60 fps on 90 Hz).

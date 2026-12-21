@@ -27,6 +27,8 @@ import com.limelight.shell.ui.contentArea
 import com.limelight.shell.ui.contentAreaPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import com.limelight.shell.ui.fadeEdges
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -231,8 +233,8 @@ private fun AvatarRow(scroll: ScrollState, content: @Composable RowScope.() -> U
     // The circle stands centred in its cell: its ring reaches this much less past the cell's edge
     val inset = (c.cellWidth(AVATAR_CELL, side, stage.compact) - side) / 2f
     LogoRow(
-        start = c.logoStart(stage.textScale, stage.safe.left, side, inset),
-        end = c.clockEnd(stage.textScale, stage.safe.right, c.LOOK.reach(side) - inset),
+        start = c.logoStart(stage.safe.left, side, inset),
+        end = c.clockEnd(stage.safe.right, c.LOOK.reach(side) - inset),
         gap = if (stage.compact) COMPACT_AVATAR_GAP else AVATAR_GAP, scroll = scroll, verticalAlignment = Alignment.Top, content = content,
     )
 }
@@ -302,12 +304,17 @@ private fun OneRow(
     // Read when the focus moves, so a newly focused avatar recomposes nothing
     val back = { avatarFocus[lastAvatar().coerceIn(AVATARS.indices)] }
     val line = fit.layout == CreateProfileFit.Layout.ROW_LINE
+    val stage = LocalStage.current
+    val scroll = rememberScrollState()
     Box(Modifier.fillMaxSize().contentAreaPadding(reach = FocusSpacing.PILL.reach(PILL_HEIGHT)), contentAlignment = Alignment.Center) {
         // Its headline and circles enter one after the other (docs/GUI.md, "Motion")
         EntranceScope {
-            // Measured at its full height: a block taller than the area overflows visibly instead of clipping its children
-            Column(Modifier.wrapContentHeight(unbounded = true), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(fit.gap.px)) {
+            // Measured at its full height. Where no layout fits (the Retroid Mini, the Pocket Micro) it scrolls in the area, the last resort
+            // (L12), as the device page does: the focused avatar or pill is brought into view with the focus air from the cut edges (L13)
+            val room = maxOf(CircleRowLayout.LOOK.reach(AVATAR_DIAMETER * stage.compactScale), FocusSpacing.PILL.reach(PILL_HEIGHT)) + FocusSpacing.AIR
+            Column((if (fit.scrolls) Modifier.fillMaxSize().fadeEdges(stage, scroll, OVERFLOW_FADE, OVERFLOW_FADE).verticalScroll(scroll)
+                    .padding(vertical = room.px) else Modifier.wrapContentHeight(unbounded = true)),
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(fit.gap.px)) {
                 // Thor's lower screen at 130 %: the title alone (owner, 2026-12-15, prototype `build/focus-air-protos/profile`, C)
                 Heading(title, note.takeIf { fit.note })
                 RowGlideHost(

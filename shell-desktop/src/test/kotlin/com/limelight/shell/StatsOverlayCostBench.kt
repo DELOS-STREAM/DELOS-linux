@@ -55,7 +55,7 @@ class StatsOverlayCostBench {
     private fun run(variant: String, seconds: Double): Pair<Double, Double> {
         val still = System.getenv("DELOS_STATS_BENCH_STATIC") != null
         val plan = StagePlanner.plan(1920f, 1080f)
-        val stage = StageMetrics(plan.dpPerPx, 1f, plan.stageWidth, plan.stageHeight, plan.shape, StageInsets())
+        val stage = StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape, StageInsets())
         val colors = delosColors(Appearance(), null)
         val content = StreamStatsContent(StatsPosition.TOP_LEFT, compact = variant.startsWith("compact"), colors)
         content.stats.value = stats(0)

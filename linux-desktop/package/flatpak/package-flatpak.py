@@ -288,7 +288,10 @@ def prepare(archive, work, revision, dependency_notices=None, source_replacement
         '--unset-env=LIBVA_DRIVER_NAME', '--unset-env=LIBVA_DRIVERS_PATH',
         '--filesystem=xdg-pictures/DELOS:create', '--filesystem=xdg-download:rw',
         '--filesystem=xdg-run/gamescope-0:ro',
-        '--system-talk-name=org.freedesktop.NetworkManager', work)
+        '--system-talk-name=org.freedesktop.NetworkManager',
+        # The update from inside DELOS (DELOS-STREAM/DELOS-linux#47; owner, 2026-12-18) installs the new bundle with the host's flatpak
+        # (flatpak-spawn --host): this lets DELOS run commands outside its sandbox (SECURITY.md)
+        '--talk-name=org.freedesktop.Flatpak', work)
     for smoke in ('--process-builder-smoke', '--bundle-smoke'):
         run('flatpak', 'build', '--runtime', '--readonly', work, '/app/bin/delos-linux', smoke)
     probe = files / 'libexec/delos-wsi-probe'

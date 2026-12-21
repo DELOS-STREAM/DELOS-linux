@@ -41,7 +41,7 @@ data class LinuxDesktopSettings(
 
 /** XDG config storage for non-secret stream defaults. Writes are owner-only and atomic. */
 class LinuxDesktopSettingsStore(
-    configDirectory: Path = LinuxProfileStore.defaultConfigDirectory(),
+    configDirectory: Path = LinuxConfigDirectory.default(),
 ) {
     private val directory = configDirectory.toAbsolutePath().normalize()
     private val file = directory.resolve("desktop.properties")

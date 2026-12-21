@@ -44,6 +44,7 @@ import com.limelight.shell.data.LocalGameMetadata
 import com.limelight.shell.data.MetadataFilters
 import com.limelight.shell.data.Pc
 import com.limelight.shell.ui.Figtree
+import com.limelight.shell.ui.contentAreaPadding
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.RowValue
@@ -82,8 +83,8 @@ internal fun NativeHdrChip() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.px),
     ) {
-        Symbol(Symbols.HDR_ON, 22.tpx, Color.White)
-        BasicText("HDR", style = TextStyle(color = Color.White, fontFamily = Figtree, fontSize = 19.tpx))
+        Symbol(Symbols.HDR_ON, 23.tpx, Color.White)
+        BasicText("HDR", style = TextStyle(color = Color.White, fontFamily = Figtree, fontSize = 20.tpx))
     }
 }
 
@@ -101,7 +102,8 @@ internal fun FilteredLibraryEmpty() {
         shell.restoreScreenFocus = { first.requestFocus() }
         onDispose { shell.restoreScreenFocus = null }
     }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    // Centred in the content area, clear of the status bar and the hint bar (docs/DESIGN_SYSTEM.md L1–L2)
+    Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
         Column(Modifier.widthIn(max = 900.px), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.px)) {
             BasicText(stringResource(R.string.metadata_filtered_title), style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 38.tpx))
             BasicText(stringResource(R.string.metadata_filtered_note, "Y"), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 24.tpx))

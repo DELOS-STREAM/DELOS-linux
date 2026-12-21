@@ -14,6 +14,8 @@ com/limelight/shell/settings/DeviceBenchmarkTest.kt
 com/limelight/shell/settings/DeviceDetailsTest.kt
 com/limelight/shell/settings/GpuBenchmarkGateTest.kt
 com/limelight/shell/ui/StagePlannerTest.kt
+com/limelight/shell/ui/StatusBarWindowButtonsTest.kt
+com/limelight/shell/ui/TestPanels.kt
 com/limelight/shell/ui/MotionTest.kt
 com/limelight/shell/SideMenuSwipeTest.kt
 com/limelight/shell/SideMenuHiddenRowTest.kt
@@ -33,6 +35,7 @@ com/limelight/shell/screens/TrailerQualityTest.kt
 com/limelight/shell/settings/CameraCutoutTest.kt
 com/limelight/shell/settings/AspectRatiosTest.kt
 com/limelight/shell/ui/FocusedListPolicyTest.kt
+com/limelight/shell/ui/GlassLightTest.kt
 com/limelight/shell/ui/HyperspaceConfigTest.kt
 com/limelight/shell/ui/LaunchStageQueueTest.kt
 com/limelight/shell/ui/RowFirstTest.kt
@@ -57,6 +60,7 @@ com/limelight/shell/settings/AppLanguageTest.kt
 com/limelight/shell/screens/HomeCompactLayoutTest.kt
 com/limelight/shell/screens/HomeStandardInfoTest.kt
 com/limelight/shell/ui/CircleRowFitTest.kt
+com/limelight/shell/ui/LabelWrapTest.kt
 com/limelight/shell/ui/ContentAreaTest.kt
 com/limelight/shell/screens/BenchmarkResultFitTest.kt
 com/limelight/shell/screens/BenchmarkRunningFitTest.kt
@@ -95,3 +99,5 @@ com/limelight/shell/settings/StreamMenuKeyboardTest.kt
 com/limelight/shell/screens/TutorialPlanTest.kt
 com/limelight/shell/ui/FirstUseHintsTest.kt
 com/limelight/shell/screens/TutorialRemasterFitTest.kt
+com/limelight/shell/ui/SideMenuStyleTest.kt
+com/limelight/shell/ui/WheelSpringTest.kt

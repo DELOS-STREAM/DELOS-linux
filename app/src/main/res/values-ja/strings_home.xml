@@ -38,7 +38,7 @@
     <string name="home_chip_virtual_display">仮想ディスプレイ</string>
 
     <string name="home_quit_done">%1$sを終了しました</string>
-    <string name="home_quit_starting">Delos はまだ%1$sに接続中です</string>
+    <string name="home_quit_starting">DELOS はまだ%1$sに接続中です</string>
     <string name="home_quit_failed">%1$sを終了できませんでした</string>
     <string name="home_quit_other_device">別のデバイスが%1$sを開始しました。そのデバイスかPCで終了してください</string>
 </resources>

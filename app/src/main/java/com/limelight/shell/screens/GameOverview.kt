@@ -1,7 +1,9 @@
 package com.limelight.shell.screens
 
 import androidx.compose.ui.layout.boundsInWindow
+import com.limelight.shell.ui.GlassRole
 import com.limelight.shell.ui.breathingItem
+import com.limelight.shell.ui.hintLift
 import com.limelight.shell.ui.Breathing
 import com.limelight.shell.ui.BreathAnchor
 import com.limelight.shell.platform.BackHandler
@@ -35,10 +37,12 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
@@ -155,8 +159,8 @@ import com.limelight.shell.ui.FadeSpec
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.edgeFade
 import com.limelight.shell.ui.Motion
-import com.limelight.shell.ui.backdropBlur
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.PlaceholderArt
 import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
@@ -167,6 +171,7 @@ import com.limelight.shell.ui.genreName
 import com.limelight.shell.ui.hsl
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.smallBaked
+import com.limelight.shell.ui.compact
 import com.limelight.shell.ui.stageUnit
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.ui.themeIcon
@@ -242,6 +247,9 @@ private fun pictureScale(): Float = if (LocalOverviewLayout.current.compact) Loc
 private const val LOGO_H = 140f
 private const val LOGO_W = 700f
 private const val SECTION_GAP = 70f
+
+/** The cue's room under the header: 24 above its 19 px line, the 18 under it and 24 more. */
+private const val CUE_ROOM = 24f + 19f * 1.2f + 18f + 24f
 
 /** Section ids of [OverviewFocus] (the header and the [OverviewModel.Section]s). */
 private const val HEAD = "head"
@@ -323,6 +331,8 @@ internal fun GameOverview(
     val ownHaze = remember { HazeState() }
     val viewerHaze = LocalBackdropHaze.current ?: ownHaze
     var viewer by remember { mutableStateOf<ViewerRequest?>(null) }
+    // The viewer was opened from a tablet's launch trailer in the band: it closes back onto that tile, the carousel stays where it is
+    var viewerFromBand by remember { mutableStateOf(false) }
     val viewerInput = remember { OverviewViewerInput() }
     DisposableEffect(viewer != null) {
         shell.overviewViewerInput = if (viewer != null) viewerInput::onInput else null
@@ -353,9 +363,16 @@ internal fun GameOverview(
     val sections = remember(details, links, media) { OverviewModel.sections(details, links, media) }
     // The header's layout (C / C2 on a compact stage: the ratings and stats open the page as the glance strip)
     val headerFit = rememberOverviewHeaderFit(pc, app, details, candidate, data?.hdr?.support)
-    val shownSections = if (headerFit.compact) listOf(OverviewModel.Section.GLANCE) + sections else sections
+    // A tablet shows About and the launch trailer in its band under the header (OverviewBand): the page lists every other section,
+    // Screenshots and videos included (owner, 2026-12-19)
+    val band = headerFit.band
+    val trailer = remember(media) { OverviewModel.launchTrailer(media) }
+    val pageSections = remember(sections, band) { OverviewModel.pageSections(sections, banded = band != null, compact = false) }
+    val shownSections = OverviewModel.pageSections(sections, banded = band != null, compact = headerFit.compact)
     // A section comes to rest at the content area's top, never in the gap under the status bar
-    val anchor = overviewSectionAnchor(stage.stageHeight, stage.textScale, stage.safe.top, stage.safe.bottom)
+    val anchor = overviewSectionAnchor(stage.stageHeight, stage.safe.top, stage.safe.bottom)
+    // A section that fits the content area rests at its anchor and ends clear of the bottom fade; a taller one scrolls by its element
+    val room = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).height
 
     // The sections below the header compose once the opening has landed (until then only the top of the first one would peek in at
     // the bottom edge), so the flight's frames carry only the header; an overview shown again at once has them from its first frame.
@@ -420,7 +437,9 @@ internal fun GameOverview(
         hovered = false
         focus.focus(id, glide = !reduced, k = k)
         if (part != null && !hover && ControllerGlyphs.kind != InputKind.POINTER && ControllerGlyphs.kind != InputKind.TOUCH) {
-            scope.launch { revealPart(focus, id, part, scroll, k, reduced, anchor) }
+            // The band's parts (About and the trailer's tile) count as About's
+            val banded = band != null && part.section == OverviewModel.Section.ABOUT.name
+            scope.launch { revealPart(focus, id, part, scroll, k, reduced, anchor, room, banded) }
         }
         if (part?.section == OverviewModel.Section.STREAMING.name && streaming.value < 1f) {
             scope.launch { delay(200); streaming.animateTo(1f, tween(OverviewMotion.COUNT_UP, easing = LinearEasing)) }
@@ -498,12 +517,14 @@ internal fun GameOverview(
     }
     val cueVisible by remember { derivedStateOf { scroll.value < 160f * k } }
     // Game info's first-use hint (owner, 2026-12-16): over the cue once the page has opened; scrolling down is what it teaches
-    var cueRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val firstUse = com.limelight.shell.rememberFirstUseHint(com.limelight.shell.ui.HintKind.GAME_INFO, ready = controller.settled && cueRect != null,
-        content = com.limelight.shell.gameInfoHint(), place = cueRect?.takeIf { cueVisible && viewer == null && shell.layer == null && !controller.leaving }?.let {
-            // Always over the cue it points at, on every stage: its text says "below" (owner, 2026-12-15: it may cover the buttons, it closes)
-            com.limelight.shell.ui.HintPlace.Above(it)
-        })
+    // The cue is lifted above the hint's scrim (Modifier.hintLift in Header); the hint waits until it is on screen
+    val firstUse = com.limelight.shell.rememberFirstUseHint(com.limelight.shell.ui.HintKind.GAME_INFO,
+        ready = controller.settled && com.limelight.shell.ui.LocalHintLifts.current?.has(com.limelight.shell.ui.HintKind.GAME_INFO) == true,
+        content = com.limelight.shell.gameInfoHint(),
+        // Centred over the cue it points at, its caret down at it; its text says "below" (owner, 2026-12-18: anchored, it moves off nothing)
+        // A tablet's cue lies under its band, below the screen: then it points at the band's About heading, lifted as the alternate anchor
+        place = if (!cueVisible || viewer != null || shell.layer != null || controller.leaving) null
+        else com.limelight.shell.ui.HintPlace.Above)
     LaunchedEffect(cueVisible) { if (!cueVisible) firstUse.finish() }
 
     Box(
@@ -562,10 +583,10 @@ internal fun GameOverview(
                         // The page fades in under the status bar (`.a-view` mask: clear to 70 px, solid from 140 px, clear again at the
                         // bottom). The mask needs an offscreen copy of the page: while the sections are not there yet (the opening),
                         // nothing of the page reaches the masked bands (the header starts 150 px down), so the flight draws without it
-                        // A whole-screen scroll: a plain fade, no edge dissolve (EdgeDissolve; owner, 2026-12-15). On a compact layout the
-                        // bottom fades out between the content area's bottom and the hint glyphs' top, so nothing runs behind the hint labels
+                        // A whole-screen scroll: a plain fade, no edge dissolve (EdgeDissolve; owner, 2026-12-15). The bottom fades out
+                        // between the content area's bottom and the hint glyphs' top, so nothing runs behind the hint labels (L1)
                         .graphicsLayer { compositingStrategy = if (sectionsReady && !tv) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
-                        .then(if (sectionsReady && !tv) Modifier.edgeFade(stage, vertical = true, pageFade(stage, headerFit.compact), dissolve = false) else Modifier)
+                        .then(if (sectionsReady && !tv) Modifier.edgeFade(stage, vertical = true, pageFade(stage), dissolve = false) else Modifier)
                         .nestedScroll(pullConnection)
                         .smoothWheelScrolling(scroll)
                         .verticalScroll(scroll),
@@ -580,13 +601,33 @@ internal fun GameOverview(
                     ) {
                         Header(
                             controller, pc, app, details, data?.hdr?.support, data?.completion?.seconds, candidate,
-                            art, cover, card, playtime, resumes, sections, ratings::value, pageMotion, playRequester,
+                            art, cover, card, playtime, resumes, pageSections, ratings::value, pageMotion, playRequester,
                             onPlay, onSettings, coverArt, pull = { pull },
                             register = { id -> parts[id] = PartFocus(HEAD) }, onFocused = onPartFocused, onHover = { hovered = true },
                             playEffectActive = !controller.leaving && playVisible && viewer == null && shell.layer == null &&
                                 shell.picker == null && shell.portal == null && shell.launch == null && shell.result == null,
                             cueActive = cueVisible && viewer == null && shell.layer == null,
-                            onCue = { cueRect = it },
+                            // The band composes with the sections, once the opening has landed, and fades in with them
+                            band = if (band == null || !sectionsReady) null else { {
+                                Row(Modifier.graphicsLayer {
+                                    val (dy, a) = pageMotion()
+                                    translationY = dy * k
+                                    alpha = a * sectionsIn.value
+                                    compositingStrategy = CompositingStrategy.ModulateAlpha
+                                }) {
+                                    Box(Modifier.width(band.about.px)) {
+                                        if (details != null && OverviewModel.Section.ABOUT in sections) {
+                                            AboutSection(details, storyOpen, { storyOpen = it }, parts, onPartFocused, { hovered = true }, inBand = true,
+                                                headingLift = true)
+                                        }
+                                    }
+                                    Spacer(Modifier.width(OverviewSize.BAND_COLUMNS_GAP.px))
+                                    if (trailer >= 0) BandTrailer(media, trailer, band, parts, onPartFocused, { hovered = true }) { index, rect ->
+                                        viewerFromBand = true
+                                        viewer = ViewerRequest(index, rect)
+                                    }
+                                }
+                            } },
                         )
                         // Fading out while it closes: its alpha applies to each of its parts as they draw (no offscreen copy of the page)
                         if (sectionsReady) Column(
@@ -609,6 +650,7 @@ internal fun GameOverview(
                                     )
                                     OverviewModel.Section.ABOUT -> AboutSection(details!!, storyOpen, { storyOpen = it }, parts, onPartFocused, { hovered = true })
                                     OverviewModel.Section.MEDIA -> MediaSection(media, trackAnchor, parts, onPartFocused, { hovered = true }) { index, rect ->
+                                        viewerFromBand = false
                                         viewer = ViewerRequest(index, rect)
                                     }
                                     OverviewModel.Section.DETAILS -> DetailsSection(details!!, candidate, parts, onPartFocused, { hovered = true })
@@ -629,8 +671,8 @@ internal fun GameOverview(
                                 Modifier.padding(start = side().px, top = 80.px, end = side().px),
                                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px),
                             ) {
-                                Symbol(Symbols.INFO, 17.tpx, colors.text3)
-                                BasicText(stringResource(R.string.overview_credit), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 17.tpx))
+                                Symbol(Symbols.INFO, 18.tpx, colors.text3)
+                                BasicText(stringResource(R.string.overview_credit), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
                             }
                             // The last line scrolls up into the content area, clear of the hint bar ([END_ROOM] more than the area's bottom)
                             Spacer(Modifier.height((stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).bottom + END_ROOM + OverviewScroll.END_PAD).px))
@@ -648,15 +690,22 @@ internal fun GameOverview(
         viewer?.let { request ->
             OverviewViewer(
                 viewerMedia, request, viewerHaze, reducedMotion,
-                thumbRect = { index -> carouselIndex(index).takeIf { it >= 0 }?.let { thumbRect(focus, it, root) } },
+                thumbRect = { index ->
+                    carouselIndex(index).takeIf { it >= 0 }?.let { i ->
+                        if (!viewerFromBand) thumbRect(focus, "shot$i", root) else if (i == trailer) thumbRect(focus, BAND_TRAILER, root) else null
+                    }
+                },
                 onIndex = { index ->
                     viewer = viewer?.copy(index = index)
-                    carouselIndex(index).takeIf { it >= 0 }?.let { scope.launch { trackAnchor.anchor(it, reducedMotion) } }
+                    // The carousel follows the viewer it opened
+                    if (!viewerFromBand) carouselIndex(index).takeIf { it >= 0 }?.let { scope.launch { trackAnchor.anchor(it, reducedMotion) } }
                 },
                 onClosed = {
                     val index = carouselIndex(viewer?.index ?: request.index).coerceAtLeast(0)
                     viewer = null
-                    focus.targets["shot$index"]?.requester?.let { runCatching { it.requestFocus() } }
+                    // The tile of the picture it closed on; opened from a tablet's band, its trailer tile
+                    val back = if (viewerFromBand) focus.targets[BAND_TRAILER] else focus.targets["shot$index"] ?: focus.targets["shot0"]
+                    back?.requester?.let { runCatching { it.requestFocus() } }
                 },
                 onCloseRequest = { viewer = viewer?.copy(closing = true) },
                 input = viewerInput,
@@ -666,16 +715,20 @@ internal fun GameOverview(
     }
 }
 
-/** Thumbnail [index] of the carousel on screen (root pixels), or null while it is scrolled away (only the visible ones are composed). */
-private fun thumbRect(focus: OverviewFocus, index: Int, root: LayoutCoordinates?): Rect? {
+/** The media tile [id] on screen (root pixels), or null while it is scrolled away (only a carousel's visible tiles are composed). */
+private fun thumbRect(focus: OverviewFocus, id: String, root: LayoutCoordinates?): Rect? {
     val r = root?.takeIf { it.isAttached } ?: return null
-    val c = focus.targets["shot$index"]?.coordinates?.takeIf { it.isAttached } ?: return null
+    val c = focus.targets[id]?.coordinates?.takeIf { it.isAttached } ?: return null
     return r.localBoundingBoxOf(c, clipBounds = false)
 }
 
 /** Scrolls the page (and a carousel) to a part that took the focus ([OverviewScroll]). */
 private suspend fun revealPart(
     focus: OverviewFocus, id: String, part: PartFocus, scroll: androidx.compose.foundation.ScrollState, k: Float, reduced: Boolean, anchor: Float,
+    /** The content area's height ([OverviewScroll.page]). */
+    room: Float,
+    /** The part is in a tablet's band under the header: the page scrolls only as far as it must to show it, keeping the header. */
+    banded: Boolean = false,
 ) {
     val host = focus.host ?: return
     val target = focus.targets[id]?.coordinates ?: return
@@ -684,9 +737,11 @@ private suspend fun revealPart(
     val view = (scroll.viewportSize.takeIf { it > 0 } ?: return) / k
     val element = host.localBoundingBoxOf(target, clipBounds = false)
     val sectionRect = section?.takeIf { it.isAttached }?.let { host.localBoundingBoxOf(it, clipBounds = false) } ?: element
-    val to = OverviewScroll.page(
+    val to = if (banded) {
+        OverviewScroll.reveal(scroll.value / k, element.top / k, element.bottom / k, view, OverviewScroll.ELEMENT_MARGIN).coerceIn(0f, max(0f, scroll.maxValue / k))
+    } else OverviewScroll.page(
         scroll.value / k, part.section == HEAD, element.top / k, element.bottom / k, sectionRect.top / k, sectionRect.bottom / k,
-        view, scroll.maxValue / k, anchor,
+        view, scroll.maxValue / k, anchor, room,
     )
     // A carousel scrolls like the dashboard's cover row: the focused item glides to the row's start
     part.track?.anchor(part.index, reduced)
@@ -704,7 +759,7 @@ private fun DetailsStatus(loading: Boolean) {
         if (loading) com.limelight.shell.ui.Spinner(28f) else Symbol(Symbols.INFO, 26.tpx, colors.text3)
         BasicText(
             stringResource(if (loading) R.string.overview_loading else R.string.overview_unavailable),
-            style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 21.tpx),
+                style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 23.tpx),
         )
     }
 }
@@ -721,7 +776,8 @@ private fun Header(
     sections: List<OverviewModel.Section>, ratings: () -> Float, pageMotion: () -> Pair<Float, Float>, playRequester: FocusRequester,
     onPlay: () -> Unit, onSettings: () -> Unit, coverArt: @Composable (App, Modifier) -> Unit, pull: () -> Float,
     register: (String) -> Unit, onFocused: (String) -> Unit, onHover: () -> Unit, playEffectActive: Boolean, cueActive: Boolean,
-    onCue: (androidx.compose.ui.geometry.Rect?) -> Unit = {},
+    /** A tablet's band under the header (About and the launch trailer, [OverviewBand]): the first page grows to hold it, the cue under it. */
+    band: (@Composable () -> Unit)? = null,
 ) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
@@ -753,9 +809,13 @@ private fun Header(
         scaleY = s
     }
     val fit = LocalOverviewLayout.current
-    Box(Modifier.fillMaxWidth().height((stage.stageHeight - OverviewSize.HEADER_ROOM).px).overviewSection(HEAD)) {
-        // The header starts at the content area's top, clear of the status bar by the rule's gap (L1)
-        Row(Modifier.padding(start = fit.side.px, top = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).top.px, end = fit.side.px)) {
+    val firstPage = (stage.stageHeight - OverviewSize.HEADER_ROOM).px
+    Box(Modifier.fillMaxWidth().then(if (band != null) Modifier.heightIn(min = firstPage) else Modifier.height(firstPage)).overviewSection(HEAD)) {
+      // The header starts at the content area's top, clear of the status bar by the rule's gap (L1); a tablet's band follows it, the cue's
+      // room kept under it
+      Column(Modifier.padding(top = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).top.px,
+          bottom = (if (band != null) CUE_ROOM else 0f).px)) {
+        Row(Modifier.padding(start = fit.side.px, end = fit.side.px)) {
             // The cover: a frame flying from the card's place and shape into the slot and back ([OverviewMotion.cover]). The picture
             // in it keeps its proportions (one scale, cropped to the frame), and the card as the row drew it ([card]: its own art,
             // a wide card's too, the current frame of its animation) crossfades into it on the way
@@ -775,7 +835,15 @@ private fun Header(
                     // The flying ring redraws every frame: in a layer of its own, so the header around it is not recorded again
                     .graphicsLayer()
                     .drawWithCache {
-                        val ring = FlightRing(k)
+                        // The card's own ring (FocusRing, drawFocusRing) at its focus scale: its accent band outside a gap in the background
+                        // colour, so where the flight meets the card the ring stands exactly where the card's stands (it jumped out by
+                        // the gap and the card's glow popped in when the card took over)
+                        val look = com.limelight.shell.ui.FocusRing()
+                        val unit = k * HomeCompact.FOCUS_SCALE
+                        val gap = look.gap * unit
+                        val band = look.width * unit
+                        val ring = FlightRing(k, band)
+                        val gapStroke = androidx.compose.ui.graphics.drawscope.Stroke(gap)
                         onDrawWithContent {
                             drawContent()
                             // The card's focus ring flies with it and fades out on the way (a finger sees the card's ring too)
@@ -789,7 +857,12 @@ private fun Header(
                                 val right = left + p.frameWidth * p.scale
                                 val bottom = top + p.frameHeight * p.scale
                                 val corner = Motion.lerp(OverviewMotion.TO_CORNER, OverviewMotion.FROM_CORNER, amount) * k
-                                ring.draw(this, left, top, right, bottom, corner, colors.accent.copy(alpha = amount), colors.glow.copy(alpha = colors.glow.alpha * amount))
+                                val g = gap / 2f
+                                drawRoundRect(colors.bg.copy(alpha = amount * p.alpha), Offset(left - g, top - g), Size(right - left + gap, bottom - top + gap),
+                                    CornerRadius(corner + g), style = gapStroke)
+                                val o = gap + band / 2f
+                                ring.draw(this, left - o, top - o, right + o, bottom + o, corner + o, colors.accent.copy(alpha = amount * p.alpha),
+                                    colors.glow.copy(alpha = colors.glow.alpha * amount * p.alpha))
                             }
                         }
                     }
@@ -870,7 +943,8 @@ private fun Header(
                 }
                 if (!fit.compact) HeaderRatings(details, ratings, controller.reduced, Modifier.st(2))
                 // The gap grows with the wider button, so Play's sweep band never reaches App settings (FocusSpacing)
-                FocusRow(OverviewGaps.BUTTONS, OverviewGaps.BUTTONS_GAP, Modifier.st(OverviewMotion.BUTTONS_PART), anchor = BreathAnchor.START) {
+                FocusRow(OverviewGaps.BUTTONS, OverviewGaps.BUTTONS_GAP,
+                    Modifier.st(OverviewMotion.BUTTONS_PART), anchor = BreathAnchor.START) {
                     // Play's sweep turns once the opening has settled; its halo and band show with its focus at once
                     OverviewButton("play", Symbols.PLAY_ARROW, stringResource(R.string.overview_play), primary = true, playRequester, onPlay, register, onFocused, onHover,
                         playEffectActive, effectRunning = controller.settled)
@@ -880,8 +954,15 @@ private fun Header(
                 if (!fit.compact) HeaderStats(playtime, resumes, hltbSeconds, Modifier.st(4))
             }
         }
+        band?.let { Box(Modifier.padding(start = fit.side.px, top = OverviewSize.BAND_GAP.px, end = fit.side.px)) { it() } }
+      }
         // The cue: the sections below, with a bobbing caret (none on the shortest stages, C2)
         val cue = OverviewModel.cue(sections)
+        // The shortest stages (C2) draw no cue; Game info's first-use hint still shows: an empty lift (nothing in sight to point at) puts it
+        // at the content area's bottom, pointing down, over the buttons (owner, 2026-12-20: as low as the content area allows)
+        if (cue.isNotEmpty() && fit.layout == OverviewHeaderLayout.C2) {
+            Box(Modifier.align(Alignment.BottomCenter).size(0.px).hintLift(com.limelight.shell.ui.HintKind.GAME_INFO))
+        }
         if (cue.isNotEmpty() && fit.layout != OverviewHeaderLayout.C2) {
             val names = cue.map {
                 stringResource(
@@ -894,14 +975,14 @@ private fun Header(
                 )
             }
             Row(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 18.px).st(5, OverviewMotion.CUE_DELAY)
-                    .onGloballyPositioned { onCue(it.boundsInRoot()) },
+                // Game info's first-use hint lifts the cue above its scrim (before its stagger, so the copy has it too)
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 18.px).hintLift(com.limelight.shell.ui.HintKind.GAME_INFO).st(5, OverviewMotion.CUE_DELAY),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px),
             ) {
                 Bob(down = true, active = cueActive) { Symbol(Symbols.EXPAND_MORE, 24.tpx, colors.accent, filled = true) }
                 BasicText(
                     names.reduce { a, b -> res.getString(R.string.home_meta_join, a, b) },
-                    style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 19.tpx, letterSpacing = .04.em),
+                    style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx, letterSpacing = .04.em),
                 )
             }
         }
@@ -933,7 +1014,7 @@ private fun HeaderTags(pc: Pc, app: App, candidate: com.limelight.shell.data.Met
 
 /** The critics' and players' rings and the age rating, each at its own width: what does not fit beside the others goes on the next line. */
 @Composable
-private fun HeaderRatings(details: GameDetails?, ratings: () -> Float, reduced: Boolean, modifier: Modifier) {
+internal fun HeaderRatings(details: GameDetails?, ratings: () -> Float, reduced: Boolean, modifier: Modifier) {
     val colors = LocalDelosColors.current
     val res = textResources()
     RatingsFlow(modifier) {
@@ -973,18 +1054,18 @@ private fun HeaderStats(playtime: Playtime, resumes: Int, hltbSeconds: Long?, mo
     val res = textResources()
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(36.px)) {
         val texts = rememberPlaytimeTexts(playtime, resumes)
-        // As tall as the home's info row at this interface scale: the texts grow with it
-        StatRow(texts, PlaytimeFit.FULL, HomeCompact.blockHeight(LocalStage.current.textScale).px)
+        // As tall as the home's info row
+        StatRow(texts, PlaytimeFit.FULL, HomeCompact.blockHeight.px)
         if (hltbSeconds != null && hltbSeconds > 0) {
             Box(Modifier.width(2.px).height(38.px).background(Color(133, 146, 168).copy(alpha = .4f)))
             Column {
                 BasicText(
                     stringResource(R.string.overview_hltb).uppercase(PlaytimeFormat.localeOf(res)),
-                    style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 13.tpx, letterSpacing = .16.em, shadow = headerShadow()),
+                    style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 14.tpx, letterSpacing = .16.em, shadow = headerShadow()),
                 )
                 BasicText(
                     completionText(res, hltbSeconds),
-                    style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 23.tpx, shadow = headerShadow()),
+                    style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx, shadow = headerShadow()),
                 )
             }
         }
@@ -1046,16 +1127,15 @@ private fun rememberOverviewHeaderFit(
     val area = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
     val buttonStyle = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 26.tpx)
     val titleStyle = TextStyle(fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = TITLE_SIZE.tpx, lineHeight = 1.06.em, letterSpacing = (-.01).em)
-    val label = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 22.tpx)
-    val sub = TextStyle(fontFamily = Figtree, fontSize = 18.tpx)
-    val descriptors = TextStyle(fontFamily = Figtree, fontSize = 16.tpx)
-    val tagStyle = TextStyle(fontFamily = Figtree, fontSize = 19.tpx)
+    val label = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 24.tpx)
+    val sub = TextStyle(fontFamily = Figtree, fontSize = 20.tpx)
+    val descriptors = TextStyle(fontFamily = Figtree, fontSize = 17.tpx)
+    val tagStyle = TextStyle(fontFamily = Figtree, fontSize = 20.tpx)
     return remember(stage, k, play, settings, app.name, ringTexts, ageTexts, tags, hdr, year) {
-        val s = stage.textScale
         fun width(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1).size.width / k
         fun height(text: String, style: TextStyle, w: Float) =
             measurer.measure(text, style, constraints = Constraints(maxWidth = (w * k).toInt().coerceAtLeast(1))).size.height / k
-        fun button(label: String) = 2 * 54f + 32f * s + 14f + width(label, buttonStyle)
+        fun button(label: String) = 2 * 54f + 32f + 14f + width(label, buttonStyle)
         val playWidth = button(play)
         val settingsWidth = button(settings)
         // Play and App settings breathe apart: at rest the focus air
@@ -1063,8 +1143,8 @@ private fun rememberOverviewHeaderFit(
         val rings = ringTexts.sumOf { (l, d) -> (104f + 18f + maxOf(width(l, label), width(d, sub))).toDouble() }.toFloat()
         val ageWidth = ageTexts?.let { (l, d) -> 54f + 12f + maxOf(width(l, label), minOf(520f, width(d, descriptors))) }
         val ratings = rings + OverviewRatingsFit.GAP + (ageWidth?.let { it + OverviewRatingsFit.GAP } ?: 0f)
-        val eyebrow = 15f * 1.2f * s
-        val chips = tags.map { 2 * 16f + 22f * s + 8f + width(it, tagStyle) } + listOfNotNull(hdr?.let { 120f * s })
+        val eyebrow = 15f * 1.2f
+        val chips = tags.map { 2 * 16f + 23f + 8f + width(it, tagStyle) } + listOfNotNull(hdr?.let { 124f })
         fun tagsHeight(column: Float): Float {
             if (chips.isEmpty()) return 0f
             var rows = 1
@@ -1073,29 +1153,31 @@ private fun rememberOverviewHeaderFit(
             return rows * 40f + (rows - 1) * OverviewGaps.TAG_GAP + 24f
         }
         fun title(column: Float) = height(app.name, titleStyle, column)
-        val todayColumn = stage.stageWidth - 2 * OverviewSize.SIDE - OverviewSize.COVER_W - OverviewSize.COVER_GAP
-        val today = 4f + eyebrow + 24f + title(todayColumn) + tagsHeight(todayColumn) + 24f + 104f + 24f + 86f + 24f + HomeCompact.blockHeight(s)
         overviewHeaderFit(stage.stageWidth, area.height, OverviewHeaderNeed(
             buttons = playWidth + gap + settingsWidth,
             ratings = ratings,
             titleWord = app.name.split(' ').maxOf { width(it, titleStyle) },
-            headerToday = today,
+            header = { 4f + eyebrow + 24f + title(it) + tagsHeight(it) + 24f + 104f + 24f + 86f + 24f + HomeCompact.blockHeight },
             columnC = { 4f + eyebrow + 24f + title(it) + tagsHeight(it) + 24f + 86f },
             columnC2 = { 4f + eyebrow + 24f + title(it) + 24f + 86f },
             buttonsRoundSettings = playWidth + gap + OverviewSize.ROUND_SETTINGS,
-            cue = 24f + 19f * 1.2f * s + 18f + 24f,
-        ))
+            cue = CUE_ROOM,
+        ), compact = stage.compact)
     }
 }
 
 /**
- * The page's fade under the status bar and at the bottom: clear to 70 px, solid from 140; at the bottom solid until 60 px from the edge,
- * or on a [compact] layout until the content area's bottom, clear at the hint glyphs' top.
+ * The page's fade under the status bar and at the bottom: clear to the status bar's lowest visible pixel (zoomed, below a top cutout),
+ * solid from the content area's top, so scrolled content never shows behind the bar at any interface size and the page at rest is whole;
+ * at the bottom solid until the content area's bottom, clear at the hint glyphs' top, so nothing runs behind the hint labels on any layout
+ * (L1; owner, 2026-12-18: the Steam Deck's hint bar stood over the streaming card's text).
  */
-private fun pageFade(stage: com.limelight.shell.ui.StageMetrics, compact: Boolean): FadeSpec.Fixed {
-    if (!compact) return FadeSpec.Fixed(70f, 140f, 60f, 0f)
-    val bottom = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).bottom
-    return FadeSpec.Fixed(70f, 140f, bottom, com.limelight.shell.ui.ScreenInsets.footerContent(ScreenFooter.HINT_BAR, stage.textScale, stage.safe.bottom))
+private fun pageFade(stage: com.limelight.shell.ui.StageMetrics): FadeSpec.Fixed {
+    val area = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
+    val clear = com.limelight.shell.ui.ScreenInsets.headerContent(ScreenHeader.STATUS_BAR, stage.safe.top)
+    val solid = area.top
+    val bottom = area.bottom
+    return FadeSpec.Fixed(clear, solid, bottom, com.limelight.shell.ui.ScreenInsets.footerContent(ScreenFooter.HINT_BAR, stage.safe.bottom))
 }
 
 /**
@@ -1253,8 +1335,9 @@ private fun OverviewButton(
             Modifier
                 .height(OverviewGaps.BUTTON_H.px)
                 .then(if (round) Modifier.width(OverviewSize.ROUND_SETTINGS.px).semantics { contentDescription = label } else Modifier)
+                .then(if (primary) Modifier else Modifier.glassHalo(CircleShape))
                 .clip(CircleShape)
-                .then(if (primary) Modifier.background(colors.accent) else Modifier.glass(colors.surface))
+                .then(if (primary) Modifier.background(colors.accent) else Modifier.glass(GlassRole.CONTROL, colors.surface, CircleShape))
                 .then(if (primary) Modifier else Modifier.border(1.px, colors.line, CircleShape))
                 .then(if (round) Modifier else Modifier.padding(horizontal = 54.px)),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px, Alignment.CenterHorizontally),
@@ -1365,6 +1448,10 @@ private fun Modifier.part(
 private fun AboutSection(
     details: GameDetails, storyOpen: Boolean, onStory: (Boolean) -> Unit,
     parts: HashMap<String, PartFocus>, onFocused: (String) -> Unit, onHover: () -> Unit,
+    /** In a tablet's band beside the launch trailer ([OverviewBand.about] wide): no sides of its own, the facts under the summary. */
+    inBand: Boolean = false,
+    /** In a tablet's band: its heading is the first-use hint's alternate anchor, lifted while the cue is below the screen. */
+    headingLift: Boolean = false,
 ) {
     val colors = LocalDelosColors.current
     val res = textResources()
@@ -1372,11 +1459,12 @@ private fun AboutSection(
     val section = OverviewModel.Section.ABOUT
     val scope = rememberCoroutineScope()
     val k = stageUnit()
-    Column(Modifier.padding(horizontal = side().px).overviewSection(section.name)) {
-        SectionHeading(Symbols.OVERVIEW_ABOUT, stringResource(R.string.overview_section_about))
+    Column(Modifier.padding(horizontal = (if (inBand) 0f else side()).px).overviewSection(section.name)) {
+        SectionHeading(Symbols.OVERVIEW_ABOUT, stringResource(R.string.overview_section_about),
+            modifier = if (headingLift) Modifier.hintLift(com.limelight.shell.ui.HintKind.GAME_INFO, alternate = true) else Modifier)
         // On a compact layout the facts card goes under the summary where the summary would be narrower than 640 beside it
         val stage = LocalStage.current
-        val stacked = LocalOverviewLayout.current.compact && overviewAboutStacked(stage.stageWidth - 2 * side())
+        val stacked = inBand || LocalOverviewLayout.current.compact && overviewAboutStacked(stage.stageWidth - 2 * side())
         AboutRow(stacked) {
             Column {
               // The summary and the opened storyline are one text: the focus ring takes both in (owner, 2026-12-14: it framed the
@@ -1418,7 +1506,7 @@ private fun AboutSection(
                         ) {
                             BasicText(
                                 story, Modifier.onSizeChanged { storyFull[0] = it.height }.padding(top = 22.px),
-                                style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 25.tpx, lineHeight = 1.5.em),
+                                style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 27.tpx, lineHeight = 1.5.em),
                             )
                         }
                     }
@@ -1435,70 +1523,95 @@ private fun AboutSection(
                                 // The page settles on the button again once the text has opened or closed
                                 scope.launch { delay(620); if (focused) onFocused("story") }
                             }, ring = RingStyle(), corner = 999f, focusScale = 1.06f, onFocusChange = { focused = it })
-                            .height(52.px).clip(CircleShape).glass(Color.White.copy(alpha = .06f)).border(1.px, colors.line, CircleShape)
+                            .height(52.px).glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.CONTROL, Color.White.copy(alpha = .06f), CircleShape).border(1.px, colors.line, CircleShape)
                             .padding(horizontal = 22.px),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px),
                     ) {
-                        Box(Modifier.graphicsLayer { rotationZ = turn }) { Symbol(Symbols.EXPAND_MORE, 22.tpx, colors.text, filled = focused) }
+                        Box(Modifier.graphicsLayer { rotationZ = turn }) { Symbol(Symbols.EXPAND_MORE, 23.tpx, colors.text, filled = focused) }
                         BasicText(
                             stringResource(if (storyOpen) R.string.overview_show_less else R.string.overview_read_story),
-                            style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 20.tpx),
+                            style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 21.tpx),
                         )
                     }
                 }
             }
-            val facts = remember(details) { OverviewModel.facts(details) }
-            if (facts.isNotEmpty()) {
-                val locale = PlaytimeFormat.localeOf(res)
-                val labelGap = 28.px
-                val factGap = 16.px
-                // The labels' column is as wide as the longest label in the current language (`.factlist`, `auto 1fr`), 28 px from the values
-                Layout(
-                    content = {
-                        facts.forEach { row ->
-                            OverviewEyebrow(
-                                stringResource(
-                                    when (row.fact) {
-                                        OverviewModel.Fact.DEVELOPER -> R.string.overview_fact_developer
-                                        OverviewModel.Fact.PUBLISHER -> R.string.overview_fact_publisher
-                                        OverviewModel.Fact.RELEASED -> R.string.overview_fact_released
-                                        OverviewModel.Fact.PORTED -> R.string.overview_fact_ported
-                                        OverviewModel.Fact.ENGINE -> R.string.overview_fact_engine
-                                        OverviewModel.Fact.SERIES -> R.string.overview_fact_series
-                                    },
-                                ),
-                                colors.text3, Modifier.padding(top = 4.px), size = 17,
-                            )
-                            val value = row.date?.let { seconds ->
-                                DateFormat.getDateInstance(DateFormat.LONG, locale).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(seconds * 1000))
-                            } ?: row.value
-                            val text = if (row.selfPublished) res.getString(R.string.home_meta_join, value, res.getString(R.string.overview_self_published)) else value
-                            BasicText(text, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 21.tpx))
-                        }
-                    },
-                    modifier = Modifier
-                        .part("facts", section, parts, onFocused, onHover, onClick = {}, ring = RingStyle(8f, 34f), corner = 34f)
-                        .overviewGlass(LocalBackdropHaze.current, 34f)
-                        .padding(horizontal = 40.px, vertical = 36.px),
-                ) { measurables, constraints ->
-                    val gap = labelGap.roundToPx()
-                    val rowGap = factGap.roundToPx()
-                    val labels = measurables.filterIndexed { i, _ -> i % 2 == 0 }.map { it.measure(Constraints(maxWidth = constraints.maxWidth / 2)) }
-                    val labelWidth = labels.maxOf { it.width }
-                    val valueWidth = (constraints.maxWidth - labelWidth - gap).coerceAtLeast(0)
-                    val values = measurables.filterIndexed { i, _ -> i % 2 == 1 }.map { it.measure(Constraints(maxWidth = valueWidth)) }
-                    val heights = labels.indices.map { maxOf(labels[it].height, values[it].height) }
-                    val height = heights.sum() + rowGap * (heights.size - 1)
-                    layout(constraints.maxWidth, height) {
-                        var y = 0
-                        labels.indices.forEach {
-                            labels[it].place(0, y)
-                            values[it].place(labelWidth + gap, y)
-                            y += heights[it] + rowGap
-                        }
-                    }
+            if (remember(details) { OverviewModel.facts(details).isNotEmpty() }) {
+                FactsCard(details, Modifier.part("facts", section, parts, onFocused, onHover, onClick = {}, ring = RingStyle(8f, 34f), corner = 34f))
+            }
+        }
+    }
+}
+
+/** The facts card's measures (stage px, prototype `build/facts-proto` variant B `.fb`). */
+private object FactTile {
+    const val CARD_PAD = 24f
+    const val GAP = 14f
+    const val PAD_V = 18f
+    const val PAD_H = 20f
+    const val RADIUS = 22f
+    const val DISC = 48f
+    const val ICON = 24f
+    const val ICON_GAP = 16f
+    const val LABEL = 14
+    const val VALUE = 21
+    const val VALUE_TOP = 5f
+}
+
+/**
+ * About's facts card (developer, publisher, released, ported, engine, series) in the overview's glass; nothing where the game has none.
+ * Two columns of quiet tiles (white 4 %, hairline 6 %), each with its icon in a 48 px second-accent disc and the label over the value;
+ * the tiles of a row share its height, an odd last tile takes the whole row, and values wrap instead of being cut.
+ */
+@Composable
+internal fun FactsCard(details: GameDetails, modifier: Modifier) {
+    val res = textResources()
+    val facts = remember(details) { OverviewModel.facts(details) }
+    if (facts.isEmpty()) return
+    val locale = PlaytimeFormat.localeOf(res)
+    Column(
+        modifier.overviewGlass(LocalBackdropHaze.current, 34f).padding(FactTile.CARD_PAD.px),
+        verticalArrangement = Arrangement.spacedBy(FactTile.GAP.px),
+    ) {
+        facts.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FactTile.GAP.px)) {
+                pair.forEach { row ->
+                    val value = row.date?.let { seconds ->
+                        DateFormat.getDateInstance(DateFormat.LONG, locale).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(seconds * 1000))
+                    } ?: row.value
+                    val text = if (row.selfPublished) res.getString(R.string.home_meta_join, value, res.getString(R.string.overview_self_published)) else value
+                    FactTileView(row.fact, text, Modifier.weight(1f).fillMaxHeight())
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun FactTileView(fact: OverviewModel.Fact, value: String, modifier: Modifier) {
+    val colors = LocalDelosColors.current
+    val shape = RoundedCornerShape(FactTile.RADIUS.px)
+    val (icon, label) = when (fact) {
+        OverviewModel.Fact.DEVELOPER -> Symbols.FACT_DEVELOPER to R.string.overview_fact_developer
+        OverviewModel.Fact.PUBLISHER -> Symbols.FACT_PUBLISHER to R.string.overview_fact_publisher
+        OverviewModel.Fact.RELEASED -> Symbols.FACT_RELEASED to R.string.overview_fact_released
+        OverviewModel.Fact.PORTED -> Symbols.FACT_PORTED to R.string.overview_fact_ported
+        OverviewModel.Fact.ENGINE -> Symbols.FACT_ENGINE to R.string.overview_fact_engine
+        OverviewModel.Fact.SERIES -> Symbols.FACT_SERIES to R.string.overview_fact_series
+    }
+    Row(
+        modifier.clip(shape).background(Color.White.copy(alpha = .04f)).border(1.px, Color.White.copy(alpha = .06f), shape)
+            .padding(horizontal = FactTile.PAD_H.px, vertical = FactTile.PAD_V.px),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FactTile.ICON_GAP.px),
+    ) {
+        Box(Modifier.size(FactTile.DISC.px).clip(CircleShape).background(colors.accent2.copy(alpha = .12f)), contentAlignment = Alignment.Center) {
+            Symbol(icon, FactTile.ICON.tpx, colors.accent2.copy(alpha = .85f))
+        }
+        Column(Modifier.weight(1f)) {
+            OverviewEyebrow(stringResource(label), colors.text3, size = FactTile.LABEL, wrap = true)
+            BasicText(
+                value, Modifier.padding(top = FactTile.VALUE_TOP.px),
+                style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = FactTile.VALUE.tpx, lineHeight = 1.25.em),
+            )
         }
     }
 }
@@ -1539,47 +1652,87 @@ private fun MediaSection(
                         .clip(RoundedCornerShape(22.px))
                         .background(colors.surface2),
                 ) {
-                    val width = (mediaW * OverviewGaps.MEDIA_SCALE * k * OverviewGaps.MEDIA_OVERSCAN).toInt()
-                    val poster by rememberIgdbImage(item.thumb, width)
-                    // A Steam trailer shows its own still (a frame a sixth of the way in); while it is being made the tile shows a
-                    // spinner and no picture, and only a still that cannot be made falls back to the shared poster
-                    val still by com.limelight.shell.data.rememberTrailerStill(item.id, item.stream.takeIf { item.kind == OverviewModel.MediaKind.VIDEO }, width)
-                    (if (still.loading) null else still.picture ?: poster)?.let { bitmap ->
-                        Image(
-                            bitmap, null, contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                // 16:9 like the tile: the picture is enlarged evenly for the parallax, so nothing is cut from it but a thin rim
-                                .requiredSize((mediaW * OverviewGaps.MEDIA_OVERSCAN).px, (mediaH * OverviewGaps.MEDIA_OVERSCAN).px)
-                                .then(if (com.limelight.shell.ui.rememberTv()) Modifier else Modifier.hazeSource(tileHaze))
-                                .graphicsLayer {
-                                    // Parallax: the picture lags behind the carousel by 10 % of its distance from the middle, at most its rim
-                                    val info = track.state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
-                                    val width = track.state.layoutInfo.viewportSize.width
-                                    if (info != null && width > 0) {
-                                        val c = info.offset + info.size / 2f - width / 2f
-                                        val rim = size.width * (1f - 1f / OverviewGaps.MEDIA_OVERSCAN) / 2f
-                                        translationX = (-c * .10f).coerceIn(-rim, rim)
-                                    }
-                                },
-                        )
-                    }
-                    Box(Modifier.fillMaxSize().border(1.px, Color.White.copy(alpha = .1f), RoundedCornerShape(22.px)))
-                    if (item.kind == OverviewModel.MediaKind.VIDEO) {
-                        Box(Modifier.align(Alignment.Center)) {
-                            if (still.loading) com.limelight.shell.ui.Spinner(48f)
-                            else TrailerPlayBadge(tileHaze, LocalOverviewFocus.current?.focused == "shot$index")
+                    MediaPicture(item, index, mediaW, mediaH, OverviewGaps.MEDIA_OVERSCAN, tileHaze, Modifier.graphicsLayer {
+                        // Parallax: the picture lags behind the carousel by 10 % of its distance from the middle, at most its rim
+                        val info = track.state.layoutInfo.visibleItemsInfo.firstOrNull { it.index == index }
+                        val width = track.state.layoutInfo.viewportSize.width
+                        if (info != null && width > 0) {
+                            val c = info.offset + info.size / 2f - width / 2f
+                            val rim = size.width * (1f - 1f / OverviewGaps.MEDIA_OVERSCAN) / 2f
+                            translationX = (-c * .10f).coerceIn(-rim, rim)
                         }
-                        com.limelight.shell.ui.MarqueeContent(
-                            key = item.name, bounce = true, active = LocalOverviewFocus.current?.focused == "shot$index",
-                            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.px, end = 16.px, bottom = 14.px),
-                        ) {
-                            BasicText(item.name ?: stringResource(R.string.overview_video), maxLines = 1, softWrap = false,
-                                style = TextStyle(color = Color.White, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 18.tpx, shadow = Shadow(Color.Black.copy(alpha = .7f), Offset(0f, 2f * k), 10f * k)))
-                        }
-                    }
+                    })
                 }
             }
         }
+    }
+}
+
+/**
+ * A media tile's picture ([index] of the media, [width] × [height] stage px): the screenshot, or a Steam trailer's own still (a frame a
+ * sixth of the way in; while it is being made a spinner and no picture, and only a still that cannot be made falls back to the shared
+ * poster) with its play badge and its name. [overscan]: the picture is enlarged evenly by it for a parallax (the picture's [modifier]
+ * moves it), so nothing is cut from it but a thin rim. Inside a clipped box of the tile's size.
+ */
+@Composable
+private fun BoxScope.MediaPicture(
+    item: OverviewModel.Media, index: Int, width: Float, height: Float, overscan: Float, tileHaze: HazeState, modifier: Modifier = Modifier,
+) {
+    val k = stageUnit()
+    val pixels = (width * OverviewGaps.MEDIA_SCALE * k * overscan).toInt()
+    val poster by rememberIgdbImage(item.thumb, pixels)
+    val still by com.limelight.shell.data.rememberTrailerStill(item.id, item.stream.takeIf { item.kind == OverviewModel.MediaKind.VIDEO }, pixels)
+    (if (still.loading) null else still.picture ?: poster)?.let { bitmap ->
+        Image(
+            bitmap, null, contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .requiredSize((width * overscan).px, (height * overscan).px)
+                .then(if (com.limelight.shell.ui.rememberTv()) Modifier else Modifier.hazeSource(tileHaze))
+                .then(modifier),
+        )
+    }
+    Box(Modifier.fillMaxSize().border(1.px, Color.White.copy(alpha = .1f), RoundedCornerShape(22.px)))
+    if (item.kind == OverviewModel.MediaKind.VIDEO) {
+        Box(Modifier.align(Alignment.Center)) {
+            if (still.loading) com.limelight.shell.ui.Spinner(48f)
+            else TrailerPlayBadge(tileHaze, LocalOverviewFocus.current?.focused == "shot$index")
+        }
+        com.limelight.shell.ui.MarqueeContent(
+            key = item.name, bounce = true, active = LocalOverviewFocus.current?.focused == "shot$index",
+            modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.px, end = 16.px, bottom = 14.px),
+        ) {
+            BasicText(item.name ?: stringResource(R.string.overview_video), maxLines = 1, softWrap = false,
+                style = TextStyle(color = Color.White, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 19.tpx, shadow = Shadow(Color.Black.copy(alpha = .7f), Offset(0f, 2f * k), 10f * k)))
+        }
+    }
+}
+
+/** The focus id of a tablet's launch trailer tile in the band ([BandTrailer]). */
+private const val BAND_TRAILER = "bandTrailer"
+
+/**
+ * A tablet's launch trailer beside About ([OverviewBand], [OverviewModel.launchTrailer]; owner 2026-12-19): one 16:9 tile, no pictures
+ * under it, focusable as the carousel's tiles are and opening the viewer, which pages through every picture and video. It belongs to
+ * the band (About's part): the Screenshots and videos section on the page keeps every item, this one too.
+ */
+@Composable
+private fun BandTrailer(
+    media: List<OverviewModel.Media>, index: Int, band: OverviewBand, parts: HashMap<String, PartFocus>,
+    onFocused: (String) -> Unit, onHover: () -> Unit, onOpen: (Int, Rect?) -> Unit,
+) {
+    val colors = LocalDelosColors.current
+    val tileHaze = remember { HazeState() }
+    Box(Modifier.width(band.trailer.px), contentAlignment = Alignment.TopEnd) {
+        Box(
+            Modifier
+                .part(
+                    BAND_TRAILER, OverviewModel.Section.ABOUT, parts, onFocused, onHover, onClick = { onOpen(index, null) },
+                    ring = RingStyle(OverviewGaps.MEDIA_PAD, 28f - OverviewGaps.MEDIA_PAD), corner = 22f, focusScale = OverviewGaps.MEDIA_SCALE,
+                )
+                .size(band.still.px, band.stillHeight.px)
+                .clip(RoundedCornerShape(22.px))
+                .background(colors.surface2),
+        ) { MediaPicture(media[index], index, band.still, band.stillHeight, 1f, tileHaze) }
     }
 }
 
@@ -1679,7 +1832,7 @@ private fun StreamingSection(
     val section = OverviewModel.Section.STREAMING
     val texts = rememberPlaytimeTexts(playtime, resumes)
     val bigStyle = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 54.tpx)
-    val noteStyle = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx)
+    val noteStyle = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 21.tpx)
     Column(Modifier.padding(horizontal = side().px).overviewSection(section.name)) {
         SectionHeading(Symbols.OVERVIEW_STREAMING, stringResource(R.string.overview_section_streaming))
         // On a compact layout the three parts stack where one would be narrower than 420
@@ -1701,7 +1854,7 @@ private fun StreamingSection(
                     CountText(texts.full.number, value, bigStyle, progress, Modifier.alignByBaseline())
                     BasicText(
                         texts.full.unit, Modifier.padding(start = 10.px).alignByBaseline(),
-                        style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx),
+                        style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 25.tpx),
                     )
                 }
                 BasicText(stringResource(R.string.overview_streaming_note), Modifier.padding(top = 14.px), style = noteStyle)
@@ -1757,7 +1910,7 @@ private fun LinksSection(
                     Modifier
                         .part("link$index", section, parts, onFocused, onHover, onClick = { onOpen(link.url) }, ring = RingStyle(), corner = 999f,
                             focusScale = OverviewGaps.LINK_SCALE, group = "links", locked = true, onFocusChange = { focused = it })
-                        .height(OverviewGaps.LINK_H.px).clip(CircleShape).glass(Color.White.copy(alpha = .06f)).border(1.px, colors.line, CircleShape)
+                        .height(OverviewGaps.LINK_H.px).glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.CONTROL, Color.White.copy(alpha = .06f), CircleShape).border(1.px, colors.line, CircleShape)
                         .padding(horizontal = 24.px),
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px),
                 ) {
@@ -1771,8 +1924,8 @@ private fun LinksSection(
                     }
                     Symbol(icon, 28.tpx, colors.accent2, filled = focused)
                     BasicText(link.name ?: stringResource(R.string.overview_official_site), maxLines = 1,
-                        style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 21.tpx))
-                    Symbol(Symbols.LINK_OPEN_EXTERNAL, 20.tpx, colors.text3)
+            style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 23.tpx))
+        Symbol(Symbols.LINK_OPEN_EXTERNAL, 21.tpx, colors.text3)
                 }
             }
         }
@@ -1830,8 +1983,8 @@ private fun SimilarSection(
                     if (owned != null) {
                         BasicText(
                             stringResource(R.string.overview_in_library),
-                            Modifier.padding(12.px).clip(CircleShape).backdropBlur(art, 16f, Color(5, 10, 20).copy(alpha = .6f)).padding(horizontal = 10.px, vertical = 4.px),
-                            style = TextStyle(color = colors.accent, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 15.tpx),
+                            Modifier.padding(12.px).glassHalo(CircleShape, art).clip(CircleShape).glass(GlassRole.BADGE, Color(5, 10, 20).copy(alpha = .6f), CircleShape, art).padding(horizontal = 10.px, vertical = 4.px),
+                            style = TextStyle(color = colors.accent, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx),
                         )
                     }
                 }
@@ -1921,7 +2074,8 @@ private class CoverPose {
             frameWidth = fw / s
             frameHeight = fh / s
             card = OverviewMotion.cardShown(p)
-            if (!controller.closing) alpha = OverviewMotion.flightAlpha(p, controller.fromAlpha)
+            // Closing, it fades out over the card in the hand back, the card shown again under it
+            alpha = if (controller.closing) OverviewMotion.handBack(controller.clock.value) else OverviewMotion.flightAlpha(p, controller.fromAlpha)
             shape = FrameShape(frameLeft, frameTop, frameWidth, frameHeight, f.corner * k * r / s)
             return this
         } else if (moving && from != null) {
@@ -1961,8 +2115,8 @@ private fun OverviewBackdrop(controller: OverviewController, hero: GameArt?, scr
     val depth = { BackdropDepth.at(scroll() / k, reduced) }
     val enter = {
         when {
-            controller.closing -> OverviewMotion.backdrop(controller.clock.value, opening = false)
-            controller.opening -> OverviewMotion.backdrop(controller.clock.value, opening = true)
+            controller.closing -> OverviewMotion.backdrop(controller.clock.value, opening = false, reduced = controller.reduced)
+            controller.opening -> OverviewMotion.backdrop(controller.clock.value, opening = true, reduced = controller.reduced)
             else -> 1f
         }
     }

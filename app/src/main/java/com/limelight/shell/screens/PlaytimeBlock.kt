@@ -132,9 +132,8 @@ internal fun rememberPlaytimeTexts(playtime: Playtime, resumes: Int): PlaytimeTe
  */
 @Composable
 internal fun StreamingTimeBlock(playtime: Playtime, resumes: Int, modifier: Modifier = Modifier) {
-    val scale = LocalStage.current.textScale
     val texts = rememberPlaytimeTexts(playtime, resumes)
-    val height = HomeCompact.blockHeight(scale).px
+    val height = HomeCompact.blockHeight.px
     val scrollKey = texts.full.number + texts.short.unit + texts.last
     SubcomposeLayout(modifier) { constraints ->
         val available = constraints.maxWidth
@@ -157,7 +156,6 @@ internal fun StreamingTimeBlock(playtime: Playtime, resumes: Int, modifier: Modi
 @Composable
 internal fun StatRow(texts: PlaytimeTexts, fit: PlaytimeFit, height: Dp) {
     val colors = LocalDelosColors.current
-    val scale = LocalStage.current.textScale
     Row(
         Modifier.height(height),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(COLUMN_GAP.px),
@@ -165,15 +163,15 @@ internal fun StatRow(texts: PlaytimeTexts, fit: PlaytimeFit, height: Dp) {
         val parts = if (fit == PlaytimeFit.SHORT) texts.short else texts.full
         Column(Modifier.height(height), verticalArrangement = Arrangement.Center) {
             Eyebrow(texts.eyebrowTime, colors.accent)
-            Row(Modifier.height((StatLines.value * scale).px), horizontalArrangement = Arrangement.spacedBy(8.px)) {
+            Row(Modifier.height(StatLines.value.px), horizontalArrangement = Arrangement.spacedBy(8.px)) {
                 BasicText(
                     parts.number, Modifier.alignByBaseline(),
-                    style = valueStyle(colors.text, 30, FontWeight.Bold),
+                    style = valueStyle(colors.text, 31, FontWeight.Bold),
                     maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
                 )
                 BasicText(
                     parts.unit, Modifier.alignByBaseline(),
-                    style = valueStyle(colors.text2, 20, FontWeight.SemiBold),
+                    style = valueStyle(colors.text2, 21, FontWeight.SemiBold),
                     maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
                 )
             }
@@ -182,8 +180,8 @@ internal fun StatRow(texts: PlaytimeTexts, fit: PlaytimeFit, height: Dp) {
             StatDivider()
             Column(Modifier.height(height), verticalArrangement = Arrangement.Center) {
                 Eyebrow(texts.eyebrowLast, colors.text3)
-                Box(Modifier.height((StatLines.value * scale).px), contentAlignment = Alignment.CenterStart) {
-                    BasicText(texts.last, style = valueStyle(colors.text2, 23, FontWeight.SemiBold), maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
+                Box(Modifier.height(StatLines.value.px), contentAlignment = Alignment.CenterStart) {
+                    BasicText(texts.last, style = valueStyle(colors.text2, 24, FontWeight.SemiBold), maxLines = 1, softWrap = false, overflow = TextOverflow.Visible)
                 }
             }
         }
@@ -195,14 +193,21 @@ internal fun StatRow(texts: PlaytimeTexts, fit: PlaytimeFit, height: Dp) {
 internal fun Eyebrow(text: String, color: Color, shadow: Shadow? = TEXT_SHADOW) {
     BasicText(
         text,
-        style = TextStyle(
-            color = color, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 13.tpx, letterSpacing = .16.em, shadow = shadow,
-            lineHeight = StatLines.eyebrow.tpx, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
-        ),
-        modifier = Modifier.padding(end = (EYEBROW_TRAIL * LocalStage.current.textScale).px),
+        style = eyebrowStyle(color, shadow),
+        modifier = Modifier.padding(end = eyebrowTrail().px),
         maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
     )
 }
+
+@Composable
+internal fun eyebrowStyle(color: Color, shadow: Shadow? = TEXT_SHADOW) = TextStyle(
+    color = color, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 14.tpx, letterSpacing = .16.em, shadow = shadow,
+    lineHeight = StatLines.eyebrow.tpx, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+)
+
+/** The room after an eyebrow, stage pixels: its letter spacing trails the last letter. */
+@Composable
+internal fun eyebrowTrail(): Float = EYEBROW_TRAIL
 
 @Composable
 internal fun valueStyle(color: Color, size: Int, weight: FontWeight, shadow: Shadow? = TEXT_SHADOW) = TextStyle(
@@ -215,15 +220,14 @@ internal fun valueStyle(color: Color, size: Int, weight: FontWeight, shadow: Sha
 private val TEXT_SHADOW = Shadow(Color.Black.copy(alpha = .6f), Offset(0f, 2f), 8f)
 
 /**
- * The thin bar between the block's two columns: 2 px wide, [StatLines.bar] x scale high, the accent at 70 % in the middle and fading to
+ * The thin bar between the block's two columns: 2 px wide, [StatLines.bar] high, the accent at 70 % in the middle and fading to
  * transparent over [BAR_FADE] of its length at the top and at the bottom. It is centred on the block's content by its row.
  */
 @Composable
 internal fun StatDivider() {
-    val scale = LocalStage.current.textScale
     val solid = LocalDelosColors.current.accent.copy(alpha = .7f)
     val brush = Brush.verticalGradient(0f to Color.Transparent, BAR_FADE to solid, 1f - BAR_FADE to solid, 1f to Color.Transparent)
-    Box(Modifier.width(2.px).height((StatLines.bar * scale).px).clip(CircleShape).background(brush))
+    Box(Modifier.width(2.px).height(StatLines.bar.px).clip(CircleShape).background(brush))
 }
 
 private const val BAR_FADE = .22f

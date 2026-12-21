@@ -9,6 +9,11 @@ import com.limelight.shell.screens.TutorialInputFit.STACK_ICON
 import com.limelight.shell.screens.TutorialInputFit.STACK_MIN_SCALE
 import com.limelight.shell.screens.TutorialInputFit.StackCard
 import com.limelight.shell.screens.TutorialInputFit.StackText
+import com.limelight.shell.ui.ScreenFooter
+import com.limelight.shell.ui.ScreenHeader
+import com.limelight.shell.ui.StageShape
+import com.limelight.shell.ui.TestPanels
+import com.limelight.shell.ui.contentArea
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -62,12 +67,11 @@ class TutorialInputFitTest {
      * The stacked cards' text at a text width, English: "Controller" (Unbounded Bold 48, 6.3 em) over "A gamepad, or the built-in
      * controls of a handheld" (Figtree 27, 650 px), the "Connected" badge 172 × 40; "Touch" (4.2 em) over a 400 px note.
      */
-    private fun stackText(titleEm: Float = 6.3f, badge: Boolean = true, textScale: Float = 1f) = { width: Float ->
-        val line = 36.45f * textScale
+    private fun stackText(titleEm: Float = 6.3f, badge: Boolean = true) = { width: Float ->
+        val line = 36.45f
         listOf(
-            StackText(minOf(titleEm * 48f * textScale, width), 58f * textScale, ceil(650f * textScale / width) * line,
-                if (badge) 172f * textScale else 0f, if (badge) 40f * textScale else 0f),
-            StackText(4.2f * 48f * textScale, 58f * textScale, ceil(400f * textScale / width) * line),
+            StackText(minOf(titleEm * 48f, width), 58f, ceil(650f / width) * line, if (badge) 172f else 0f, if (badge) 40f else 0f),
+            StackText(4.2f * 48f, 58f, ceil(400f / width) * line),
         )
     }
 
@@ -90,15 +94,16 @@ class TutorialInputFitTest {
 
     @Test
     fun theStackedCardsKeepTheIconBesideTheTitleOnEveryCompactStage() {
-        // The 1:1 handheld (1116 tall) and the Thor's lower screen (957), at every interface size
-        for (stageHeight in listOf(1116f, 957f)) for (textScale in listOf(1f, 1.1f, 1.2f, 1.3f)) {
-            val stack = TutorialInputFit.stackFit(64f, compactArea(stageHeight), 200f * textScale, 760f, STACK_ICON * textScale, stackText(textScale = textScale))
+        // The 1:1 handheld and the Thor's lower screen, at every interface size
+        for (panel in listOf(TestPanels.SQUARE, TestPanels.THOR)) for (size in TestPanels.SIZES) {
+            val stageHeight = panel.plan(size).stageHeight
+            val stack = TutorialInputFit.stackFit(64f, compactArea(stageHeight), 200f, 760f, STACK_ICON, stackText())
             assertTrue(stack.fit.card >= STACK_MIN_SCALE)
             for (card in stack.cards) {
                 assertNoOverlap(card, stack.fit.card)
                 assertEquals(stack.cards.first().height, card.height, 0f)
             }
-            val height = TutorialInputFit.stackHeight(200f * textScale, stack.cards.first().height) * stack.fit.block
+            val height = TutorialInputFit.stackHeight(200f, stack.cards.first().height) * stack.fit.block
             if (stack.fit.block < 1f) assertEquals(compactArea(stageHeight), height, .01f) else assertTrue(height <= compactArea(stageHeight) + .01f)
             assertTrue(stack.fit.top >= 64f - .01f)
             assertTrue(stack.gap >= TutorialInputFit.LOOK.minGap(stack.cards.first().height))
@@ -138,26 +143,26 @@ class TutorialInputFitTest {
     /** A card's title (Unbounded Bold) and note (Figtree): the em widths of their words, measured with the bundled font files (fontTools). */
     private class Card(val title: FloatArray, val note: FloatArray)
 
-    /** Both cards of a language and its kicker, heading and note together at interface size 1, 1.2 and 1.3 (wrapped at 1100 by the same widths). */
-    private class Page(val cards: List<Card>, val text: FloatArray)
+    /** Both cards of a language and its kicker, heading and note together (wrapped at 1100 by the same widths). */
+    private class Page(val cards: List<Card>, val text: Float)
 
     private val pages = mapOf(
         "en" to Page(listOf(
             Card(floatArrayOf(6.384f), floatArrayOf(.677f, 4.407f, .918f, 1.482f, 3.181f, 3.661f, .949f, .510f, 4.122f)),
             Card(floatArrayOf(3.928f), floatArrayOf(1.917f, 2.002f, 3.096f, 1.138f, 1.482f, 2.995f)),
-        ), floatArrayOf(200.1f, 240.1f, 260.1f)),
+        ), 200.1f),
         "cs" to Page(listOf(
             Card(floatArrayOf(6.201f), floatArrayOf(4.354f, 2.270f, 4.592f, 3.714f, 4.680f)),
             Card(floatArrayOf(3.841f), floatArrayOf(1.619f, 2.299f, 1.068f, 4.692f)),
-        ), floatArrayOf(200.1f, 240.1f, 260.1f)),
+        ), 200.1f),
         "de" to Page(listOf(
             Card(floatArrayOf(6.384f), floatArrayOf(1.382f, 4.354f, 2.050f, 1.364f, 5.605f, 3.010f, 2.348f, 4.781f)),
             Card(floatArrayOf(3.928f), floatArrayOf(1.670f, 1.461f, 1.690f, 3.362f, 1.437f, 1.983f, 4.635f)),
-        ), floatArrayOf(200.1f, 240.1f, 260.1f)),
+        ), 200.1f),
         "fr" to Page(listOf(
             Card(floatArrayOf(5.525f), floatArrayOf(1.811f, 3.767f, 1.138f, 1.232f, 5.489f, 4.199f, 2.429f, 3.491f, 3.749f)),
             Card(floatArrayOf(4.377f), floatArrayOf(2.463f, 1.390f, 2.829f, 1.362f, 2.895f)),
-        ), floatArrayOf(200.1f, 283.3f, 306.9f)),
+        ), 200.1f),
     )
 
     /** The lines [words] take at [size] px in [width] px, broken between words (a space is .248 em in both fonts). */
@@ -171,11 +176,10 @@ class TutorialInputFitTest {
         return count
     }
 
-    /** The tallest card text at a text width: the title at 48 (line 1.24), 12, the note at 27 (line 1.35), all zoomed by [textScale]. */
-    private fun measuredText(page: Page, textScale: Float) = { width: Float ->
+    /** The tallest card text at a text width: the title at 48 (line 1.24), 12, the note at 27 (line 1.35). */
+    private fun measuredText(page: Page) = { width: Float ->
         page.cards.maxOf { card ->
-            lines(card.title, 48f * textScale, width) * 48f * textScale * 1.24f + TutorialInputFit.TEXT_GAP +
-                lines(card.note, 27f * textScale, width) * 27f * textScale * 1.35f
+            lines(card.title, 48f, width) * 48f * 1.24f + TutorialInputFit.TEXT_GAP + lines(card.note, 27f, width) * 27f * 1.35f
         }
     }
 
@@ -185,19 +189,20 @@ class TutorialInputFitTest {
 
     @Test
     fun theDrawnIconStaysClearOfTheTitleAtEveryInterfaceSize() {
-        // Fable's audit (2026-12-15): the icon is drawn CARD_ICON × the interface size, but the fit counted 150 and checked the gap only
-        // below card scale 1, so on 16:9 at 120 % the icon overlapped the title (en −7, de −51)
-        for ((language, page) in pages) for ((i, textScale) in listOf(1f, 1.2f, 1.3f).withIndex()) for (stageHeight in listOf(1080f, 1200f)) {
-            val area = com.limelight.shell.ui.contentArea(stageHeight, textScale, 0f, 0f, com.limelight.shell.ui.ScreenHeader.EDGE,
-                com.limelight.shell.ui.ScreenFooter.PAGE_HINT_BAR)
-            val icon = CARD_ICON * textScale
-            val cardText = measuredText(page, textScale)
-            val fit = TutorialInputFit.fit(area.top, area.height, page.text[i], icon, cardText)
-            val name = "$language at $textScale on $stageHeight"
+        // Fable's audit (2026-12-15): the fit checked the gap only below card scale 1, so on 16:9 with larger text the icon overlapped the
+        // title (en −7, de −51). Every standard and tall stage at every interface size
+        for ((language, page) in pages) for (panel in listOf(TestPanels.ODIN, TestPanels.SIXTEEN_TEN)) for (size in TestPanels.SIZES) {
+            val plan = panel.plan(size)
+            if (plan.shape == StageShape.COMPACT) continue
+            val area = contentArea(plan.stageHeight, 0f, 0f, ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR)
+            val icon = CARD_ICON
+            val cardText = measuredText(page)
+            val fit = TutorialInputFit.fit(area.top, area.height, page.text, icon, cardText)
+            val name = "$language on $panel at $size (${plan.stageHeight} high)"
             assertTrue("$name gap ${drawnGap(fit, icon, cardText)}", drawnGap(fit, icon, cardText) >= ICON_GAP - .01f)
             assertTrue("$name icon ${icon * fit.icon}", icon * fit.icon >= TutorialInputFit.CARD_ICON_MIN - .01f)
-            // Where the room is there, the icon keeps its full size
-            if (textScale == 1f) assertEquals(name, 1f, fit.icon, 0f)
+            // Where the room is there (16:9 and taller at the Automatic size), the icon keeps its full size
+            if (plan.stageHeight >= 1080f) assertEquals(name, 1f, fit.icon, 0f)
         }
     }
 }

@@ -387,6 +387,27 @@ public:
         return true;
     }
 
+    /**
+     * A 4:2:0 stream into 16-bit planes (native-endian R16 UNORM, PYROWAVE_CPU_BUFFER_FORMAT_YUV420P16): a 10-bit (HDR10) stream's
+     * precision, as Android's renderer keeps it in R16 planes for its P010 output (pyrowave_renderer.cpp planeFormat).
+     */
+    bool decodeToPlanes16(uint16_t* luma, int lumaRowBytes, uint16_t* cb, uint16_t* cr, int chromaRowBytes) {
+        if (chroma444) return false;
+        const size_t heights[3] = {height, height / 2, height / 2};
+        uint16_t* data[3] = {luma, cb, cr};
+        const size_t rows[3] = {size_t(lumaRowBytes), size_t(chromaRowBytes), size_t(chromaRowBytes)};
+        pyrowave_cpu_buffer buffer = {};
+        buffer.width = int(width);
+        buffer.height = int(height);
+        buffer.format = PYROWAVE_CPU_BUFFER_FORMAT_YUV420P16;
+        for (int i = 0; i < 3; ++i) {
+            buffer.data[i] = data[i];
+            buffer.row_stride_in_bytes[i] = rows[i];
+            buffer.plane_size_in_bytes[i] = rows[i] * heights[i];
+        }
+        return check(pyrowave_decoder_decode_cpu_buffer_synchronous(decoder, &buffer), "CPU decode (16-bit)");
+    }
+
     bool waitSlot(int slot) {
         return slot >= 0 && slot <= kProbeSlot && waitTarget(targets[size_t(slot)]);
     }
@@ -1188,6 +1209,11 @@ bool decodeToPlanes(uint8_t* luma, int lumaRowBytes, uint8_t* cb, uint8_t* cr, i
     return g_session != nullptr && g_session->decodeToPlanes(luma, lumaRowBytes, cb, cr, chromaRowBytes);
 }
 
+bool decodeToPlanes16(uint16_t* luma, int lumaRowBytes, uint16_t* cb, uint16_t* cr, int chromaRowBytes) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_session != nullptr && g_session->decodeToPlanes16(luma, lumaRowBytes, cb, cr, chromaRowBytes);
+}
+
 uint64_t currentGeneration() {
     std::lock_guard<std::mutex> lock(g_mutex);
     return g_generation;
@@ -1323,8 +1349,24 @@ std::string smoke(int width, int height, bool chroma444) {
         std::snprintf(line, sizeof(line), "FAIL CPU luma differs by %d", lumaWorst);
         return line;
     }
-    std::snprintf(line, sizeof(line), "PASS %dx%d %s: %zu packets, GPU RGB mean error %.2f worst %d, CPU luma worst %d, %s",
-        width, height, chroma444 ? "4:4:4" : "4:2:0", segments.size(), mean, worst, lumaWorst,
+    // The HDR stream window's path of a 4:2:0 frame: 16-bit planes (a session of its own: the decoder makes its CPU planes once, in
+    // the first call's precision), whose top byte is the 8-bit sample
+    int wideWorst = -1;
+    if (!chroma444) {
+        Session wide(uint32_t(width), uint32_t(height), false, COLORSPACE_REC_709, false);
+        std::vector<uint16_t> wideLuma(size_t(width) * height), wideCb(size_t(width / 2) * (height / 2)), wideCr(wideCb.size());
+        if (!wide.create() || wide.push(frame.data(), frame.size(), segments, 0) != Result::Decoded ||
+            !wide.decodeToPlanes16(wideLuma.data(), width * 2, wideCb.data(), wideCr.data(), (width / 2) * 2)) return "FAIL the 16-bit CPU decode";
+        wideWorst = 0;
+        for (size_t i = 0; i < wideLuma.size(); ++i)
+            wideWorst = std::max(wideWorst, std::abs(int(std::lround(wideLuma[i] / 257.0)) - int(source[0][i])));
+        if (wideWorst > 24) {
+            std::snprintf(line, sizeof(line), "FAIL 16-bit CPU luma differs by %d", wideWorst);
+            return line;
+        }
+    }
+    std::snprintf(line, sizeof(line), "PASS %dx%d %s: %zu packets, GPU RGB mean error %.2f worst %d, CPU luma worst %d, 16-bit luma worst %d, %s",
+        width, height, chroma444 ? "4:4:4" : "4:2:0", segments.size(), mean, worst, lumaWorst, wideWorst,
         session.gpuFrames() ? "exportable RGB slots" : "no exportable memory (frames would go through the CPU)");
     return line;
 }

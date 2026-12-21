@@ -1393,6 +1393,14 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         }
     }
 
+    /**
+     * Whether [keyCode] is a gamepad's Select that the Shield TV ([model]) reports as Back (#293): only Back, only on the Shield, only
+     * from a gamepad ([fromGamepad]); the Shield remote's Back stays Back.
+     */
+    static boolean isShieldGamepadSelect(int keyCode, String model, boolean fromGamepad) {
+        return keyCode == KeyEvent.KEYCODE_BACK && fromGamepad && "SHIELD Android TV".equalsIgnoreCase(model);
+    }
+
     private static boolean areBatteryCapacitiesEqual(float first, float second) {
         // With no NaNs involved, it is a simple equality comparison.
         if (!Float.isNaN(first) && !Float.isNaN(second)) {
@@ -2005,6 +2013,12 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         else if (context.searchIsMode && keyCode == KeyEvent.KEYCODE_SEARCH) {
             // Emulate the mode button with search
             return KeyEvent.KEYCODE_BUTTON_MODE;
+        }
+
+        // Shield TV can report gamepad Select as Back. Normalize both edges before
+        // tap/hold handling, after remote filtering and controller-specific overrides.
+        if (isShieldGamepadSelect(keyCode, Build.MODEL, context.hasJoystickAxes || event.isFromSource(InputDevice.SOURCE_GAMEPAD))) {
+            return KeyEvent.KEYCODE_BUTTON_SELECT;
         }
 
         return keyCode;
@@ -2646,7 +2660,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             }
         }
         if (!ours) {
-            // A Kishi V3 Pro XL plays it as Sensa HD frames (Vibepollo's 48 kHz, ControllerHaptics.h)
+            // A Kishi V3 Pro or V3 Pro XL plays it as Sensa HD frames (Vibepollo's 48 kHz, ControllerHaptics.h)
             if (frames > 0) handleSensaHaptics(controllerNumber, pcm, frames * 4, 48000);
             return;
         }
@@ -2671,7 +2685,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
     /**
      * One unit of DualSense haptics PCM (the first [bytes] of [pcm], signed 16-bit little-endian stereo at [sampleRate]: a
-     * console's 6 kHz, a PC's 48 kHz) for [controllerNumber]: a Kishi V3 Pro XL on that number plays it as Sensa HD frames
+     * console's 6 kHz, a PC's 48 kHz) for [controllerNumber]: a Kishi V3 Pro or V3 Pro XL on that number plays it as Sensa HD frames
      * (RazerHapticsStream.playWaveform) at the controller rumble strength. True when one did, so the levels the waveform was
      * reduced to are not played on top of it.
      */
@@ -2688,7 +2702,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
     private volatile boolean sensaRouteLogged;
 
-    /** Whether a Kishi V3 Pro XL is [controllerNumber]. */
+    /** Whether a Kishi V3 Pro or V3 Pro XL is [controllerNumber]. */
     private boolean hasSensaPad(short controllerNumber) {
         for (int i = 0; i < inputDeviceContexts.size(); i++) {
             InputDeviceContext context = inputDeviceContexts.valueAt(i);
@@ -2932,7 +2946,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             keyCode = handleFlipFaceButtons(keyCode);
         }
 
-        // Delos: Guide/Home and Back are a tap (the stream menu) or a hold (Guide on the PC), issue #102
+        // Delos: Guide/Home comes up on the PC with the button; Back is a tap (the stream menu) or a hold (Guide on the PC), issue #102
         TapHoldButton tapHold = context.tapHold(keyCode);
         if (tapHold != null) {
             tapHold.cancelTimer();
@@ -3203,11 +3217,14 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             keyCode = handleFlipFaceButtons(keyCode);
         }
 
-        // Delos: Guide/Home and Back are decided on release (a tap: the stream menu) or after the hold time (Guide), issue #102
+        // Delos: Guide/Home is Guide on the PC from the press (DELOS-android#320); Back is decided on release (a tap: the stream menu)
+        // or after the hold time (Guide), issue #102
         TapHoldButton tapHold = context.tapHold(keyCode);
         if (tapHold != null) {
             if (keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
                 context.hasMode = true;
+                if (tapHold.gesture.pressGuide(event.getEventTime())) refreshGuideState(context);
+                return true;
             }
             if (tapHold.gesture.onDown(event.getEventTime(), keyCode == KeyEvent.KEYCODE_BACK
                     && prefConfig.backGameBar && !(conn instanceof com.limelight.ps.PsConnection))) {
@@ -3559,26 +3576,14 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     /** How far a stick moves (of 1) to be a menu direction. */
     private static final float MENU_STICK = 0.6f;
 
-    /** Delos: an edge of a USB controller's Guide/PS button, on the main thread: the same tap/hold as handleButtonDown/Up. */
+    /** Delos: an edge of a USB controller's Guide/PS button, on the main thread: Guide on the PC, as handleButtonDown/Up. */
     private void usbGuideEdge(InputDeviceContext context, boolean down) {
         TapHoldButton tapHold = context.guideTapHold;
-        long now = SystemClock.uptimeMillis();
         if (down) {
-            if (tapHold.gesture.onDown(now)) {
-                tapHold.timer = () -> {
-                    tapHold.timer = null;
-                    if (tapHold.gesture.onHoldTimeout(SystemClock.uptimeMillis()) == GuideTapHold.Action.GUIDE_DOWN) refreshGuideState(context);
-                };
-                mainThreadHandler.postAtTime(tapHold.timer, now + tapHold.gesture.holdMs());
-            }
+            if (tapHold.gesture.pressGuide(SystemClock.uptimeMillis())) refreshGuideState(context);
             return;
         }
-        tapHold.cancelTimer();
-        switch (tapHold.gesture.onUp()) {
-            case GUIDE_UP: refreshGuideState(context); break;
-            case TAP_MENU: gestures.showGameMenu(); break;
-            default: break;
-        }
+        if (tapHold.gesture.onUp() == GuideTapHold.Action.GUIDE_UP) refreshGuideState(context);
     }
 
     @Override
@@ -4014,7 +4019,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             // A Razer Kishi rumbles through its haptics interface (RazerHapticsOutput), which Android does not list as a vibrator
             if (razerHaptics != null && com.limelight.binding.input.razer.RazerHaptics.isKishi(vendorId, productId)) {
                 capabilities |= MoonBridge.LI_CCAP_RUMBLE;
-                // A Kishi V3 Pro XL plays a game's DualSense haptics as Sensa HD frames: a Vibepollo PC that emulates a
+                // A Kishi V3 Pro or V3 Pro XL plays a game's DualSense haptics as Sensa HD frames: a Vibepollo PC that emulates a
                 // DualSense for it sends the waveform (0x5601) instead of reducing it to rumble
                 if (com.limelight.binding.input.razer.RazerHaptics.hasSensa(vendorId, productId)
                         && !(conn instanceof com.limelight.ps.PsConnection)) {
@@ -4196,7 +4201,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                     && com.limelight.binding.audio.DualSenseHaptics.Companion.device(activityContext) != null) {
                 capabilities |= MoonBridge.LI_CCAP_HAPTICS_PCM;
             }
-            // A Kishi V3 Pro XL the USB driver claims plays it as Sensa HD frames through its haptics interface
+            // A Kishi V3 Pro or V3 Pro XL the USB driver claims plays it as Sensa HD frames through its haptics interface
             if (razerHaptics != null && com.limelight.binding.input.razer.RazerHaptics.hasSensa(vendorId, productId)
                     && !(conn instanceof com.limelight.ps.PsConnection)) {
                 capabilities |= MoonBridge.LI_CCAP_HAPTICS_PCM;

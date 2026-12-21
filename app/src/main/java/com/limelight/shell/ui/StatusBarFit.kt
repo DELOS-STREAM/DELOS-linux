@@ -1,10 +1,18 @@
 package com.limelight.shell.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 
 /**
  * The compact status bar's arithmetic (issue #9): where the top navigation sits between the brand cluster on the left (logo, wordmark, the
@@ -17,10 +25,10 @@ object StatusBarLayout {
     const val MIN_GAP = 24f
 
     /**
-     * How far a full-size bar's content (the logo's left edge, the clock's right edge) stands from the screen's edge in the screen's stage
-     * pixels: [SIDE] zoomed with the interface size like the whole bar ([ZoomedBar]) and the cutout on that side.
+     * How far a full-size bar's content (the logo's left edge, the clock's right edge) stands from the screen's edge in stage pixels:
+     * [SIDE] zoomed with the bar ([BarZoom]) and the cutout on that side.
      */
-    fun edge(textScale: Float, safe: Float): Float = SIDE * textScale + safe
+    fun edge(safe: Float): Float = SIDE * BarZoom.factor + safe
 
     /**
      * The back button at the start of the bar (`BackButton` of DELOS for Apple): its circle, its arrow and the gap after it, which goes
@@ -107,10 +115,53 @@ fun fitStatusBar(width: Float, sideLeft: Float, sideRight: Float, minGap: Float,
     return StatusBarFit(StatusBarStep.entries.last(), start + (end - start - w.nav) / 2f, centred = false, fits = false)
 }
 
-/** What the status bar tells the screen under it: where its right cluster (Wi-Fi, battery, clock) starts, raw pixels from the stage's left edge; -1 until it is laid out. */
+/**
+ * What the status bar tells the screen under it, raw pixels from the stage's left edge (-1 until it is laid out): where its left cluster
+ * (a desktop window's buttons on that side, the back button, the brand) ends and where its right cluster (Wi-Fi, battery, clock, a desktop
+ * window's buttons on that side) starts. The start screen's mode switch on the bar's line stays between them.
+ */
 @Stable
 class StatusBarEdges {
+    var leftEndPx by mutableIntStateOf(-1)
     var rightStartPx by mutableIntStateOf(-1)
+
+    /**
+     * What a screen draws on the bar's line that takes clicks (the start screen's mode switch), by element: its bounds in the window's
+     * pixels ([Modifier.onStatusBarLine]). A desktop window's drag area under the bar leaves them out ([dragSpans]): the screen draws
+     * them under the bar, so a drag area over them would take their clicks (DELOS-linux: the PC | PlayStation switch in a window).
+     */
+    val onBar = mutableStateMapOf<Any, Rect>()
+}
+
+/**
+ * Reports this element's bounds to the status bar ([StatusBarEdges.onBar]) while it is composed: an element a screen places on the bar's
+ * line that must keep its clicks under a desktop window's drag area.
+ */
+@Composable
+fun Modifier.onStatusBarLine(): Modifier {
+    val edges = LocalStatusBarEdges.current ?: return this
+    val key = remember { Any() }
+    DisposableEffect(edges) { onDispose { edges.onBar.remove(key) } }
+    return onGloballyPositioned { coordinates ->
+        val bounds = coordinates.boundsInRoot()
+        if (edges.onBar[key] != bounds) edges.onBar[key] = bounds
+    }
+}
+
+/**
+ * The spans of a bar [width] px wide that a desktop window's drag area covers: all of it but the [holes] (start to end in the bar's pixels,
+ * in any order, overlapping or reaching past the bar), so an element on the bar's line keeps its clicks. Empty spans are left out.
+ */
+fun dragSpans(width: Float, holes: List<ClosedFloatingPointRange<Float>>): List<ClosedFloatingPointRange<Float>> {
+    val spans = ArrayList<ClosedFloatingPointRange<Float>>(holes.size + 1)
+    var from = 0f
+    for (hole in holes.sortedBy { it.start }) {
+        val start = hole.start.coerceIn(0f, width)
+        if (start > from) spans += from..start
+        from = maxOf(from, hole.endInclusive.coerceIn(0f, width))
+    }
+    if (from < width) spans += from..width
+    return spans
 }
 
 /** The [StatusBarEdges] of the shell's status bar; null where there is none (previews of single components). */

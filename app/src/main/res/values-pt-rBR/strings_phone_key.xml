@@ -5,7 +5,7 @@
     <string name="phone_key_note">Escaneie o código e cole a chave no celular. Use a mesma rede confiável nos dois dispositivos.</string>
     <string name="phone_key_step_open">Escaneie com a câmera do celular ou abra este endereço:</string>
     <string name="phone_key_step_paste">Cole a chave de API do SteamGridDB e toque em Enviar.</string>
-    <string name="phone_key_step_save">Delos verifica e salva a chave aqui.</string>
+    <string name="phone_key_step_save">DELOS verifica e salva a chave aqui.</string>
     <string name="phone_key_waiting">Aguardando a chave do celular…</string>
     <string name="phone_key_checking">Chave recebida. Verificando no SteamGridDB…</string>
     <string name="phone_key_saved">Chave salva. As capas do SteamGridDB estão ativadas.</string>

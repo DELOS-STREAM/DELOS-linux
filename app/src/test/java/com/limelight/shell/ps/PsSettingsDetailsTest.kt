@@ -42,4 +42,13 @@ class PsSettingsDetailsTest {
         // A console row without choices (HDR): its own description
         assertEquals("The PC's description", PsSettingsLogic.details(res, spec("checkbox_enable_hdr", false), emptyMap<String, Any>(), emptyList()))
     }
+
+    @Test
+    fun aChoiceWithoutItsOwnConsoleTextOrNoValueAtAllKeepsTheSettingsDescription() {
+        // An offered choice the console has no text for
+        val odd = fps + SettingChoice("45 FPS", "45")
+        assertEquals("The PC's description", PsSettingsLogic.details(res, spec("list_fps", "30", odd), mapOf("list_fps" to "45"), odd))
+        // Nothing stored and no default
+        assertEquals("The PC's description", PsSettingsLogic.details(res, spec("list_fps", null, fps), emptyMap<String, Any>(), fps))
+    }
 }

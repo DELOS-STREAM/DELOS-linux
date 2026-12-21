@@ -1,7 +1,11 @@
 package com.limelight.shell.ui
 
 import com.limelight.shell.platform.SystemClock
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
@@ -207,6 +211,53 @@ fun Modifier.popEntrance(index: Int, baseDelay: Int = Motion.ROW_DELAY, step: In
             }
         }
         .then(this)
+}
+
+/**
+ * Bubble (docs/DESIGN_SYSTEM.md, Motion "Bubble", M1; owner, 2026-12-19: "tap onto the cover", prototype `build/bubble-proto` variant 6):
+ * the element of this [AnimatedVisibilityScope] taps into place out of [tip] (its pointer's tip as a [TransformOrigin] of its own box,
+ * given its size; its centre when it has no pointer) from [Motion.BUBBLE_FROM] on the bubble spring ([Motion.BUBBLE_STIFFNESS],
+ * [Motion.BUBBLE_DAMPING]), opaque after [Motion.BUBBLE_ALPHA_IN]; leaving, it shrinks to [Motion.BUBBLE_OUT_TO] and fades over
+ * [Motion.BUBBLE_OUT] on [Motion.In]. The ripple and the rim's shimmer are the hint layer's (`hintRipple`, `liquidGlass(shimmer)`).
+ * Reduced motion fades ([Motion.FADE] in, [Motion.EXIT] out); the Android TV look fades shortly ([Motion.BUBBLE_TV]).
+ */
+@Composable
+fun AnimatedVisibilityScope.bubble(tip: GraphicsLayerScope.() -> TransformOrigin = { TransformOrigin.Center }): Modifier {
+    val reduced = LocalReducedMotion.current
+    val still = reduced || TvLook.on
+    val scale = transition.animateFloat(
+        transitionSpec = {
+            when {
+                still -> snap()
+                targetState == EnterExitState.Visible -> androidx.compose.animation.core.spring(Motion.BUBBLE_DAMPING, Motion.BUBBLE_STIFFNESS)
+                else -> tween(Motion.BUBBLE_OUT, easing = Motion.In)
+            }
+        },
+        label = "bubbleScale",
+    ) {
+        when {
+            it == EnterExitState.Visible || still -> 1f
+            it == EnterExitState.PreEnter -> Motion.BUBBLE_FROM
+            else -> Motion.BUBBLE_OUT_TO
+        }
+    }
+    val alpha = transition.animateFloat(
+        transitionSpec = {
+            val inn = targetState == EnterExitState.Visible
+            when {
+                TvLook.on && !reduced -> tween(Motion.BUBBLE_TV, easing = if (inn) Motion.Ease else Motion.In)
+                inn -> tween(if (reduced) Motion.FADE else Motion.BUBBLE_ALPHA_IN, easing = Motion.Ease)
+                else -> tween(if (reduced) Motion.EXIT else Motion.BUBBLE_OUT, easing = Motion.In)
+            }
+        },
+        label = "bubbleAlpha",
+    ) { if (it == EnterExitState.Visible) 1f else 0f }
+    return Modifier.graphicsLayer {
+        scaleX = scale.value
+        scaleY = scale.value
+        this.alpha = alpha.value
+        transformOrigin = tip()
+    }
 }
 
 /** Entrance opacity travels down the modifier tree, including through non-focusable containers. */
@@ -732,6 +783,24 @@ fun sideEnter(reduced: Boolean): EnterTransition =
 fun sideExit(reduced: Boolean): ExitTransition =
     if (reduced) fadeOut(tween(Motion.EXIT, easing = Motion.Ease))
     else fadeOut(tween(Motion.EXIT, easing = Motion.Ease)) + slideOutHorizontally(tween(Motion.EXIT, easing = Motion.In)) { -it / 10 }
+
+/**
+ * The floating side menu box ([SideMenuStyle.BOX]) materialises from the left edge (`TopNav.swift · SideMenu.transition`, box): it grows
+ * from [SideMenuStyle.BOX_FROM_SCALE] towards the edge around [origin] (the box's left middle) and comes a tenth of its width, on the
+ * geometry spring, with the fade (its sharpening from a blur is `SideMenuBox`'s); it leaves the same way back over [Motion.EXIT] (`In`).
+ * Reduced motion and a TV (the reduced look: no slides) only fade.
+ */
+fun sideBoxEnter(reduced: Boolean, tv: Boolean, origin: TransformOrigin): EnterTransition =
+    if (reduced || tv) fadeIn(tween(Motion.FADE, easing = Motion.Ease))
+    else fadeIn(tween(Motion.FADE, easing = Motion.Ease)) +
+        scaleIn(androidx.compose.animation.core.spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS), SideMenuStyle.BOX_FROM_SCALE, origin) +
+        slideInHorizontally(androidx.compose.animation.core.spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS)) { -it / 10 }
+
+fun sideBoxExit(reduced: Boolean, tv: Boolean, origin: TransformOrigin): ExitTransition =
+    if (reduced || tv) fadeOut(tween(Motion.EXIT, easing = Motion.Ease))
+    else fadeOut(tween(Motion.EXIT, easing = Motion.Ease)) +
+        scaleOut(tween(Motion.EXIT, easing = Motion.In), SideMenuStyle.BOX_FROM_SCALE, origin) +
+        slideOutHorizontally(tween(Motion.EXIT, easing = Motion.In)) { -it / 10 }
 
 /**
  * One screen replaced by another (`.screen`): the new one fades in while it settles from a slight zoom, the old one

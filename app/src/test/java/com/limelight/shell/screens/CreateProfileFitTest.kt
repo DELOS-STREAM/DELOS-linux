@@ -8,6 +8,9 @@ import com.limelight.shell.ui.FocusSpacing
 import com.limelight.shell.ui.PILL_HEIGHT
 import com.limelight.shell.ui.ScreenFooter
 import com.limelight.shell.ui.ScreenHeader
+import com.limelight.shell.ui.StageShape
+import com.limelight.shell.ui.TestPanel
+import com.limelight.shell.ui.TestPanels
 import com.limelight.shell.ui.contentArea
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -16,11 +19,10 @@ import org.junit.Test
 
 /**
  * "Who's playing?" on the stage shapes and interface sizes the app runs at, in English, Czech and German. The parts are modelled as they lay
- * out: texts grow with the interface size [s] (the title's line 1.24 × 64, a compact stage's 48; the note's 1.4 × 26 and 14 / 10 px under
- * the title; an avatar's name 1.2 × 26), the circles (144, a compact stage's × its compactScale) with their label the circle's reach and
- * 16 px under them, the 84 px name pill and the 76 px buttons stay in stage px; a pill is 94 + (32 + its label at 26 px) × s across, the
- * labels' widths measured in Chromium with the app's Figtree (prototype `build/focus-air-protos/profile`, whose heights these follow
- * within a few px).
+ * out in stage px (the title's line 1.24 × 64, a compact stage's 48; the note's 1.4 × 26 and 14 / 10 px under the title; an avatar's name
+ * 1.2 × 26), the circles (144, a compact stage's × its compactScale) with their label the circle's reach and 16 px under them, the 84 px
+ * name pill and the 76 px buttons; a pill is 94 + 32 + its label at 26 px across, the labels' widths measured in Chromium with the app's
+ * Figtree (prototype `build/focus-air-protos/profile`, whose heights these follow within a few px). The interface size changes the stage.
  */
 class CreateProfileFitTest {
     private val reach = FocusSpacing.PILL.reach(PILL_HEIGHT)
@@ -30,13 +32,16 @@ class CreateProfileFitTest {
         val compactScale: Float get() = if (compact) (height / 1080f).coerceIn(.62f, 1f) else 1f
     }
 
-    private val wide = Shape("16:9", 1920f, 1080f)
-    private val low = Shape("20:9", 2233f, 1005f)
-    private val square = Shape("1:1", 1050.7f, 1050.7f, compact = true)
-    private val thor = Shape("Thor", 1098.6f, 956.8f, compact = true) // the AYN Thor's lower screen
-    private val tablet = Shape("4:3", 1452f, 1089f, compact = true) // 4:3 at 369 dpi
-    private val tall = Shape("16:10", 1920f, 1200f)
-    private val big = Shape("4:3 large", 1860f, 1395f)
+    private fun shape(panel: TestPanel, size: Float = 1f): Shape {
+        val plan = panel.plan(size)
+        return Shape("$panel", plan.stageWidth, plan.stageHeight, plan.shape == StageShape.COMPACT)
+    }
+
+    private val wide = shape(TestPanels.ODIN)
+    private val low = shape(TestPanel("20:9 low", 2400f, 1080f, 400f)) // 2233 x 1005
+    private val thor = shape(TestPanels.THOR) // the AYN Thor's lower screen
+    private val tall = shape(TestPanels.SIXTEEN_TEN)
+    private val big = shape(TestPanel("4:3 large", 1600f, 1200f, 320f)) // 1860 x 1395
 
     /** The labels at 26 px (Change name, Create profile) and the note on one line at 26 px. */
     private class Words(val change: Float, val create: Float, val note: Float)
@@ -47,18 +52,18 @@ class CreateProfileFitTest {
         "de" to Words(158.8f, 170.3f, 603.3f),
     )
 
-    private fun parts(shape: Shape, s: Float, lang: String = "en"): CreateProfileFit.Parts {
+    private fun parts(shape: Shape, lang: String = "en"): CreateProfileFit.Parts {
         val w = words.getValue(lang)
         val cs = shape.compactScale
-        val title = (if (shape.compact) 48f else 64f) * 1.24f * s
+        val title = (if (shape.compact) 48f else 64f) * 1.24f
         val noteMax = if (shape.compact) minOf(1000f, shape.width - 144f) else 1000f
-        val noteLines = kotlin.math.ceil(w.note * s / noteMax)
-        val heading = title + (if (shape.compact) 10f else 14f) + noteLines * 26f * 1.4f * s
+        val noteLines = kotlin.math.ceil(w.note / noteMax)
+        val heading = title + (if (shape.compact) 10f else 14f) + noteLines * 26f * 1.4f
         val side = 144f * cs
-        val avatar = side + CircleRowLayout.labelGap(side) + 26f * 1.2f * s
+        val avatar = side + CircleRowLayout.labelGap(side) + 26f * 1.2f
         val buttonGap = if (shape.compact) Compact.BUTTON_GAP else 24f
-        val change = 94f + (32f + w.change) * s
-        val create = 94f + (32f + w.create) * s
+        val change = 94f + 32f + w.change
+        val create = 94f + 32f + w.create
         // The rows of pills breathe: at rest they stand their own gap (the focus air at least)
         val nameGap = Breathing.rest(buttonGap)
         val actionGap = Breathing.rest(buttonGap)
@@ -66,66 +71,71 @@ class CreateProfileFitTest {
             create = PILL_HEIGHT, actions = 84f, actionsWidth = CreateProfileFit.NAME_PILL + 2f * actionGap + change + create)
     }
 
-    private fun stage(shape: Shape, s: Float) = CreateProfileFit.Stage(
+    private fun stage(shape: Shape) = CreateProfileFit.Stage(
         compact = shape.compact, compactScale = shape.compactScale,
         compactRowGap = CreateProfileFit.rowGap(144f * shape.compactScale),
-        areaToday = contentArea(shape.height, s, 0f, 0f, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).height,
-        area = contentArea(shape.height, s, 0f, 0f, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR, reach).height,
+        areaToday = contentArea(shape.height, 0f, 0f, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).height,
+        area = contentArea(shape.height, 0f, 0f, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR, reach).height,
         width = shape.width - 2f * Compact.SIDE - 2f * reach,
     )
 
-    private fun fit(shape: Shape, s: Float, lang: String = "en") = CreateProfileFit.choose(parts(shape, s, lang), stage(shape, s))
+    private fun fit(shape: Shape, lang: String = "en") = CreateProfileFit.choose(parts(shape, lang), stage(shape))
 
-    private fun height(shape: Shape, s: Float, fit: CreateProfileFit.Fit, lang: String = "en") =
-        if (fit.layout == Layout.TODAY) CreateProfileFit.todayHeight(parts(shape, s, lang), stage(shape, s))
-        else CreateProfileFit.height(fit.layout, parts(shape, s, lang), fit.gap, fit.headGap, fit.note)
+    private fun height(shape: Shape, fit: CreateProfileFit.Fit, lang: String = "en") =
+        if (fit.layout == Layout.TODAY) CreateProfileFit.todayHeight(parts(shape, lang), stage(shape))
+        else CreateProfileFit.height(fit.layout, parts(shape, lang), fit.gap, fit.headGap, fit.note)
 
     @Test
     fun everyShapeAndSizeFitsWithTheFocusAir() {
-        // Owner, 2026-12-15 (prototype `build/focus-air-protos/profile`, C): the air everywhere; only Thor's lower screen at 130 % has
-        // to give up the heading's note; 1:1 at 120 / 130 % narrows the name pill to keep its row inside the area
-        for (lang in words.keys) for (shape in listOf(thor, square, wide, tablet)) for (s in listOf(1f, 1.2f, 1.3f)) {
-            val case = "$lang ${shape.name} at $s"
-            val f = fit(shape, s, lang)
-            assertEquals(case, Layout.ROW, f.layout)
-            assertEquals(case, !(shape === thor && s == 1.3f), f.note)
-            assertTrue("$case fits", height(shape, s, f, lang) <= stage(shape, s).area + .01f)
-            assertTrue("$case across", CreateProfileFit.fitsAcross(f.layout, parts(shape, s, lang), stage(shape, s)))
+        // Owner, 2026-12-15 (prototype `build/focus-air-protos/profile`, C): the air everywhere. Lead's call 2026-12-18 (L12): where no layout
+        // fits (the Retroid Mini and the Pocket Micro at 100 / 120 %), the last one scrolls; only then
+        for (lang in words.keys) for (panel in TestPanels.ALL + TestPanels.THREE_TWO) for (size in TestPanels.SIZES) {
+            val shape = shape(panel, size)
+            val case = "$lang ${shape.name} at $size (${shape.width} x ${shape.height})"
+            val f = fit(shape, lang)
+            val s = stage(shape)
+            val p = parts(shape, lang)
+            val fits = height(shape, f, lang) <= s.area + .01f
+            assertTrue("$case fits or scrolls (${f.layout}, note ${f.note}): ${height(shape, f, lang)} in ${s.area}", fits != f.scrolls)
+            if (f.scrolls) {
+                val any = listOf(Layout.ROW, Layout.ROW_LINE).filter { CreateProfileFit.fitsAcross(it, p, s) }
+                    .any { l -> listOf(true, false).any { CreateProfileFit.height(l, p, f.gap, f.headGap, it) <= s.area + .01f } }
+                assertTrue("$case scrolls although a layout fits", !any && CreateProfileFit.todayHeight(p, s) > s.areaToday)
+            }
+            assertTrue("$case across (${f.layout})", CreateProfileFit.fitsAcross(f.layout, p, s))
+            if (f.layout == Layout.TODAY) continue
             // The pills' gaps keep the focus air, and above the avatars a focused avatar's reach and the air from the note
             assertTrue("$case gap ${f.gap}", FocusSpacing.PILL.air(PILL_HEIGHT, f.gap) >= FocusSpacing.AIR - .001f)
             val side = 144f * shape.compactScale
             assertTrue("$case head ${f.headGap}", CircleRowLayout.LOOK.air(side, f.headGap) >= FocusSpacing.AIR - .001f)
             assertTrue("$case pill ${f.namePill}", f.namePill in CreateProfileFit.NAME_PILL_MIN..CreateProfileFit.NAME_PILL)
-            assertEquals("$case pill ${f.namePill}", shape === square && s > 1f, f.namePill < CreateProfileFit.NAME_PILL)
+        }
+        for (lang in words.keys) for (panel in TestPanels.NEVER_SCROLL) assertTrue("$lang $panel never scrolls", !fit(shape(panel), lang).scrolls)
+        assertTrue(fit(shape(TestPanels.MICRO)).scrolls)
+        // At the Automatic size the one row with its note and the full name pill
+        for (lang in words.keys) for (panel in listOf(TestPanels.THOR, TestPanels.SQUARE, TestPanels.ODIN, TestPanels.FOUR_THREE)) {
+            val f = fit(shape(panel), lang)
+            assertEquals("$lang $panel", Layout.ROW, f.layout)
+            assertTrue("$lang $panel note", f.note)
+            assertEquals("$lang $panel pill", CreateProfileFit.NAME_PILL, f.namePill, 0f)
         }
     }
 
     @Test
-    fun thorAt130NeedsMoreThanTheAirLeavesWithTheNote() {
-        // With the note the one row is taller than the area (the prototype: 613.5 of 595.2 px); without it, it fits
-        val p = parts(thor, 1.3f)
-        val st = stage(thor, 1.3f)
-        val gap = CreateProfileFit.gap(st)
-        val head = CreateProfileFit.headGap(st)
-        assertTrue(CreateProfileFit.height(Layout.ROW, p, gap, head, note = true) > st.area)
-        assertTrue(CreateProfileFit.height(Layout.ROW, p, gap, head, note = false) <= st.area)
-        assertFalse(CreateProfileFit.fitsAcross(Layout.ROW_LINE, p, st))
-    }
-
-    @Test
     fun todaysTwoRowsStayWhereTheyFit() {
-        for (s in listOf(1f, 1.2f, 1.3f)) assertEquals("4:3 large at $s", Layout.TODAY, fit(big, s).layout)
-        assertEquals("16:10 at 1", Layout.TODAY, fit(tall, 1f).layout)
-        // 16:9 never: its two rows need more than the area at every size
-        for (s in listOf(1f, 1.2f, 1.3f)) assertTrue(CreateProfileFit.todayHeight(parts(wide, s), stage(wide, s)) > stage(wide, s).areaToday)
+        assertEquals("4:3 large", Layout.TODAY, fit(big).layout)
+        // 16:10 lost the room for them to the zoomed bars: the one row
+        assertEquals("16:10", Layout.ROW, fit(tall).layout)
+        // 16:9 never: its two rows need more than the area
+        assertTrue(CreateProfileFit.todayHeight(parts(wide), stage(wide)) > stage(wide).areaToday)
     }
 
     @Test
     fun aCompactStageNeverPutsAllPillsOnOneLine() {
         // Name, Change name and Create profile are wider than a compact stage: where nothing fits, it runs past the area with its pills
         // stacked and without the note rather than past the sides
-        val p = parts(thor, 1.3f)
-        val s = stage(thor, 1.3f).copy(area = 400f)
+        val p = parts(thor)
+        val s = stage(thor).copy(area = 400f)
         assertFalse(CreateProfileFit.fitsAcross(Layout.ROW_LINE, p, s))
         val f = CreateProfileFit.choose(p, s)
         assertEquals(Layout.ROW, f.layout)
@@ -134,8 +144,8 @@ class CreateProfileFitTest {
 
     @Test
     fun aWideStageTooLowForTheRowPutsThePillsOnOneLineBeforeDroppingTheNote() {
-        val p = parts(low, 1.3f)
-        val s = stage(low, 1.3f)
+        val p = parts(low)
+        val s = stage(low)
         val gap = CreateProfileFit.gap(s)
         val head = CreateProfileFit.headGap(s)
         val tight = s.copy(area = CreateProfileFit.height(Layout.ROW, p, gap, head) - 1f)

@@ -79,6 +79,7 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -108,6 +109,18 @@ private const val CENTER_FADE = Compact.MARGIN
 private const val CENTER_RING_ROOM = 24f
 
 /**
+ * How much a compact [CenterColumn]'s content is too tall for its area, stage pixels (rule L12, owner 2026-12-18: smaller before
+ * scrolling). A shrinkable element of the column (the profile's avatar) takes it off its own size, down to its floor; what is still too
+ * tall then scrolls. It only grows while the stage stays the same, so a shrunk element never grows back into the overflow it removed.
+ */
+class CenterShrink {
+    var amount by androidx.compose.runtime.mutableFloatStateOf(0f)
+        internal set
+}
+
+val LocalCenterShrink = androidx.compose.runtime.staticCompositionLocalOf<CenterShrink?> { null }
+
+/**
  * `.center-col`: a centered column in the content area (docs/DESIGN_SYSTEM.md L1–L2: clear of the status and hint bars, which the interface
  * scale zooms, by the rule's gap). A compact stage scales [gap] with the stage, but never under [minGap] (the focus rule's gap of the
  * column's focusable children, where its scaled gap would bring them too close). What is too tall for the area (the avatar picker's rows on
@@ -135,21 +148,22 @@ fun CenterColumn(gap: Float, modifier: Modifier = Modifier, minGap: Float = 0f, 
     val scroll = rememberScrollState()
     val k = stage.dpPerPx * LocalDensity.current.density
     val bringIntoView = rememberMarginBringIntoView(scroll, before = CENTER_FOCUS_ROOM * k, after = CENTER_FOCUS_ROOM * k, stagePx = k)
-    val more by remember(scroll) { derivedStateOf { (scroll.value > 0) to (scroll.value < scroll.maxValue) } }
-    val topFade by animateEdgeFade(more.first, "centerTopFade")
-    val bottomFade by animateEdgeFade(more.second, "centerBottomFade")
+    val shows = scroll.edgeShows()
     val scrolls = scroll.maxValue in 1 until Int.MAX_VALUE
+    // Smaller before scrolling (L12): what overflows is handed to the column's shrinkable elements first
+    val shrink = remember(stage.stageWidth, stage.stageHeight) { CenterShrink() }
+    if (scrolls && !scroll.isScrollInProgress) SideEffect { shrink.amount += scroll.maxValue / k }
     // The column is as wide as the stage, so nothing is cut at its sides
     Box(modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
         // Its headline and circles enter one after the other (docs/GUI.md, "Motion")
         EntranceScope {
-            CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) {
+            CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalCenterShrink provides shrink) {
                 Column(
                     Modifier
                         .fillMaxWidth()
                         .then(
                             // The whole content column scrolls: a plain fade, no edge dissolve (whole-screen scroll, EdgeDissolve)
-                            if (scrolls) Modifier.fadeMask(stage, vertical = true, startClear = 0f, startSolid = CENTER_FADE * topFade, endSolid = CENTER_FADE * bottomFade, endClear = 0f, dissolve = false)
+                            if (scrolls) Modifier.fadeMask(stage, vertical = true, startClear = 0f, startSolid = CENTER_FADE, endSolid = CENTER_FADE, endClear = 0f, dissolve = false, startShow = shows.start, endShow = shows.end)
                             else Modifier
                         )
                         .smoothWheelScrolling(scroll)
@@ -228,8 +242,9 @@ fun PillButton(
                 onClick = onClick, corner = 999f, focusScale = FocusSpacing.PILL.scale, ring = FocusRing(FocusSpacing.PILL.band, FocusSpacing.PILL.outset), glow = FocusGlow(18f, 50f, -12f),
                 sweep = primary, clickCue = clickCue, onFocusChange = { focused = it },
             )
+            .then(if (primary) Modifier else Modifier.glassHalo(CircleShape))
             .clip(CircleShape)
-            .then(if (primary) Modifier.background(colors.accent) else Modifier.glass(colors.surface).border(1.px, colors.line, CircleShape))
+            .then(if (primary) Modifier.background(colors.accent) else Modifier.glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape))
             .height((if (compact) PILL_HEIGHT_COMPACT else PILL_HEIGHT).px)
             .padding(horizontal = (if (compact) 28 else 40).px),
         verticalAlignment = Alignment.CenterVertically,
@@ -371,8 +386,9 @@ fun CircleItem(
                 Box(
                     Modifier
                         .fillMaxSize()
+                        .then(if (avatar != null) Modifier else Modifier.glassHalo(CircleShape))
                         .clip(CircleShape)
-                        .then(if (avatar != null) Modifier.avatarBackground(avatar) else Modifier.glass(colors.surface2).border(1.px, colors.line, CircleShape)),
+                        .then(if (avatar != null) Modifier.avatarBackground(avatar) else Modifier.glass(GlassRole.CONTROL, colors.surface2, CircleShape).border(1.px, colors.line, CircleShape)),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (avatar != null) AvatarArt(avatar, iconSize)
@@ -432,6 +448,22 @@ fun CircleItem(
 }
 
 /**
+ * [label] broken into the lines it shows at most [width] stage px wide ([LabelWrap]: at spaces and after hyphens only, up to
+ * [CircleRowLayout.LABEL_LINES]), one line per `\n`, each measured in [style]. Drawn with soft wrap on (Compose shows one line only where
+ * soft wrap is off with an ellipsis); every line fits, so nothing breaks again.
+ */
+@Composable
+private fun wrappedLabel(label: String, style: TextStyle, width: Float): String {
+    val measurer = rememberTextMeasurer()
+    val widthPx = with(LocalDensity.current) { width.px.toPx() }
+    return remember(label, style, widthPx, measurer) {
+        LabelWrap.lines(label, widthPx, CircleRowLayout.LABEL_LINES) {
+            measurer.measure(it, style, softWrap = false, maxLines = 1).size.width.toFloat()
+        }.joinToString("\n")
+    }
+}
+
+/**
  * A [CircleItem]'s label and status line ([meta] with its [metaDot]): under the circle, centred in the item's [fixed] width (null: a
  * compact stage's own), or [beside] it, start-aligned and at most [CircleRowLayout.BESIDE_TEXT] wide. [lit] is how far the label is lit
  * (focused or selected). Also measured as it is drawn by the start screen's fit ([com.limelight.shell.screens.StartFit]).
@@ -444,9 +476,10 @@ internal fun CircleItemText(label: String, meta: String?, metaDot: Color?, big: 
     val align = if (beside) TextAlign.Start else TextAlign.Center
     if (beside) {
         Column(Modifier.widthIn(max = CircleRowLayout.BESIDE_TEXT.px), verticalArrangement = Arrangement.spacedBy(8.px)) {
+            val style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx, textAlign = align)
             BasicText(
-                label,
-                style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, textAlign = align),
+                wrappedLabel(label, style, CircleRowLayout.BESIDE_TEXT),
+                style = style,
                 maxLines = CircleRowLayout.LABEL_LINES, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.graphicsLayer {
                     alpha = .55f + .45f * lit()
@@ -455,18 +488,19 @@ internal fun CircleItemText(label: String, meta: String?, metaDot: Color?, big: 
             )
             if (meta != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
                 if (metaDot != null) Box(Modifier.size(12.px).clip(CircleShape).background(metaDot))
-                BasicText(meta, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 20.tpx, textAlign = align),
+                BasicText(meta, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx, textAlign = align),
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         return
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.px)) {
+        val style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, textAlign = align)
         BasicText(
-            label,
-            style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, textAlign = align),
-            // Full size: two lines broken between words, an ellipsis where even they are too short; compact: a long PC name keeps its
-            // start and its end
+            // Full size: two lines of the item's width broken at spaces and hyphens only (LabelWrap), an ellipsis where even they are too
+            // short; compact: a long PC name keeps its start and its end
+            if (compact) label else wrappedLabel(label, style, fixed ?: CircleRowLayout.ITEM_WIDTH),
+            style = style,
             maxLines = if (compact) 1 else CircleRowLayout.LABEL_LINES,
             softWrap = !compact,
             overflow = if (!compact || fixed != null) TextOverflow.Ellipsis else TextOverflow.MiddleEllipsis,
@@ -524,8 +558,8 @@ fun Circles(beside: Float? = null, content: @Composable RowScope.() -> Unit) {
             // Lined up with the status bar on every shape (owner, 2026-12-15); a compact stage's column keeps 48 px at each side, which
             // the row reaches over, so its ends are the screen's own
             LogoRow(
-                start = c.logoStart(stage.textScale, stage.safe.left, beside),
-                end = c.clockEnd(stage.textScale, stage.safe.right, c.LABEL_SLIDE),
+                start = c.logoStart(stage.safe.left, beside),
+                end = c.clockEnd(stage.safe.right, c.LABEL_SLIDE),
                 gap = c.GAP.gap,
                 modifier = if (compact) Modifier.overdraw(Compact.MARGIN.px, 0.px) else Modifier,
                 content = content,
@@ -576,9 +610,7 @@ internal fun LogoRow(
     val reduced = LocalReducedMotion.current
     val scope = rememberCoroutineScope()
     val anchor = remember(scroll, start, k, reduced) { AnchorBringIntoView(start * k, FocusScroller(scroll, scope, k, reduced)) }
-    val more by remember(scroll) { derivedStateOf { (scroll.value > 0) to (scroll.value < scroll.maxValue) } }
-    val startFade by animateEdgeFade(more.first, "logoRowStartFade", EdgeFadeShow.ROW)
-    val endFade by animateEdgeFade(more.second, "logoRowEndFade", EdgeFadeShow.ROW)
+    val shows = scroll.edgeShows()
     val glow = c.GLOW_ROOM.px
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides anchor) {
@@ -587,8 +619,8 @@ internal fun LogoRow(
                     .overdraw(0.px, glow)
                     .then(
                         if (overflow) Modifier.fadeMask(
-                            stage, vertical = false, startClear = 0f, startSolid = c.logoStartFade(stage.textScale, stage.safe.left) * startFade,
-                            endSolid = AnchorRow.END_SOLID * endFade, endClear = AnchorRow.END_CLEAR * endFade,
+                            stage, vertical = false, startClear = 0f, startSolid = c.logoStartFade(stage.safe.left),
+                            endSolid = AnchorRow.END_SOLID, endClear = AnchorRow.END_CLEAR, startShow = shows.start, endShow = shows.end,
                         ) else Modifier
                     )
                     .smoothWheelScrolling(scroll, vertical = false)
@@ -688,10 +720,8 @@ fun ScrollRow(
     // The focus scrolls this row, not the list around it (their margin specs scroll their own list): the focused item stays out of the faded ends
     val margin = (if (overflow) focusMargin else 0f) * k + bleed * k
     val bringIntoView = rememberMarginBringIntoView(scroll, before = margin, after = margin, stagePx = k)
-    // An end fades only while the row goes on beyond it
-    val more by remember(scroll) { derivedStateOf { (scroll.value > 0) to (scroll.value < scroll.maxValue) } }
-    val startFade by animateEdgeFade(more.first, "rowStartFade")
-    val endFade by animateEdgeFade(more.second, "rowEndFade")
+    // An end fades with the scroll left to it (edgeShows): gone at that end
+    val shows = scroll.edgeShows()
     Box(modifier, contentAlignment = if (centered) Alignment.Center else Alignment.TopStart) {
         CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView) { Row(
             Modifier
@@ -706,8 +736,8 @@ fun ScrollRow(
                 }
                 .then(
                     if (overflow) Modifier.fadeMask(
-                        stage, vertical = false, startClear = bleed * startFade, startSolid = (bleed + edge) * startFade,
-                        endSolid = (bleed + edge) * endFade, endClear = bleed * endFade,
+                        stage, vertical = false, startClear = bleed, startSolid = bleed + edge,
+                        endSolid = bleed + edge, endClear = bleed, startShow = shows.start, endShow = shows.end,
                     ) else Modifier
                 )
                 .then(if (arrangement != null) Modifier.fillMaxWidth() else Modifier)
@@ -848,8 +878,9 @@ fun TextFieldPill(
                 Modifier
                     .width(width.px)
                     .height(FIELD_HEIGHT.px)
+                    .glassHalo(CircleShape)
                     .clip(CircleShape)
-                    .glass(colors.surface2)
+                    .glass(GlassRole.CONTROL, colors.surface2, CircleShape)
                     .border(1.px, colors.line, CircleShape)
                     .padding(horizontal = 28.px),
                 verticalAlignment = Alignment.CenterVertically,
@@ -878,8 +909,9 @@ fun ValuePill(label: String, value: String, icon: String, placeholder: String, m
         modifier
             .width(width.px)
             .height(FIELD_HEIGHT.px)
+            .glassHalo(CircleShape)
             .clip(CircleShape)
-            .glass(colors.surface2)
+            .glass(GlassRole.CONTROL, colors.surface2, CircleShape)
             .border(1.px, colors.line, CircleShape)
             .padding(horizontal = 28.px),
         verticalAlignment = Alignment.CenterVertically,

@@ -127,7 +127,7 @@ class VolumeHud(
         PsMode.active.collectAsState().value
         // The window's glass: VolumeDial's gradient, top-left to bottom-right (Android: the dialog window's GradientDrawable)
         var glass by remember(dial) { mutableStateOf(GLASS_TOP to GLASS_BOTTOM) }
-        Stage(textScale = look.uiScale / 100f) {
+        Stage(look.stageSize) {
             val stage = LocalStage.current
             // Android: centred 80 % down, clear of the cutout and of the hints' 124 + 92 stage px at the bottom
             val centreY = min(stage.stageHeight * .8f, stage.stageHeight - stage.safe.bottom - (124 + 92))

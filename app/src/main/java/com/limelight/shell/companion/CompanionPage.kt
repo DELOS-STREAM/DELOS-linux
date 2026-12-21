@@ -92,7 +92,7 @@ internal fun contentKind(screen: Screen): ContentKind = when (screen) {
     Screen.Profile -> ContentKind.PROFILE
     is Screen.CreateProfile -> ContentKind.CREATE_PROFILE
     is Screen.Boot -> ContentKind.BOOT
-    Screen.SettingsSearch, Screen.OscPreview, is Screen.PairPs, is Screen.Tutorial, is Screen.DeviceBenchmark -> ContentKind.FALLBACK
+    Screen.SettingsSearch, is Screen.PsSettingsSearch, Screen.OscPreview, is Screen.PairPs, is Screen.Tutorial, is Screen.DeviceBenchmark -> ContentKind.FALLBACK
 }
 
 /** The title of a screen for the fallback page (the name of the screen on the main panel). */
@@ -106,7 +106,7 @@ internal fun screenTitle(screen: Screen): Int = when (screen) {
     is Screen.PsSettings -> R.string.ps_settings_title
     is Screen.Pin -> R.string.companion_screen_pairing
     Screen.Settings -> R.string.companion_screen_settings
-    Screen.SettingsSearch -> R.string.companion_screen_settings_search
+    Screen.SettingsSearch, is Screen.PsSettingsSearch -> R.string.companion_screen_settings_search
     is Screen.GameSettings -> R.string.companion_screen_game_settings
     Screen.DebugInfo -> R.string.companion_screen_debug
     Screen.DeviceDetails -> R.string.device_details_title
@@ -131,7 +131,7 @@ internal fun screenPurpose(screen: Screen): Int = when (screen) {
     is Screen.PsSettings -> R.string.ps_settings_purpose
     is Screen.Pin -> R.string.companion_purpose_pin
     Screen.Settings -> R.string.companion_purpose_settings
-    Screen.SettingsSearch -> R.string.companion_purpose_settings_search
+    Screen.SettingsSearch, is Screen.PsSettingsSearch -> R.string.companion_purpose_settings_search
     is Screen.GameSettings -> R.string.companion_purpose_game_settings
     Screen.DebugInfo -> R.string.companion_purpose_debug
     Screen.DeviceDetails -> R.string.device_details_note

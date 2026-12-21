@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Problem report with the log uploaded to the Delos report service (docs/DIAGNOSTICS.md, "The report service") -->
-    <string name="shell_problem_note_upload">Report sends a cleaned log to the Delos report service (kept 30 days, readable by anyone who has the link) and opens a GitHub draft for you to check. Nothing is sent before you choose.</string>
+    <!-- Problem report with the log uploaded to the DELOS report service (docs/DIAGNOSTICS.md, "The report service") -->
+    <string name="shell_problem_note_upload">Report sends a cleaned log to the DELOS report service (kept 30 days, readable by anyone who has the link) and opens a GitHub draft for you to check. Nothing is sent before you choose.</string>
     <string name="companion_flow_report_short_upload">Report uploads a cleaned log (kept 30 days) and opens a GitHub draft to check.</string>
     <string name="report_save_downloads">Save the log to Downloads instead</string>
     <string name="report_uploading">Uploading the cleaned log…</string>

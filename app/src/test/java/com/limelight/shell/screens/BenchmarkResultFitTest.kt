@@ -9,6 +9,7 @@ import com.limelight.shell.ui.FocusSpacing
 import com.limelight.shell.ui.PILL_HEIGHT
 import com.limelight.shell.ui.ScreenFooter
 import com.limelight.shell.ui.ScreenHeader
+import com.limelight.shell.ui.TestPanels
 import com.limelight.shell.ui.contentArea
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -17,24 +18,24 @@ import org.junit.Test
 
 /**
  * The layout of the benchmark result for the stage shapes and interface sizes the app runs at (4 sizes, SDR and HDR, English). The slide
- * is modelled as it lays out: texts grow with the interface size [s], boxes, paddings, the 66 px tab row, the 76 px pill and the table's
- * 104 px rows stay in stage px. The text sizes are the AYN Odin's at 120 % (the owner's size, 2026-12-14): the heading 216 px, the
- * one-line cell "On the edge 16.3 ms" 240, its SDR / HDR line 302, the size column 170; the pager's numbers are the prototype's
- * (`build/bench-fit2-proto`, Chromium at 120 % gives the same heading and cell). The areas are the 64 / 56 content area less the 78 px of
- * page dots.
+ * is modelled as it lays out in stage px; the interface size changes the stage. The text sizes were measured on the AYN Odin with text at
+ * 120 % (2026-12-14): the heading 216 px, the one-line cell "On the edge 16.3 ms" 240, its SDR / HDR line 302, the size column 170, taken
+ * back to stage px here; the pager's numbers are the prototype's (`build/bench-fit2-proto`). The areas are the 64 / 56 content area less
+ * the 78 px of page dots.
  */
 class BenchmarkResultFitTest {
-    /** The slide at interface size [s]. */
-    private class Slide(val s: Float) {
-        private val k = s / 1.2f
+    /** The slide in stage px. */
+    private class Slide {
+        private val k = 1f / 1.2f
         val cells = Cells(sizeColumn = 170f * k, oneCell = 240f * k, bothCell = 302f * k, fixedColumn = maxOf(202f, 245f * k), sizeLine = 387f * k)
         private val title = 83.3f * k
         private val small = title * 44f / 56f
         private val note = 34.6f * k
         private val heat = 31.7f * k
-        private val tabs = 66f
+        private val tabs = SettingsLayout.TABS_HEIGHT
         private val pill = PILL_HEIGHT
-        private val tabsWidth = 755f * k
+        // The tab row was measured with 22 px labels and 22 px padding; both are 25 now (SettingsLayout.TAB_LABEL)
+        private val tabsWidth = 755f * k * SettingsLayout.TAB_LABEL / 22f
         private val titleWidth = 695f * k
         private val noteWidth = 790f * k
         private val budgetWidth = 492f * k
@@ -45,7 +46,7 @@ class BenchmarkResultFitTest {
         private val head = title + BenchmarkResultFit.TITLE_NOTE + note + BenchmarkResultFit.NOTE_TABS + tabs
         private val bothTable = 2 * 16f + 58f + 4 * (1f + 104f)
         private val oneTable = 2 * 16f + 58f + 4 * (1f + 80f)
-        private val pagerCard = 2 * 12f + 56f + (19.2f * s + 6f + 8f) + 3 * (1f + 2 * 10f + 28f * s)
+        private val pagerCard = 2 * 12f + 56f + (19.2f + 6f + 8f) + 3 * (1f + 2 * 10f + 28f)
         private val stacked = maxOf(note + BenchmarkResultFit.FOOT_STACK + heat, pill)
         val groups = listOf(124.4f, 125.4f, 125.4f, 125.4f).map { it * k }
 
@@ -73,15 +74,15 @@ class BenchmarkResultFitTest {
         }
     }
 
-    /** The slide's area on a stage [width] × [height] at interface size [s]: the content area less the page dots. */
-    private fun area(width: Float, height: Float, s: Float): Pair<Float, Float> {
-        val area = contentArea(height, s, 0f, 0f, ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR, FocusSpacing.PILL.reach(PILL_HEIGHT))
+    /** The slide's area on a stage [width] × [height]: the content area less the page dots. */
+    private fun area(width: Float, height: Float): Pair<Float, Float> {
+        val area = contentArea(height, 0f, 0f, ScreenHeader.EDGE, ScreenFooter.PAGE_HINT_BAR, FocusSpacing.PILL.reach(PILL_HEIGHT))
         return (width - 2f * Compact.SIDE) to (area.height - BenchmarkResultFit.SLIDE_TOP)
     }
 
-    private fun choose(width: Float, height: Float, s: Float, taller: Float = 0f): Need {
-        val slide = Slide(s)
-        val (w, h) = area(width, height, s)
+    private fun choose(width: Float, height: Float, taller: Float = 0f): Need {
+        val slide = Slide()
+        val (w, h) = area(width, height)
         val needs = Layout.entries.asSequence().mapNotNull { BenchmarkResultFit.build(it, slide.cells, w) }
             .map { slide.measured(it).let { n -> n.copy(height = n.height + taller) } }
         return BenchmarkResultFit.choose(needs, w, h)
@@ -89,43 +90,52 @@ class BenchmarkResultFitTest {
 
     @Test
     fun sixteenByNineShowsEverySizeWithTheHeadingOnOneLine() {
-        // 1C at 100 and 120 %: E1 is too tall (and at 120 % its 320 px columns are narrower than the SDR / HDR line)
-        for (s in listOf(1f, 1.2f)) {
-            val need = choose(1920f, 1080f, s)
-            assertEquals(Layout.P1C, need.fit.layout)
-            val (w, h) = area(1920f, 1080f, s)
-            assertTrue(need.width <= w && need.height <= h)
+        // 1C: E1 is too tall
+        val need = choose(1920f, 1080f)
+        assertEquals(Layout.P1C, need.fit.layout)
+        val (w, h) = area(1920f, 1080f)
+        assertTrue(need.width <= w && need.height <= h)
+        // 4:3 is tall enough for E1, which still comes first
+        assertEquals(Layout.E1, choose(1860f, 1395f).fit.layout)
+    }
+
+    @Test
+    fun everyShapeAtEveryInterfaceSizeGetsALayoutThatFitsItsAreaOrScrollsTheLast() {
+        // Lead's call 2026-12-18 (L12): where no layout fits (the Retroid Mini and the Pocket Micro at 100 / 120 %), the chosen one scrolls
+        // in the slide, never wider than it; only then
+        for (panel in TestPanels.ALL + TestPanels.THREE_TWO) for (size in TestPanels.SIZES) {
+            val plan = panel.plan(size)
+            val need = choose(plan.stageWidth, plan.stageHeight)
+            val (w, h) = area(plan.stageWidth, plan.stageHeight)
+            val case = "$panel at $size (${plan.stageWidth} x ${plan.stageHeight}): ${need.fit.layout} ${need.width} x ${need.height} in $w x $h"
+            assertTrue(case, need.width <= w)
+            if (BenchmarkResultFit.scrolls(need, h)) {
+                val slide = Slide()
+                val fits = Layout.entries.mapNotNull { BenchmarkResultFit.build(it, slide.cells, w) }.map { slide.measured(it) }
+                    .any { it.width <= w && it.height <= h }
+                assertTrue("$case: scrolls although a layout fits", !fits)
+            }
         }
-        assertEquals(Layout.P1C, choose(1920f, 1200f, 1.2f).fit.layout)
-        assertEquals(Layout.P1C, choose(1860f, 1395f, 1.2f).fit.layout)
-        // 4:3 at 100 % is tall enough for E1, which still comes first
-        assertEquals(Layout.E1, choose(1860f, 1395f, 1f).fit.layout)
+        for (panel in TestPanels.NEVER_SCROLL) {
+            val plan = panel.plan()
+            val need = choose(plan.stageWidth, plan.stageHeight)
+            assertTrue("$panel never scrolls", !BenchmarkResultFit.scrolls(need, area(plan.stageWidth, plan.stageHeight).second))
+        }
+        // The lowest stages do
+        val micro = TestPanels.MICRO.plan()
+        assertTrue(BenchmarkResultFit.scrolls(choose(micro.stageWidth, micro.stageHeight), area(micro.stageWidth, micro.stageHeight).second))
     }
 
     @Test
-    fun thorsLowerScreenPagesTheSizesAndDropsTheNoteAt130() {
+    fun thorsLowerScreenPagesTheSizes() {
         // The Odin's Thor preview, 1240 × 1080 at 420 dpi: a 1099 × 957 stage. Nothing with a table of every size fits its 955 px
-        assertEquals(Layout.P2A, choose(1099f, 957f, 1f).fit.layout)
-        assertEquals(Layout.P2A, choose(1099f, 957f, 1.2f).fit.layout)
-        val large = choose(1099f, 957f, 1.3f)
-        assertEquals(Layout.P2A2, large.fit.layout)
-        val (w, h) = area(1099f, 957f, 1.3f)
-        assertTrue(large.width <= w && large.height <= h)
-    }
-
-    @Test
-    fun theSquareAndTwentyByNinePageTheSizesInsteadOfReachingPastTheArea() {
-        // 1116 × 1116 at 120 %: A3 needed the side margins; 2A fits whole
-        val square = choose(1116f, 1116f, 1.2f)
-        assertEquals(Layout.P2A, square.fit.layout)
-        assertTrue(square.width <= 972f)
-        // The Odin's 20:9 preview (2233 × 1005): too short for 1C and the A layouts, it pages rather than scrolls
-        assertEquals(Layout.P2A, choose(2233f, 1005f, 1.2f).fit.layout)
+        val thor = TestPanels.THOR.plan()
+        assertEquals(Layout.P2A, choose(thor.stageWidth, thor.stageHeight).fit.layout)
     }
 
     @Test
     fun aSixteenByNineTooShortFor1CPagesTheSizes() {
-        assertEquals(Layout.P2A, choose(1920f, 1080f, 1.2f, taller = 30f).fit.layout)
+        assertEquals(Layout.P2A, choose(1920f, 1080f, taller = 60f).fit.layout)
     }
 
     @Test
@@ -140,9 +150,12 @@ class BenchmarkResultFitTest {
         assertEquals(Layout.P2A, BenchmarkResultFit.choose(sequenceOf(a3.copy(height = 460f), p2a, c2.copy(give = 0f)), 900f, 400f).fit.layout)
     }
 
+    /** Wide cells (the Odin's measured with text at 120 %), which the column rules are checked with. */
+    private val wideCells = Cells(sizeColumn = 170f, oneCell = 240f, bothCell = 302f, fixedColumn = 245f, sizeLine = 387f)
+
     @Test
     fun columnsShareTheAreaAndNeverGoUnderTheWidestCell() {
-        val cells = Slide(1.2f).cells
+        val cells = wideCells
         assertNull(BenchmarkResultFit.build(Layout.E1, cells, 1716f))
         assertNull(BenchmarkResultFit.build(Layout.W, cells, 2256f))
         assertEquals(280f, BenchmarkResultFit.build(Layout.A2, cells, 1096f)!!.column, 0f)
@@ -150,7 +163,7 @@ class BenchmarkResultFitTest {
         // 1C keeps E1's table, its columns as wide as the SDR / HDR line where that is wider than E1's
         val c1 = BenchmarkResultFit.build(Layout.P1C, cells, 955f)!!
         assertEquals(cells.bothCell!! + BenchmarkResultFit.COLUMN_AIR, c1.column, 0f)
-        assertEquals(BenchmarkResultFit.WIDE_COLUMN, BenchmarkResultFit.build(Layout.P1C, Slide(1f).cells.copy(bothCell = 200f), 1776f)!!.column, 0f)
+        assertEquals(BenchmarkResultFit.WIDE_COLUMN, BenchmarkResultFit.build(Layout.P1C, Slide().cells.copy(bothCell = 200f), 1776f)!!.column, 0f)
         // C2 has no size column and E1's two-line cells
         val c2 = BenchmarkResultFit.build(Layout.C2, cells, 955f)!!
         assertEquals(0f, c2.first, 0f)
@@ -161,7 +174,7 @@ class BenchmarkResultFitTest {
 
     @Test
     fun aPagersPageHoldsItsHeadingAndItsRangesWithoutOverlap() {
-        val cells = Slide(1.2f).cells
+        val cells = wideCells
         // SDR | HDR side by side, each the widest one-line cell wide; the page starts after its gutter
         val both = BenchmarkResultFit.build(Layout.P2A, cells, 955f)!!
         assertEquals(2, both.columns)

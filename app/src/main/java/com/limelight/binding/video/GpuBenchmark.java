@@ -24,14 +24,31 @@ import java.util.Map;
  * of them queued (never drained in between, which lets a chip idle and clock down), and its cost is the wall time over the passes:
  * Pearl's picture from the stream to its internal size with every step on, Tide's first frame of a pair (the new picture, motion
  * estimation and its frame) and a further interpolated step at the display's size, and the presentation's pass to the display.
- * A run of several sizes ({@link #runAll}) measures Pearl at the first size again at the end; when the chip got slower as it warmed
- * up, every cost is scaled by that ({@link GpuFit.Result#heat}).
+ *
+ * A run of several sizes ({@link #runAll}) keeps two speeds apart (owner, 2026-12-16: the fanless iPad Pro M5 halves its GPU speed
+ * after about 20 s flat out, and one factor over everything turned the whole result red). Every size is measured at full speed: a
+ * short Pearl probe at the first size comes before it, and while the probe is more than {@link #PROBE_SLOWER} slower than the first
+ * one the chip rests ({@link #REST_CAP_MS} at most). After the sizes the chip holds full load until its speed settles (at most until
+ * {@link #SUSTAIN_NS} of load since the last rest), and the first size is measured again: each pass's slow-down
+ * ({@link GpuFit.Result#slowdown}).
  */
 public final class GpuBenchmark {
-    private static final long WARMUP_NS = 3_000_000_000L, PASS_NS = 1_000_000_000L, PRESENT_NS = 500_000_000L;
+    private static final long WARMUP_NS = 1_000_000_000L, PASS_NS = 1_000_000_000L, PRESENT_NS = 500_000_000L;
     private static final int IN_FLIGHT = 2, MIN_PASSES = 8;
-    /** A slow-down by heat below this is noise, not heat. */
-    private static final float HEAT_NOISE = 1.05f;
+    /** The probe's window: Pearl at the first size, the same pass each time. */
+    private static final long PROBE_NS = 150_000_000L;
+    /** A probe this much slower than the first one: the chip slowed down, and it rests before the next size. */
+    private static final float PROBE_SLOWER = 1.10f;
+    /** Rests are this long between probes and this long in total at most (a chip that never recovers is measured as it is). */
+    private static final long REST_STEP_MS = 1_000L, REST_CAP_MS = 20_000L;
+    /** A rest at least this long lets the chip recover: the hold after the sizes counts its load from there. */
+    private static final long REST_RECOVERS_MS = 5_000L;
+    /**
+     * How long the chip holds full load after the sizes, counted from the last rest: the iPad Pro M5 slows down after about 22 s from
+     * cold. The hold ends sooner once the chip has slowed and two holds in a row agree within {@link #SETTLED}.
+     */
+    private static final long SUSTAIN_NS = 25_000_000_000L, HOLD_NS = 1_000_000_000L;
+    private static final float SETTLED = 1.03f;
     private static final String VERTEX = "#version 310 es\nlayout(location=0) out highp vec4 uv;\n" +
             "void main(){ vec2 p=vec2(float(gl_VertexID&1),float(gl_VertexID>>1)); gl_Position=vec4(p*2.0-1.0,0,1); uv=vec4(p,0,0); }";
     private static final String COPY = "#version 310 es\nprecision highp float; uniform sampler2D src;\n" +
@@ -64,7 +81,7 @@ public final class GpuBenchmark {
      * no GL ES 3.1 context could be made or [progress] stopped it. A size whose passes failed is missing from the result.
      */
     public static GpuFit.Result runAll(Context context, List<GpuFit.Size> sizes, GpuFit.Progress progress) {
-        if (sizes.isEmpty()) return new GpuFit.Result(new HashMap<>(), 1f);
+        if (sizes.isEmpty()) return new GpuFit.Result(new HashMap<>(), GpuFit.Slowdown.NONE);
         EGLDisplay display = EGL14.EGL_NO_DISPLAY;
         EGLContext egl = EGL14.EGL_NO_CONTEXT;
         EGLSurface surface = EGL14.EGL_NO_SURFACE;
@@ -107,10 +124,19 @@ public final class GpuBenchmark {
         GLES31.glGenFramebuffers(2, fb, 0);
         try {
             GpuFit.Size first = sizes.get(0);
-            Float firstPearl = null;
+            Probe probe = new Probe(context, first, fb[0]);
+            textures.add(probe.internal);
+            for (int t : probe.stream) textures.add(t);
+            // The first probe, right after the first size: what the chip does at full speed
+            float reference = 0f;
+            // When the chip last rested (or the run started): the hold after the sizes counts its full load from here
+            long rested = System.nanoTime();
             for (int i = 0; i < sizes.size(); i++) {
                 GpuFit.Size size = sizes.get(i);
                 if (costs.containsKey(size.key())) continue;
+                if (reference > 0f && restUntilBack(probe, reference, progress, size, i, sizes.size()) >= REST_RECOVERS_MS) {
+                    rested = System.nanoTime();
+                }
                 String shownKey = size.outputWidth + "x" + size.outputHeight;
                 int[] shown = shownPictures.get(shownKey);
                 if (shown == null) {
@@ -122,34 +148,34 @@ public final class GpuBenchmark {
                 try {
                     GpuFit.Cost cost = measure(context, size, shown, copy, fb, i == 0, i, sizes.size(), progress);
                     costs.put(size.key(), cost);
-                    if (i == 0) firstPearl = cost.pearlMs;
                     LimeLog.info("GPU benchmark " + size.key() + " on " + renderer + ": " + cost);
                 } catch (Stopped e) {
                     throw e;
                 } catch (Exception e) {
                     LimeLog.warning("GPU benchmark " + size.key() + " failed: " + e);
                 }
+                if (i == 0 && costs.containsKey(first.key())) reference = probe.run();
             }
-            float heat = 1f;
-            if (sizes.size() > 1 && firstPearl != null) {
+            GpuFit.Slowdown slowdown = GpuFit.Slowdown.NONE;
+            GpuFit.Cost full = costs.get(first.key());
+            if (sizes.size() > 1 && full != null) {
                 step(progress, GpuFit.Step.HEAT, first, sizes.size() - 1, sizes.size());
-                float again = pearlAgain(context, first, fb[0]);
-                float ratio = again / firstPearl;
-                if (ratio > HEAT_NOISE) heat = ratio;
-                LimeLog.info("GPU benchmark heat check: Pearl " + firstPearl + " ms at the start, " + again + " ms warm");
-                if (ratio * HEAT_NOISE < 1f) {
-                    // The start was slower than the warm chip: something else loaded the GPU then (owner, 2026-12-14: one disturbed
-                    // measurement turned Pearl and Tide red together), so the first size is measured again and the second result kept.
-                    String shownKey = first.outputWidth + "x" + first.outputHeight;
-                    GpuFit.Cost cost = measure(context, first, shownPictures.get(shownKey), copy, fb, false, sizes.size() - 1,
-                            sizes.size(), null);
-                    costs.put(first.key(), cost);
-                    LimeLog.info("GPU benchmark " + first.key() + " measured again (disturbed start): " + cost);
+                hold(probe, reference, rested, () -> step(progress, GpuFit.Step.HEAT, first, sizes.size() - 1, sizes.size()));
+                String shownKey = first.outputWidth + "x" + first.outputHeight;
+                GpuFit.Cost slowed = measure(context, first, shownPictures.get(shownKey), copy, fb, false, sizes.size() - 1,
+                        sizes.size(), null);
+                if (slowed.pearlMs * GpuFit.Slowdown.NOISE < full.pearlMs) {
+                    // The start was slower than the chip after the sizes: something else loaded the GPU then (owner, 2026-12-14: one
+                    // disturbed measurement turned Pearl and Tide red together), so the second result is kept
+                    costs.put(first.key(), slowed);
+                    LimeLog.info("GPU benchmark " + first.key() + " measured again (disturbed start): " + slowed);
+                } else {
+                    slowdown = GpuFit.Slowdown.of(full, slowed);
+                    LimeLog.info("GPU benchmark sustained: " + slowed + " (" + slowdown + ")");
                 }
             }
-            if (heat > 1f) for (Map.Entry<String, GpuFit.Cost> e : costs.entrySet()) e.setValue(GpuFit.slower(e.getValue(), heat));
             LimeLog.info("GPU benchmark of " + sizes.size() + " sizes in " + (System.nanoTime() - started) / 1_000_000 + " ms");
-            return new GpuFit.Result(costs, heat);
+            return new GpuFit.Result(costs, slowdown);
         } finally {
             GLES31.glDeleteProgram(copy);
             GLES31.glDeleteFramebuffers(2, fb, 0);
@@ -186,16 +212,61 @@ public final class GpuBenchmark {
         }
     }
 
-    /** Pearl at [size] once more, with targets of its own (the heat check, after every size ran). */
-    private static float pearlAgain(Context context, GpuFit.Size size, int framebuffer) throws Exception {
-        int internal = target(size.tenBit ? GLES31.GL_RGBA16F : GLES31.GL_RGBA8, size.internalWidth, size.internalHeight);
-        int[] stream = {picture(size.streamWidth, size.streamHeight, 0), picture(size.streamWidth, size.streamHeight, 24)};
-        try {
+    /** Pearl at the first size with targets of its own: the probe of the chip's speed between sizes and the hold after them. */
+    private static final class Probe {
+        final Context context;
+        final GpuFit.Size size;
+        final int framebuffer, internal;
+        final int[] stream;
+
+        Probe(Context context, GpuFit.Size size, int framebuffer) {
+            this.context = context;
+            this.size = size;
+            this.framebuffer = framebuffer;
+            internal = target(size.tenBit ? GLES31.GL_RGBA16F : GLES31.GL_RGBA8, size.internalWidth, size.internalHeight);
+            stream = new int[]{picture(size.streamWidth, size.streamHeight, 0), picture(size.streamWidth, size.streamHeight, 24)};
+        }
+
+        /** Pearl's ms under full load for [windowNs]. */
+        float run(long windowNs) throws Exception {
             attach(framebuffer, internal);
-            return pearlAt(context, size, stream, framebuffer, PASS_NS);
-        } finally {
-            GLES31.glDeleteTextures(1, new int[]{internal}, 0);
-            GLES31.glDeleteTextures(stream.length, stream, 0);
+            return pearlAt(context, size, stream, framebuffer, windowNs);
+        }
+
+        float run() throws Exception {
+            return run(PROBE_NS);
+        }
+    }
+
+    /**
+     * Rests until the [probe] is back within {@link #PROBE_SLOWER} of [reference] ({@link #REST_CAP_MS} at most), asking [progress]
+     * (the coming size's first step) whether to go on; how long it rested, in ms.
+     */
+    private static long restUntilBack(Probe probe, float reference, GpuFit.Progress progress, GpuFit.Size size, int index,
+                                      int count) throws Exception {
+        long rest = 0;
+        float now = probe.run();
+        while (now > reference * PROBE_SLOWER && rest < REST_CAP_MS) {
+            step(progress, GpuFit.Step.PEARL, size, index, count);
+            Thread.sleep(REST_STEP_MS);
+            rest += REST_STEP_MS;
+            now = probe.run();
+        }
+        if (rest > 0) LimeLog.info("GPU benchmark rested " + rest + " ms before " + size.key() + ": Pearl " + now + " ms, " + reference + " ms at full speed");
+        return rest;
+    }
+
+    /**
+     * Full load on the [probe] until the chip's speed settles after the sizes: until {@link #SUSTAIN_NS} of load since [rested], or
+     * sooner once it is slower than [reference] and two holds agree. [goOn] runs before every hold (it throws to stop).
+     */
+    private static void hold(Probe probe, float reference, long rested, Runnable goOn) throws Exception {
+        float last = 0f;
+        while (System.nanoTime() - rested < SUSTAIN_NS) {
+            goOn.run();
+            float now = probe.run(HOLD_NS);
+            if (reference > 0f && now > reference * PROBE_SLOWER && last > 0f && Math.max(now, last) <= Math.min(now, last) * SETTLED) break;
+            last = now;
         }
     }
 

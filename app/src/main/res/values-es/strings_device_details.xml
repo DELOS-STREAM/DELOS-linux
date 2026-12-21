@@ -2,8 +2,8 @@
 <!-- Device details (owner, 2026-12-14): Settings → About → Device details and the device benchmark's second slide (DeviceDetailsScreen.kt) -->
 <resources>
     <string name="device_details_title">Detalles del dispositivo</string>
-    <string name="device_details_note">Lo que Delos encontró en este dispositivo. Incluye estos detalles al informar de un problema.</string>
-    <string name="device_details_description">Muestra lo que Delos encontró en este dispositivo: nombre, sistema, procesador, chip gráfico y controlador, pantalla y memoria. Incluye estos detalles al informar de un problema.</string>
+    <string name="device_details_note">Lo que DELOS encontró en este dispositivo. Incluye estos detalles al informar de un problema.</string>
+    <string name="device_details_description">Muestra lo que DELOS encontró en este dispositivo: nombre, sistema, procesador, chip gráfico y controlador, pantalla y memoria. Incluye estos detalles al informar de un problema.</string>
     <string name="device_details_device">Dispositivo</string>
     <string name="device_details_platform">Plataforma</string>
     <string name="device_details_processor">Procesador</string>

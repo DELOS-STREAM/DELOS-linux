@@ -21,6 +21,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInWindow
 import com.limelight.binding.video.UpscalerStatus
 import com.limelight.preferences.UpscalerMode
 import com.limelight.shell.settings.SettingChoice
@@ -36,7 +39,7 @@ import kotlin.math.sin
  * `<input|controller|display|visuals|pc|console>` (`console` with `--ez preview_ps true`),
  * `--ei preview_focus <tile 0..8>`, `--ei preview_row <row of the page to focus>`, `--ei preview_upscaler_mode <0..4, the Mode
  * row's position; 4 = Sharpen only>`, `--ez preview_ps true` (a PlayStation stream's menu) and `--ez preview_animate true` (plays
- * the entrance; without it the menu is already open). Handled by `ShellActivity`
+ * the entrance; without it the menu is already open), `--es preview_input controller` (as if a pad was used last). Handled by `ShellActivity`
  * before the shell, so no profile is needed (docs/GUI.md, "Stream menu preview").
  */
 internal object StreamMenuPreview {
@@ -44,10 +47,12 @@ internal object StreamMenuPreview {
         if (intent.getStringExtra("preview_screen") != "stream_menu") return null
         // `--es preview_hint stream_menu`: the stream menu's first-use hint over the open menu, whatever the store says
         FirstUseHintPreview.kind = intent.getStringExtra("preview_hint")?.let { k -> com.limelight.shell.ui.HintKind.entries.firstOrNull { it.key == k } }
+        previewInput(intent)
         val page = when (intent.getStringExtra("preview_page")) {
             "more" -> MenuPage.MORE
             "keys" -> MenuPage.KEYS
             "commands" -> MenuPage.COMMANDS
+            "overlay" -> MenuPage.OVERLAY
             "brightness" -> MenuPage.BRIGHTNESS
             "bitrate" -> MenuPage.BITRATE
             "upscaler" -> MenuPage.UPSCALER
@@ -66,19 +71,38 @@ internal object StreamMenuPreview {
         val start = StreamMenuStart(page, focus, intent.getIntExtra("preview_row", 0), intent.getBooleanExtra("preview_animate", false))
         val upscalerMode = intent.getIntExtra("preview_upscaler_mode", 2)
         val console = intent.getBooleanExtra("preview_ps", false)
-        return { StreamMenuPreviewScreen(start, upscalerMode, console) }
+        // `--es preview_overlay <full|compact|off>` and `--ei preview_stats_size <80..120>`: the Overlay page's state
+        val overlay = intent.getStringExtra("preview_overlay") ?: "full"
+        val statsSize = intent.getIntExtra("preview_stats_size", StatsSize.DEFAULT)
+        return { StreamMenuPreviewScreen(start, upscalerMode, console, overlay, statsSize) }
     }
 }
 
 /** The menu over the scene; closing it (Resume, B) leaves the scene alone, a tap on it opens the menu again. */
 @Composable
-private fun StreamMenuPreviewScreen(start: StreamMenuStart, upscalerMode: Int, console: Boolean) {
-    val host = remember { FakeStreamMenuHost(upscalerMode).also { it.console = console } }
+private fun StreamMenuPreviewScreen(start: StreamMenuStart, upscalerMode: Int, console: Boolean, overlay: String, statsSize: Int) {
+    val scene = remember { SceneBackdrop() }
+    val host = remember {
+        FakeStreamMenuHost(upscalerMode).also {
+            it.console = console
+            it.liveBackdrop = scene
+            it.overlayOn = overlay != "off"
+            it.overlayCompact = overlay == "compact"
+            it.statsSize = StatsSize.clamp(statsSize)
+        }
+    }
     var open by remember { mutableStateOf(true) }
     var session by remember { mutableIntStateOf(0) }
     host.onDismiss = { open = false }
+    val density = androidx.compose.ui.platform.LocalDensity.current
+    val k = stageScale()
     Box(Modifier.fillMaxSize()) {
-        GameScene()
+        // The scene stands in for the stream: blurred behind the menu as the menu's window blurs it, and copied as the stream's picture is
+        // (StreamPictureCopy), so the menu's glass shows what it shows in a stream
+        GameScene(Modifier.onGloballyPositioned { scene.update(it.size.width, it.size.height, it.positionInWindow(), density) }.graphicsLayer {
+            val r = host.backdropAmount * 50f * k
+            renderEffect = if (r > .5f) androidx.compose.ui.graphics.BlurEffect(r, r, androidx.compose.ui.graphics.TileMode.Clamp) else null
+        })
         if (open) {
             key(session) {
                 CompositionLocalProvider(LocalFocusTracker provides remember { FocusTracker() }) {
@@ -91,33 +115,52 @@ private fun StreamMenuPreviewScreen(start: StreamMenuStart, upscalerMode: Int, c
     }
 }
 
+/** The scene as the stream's copied picture (StreamPictureCopy): drawn once at 1/8 of its size where it lies. */
+private class SceneBackdrop : LiveBackdrop {
+    override var frame by mutableStateOf<BackdropFrame?>(null)
+        private set
+
+    override fun run(on: Boolean) = Unit
+
+    fun update(width: Int, height: Int, at: Offset, density: androidx.compose.ui.unit.Density) {
+        val bounds = androidx.compose.ui.geometry.Rect(at, androidx.compose.ui.geometry.Size(width.toFloat(), height.toFloat()))
+        if (width <= 0 || height <= 0 || frame?.bounds == bounds) return
+        val image = androidx.compose.ui.graphics.ImageBitmap((width / 8).coerceAtLeast(1), (height / 8).coerceAtLeast(1))
+        androidx.compose.ui.graphics.drawscope.CanvasDrawScope().draw(density, androidx.compose.ui.unit.LayoutDirection.Ltr,
+            androidx.compose.ui.graphics.Canvas(image), androidx.compose.ui.geometry.Size(image.width.toFloat(), image.height.toFloat())) { drawGameScene() }
+        frame = BackdropFrame(image, bounds)
+    }
+}
+
 /** A sunset over hills, so the menu (and the Full keyboard preview) is seen on a picture like in a stream. */
 @Composable
-internal fun GameScene() {
-    Canvas(Modifier.fillMaxSize()) {
-        drawRect(
-            Brush.verticalGradient(
-                0f to Color(0xFF191347), .35f to Color(0xFF50237E), .55f to Color(0xFFE5518C), .68f to Color(0xFFFF9F5A), .75f to Color(0xFFFFD27A),
-            )
+internal fun GameScene(modifier: Modifier = Modifier) {
+    Canvas(modifier.fillMaxSize()) { drawGameScene() }
+}
+
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGameScene() {
+    drawRect(
+        Brush.verticalGradient(
+            0f to Color(0xFF191347), .35f to Color(0xFF50237E), .55f to Color(0xFFE5518C), .68f to Color(0xFFFF9F5A), .75f to Color(0xFFFFD27A),
         )
-        fun hills(base: Float, amplitude: Float, wavelength: Float, phase: Float, color: Color) {
-            val path = Path().apply {
-                moveTo(0f, size.height)
-                var x = 0f
-                while (x <= size.width + 8f) {
-                    lineTo(x, size.height * base - amplitude * size.height * (sin((x / size.width) * 2f * PI.toFloat() * wavelength + phase)).toFloat())
-                    x += 8f
-                }
-                lineTo(size.width, size.height)
-                close()
+    )
+    fun hills(base: Float, amplitude: Float, wavelength: Float, phase: Float, color: Color) {
+        val path = Path().apply {
+            moveTo(0f, size.height)
+            var x = 0f
+            while (x <= size.width + 8f) {
+                lineTo(x, size.height * base - amplitude * size.height * (sin((x / size.width) * 2f * PI.toFloat() * wavelength + phase)).toFloat())
+                x += 8f
             }
-            drawPath(path, color)
+            lineTo(size.width, size.height)
+            close()
         }
-        hills(.70f, .05f, 1.3f, 0.6f, Color(0xFF8A4A9E))
-        hills(.76f, .045f, 1.8f, 2.1f, Color(0xFF5A2A78))
-        hills(.84f, .04f, 1.1f, 4.0f, Color(0xFF2E1647))
-        drawCircle(Color(0x55FFFFFF), 3f, Offset(size.width * .5f, size.height * .40f))
+        drawPath(path, color)
     }
+    hills(.70f, .05f, 1.3f, 0.6f, Color(0xFF8A4A9E))
+    hills(.76f, .045f, 1.8f, 2.1f, Color(0xFF5A2A78))
+    hills(.84f, .04f, 1.1f, 4.0f, Color(0xFF2E1647))
+    drawCircle(Color(0x55FFFFFF), 3f, Offset(size.width * .5f, size.height * .40f))
 }
 
 /** The stream menu's [StreamMenuHost] with made-up values: every row works, nothing reaches a stream. */
@@ -130,6 +173,13 @@ internal class FakeStreamMenuHost(initialUpscalerMode: Int = 2, private val long
     override fun dismiss() = onDismiss()
     override fun runWhenStreamFocused(action: () -> Unit) = action()
 
+    // The stream menu preview's scene as the stream's picture: copied for the glass and blurred behind the menu
+    override var liveBackdrop: LiveBackdrop? = null
+    override val backdropBlurs get() = liveBackdrop != null
+    var backdropAmount by androidx.compose.runtime.mutableFloatStateOf(0f)
+        private set
+    override fun setBackdrop(amount: Float) { backdropAmount = amount }
+
     override var overlayOn = true
     override var overlayCompact = false
     override fun toggleOverlay() {
@@ -137,6 +187,9 @@ internal class FakeStreamMenuHost(initialUpscalerMode: Int = 2, private val long
         else if (!overlayCompact) overlayCompact = true
         else { overlayOn = false; overlayCompact = false }
     }
+    var statsSize = StatsSize.DEFAULT
+    override val overlaySize get() = statsSize
+    override fun setOverlaySize(percent: Int) { statsSize = StatsSize.clamp(percent) }
     override fun toggleSystemKeyboard() = Unit
 
     override var brightnessPercent = 70

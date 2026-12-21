@@ -43,7 +43,7 @@
     </plurals>
     <string name="debug_log_reading">Lendo…</string>
     <string name="debug_log_off">Desativado</string>
-    <string name="debug_log_description">Eventos e erros que o app Delos guardou neste dispositivo, sem endereços e nomes. É isto que Compartilhar envia.</string>
+    <string name="debug_log_description">Eventos e erros que o app DELOS guardou neste dispositivo, sem endereços e nomes. É isto que Compartilhar envia.</string>
     <string name="debug_log_preview_reading">Lendo o log…</string>
     <string name="debug_share_label">Compartilhar log de diagnóstico</string>
     <string name="debug_share_description">Abre a tela de compartilhamento do Android com o texto exibido na prévia. Nada é enviado até você escolher um app.</string>
@@ -153,10 +153,10 @@
     <string name="debug_display_role_built_in">Embutida</string>
     <string name="debug_display_role_external">Externa</string>
     <string name="debug_display_role_virtual">Virtual</string>
-    <string name="debug_display_main_description">A tela padrão. A interface do Delos e, a menos que o modo de tela externa a mova, o stream a usam.</string>
-    <string name="debug_display_built_in_description">Um segundo painel que faz parte deste dispositivo. Delos nunca usa esse painel como tela externa para o stream. Errado? Altere “Segunda tela” nas configurações de tela.</string>
+    <string name="debug_display_main_description">A tela padrão. A interface do DELOS e, a menos que o modo de tela externa a mova, o stream a usam.</string>
+    <string name="debug_display_built_in_description">Um segundo painel que faz parte deste dispositivo. DELOS nunca usa esse painel como tela externa para o stream. Errado? Altere “Segunda tela” nas configurações de tela.</string>
     <string name="debug_display_external_description">Um monitor ou TV conectado a este dispositivo. O modo de tela externa pode fazer stream nele. Errado? Altere “Segunda tela” nas configurações de tela.</string>
-    <string name="debug_display_virtual_description">Uma tela sobreposta, virtual ou privada. Delos nunca coloca o stream nela.</string>
+    <string name="debug_display_virtual_description">Uma tela sobreposta, virtual ou privada. DELOS nunca coloca o stream nela.</string>
     <string name="debug_share_saved_toast">Salvo em %1$s</string>
     <string name="debug_open_folder">Abrir pasta</string>
 </resources>

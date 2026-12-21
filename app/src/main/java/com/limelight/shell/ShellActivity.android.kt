@@ -222,11 +222,13 @@ class ShellActivity : ComponentActivity() {
         val preview = StreamMenuPreview.from(intent) ?: FullKeyboardPreview.from(intent) ?: ToastPreview.from(intent, shell) ?: SettingsTabsPreview.from(intent) ?: SettingsListPreview.from(intent) ?: GameSettingsPreview.from(intent) ?: TopMenuPreview.from(intent) ?: ContextMenuPreview.from(intent) ?: CompanionPreview.from(intent) ?: ScreenPreviews.from(intent, shell)
         // Debug builds only: draws all of it in a box of another panel's size and density (Debug info menu, or `preview_shape`)
         val simulator = ShapeSimulator.from(this, intent)
+        // Debug builds only: `--ef preview_bar_zoom <f>` tries another zoom of the status and hint bars for this launch (BarZoom)
+        if (com.limelight.BuildConfig.DEBUG) intent.getFloatExtra("preview_bar_zoom", 0f).takeIf { it in .8f..1.6f }?.let { com.limelight.shell.ui.BarZoom.factor = it }
         setContent {
             com.limelight.shell.ui.QuietAccessibility()
             val screen: @Composable () -> Unit = {
                 if (preview != null) ShellTheme(appearance, feedback) {
-                    // Debug builds only: `preview_ui_scale` and `preview_locale` draw the preview at another interface size and language
+                    // Debug builds only: `preview_interface_size` and `preview_locale` draw the preview at another interface size and language
                     ScreenPreviews.Variant(intent) {
                         preview()
                         com.limelight.shell.ui.ToastHost(shell.toast, shell::hideToast, shell::runToastAction, shell.toastPress)
@@ -294,7 +296,7 @@ class ShellActivity : ComponentActivity() {
             }
         }
         val shellEvent = when {
-            InputKinds.fromPad(event.source) -> event.also(::logUnknownPadKey)
+            InputKinds.fromPad(event.source) -> event.also(::logPadKey)
             InputKinds.isKeyboard(event.device) -> keyboardAsPad(event)
             tvRemote(event) -> remoteAsPad(event)
             else -> event
@@ -311,11 +313,12 @@ class ShellActivity : ComponentActivity() {
     private val loggedPadKeys = HashSet<Long>()
 
     /**
-     * A pad key the shell has no use for (issue #153: an 8BitDo pad's View button did nothing on an NVIDIA Shield) goes to the diagnostic
-     * log once per pad and key, with the scan code and the pad's ids, so a shared log tells which code the button sends.
+     * Every pad key goes to the diagnostic log once per pad and key, with the scan code and the pad's ids, so a shared log tells which
+     * code each button sends (issue #153: an 8BitDo pad's View button did nothing on an NVIDIA Shield, and a log with only the keys the
+     * shell has no use for showed nothing when the button sends one it knows, such as Back).
      */
-    private fun logUnknownPadKey(event: KeyEvent) {
-        if (event.action != KeyEvent.ACTION_DOWN || event.keyCode in SHELL_PAD_KEYS) return
+    private fun logPadKey(event: KeyEvent) {
+        if (event.action != KeyEvent.ACTION_DOWN) return
         if (!loggedPadKeys.add(event.deviceId.toLong() shl 32 or event.keyCode.toLong())) return
         val device = event.device
         com.limelight.diag.DiagLog.i("Shell", "Pad key ${KeyEvent.keyCodeToString(event.keyCode)} scan ${event.scanCode} from " + // l10n-ignore
@@ -379,6 +382,7 @@ class ShellActivity : ComponentActivity() {
         com.limelight.binding.audio.VolumeController.get(this).keepSoundOnDevice(
             profiles.settings().getBoolean(com.limelight.preferences.PreferenceConfiguration.SOUND_ON_DEVICE_STRING, true))
         feedback.reroute()
+        feedback.keepTracks(true)
         feedback.holdOutput(true)
         feedback.watchKishi(true)
         watchPads(true)
@@ -409,6 +413,7 @@ class ShellActivity : ComponentActivity() {
         if (::feedback.isInitialized) {
             feedback.stopIntro()
             feedback.holdOutput(false)
+            feedback.keepTracks(false)
             feedback.watchKishi(false)
             watchPads(false)
         }
@@ -431,12 +436,3 @@ class ShellActivity : ComponentActivity() {
     }
 }
 
-
-/** The pad keys the shell uses: any other key a pad sends is logged once (ShellActivity.logUnknownPadKey). */
-private val SHELL_PAD_KEYS = setOf(
-    ShellKeys.KEYCODE_BUTTON_A, ShellKeys.KEYCODE_BUTTON_B, ShellKeys.KEYCODE_BUTTON_X, ShellKeys.KEYCODE_BUTTON_Y,
-    ShellKeys.KEYCODE_BUTTON_L1, ShellKeys.KEYCODE_BUTTON_R1, ShellKeys.KEYCODE_BUTTON_L2, ShellKeys.KEYCODE_BUTTON_R2,
-    ShellKeys.KEYCODE_BUTTON_THUMBL, ShellKeys.KEYCODE_BUTTON_THUMBR, ShellKeys.KEYCODE_BUTTON_START, ShellKeys.KEYCODE_BUTTON_SELECT,
-    ShellKeys.KEYCODE_BUTTON_MODE, ShellKeys.KEYCODE_DPAD_UP, ShellKeys.KEYCODE_DPAD_DOWN, ShellKeys.KEYCODE_DPAD_LEFT,
-    ShellKeys.KEYCODE_DPAD_RIGHT, ShellKeys.KEYCODE_DPAD_CENTER,
-)

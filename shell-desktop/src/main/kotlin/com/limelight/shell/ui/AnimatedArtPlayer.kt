@@ -37,6 +37,30 @@ internal suspend fun decodeAnimation(
     }.getOrNull()
 }
 
+/**
+ * Plays one pass of frames that last [durations] milliseconds: [show] decodes and shows frame i, then the pass waits until
+ * that frame's end, counted from the pass's start on [now]. The time [show] takes is part of the frame's time, not added to
+ * it (as Android's AnimatedImageDrawable keeps the file's speed); a frame that was late is followed at once by the next.
+ */
+internal suspend fun playPass(durations: List<Long>, now: () -> Long, sleep: suspend (Long) -> Unit, show: (Int) -> Unit) {
+    var due = now()
+    for (i in durations.indices) {
+        show(i)
+        due += durations[i]
+        val wait = due - now()
+        if (wait > 0) sleep(wait)
+    }
+}
+
+/**
+ * Decodes frame [index] into [bitmap], which holds frame [index] - 1 when [sequential]. Skia then decodes only the change of
+ * a frame that builds on the one before it (a WebP or GIF of partial frames); without the prior frame it decodes the whole
+ * chain from the last full frame again, which grows with every frame.
+ */
+internal fun Codec.readFrame(bitmap: Bitmap, index: Int, sequential: Boolean) {
+    if (sequential && index > 0) readPixels(bitmap, index, index - 1) else readPixels(bitmap, index)
+}
+
 /** [AnimatedImage] on Skia: one bitmap the frames are decoded into, advanced by the frames' own durations. */
 private class SkiaAnimation(private val codec: Codec, override val intrinsicWidth: Int, override val intrinsicHeight: Int) : AnimatedImage {
     override var repeatCount = AnimatedImage.REPEAT_INFINITE
@@ -49,8 +73,12 @@ private class SkiaAnimation(private val codec: Codec, override val intrinsicWidt
     private var player: Job? = null
     private val paint = Paint()
 
+    /** The frame [bitmap] holds, -1 before the first decode. */
+    private var shown = -1
+
     private fun decode(index: Int): ImageBitmap {
-        codec.readPixels(bitmap, index)
+        codec.readFrame(bitmap, index, sequential = shown == index - 1)
+        shown = index
         bitmap.notifyPixelsChanged()
         return bitmap.asComposeImageBitmap()
     }
@@ -62,17 +90,14 @@ private class SkiaAnimation(private val codec: Codec, override val intrinsicWidt
         player = scope.launch {
             var pass = 0
             while (isActive) {
-                for (i in durations.indices) {
-                    if (i > 0) {
+                playPass(durations, { System.nanoTime() / 1_000_000 }, { delay(it) }) { i ->
+                    if (i > 0 || pass > 0) {
                         frame = decode(i)
                         onFrame?.invoke()
                     }
-                    delay(durations[i])
                 }
                 pass++
                 if (repeatCount != AnimatedImage.REPEAT_INFINITE && pass > repeatCount) break
-                frame = decode(0)
-                onFrame?.invoke()
             }
         }
     }

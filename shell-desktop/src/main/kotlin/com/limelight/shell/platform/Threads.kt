@@ -74,7 +74,10 @@ class Handler(@Suppress("UNUSED_PARAMETER") looper: Looper) {
     fun postDelayed(r: Runnable, delayMillis: Long): Boolean {
         val post = Post(r)
         synchronized(pending) { pending.getOrPut(r) { ArrayList() } += post }
-        post.future = timer.schedule({ EventQueue.invokeLater { if (take(post)) r.run() } }, delayMillis.coerceAtLeast(0), TimeUnit.MILLISECONDS)
+        val run = Runnable { if (take(post)) r.run() }
+        // Without a delay straight onto the UI thread's queue, as Android's post: in order, and already queued when post returns
+        if (delayMillis <= 0) EventQueue.invokeLater(run)
+        else post.future = timer.schedule({ EventQueue.invokeLater(run) }, delayMillis, TimeUnit.MILLISECONDS)
         return true
     }
 

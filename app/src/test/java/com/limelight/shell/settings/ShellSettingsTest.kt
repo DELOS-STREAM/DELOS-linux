@@ -655,6 +655,17 @@ class ShellSettingsTest {
         stream.close()
     }
 
+    @Test fun aDecimalCommaFromALocalNumberPadIsTheDecimalPoint() {
+        val prefs = context.getSharedPreferences("test-decimal-comma", Context.MODE_PRIVATE)
+        val stream = StreamSettingsStore(catalog) { prefs }
+        assertNull(stream.writeText(context.resources, spec("custom_refresh_rate"), "59,94"))
+        assertEquals("59.94", prefs.getString("custom_refresh_rate", null))
+        assertNull(stream.writeText(context.resources, spec("edit_diy_bitrate"), "12,5"))
+        assertEquals("12.5", prefs.getString("edit_diy_bitrate", null))
+        assertEquals(12500, prefs.getInt("seekbar_bitrate_kbps", -1))
+        stream.close()
+    }
+
     @Test fun nestedDependenciesDisableChildrenAndKeepThemSearchable() {
         val prefs = context.getSharedPreferences("test-dependencies", Context.MODE_PRIVATE)
         val stream = StreamSettingsStore(catalog) { prefs }

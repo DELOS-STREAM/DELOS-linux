@@ -81,6 +81,13 @@ The paired PC or registered console sends video and audio and receives the user'
   console is reached by a direct UDP path (hole punching, no relay); it is authenticated by the PSN session and by a
   registration whose keys derive from the console's PSN `customData1` and the account ID, and the stream keeps the
   same encryption as on the LAN.
+- DELOS for Linux updates itself only after the user presses **Update** ([docs/UPDATES.md](docs/UPDATES.md#delos-for-linux)):
+  the release file comes over HTTPS from the DELOS-STREAM/DELOS-linux release and is installed only when its SHA-256 matches
+  the release's `SHA256SUMS`. The standard package runs the archive's own `install-user.sh` as the user; the Arch package
+  runs `pkexec pacman -U`, so the system asks for the password; the Flatpak installs the bundle with the host's
+  `flatpak` through `flatpak-spawn --host`. For that the Flatpak holds `--talk-name=org.freedesktop.Flatpak` (owner,
+  2026-12-18), which lets DELOS run commands outside its sandbox: the Flatpak's sandbox does not separate DELOS from the
+  user's account.
 
 ### What is encrypted
 
@@ -109,6 +116,12 @@ can watch and listen, and Delos cannot tell where those packets come from. Detai
 PlayStation stream encryption is implemented by `ps/PsStream.kt`, `ps/PsGkCrypt.kt` and `ps/PsVideo.kt`;
 it does not use the PC host's encryption setting. See [docs/PS_REMOTE_PLAY.md](docs/PS_REMOTE_PLAY.md).
 
+### Discord report publication
+
+| Data | Access and lifetime |
+|---|---|
+| Report discussion and media | A forum moderator reviews the current thread for private data and approves publication with the GitHub reaction. Media is cached in a private temporary directory only during transfer, then removed locally. GitHub stores published text and attachments under the destination issue's access rules. The bot does not publish signed Discord file URLs. |
+
 ### Network
 
 - Delos does not normally run a TCP server. It binds UDP sockets that receive network input: PC discovery, streams and link tests,
@@ -124,7 +137,8 @@ it does not use the PC host's encryption setting. See [docs/PS_REMOTE_PLAY.md](d
 | Local listener | When and where | Access and lifetime | Data |
 |---|---|---|---|
 | SteamGridDB phone entry (HTTP) | While the **Scan QR code** screen (Settings → Covers) is open; a single site-local Wi-Fi/Ethernet IPv4 address and an OS-assigned port | Exact path with a random 48-bit token (8 URL characters), matching HTTP Host, no cross-site form submission; stops on Back, after five minutes, or after the first successful key | The submitted key is unencrypted on the LAN. Use a trusted network; the key is not echoed or logged, is checked over HTTPS with SteamGridDB, and only a valid key is saved in app preferences. |
-| DELOS for Linux single-instance socket (Unix domain, no network) | While DELOS for Linux runs: `$XDG_RUNTIME_DIR/delos.sock`, else `delos.sock` in DELOS's cache folder | Mode 0600 in the user's own runtime folder, so only the same user's programs can connect; removed on exit, replaced when a crashed run left it | One line per later start: an `art://` link or nothing. The link is not trusted: pairing or starting a game still asks in DELOS first |
+| DELOS for Linux Discord status (client of the local Discord app's `discord-ipc-N` Unix socket, no network) | While DELOS for Linux runs, Discord runs and the profile's Discord status row is on (on by default) | Only Discord's own socket in the user's runtime or temp folder (also its Flatpak and Snap folders); DELOS listens on nothing and sends no token or account data | Sent: the library state, or the streamed game's name, its Steam cover address and the stream's start time, shown on the player's Discord profile; cleared when DELOS closes or the row is turned off |
+| DELOS for Linux single-instance socket (Unix domain, no network) | While DELOS for Linux runs: `$XDG_RUNTIME_DIR/delos-<display>.sock` (one per display session, so a DELOS left on the desktop never takes a start in Game Mode), else the same name in DELOS's cache folder | Mode 0600 in the user's own runtime folder, so only the same user's programs can connect; removed on exit, replaced when a crashed run left it | One line per later start: an `art://` link or nothing. The link is not trusted: pairing or starting a game still asks in DELOS first |
 
 Outbound connections:
 
@@ -154,6 +168,8 @@ Outbound connections:
 | GitHub, in the browser | The user opens a link or reports a problem | What the user submits |
 | `api.github.com` | When the Delos interface opens, every 15 minutes while it stays open (never during a stream), and on Settings → About → Check now, unless "Check for updates" is off | A request for the latest release of DELOS-STREAM/DELOS-android with `User-Agent: Delos/<version>`; GitHub sees the public IP address |
 | `github.com` and the download host it redirects to | Only when a newer release exists (the checksum list) and after the user presses Update (the APK) | A plain download request |
+| `api.github.com` (DELOS for Linux) | As on Android | A request for the release list of DELOS-STREAM/DELOS-linux with `User-Agent: Delos/<version>`; GitHub sees the public IP address |
+| `github.com` and its download host (DELOS for Linux) | Only when a newer release exists (`SHA256SUMS`) and after the user presses Update (the package of the install: `tar.gz`, `flatpak` or `pkg.tar.zst`) | A plain download request |
 
 Delos has no Delos account, no analytics and no advertising code. PlayStation pairing requires a PSN account.
 

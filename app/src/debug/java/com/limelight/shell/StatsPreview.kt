@@ -11,19 +11,22 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
 import com.limelight.binding.video.SharpenCost
 import com.limelight.binding.video.StageSummary
+import com.limelight.shell.ui.zoomed
 
 /**
  * Debug builds only: the stream statistics panel over the drawn game scene with fixed numbers, started with
  * `adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellActivity --es preview_screen stream_stats`
  * and optionally `--es preview_state <full|compact>` (the full box in the top-left corner, or the compact line at the top centre) and
- * `--es preview_position <TOP_LEFT|TOP_RIGHT|BOTTOM_LEFT|BOTTOM_RIGHT>`. The panel is the real [StreamStatsPanel] (docs/GUI.md, "Screen shapes").
+ * `--es preview_position <TOP_LEFT|TOP_RIGHT|BOTTOM_LEFT|BOTTOM_RIGHT>`, `--ei preview_stats_size <80..120>` (the overlay's size, [StatsSize]).
+ * The panel is the real [StreamStatsPanel] (docs/GUI.md, "Screen shapes").
  */
 internal object StatsPreview {
     fun from(intent: Intent): (@Composable () -> Unit)? {
         if (intent.getStringExtra("preview_screen") != "stream_stats") return null
         val compact = intent.getStringExtra("preview_state") == "compact"
         val position = StatsPosition.entries.firstOrNull { it.name == intent.getStringExtra("preview_position") } ?: StatsPosition.TOP_LEFT
-        return { Preview(compact, position) }
+        val size = intent.getIntExtra("preview_stats_size", StatsSize.DEFAULT)
+        return { Preview(compact, position, size) }
     }
 
     private val STATS = StreamStats(
@@ -35,14 +38,16 @@ internal object StatsPreview {
     )
 
     @Composable
-    private fun Preview(compact: Boolean, position: StatsPosition) {
+    private fun Preview(compact: Boolean, position: StatsPosition, size: Int) {
         val context = LocalContext.current
         val panel = remember {
             StreamStatsPanel(ComposeView(context), FrameLayout(context), position, compact).also { it.show(STATS) }
         }
         Box(Modifier.fillMaxSize()) {
             GameScene()
-            panel.Content()
+            // The stream's panel draws on its stage zoomed by its size (StreamStatsPanel.Hosted)
+            androidx.compose.runtime.CompositionLocalProvider(com.limelight.shell.ui.LocalStage provides
+                com.limelight.shell.ui.LocalStage.current.zoomed(StatsSize.scale(size))) { panel.Content() }
         }
     }
 }

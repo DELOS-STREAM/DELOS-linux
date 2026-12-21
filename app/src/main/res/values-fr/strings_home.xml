@@ -33,7 +33,7 @@
     <string name="home_chip_hltb">HLTB %1$s</string>
     <string name="home_chip_virtual_display">Écran virtuel</string>
     <string name="home_quit_done">%1$s a été quitté</string>
-    <string name="home_quit_starting">Delos se connecte encore à %1$s</string>
+    <string name="home_quit_starting">DELOS se connecte encore à %1$s</string>
     <string name="home_quit_failed">Impossible de quitter %1$s</string>
     <string name="home_quit_other_device">Un autre appareil a lancé %1$s ; quitte-le là-bas ou sur le PC</string>
 </resources>

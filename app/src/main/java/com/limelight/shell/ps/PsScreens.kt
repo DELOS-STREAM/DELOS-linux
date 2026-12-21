@@ -1,8 +1,10 @@
 package com.limelight.shell.ps
 
 import com.limelight.shell.ui.BreathingPair
+import com.limelight.shell.ui.GlassRole
 import com.limelight.shell.ui.breathingItem
 import com.limelight.shell.ui.breathingSpace
+import com.limelight.shell.ui.onStatusBarLine
 import com.limelight.shell.ui.FocusBreath
 import com.limelight.shell.platform.shellKeyEvent
 import androidx.compose.animation.AnimatedVisibility
@@ -82,6 +84,7 @@ import com.limelight.shell.ui.Heading
 import com.limelight.shell.ui.InitialFocus
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalStage
+import com.limelight.shell.ui.compactScale
 import com.limelight.shell.ui.OnlineGreen
 import com.limelight.shell.ui.PillButton
 import com.limelight.shell.ui.Symbols
@@ -92,6 +95,7 @@ import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.screens.LetterPicker
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.ui.tpx
@@ -129,15 +133,67 @@ sealed interface PsPairStep {
 /**
  * `PC | PlayStation` at the top of the start screen (prototype F, from variant B): the Settings tab row itself, with its L1 / R1 badges
  * at the sides and its gliding selection plate, centred on the stage at [y]. L1 / R1 switch too (the shell's shoulder hook).
+ * [onBar]: [y] is on the status bar's line, so the row stays between the bar's clusters ([com.limelight.shell.ui.LocalStatusBarEdges]) with
+ * the navigation's air ([com.limelight.shell.ui.StatusBarLayout.MIN_GAP], zoomed with the bar): centred while that leaves it, else in the
+ * middle of the room (a desktop window's buttons beside the clock make the right cluster wider). Where the whole row is wider than that
+ * room (the smallest stages' header), the tab that is not selected shows its icon alone ([com.limelight.shell.screens.TabPill]'s
+ * `collapse`), never a scrolling switch.
  */
 @Composable
-fun PsModeSwitch(playStation: Boolean, onPick: (Boolean) -> Unit, y: Float) {
+fun PsModeSwitch(playStation: Boolean, onPick: (Boolean) -> Unit, y: Float, onBar: Boolean = false) {
     val stage = com.limelight.shell.ui.LocalStage.current
-    com.limelight.shell.screens.TabRow(y, com.limelight.shell.screens.SettingsLayout.TABS_HEIGHT.px, left = 0f, right = stage.stageWidth) {
-        com.limelight.shell.screens.ShoulderLabel("L1")
-        com.limelight.shell.screens.TabPill(Symbols.DESKTOP_WINDOWS, stringResource(R.string.ps_mode_pc), !playStation, Modifier.padding(horizontal = 5.px), changeCue = null) { onPick(false) }
-        com.limelight.shell.screens.TabPill(Symbols.PLAYSTATION_MARK, stringResource(R.string.ps_mode_playstation), playStation, Modifier.padding(horizontal = 5.px), changeCue = null) { onPick(true) }
-        com.limelight.shell.screens.ShoulderLabel("R1")
+    val edges = com.limelight.shell.ui.LocalStatusBarEdges.current?.takeIf { onBar && it.leftEndPx >= 0 && it.rightStartPx >= 0 }
+    val k = stage.dpPerPx * LocalDensity.current.density
+    val gap = com.limelight.shell.ui.StatusBarLayout.MIN_GAP * com.limelight.shell.ui.BarZoom.factor
+    val pcLabel = stringResource(R.string.ps_mode_pc)
+    val psLabel = stringResource(R.string.ps_mode_playstation)
+    val measurer = androidx.compose.ui.text.rememberTextMeasurer()
+    val pcStyle = androidx.compose.ui.text.TextStyle(fontFamily = com.limelight.shell.ui.Figtree,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold, fontSize = com.limelight.shell.screens.SettingsLayout.TAB_LABEL.tpx)
+    val shoulderStyle = androidx.compose.ui.text.TextStyle(fontFamily = com.limelight.shell.ui.Figtree,
+        fontWeight = androidx.compose.ui.text.font.FontWeight.Bold, fontSize = com.limelight.shell.screens.SettingsLayout.TAB_SHOULDER.tpx)
+    val collapse = edges != null && run {
+        fun width(text: String, style: androidx.compose.ui.text.TextStyle) = measurer.measure(text, style).size.width / k
+        PsSwitchWidth.row(
+            width(pcLabel, pcStyle), width(psLabel, pcStyle),
+            // The wider of the two badges as they are named now (the badges follow the controller: LB / RB, L1 / R1, [ / ])
+            listOf(com.limelight.shell.ui.GlyphRole.LEFT_SHOULDER, com.limelight.shell.ui.GlyphRole.RIGHT_SHOULDER).maxOf { role ->
+                width(com.limelight.shell.screens.shoulderBadgeText(role) ?: "", shoulderStyle)
+            },
+        ) > edges.rightStartPx / k - edges.leftEndPx / k - 2f * gap
+    }
+    // One call for both cases: the row keeps its state when the bar's edges come in (the bar is laid out after the screen)
+    com.limelight.shell.screens.TabRow(
+        y, com.limelight.shell.screens.SettingsLayout.TABS_HEIGHT.px,
+        left = if (edges != null) edges.leftEndPx / k + gap else 0f,
+        right = if (edges != null) edges.rightStartPx / k - gap else stage.stageWidth,
+        between = edges != null,
+    ) {
+        // Like every tab row, the tabs are switched with L1 / R1, a tap or a click, and are never a D-pad or keyboard focus stop (except on
+        // a TV, [com.limelight.shell.screens.TabPill]): Up from the start circles keeps the focus on the circles. They keep their clicks
+        // under a desktop window's drag area
+        com.limelight.shell.screens.ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_SHOULDER)
+        com.limelight.shell.screens.TabPill(Symbols.DESKTOP_WINDOWS, pcLabel, !playStation,
+            Modifier.onStatusBarLine().padding(horizontal = PsSwitchWidth.TAB_SIDE.px), collapse = collapse, changeCue = null) { onPick(false) }
+        com.limelight.shell.screens.TabPill(Symbols.PLAYSTATION_MARK, psLabel, playStation,
+            Modifier.onStatusBarLine().padding(horizontal = PsSwitchWidth.TAB_SIDE.px), collapse = collapse, changeCue = null) { onPick(true) }
+        com.limelight.shell.screens.ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_SHOULDER)
+    }
+}
+
+/**
+ * The visible width of the start screen's `PC | PlayStation` switch with both labels shown (stage px): the L1 and R1 badges (their 14 px
+ * padding, 1 px border and their [com.limelight.shell.screens.SHOULDER_OUTSET] toward the tabs) and two tabs (5 px outside, 25 px
+ * padding, a [com.limelight.shell.screens.SettingsLayout.TAB_ICON] glyph, 14 apart from the label), from the measured label widths.
+ */
+internal object PsSwitchWidth {
+    /** The room outside each side of a tab. */
+    const val TAB_SIDE = 5f
+
+    fun row(pc: Float, playStation: Float, shoulder: Float): Float {
+        val badge = 2f * 14f + 2f + shoulder
+        fun tab(label: Float) = 2f * TAB_SIDE + 2f * 25f + com.limelight.shell.screens.SettingsLayout.TAB_ICON + 14f + label
+        return 2f * badge + 2f * com.limelight.shell.screens.SHOULDER_OUTSET + tab(pc) + tab(playStation)
     }
 }
 
@@ -213,9 +269,9 @@ internal fun PsStartContent(title: String, sides: List<com.limelight.shell.scree
                     if (c.console.target.ps5) Symbols.CONSOLE_PS5 else Symbols.CONSOLE_PS4, c.name,
                     onClick = { startPsStream(context, c.id, c.name, feedback) },
                     modifier = if (c.id == focusKey) Modifier.focusRequester(first) else Modifier,
-                    onFocused = { lastFocus.value = c.id },
+                    onFocused = { lastFocus.value = c.id; shell.startFocus = c.id },
                     meta = side.items.getOrNull(i)?.meta,
-                    big = true, selected = i == 0, scale = plan.scale, beside = plan.fit.beside,
+                    big = true, selected = i == 0, width = plan.item, scale = plan.scale, beside = plan.fit.beside,
                     contextMenu = ContextMenu(c.name, below = true, items = listOf(
                         MenuItem(Symbols.EDIT, res.getString(R.string.devices_menu_rename)) { rename(c) },
                         MenuItem(Symbols.CLOSE, res.getString(R.string.ps_console_remove)) {
@@ -233,8 +289,8 @@ internal fun PsStartContent(title: String, sides: List<com.limelight.shell.scree
             CircleItem(
                 Symbols.ADD_DEVICE, add.label, { shell.navigate(Screen.PairPs(PsPairStep.Find, back = Screen.Start)) },
                 modifier = if (focusKey == StartFocus.ADD) Modifier.focusRequester(first) else Modifier,
-                meta = add.meta, big = true, scale = plan.scale, beside = plan.fit.beside,
-                onFocused = { lastFocus.value = StartFocus.ADD },
+                meta = add.meta, big = true, width = plan.item, scale = plan.scale, beside = plan.fit.beside,
+                onFocused = { lastFocus.value = StartFocus.ADD; shell.startFocus = StartFocus.ADD },
             )
         }
     }, pill = { plan ->
@@ -243,7 +299,7 @@ internal fun PsStartContent(title: String, sides: List<com.limelight.shell.scree
         com.limelight.shell.screens.StartPill(side.notice, plan) {
             PillButton(side.pill, Symbols.SETTINGS, { shell.openLayer(com.limelight.shell.Layer.PsModel, tracker) },
                 Modifier.popEntrance().then(if (focusKey == StartFocus.SETTINGS) Modifier.focusRequester(first) else Modifier)
-                    .onFocusChanged { if (it.isFocused) lastFocus.value = StartFocus.SETTINGS })
+                    .onFocusChanged { if (it.isFocused) { lastFocus.value = StartFocus.SETTINGS; shell.startFocus = StartFocus.SETTINGS } })
         }
     })
 }
@@ -272,7 +328,7 @@ private fun Steps(current: Int, mini: Boolean = false) {
             val done = n < current
             Row(horizontalArrangement = Arrangement.spacedBy(12.px), verticalAlignment = Alignment.CenterVertically) {
                 Box(
-                    Modifier.size(42.px).clip(CircleShape).then(if (on) Modifier.glass(colors.accent) else Modifier).border(1.5.px, if (on) colors.accent else colors.line, CircleShape),
+                    Modifier.size(42.px).then(if (on) Modifier.glassHalo(CircleShape) else Modifier).clip(CircleShape).then(if (on) Modifier.glass(GlassRole.BADGE, colors.accent, CircleShape) else Modifier).border(1.5.px, if (on) colors.accent else colors.line, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     BasicText(if (done) "✓" else n.toString(), style = TextStyle(color = if (on) colors.onAccent else if (done) colors.accent2 else colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 21.tpx))
@@ -311,11 +367,29 @@ private fun FindStep(screen: Screen.PairPs) {
     val first = remember { FocusRequester() }
     InitialFocus(first, hosts?.size)
     CenterColumn(gap = 44f) {
-        Steps(1)
-        Heading(
-            stringResource(R.string.ps_find_title),
-            stringResource(when { hosts == null -> R.string.ps_find_searching; hosts!!.isEmpty() -> R.string.ps_find_none; else -> R.string.ps_find_found }),
-        )
+        // Smaller before scrolling (L12): where the column overflows (a phone in landscape) the circles take their normal size and the
+        // step line sits close over the heading instead of a whole gap above it; where even that overflows (a small 3:2 screen) the step
+        // line steps out, the heading says the step
+        val variant = findVariant(com.limelight.shell.ui.LocalCenterShrink.current?.amount ?: 0f, LocalStage.current.compactScale)
+        val big = variant == FindVariant.FULL
+        val steps = variant != FindVariant.NO_STEPS
+        val heading = @Composable {
+            Heading(
+                stringResource(R.string.ps_find_title),
+                stringResource(when { hosts == null -> R.string.ps_find_searching; hosts!!.isEmpty() -> R.string.ps_find_none; else -> R.string.ps_find_found }),
+            )
+        }
+        if (big) {
+            Steps(1)
+            heading()
+        } else if (steps) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(FIND_TIGHT_STEPS_GAP.px)) {
+                Steps(1)
+                heading()
+            }
+        } else {
+            heading()
+        }
         Circles {
             hosts.orEmpty().forEachIndexed { i, h ->
                 CircleItem(
@@ -323,15 +397,36 @@ private fun FindStep(screen: Screen.PairPs) {
                     onClick = { shell.navigate(Screen.PairPs(PsPairStep.SignIn(h), back = screen)) },
                     modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                     meta = stringResource(if (h.awake) R.string.ps_find_on else R.string.ps_find_rest),
-                    metaDot = if (h.awake) OnlineGreen else null, big = true, pulse = h.awake,
+                    metaDot = if (h.awake) OnlineGreen else null, big = big, pulse = h.awake,
                 )
             }
             CircleItem(
                 Symbols.REFRESH, stringResource(R.string.ps_search_again), { round++ },
                 modifier = if (hosts.isNullOrEmpty()) Modifier.focusRequester(first) else Modifier,
-                meta = stringResource(R.string.ps_search_meta), big = true,
+                meta = stringResource(R.string.ps_search_meta), big = big,
             )
         }
+    }
+}
+
+/** The find step's step line over its heading in the tight variant (L12), stage pixels. */
+private const val FIND_TIGHT_STEPS_GAP = 18f
+
+/** The find step's compact layout variants (L12), from the largest down: the scrolling column is used only after the last. */
+internal enum class FindVariant { FULL, TIGHT, NO_STEPS }
+
+/**
+ * The find step's variant for a column that overflows its area by [overflow] stage pixels at compact scale [cs]: the full one while it
+ * fits; the tight one (normal circles, the step line close over the heading) while the overflow is no more than what it saves; else the
+ * one without the step line.
+ */
+internal fun findVariant(overflow: Float, cs: Float): FindVariant {
+    val tightSaving = (com.limelight.shell.ui.CircleRowLayout.BIG_CIRCLE - com.limelight.shell.ui.CircleRowLayout.CIRCLE) * cs +
+        maxOf(44f * cs - FIND_TIGHT_STEPS_GAP, 0f)
+    return when {
+        overflow <= 0f -> FindVariant.FULL
+        overflow <= tightSaving -> FindVariant.TIGHT
+        else -> FindVariant.NO_STEPS
     }
 }
 
@@ -603,7 +698,7 @@ private fun PinBoxes(pin: String, busy: Boolean, grid: Boolean, modifier: Modifi
         val shape = RoundedCornerShape(18.px)
         val next = i == pin.length && !busy
         Box(
-            Modifier.size(PinStepSize.BOX_W.px, PinStepSize.BOX_H.px).clip(shape).glass(colors.surface2).border(if (next) 2.px else 1.px, if (next) colors.accent else colors.line, shape),
+            Modifier.size(PinStepSize.BOX_W.px, PinStepSize.BOX_H.px).glassHalo(shape).clip(shape).glass(GlassRole.BADGE, colors.surface2, shape).border(if (next) 2.px else 1.px, if (next) colors.accent else colors.line, shape),
             contentAlignment = Alignment.Center,
         ) {
             BasicText(pin.getOrNull(i)?.toString() ?: "–", style = TextStyle(color = if (i < pin.length) colors.text else colors.text3, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 40.tpx, textAlign = TextAlign.Center))
@@ -638,7 +733,7 @@ private fun PinPad(
     val colors = LocalDelosColors.current
     val panel = RoundedCornerShape(36.px)
     Column(
-        modifier.clip(panel).glass(colors.surface).border(1.px, colors.line, panel).padding(PinKey.PAD.px),
+        modifier.glassHalo(panel).clip(panel).glass(GlassRole.PANEL, colors.surface, panel).border(1.px, colors.line, panel).padding(PinKey.PAD.px),
         verticalArrangement = Arrangement.spacedBy(PinKey.KEYS.gap.px),
     ) {
         pinPadKeys(columns).forEach { row ->

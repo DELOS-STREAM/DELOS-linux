@@ -44,7 +44,7 @@ class DiagnosticReport(val text: String, val logLines: Int) {
 /** Builds the text of the report and of the short summary from the raw log; everything passes the scrubber last. */
 object DiagnosticReports {
     private const val INTRO = "Addresses, PC names, ids and keys were removed from this text on the device before it was written. " +
-        "Delos sends it only when you choose to report a problem or to share it."
+        "DELOS sends it only when you choose to report a problem or to share it."
 
     /**
      * The whole report: header, [sections] (such as the crash of an earlier run) and the log. [tailLines] keeps only that
@@ -61,7 +61,7 @@ object DiagnosticReports {
     ): DiagnosticReport {
         val log = lines(rawLog).let { all -> if (tailLines != null) all.takeLast(tailLines) else all }
         val text = buildString {
-            appendLine("Delos diagnostic report")
+            appendLine("DELOS diagnostic report")
             appendLine("Generated: $generated")
             appendLine(INTRO)
             appendLine()

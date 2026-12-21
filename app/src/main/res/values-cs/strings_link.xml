@@ -63,10 +63,10 @@
     <string name="link_test_detail">Změří, co z PC %1$s přenese tato síť: testovací provoz asi 2 sekundy na každý krok, až několik set Mbps. Zůstaň na %2$s a nic dalšího nespouštěj.</string>
     <string name="link_use_action">Použít doporučený bitrate</string>
     <string name="link_use_done_toast">Bitrate nastaven na %1$s</string>
-    <string name="link_use_detail">Doplní bitrate hodnotou %1$s: %2$s. Aplikace Delos nikdy nemění bitrate sama.</string>
+    <string name="link_use_detail">Doplní bitrate hodnotou %1$s: %2$s. Aplikace DELOS nikdy nemění bitrate sama.</string>
 
     <!-- Why the PC cannot run the test -->
-    <string name="link_unavailable_newer_delos">Toto PC vyžaduje pro test spojení novější aplikaci Delos.</string>
+    <string name="link_unavailable_newer_delos">Toto PC vyžaduje pro test spojení novější aplikaci DELOS.</string>
     <string name="link_unavailable_host_outdated">Vibepollo v tomto PC zatím neumí test spojení. Aktualizuj ho.</string>
 
     <!-- Stream menu help for the recommendation row -->
@@ -86,11 +86,11 @@
     <string name="link_failure_stream_active">PC právě streamuje. Zastav stream a test zopakuj.</string>
     <string name="link_failure_denied">PC test nepovolilo. Spáruj toto zařízení znovu.</string>
     <string name="link_failure_udp_blocked">Nepřišla žádná testovací data. Na této síti může být zablokovaný UDP.</string>
-    <string name="link_failure_network">Aplikace Delos se nedokázala spojit s PC.</string>
+    <string name="link_failure_network">Aplikace DELOS se nedokázala spojit s PC.</string>
     <string name="link_failure_timeout">PC nedokončilo test včas.</string>
     <string name="link_failure_host_error">PC test nemohlo spustit.</string>
     <string name="link_failure_invalid_response">PC poslalo nepoužitelný výsledek testu.</string>
-    <string name="link_failure_not_connected">Aplikace Delos se stále připojuje k %1$s.</string>
+    <string name="link_failure_not_connected">Aplikace DELOS se stále připojuje k %1$s.</string>
 
     <!-- The verdict of one probe -->
     <string name="link_verdict_receiver_suspect">Toto zařízení nedokázalo přijímat %1$s tak rychle</string>

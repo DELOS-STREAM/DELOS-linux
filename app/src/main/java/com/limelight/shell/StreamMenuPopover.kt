@@ -53,6 +53,9 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.foundation.layout.BoxScope
+import com.limelight.shell.ui.CaretCardGlass
+import com.limelight.shell.ui.drawHaloLine
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Path
@@ -108,7 +111,7 @@ import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.fadeEdges
-import com.limelight.shell.ui.animateEdgeFade
+import com.limelight.shell.ui.edgeShows
 import com.limelight.shell.ui.FadeSpec
 import com.limelight.shell.ui.edgeFade
 import com.limelight.shell.ui.focusEffects
@@ -203,6 +206,31 @@ internal fun DrawScope.paintPopoverGlass(a: Float, sheen: Color, k: Float) {
     drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.White.copy(alpha = .20f * a), startY = size.height - 150f * k, endY = size.height))
 }
 
+/**
+ * The popover's card as large glass over the stream (G1; Apple `RowPopover.swift · PopoverGlass`): ONE glass in the card's outline with its
+ * caret ([CaretCardGlass], the surface3 token, over the video the scrim's), Apple's pale accent sheen from the top, faded in with [alpha].
+ * It reads the caret's place, so only this recomposes while the caret glides.
+ */
+@Composable
+private fun BoxScope.PopoverCardGlass(geo: PopoverGeometry, k: Float, alpha: () -> Float, source: dev.chrisbanes.haze.HazeState) {
+    val colors = LocalDelosColors.current
+    val cx = geo.cx.value * k
+    val shape = remember(cx, k) {
+        androidx.compose.foundation.shape.GenericShape { s, _ -> addPath(caretCardPath(s.width, maxOf(s.height - L.CARET_HEIGHT * k, 120f * k), cx, k)) }
+    }
+    val outline = remember(shape) { { _: androidx.compose.ui.geometry.Size -> shape } }
+    val sheen = remember(colors.accent2) {
+        Brush.verticalGradient(0f to colors.accent2.copy(alpha = POPOVER_SHEEN), .52f to Color.Transparent, 1f to Color.Transparent)
+    }
+    Box(Modifier.matchParentSize().graphicsLayer { this.alpha = alpha() }) {
+        CaretCardGlass(outline, colors.surface3, source, fill = sheen, halo = false)
+    }
+}
+
+/** Apple's popover sheen (accent2 from the top, gone by 52 %) and its 1 px white rim. */
+private const val POPOVER_SHEEN = .14f
+private const val POPOVER_RIM = .11f
+
 /** A TV's popover card: as opaque as its context menu's (no blur behind it). */
 private const val TV_CARD_ALPHA = .94f
 
@@ -244,8 +272,10 @@ internal fun StreamMenuPopover(
 ) {
     val k = stageScale()
     val sheen = LocalDelosColors.current.accent2
+    val dpPerPx = LocalStage.current.dpPerPx
     val maxHeight = ((popoverMaxHeight(LocalStage.current.stageHeight, LocalDockGeometry.current) + L.CARET_HEIGHT) * k).roundToInt()
     val tvCard = remember { TvCardPath() }
+    val glassSource = LocalStreamGlass.current
     Box(
         modifier
             .offset { IntOffset((geo.x.value * k).roundToInt(), 0) }
@@ -267,6 +297,17 @@ internal fun StreamMenuPopover(
                     drawContent()
                     return@drawWithContent
                 }
+                if (glassSource != null) {
+                    // Large glass over the stream (G1): the glass is the card's first child ([PopoverCardGlass]); no drop shadow, the
+                    // dark hairline outside the outline, and Apple's 1 px rim over the content
+                    val path = caretCardPath(size.width, maxOf(body, 120f * k), geo.cx.value * k, k)
+                    drawHaloLine(path, a, dpPerPx)
+                    clipPath(path) {
+                        this@drawWithContent.drawContent()
+                        drawPath(path, Color.White.copy(alpha = POPOVER_RIM * a), style = Stroke(2f * k))
+                    }
+                    return@drawWithContent
+                }
                 // The shadow is a sibling of the card with its rounded rectangle (without the caret): 0 40px 90px -20px
                 drawBoxShadow(Rect(0f, 0f, size.width, body), L.POPOVER_RADIUS * k, 40f * k, 90f * k, -20f * k, Color.Black.copy(alpha = .62f * a))
                 clipPath(caretCardPath(size.width, maxOf(body, 120f * k), geo.cx.value * k, k)) {
@@ -284,6 +325,7 @@ internal fun StreamMenuPopover(
             .focusTrap(active)
             .pointerInput(Unit) { detectTapGestures { } },
     ) {
+        if (glassSource != null) PopoverCardGlass(geo, k, alpha, glassSource)
         Column(
             Modifier
                 .fillMaxWidth()
@@ -333,7 +375,6 @@ internal fun ColumnScope.PopoverPage(
     val stage = LocalStage.current
     val k = stageScale()
     val rowDecoration = remember(k) { PopoverRowFocusDecoration(k) }
-    val ts = stage.textScale
     val scroll = rememberScrollState()
     val bringIntoView = rememberMarginBringIntoView(scroll, before = 48f * k, after = 48f * k, stagePx = k)
     val leave by animateFloatAsState(if (leaving) 1f else 0f, tween(M.MORPH_ROWS_OUT, easing = Motion.EaseIn), label = "rowsLeave")
@@ -378,9 +419,8 @@ internal fun ColumnScope.PopoverPage(
     }
     Spacer(Modifier.height(L.POPOVER_GAP_AFTER_HEAD.px))
     // A list at its top or bottom has nothing beyond that edge: no fade there, so the first or last row is never cut
-    val topFade by animateEdgeFade(scroll.value > 0, "fadeTop")
-    val bottomEased by animateEdgeFade(scroll.value < scroll.maxValue, "fadeBottom")
-    val bottomFade = if (overflowFade) ((scroll.maxValue - scroll.value) / (OVERFLOW_FADE_RAMP * k)).coerceIn(0f, 1f) else bottomEased
+    val shows = scroll.edgeShows()
+    val bottomFade: () -> Float = if (overflowFade) { { ((scroll.maxValue - scroll.value) / (OVERFLOW_FADE_RAMP * k)).coerceIn(0f, 1f) } } else shows.end
     CompositionLocalProvider(
         LocalBringIntoViewSpec provides bringIntoView,
         LocalPopoverNavigation provides navigation,
@@ -402,7 +442,7 @@ internal fun ColumnScope.PopoverPage(
                 glow = null,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .then(if (scroll.maxValue > 0) Modifier.fadeEdges(stage, top = 26f * topFade, bottom = 64f * bottomFade) else Modifier)
+                    .then(if (scroll.maxValue > 0) Modifier.fadeEdges(stage, top = 26f, bottom = 64f, topShow = shows.start, bottomShow = bottomFade) else Modifier)
                     .smoothWheelScrolling(scroll)
                     .verticalScroll(scroll),
                 decoration = { alpha -> rowDecoration.draw(this, colors.accent, alpha) },
@@ -416,7 +456,7 @@ internal fun ColumnScope.PopoverPage(
         }
     }
     Spacer(Modifier.height(L.POPOVER_HELP_GAP.px))
-    PageHelp(help, textSwap, Modifier.fillMaxWidth().height(popoverHelpHeight(ts).px))
+    PageHelp(help, textSwap, Modifier.fillMaxWidth().height(popoverHelpHeight().px))
 }
 
 /**
@@ -602,7 +642,6 @@ internal fun MenuRow(
     val colors = LocalDelosColors.current
     val feedback = LocalFeedback.current
     val navigation = LocalPopoverNavigation.current
-    val ts = LocalStage.current.textScale
     val show = LocalStreamHelp.current
     var focused by remember { mutableStateOf(false) }
     val choice = rememberChoiceMotion()
@@ -687,13 +726,13 @@ internal fun MenuRow(
             modifier = Modifier.weight(1f),
         )
         Spacer(Modifier.width(L.ROW_COLUMN_GAP.px))
-        RowValueView(value, focused, confirmation, choice, ts)
+        RowValueView(value, focused, confirmation, choice)
     }
 }
 
 /** The value side of a row. [choice] is what the last step of a choice does: the chevron nudge and the slide of the new value. */
 @Composable
-private fun RowValueView(value: RowValue, focused: Boolean, confirmation: String?, choice: ChoiceMotion, ts: Float) {
+private fun RowValueView(value: RowValue, focused: Boolean, confirmation: String?, choice: ChoiceMotion) {
     val colors = LocalDelosColors.current
     val text = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = L.ROW_SIZE.tpx, fontFeatureSettings = "tnum")
     val chevronColor by animateColorAsState(if (focused) colors.accent else colors.text3.copy(alpha = .5f), tween(Motion.FADE, easing = Motion.Ease), label = "chevron")
@@ -708,7 +747,7 @@ private fun RowValueView(value: RowValue, focused: Boolean, confirmation: String
             // A new value slides in from the side the key came from
             Box(
                 Modifier
-                    .width((L.CHOICE_VALUE_MIN_WIDTH * ts).px)
+                    .width(L.CHOICE_VALUE_MIN_WIDTH.px)
                     .valueSlide(choice),
                 contentAlignment = Alignment.Center,
             ) {
@@ -723,7 +762,7 @@ private fun RowValueView(value: RowValue, focused: Boolean, confirmation: String
                 label,
                 style = text.copy(color = colors.text, textAlign = TextAlign.End),
                 maxLines = 1,
-                modifier = Modifier.width((L.NUMBER_MIN_WIDTH * ts).px),
+                modifier = Modifier.width(L.NUMBER_MIN_WIDTH.px),
             )
         }
         value is RowValue.Action -> Symbol(Symbols.CHEVRON_RIGHT, 28.fsp, chevronColor)
@@ -749,7 +788,7 @@ private fun MenuSlider(value: RowValue.Slider, focused: Boolean): Int {
     var dragging by remember { mutableStateOf<Int?>(null) }
     val number = dragging ?: value.value
     val fraction by animateFloatAsState(
-        ((number - value.min) / (value.max - value.min).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f),
+        com.limelight.shell.ui.SliderEdit.fraction(value, number),
         tween(if (dragging == null && !rm) Motion.SLIDER_FILL else 0, easing = EaseOut), label = "sliderFraction",
     )
     val knobScale by animateKnobScale(focused)
@@ -759,9 +798,7 @@ private fun MenuSlider(value: RowValue.Slider, focused: Boolean): Int {
             .pointerInput(value.min, value.max, value.step) {
                 awaitEachGesture {
                     fun setAt(x: Float) {
-                        val raw = value.min + (value.max - value.min) * (x / size.width).coerceIn(0f, 1f)
-                        val snapped = kotlin.math.round((raw - value.min) / value.step).toInt() * value.step + value.min
-                        dragging = snapped.coerceIn(value.min, value.max)
+                        dragging = com.limelight.shell.ui.SliderEdit.valueAt(value, x / size.width)
                     }
                     val down = awaitFirstDown()
                     down.consume()

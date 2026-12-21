@@ -33,8 +33,15 @@ kotlin { jvmToolchain(17) }
 // desktop too. Copies are generated build outputs, never a second maintained implementation.
 fun sharedList(name: String) = file("../shell-desktop/$name").readLines().map(String::trim)
     .filter { it.isNotEmpty() && !it.startsWith("#") }
+// Android's on-screen controls' layout (the default layout's slots and a moved control's anchor, pure Java) for DELOS for Linux's
+// on-screen controls (com.limelight.binding.input.virtual_controller in this module, with VirtualControllerElement's ids): compiled
+// as they are, until shared-sources.txt lists them for the desktop too.
+val linuxSharedSources = listOf(
+    "com/limelight/binding/input/virtual_controller/OscDefaultLayout.java",
+    "com/limelight/binding/input/virtual_controller/OscPlacement.java",
+)
 val syncDelosSources = tasks.register<Sync>("syncDelosSources") {
-    from("../app/src/main/java") { include(sharedList("shared-sources.txt")) }
+    from("../app/src/main/java") { include(sharedList("shared-sources.txt") + linuxSharedSources) }
     into(layout.buildDirectory.dir("generated/delos"))
 }
 // Desktop twins of Android-only shell files, kept in the Android repository with the list (Kotlin and the Java
@@ -105,7 +112,8 @@ dependencies {
     implementation("org.jetbrains.compose.foundation:foundation:1.13.0")
     implementation("org.jetbrains.compose.animation:animation:1.13.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0")
-    implementation("dev.chrisbanes.haze:haze-blur:2.1.0")
+    implementation("dev.chrisbanes.haze:haze-blur:2.2.0")
+    implementation("dev.chrisbanes.haze:haze-glass:2.2.0")
     implementation("org.jmdns:jmdns:3.6.5")
     implementation("org.bouncycastle:bcprov-jdk18on:1.87")
     implementation("org.bouncycastle:bcpkix-jdk18on:1.87")

@@ -85,7 +85,7 @@ class Feedback(private val context: Context) {
         val next = volume.preferredDevice()
         if (next?.id == output?.id) return
         output = next
-        runCatching { cuePlayer.execute { releaseTracks(); prewarm() } }
+        runCatching { cuePlayer.execute { releaseTracks(); if (tracksKept) prewarm() } }
         releaseHold()
         updateHold()
         intro?.route(output)
@@ -150,6 +150,7 @@ class Feedback(private val context: Context) {
     private inner class CueTrack(private val takes: List<Clip>) {
         private val pcm16 = ShortArray(takes[0].pcm.size)
         val bytes = pcm16.size * 2
+        private val frames = pcm16.size / takes[0].format.channelCount
         val track: android.media.AudioTrack = android.media.AudioTrack.Builder()
             .setAudioAttributes(attributes)
             .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -189,6 +190,11 @@ class Feedback(private val context: Context) {
                 track.play()
             }
         }
+
+        /** How long the take that plays still sounds (0 when it has ended or none plays). */
+        fun remainingMs(): Long = runCatching {
+            cueRemainingMs(track.playState == android.media.AudioTrack.PLAYSTATE_PLAYING, frames, track.playbackHeadPosition, track.sampleRate)
+        }.getOrDefault(0L)
 
         fun release() = track.release()
     }
@@ -236,6 +242,29 @@ class Feedback(private val context: Context) {
 
     /** The cues of every screen are ready before their first use. */
     private fun prewarm() = PREWARM.forEach { trackFor(it) }
+
+    /** Whether the cues' tracks are kept ready; see [keepTracks]. */
+    @Volatile private var tracksKept = true
+
+    /**
+     * Whether the cues' tracks are kept ready (the default) or released while the window is in the background (#299). Every cue
+     * track asks for low latency, and Android gives each such track one of the few fast-mixer places of the output (eight, one of
+     * them the normal mixer's) from its creation until its release, played or not. The shell's idle tracks held them while a
+     * stream played, so the stream's own sound missed the low-latency path: on a Lenovo Legion tablet it went through the
+     * device's processing for ordinary tracks and became much quieter over a minute, while the cues stayed loud. A cue still
+     * sounding (the stream's start, as the stream covers the shell) is let finish; the tracks are made again on return. Sounds
+     * asked for in the background are not played.
+     */
+    fun keepTracks(on: Boolean) {
+        tracksKept = on
+        runCatching { cuePlayer.execute { if (on) prewarm() else releaseWhenQuiet() } }
+    }
+
+    private fun releaseWhenQuiet() {
+        val ringing = tracks.values.maxOfOrNull { it.remainingMs() } ?: 0L
+        if (ringing > 0) Thread.sleep(ringing)
+        if (!tracksKept) releaseTracks()
+    }
 
     private val routeScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     init {
@@ -324,7 +353,7 @@ class Feedback(private val context: Context) {
             return
         }
         lastPlayed[cue.ordinal] = now
-        if (soundsEnabled) {
+        if (soundsEnabled && tracksKept) {
             val gain = volume.gain
             runCatching { cuePlayer.execute { trackFor(cue)?.play(gain) } } // refused after release()
         }
@@ -545,6 +574,13 @@ class Feedback(private val context: Context) {
         const val MAX_TAKES = 4
     }
 }
+
+/**
+ * How long a cue's static track still sounds: [frames] in the take, [head] the frames already played at [sampleRate]. A stopped
+ * track, or one whose head has reached the end, sounds no more.
+ */
+internal fun cueRemainingMs(playing: Boolean, frames: Int, head: Int, sampleRate: Int): Long =
+    if (!playing || head >= frames || sampleRate <= 0) 0L else (frames - head) * 1000L / sampleRate
 
 /** One primitive of a composed feel: [delayMs] after the one before. */
 internal class CuePrimitive(val primitive: Int, val scale: Float, val delayMs: Int = 0)

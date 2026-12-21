@@ -22,6 +22,7 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -170,7 +171,7 @@ private fun PickerSheet(request: RowPopupRequest, layerAt: Offset, haze: HazeSta
     val popup = request.popup
     val anchor = request.anchor?.let { Rect((it.left - layerAt.x) / k, (it.top - layerAt.y) / k, (it.right - layerAt.x) / k, (it.bottom - layerAt.y) / k) }
     // In the content area: clear of the status bar and the hint bar by the rule's gap
-    val area = ContextMenuLayout.area(stage.stageHeight, stage.textScale, stage.safe.top, stage.safe.bottom)
+    val area = ContextMenuLayout.area(stage.stageHeight, stage.safe.top, stage.safe.bottom)
     val top = area.top
     val bottom = area.bottom
     val place = when (popup) {
@@ -218,12 +219,14 @@ private fun PickerSheet(request: RowPopupRequest, layerAt: Offset, haze: HazeSta
 
 /**
  * The popover's card behind the content, like the stream menu's popover (glass, outline and caret as one path, [cardCaretPath]) and its shadow. With a
- * [haze] (the shell: the screen behind is its source) the glass is the context menu's: the screen under it blurred under the card's navy tint, plus the
- * sheen; without one (the stream, which has no source) it is the stream popover's translucent glass.
+ * [haze] (the shell: the screen behind is its source; the stream menu: its glass sources, [com.limelight.shell.LocalStreamGlass]) the glass is the
+ * context menu's: what lies under it blurred under the card's navy tint, plus the sheen; without one (the stream menu without live glass) it is the
+ * stream popover's translucent fill.
  */
 @Composable
 private fun BoxScope.PickerGlass(place: PickerPlacement, caret: Float, haze: HazeState?, sheen: Color) {
     val k = stageUnit()
+    val colors = LocalDelosColors.current
     val left = if (place.hasCaret && !place.caretRight) caret else 0f
     val shape = remember(place, caret, k) {
         object : Shape {
@@ -236,16 +239,20 @@ private fun BoxScope.PickerGlass(place: PickerPlacement, caret: Float, haze: Haz
                 )
         }
     }
-    Box(
+    // Large glass casts no shadow (G1); the stream popover's fill without live glass keeps its own
+    if (haze == null) Box(
         Modifier.matchParentSize().drawBehind {
             drawBoxShadow(Rect(left * k, 0f, size.width - (if (place.hasCaret && place.caretRight) caret * k else 0f), size.height), P.CORNER * k, 40f * k, 90f * k, -20f * k, Color.Black.copy(alpha = .62f))
         },
     )
+    // Large glass (G1): one glass in the card's outline with its caret (CaretCardGlass); without live glass the stream popover's fill
+    if (haze != null && !TvLook.on) CaretCardGlass({ shape }, colors.menuCardTint.copy(alpha = .80f), haze)
     Box(
         Modifier
             .matchParentSize()
             .graphicsLayer { this.shape = shape; clip = true }
-            .then(if (haze != null) Modifier.menuGlass(haze) else Modifier)
+            // A TV has no blur: the card's dense tint (as the context menu's)
+            .then(if (haze != null && TvLook.on) Modifier.background(colors.menuCardTint.copy(alpha = .94f)) else Modifier)
             .drawBehind {
                 if (haze == null) paintPopoverGlass(1f, sheen, k)
                 else drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = .13f), .52f to Color.Transparent, 1f to Color.Transparent))
@@ -257,7 +264,7 @@ private fun BoxScope.PickerGlass(place: PickerPlacement, caret: Float, haze: Haz
 private fun CardTitle(text: String) {
     val colors = LocalDelosColors.current
     Box(Modifier.fillMaxWidth().height(P.TITLE.px).padding(horizontal = 36.px), contentAlignment = Alignment.TopStart) {
-        BasicText(text, maxLines = 1, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx))
+        BasicText(text, maxLines = 1, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 21.tpx))
     }
 }
 
@@ -275,7 +282,7 @@ private fun OptionsCard(popup: RowPopup.Options, list: Float, active: Boolean, o
     }
     Column(Modifier.fillMaxSize().focusTrap(active).padding(vertical = P.PAD.px), verticalArrangement = Arrangement.spacedBy(P.GAP.px)) {
         CardTitle(popup.title)
-        Column(Modifier.fillMaxWidth().height(list.px).smoothWheelScrolling(scroll).verticalScroll(scroll).padding(horizontal = 12.px, vertical = P.LIST_ROOM.px), verticalArrangement = Arrangement.spacedBy(P.OPTIONS.gap.px)) {
+        Column(Modifier.fillMaxWidth().height(list.px).smoothWheelScrolling(scroll).verticalScroll(scroll).padding(horizontal = P.LIST_SIDE.px, vertical = P.LIST_ROOM.px), verticalArrangement = Arrangement.spacedBy(P.OPTIONS.gap.px)) {
             popup.options.forEachIndexed { i, label ->
                 OptionRow(label, current = i == popup.selected, requester = if (i == popup.selected.coerceAtLeast(0)) first else null) {
                     popup.onPick(i)
@@ -315,7 +322,7 @@ private fun OptionRow(label: String, current: Boolean, requester: FocusRequester
         if (icon != null) Symbol(icon, 30.tpx, if (focused) colors.accent else colors.text2)
         MarqueeText(
             label, active = focused, modifier = Modifier.weight(1f),
-            style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 23.tpx),
+                style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 25.tpx),
         )
         if (current) Symbol(Symbols.CHECK, 30.tpx, if (focused) colors.accent else colors.text2)
     }
@@ -429,8 +436,8 @@ private fun ValueCard(popup: RowPopup.Value, active: Boolean, hook: CloseHook, o
         CardTitle(popup.title)
         // The number: a tap turns it into a field
         val shape = CircleShape
-        val line by animateColorAsState(if (invalid) MenuDanger else if (editing) colors.accent else colors.line, tween(Motion.FADE, easing = Motion.Ease), label = "valueLine")
-        val numberStyle = TextStyle(color = if (invalid) MenuDanger else colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 52.tpx, fontFeatureSettings = "tnum")
+        val line by animateColorAsState(if (invalid) colors.menuDanger else if (editing) colors.accent else colors.line, tween(Motion.FADE, easing = Motion.Ease), label = "valueLine")
+        val numberStyle = TextStyle(color = if (invalid) colors.menuDanger else colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 52.tpx, fontFeatureSettings = "tnum")
         val enterValue = stringResource(R.string.row_slider_enter_value)
         Box(
             Modifier
@@ -541,7 +548,7 @@ private fun PopupTrack(slider: RowValue.Slider, shown: Int, modifier: Modifier, 
     val reduced = LocalReducedMotion.current
     val k = stageUnit()
     val fraction by animateFloatAsState(
-        ((shown - slider.min) / (slider.max - slider.min).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f),
+        SliderEdit.fraction(slider, shown),
         tween(if (reduced) 0 else Motion.SLIDER_FILL, easing = EaseOut), label = "popupSlider",
     )
     val reportDrag by androidx.compose.runtime.rememberUpdatedState(onDrag)
@@ -555,8 +562,7 @@ private fun PopupTrack(slider: RowValue.Slider, shown: Int, modifier: Modifier, 
                     fun at(x: Float): Int {
                         val inset = KNOB * k
                         val span = (size.width - 2 * inset).coerceAtLeast(1f)
-                        val raw = slider.min + (slider.max - slider.min) * ((x - inset) / span).coerceIn(0f, 1f)
-                        return SliderEdit.snap(slider, raw.roundToInt())
+                        return SliderEdit.valueAt(slider, (x - inset) / span)
                     }
                     val down = awaitFirstDown()
                     down.consume()

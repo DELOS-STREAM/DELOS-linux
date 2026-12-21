@@ -167,6 +167,42 @@ private fun PadFamily.standardFontSymbol(role: GlyphRole): String = when (role) 
     }
 }
 
+/**
+ * The printed name of the shoulder or trigger at [role] on this family's pads, as its cap ([fontSymbol]) shows it: Xbox (and an AYN
+ * handheld, whose caps are the Xbox ones) LB / RB / LT / RT, Nintendo L / R / ZL / ZR, PlayStation and an unknown pad L1 / R1 / L2 / R2.
+ * DELOS for Apple `PadFamily.mark`.
+ */
+fun PadFamily.shoulderName(role: GlyphRole): String {
+    val (xbox, nintendo, other) = when (role) {
+        GlyphRole.LEFT_SHOULDER -> Triple("LB", "L", "L1")
+        GlyphRole.RIGHT_SHOULDER -> Triple("RB", "R", "R1")
+        GlyphRole.LEFT_TRIGGER -> Triple("LT", "ZL", "L2")
+        GlyphRole.RIGHT_TRIGGER -> Triple("RT", "ZR", "R2")
+        else -> throw IllegalArgumentException("$role is no shoulder or trigger")
+    }
+    return when (this) {
+        PadFamily.XBOX, PadFamily.AYN -> xbox
+        PadFamily.NINTENDO -> nintendo
+        PadFamily.GENERIC, PadFamily.DUALSENSE, PadFamily.DUALSHOCK -> other
+    }
+}
+
+/**
+ * The text of the shoulder badge for [role] beside a tab row (`ShoulderLabel`), from the same glyph source as the hint bar
+ * ([Glyph.forKind], [GlyphButton]): the keyboard's [ and ] ([Glyph.keyCap]), a TV remote's Channel − / + ([RemoteKeys.forRole]), else
+ * the name of the button on the controller used last ([shoulderName]; also for touch and the mouse, which keep the badges as they are).
+ * Null: the input has no key for it (a keyboard's trigger, a remote without Channel); the badge keeps its room, empty.
+ */
+fun shoulderBadge(role: GlyphRole, kind: InputKind, family: PadFamily, remote: RemoteKeys?): String? = when {
+    kind == InputKind.KEYBOARD -> Glyph.Pad(role).keyCap()?.let { if (it == InputCap.LEFT_BRACKET) "[" else "]" }
+    kind == InputKind.CONTROLLER && remote != null -> when (remote.forRole(role)) {
+        RemoteKey.CHANNEL_DOWN -> "CH\u2212"
+        RemoteKey.CHANNEL_UP -> "CH+"
+        else -> null
+    }
+    else -> family.shoulderName(role)
+}
+
 /** What Android says about an input device, as far as the glyphs need it (a value, so tests can fake controllers). */
 data class PadDescriptor(
     val vendorId: Int, val productId: Int, val name: String, val gamepad: Boolean = true,
@@ -340,6 +376,12 @@ object ControllerGlyphs {
         state.used(input)
         PointerFocus.used(input)
         evaluate()
+    }
+
+    /** Debug previews (`--es preview_input`): as if [input] was used last, a pad connected for the controller (an emulator has none). */
+    fun preview(input: InputKind) {
+        if (input == InputKind.CONTROLLER) state.controllersChanged(true)
+        note(input)
     }
 
     /** A press came from the pad [deviceId]: it is the controller used last, and the hints show a pad's buttons again. */

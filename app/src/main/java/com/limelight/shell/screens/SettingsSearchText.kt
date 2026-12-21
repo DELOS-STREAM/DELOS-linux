@@ -215,6 +215,31 @@ internal object LetterPicker {
         return Fit(Mode.SCROLL, key, rows, visible, false)
     }
 
+    /** Between the picker's column and the results' column on a non-compact stage. */
+    const val RESULTS_GAP = 70f
+
+    /** The results' column on the Odin's 16:9 stage at 100 % (the side margins, the picker and [RESULTS_GAP] taken off): 730. */
+    const val RESULTS_REFERENCE = 1920f - 2f * SettingsLayout.TITLE_X - WIDTH - RESULTS_GAP
+
+    /** A result's chevron (the action row's 30 px glyph). */
+    const val RESULT_CHEVRON = 30f
+
+    /**
+     * What a result row takes besides its widest text: the list's padding on both sides, the row's padding, its icon, the gaps after the icon
+     * and before the chevron, and the chevron.
+     */
+    const val RESULT_CHROME = 2f * (18f + com.limelight.shell.ui.SETTING_LIST_ROOM) + 2f * com.limelight.shell.ui.RowValueFit.PADDING +
+        com.limelight.shell.ui.RowValueFit.ICON + 2f * com.limelight.shell.ui.RowValueFit.GAP + RESULT_CHEVRON
+
+    /**
+     * Whether a non-compact stage [stageWidth] wide with side margins [margin] keeps the picker and the results side by side: while the
+     * results' column holds every result's name and its place on one line ([widestText]: the widest of them as drawn, stage px), or is at
+     * least the Odin's ([RESULTS_REFERENCE]). Otherwise the search takes the compact arrangement, the results under the picker at the full
+     * width (owner, 2026-12-18: on the Steam Deck at 120 % the results' column cut the names and wrapped their places).
+     */
+    fun beside(stageWidth: Float, margin: Float, widestText: Float): Boolean =
+        stageWidth - 2f * margin - WIDTH - RESULTS_GAP + .5f >= minOf(RESULT_CHROME + widestText, RESULTS_REFERENCE)
+
     /** The key edge in stage px: [KEY] up to nine columns, else what fits the 820 px of the picker. */
     fun keySize(columns: Int): Int = ((WIDTH - GAP * (columns - 1)) / columns).coerceAtMost(KEY)
 

@@ -181,6 +181,13 @@ fun runLinuxShell(args: Array<String>) {
     val instance = if (!single) null else SingleInstance.listen(socket) { line ->
         java.awt.EventQueue.invokeLater { linkTarget?.openLink(line) ?: waitingLinks.add(line) }
     }
+    // An update installed from the app (docs/UPDATES.md, "DELOS for Linux") starts the new DELOS and ends this one: the single instance
+    // closes first so the new start does not hand itself over to this one. In Big Picture and Game Mode it only ends: Steam starts it again
+    com.limelight.update.Updates.restart = { command ->
+        instance?.close()
+        if (!forcedFullscreen) runCatching { ProcessBuilder(command).start() }
+        kotlin.system.exitProcess(0)
+    }
     // Terminated without the window's close (Steam's Exit game in Game Mode, SIGTERM, a logout): a running stream still ends cleanly
     Runtime.getRuntime().addShutdownHook(Thread({ LinuxStreams.endForExit() }, "DELOS exit"))
     // Settings greys out DELOS Pearl and DELOS Tide that this GPU cannot fit (GpuFit): its benchmark of their real passes
@@ -234,6 +241,8 @@ fun runLinuxShell(args: Array<String>) {
             },
         ) {
             LaunchedEffect(window) { window.minimumSize = java.awt.Dimension(WindowChrome.MIN_WIDTH, WindowChrome.MIN_HEIGHT) }
+            // DELOS_FRAME_LOG=1 or ~/.cache/delos/frame-log (measuring only): the shell's frame intervals every 2 s in the diagnostic log; it keeps every frame drawn
+            if (System.getenv("DELOS_FRAME_LOG") == "1" || java.io.File(System.getProperty("user.home"), ".cache/delos/frame-log").exists()) LaunchedEffect(Unit) { ShellFrameLog.run() }
             // KWin owns fullscreen geometry through LinuxWindowMode: Compose's simulated fullscreen can leave the panel visible
             val windowMode = remember(window) { LinuxWindowMode(window, desktopSettings.settings.fullscreen) }
             DisposableEffect(windowMode) {

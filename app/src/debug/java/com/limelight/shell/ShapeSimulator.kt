@@ -74,6 +74,7 @@ internal class ShapeSimulator private constructor(private val fake: CompanionSta
         val cutout = ShapeSimulation.cutout
         val companion = ShapeSimulation.companion
         val active = ShapeSimulation.active
+        val stageSize = appearance.collectAsState().value.stageSize
         BoxWithConstraints(Modifier.fillMaxSize().background(Color.Black)) {
             val stripPx = if (active) STRIP_PX else 0
             val availableWidth = constraints.maxWidth
@@ -100,7 +101,8 @@ internal class ShapeSimulator private constructor(private val fake: CompanionSta
             val simulated = Density(mainDpi / 160f * k, real.fontScale)
             val widthDp = mainWidth / (mainDpi / 160f)
             val heightDp = mainHeight / (mainDpi / 160f)
-            val plan = StagePlanner.plan(widthDp, heightDp)
+            val sizing = com.limelight.shell.ui.StageSizing(main?.mmPerDp, stageSize)
+            val plan = StagePlanner.plan(widthDp, heightDp, sizing)
             val scaledCutout = IntRect(
                 (cutout.inset.left * k).roundToInt(), (cutout.inset.top * k).roundToInt(),
                 (cutout.inset.right * k).roundToInt(), (cutout.inset.bottom * k).roundToInt(),
@@ -113,7 +115,10 @@ internal class ShapeSimulator private constructor(private val fake: CompanionSta
                         Box(Modifier.pixelSize(boxWidth, boxHeight).clipToBounds()) {
                             // The real screen's own cutout stays in force while no panel and no cutout is simulated
                             val cutoutPx = if (main == null && cutout == SimCutout.NONE) null else scaledCutout
-                            CompositionLocalProvider(LocalDensity provides simulated, LocalCutoutPx provides cutoutPx) { content() }
+                            // A simulated panel's physical size replaces the real one's (the real panel's while only a cutout is simulated)
+                            val panel = main?.let { com.limelight.shell.ui.SimulatedPanel(it.mmPerDp) }
+                            CompositionLocalProvider(LocalDensity provides simulated, LocalCutoutPx provides cutoutPx,
+                                com.limelight.shell.ui.LocalSimulatedPanel provides panel) { content() }
                             // In the real density: the notches are sized in real pixels
                             Notches(scaledCutout, cutout.widthFraction, boxWidth, boxHeight, real)
                         }
@@ -125,7 +130,8 @@ internal class ShapeSimulator private constructor(private val fake: CompanionSta
                             // The second window of a dual-screen device: the same content as CompanionActivity; touch only, key focus stays with the main panel
                             Box(Modifier.pixelSize(companionWidth, companionHeight).clipToBounds().focusProperties { canFocus = false }) {
                                 val companionDensity = Density(companion.dpi / 160f * k, real.fontScale)
-                                CompositionLocalProvider(LocalDensity provides companionDensity, LocalCutoutPx provides IntRect.Zero) {
+                                CompositionLocalProvider(LocalDensity provides companionDensity, LocalCutoutPx provides IntRect.Zero,
+                                    com.limelight.shell.ui.LocalSimulatedPanel provides com.limelight.shell.ui.SimulatedPanel(companion.mmPerDp)) {
                                     CompanionTheme({ appearance }) {
                                         CompanionContent(
                                             fake ?: (CompanionPreview.liveShell ?: shell).companionState(),

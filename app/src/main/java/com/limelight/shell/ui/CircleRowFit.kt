@@ -47,17 +47,17 @@ object CircleRowLayout {
      * inside its item) reaches out to the DELOS logo's left edge ([StatusBarLayout.edge]). The row is centred while it fits with this
      * room at both ends.
      */
-    fun logoStart(textScale: Float, safeLeft: Float, side: Float, inset: Float = 0f): Float =
-        StatusBarLayout.edge(textScale, safeLeft) + LOOK.reach(side) - inset
+    fun logoStart(safeLeft: Float, side: Float, inset: Float = 0f): Float =
+        StatusBarLayout.edge(safeLeft) + LOOK.reach(side) - inset
 
     /**
      * Where that row ends while it scrolls: the last item at the clock's right edge, with what its focus look reaches past its bounds
      * ([overhang]: a label slid beside its circle, [LABEL_SLIDE]; a ring wider than its item, [LOOK]'s reach less the item's inset).
      */
-    fun clockEnd(textScale: Float, safeRight: Float, overhang: Float): Float = StatusBarLayout.edge(textScale, safeRight) + overhang
+    fun clockEnd(safeRight: Float, overhang: Float): Float = StatusBarLayout.edge(safeRight) + overhang
 
     /** That row's start fade: the home row's ([AnchorRow.START_SOLID]), but never over the focused ring at the logo's edge. */
-    fun logoStartFade(textScale: Float, safeLeft: Float): Float = minOf(AnchorRow.START_SOLID, StatusBarLayout.edge(textScale, safeLeft))
+    fun logoStartFade(safeLeft: Float): Float = minOf(AnchorRow.START_SOLID, StatusBarLayout.edge(safeLeft))
 
     /**
      * The width of an item whose circle stands in a cell [width] wide (the avatar picker): the cell, a compact stage's at most

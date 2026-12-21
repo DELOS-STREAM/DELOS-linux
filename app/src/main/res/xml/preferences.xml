@@ -966,6 +966,17 @@
             android:summary="@string/summary_checkbox_enable_perf_overlay_lite"
             android:title="@string/title_checkbox_enable_perf_overlay_lite"
             app:iconSpaceReserved="false" />
+        <com.limelight.preferences.SeekBarPreference
+            android:defaultValue="100"
+            android:dependency="checkbox_enable_perf_overlay"
+            android:key="seekbar_stats_size"
+            android:max="120"
+            android:summary="@string/summary_seekbar_stats_size"
+            android:text="%"
+            android:title="@string/title_seekbar_stats_size"
+            app:iconSpaceReserved="false"
+            seekbar:min="80"
+            seekbar:step="5" />
     </PreferenceCategory>
 
     <PreferenceCategory

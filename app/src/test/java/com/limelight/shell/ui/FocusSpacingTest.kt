@@ -80,8 +80,6 @@ class FocusSpacingTest {
         "artwork toolbar to strip" to ArtworkLayout.WIDE_STRIP_GAP,
         "artwork tabs to toolbar" to ArtworkLayout.WIDE_TABS,
         "artwork compact rows" to ArtworkLayout.COMPACT_ROWS,
-        "settings header to tabs" to com.limelight.shell.screens.SettingsLayout.HEADER_TABS,
-        "per-game header to tabs" to com.limelight.shell.screens.GameSettingsLayout.HEAD_TABS,
         "PlayStation sign-in" to com.limelight.shell.ps.PsPills.signIn(447f, 610f),
     )
 
@@ -101,8 +99,8 @@ class FocusSpacingTest {
     @Test
     fun aFocusedDockTileKeepsTheFocusAirFromItsLabel() {
         val c = StreamMenuLayout
-        val shapes = listOf(StageMetrics(1f, 1f, 1920f, 1080f, StageShape.STANDARD)) +
-            listOf(1f, 1.3f).flatMap { scale -> listOf(960f to 600f, 1280f to 720f, 1600f to 720f).map { (w, h) -> StageMetrics(1f, scale, w, h, StageShape.COMPACT) } }
+        val shapes = listOf(StageMetrics(1f, 1920f, 1080f, StageShape.STANDARD)) +
+            listOf(960f to 600f, 1280f to 720f, 1600f to 720f).map { (w, h) -> StageMetrics(1f, w, h, StageShape.COMPACT) }
         for (stage in shapes) {
             val g = DockGeometry.forStage(stage)
             val ringBelow = (g.ring - g.tile) / 2f

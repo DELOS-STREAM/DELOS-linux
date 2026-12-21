@@ -5,7 +5,7 @@
     <string name="settings_tab_display">Tela</string>
     <string name="settings_tab_display_description">Como o stream preenche a tela e quais informações aparecem durante o jogo.</string>
     <string name="settings_tab_audio">Áudio</string>
-    <string name="settings_tab_audio_description">Som do PC e sons da interface do Delos.</string>
+    <string name="settings_tab_audio_description">Som do PC e sons da interface do DELOS.</string>
     <string name="settings_tab_controls">Controles</string>
     <string name="settings_tab_controls_description">Controles, mouse, toque, teclado e controles na tela.</string>
     <string name="settings_tab_appearance">Aparência</string>
@@ -13,9 +13,9 @@
     <string name="settings_tab_covers">Capas</string>
     <string name="settings_tab_covers_description">Capas, capas largas, fundos e logos do seu PC ou do SteamGridDB.</string>
     <string name="settings_tab_devices">Dispositivos</string>
-    <string name="settings_tab_devices_description">PCs pareados e o que acontece quando o app Delos inicia.</string>
+    <string name="settings_tab_devices_description">PCs pareados e o que acontece quando o app DELOS inicia.</string>
     <string name="settings_tab_about">Sobre</string>
-    <string name="settings_tab_about_description">O Delos é um fork do Artemis e do Moonlight, licenciado sob a GPLv3.</string>
+    <string name="settings_tab_about_description">O DELOS é um fork do Artemis e do Moonlight, licenciado sob a GPLv3.</string>
 
     <string name="settings_option_background_aurora">Aurora</string>
     <string name="settings_option_background_tide">Maré</string>
@@ -30,7 +30,7 @@
     <string name="settings_option_background_still">Estático</string>
 
 
-    <string name="settings_option_palette_delos">Delos</string>
+    <string name="settings_option_palette_delos">DELOS</string>
     <string name="settings_option_palette_ember">Cinza</string>
     <string name="settings_option_palette_rose">Peônia</string>
     <string name="settings_option_palette_orchid">Nebulosa</string>

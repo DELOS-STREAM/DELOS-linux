@@ -5,7 +5,7 @@
     <string name="phone_key_note">Scan the code and paste the key on your phone. Use a trusted network shared by both devices.</string>
     <string name="phone_key_step_open">Scan with your phone camera or open this address:</string>
     <string name="phone_key_step_paste">Paste your SteamGridDB API key and tap Send.</string>
-    <string name="phone_key_step_save">Delos checks the key and saves it here.</string>
+    <string name="phone_key_step_save">DELOS checks the key and saves it here.</string>
     <string name="phone_key_waiting">Waiting for the key from your phone…</string>
     <string name="phone_key_checking">Key received. Checking it with SteamGridDB…</string>
     <string name="phone_key_saved">Key saved. Covers from SteamGridDB are on.</string>

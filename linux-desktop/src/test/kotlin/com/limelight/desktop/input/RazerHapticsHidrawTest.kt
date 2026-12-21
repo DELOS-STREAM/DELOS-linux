@@ -78,12 +78,16 @@ class RazerHapticsHidrawTest {
         assertArrayEquals(RazerHaptics.silentReport(), written.copyOfRange(written.size - 64, written.size))
     }
 
-    @Test fun aKishiV3ProKeepsTheLevels() {
+    /** The V3 Pro has the XL's Razer HD Haptics interface and plays the waveform with the XL's tuning (RazerHaptics.hasSensa). */
+    @Test fun aKishiV3ProPlaysDualSenseHapticsToo() {
         node("hidraw2", "0003:00001532:00000724", hapticsPage)
-        assertFalse(RazerHapticsHidraw.sensaConnected(sysfs, dev))
+        assertTrue(RazerHapticsHidraw.sensaConnected(sysfs, dev))
         val output = RazerHapticsHidraw(onDead = {}, sysfs = sysfs, dev = dev)
-        assertFalse(output.waveform(intArrayOf((0x1532 shl 16) or 0x0724), consoleUnit(0), 360, 6000, 100))
+        assertTrue(output.waveform(intArrayOf((0x1532 shl 16) or 0x0724), consoleUnit(0), 360, 6000, 100))
         output.close()
+        val written = File(dev, "hidraw2").readBytes()
+        assertEquals(4 + 28, written[1].toInt())
+        assertArrayEquals(RazerHaptics.silentReport(), written.copyOfRange(written.size - 64, written.size))
     }
 
     @Test fun noNodeMeansSdlKeepsTheRumble() {

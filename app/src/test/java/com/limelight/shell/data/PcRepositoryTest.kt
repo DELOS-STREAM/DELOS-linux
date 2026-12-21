@@ -62,6 +62,45 @@ class PcRepositoryTest {
     private fun ready() = repo.library.value as Library.Ready
 
     @Test
+    fun recentAppsAreTheLastPlayedFromTheCachedListWithoutTheHiddenOnes() = kotlinx.coroutines.runBlocking {
+        repo.onComputerUpdated(details())
+        val pc = repo.pcs.value.single()
+        // Nothing played yet: no recent games
+        assertEquals(emptyList<App>(), repo.recentApps(pc, 4))
+        com.limelight.utils.CacheHelper.openCacheFileForOutput(context.cacheDir, "applist", "PC-1").use {
+            com.limelight.utils.CacheHelper.writeStringToOutputStream(it, apps)
+        }
+        for (id in listOf(3, 2, 1)) {
+            repo.setLastPlayed("PC-1", id)
+            Thread.sleep(5)
+        }
+        repo.setHidden("PC-1", 2, true)
+        // The most recent first, the hidden one left out, at most [count]
+        assertEquals(listOf("Desktop", "Hades"), repo.recentApps(pc, 4).map { it.name })
+        assertEquals(listOf("Desktop"), repo.recentApps(pc, 1).map { it.name })
+        // A PC whose list was never cached has none
+        assertEquals(emptyList<App>(), repo.recentApps(pc.copy(uuid = "PC-9"), 4))
+    }
+
+    @Test
+    fun theActivePcsRecentAppsComeFromItsListInMemoryAnotherPcsFromItsCache() = kotlinx.coroutines.runBlocking {
+        // The tablet start card of a debug preview's fake PC: no list was ever cached, the one in memory has the games
+        repo.onComputerUpdated(details())
+        repo.onComputerUpdated(details())
+        repo.setLastPlayed("PC-1", 3)
+        assertEquals(listOf("Hades"), repo.recentApps(repo.pcs.value.single(), 4).map { it.name })
+        // Another PC than the library's: its list as last cached
+        repo.onComputerUpdated(details(uuid = "PC-2", name = "Attic", rawApps = null))
+        val attic = repo.pcs.value.single { it.uuid == "PC-2" }
+        repo.setLastPlayed("PC-2", 2)
+        assertEquals(emptyList<App>(), repo.recentApps(attic, 4))
+        com.limelight.utils.CacheHelper.openCacheFileForOutput(context.cacheDir, "applist", "PC-2").use {
+            com.limelight.utils.CacheHelper.writeStringToOutputStream(it, apps)
+        }
+        assertEquals(listOf("Steam"), repo.recentApps(attic, 4).map { it.name })
+    }
+
+    @Test
     fun theAppListOfTheFirstReportIsUsed() {
         // Regression: the report that made a PC the library's PC lost its app list, which then appeared
         // only with the next report.

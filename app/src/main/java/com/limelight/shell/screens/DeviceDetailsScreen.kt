@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.foundation.background
+import com.limelight.shell.ui.GlassRole
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.spring
@@ -26,6 +27,10 @@ import kotlin.math.roundToInt
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import com.limelight.shell.ui.fadeEdges
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -67,6 +72,7 @@ import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.popEntrance
 import com.limelight.shell.ui.staggerEntrance
@@ -136,7 +142,7 @@ private val PLACEHOLDER_ROWS = DeviceDetails.Row.entries.map { it to " " }
 private fun Modifier.detailsCard(): Modifier {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(34.px)
-    return clip(shape).glass(colors.surface).border(1.px, colors.line, shape).padding(horizontal = CARD_PADDING_X.px, vertical = CARD_PADDING_Y.px)
+    return glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = CARD_PADDING_X.px, vertical = CARD_PADDING_Y.px)
 }
 
 /** The line between two rows, as wide as the table. */
@@ -218,6 +224,12 @@ private fun DetailsPager(rows: List<Pair<DeviceDetails.Row, String>>, page: Int,
 /** The parts rise in one after another, 80 ms apart, like the benchmark result. */
 private const val ENTRANCE_STEP = 80
 
+/**
+ * The fade at a page's cut edges while its last layout scrolls because no layout fits (L12): the device page, the benchmark's result
+ * slide, "Who's playing?".
+ */
+internal const val OVERFLOW_FADE = 32f
+
 /** The title: 56, or [small] the size of the small heading ([headingSize]: the benchmark's result slide on a low stage). */
 @Composable
 private fun titleStyle(start: Boolean, small: Boolean = false) = TextStyle(color = LocalDelosColors.current.text, fontFamily = Unbounded,
@@ -280,11 +292,23 @@ internal fun DeviceDetailsPage(title: String, note: String, details: DeviceDetai
         val (head, foot) = if (need.layout.pages) DeviceDetailsFit.gaps(need.height, height) else DeviceDetailsFit.HEAD to DeviceDetailsFit.FOOT
         val paged = need.layout.pages && DeviceDetailsFit.pageCount(shownRows.size) > 1
         val fillHeight = if (fill) constraints.maxHeight.toDp() else null
+        // When not even the last layout fits (a small stage, a large interface), the page scrolls in the area, the last resort (L12),
+        // instead of running into the hint bar; never squeezed
+        val overflows = DeviceDetailsFit.scrolls(need, height)
         val shown = subcompose(DetailsSlot.SHOWN) {
-            DetailsLayout(need.layout, parts, head, foot, fillHeight, page, onPage, onOk, focus)
+            if (overflows) {
+                val scroll = rememberScrollState()
+                // It opens at its end: OK, the page's only focus, whole with its room (the title above scrolls back in)
+                LaunchedEffect(scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
+                // OK's focus ring keeps the focus air from the scroll's cut edges (L13)
+                Box(Modifier.height(constraints.maxHeight.toDp()).fadeEdges(stage, scroll, OVERFLOW_FADE, OVERFLOW_FADE).verticalScroll(scroll)
+                    .padding(vertical = (reach + FocusSpacing.AIR).px), contentAlignment = Alignment.TopCenter) {
+                    DetailsLayout(need.layout, parts, head, foot, null, page, onPage, onOk, focus)
+                }
+            } else DetailsLayout(need.layout, parts, head, foot, fillHeight, page, onPage, onOk, focus)
             SideEffect { onPages(paged) }
         }.single().measure(loose)
-        // Centred in the area; when nothing fits it runs past it, never squeezed
+        // Centred in the area
         layout(constraints.maxWidth, constraints.maxHeight) {
             shown.place(Alignment.Center.align(IntSize(shown.width, shown.height), IntSize(constraints.maxWidth, constraints.maxHeight), layoutDirection))
         }

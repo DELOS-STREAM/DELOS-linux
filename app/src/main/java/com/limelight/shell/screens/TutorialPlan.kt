@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import com.limelight.R
+import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.settings.StreamMenuKeyboard
 import com.limelight.shell.ui.Glyph
 import com.limelight.shell.ui.GlyphRole
@@ -30,7 +31,8 @@ enum class TutorialRun { FIRST, RETURNING, REPLAY }
 /**
  * The device the tutorial runs on: a TV ([tv]), whether it has a touch screen and a keyboard or mouse, the controller kind ([pad]),
  * whether the player has a system Back to press (a phone's gesture, a handheld's key: [deviceBack]), the Windows Back preference
- * ([windowsBack]: Back is the Game Bar's, Guide alone opens the menu) and a TV's stream menu buttons ([menuButtons]).
+ * ([windowsBack]: Back is the Game Bar's, the stream menu buttons alone open the menu) and the stream menu buttons ([menuButtons],
+ * Select + Start unless the player recorded others or turned them off).
  */
 internal data class TutorialDevice(
     val tv: Boolean = false,
@@ -41,7 +43,7 @@ internal data class TutorialDevice(
     val pad: PadKind = PadKind.XBOX,
     val deviceBack: Boolean = true,
     val windowsBack: Boolean = false,
-    val menuButtons: Set<Int> = emptySet(),
+    val menuButtons: Set<Int> = setOf(ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_START),
 )
 
 /** The five lessons, in their order. */
@@ -170,24 +172,16 @@ internal object TutorialPlan {
         TutorialInput.KEYBOARD -> StreamControl(listOf(StreamMenuKeyboard.caps()), R.string.tutorial_stream_body_keys, R.string.tutorial_stream_try_keys,
             R.string.hint_stream_keys, arg = StreamMenuKeyboard.label())
         TutorialInput.CONTROLLER -> when {
-            // A TV keeps Guide / Home: the stored chord, else nothing (no lesson that asks for a key the TV takes)
-            device.tv -> if (device.menuButtons.isEmpty()) null else StreamControl(emptyList(), R.string.tutorial_stream_tv_body, R.string.tutorial_stream_tv_try,
-                R.string.hint_stream_chord, chord = device.menuButtons)
-            device.pad == PadKind.DECK -> StreamControl(listOf(listOf(GUIDE)), R.string.tutorial_stream_body_deck, R.string.tutorial_stream_try_deck, R.string.hint_stream_deck)
-            device.pad == PadKind.HANDHELD && device.windowsBack -> StreamControl(listOf(listOf(GUIDE)), R.string.tutorial_stream_guide_only_body,
-                R.string.tutorial_stream_guide_only_try, R.string.hint_stream_guide_only)
-            device.pad == PadKind.HANDHELD -> StreamControl(listOf(listOf(PAD_BACK), listOf(GUIDE)), R.string.tutorial_stream_body, R.string.tutorial_stream_try,
-                R.string.hint_stream_hand, backIsAction = true)
+            // The Deck: L4 (Steam keeps its own Steam button)
+            !device.tv && device.pad == PadKind.DECK ->
+                StreamControl(listOf(listOf(GUIDE)), R.string.tutorial_stream_body_deck, R.string.tutorial_stream_try_deck, R.string.hint_stream_deck)
+            // Every other pad: the stream menu buttons held together (Guide is the PC's, DELOS-android#320), else nothing (no lesson
+            // that asks for a shortcut the player turned off); the device's Back opens it too (not with the Windows Back preference)
+            device.menuButtons.isEmpty() -> null
             else -> {
-                val (body, action, hint) = when (device.pad) {
-                    PadKind.PLAYSTATION -> Triple(R.string.tutorial_stream_body_ps, R.string.tutorial_stream_try_ps, R.string.hint_stream_ps)
-                    PadKind.OTHER -> Triple(R.string.tutorial_stream_body_guide, R.string.tutorial_stream_try_guide, R.string.hint_stream_guide)
-                    else -> Triple(R.string.tutorial_stream_body_xbox, R.string.tutorial_stream_try_xbox, R.string.hint_stream_xbox)
-                }
-                // A pad on a phone or a handheld: the system's Back opens the menu too (not with the Windows Back preference)
-                val gesture = device.deviceBack && !device.windowsBack
-                StreamControl(listOf(listOf(GUIDE)) + if (gesture) listOf(listOf(BACK_KEY)) else emptyList(), body, action, hint,
-                    extra = if (gesture) R.string.tutorial_stream_back_gesture else null, backIsAction = gesture)
+                val back = !device.tv && (device.pad == PadKind.HANDHELD || device.deviceBack) && !device.windowsBack
+                StreamControl(emptyList(), R.string.tutorial_stream_chord_body, R.string.tutorial_stream_chord_try, R.string.hint_stream_chord,
+                    chord = device.menuButtons, extra = if (back) R.string.tutorial_stream_back_gesture else null, backIsAction = back)
             }
         }
     }
@@ -276,7 +270,7 @@ internal enum class WayOut {
 
 /**
  * How the input opens the stream menu: the try's [glyphs] (alternatives of chords), the lesson's [body] ([arg] formats it and [action]),
- * the first stream's hint ([hint]), a TV's buttons ([chord], held together and let go), whether Back is how ([backIsAction]: a remote's
+ * the first stream's hint ([hint]), the stream menu buttons ([chord], held together and let go), whether Back is how ([backIsAction]: a remote's
  * Back, a handheld's key, a phone's gesture) and a sentence appended to the body ([extra]).
  */
 internal data class StreamControl(

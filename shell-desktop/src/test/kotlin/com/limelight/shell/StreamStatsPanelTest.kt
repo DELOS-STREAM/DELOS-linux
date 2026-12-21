@@ -42,6 +42,16 @@ class StreamStatsPanelTest {
     }
 
     @Test
+    fun aNewSizeFromTheMenuMovesTheButtonsBoxWithTheOverlay() {
+        val stats = panel(StatsPosition.TOP_LEFT, compact = true)
+        stats.setSize(115)
+        assertEquals(statsMenuBox(true, StageInsets(), plan.stageWidth, 1.15f), stats.menuBox())
+        // A stored value off the slider's range or step draws the nearest size the slider has
+        stats.setSize(200)
+        assertEquals(statsMenuBox(true, StageInsets(), plan.stageWidth, 1.2f), stats.menuBox())
+    }
+
+    @Test
     fun turningTheOverlayOffDuringTheStreamLetsTheButtonBack() {
         val stats = panel(StatsPosition.TOP_LEFT, compact = false)
         stats.setEnabled(false)

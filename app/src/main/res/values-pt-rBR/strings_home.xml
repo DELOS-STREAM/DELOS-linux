@@ -38,7 +38,7 @@
     <string name="home_chip_virtual_display">Tela virtual</string>
 
     <string name="home_quit_done">Saiu de %1$s</string>
-    <string name="home_quit_starting">O app Delos ainda está conectando a %1$s</string>
+    <string name="home_quit_starting">O app DELOS ainda está conectando a %1$s</string>
     <string name="home_quit_failed">Não foi possível sair de %1$s</string>
     <string name="home_quit_other_device">Outro dispositivo iniciou %1$s; saia dele lá ou no PC</string>
 </resources>

@@ -221,6 +221,21 @@ class UpdateControllerTest {
         assertTrue(installer.installed.isEmpty())
     }
 
+    @Test fun aPlatformsOwnFileNameIsDownloadedOnlyWhenItsPatternAllowsIt() = runBlocking {
+        // DELOS for Linux's packages: a .tar.gz is refused under the APK rule and downloaded and verified under its own
+        val name = "delos-linux-1.1.0-x86_64.tar.gz"
+        val candidate = UpdateCandidate("v1.1.0", SemVer.parse("1.1.0")!!, "", name, "https://github.com/x/releases/download/v1.1.0/$name", apk.size.toLong(), sha256Hex(apk))
+        web.handler = { r -> if (r.url.encodedPath.endsWith(".tar.gz")) FakeWeb.replyBytes(r, apk) else FakeWeb.reply(r, 404) }
+        val http = { UpdateHttp(web.client(), "Delos/1.0.0") }
+        for ((pattern, verified) in listOf(UpdateController.APK_NAME to false, Regex("[a-z0-9._-]+\\.tar\\.gz") to true)) {
+            controller = UpdateController(store, { UpdateCheck { CheckResult.Available(candidate) } }, http, installer, cache,
+                CoroutineScope(Dispatchers.Unconfined), Dispatchers.Unconfined, { now }, { logs += it }, fileName = pattern)
+            controller.checkNow()
+            controller.accept()!!.join()
+            assertEquals(verified, controller.state.value is UpdateState.Verified)
+        }
+    }
+
     @Test fun aBrokenDownloadIsAFailureTheUserCanRetry() = runBlocking {
         web.handler = { r -> if (r.url.encodedPath.endsWith(".apk")) FakeWeb.reply(r, 500) else answer(r) }
         controller.checkInBackground().join()

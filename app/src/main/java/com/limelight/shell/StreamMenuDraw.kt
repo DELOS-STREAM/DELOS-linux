@@ -85,6 +85,19 @@ internal fun DrawScope.drawInsetShadow(box: Rect, corner: Float, blur: Float, sp
     clipPath(inner) { drawShadowLayer(frame, shadowRadius(blur), 0f, color) }
 }
 
+/**
+ * The one stream tile shadow (owner, 2026-12-19; every platform the same numbers, stage pixels): `0 18 40 −14` black .28 at rest, `0 26 56
+ * −14` black .30 focused, for the dock's tiles and the camera pill (Apple `StreamDock.swift · DockTile.tile`, `StreamCamera.swift`, which
+ * cannot spread a shadow). [box] and [corner] in pixels, [k] pixels per stage pixel.
+ */
+internal fun DrawScope.drawStreamTileShadow(box: Rect, corner: Float, k: Float, focused: Boolean) {
+    if (focused) drawBoxShadow(box, corner, 26f * k, 56f * k, -14f * k, Color.Black.copy(alpha = TILE_SHADOW_FOCUSED))
+    else drawBoxShadow(box, corner, 18f * k, 40f * k, -14f * k, Color.Black.copy(alpha = TILE_SHADOW_REST))
+}
+
+private const val TILE_SHADOW_REST = .28f
+private const val TILE_SHADOW_FOCUSED = .30f
+
 private val white = Color.White
 
 /** `--tile-fill`: the glass of a tile at rest. */

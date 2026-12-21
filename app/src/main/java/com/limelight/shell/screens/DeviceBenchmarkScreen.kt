@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.animation.AnimatedContent
+import com.limelight.shell.ui.GlassRole
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -118,7 +119,6 @@ import com.limelight.shell.ui.HintKeep
 import com.limelight.shell.ui.ScreenFooter
 import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.ScreenInsets
-import com.limelight.shell.ui.ZoomedBar
 import com.limelight.shell.ui.contentArea
 import com.limelight.shell.ui.InitialFocus
 import com.limelight.shell.ui.LocalDelosColors
@@ -138,6 +138,7 @@ import androidx.compose.ui.layout.layout
 import com.limelight.shell.ui.popEntrance
 import com.limelight.shell.ui.staggerEntrance
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.isTvDevice
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.textResources
@@ -292,8 +293,7 @@ fun DeviceBenchmarkScreen(screen: Screen.DeviceBenchmark) {
             is BenchPhase.Done -> if (slide == 1) res.getString(R.string.device_details_benchmark_footer) else null
             BenchPhase.Cannot -> null
         }
-        // Zoomed by the interface scale like the shell's hint bar, so ScreenFooter.PAGE_HINT_BAR holds its height
-        ZoomedBar(stage.textScale) {
+        com.limelight.shell.ui.ZoomedBar {
             HintBar(hints, note, Modifier.align(Alignment.BottomCenter).padding(ScreenInsets.PAGE_HINT_LIFT.px), onTap = { back() })
         }
     }
@@ -357,7 +357,7 @@ private fun RunningPage(done: Float, label: String, secondsLeft: Int?, areaHeigh
     val stage = LocalStage.current
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val k = androidx.compose.ui.platform.LocalDensity.current.density * stage.dpPerPx
-    val scale = remember(areaHeight, k, kicker, stage.textScale) {
+    val scale = remember(areaHeight, k, kicker) {
         fun height(style: TextStyle) = measurer.measure("0", style, maxLines = 1).size.height / k
         runningOrbitScale(areaHeight, BenchmarkRunning.rest(height(kickerStyle), height(stepStyle), height(meta)))
     }
@@ -454,7 +454,8 @@ private fun DonePage(outcome: DeviceBenchmarkOutcome, slide: Int, rangeSwitch: B
     val fps = shown.toFloat()
     val multiplier = maxOf(2, outcome.stream?.frameGenMultiplier ?: 2)
     val rows = remember(outcome, shown) {
-        DeviceBenchmark.rows(outcome.plan, outcome.result.costs, fps, outcome.display.refreshHz, multiplier, frameRates) { store.base(it) }
+        DeviceBenchmark.rows(outcome.plan, outcome.result.costs, outcome.result.slowdown, fps, outcome.display.refreshHz, multiplier,
+            frameRates) { store.base(it) }
     }
     // Every size in SDR and, when measured, HDR (owner, 2026-12-14, prototype E1: SDR above HDR in each cell)
     val twoRanges = rows.any { it.hdr != null }
@@ -570,7 +571,8 @@ private fun ResultSlide(outcome: DeviceBenchmarkOutcome, rows: List<DeviceBenchm
     val switch: (@Composable (Boolean) -> Unit)? = if (!twoRanges) null else { measuring ->
         SegmentedSwitch(texts.ranges, if (hdr) 1 else 0, { onRange(it == 1) }, glyph = Glyph.X, keepGlyphRoom = measuring)
     }
-    val heat = outcome.result.heat
+    // Pearl's slow-down under sustained load: the line under the table
+    val heat = outcome.result.slowdown.pearl
     DisposableEffect(Unit) { onDispose { onControls(ResultControls.NONE) } }
     SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
         // Stage px → layout px
@@ -608,10 +610,22 @@ private fun ResultSlide(outcome: DeviceBenchmarkOutcome, rows: List<DeviceBenchm
         val slideHeight = constraints.maxHeight.toDp()
         val controls = ResultControls(switch = switch != null && need.fit.layout.oneRange, scroll = body != null && body < groups.sum(),
             pages = need.fit.layout.pager && rows.size > 1)
-        // The shown slide at its natural height: it fills the slide when it fits; when nothing does it runs on below, never squeezed
+        // The shown slide at its natural height: it fills the slide when it fits; when nothing does (the Retroid Mini, the Pocket Micro) it
+        // scrolls in the slide, the last resort (L12), as the device page does: it opens at its end, Run again (the focus) whole with its
+        // focus room, the heading scrolling back in; never squeezed
+        val scrolls = BenchmarkResultFit.scrolls(need, height)
         val slide = subcompose(ResultSlot.SHOWN) {
-            ResultLayout(need.fit, above, below, slideHeight, body, groups, texts, noteMax, tabsWidth, frameRates, shown, onShown, table, range, heat,
-                switch, page, onPage, focus, onAgain)
+            if (scrolls) {
+                val scroll = rememberScrollState()
+                LaunchedEffect(scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
+                // Run again's focus ring keeps the focus air from the scroll's cut edges (L13)
+                Box(Modifier.height(slideHeight).fadeEdges(stage, scroll, OVERFLOW_FADE, OVERFLOW_FADE).verticalScroll(scroll)
+                    .padding(vertical = (FocusSpacing.PILL.reach(PILL_HEIGHT) + FocusSpacing.AIR).px), contentAlignment = Alignment.TopCenter) {
+                    ResultLayout(need.fit, above, below, null, body, groups, texts, noteMax, tabsWidth, frameRates, shown, onShown, table, range, heat,
+                        switch, page, onPage, focus, onAgain)
+                }
+            } else ResultLayout(need.fit, above, below, slideHeight, body, groups, texts, noteMax, tabsWidth, frameRates, shown, onShown, table, range,
+                heat, switch, page, onPage, focus, onAgain)
             SideEffect { onControls(controls) }
         }.single().measure(Constraints(minWidth = constraints.maxWidth, maxWidth = constraints.maxWidth))
         layout(constraints.maxWidth, constraints.maxHeight) { slide.place(0, 0) }
@@ -654,9 +668,9 @@ private const val PROBE_BOTH_CELLS = 5
 private fun ResultProbes(texts: ResultTexts, frameRates: List<Int>, table: ResultTableData) {
     val res = textResources()
     Row(verticalAlignment = Alignment.CenterVertically) {
-        ShoulderLabel("L2")
+        ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_TRIGGER)
         frameRates.forEach { rate -> TabPill(null, res.getString(R.string.device_benchmark_fps, rate), false, Modifier.padding(horizontal = 5.px)) {} }
-        ShoulderLabel("R2")
+        ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_TRIGGER)
     }
     Column {
         TOOLS.forEach { (icon, name) -> ToolHeading(icon, name) }
@@ -833,11 +847,11 @@ private fun FrameRateTabs(tabsWidth: Dp, frameRates: List<Int>, shown: Int, onSh
     val res = textResources()
     Box(Modifier.width(tabsWidth)) {
         TabRow(0f, SettingsLayout.TABS_HEIGHT.px, left = 0f, right = stage.stageWidth) {
-            ShoulderLabel("L2")
+            ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_TRIGGER)
             frameRates.forEach { rate ->
                 TabPill(null, res.getString(R.string.device_benchmark_fps, rate), rate == shown, Modifier.padding(horizontal = 5.px)) { onShown(rate) }
             }
-            ShoulderLabel("R2")
+            ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_TRIGGER)
         }
     }
 }
@@ -871,7 +885,7 @@ private fun ResultTable(table: ResultTableData, range: TableRange, first: Float,
     val colors = LocalDelosColors.current
     val res = textResources()
     Column(
-        modifier.clip(RoundedCornerShape(34.px)).glass(colors.surface).border(1.px, colors.line, RoundedCornerShape(34.px))
+        modifier.glassHalo(RoundedCornerShape(34.px)).clip(RoundedCornerShape(34.px)).glass(GlassRole.PANEL, colors.surface, RoundedCornerShape(34.px)).border(1.px, colors.line, RoundedCornerShape(34.px))
             .padding(horizontal = padding.px, vertical = 16.px),
     ) {
         Row(Modifier.heightIn(min = 58.px), verticalAlignment = Alignment.CenterVertically) {
@@ -954,7 +968,7 @@ private fun ResultScrollTable(table: ResultTableData, ranges: List<String>, fit:
     val total = tops.last()
     val bleed = SCROLL_BLEED.px
     val shape = RoundedCornerShape(34.px)
-    Column(modifier.clip(shape).glass(colors.surface).border(1.px, colors.line, shape).padding(horizontal = fit.padding.px, vertical = 16.px)) {
+    Column(modifier.glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = fit.padding.px, vertical = 16.px)) {
         Row(Modifier.heightIn(min = 58.px), verticalAlignment = Alignment.CenterVertically) {
             TOOLS.forEach { (icon, name) -> Box(Modifier.width(fit.column.px)) { ToolHeading(icon, name) } }
         }
@@ -1037,7 +1051,7 @@ private fun ResultPager(table: ResultTableData, ranges: List<String>, fit: Bench
         }
     }
     val shape = RoundedCornerShape(34.px)
-    Column(modifier.clip(shape).glass(colors.surface).border(1.px, colors.line, shape).padding(horizontal = fit.padding.px, vertical = 12.px)) {
+    Column(modifier.glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = fit.padding.px, vertical = 12.px)) {
         PagerRow(fit, pageWidth, count, offset, turn, Modifier.heightIn(min = 56.px), fixed = { PagerCorner(count, page, onPage) }) { i ->
             SizeLine(table.rows[i], table.own)
         }
@@ -1120,7 +1134,7 @@ private fun PagerArrow(icon: String, target: Int?, onPage: ((Int) -> Unit)?) {
     val alpha by animateFloatAsState(if (target != null) 1f else PAGER_ARROW_OFF, if (reduced) snap<Float>() else tween(Motion.FADE, easing = Motion.Ease),
         label = "pagerArrow")
     Box(
-        Modifier.size(PAGER_ARROW.px).graphicsLayer { this.alpha = alpha }.clip(CircleShape).glass(colors.surface2).border(1.px, colors.line, CircleShape)
+        Modifier.size(PAGER_ARROW.px).graphicsLayer { this.alpha = alpha }.glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.CONTROL, colors.surface2, CircleShape).border(1.px, colors.line, CircleShape)
             .then(if (onPage != null && target != null) Modifier.pointerInput(target) { detectTapGestures { onPage(target) } } else Modifier),
         contentAlignment = Alignment.Center,
     ) {
@@ -1197,9 +1211,9 @@ private fun SlideDots(slide: Int, onSlide: (Int) -> Unit) {
     val shape = RoundedCornerShape(28.px)
     // The settings' L1 / R1 badges beside the dots: they move between the slides (owner, 2026-12-14)
     Row(verticalAlignment = Alignment.CenterVertically) {
-    ShoulderLabel("L1")
+    ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_SHOULDER)
     Row(
-        Modifier.height(BenchmarkResultFit.DOTS.px).clip(shape).glass(colors.surface2).border(1.px, colors.line, shape).padding(horizontal = 21.px),
+        Modifier.height(BenchmarkResultFit.DOTS.px).glassHalo(shape).clip(shape).glass(GlassRole.BADGE, colors.surface2, shape).border(1.px, colors.line, shape).padding(horizontal = 21.px),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         repeat(SLIDES) { i ->
@@ -1214,7 +1228,7 @@ private fun SlideDots(slide: Int, onSlide: (Int) -> Unit) {
             }
         }
     }
-    ShoulderLabel("R1")
+    ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_SHOULDER)
     }
 }
 
@@ -1264,24 +1278,69 @@ private fun ExtraLine(tone: StatusTone, text: String) {
     }
 }
 
-/** It could not run (no OpenGL ES 3.1 for DELOS Pearl and DELOS Tide): the mark dimmed, why, and Continue. */
+/**
+ * It could not run (no OpenGL ES 3.1 for DELOS Pearl and DELOS Tide): the mark dimmed, why, and Continue. Smaller before scrolling
+ * (L12): the mark takes what the texts and the pill leave of the content area, from 240 down to [CANNOT_LOGO_MIN], then steps out
+ * (it only decorates); only where the texts and the pill alone do not fit does the page scroll.
+ */
 @Composable
 private fun CannotPage(onContinue: () -> Unit) {
-    val colors = LocalDelosColors.current
-    val res = textResources()
+    val stage = LocalStage.current
+    val k = stage.dpPerPx * LocalDensity.current.density
     val focus = remember { FocusRequester() }
     InitialFocus(focus)
+    SubcomposeLayout { constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        // The texts and the pill as drawn, to know what the mark may take
+        val texts = subcompose("measure") { CannotTexts(null, onContinue) }.first().measure(loose.copy(maxHeight = Constraints.Infinity))
+        val logo = cannotLogoSize(constraints.maxHeight / k, texts.height / k)
+        // A scroll clips what reaches out of it (the mark's dot, the pill's ring): it is there only when nothing else fits
+        val scrolls = logo == null && texts.height > constraints.maxHeight
+        val page = subcompose("page") {
+            Column(
+                if (scrolls) Modifier.verticalScroll(rememberScrollState()).padding(vertical = CANNOT_SCROLL_ROOM.px) else Modifier,
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                // The dim mark without an offscreen layer: its dot reaches past the mark's box, which a layer would clip
+                if (logo != null) Box(Modifier.graphicsLayer { alpha = .7f; compositingStrategy = CompositingStrategy.ModulateAlpha }) { LogoMark(logo) }
+                CannotTexts(focus, onContinue, gapAbove = logo != null)
+            }
+        }.first().measure(loose)
+        layout(constraints.maxWidth, page.height) { page.place((constraints.maxWidth - page.width) / 2, 0) }
+    }
+}
+
+/** The cannot page's title, note and Continue, [gapAbove] the mark; [focus] is null for the copy that is only measured. */
+@Composable
+private fun CannotTexts(focus: FocusRequester?, onContinue: () -> Unit, gapAbove: Boolean = true) {
+    val colors = LocalDelosColors.current
+    val res = textResources()
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(Modifier.graphicsLayer { alpha = .7f }) { LogoMark(240f) }
-        BasicText(res.getString(R.string.device_benchmark_cannot), Modifier.padding(top = 30.px).staggerEntrance(0, baseDelay = 0, step = ENTRANCE_STEP),
+        BasicText(res.getString(R.string.device_benchmark_cannot), Modifier.padding(top = (if (gapAbove) CANNOT_LOGO_GAP else 0f).px).staggerEntrance(0, baseDelay = 0, step = ENTRANCE_STEP),
             style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 56.tpx, letterSpacing = (-.01).em, textAlign = TextAlign.Center))
         BasicText(res.getString(R.string.device_benchmark_cannot_note), Modifier.padding(top = 14.px).width(1000.px).staggerEntrance(1, baseDelay = 0, step = ENTRANCE_STEP),
             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center))
         Box(Modifier.padding(top = 48.px).staggerEntrance(2, baseDelay = 0, step = ENTRANCE_STEP)) {
-            PillButton(res.getString(R.string.device_benchmark_continue), Symbols.ARROW_FORWARD, onContinue, Modifier.focusRequester(focus), primary = true)
+            PillButton(res.getString(R.string.device_benchmark_continue), Symbols.ARROW_FORWARD, onContinue,
+                if (focus != null) Modifier.focusRequester(focus) else Modifier, primary = true)
         }
     }
 }
+
+/** The cannot page's mark over its title, stage pixels. */
+private const val CANNOT_LOGO_GAP = 30f
+
+/** The cannot page's smallest mark, stage pixels (L12: still reasonably large). */
+internal const val CANNOT_LOGO_MIN = 120f
+
+/** Room inside the cannot page's last-resort scroll above the title and under the pill, for the pill's ring and glow. */
+private const val CANNOT_SCROLL_ROOM = 24f
+
+/**
+ * The mark's size, stage pixels, for a content area [room] high over texts and pill [texts] high (the gap over the title counted in
+ * [texts]): 240 where it fits, else what is left down to [CANNOT_LOGO_MIN]; null where even that does not fit (the mark steps out).
+ */
+internal fun cannotLogoSize(room: Float, texts: Float): Float? = (room - texts).coerceAtMost(240f).takeIf { it >= CANNOT_LOGO_MIN }
 
 private fun GpuFit.Fit.tone(): StatusTone = when (this) {
     GpuFit.Fit.FITS -> StatusTone.OK

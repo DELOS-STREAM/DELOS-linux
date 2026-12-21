@@ -93,9 +93,19 @@ In **Sharpen only**:
 
 ### 1.4 Statistics overlay
 
-The statistics overlay cycles **Full → Compact → Off**. Full keeps its configured corner, uses a translucent plate with no backdrop blur, and shows the total latency beside the drawn FPS in its header and the latest 42 validated presentation intervals when available (with DELOS Tide the game's own pictures, against the game's interval, held inside the chart). The total latency (#191) is measured Moonlight's way and means the same on every platform and codec: half the network round trip, the PC's processing when it reports it, and the client time, averaged per frame over the window. The client time runs from the frame complete (its last packet in: delos-common-c's `enqueueTimeUs`, or a PlayStation frame's completion) until DELOS hands the finished picture to the display, the present or swap call returning: MediaCodec's `releaseOutputBuffer` on the window (`AbFrames`), PyroWave's `vkQueuePresentKHR` or P010 transaction (`PyroWave_SubmitDecodeUnit`), and with the output stage (DELOS Pearl, Sharpen only, DELOS Tide) the stage's swap or HDR present of that picture (`DelosOutput.recordClientTime`; the stage finds the frame's complete time by its SurfaceTexture timestamp, `ReleasedFrames` or `PyroWaveRenderer.frameCompleteNs`). With interpolation the picture's own step ends it; generated frames are no samples. No display, vsync or compositor wait is added, as in Moonlight's rendering time, so it is not the delay between a button press and the changed picture. Readings a stream cannot have are left out of both views instead of showing a dash: the PC's processing time when it does not report it, the output stage, DELOS Tide, PyroWave, colour and sharpening passes when they do not run, the PlayStation's repairs and key-frame waits on a PC, and encryption when it is unknown; a Compact group left empty is dropped. Readings that are only not measured yet keep their dash. Compact is a notch that hangs from the top edge whatever the configured corner (square top corners, round bottom ones), keeps four readings pinned (drawn FPS, which reads the game's and the shown rate, "FPS 60 / 120", with DELOS Tide; ping; the total latency; frame loss), and runs every other reading in one endless row to the left at 55 stage pixels a second (moved at most 30 times a second, `STATS_ROW_FRAME_NS`: the notch lies over the running stream, which every move makes the system draw again), faded over 64 px at both ends, with its group tags (Cadence, Timing, Link, Recovery, Video, Output). A swipe moves the row either way; five seconds after it the row runs on. With reduced motion it stays still and only a swipe moves it; when everything fits, it does not run. The stream's and the stream menu's copies share the row's place (`StatsTicker`). Each Compact reading keeps the widest width it has had since Compact was turned on, its value right-aligned in it, so a value that changes length from one update to the next never moves the readings after it; when a reading does grow before the part of the row in view (or a pinned one grows), the row moves on by as much, so nothing in view jumps (`StatsTicker.slot`). Both keep 46 stage pixels plus the effective safe inset from the screen edges next to them: Full from its corner's two edges, the Compact notch from both sides only (it touches the safe top). The Full panel is 660 stage pixels wide (16 px side padding, 12 px between its columns, 8 px between a label and its reading slot) and grows with the interface scale together with its text; every label of every language fits without being cut. The Compact notch has one fixed size (64 stage pixels high) with a 10 px backdrop blur (`STATS_COMPACT_BLUR`). Full uses fixed right-aligned JetBrains Mono value slots; Compact's readings take their own width, 8 px after the label and 32 px before the next reading; an unavailable reading is a dash, not a measured zero. While the stream menu is open, Full in the top-left corner stays in front of the menu's blur, rolled up to its header row (title and drawn FPS) so the player sees it is on: when the menu opens, the readings sink away band by band from the bottom and then the box springs up to the header; when it closes, the box springs down and the readings rise back in band by band (the menu's spring and stagger, `Motion.ROLL_STEP`, `ROLL_BOUNCE`; at once with reduced motion). The Compact notch stays too, on the same page, as its plain plate over the already blurred backdrop, wherever it touches no part of the menu (`compactStatsClearOfMenu`): it ends 110 stage pixels below the safe top, above the tallest popover card (120 from the top) and the dock's name and hints. On a compact stage, where the tallest card reaches 48 from the top, under a cutout deeper than 9 px, and at the bottom edge, where the dock is, Compact hides. The Screenshot button above the tile row keeps clear of both (see Screenshot capture). The panel never blinks while the menu's window comes and goes: the menu's window draws its own copy of it and the stream's window lets go only once that copy is on the screen. Full in any other corner hides so nothing touches the menu. Turning the overlay on mid-stream starts every measurement. The Output group's **Audio** reading shows the sound the device plays: `2.0`, `5.1` or `7.1`, followed by the localized word *spatial* while Android's spatializer renders it (`AudioReading`, updated when spatial audio is switched on or off); it is hidden while no sound plays.
+The Overlay tile opens the **Statistics** page (owner, 2026-12-19), 860 wide: **Enabled**, **Mode** (Full / Compact) and **Size**
+(a slider 80–120 % in steps of 5, like the menu's other percentage rows). Enabled and Mode switch through the same one-press cycle
+every host has (`setOverlay`, `overlayPresses`), so no host needs its own switch; Mode and Size are greyed out while the statistics
+are off, and Enabled turns them back on in the mode the page last showed. Size is the setting `seekbar_stats_size` (Settings → Display
+→ Statistics, per game over the profile; on a console in the PlayStation settings), applied live and kept like the upscaler
+(`MenuAutoSave`). The overlay is drawn on its own stage zoomed by the size (`StatsSize.scale`, `StageMetrics.zoomed`), so Full and
+Compact grow as a whole, keep their place from the window's edges and cutouts, and the menu's boxes for them (`statsMenuBox`, which
+decides whether they stay over the open menu and where the Screenshot button keeps clear) grow with them: at 120 % Full no longer fits
+above the tallest card on the 16:9 dock and hides under the menu, like on a compact stage.
 
-On narrow stages (where the Compact strip's running row would keep less than 200 px: 1:1, Thor, Pocket Micro, Retroid Mini) the notch takes two lines, 114 px high with 40 px bottom corners: the sign and the four pins on the first, the running row across the full width on the second. The pins take short labels (FPS, Ping, Latency, Loss) only where the long ones do not fit their line: in Czech and German on every narrow handheld, in English on 1:1. The interface size never changes this: the notch is at fixed stage px (`CompactStatsFit.kt · compactStatsFit`; prototype `build/audit-protos/stats-notch`, variant B, owner 2026-12-15).
+The statistics overlay cycles **Full → Compact → Off**. Full keeps its configured corner, uses a translucent plate with no backdrop blur, and shows the total latency beside the drawn FPS in its header and the latest 42 validated presentation intervals when available (with DELOS Tide the game's own pictures, against the game's interval, held inside the chart). The total latency (#191) is measured Moonlight's way and means the same on every platform and codec: half the network round trip, the PC's processing when it reports it, and the client time, averaged per frame over the window. The client time runs from the frame complete (its last packet in: delos-common-c's `enqueueTimeUs`, or a PlayStation frame's completion) until DELOS hands the finished picture to the display, the present or swap call returning: MediaCodec's `releaseOutputBuffer` on the window (`AbFrames`), PyroWave's `vkQueuePresentKHR` or P010 transaction (`PyroWave_SubmitDecodeUnit`), and with the output stage (DELOS Pearl, Sharpen only, DELOS Tide) the stage's swap or HDR present of that picture (`DelosOutput.recordClientTime`; the stage finds the frame's complete time by its SurfaceTexture timestamp, `ReleasedFrames` or `PyroWaveRenderer.frameCompleteNs`). With interpolation the picture's own step ends it; generated frames are no samples. No display, vsync or compositor wait is added, as in Moonlight's rendering time, so it is not the delay between a button press and the changed picture. Readings a stream cannot have are left out of both views instead of showing a dash: the PC's processing time when it does not report it, the output stage, DELOS Tide, PyroWave, colour and sharpening passes when they do not run, the PlayStation's repairs and key-frame waits on a PC, and encryption when it is unknown; a Compact group left empty is dropped. Readings that are only not measured yet keep their dash. Compact is a notch that hangs from the top edge whatever the configured corner (square top corners, round bottom ones), keeps four readings pinned (drawn FPS, which reads the game's and the shown rate, "FPS 60 / 120", with DELOS Tide; ping; the total latency; frame loss), and runs every other reading in one endless row to the left at 55 stage pixels a second (moved at most 30 times a second, `STATS_ROW_FRAME_NS`: the notch lies over the running stream, which every move makes the system draw again), faded over 64 px at both ends, with its group tags (Cadence, Timing, Link, Recovery, Video, Output). A swipe moves the row either way; five seconds after it the row runs on. With reduced motion it stays still and only a swipe moves it; when everything fits, it does not run. The stream's and the stream menu's copies share the row's place (`StatsTicker`). Each Compact reading keeps the widest width it has had since Compact was turned on, its value right-aligned in it, so a value that changes length from one update to the next never moves the readings after it; when a reading does grow before the part of the row in view (or a pinned one grows), the row moves on by as much, so nothing in view jumps (`StatsTicker.slot`). Both keep 46 stage pixels plus the effective safe inset from the screen edges next to them: Full from its corner's two edges, the Compact notch from both sides only (it touches the safe top). The Full panel is 660 stage pixels wide (16 px side padding, 12 px between its columns, 8 px between a label and its reading slot) and grows with the interface scale and its Size together with its text; every label of every language fits without being cut. The Compact notch has one fixed size (64 stage pixels high, times its Size) with a 10 px backdrop blur (`STATS_COMPACT_BLUR`). Full uses fixed right-aligned JetBrains Mono value slots; Compact's readings take their own width, 8 px after the label and 32 px before the next reading; an unavailable reading is a dash, not a measured zero. While the stream menu is open, Full in the top-left corner stays in front of the menu's blur, rolled up to its header row (title and drawn FPS) so the player sees it is on: when the menu opens, the readings sink away band by band from the bottom and then the box springs up to the header; when it closes, the box springs down and the readings rise back in band by band (the menu's spring and stagger, `Motion.ROLL_STEP`, `ROLL_BOUNCE`; at once with reduced motion). The Compact notch stays too, on the same page, as its plain plate over the already blurred backdrop, wherever it touches no part of the menu (`compactStatsClearOfMenu`): it ends 110 stage pixels below the safe top, above the tallest popover card (120 from the top) and the dock's name and hints. On a compact stage, where the tallest card reaches 48 from the top, under a cutout deeper than 9 px, and at the bottom edge, where the dock is, Compact hides. The Screenshot button above the tile row keeps clear of both (see Screenshot capture). The panel never blinks while the menu's window comes and goes: the menu's window draws its own copy of it and the stream's window lets go only once that copy is on the screen. Full in any other corner hides so nothing touches the menu. Turning the overlay on mid-stream starts every measurement. The Output group's **Audio** reading shows the sound the device plays: `2.0`, `5.1` or `7.1`, followed by the localized word *spatial* while Android's spatializer renders it (`AudioReading`, updated when spatial audio is switched on or off); it is hidden while no sound plays.
+
+On narrow stages (where the Compact strip's running row would keep less than 200 px: 1:1, Thor, Pocket Micro, Retroid Mini) the notch takes two lines, 114 px high with 40 px bottom corners: the sign and the four pins on the first, the running row across the full width on the second. The pins take short labels (FPS, Ping, Latency, Loss) only where the long ones do not fit their line: in Czech and German on every narrow handheld, in English on 1:1. The interface size never changes this: the notch is at fixed stage px; its Size does, since a larger notch has less of the stage for its row (`CompactStatsFit.kt · compactStatsFit`; prototype `build/audit-protos/stats-notch`, variant B, owner 2026-12-15).
 
 The overlay appears only once the stream has arrived: when the launch arrival has handed over to the stream's picture (the loader is gone), never in the tunnel. It appears and goes with an animation on one clock for every view that draws it (`StatsPresence`): the Compact notch slides down out of the top edge on the popover spring (`POP_IN`, `EaseSpring`, held at its place instead of overshooting), with no outline along the top, and its readings slide in after it, fading, `ROLL_STEP` later; going, its readings go first and the notch slides back up `ROLL_STEP` later. In its own blurred window that window slides with the notch, so the blur never lies outside it. Full fades in and out on the same clock. This plays on the stream's arrival, when the Overlay tile turns it on or off or turns Full into Compact, and where it hides or comes back with the stream menu; at once with reduced motion.
 
@@ -252,17 +262,19 @@ The design is "Console tiles" (prototype B, approved):
 ### 2.2 Ownership and entry points
 
 - `StreamMenu` owns every stream-menu entry point, including controller, touch and Back.
-- Guide/Home and Back (issue [#102](https://github.com/DELOS-STREAM/DELOS-android/issues/102)): a **tap** of the controller's
-  Guide/Home button or of the device's built-in Back button opens the stream menu and sends nothing to the PC; a
-  **hold** of 500 ms sends Guide to the PC (Steam overlay, Game Bar). The hold is decided while the button is held:
-  Guide goes down on the PC when the 500 ms pass and comes up with the button. `GuideTapHold` (pure state, the
-  caller's clock, unit tested) decides; `ControllerHandler` keeps one per button and the hold timer. A Back that
-  Android delivers as a system key instead of a controller key (`onBackPressed`) only opens the menu.
-- The stream menu buttons (Settings → Controls → Stream menu) default to **Select + Start on Android TV**, where
-  Guide/Home belongs to Android and may return to the launcher. Hold both buttons together and release them all to
-  open or close the menu. Other devices have **none by default** (L3 + R3 was the default until 1.1.0).
-  Recorded combinations are kept on every device. The row's list explicitly disables the shortcut (Not set) or records
-  new buttons; only an absent saved choice uses the device default.
+- The controller's **Guide/Home** button is **Guide on the PC** from the press, a short press too (Steam overlay, Game Bar; on a
+  PlayStation stream PS), and never opens the stream menu (owner, 2026-12-20,
+  [#320](https://github.com/DELOS-STREAM/DELOS-android/issues/320); until 1.7.1 a tap opened the menu and a hold sent Guide).
+  `GuideTapHold.pressGuide`.
+- Back (issue [#102](https://github.com/DELOS-STREAM/DELOS-android/issues/102)): a **tap** of the device's built-in Back
+  button opens the stream menu and sends nothing to the PC; a **hold** of 500 ms sends Guide to the PC. The hold is decided
+  while the button is held: Guide goes down on the PC when the 500 ms pass and comes up with the button. `GuideTapHold`
+  (pure state, the caller's clock, unit tested) decides; `ControllerHandler` keeps one per button and the hold timer. A Back
+  that Android delivers as a system key instead of a controller key (`onBackPressed`) only opens the menu.
+- The stream menu buttons (Settings → Controls → Stream menu) default to **Select + Start on every device** (until 1.7.1 only on
+  Android TV; L3 + R3 until 1.1.0). Hold both buttons together and release them all to open or close the menu. Recorded
+  combinations are kept. The row's list explicitly disables the shortcut (Not set) or records new buttons; only an absent saved
+  choice uses the default.
 - The keyboard's **Ctrl+Shift+M** opens the menu, or closes it when open, on every platform (owner, 2026-12-16;
   `settings/StreamMenuKeyboard.kt · StreamMenuKeyboard.Combo`, test `StreamMenuKeyboardTest`): the M's press, repeats and
   release never reach the PC; Ctrl and Shift, pressed before it, are released to the PC as usual. Not Ctrl+Alt: on Czech
@@ -309,8 +321,8 @@ Three delayed actions use explicit main-Looper handlers:
 | 8 | Disconnect | Rest mode |
 | 9 | Quit app | — |
 
-Keyboard closes the menu and toggles the [Full keyboard](FULL_KEYBOARD.md). Overlay toggles its On/Off/Compact state.
-Brightness, Bitrate, Upscaler, Frame generation and More open pages. Upscaler shows its status; Frame generation shows
+Keyboard closes the menu and toggles the [Full keyboard](FULL_KEYBOARD.md). Overlay shows its On/Off/Compact state and
+opens the Statistics page (1.4). Brightness, Bitrate, Upscaler, Frame generation and More open pages. Upscaler shows its status; Frame generation shows
 Off or the multiplier. Resume closes the menu. Console exits: [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md).
 
 | Element | Value |
@@ -361,7 +373,7 @@ Off or the multiplier. Resume closes the menu. Console exits: [PS_REMOTE_PLAY.md
 | Type | 28 with line height 1.4 |
 | Width | At most 1100 |
 | Line breaks | Balanced |
-| Box | Exactly three lines at the current interface scale |
+| Box | Exactly three lines |
 
 ### 2.6 Gradient, scrim and glass
 
@@ -374,11 +386,18 @@ Off or the multiplier. Resume closes the menu. Console exits: [PS_REMOTE_PLAY.md
 | Bottom edge | 90 % |
 
 - An open popover adds a 22 % scrim.
-- Glass is drawn as the prototype's tints and white gradients over a dark undercoat: 28 % under the tiles
-  (`TILE_BACKING_ALPHA`), 30 % under the card (`CARD_BACKING_ALPHA`).
 - The stream is a separate window (a `SurfaceView`), so Compose cannot blur it. The menu's window blurs the stream
-  behind it instead (`FLAG_BLUR_BEHIND`, `StreamMenu`), on Android 12 and newer with cross-window blur enabled; the
-  undercoat keeps the glass readable over a bright picture, and is all there is where the system cannot blur.
+  behind it (`FLAG_BLUR_BEHIND`, `StreamMenu`), 50 stage px, on Android 12 and newer with cross-window blur enabled.
+- The tiles, the Screenshot pill, the popover card and the row pickers are Liquid Glass as on the iPad
+  ([DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md) G1, "Glass over the stream's video"): small clear glass for the tiles and the pill,
+  large glass for the card, all in the scrim's tint, with the light edge, bezel and dark hairline; the tiles and the pill keep the
+  stream tile shadow (`0 18 40 −14` .28 at rest, `0 26 56 −14` .30 focused), the card has none. The glass samples a copy of the
+  picture (`StreamPictureCopy`: `PixelCopy` at 1/8 size, about 30 a second, on its own thread, only while the menu shows; nothing
+  once it closes) blurred as the window blurs the stream, recorded as a glass source but never drawn (`StreamGlass.kt`), then the
+  menu's gradient. The stream's own path (decoder, upscaler, presentation) is untouched.
+- Where live glass cannot run (a TV, Android before 12, Battery Saver) the tiles are the prototype's tints and white gradients
+  over a dark undercoat: 28 % under the tiles (`TILE_BACKING_ALPHA`), 30 % under the card (`CARD_BACKING_ALPHA`), with the
+  card's shadow.
 
 ### 2.7 Popover
 
@@ -386,9 +405,9 @@ The popover is a glass card **above its own tile**, centered on the tile.
 
 | Element | Value |
 |---|---|
-| Card glass | Tint rgba 34/44/84 at 50 %, white gradients |
+| Card glass | Large glass (`CaretCardGlass`), the scrim at the one share of surface3, an accent2 .14 sheen from the top, a 1 px white .11 rim; without live glass: tint rgba 34/44/84 at 50 %, white gradients |
 | Card corner | 44 |
-| Card shadow | 0 40 90 −20 |
+| Card shadow | None (G1); without live glass 0 40 90 −20 |
 | Distance from the stage's left and right edges | 120 |
 | Box end | 322 above the stage's bottom edge |
 | **Caret** | The shared caret (60 × 24, [MENUS_AND_SETTINGS.md 3.1.1](MENUS_AND_SETTINGS.md#311-the-caret)), ONE path with the card so the glass is continuous; at the tile's center, at least 72 from the card's corners |
@@ -419,7 +438,7 @@ Margin and height:
 - Beyond the maximum, the rows scroll inside the card with faded edges (D-pad focus scrolls the focused row into
   view). The header and the help stay fixed.
 - More and long lists of keys scroll when content exceeds the available height.
-- The Upscaler page with Supersampling (601.6 tall) scrolls only at interface scale above 1.15.
+- The Upscaler page with Supersampling (601.6 tall) scrolls only where the stage is too low for it.
 - The card stays clear of the Compact statistics pill at the top (bottom edge 64, `compactStatsBottom`) by 56; on a compact stage the
   pill hides instead (`compactStatsClearOfMenu`).
 - The focused row's help uses `AutoScrollingHelp` in a fixed-height box. Overflow scrolls automatically and a finger
@@ -635,15 +654,18 @@ values. `FakeStreamMenuHost` in `src/debug` supplies the values; `ShellActivity`
 
 ```
 adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellActivity --es preview_screen stream_menu \
-  --es preview_page <main|upscaler|bitrate|brightness|more|keys|commands|mouse|rumble|frame_gen> --ei preview_focus <tile 0..8> \
+  --es preview_page <main|overlay|upscaler|bitrate|brightness|more|keys|commands|mouse|rumble|frame_gen> --ei preview_focus <tile 0..8> \
   [--ei preview_upscaler_mode <0..4; 4 = Sharpen only, whose page has no Supersampling quality row>] \
+  [--es preview_overlay <full|compact|off>] [--ei preview_stats_size <80..120>] \
   [--ei preview_row <row of the page to focus>] [--ez preview_ps true] [--ez preview_animate true]
 ```
 
 | Extra | Type | Values | Required |
 |---|---|---|---|
 | `preview_screen` | `--es` | `stream_menu` | Yes |
-| `preview_page` | `--es` | `main`, `upscaler`, `bitrate`, `brightness`, `more`, `keys`, `commands`, `mouse`, `rumble`, `frame_gen` | No; defaults to `main` |
+| `preview_page` | `--es` | `main`, `overlay`, `upscaler`, `bitrate`, `brightness`, `more`, `keys`, `commands`, `mouse`, `rumble`, `frame_gen` | No; defaults to `main` |
+| `preview_overlay` | `--es` | `full`, `compact`, `off`: the statistics' state on the Statistics page | No; defaults to `full` |
+| `preview_stats_size` | `--ei` | `80..120`: the Statistics page's Size | No; defaults to `100` |
 | `preview_focus` | `--ei` | Tile `0..8` | Yes |
 | `preview_upscaler_mode` | `--ei` | `0..4`; `4` = Sharpen only, whose page has no Supersampling quality row | No |
 | `preview_row` | `--ei` | Row of the page to focus | No |

@@ -6,7 +6,7 @@
     <string name="settings_tab_display">Obraz</string>
     <string name="settings_tab_display_description">Jak stream vyplní obrazovku a které informace se při hraní zobrazují.</string>
     <string name="settings_tab_audio">Zvuk</string>
-    <string name="settings_tab_audio_description">Zvuk z PC a zvuky rozhraní aplikace Delos.</string>
+    <string name="settings_tab_audio_description">Zvuk z PC a zvuky rozhraní aplikace DELOS.</string>
     <string name="settings_tab_controls">Ovládání</string>
     <string name="settings_tab_controls_description">Gamepady, myš, dotyk, klávesnice a ovládání na obrazovce.</string>
     <string name="settings_tab_appearance">Vzhled</string>
@@ -14,9 +14,9 @@
     <string name="settings_tab_covers">Obaly</string>
     <string name="settings_tab_covers_description">Obaly, široké obaly, pozadí a loga z tvého PC nebo ze SteamGridDB.</string>
     <string name="settings_tab_devices">Zařízení</string>
-    <string name="settings_tab_devices_description">Spárovaná PC a co se stane při spuštění aplikace Delos.</string>
+    <string name="settings_tab_devices_description">Spárovaná PC a co se stane při spuštění aplikace DELOS.</string>
     <string name="settings_tab_about">O aplikaci</string>
-    <string name="settings_tab_about_description">Delos je fork aplikací Artemis a Moonlight, licencovaný pod GPLv3.</string>
+    <string name="settings_tab_about_description">DELOS je fork aplikací Artemis a Moonlight, licencovaný pod GPLv3.</string>
 
     <!-- Appearance choices: the animated background (names of the effects) -->
     <string name="settings_option_background_aurora">Aurora</string>
@@ -34,7 +34,7 @@
     <!-- Appearance choices: how the library is laid out on the start screen -->
 
     <!-- Appearance choices: color palettes -->
-    <string name="settings_option_palette_delos">Delos</string>
+    <string name="settings_option_palette_delos">DELOS</string>
     <string name="settings_option_palette_ember">Popel</string>
     <string name="settings_option_palette_rose">Pivoňka</string>
     <string name="settings_option_palette_orchid">Mlhovina</string>

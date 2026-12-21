@@ -32,7 +32,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import com.limelight.shell.platform.LocalContext
 import com.limelight.R
@@ -84,6 +86,28 @@ fun rememberProfilePlaytime(profiles: ProfileStore): Playtime {
     return remember(store, current, changes, resumes) { store.total(ProfileStore.currentId(context)) }
 }
 
+/**
+ * The width the header's stat card needs for its texts on one line at their full size, stage pixels from the card's outer edges (its
+ * margin included): the side menu widens to it (`ui/Layers.kt · sideMenuWidth`) instead of shrinking or cutting the streaming time.
+ */
+@Composable
+fun sideMenuHeaderNeed(playtime: Playtime): Float {
+    val texts = rememberPlaytimeTexts(playtime, rememberResumes())
+    val measurer = rememberTextMeasurer()
+    val stage = LocalStage.current
+    val k = stage.dpPerPx * LocalDensity.current.density
+    val colors = LocalDelosColors.current
+    val eyebrow = eyebrowStyle(colors.text3, shadow = null)
+    val number = valueStyle(colors.text, 31, FontWeight.Bold, shadow = null)
+    val unit = valueStyle(colors.text2, 21, FontWeight.SemiBold, shadow = null)
+    val last = valueStyle(colors.text2, 24, FontWeight.SemiBold, shadow = null)
+    fun w(text: String, style: TextStyle) = measurer.measure(text, style, maxLines = 1, softWrap = false).size.width / k
+    val time = maxOf(w(texts.eyebrowTime, eyebrow) + eyebrowTrail(), w(texts.full.number, number) + 8f + w(texts.full.unit, unit))
+    val lastWidth = maxOf(w(texts.eyebrowLast, eyebrow) + eyebrowTrail(), w(texts.last, last))
+    // margin 12 + padding 24 on each side, the two gaps of 28 around the 2 px divider; +1 for rounding of the measured widths
+    return 2 * (12f + 24f) + time + 28f + 2f + 28f + lastWidth + 1f
+}
+
 /** The PC in the side menu's header: its name and live state. */
 data class SidePc(val name: String, val state: SidePcState)
 
@@ -95,7 +119,6 @@ data class SidePc(val name: String, val state: SidePcState)
 @Composable
 fun SideMenuHeader(avatar: @Composable BoxScope.() -> Unit, name: String, pc: SidePc?, playtime: Playtime) {
     val colors = LocalDelosColors.current
-    val scale = LocalStage.current.textScale
     val res = textResources()
     val texts = rememberPlaytimeTexts(playtime, rememberResumes())
     val pcText = pc?.let { "${it.name} · ${res.getString(it.state.label)}" } ?: res.getString(R.string.shell_side_not_connected)
@@ -128,17 +151,17 @@ fun SideMenuHeader(avatar: @Composable BoxScope.() -> Unit, name: String, pc: Si
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.px)) {
                 Eyebrow(texts.eyebrowTime, colors.accent, shadow = null)
-                Row(Modifier.height((StatLines.value * scale).px), horizontalArrangement = Arrangement.spacedBy(8.px)) {
-                    BasicText(texts.full.number, Modifier.alignByBaseline(), style = valueStyle(colors.text, 30, FontWeight.Bold, shadow = null), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
-                    BasicText(texts.full.unit, Modifier.alignByBaseline(), style = valueStyle(colors.text2, 20, FontWeight.SemiBold, shadow = null), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
+                Row(Modifier.height(StatLines.value.px), horizontalArrangement = Arrangement.spacedBy(8.px)) {
+                    BasicText(texts.full.number, Modifier.alignByBaseline(), style = valueStyle(colors.text, 31, FontWeight.Bold, shadow = null), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
+                    BasicText(texts.full.unit, Modifier.alignByBaseline(), style = valueStyle(colors.text2, 21, FontWeight.SemiBold, shadow = null), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
                 }
             }
             StatDivider()
             Column(verticalArrangement = Arrangement.spacedBy(6.px)) {
                 Eyebrow(texts.eyebrowLast, colors.text3, shadow = null)
-                Box(Modifier.height((StatLines.value * scale).px), contentAlignment = Alignment.CenterStart) {
+                Box(Modifier.height(StatLines.value.px), contentAlignment = Alignment.CenterStart) {
                     BasicText(
-                        texts.last, style = valueStyle(colors.text2, 23, FontWeight.SemiBold, shadow = null),
+                        texts.last, style = valueStyle(colors.text2, 24, FontWeight.SemiBold, shadow = null),
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
                     )
                 }
@@ -154,7 +177,7 @@ fun SideMenuHeader(avatar: @Composable BoxScope.() -> Unit, name: String, pc: Si
 private fun PcLine(pc: SidePc?) {
     val colors = LocalDelosColors.current
     val res = textResources()
-    val style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 21.tpx)
+    val style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx)
     if (pc == null) {
         BasicText(res.getString(R.string.shell_side_not_connected), style = style, maxLines = 1, overflow = TextOverflow.Ellipsis)
         return

@@ -38,7 +38,7 @@
     <string name="home_chip_virtual_display">Pantalla virtual</string>
 
     <string name="home_quit_done">%1$s se ha cerrado</string>
-    <string name="home_quit_starting">Delos aún se está conectando a %1$s</string>
+    <string name="home_quit_starting">DELOS aún se está conectando a %1$s</string>
     <string name="home_quit_failed">No se pudo cerrar %1$s</string>
     <string name="home_quit_other_device">Otro dispositivo inició %1$s; ciérralo allí o en el PC</string>
 </resources>

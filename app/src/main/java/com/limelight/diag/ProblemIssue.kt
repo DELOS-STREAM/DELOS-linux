@@ -16,27 +16,27 @@ object ProblemIssue {
             ProblemKind.JAVA_CRASH -> if (problem.viaExitRecord) titled("Crash", problem.subject) else "Crash: ${problem.subject}"
             ProblemKind.NATIVE_CRASH -> titled("Native crash", problem.subject)
             ProblemKind.ANR -> titled("Not responding", problem.subject)
-            ProblemKind.UNCLEAN_EXIT -> "Delos stopped without closing normally"
+            ProblemKind.UNCLEAN_EXIT -> "DELOS stopped without closing normally"
             ProblemKind.STREAM_FAILED -> "Stream failed: ${problem.subject}"
         }
         val what = buildString {
             appendLine(problem.kind.issueSentence)
             appendLine()
-            append("(Created from the problem report in Delos. Please add what you were doing just before.)")
+            append("(Created from the problem report in DELOS. Please add what you were doing just before.)")
         }
         return common(info, attachment, title, what, logsText(problem), if (problem.kind == ProblemKind.STREAM_FAILED) IssueUrl.AREA_CONNECTION else IssueUrl.AREA_OTHER)
     }
 
     /** The draft of a report the user started without a detected problem (Debug info): the form's own title and log summary stay empty. */
     fun manualDraft(info: DeviceInfo, attachment: ReportAttachment): IssueDraft {
-        return common(info, attachment, "", "(Created from the problem report in Delos. Please describe what happened and what you were doing.)", "", null)
+        return common(info, attachment, "", "(Created from the problem report in DELOS. Please describe what happened and what you were doing.)", "", null)
     }
 
     private fun common(info: DeviceInfo, attachment: ReportAttachment, title: String, what: String, logs: String, area: String?) = IssueDraft(
         title = title,
         whatHappened = what,
         device = "${info.manufacturer} ${info.model}, ${info.systemLine()}",
-        build = "Delos ${info.delosVersion} (${info.buildType})",
+        build = "DELOS ${info.delosVersion} (${info.buildType})",
         streamSettings = info.settings.joinToString(", ") { (label, value) -> "$label $value" },
         logs = logs,
         area = area,
@@ -45,9 +45,9 @@ object ProblemIssue {
     )
 
     private fun attachmentSentence(attachment: ReportAttachment): String = when (attachment) {
-        is ReportAttachment.File -> "The diagnostic log was saved by Delos as `${attachment.name}` in the Downloads folder. I attach it to this issue."
+        is ReportAttachment.File -> "The diagnostic log was saved by DELOS as `${attachment.name}` in the Downloads folder. I attach it to this issue."
         is ReportAttachment.Link ->
-            "The cleaned diagnostic log was uploaded by Delos to its report service; the link above is readable by anyone who has it" +
+            "The cleaned diagnostic log was uploaded by DELOS to its report service; the link above is readable by anyone who has it" +
                 " and works until ${attachment.expires.take(10)}."
     }
 

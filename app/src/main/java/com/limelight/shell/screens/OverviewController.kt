@@ -174,6 +174,9 @@ internal class OverviewController(private val scope: CoroutineScope) {
     /** The overview is up and nothing moves: the focus ring shows. */
     val settled: Boolean get() = app != null && !opening && !leaving
 
+    /** The closing has reached its hand back ([OverviewMotion.HAND_BACK_START]): the card shows in its row again, under the flying cover. */
+    val handedBack: Boolean get() = closing && !reduced && clock.value >= OverviewMotion.HAND_BACK_START
+
     /** The header's cover has its [slot] (see [coverPlaced]); the flight's arc is [arcPx] screen pixels ([OverviewMotion.ARC]). */
     fun placeCover(slot: Rect, arcPx: Float) {
         this.slot = slot
@@ -295,8 +298,12 @@ internal class OverviewController(private val scope: CoroutineScope) {
         fun openTotal(reduced: Boolean): Int =
             if (reduced) OverviewMotion.CUE_DELAY + 5 * OverviewMotion.HEADER_STAGGER + Motion.FADE else OverviewMotion.OPEN_TOTAL
 
-        /** The closing clock: every part has left and the flight's spring has landed on the card ([OverviewMotion.CLOSE_SETTLE]). */
+        /**
+         * The closing clock: every part has left, the flight's spring has landed on the card ([OverviewMotion.CLOSE_SETTLE]) and the
+         * flying cover has faded out over it ([OverviewMotion.HAND_BACK]).
+         */
         fun closeTotal(reduced: Boolean): Int =
-            if (reduced) Motion.FADE else maxOf(OverviewMotion.FLIGHT_OUT, OverviewMotion.PAGE_OUT, OverviewMotion.BACKDROP_OUT, OverviewMotion.CLOSE_SETTLE)
+            if (reduced) Motion.FADE
+            else maxOf(OverviewMotion.FLIGHT_OUT, OverviewMotion.PAGE_OUT, OverviewMotion.BACKDROP_OUT, OverviewMotion.HAND_BACK_START + OverviewMotion.HAND_BACK)
     }
 }

@@ -5,6 +5,8 @@ com/limelight/shell/ui/Colors.kt
 com/limelight/shell/ui/Motion.kt
 com/limelight/shell/ui/TvLook.kt
 com/limelight/shell/ui/StagePlanner.kt
+com/limelight/shell/ui/BarZoom.kt
+com/limelight/shell/ui/PanelSize.kt
 com/limelight/shell/ui/Symbols.kt
 com/limelight/shell/ui/BackgroundShaderSources.kt
 com/limelight/shell/screens/StatLines.kt
@@ -30,6 +32,7 @@ com/limelight/shell/screens/OverviewViewerDecisions.kt
 com/limelight/shell/screens/SettingsSearchReadings.kt
 com/limelight/shell/screens/TrailerQuality.kt
 com/limelight/shell/settings/AspectRatios.kt
+com/limelight/shell/settings/DiscordPresenceSetting.kt
 com/limelight/shell/settings/PhoneOnlySettings.kt
 com/limelight/shell/ui/FocusedListPolicy.kt
 com/limelight/shell/ui/HyperspaceConfig.kt
@@ -135,7 +138,9 @@ com/limelight/shell/ui/InputKinds.kt
 com/limelight/shell/ui/Type.kt
 com/limelight/shell/ui/Compact.kt
 com/limelight/shell/ui/ContentArea.kt
+com/limelight/shell/ui/RoomShare.kt
 com/limelight/shell/ui/CircleRowFit.kt
+com/limelight/shell/ui/LabelWrap.kt
 com/limelight/shell/ui/FocusSpacing.kt
 com/limelight/shell/ui/CoverTitle.kt
 com/limelight/shell/ui/Art.kt
@@ -276,9 +281,11 @@ com/limelight/diag/ReportOutcomeText.kt
 com/limelight/diag/ReportSubmission.kt
 com/limelight/diag/ScrubContextCollector.kt
 com/limelight/shell/settings/AppearanceStore.kt
+com/limelight/shell/settings/InterfaceSize.kt
 com/limelight/shell/DelosToastSession.kt
 com/limelight/shell/DeviceFlows.kt
 com/limelight/shell/LiveBackdrop.kt
+com/limelight/shell/StreamGlass.kt
 com/limelight/shell/ScreenshotEffect.kt
 com/limelight/shell/Shell.kt
 com/limelight/shell/ShellHost.kt
@@ -394,11 +401,13 @@ com/limelight/shell/screens/PlaytimeBlock.kt
 com/limelight/shell/screens/ProfileScreen.kt
 com/limelight/shell/screens/SettingsActions.kt
 com/limelight/shell/screens/SettingsFit.kt
+com/limelight/shell/screens/SettingsHeader.kt
 com/limelight/shell/screens/SettingsScreen.kt
 com/limelight/shell/screens/SettingsSearchAliases.kt
 com/limelight/shell/screens/SettingsSearchText.kt
 com/limelight/shell/screens/SideMenuHeader.kt
 com/limelight/shell/screens/StartWorldSwipe.kt
+com/limelight/shell/screens/TabSwipe.kt
 com/limelight/shell/screens/TutorialInputFit.kt
 com/limelight/shell/screens/TutorialLessonFit.kt
 com/limelight/shell/screens/TutorialParts.kt
@@ -449,7 +458,9 @@ com/limelight/shell/ui/FocusTransfer.kt
 com/limelight/shell/ui/FocusedListNavigation.kt
 com/limelight/shell/ui/GameTags.kt
 com/limelight/shell/ui/GenreIcons.kt
+com/limelight/shell/ui/GlassLight.kt
 com/limelight/shell/ui/HeroBitmap.kt
+com/limelight/shell/ui/Legibility.kt
 com/limelight/shell/ui/HeroMotion.kt
 com/limelight/shell/ui/HintFit.kt
 com/limelight/shell/ui/HintKinds.kt
@@ -472,6 +483,7 @@ com/limelight/shell/ui/RowNavigation.kt
 com/limelight/shell/ui/RowPicker.kt
 com/limelight/shell/ui/RowPickerLogic.kt
 com/limelight/shell/ui/Rows.kt
+com/limelight/shell/ui/RowValueFit.kt
 com/limelight/shell/ui/RumbleIcons.kt
 com/limelight/shell/ui/RumbleText.kt
 com/limelight/shell/ui/SegmentedSwitch.kt
@@ -501,7 +513,11 @@ com/limelight/shell/settings/StreamMenuKeyboard.kt
 com/limelight/shell/ui/KeyNames.kt
 com/limelight/shell/screens/TutorialPlan.kt
 com/limelight/shell/ui/FirstUseHint.kt
+com/limelight/shell/ui/HintLift.kt
 com/limelight/shell/settings/FirstUseHintStore.kt
 com/limelight/shell/FirstUseHintHost.kt
 com/limelight/shell/FirstUseHintTexts.kt
 com/limelight/shell/ui/GlyphText.kt
+com/limelight/shell/ui/WheelSpring.kt
+com/limelight/shell/ui/WheelScroll.kt
+com/limelight/shell/ui/SideMenuStyle.kt

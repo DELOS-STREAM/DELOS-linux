@@ -1,6 +1,8 @@
 package com.limelight.shell.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
+import com.limelight.shell.ui.GlassRole
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
@@ -42,7 +44,7 @@ internal fun GenrePill(genres: List<GameGenre>, gameColors: GameColors?) {
     // How vivid the game's color is (1 = as the palette's) sets the pill's saturation; the accent's is 1
     val vividness = gameColors?.saturations?.firstOrNull() ?: 1f
     val tint = genreTint(hue, vividness * 80f, colors.dark)
-    Pill(genres.map { PillEntry(genreIcon(it.id), genreName(res, it)) }, tint.content, tint.content, Modifier.glass(colors.surface).background(tint.fill), tint.border)
+    Pill(genres.map { PillEntry(genreIcon(it.id), genreName(res, it)) }, tint.content, tint.content, Modifier.glass(GlassRole.BADGE, colors.surface, CircleShape).background(tint.fill), tint.border)
 }
 
 /** How far the theme's hue lies from the genre's when the game has no second color. */
@@ -69,5 +71,5 @@ internal fun ThemePill(themes: List<GameGenre>, gameColors: GameColors?) {
     val saturations = gameColors?.saturations.orEmpty()
     val vividness = saturations.getOrNull(1) ?: saturations.firstOrNull() ?: 1f
     val tint = themeTint(hue, vividness * 80f * .7f, colors.dark)
-    Pill(themes.map { PillEntry(themeIcon(it.id), themeName(res, it)) }, tint.content, tint.content, Modifier.glass(colors.surface).background(tint.fill), tint.border)
+    Pill(themes.map { PillEntry(themeIcon(it.id), themeName(res, it)) }, tint.content, tint.content, Modifier.glass(GlassRole.BADGE, colors.surface, CircleShape).background(tint.fill), tint.border)
 }

@@ -52,6 +52,40 @@ AVFrame* testFrame() {
     return frame;
 }
 
+/**
+ * The same picture as PyroWave's HDR10 frames reach the presenter (moonlight_core_bridge.cpp presentPyroWaveHdr): three planes of
+ * 16-bit UNORM samples (yuv420p16, the decoder's R16 planes), each 10-bit code scaled to the full 16 bits, chroma centre-sited.
+ */
+AVFrame* planar16Frame(const AVFrame* p010) {
+    AVFrame* frame = av_frame_alloc();
+    if (frame == nullptr) return nullptr;
+    frame->format = AV_PIX_FMT_YUV420P16;
+    frame->width = kWidth;
+    frame->height = kHeight;
+    if (av_frame_get_buffer(frame, 32) < 0) { av_frame_free(&frame); return nullptr; }
+    const auto unorm = [](uint16_t p010Sample) { return static_cast<uint16_t>(std::lround((p010Sample >> 6) * 65535.0 / 1023.0)); };
+    for (int y = 0; y < kHeight; ++y) {
+        const auto* source = reinterpret_cast<const uint16_t*>(p010->data[0] + static_cast<size_t>(y) * p010->linesize[0]);
+        auto* row = reinterpret_cast<uint16_t*>(frame->data[0] + static_cast<size_t>(y) * frame->linesize[0]);
+        for (int x = 0; x < kWidth; ++x) row[x] = unorm(source[x]);
+    }
+    for (int y = 0; y < kHeight / 2; ++y) {
+        const auto* source = reinterpret_cast<const uint16_t*>(p010->data[1] + static_cast<size_t>(y) * p010->linesize[1]);
+        auto* cb = reinterpret_cast<uint16_t*>(frame->data[1] + static_cast<size_t>(y) * frame->linesize[1]);
+        auto* cr = reinterpret_cast<uint16_t*>(frame->data[2] + static_cast<size_t>(y) * frame->linesize[2]);
+        for (int x = 0; x < kWidth / 2; ++x) {
+            cb[x] = unorm(source[2 * x]);
+            cr[x] = unorm(source[2 * x + 1]);
+        }
+    }
+    frame->color_primaries = p010->color_primaries;
+    frame->color_trc = p010->color_trc;
+    frame->colorspace = p010->colorspace;
+    frame->color_range = p010->color_range;
+    frame->chroma_location = AVCHROMA_LOC_CENTER;
+    return frame;
+}
+
 /** A host's HDR10 metadata: BT.2020 primaries, D65, a 1000-nit mastering display. */
 DelosHdrMetadata testMetadata() {
     DelosHdrMetadata metadata{};
@@ -239,6 +273,12 @@ int main(int argc, char** argv) {
     bool ok = true;
     bool vulkan = false;
     ok = offscreen("software P010", software, metadata, vulkan) && ok;
+    if (vulkan) {
+        AVFrame* planar = planar16Frame(software);
+        bool unused = false;
+        ok = planar != nullptr && offscreen("software yuv420p16 (PyroWave HDR10)", planar, metadata, unused) && ok;
+        av_frame_free(&planar);
+    }
     AVFrame* hardware = vulkan ? vaapiFrame(software) : nullptr;
     if (hardware != nullptr) {
         bool unused = false;

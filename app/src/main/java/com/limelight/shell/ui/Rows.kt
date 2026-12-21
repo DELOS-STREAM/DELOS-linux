@@ -4,7 +4,16 @@ import com.limelight.shell.platform.shellKeyEvent
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.stringResource
 import com.limelight.R
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
@@ -20,6 +29,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -33,6 +43,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -66,13 +78,22 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.AlignmentLine
+import androidx.compose.ui.layout.FirstBaseline
+import androidx.compose.ui.layout.LastBaseline
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.em
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.focus.FocusRequester
 import com.limelight.shell.ContextMenu
 import com.limelight.shell.settings.SettingImpact
+import kotlin.math.roundToInt
 
 /** The value side of a settings row. */
 @Immutable
@@ -155,11 +176,15 @@ internal fun rowTouch(value: RowValue, wasFocused: Boolean, enabled: Boolean, ca
 }
 
 /**
- * Rows on two lines: a [SettingRow] under this puts its value under its name (the name's line, then the value's), so the row fits a
- * narrow list; a switch and an action's chevron stay at the right. The settings family provides it while its help panel stands beside
- * a compact list (`screens/SettingsFit.kt`, variant BESIDE).
+ * A narrow list: its value rows stack (the name's line, the value in a full-width selector pill under it, the impact chips under the pill)
+ * while any of them does not fit its name and its value on one line ([RowValueFit], [RowStack]); otherwise every value stays beside its
+ * name, as in a wide list. A switch and an action's chevron always stay at the right. The settings family provides it while its help panel
+ * stands beside a compact list (`screens/SettingsFit.kt`, variant BESIDE).
  */
 val LocalRowValueUnder = staticCompositionLocalOf { false }
+
+/** The stacking of the [SettingRowList] the row is in ([RowStack]); none outside a list (a row then decides alone). */
+val LocalRowStack = staticCompositionLocalOf<RowStack?> { null }
 
 /**
  * A settings row (`.row`): icon, label with an optional description, and the value. Used by the side
@@ -309,7 +334,7 @@ fun SettingRow(
         if (glide == null && focused) {
             Box(
                 Modifier.matchParentSize()
-                    .then(LocalBackdropHaze.current?.let { Modifier.backdropBlur(it, 8f, colors.surface2) } ?: Modifier.background(colors.surface2))
+                    .glass(GlassRole.PANEL, colors.surface2, shape)
             )
         }
         // A game setting that differs from the profile: a violet tint with a faint ring; a risky setting: the same in red-orange,
@@ -332,18 +357,48 @@ fun SettingRow(
         }
         // A row that cannot be changed: faded AND without colour (owner, 2026-12-13), except its status dot, which says why
         val greyed = if (enabled) Modifier else Modifier.alpha(.45f).desaturated()
-        // In a narrow list the value goes under the name (LocalRowValueUnder); a switch and an action's chevron stay at the right
-        val valueUnder = LocalRowValueUnder.current && value !is RowValue.Toggle && value !is RowValue.Action
-        val name: @Composable () -> Unit = {
-            // Cost-bearing rows: the chips on their own line above the title, on the same left edge; the title keeps the full width
-            if (impact != null) ImpactChips(impact, focused, Modifier.padding(bottom = 2.px))
-            MarqueeText(label, active = focused, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx))
+        // In a narrow list the row may stack (LocalRowValueUnder, RowValueFit): the name, the value in a selector pill under it, the chips under
+        // the pill; a switch and an action's chevron stay at the right
+        val narrow = LocalRowValueUnder.current && value !is RowValue.Toggle && value !is RowValue.Action
+        val nameStyle = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx)
+        val measurer = if (narrow) rememberTextMeasurer() else null
+        // The list stacks as a whole (RowStack): this row reports whether it has to, and leaves the list with its report
+        val stack = if (narrow) LocalRowStack.current else null
+        val stackToken = remember { Any() }
+        if (stack != null) DisposableEffect(stack) { onDispose { stack.leave(stackToken) } }
+        // The chips come and go with another setting (PyroWave's chroma, Sharpen only's supersampling): like an inset group's row (M1), their
+        // line opens and closes on the geometry spring while they fade in after it starts and out before it ends, the row's least height
+        // with them; they keep their last levels while they leave. Reduced motion: the line snaps, the chips fade
+        val lastImpact = remember { arrayOf(impact) }
+        if (impact != null) lastImpact[0] = impact
+        val chipsRoom by animateFloatAsState(if (impact != null) 1f else 0f,
+            if (reduced) snap() else spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS, .001f), label = "impactRoom")
+        // Cost-bearing rows: the chips on their own line, on the name's left edge (above the title on one line, under the pill stacked)
+        val chips: @Composable () -> Unit = {
+            val line: FiniteAnimationSpec<IntSize> = if (reduced) snap() else spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS, IntSize.VisibilityThreshold)
+            AnimatedVisibility(
+                visible = impact != null,
+                enter = expandVertically(line, Alignment.Bottom) + fadeIn(tween(Motion.INSET_ROW_IN, if (reduced) 0 else Motion.INSET_ROW_DELAY, EaseOut)),
+                exit = fadeOut(tween(Motion.INSET_ROW_OUT, easing = Motion.In)) + shrinkVertically(line, Alignment.Bottom),
+            ) {
+                (impact ?: lastImpact[0])?.let { ImpactChips(it, focused, Modifier.padding(bottom = 2.px)) }
+            }
+        }
+        // A switch's or a chevron's row never stacks: its long name wraps beside it on up to two lines (RowValueFit.NAME_LINES), the rest keep
+        // one line that scrolls while focused
+        val nameLine: @Composable () -> Unit = if (value is RowValue.Toggle || value is RowValue.Action) {
+            { BasicText(label, style = nameStyle, maxLines = RowValueFit.NAME_LINES, overflow = TextOverflow.Ellipsis) }
+        } else {
+            { MarqueeText(label, active = focused, style = nameStyle) }
+        }
+        val subtitleLine: @Composable () -> Unit = {
             if (subtitle != null) BasicText(
                 subtitle, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx, lineHeight = 1.35.em),
+                style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.35.em),
                 modifier = Modifier.padding(top = 2.px),
             )
         }
+        val title: @Composable () -> Unit = { nameLine(); subtitleLine() }
         val notes: @Composable () -> Unit = {
             if (beta) BetaBadge(Modifier.padding(top = 6.px))
             if (override != null) {
@@ -351,64 +406,152 @@ fun SettingRow(
                     CustomBadge()
                     BasicText(
                         override.profileLine, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 19.tpx, lineHeight = 1.35.em),
+                        style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.35.em),
                     )
                 }
             } else if (description != null) {
                 BasicText(
                     description,
-                    style = TextStyle(color = descriptionColor ?: colors.text3, fontFamily = Figtree, fontSize = 19.tpx, lineHeight = 1.35.em),
+                    style = TextStyle(color = descriptionColor ?: colors.text3, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.35.em),
                     modifier = Modifier.padding(top = 4.px),
                 )
             }
         }
+        val onPart: (Int) -> Unit = { dir -> partTap { if (value is RowValue.Toggle) activate() else adjust?.invoke(dir) } }
         val valueGroup: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.cpx)) {
                 if (status != null) ToneDot(status)
                 // Touch: a round button that is always there and always takes its room (52 px + the gap)
                 if (override != null && override.touch) RowResetButton(override, focused && enabled)
                 Box(greyed) {
-                    RowValueView(value, focused, choice, calm, under = valueUnder, onPart = { dir ->
-                        partTap { if (value is RowValue.Toggle) activate() else adjust?.invoke(dir) }
-                    })
-                    // Controller: the pill takes no room at all. It is drawn over the free space left of the value (right of it when the value
-                    // is under the name), only while the row is focused, so the title column never changes its width (and never re-wraps)
-                    // when focus arrives
+                    RowValueView(value, focused, choice, calm, natural = narrow, onPart = onPart)
+                    // Controller: the pill takes no room at all, not even its height (a taller box would lift the value off the name's centre
+                    // line): it is drawn over the free space left of the value, centred on the value's line, only while the row is focused, so
+                    // the title column never changes its width (and never re-wraps) when focus arrives
                     if (override != null && !override.touch) {
                         val resetGap = 14.px
-                        Box(Modifier.align(if (valueUnder) Alignment.CenterEnd else Alignment.CenterStart).layout { measurable, constraints ->
-                            val pill = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity))
-                            layout(0, pill.height) { pill.place(if (valueUnder) resetGap.roundToPx() else -pill.width - resetGap.roundToPx(), 0) }
+                        Box(Modifier.align(Alignment.CenterStart).layout { measurable, constraints ->
+                            val pill = measurable.measure(constraints.copy(minWidth = 0, maxWidth = Constraints.Infinity, minHeight = 0, maxHeight = Constraints.Infinity))
+                            layout(0, 0) { pill.place(-pill.width - resetGap.roundToPx(), -pill.height / 2) }
                         }) { RowResetButton(override, focused && enabled) }
                     }
                 }
             }
         }
-        Row(
-            Modifier.fillMaxWidth()
-                .defaultMinSize(minHeight = targetPx(if (compact) 80 else if (impact != null) IMPACT_ROW_MIN_HEIGHT else 92))
-                .padding(horizontal = 26.cpx, vertical = 14.cpx),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(22.cpx),
-        ) {
-            Box(greyed.width((if (compact) 44 else 52).cpx), contentAlignment = Alignment.CenterStart) {
-                RowIcon(icon, focused, calm)
-            }
-            if (valueUnder) {
-                // The name's line, the value's line 6 px under it, then the notes; the value keeps its colour rules (a status dot stays in colour)
-                Column(Modifier.weight(1f)) {
-                    Column(greyed) { name() }
-                    Box(Modifier.padding(top = 6.px)) { valueGroup() }
-                    Column(greyed) { notes() }
-                }
-            } else {
-                Column(greyed.weight(1f)) {
-                    name()
-                    notes()
-                }
-                valueGroup()
+        // Stacked: the value's line across the whole width, a choice or a slider in its selector pill (a status dot and a touch reset before it)
+        val pillLine: @Composable () -> Unit = {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.cpx)) {
+                if (status != null) ToneDot(status)
+                if (override != null && override.touch) RowResetButton(override, focused && enabled)
+                Box(greyed.weight(1f)) { RowValueView(value, focused, choice, calm, natural = true, pill = true, onPart = onPart) }
             }
         }
+        // Stacked, controller: the reset takes no room; it is drawn at the end of the name's line while the row is focused
+        val resetOverlay: @Composable () -> Unit = { if (override != null && !override.touch) RowResetButton(override, focused && enabled) }
+        val rowMin = if (compact) targetPx(80) else targetPx(92) + (targetPx(IMPACT_ROW_MIN_HEIGHT) - targetPx(92)) * chipsRoom
+        // What the row's least height leaves its content: a name on two lines adds its second line to it (oneLineRow)
+        val lineMin = rowMin - RowValueFit.VERTICAL_PADDING.cpx * 2
+        Row(
+            Modifier.fillMaxWidth()
+                .defaultMinSize(minHeight = rowMin)
+                .padding(horizontal = RowValueFit.PADDING.cpx, vertical = RowValueFit.VERTICAL_PADDING.cpx),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(RowValueFit.GAP.cpx),
+        ) {
+            // Stacked, the icon's ink keeps the row's inset from the left edge as the pill does from the right (its glyph's side bearing left out)
+            val iconShift = if (stack?.stacked == true) -RowValueFit.ICON_INK else 0f
+            Box(greyed.width((if (compact) RowValueFit.ICON_COMPACT else RowValueFit.ICON).cpx).offset(x = iconShift.px), contentAlignment = Alignment.CenterStart) {
+                RowIcon(icon, focused, calm)
+            }
+            val gap = RowValueFit.GAP.cpx
+            // One line: the chips, the name and what stands under it take what the value (at its natural width, at the right) leaves; the
+            // block and every trailing element are centred on the row (oneLineRow)
+            val chipsSlot: @Composable () -> Unit = { Column(greyed) { chips() } }
+            val nameSlot: @Composable () -> Unit = { Column(greyed) { nameLine() } }
+            val belowSlot: @Composable () -> Unit = { Column(greyed) { subtitleLine(); notes() } }
+            if (measurer == null) Layout(listOf(chipsSlot, nameSlot, valueGroup, belowSlot), Modifier.weight(1f)) { (chipsM, nameM, valueM, belowM), c ->
+                oneLineRow(c.maxWidth, gap.roundToPx(), c.minHeight, lineMin.roundToPx(), chipsM.first(), nameM.first(), valueM.first(), belowM.first())
+            } else {
+                // A narrow list: beside as above while every value row of the list fits its name and its value on one line (RowValueFit.under,
+                // RowStack), else stacked (owner, 2026-12-19; prototype build/stacked-row-proto, variant A): the name's line, the value's selector pill
+                // STACK_GAP under it across the whole width, the chips' line STACK_GAP under the pill (the gap opens and closes with the
+                // chips), then the notes; everything on the name's left edge. The row's inset is the same on all four sides (RowValueFit.PADDING):
+                // the topmost ink (the name's tallest letters, or a controller's reset pill on the name's line) that far under the top, the last
+                // line that far over the bottom, as the pill's end from the right
+                val stackGap = RowValueFit.STACK_GAP.px
+                val stackBottom = RowValueFit.STACK_BOTTOM.cpx
+                val nameInk = RowValueFit.NAME_INK.px
+                val chipsInkPx = RowValueFit.CHIPS_INK.px
+                Layout(listOf(chipsSlot, { Column(greyed) { title() } }, valueGroup, pillLine, { Column(greyed) { notes() } }, resetOverlay, nameSlot, belowSlot),
+                    Modifier.weight(1f)) { m, c ->
+                    val (chipsM, titleM, valueM, pillM, notesM) = m
+                    val width = c.maxWidth
+                    val gapPx = gap.roundToPx()
+                    val valueNatural = valueM.first().maxIntrinsicWidth(Constraints.Infinity)
+                    val nameNatural = measurer.measure(label, nameStyle, maxLines = 1, softWrap = false).size.width
+                    val loose = Constraints(maxWidth = width)
+                    val need = RowValueFit.under(width.toFloat(), nameNatural.toFloat(), valueNatural.toFloat(), gapPx.toFloat())
+                    stack?.report(stackToken, need)
+                    if (stack?.stacked ?: need) {
+                        val n = titleM.first().measure(loose)
+                        val p = pillM.first().measure(loose)
+                        val ch = chipsM.first().measure(loose)
+                        val notes = notesM.first().measure(loose)
+                        val reset = m[5].firstOrNull()?.measure(Constraints())
+                        val gapY = stackGap.roundToPx()
+                        val resetTop = reset?.let { (n.height - it.height) / 2 }
+                        val inkTop = minOf(nameInk.roundToPx(), resetTop ?: Int.MAX_VALUE)
+                        val top = stackBottom.roundToPx() - inkTop
+                        // The pill STACK_GAP under the name's line, or under the reset pill where that reaches lower
+                        val lineBottom = maxOf(n.height, if (reset != null && resetTop != null) resetTop + reset.height else 0)
+                        val pillY = top + lineBottom + gapY
+                        val chipsY = pillY + p.height + (gapY * chipsRoom).roundToInt()
+                        // The chips as the last line: the room under their bars is part of the inset
+                        val chipsInk = if (notes.height == 0) (chipsInkPx.toPx() * chipsRoom).roundToInt() else 0
+                        layout(width, chipsY + ch.height + notes.height + stackBottom.roundToPx() - chipsInk) {
+                            n.place(0, top)
+                            p.place(0, pillY)
+                            ch.place(0, chipsY)
+                            notes.place(0, chipsY + ch.height)
+                            reset?.place(width - reset.width, top + (resetTop ?: 0))
+                        }
+                    } else oneLineRow(width, gapPx, c.minHeight, lineMin.roundToPx(), chipsM.first(), m[6].first(), valueM.first(), m[7].first())
+                }
+            }
+        }
+    }
+}
+
+/**
+ * A [SettingRow] on one line: the chips over the name over what stands under it (a subtitle, badges, the note) take what the value (at its
+ * natural width, at the right edge) leaves, [gap] from it; the block and the value are both centred on the row (owner, 2026-12-19, replacing
+ * the same day's "the name line's centre", which put the value high in a row with a note under its name: every trailing element of a
+ * one-line row, the value, its arrows, a switch, a slider, a reset pill, sits on the row's centre, the whole text block's centre, with
+ * equal room above and below inside the focus ring), the row growing where a tall value would otherwise reach past it. A name on two lines
+ * (a switch's, [RowValueFit.NAME_LINES]) adds just its second line to the row's least content height [lineMin]: the row keeps the insets
+ * it has with the name on one line.
+ */
+private fun MeasureScope.oneLineRow(
+    width: Int, gap: Int, minHeight: Int, lineMin: Int, chips: Measurable, name: Measurable, value: Measurable, below: Measurable,
+): MeasureResult {
+    val v = value.measure(Constraints(maxWidth = width))
+    val textWidth = (width - v.width - gap).coerceAtLeast(0)
+    val text = Constraints(minWidth = textWidth, maxWidth = textWidth)
+    val ch = chips.measure(text)
+    val n = name.measure(text)
+    val b = below.measure(text)
+    val block = ch.height + n.height + b.height
+    // What the name's lines after its first add (0 on one line): the row grows by them over its one-line height
+    val first = n[FirstBaseline]
+    val last = n[LastBaseline]
+    val extra = if (first == AlignmentLine.Unspecified || last == AlignmentLine.Unspecified) 0 else last - first
+    // The block and the value centred on the row, which grows where the value is taller
+    val at = RowValueFit.oneLine(block, v.height, extra, lineMin, minHeight)
+    return layout(width, at.height) {
+        ch.place(0, at.blockTop)
+        n.place(0, at.blockTop + ch.height)
+        b.place(0, at.blockTop + ch.height + n.height)
+        v.place(width - v.width, at.valueTop)
     }
 }
 
@@ -516,7 +659,10 @@ val SETTING_ROWS = FocusGap(SETTING_ROW_LOOK, IMPACT_ROW_MIN_HEIGHT.toFloat(), 1
  */
 @Composable
 fun SettingRowList(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    RowGlideHost(ROW_RING, ROW_CORNER, ROW_FOCUS_SCALE, modifier, content = content)
+    val stack = remember { RowStack() }
+    CompositionLocalProvider(LocalRowStack provides stack) {
+        RowGlideHost(ROW_RING, ROW_CORNER, ROW_FOCUS_SCALE, modifier, content = content)
+    }
 }
 
 /**
@@ -547,12 +693,34 @@ private fun RowIcon(icon: String, focused: Boolean, calm: Boolean) {
     Symbol(icon, 34.tpx, color, filled = focused)
 }
 
+/**
+ * The selector pill of a stacked row ([SettingRow] in a narrow list, owner 2026-12-19): the whole width under the name, [RowValueFit.PILL_HEIGHT]
+ * high, a faint fill and the line colour at rest, a brighter fill and an accent2 edge on the focused row, cross-fading with the row's other
+ * focus effects. A choice puts its arrows at the pill's ends and its label in the middle; a slider's track fills it, its number at the end.
+ */
 @Composable
-private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion, calm: Boolean, under: Boolean = false, onPart: (direction: Int) -> Unit = {}) {
+private fun SelectorPill(focused: Boolean, calm: Boolean, content: @Composable RowScope.() -> Unit) {
+    val colors = LocalDelosColors.current
+    val spec = tween<Color>(if (calm) Motion.ROW_FOCUS else Motion.FADE, easing = Motion.Ease)
+    val fill by animateColorAsState(colors.text.copy(alpha = if (focused) RowValueFit.PILL_FILL_FOCUSED else RowValueFit.PILL_FILL), spec, label = "pillFill")
+    val edge by animateColorAsState(if (focused) colors.accent2.copy(alpha = RowValueFit.PILL_EDGE_FOCUSED) else colors.line, spec, label = "pillEdge")
+    Row(
+        Modifier.fillMaxWidth().height(RowValueFit.PILL_HEIGHT.px).background(fill, CircleShape).border(1.px, edge, CircleShape)
+            .padding(horizontal = RowValueFit.PILL_PADDING.px),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(RowValueFit.VALUE_GAP.px),
+        content = content,
+    )
+}
+
+/** A value of a [SettingRow]: beside or under its name, or ([pill]) a choice or a slider in the stacked row's [SelectorPill]. */
+@Composable
+private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion, calm: Boolean, natural: Boolean = false, pill: Boolean = false,
+    onPart: (direction: Int) -> Unit = {}) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val tight = LocalStage.current.shape == StageShape.COMPACT
-    val text = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 23.tpx)
+    val text = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 25.tpx)
     // The arrows cross-fade with the rest of the row's focus effects while it is calm; a choice's arrows always fade
     val arrowColor = animateColorAsState(if (focused) colors.accent2 else colors.text3, tween(if (calm) Motion.ROW_FOCUS else Motion.FADE, easing = Motion.Ease), label = "chevron")
     val staticArrows = if (focused) colors.accent2 else colors.text3
@@ -561,88 +729,104 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
     fun Modifier.partTap(direction: Int) = pointerInput(direction) { detectTapGestures(onTap = { part(direction) }) }
     when (value) {
         is RowValue.Toggle -> Box(Modifier.partTap(0)) { Switch(value.on) }
-        // The arrows are always shown (muted when not focused), so all values end at the same edge
-        is RowValue.Choice -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
+        // Stacked: the arrows at the pill's ends, the label (and its swatch) centred between them, sliding in as beside
+        is RowValue.Choice -> if (pill) SelectorPill(focused, calm) {
             val arrows by arrowColor
-            Symbol(Symbols.CHEVRON_LEFT, 30.tpx, arrows, Modifier.chevronBump(choice, -1).partTap(-1))
-            // A new value slides in from the side the key came from
-            // Under the name the value takes the row's width (both arrows kept), beside it at most 260 / 360 px
-            Row((if (under) Modifier.weight(1f, fill = false) else Modifier).valueSlide(choice), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
+            Symbol(Symbols.CHEVRON_LEFT, RowValueFit.ARROW.tpx, arrows, Modifier.chevronBump(choice, -1).partTap(-1))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                Row(Modifier.valueSlide(choice), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
+                    if (value.swatch != null) Box(Modifier.size(26.px).clip(CircleShape).background(value.swatch))
+                    MarqueeText(value.label, style = text.copy(color = colors.text), active = focused, modifier = Modifier.weight(1f, fill = false))
+                }
+            }
+            Symbol(Symbols.CHEVRON_RIGHT, RowValueFit.ARROW.tpx, arrows, Modifier.chevronBump(choice, 1).partTap(1))
+        } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RowValueFit.VALUE_GAP.px)) {
+            val arrows by arrowColor
+            Symbol(Symbols.CHEVRON_LEFT, RowValueFit.ARROW.tpx, arrows, Modifier.chevronBump(choice, -1).partTap(-1))
+            // A new value slides in from the side the key came from. In a wide list the label is at most 260 / 360 px; in a narrow one
+            // ([natural]) it keeps its natural width, which the row gives it beside the name or, failing that, under it (RowValueFit),
+            // so it is never cut where the row has the room. Less only where even the row's whole width is less (both arrows kept)
+            Row(Modifier.weight(1f, fill = false).valueSlide(choice), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
                 if (value.swatch != null) Box(Modifier.size(26.px).clip(CircleShape).background(value.swatch))
-                MarqueeText(value.label, style = text, active = focused, modifier = if (under) Modifier.weight(1f, fill = false) else Modifier.widthIn(max = (if (tight) 260 else 360).px))
+                MarqueeText(value.label, style = text, active = focused,
+                    modifier = Modifier.weight(1f, fill = false)
+                        .then(if (natural) Modifier else Modifier.widthIn(max = (if (tight) RowValueFit.CHOICE_LABEL_TIGHT else RowValueFit.CHOICE_LABEL).px)))
             }
             // The glyph has empty space on its right; shift it so its visible edge lines up with switches and values
-            Symbol(Symbols.CHEVRON_RIGHT, 30.tpx, arrows, Modifier.offset(x = 9.px).chevronBump(choice, 1).partTap(1))
+            Symbol(Symbols.CHEVRON_RIGHT, RowValueFit.ARROW.tpx, arrows, Modifier.offset(x = 9.px).chevronBump(choice, 1).partTap(1))
         }
-        is RowValue.Slider -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
-            val onChange by rememberUpdatedState(value.onChange)
-            var dragging by remember { mutableStateOf<Int?>(null) }
-            val number = dragging ?: value.value
-            val fraction by animateFloatAsState(
-                ((number - value.min) / (value.max - value.min).coerceAtLeast(1).toFloat()).coerceIn(0f, 1f), tween(if (dragging == null && !reduced) Motion.SLIDER_FILL else 0, easing = EaseOut), label = "slider",
-            )
-            val knobScale by animateKnobScale(focused)
-            val k = stageUnit()
-            val trackWidth = 220f * LocalStage.current.compactScale
-            val range = (value.max - value.min).coerceAtLeast(1).toFloat()
-            Box(Modifier.size(trackWidth.px, 48.px).drawWithContent {
-                drawContent()
-                // The milestones: a short bar across the track where one zone ends and the next begins
-                value.zones.forEach { zone ->
-                    if (zone.until <= value.min || zone.until >= value.max) return@forEach
-                    val x = size.width * (zone.until - value.min) / range
-                    drawRoundRect(colors.text, Offset(x - 1.5f * k, size.height / 2f - 11f * k),
-                        androidx.compose.ui.geometry.Size(3f * k, 22f * k), CornerRadius(1.5f * k))
-                }
-                // The knob of the slider grows while its row is focused, inside a soft halo
-                val radius = 14f * k * knobScale
-                val center = Offset(size.width * fraction, size.height / 2f)
-                if (focused) drawCircle(colors.accent3.copy(alpha = .40f), radius = radius + 6f * k * knobScale, center = center)
-                drawCircle(Color.Black.copy(alpha = .30f), radius = radius, center = center + Offset(0f, 3f * k))
-                drawCircle(colors.text, radius = radius, center = center)
-            }.pointerInput(value.min, value.max, value.step) {
-                awaitEachGesture {
-                    fun setAt(x: Float) {
-                        val raw = value.min + (value.max - value.min) * (x / size.width).coerceIn(0f, 1f)
-                        val snapped = kotlin.math.round((raw - value.min) / value.step).toInt() * value.step + value.min
-                        dragging = snapped.coerceIn(value.min, value.max)
+        is RowValue.Slider -> {
+            // Stacked: the track fills the pill (inset so the focused knob's halo stays inside it), the number at the pill's end
+            val slider: @Composable RowScope.() -> Unit = {
+                val onChange by rememberUpdatedState(value.onChange)
+                var dragging by remember { mutableStateOf<Int?>(null) }
+                val number = dragging ?: value.value
+                val fraction by animateFloatAsState(
+                    SliderEdit.fraction(value, number), tween(if (dragging == null && !reduced) Motion.SLIDER_FILL else 0, easing = EaseOut), label = "slider",
+                )
+                val knobScale by animateKnobScale(focused)
+                val k = stageUnit()
+                val trackWidth = RowValueFit.SLIDER_TRACK * LocalStage.current.compactScale
+                val track = if (pill) Modifier.weight(1f).padding(start = RowValueFit.PILL_TRACK_INSET.px).height(48.px) else Modifier.size(trackWidth.px, 48.px)
+                Box(track.drawWithContent {
+                    drawContent()
+                    // The milestones: a short bar across the track where one zone ends and the next begins
+                    value.zones.forEach { zone ->
+                        if (zone.until <= value.min || zone.until >= value.max) return@forEach
+                        val x = size.width * SliderEdit.fraction(value, zone.until)
+                        drawRoundRect(colors.text, Offset(x - 1.5f * k, size.height / 2f - 11f * k),
+                            androidx.compose.ui.geometry.Size(3f * k, 22f * k), CornerRadius(1.5f * k))
                     }
-                    val down = awaitFirstDown()
-                    down.consume()
-                    try {
-                        setAt(down.position.x)
-                        drag(down.id) { change -> change.consume(); setAt(change.position.x) }
-                        dragging?.let(onChange)
-                    } finally { dragging = null }
-                }
-            }, contentAlignment = Alignment.Center) {
-                if (value.zones.isEmpty()) {
-                    Box(Modifier.fillMaxWidth().size(height = 10.px, width = trackWidth.px).clip(CircleShape).background(colors.surface3)) {
-                        Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clip(CircleShape).background(Brush.horizontalGradient(listOf(colors.accent, colors.accent2))))
-                    }
-                } else {
-                    // A zoned track: each range in its colour, dim past the value and full up to it
-                    Box(Modifier.fillMaxWidth().size(height = 10.px, width = trackWidth.px).clip(CircleShape).drawBehind {
-                        val filled = size.width * fraction
-                        var from = value.min
-                        value.zones.forEach { zone ->
-                            val until = zone.until.coerceIn(value.min, value.max)
-                            val start = size.width * (from - value.min) / range
-                            val end = size.width * (until - value.min) / range
-                            if (end > start) {
-                                drawRect(zone.color.copy(alpha = .28f), Offset(start, 0f), androidx.compose.ui.geometry.Size(end - start, size.height))
-                                if (filled > start) drawRect(zone.color, Offset(start, 0f),
-                                    androidx.compose.ui.geometry.Size(minOf(end, filled) - start, size.height))
-                            }
-                            from = until
+                    // The knob of the slider grows while its row is focused, inside a soft halo
+                    val radius = 14f * k * knobScale
+                    val center = Offset(size.width * fraction, size.height / 2f)
+                    if (focused) drawCircle(colors.accent3.copy(alpha = .40f), radius = radius + 6f * k * knobScale, center = center)
+                    drawCircle(Color.Black.copy(alpha = .30f), radius = radius, center = center + Offset(0f, 3f * k))
+                    drawCircle(colors.text, radius = radius, center = center)
+                }.pointerInput(value.min, value.max, value.step) {
+                    awaitEachGesture {
+                        fun setAt(x: Float) {
+                            dragging = SliderEdit.valueAt(value, x / size.width)
                         }
-                    })
+                        val down = awaitFirstDown()
+                        down.consume()
+                        try {
+                            setAt(down.position.x)
+                            drag(down.id) { change -> change.consume(); setAt(change.position.x) }
+                            dragging?.let(onChange)
+                        } finally { dragging = null }
+                    }
+                }, contentAlignment = Alignment.Center) {
+                    if (value.zones.isEmpty()) {
+                        Box(Modifier.fillMaxWidth().size(height = 10.px, width = trackWidth.px).clip(CircleShape).background(colors.surface3)) {
+                            Box(Modifier.fillMaxHeight().fillMaxWidth(fraction).clip(CircleShape).background(Brush.horizontalGradient(listOf(colors.accent, colors.accent2))))
+                        }
+                    } else {
+                        // A zoned track: each range in its colour, dim past the value and full up to it
+                        Box(Modifier.fillMaxWidth().size(height = 10.px, width = trackWidth.px).clip(CircleShape).drawBehind {
+                            val filled = size.width * fraction
+                            var from = value.min
+                            value.zones.forEach { zone ->
+                                val until = zone.until.coerceIn(value.min, value.max)
+                                val start = size.width * SliderEdit.fraction(value, from)
+                                val end = size.width * SliderEdit.fraction(value, until)
+                                if (end > start) {
+                                    drawRect(zone.color.copy(alpha = .28f), Offset(start, 0f), androidx.compose.ui.geometry.Size(end - start, size.height))
+                                    if (filled > start) drawRect(zone.color, Offset(start, 0f),
+                                        androidx.compose.ui.geometry.Size(minOf(end, filled) - start, size.height))
+                                }
+                                from = until
+                            }
+                        })
+                    }
                 }
+                val locale = LocalConfiguration.current.locales[0]
+                val zoneColor = value.zones.firstOrNull { number <= it.until }?.color
+                BasicText(SliderEdit.label(value, number, locale), style = text.copy(textAlign = TextAlign.End, color = zoneColor ?: if (pill) colors.text else text.color), maxLines = 1,
+                    modifier = Modifier.width((if (tight) RowValueFit.SLIDER_NUMBER_TIGHT else RowValueFit.SLIDER_NUMBER).px))
             }
-            val locale = LocalConfiguration.current.locales[0]
-            val zoneColor = value.zones.firstOrNull { number <= it.until }?.color
-            BasicText(SliderEdit.label(value, number, locale), style = text.copy(textAlign = TextAlign.End, color = zoneColor ?: text.color), maxLines = 1,
-                modifier = Modifier.width((if (tight) 130 else 160).px))
+            if (pill) SelectorPill(focused, calm, slider)
+            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RowValueFit.VALUE_GAP.px), content = slider)
         }
         is RowValue.Action -> Symbol(Symbols.CHEVRON_RIGHT, 30.tpx, if (calm) arrowColor.value else staticArrows)
         is RowValue.Text -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {

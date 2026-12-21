@@ -70,10 +70,10 @@
     <!-- %1$s: the rate -->
     <string name="link_use_done_toast">Bitrate auf %1$s gesetzt</string>
     <!-- %1$s: the rate, %2$s: the reason clause (link_reason_*) -->
-    <string name="link_use_detail">Setzt die Bitrate auf %1$s: %2$s. Delos ändert die Bitrate nie von selbst.</string>
+    <string name="link_use_detail">Setzt die Bitrate auf %1$s: %2$s. DELOS ändert die Bitrate nie von selbst.</string>
 
     <!-- Why the PC cannot run the test -->
-    <string name="link_unavailable_newer_delos">Dieser PC braucht eine neuere Delos-Version für den Verbindungstest.</string>
+    <string name="link_unavailable_newer_delos">Dieser PC braucht eine neuere DELOS-Version für den Verbindungstest.</string>
     <string name="link_unavailable_host_outdated">Das Vibepollo dieses PCs kann die Verbindung noch nicht testen. Aktualisiere es.</string>
 
     <!-- Stream menu help for the recommendation row (no test can run during a stream) -->
@@ -97,12 +97,12 @@
     <string name="link_failure_stream_active">Der PC streamt gerade. Beende den Stream und teste dann erneut.</string>
     <string name="link_failure_denied">Der PC hat den Test nicht erlaubt. Koppel dieses Gerät erneut.</string>
     <string name="link_failure_udp_blocked">Es sind keine Testdaten angekommen. UDP ist in diesem Netzwerk vielleicht blockiert.</string>
-    <string name="link_failure_network">Delos konnte den PC nicht erreichen.</string>
+    <string name="link_failure_network">DELOS konnte den PC nicht erreichen.</string>
     <string name="link_failure_timeout">Der PC hat den Test nicht rechtzeitig beendet.</string>
     <string name="link_failure_host_error">Der PC konnte den Test nicht ausführen.</string>
     <string name="link_failure_invalid_response">Der PC hat ein unbrauchbares Testergebnis gesendet.</string>
     <!-- %1$s: PC name -->
-    <string name="link_failure_not_connected">Delos verbindet sich noch mit %1$s.</string>
+    <string name="link_failure_not_connected">DELOS verbindet sich noch mit %1$s.</string>
 
     <!-- The verdict of one probe; rates read like "450 Mbps" -->
     <!-- %1$s: rate -->

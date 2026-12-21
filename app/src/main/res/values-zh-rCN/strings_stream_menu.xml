@@ -18,10 +18,12 @@
     <string name="stream_menu_tile_disconnect">断开</string>
     <string name="stream_menu_tile_quit">退出应用</string>
     <string name="stream_menu_overlay_compact">紧凑</string>
+    <string name="stream_menu_overlay_full">完整</string>
 
     <string name="stream_menu_title_more">更多</string>
     <string name="stream_menu_title_keys">发送按键</string>
     <string name="stream_menu_title_commands">服务器命令</string>
+    <string name="stream_menu_title_overlay">统计信息</string>
     <string name="stream_menu_title_brightness">亮度</string>
     <string name="stream_menu_title_bitrate">串流码率</string>
     <string name="stream_menu_title_upscaler">DELOS Pearl</string>
@@ -52,6 +54,7 @@
     <string name="stream_menu_row_enabled">已启用</string>
     <string name="stream_menu_row_supersampling_quality">超采样质量</string>
     <string name="stream_menu_row_mode">模式</string>
+    <string name="stream_menu_row_size">大小</string>
     <string name="stream_menu_row_neural_model">神经模型</string>
     <string name="stream_help_neural_model">@string/help_list_pearl_net</string>
     <string name="stream_menu_row_sharpness">锐度</string>
@@ -144,16 +147,16 @@
     <string name="stream_result_lost_title">连接已断开</string>
     <string name="stream_result_closed_title">电脑已关闭串流</string>
     <string name="stream_result_host_closed">%1$s 已结束串流</string>
-    <string name="stream_result_blocked_hint">设备当前的网络连接正在屏蔽 Delos。连接此网络时，可能无法通过互联网串流。</string>
+    <string name="stream_result_blocked_hint">设备当前的网络连接正在屏蔽 DELOS。连接此网络时，可能无法通过互联网串流。</string>
     <string name="stream_result_ports_hint">请检查防火墙和端口转发规则中的端口：</string>
     <string name="stream_result_failed_stage">启动 %1$s 失败（错误 %2$d）</string>
-    <string name="stream_result_denied">电脑不允许 Delos 启动该应用。</string>
+    <string name="stream_result_denied">电脑不允许 DELOS 启动该应用。</string>
     <string name="stream_result_denied_details">权限被拒绝（启动应用）</string>
     <string name="stream_result_unauthorized">电脑不再接受此设备。</string>
     <string name="stream_result_unauthorized_details">电脑拒绝了此设备的配对（Unauthorized）。请在主机的网页界面中确认此设备仍在已配对客户端列表中且已启用，或将此设备与电脑重新配对。</string>
     <string name="stream_result_timeout">电脑未能及时响应。</string>
     <string name="stream_result_timeout_details">连接超时</string>
-    <string name="stream_result_blocked">此网络似乎屏蔽了 Delos。</string>
+    <string name="stream_result_blocked">此网络似乎屏蔽了 DELOS。</string>
     <string name="stream_result_decoder">此设备无法启动视频解码器。</string>
     <string name="stream_result_decoder_details">视频解码器初始化失败。你的设备可能不支持所选的分辨率或帧率。</string>
     <string name="stream_result_connecting">连接电脑时出了点问题。</string>

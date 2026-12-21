@@ -129,4 +129,23 @@ class MotionTest {
         assertEquals(0, Motion.infoTravel(-1, 4, slides = true))
         assertEquals(0, Motion.infoTravel(3, 4, slides = false))
     }
+
+    @Test
+    fun `Home's old title leaves against the move and is gone when the info's old content is`() {
+        // At the change it is still whole and in place
+        assertEquals(1f, Motion.infoLeave(0f, travel = 1).alpha, 1e-4f)
+        assertEquals(0f, Motion.infoLeave(0f, travel = 1).dx, 1e-4f)
+        // The new one comes from the right (a cover further on): the old one goes left, and right on the way back
+        assertEquals(0f, Motion.infoLeave(Motion.INFO_OUT.toFloat(), travel = 1).alpha, 1e-4f)
+        assertEquals(-Motion.INFO_SLIDE, Motion.infoLeave(Motion.INFO_OUT.toFloat(), travel = 1).dx, 1e-4f)
+        assertEquals(Motion.INFO_SLIDE, Motion.infoLeave(Motion.INFO_OUT.toFloat(), travel = -1).dx, 1e-4f)
+        // Halfway it is fading and on its way; later it stays gone
+        val half = Motion.infoLeave(Motion.INFO_OUT / 2f, travel = 1)
+        assertTrue(half.alpha in 0.01f..0.99f)
+        assertTrue(half.dx < 0f && half.dx > -Motion.INFO_SLIDE)
+        assertEquals(0f, Motion.infoLeave(Motion.INFO_OUT * 3f, travel = 1).alpha, 1e-4f)
+        assertEquals(-Motion.INFO_SLIDE, Motion.infoLeave(Motion.INFO_OUT * 3f, travel = 1).dx, 1e-4f)
+        // Reduced motion and a TV (no travel): it only fades
+        assertEquals(0f, Motion.infoLeave(Motion.INFO_OUT / 2f, travel = 0).dx, 0f)
+    }
 }

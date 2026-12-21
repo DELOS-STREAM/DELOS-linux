@@ -16,8 +16,9 @@
  * DELOS window's GL reads those images as textures without a copy, through the same slots as the VA-API frames (video_gl_frames.h).
  * Where the window's GL cannot read them, PyroWave decodes into the CPU's 4:2:0 planes instead ([decodeToPlanes]).
  *
- * SDR only for now: the 10-bit (HDR10) formats are not requested. The device is created by [open]; an HDR route would hand it the
- * HDR presenter's device instead (PyroWave borrows any Vulkan 1.3 device with its feature set).
+ * An HDR stream (the HDR stream window, hdr_presenter_api.h) takes its frames as CPU planes ([decodeToPlanes16] for HDR10's 10 bits,
+ * [decodeToPlanes] for an 8-bit stream), which the presenter uploads to its own device; PyroWave's own device does not share its images
+ * with the presenter's.
  */
 namespace DelosPyroWave {
 constexpr int kSlots = 4;
@@ -53,6 +54,12 @@ bool decodeToSlot(int preferredSlot, int& slot, uint64_t& generation);
 
 /** Decoder thread, after [push]: decodes into 8-bit 4:2:0 planes (a 4:4:4 stream's chroma is averaged over 2x2). */
 bool decodeToPlanes(uint8_t* luma, int lumaRowBytes, uint8_t* cb, uint8_t* cr, int chromaRowBytes);
+
+/**
+ * Decoder thread, after [push]: a 4:2:0 stream into 16-bit planes, native-endian UNORM (FFmpeg's yuv420p16): the 10 bits of an HDR10
+ * stream kept (Android: the R16 planes of pyrowave_renderer.cpp). False for a 4:4:4 stream (HDR10 is offered in 4:2:0 only).
+ */
+bool decodeToPlanes16(uint16_t* luma, int lumaRowBytes, uint16_t* cb, uint16_t* cr, int chromaRowBytes);
 
 /** The open decoder's ring of slots, 0 when none is open. */
 uint64_t currentGeneration();

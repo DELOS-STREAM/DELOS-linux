@@ -43,7 +43,7 @@
     <string name="pair_host_offline">Offline. Před párováním hostitele spusť.</string>
     <string name="pair_host_software">%1$s · verze zatím není známa.</string>
     <string name="pair_action_code">Použít kód</string>
-    <string name="pair_address_note">Adresu nebo název hostitele zadej na hlavní obrazovce. Delos ho přidá a zahájí párování.</string>
+    <string name="pair_address_note">Adresu nebo název hostitele zadej na hlavní obrazovce. DELOS ho přidá a zahájí párování.</string>
     <string name="pair_address_short">Adresu hostitele zadej na hlavní obrazovce.</string>
     <string name="pair_search_note">Znovu prohledá místní síť a hledá hostitele.</string>
     <string name="pair_pin_title">Párování: %1$s</string>

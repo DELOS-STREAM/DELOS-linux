@@ -16,6 +16,22 @@ class SettingsBackTest {
     }
 
     @Test
+    fun backAtTheRootIsLeftToTheSystem() {
+        val state = ShellState(Screen.Start)
+        assertEquals(false, state.back())
+        assertEquals(Screen.Start, state.screen)
+    }
+
+    @Test
+    fun playStationSearchGoesBackToTheTabAndRowItWasOpenedFrom() {
+        val state = ShellState(Screen.Start)
+        state.navigate(Screen.PsSettings(true))
+        state.navigate(Screen.PsSettingsSearch(true, "NETWORK", "ps_video_queue"))
+        state.back()
+        assertEquals(Screen.PsSettings(true, "NETWORK", "ps_video_queue"), state.screen)
+    }
+
+    @Test
     fun settingsOpenedFromADashboardGoBackToIt() {
         val state = ShellState(Screen.Start)
         state.navigate(Screen.Settings)

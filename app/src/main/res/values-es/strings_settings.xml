@@ -5,7 +5,7 @@
     <string name="settings_tab_display">Pantalla</string>
     <string name="settings_tab_display_description">Cómo llena el stream la pantalla y qué información se muestra mientras juegas.</string>
     <string name="settings_tab_audio">Audio</string>
-    <string name="settings_tab_audio_description">El sonido del PC y los sonidos de la interfaz de Delos.</string>
+    <string name="settings_tab_audio_description">El sonido del PC y los sonidos de la interfaz de DELOS.</string>
     <string name="settings_tab_controls">Controles</string>
     <string name="settings_tab_controls_description">Mandos, ratón, táctil, teclado y controles en pantalla.</string>
     <string name="settings_tab_appearance">Apariencia</string>
@@ -13,9 +13,9 @@
     <string name="settings_tab_covers">Portadas</string>
     <string name="settings_tab_covers_description">Portadas, portadas panorámicas, fondos y logos de tu PC o de SteamGridDB.</string>
     <string name="settings_tab_devices">Dispositivos</string>
-    <string name="settings_tab_devices_description">PC emparejados y qué ocurre al iniciar Delos.</string>
+    <string name="settings_tab_devices_description">PC emparejados y qué ocurre al iniciar DELOS.</string>
     <string name="settings_tab_about">Acerca de</string>
-    <string name="settings_tab_about_description">Delos es una bifurcación de Artemis y Moonlight, con licencia GPLv3.</string>
+    <string name="settings_tab_about_description">DELOS es una bifurcación de Artemis y Moonlight, con licencia GPLv3.</string>
 
     <string name="settings_option_background_aurora">Aurora</string>
     <string name="settings_option_background_tide">Marea</string>
@@ -30,7 +30,7 @@
     <string name="settings_option_background_still">Estático</string>
 
 
-    <string name="settings_option_palette_delos">Delos</string>
+    <string name="settings_option_palette_delos">DELOS</string>
     <string name="settings_option_palette_ember">Ceniza</string>
     <string name="settings_option_palette_rose">Peonía</string>
     <string name="settings_option_palette_orchid">Nebulosa</string>

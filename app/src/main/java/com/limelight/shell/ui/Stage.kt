@@ -42,8 +42,6 @@ import kotlinx.coroutines.launch
 data class StageMetrics(
     /** Dp per stage pixel. */
     val dpPerPx: Float,
-    /** Extra factor for text: Settings → Appearance → Interface scale. */
-    val textScale: Float = 1f,
     /** Width and height of the window in stage pixels (1920 × 1080 at 16:9 while nothing is floored). */
     val stageWidth: Float = StagePlanner.STAGE_WIDTH,
     val stageHeight: Float = StagePlanner.STAGE_HEIGHT,
@@ -51,6 +49,8 @@ data class StageMetrics(
     val shape: StageShape = StageShape.STANDARD,
     /** The display cutout in stage pixels on each edge; zero where the screen has none. */
     val safe: StageInsets = StageInsets.None,
+    /** What the status bar of the screen in this stage can show, for its [contentArea] (the shell sets it per screen). */
+    val barReach: BarReach = BarReach.PILLS,
 )
 
 val LocalStage = staticCompositionLocalOf { StageMetrics(dpPerPx = 1f) }
@@ -61,21 +61,24 @@ val LocalStage = staticCompositionLocalOf { StageMetrics(dpPerPx = 1f) }
  */
 val LocalCutoutPx = staticCompositionLocalOf<IntRect?> { null }
 
+/** Debug builds only: the simulated panel's millimetres per dp ([StageSizing.mmPerDp]) that [Stage] uses instead of the real panel's. */
+class SimulatedPanel(val mmPerDp: Float?)
+
+/** Debug builds only: [SimulatedPanel] of the shape simulator; `null`: read the panel ([rememberPanelMmPerDp]). */
+val LocalSimulatedPanel = staticCompositionLocalOf<SimulatedPanel?> { null }
+
 /** Stage pixels → Dp. */
 val Number.px: Dp
     @Composable @ReadOnlyComposable
     get() = (toFloat() * LocalStage.current.dpPerPx).dp
 
 /**
- * Stage pixels → text size, including the interface scale. The system font scale is cancelled out:
- * text size is controlled by the interface scale, so the layout stays identical to the prototype.
+ * Stage pixels → text size. The system font scale is cancelled out: text size follows the stage (its physical sizing and the interface
+ * size), so the layout stays identical to the prototype.
  */
 val Number.tpx: TextUnit
     @Composable @ReadOnlyComposable
-    get() {
-        val stage = LocalStage.current
-        return (toFloat() * stage.dpPerPx * stage.textScale / LocalDensity.current.fontScale).sp
-    }
+    get() = (toFloat() * LocalStage.current.dpPerPx / LocalDensity.current.fontScale).sp
 
 /** Stage pixels → raw pixels inside a draw scope. */
 fun DrawScope.stagePx(value: Float, stage: StageMetrics): Float = value * stage.dpPerPx * density
@@ -84,19 +87,22 @@ fun DrawScope.stagePx(value: Float, stage: StageMetrics): Float = value * stage.
  * Fades the content out at the top and bottom edge ([top] / [bottom] stage pixels), like the
  * prototype's mask-image on scrolling lists.
  */
-fun Modifier.fadeEdges(stage: StageMetrics, top: Float, bottom: Float): Modifier =
-    fadeMask(stage, vertical = true, startClear = 0f, startSolid = top, endSolid = bottom, endClear = 0f)
+fun Modifier.fadeEdges(stage: StageMetrics, top: Float, bottom: Float, topShow: () -> Float = ShowWhole, bottomShow: () -> Float = ShowWhole): Modifier =
+    fadeMask(stage, vertical = true, startClear = 0f, startSolid = top, endSolid = bottom, endClear = 0f, startShow = topShow, endShow = bottomShow)
 
 /**
  * A CSS-like mask-image gradient along one axis, distances in stage pixels from each edge: transparent
  * up to [startClear], opaque from [startSolid] until [endSolid] before the end, transparent again from
  * [endClear] before the end. The faded content dissolves ([EdgeDissolve]) unless [dissolve] is false: a whole-screen scroll or a picture fading into the page (inside elements yes, whole-screen scroll no).
+ * An edge that comes and goes passes how far it is shown as [startShow] / [endShow] ([edgeShows], read while drawing), never its distances pre-multiplied:
+ * its blur scales with it too, so fade and blur thin out and return together with the scroll, never with a jump.
  */
 fun Modifier.fadeMask(
     stage: StageMetrics, vertical: Boolean, startClear: Float, startSolid: Float, endSolid: Float, endClear: Float, dissolve: Boolean = true,
+    startShow: () -> Float = ShowWhole, endShow: () -> Float = ShowWhole,
 ): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-        .edgeFade(stage, vertical, FadeSpec.Fixed(startClear, startSolid, endSolid, endClear), dissolve)
+        .edgeFade(stage, vertical, FadeSpec.Fixed(startClear, startSolid, endSolid, endClear, startShow, endShow), dissolve)
 
 /**
  * Makes what follows (a scroll area, a layer with a fade) [horizontal] and [vertical] larger than its place on each side without moving
@@ -271,12 +277,17 @@ fun rememberMarginBringIntoView(state: ScrollableState, before: Float, after: Fl
     }
 }
 
-/** Plans the stage for the available space ([StagePlanner]) and provides [LocalStage]; the window's system sounds go off ([NoSystemSounds]). */
+/**
+ * Plans the stage for the available space, the panel's physical size and the interface [size] ([StagePlanner]; 1: Automatic) and
+ * provides [LocalStage]; the window's system sounds go off ([NoSystemSounds]).
+ */
 @Composable
-fun Stage(textScale: Float, content: @Composable () -> Unit) {
+fun Stage(size: Float, content: @Composable () -> Unit) {
     NoSystemSounds()
+    val simulated = LocalSimulatedPanel.current
+    val mmPerDp = if (simulated != null) simulated.mmPerDp else rememberPanelMmPerDp()
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val plan = StagePlanner.plan(maxWidth.value, maxHeight.value)
+        val plan = StagePlanner.plan(maxWidth.value, maxHeight.value, StageSizing(mmPerDp, size))
         val density = LocalDensity.current
         val direction = LocalLayoutDirection.current
         val cutout = LocalCutoutPx.current
@@ -290,7 +301,7 @@ fun Stage(textScale: Float, content: @Composable () -> Unit) {
                 toStage(cutoutInsets.getRight(density, direction)), toStage(cutoutInsets.getBottom(density)),
             )
         }
-        val metrics = StageMetrics(plan.dpPerPx, textScale, plan.stageWidth, plan.stageHeight, plan.shape, safe)
+        val metrics = StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape, safe)
         CompositionLocalProvider(LocalStage provides metrics) {
             content()
         }

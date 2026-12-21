@@ -55,6 +55,8 @@ import com.limelight.shell.ui.px
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.ui.compact
 import com.limelight.shell.ui.compactScale
+import com.limelight.shell.ui.LocalCenterShrink
+import androidx.compose.foundation.layout.Row
 import com.limelight.shell.ui.tpx
 import com.limelight.shell.platform.pluralStringResource
 import com.limelight.shell.platform.stringResource
@@ -83,11 +85,18 @@ fun ProfileScreen(profiles: Profiles, store: ProfileStore, defaultPcName: String
     }
     PublishCompanionPage(remember(profile.name, profile.avatar, counts, defaultPcName) { ProfilePage(profile.name, profile.look, counts?.first, counts?.second, defaultPcName) })
     CenterColumn(gap = 54f) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.px)) {
-            val k = stage.dpPerPx * density
-            val cs = stage.compactScale
+        val k = stage.dpPerPx * density
+        val cs = stage.compactScale
+        // Smaller before scrolling (L12): on a low stage the avatar gives up what the column overflows, down to 120 px; where even that
+        // does not fit, the avatar stands beside the name (owner, 2026-12-18: a compact stage gets a better layout, not a scroll)
+        val full = 240f * cs
+        val floor = minOf(120f, full)
+        val wanted = full - (LocalCenterShrink.current?.amount ?: 0f)
+        val beside = wanted < floor
+        val side = if (beside) 96f else wanted.coerceAtLeast(floor)
+        val avatar = @Composable {
             AvatarBadge(
-                profile.look, 240f * cs, 120f * cs,
+                profile.look, side, side / 2f,
                 // box-shadow: 0 30px 80px -24px glow
                 Modifier.dropShadow(CircleShape) {
                     radius = 80f * k
@@ -96,12 +105,27 @@ fun ProfileScreen(profiles: Profiles, store: ProfileStore, defaultPcName: String
                     color = colors.glow
                 },
             )
-            BasicText(profile.name, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (if (stage.compact) 48 else 64).tpx, letterSpacing = (-.01).em))
-            val count = profiles.all.size
-            BasicText(
-                pluralStringResource(R.plurals.profile_signed_in, count, deviceModel(), count),
-                style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx),
-            )
+        }
+        val texts = @Composable { align: Alignment.Horizontal ->
+            Column(horizontalAlignment = align, verticalArrangement = Arrangement.spacedBy(18.px)) {
+                BasicText(profile.name, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (if (stage.compact) 48 else 64).tpx, letterSpacing = (-.01).em))
+                val count = profiles.all.size
+                BasicText(
+                    pluralStringResource(R.plurals.profile_signed_in, count, deviceModel(), count),
+                    style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx),
+                )
+            }
+        }
+        if (beside) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(28.px)) {
+                avatar()
+                texts(Alignment.Start)
+            }
+        } else {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.px)) {
+                avatar()
+                texts(Alignment.CenterHorizontally)
+            }
         }
         Circles {
             CircleItem(Symbols.FACE, stringResource(R.string.profile_change_avatar), { shell.navigate(Screen.CreateProfile(editing = true, back = Screen.Profile)) }, Modifier.focusRequester(first))

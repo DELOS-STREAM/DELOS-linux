@@ -6,7 +6,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
-/** Guide/Home and Back (issue #102): a tap opens the stream menu, a hold sends Guide; driven by a fake clock. */
+/** Back (issue #102): a tap opens the stream menu, a hold sends Guide; Guide/Home is Guide from the press (#320). Fake clock. */
 public class GuideTapHoldTest {
     /** The fake clock: milliseconds since the test started. */
     private long now = 1_000;
@@ -15,6 +15,17 @@ public class GuideTapHoldTest {
 
     private void advance(long ms) {
         now += ms;
+    }
+
+    @Test
+    public void guideIsGuideOnThePcFromThePressAndNeverOpensTheMenu() {
+        assertTrue("Guide goes down at once", g.pressGuide(now));
+        assertTrue(g.isGuideDown());
+        assertFalse("a repeat of the held button changes nothing", g.pressGuide(now + 50));
+        assertEquals("a late hold timer does nothing", GuideTapHold.Action.NONE, g.onHoldTimeout(now + GuideTapHold.HOLD_MS));
+        advance(80);
+        assertEquals("a short press is still Guide, no menu", GuideTapHold.Action.GUIDE_UP, g.onUp());
+        assertFalse(g.isGuideDown());
     }
 
     @Test

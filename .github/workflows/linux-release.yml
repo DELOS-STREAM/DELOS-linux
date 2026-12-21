@@ -254,10 +254,9 @@ jobs:
           mkdir -p release
           cp artifacts/portable/* artifacts/arch-and-flatpak/* release/
           tar -cf "release/delos-linux-bundled-native-sources-$tag.tar" -C artifacts/bundled-native-sources .
-          sed "s/@DELOS_RELEASE_TAG@/$tag/g" linux-desktop/package/linux/delos-installer.sh > release/delos-installer.sh
-          chmod 755 release/delos-installer.sh
-          sed "s/@DELOS_RELEASE_TAG@/$tag/g" linux-desktop/package/linux/DELOS-Installer.desktop > release/DELOS-Installer.desktop
-          chmod 755 release/DELOS-Installer.desktop
+          # The installer and its desktop entry always fetch the newest release (DELOS-linux#45): no tag is written into them
+          install -m 755 linux-desktop/package/linux/delos-installer.sh release/delos-installer.sh
+          install -m 755 linux-desktop/package/linux/DELOS-Installer.desktop release/DELOS-Installer.desktop
           (cd release && for file in delos-installer.sh DELOS-Installer.desktop; do sha256sum "$file" > "$file.sha256"; done)
           sums=$(cd release && find . -type f ! -name '*.sha256' -printf '%P\n' | LC_ALL=C sort | xargs sha256sum)
           printf '%s\n' "$sums" > release/SHA256SUMS

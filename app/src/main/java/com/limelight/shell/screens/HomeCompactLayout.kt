@@ -69,7 +69,7 @@ internal object HomeCompact {
 
     /**
      * The info row: the streaming-time block (docs/GUI.md) at its start, and the badges, which is an eyebrow line of 14 over a value line
-     * of 30 at interface scale 1 and so sets the row's height. The badges (about 37 high) are centred on the block as a whole.
+     * of 30 and so sets the row's height. The badges (about 37 high) are centred on the block as a whole.
      */
     const val INFO_ROW_HEIGHT = 44f
 
@@ -77,23 +77,23 @@ internal object HomeCompact {
     const val BLOCK_GAP_X = 30f
     const val MIN_BADGES_WIDTH = 160f
 
-    /** The widest the full block gets at interface scale 1 (a long Czech value with a relative week); with the two above it decides [blockAbove]. */
+    /** The widest the full block gets (a long Czech value with a relative week); with the two above it decides [blockAbove]. */
     const val BLOCK_WIDEST = 460f
 
     /** On a very narrow stage the block stands above the badges, this far from them. */
     const val BLOCK_ABOVE_GAP = 12f
 
-    /** The info row at interface scale [scale] (its texts grow with it). */
-    fun blockHeight(scale: Float): Float = StatLines.row * scale
+    /** The info row's height. */
+    val blockHeight: Float get() = StatLines.row
 
     /** The room the badges need next to the block's widest form and its gap: under it the block goes above them (last resort; the stage is under 144 + this wide). */
-    fun besideWidth(scale: Float): Float = BLOCK_WIDEST * scale + BLOCK_GAP_X + MIN_BADGES_WIDTH
+    const val BESIDE_WIDTH = BLOCK_WIDEST + BLOCK_GAP_X + MIN_BADGES_WIDTH
 
     /** Whether the info area [areaWidth] wide is too narrow for the block beside the badges. */
-    fun blockAbove(areaWidth: Float, scale: Float): Boolean = areaWidth < besideWidth(scale)
+    fun blockAbove(areaWidth: Float): Boolean = areaWidth < BESIDE_WIDTH
 
     /** The height of the info row: the block's, or with the block above the badges the block, [BLOCK_ABOVE_GAP] and a row of badges. */
-    fun infoHeight(scale: Float, above: Boolean): Float = blockHeight(scale) + if (above) BLOCK_ABOVE_GAP + chipRowHeight(scale) else 0f
+    fun infoHeight(above: Boolean): Float = blockHeight + if (above) BLOCK_ABOVE_GAP + CHIP_ROW else 0f
 
     /** The title box: tall enough for the 60 px title at the least; the comfortable gaps count it [TITLE_MAX] tall, leftover room grows it up to [TITLE_BOX_MAX] (a logo up to 140 high). */
     const val TITLE_MIN = 64f
@@ -117,7 +117,7 @@ internal object HomeCompact {
 
     /**
      * Where the covers stop shrinking for good. Below [FLOOR] they go only as far as the least gaps need: with the streaming-time block's room
-     * reserved, the lowest stage at the default interface scale has not room for the floor and the least gaps (the 722-high Pocket Micro at 1.15).
+     * reserved, the lowest stage has not room for the floor and the least gaps (the 722-high Pocket Micro).
      */
     const val HARD_FLOOR = .30f
 
@@ -136,10 +136,10 @@ internal object HomeCompact {
     fun coverGap(scale: Float): Float = maxOf(COVER.gap * scale, COVER.look.minGap(TILE * scale))
 
     /** The room two rows of badges took before the info row (the badges used to wrap), 6 px apart: what the comfortable cover size still keeps. */
-    fun twoRowsHeight(scale: Float): Float = 2f * chipRowHeight(scale) + 6f
+    const val TWO_ROWS_HEIGHT = 2f * (CHIP_PADDING + CHIP_LINE) + 6f
 
-    /** The room one row of chips takes at interface scale [scale]. */
-    fun chipRowHeight(scale: Float): Float = CHIP_PADDING + CHIP_LINE * scale
+    /** The room one row of chips takes. */
+    const val CHIP_ROW = CHIP_PADDING + CHIP_LINE
 
     /** The row's right fade on a compact stage: opaque up to this far from the edge, clear at the least distance (the peeking cover stays readable). */
     const val FADE_SOLID = 72f
@@ -166,26 +166,26 @@ internal object HomeCompact {
     private const val PEEK_GAP = 44f
 
     /**
-     * The layout on a stage [stageWidth] x [stageHeight] at interface scale [scale] (the bars and the texts grow with it), [safeTop] and
-     * [safeBottom] being the display cutout. The cover height is the smallest of what the height leaves after the comfortable gaps (after
+     * The layout on a stage [stageWidth] x [stageHeight], [safeTop] and [safeBottom] being the display cutout. The cover height is the
+     * smallest of what the height leaves after the comfortable gaps (after
      * the least gaps below [FLOOR]), 0.40 of the stage's height and [widthScale]; what is left over then widens the
      * title box (up to [TITLE_BOX_MAX]) and is shared between the gaps by [SHARE_STATUS] (above and under the title, each) : [SHARE_CHIPS] : [SHARE_HINT].
      */
-    fun layout(stageWidth: Float, stageHeight: Float, scale: Float = 1f, safeTop: Float = 0f, safeBottom: Float = 0f): HomeCompactLayout {
+    fun layout(stageWidth: Float, stageHeight: Float, safeTop: Float = 0f, safeBottom: Float = 0f): HomeCompactLayout {
         // The bars' visible content, which the gaps are measured from
-        val statusBottom = ScreenInsets.headerContent(ScreenHeader.STATUS_BAR, scale, safeTop)
-        val hintTop = stageHeight - ScreenInsets.footerContent(ScreenFooter.HINT_BAR, scale, safeBottom)
+        val statusBottom = ScreenInsets.headerContent(ScreenHeader.STATUS_BAR, safeTop)
+        val hintTop = stageHeight - ScreenInsets.footerContent(ScreenFooter.HINT_BAR, safeBottom)
         val room = hintTop - statusBottom
-        val above = blockAbove(stageWidth - 2f * Compact.SIDE, scale)
-        val info = infoHeight(scale, above)
-        val titleMin = TITLE_MIN * scale
-        val titleMax = maxOf(TITLE_MAX, titleMin)
+        val above = blockAbove(stageWidth - 2f * Compact.SIDE)
+        val info = infoHeight(above)
+        val titleMin = TITLE_MIN
+        val titleMax = TITLE_MAX
         // Everything but the cover and the part of its ring that grows with it
         val fixed = GAP_STATUS + titleMin + GAP_TITLE + info + GAP_CHIPS + GAP_HINT + 2f * ringReach(0f)
         val byHeight = (room - fixed) / FOCUS_SCALE / COVER_HEIGHT
         // The same with the logo's comfortable box and comfortable gaps, still counting the two rows the badges took before the info row (the covers keep their
         // size; the room the single row saves goes to the logo's box and the gaps): what the cover gets while that is not under the minimum
-        val comfortable = GAP_STATUS + titleMax + GAP_TITLE + maxOf(info, twoRowsHeight(scale)) + COMFORT_CHIPS + COMFORT_HINT + 2f * ringReach(0f)
+        val comfortable = GAP_STATUS + titleMax + GAP_TITLE + maxOf(info, TWO_ROWS_HEIGHT) + COMFORT_CHIPS + COMFORT_HINT + 2f * ringReach(0f)
         val byComfort = (room - comfortable) / FOCUS_SCALE / COVER_HEIGHT
         val byShare = stageHeight * MAX_HEIGHT_SHARE / COVER_HEIGHT
         val coverScale = minOf(byShare, widthScale(stageWidth), byComfort).coerceAtLeast(minOf(FLOOR, byHeight).coerceAtLeast(HARD_FLOOR))
@@ -198,7 +198,7 @@ internal object HomeCompact {
         var hintGap = GAP_HINT
         var title = titleMin
         if (left > 0f) {
-            val grow = minOf(left, maxOf(TITLE_BOX_MAX, titleMin) - titleMin)
+            val grow = minOf(left, TITLE_BOX_MAX - titleMin)
             title += grow
             left -= grow
             // The title stays centred: the gap above it and the one under it grow by the same
@@ -208,7 +208,7 @@ internal object HomeCompact {
             chipsGap += left * SHARE_CHIPS / shares
             hintGap += left * SHARE_HINT / shares
         } else if (left < 0f) {
-            // Not even the floor fits (a tiny stage at a large interface scale): the gaps inside the block give way, the one under the
+            // Not even the floor fits (a tiny stage): the gaps inside the block give way, the one under the
             // title first, then the one above the covers. The gaps to the bars stay (L1): what still does not fit needs a layout variant (L6)
             var over = -left
             fun give(gap: Float): Float {

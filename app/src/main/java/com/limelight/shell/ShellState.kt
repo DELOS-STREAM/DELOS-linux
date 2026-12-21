@@ -95,6 +95,11 @@ sealed interface Screen {
         override val back: Screen get() = Start
     }
 
+    /** The settings search on a console's PlayStation settings, opened from [fromTab]'s [fromRow]: B returns there. */
+    data class PsSettingsSearch(val ps5: Boolean, val fromTab: String? = null, val fromRow: String? = null) : Screen {
+        override val back: Screen get() = PsSettings(ps5, fromTab, fromRow)
+    }
+
     /** One-time local SteamGridDB key entry (Settings → Covers). */
     data object PhoneKey : Screen {
         override val back: Screen get() = Settings
@@ -131,6 +136,17 @@ sealed interface Screen {
 
 /** A one-time PIN and passphrase created in the Vibepollo web UI. */
 data class Otp(val pin: String, val passphrase: String)
+
+/**
+ * The tallest thing this screen's status bar can show (L1, [com.limelight.shell.ui.BarReach]): the navigation and the PC on the main
+ * screens, the settings badge (PC and PlayStation settings), the start screen's mode pill; else the back button where the screen goes
+ * back (shown without a controller) or a desktop window has its buttons; else only the brand.
+ */
+fun Screen.barReach(windowControls: Boolean): com.limelight.shell.ui.BarReach = when {
+    main || this == Screen.Start || this is Screen.PsSettings || this is Screen.PsSettingsSearch -> com.limelight.shell.ui.BarReach.PILLS
+    back != null || windowControls -> com.limelight.shell.ui.BarReach.BACK
+    else -> com.limelight.shell.ui.BarReach.BRAND
+}
 
 /**
  * A row of a context menu. A [danger] row (Quit, Remove) is red and its focus plate turns red: choosing it is the
@@ -275,6 +291,7 @@ class FocusTracker {
      * (the menu closed) or by [release].
      */
     private var held by mutableStateOf<FocusRequester?>(null)
+    private var heldCoordinates: LayoutCoordinates? = null
     private var coordinates: LayoutCoordinates? = null
     private var activate: (() -> Unit)? = null
     private var adjust: ((direction: Int, repeatCount: Int) -> Unit)? = null
@@ -288,7 +305,7 @@ class FocusTracker {
         adjust: ((direction: Int, repeatCount: Int) -> Unit)? = null,
         options: (() -> Unit)? = null,
     ) {
-        if (requester == held) held = null
+        if (requester == held) release()
         this.requester = requester
         this.coordinates = coordinates
         this.contextMenu = contextMenu
@@ -302,10 +319,12 @@ class FocusTracker {
     /** The focused element keeps its focus look until [release] or until it has the focus again. */
     fun hold() {
         held = requester
+        heldCoordinates = coordinates
     }
 
     fun release() {
         held = null
+        heldCoordinates = null
     }
 
     /** Whether [requester] is the held element (reads state: the look follows it). */
@@ -315,7 +334,15 @@ class FocusTracker {
         if (requester == this.requester) this.coordinates = coordinates
     }
 
-    fun bounds(): Rect? = coordinates?.takeIf { it.isAttached }?.boundsInRoot()
+    /**
+     * Where a popup opens: the held element while one is held, else the focused element. A menu's action that opens the next menu
+     * (Metadata, its search results, Artwork's matches) runs while the focus is still on the menu's row; the next menu belongs beside
+     * the element the first one was opened for, not beside that row (owner, 2026-12-18).
+     */
+    fun bounds(): Rect? = anchor()?.takeIf { it.isAttached }?.boundsInRoot()
+
+    /** The coordinates [bounds] reads: the held element's while one is held, else the focused element's. */
+    internal fun anchor(): LayoutCoordinates? = if (held != null) heldCoordinates else coordinates
 
     /**
      * The focus goes back to the tracked element (the game that was started, after its launch or stream); when that element cannot
@@ -433,6 +460,9 @@ class ShellState(initial: Screen) {
     var settingsTab by mutableStateOf(SettingsTab.STREAM)
     var settingsFocus by mutableStateOf<String?>(null)
     var onSettingsSearch: (() -> Unit)? = null
+
+    /** The start screen's focused element (a PC's uuid, a console's id or a `StartFocus` key): the hint bar's A says what it does. */
+    var startFocus by mutableStateOf<String?>(null)
 
     /** Settings → About → Device details shows its facts in pages (DeviceDetailsFit): the hint bar names D-pad ← →. */
     var deviceDetailsPages by mutableStateOf(false)

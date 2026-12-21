@@ -11,10 +11,10 @@
     <string name="companion_screen_artwork">Зображення</string>
     <string name="companion_screen_profile">Профіль</string>
     <string name="companion_screen_create_profile">Новий профіль</string>
-    <string name="companion_screen_boot">Ласкаво просимо до застосунку Delos</string>
+    <string name="companion_screen_boot">Ласкаво просимо до застосунку DELOS</string>
     <string name="companion_purpose_home">Твої застосунки на підключеному ПК.</string>
     <string name="companion_purpose_start">Обери ПК, на якому гратимеш.</string>
-    <string name="companion_purpose_devices">ПК, підключені до Delos.</string>
+    <string name="companion_purpose_devices">ПК, підключені до DELOS.</string>
     <string name="companion_purpose_pair_pc">Знайди ПК у мережі та підключи його.</string>
     <string name="companion_purpose_pin">Підтвердь підключення на ПК.</string>
     <string name="companion_purpose_settings">Обери налаштування на головному екрані.</string>

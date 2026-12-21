@@ -263,6 +263,8 @@ public class PreferenceConfiguration {
     public boolean enablePerfOverlay;
     // Lite performance overlay
     public boolean enablePerfOverlayLite;
+    // Delos: the statistics overlay's size in percent (StatsSize), changed live by the stream menu's Overlay page
+    public int statsSize;
 
 
 
@@ -923,6 +925,7 @@ public class PreferenceConfiguration {
         config.enablePip = prefs.getBoolean(ENABLE_PIP_PREF_STRING, DEFAULT_ENABLE_PIP);
         config.enablePerfOverlay = prefs.getBoolean(ENABLE_PERF_OVERLAY_STRING, DEFAULT_ENABLE_PERF_OVERLAY);
         config.enablePerfOverlayLite = prefs.getBoolean("checkbox_enable_perf_overlay_lite",DEFAULT_ENABLE_PERF_OVERLAY);
+        config.statsSize = com.limelight.shell.StatsSize.clamp(prefs.getInt(com.limelight.shell.StatsSize.KEY, com.limelight.shell.StatsSize.DEFAULT));
         config.bindAllUsb = prefs.getBoolean(BIND_ALL_USB_STRING, DEFAULT_BIND_ALL_USB);
         config.dualSenseUsb = prefs.getBoolean(DUALSENSE_USB_STRING, true);
         config.soundOnDevice = prefs.getBoolean(SOUND_ON_DEVICE_STRING, true);

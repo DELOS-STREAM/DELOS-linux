@@ -131,27 +131,27 @@ internal class OverviewNavigator<K : Any> {
 
 /**
  * Where the page scrolls when an element takes the focus (the prototype's `onFocus` and `Scroller.reveal`), in content pixels: the
- * header shows the top; a section that fits the view comes to rest its anchor under the view's top (the content area's top,
- * [overviewSectionAnchor]: never in the gap under the status bar); in a taller one the element
- * is brought into view with [ELEMENT_MARGIN] around it. Clamped to `0..max`.
+ * header shows the top; a section that fits the content area ([room] high) comes to rest its anchor under the view's top (the content
+ * area's top, [overviewSectionAnchor]: never in the gap under the status bar), so it ends clear of the page's bottom fade and the hint bar
+ * (L1); in a taller one the element is brought into view with [ELEMENT_MARGIN] around it. Clamped to `0..max`.
  */
 internal object OverviewScroll {
     const val ELEMENT_MARGIN = 160f
 
-    /** A section this much shorter than the view counts as fitting it. */
-    const val TALL_SLACK = 260f
-
     /** Room left after the last section when the page is scrolled to its end. */
     const val END_PAD = 40f
 
-    /** [current]'s target, the section resting [anchor] under the view's top, for an element at [elementTop]..[elementBottom] in a section at [sectionTop]..[sectionBottom] (content pixels). */
+    /**
+     * [current]'s target, the section resting [anchor] under the view's top, for an element at [elementTop]..[elementBottom] in a section at
+     * [sectionTop]..[sectionBottom] (content pixels); [room] is the content area's height.
+     */
     fun page(
         current: Float, header: Boolean, elementTop: Float, elementBottom: Float, sectionTop: Float, sectionBottom: Float,
-        view: Float, max: Float, anchor: Float,
+        view: Float, max: Float, anchor: Float, room: Float,
     ): Float {
         val target = when {
             header -> 0f
-            sectionBottom - sectionTop > view - TALL_SLACK -> reveal(current, elementTop, elementBottom, view, ELEMENT_MARGIN)
+            sectionBottom - sectionTop > room -> reveal(current, elementTop, elementBottom, view, ELEMENT_MARGIN)
             else -> sectionTop - anchor
         }
         return target.coerceIn(0f, max(0f, max))
@@ -210,6 +210,18 @@ internal object OverviewMotion {
 
     /** The closing flight's spring is within 0.2 % of the card by then: the closing clock runs at least this long. */
     const val CLOSE_SETTLE = 700
+
+    /**
+     * The hand back (DELOS for Apple's `handBack`): once the flight has settled on the card ([CLOSE_SETTLE]) the card shows again in its
+     * row, under the flying cover, which fades out over it in [HAND_BACK] ms ([handBack]); the closing clock ends with it. The card's own
+     * ring, glow, badges and title take over in a crossfade, never in the one frame the overview leaves in. Not earlier: the cover's
+     * place still swings past the card by 2.5 times the spring's overshoot, and a card shown under a cover still 15 px off doubled it.
+     */
+    const val HAND_BACK = 120
+    const val HAND_BACK_START = CLOSE_SETTLE
+
+    /** The flying cover's opacity [millis] into the closing: whole until [HAND_BACK_START], then out over [HAND_BACK] (ease-out). */
+    fun handBack(millis: Float): Float = 1f - Motion.progress(millis, HAND_BACK_START, HAND_BACK, EaseOut)
 
     /** The title, the page, the header's parts and the dashboard's covers and info row: 1.5 % overshoot, within about 1 % by [SETTLE]. */
     const val SETTLE_RESPONSE = .6f
@@ -442,9 +454,14 @@ internal object OverviewMotion {
         return (if (reduced) 0f else Motion.RISE * .6f * p) to from * (1f - p)
     }
 
-    /** The blurred hero's values while opening (from the dashboard's look to [BackdropDepth] at the top) or closing. */
-    fun backdrop(millis: Float, opening: Boolean): Float =
-        if (opening) Motion.progress(millis, 0, BACKDROP_IN, EaseOut) else 1f - Motion.progress(millis, 0, BACKDROP_OUT, EaseOut)
+    /**
+     * The blurred hero's values while opening (from the dashboard's look to [BackdropDepth] at the top) or closing. Reduced motion
+     * closes it in one fade ([Motion.FADE]), the length of the reduced closing clock: it is gone when the overview goes, never cut.
+     */
+    fun backdrop(millis: Float, opening: Boolean, reduced: Boolean): Float = when {
+        opening -> Motion.progress(millis, 0, BACKDROP_IN, EaseOut)
+        else -> 1f - Motion.progress(millis, 0, if (reduced) Motion.FADE else BACKDROP_OUT, EaseOut)
+    }
 
     /** A count-up [delay] ms after [millis] began: 0 to 1 with ease-out-quart. */
     fun countUp(millis: Float, delay: Int, reduced: Boolean): Float {

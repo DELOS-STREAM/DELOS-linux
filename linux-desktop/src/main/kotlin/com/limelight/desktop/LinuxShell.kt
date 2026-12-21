@@ -109,6 +109,12 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
     private val links = MutableStateFlow<ShellLink?>(null)
     private val results = MutableStateFlow<StreamResult?>(null)
 
+    /** Discord's Rich Presence of DELOS (DELOS-private#8): the library or the game streamed, while the row allows it. */
+    private val presence = com.limelight.desktop.discord.DiscordPresence(DISCORD_APP_ID, {
+        com.limelight.desktop.discord.PresenceTexts(com.limelight.shell.settings.DiscordPlace.entries.associateWith { app.getString(it.text) },
+            app.getString(com.limelight.R.string.discord_presence_via))
+    })
+
     /** Streams the shell starts; the host sets [LinuxStreams.window] once the window exists. */
     val streams = LinuxStreams(app)
 
@@ -201,6 +207,38 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
         artwork = ArtworkStore(app)
         launcher = GameLauncher(app, repo)
         setup = PcSetup(app, repo, profiles)
+        followPresence()
+    }
+
+    /** Every [PRESENCE_POLL_MS] on the window's thread: what Discord should show now ([presenceState]); the presence sends changes only. */
+    private fun followPresence() {
+        var stream: com.limelight.shell.StreamSession? = null
+        var startedAt = 0L
+        scope.launch {
+            while (true) {
+                val active = streams.active
+                if (active !== stream) {
+                    stream = active
+                    startedAt = System.currentTimeMillis()
+                }
+                presence.update(presenceState(active, startedAt))
+                kotlinx.coroutines.delay(PRESENCE_POLL_MS)
+            }
+        }
+    }
+
+    private fun presenceState(active: com.limelight.shell.StreamSession?, startedAt: Long): com.limelight.desktop.discord.PresenceState {
+        if (!profiles.settings().getBoolean(com.limelight.shell.settings.DISCORD_PRESENCE_KEY, true)) {
+            return com.limelight.desktop.discord.PresenceState.Off
+        }
+        active ?: return com.limelight.desktop.discord.PresenceState.Menu(com.limelight.shell.settings.discordPlace(shell.screen))
+        val game = active.intent.getStringExtra(com.limelight.DelosStreamActivity.EXTRA_APP_NAME)?.takeIf { it.isNotBlank() } ?: "DELOS" // l10n-ignore
+        val pcUuid = active.intent.getStringExtra(com.limelight.DelosStreamActivity.EXTRA_PC_UUID)
+        val library = repo.library.value as? com.limelight.shell.data.Library.Ready
+        val steamAppId = library?.takeIf { it.pc.uuid == pcUuid }?.let { ready ->
+            ready.apps.firstOrNull { it.name == game }?.let { metadata.entry(ready.pc, it).data?.candidate?.steamAppIds?.firstOrNull() }
+        }
+        return com.limelight.desktop.discord.PresenceState.Streaming(game, startedAt, steamAppId)
     }
 
     /** What Context.startActivity asks for, routed by the Android activity it names. */
@@ -385,6 +423,7 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
 
     /** ShellActivity.onDestroy: the window closes. */
     fun close() {
+        presence.close()
         appLanguage.unregisterOnSharedPreferenceChangeListener(appLanguageListener)
         languageSettings?.unregisterOnSharedPreferenceChangeListener(languageListener)
         profiles.streamProfiles.close()
@@ -541,6 +580,10 @@ class LinuxShell(dataDir: File, cacheDir: File, private val systemLocale: Locale
 
     companion object {
         const val STREAM_ACTIVITY = "com.limelight.DelosStreamActivity"
+        /** The "DELOS" application in Discord's developer portal (owner, 2026-12-20): the name Discord shows, not a secret. */
+        private const val DISCORD_APP_ID = "1584240062541996126"
+        /** How often the Discord presence is checked against the window (a stream's start, the row). */
+        private const val PRESENCE_POLL_MS = 2_000L
         private const val AB_WAIT_MS = 60_000L
         /** How long an art://launch link waits for its PC's games before it opens the PC instead. */
         private const val LINK_WAIT_MS = 15_000L

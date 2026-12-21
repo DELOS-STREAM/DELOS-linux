@@ -186,6 +186,28 @@ internal object OverviewModel {
         if (details != null && details.similarGames.isNotEmpty()) add(Section.SIMILAR)
     }
 
+    /**
+     * The sections the page lists under the header: a compact header ([compact]) opens them with the glance strip; a tablet's band
+     * ([banded]) holds About, so the page leaves it out. Screenshots and videos stay on the page in every layout (owner, 2026-12-19:
+     * the band shows only the launch trailer, never in place of the gallery).
+     */
+    fun pageSections(sections: List<Section>, banded: Boolean, compact: Boolean): List<Section> {
+        val page = if (banded) sections.filterNot { it == Section.ABOUT } else sections
+        return if (compact) listOf(Section.GLANCE) + page else page
+    }
+
+    /**
+     * The item a tablet's band shows beside About (owner, 2026-12-19): the launch trailer, else another trailer, else the first video,
+     * else the first screenshot; -1 without any media. Steam names its trailers ("Launch Trailer", "Official Trailer").
+     */
+    fun launchTrailer(media: List<Media>): Int {
+        fun named(vararg words: String) = media.indexOfFirst { m ->
+            m.kind == MediaKind.VIDEO && m.name?.let { name -> words.all { name.contains(it, ignoreCase = true) } } == true
+        }
+        return named("launch", "trailer").takeIf { it >= 0 } ?: named("trailer").takeIf { it >= 0 }
+            ?: media.indexOfFirst { it.kind == MediaKind.VIDEO }.takeIf { it >= 0 } ?: if (media.isEmpty()) -1 else 0
+    }
+
     /** The sections the cue under the header names: the ones a player looks for (the prototype's About · Media · Details · Similar games). */
     fun cue(sections: List<Section>): List<Section> = sections.filter { it == Section.ABOUT || it == Section.MEDIA || it == Section.DETAILS || it == Section.SIMILAR }
 

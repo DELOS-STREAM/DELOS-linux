@@ -43,7 +43,7 @@
     <string name="pair_host_offline">Не в мережі. Запусти хост перед підключенням.</string>
     <string name="pair_host_software">%1$s · версія поки невідома.</string>
     <string name="pair_action_code">Ввести код</string>
-    <string name="pair_address_note">Введи адресу або назву хоста на головному екрані. Delos додасть його й почне підключення.</string>
+    <string name="pair_address_note">Введи адресу або назву хоста на головному екрані. DELOS додасть його й почне підключення.</string>
     <string name="pair_address_short">Введи адресу хоста на головному екрані.</string>
     <string name="pair_search_note">Знову шукає хости в локальній мережі.</string>
     <string name="pair_pin_title">Підключення %1$s</string>

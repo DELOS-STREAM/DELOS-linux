@@ -162,6 +162,55 @@ internal class NativeStream(
     var menu: StreamMenu? = null
         private set
 
+    /**
+     * The on-screen controls (DelosStreamActivity.virtualController) over the picture of a computer with a touch screen
+     * ([VirtualControllerOverlay]); null until they are switched on. UI thread state.
+     */
+    var virtualController by mutableStateOf<com.limelight.binding.input.virtual_controller.VirtualController?>(null)
+        private set
+
+    /** ControllerHandler.reportOscState and reportOscTouch: player 1 through the pads' forwarding, while the stream runs. */
+    private val onScreenControls = object : com.limelight.binding.input.virtual_controller.VirtualController.Sink {
+        override fun reportOscState(buttonFlags: Int, leftStickX: Int, leftStickY: Int, rightStickX: Int, rightStickY: Int,
+                                    leftTrigger: Int, rightTrigger: Int) {
+            if (!streaming || input.inputBlocked) return
+            SdlController.setOscState(virtualController?.shown == true, buttonFlags, leftTrigger, rightTrigger, leftStickX, leftStickY,
+                rightStickX, rightStickY)
+        }
+
+        override fun reportOscTouch(eventType: Int, pointerId: Int, x: Float, y: Float) {
+            if (streaming && !input.inputBlocked) SdlController.oscTouch(eventType, pointerId, x, y)
+        }
+    }
+
+    private fun initVirtualController() {
+        virtualController = com.limelight.binding.input.virtual_controller.VirtualController(onScreenControls, this, psConsoleId != null) {
+            prefConfig
+        }.also { it.show() }
+    }
+
+    /** Whether the on-screen gamepad is really up (not the stored preference): the stream menu's On-screen controls tile. */
+    override val onscreenControlsSupported = true
+
+    override fun isVirtualControllerShown(): Boolean = virtualController?.shown == true
+
+    /** The stream menu's On-screen controls tile (DelosStreamActivity.toggleVirtualController). UI thread. */
+    override fun toggleVirtualController() {
+        val controller = virtualController
+        if (controller == null) {
+            initVirtualController()
+            prefConfig.onscreenController = true
+            return
+        }
+        prefConfig.onscreenController = controller.switchShowHide() != 0
+    }
+
+    /** The stream menu's opacity slider: the running on-screen controls take [percent] at once, and so does every later layout of them. */
+    override fun setVirtualControllerOpacity(percent: Int) {
+        prefConfig.oscOpacity = percent
+        virtualController?.setOpacity(percent)
+    }
+
     private val lock = Any()
     private var connection: NativeMoonlightConnection? = null
     private var transport: LinuxGameStreamTransport? = null
@@ -226,6 +275,9 @@ internal class NativeStream(
         loader = StreamLoader.show(this, prefConfig)
         stats = StreamStatsPanel.attach(this, prefConfig.enablePerfOverlayLite, prefConfig.enablePerfOverlay)
         menu = StreamMenu(this)
+        // The on-screen controls (DelosStreamActivity.onCreate) on a touch screen, unless an attached gamepad hides them
+        if (prefConfig.onscreenController && com.limelight.shell.ui.hasTouchscreen(this) &&
+            (!prefConfig.hideOSCWhenHasGamepad || SdlController.connectedControllers() == 0)) initVirtualController()
         Thread(::connect, "DELOS stream").apply { isDaemon = true }.start()
     }
 
@@ -263,11 +315,12 @@ internal class NativeStream(
             // window that does not open counts as a display without HDR10.
             val probed = if (prefConfig.enableHdr) NativeHdrPresentation.probe() else HdrSupport.NONE
             goOn("the HDR stream window")
-            // PyroWave when chosen and this computer decodes it (Vulkan); the PC falls back to the usual codecs without it. SDR only
-            // here, so a PyroWave stream opens no HDR stream window
+            // PyroWave when chosen and this computer decodes it (Vulkan); the PC falls back to the usual codecs without it. Its HDR10
+            // (DelosStreamActivity: a PyroWave stream offers HDR whenever the display shows it) is shown in the HDR stream window too
             val pyroWave = prefConfig.videoFormat == PreferenceConfiguration.FormatOption.PYROWAVE &&
                 NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_PYROWAVE)
-            val hdr = if (!pyroWave && probed.streamable && hdrCodecOffered(prefConfig, probed)) openHdrWindow(probed) else probed
+            val pyroWaveHdr = pyroWave && NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_PYROWAVE_HDR10)
+            val hdr = if (hdrWindowWanted(prefConfig, probed, pyroWaveHdr)) openHdrWindow(probed) else probed
             goOn("the frame pacing")
             val hdrStream = hdrWindow != null
             hdrWindow.let { window -> runOnUiThread { hdrStreamWindow = window; entrance.decided(window != null) } }
@@ -307,7 +360,8 @@ internal class NativeStream(
             serverAppVersion = session.serverAppVersion
             goOn("the connection")
             DiagLog.i("Stream", "Starting ${app.name} on ${host.displayName}, engine: native (DELOS window): " + // l10n-ignore
-                "${request.width}x${request.height} ${request.framesPerSecond} FPS ${request.bitrateKbps} kbps") // l10n-ignore
+                "${request.width}x${request.height} ${request.framesPerSecond} FPS (stream ${request.streamFramesPerSecond}) " + // l10n-ignore
+                "${request.bitrateKbps} kbps") // l10n-ignore
             val av1Decodable = prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_AV1 &&
                 NativeMoonlightCore.canDecode(MoonBridge.VIDEO_FORMAT_AV1_MAIN8)
             startWarnings(prefConfig, av1Decodable, hdr, pyroWave).forEach { warning ->
@@ -450,7 +504,7 @@ internal class NativeStream(
             onRumble(controllerNumber.toInt(), lowFreqMotor.toInt() and 0xFFFF, highFreqMotor.toInt() and 0xFFFF)
         override fun rumbleTriggers(controllerNumber: Short, leftTrigger: Short, rightTrigger: Short) =
             onRumbleTriggers(controllerNumber.toInt(), leftTrigger.toInt() and 0xFFFF, rightTrigger.toInt() and 0xFFFF)
-        // A Kishi V3 Pro XL plays the console's DualSense haptics as Sensa HD frames; true keeps their levels from the motors
+        // A Kishi V3 Pro or V3 Pro XL plays the console's DualSense haptics as Sensa HD frames; true keeps their levels from the motors
         override fun consoleHaptics(controllerNumber: Short, pcm: ByteArray): Boolean =
             sensaWaveform(controllerNumber.toInt(), pcm, pcm.size, PS_HAPTICS_RATE)
         override fun setHdrMode(enabled: Boolean, hdrMetadata: ByteArray?) {
@@ -601,6 +655,8 @@ internal class NativeStream(
                 // Sync the local clipboard to the PC (DelosStreamActivity.connectionStarted)
                 clipboardSync.handleFocusChange(true)
             }
+            // Player 1 is the on-screen controls' too from now on (ControllerHandler's active mask)
+            virtualController?.sendControllerInputContext()
         }
         // An HDR stream's first frame is the HDR watchdog's (watchHdr): its frames never reach the DELOS window's renderer
         if (hdrWindow == null) watchFirstFrame()
@@ -685,7 +741,7 @@ internal class NativeStream(
     )
 
     override fun onControllerHaptics(controllerNumber: Int, pcm: ByteArray, frames: Int) {
-        // Not a wired DualSense: a Kishi V3 Pro XL plays it as Sensa HD frames (Android: handleControllerHaptics, handleSensaHaptics)
+        // Not a wired DualSense: a Kishi V3 Pro or V3 Pro XL plays it as Sensa HD frames (Android: handleControllerHaptics, handleSensaHaptics)
         if (!voiceCoils.native(controllerNumber, pcm, frames) && frames > 0) {
             sensaWaveform(controllerNumber, pcm, frames * 4, VIBEPOLLO_HAPTICS_RATE)
         }
@@ -702,7 +758,7 @@ internal class NativeStream(
     }
 
     /**
-     * DualSense haptics PCM for pad [controllerNumber] as a Kishi V3 Pro XL's Sensa HD frames at the controller rumble strength
+     * DualSense haptics PCM for pad [controllerNumber] as a Kishi V3 Pro or V3 Pro XL's Sensa HD frames at the controller rumble strength
      * (Android: ControllerHandler.handleSensaHaptics); false when rumble is off or the pad is not an open XL.
      */
     internal fun sensaWaveform(controllerNumber: Int, pcm: ByteArray, bytes: Int, sampleRate: Int): Boolean {
@@ -765,6 +821,7 @@ internal class NativeStream(
         if (closingHdrWindow != null) {
             DiagLog.i("Stream", "HDR: the DELOS window drew ${renderer.renderCounters().composeDrawCallbacks} stream pictures") // l10n-ignore
         }
+        virtualController?.release()
         input.stop()
         rumble.stop()
         voiceCoils.stop()
@@ -1420,10 +1477,14 @@ internal class NativeStream(
                 localAudio = prefs.playHostAudio,
                 audioChannels = channels,
                 audioChannelMask = audio?.channelMask ?: 0x3,
-                controllerMask = SdlController.attachedGamepadMask(attachedPads, prefs.multiController),
+                // With the on-screen controls on, player 1 is always there (DelosStreamActivity's gamepad mask)
+                controllerMask = SdlController.attachedGamepadMask(attachedPads, prefs.multiController) or (if (prefs.onscreenController) 1 else 0),
                 virtualDisplay = prefs.useVirtualDisplay,
                 hdr = hdr,
                 fullRange = prefs.fullRange,
+                // Warp Drive and Warp 2 (StreamDisplayPlanner.java:313-315): the PC renders at twice or four times the frame rate,
+                // the window shows the newest frame (their Frame pacing is minimum latency, PreferenceConfiguration.getFramePacingValue)
+                streamFramesPerSecond = (prefs.fps * prefs.framePacingWarpFactor.coerceAtLeast(1)).roundToInt(),
             )
         }
 
@@ -1431,8 +1492,9 @@ internal class NativeStream(
          * The formats offered to the PC (DelosStreamActivity): H.264 always, HEVC unless H.264 is forced, AV1 only when it is forced
          * and this machine decodes it ([av1Decodable]). The 10-bit formats (HEVC Main10, AV1 Main10) go with HDR only: HDR on, a
          * display that shows HDR10 and a decoder with the Main10 profile ([hdr], the HDR stream window open), as on Android. PyroWave
-         * when it is chosen and this computer decodes it ([pyroWave]), in 8 bits only (PyroWave HDR10 is not ported): 4:2:0 always, as
-         * the fallback, and 4:4:4 when chosen, except with HDR on, as Android never offers 4:4:4 with HDR (PyroWaveFormats).
+         * when it is chosen and this computer decodes it ([pyroWave]) as PyroWaveFormats offers it: 4:2:0 always, as the fallback;
+         * HDR10 with HDR on and the HDR stream window open ([hdr]'s HDR10, whatever the Main10 decoders), else 4:4:4 when chosen, as
+         * Android never offers 4:4:4 with HDR.
          */
         fun supportedVideoFormats(prefs: PreferenceConfiguration, av1Decodable: Boolean = false, hdr: HdrSupport = HdrSupport.NONE,
                                   pyroWave: Boolean = false): Int {
@@ -1446,9 +1508,17 @@ internal class NativeStream(
                 formats = formats or MoonBridge.VIDEO_FORMAT_AV1_MAIN8
                 if (willStreamHdr && hdr.main10Av1) formats = formats or MoonBridge.VIDEO_FORMAT_AV1_MAIN10
             }
-            if (pyroWave) formats = formats or PyroWaveFormats.offered(false, prefs.pyroWaveChroma444 && !prefs.enableHdr)
+            if (pyroWave) formats = formats or PyroWaveFormats.offered(prefs.enableHdr && hdr.hdr10, prefs.pyroWaveChroma444)
             return formats
         }
+
+        /**
+         * Whether the stream opens the HDR stream window: HDR on, a display that shows HDR10 ([hdr]), and a 10-bit format offered that
+         * this computer decodes: PyroWave's HDR10 when PyroWave is chosen and decodes it ([pyroWaveHdr], DelosStreamActivity keeps HDR
+         * for PyroWave whatever the Main10 decoders), else HEVC or AV1 Main10 ([hdrCodecOffered]).
+         */
+        fun hdrWindowWanted(prefs: PreferenceConfiguration, hdr: HdrSupport, pyroWaveHdr: Boolean): Boolean =
+            prefs.enableHdr && hdr.hdr10 && (pyroWaveHdr || hdr.streamable && hdrCodecOffered(prefs, hdr))
 
         /**
          * Whether the stream's codec choice offers a 10-bit format this computer decodes in hardware ([hdr]): HEVC Main10 unless
@@ -1461,16 +1531,16 @@ internal class NativeStream(
         /**
          * The warnings at a stream's start, as DelosStreamActivity shows them: HDR is on but the display cannot show HDR10 (no HDR
          * stream window here: no HDR10 colour space for it, an X11 session, no presenter), or it can but the decoder has no Main10
-         * profile ([hdr]) or the decoder is PyroWave's ([pyroWave], SDR here); AV1 is forced without a decoder for it; PyroWave is chosen
-         * but this computer cannot decode it, or is chosen in 4:4:4 with HDR on (4:2:0 then, as on Android).
+         * profile ([hdr]) and the stream is not PyroWave's ([pyroWave], whose HDR10 its own decoder makes); AV1 is forced without a
+         * decoder for it; PyroWave is chosen but this computer cannot decode it, or is chosen in 4:4:4 for an HDR stream (4:2:0 then).
          */
         fun startWarnings(prefs: PreferenceConfiguration, av1Decodable: Boolean, hdr: HdrSupport = HdrSupport.NONE,
                           pyroWave: Boolean = false): List<Int> = buildList {
             if (prefs.enableHdr && !hdr.hdr10) add(R.string.stream_warn_display_no_hdr10)
-            else if (prefs.enableHdr && (pyroWave || !hdr.main10Hevc && !hdr.main10Av1)) add(R.string.stream_warn_decoder_no_hdr10)
+            else if (prefs.enableHdr && !pyroWave && !hdr.main10Hevc && !hdr.main10Av1) add(R.string.stream_warn_decoder_no_hdr10)
             if (prefs.videoFormat == PreferenceConfiguration.FormatOption.FORCE_AV1 && !av1Decodable) add(R.string.stream_warn_no_av1_decoder)
             if (prefs.videoFormat == PreferenceConfiguration.FormatOption.PYROWAVE && !pyroWave) add(R.string.stream_warn_pyrowave_unavailable)
-            if (pyroWave && prefs.enableHdr && prefs.pyroWaveChroma444) add(R.string.stream_warn_pyrowave_444_hdr)
+            if (pyroWave && prefs.enableHdr && hdr.hdr10 && prefs.pyroWaveChroma444) add(R.string.stream_warn_pyrowave_444_hdr)
         }
 
         fun codecName(format: Int): String = when {

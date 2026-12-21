@@ -99,6 +99,13 @@ object SdlController {
         return decode(nativePoll(), ::nativeControllerName)
     }
 
+    /**
+     * What SDL's event queue still holds, for the diagnostic log ([SdlQueueWatch]): how many events (at most the first 1000 are looked
+     * at), then up to four of their types with how many of each, the most frequent first; {-1} when SDL's event queue is shut down;
+     * null without SDL. Nothing is taken off the queue. Pad thread.
+     */
+    fun queuedEvents(): IntArray? = if (initialized) runCatching { nativeQueuedEvents() }.getOrNull() else null
+
     /** The SDL library in use ("2.32.70"), for the diagnostic log. */
     fun version(): String = if (libraryLoaded) runCatching { nativeVersion() }.getOrDefault("?") else "?"
 
@@ -217,6 +224,20 @@ object SdlController {
     fun setPadSink(sink: PadSink?): Boolean = initialized && runCatching { nativeSetPadSink(sink) }.getOrDefault(false)
 
     /**
+     * The stream's on-screen controls (ControllerHandler.reportOscState): player 1's buttons, triggers (0–255) and sticks while they
+     * show ([on]), fused with the pad that is player 1 and sent at once; player 1 stays in the active mask while they show. Off lets
+     * go of what they held. Only a running stream's forwarding sends.
+     */
+    fun setOscState(on: Boolean, buttons: Int, leftTrigger: Int, rightTrigger: Int, leftX: Int, leftY: Int, rightX: Int, rightY: Int) {
+        if (initialized) runCatching { nativeSetOscState(on, buttons, leftTrigger, rightTrigger, leftX, leftY, rightX, rightY) }
+    }
+
+    /** A finger on the on-screen touchpad (ControllerHandler.reportOscTouch): player 1's touchpad contact, x and y 0–1 over the pad. */
+    fun oscTouch(eventType: Int, pointerId: Int, x: Float, y: Float) {
+        if (initialized) runCatching { nativeOscTouch(eventType, pointerId, x, y) }
+    }
+
+    /**
      * The pad settings for the next stream: [motion] ("External gamepad gyroscope": pads announce and forward their gyroscope and
      * accelerometer), [otherPads] ("Gyroscope on other gamepads": also a pad that is not a PlayStation pad, which the PC then shows as
      * one; PadArrival), [touchpadAsMouse] (also a touchpad the PC was told of moves the PC's mouse instead of sending touch contacts;
@@ -243,7 +264,8 @@ object SdlController {
     const val TRACKPAD_WHEEL = 2
 
     /**
-     * The shell's pointer [on] (gamescope's Game Mode, where the window has no visible pointer of its own) or off: while no stream
+     * The shell's pointer [on] (gamescope's Game Mode, where the window has no visible pointer of its own, and a desktop while DELOS
+     * has the focus when Steam started it: [DesktopTrackpadMouse]) or off: while no stream
      * runs, the Steam Deck's trackpads move DELOS's pointer, scroll and click as they drive the PC's mouse in a stream (the right
      * trackpad the pointer, its press the left button; the left trackpad the wheel, its press the right button), as
      * [PadEvent.Pointer], [PadEvent.Wheel] and [PadEvent.MouseButton], and the wheel's finger as [PadEvent.WheelFinger].
@@ -255,6 +277,19 @@ object SdlController {
     /** The shell's wheel ticks (the Deck's haptic per notch of its left trackpad) [on], or off while the media viewer pages by the finger. */
     fun setShellWheelTicks(on: Boolean) {
         if (initialized) runCatching { nativeSetShellWheelTicks(on) }
+    }
+
+    /** The Steam Deck's accelerometer on for the glass light ([DeckGravity]), or back to what the host wants; pad thread. */
+    fun setGlassTilt(on: Boolean) {
+        if (initialized) runCatching { nativeSetGlassTilt(on) }
+    }
+
+    /** The Steam Deck's newest accelerometer reading (x, y, z in m/s², SDL's axes) while the glass follows the tilt, else null; pad thread. */
+    fun glassGravity(): FloatArray? = if (initialized) runCatching { nativeGlassGravity() }.getOrNull() else null
+
+    /** Asks the Steam Deck's controller for raw motion data again (Steam switches it off); pad thread. */
+    fun wakeDeckImu() {
+        if (initialized) runCatching { nativeWakeDeckImu() }
     }
 
     /** The motion samples since the last call, six floats each ([PadMotion]); pad thread. */
@@ -337,6 +372,12 @@ object SdlController {
         return if (libraryLoaded) nativeQueueSmoke() else null
     }
 
+    /** [queuedEvents] of 600 user events and two joystick axis events left in SDL's queue (see sdl_controller.cpp); null without the bridge. */
+    internal fun queuedEventsSmoke(): IntArray? {
+        if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
+        return if (libraryLoaded) nativeQueuedEventsSmoke() else null
+    }
+
     /** The adapter the linker refused stays refused in this process: one attempt, one recorded failure (NativeLoadFailures). */
     @Volatile private var loadFailed = false
 
@@ -378,6 +419,9 @@ object SdlController {
     private external fun nativeSetMotionEventState(number: Int, type: Int, rateHz: Int)
     private external fun nativeSetPadOptions(motion: Boolean, otherPads: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean, batteryReport: Boolean)
     private external fun nativePollMotion(): FloatArray
+    private external fun nativeSetGlassTilt(on: Boolean)
+    private external fun nativeGlassGravity(): FloatArray?
+    private external fun nativeWakeDeckImu()
     private external fun nativeSendMotion(instance: Int, type: Int, x: Float, y: Float, z: Float)
     private external fun nativeSetLed(number: Int, r: Int, g: Int, b: Int)
     private external fun nativeSetAdaptiveTriggers(number: Int, flags: Int, typeLeft: Int, typeRight: Int, left: ByteArray, right: ByteArray)
@@ -395,6 +439,9 @@ object SdlController {
     private external fun nativeSetStreamingForwarding(enabled: Boolean, sessionId: String, multiController: Boolean)
     private external fun nativeSetStreamInput(held: Boolean, guide: Boolean, guideInstance: Int)
     private external fun nativeSetPadSink(sink: PadSink?): Boolean
+    private external fun nativeSetOscState(on: Boolean, buttons: Int, leftTrigger: Int, rightTrigger: Int, leftX: Int, leftY: Int, rightX: Int,
+                                           rightY: Int)
+    private external fun nativeOscTouch(eventType: Int, pointerId: Int, x: Float, y: Float)
     private external fun nativeSetMouseEmulation(instance: Int, on: Boolean, scrollStick: Int)
     private external fun nativeMappingSmoke(): IntArray
     private external fun nativeNumberingSmoke(): IntArray
@@ -406,6 +453,8 @@ object SdlController {
     private external fun nativeSetShellPointer(on: Boolean)
     private external fun nativeSetShellWheelTicks(on: Boolean)
     private external fun nativeQueueSmoke(): IntArray?
+    private external fun nativeQueuedEvents(): IntArray?
+    private external fun nativeQueuedEventsSmoke(): IntArray?
     private external fun nativeVersion(): String
     private external fun nativeClose()
 }

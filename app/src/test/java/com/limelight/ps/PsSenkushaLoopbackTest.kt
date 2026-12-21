@@ -15,7 +15,8 @@ import java.net.SocketException
 import java.nio.ByteBuffer
 
 /**
- * The network test before a PlayStation stream against a scripted console on loopback UDP 9297: the measured inbound MTU is the
+ * The network test before a PlayStation stream against a scripted console on an ephemeral loopback port (a fixed one is shared with
+ * concurrent test runs, which then receive each other's datagrams): the measured inbound MTU is the
  * largest size the console sends, and a console that never answers gives the spec's fallback so the stream still starts.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -25,10 +26,14 @@ class PsSenkushaLoopbackTest {
     private val consoleTag = 0x11223344
 
     @Before fun bind() {
-        peer = DatagramSocket(null).apply { reuseAddress = true; bind(InetSocketAddress(loopback, 9297)); soTimeout = 10000 }
+        peer = DatagramSocket(0, loopback).apply { soTimeout = 10000 }
+        socket = DatagramSocket().apply { connect(peer.localSocketAddress) }
     }
 
-    @After fun unbind() { peer.close() }
+    @After fun unbind() { peer.close(); socket.close() }
+
+    /** The client's socket, connected to [peer] and passed in (an external socket stays open after the run). */
+    private lateinit var socket: DatagramSocket
 
     /** A console whose path takes at most [consoleMtu] bytes towards the client. */
     private fun console(consoleMtu: Int) = Thread {
@@ -88,7 +93,7 @@ class PsSenkushaLoopbackTest {
 
     @Test fun theInboundMtuIsTheLargestSizeTheConsoleDelivers() {
         console(1200)
-        val network = PsSenkusha(loopback).run()
+        val network = PsSenkusha(loopback, socket).run()
         assertTrue(network.measured)
         assertEquals(1200, network.mtuIn)
         assertTrue(network.mtuOut in 576..1454)
@@ -96,6 +101,6 @@ class PsSenkushaLoopbackTest {
     }
 
     @Test fun aSilentConsoleGivesTheFallback() {
-        assertEquals(PsNetwork.FALLBACK, PsSenkusha(loopback).run())
+        assertEquals(PsNetwork.FALLBACK, PsSenkusha(loopback, socket).run())
     }
 }

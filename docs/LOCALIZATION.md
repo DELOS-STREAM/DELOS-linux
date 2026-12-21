@@ -340,26 +340,26 @@ A text that fits no area gets its own area file (and a row here); an unrelated f
   resources.
 - A string that must not be translated but must be a resource gets `translatable="false"`.
 
-## "Delos" and other brand names
+## "DELOS" and other brand names
 
-- The app name **Delos** is never translated, transliterated or inflected, in any language.
-  `Delos` and the uppercase brand form `DELOS` follow the same rule, case-insensitively.
+- The app name is always written **DELOS**, in capitals, in English and every language (owner, 2026-12-18); never *Delos*.
+- It is never translated, transliterated or inflected, in any language.
 - Sentences are rephrased instead of declining it.
 
 | Language | Form |
 |---|---|
-| Czech | *„aplikace Delos“*, not *„Delosu“* |
-| German | *„Delos-Server“* (hyphen), *„die Delos-App“* |
-| French | *„l’app Delos“* |
-| Japanese | *„Delosの“* (a particle is fine) |
-| Ukrainian | *„застосунок Delos“*, not *„Делос“* |
-| English | No possessive `Delos's` either (*„the Delos driver“*, *„Delos starts with …“*) |
+| Czech | *„aplikace DELOS“*, not *„DELOSu“* |
+| German | *„DELOS-Server“* (hyphen), *„die DELOS-App“* |
+| French | *„l’app DELOS“* |
+| Japanese | *„DELOSの“* (a particle is fine) |
+| Ukrainian | *„застосунок DELOS“*, not *„Делос“* |
+| English | No possessive `DELOS's` either (*„the DELOS driver“*, *„DELOS starts with …“*) |
 
-`StringResourcesTest` enforces it on every translation file:
+`StringResourcesTest` enforces it on the English base and every translation file:
 
-- A translation whose English contains the brand must retain the brand token, matched case-insensitively.
-- Neither `Delos` nor `DELOS` may be directly followed by a Latin case ending (*Delosu, DELOSem, Delosa*)
-  or a possessive apostrophe and `s`, regardless of case.
+- No string contains the word `Delos`; the name is written `DELOS`.
+- A translation whose English contains `DELOS` must retain it.
+- `DELOS` may not be directly followed by a Latin case ending (*DELOSu, DELOSem*) or a possessive apostrophe and `s`.
 - No translated string may contain a transliteration (*Делос, デロス, 델로스, 德洛斯*).
 - Further patterns go into `DECLINED_DELOS` / `TRANSLITERATIONS` in the test.
 

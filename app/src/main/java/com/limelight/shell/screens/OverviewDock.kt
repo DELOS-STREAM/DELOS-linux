@@ -1,6 +1,9 @@
 package com.limelight.shell.screens
 
 import com.limelight.shell.platform.Context
+import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
+import com.limelight.shell.ui.GlassRole
 import com.limelight.shell.platform.SystemClock
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.VectorConverter
@@ -78,7 +81,6 @@ import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.Unbounded
-import com.limelight.shell.ui.backdropBlur
 import com.limelight.shell.ui.hoverLook
 import com.limelight.shell.ui.pressLook
 import com.limelight.shell.ui.px
@@ -253,15 +255,15 @@ internal fun ViewerDock(
         val number = (shown + 1).toString()
         val count = stringResource(R.string.overview_viewer_count, media.size, "").trimEnd()
         val measurer = rememberTextMeasurer()
-        val countWidth = remember(number, count, k, stage.textScale) {
+        val countWidth = remember(number, count, k) {
             (measurer.measure(number, numberStyle, maxLines = 1).size.width + measurer.measure(count, titleStyle, maxLines = 1).size.width) / k + 10f
         }
         // Close: a glass button top right, at the content area's top (no status bar here: the rule's gap under the edge and the cutout, its
         // focus growth and ring counted)
         val fit = dockFit(
             stage.stageWidth,
-            bottom = dockBottom(stage.stageHeight, stage.textScale, stage.safe.top, stage.safe.bottom),
-            closeTop = dockCloseTop(stage.stageHeight, stage.textScale, stage.safe.top, stage.safe.bottom, CLOSE_SIZE),
+            bottom = dockBottom(stage.stageHeight, stage.safe.top, stage.safe.bottom),
+            closeTop = dockCloseTop(stage.stageHeight, stage.safe.top, stage.safe.bottom, CLOSE_SIZE),
             forwardToSound = dockForwardToSound(stage.stageWidth),
             nameRoom = dockTitleColumn(stage.stageWidth, media.size) - countWidth - 10f,
         )
@@ -465,17 +467,8 @@ private fun DockGlass(haze: HazeState, corner: Float, overlay: () -> Float, modi
     val shape = RoundedCornerShape(corner.px)
     val k = stageUnit()
     val tint = Color(10, 16, 32)
-    // No blurred shadow on a TV (docs/gui/PERFORMANCE.md). It fades by its own alpha, never inside a layer of the dock's size: the
-    // shadow reaches far past that layer's bounds, and a redrawn layer cut it off every other frame on the Steam Deck (owner,
-    // 2026-12-16: the shadow under the dock kept vanishing and coming back)
-    if (!com.limelight.shell.ui.rememberTv()) Box(modifier.dropShadow(shape) {
-        radius = 80f * k
-        spread = -24f * k
-        offset = Offset(0f, 30f * k)
-        color = Color.Black
-        alpha = .6f * overlay()
-    })
-    Box(modifier.graphicsLayer { alpha = overlay() }.clip(shape).backdropBlur(haze, 40f, tint.copy(alpha = .2f)))
+    // Large glass casts no shadow: its edge separates it (G1)
+    Box(modifier.graphicsLayer { alpha = overlay() }.glassHalo(shape, haze).clip(shape).glass(GlassRole.PANEL, tint.copy(alpha = .2f), shape, haze))
     Box(
         modifier.graphicsLayer { alpha = overlay() }
             .background(Brush.verticalGradient(0f to Color.White.copy(alpha = .1f), .3f to Color.White.copy(alpha = .02f), 1f to Color.Transparent), shape)
@@ -591,7 +584,7 @@ internal fun CenteredGlyph(icon: String, size: Float, color: Color, filled: Bool
     val fill = DockFonts.fill(context)
     val paint = remember { GlyphPainter() }
     Canvas(modifier) {
-        val px = size * k * stage.textScale
+        val px = size * k
         if (f < 1f) drawCentered(paint, icon, regular, px, color.copy(alpha = color.alpha * (1f - f)), centroid)
         if (f > 0f) drawCentered(paint, icon, fill, px, color.copy(alpha = color.alpha * f), centroid)
     }
@@ -605,7 +598,7 @@ private fun CenteredText(text: String, size: Float, color: Color, modifier: Modi
     val k = stageUnit()
     val face = DockFonts.figtree(context)
     val paint = remember { GlyphPainter() }
-    Canvas(modifier) { drawCentered(paint, text, face, size * k * stage.textScale, color, centroid = false) }
+    Canvas(modifier) { drawCentered(paint, text, face, size * k, color, centroid = false) }
 }
 
 /** Draws [text] with its ink (bounds centre, or [centroid]) on [at] (default: the centre of this draw scope). */
@@ -871,9 +864,9 @@ internal fun SeekFlash(state: DockState, reduced: Boolean) {
             topLeft = c - Offset(r, r), size = Size(2f * r, 2f * r), style = Stroke(10f * k, cap = StrokeCap.Round),
         )
         val icon = if (side < 0) Symbols.PLAYER_SEEK_BACK else Symbols.PLAYER_SEEK_FORWARD
-        drawCentered(paint, icon, regular, 48f * k * stage.textScale, colors.text.copy(alpha = a), centroid = false, at = c + Offset(0f, -22f * k))
+        drawCentered(paint, icon, regular, 48f * k, colors.text.copy(alpha = a), centroid = false, at = c + Offset(0f, -22f * k))
         val sign = if (side > 0) "+" else "\u2212"
-        drawCentered(paint, sign + total, unbounded, 30f * k * stage.textScale, colors.text.copy(alpha = a), centroid = false, at = c + Offset(0f, 33f * k))
+        drawCentered(paint, sign + total, unbounded, 30f * k, colors.text.copy(alpha = a), centroid = false, at = c + Offset(0f, 33f * k))
     }
 }
 

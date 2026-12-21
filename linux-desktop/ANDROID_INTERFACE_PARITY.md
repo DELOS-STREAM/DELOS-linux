@@ -1,7 +1,12 @@
 # Linux desktop interface parity
 
-The Android interface is the visual and behavioral reference. This adaptation
-tracks Android `origin/main` at `970cc272f319d76ac91b76df3f05ba8178b41516` (2026-11-29).
+The Android interface is the visual and behavioral reference.
+
+**Since December 2026 the interface is shared, not adapted:** DELOS for Linux compiles Android's shell sources directly (the
+files listed in `shell-desktop/shared-sources.txt` of DELOS-android, merged with Android `main`), so every screen, setting,
+metadata view, filter, search and help is Android's own code. What Linux still lacks is only what its platform layer does not
+provide; it is listed in `shell-desktop/.../settings/SettingsDevice.kt` (`platformUnported*`) and in the PyroWave notes below.
+The milestone notes after this paragraph describe the earlier adaptation (Android `970cc272`, 2026-11-29) and are kept as history.
 The matching screen and design references are `HomeScreen.kt`,
 `DeviceScreens.kt`, `ui/Controls.kt`, `docs/GUI.md`,
 `docs/gui/SHELL_ARCHITECTURE.md`, `docs/gui/START_AND_HOME.md`,
@@ -45,11 +50,20 @@ an Android SDK dependency in the desktop build.
   keyboard, the Full keyboard and the stream menu. The stream menu offers the
   mode where a touch screen is registered, and Settings find the touch screen
   by the same rule as the input (the Steam Deck's FTS3528 included).
-- The on-screen controls are not offered: Android's VirtualController is a tree
-  of Android views the desktop window cannot host. Their rows, the touchpad's
-  trackpad settings, the touch sensitivity of direct touches and the zoom
-  memory are hidden through `SettingsCapabilities.hidden`
-  (`platformUnportedKeys`) until they are ported.
+- The on-screen controls are Android's VirtualController ported to the stream
+  window's Compose overlay (`com.limelight.binding.input.virtual_controller`,
+  `streaming/VirtualControllerOverlay.kt`): the same elements, labels and
+  PlayStation glyphs, Android's `OscDefaultLayout`/`OscPlacement` compiled as
+  they are, the profile's saved layout (`OSC`, `layout.global`), the layout
+  editor behind the gear and player 1's input fused natively with the pad
+  that is player 1 (`sdl_controller.cpp`, ControllerHandler.reportOscState).
+  They take touches only, and appear on a computer with a touch screen.
+  Their rows and the stream menu's tile stay hidden until the shared
+  `SettingsDevice`/`StreamMenu` offer them (`NativeStream`'s
+  `toggleVirtualController`, `isVirtualControllerShown` and
+  `setVirtualControllerOpacity` are there for that). The touchpad's trackpad
+  settings, the touch sensitivity of direct touches and the zoom memory are
+  hidden through `SettingsCapabilities.hidden` (`platformUnportedKeys`).
 
 ## Remaining parity work
 
@@ -65,11 +79,14 @@ windows and Steam Deck sizes remains necessary.
 PyroWave decodes on the computer's own Vulkan device (`linux-desktop/src/native/pyrowave_video.cpp`, Android's
 feature probe, decoder set-up, framing and `planar_csc` shader) and hands RGBA8 images to the window's GL without a copy
 (OPAQUE_FD memory, `GL_EXT_memory_object_fd`, the same import check as VA-API frames), or 4:2:0 planes to the CPU path
-where the GL cannot read them. Not ported yet:
+where the GL cannot read them. An HDR stream (HDR on, an HDR10 display: the HDR stream window) offers PyroWave HDR10 in
+4:2:0 as Android's `PyroWaveFormats` does; its frames go to the HDR presenter as 4:2:0 planes (`yuv420p16` from the decoder's
+R16 planes for a 10-bit stream), tagged BT.2020 PQ while the PC is in HDR mode as Android's renderer passes them through, and
+the presenter uploads them to its own Vulkan device (the planes pass through the CPU: PyroWave's device does not share its
+images with libplacebo's). Not ported yet:
 
-- PyroWave HDR10 (the 10-bit formats are not requested). The decoder only borrows a Vulkan 1.3 device, so the HDR route
-  can hand it the HDR presenter's device (libplacebo) and present its R16 planes there instead of exporting to GL.
-- PyroWave's upscaler (SGSR 1/2, Sharpen only); its settings rows are hidden on Linux (`platformUnportedKeys`).
+- PyroWave's own upscaler passes (SGSR 1/2, Sharpen only) where the presenter has no DELOS output; DELOS Pearl and Tide ship on
+  Linux since 1.7.0 and their rows show wherever the presenter reports the DELOS output (`SettingsDevice.kt`).
 - Android's launch-arrival transition inside the PyroWave renderer.
 
 ## Validation

@@ -28,7 +28,7 @@ visibility rule changes.
 | Display | Scaling, orientation, display modes, variable refresh rate, virtual display, color range, DELOS Tide frame generation, Picture-in-Picture and performance overlay |
 | Audio | Channels, audio effects, playback on the PC and interface sounds |
 | Controls | Gamepad, mouse, touch, keyboard, clipboard, virtual controls, editable layouts and interface haptics |
-| Appearance | Theme, wallpaper colors, backgrounds, interface scale, animation and the remaining interface options |
+| Appearance | Theme, wallpaper colors, backgrounds, interface size (Automatic or 80–120 %), animation and the remaining interface options |
 | Covers | PC and SteamGridDB artwork, API key (with **Scan QR code** attached under it, and **Use your phone (QR code)** in the key dialog: the key is entered on a phone over the local network), automatic and bulk downloads, per-app artwork selection |
 | Devices | Default PC, skipping the start screen, device management and pairing |
 | About | Version, project information, welcome screen, language, diagnostics and project links |
@@ -324,7 +324,8 @@ Every
 catalog setting and choice has authored help. The right panel explains the currently selected
 choice, interactions, applicability and when changes take effect. Long text scrolls automatically
 between both ends with edge fades; the title stays fixed. The panel does not accept focus or controller scrolling.
-A finger can scroll it at any time (`AutoScrollingHelp`). The same help is used in the per-app settings.
+A finger can scroll it at any time (`AutoScrollingHelp`). With reduced motion it does not travel: it pages a view at a time,
+each page resting as long as the travel over it would take, and goes back to the top after the end. The same help is used in the per-app settings.
 Help texts are factual. A selected choice shows its own complete text (what the setting does, what the choice does, when to
 pick it and the limits that apply), never followed by the setting's shared description; a setting without choices shows its
 description (owner, 2026-12-01). There is no length budget: a longer text scrolls in the box. `SettingsHelpChoiceTest` checks

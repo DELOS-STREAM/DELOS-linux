@@ -112,7 +112,7 @@ fun MarqueeContent(key: Any?, modifier: Modifier = Modifier, active: Boolean = t
         modifier
             .onSizeChanged { boxWidth = it.width }
             .clipToBounds()
-            .then(if (overflow) Modifier.fadeMask(stage, vertical = false, startClear = 0f, startSolid = FADE_START * leftFade, endSolid = FADE_END * rightFade, endClear = 0f) else Modifier),
+            .then(if (overflow) Modifier.fadeMask(stage, vertical = false, startClear = 0f, startSolid = FADE_START, endSolid = FADE_END, endClear = 0f, startShow = { leftFade }, endShow = { rightFade }) else Modifier),
     ) {
         Row(
             Modifier

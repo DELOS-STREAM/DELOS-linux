@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import com.limelight.shell.platform.Context
+import com.limelight.shell.ui.GlassRole
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -96,8 +97,10 @@ import com.limelight.shell.ui.SETTING_ROWS
 import com.limelight.shell.ui.settingListViewport
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.glass
+import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.px
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxWidth
 import com.limelight.shell.ui.StageShape
 import com.limelight.shell.ui.description
@@ -431,7 +434,7 @@ fun DebugInfoScreen() {
         if (BuildConfig.DEBUG) {
             add(DebugRow("diag_test_crash", DebugSection.DIAGNOSTICS, Symbols.TEST_CRASH, "Trigger test crash", RowValue.Action { // l10n-ignore: debug builds only
                 throw IllegalStateException("Test crash from Debug info") // l10n-ignore
-            }, "Debug builds only. Crashes Delos on purpose; the next start offers the problem report, once.")) // l10n-ignore
+            }, "Debug builds only. Crashes DELOS on purpose; the next start offers the problem report, once.")) // l10n-ignore
         }
         // Why an experimental preset is unavailable
         add(DebugRow("cap_vibrators", DebugSection.HAPTICS, Symbols.VIBRATORS, res.getString(R.string.debug_vibrators_label),
@@ -657,10 +660,14 @@ fun DebugInfoScreen() {
                 list(Modifier.weight(1f).fillMaxWidth())
                 if (!hideDescription) {
                     val dockHeight = HelpDockLayout.height(stage.stageHeight, rowsTop, bottom, SettingsLayout.tallRow(stage))
-                    HelpDock(Modifier.fillMaxWidth().height(dockHeight.px), focused?.icon ?: Symbols.INFO, focused?.label ?: stringResource(R.string.debug_title), focused?.key, false) {
-                        BasicText(focused?.description ?: stringResource(R.string.debug_panel_default),
+                    val title = stringResource(R.string.debug_title)
+                    val panelDefault = stringResource(R.string.debug_panel_default)
+                    // One height for the list: the longest of its rows' details, up to the dock's height (HelpDock)
+                    HelpDock(Modifier.fillMaxWidth().heightIn(max = dockHeight.px), rows, focused,
+                        { row -> DockEntry(row?.icon ?: Symbols.INFO, row?.label ?: title, Triple(row?.key, row?.description, row?.details), false) }) { row ->
+                        BasicText(row?.description ?: panelDefault,
                             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 21.tpx, lineHeight = 1.45.em))
-                        focused?.details?.let {
+                        row?.details?.let {
                             BasicText(it, style = TextStyle(color = colors.text3, fontFamily = FontFamily.Monospace, fontSize = 16.tpx, lineHeight = 1.4.em))
                         }
                     }
@@ -671,7 +678,7 @@ fun DebugInfoScreen() {
                 modifier = Modifier.offset(150.px, top.px))
             Row(Modifier.fillMaxSize().padding(start = 150.px, end = 150.px, top = (top + DebugLayout.TITLE_TO_LIST).px, bottom = bottom.px), horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
-                if (!hideDescription) DetailsPanel(focused, Modifier.width(520.px))
+                if (!hideDescription) DetailsPanel(focused, Modifier.width(SettingsFit.widePanel(stage).px))
             }
         }
     }
@@ -686,7 +693,7 @@ private fun DetailsPanel(row: DebugRow?, modifier: Modifier) {
     LaunchedEffect(row?.key) { scroll.scrollTo(0) }
     Column(
         modifier.dpadScroll(scroll).focusEffects(onClick = {}, corner = 34f, focusScale = 1f, clickCue = null, press = false)
-            .clip(shape).glass(colors.surface).border(1.px, colors.line, shape).smoothWheelScrolling(scroll).verticalScroll(scroll).settingsPanelPadding(),
+            .glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).smoothWheelScrolling(scroll).verticalScroll(scroll).settingsPanelPadding(),
         verticalArrangement = Arrangement.spacedBy(18.px),
     ) {
         SettingsPanelDisc(row?.icon ?: Symbols.INFO)

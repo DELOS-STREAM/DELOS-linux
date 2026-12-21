@@ -64,8 +64,8 @@ private fun shareIntent(uri: Uri, title: String): Intent {
     val send = Intent(Intent.ACTION_SEND).apply {
         type = "text/plain"
         putExtra(Intent.EXTRA_STREAM, uri)
-        putExtra(Intent.EXTRA_SUBJECT, "Delos diagnostic log")
-        clipData = ClipData.newRawUri("Delos diagnostic log", uri)
+        putExtra(Intent.EXTRA_SUBJECT, "DELOS diagnostic log")
+        clipData = ClipData.newRawUri("DELOS diagnostic log", uri)
         addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     }
     return Intent.createChooser(send, title)
@@ -73,5 +73,5 @@ private fun shareIntent(uri: Uri, title: String): Intent {
 
 internal fun copyReportToClipboard(context: Context, report: DiagnosticReport) {
     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-    clipboard.setPrimaryClip(ClipData.newPlainText("Delos diagnostic summary", report.text))
+    clipboard.setPrimaryClip(ClipData.newPlainText("DELOS diagnostic summary", report.text))
 }

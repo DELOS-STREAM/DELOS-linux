@@ -75,8 +75,14 @@ class StreamMenu(private val game: StreamSession) {
     var isOpen by mutableStateOf(false)
         private set
 
-    /** Returns whether the stream (or the open menu) must not see [event] (the shortcut's final button). */
-    fun onKey(event: KeyEvent): Boolean = shortcut.onKey(event.keyCode, event.action, event.repeatCount)
+    /** The stream's first-use hints (how to open this menu, a PlayStation's buttons); B and Esc close them before the game gets them. */
+    private val hints = StreamHints(game, scope).also { hints -> hints.watch { isOpen } }
+
+    /** Returns whether the stream (or the open menu) must not see [event] (an open hint's B or Esc, the shortcut's final button). */
+    fun onKey(event: KeyEvent): Boolean {
+        if (!isOpen && hints.onKey(event)) return true
+        return shortcut.onKey(event.keyCode, event.action, event.repeatCount)
+    }
 
     /**
      * Opens the menu, or closes the open one with its exit as its own Resume does: the shortcut's press, and a button that stands
@@ -159,13 +165,14 @@ class StreamMenu(private val game: StreamSession) {
             CompositionLocalProvider(LocalDelosColors provides colors, LocalFeedback provides feedback, LocalFocusTracker provides remember { FocusTracker() }, LocalReducedMotion provides appearance.reducedMotion,
                 com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma,
                 com.limelight.shell.ui.LocalAmbientMotion provides (!appearance.reducedMotion && !com.limelight.shell.ui.isTvDevice(game))) {
-                Stage(textScale = appearance.uiScale / 100f) { StreamMenuRoot(host, externalActions, closeRequests) }
+                Stage(appearance.stageSize) { StreamMenuRoot(host, externalActions, closeRequests) }
             }
         }
         // The statistics overlay lies over the menu's overlay and the menu blurs only the video: it stays in front of the blur, sharp
         // (StreamStatsPanel)
         game.statsPanel?.menuOpening()
         feedback.play(Cue.OPEN)
+        hints.menuOpened()
     }
 
     fun hide() {
@@ -242,6 +249,11 @@ class StreamMenu(private val game: StreamSession) {
         if (game.playStation != null) savePlayStation(values) else MenuSaveRule.save(ProfileStore.currentSettings(game), gameStore, values)
     }
 
+    /** The same for a setting a console stream reads from the PlayStation settings and the menu did not keep there: a PC stream only. */
+    private fun keepPcSetting(key: String, value: Any) {
+        if (game.playStation == null) keepSetting(mapOf(key to value))
+    }
+
     private fun savePlayStation(values: Map<String, Any>) {
         val editor = game.playStation!!.settings.edit()
         values.forEach { (key, value) ->
@@ -292,12 +304,12 @@ class StreamMenu(private val game: StreamSession) {
         override fun setGyroAimSensitivity(horizontal: Boolean, percent: Int) { game.playStation?.setGyroAimSensitivity(horizontal, percent) }
 
         /**
-         * Touch sensitivity and zoom where the computer has a touch screen (zoom only while the platform's presenter can zoom the
-         * picture); the on-screen controls are not offered: Android's VirtualController is a tree of Android views. The touchscreen
-         * mode is ([allowChangeMouseMode]).
+         * Touch sensitivity, zoom and the on-screen controls where the computer has a touch screen (zoom only while the platform's
+         * presenter can zoom the picture, the on-screen controls only where the host draws them, [StreamSession.onscreenControlsSupported]).
+         * The touchscreen mode is ([allowChangeMouseMode]).
          */
         override val touchscreen get() = com.limelight.shell.ui.hasTouchscreen(game)
-        override val onscreenControlsAvailable get() = false
+        override val onscreenControlsAvailable get() = touchscreen && game.onscreenControlsSupported
         override val zoomAvailable get() = touchscreen && game.zoomAvailable
 
         /** The screen's brightness where the platform can set it (a built-in panel's backlight). */
@@ -318,6 +330,13 @@ class StreamMenu(private val game: StreamSession) {
         override val overlayOn get() = prefs.enablePerfOverlay
         override val overlayCompact get() = prefs.enablePerfOverlayLite
         override fun toggleOverlay() { game.toggleHUD() }
+        // The statistics redraw at once; kept like any other menu change here (this game's own value, the PlayStation settings on a console)
+        override val overlaySize get() = prefs.statsSize
+        override fun setOverlaySize(percent: Int) {
+            prefs.statsSize = StatsSize.clamp(percent)
+            game.statsPanel?.setSize(prefs.statsSize)
+            keepSetting(mapOf(StatsSize.KEY to prefs.statsSize))
+        }
         override val statsInMenu get() = if (menu && isOpen) game.statsPanel?.menuBox() else null
         // A desktop has no system on-screen keyboard: Steam's when Steam started DELOS, else the Delos keyboard (StreamSession.systemKeyboard)
         override fun toggleSystemKeyboard() { game.toggleKeyboard() }
@@ -385,10 +404,16 @@ class StreamMenu(private val game: StreamSession) {
         // Touch rows: zoom and touch sensitivity as on Android (StreamMenu.android.kt:553); the on-screen controls are hidden
         override val zoomOn get() = game.zoomOn
         override fun toggleZoom() { game.toggleZoom() }
-        override val onscreenControlsOn get() = false
-        override fun toggleOnscreenControls() = Unit
-        override val oscOpacity get() = 0
-        override fun setOscOpacity(percent: Int) = Unit
+        override val onscreenControlsOn get() = game.isVirtualControllerShown()
+        override fun toggleOnscreenControls() {
+            game.toggleVirtualController()
+            keepPcSetting("checkbox_show_onscreen_controls", prefs.onscreenController)
+        }
+        override val oscOpacity get() = prefs.oscOpacity
+        // Kept like the Settings row: the next layout of the controls (the next stream) reads it from there
+        override fun setOscOpacity(percent: Int) {
+            game.setVirtualControllerOpacity(com.limelight.shell.settings.OscOpacity.write(savedIn(com.limelight.shell.settings.OscOpacity.KEY), percent))
+        }
         // The Keyboard tile: the Delos keyboard over the stream, driven by the pad, a finger or the mouse
         override val fullKeyboardOn get() = game.isFullKeyboardShown
         override fun toggleFullKeyboard() { game.toggleFullKeyboard() }

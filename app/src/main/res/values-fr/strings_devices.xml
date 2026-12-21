@@ -16,15 +16,15 @@
     <string name="devices_pc_settings">Réglages du PC</string>
     <string name="devices_start_notice">DELOS est une app libre et open source pour streamer des jeux depuis ton PC, basée sur Moonlight.\nMerci de jouer avec DELOS !</string>
     <string name="devices_title">Appareils</string>
-    <string name="devices_note">PC associés à Delos. Les noms que tu définis ici restent sur cet appareil.</string>
+    <string name="devices_note">PC associés à DELOS. Les noms que tu définis ici restent sur cet appareil.</string>
     <string name="devices_menu_default_off">Ne pas démarrer avec ce PC</string>
-    <string name="devices_menu_default_on">Démarrer Delos avec ce PC</string>
+    <string name="devices_menu_default_on">Démarrer DELOS avec ce PC</string>
     <string name="devices_menu_wake">Réveiller le PC</string>
     <string name="devices_menu_rename">Renommer</string>
     <string name="devices_menu_open_games">Ouvrir ses applis</string>
     <string name="devices_menu_connect">Se connecter</string>
     <string name="devices_menu_unpair">Dissocier</string>
-    <string name="devices_menu_remove">Retirer de Delos</string>
+    <string name="devices_menu_remove">Retirer de DELOS</string>
     <string name="devices_portal_waking_title">Réveil de %1$s</string>
     <string name="devices_portal_waiting_title">En attente de %1$s</string>
     <string name="devices_portal_waking_note">Signal de réveil envoyé · %1$s pour annuler</string>
@@ -48,7 +48,7 @@
     <string name="devices_add_not_an_address">« %1$s » n’est pas une adresse</string>
     <string name="devices_add_no_answer">Aucun PC n’a répondu à %1$s</string>
     <string name="devices_rename_title">Renommer le PC</string>
-    <string name="devices_rename_note">Le nouveau nom n’est utilisé que dans Delos sur cet appareil. Laisse vide pour le nom du PC lui-même (%1$s).</string>
+    <string name="devices_rename_note">Le nouveau nom n’est utilisé que dans DELOS sur cet appareil. Laisse vide pour le nom du PC lui-même (%1$s).</string>
     <string name="devices_rename_action">Enregistrer</string>
     <string name="devices_rename_reset_toast">Retour à %1$s</string>
     <string name="devices_rename_done_toast">Renommé en %1$s</string>
@@ -56,12 +56,12 @@
     <string name="devices_wake_unsupported">%1$s ne peut pas être réveillé d’ici</string>
     <string name="devices_wake_failed">Impossible d’envoyer le signal de réveil</string>
     <string name="devices_removed_toast">%1$s a été retiré</string>
-    <string name="devices_default_set_toast">Delos démarre avec %1$s</string>
+    <string name="devices_default_set_toast">DELOS démarre avec %1$s</string>
     <string name="devices_default_cleared_toast">Aucun appareil par défaut</string>
     <string name="devices_unpaired">Dissocié de %1$s</string>
     <string name="devices_unpair_offline">%1$s doit être en ligne pour être dissocié</string>
     <string name="devices_unpair_not_paired">%1$s n’est pas associé</string>
     <string name="devices_unpair_failed">Impossible de dissocier %1$s</string>
     <string name="devices_unreachable">%1$s est injoignable</string>
-    <string name="devices_starting">Delos démarre encore, réessaie</string>
+    <string name="devices_starting">DELOS démarre encore, réessaie</string>
 </resources>

@@ -132,23 +132,27 @@ class CircleRowFitTest {
 
     @Test
     fun theAvatarRowLinesUpWithTheStatusBarAndGlidesTheFocusToTheLogo() {
-        // Owner on the Odin (16:9, 120 %, 2026-12-15): the first, focused avatar's ring stood 50 px from the screen's edge, left of the
-        // DELOS logo (86.4), and the 9th avatar was cut at the right edge. Now, as the start screen's row: each focus step glides the
-        // focused avatar to where its ring's outer edge meets the logo's left edge (the bar's 72 px zoomed with the interface size), and
-        // the row stops where the last ring meets the clock's right edge; a row that fits between those ends stands centred
-        assertEquals(86.4f, StatusBarLayout.edge(1.2f, 0f), .001f)
-        for ((width, height, compact) in listOf(Triple(1920f, 1080f, false), Triple(1098.6f, 956.8f, true), Triple(1050.7f, 1050.7f, true))) {
-            for (s in listOf(1f, 1.2f, 1.3f)) {
-                val case = "$width at $s"
+        // Owner on the Odin (16:9, text at 120 %, 2026-12-15): the first, focused avatar's ring stood 50 px from the screen's edge, left of
+        // the DELOS logo, and the 9th avatar was cut at the right edge. Now, as the start screen's row: each focus step glides the focused
+        // avatar to where its ring's outer edge meets the logo's left edge (the bar's 72 px and the cutout), and the row stops where the
+        // last ring meets the clock's right edge; a row that fits between those ends stands centred. Every shape at every interface size
+        assertEquals(72f * BarZoom.DEFAULT + 30f, StatusBarLayout.edge(30f), .001f)
+        for (panel in listOf(TestPanels.ODIN, TestPanels.THOR, TestPanels.SQUARE)) {
+            for (size in TestPanels.SIZES) {
+                val plan = panel.plan(size)
+                val width = plan.stageWidth
+                val height = plan.stageHeight
+                val compact = plan.shape == StageShape.COMPACT
+                val case = "$panel at $size ($width x $height)"
                 val side = 144f * if (compact) scale(height) else 1f
                 val cell = c.cellWidth(184f, side, compact)
                 val gap = if (compact) 24f else 32f
                 val inset = (cell - side) / 2f
                 val reach = c.LOOK.reach(side)
-                val logo = StatusBarLayout.edge(s, 0f)
+                val logo = StatusBarLayout.edge(0f)
                 val clock = width - logo
-                val start = c.logoStart(s, 0f, side, inset)
-                val end = c.clockEnd(s, 0f, reach - inset)
+                val start = c.logoStart(0f, side, inset)
+                val end = c.clockEnd(0f, reach - inset)
                 val content = 16 * cell + 15 * gap
                 assertTrue("$case: sixteen avatars scroll", content + 2f * start > width)
                 val max = start + content + end - width
@@ -163,7 +167,7 @@ class CircleRowFitTest {
                 // At the end the last ring meets the clock
                 assertEquals(case, clock, start + content - max - inset + reach, .01f)
                 // The start fade ends before the focused ring
-                assertTrue(case, c.logoStartFade(s, 0f) <= logo)
+                assertTrue(case, c.logoStartFade(0f) <= logo)
             }
         }
     }

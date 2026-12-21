@@ -18,10 +18,12 @@
     <string name="stream_menu_tile_disconnect">Desconectar</string>
     <string name="stream_menu_tile_quit">Cerrar app</string>
     <string name="stream_menu_overlay_compact">Compacta</string>
+    <string name="stream_menu_overlay_full">Completa</string>
 
     <string name="stream_menu_title_more">Más</string>
     <string name="stream_menu_title_keys">Enviar teclas</string>
     <string name="stream_menu_title_commands">Comandos del servidor</string>
+    <string name="stream_menu_title_overlay">Estadísticas</string>
     <string name="stream_menu_title_brightness">Brillo</string>
     <string name="stream_menu_title_bitrate">Bitrate del stream</string>
     <string name="stream_menu_title_upscaler">DELOS Pearl</string>
@@ -52,6 +54,7 @@
     <string name="stream_menu_row_enabled">Activado</string>
     <string name="stream_menu_row_supersampling_quality">Calidad del supermuestreo</string>
     <string name="stream_menu_row_mode">Modo</string>
+    <string name="stream_menu_row_size">Tamaño</string>
     <string name="stream_menu_row_neural_model">Modelo neuronal</string>
     <string name="stream_help_neural_model">@string/help_list_pearl_net</string>
     <string name="stream_menu_row_sharpness">Nitidez</string>
@@ -144,16 +147,16 @@
     <string name="stream_result_lost_title">Conexión perdida</string>
     <string name="stream_result_closed_title">El PC ha cerrado el stream</string>
     <string name="stream_result_host_closed">%1$s ha terminado el stream</string>
-    <string name="stream_result_blocked_hint">La conexión de red actual de tu dispositivo está bloqueando Delos. Puede que el streaming por Internet no funcione mientras estés conectado a esta red.</string>
+    <string name="stream_result_blocked_hint">La conexión de red actual de tu dispositivo está bloqueando DELOS. Puede que el streaming por Internet no funcione mientras estés conectado a esta red.</string>
     <string name="stream_result_ports_hint">Revisa tu firewall y las reglas de reenvío de puertos para los puertos:</string>
     <string name="stream_result_failed_stage">Error al iniciar %1$s (error %2$d)</string>
-    <string name="stream_result_denied">El PC no ha permitido que Delos inicie la aplicación.</string>
+    <string name="stream_result_denied">El PC no ha permitido que DELOS inicie la aplicación.</string>
     <string name="stream_result_denied_details">Permiso denegado (iniciar aplicaciones)</string>
     <string name="stream_result_unauthorized">El PC ya no acepta este dispositivo.</string>
     <string name="stream_result_unauthorized_details">El PC ha rechazado el emparejamiento de este dispositivo (Unauthorized). Comprueba en la interfaz web del host que este dispositivo sigue entre sus clientes emparejados y está activado, o vuelve a emparejar este dispositivo con el PC.</string>
     <string name="stream_result_timeout">El PC no ha respondido a tiempo.</string>
     <string name="stream_result_timeout_details">Tiempo de conexión agotado</string>
-    <string name="stream_result_blocked">Parece que esta red bloquea Delos.</string>
+    <string name="stream_result_blocked">Parece que esta red bloquea DELOS.</string>
     <string name="stream_result_decoder">Este dispositivo no ha podido iniciar el decodificador de vídeo.</string>
     <string name="stream_result_decoder_details">No se pudo inicializar el decodificador de vídeo. Puede que tu dispositivo no admita la resolución o la tasa de fotogramas elegidas.</string>
     <string name="stream_result_connecting">Algo ha fallado al conectar con el PC.</string>

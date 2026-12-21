@@ -5,6 +5,7 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.drawWithContent
+import dev.chrisbanes.haze.hazeSource
 import com.limelight.shell.platform.shellKeyEvent
 import com.limelight.shell.platform.BackHandler
 import androidx.annotation.StringRes
@@ -133,7 +134,7 @@ internal fun StreamMenuRoot(
     // The lines the tiles' labels take (two where neighbours would touch), with either name of the DELOS Pearl tile: switching to
     // Supersampling never moves the caption
     val labelLines = rememberDockLabelLines(dockItems, ps)
-    val dock = remember(stageMetrics.stageWidth, stageMetrics.stageHeight, stageMetrics.shape, stageMetrics.textScale, ps, dockItems, labelLines) {
+    val dock = remember(stageMetrics.stageWidth, stageMetrics.stageHeight, stageMetrics.shape, ps, dockItems, labelLines) {
         DockGeometry.forStage(stageMetrics, ps, dockItems, labelLines)
     }
     val stagePixel = stageScale()
@@ -347,7 +348,7 @@ internal fun StreamMenuRoot(
     val pearlInset = remember(session) { InsetGroupState(pearlMode) }
     LaunchedEffect(pearlInset, pearlMode) { pearlInset.show(pearlMode, reducedMotion) }
     val upscalerCard by rememberUpdatedState { open: Float ->
-        upscalerCardHeight(open, supersamplingPossible, stageMetrics.textScale, stageMetrics.stageHeight, dock)
+        upscalerCardHeight(open, supersamplingPossible, stageMetrics.stageHeight, dock)
     }
     LaunchedEffect(pearlInset, contentPage) {
         if (contentPage != MenuPage.UPSCALER) return@LaunchedEffect
@@ -395,10 +396,10 @@ internal fun StreamMenuRoot(
         if (ps) null else BarCircleSpec(BarItem.KEYBOARD, Symbols.KEYBOARD, label(BarItem.KEYBOARD), on = host.fullKeyboardOn, showState = false) {
             close { host.toggleFullKeyboard() }
         },
+        // The statistics' own page: on or off, Full or Compact, and their size (owner, 2026-12-19)
         BarCircleSpec(BarItem.OVERLAY, Symbols.OVERLAY, label(BarItem.OVERLAY), on = host.overlayOn,
-            state = res.getString(if (!host.overlayOn) R.string.common_off else if (host.overlayCompact) R.string.stream_menu_overlay_compact else R.string.common_on)) {
-            toggle { host.toggleOverlay() }
-        },
+            state = res.getString(if (!host.overlayOn) R.string.common_off else if (host.overlayCompact) R.string.stream_menu_overlay_compact else R.string.common_on),
+            opensPage = true) { openPage(MenuPage.OVERLAY) },
         // The Brightness slot: a console keeps its bitrate for the session, so it stays Brightness there; on a PC it holds the Bitrate
         // and brightness is a More row. The Bitrate slot holds the Upscaler, the Upscaler slot Frame generation (owner, 2026-11-22)
         if (ps) BarCircleSpec(BarItem.BRIGHTNESS, Symbols.BRIGHTNESS_MEDIUM, label(BarItem.BRIGHTNESS), opensPage = true) { openPage(MenuPage.BRIGHTNESS) }
@@ -526,14 +527,17 @@ internal fun StreamMenuRoot(
         }
     }
     LaunchedEffect(page) { if (page == MenuPage.UPSCALER) endMenuHint() }
-    // Upscaler's tile as drawn (StreamMenuDock reports every tile), the stream menu hint's anchor
-    var upscalerRect by remember { mutableStateOf<androidx.compose.ui.geometry.Rect?>(null) }
-    val upscalerAnchor = upscalerRect.takeIf { UPSCALER_TILE in dock.items }
+    // The stream menu hint's anchor: the Upscaler tile, lifted above the hint's scrim (TileCell marks it with Modifier.hintLift)
+    val hintLifts = remember { com.limelight.shell.ui.HintLifts() }
 
     // The stream menu hint's glass outline (window px): the menu blurs itself under it ([blurUnder]), a real backdrop blur
     var hintGlass by remember { mutableStateOf<androidx.compose.ui.graphics.Path?>(null) }
+    // The menu's glass over the stream (G1, "Over the stream's video"): what its tiles, camera, popover and pickers sample, where live glass runs
+    val streamGlass = rememberStreamGlass()
     CompositionLocalProvider(
         LocalStreamHelp provides { helpKey = it }, LocalDockGeometry provides dock, LocalRowPicker provides openPicker, LocalImeAvoidance provides imeAvoidance,
+        com.limelight.shell.ui.LocalHintLifts provides hintLifts, LocalStreamGlass provides streamGlass,
+        com.limelight.shell.ui.LocalGlassOverMedia provides true,
     ) {
         Box(Modifier.fillMaxSize().onPreviewKeyEvent {
             // B (or Back) closes the hint first and does nothing else
@@ -553,25 +557,31 @@ internal fun StreamMenuRoot(
         }) {
             // A tap anywhere else closes the popover, or the menu on the dock (never quits or disconnects)
             Box(Modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { outsideTap() } })
+            // How far the menu's window blurs the stream behind it now, window pixels (StreamMenuHost.setBackdrop)
+            val streamBlur = { if (host.backdropBlurs) gradient.value * sharp.value * 50f * stageK else 0f }
             // The capture effect bends the copied picture under the menu's gradient (ScreenshotEffect)
-            ScreenshotWarp(screenshotFx) { if (host.backdropBlurs) gradient.value * sharp.value * 50f * stageK else 0f }
+            ScreenshotWarp(screenshotFx, streamBlur)
             // Everything else sits on a 1920-wide box centered on the stage and as high as the real stage, bottom-aligned: the
             // dock and the popover keep their distance from the bottom edge, a taller stage gives the popover more room
             val stageHeight = LocalStage.current.stageHeight
-            // The hint's glass blurs the live stream (a copy of it, the picture is another window's) and, over it, the menu's
-            // backdrop and dock: everything under it, as liquid glass does
+            // The menu's glass and the hint's glass blur the live stream (a copy of it, the picture is another window's) and, over it,
+            // the menu's backdrop and dock: everything under them, as liquid glass does. The copy runs only while the menu shows glass
             val backdrop = host.liveBackdrop
-            val glassShown = hintGlass != null
-            androidx.compose.runtime.DisposableEffect(backdrop, glassShown) {
-                backdrop?.run(glassShown)
+            val copies = hintGlass != null || streamGlass != null
+            androidx.compose.runtime.DisposableEffect(backdrop, copies) {
+                backdrop?.run(copies)
                 onDispose { backdrop?.run(false) }
             }
             // The whole stage, not only the dock's box: the title and its hints reach past it on compact stages
             Box(Modifier.fillMaxSize().blurUnder({ hintGlass }, backdrop)) {
-                StreamMenuBackdrop(gradientAlpha = { gradient.value }, scrimAlpha = { scrim.value })
-                Box(Modifier.align(Alignment.BottomCenter).size(dock.width.px, stageHeight.px)) {
+                if (streamGlass != null) StreamPictureSource(streamGlass, backdrop, streamBlur)
+                StreamMenuBackdrop(gradientAlpha = { gradient.value }, scrimAlpha = { scrim.value },
+                    modifier = streamGlass?.let { Modifier.hazeSource(it, zIndex = StreamGlassZ.BACKDROP) } ?: Modifier)
+                // The dock and the popover are a glass source too: a row picker's glass over them sees them (their own glass sees only
+                // the sources below)
+                Box(Modifier.align(Alignment.BottomCenter).size(dock.width.px, stageHeight.px)
+                    .then(streamGlass?.let { Modifier.hazeSource(it, zIndex = StreamGlassZ.DOCK) } ?: Modifier)) {
                     StreamMenuDock(
-                        onTilePlaced = { item, r -> if (item == UPSCALER_TILE) upscalerRect = r },
                         title = host.gameName,
                         circles = circles,
                         requesters = circleFocus,
@@ -667,13 +677,12 @@ internal fun StreamMenuRoot(
                 }
             }
             // The popup of a choice or slider row (touch, issue #92), over the dock and the card
-            RowPickerLayer(picker, haze = null) { picker = null }
-            com.limelight.shell.ui.FirstUseHintLayer(menuHint.takeIf { !popPresent && picker == null }, upscalerAnchor?.let {
+            RowPickerLayer(picker, haze = streamGlass) { picker = null }
+            com.limelight.shell.ui.FirstUseHintLayer(com.limelight.shell.ui.HintKind.STREAM_MENU, menuHint.takeIf { !popPresent && picker == null },
                 // Over the Upscaler tile it points at, on every stage (placement by context)
-                com.limelight.shell.ui.HintPlace.Above(it, dock.tileRadius)
-            }
-                ?: com.limelight.shell.ui.HintPlace.Bottom, null, com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE,
-                translucent = true, dim = com.limelight.shell.ui.HintSize.DIM_STREAM, onGlass = { hintGlass = it }) { endMenuHint() }
+                if (UPSCALER_TILE in dock.items) com.limelight.shell.ui.HintPlace.Above else com.limelight.shell.ui.HintPlace.Bottom,
+                null, com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE,
+                translucent = true, onGlass = { hintGlass = it }) { endMenuHint() }
         }
         // The capture's flash and motes over everything, the menu included
         ScreenshotBurst(screenshotFx)
@@ -704,6 +713,7 @@ internal fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamples: B
         MenuPage.MORE -> moreMenuSections(host).map { it.section.key }
         MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.VISUALS, MenuPage.PC, MenuPage.CONSOLE ->
             moreMenuSections(host).firstOrNull { it.section.page == page }?.rows.orEmpty()
+        MenuPage.OVERLAY -> listOf(MenuKey.OVERLAY_ON, MenuKey.OVERLAY_MODE, MenuKey.OVERLAY_SIZE)
         MenuPage.BRIGHTNESS -> listOf(MenuKey.SCREEN_BRIGHTNESS)
         MenuPage.BITRATE -> listOfNotNull(MenuKey.BITRATE, RECOMMENDED_ROW.takeIf { host.linkGuidance != null }, MenuKey.APPLY)
         // DELOS Pearl's own rows follow Mode in their inset; a row still fading out of it is no longer in the order
@@ -880,6 +890,31 @@ private fun PageRows(
                         }
                     }
         }
+        MenuPage.OVERLAY -> {
+            val on = host.overlayOn
+            // The mode the statistics come back on with: the cycle alone would always turn them on as Full
+            var offCompact by remember { mutableStateOf(on && host.overlayCompact) }
+            val compact = if (on) host.overlayCompact else offCompact
+            KeyedRow(Symbols.OVERLAY, R.string.stream_menu_row_enabled, MenuKey.OVERLAY_ON, RowValue.Toggle(on) {
+                offCompact = compact
+                host.setOverlay(it, compact)
+                changesTick()
+            }, Modifier.focusRequester(first))
+            val modes = listOf(R.string.stream_menu_overlay_full, R.string.stream_menu_overlay_compact).map { res.getString(it) }
+            fun pick(toCompact: Boolean) {
+                offCompact = toCompact
+                host.setOverlay(true, toCompact)
+                changesTick()
+            }
+            KeyedRow(Symbols.OVERLAY_COMPACT, R.string.stream_menu_row_mode, MenuKey.OVERLAY_MODE,
+                RowValue.Choice(modes[if (compact) 1 else 0], { _ -> pick(!compact) }, options = modes, selected = if (compact) 1 else 0,
+                    onPick = { i -> pick(i == 1) }), enabled = on)
+            KeyedRow(Symbols.FORMAT_SIZE, R.string.stream_menu_row_size, MenuKey.OVERLAY_SIZE,
+                RowValue.Slider(host.overlaySize, StatsSize.MIN, StatsSize.MAX, StatsSize.STEP, " %") {
+                    host.setOverlaySize(it)
+                    changesTick()
+                }, enabled = on)
+        }
         MenuPage.BRIGHTNESS -> KeyedRow(
             Symbols.BRIGHTNESS_MEDIUM, R.string.stream_menu_row_screen_brightness, MenuKey.SCREEN_BRIGHTNESS,
             RowValue.Slider(host.brightnessPercent, 5, 100, 5, " %") { toggle { host.setBrightness(it) } },
@@ -1024,7 +1059,7 @@ private fun PageRows(
 }
 
 /** The dock tile labelled Upscaler: the enum keeps its older slot names (BarItem.BITRATE shows Upscaler, StreamMenuLayout tile labels). */
-private val UPSCALER_TILE = BarItem.BITRATE
+internal val UPSCALER_TILE = BarItem.BITRATE
 
 /**
  * Draws the content, then the same content blurred inside [glass] (window px), so whatever lies under a glass drawn above it is

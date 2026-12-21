@@ -5,7 +5,6 @@ import org.junit.Test
 import java.net.DatagramPacket
 import java.net.DatagramSocket
 import java.net.InetAddress
-import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -14,12 +13,11 @@ class PsRegistrationErrorsLoopbackTest {
     @Test fun wrongStatusReturnsApplicationReasonInsteadOfAcceptingARegistration() {
         val loopback = InetAddress.getLoopbackAddress()
         val executor = Executors.newSingleThreadExecutor()
-        DatagramSocket(null).use { discovery ->
-            discovery.reuseAddress = true
-            discovery.bind(InetSocketAddress(loopback, 9295))
-            discovery.soTimeout = 3000
+        // An ephemeral port: a fixed shared one lets a concurrent test run receive this test's search
+        DatagramSocket(0, loopback).use { discovery ->
+            discovery.soTimeout = 10000
             ServerSocket(0, 1, loopback).use { server ->
-                server.soTimeout = 3000
+                server.soTimeout = 10000
                 val console = executor.submit {
                     val packet = DatagramPacket(ByteArray(100), 100)
                     discovery.receive(packet)
@@ -47,11 +45,11 @@ class PsRegistrationErrorsLoopbackTest {
                 }
                 try {
                     val failure = assertThrows(PsException::class.java) {
-                        PsRegistrationClient.register(loopback, server.localPort, PsTarget.PS5_1, ByteArray(8), 12345678)
+                        PsRegistrationClient.register(loopback, server.localPort, PsTarget.PS5_1, ByteArray(8), 12345678, discovery.localPort)
                     }
                     assertEquals(0x80108b10L, failure.reason)
                     assertEquals("registration refused: IN_USE", failure.message)
-                    console.get(3, TimeUnit.SECONDS)
+                    console.get(10, TimeUnit.SECONDS)
                 } finally { executor.shutdownNow() }
             }
         }

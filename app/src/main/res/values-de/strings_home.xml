@@ -51,7 +51,7 @@
 
     <!-- Result of quitting a game on the PC (toast). %1$s: game name / PC name -->
     <string name="home_quit_done">%1$s wurde beendet</string>
-    <string name="home_quit_starting">Delos verbindet sich noch mit %1$s</string>
+    <string name="home_quit_starting">DELOS verbindet sich noch mit %1$s</string>
     <string name="home_quit_failed">%1$s konnte nicht beendet werden</string>
     <string name="home_quit_other_device">Ein anderes Gerät hat %1$s gestartet; beende es dort oder am PC</string>
 </resources>

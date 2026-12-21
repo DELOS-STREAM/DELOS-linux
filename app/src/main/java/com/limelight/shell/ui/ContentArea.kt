@@ -15,6 +15,22 @@ import androidx.compose.ui.Modifier
 enum class ScreenHeader { STATUS_BAR, EDGE }
 
 /**
+ * The tallest thing a screen's status bar can show, which sets how far its visible content reaches (L1; owner, 2026-12-19): [inset] is
+ * how far that thing stops above the bar's lower edge at interface scale 1. Taken per screen from what its bar CAN show, never from what
+ * it shows this frame, so a pill or the back button coming and going (a controller taken up or put down) never moves the content.
+ */
+enum class BarReach(val inset: Float) {
+    /** The navigation, the connected PC's pill or a settings badge (and the start screen's mode pill): [ScreenInsets.STATUS_BAR_INSET]. */
+    PILLS(ScreenInsets.STATUS_BAR_INSET),
+
+    /** At most the round back button, [StatusBarLayout.BACK_SIZE] centred in the bar (a desktop window's smaller buttons included). */
+    BACK((Compact.STATUS_BAR - StatusBarLayout.BACK_SIZE) / 2f),
+
+    /** Only the brand and the status icons: the logo's 40 px ring centred in the bar, its moon 1 px past it (measured on the Odin, 2026-12-19). */
+    BRAND((Compact.STATUS_BAR - 40f) / 2f - 1f),
+}
+
+/**
  * What is below a screen's content: the shell's hint bar, a page's own hint bar lifted [ScreenInsets.PAGE_HINT_LIFT] (the tutorial,
  * the benchmark), or only the bottom edge.
  */
@@ -36,30 +52,30 @@ object ScreenInsets {
      */
     const val STATUS_BAR_INSET = 10f
 
-    /** How far a hint bar's visible content (the hint glyphs' tops) starts under the bar's upper edge at interface scale 1 (stage y 1006 on 1080, measured on the Odin). */
+    /** How far a hint bar's visible content (the hint glyphs' tops) starts under the bar's upper edge (stage y 1006 on 1080, measured on the Odin). */
     const val HINT_BAR_INSET = 18f
 
-    /** How far a page's own hint bar stands above the bottom edge (its padding), before the interface scale zooms it. */
+    /** How far a page's own hint bar stands above the bottom edge (its padding). */
     const val PAGE_HINT_LIFT = 24f
 
-    /** The header's lower edge from the top of the stage: the cutout, and the status bar zoomed by [textScale]. */
-    fun header(header: ScreenHeader, textScale: Float, safeTop: Float): Float =
-        safeTop + if (header == ScreenHeader.STATUS_BAR) Compact.STATUS_BAR * textScale else 0f
+    /** The header's lower edge from the top of the stage: the cutout and the status bar zoomed by [BarZoom]. */
+    fun header(header: ScreenHeader, safeTop: Float): Float =
+        safeTop + if (header == ScreenHeader.STATUS_BAR) Compact.STATUS_BAR * BarZoom.factor else 0f
 
-    /** The footer's upper edge from the bottom of the stage: the cutout, and the hint bar (and a page bar's lift) zoomed by [textScale]. */
-    fun footer(footer: ScreenFooter, textScale: Float, safeBottom: Float): Float = safeBottom + when (footer) {
-        ScreenFooter.HINT_BAR -> Compact.HINT_BAR * textScale
-        ScreenFooter.PAGE_HINT_BAR -> (PAGE_HINT_LIFT + Compact.HINT_BAR) * textScale
+    /** The footer's upper edge from the bottom of the stage: the cutout and the hint bar (and a page bar's lift) zoomed by [BarZoom]. */
+    fun footer(footer: ScreenFooter, safeBottom: Float): Float = safeBottom + when (footer) {
+        ScreenFooter.HINT_BAR -> Compact.HINT_BAR * BarZoom.factor
+        ScreenFooter.PAGE_HINT_BAR -> (PAGE_HINT_LIFT + Compact.HINT_BAR) * BarZoom.factor
         ScreenFooter.EDGE -> 0f
     }
 
-    /** The lowest visible pixel of the header from the top of the stage: [header] less the bar's [STATUS_BAR_INSET], zoomed by [textScale]. */
-    fun headerContent(header: ScreenHeader, textScale: Float, safeTop: Float): Float =
-        header(header, textScale, safeTop) - if (header == ScreenHeader.STATUS_BAR) STATUS_BAR_INSET * textScale else 0f
+    /** The lowest visible pixel of the header from the top of the stage: [header] less the [bar]'s inset ([BarReach.inset]), zoomed. */
+    fun headerContent(header: ScreenHeader, safeTop: Float, bar: BarReach = BarReach.PILLS): Float =
+        header(header, safeTop) - if (header == ScreenHeader.STATUS_BAR) bar.inset * BarZoom.factor else 0f
 
-    /** The highest visible pixel of the footer from the bottom of the stage: [footer] less the bar's [HINT_BAR_INSET], zoomed by [textScale]. */
-    fun footerContent(footer: ScreenFooter, textScale: Float, safeBottom: Float): Float =
-        footer(footer, textScale, safeBottom) - if (footer == ScreenFooter.EDGE) 0f else HINT_BAR_INSET * textScale
+    /** The highest visible pixel of the footer from the bottom of the stage: [footer] less the bar's [HINT_BAR_INSET], zoomed. */
+    fun footerContent(footer: ScreenFooter, safeBottom: Float): Float =
+        footer(footer, safeBottom) - if (footer == ScreenFooter.EDGE) 0f else HINT_BAR_INSET * BarZoom.factor
 }
 
 /**
@@ -77,17 +93,17 @@ data class ContentArea(val top: Float, val bottom: Float, val stageHeight: Float
 
 /** The [ContentArea] of a stage [stageHeight] high with [header] and [footer], for content whose focused element reaches [reach]. */
 fun contentArea(
-    stageHeight: Float, textScale: Float, safeTop: Float, safeBottom: Float,
-    header: ScreenHeader, footer: ScreenFooter, reach: Float = 0f,
+    stageHeight: Float, safeTop: Float, safeBottom: Float,
+    header: ScreenHeader, footer: ScreenFooter, reach: Float = 0f, bar: BarReach = BarReach.PILLS,
 ): ContentArea = ContentArea(
-    top = ScreenInsets.headerContent(header, textScale, safeTop) + ScreenInsets.GAP_TOP + reach,
-    bottom = ScreenInsets.footerContent(footer, textScale, safeBottom) + ScreenInsets.GAP_BOTTOM + reach,
+    top = ScreenInsets.headerContent(header, safeTop, bar) + ScreenInsets.GAP_TOP + reach,
+    bottom = ScreenInsets.footerContent(footer, safeBottom) + ScreenInsets.GAP_BOTTOM + reach,
     stageHeight = stageHeight,
 )
 
-/** This stage's [ContentArea]. */
+/** This stage's [ContentArea], under what this screen's status bar can show ([StageMetrics.barReach]). */
 fun StageMetrics.contentArea(header: ScreenHeader, footer: ScreenFooter, reach: Float = 0f): ContentArea =
-    contentArea(stageHeight, textScale, safe.top, safe.bottom, header, footer, reach)
+    contentArea(stageHeight, safe.top, safe.bottom, header, footer, reach, barReach)
 
 /**
  * Pads a full-size host to this stage's content area: its top and bottom limits for content whose focused element reaches [reach] (a

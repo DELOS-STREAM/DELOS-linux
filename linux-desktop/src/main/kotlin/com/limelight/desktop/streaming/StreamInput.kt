@@ -48,6 +48,9 @@ internal class StreamInput(
     private var blocked = false
     private var forwarding = false
 
+    /** Input stopped for the stream being left ([block]): the diagnostic log's view of where the pads' keys go. */
+    val inputBlocked: Boolean get() = blocked
+
     // StreamKeyHandler's special combos
     private val combos = StreamKeyCombos { action ->
         when (action) {

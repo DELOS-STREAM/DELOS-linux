@@ -152,6 +152,27 @@ class OverviewModelTest {
         )
     }
 
+    @Test fun `a tablet's band takes About off the page but Screenshots and videos stay in place`() {
+        val full = details(similar = listOf(SimilarGame(1, "Ashfall Protocol", "co1")))
+        val sections = OverviewModel.sections(full, OverviewModel.links(full, listOf(1L)), OverviewModel.media(full))
+        assertEquals(sections, OverviewModel.pageSections(sections, banded = false, compact = false))
+        assertEquals(sections - OverviewModel.Section.ABOUT, OverviewModel.pageSections(sections, banded = true, compact = false))
+        assertTrue(OverviewModel.Section.MEDIA in OverviewModel.pageSections(sections, banded = true, compact = false))
+        assertEquals(listOf(OverviewModel.Section.GLANCE) + sections, OverviewModel.pageSections(sections, banded = false, compact = true))
+    }
+
+    @Test fun `the band shows the launch trailer, else a trailer, else the first video, else the first screenshot`() {
+        fun video(name: String?) = OverviewModel.Media(OverviewModel.MediaKind.VIDEO, name ?: "v", name, "t", "f", 0, "s.m3u8")
+        val shot = OverviewModel.Media(OverviewModel.MediaKind.SCREENSHOT, "1", null, "t", "f", 0)
+        assertEquals(2, OverviewModel.launchTrailer(listOf(video("Gameplay"), video("Official Trailer"), video("Launch Trailer"), shot)))
+        assertEquals(1, OverviewModel.launchTrailer(listOf(video("Gameplay"), video("Announcement TRAILER"), shot)))
+        assertEquals(0, OverviewModel.launchTrailer(listOf(video("Gameplay"), video(null), shot)))
+        assertEquals(0, OverviewModel.launchTrailer(listOf(shot, shot)))
+        assertEquals(-1, OverviewModel.launchTrailer(emptyList()))
+        // A "Launch" video that is not a trailer does not beat a trailer
+        assertEquals(1, OverviewModel.launchTrailer(listOf(video("Launch Day Stream"), video("Story Trailer"))))
+    }
+
     @Test fun `a similar game is owned by its IGDB id or by its tolerant title`() {
         data class Game(val name: String, val igdb: Long?)
         val library = listOf(Game("Apex Circuit", 77), Game("The Quiet Orbit (Steam)", null))

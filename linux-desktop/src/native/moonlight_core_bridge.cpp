@@ -13,6 +13,7 @@
 
 extern "C" {
 #include <libavcodec/avcodec.h>
+#include <libavutil/buffer.h>
 #include <libavutil/error.h>
 #include <libavutil/hwcontext.h>
 #include <libavutil/pixdesc.h>
@@ -130,6 +131,13 @@ std::mutex g_pyrowave_window_lock;
 PyroWaveWindow g_pyrowave_window;
 int g_pyrowave_window_last_frame = 0;
 std::string g_pyrowave_status;
+// An HDR stream's PyroWave frames (the HDR stream window's presentation): 4:2:0 planes from these pools, 16-bit for a 10-bit stream,
+// handed to the presenter as FFmpeg software frames (hdr_presenter_api.h's submit). The presenter keeps its references; a pool frees
+// its buffers once the last one is returned, after its uninit. g_pyrowave_full_range: the range the stream asked the PC for.
+AVBufferPool* g_pyrowave_hdr_pools[3] = {};
+int g_pyrowave_hdr_strides[3] = {};
+bool g_pyrowave_hdr_wide = false;
+bool g_pyrowave_full_range = false;
 int g_video_rate = 60;
 int g_surface_width = 0;
 int g_surface_height = 0;
@@ -280,41 +288,61 @@ GpuSlotChoice chooseGpuSlot() {
 }
 
 /**
+ * The HDR window's slot for an HDR stream's next frame, chosen by the stream's pacing (the DELOS window's own, StreamPacing); -1 when
+ * the frame is dropped (counted): no pacing, or a paced mode whose queue is full, as it drops an SDR frame.
+ */
+int chooseHdrWindowSlot() {
+    JNIEnv* env = g_video_hdr_slot != nullptr && g_video_hdr_published != nullptr ? callbackEnv() : nullptr;
+    if (env == nullptr) {
+        DelosHdr::refuse("the stream has no pacing for it");
+        g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+        return -1;
+    }
+    const jint slot = env->CallIntMethod(g_renderer, g_video_hdr_slot);
+    if (env->ExceptionCheck() || slot < 0) {
+        finishCallback(env);
+        g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+        return -1;
+    }
+    return slot;
+}
+
+/**
+ * An HDR stream's [frame] into the HDR window's [slot] ([chooseHdrWindowSlot]), then queued by the stream's pacing; whether it was.
+ * An HDR stream's frames show only in its HDR window: one it does not take is dropped and counted, never shown in the DELOS window
+ * (the stream's watchdog ends a stream whose window takes none). A console's frames carry their own metadata.
+ */
+bool publishToHdrWindow(const AVFrame* frame, int slot, int64_t pts) {
+    if (!DelosHdr::submit(frame, slot, g_session_id != "playstation")) {
+        DelosHdr::refuse("the HDR window did not take it");
+        g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+        return false;
+    }
+    JNIEnv* env = callbackEnv();
+    if (env == nullptr) {
+        g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+        return false;
+    }
+    const jboolean queued = env->CallBooleanMethod(g_renderer, g_video_hdr_published, slot, static_cast<jlong>(pts));
+    const bool published = !env->ExceptionCheck() && queued == JNI_TRUE;
+    finishCallback(env);
+    if (published) {
+        DelosHdr::framePublished();
+        g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
+    } else {
+        g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
+    }
+    return published;
+}
+
+/**
  * A VA-API frame as it is: to the HDR presenter's window during an HDR stream (hdr_presenter_bridge.h), to Lee's EGL window when
  * that presentation runs, else into a GPU slot the DELOS window's GL reads (video_gl_frames.h). False sends it through the CPU instead.
  */
 bool submitHardwareFrame(const AVFrame* frame, int frameNumber, int64_t pts, int colorSpace) {
     if (g_video_presentation == "hdr") {
-        // An HDR stream's frames show only in its HDR window: one it does not take is dropped and counted, never shown in the
-        // DELOS window (the stream's watchdog ends a stream whose window takes none). A console's frames carry their own metadata.
-        // The stream's pacing (the DELOS window's own, StreamPacing) chooses the frame's slot and then queues it; a paced mode whose
-        // queue is full drops it, as it drops an SDR frame.
-        JNIEnv* env = g_video_hdr_slot != nullptr && g_video_hdr_published != nullptr ? callbackEnv() : nullptr;
-        if (env == nullptr) {
-            DelosHdr::refuse("the stream has no pacing for it");
-            g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
-            return true;
-        }
-        const jint slot = env->CallIntMethod(g_renderer, g_video_hdr_slot);
-        if (env->ExceptionCheck() || slot < 0) {
-            finishCallback(env);
-            g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
-            return true;
-        }
-        if (!DelosHdr::submit(frame, slot, g_session_id != "playstation")) {
-            DelosHdr::refuse("the HDR window did not take it");
-            g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
-            return true;
-        }
-        const jboolean queued = env->CallBooleanMethod(g_renderer, g_video_hdr_published, slot, static_cast<jlong>(pts));
-        const bool published = !env->ExceptionCheck() && queued == JNI_TRUE;
-        finishCallback(env);
-        if (published) {
-            DelosHdr::framePublished();
-            g_video_frames_delivered.fetch_add(1, std::memory_order_relaxed);
-        } else {
-            g_video_frames_dropped.fetch_add(1, std::memory_order_relaxed);
-        }
+        const int slot = chooseHdrWindowSlot();
+        if (slot >= 0) publishToHdrWindow(frame, slot, pts);
         return true;
     }
     if (g_video_presentation == "egl") {
@@ -571,21 +599,50 @@ void reportDecoderStatusIfChanged() {
     finishCallback(env);
 }
 
+/** The HDR window's PyroWave pools ([g_pyrowave_hdr_pools]) go; frames the presenter still holds keep their buffers until it lets go. */
+void closePyroWaveHdrFrames() {
+    for (auto& pool : g_pyrowave_hdr_pools) av_buffer_pool_uninit(&pool);
+}
+
+/** The pools for an HDR stream's [width] × [height] PyroWave frames, 16-bit samples when [wide]. */
+bool setupPyroWaveHdrFrames(int width, int height, bool wide) {
+    closePyroWaveHdrFrames();
+    g_pyrowave_hdr_wide = wide;
+    const int bytes = wide ? 2 : 1;
+    // Rows 64-byte aligned, as FFmpeg's own frames (libplacebo uploads them row by row either way)
+    const auto aligned = [](int value) { return (value + 63) & ~63; };
+    const int widths[3] = {width, width / 2, width / 2};
+    const int heights[3] = {height, height / 2, height / 2};
+    for (int i = 0; i < 3; ++i) {
+        g_pyrowave_hdr_strides[i] = aligned(widths[i] * bytes);
+        g_pyrowave_hdr_pools[i] = av_buffer_pool_init(static_cast<size_t>(g_pyrowave_hdr_strides[i]) * static_cast<size_t>(heights[i]), nullptr);
+        if (g_pyrowave_hdr_pools[i] == nullptr) {
+            closePyroWaveHdrFrames();
+            return false;
+        }
+    }
+    return true;
+}
+
 /**
  * A PyroWave stream (Android: MediaCodecDecoderRenderer.setup creating PyroWaveRenderer): the Vulkan decoder of pyrowave_video.h. The
  * CPU slots [setupVideoSurface] made stay for the frames the window's GL cannot read. Its colour is what DelosLinuxStartConnection asks
- * the host for (BT.709, limited range), as Android passes its requested range and colour space. 8-bit only: DELOS for Linux does not
- * request PyroWave HDR10.
+ * the host for (BT.709, limited range), as Android passes its requested range and colour space. An HDR stream's frames (the HDR
+ * stream window) go to the presenter as 4:2:0 planes, a 10-bit stream's (HDR10, Android's PyroWaveFormats: 4:2:0 only) in 16 bits.
  */
 int setupPyroWave(int format, int width, int height, int rate) {
-    if ((format & VIDEO_FORMAT_MASK_10BIT) != 0 ||
-        !DelosPyroWave::open(width, height, (format & VIDEO_FORMAT_MASK_YUV444) != 0, COLORSPACE_REC_709, false)) {
-        std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] PyroWave decoder initialization failed: format=0x%x size=%dx%d\n",
-                     logTimestampMs(), g_session_id.c_str(), format, width, height);
+    const bool tenBit = (format & VIDEO_FORMAT_MASK_10BIT) != 0;
+    const bool chroma444 = (format & VIDEO_FORMAT_MASK_YUV444) != 0;
+    const bool hdrWindow = g_video_presentation == "hdr";
+    if ((tenBit && (!hdrWindow || chroma444)) || !DelosPyroWave::open(width, height, chroma444, COLORSPACE_REC_709, false) ||
+        (hdrWindow && !setupPyroWaveHdrFrames(width, height, tenBit))) {
+        DelosPyroWave::close();
+        std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] PyroWave decoder initialization failed: format=0x%x size=%dx%d presentation=%s\n",
+                     logTimestampMs(), g_session_id.c_str(), format, width, height, g_video_presentation.c_str());
         return -1;
     }
     g_pyrowave_cpu_slot = 0;
-    g_pyrowave_status = DelosPyroWave::description();
+    g_pyrowave_status = DelosPyroWave::description() + (hdrWindow ? (tenBit ? ", 10-bit planes into the HDR window" : ", planes into the HDR window") : "");
     std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] PyroWave decoder initialized: format=0x%x size=%dx%d fps=%d %s\n",
                  logTimestampMs(), g_session_id.c_str(), format, width, height, rate, g_pyrowave_status.c_str());
     reportDecoderStatusIfChanged();
@@ -713,6 +770,49 @@ struct PyroWaveWindowRecord {
     }
 };
 
+/**
+ * An HDR stream's decoded PyroWave frame (after [DelosPyroWave::push]) into the HDR window: 4:2:0 planes ([setupPyroWaveHdrFrames])
+ * as an FFmpeg software frame the presenter uploads, in the colour Android's renderer shows it in (pyrowave_renderer.cpp: hdrActive =
+ * a 10-bit stream while the host is in HDR mode, then BT.2020 PQ passed through as HDR10; otherwise the SDR matrix, BT.709 here). The
+ * transform is centre-sited (pyrowave.h). -1 when it did not decode, 0 when the window did not take it, 1 when it is queued there.
+ */
+int presentPyroWaveHdr(PDECODE_UNIT unit) {
+    const int slot = chooseHdrWindowSlot();
+    if (slot < 0) return 0;
+    AVFrame* frame = av_frame_alloc();
+    if (frame == nullptr) return -1;
+    frame->format = g_pyrowave_hdr_wide ? AV_PIX_FMT_YUV420P16 : AV_PIX_FMT_YUV420P;
+    frame->width = g_surface_width;
+    frame->height = g_surface_height;
+    for (int i = 0; i < 3; ++i) {
+        frame->buf[i] = av_buffer_pool_get(g_pyrowave_hdr_pools[i]);
+        if (frame->buf[i] == nullptr) {
+            av_frame_free(&frame);
+            return -1;
+        }
+        frame->data[i] = frame->buf[i]->data;
+        frame->linesize[i] = g_pyrowave_hdr_strides[i];
+    }
+    const bool decoded = g_pyrowave_hdr_wide
+        ? DelosPyroWave::decodeToPlanes16(reinterpret_cast<uint16_t*>(frame->data[0]), frame->linesize[0],
+              reinterpret_cast<uint16_t*>(frame->data[1]), reinterpret_cast<uint16_t*>(frame->data[2]), frame->linesize[1])
+        : DelosPyroWave::decodeToPlanes(frame->data[0], frame->linesize[0], frame->data[1], frame->data[2], frame->linesize[1]);
+    if (!decoded) {
+        av_frame_free(&frame);
+        return -1;
+    }
+    const bool hdr = g_pyrowave_hdr_wide && LiGetCurrentHostDisplayHdrMode();
+    frame->color_range = g_pyrowave_full_range ? AVCOL_RANGE_JPEG : AVCOL_RANGE_MPEG;
+    frame->color_primaries = hdr ? AVCOL_PRI_BT2020 : AVCOL_PRI_BT709;
+    frame->color_trc = hdr ? AVCOL_TRC_SMPTE2084 : AVCOL_TRC_BT709;
+    frame->colorspace = hdr ? AVCOL_SPC_BT2020_NCL : AVCOL_SPC_BT709;
+    frame->chroma_location = AVCHROMA_LOC_CENTER;
+    frame->pts = static_cast<int64_t>(unit->presentationTimeUs);
+    const bool published = publishToHdrWindow(frame, slot, static_cast<int64_t>(unit->presentationTimeUs));
+    av_frame_free(&frame);
+    return published ? 1 : 0;
+}
+
 int submitPyroWave(PDECODE_UNIT unit) {
     PyroWaveWindowRecord record{unit};
     static thread_local std::vector<uint8_t> frame;
@@ -745,7 +845,16 @@ int submitPyroWave(PDECODE_UNIT unit) {
     g_output_frames.fetch_add(1, std::memory_order_relaxed);
     bool delivered = false;
     bool decoded = false;
-    if (DelosGlFrames::enabled() && g_video_presentation == "compose" && g_renderer != nullptr && g_video_gpu_present != nullptr) {
+    if (g_video_presentation == "hdr") {
+        // An HDR stream's frames show only in its HDR window
+        const int shown = presentPyroWaveHdr(unit);
+        if (shown < 0) {
+            g_video_decode_units_dropped.fetch_add(1, std::memory_order_relaxed);
+            return DR_OK;
+        }
+        decoded = true;
+        record.rendered = shown > 0;
+    } else if (DelosGlFrames::enabled() && g_video_presentation == "compose" && g_renderer != nullptr && g_video_gpu_present != nullptr) {
         const int preferred = g_video_surface.chooseSlot ? choosePacedSlot(-1, true) : -1;
         if (g_video_surface.chooseSlot && preferred < 0) {
             // The paced renderer's GPU slots are all queued: this frame gives way, as a VA-API frame does
@@ -813,6 +922,7 @@ int cbVideoSetup(int format, int width, int height, int rate, void*, int) {
     g_video_decoder.reset();
     DelosGlFrames::reset();
     DelosPyroWave::close();
+    closePyroWaveHdrFrames();
     g_pyrowave_status.clear();
     g_pyrowave_decoded.store(0);
     g_pyrowave_gpu_frames.store(0);
@@ -904,6 +1014,7 @@ void cbVideoCleanup() {
         g_video_decoder.reset();
         DelosGlFrames::reset();
         DelosPyroWave::close();
+        closePyroWaveHdrFrames();
         g_pyrowave_status.clear();
         g_video_surface = {};
         g_surface_width = 0;
@@ -1195,8 +1306,12 @@ extern "C" JNIEXPORT jlong JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeClockMillis(JNIEnv*, jobject) { return static_cast<jlong>(LiGetMillis()); }
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCanDecode(JNIEnv*, jobject, jint format) {
-    // PyroWave: a Vulkan 1.3 device with its features (Android: PyroWaveRenderer.isAvailable); its 10-bit formats are not offered here
-    if ((format & VIDEO_FORMAT_MASK_PYROWAVE) != 0) return (format & VIDEO_FORMAT_MASK_10BIT) == 0 && DelosPyroWave::available() ? JNI_TRUE : JNI_FALSE;
+    // PyroWave: a Vulkan 1.3 device with its features (Android: PyroWaveRenderer.isAvailable); its HDR10 in 4:2:0 only (PyroWaveFormats),
+    // shown in the HDR stream window
+    if ((format & VIDEO_FORMAT_MASK_PYROWAVE) != 0) {
+        const bool hdr444 = (format & VIDEO_FORMAT_MASK_10BIT) != 0 && (format & VIDEO_FORMAT_MASK_YUV444) != 0;
+        return !hdr444 && DelosPyroWave::available() ? JNI_TRUE : JNI_FALSE;
+    }
     return FfmpegVideoDecoder::canDecode(format) ? JNI_TRUE : JNI_FALSE;
 }
 extern "C" JNIEXPORT jstring JNICALL
@@ -1557,6 +1672,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     env->ReleaseStringUTFChars(sessionId, session);
 
     g_prefer_hardware_decoder = preferHardwareDecoder == JNI_TRUE;
+    g_pyrowave_full_range = fullRange == JNI_TRUE;
     g_prepared_start = true;
     const int result = Java_com_limelight_nvstream_jni_MoonBridge_startConnection(
         env, nullptr, address, appVersion, gfeVersion, sessionUrl, codecSupport,

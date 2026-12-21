@@ -59,14 +59,19 @@ data class GpuVerdict(val pearl: GpuFit.Fit, val tideRoom: Boolean, val tide: Gp
     val tideFits: Boolean get() = tideRoom && (tide != GpuFit.Fit.TOO_SLOW || ignoreLimits)
 
     companion object {
-        /** The verdict of [stream] on [display] with the benchmark's [cost] (null: not measured yet) and the measured [baseMs]. */
-        fun of(stream: GpuStream, display: GpuDisplay, cost: GpuFit.Cost?, baseMs: Float): GpuVerdict {
+        /**
+         * The verdict of [stream] on [display] with the benchmark's full-speed [cost] (null: not measured yet), the chip's [slowdown]
+         * under sustained load and the measured [baseMs].
+         */
+        fun of(stream: GpuStream, display: GpuDisplay, cost: GpuFit.Cost?, slowdown: GpuFit.Slowdown, baseMs: Float): GpuVerdict {
             val room = GpuFit.tideRoom(stream.fps, display.refreshHz)
-            val pearl = cost?.let { GpuFit.fit(GpuFit.pearlLoad(it, baseMs, stream.fps)) } ?: GpuFit.Fit.FITS
+            val slowed = cost?.let { slowdown.apply(it) }
+            val pearl = if (cost == null || slowed == null) GpuFit.Fit.FITS
+                else GpuFit.fit(GpuFit.pearlLoad(cost, baseMs, stream.fps), GpuFit.pearlLoad(slowed, baseMs, stream.fps))
             val pearlRuns = stream.pearl && (pearl != GpuFit.Fit.TOO_SLOW || stream.ignoreLimits)
-            val tide = cost?.let {
-                GpuFit.fit(GpuFit.tideLoad(it, baseMs, stream.fps, display.refreshHz, stream.frameGenMultiplier, pearlRuns))
-            } ?: GpuFit.Fit.FITS
+            val tide = if (cost == null || slowed == null) GpuFit.Fit.FITS else GpuFit.fit(
+                GpuFit.tideLoad(cost, baseMs, stream.fps, display.refreshHz, stream.frameGenMultiplier, pearlRuns),
+                GpuFit.tideLoad(slowed, baseMs, stream.fps, display.refreshHz, stream.frameGenMultiplier, pearlRuns))
             return GpuVerdict(pearl, room, if (room) tide else GpuFit.Fit.TOO_SLOW, stream.fps.roundToInt(), display.refreshHz.roundToInt(),
                 stream.height, cost != null, ignoreLimits = stream.ignoreLimits)
         }
@@ -103,24 +108,24 @@ class GpuFitStore(context: Context) : GpuFitHistory {
 
     fun cost(size: GpuFit.Size): GpuFit.Cost? = GpuFit.Cost.decode(prefs.getString(COST + size.key(), null))
 
-    /** Keeps [cost] measured at [size], slowed down by the device benchmark's [heat] when a single size was measured on its own. */
+    /** Keeps [cost] measured at full speed at [size] (a single size measured on its own; the device benchmark's slow-down applies to it). */
     fun record(size: GpuFit.Size, cost: GpuFit.Cost) {
-        prefs.edit().putString(COST + size.key(), GpuFit.slower(cost, heat()).encode()).apply()
+        prefs.edit().putString(COST + size.key(), cost.encode()).apply()
     }
 
     /**
-     * Keeps a whole device benchmark ([GpuBenchmark.runAll]): its costs (already slowed down by heat), how much slower the warm chip
-     * was, and that it ran; earlier costs are dropped so every size is measured the same way.
+     * Keeps a whole device benchmark ([GpuBenchmark.runAll]): its full-speed costs, how much slower each pass ran under sustained load,
+     * and that it ran; earlier costs are dropped so every size is measured the same way.
      */
-    fun recordDeviceBenchmark(costs: Map<String, GpuFit.Cost>, heat: Float) {
+    fun recordDeviceBenchmark(costs: Map<String, GpuFit.Cost>, slowdown: GpuFit.Slowdown) {
         val edit = prefs.edit()
         prefs.all.keys.filter { it.startsWith(COST) }.forEach { edit.remove(it) }
         costs.forEach { (key, cost) -> edit.putString(COST + key, cost.encode()) }
-        edit.putFloat(HEAT, heat.coerceAtLeast(1f)).putBoolean(DEVICE_BENCHMARK, true).putBoolean(DEVICE_BENCHMARK_SEEN, true).apply()
+        edit.putString(SLOWDOWN, slowdown.encode()).putBoolean(DEVICE_BENCHMARK, true).putBoolean(DEVICE_BENCHMARK_SEEN, true).apply()
     }
 
-    /** How much slower the warm chip was in the last device benchmark (1 before one ran). */
-    fun heat(): Float = prefs.getFloat(HEAT, 1f).coerceAtLeast(1f)
+    /** How much slower each pass ran under sustained load in the last device benchmark (none before one ran). */
+    fun slowdown(): GpuFit.Slowdown = GpuFit.Slowdown.decode(prefs.getString(SLOWDOWN, null))
 
     /** Whether the device benchmark ran with this revision. */
     fun deviceBenchmarkRan(): Boolean = prefs.getBoolean(DEVICE_BENCHMARK, false)
@@ -155,7 +160,7 @@ class GpuFitStore(context: Context) : GpuFitHistory {
     /** The verdict of [stream] on the measured display; null before Settings measured one. */
     fun verdict(stream: GpuStream): GpuVerdict? {
         val display = display() ?: return null
-        return GpuVerdict.of(stream, display, cost(stream.size(display)), base(stream.hdr))
+        return GpuVerdict.of(stream, display, cost(stream.size(display)), slowdown(), base(stream.hdr))
     }
 
     override fun verdict(values: Map<String, *>): GpuVerdict? = GpuStream.of(values)?.let { verdict(it) }
@@ -179,7 +184,7 @@ class GpuFitStore(context: Context) : GpuFitHistory {
         private const val DISPLAY_HZ = "display_hz"
         private const val BASE_SDR = "base_sdr"
         private const val BASE_HDR = "base_hdr"
-        private const val HEAT = "heat"
+        private const val SLOWDOWN = "slowdown"
         private const val DEVICE_BENCHMARK = "device_benchmark"
         private const val DEVICE_BENCHMARK_SEEN = "device_benchmark_seen"
     }

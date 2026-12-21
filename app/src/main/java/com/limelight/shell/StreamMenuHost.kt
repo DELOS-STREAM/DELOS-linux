@@ -100,7 +100,14 @@ internal interface StreamMenuHost {
     // Overlay and keyboard
     val overlayOn: Boolean
     val overlayCompact: Boolean
+
+    /** One press of the statistics' cycle, Full → Compact → Off → Full: the Overlay page's rows switch through it ([setOverlay]). */
     fun toggleOverlay()
+
+    /** The statistics' size in percent ([StatsSize]); a change applies at once and is kept like the corner (this game's own value, on a console the PlayStation settings). */
+    val overlaySize: Int
+    fun setOverlaySize(percent: Int)
+
     /** Opens or closes the platform's own keyboard ([systemKeyboard]): Android's system keyboard. */
     fun toggleSystemKeyboard()
 
@@ -243,4 +250,9 @@ internal interface StreamMenuHost {
 
     // Leaving the stream
     fun leave(quit: Boolean)
+}
+
+/** Switches the statistics to [on] and, while on, [compact], with the presses of the cycle that take them there ([overlayPresses]). */
+internal fun StreamMenuHost.setOverlay(on: Boolean, compact: Boolean) {
+    repeat(overlayPresses(overlayOn, overlayCompact, on, compact)) { toggleOverlay() }
 }

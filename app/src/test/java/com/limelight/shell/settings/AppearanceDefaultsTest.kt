@@ -17,7 +17,7 @@ import org.robolectric.annotation.Config
 class AppearanceDefaultsTest {
     private val firstRun = Appearance(
         dark = true, materialYou = false, palette = Palette.DELOS, background = BackgroundKind.CONTOUR,
-        matchGameColors = true, heroBackground = true, heroBlur = 5, heroOpacity = 80, uiScale = 100, edgeBlur = EdgeBlur.SOFT,
+        matchGameColors = true, heroBackground = true, heroBlur = 5, heroOpacity = 80, interfaceSize = InterfaceSize.AUTOMATIC, edgeBlur = EdgeBlur.SOFT,
     )
 
     private fun freshProfile() = ApplicationProvider.getApplicationContext<Context>()
@@ -42,11 +42,26 @@ class AppearanceDefaultsTest {
     fun storedChoicesStillWinOverTheDefaults() {
         val prefs = freshProfile()
         // The stored keys of the profile settings (AppearanceStore)
-        prefs.edit().putBoolean("ui_dark", false).putInt("ui_scale", 115).putString("ui_background", BackgroundKind.AURORA.name).commit()
+        prefs.edit().putBoolean("ui_dark", false).putInt("ui_interface_size", 90).putString("ui_background", BackgroundKind.AURORA.name).commit()
         val read = AppearanceStore { prefs }.appearance.value
         assertEquals(false, read.dark)
-        assertEquals(115, read.uiScale)
+        assertEquals(90, read.interfaceSize)
         assertEquals(BackgroundKind.AURORA, read.background)
+    }
+
+    @Test
+    fun aProfileWithTheOldTextScaleStartsOnAutomatic() {
+        // A profile from before the interface scale: its 100–130 % text scale meant something else and is not carried over
+        for (legacy in listOf(100, 115, 130)) {
+            val prefs = freshProfile()
+            prefs.edit().putInt("ui_scale", legacy).commit()
+            val store = AppearanceStore { prefs }
+            assertEquals("ui_scale $legacy", InterfaceSize.AUTOMATIC, store.appearance.value.interfaceSize)
+            // Saving writes the new key and drops the old one
+            store.update { it.copy(interfaceSize = 110) }
+            assertEquals(false, prefs.contains("ui_scale"))
+            assertEquals(110, AppearanceStore { prefs }.appearance.value.interfaceSize)
+        }
     }
 
     @Test

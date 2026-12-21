@@ -12,11 +12,11 @@
     <string name="companion_screen_artwork">Artwork</string>
     <string name="companion_screen_profile">Profile</string>
     <string name="companion_screen_create_profile">New profile</string>
-    <string name="companion_screen_boot">Welcome to Delos</string>
+    <string name="companion_screen_boot">Welcome to DELOS</string>
     <!-- One line under the title of the companion's fallback card: what the screen on the main panel is for -->
     <string name="companion_purpose_home">Your apps on the connected PC.</string>
     <string name="companion_purpose_start">Choose the PC to play on.</string>
-    <string name="companion_purpose_devices">The PCs paired with Delos.</string>
+    <string name="companion_purpose_devices">The PCs paired with DELOS.</string>
     <string name="companion_purpose_pair_pc">Find a PC on your network and pair it.</string>
     <string name="companion_purpose_pin">Confirm the pairing on your PC.</string>
     <string name="companion_purpose_settings">Select a setting on the main display.</string>

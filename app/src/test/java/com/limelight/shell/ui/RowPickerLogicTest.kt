@@ -15,6 +15,42 @@ class RowPickerLogicTest {
     private val percent = RowValue.Slider(60, 0, 120, 10, " %") {}
     private val gyro = RowValue.Slider(0, 0, 100, 5, " %", minText = "Off") {}
 
+    // ---- the track ----
+
+    /** The settings' video bitrate as it is today: 1–1000 Mbit/s on a 1 Mbit/s grid. */
+    private val pcBitrate = RowValue.Slider(80_000, 1_000, 1_000_000, 1_000, " Mbps", 1_000) {}
+
+    @Test fun theWideBitrateRangeKeepsItsKnobWhereTheValuesAre() {
+        // Steam Deck, 2026-12-19: 80 Mbit/s drew the knob at 8 % of a linear track, at its start
+        assertTrue(SliderEdit.logScale(pcBitrate))
+        assertEquals(.63f, SliderEdit.fraction(pcBitrate, 80_000), .01f)
+        assertEquals(.33f, SliderEdit.fraction(pcBitrate, 10_000), .01f)
+        assertEquals(0f, SliderEdit.fraction(pcBitrate, 1_000), 0f)
+        assertEquals(1f, SliderEdit.fraction(pcBitrate, 1_000_000), 0f)
+        // The metered bitrate starts at 0 (off): still a log track from its start
+        val metered = RowValue.Slider(0, 0, 1_000_000, 1_000, " Mbps", 1_000) {}
+        assertEquals(0f, SliderEdit.fraction(metered, 0), 0f)
+        assertEquals(.63f, SliderEdit.fraction(metered, 79_000), .01f)
+    }
+
+    @Test fun aDragLandsOnTheValueUnderTheFingerOnTheGrid() {
+        for (value in listOf(1_000, 5_000, 25_000, 80_000, 95_000, 150_000, 500_000, 1_000_000)) {
+            assertEquals(value, SliderEdit.valueAt(pcBitrate, SliderEdit.fraction(pcBitrate, value)))
+        }
+        assertEquals(1_000, SliderEdit.valueAt(pcBitrate, -.5f))
+        assertEquals(1_000_000, SliderEdit.valueAt(pcBitrate, 2f))
+        assertEquals(0, SliderEdit.valueAt(pcBitrate, .63f) % 1_000)
+    }
+
+    @Test fun aSmallRangeStaysLinear() {
+        assertFalse(SliderEdit.logScale(bitrate))
+        assertFalse(SliderEdit.logScale(percent))
+        assertEquals(.5f, SliderEdit.fraction(percent, 60), 1e-6f)
+        assertEquals(60, SliderEdit.valueAt(percent, .5f))
+        // The PlayStation bitrate (2–100 Mbit/s) with its zones stays linear too
+        assertFalse(SliderEdit.logScale(RowValue.Slider(20_000, 2_000, 100_000, 1_000, " Mbps", 1_000) {}))
+    }
+
     // ---- stepping ----
 
     @Test fun stepMovesOneGridStepEitherWay() {

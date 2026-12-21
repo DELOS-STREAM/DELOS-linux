@@ -20,7 +20,12 @@ extern "C" {
 #include <limits>
 #include <mutex>
 #include <string>
+#include <utility>
 #include <vector>
+#include <fcntl.h>
+#include <linux/hidraw.h>
+#include <sys/ioctl.h>
+#include <unistd.h>
 
 namespace {
 // What nativePoll hands to Kotlin: records of four ints (kind, SDL instance id, two values), in event order.
@@ -133,7 +138,7 @@ int joystickRecordsLeft = JOYSTICK_RECORDS;
 bool streamForwarding = false;
 // DELOS's stream menu owns the pads: the PC sees them at rest until the menu closes.
 bool streamHeld = false;
-// The shell's pointer (SdlController.setShellPointer, gamescope's Game Mode): while no stream runs, the Steam Deck's trackpads move
+// The shell's pointer (SdlController.setShellPointer: gamescope's Game Mode, a desktop while DELOS has the focus): while no stream runs, the Steam Deck's trackpads move
 // DELOS's own pointer, scroll and click (EVENT_POINTER, EVENT_WHEEL, EVENT_MOUSE_BUTTON) as they drive the PC's mouse in a stream
 bool shellPointer = false;
 // The shell's wheel ticks (a haptic each notch) on, or off while the media viewer pages by the finger (SdlController.setShellWheelTicks,
@@ -270,6 +275,20 @@ struct Pad {
     bool voiceCoils = false;
 };
 std::vector<Pad> pads;
+
+// The glass light follows the device's tilt (SdlController.setGlassTilt; shell-desktop GlassTilt.kt): while on, the Steam Deck's own
+// controller keeps its accelerometer on and its newest reading (m/s², SDL's controller axes) waits for nativeGlassGravity. Only the
+// built-in controller stands for the device: an external pad's tilt is not the screen's.
+bool glassTilt = false;
+bool glassGravityRead = false;
+float glassGravity[3] = {0, 0, 0};
+
+}  // namespace
+/** [pad]'s sensor of LI_MOTION_TYPE_* [type] on while the host wants it, or (the accelerometer) while the glass follows the tilt. */
+void applyMotion(Pad& pad, int type);
+/** The Steam Deck pad [pad]'s accelerometer on while the glass follows the tilt, else as the host wants it (applyMotion). */
+void applyGlassTilt(Pad& pad);
+namespace {
 // The PC may send waveform haptics for a pad with voice coils (SdlController.setVoiceCoils: the DualSense USB setting)
 bool voiceCoilsAllowed = true;
 
@@ -341,9 +360,35 @@ void padMotion(uint8_t number, uint8_t type, float x, float y, float z) {
     finishSinkCall(env);
 }
 
-/** ControllerHandler.getActiveControllerMask: only player 1 with multi-controller off. */
+// The stream's on-screen controls (Android: ControllerHandler's defaultContext, reportOscState): player 1's state from the stream
+// window's touch overlay (VirtualController). [oscOn] while they show: player 1 is then in the active mask, and the pads that are
+// player 1 are sent fused with [oscState] (sendControllerInputPacket fuses every context with the same number).
+bool oscOn = false;
+ControllerState oscState{};
+
+/** ControllerHandler.getActiveControllerMask: only player 1 with multi-controller off; player 1 while the on-screen controls show. */
 uint16_t activeControllerMask() {
-    return multiController ? static_cast<uint16_t>(currentControllers | initialControllers) : 1;
+    return multiController ? static_cast<uint16_t>(currentControllers | initialControllers | (oscOn ? 1 : 0)) : 1;
+}
+
+/** ControllerHandler.maxByMagnitude: of two axis values, the one further from rest. */
+template <typename T> T maxByMagnitude(T a, T b) { return std::abs(int(a)) >= std::abs(int(b)) ? a : b; }
+
+/**
+ * [state] of controller [number] as the PC gets it: player 1's fused with the on-screen controls' (sendControllerInputPacket), its
+ * buttons together and of each axis and trigger the one further from rest. Nothing of them while the stream menu holds the pads.
+ */
+ControllerState withOnScreenControls(short number, const ControllerState& state) {
+    if (!oscOn || number != 0 || streamHeld) return state;
+    ControllerState fused = state;
+    fused.buttons |= oscState.buttons;
+    fused.leftTrigger = std::max(state.leftTrigger, oscState.leftTrigger);
+    fused.rightTrigger = std::max(state.rightTrigger, oscState.rightTrigger);
+    fused.leftX = maxByMagnitude(state.leftX, oscState.leftX);
+    fused.leftY = maxByMagnitude(state.leftY, oscState.leftY);
+    fused.rightX = maxByMagnitude(state.rightX, oscState.rightX);
+    fused.rightY = maxByMagnitude(state.rightY, oscState.rightY);
+    return fused;
 }
 
 /** ControllerHandler.getAttachedControllerMask: a bit for each of [count] pads, from player 1. */
@@ -515,6 +560,7 @@ void openControllers() {
                     && usbAudioBehind(SDL_JoystickPath(SDL_GameControllerGetJoystick(controller)), "/sys");
                 learnTrackpads(pad);
                 pads.push_back(pad);
+                if (pad.steamDeck && glassTilt) applyGlassTilt(pads.back());
                 pushEvent(EVENT_ADDED, instance, SDL_GameControllerGetVendor(controller), SDL_GameControllerGetProduct(controller));
             }
         }
@@ -1091,7 +1137,8 @@ void releaseEmulatedMouse(Pad& pad) {
     pad.mouseLastButtons = 0;
 }
 
-int sendControllerState(short number, const ControllerState& state) {
+int sendControllerState(short number, const ControllerState& own) {
+    const ControllerState state = withOnScreenControls(number, own);
     const uint16_t activeMask = activeControllerMask();
     ++forwardedControllerEvents;
     lastInputReturnCode = padInput(number, activeMask, state.buttons,
@@ -1511,7 +1558,16 @@ void drainPadEvents() {
                 break;
             case SDL_JOYHATMOTION: recordJoystick(event, event.jhat.which, event.jhat.hat, event.jhat.value); break;
 #if SDL_VERSION_ATLEAST(2, 0, 14)
-            case SDL_CONTROLLERSENSORUPDATE: queueMotion(event.csensor); break;
+            case SDL_CONTROLLERSENSORUPDATE:
+                if (glassTilt && event.csensor.sensor == SDL_SENSOR_ACCEL) {
+                    for (const Pad& pad : pads) {
+                        if (pad.instance != event.csensor.which || !pad.steamDeck) continue;
+                        std::copy(event.csensor.data, event.csensor.data + 3, glassGravity);
+                        glassGravityRead = true;
+                    }
+                }
+                queueMotion(event.csensor);
+                break;
             case SDL_CONTROLLERTOUCHPADDOWN:
             case SDL_CONTROLLERTOUCHPADMOTION:
             case SDL_CONTROLLERTOUCHPADUP: handleTouchpad(event.ctouchpad, event.type); break;
@@ -1521,6 +1577,37 @@ void drainPadEvents() {
             default: break; // axes are read as state every poll; the rest has no use here
         }
     }
+}
+
+// How many queued events nativeQueuedEvents looks at (sdl2-compat hands out at most 1000 at once), and how many types it names
+constexpr int QUEUE_PEEK = 1000;
+constexpr size_t QUEUE_TYPES = 4;
+
+// What SDL's event queue holds, for the diagnostic log (SdlQueueWatch): the number of queued events (at most QUEUE_PEEK), then up to
+// QUEUE_TYPES of their types with how many of each, the most frequent first; {-1} when SDL's event queue is shut down. Nothing is
+// taken off the queue. Under sdlMutex.
+std::vector<jint> queuedEventRecords() {
+    static SDL_Event peeked[QUEUE_PEEK];
+    const int count = SDL_PeepEvents(peeked, QUEUE_PEEK, SDL_PEEKEVENT, SDL_FIRSTEVENT, SDL_LASTEVENT);
+    std::vector<jint> records{static_cast<jint>(count < 0 ? -1 : count)};
+    std::vector<std::pair<Uint32, jint>> types;
+    for (int i = 0; i < count; ++i) {
+        const auto type = std::find_if(types.begin(), types.end(), [&](const auto& seen) { return seen.first == peeked[i].type; });
+        if (type != types.end()) ++type->second;
+        else types.emplace_back(peeked[i].type, 1);
+    }
+    std::stable_sort(types.begin(), types.end(), [](const auto& a, const auto& b) { return a.second > b.second; });
+    for (size_t i = 0; i < types.size() && i < QUEUE_TYPES; ++i) {
+        records.push_back(static_cast<jint>(types[i].first));
+        records.push_back(types[i].second);
+    }
+    return records;
+}
+
+jintArray toIntArray(JNIEnv* env, const std::vector<jint>& values) {
+    jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));
+    if (result != nullptr && !values.empty()) env->SetIntArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+    return result;
 }
 }
 
@@ -1570,6 +1657,13 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
     if (result && !pendingEvents.empty()) env->SetIntArrayRegion(result, 0, static_cast<jsize>(pendingEvents.size()), pendingEvents.data());
     pendingEvents.clear();
     return result;
+}
+
+// What the poll left in SDL's event queue (queuedEventRecords), for the diagnostic log's watch of it
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeQueuedEvents(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    return toIntArray(env, queuedEventRecords());
 }
 
 extern "C" JNIEXPORT jstring JNICALL
@@ -1727,6 +1821,11 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     }
     if (streamForwarding && !shouldForward) releaseForwardedPads(); // Release held remote buttons and axes before teardown.
     if (!shouldForward) stopRumble();
+    // The on-screen controls belong to the stream that showed them
+    if (!shouldForward) {
+        oscOn = false;
+        oscState = ControllerState{};
+    }
     firstRumbleLogged = false;
     streamForwarding = shouldForward;
     streamHeld = false;
@@ -1749,8 +1848,9 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
         pad.accelSentAt = pad.gyroSentAt = 0;
         pad.batteryState = pad.batteryPercent = -1;
 #if SDL_VERSION_ATLEAST(2, 0, 14)
-        SDL_GameControllerSetSensorEnabled(pad.controller, SDL_SENSOR_ACCEL, SDL_FALSE);
-        SDL_GameControllerSetSensorEnabled(pad.controller, SDL_SENSOR_GYRO, SDL_FALSE);
+        // Off with the rates, except the Steam Deck's accelerometer while the glass light follows the tilt (applyMotion)
+        applyMotion(pad, LI_MOTION_TYPE_ACCEL);
+        applyMotion(pad, LI_MOTION_TYPE_GYRO);
 #endif
     }
     trackpadOwnerUntil[0] = 0;
@@ -1780,6 +1880,35 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamInput(JNIEnv*, job
     streamHeld = held == JNI_TRUE;
     guideDown = guide == JNI_TRUE;
     guideInstance = static_cast<SDL_JoystickID>(instance);
+}
+
+// The on-screen controls' state (ControllerHandler.reportOscState): [on] while they show, then player 1 is sent at once with them,
+// fused with the pad that is player 1 (its last state), as the pads' own changes are from now on.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetOscState(JNIEnv*, jobject, jboolean on, jint buttons, jint leftTrigger,
+                                                                jint rightTrigger, jint leftX, jint leftY, jint rightX, jint rightY) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    const bool wasOn = oscOn;
+    oscOn = on == JNI_TRUE;
+    oscState = oscOn ? ControllerState{buttons, static_cast<Uint8>(leftTrigger), static_cast<Uint8>(rightTrigger), static_cast<short>(leftX),
+                                       static_cast<short>(leftY), static_cast<short>(rightX), static_cast<short>(rightY)}
+                     : ControllerState{};
+    if (!streamForwarding || (!wasOn && !oscOn)) return;
+    ControllerState player1{};
+    for (const Pad& pad : pads) {
+        if (pad.assigned && pad.number == 0 && pad.announced && pad.previousValid) {
+            player1 = pad.previous;
+            break;
+        }
+    }
+    sendControllerState(0, player1);
+}
+
+// A finger on the on-screen touchpad (ControllerHandler.reportOscTouch): player 1's touchpad contact, LI_TOUCH_EVENT_* [kind].
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeOscTouch(JNIEnv*, jobject, jint kind, jint pointerId, jfloat x, jfloat y) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    if (streamForwarding && oscOn) padTouch(0, static_cast<uint8_t>(kind), static_cast<uint32_t>(pointerId), x, y, 1.0f);
 }
 
 // A PlayStation stream's pads ([sink]: SdlController.PadSink) instead of moonlight-common-c's, or the PC's again (null).
@@ -1824,9 +1953,55 @@ void applyMotion(Pad& pad, int type) {
 #if SDL_VERSION_ATLEAST(2, 0, 14)
     const bool gyro = type == LI_MOTION_TYPE_GYRO;
     const SDL_SensorType sensor = gyro ? SDL_SENSOR_GYRO : SDL_SENSOR_ACCEL;
-    const bool on = gamepadMotion && (gyro ? pad.gyroRateHz : pad.accelRateHz) > 0;
+    // The Steam Deck's accelerometer also while the glass light follows the tilt (applyGlassTilt)
+    const bool on = gamepadMotion && (gyro ? pad.gyroRateHz : pad.accelRateHz) > 0 || !gyro && glassTilt && pad.steamDeck;
     if (SDL_GameControllerHasSensor(pad.controller, sensor)) SDL_GameControllerSetSensorEnabled(pad.controller, sensor, on ? SDL_TRUE : SDL_FALSE);
 #endif
+}
+
+void applyGlassTilt(Pad& pad) { applyMotion(pad, LI_MOTION_TYPE_ACCEL); }
+
+// The glass light follows the tilt ([on]): the Steam Deck's accelerometer on, else back to what the host wants.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetGlassTilt(JNIEnv*, jobject, jboolean on) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    glassTilt = on == JNI_TRUE;
+    glassGravityRead = false;
+    for (Pad& pad : pads) if (pad.steamDeck) applyGlassTilt(pad);
+}
+
+// Asks the Steam Deck's controller for raw accelerometer and gyroscope data (owner, 2026-12-20: the readings were zeros). Steam switches
+// the controller's IMU off while the layout of what it runs binds no gyro, and SDL's sensor request does not turn it back on; a
+// SETTING_IMU_MODE feature report does (SDL's steam/controller_constants.h: ID_SET_SETTINGS_VALUES 0x87, setting 48,
+// SETTING_GYRO_MODE_SEND_RAW_ACCEL | SEND_RAW_GYRO: report id 0, type, length, then the setting and its 16-bit value), written as a
+// feature report to the controller's hidraw node (SDL's effect passthrough does not carry it: tested on the Steam Deck, 2026-12-20).
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeWakeDeckImu(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    for (Pad& pad : pads) {
+        if (!pad.steamDeck) continue;
+        const char* path = SDL_JoystickPath(SDL_GameControllerGetJoystick(pad.controller));
+        if (path == nullptr || std::strncmp(path, "/dev/hidraw", 11) != 0) continue;
+        const int fd = open(path, O_RDWR | O_CLOEXEC);
+        if (fd < 0) continue;
+        unsigned char report[65] = {};
+        report[1] = 0x87;
+        report[2] = 3;
+        report[3] = 48;
+        report[4] = 0x18;
+        ioctl(fd, HIDIOCSFEATURE(sizeof(report)), report);
+        close(fd);
+    }
+}
+
+// The Steam Deck's newest accelerometer reading (x, y, z in m/s², SDL's controller axes) while the glass follows the tilt, else null.
+extern "C" JNIEXPORT jfloatArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeGlassGravity(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    if (!glassTilt || !glassGravityRead) return nullptr;
+    jfloatArray result = env->NewFloatArray(3);
+    if (result) env->SetFloatArrayRegion(result, 0, 3, glassGravity);
+    return result;
 }
 
 // The host wants controller [number]'s LI_MOTION_TYPE_* [type] at [rateHz] (0: off), capped at 200 Hz as on Android
@@ -2107,7 +2282,7 @@ Java_com_limelight_desktop_input_SdlController_nativeSetShellWheelTicks(JNIEnv*,
     shellWheelTicks = on == JNI_TRUE;
 }
 
-// The shell's pointer [on] (gamescope's Game Mode) or off: while no stream runs, the trackpads drive DELOS's own pointer.
+// The shell's pointer [on] (gamescope's Game Mode, a desktop while DELOS has the focus) or off: while no stream runs, the trackpads drive DELOS's own pointer.
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeSetShellPointer(JNIEnv*, jobject, jboolean on) {
     std::lock_guard<std::mutex> guard(sdlMutex);
@@ -2235,4 +2410,23 @@ Java_com_limelight_desktop_input_SdlController_nativeQueueSmoke(JNIEnv* env, job
     jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));
     if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
     return result;
+}
+
+// Leaves 600 user events and two joystick axis events in an otherwise empty SDL event queue: what nativeQueuedEvents reports of them
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeQueuedEventsSmoke(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    if (SDL_InitSubSystem(SDL_INIT_EVENTS) != 0) return nullptr;
+    SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    SDL_Event user{};
+    user.type = SDL_USEREVENT;
+    for (int i = 0; i < 600; ++i) SDL_PushEvent(&user);
+    SDL_Event axis{};
+    axis.type = SDL_JOYAXISMOTION;
+    SDL_PushEvent(&axis);
+    SDL_PushEvent(&axis);
+    const std::vector<jint> values = queuedEventRecords();
+    SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+    SDL_QuitSubSystem(SDL_INIT_EVENTS);
+    return toIntArray(env, values);
 }

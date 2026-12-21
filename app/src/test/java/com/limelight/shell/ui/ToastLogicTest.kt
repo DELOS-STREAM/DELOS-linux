@@ -179,10 +179,8 @@ class ToastLogicTest {
     @Test
     fun theTextIsCappedAtTwoLinesAndByTheWidthOfTheScreen() {
         assertEquals(2, TOAST_MAX_LINES)
-        assertEquals(560f, toastTextMaxWidth(1920f, 1f), 0f)
-        assertEquals(728f, toastTextMaxWidth(1920f, 1.3f), .01f)
-        // 4:3 at 130 %: still room for the icon block and the margins
-        assertEquals(728f, toastTextMaxWidth(1440f, 1.3f), .01f)
-        assertEquals(440f, toastTextMaxWidth(800f, 1f), 0f)
+        assertEquals(560f, toastTextMaxWidth(1920f), 0f)
+        // A narrow stage keeps room for the icon block and the margins
+        assertEquals(440f, toastTextMaxWidth(800f), 0f)
     }
 }

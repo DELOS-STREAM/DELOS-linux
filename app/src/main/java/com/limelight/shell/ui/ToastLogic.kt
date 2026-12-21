@@ -49,10 +49,10 @@ fun toastKindFor(explicit: ToastKind?, icon: String?, hasAction: Boolean): Toast
 }
 
 /**
- * The widest the text of a toast may be (stage pixels): 560 at the interface [scale], and never wider than the stage
- * minus 360 so a 4:3 screen at 130 % still has room for the icon block and the margins.
+ * The widest the text of a toast may be (stage pixels): 560, and never wider than the stage minus 360 so a narrow stage still has room
+ * for the icon block and the margins.
  */
-fun toastTextMaxWidth(stageWidth: Float, scale: Float): Float = min(560f * scale, stageWidth - 360f * scale)
+fun toastTextMaxWidth(stageWidth: Float): Float = min(560f, stageWidth - 360f)
 
 /** Timings of the console toast that are not in [Motion] (milliseconds, stage pixels, fractions). */
 object ToastTiming {

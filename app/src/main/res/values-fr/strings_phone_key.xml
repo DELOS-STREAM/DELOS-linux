@@ -5,7 +5,7 @@
     <string name="phone_key_note">Scannez le code et collez la clé sur le téléphone. Utilisez le même réseau de confiance sur les deux appareils.</string>
     <string name="phone_key_step_open">Scannez avec la caméra du téléphone ou ouvrez cette adresse :</string>
     <string name="phone_key_step_paste">Collez la clé API SteamGridDB et touchez Envoyer.</string>
-    <string name="phone_key_step_save">Delos vérifie et enregistre la clé ici.</string>
+    <string name="phone_key_step_save">DELOS vérifie et enregistre la clé ici.</string>
     <string name="phone_key_waiting">En attente de la clé du téléphone…</string>
     <string name="phone_key_checking">Clé reçue. Vérification auprès de SteamGridDB…</string>
     <string name="phone_key_saved">Clé enregistrée. Les jaquettes SteamGridDB sont activées.</string>

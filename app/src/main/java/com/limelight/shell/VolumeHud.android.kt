@@ -85,8 +85,8 @@ class VolumeHud(
         val density = activity.resources.displayMetrics.density
         val width = decor.width.takeIf { it > 0 } ?: activity.resources.displayMetrics.widthPixels
         val height = decor.height.takeIf { it > 0 } ?: activity.resources.displayMetrics.heightPixels
-        val plan = StagePlanner.plan(width / density, height / density)
-        val metrics = StageMetrics(plan.dpPerPx, look.uiScale / 100f, plan.stageWidth, plan.stageHeight, plan.shape)
+        val plan = StagePlanner.plan(width / density, height / density, com.limelight.shell.ui.StageSizing(com.limelight.shell.ui.panelMmPerDp(activity), look.stageSize))
+        val metrics = StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape)
         val scale = metrics.dpPerPx * density
         val side = (248 * scale).roundToInt()
         stageScale = scale

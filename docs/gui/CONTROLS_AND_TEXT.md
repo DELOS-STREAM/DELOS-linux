@@ -34,10 +34,11 @@ During a stream ([STREAM_MENU.md](STREAM_MENU.md#22-ownership-and-entry-points))
 
 | Input | Action |
 |---|---|
-| **Tap of Guide/Home or Back** (where delivered to DELOS) | Opens the **stream menu**; nothing is sent to the PC. On Android TV, Guide/Home belongs to the system and may open its launcher instead. |
-| **Hold of Guide/Home or Back** (500 ms, where delivered to DELOS) | Sends **Guide** to the PC while held (Steam overlay, Game Bar). |
+| **Guide/Home** (where delivered to DELOS) | **Guide** on the PC from the press (Steam overlay, Game Bar), a short press too; never the stream menu (owner, 2026-12-20, #320). On Android TV the system may keep Guide/Home for its launcher. |
+| **Tap of Back** (where delivered to DELOS) | Opens the **stream menu**; nothing is sent to the PC. |
+| **Hold of Back** (500 ms) | Sends **Guide** to the PC while held. |
 | **Back for Game Bar and Task View** (Settings → Controls, off by default) | On PC streams, Back tap sends an 80 ms Guide pulse; Back hold sends Win+Tab after 300 ms, while still held. Guide/Home keeps its default mapping. PlayStation streams ignore this switch. |
-| **Stream menu buttons** (Settings → Controls → Stream menu) | **Select + Start by default on Android TV**, no default chord elsewhere. Hold the buttons together, then release all to open or close the stream menu. Recorded combinations override the default; Not set explicitly disables it, including on TV. L3 + R3 is no longer the default. |
+| **Stream menu buttons** (Settings → Controls → Stream menu) | **Select + Start by default on every device** (until 1.7.1 only on Android TV). Hold the buttons together, then release all to open or close the stream menu. Recorded combinations override the default; Not set explicitly disables it. L3 + R3 is no longer the default. |
 
 ### Wired DualSense rumble
 
@@ -374,8 +375,8 @@ Debug builds log every change under the tag `DelosIme` (`adb logcat -s DelosIme`
 
 ## 4. Text that does not fit
 
-One rule applies to every one-line label that can be longer than its room (a long app name, a translation, a large
-interface scale). The component is `MarqueeText` / `MarqueeContent` in `shell/ui/MarqueeText.kt`.
+One rule applies to every one-line label that can be longer than its room (a long app name, a translation, a small
+stage). The component is `MarqueeText` / `MarqueeContent` in `shell/ui/MarqueeText.kt`.
 
 ### Rules
 
@@ -410,11 +411,12 @@ interface scale). The component is `MarqueeText` / `MarqueeContent` in `shell/ui
 |---|---|---|
 | `MarqueeText` (**where it is used**) | The stream menu's title, popover headings and values | |
 | | Context menu titles, their second line and their items | |
-| | Choice and value texts of the settings rows and the row labels of lists | |
+| | Choice and value texts of the settings rows and the row labels of lists (the name of a choice or slider row) | |
 | | The app's name on the artwork page and in the per-app settings header | |
 | | The badges and the streaming-time block of the home info row | |
+| Two lines, then an ellipsis (**wrapping**) | The name of a settings row with a switch or an action's chevron (`RowValueFit.NAME_LINES`) | The switch or chevron keeps its small place at the right and the row never stacks, so the name gets a second line beside it instead of a scroll (docs/DESIGN_SYSTEM.md, SettingRow) |
 | Ellipsis (**where an ellipsis is still used**) | Toasts (two lines, then an ellipsis) and eyebrows above titles | Text that can never be focused and so could never be scrolled or stopped by the user. |
-| Neither (**where nothing may scroll or be cut at all**) | The stream menu's caption (the help under the tiles) | Its texts must fit the three-line box at every interface scale. `StreamMenuLayoutTest` fails for a text that does not, and the text is then shortened. |
+| Neither (**where nothing may scroll or be cut at all**) | The stream menu's caption (the help under the tiles) | Its texts must fit the three-line box. `StreamMenuLayoutTest` fails for a text that does not, and the text is then shortened. |
 
 ## Code map
 
@@ -443,7 +445,7 @@ interface scale). The component is `MarqueeText` / `MarqueeContent` in `shell/ui
 | `HintKindsTest` | The hints and pill glyphs for each input kind, and the visibility rules. |
 | `ImeShiftTest` | The arithmetic of the keyboard-avoidance shift (`ImeShift`). |
 | `MarqueeMotionTest` | `MarqueeMotion.bounceOffset`, the motion of a row that goes to its end and back. |
-| `StreamMenuLayoutTest` | Fails for a stream menu caption text that does not fit the three-line box at every interface scale. |
+| `StreamMenuLayoutTest` | Fails for a stream menu caption text that does not fit the three-line box. |
 
 On a device, `adb logcat -s DelosIme` shows the keyboard-avoidance values of a debug build (see
 [Debug log](#debug-log)).
@@ -456,9 +458,9 @@ On a device, `adb logcat -s DelosIme` shows the keyboard-avoidance values of a d
 
 The checks that apply to every GUI document are in [GUI.md](../GUI.md#not-verified).
 
-- Guide/Home and Back during a stream (tap = stream menu, hold of 500 ms = Guide on the PC): unit tested
-  (`GuideTapHoldTest`), not yet checked in a stream on the Odin (the built-in Back, a controller's Guide, the Steam
-  overlay or Game Bar opening on the PC).
+- Guide during a stream (Guide on the PC from the press) and Back (tap = stream menu, hold of 500 ms = Guide on the PC): unit
+  tested (`GuideTapHoldTest`, `ControllerMappingTest.guideReachesThePcFromThePress`), not yet checked in a stream on the Odin
+  (the built-in Back, a controller's Guide, the Steam overlay or Game Bar opening on the PC).
 
 ## Related
 

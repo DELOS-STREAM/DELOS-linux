@@ -151,6 +151,16 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     /** The screen's brightness while the stream runs (the stream menu's slider); null where the platform cannot set it. */
     open val screenBrightness: StreamBrightness? get() = null
 
+    /**
+     * The on-screen controls (Android's VirtualController) where the host draws them over the stream (DELOS for Linux: its own
+     * controls on a touch screen); off by default, so a host without them offers no tile (Android: DelosStreamActivity's).
+     */
+    open val onscreenControlsSupported: Boolean = false
+    open fun isVirtualControllerShown(): Boolean = false
+    open fun toggleVirtualController() {}
+    /** Sets the shown controls' opacity, [percent] as Settings keeps it (OscOpacity). */
+    open fun setVirtualControllerOpacity(percent: Int) {}
+
     /** Whether the picture can be zoomed and panned by touch now (StreamPointerHandler's pan and zoom mode). */
     open val zoomAvailable: Boolean get() = false
     open val zoomOn: Boolean get() = false
@@ -172,6 +182,12 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
         runOnUiThread { overlays.add(overlays.indexOfFirst { it.z > z }.takeIf { it >= 0 } ?: overlays.size, overlay) }
         return { runOnUiThread { overlays.remove(overlay) } }
     }
+
+    /**
+     * The stream's first picture is on the screen and the loader gone (Android `DelosStreamActivity.firstPictureShown`): the stream's
+     * first-use hints wait for it ([StreamHints]). The loader is the overlay at [Z_LOADER] (`addStreamOverlay`).
+     */
+    fun firstPictureShown(): Boolean = connected && surfaceController.isLaunchFrameReady && overlays.none { it.z == Z_LOADER }
 
     /** The overlays, each over the whole stream; the host draws them above its video. */
     @Composable

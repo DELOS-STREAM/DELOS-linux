@@ -14,6 +14,28 @@ class ControllerGlyphsTest {
     private val xbox = pad(0x045e, 0x0b12, "Xbox Wireless Controller")
     private val handheld = pad(0x2020, 0x0001, "Odin Controller")
 
+    @Test fun `shoulder badges name the buttons as the hint bar's caps do`() {
+        val l = GlyphRole.LEFT_SHOULDER
+        val r = GlyphRole.RIGHT_SHOULDER
+        // An AYN handheld's caps are Xbox's (fontSymbol), so its badges say LB / RB as its hint bar does, never L1 / R1
+        assertEquals("LB", shoulderBadge(l, InputKind.CONTROLLER, PadFamily.AYN, null))
+        assertEquals("RB", shoulderBadge(r, InputKind.CONTROLLER, PadFamily.XBOX, null))
+        assertEquals("L1", shoulderBadge(l, InputKind.CONTROLLER, PadFamily.DUALSENSE, null))
+        assertEquals("R", shoulderBadge(r, InputKind.CONTROLLER, PadFamily.NINTENDO, null))
+        assertEquals("ZL", shoulderBadge(GlyphRole.LEFT_TRIGGER, InputKind.CONTROLLER, PadFamily.NINTENDO, null))
+        assertEquals("RT", shoulderBadge(GlyphRole.RIGHT_TRIGGER, InputKind.TOUCH, PadFamily.XBOX, null))
+        assertEquals("L1", shoulderBadge(l, InputKind.TOUCH, PadFamily.GENERIC, null))
+        // The keyboard's [ and ] (the hint bar's keys); a trigger has no key
+        assertEquals("[", shoulderBadge(l, InputKind.KEYBOARD, PadFamily.XBOX, null))
+        assertEquals("]", shoulderBadge(r, InputKind.KEYBOARD, PadFamily.XBOX, null))
+        assertEquals(null, shoulderBadge(GlyphRole.LEFT_TRIGGER, InputKind.KEYBOARD, PadFamily.XBOX, null))
+        // A TV remote's Channel keys, only where it has them
+        val channel = RemoteKeys(setOf(RemoteKey.OK, RemoteKey.BACK, RemoteKey.CHANNEL_UP, RemoteKey.CHANNEL_DOWN))
+        assertEquals("CH\u2212", shoulderBadge(l, InputKind.CONTROLLER, PadFamily.GENERIC, channel))
+        assertEquals("CH+", shoulderBadge(r, InputKind.CONTROLLER, PadFamily.GENERIC, channel))
+        assertEquals(null, shoulderBadge(r, InputKind.CONTROLLER, PadFamily.GENERIC, RemoteKeys(setOf(RemoteKey.OK, RemoteKey.BACK))))
+    }
+
     @Test fun `vendor picks the family`() {
         assertEquals(PadFamily.DUALSENSE, dualSense.family)
         assertEquals(PadFamily.DUALSENSE, pad(0x054c, 0x0df2, "DualSense Edge Wireless Controller").family)

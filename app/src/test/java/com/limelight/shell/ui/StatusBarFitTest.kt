@@ -156,4 +156,13 @@ class StatusBarFitTest {
         assertEquals(68f, StatusBarLayout.BACK_SIZE, 0f)
         assertEquals(24f, StatusBarLayout.BACK_GAP, 0f)
     }
+
+    @Test
+    fun aDesktopWindowsDragAreaLeavesOutWhatIsOnTheBarsLine() {
+        // The start screen's two tabs on the bar's line: the drag area covers the rest of the bar, never them
+        assertEquals(listOf(0f..400f, 520f..540f, 660f..1000f), dragSpans(1000f, listOf(540f..660f, 400f..520f)))
+        // Overlapping holes and one reaching past the bar's end merge; nothing on the line leaves the whole bar
+        assertEquals(listOf(0f..100f, 350f..900f), dragSpans(1000f, listOf(900f..1100f, 100f..300f, 250f..350f)))
+        assertEquals(listOf(0f..1000f), dragSpans(1000f, emptyList()))
+    }
 }

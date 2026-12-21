@@ -160,7 +160,7 @@ public class ControllerMappingTest {
         table.put(KeyEvent.KEYCODE_BUTTON_START, ControllerPacket.PLAY_FLAG);
         table.put(KeyEvent.KEYCODE_MENU, ControllerPacket.PLAY_FLAG);
         table.put(KeyEvent.KEYCODE_BUTTON_SELECT, ControllerPacket.BACK_FLAG);
-        // Guide (KEYCODE_BUTTON_MODE) is not a plain button: a tap opens the stream menu, a hold sends Guide (GuideTapHoldTest)
+        // Guide (KEYCODE_BUTTON_MODE) goes through GuideTapHold.pressGuide (guideReachesThePcFromThePress)
         table.put(KeyEvent.KEYCODE_DPAD_UP, ControllerPacket.UP_FLAG);
         table.put(KeyEvent.KEYCODE_DPAD_DOWN, ControllerPacket.DOWN_FLAG);
         table.put(KeyEvent.KEYCODE_DPAD_LEFT, ControllerPacket.LEFT_FLAG);
@@ -269,6 +269,15 @@ public class ControllerMappingTest {
 
         up(KeyEvent.KEYCODE_BUTTON_START, T + 10, T + 200);
         up(KeyEvent.KEYCODE_BUTTON_SELECT, T, T + 300);
+        assertEquals(0, last().buttons);
+    }
+
+    /** Guide is the PC's from the press, a short one too (DELOS-android#320): no stream menu, no hold time. */
+    @Test
+    public void guideReachesThePcFromThePress() {
+        down(KeyEvent.KEYCODE_BUTTON_MODE, T);
+        assertEquals(ControllerPacket.SPECIAL_BUTTON_FLAG, last().buttons);
+        up(KeyEvent.KEYCODE_BUTTON_MODE, T, T + 80);
         assertEquals(0, last().buttons);
     }
 

@@ -5,7 +5,7 @@
     <string name="phone_key_note">コードを読み取り、スマートフォンでキーを貼り付けます。両方の端末を同じ信頼できるネットワークに接続してください。</string>
     <string name="phone_key_step_open">スマートフォンのカメラで読み取るか、次のアドレスを開きます。</string>
     <string name="phone_key_step_paste">SteamGridDB API キーを貼り付けて「送信」をタップします。</string>
-    <string name="phone_key_step_save">Delos がキーを確認し、この端末に保存します。</string>
+    <string name="phone_key_step_save">DELOS がキーを確認し、この端末に保存します。</string>
     <string name="phone_key_waiting">スマートフォンからのキーを待機中…</string>
     <string name="phone_key_checking">キーを受信しました。SteamGridDB で確認中…</string>
     <string name="phone_key_saved">キーを保存しました。SteamGridDB のカバー画像が有効です。</string>

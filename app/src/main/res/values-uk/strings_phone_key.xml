@@ -5,7 +5,7 @@
     <string name="phone_key_note">Відскануйте код і вставте ключ на телефоні. Підключіть обидва пристрої до однієї довіреної мережі.</string>
     <string name="phone_key_step_open">Відскануйте код камерою телефона або відкрийте адресу:</string>
     <string name="phone_key_step_paste">Вставте ключ API SteamGridDB і натисніть «Надіслати».</string>
-    <string name="phone_key_step_save">Delos перевірить і збереже ключ тут.</string>
+    <string name="phone_key_step_save">DELOS перевірить і збереже ключ тут.</string>
     <string name="phone_key_waiting">Очікуємо на ключ із телефона…</string>
     <string name="phone_key_checking">Ключ отримано. Перевіряємо у SteamGridDB…</string>
     <string name="phone_key_saved">Ключ збережено. Обкладинки SteamGridDB увімкнено.</string>

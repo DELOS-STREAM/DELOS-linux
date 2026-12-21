@@ -24,6 +24,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -84,9 +86,23 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
             // A compact stage keeps the card 48 px from the edges and sets the face and the headline smaller
             val stage = LocalStage.current
             val compact = stage.compact
+            // Smaller before overflowing (L12, inventory G-01): what the block is too tall for its area comes off the face first (down to
+            // FACE_MIN, then it goes), then off the details box (down to DETAILS_MIN); measured, so it holds at every size and language
+            val k = stage.dpPerPx * androidx.compose.ui.platform.LocalDensity.current.density
+            var overflow by remember(r.id, expanded, stage.stageWidth, stage.stageHeight) { androidx.compose.runtime.mutableFloatStateOf(0f) }
+            val faceFull = 220f * stage.compactScale
+            val faceSide = faceFull - overflow
+            val face = if (faceSide >= FACE_MIN) faceSide else 0f
+            val faceTaken = if (face > 0f) faceFull - face else faceFull + RESULT_GAP
+            val detailsMax = ((if (compact) 200f else 280f) - (overflow - faceTaken).coerceAtLeast(0f)).coerceAtLeast(DETAILS_MIN)
+            androidx.compose.foundation.layout.BoxWithConstraints {
+                val room = constraints.maxHeight / k
             // The actions and Details breathe apart around the focused one (docs/DESIGN_SYSTEM.md, "Breathing row")
-            FocusColumn(RESULT_GAP, Modifier.then(if (compact) Modifier.padding(horizontal = Compact.MARGIN.px) else Modifier)) {
-                FaceBadge(r.id, reducedMotion)
+            FocusColumn(RESULT_GAP, Modifier
+                .then(if (compact) Modifier.padding(horizontal = Compact.MARGIN.px) else Modifier)
+                .wrapContentHeight(unbounded = true)
+                .onSizeChanged { val extra = it.height / k - room; if (extra > 0.5f) overflow += extra }) {
+                if (face > 0f) FaceBadge(r.id, reducedMotion, face)
                 BasicText(
                     r.title,
                     style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (if (compact) 42 else 52).tpx, textAlign = TextAlign.Center),
@@ -111,7 +127,7 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
                             style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 22.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Start),
                             modifier = Modifier
                                 .widthIn(max = (if (compact) minOf(1100f, stage.stageWidth - 2f * Compact.MARGIN) else 1100f).px)
-                                .heightIn(max = (if (compact) 200f else 280f).px)
+                                .heightIn(max = detailsMax.px)
                                 .clip(shape)
                                 .background(colors.surface)
                                 .border(1.px, colors.line, shape)
@@ -122,13 +138,18 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
                     }
                 }
             }
+            }
         }
     }
 }
 
-/** The sad face in an accent-tinted circle: it settles in gently and then floats a little (fade only with reduced motion). */
+/** The smallest the face gets before it goes, and the smallest the details box gets (three lines and its padding), stage px (L12). */
+private const val FACE_MIN = 120f
+private const val DETAILS_MIN = 140f
+
+/** The sad face in an accent-tinted circle [side] px across: it settles in gently and then floats a little (fade only with reduced motion). */
 @Composable
-private fun FaceBadge(id: Long, reducedMotion: Boolean) {
+private fun FaceBadge(id: Long, reducedMotion: Boolean, side: Float) {
     val colors = LocalDelosColors.current
     val enter = remember(id) { Animatable(0f) }
     LaunchedEffect(id) { enter.animateTo(1f, tween(if (reducedMotion) 300 else 800, easing = EaseOut)) }
@@ -139,7 +160,7 @@ private fun FaceBadge(id: Long, reducedMotion: Boolean) {
     val cs = LocalStage.current.compactScale
     Box(
         Modifier
-            .size((220f * cs).px)
+            .size(side.px)
             .graphicsLayer {
                 val e = enter.value
                 alpha = (e * 1.6f).coerceAtMost(1f)
@@ -155,7 +176,7 @@ private fun FaceBadge(id: Long, reducedMotion: Boolean) {
             .border(2.px, colors.accent.copy(alpha = .42f), shape),
         contentAlignment = Alignment.Center,
     ) {
-        Symbol(Symbols.SENTIMENT_DISSATISFIED, (128f * cs).tpx, colors.accent, filled = true)
+        Symbol(Symbols.SENTIMENT_DISSATISFIED, (side * 128f / 220f).tpx, colors.accent, filled = true)
     }
 }
 

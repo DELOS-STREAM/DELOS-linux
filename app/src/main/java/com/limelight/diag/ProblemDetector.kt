@@ -6,10 +6,10 @@ package com.limelight.diag
  * prefilled GitHub issue, which stays English because the developers read it.
  */
 enum class ProblemKind(val issueSentence: String) {
-    JAVA_CRASH("Delos stopped unexpectedly the last time."),
-    NATIVE_CRASH("Delos crashed in its native code the last time."),
-    ANR("Delos stopped responding the last time."),
-    UNCLEAN_EXIT("Delos did not close normally the last time."),
+    JAVA_CRASH("DELOS stopped unexpectedly the last time."),
+    NATIVE_CRASH("DELOS crashed in its native code the last time."),
+    ANR("DELOS stopped responding the last time."),
+    UNCLEAN_EXIT("DELOS did not close normally the last time."),
     STREAM_FAILED("The last stream could not run."),
 }
 

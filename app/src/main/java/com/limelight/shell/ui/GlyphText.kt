@@ -22,8 +22,24 @@ import androidx.compose.foundation.layout.fillMaxSize
  * ([parse]); the tokens are the same in every language.
  */
 object GlyphText {
-    /** An inline glyph's height in the text's em: ≈ 1.15 × a cap height of ≈ .7 em. */
-    const val GLYPH_EM = .82f
+    /**
+     * An inline glyph's circle in the text's em: about the text's line (owner, 2026-12-18: at ≈ 1.15 × the cap height the glyphs in a hint
+     * were too small to read on a handheld). Its placeholder is as tall, centred on the text (docs/DESIGN_SYSTEM.md "Input glyphs in
+     * text").
+     */
+    const val GLYPH_EM = 1.25f
+
+    /** The air between an inline glyph's circle and the text beside it, in the text's em (owner, 2026-12-19). */
+    const val AIR_EM = .35f
+
+    /**
+     * The air between an inline glyph's circle and the next line's circle, in the text's em (owner, 2026-12-19: the bigger glyphs
+     * crowded the lines above and below, and .35 em down still read tight): a text with a glyph has lines at least [LINE_EM] apart.
+     */
+    const val LINE_AIR_EM = .55f
+
+    /** The least line height of a text with a glyph, in its em: the circle and [LINE_AIR_EM] (1.8 em). */
+    const val LINE_EM = GLYPH_EM + LINE_AIR_EM
 
     /** A piece of the text: plain, bold, or a button's glyph. */
     sealed interface Part {
@@ -85,23 +101,30 @@ fun GlyphTextView(text: String, style: TextStyle, modifier: Modifier = Modifier)
             }
         }
     }
-    // Each glyph is as tall as the text's capitals and a little more (≈ 1.15 × the cap height, the hint bar's glyph at the text's size),
-    // centred on the text, with 4 px of air on each side (owner, 2026-12-16)
+    // Each glyph's circle is about the text's line ([GlyphText.GLYPH_EM]), centred on the text, with [GlyphText.AIR_EM] of air on each side
+    // and [GlyphText.LINE_AIR_EM] to the next line's circle
     val stage = LocalStage.current
     val density = androidx.compose.ui.platform.LocalDensity.current
     val k = stage.dpPerPx * density.density
     val fontPx = with(density) { style.fontSize.toPx() }
-    val glyphStage = fontPx * GlyphText.GLYPH_EM / (k * stage.textScale)
-    val airEm = 8f * k / fontPx
+    val glyphStage = fontPx * GlyphText.GLYPH_EM / k
     val inline = parts.withIndex().filter { it.value is GlyphText.Part.Button }.associate { (i, part) ->
         val glyph = (part as GlyphText.Part.Button).glyph
         val shown = glyph.forKind(kind) ?: glyph
         val caps = (shown as? Glyph.Cap)?.cap?.let { it.symbols.size + it.alternative.size } ?: 1
-        "g$i" to InlineTextContent(Placeholder((GlyphText.GLYPH_EM * caps / BUTTON_INK_FRACTION + airEm).em, (GlyphText.GLYPH_EM * 1.1f).em, PlaceholderVerticalAlign.TextCenter)) {
+        // The caps' boxes are 1 / BUTTON_INK_FRACTION of their circles wide: the first and the last circle's outer edges, then the air
+        val width = GlyphText.GLYPH_EM * ((caps - 1) / BUTTON_INK_FRACTION + 1f) + 2 * GlyphText.AIR_EM
+        "g$i" to InlineTextContent(Placeholder(width.em, GlyphText.GLYPH_EM.em, PlaceholderVerticalAlign.TextCenter)) {
             androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize(), contentAlignment = androidx.compose.ui.Alignment.Center) {
                 GlyphButton(shown, glyphStage.toInt().coerceAtLeast(12))
             }
         }
     }
-    BasicText(annotated, modifier, style = style, inlineContent = inline)
+    val lineEm = when {
+        style.lineHeight.isEm -> style.lineHeight.value
+        style.lineHeight.isSp -> with(density) { style.lineHeight.toPx() } / fontPx
+        else -> 0f
+    }
+    val spaced = if (inline.isNotEmpty() && lineEm < GlyphText.LINE_EM) style.copy(lineHeight = GlyphText.LINE_EM.em) else style
+    BasicText(annotated, modifier, style = spaced, inlineContent = inline)
 }

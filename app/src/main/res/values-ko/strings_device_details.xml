@@ -2,8 +2,8 @@
 <!-- Device details (owner, 2026-12-14): Settings → About → Device details and the device benchmark's second slide (DeviceDetailsScreen.kt) -->
 <resources>
     <string name="device_details_title">기기 세부 정보</string>
-    <string name="device_details_note">Delos 가 이 기기에서 찾은 정보예요. 문제를 신고할 때 이 정보를 함께 보내 주세요.</string>
-    <string name="device_details_description">Delos 가 이 기기에서 찾은 정보(이름, 시스템, 프로세서, 그래픽 칩과 드라이버, 디스플레이, 메모리)를 보여줘요. 문제를 신고할 때 이 정보를 함께 보내 주세요.</string>
+    <string name="device_details_note">DELOS 가 이 기기에서 찾은 정보예요. 문제를 신고할 때 이 정보를 함께 보내 주세요.</string>
+    <string name="device_details_description">DELOS 가 이 기기에서 찾은 정보(이름, 시스템, 프로세서, 그래픽 칩과 드라이버, 디스플레이, 메모리)를 보여줘요. 문제를 신고할 때 이 정보를 함께 보내 주세요.</string>
     <string name="device_details_device">기기</string>
     <string name="device_details_platform">플랫폼</string>
     <string name="device_details_processor">프로세서</string>

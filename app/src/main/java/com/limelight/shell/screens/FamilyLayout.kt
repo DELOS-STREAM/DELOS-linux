@@ -89,6 +89,22 @@ internal object SettingsPanelLayout {
     const val COMPACT_PAD_X = 36f
     const val DISC = 120f
 
+    /**
+     * The smallest the icon disc gets (stage px, L12 smaller before scrolling): where the scrolling area's content does not fit, the disc
+     * gives it room first, down to this; only what still does not fit scrolls.
+     */
+    const val DISC_MIN = 56f
+
+    /** A panel's name beside its smallest disc ([SettingsHelpPanel]'s last step before scrolling): this far from it; over the name in the head, this much padding. */
+    const val TITLE_GAP = 14f
+    const val TITLE_TOP = 8f
+
+    /**
+     * The disc's size (stage px) at [full] (its size on the stage) when the scrolling area's content is [overflow] px taller than the area
+     * leaves it with the full disc (negative: it fits): [full] while it fits, smaller by the overflow, never under [DISC_MIN] (nor over [full]).
+     */
+    fun disc(full: Float, overflow: Float): Float = (full - overflow.coerceAtLeast(0f)).coerceIn(minOf(DISC_MIN, full), full)
+
     /** Between the panel's blocks. */
     const val GAP = 18f
 
@@ -156,6 +172,17 @@ internal object TabRowLayout {
     fun x(stageWidth: Float, rowWidth: Float, outset: Float, left: Float, right: Float, slack: Float = 0f): Float {
         val centred = (stageWidth - rowWidth) / 2f
         return if (centred + outset >= left - slack - ROUNDING && centred + rowWidth - outset <= right + slack + ROUNDING) centred else flushRight(rowWidth, outset, right)
+    }
+
+    /**
+     * The placement of a row [rowWidth] wide (natural, its visible ends [outset] inside it) on the status bar's line, between the bar's
+     * clusters: its visible row stays inside [left]..[right] (the clusters' edges, their gap taken off), centred on the stage when it fits
+     * there, else in the middle of the room ([placeBetween]); a row wider than the room scrolls in it.
+     */
+    fun between(stageWidth: Float, rowWidth: Float, outset: Float, left: Float, right: Float): Placement {
+        val x = com.limelight.shell.ui.placeBetween(left, right, rowWidth - 2f * outset, stageWidth / 2f)
+            ?: return Placement(left - outset, (right - left + 2f * outset).coerceAtLeast(0f), scrolls = true)
+        return Placement(x - outset, rowWidth, scrolls = false)
     }
 
     /** The x of a row whose visible right edge is exactly at [right]. */
@@ -317,9 +344,10 @@ internal object ArtworkLayout {
     /**
      * The taller (not compact) screen: the header with the tabs beside it ([WIDE_TABS_BELOW_HEAD] lower), the toolbar, the filter strip
      * ([STRIP_HEIGHT]) under it, the focus spacing of the toolbar's pills (the taller ones) apart, and the grid 4 px under the strip, which
-     * pads its first row by [WIDE_GRID_PAD]. Distances from the header's top and the toolbar's top.
+     * pads its first row by [WIDE_GRID_PAD]. Distances from the header's top and the toolbar's top. The header grows with the tab row
+     * ([TABS_HEIGHT] 76), so the tabs keep their 12 px under the header's top for the opening and a focused tab's ring.
      */
-    const val WIDE_TOOLBAR_BELOW_HEAD = 102f
+    const val WIDE_TOOLBAR_BELOW_HEAD = 112f
     const val STRIP_HEIGHT = 44f
 
     /**
@@ -391,6 +419,9 @@ internal object ArtworkLayout {
 
     /** The game chip keeps this much of the first row beside the tabs, so its name stays readable (the tabs scroll instead). */
     const val CHIP_MIN = 300f
+
+    /** From the game chip to the L1 badge's visible edge on the compact header row ([SettingsHeader]'s `gap`). */
+    const val CHIP_TAB_GAP = 24f
 
     /** The compact grid's height with ([info]) or without the info strip under it, down to the content area's bottom. */
     fun viewport(stage: StageMetrics, info: Boolean): Float =

@@ -1,61 +1,40 @@
 package com.limelight.shell.screens
 
-import com.limelight.shell.ui.StageMetrics
 import com.limelight.shell.ui.StageShape
+import com.limelight.shell.ui.TestPanel
+import com.limelight.shell.ui.TestPanels
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The per-game header (the eyebrow over the game's name) at the interface sizes 100 to 130 %: it used to keep a fixed 92 / 88 px, so the
- * name's marquee clipped its descenders on the Thor at 120 % and on 16:9 at 130 % (Fable's responsive audit, P1 #7).
+ * The per-game header row (the eyebrow over the game's name, the tabs and Reset all) on every shape at every interface size: a fixed
+ * height once clipped the name's descenders (Fable's responsive audit, P1 #7).
  */
 class GameSettingsHeaderTest {
-    private val scales = listOf(1f, 1.1f, 1.2f, 1.3f)
-
     /** Line heights from the bundled fonts' hhea (fontTools): Figtree 1.20 em, Unbounded's ascender + descender 1.24 em. */
     private val figtreeLine = 1.2f
     private val unboundedInk = 1.24f
 
-    private val shapes = listOf(
-        1920f to 1080f to StageShape.STANDARD, 1920f to 1200f to StageShape.TALL, 2520f to 1080f to StageShape.WIDE,
-        1098.6f to 956.8f to StageShape.COMPACT, 1190.7f to 893f to StageShape.COMPACT, 1107.6f to 830.7f to StageShape.COMPACT,
-        1082.5f to 721.6f to StageShape.COMPACT, 1050.6f to 1050.6f to StageShape.COMPACT,
-    )
+    private val panels = TestPanels.ALL + TestPanel("21:9", 2520f, 1080f, 369f) + TestPanel("RG DDS bottom", 960f, 720f, 300f)
 
-    private fun stages() = shapes.flatMap { (size, shape) -> scales.map { scale ->
-        "${size.first.toInt()}x${size.second.toInt()} $shape" to StageMetrics(dpPerPx = .43f, textScale = scale, stageWidth = size.first, stageHeight = size.second, shape = shape)
-    } }
+    private fun stages() = panels.flatMap { panel -> TestPanels.SIZES.map { size -> panel.metrics(size).let { "$panel at $size (${it.stageWidth}x${it.stageHeight} ${it.shape})" to it } } }
 
-    /** The per-game header holds its eyebrow and the game's name (their scaled lines), so MarqueeText's clip never cuts a "g" or "y". */
-    @Test fun thePerGameHeaderHoldsItsScaledLines() {
-        for ((name, stage) in stages()) {
-            val scale = stage.textScale
-            val id = "$name $scale"
-            val nameBox = GameSettingsLayout.headHeight(stage) - 16f * scale * figtreeLine - 4f
-            assertTrue("$id: the name gets $nameBox px", nameBox >= 46f * scale * maxOf(1.35f, unboundedInk) - .01f)
-        }
+    /** The header row holds its eyebrow and the game's name (their lines), so MarqueeText's clip never cuts a "g" or "y". */
+    @Test fun thePerGameHeaderHoldsItsLines() {
+        val nameBox = GameSettingsLayout.HEAD_HEIGHT - 16f * figtreeLine - 4f
+        assertTrue("the name gets $nameBox px", nameBox >= GameSettingsLayout.NAME_SIZE * maxOf(1.35f, unboundedInk) - .01f)
     }
 
-    /** At 100 % nothing moves; at any size the tabs, the list and the panel keep their distances under the header, and the banner holds it. */
-    @Test fun thePerGameHeaderGrowsWithoutMovingItsGaps() {
-        for ((name, stage) in stages()) {
-            val scale = stage.textScale
-            val id = "$name $scale"
-            val head = GameSettingsLayout.headTop(stage)
-            val headHeight = GameSettingsLayout.headHeight(stage)
-            if (stage.shape == StageShape.COMPACT) {
-                if (scale == 1f) assertEquals(id, GameSettingsLayout.COMPACT_HEAD_HEIGHT, headHeight, 0f)
-                assertEquals(id, head + headHeight, GameSettingsLayout.listTop(stage), .01f)
-                assertTrue(id, GameSettingsLayout.bannerHeight(stage) - head - headHeight >= GameSettingsLayout.COMPACT_BANNER_BELOW_HEAD - GameSettingsLayout.COMPACT_HEAD_HEIGHT - .01f)
-            } else {
-                if (scale == 1f) assertEquals(id, GameSettingsLayout.HEAD_HEIGHT, headHeight, 0f)
-                val under = head + headHeight
-                assertEquals(id, GameSettingsLayout.HEAD_TO_TABS - GameSettingsLayout.HEAD_HEIGHT, GameSettingsLayout.tabsTop(stage) - under, .01f)
-                assertEquals(id, GameSettingsLayout.HEAD_TO_LIST - GameSettingsLayout.HEAD_HEIGHT, GameSettingsLayout.listTop(stage) - under, .01f)
-                assertEquals(id, GameSettingsLayout.HEAD_TO_PANEL - GameSettingsLayout.HEAD_HEIGHT, GameSettingsLayout.panelTop(stage) - under, .01f)
-                assertTrue(id, GameSettingsLayout.bannerHeight(stage) >= GameSettingsLayout.tabsTop(stage) + SettingsLayout.TABS_HEIGHT)
-            }
+    /** The list and the panel keep the global settings' distances under the header row, and the banner holds the row. */
+    @Test fun thePerGameHeaderKeepsTheSettingsGaps() {
+        for ((id, stage) in stages()) {
+            val under = GameSettingsLayout.headTop(stage) + GameSettingsLayout.HEAD_HEIGHT
+            val firstRow = GameSettingsLayout.listTop(stage) + if (stage.shape == StageShape.COMPACT) GameSettingsLayout.COMPACT_LIST_INNER_TOP else GameSettingsLayout.LIST_INNER_TOP
+            val settingsRow = SettingsLayout.listTop(stage) + 14f
+            assertEquals(id, settingsRow - SettingsLayout.top(stage) - SettingsLayout.TABS_HEIGHT, firstRow - under, 2.01f)
+            if (stage.shape != StageShape.COMPACT) assertEquals(id, SettingsLayout.listTop(stage), GameSettingsLayout.panelTop(stage), .01f)
+            assertTrue(id, GameSettingsLayout.bannerHeight(stage) >= under)
         }
     }
 }

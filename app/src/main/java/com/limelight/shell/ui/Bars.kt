@@ -1,5 +1,6 @@
 package com.limelight.shell.ui
 
+import androidx.compose.foundation.focusGroup
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -7,7 +8,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.layout.fillMaxSize
@@ -71,6 +74,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -88,31 +92,15 @@ import kotlinx.coroutines.launch
 import com.limelight.shell.system.WifiStatus
 import kotlin.math.roundToInt
 
-/**
- * The status and hint bars are scaled as a whole by the interface scale (the prototype's CSS zoom);
- * inside them text keeps its base size relative to the bar.
- */
-@Composable
-fun ZoomedBar(uiScale: Float, content: @Composable () -> Unit) {
-    val stage = LocalStage.current
-    CompositionLocalProvider(
-        // The bar's stage is as many stage pixels across as the zoomed bar really has room for
-        LocalStage provides stage.copy(
-            dpPerPx = stage.dpPerPx * uiScale, textScale = 1f, safe = stage.safe.dividedBy(uiScale),
-            stageWidth = stage.stageWidth / uiScale, stageHeight = stage.stageHeight / uiScale,
-        ),
-        content = content,
-    )
-}
-
 /** A top navigation button of the status bar. */
 @Immutable
 data class NavButton(val icon: String, val label: String, val current: Boolean, val onClick: () -> Unit)
 
 /**
  * Delos draws its own status bar (the system bars are hidden): brand on the left, the main navigation
- * in the middle and Wi-Fi, battery and clock on the right. [onBack]: the screen can go back; a round back button before the brand
- * does it while no controller is the input ([StatusBarBack]).
+ * in the middle and Wi-Fi, battery and clock on the right (with a desktop window's buttons, [LocalWindowControls], on their side).
+ * [onBack]: the screen can go back; a round back button before the brand does it while no controller is the input ([StatusBarBack]).
+ * [fitStatusBar] places the navigation on every stage ([FittedStatusBar]).
  */
 @Composable
 fun StatusBar(
@@ -129,39 +117,14 @@ fun StatusBar(
     /** In the PC's place: which settings these are ("PC settings", "PlayStation settings"; #179), never with [pcName]. */
     badge: String? = null,
 ) {
-    val stage = LocalStage.current
-    if (stage.compact) {
-        CompactStatusBar(nav, pcName, pcOnline, wifi, battery, clock, modifier, onBack, cell, badge)
-        return
-    }
-    val colors = LocalDelosColors.current
-    // The display cutout pads the bar (zero on a screen without one, so nothing moves there)
-    val safe = stage.safe
-    // On the side of the desktop window's buttons the bar reaches closer to the edge (WindowControls.EDGE)
-    val controls = LocalWindowControls.current
-    val start = if (controls?.atStart == true) WindowControls.EDGE else StatusBarLayout.SIDE
-    val end = if (controls != null && !controls.atStart) WindowControls.EDGE else StatusBarLayout.SIDE
-    Box(modifier.fillMaxWidth().padding(top = safe.top.px).height(104.px).padding(start = start.px + safe.left.px, end = end.px + safe.right.px)) {
-        Row(Modifier.align(Alignment.CenterStart), verticalAlignment = Alignment.CenterVertically) {
-            WindowControlsAtStart()
-            StatusBarBack(onBack)
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.px)) {
-                LogoMark()
-                BasicText("DELOS", style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .14.em))
-                if (pcName != null) PcPill(pcName, pcOnline)
-                if (badge != null) BadgePill(badge)
-            }
-        }
-        if (nav != null) TopNav(nav, Modifier.align(Alignment.Center))
-        StatusCluster(wifi, battery, clock, Modifier.align(Alignment.CenterEnd), cell = cell)
-    }
+    FittedStatusBar(LocalStage.current.compact, nav, pcName, pcOnline, wifi, battery, clock, modifier, onBack, cell, badge)
 }
 
 /** The desktop window's buttons before the back button and the brand, when the system puts window buttons on the left. */
 @Composable
 private fun WindowControlsAtStart() {
     val controls = LocalWindowControls.current?.takeIf { it.atStart } ?: return
-    controls.content()
+    controls.Buttons()
     Spacer(Modifier.width(StatusBarLayout.BACK_GAP.px))
 }
 
@@ -180,7 +143,7 @@ private fun StatusBarBack(onBack: (() -> Unit)?) {
     InputKindVisibility(c.BACK_RULE, visible = onBack != null, after = c.BACK_GAP.px) {
         Box(
             Modifier.size(c.BACK_SIZE.px).pointerTap(999f) { back[0]?.invoke() }
-                .clip(CircleShape).glass(colors.surface).border(1.px, colors.line, CircleShape)
+                .glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.CONTROL, colors.surface, CircleShape).border(1.px, colors.line, CircleShape)
                 .semantics { contentDescription = label; role = Role.Button; onClick { back[0]?.invoke(); true } },
             contentAlignment = Alignment.Center,
         ) {
@@ -213,35 +176,41 @@ private fun StatusCluster(
         }
         BasicText(clock, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx, fontFeatureSettings = "tnum"))
         // The desktop window's buttons follow the clock when the system puts them on the right (LocalWindowControls; none on Android)
-        LocalWindowControls.current?.takeUnless { it.atStart }?.content?.invoke()
+        LocalWindowControls.current?.takeUnless { it.atStart }?.Buttons()
     }
 }
 
 /**
- * The status bar of a compact stage (about 1050 to 1490 stage pixels across, fewer with a larger interface scale): the same three parts,
- * but the navigation's buttons are 56 px, the connected PC is only its status dot with the PC glyph (its name is in Home's hint bar and
- * on the Devices screen; a screen reader still gets it) and the wordmark goes under [Compact.NARROW_STAGE]. [fitStatusBar] places the
- * navigation: on the bar's middle while that leaves [StatusBarLayout.MIN_GAP] to both clusters, else in the middle of the free space
- * between them; when even that is too narrow the status cluster's gaps tighten and, last, the battery's percentage goes ([StatusBarStep]).
+ * The status bar's three parts laid out by [fitStatusBar]: the navigation sits on the bar's middle while that leaves
+ * [StatusBarLayout.MIN_GAP] to both clusters, else in the middle of the free space between them; when even that is too narrow the status
+ * cluster's gaps tighten and, last, the battery's percentage goes ([StatusBarStep]). A desktop window's buttons belong to the cluster on
+ * their side, so the navigation keeps its air to them too. On a [compact] stage (about 960 to 1490 stage pixels across) the navigation's
+ * buttons are 56 px, the connected PC is only its status dot with the PC glyph (its name is in Home's hint bar and on the Devices screen;
+ * a screen reader still gets it) and the wordmark goes under [Compact.NARROW_STAGE]. The clusters' inner edges go to [LocalStatusBarEdges].
  */
 @Composable
-private fun CompactStatusBar(
-    nav: List<NavButton>?, pcName: String?, pcOnline: Boolean, wifi: WifiStatus, battery: BatteryStatus?, clock: String, modifier: Modifier,
-    onBack: (() -> Unit)?, cell: CellStatus? = null, badge: String? = null,
+private fun FittedStatusBar(
+    compact: Boolean, nav: List<NavButton>?, pcName: String?, pcOnline: Boolean, wifi: WifiStatus, battery: BatteryStatus?, clock: String,
+    modifier: Modifier, onBack: (() -> Unit)?, cell: CellStatus?, badge: String?,
 ) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
+    // The display cutout pads the bar (zero on a screen without one, so nothing moves there)
     val safe = stage.safe
-    val wordmark = stage.stageWidth >= Compact.NARROW_STAGE
+    val wordmark = !compact || stage.stageWidth >= Compact.NARROW_STAGE
     val edges = LocalStatusBarEdges.current
     val c = StatusBarLayout
+    // On the side of the desktop window's buttons the bar reaches closer to the edge (WindowControls.EDGE)
     val controls = LocalWindowControls.current
     val sideLeft = ((if (controls?.atStart == true) WindowControls.EDGE else c.SIDE) + safe.left).px
     val sideRight = ((if (controls != null && !controls.atStart) WindowControls.EDGE else c.SIDE) + safe.right).px
     val minGap = c.MIN_GAP.px
     val buttons = nav?.size ?: 0
-    val navWidth = c.navWidth(buttons, c.NAV_BUTTON, c.NAV_GAP).px
-    SubcomposeLayout(modifier.fillMaxWidth().padding(top = safe.top.px).height(104.px)) { constraints ->
+    val navButton = if (compact) c.NAV_BUTTON else c.NAV_SIZE
+    val navWidth = c.navWidth(buttons, navButton, c.NAV_GAP).px
+    Box(modifier.fillMaxWidth().padding(top = safe.top.px).height(104.px)) {
+    controls?.dragArea?.let { StatusBarDragArea(it, edges, Modifier.matchParentSize()) }
+    SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
         val open = Constraints(maxHeight = constraints.maxHeight)
         val width = constraints.maxWidth
         // The back button and the brand: the whole left cluster, measured as it is (the navigation's place follows it as the button comes and goes)
@@ -252,7 +221,7 @@ private fun CompactStatusBar(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.px)) {
                     LogoMark()
                     if (wordmark) BasicText("DELOS", style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .14.em))
-                    if (pcName != null) PcDot(pcName, pcOnline)
+                    if (pcName != null) if (compact) PcDot(pcName, pcOnline) else PcPill(pcName, pcOnline)
                     if (badge != null) BadgePill(badge)
                 }
             }
@@ -273,7 +242,7 @@ private fun CompactStatusBar(
         }
         val status = right(fit.step)
         val bar = if (nav != null) subcompose("nav") {
-            TopNav(nav, Modifier, buttonSize = c.NAV_BUTTON)
+            TopNav(nav, Modifier, buttonSize = navButton)
         }.first().measure(open) else null
         val statusX = width - sideRight.roundToPx() - status.width
         layout(width, constraints.maxHeight) {
@@ -281,7 +250,38 @@ private fun CompactStatusBar(
             left?.placeRelative(sideLeft.roundToPx(), y(left))
             bar?.placeRelative(fit.navX.roundToInt(), y(bar))
             status.placeRelative(statusX, y(status))
+            edges?.leftEndPx = sideLeft.roundToPx() + (left?.width ?: 0)
             edges?.rightStartPx = statusX
+        }
+    }
+    }
+}
+
+/**
+ * A desktop window's drag area under the status bar ([WindowControls.dragArea]) in spans around what the screen places on the bar's line
+ * ([StatusBarEdges.onBar], [dragSpans]): the start screen's mode switch is drawn under the bar, so a drag area over it would take its clicks.
+ */
+@Composable
+private fun StatusBarDragArea(area: @Composable (Modifier) -> Unit, edges: StatusBarEdges?, modifier: Modifier) {
+    var bar by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val density = LocalDensity.current
+    Box(modifier.onGloballyPositioned { bar = it }) {
+        val coordinates = bar?.takeIf { it.isAttached }
+        val holes = if (coordinates == null || edges == null) emptyList() else {
+            val root = coordinates.findRootCoordinates()
+            val height = coordinates.size.height.toFloat()
+            edges.onBar.values.mapNotNull { r ->
+                val topLeft = coordinates.localPositionOf(root, r.topLeft)
+                val bottomRight = coordinates.localPositionOf(root, r.bottomRight)
+                (topLeft.x..bottomRight.x).takeIf { bottomRight.y > 0f && topLeft.y < height }
+            }
+        }
+        val width = (coordinates?.size?.width ?: 0).toFloat()
+        if (holes.isEmpty()) area(Modifier.fillMaxSize())
+        else dragSpans(width, holes).forEach { span ->
+            area(with(density) {
+                Modifier.offset(x = span.start.toDp()).width((span.endInclusive - span.start).toDp()).fillMaxHeight()
+            })
         }
     }
 }
@@ -296,7 +296,7 @@ private fun PcDot(name: String, online: Boolean) {
     val description = stringResource(if (online) R.string.shell_side_connected else R.string.shell_side_offline, name)
     Row(
         Modifier.semantics { contentDescription = description }
-            .clip(CircleShape).glass(colors.surface).border(1.px, colors.line, CircleShape).padding(horizontal = 14.px, vertical = 8.px),
+            .glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.BADGE, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).padding(horizontal = 14.px, vertical = 8.px),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.px),
     ) {
@@ -419,8 +419,9 @@ fun SignalPill(signal: NetworkSignal, modifier: Modifier = Modifier) {
                 }
                 .semantics { liveRegion = LiveRegionMode.Polite; contentDescription = line }
                 .height(56.px)
+                .glassHalo(CircleShape)
                 .clip(CircleShape)
-                .glass(colors.surface.copy(alpha = colors.surface.alpha * .45f))
+                .glass(GlassRole.BADGE, colors.surface.copy(alpha = colors.surface.alpha * .45f), CircleShape)
                 .border(1.px, lerp(colors.line, stateColor, .36f), CircleShape)
                 .padding(horizontal = 24.px)
                 .wrapContentHeight(Alignment.CenterVertically),
@@ -430,16 +431,15 @@ fun SignalPill(signal: NetworkSignal, modifier: Modifier = Modifier) {
 
 private const val WIFI_NAME = "Wi-Fi" // l10n-ignore: a network's name
 
-/** Battery at or below this level shows red while not charging (like iOS). */
-private const val LOW_BATTERY = .2f
-
 internal val LowRed = androidx.compose.ui.graphics.Color(0xFFFF453A)
 /** The app's fixed warning orange (warning toasts, a slider's risky range). */
 internal val WarnOrange = androidx.compose.ui.graphics.Color(0xFFFF9D48)
 
 /**
  * The battery in the style of iOS: a light outline with a small cap, filled green to the charge level
- * (red when low). While charging, a bolt sits inside and the green pulses.
+ * (red when low, [BatteryStatus.low]). While charging, a bolt sits inside and the green pulses. The rest of the inside is an opaque
+ * neutral well ([batteryWell]): left clear, a red hero showed through it and a charging 61 % read as a red battery (Steam Deck,
+ * 2026-12-19).
  */
 @Composable
 private fun BatteryIndicator(battery: BatteryStatus) {
@@ -453,7 +453,8 @@ private fun BatteryIndicator(battery: BatteryStatus) {
             0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "chargingPhase",
         )
     } else null
-    val fill = if (!battery.charging && battery.level <= LOW_BATTERY) LowRed else OnlineGreen
+    val fill = if (battery.low) LowRed else OnlineGreen
+    val well = batteryWell(colors.text)
     Box(Modifier.size(48.px, 24.px), contentAlignment = Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val p = phase?.value ?: 0f
@@ -473,9 +474,10 @@ private fun BatteryIndicator(battery: BatteryStatus) {
             // The outline and the cap on the right
             drawRoundRect(colors.text.copy(alpha = .9f), Offset(stroke / 2f, stroke / 2f), Size(body.width - stroke, body.height - stroke), CornerRadius(7f * k), style = Stroke(stroke))
             drawRoundRect(colors.text.copy(alpha = .6f), Offset(body.width + 1.5f * k, size.height * .32f), Size(cap, size.height * .36f), CornerRadius(1.5f * k))
-            // The charge, inset from the outline
+            // The charge, inset from the outline, on its well
             val inset = stroke + 2f * k
             val inner = Size(body.width - inset * 2f, body.height - inset * 2f)
+            drawRoundRect(well, Offset(inset, inset), inner, CornerRadius(4f * k))
             drawRoundRect(
                 fill.copy(alpha = pulse), Offset(inset, inset), Size(inner.width * battery.level.coerceIn(.04f, 1f), inner.height), CornerRadius(4f * k),
             )
@@ -483,6 +485,12 @@ private fun BatteryIndicator(battery: BatteryStatus) {
         if (battery.charging) Symbol(Symbols.BOLT, 20.tpx, colors.text, Modifier.offset(x = (-2).px), filled = true)
     }
 }
+
+/**
+ * The battery's empty well: the bar's [text] colour taken most of the way to black (white on a light theme), opaque, so the art or theme
+ * colour behind the bar never shows through the battery as a colour.
+ */
+internal fun batteryWell(text: Color): Color = lerp(text, if (text.luminance() > .5f) Color.Black else Color.White, .8f).copy(alpha = 1f)
 
 /** The Delos ring with its small moon (`.logo-mark`): drawn for 40 stage px; at another [size] the stroke and the moon scale with it, so the mark keeps the look of the launcher icon. */
 @Composable
@@ -504,7 +512,7 @@ fun LogoMark(size: Float = 40f) {
 private fun PcPill(name: String, online: Boolean) {
     val colors = LocalDelosColors.current
     Row(
-        Modifier.clip(CircleShape).glass(colors.surface).border(1.px, colors.line, CircleShape).padding(horizontal = 18.px, vertical = 8.px),
+        Modifier.glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.BADGE, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).padding(horizontal = 18.px, vertical = 8.px),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.px),
     ) {
@@ -518,7 +526,7 @@ private fun PcPill(name: String, online: Boolean) {
 private fun BadgePill(text: String) {
     val colors = LocalDelosColors.current
     BasicText(text, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx), maxLines = 1,
-        modifier = Modifier.clip(CircleShape).glass(colors.surface).border(1.px, colors.line, CircleShape).padding(horizontal = 18.px, vertical = 8.px))
+        modifier = Modifier.glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.BADGE, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).padding(horizontal = 18.px, vertical = 8.px))
 }
 
 private val ONLINE = androidx.compose.ui.graphics.Color(0xFF3DDC84)
@@ -530,7 +538,6 @@ private val ONLINE = androidx.compose.ui.graphics.Color(0xFF3DDC84)
 @Composable
 internal fun TopNav(buttons: List<NavButton>, modifier: Modifier, buttonSize: Float = StatusBarLayout.NAV_SIZE) {
     val colors = LocalDelosColors.current
-    val glass = LocalBackdropHaze.current
     val requesters = remember(buttons.size) { List(buttons.size) { FocusRequester() } }
     TransientPillHost(
         modifier,
@@ -540,13 +547,23 @@ internal fun TopNav(buttons: List<NavButton>, modifier: Modifier, buttonSize: Fl
             Box(
                 Modifier
                     .matchParentSize()
+                    .glassHalo(CircleShape)
                     .clip(CircleShape)
-                    .then(if (glass != null) Modifier.backdropBlur(glass, 8f, colors.surface) else Modifier.background(colors.surface))
+                    .glass(GlassRole.PANEL, colors.surface, CircleShape)
                     .border(1.px, colors.line, CircleShape),
             )
         },
     ) {
-        Row(Modifier.padding(StatusBarLayout.NAV_PADDING.px), horizontalArrangement = Arrangement.spacedBy(StatusBarLayout.NAV_GAP.px)) {
+        // Entered from outside (Up from a screen's header circle or its first row), the focus lands on the current screen's button, as on
+        // Apple; with no current one (Home, Start) on the nearest
+        val current = buttons.indexOfFirst { it.current }
+        Row(
+            Modifier
+                .focusProperties { onEnter = { if (current >= 0) requesters[current].requestFocus() } }
+                .focusGroup()
+                .padding(StatusBarLayout.NAV_PADDING.px),
+            horizontalArrangement = Arrangement.spacedBy(StatusBarLayout.NAV_GAP.px),
+        ) {
             buttons.forEachIndexed { i, button ->
                 NavButtonView(
                     button, requesters[i],
@@ -574,7 +591,7 @@ private fun NavButtonView(button: NavButton, requester: FocusRequester, wrapLeft
         when {
             focused -> colors.onAccent
             button.current -> colors.accent
-            else -> colors.text2
+            else -> colors.text
         },
         if (reduced) snap() else tween(Motion.FADE, easing = Motion.Ease), label = "navIcon",
     )
@@ -618,7 +635,7 @@ private fun NavButtonView(button: NavButton, requester: FocusRequester, wrapLeft
             BasicText(
                 button.label,
                 style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 18.tpx),
-                modifier = Modifier.clip(CircleShape).glass(colors.surface3).padding(horizontal = 14.px, vertical = 6.px),
+                modifier = Modifier.glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.BADGE, colors.surface3, CircleShape).padding(horizontal = 14.px, vertical = 6.px),
             )
         }
     }
@@ -838,8 +855,9 @@ private fun HintCell(hint: Hint, detail: HintDetail, onTap: ((Hint) -> Unit)?) {
                         drawRoundRect(ring, Offset(-2f * w + w / 2f, -2f * w + w / 2f), androidx.compose.ui.geometry.Size(size.width + 3f * w, size.height + 3f * w),
                             androidx.compose.ui.geometry.CornerRadius(size.height), style = androidx.compose.ui.graphics.drawscope.Stroke(w))
                     }
+                    .glassHalo(CircleShape)
                     .clip(CircleShape)
-                    .glass(colors.surface)
+                    .glass(GlassRole.CONTROL, colors.surface, CircleShape)
                     .border(1.px, colors.line, CircleShape)
                     .semantics(mergeDescendants = true) { role = Role.Button; onClick { tap?.invoke(hint); true } }
                     .height(52.px)
@@ -909,7 +927,7 @@ fun GlyphButton(glyph: Glyph, size: Int = 38) {
             }
         }
         is Glyph.Key -> Box(
-            Modifier.height((size * LocalStage.current.textScale).px).clip(androidx.compose.foundation.shape.RoundedCornerShape((size * .22f).px)).background(colors.text)
+            Modifier.height(size.px).clip(androidx.compose.foundation.shape.RoundedCornerShape((size * .22f).px)).background(colors.text)
                 .padding(horizontal = (size * .22f).px),
             contentAlignment = Alignment.Center,
         ) {
@@ -927,10 +945,8 @@ fun GlyphButton(glyph: Glyph, size: Int = 38) {
 /** One complete cap of the shared font, [size] stage pixels high. */
 @Composable
 private fun FontCap(symbol: String, size: Int, color: Color, filled: Boolean = true) {
-    // The glyph is text (em.tpx grows with the text scale): its box grows the same way, so the cap is never cut at a text scale above 100 %
     val em = size / BUTTON_INK_FRACTION
-    val scale = LocalStage.current.textScale
-    Box(Modifier.width((em * scale).px).height((size * scale).px), contentAlignment = Alignment.Center) {
-        Symbol(symbol, em.tpx, color, modifier = Modifier.requiredSize((em * scale).px), filled = filled)
+    Box(Modifier.width(em.px).height(size.px), contentAlignment = Alignment.Center) {
+        Symbol(symbol, em.tpx, color, modifier = Modifier.requiredSize(em.px), filled = filled)
     }
 }

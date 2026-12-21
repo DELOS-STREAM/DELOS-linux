@@ -1,16 +1,21 @@
 package com.limelight.shell.ui
 
 import androidx.compose.animation.core.AnimationSpec
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.State
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.runtime.mutableStateOf
@@ -42,6 +47,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
@@ -126,12 +133,18 @@ enum class DissolveBackend { SHADER, BANDS, NONE }
 
 /**
  * Where an edge fade is transparent and opaque.
- * - [Fixed] ([fadeMask]): stage px from each edge, transparent up to the clear distance, opaque from the solid one.
+ * - [Fixed] ([fadeMask]): stage px from each edge, transparent up to the clear distance, opaque from the solid one, each edge shown
+ *   [startShow] / [endShow] (0..1, read while drawing; [edgeShows]): its zones and its blur both scale with it, so an edge comes and goes in step with the scroll.
  * - [Live] ([fadeEdges]): each edge fades over [start] / [end] stage px; [startPx] / [endPx] get that length in raw px while drawing
- *   and return how much of it shows (what is hidden behind the edge).
+ *   and return how much of it shows (what is hidden behind the edge); the blur scales with the part shown.
  */
+/** An edge shown whole ([FadeSpec.Fixed]'s default). */
+val ShowWhole: () -> Float = { 1f }
+
 sealed interface FadeSpec {
-    data class Fixed(val startClear: Float, val startSolid: Float, val endSolid: Float, val endClear: Float) : FadeSpec
+    data class Fixed(
+        val startClear: Float, val startSolid: Float, val endSolid: Float, val endClear: Float, val startShow: () -> Float = ShowWhole, val endShow: () -> Float = ShowWhole,
+    ) : FadeSpec
 
     class Live(val start: Float, val end: Float, val startPx: (Float) -> Float, val endPx: (Float) -> Float) : FadeSpec
 }
@@ -145,21 +158,76 @@ fun Modifier.edgeFade(stage: StageMetrics, vertical: Boolean, spec: FadeSpec, di
     this then EdgeFadeElement(stage, vertical, spec, dissolve)
 
 /**
- * How much of a scroll edge's fade shows (docs/DESIGN_SYSTEM.md, Patterns, "Unified list fades"): 1 while content continues behind that
- * edge ([more]), 0 at that end, eased by [spec], so an item resting at the very start or end is never dimmed. Multiply the edge's fade
- * lengths by it ([fadeMask]); [fadeEdges] with a scroll state does the same per pixel scrolled instead.
+ * How much of each scroll edge's fade shows (docs/DESIGN_SYSTEM.md, Patterns, "Edge dissolve"): linked to the scroll distance left to that
+ * end ([EdgeFadeShow.strength]), so the fade and its blur thin out as the row glides into its end and come back as it leaves it, in step
+ * with the motion; 0 at that end (an item resting at the very start or end is never dimmed) and 0 at both ends of a row that does not
+ * scroll. Pass [start] / [end] as [fadeMask]'s `startShow` / `endShow` (read while drawing: a scroll redraws the fade, it never recomposes).
+ */
+@Stable
+class EdgeShows internal constructor(private val startState: State<Float>, private val endState: State<Float>) {
+    val start: () -> Float = { startState.value }
+    val end: () -> Float = { endState.value }
+}
+
+/** [EdgeShows] of a row or list scrolled by this [ScrollState], over [zone] stage px (at most what the row can scroll at all). */
+@Composable
+fun ScrollState.edgeShows(zone: Float = EdgeFadeShow.ZONE): EdgeShows {
+    val zonePx = zone * stageUnit()
+    // A row that scrolls less than the zone reaches its full fade at its far end all the same
+    fun zoneNow() = if (maxValue in 1 until Int.MAX_VALUE) min(zonePx, maxValue.toFloat()) else zonePx
+    fun endLeft() = if (maxValue == Int.MAX_VALUE) 0f else (maxValue - value).toFloat()
+    return EdgeShows(rememberEdgeShow { EdgeFadeShow.strength(value.toFloat(), zoneNow()) }, rememberEdgeShow { EdgeFadeShow.strength(endLeft(), zoneNow()) })
+}
+
+/** [EdgeShows] of a lazy row or list ([state]), over [zone] stage px; an end that is not laid out yet is far away (whole). */
+@Composable
+fun LazyListState.edgeShows(zone: Float = EdgeFadeShow.ZONE): EdgeShows {
+    val zonePx = zone * stageUnit()
+    return EdgeShows(
+        rememberEdgeShow { EdgeFadeShow.strength(roomBack() ?: Float.MAX_VALUE, zonePx) },
+        rememberEdgeShow { EdgeFadeShow.strength(roomForward() ?: Float.MAX_VALUE, zonePx) },
+    )
+}
+
+/**
+ * One edge's strength following [target] (read from the scroll state): frame by frame while the scroll moves, so it is in step with the
+ * glide; a jump ([EdgeFadeShow.jumps]: a programmatic jump, a wrap round the row) eases there over [EdgeFadeShow.JUMP_SPEC] instead,
+ * unless motion is reduced.
  */
 @Composable
-fun animateEdgeFade(more: Boolean, label: String, spec: AnimationSpec<Float> = EdgeFadeShow.LIST): State<Float> =
-    animateFloatAsState(if (more) 1f else 0f, spec, label = label)
+private fun rememberEdgeShow(target: () -> Float): State<Float> {
+    val reduced = LocalReducedMotion.current
+    val target by rememberUpdatedState(target)
+    val show = remember { Animatable(target()) }
+    LaunchedEffect(reduced) {
+        snapshotFlow { target() }.collect { to ->
+            if (!reduced && (show.isRunning || EdgeFadeShow.jumps(show.value, to))) launch { show.animateTo(to, EdgeFadeShow.JUMP_SPEC) }
+            else show.snapTo(to)
+        }
+    }
+    return show.asState()
+}
 
-/** How an edge fade comes and goes ([animateEdgeFade]). */
+/** How an edge fade comes and goes ([edgeShows]). */
 object EdgeFadeShow {
-    /** Lists, columns, rows of controls and the stream dock: [Motion.FADE] on [Motion.Ease]. */
-    val LIST: AnimationSpec<Float> = tween(Motion.FADE, easing = Motion.Ease)
+    /** The scroll distance (stage px) over which an edge's fade thins out towards its end: about one cover of the home row. */
+    const val ZONE = 300f
 
-    /** The home cover row ([anchorRowFade]), the rows lined up like it ([LogoRow]) and the side menu: 300 ms. */
-    val ROW: AnimationSpec<Float> = tween(300)
+    /** A change of strength this large between two frames is a jump, not a glide. */
+    const val JUMP = .34f
+
+    /** A jump's ease: [Motion.FADE] on [Motion.Ease]. */
+    val JUMP_SPEC: AnimationSpec<Float> = tween(Motion.FADE, easing = Motion.Ease)
+
+    /** The strength of an edge with [distance] px of scroll left to its end over a zone of [zone] px: 0 at the end, 1 a zone away, eased. */
+    fun strength(distance: Float, zone: Float): Float = when {
+        distance <= 0f -> 0f
+        zone <= 0f || distance >= zone -> 1f
+        else -> Motion.Ease.transform(distance / zone)
+    }
+
+    /** Whether going from strength [from] to [to] in one frame is a jump ([JUMP]). */
+    fun jumps(from: Float, to: Float): Boolean = abs(to - from) > JUMP
 }
 
 /** The fade's zones in raw px from each edge. */
@@ -279,12 +347,24 @@ private class EdgeFadeNode(var stage: StageMetrics, var vertical: Boolean, var s
     override fun ContentDrawScope.draw() {
         val length = if (vertical) size.height else size.width
         val live = spec as? FadeSpec.Live
+        // How far each edge is shown (0..1): its blur scales with it as its zones do, so the dissolve never outlasts the fade and jumps off
+        var startShow = 1f
+        var endShow = 1f
         val zones = when (val s = spec) {
-            is FadeSpec.Fixed -> FadeZones(stagePx(s.startClear, stage), stagePx(s.startSolid, stage), stagePx(s.endSolid, stage), stagePx(s.endClear, stage))
+            is FadeSpec.Fixed -> {
+                startShow = s.startShow().coerceIn(0f, 1f)
+                endShow = s.endShow().coerceIn(0f, 1f)
+                FadeZones(stagePx(s.startClear, stage) * startShow, stagePx(s.startSolid, stage) * startShow,
+                    stagePx(s.endSolid, stage) * endShow, stagePx(s.endClear, stage) * endShow)
+            }
             is FadeSpec.Live -> {
                 val fullStart = stagePx(s.start, stage)
                 val fullEnd = stagePx(s.end, stage)
-                FadeZones(0f, s.startPx(fullStart).coerceIn(0f, fullStart), s.endPx(fullEnd).coerceIn(0f, fullEnd), 0f)
+                val shownStart = s.startPx(fullStart).coerceIn(0f, fullStart)
+                val shownEnd = s.endPx(fullEnd).coerceIn(0f, fullEnd)
+                startShow = if (fullStart > 0f) shownStart / fullStart else 0f
+                endShow = if (fullEnd > 0f) shownEnd / fullEnd else 0f
+                FadeZones(0f, shownStart, shownEnd, 0f)
             }
         }
         // A live fade with nothing behind either edge draws nothing (the focus ring of an item resting at an end stays whole)
@@ -293,7 +373,7 @@ private class EdgeFadeNode(var stage: StageMetrics, var vertical: Boolean, var s
             return
         }
         val sigma = sigma()
-        if (sigma > 0f) drawDissolved(dissolveZones(zones, length), length, sigma) else drawContent()
+        if (sigma > 0f) drawDissolved(dissolveZones(zones, length), length, sigma * startShow, sigma * endShow) else drawContent()
         drawMask(zones, length, live != null)
     }
 
@@ -311,32 +391,33 @@ private class EdgeFadeNode(var stage: StageMetrics, var vertical: Boolean, var s
         return if (reason == null) stagePx(setting, stage) else 0f
     }
 
-    private fun ContentDrawScope.drawDissolved(z: FadeZones, length: Float, sigma: Float) {
+    /** The dissolve of [z] with the blur [startSigma] at the start edge's outer end and [endSigma] at the end's (0: that edge stays sharp). */
+    private fun ContentDrawScope.drawDissolved(z: FadeZones, length: Float, startSigma: Float, endSigma: Float) {
         val content = this
         when (dissolveBackend) {
             DissolveBackend.SHADER -> {
-                val reach = ceil(EdgeDissolve.REACH * sigma)
-                val start = dissolveStrip(true, z.startSolid, z.startClear, z.startClear, length, reach)
-                val end = dissolveStrip(false, z.endSolid, z.endClear, z.endClear, length, reach)
+                val start = if (startSigma > 0f) dissolveStrip(true, z.startSolid, z.startClear, z.startClear, length, ceil(EdgeDissolve.REACH * startSigma)) else null
+                val end = if (endSigma > 0f) dissolveStrip(false, z.endSolid, z.endClear, z.endClear, length, ceil(EdgeDissolve.REACH * endSigma)) else null
                 if (start == null && end == null) {
                     drawContent()
                     return
                 }
                 // The sharp part between the strips; the strips draw their own
                 along(start?.drawTo ?: 0f, end?.drawFrom ?: length) { content.drawContent() }
-                start?.let { drawStrip(0, it, sigma) { dissolveShaderEffect(vertical, it.inner, it.outer, sigma) } }
-                end?.let { drawStrip(EdgeDissolve.BANDS, it, sigma) { dissolveShaderEffect(vertical, it.inner, it.outer, sigma) } }
+                start?.let { drawStrip(0, it, startSigma) { dissolveShaderEffect(vertical, it.inner, it.outer, startSigma) } }
+                end?.let { drawStrip(EdgeDissolve.BANDS, it, endSigma) { dissolveShaderEffect(vertical, it.inner, it.outer, endSigma) } }
             }
             DissolveBackend.BANDS -> {
                 // The sharp row under all of it, then each quarter's blur over it (σ / 4 … σ), as the prototype stacks its layers
                 drawContent()
                 for (k in 0 until EdgeDissolve.BANDS) {
-                    val bandSigma = sigma * (k + 1) / EdgeDissolve.BANDS
-                    val reach = ceil(EdgeDissolve.REACH * bandSigma)
-                    fun band(solid: Float, clear: Float, start: Boolean) = dissolveStrip(start,
-                        solid - (solid - clear) * k / EdgeDissolve.BANDS, solid - (solid - clear) * (k + 1) / EdgeDissolve.BANDS, clear, length, reach)
-                    band(z.startSolid, z.startClear, true)?.let { drawStrip(k, it, bandSigma) { dissolveBandEffect(vertical, it.inner, it.outer, bandSigma) } }
-                    band(z.endSolid, z.endClear, false)?.let { drawStrip(EdgeDissolve.BANDS + k, it, bandSigma) { dissolveBandEffect(vertical, it.inner, it.outer, bandSigma) } }
+                    fun band(solid: Float, clear: Float, start: Boolean, bandSigma: Float) = if (bandSigma <= 0f) null else dissolveStrip(start,
+                        solid - (solid - clear) * k / EdgeDissolve.BANDS, solid - (solid - clear) * (k + 1) / EdgeDissolve.BANDS, clear, length,
+                        ceil(EdgeDissolve.REACH * bandSigma))
+                    val startBand = startSigma * (k + 1) / EdgeDissolve.BANDS
+                    val endBand = endSigma * (k + 1) / EdgeDissolve.BANDS
+                    band(z.startSolid, z.startClear, true, startBand)?.let { drawStrip(k, it, startBand) { dissolveBandEffect(vertical, it.inner, it.outer, startBand) } }
+                    band(z.endSolid, z.endClear, false, endBand)?.let { drawStrip(EdgeDissolve.BANDS + k, it, endBand) { dissolveBandEffect(vertical, it.inner, it.outer, endBand) } }
                 }
             }
             DissolveBackend.NONE -> drawContent()

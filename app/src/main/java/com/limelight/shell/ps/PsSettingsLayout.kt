@@ -52,6 +52,7 @@ internal enum class PsSettingsTab(@StringRes val label: Int, val icon: String, v
         PsSettingsSection(R.string.settings_native_section_statistics, listOf(
             "checkbox_enable_perf_overlay",
             "checkbox_enable_perf_overlay_lite",
+            "seekbar_stats_size",
         )),
     )),
     NETWORK(R.string.ps_settings_tab_network, Symbols.NETWORK_CHECK, listOf(

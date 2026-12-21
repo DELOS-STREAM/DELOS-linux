@@ -410,7 +410,7 @@ private fun handleKey(
             return true
         }
         ShellKeys.KEYCODE_BUTTON_MODE -> {
-            // Guide: a tap opens the stream menu where Guide is the lesson's control; a hold would be Guide on the PC (the chip)
+            // Guide (the Deck's L4): a tap opens the stream menu where it is the lesson's control; a hold would be Guide on the PC
             if (c.lesson == LessonId.STREAM && !c.device.tv && GUIDE in c.control?.glyphs.orEmpty().flatten()) {
                 if (down) c.state.guideSince = event.downTime
                 else if (event.action == AndroidKey.ACTION_UP) {
@@ -536,21 +536,20 @@ private fun InputPage(cards: List<TutorialInput>, current: TutorialInput, device
             (measurer.measure(card.title, titleStyle, constraints = limit(width)).size.height + measurer.measure(card.note, noteStyle, constraints = limit(width)).size.height) / unit +
                 TutorialInputFit.TEXT_GAP
         }
-        val rowFit = if (stage.compact) null else TutorialInputFit.fit(area.top, areaHeight, text, TutorialInputFit.CARD_ICON * stage.textScale, ::cardText).takeIf { it.block >= 1f }
+        val rowFit = if (stage.compact) null else TutorialInputFit.fit(area.top, areaHeight, text, TutorialInputFit.CARD_ICON, ::cardText).takeIf { it.block >= 1f }
         val fit: TutorialInputFit.Fit
         val gapCards: Float
         // A row card's text column must hold each title's widest word (a title never breaks inside a word, CoverTitle): where one
         // does not fit (Controller, Keyboard at 120 % on 16:9), the cards stack instead (L6)
         fun rowTitlesFit(fit: TutorialInputFit.Fit): Boolean {
             val textWidth = TutorialInputFit.CARD_WIDTH * fit.card - 2f * TutorialInputFit.CARD_PADDING * fit.card -
-                TutorialInputFit.CARD_ICON * stage.textScale * fit.icon - TutorialInputFit.ICON_GAP
+                TutorialInputFit.CARD_ICON * fit.icon - TutorialInputFit.ICON_GAP
             return choices.all { card ->
                 TutorialInputFit.titleFits(card.title, textWidth) { word -> measurer.measure(word, titleStyle, maxLines = 1).size.width / unit }
             }
         }
         val row = if (rowFit == null || !TutorialInputFit.rowFits(choices.size, rowFit.card, areaWidth) || !rowTitlesFit(rowFit)) {
-            // The icon is a glyph: it grows with the interface size like text
-            val icon = TutorialInputFit.STACK_ICON * stage.textScale
+            val icon = TutorialInputFit.STACK_ICON
             val badgeSizes = choices.mapIndexed { i, card -> badges[card.input]?.let { subcompose("badge$i") { TutorialChoiceBadge(it) }.first().measure(loose) } }
             fun stackText(card: Card, width: Float, brief: Boolean = false): TutorialInputFit.StackText {
                 val t = measurer.measure(card.title, titleStyle, constraints = limit(width)).size
@@ -874,7 +873,7 @@ private fun TutorialCover(hue: Float, scale: Float, title: Boolean = true) {
 private fun InfoCard() {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(30.px)
-    Column(Modifier.width(640.px).clip(shape).glass(colors.surface2).border(1.px, colors.line, shape).padding(36.px), verticalArrangement = Arrangement.spacedBy(18.px)) {
+    Column(Modifier.width(640.px).glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface2, shape).border(1.px, colors.line, shape).padding(36.px), verticalArrangement = Arrangement.spacedBy(18.px)) {
         OverviewEyebrow(stringResource(R.string.overview_game_info).uppercase(), colors.accent)
         BasicText(stringResource(R.string.tutorial_game), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 44.tpx))
         BasicText(stringResource(R.string.tutorial_info_played), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx))
@@ -889,7 +888,7 @@ private fun InfoCard() {
 internal fun TutorialChip(icon: String, text: String, tint: Color) {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(40.px)
-    Row(Modifier.clip(shape).glass(colors.surface2).border(1.px, tint.copy(alpha = .5f), shape).padding(horizontal = 26.px, vertical = 14.px),
+    Row(Modifier.glassHalo(shape).clip(shape).glass(GlassRole.BADGE, colors.surface2, shape).border(1.px, tint.copy(alpha = .5f), shape).padding(horizontal = 26.px, vertical = 14.px),
         horizontalArrangement = Arrangement.spacedBy(12.px), verticalAlignment = Alignment.CenterVertically) {
         Symbol(icon, 32.tpx, tint, filled = true)
         BasicText(text, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx))
@@ -919,8 +918,8 @@ private fun ScaledDock(focus: Boolean, start: BarItem = BarItem.RESUME, onPick: 
     val labels = items.map { stringResource(DockLabels.labelRes(it, playStation = false, supersampling = false)) }
     val labelLines = DockLabels.lines(rememberDockLabelFits(labels))
     val geometry = remember(stage, labelLines) {
-        val tiles = DockGeometry(stage.stageWidth, 48f, false, stage.textScale, stage.stageHeight, items).tilesWidth
-        DockGeometry(tiles + 2f * 56f, 48f, false, stage.textScale, stage.stageHeight, items, labelLines)
+        val tiles = DockGeometry(stage.stageWidth, 48f, false, stage.stageHeight, items).tilesWidth
+        DockGeometry(tiles + 2f * 56f, 48f, false, stage.stageHeight, items, labelLines)
     }
     val requesters = remember { items.associateWith { FocusRequester() } }
     var focused by remember { mutableStateOf(start) }
@@ -1013,8 +1012,7 @@ private fun TutorialHints(
     }
     // The keyboard's own keys stay as the step names them (Ctrl, Shift, M); the rest is adapted to the input in use
     val adapted = hints.adaptedTo(ControllerGlyphs.kind)
-    // Zoomed by the interface scale like the shell's hint bar, so ScreenFooter.PAGE_HINT_BAR holds its height
-    ZoomedBar(LocalStage.current.textScale) {
+    com.limelight.shell.ui.ZoomedBar {
         HintBar(adapted, null, modifier.padding(ScreenInsets.PAGE_HINT_LIFT.px), onTap = { hint ->
             when (hint.label) {
                 skipAllLabel -> skipAll()

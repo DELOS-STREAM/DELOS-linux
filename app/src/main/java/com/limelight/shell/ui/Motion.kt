@@ -94,6 +94,26 @@ object Motion {
      */
     fun infoTravel(from: Int, to: Int, slides: Boolean): Int = if (!slides || from < 0 || to < 0) 0 else Integer.signum(to - from)
 
+    /**
+     * The leaving half of Home's info change [elapsedMs] after the game changed, for what leaves outside an `AnimatedContent` (the old
+     * title, which takes no room): its opacity, fading out over [INFO_OUT] on [Ease], and its offset in stage px, sliding [INFO_SLIDE]
+     * against the move ([travel], [infoTravel]) on [TitleEase] over the same time; `directionalFadeThrough`'s exit in numbers.
+     */
+    fun infoLeave(elapsedMs: Float, travel: Int): InfoLeave {
+        val t = (elapsedMs / INFO_OUT).coerceIn(0f, 1f)
+        return InfoLeave(1f - Ease.transform(t), -INFO_SLIDE * travel * TitleEase.transform(t))
+    }
+
+    /** What leaves in Home's info change at one moment ([infoLeave]): its [alpha] and its sideways offset [dx] in stage px. */
+    data class InfoLeave(val alpha: Float, val dx: Float)
+
+    /**
+     * The opacity of a face of Home's title that another face of the same game replaces (the name for the logo, the logo for the name
+     * while new artwork downloads), [elapsedMs] after: out over [FADE] on [Ease] while the new face makes its entrance (Apple
+     * `GameTitle.faceChange`).
+     */
+    fun faceLeave(elapsedMs: Float): Float = 1f - Ease.transform((elapsedMs / FADE).coerceIn(0f, 1f))
+
     /** The focus ring gliding to the next element. */
     const val RING = 560
 
@@ -111,6 +131,30 @@ object Motion {
     /** A popover or menu growing out of its anchor, and shrinking back into it. */
     const val POP_IN = 560
     const val POP_OUT = EXIT
+
+    /**
+     * A tip bubble ([bubble], Motion table "Bubble"; owner, 2026-12-19, prototype `build/bubble-proto` variant 6 "tap onto the cover"):
+     * it taps into place out of its pointer's tip from [BUBBLE_FROM] on a quick spring ([BUBBLE_STIFFNESS], [BUBBLE_DAMPING]: a short
+     * overshoot that settles), opaque after [BUBBLE_ALPHA_IN]. As it lands a ripple runs out from the tip (two accent2 rings, each
+     * [RIPPLE_MS] out to [RIPPLE_REACH], the second [RIPPLE_DELAY] later) and a soap-film shimmer runs once round its rim ([SHIMMER_MS]).
+     * It shrinks to [BUBBLE_OUT_TO] and fades over [BUBBLE_OUT] on [In]. The Android TV look fades in and out in [BUBBLE_TV], no ripple
+     * and no shimmer; so does reduced motion.
+     */
+    const val BUBBLE_FROM = .82f
+    // Slower and softer than a pop, so it is seen (owner, 2026-12-19: "too fast to notice")
+    const val BUBBLE_STIFFNESS = 200f
+    const val BUBBLE_DAMPING = .45f
+    const val BUBBLE_ALPHA_IN = 160
+    const val BUBBLE_OUT = 200
+    const val BUBBLE_OUT_TO = .88f
+    const val BUBBLE_TV = 160
+    const val RIPPLE_MS = 1000
+    const val RIPPLE_DELAY = 120
+    const val RIPPLE_REACH = 320f
+    const val SHIMMER_MS = 1000
+
+    /** A first-use hint shows this long after its screen is ready (its entrance settled), so its own entrance is seen (owner, 2026-12-19). */
+    const val HINT_DELAY = 500L
 
     /** The glass of a card that grows fades in faster than the card grows. */
     const val CARD_FADE_IN = (POP_IN * .6f).toInt()

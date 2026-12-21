@@ -9,7 +9,7 @@ import org.w3c.dom.Element
 
 /**
  * Enforces docs/LOCALIZATION.md on the resource files. The base set is `res/values/strings*.xml` (English); for every language folder
- * `res/values-<lang>/strings*.xml` that exists the keys, placeholders, plural quantities, empty values and the Delos rules are checked.
+ * `res/values-<lang>/strings*.xml` that exists the keys, placeholders, plural quantities, empty values and the DELOS rules are checked.
  * With no translation folder yet only the base set and the language lists are checked. The rules themselves are covered by the
  * in-memory tests at the bottom, so they stay proven when the first translation lands.
  */
@@ -86,24 +86,23 @@ class StringResourcesTest {
     }
 
     @Test
-    fun delosIsNeverTranslatedOrInflected() {
-        val base = catalog(string("a", "Delos is ready"), string("b", "Plain"))
-        assertEquals(emptyList<String>(), validate(base, "cs", catalog(string("a", "Aplikace Delos je připravena"), string("b", "Jednoduché"))))
-        assertTrue(validate(base, "cs", catalog(string("a", "Aplikace je připravena"), string("b", "x"))).any { "Delos" in it })
-        assertTrue(validate(base, "cs", catalog(string("a", "Spusť v Delosu"), string("b", "x"))).any { "declined" in it })
-        assertTrue(validate(base, "cs", catalog(string("a", "Delos je připravena"), string("b", "Delosem"))).any { "declined" in it })
-        assertTrue(validate(base, "es", catalog(string("a", "Delos's listo"), string("b", "x"))).any { "declined" in it })
-        assertTrue(validate(base, "uk", catalog(string("a", "Delos готовий"), string("b", "Делос"))).any { "declined" in it })
-        assertTrue(validate(base, "ja", catalog(string("a", "デロス"), string("b", "x"))).any { "Delos" in it })
+    fun delosIsNeverTranslatedInflectedOrRecased() {
+        val base = catalog(string("a", "DELOS is ready"), string("b", "Plain"))
+        assertEquals(emptyList<String>(), validate(base, "cs", catalog(string("a", "Aplikace DELOS je připravena"), string("b", "Jednoduché"))))
+        assertTrue(validate(base, "cs", catalog(string("a", "Aplikace je připravena"), string("b", "x"))).any { "DELOS" in it })
+        assertTrue(validate(base, "cs", catalog(string("a", "Spusť v DELOSu"), string("b", "x"))).any { "declined" in it })
+        assertTrue(validate(base, "cs", catalog(string("a", "DELOS je připravena"), string("b", "DELOSem"))).any { "declined" in it })
+        assertTrue(validate(base, "es", catalog(string("a", "DELOS's listo"), string("b", "x"))).any { "declined" in it })
+        assertTrue(validate(base, "uk", catalog(string("a", "DELOS готовий"), string("b", "Делос"))).any { "declined" in it })
+        assertTrue(validate(base, "ja", catalog(string("a", "デロス"), string("b", "x"))).any { "DELOS" in it })
         // particles and hyphens are not inflection
-        assertEquals(emptyList<String>(), validate(base, "ja", catalog(string("a", "Delosの準備ができました"), string("b", "x"))))
-        assertEquals(emptyList<String>(), validate(base, "de", catalog(string("a", "Delos-Server bereit"), string("b", "x"))))
-        // the product-name spelling DELOS follows the same rules
-        val upper = catalog(string("a", "DELOS Tide"), string("b", "Plain"))
-        assertEquals(emptyList<String>(), validate(upper, "cs", catalog(string("a", "DELOS Tide"), string("b", "x"))))
-        assertTrue(validate(upper, "cs", catalog(string("a", "Delos Tide"), string("b", "x"))).any { "DELOS" in it })
-        assertTrue(validate(upper, "cs", catalog(string("a", "DELOSu Tide"), string("b", "x"))).any { "declined" in it })
-        assertTrue(problemsOfBase(catalog(string("a", "the status is Delos\\'s view"))).any { "declined" in it })
+        assertEquals(emptyList<String>(), validate(base, "ja", catalog(string("a", "DELOSの準備ができました"), string("b", "x"))))
+        assertEquals(emptyList<String>(), validate(base, "de", catalog(string("a", "DELOS-Server bereit"), string("b", "x"))))
+        // the name is always written DELOS, in English and in every translation
+        assertTrue(validate(base, "cs", catalog(string("a", "Delos je připraven"), string("b", "x"))).any { "write DELOS" in it })
+        assertTrue(problemsOfBase(catalog(string("a", "Delos is ready"))).any { "write DELOS" in it })
+        assertTrue(validate(base, "ja", catalog(string("a", "Delosの準備ができました"), string("b", "x"))).any { "write DELOS" in it })
+        assertTrue(problemsOfBase(catalog(string("a", "the status is DELOS\\'s view"))).any { "declined" in it })
     }
 
     // ---- implementation ----
@@ -228,7 +227,10 @@ class StringResourcesTest {
 
     private fun delosProblems(label: String, text: String, language: String): List<String> {
         val found = DECLINED_DELOS.find(text)?.value ?: TRANSLITERATIONS[language.substringBefore('-')]?.find(text)?.value
-        return listOfNotNull(found?.let { "$label: declined or transliterated Delos ($it); rephrase, e.g. \"the Delos app\"" })
+        return listOfNotNull(
+            found?.let { "$label: declined or transliterated DELOS ($it); rephrase, e.g. \"the DELOS app\"" },
+            "$label: write DELOS, not Delos".takeIf { LOWER_DELOS.containsMatchIn(text) },
+        )
     }
 
     private fun String.containsWord(word: String) = Regex("(?<![\\p{L}\\p{N}])$word(?![A-Za-z\\u00C0-\\u024F])").containsMatchIn(this)
@@ -253,8 +255,11 @@ class StringResourcesTest {
         val PLACEHOLDER = Regex("""%(?:(\d+)\$)?([-#+0,(]*\d*(?:\.\d+)?)([a-zA-Z%])""")
         val POSITIONAL_ONLY = Regex("""%\d+\$""")
 
-        /** The brand as the texts write it: Delos, or DELOS in product names; neither is translated, inflected or recased. */
-        val BRANDS = listOf("Delos", "DELOS")
+        /** The brand as the texts write it (owner, 2026-12-18): always DELOS, never translated, inflected or recased. */
+        val BRANDS = listOf("DELOS")
+
+        /** The old spelling, also before a CJK particle (Delosの), which the word check would let through. */
+        val LOWER_DELOS = Regex("""(?<![\p{L}\p{N}.])Delos""")
 
         /** The brand followed by a Latin letter (case ending) or a possessive 's (also escaped as \'s in the XML); hyphens, spaces and CJK particles are fine. */
         val DECLINED_DELOS = Regex("""(?:Delos|DELOS)(?:\\?['’][sS]|[A-Za-z\u00C0-\u024F])""")
