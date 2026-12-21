@@ -57,6 +57,7 @@ import com.limelight.shell.settings.FirstUseHintStore
 import com.limelight.shell.settings.TutorialStore
 import com.limelight.shell.settings.StreamMenuKeyboard
 import com.limelight.shell.settings.StreamMenuSettings
+import dev.chrisbanes.haze.HazeSourceSelection
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.delay
@@ -229,10 +230,14 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, paired: Boolean, o
     }
     BackHandler(onBack = back)
 
-    val haze = rememberHazeState()
+    // The page is a layer of the animated background's source, over it: the menu over the page takes both, as Home's menu takes the
+    // whole screen; the page's own glass still takes only the background (Haze's Behind), as on every page. A TV has no background
+    // source (no glass), so the page records into a state of its own for the scrim.
+    val own = rememberHazeState()
+    val haze = LocalBackdropHaze.current ?: own
     val reduced = LocalReducedMotion.current
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().hazeSource(haze)) {
+        Box(Modifier.fillMaxSize().hazeSource(haze, zIndex = TutorialGlass.PAGE)) {
             AnimatedContent(index to input, transitionSpec = { pageSlide(forward, reduced) }, label = "tutorialPage") { (at, shownInput) ->
                 val shown = list.getOrNull(at.coerceIn(list.indices)) ?: return@AnimatedContent
                 // Every page holds the focus somewhere (its own element asks after this), or the window would drop the pad's keys
@@ -747,12 +752,15 @@ private fun CoverRow(lesson: LessonId, goal: StepGoal, input: TutorialInput, sta
             // A lesson about one game shows three, centred; the Move lesson scrolls through all of them
             val gap = HomeCompact.coverGap(scale)
             val three = 3f * tile + 2f * gap + 2f * 46f
+            val backdrop = LocalBackdropHaze.current
             LazyRow(
                 state = row, userScrollEnabled = scrolling,
                 contentPadding = PaddingValues(horizontal = (if (scrolling) 70 else 46).px,
                     vertical = (if (fit.pill && fit.layout != LessonLayout.C && fit.elementScale >= 1f) 90f else LessonSize.REACH).px),
                 horizontalArrangement = Arrangement.spacedBy(gap.px),
-                modifier = if (scrolling) Modifier.fillMaxWidth().smoothWheelScrolling(row, vertical = false) else Modifier.width(three.px),
+                modifier = (if (scrolling) Modifier.fillMaxWidth().smoothWheelScrolling(row, vertical = false) else Modifier.width(three.px))
+                    // The covers are a layer of their own over the page: Game info's card rises over them and shows them through its glass
+                    .then(if (backdrop != null) Modifier.hazeSource(backdrop, zIndex = TutorialGlass.COVERS) else Modifier),
             ) {
                 itemsIndexed(COVERS) { i, hue ->
                     var drag by remember { mutableFloatStateOf(0f) }
@@ -832,6 +840,17 @@ private fun CoverRow(lesson: LessonId, goal: StepGoal, input: TutorialInput, sta
     }
 }
 
+/**
+ * The tutorial's layers of the background's glass source ([LocalBackdropHaze]): the background is Shell's (0), the page over it, the demo
+ * covers over the page. Game info's card is glass over the covers and the background, never over the page it sits in ([UNDER_INFO]: a
+ * layer's own glass cannot take that layer).
+ */
+private object TutorialGlass {
+    const val PAGE = 1f
+    const val COVERS = 2f
+    val UNDER_INFO: HazeSourceSelection = HazeSourceSelection.All.where { it.zIndex != PAGE }
+}
+
 private val COVERS = listOf(205f, 265f, 320f, 20f, 150f)
 
 /** The demo covers' size: a fraction of Home's full-size cover. */
@@ -852,7 +871,8 @@ private fun TutorialCover(hue: Float, scale: Float, title: Boolean = true) {
 private fun InfoCard() {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(30.px)
-    Column(Modifier.width(640.px).glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface2, shape).border(1.px, colors.line, shape).padding(36.px), verticalArrangement = Arrangement.spacedBy(18.px)) {
+    Column(Modifier.width(640.px).glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface2, shape, selection = TutorialGlass.UNDER_INFO)
+        .border(1.px, colors.line, shape).padding(36.px), verticalArrangement = Arrangement.spacedBy(18.px)) {
         OverviewEyebrow(stringResource(R.string.overview_game_info).uppercase(), colors.accent)
         BasicText(stringResource(R.string.tutorial_game), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 44.tpx))
         BasicText(stringResource(R.string.tutorial_info_played), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx))

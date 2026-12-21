@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.SizeTransform
 import com.limelight.shell.ui.GlassRole
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
@@ -290,8 +291,10 @@ internal fun TutorialTryPill(glyphs: List<List<Glyph>>, action: String, step: St
     val reduced = LocalReducedMotion.current
     val shape = RoundedCornerShape(60.px)
     Box {
+        // Not clipped to the changing size: the leaving pill keeps its round right end while the shorter "Nice!" takes its place
         AnimatedContent(success, transitionSpec = {
-            (fadeIn(tween(260)) + scaleIn(tween(420, easing = EaseSpring), initialScale = .8f)) togetherWith fadeOut(tween(160))
+            (fadeIn(tween(260)) + scaleIn(tween(420, easing = EaseSpring), initialScale = .8f)) togetherWith fadeOut(tween(160)) using
+                SizeTransform(clip = false)
         }, label = "tutorialTry") { done ->
             val tint = if (done) TutorialGreen else colors.accent
             val sign = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 30.tpx)

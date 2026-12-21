@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.addOutline
 import dev.chrisbanes.haze.HazeInput
+import dev.chrisbanes.haze.HazeSourceSelection
 import dev.chrisbanes.haze.HazeState
 import dev.chrisbanes.haze.blur.HazeBlurStyle
 import dev.chrisbanes.haze.blur.HazeColorEffect
@@ -339,10 +340,14 @@ private const val MIN_GLASS_LINE = 1.5f
  * an overlay, which turns the background source off; a chip inside large glass) it is [tint] alone: never glass in glass. A TV keeps its
  * dense plate ([tvPlate]); where live blur cannot run (Android before 12, Battery Saver, Skiko's software renderer) the tint is 35 points
  * denser, as before. The regular glass's shade follows the DELOS theme, not the system's. Over the stream's video live glass takes the
- * scrim's tint ([LocalGlassOverMedia], [glassTint]).
+ * scrim's tint ([LocalGlassOverMedia], [glassTint]). [selection] picks among [source]'s layers: by default those behind the glass (Haze's
+ * Behind: inside a layer of [source], only the layers under that one).
  */
 @Composable
-fun Modifier.glass(role: GlassRole, tint: Color, shape: RoundedCornerShape, source: HazeState? = LocalBackdropHaze.current): Modifier {
+fun Modifier.glass(
+    role: GlassRole, tint: Color, shape: RoundedCornerShape, source: HazeState? = LocalBackdropHaze.current,
+    selection: HazeSourceSelection = HazeSourceSelection.Behind,
+): Modifier {
     val context = com.limelight.shell.platform.LocalContext.current
     val tv = androidx.compose.runtime.remember(context) { isTvDevice(context) }
     val look = glassLook(tv, source != null, !tv && liveBlurAllowed(context))
@@ -363,7 +368,7 @@ fun Modifier.glass(role: GlassRole, tint: Color, shape: RoundedCornerShape, sour
             }
             val dpPerPx = LocalStage.current.dpPerPx
             val style = remember(role, fill, shape, dark, palette, light, dpPerPx) { glassStyle(role, fill, shape, dark, dpPerPx, palette, light) }
-            hazeGlass(HazeInput.Sources(source!!), style).bezelGlow(shape, role.large, light, dpPerPx)
+            hazeGlass(HazeInput.Sources(source!!, selection), style).bezelGlow(shape, role.large, light, dpPerPx)
         }
     }
 }
