@@ -300,6 +300,7 @@ com/limelight/shell/StreamMenuDraw.kt
 com/limelight/shell/StreamMenuHost.kt
 com/limelight/shell/StreamMenuLayout.kt
 com/limelight/shell/StreamMenuMotion.kt
+com/limelight/shell/StreamMenuTour.kt
 com/limelight/shell/StreamMenuPopover.kt
 com/limelight/shell/StreamMenuRoot.kt
 com/limelight/shell/StreamResult.kt

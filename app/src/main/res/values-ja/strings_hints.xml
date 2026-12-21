@@ -39,4 +39,22 @@
     <string name="hint_ps_note_tv">一部のテレビはPSボタンやGuideボタンを自分で使います。その場合は、代わりに戻るを0.5秒長押ししてください。</string>
     <string name="hint_guide_note_tv">一部のテレビはこのボタンを自分で使います。その場合は、代わりに戻るを0.5秒長押ししてください。</string>
     <string name="hint_ps_remote">PlayStationで遊ぶには、コントローラーを接続してください。</string>
+    <string name="stream_tour_next">次へ</string>
+    <string name="stream_tour_back">戻る</string>
+    <string name="stream_tour_done">完了</string>
+    <string name="stream_tour_end">ヒントを終了</string>
+    <string name="stream_tour_try">{A}を押して試してみましょう。</string>
+    <string name="stream_tour_resume">**%1$s**はこのメニューを閉じて、ゲームに戻ります。</string>
+    <string name="stream_tour_keyboard">**%1$s**は DELOS のキーボードを開き、ゲーム内で文字を入力できます。そのためメニューは閉じます。</string>
+    <string name="stream_tour_overlay">**%1$s**は、FPSや遅延などストリームの統計を、フルまたはコンパクトで表示します。</string>
+    <string name="stream_tour_bitrate">**%1$s**は、PCが送る映像データの量を決めます。多いほど鮮明に、少ないほど弱いWi-Fiで安定します。このストリームだけに適用されます。</string>
+    <string name="stream_tour_brightness">**%1$s**は、このストリームの間だけ画面の明るさを調整します。</string>
+    <string name="stream_tour_upscaler">**%1$s**は、画面上のストリームをより鮮明にします。最高のモードは DELOS Pearl です。</string>
+    <string name="stream_tour_frame_gen">**%1$s**は DELOS Tide をオンにします。中間フレームを追加して、動きをより滑らかに見せます。ゲームが60 FPSで動いているときに最適です。</string>
+    <string name="stream_tour_more">**%1$s**にはその他の機能があります：キーボードショートカット、クリップボード、PCコマンド、明るさ、マウス、振動。</string>
+    <string name="stream_tour_more_ps">**%1$s**にはその他の機能があります。クリエイトボタン、マイク、振動など。</string>
+    <string name="stream_tour_disconnect">**%1$s**はストリームを終了しますが、ゲームはPCで動き続けます。あとで戻れます。</string>
+    <string name="stream_tour_disconnect_ps">**%1$s**はストリームを終了します。ゲームはコンソールで動き続けます。</string>
+    <string name="stream_tour_quit">**%1$s**はPCのゲームを閉じて、ストリームを終了します。先にセーブしてください！</string>
+    <string name="stream_tour_rest">**%1$s**はコンソールをスリープにして、ストリームを終了します。ゲームは一時停止のままです。</string>
 </resources>

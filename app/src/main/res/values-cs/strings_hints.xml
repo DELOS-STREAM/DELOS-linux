@@ -39,4 +39,22 @@
     <string name="hint_ps_note_tv">Některé televize si tlačítko PS nebo Guide nechávají pro sebe. Tam místo toho podrž Zpět půl sekundy.</string>
     <string name="hint_guide_note_tv">Některé televize si toto tlačítko nechávají pro sebe. Tam místo toho podrž Zpět půl sekundy.</string>
     <string name="hint_ps_remote">Ke hraní na PlayStation připoj gamepad.</string>
+    <string name="stream_tour_next">Další</string>
+    <string name="stream_tour_back">Zpět</string>
+    <string name="stream_tour_done">Hotovo</string>
+    <string name="stream_tour_end">Konec tipů</string>
+    <string name="stream_tour_try">Stiskni {A} a zkus to.</string>
+    <string name="stream_tour_resume">**%1$s** zavře toto menu a vrátí tě do hry.</string>
+    <string name="stream_tour_keyboard">**%1$s** otevře klávesnici aplikace DELOS, ať můžeš psát ve hře. Menu se kvůli ní zavře.</string>
+    <string name="stream_tour_overlay">**%1$s** ukazuje statistiky streamu, třeba FPS a odezvu, v plné nebo kompaktní podobě.</string>
+    <string name="stream_tour_bitrate">**%1$s** určuje, kolik dat obrazu ti PC posílá: víc je ostřejší, míň pomůže na slabé Wi-Fi. Platí jen pro tento stream.</string>
+    <string name="stream_tour_brightness">**%1$s** nastaví jas obrazovky, jen pro tento stream.</string>
+    <string name="stream_tour_upscaler">**%1$s** zostří stream na tvé obrazovce. Jeho nejlepší režim je DELOS Pearl.</string>
+    <string name="stream_tour_frame_gen">**%1$s** zapne DELOS Tide: dopočítá snímky mezi ty skutečné, takže pohyb je plynulejší. Nejlíp funguje, když hra běží na 60 FPS.</string>
+    <string name="stream_tour_more">**%1$s** skrývá zbytek: klávesové zkratky, schránku, příkazy pro PC, jas, myš a vibrace.</string>
+    <string name="stream_tour_more_ps">**%1$s** skrývá zbytek, třeba tlačítko Vytvořit, mikrofon a vibrace.</string>
+    <string name="stream_tour_disconnect">**%1$s** ukončí stream, ale hra na PC běží dál. Můžeš se k ní vrátit.</string>
+    <string name="stream_tour_disconnect_ps">**%1$s** ukončí stream. Hra na konzoli běží dál.</string>
+    <string name="stream_tour_quit">**%1$s** zavře hru na PC a ukončí stream. Nejdřív si ji ulož!</string>
+    <string name="stream_tour_rest">**%1$s** uspí konzoli a ukončí stream. Hra zůstane pozastavená.</string>
 </resources>

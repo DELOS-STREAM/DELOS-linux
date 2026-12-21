@@ -19,6 +19,7 @@ import com.limelight.shell.settings.StreamMenuSettings
 import com.limelight.shell.settings.rememberBackGameBarValue
 import com.limelight.shell.ui.ControllerGlyphs
 import com.limelight.shell.ui.Glyph
+import com.limelight.shell.ui.HintChip
 import com.limelight.shell.ui.HintContent
 import com.limelight.shell.ui.HintRow
 import com.limelight.shell.ui.InputCap
@@ -123,29 +124,58 @@ internal fun streamHint(res: ShellText, input: TutorialInput, device: TutorialDe
 }
 
 /**
- * The stream menu's first opening (prototype "First stream menu"): how the input sends Guide to the PC (Guide itself, DELOS-android#320;
- * a handheld's held Back too, with the Windows Back line; the Deck's L4; on a TV the line that a few TVs keep Guide, where a held
- * Back sends it), and DELOS Pearl's verdict from the device benchmark ([verdict]); null where it has neither.
+ * One step of the stream menu's tour ([StreamMenuTour]; prototype `build/stream-tour-proto`): what the tile [label] does, in a plain
+ * sentence ([PlayStation][ps] streams have their own More, Disconnect and Rest mode), "Press A to try it" where the tile opens a page,
+ * DELOS Pearl's verdict from the device benchmark ([verdict]) on the Upscaler, where the tour stands ([index] of [count]) and its chips:
+ * Next (Done on the last step), Back (not on the first), End tips.
  */
-internal fun streamMenuHint(res: ShellText, input: TutorialInput, device: TutorialDevice, verdict: GpuVerdict?): HintContent? {
-    val guide: Pair<List<List<Glyph>>, Int>? = if (input != TutorialInput.CONTROLLER) null else when (device.pad) {
+internal fun tourHint(res: ShellText, step: StreamMenuTour.Step, index: Int, count: Int, label: String, ps: Boolean, verdict: GpuVerdict?): HintContent {
+    val text = res.getString(when (step.item) {
+        BarItem.RESUME -> R.string.stream_tour_resume
+        BarItem.KEYBOARD -> R.string.stream_tour_keyboard
+        BarItem.OVERLAY -> R.string.stream_tour_overlay
+        // The Brightness slot holds the Bitrate on a PC, the brightness on a console; the Bitrate slot the Upscaler, the Upscaler slot
+        // Frame generation (StreamMenuRoot's circles)
+        BarItem.BRIGHTNESS -> if (ps) R.string.stream_tour_brightness else R.string.stream_tour_bitrate
+        BarItem.BITRATE -> R.string.stream_tour_upscaler
+        BarItem.UPSCALER -> R.string.stream_tour_frame_gen
+        BarItem.MORE -> if (ps) R.string.stream_tour_more_ps else R.string.stream_tour_more
+        BarItem.DISCONNECT -> if (ps) R.string.stream_tour_disconnect_ps else R.string.stream_tour_disconnect
+        BarItem.QUIT -> if (ps) R.string.stream_tour_rest else R.string.stream_tour_quit
+    }, label) + if (step.kind == StreamMenuTour.Kind.TRY) " " + res.getString(R.string.stream_tour_try) else ""
+    val pearl = verdict?.takeIf { step.item == UPSCALER_TILE && it.measured }?.let {
+        HintRow(if (it.pearl == GpuFit.Fit.TOO_SLOW) res.getString(R.string.hint_pearl_slow) else res.getString(R.string.hint_pearl_fits, it.lines, it.fps),
+            icon = Symbols.DELOS_PEARL)
+    }
+    val chips = listOfNotNull(
+        HintChip(StreamMenuTour.CHIP_NEXT, Glyph.DPAD_HORIZONTAL, res.getString(if (index == count - 1) R.string.stream_tour_done else R.string.stream_tour_next)),
+        if (index > 0) HintChip(StreamMenuTour.CHIP_BACK, Glyph.DPAD_HORIZONTAL, res.getString(R.string.stream_tour_back)) else null,
+        HintChip(StreamMenuTour.CHIP_END, Glyph.B, res.getString(R.string.stream_tour_end)),
+    )
+    return HintContent(text, rows = listOfNotNull(pearl), card = true, step = res.getString(R.string.stream_tour_step, index + 1, count), chips = chips)
+}
+
+/**
+ * Back in the game after the stream menu's tour (owner, 2026-12-22: the stream menu taught Guide while Guide did nothing in it): how the
+ * input in hand sends Guide to the PC (Guide itself, DELOS-android#320; a handheld's held Back too, with the Windows Back line; the Deck's
+ * L4; on a TV the line that a few TVs keep Guide, where a held Back sends it); null for any other input.
+ */
+internal fun guideHint(res: ShellText, input: TutorialInput, device: TutorialDevice): HintContent? {
+    if (input != TutorialInput.CONTROLLER) return null
+    val (glyphs, text) = when (device.pad) {
         PadKind.DECK -> listOf(listOf(GUIDE)) to R.string.hint_guide_deck
         PadKind.HANDHELD -> if (device.windowsBack) listOf(listOf(GUIDE)) to R.string.hint_guide_pc else listOf(listOf(GUIDE), listOf(PAD_BACK)) to R.string.hint_guide_handheld
         PadKind.PLAYSTATION, PadKind.OTHER, PadKind.XBOX -> listOf(listOf(GUIDE)) to R.string.hint_guide_pc
     }
-    val pearl = verdict?.takeIf { it.measured }?.let {
-        if (it.pearl == GpuFit.Fit.TOO_SLOW) res.getString(R.string.hint_pearl_slow) else res.getString(R.string.hint_pearl_fits, it.lines, it.fps)
-    }
-    val rows = listOfNotNull(guide?.let { HintRow(res.getString(it.second), glyphs = it.first) }, pearl?.let { HintRow(it, icon = Symbols.DELOS_PEARL) })
-    if (rows.isEmpty()) return null
     val note = when {
-        guide == null || device.windowsBack -> null
+        device.windowsBack -> null
         device.pad == PadKind.HANDHELD -> R.string.hint_windows_back
         device.tv -> R.string.hint_guide_note_tv
         else -> null
     }
-    return HintContent(res.getString(if (guide != null) R.string.hint_guide_title else R.string.stream_menu_tile_upscaler), rows = rows,
-        note = note?.let(res::getString), card = true)
+    // A handheld's held Back is one of the ways it teaches: Back reaches the stream then and ends the hint (FirstUseHints.key)
+    return HintContent(res.getString(R.string.hint_guide_title), rows = listOf(HintRow(res.getString(text), glyphs = glyphs)),
+        note = note?.let(res::getString), card = true, backIsAction = device.pad == PadKind.HANDHELD && !device.windowsBack)
 }
 
 /**

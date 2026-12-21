@@ -624,6 +624,38 @@ Controls:
 With reduced motion every transform is dropped: only fades (and colors) remain, the ring and the dock jump, the
 geometry snaps.
 
+### 2.11 Tour
+
+The owner designed it on 2026-12-22 (prototype `build/stream-tour-proto`). It replaces the first stream menu's single
+hint over the Upscaler tile.
+
+- **What it shows:** until it is done, every opening of the menu on its main page walks the dock's tiles from left to
+  right, one first-use hint at a time. The hint stands over the tile it explains, which holds the focus and is lifted
+  above the scrim.
+- **What a hint says:** a plain sentence about the tile, under its own label, so Supersampling and the PlayStation
+  labels name themselves. Its kicker reads "TIP 3 / 9". The Upscaler step adds DELOS Pearl's verdict from the device
+  benchmark.
+- **Chips:** Next (Done on the last step), Back (not on the first step) and End tips. Touch and the pointer press them.
+- **Keys:**
+  - Right and Left move the tour and the focus.
+  - B, Esc or Back ends the tour for good and does nothing else.
+  - A on a tile that opens a page tries it: the hint goes, the page opens, and the next step shows when the page
+    closes.
+  - A on any other tile does that tile's action (Resume, Keyboard, Disconnect, Quit) and counts as read.
+- **Pausing:** a menu closed during the tour pauses it at its step (`FirstUseHintStore.pause`). The next opening goes
+  on there; a tour has no showings limit. A menu closed while a tried page is open counts that tile as tried.
+- **Afterwards:** once the tour is done, the next return to the game shows the Guide hint once. It tells how the input
+  in hand sends Guide to the PC (`guideHint`; the Deck's L4, a handheld's held Back). It is never shown on a
+  PlayStation stream, whose buttons hint names the PS button, and never when the stream is ending. Guide or its
+  held Back ends it.
+- **Code:** `StreamMenuTour` (steps, keys and `TourRun`), `tourHint` / `guideHint` (`FirstUseHintTexts`),
+  `StreamMenuRoot` (state, keys, `FirstUseHintLayer` with `onChip`) and `StreamHints.menuClosed` on Android and the
+  desktop.
+- **Tests:** `StreamMenuTourTest`, `TvGuideHintTest`.
+- **Preview:** `--es preview_screen stream_menu --es preview_hint stream_menu` runs the tour from its first step,
+  whatever the store says. `--es preview_screen hint --es preview_hint guide` shows the Guide hint over the game
+  scene.
+
 ## 3. Context menu preview
 
 The preview exists in debug builds. It draws the real context menu over a drawn dashboard (hero, game tiles, a PC

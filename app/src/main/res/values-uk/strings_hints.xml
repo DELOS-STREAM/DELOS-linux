@@ -39,4 +39,22 @@
     <string name="hint_ps_note_tv">Деякі телевізори залишають кнопку PS або Guide собі. Тоді утримуй Назад пів секунди.</string>
     <string name="hint_guide_note_tv">Деякі телевізори залишають цю кнопку собі. Тоді утримуй Назад пів секунди.</string>
     <string name="hint_ps_remote">Щоб грати на PlayStation, підключи геймпад.</string>
+    <string name="stream_tour_next">Далі</string>
+    <string name="stream_tour_back">Назад</string>
+    <string name="stream_tour_done">Готово</string>
+    <string name="stream_tour_end">Завершити поради</string>
+    <string name="stream_tour_try">Натисни {A}, щоб спробувати.</string>
+    <string name="stream_tour_resume">**%1$s** закриває це меню й повертає тебе до гри.</string>
+    <string name="stream_tour_keyboard">**%1$s** відкриває клавіатуру DELOS, щоб можна було друкувати в грі. Меню для цього закривається.</string>
+    <string name="stream_tour_overlay">**%1$s** показує статистику стріму, як-от FPS і затримку, повну або компактну.</string>
+    <string name="stream_tour_bitrate">**%1$s** визначає, скільки даних зображення надсилає твій ПК: більше — чіткіше, менше — допомагає на слабкому Wi-Fi. Лише для цього стріму.</string>
+    <string name="stream_tour_brightness">**%1$s** налаштовує яскравість цього екрана, лише для цього стріму.</string>
+    <string name="stream_tour_upscaler">**%1$s** робить стрім чіткішим на твоєму екрані. Найкращий режим — DELOS Pearl.</string>
+    <string name="stream_tour_frame_gen">**%1$s** вмикає DELOS Tide: додає проміжні кадри, щоб рух виглядав плавнішим. Найкраще, коли гра працює на 60 FPS.</string>
+    <string name="stream_tour_more">**%1$s** містить решту: гарячі клавіші, буфер обміну, команди ПК, яскравість, мишу й вібрацію.</string>
+    <string name="stream_tour_more_ps">**%1$s** містить решту, як-от кнопку «Створити», мікрофон і вібрацію.</string>
+    <string name="stream_tour_disconnect">**%1$s** завершує стрім, але гра на ПК працює далі. До неї можна повернутися.</string>
+    <string name="stream_tour_disconnect_ps">**%1$s** завершує стрім. Гра на консолі працює далі.</string>
+    <string name="stream_tour_quit">**%1$s** закриває гру на ПК і завершує стрім. Спершу збережися!</string>
+    <string name="stream_tour_rest">**%1$s** переводить консоль у режим спокою й завершує стрім. Гра залишається на паузі.</string>
 </resources>

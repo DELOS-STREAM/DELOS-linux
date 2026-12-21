@@ -39,4 +39,22 @@
     <string name="hint_ps_note_tv">Algumas TVs reservam o botão PS ou Guide para si. Nelas, segure Voltar por meio segundo.</string>
     <string name="hint_guide_note_tv">Algumas TVs reservam este botão para si. Nelas, segure Voltar por meio segundo.</string>
     <string name="hint_ps_remote">Para jogar no seu PlayStation, conecte um controle.</string>
+    <string name="stream_tour_next">Próximo</string>
+    <string name="stream_tour_back">Voltar</string>
+    <string name="stream_tour_done">Concluído</string>
+    <string name="stream_tour_end">Encerrar dicas</string>
+    <string name="stream_tour_try">Pressione {A} para experimentar.</string>
+    <string name="stream_tour_resume">**%1$s** fecha este menu e leva você de volta ao jogo.</string>
+    <string name="stream_tour_keyboard">**%1$s** abre o teclado do DELOS para você digitar no jogo. O menu fecha para isso.</string>
+    <string name="stream_tour_overlay">**%1$s** mostra as estatísticas do stream, como FPS e latência, completas ou compactas.</string>
+    <string name="stream_tour_bitrate">**%1$s** define quantos dados de imagem o seu PC envia: mais fica mais nítido, menos ajuda em Wi-Fi fraco. Só para este stream.</string>
+    <string name="stream_tour_brightness">**%1$s** ajusta o brilho desta tela, só para este stream.</string>
+    <string name="stream_tour_upscaler">**%1$s** deixa o stream mais nítido na sua tela. O melhor modo é o DELOS Pearl.</string>
+    <string name="stream_tour_frame_gen">**%1$s** liga o DELOS Tide: ele adiciona quadros intermediários para o movimento ficar mais suave. Funciona melhor com o jogo a 60 FPS.</string>
+    <string name="stream_tour_more">**%1$s** reúne o resto: atalhos de teclado, a área de transferência, comandos do PC, brilho, mouse e vibração.</string>
+    <string name="stream_tour_more_ps">**%1$s** reúne o resto, como o botão Criar, o microfone e a vibração.</string>
+    <string name="stream_tour_disconnect">**%1$s** encerra o stream, mas o jogo continua rodando no PC. Você pode voltar a ele.</string>
+    <string name="stream_tour_disconnect_ps">**%1$s** encerra o stream. O jogo continua rodando no console.</string>
+    <string name="stream_tour_quit">**%1$s** fecha o jogo no seu PC e encerra o stream. Salve antes!</string>
+    <string name="stream_tour_rest">**%1$s** coloca o console em repouso e encerra o stream. O jogo fica pausado.</string>
 </resources>

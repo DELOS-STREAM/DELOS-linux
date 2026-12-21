@@ -504,30 +504,66 @@ internal fun StreamMenuRoot(
         (focusedItem ?: page.barItem())?.let { add(tileRingBox(it, dock, menuStageHeight, rowScroll, cameraShift)) }
         statsBox?.let { add(it.shifted(-dockLeft, 0f)) }
     }
-    var menuHint by remember { mutableStateOf<com.limelight.shell.ui.HintContent?>(null) }
-    val cameraShows = picker == null && menuHint == null && screenshotButtonShows(cameraRest.shifted(0f, cameraShift), nearCamera)
-    // The stream menu's first-use hint (owner, 2026-12-16; prototype "First stream menu"): over the dock, its caret on Upscaler, with
-    // Hold for Guide, the Windows Back line and DELOS Pearl's verdict; opening Upscaler or closing it (B) ends it
+    // The stream menu's tour (owner, 2026-12-22; StreamMenuTour, prototype build/stream-tour-proto): until it is done, an opening of the
+    // menu walks its tiles from left to right, one hint at a time over the tile it explains, which holds the focus; a tile that opens a
+    // page is tried and the tour goes on when the page closes; a closed menu pauses it at its step (FirstUseHintStore.pause), B ends it
     val hintContext = com.limelight.shell.platform.LocalContext.current
     val hintStore = remember(hintContext) { com.limelight.shell.settings.FirstUseHintStore(hintContext) }
+    val tourKind = com.limelight.shell.ui.HintKind.STREAM_MENU
+    var tour by remember { mutableStateOf<TourRun?>(null) }
+    // TourRun is plain: each change bumps this, so what reads the tour reads it anew
+    var tourTick by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         delay(400)
-        val kind = com.limelight.shell.ui.HintKind.STREAM_MENU
-        val forced = FirstUseHintPreview.kind == kind
-        if (!forced && !hintStore.shows(kind)) return@LaunchedEffect
-        val device = tutorialDevice(hintContext, com.limelight.shell.data.ProfileStore.currentSettings(hintContext), com.limelight.shell.ui.ControllerGlyphs.family)
-        val content = streamMenuHint(res, currentTutorialInput(), device, host.gpuVerdict) ?: return@LaunchedEffect
-        if (!forced) hintStore.shown(kind)
-        menuHint = content
+        val forced = FirstUseHintPreview.kind == tourKind
+        // A tour comes back at every opening until it is done (no showings limit: it goes on where it paused)
+        if (!forced && hintStore.done(tourKind) || start.page != MenuPage.MAIN) return@LaunchedEffect
+        val run = TourRun(StreamMenuTour.steps(circles.map { it.item to it.opensPage }), if (forced) 0 else hintStore.step(tourKind))
+        if (run.ended) return@LaunchedEffect
+        tour = run
+        pendingCircle = run.step.item
+        tourTick++
     }
-    val endMenuHint = {
-        if (menuHint != null) {
-            menuHint = null
-            if (FirstUseHintPreview.kind != com.limelight.shell.ui.HintKind.STREAM_MENU) hintStore.finish(com.limelight.shell.ui.HintKind.STREAM_MENU)
+    fun tourChanged() {
+        tourTick++
+        val run = tour ?: return
+        if (FirstUseHintPreview.kind == tourKind) return
+        if (run.ended) hintStore.finish(tourKind) else hintStore.pause(tourKind, run.index)
+    }
+    fun tourMove(next: Boolean) {
+        val run = tour ?: return
+        if (next) run.next() else run.back()
+        if (!run.ended) pendingCircle = run.step.item
+        tourChanged()
+    }
+    fun tourEnd() {
+        tour?.end()
+        tourChanged()
+    }
+    // A page the tour's step opened closed again: the next step; a menu closed with a page open counts that tile as tried
+    LaunchedEffect(popPresent) {
+        val run = tour ?: return@LaunchedEffect
+        if (!popPresent && run.trying) {
+            run.pageClosed()
+            if (!run.ended) pendingCircle = run.step.item
+            tourChanged()
         }
     }
-    LaunchedEffect(page) { if (page == MenuPage.UPSCALER) endMenuHint() }
-    // The stream menu hint's anchor: the Upscaler tile, lifted above the hint's scrim (TileCell marks it with Modifier.hintLift)
+    androidx.compose.runtime.DisposableEffect(Unit) {
+        onDispose {
+            val run = tour
+            if (run != null && run.trying) {
+                run.pageClosed()
+                tourChanged()
+            }
+        }
+    }
+    val tourContent = tour?.takeIf { tourTick >= 0 && !it.ended && !it.trying }?.let { run ->
+        tourHint(res, run.step, run.index, run.steps.size, circles.firstOrNull { it.item == run.step.item }?.label.orEmpty(), ps, host.gpuVerdict)
+    }
+    val tourItem = tour?.takeIf { tourTick >= 0 && !it.ended }?.step?.item
+    val cameraShows = picker == null && tourContent == null && screenshotButtonShows(cameraRest.shifted(0f, cameraShift), nearCamera)
+    // The tour hint's anchor: the tile it explains, lifted above the hint's scrim (TileCell marks it with Modifier.hintLift)
     val hintLifts = remember { com.limelight.shell.ui.HintLifts() }
 
     // The stream menu hint's glass outline (window px): the menu blurs itself under it ([blurUnder]), a real backdrop blur
@@ -540,11 +576,19 @@ internal fun StreamMenuRoot(
         com.limelight.shell.ui.LocalGlassOverMedia provides true,
     ) {
         Box(Modifier.fillMaxSize().onPreviewKeyEvent {
-            // B (or Back) closes the hint first and does nothing else
-            if (menuHint != null && com.limelight.shell.ui.FirstUseHints.key(it.shellKeyEvent.keyCode, it.shellKeyEvent.flags, false) ==
-                com.limelight.shell.ui.HintKeyStep.CLOSE) {
-                if (it.type == KeyEventType.KeyUp) endMenuHint()
-                return@onPreviewKeyEvent true
+            // The tour's keys while its hint shows: Right and Left move it (and the focus), B ends it and does nothing else; A tries the
+            // step's tile (the page opens, the tour waits) or does its action, which counts as read
+            val run = tour
+            if (run != null && tourContent != null && page == MenuPage.MAIN && picker == null) {
+                val down = it.type == KeyEventType.KeyDown
+                when (StreamMenuTour.key(it.shellKeyEvent.keyCode, run.step)) {
+                    TourKey.NEXT -> { if (down) tourMove(next = true); return@onPreviewKeyEvent true }
+                    TourKey.BACK -> { if (down) tourMove(next = false); return@onPreviewKeyEvent true }
+                    TourKey.END -> { if (it.type == KeyEventType.KeyUp) tourEnd(); return@onPreviewKeyEvent true }
+                    TourKey.TRY -> if (down && focusedItem == run.step.item) { run.tried(); tourTick++ }
+                    TourKey.ACT -> if (down && focusedItem == run.step.item) { run.next(); tourChanged() }
+                    TourKey.PASS -> Unit
+                }
             }
             val from = focusedItem
             if (page == MenuPage.MAIN && !popPresent && picker == null && from != null && it.key == Key.DirectionUp) {
@@ -603,6 +647,7 @@ internal fun StreamMenuRoot(
                         onHeadWidth = { headWidth = it },
                         onOutsideTap = ::outsideTap,
                         modifier = Modifier.offset(0.px, (stageHeight - dock.dockHeight).px),
+                        hintItem = tourItem,
                     )
                     val cameraOrigin = androidx.compose.ui.graphics.TransformOrigin(1f, 1f)
                     androidx.compose.animation.AnimatedVisibility(cameraShows,
@@ -678,11 +723,17 @@ internal fun StreamMenuRoot(
             }
             // The popup of a choice or slider row (touch, issue #92), over the dock and the card
             RowPickerLayer(picker, haze = streamGlass) { picker = null }
-            com.limelight.shell.ui.FirstUseHintLayer(com.limelight.shell.ui.HintKind.STREAM_MENU, menuHint.takeIf { !popPresent && picker == null },
-                // Over the Upscaler tile it points at, on every stage (placement by context)
-                if (UPSCALER_TILE in dock.items) com.limelight.shell.ui.HintPlace.Above else com.limelight.shell.ui.HintPlace.Bottom,
-                null, com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE,
-                translucent = true, onGlass = { hintGlass = it }) { endMenuHint() }
+            com.limelight.shell.ui.FirstUseHintLayer(tourKind, tourContent.takeIf { !popPresent && picker == null },
+                // Over the tile it explains, on every stage (placement by context)
+                com.limelight.shell.ui.HintPlace.Above, null, com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE,
+                translucent = true, onGlass = { hintGlass = it },
+                onChip = { id ->
+                    when (id) {
+                        StreamMenuTour.CHIP_NEXT -> tourMove(next = true)
+                        StreamMenuTour.CHIP_BACK -> tourMove(next = false)
+                        else -> tourEnd()
+                    }
+                }) { tourEnd() }
         }
         // The capture's flash and motes over everything, the menu included
         ScreenshotBurst(screenshotFx)

@@ -184,7 +184,11 @@ class StreamMenu(private val game: StreamSession) {
         analogNavigation.reset()
         menuReady = false
         isOpen = false
+        hints.menuClosed { isOpen }
     }
+
+    /** Guide reached the PC (the platform's own way, the Steam Deck's L4): the game's Guide hint has done its job. */
+    fun guideSent() = hints.guideSent()
 
     /** Closes the open menu the way its own Resume does, with its exit (the shortcut's second press). */
     private fun requestClose() {

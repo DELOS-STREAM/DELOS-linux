@@ -40,6 +40,7 @@ import androidx.lifecycle.lifecycleScope
 import com.limelight.DelosStreamActivity
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.platform.KeyEvent
+import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.settings.AppearanceStore
 import com.limelight.shell.settings.FirstUseHintStore
 import com.limelight.shell.ui.ControllerGlyphs
@@ -103,9 +104,15 @@ internal class StreamHints(private val game: DelosStreamActivity) {
             if (store.shows(HintKind.STREAM)) streamHint(res, input, device)?.let { add(HintKind.STREAM to it) }
             if (game.conn is com.limelight.ps.PsConnection && store.shows(HintKind.PLAYSTATION)) playStationHint(res, input, device)?.let { add(HintKind.PLAYSTATION to it) }
         }
+        present(due)
+    }
+
+    /** Shows [due] (kinds with their texts), in the stream's overlay that the first of them brings. */
+    private fun present(due: List<Pair<HintKind, HintContent>>) {
         if (due.isEmpty()) return
         due.forEach { store.shown(it.first) }
         shown.addAll(due)
+        if (detach != null) return
         val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
         val colors = if (game.conn is com.limelight.ps.PsConnection) com.limelight.shell.ps.playStationColors() else delosColors(appearance, systemAccentHue(game))
         detach = addStreamOverlay(game) {
@@ -128,19 +135,52 @@ internal class StreamHints(private val game: DelosStreamActivity) {
         }
     }
 
-    /** The stream menu opened: the first stream's hint has done its job. */
-    fun menuOpened() = finish(HintKind.STREAM)
+    /** The stream menu opened: the first stream's hint has done its job; the Guide hint waits until the menu closes again. */
+    fun menuOpened() {
+        finish(HintKind.STREAM)
+        if (shown.removeAll { it.first == HintKind.GUIDE } && shown.isEmpty()) detach?.let { it(); detach = null }
+    }
+
+    /**
+     * The stream menu closed: once its tour is done (owner, 2026-12-22), the game gets the Guide hint, how the input in hand sends Guide to
+     * the PC ([guideHint]), a moment later unless the stream is ending (Disconnect, Quit) or the menu is open again. A PlayStation stream's
+     * own buttons hint names the PS button instead.
+     */
+    fun menuClosed() {
+        if (game.conn is com.limelight.ps.PsConnection || !store.done(HintKind.STREAM_MENU) || !store.shows(HintKind.GUIDE)) return
+        game.lifecycleScope.launch {
+            delay(GUIDE_DELAY_MS)
+            if (game.isFinishing || game.isStreamMenuOpen() || shown.any { it.first == HintKind.GUIDE }) return@launch
+            val content = guideHint(game.resources, currentTutorialInput(), tutorialDevice(game, ProfileStore.currentSettings(game), ControllerGlyphs.family))
+                ?: return@launch
+            present(listOf(HintKind.GUIDE to content))
+        }
+    }
 
     /** A key of the stream: B (and Back where it is not the hint's lesson) closes the newest hint and goes no further. */
     fun onKey(event: KeyEvent): Boolean {
         val (kind, content) = shown.lastOrNull() ?: return false
+        // Guide itself (or the held Back the Guide hint teaches) goes to the PC and ends the Guide hint
+        if (kind == HintKind.GUIDE && event.keyCode == ShellKeys.KEYCODE_BUTTON_MODE) {
+            if (event.action == KeyEvent.ACTION_UP) finish(kind)
+            return false
+        }
         return when (FirstUseHints.key(event.keyCode, event.flags, content.backIsAction)) {
             HintKeyStep.CLOSE -> {
                 if (event.action == KeyEvent.ACTION_UP && !event.isCanceled) finish(kind)
                 true
             }
-            HintKeyStep.ACT, HintKeyStep.PASS -> false
+            HintKeyStep.ACT -> {
+                if (kind == HintKind.GUIDE && event.action == KeyEvent.ACTION_UP) finish(kind)
+                false
+            }
+            HintKeyStep.PASS -> false
         }
+    }
+
+    private companion object {
+        /** How long the game is back before the Guide hint shows: a closing Disconnect or Quit has begun ending the stream by then. */
+        const val GUIDE_DELAY_MS = 700L
     }
 }
 

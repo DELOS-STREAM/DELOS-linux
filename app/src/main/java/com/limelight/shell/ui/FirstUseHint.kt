@@ -71,8 +71,10 @@ enum class HintKind(val key: String) {
     GAME_INFO("game_info"),
     /** The first stream: how the input in hand opens the stream menu. */
     STREAM("stream"),
-    /** The stream menu's first opening: Hold for Guide, the Windows Back line, DELOS Pearl. */
+    /** The stream menu's tour: its tiles from left to right, one at a time (com.limelight.shell.StreamMenuTour). */
     STREAM_MENU("stream_menu"),
+    /** Back in the game after the stream menu's tour: how the input in hand sends Guide to the PC. */
+    GUIDE("guide"),
     /** The first PlayStation stream: the PS, touchpad and Create buttons of the input in hand. */
     PLAYSTATION("playstation"),
 }
@@ -110,6 +112,13 @@ object FirstUseHints {
         if (glyphs.isEmpty() || GlyphText.parse(text).any { it is GlyphText.Part.Button }) emptyList() else glyphs
 }
 
+/**
+ * One control of a tour's hint, at the bubble's bottom centre where the Close chip stands: its [glyph] for the input in hand (none for a
+ * finger) and [label]; a tap or a click presses it ([FirstUseHintLayer]'s onChip with its [id]).
+ */
+@Immutable
+data class HintChip(val id: String, val glyph: Glyph?, val label: String)
+
 /** A line of a hint card: the controls ([glyphs], alternatives of chords) or an [icon], what to do, and what it gives ([result]). */
 @Immutable
 data class HintRow(val text: String, val glyphs: List<List<Glyph>> = emptyList(), val icon: String? = null, val result: String? = null) {
@@ -130,6 +139,10 @@ data class HintContent(
     val icon: String = Symbols.SPARKLE,
     val card: Boolean = rows.isNotEmpty(),
     val backIsAction: Boolean = false,
+    /** Where a tour stands ("3 / 9"), after the Tip label. */
+    val step: String? = null,
+    /** A tour's controls in place of the Close chip ([HintChip]), left to right; empty for the Close chip. */
+    val chips: List<HintChip> = emptyList(),
 ) {
     /** The controls drawn at the text's end ([FirstUseHints.sideGlyphs]). */
     val sideGlyphs: List<List<Glyph>> get() = FirstUseHints.sideGlyphs(text, glyphs)
@@ -378,7 +391,7 @@ object HintCapsule {
  */
 @Composable
 fun FirstUseHintCard(content: HintContent, haze: HazeState?, onClose: () -> Unit, modifier: Modifier = Modifier, caret: HintCaret? = null, translucent: Boolean = false,
-                     onGlass: ((Path?) -> Unit)? = null, shimmer: (() -> Float)? = null) {
+                     onGlass: ((Path?) -> Unit)? = null, shimmer: (() -> Float)? = null, onChip: (String) -> Unit = {}) {
     val colors = LocalDelosColors.current
     // A capsule in every hint (owner, 2026-12-19 evening): both ends a half circle of half its height, the pointer one contour with it
     val stage = LocalStage.current
@@ -420,8 +433,11 @@ fun FirstUseHintCard(content: HintContent, haze: HazeState?, onClose: () -> Unit
                 Symbol(content.icon, 30.tpx, colors.accent2, filled = true)
             }
             Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.px)) {
-                BasicText(stringResource(R.string.hint_tip).uppercase(), style = TextStyle(color = colors.accent2, fontFamily = Figtree,
-                    fontWeight = FontWeight.Bold, fontSize = 16.tpx, letterSpacing = .2.em))
+                val kicker = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx, letterSpacing = .2.em)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.px)) {
+                    BasicText(stringResource(R.string.hint_tip).uppercase(), style = kicker)
+                    content.step?.let { BasicText(it, style = kicker.copy(color = colors.text2)) }
+                }
                 GlyphTextView(content.text, TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 25.tpx, lineHeight = 1.35.em))
                 if (content.rows.isNotEmpty()) Column(Modifier.padding(top = 10.px), verticalArrangement = Arrangement.spacedBy(10.px)) {
                     content.rows.forEach { row -> HintRowLine(row) }
@@ -433,7 +449,10 @@ fun FirstUseHintCard(content: HintContent, haze: HazeState?, onClose: () -> Unit
             val side = content.sideGlyphs
             if (side.isNotEmpty()) GlyphAlternatives(side, HintSize.END_GLYPHS)
         }
-        HintCloseChip(onClose)
+        if (content.chips.isEmpty()) HintChipPill("hintClose", Glyph.B, stringResource(R.string.hint_close), Symbols.CLOSE, onClose)
+        else Row(horizontalArrangement = Arrangement.spacedBy(10.px)) {
+            content.chips.forEach { HintChipPill("hintChip" + it.id, it.glyph, it.label, null) { onChip(it.id) } }
+        }
     }) { (row, close), constraints ->
         val chip = close.measure(Constraints())
         val gap = HintSize.CLOSE_GAP * k
@@ -491,26 +510,29 @@ private fun HintRowLine(row: HintRow) {
 }
 
 /**
- * The hint's Close chip: the input's close control (B; a TV remote's Back; a small X disc for a finger or the pointer) and "Close"; a
- * tap or a click presses it.
+ * A chip at the bubble's bottom: the Close chip (B; a TV remote's Back; a small X disc for a finger or the pointer, "Close") or a tour's
+ * ([HintChip]). Its [glyph] for the input in use; for a finger or the pointer the [touchSymbol] in a small disc, or a little air without
+ * one. A tap or a click presses it ([key] tells the chips apart).
  */
 @Composable
-private fun HintCloseChip(onClose: () -> Unit) {
+private fun HintChipPill(key: String, glyph: Glyph?, label: String, touchSymbol: String?, onTap: () -> Unit) {
     val colors = LocalDelosColors.current
     val kind = ControllerGlyphs.kind
     Row(
-        Modifier.pointerTap(999f, key = "hintClose", onTap = onClose).clip(CircleShape).background(Color.White.copy(alpha = .08f))
+        Modifier.pointerTap(999f, key = key, onTap = onTap).clip(CircleShape).background(Color.White.copy(alpha = .08f))
             .padding(start = 6.px, end = 14.px, top = 5.px, bottom = 5.px),
         horizontalArrangement = Arrangement.spacedBy(8.px), verticalAlignment = Alignment.CenterVertically,
     ) {
-        val glyph = Glyph.B.forKind(kind)
+        val shown = glyph?.forKind(kind)
         // A glyph that labels a control beside its own label is at least 1.6 × the label (docs/DESIGN_SYSTEM.md "Input glyphs in text"; owner,
         // 2026-12-18: the B at 24 px was hard to read)
-        if (glyph != null && kind != InputKind.TOUCH && kind != InputKind.POINTER) GlyphButton(glyph, HintSize.CLOSE_GLYPH)
-        else Box(Modifier.size(HintSize.CLOSE_GLYPH.px).clip(CircleShape).background(Color.White.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
-            Symbol(Symbols.CLOSE, 16.tpx, colors.text)
-        }
-        BasicText(stringResource(R.string.hint_close), style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 17.tpx))
+        if (shown != null && kind != InputKind.TOUCH && kind != InputKind.POINTER) GlyphButton(shown, HintSize.CLOSE_GLYPH)
+        else if (touchSymbol != null) {
+            Box(Modifier.size(HintSize.CLOSE_GLYPH.px).clip(CircleShape).background(Color.White.copy(alpha = .14f)), contentAlignment = Alignment.Center) {
+                Symbol(touchSymbol, 16.tpx, colors.text)
+            }
+        } else Box(Modifier.size(6.px))
+        BasicText(label, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 17.tpx))
     }
 }
 
@@ -644,7 +666,7 @@ internal class HintCaretShape(private val caretX: Float, private val tip: Float,
 fun FirstUseHintLayer(
     kind: HintKind?, content: HintContent?, place: HintPlace?, haze: HazeState?, header: ScreenHeader = ScreenHeader.STATUS_BAR,
     footer: ScreenFooter = ScreenFooter.HINT_BAR, translucent: Boolean = false, dim: Float = HintSize.DIM, onGlass: ((Path?) -> Unit)? = null,
-    onPlaced: ((HintBox) -> Unit)? = null, onClose: () -> Unit,
+    onPlaced: ((HintBox) -> Unit)? = null, onChip: (String) -> Unit = {}, onClose: () -> Unit,
 ) {
     val stage = LocalStage.current
     val lifts = LocalHintLifts.current
@@ -675,7 +697,7 @@ fun FirstUseHintLayer(
         // a ripple runs out from the tip and a shimmer round its rim
         HintPlacement(p, area, stage, dim, lifts, onPlaced, { caret, shimmer ->
             FirstUseHintCard(c, haze, onClose, bubble { hintTip(caret, k, size) }, caret = caret, translucent = translucent, onGlass = onGlass,
-                shimmer = shimmer)
+                shimmer = shimmer, onChip = onChip)
         })
     }
     }

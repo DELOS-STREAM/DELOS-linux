@@ -231,6 +231,8 @@ internal fun StreamMenuDock(
     onHeadWidth: (Float) -> Unit,
     onOutsideTap: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The tile the stream menu's tour explains now ([StreamMenuTour]): lifted above its hint's scrim. */
+    hintItem: BarItem? = null,
 ) {
     val k = stageScale()
     val g = LocalDockGeometry.current
@@ -280,7 +282,7 @@ internal fun StreamMenuDock(
                     val click = remember(spec.item) { { newest.value.firstOrNull { it.item == spec.item }?.onClick?.invoke(); Unit } }
                     TileCell(
                         spec, labelFits[at], click, shadows, spec.item == focusItem, popOpen, requesters.getValue(spec.item), wrapLeft, wrapRight, enter, exit, onCircleFocused,
-                        Modifier.offset(tileLeft(spec.item, g).px, 0.px),
+                        Modifier.offset(tileLeft(spec.item, g).px, 0.px), lifted = spec.item == hintItem,
                     )
                 }
             }
@@ -561,6 +563,7 @@ private fun TileCell(
     exit: () -> Float,
     onFocused: (BarItem, Boolean) -> Unit,
     modifier: Modifier,
+    lifted: Boolean = false,
 ) {
     val colors = LocalDelosColors.current
     val rm = LocalReducedMotion.current
@@ -590,8 +593,8 @@ private fun TileCell(
 
     Box(
         modifier
-            // The stream menu's first-use hint lifts the Upscaler tile above its scrim (after the offset, before the tile's own layers)
-            .then(if (spec.item == UPSCALER_TILE) Modifier.hintLift(com.limelight.shell.ui.HintKind.STREAM_MENU) else Modifier)
+            // The stream menu's tour lifts the tile it explains above its scrim (after the offset, before the tile's own layers)
+            .then(if (lifted) Modifier.hintLift(com.limelight.shell.ui.HintKind.STREAM_MENU) else Modifier)
             .size(g.tile.px)
             // A dimmed tile that opens no page does nothing while a popover is open (and cannot take the focus out of it)
             .focusProperties {

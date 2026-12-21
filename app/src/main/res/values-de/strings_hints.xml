@@ -39,4 +39,22 @@
     <string name="hint_ps_note_tv">Manche TVs behalten die PS- oder Guide-Taste für sich. Halte dort stattdessen Zurück eine halbe Sekunde gedrückt.</string>
     <string name="hint_guide_note_tv">Manche TVs behalten diese Taste für sich. Halte dort stattdessen Zurück eine halbe Sekunde gedrückt.</string>
     <string name="hint_ps_remote">Verbinde zum Spielen auf deiner PlayStation einen Controller.</string>
+    <string name="stream_tour_next">Weiter</string>
+    <string name="stream_tour_back">Zurück</string>
+    <string name="stream_tour_done">Fertig</string>
+    <string name="stream_tour_end">Tipps beenden</string>
+    <string name="stream_tour_try">Drücke {A}, um es auszuprobieren.</string>
+    <string name="stream_tour_resume">**%1$s** schließt dieses Menü und bringt dich zurück ins Spiel.</string>
+    <string name="stream_tour_keyboard">**%1$s** öffnet die DELOS-Tastatur, damit du im Spiel tippen kannst. Das Menü schließt sich dafür.</string>
+    <string name="stream_tour_overlay">**%1$s** zeigt die Statistik des Streams, etwa FPS und Latenz, voll oder kompakt.</string>
+    <string name="stream_tour_bitrate">**%1$s** legt fest, wie viele Bilddaten dein PC sendet: mehr ist schärfer, weniger hilft bei schwachem WLAN. Nur für diesen Stream.</string>
+    <string name="stream_tour_brightness">**%1$s** stellt die Helligkeit dieses Bildschirms ein, nur für diesen Stream.</string>
+    <string name="stream_tour_upscaler">**%1$s** macht den Stream auf deinem Bildschirm schärfer. Sein bester Modus ist DELOS Pearl.</string>
+    <string name="stream_tour_frame_gen">**%1$s** schaltet DELOS Tide ein: Es fügt Zwischenbilder ein, damit Bewegungen flüssiger wirken. Am besten, wenn das Spiel mit 60 FPS läuft.</string>
+    <string name="stream_tour_more">**%1$s** enthält den Rest: Tastenkürzel, die Zwischenablage, PC-Befehle, Helligkeit, Maus und Vibration.</string>
+    <string name="stream_tour_more_ps">**%1$s** enthält den Rest, etwa die Erstellen-Taste, das Mikrofon und die Vibration.</string>
+    <string name="stream_tour_disconnect">**%1$s** beendet den Stream, aber dein Spiel läuft auf dem PC weiter. Du kannst später zurückkehren.</string>
+    <string name="stream_tour_disconnect_ps">**%1$s** beendet den Stream. Dein Spiel läuft auf der Konsole weiter.</string>
+    <string name="stream_tour_quit">**%1$s** schließt das Spiel auf deinem PC und beendet den Stream. Speichere vorher!</string>
+    <string name="stream_tour_rest">**%1$s** versetzt die Konsole in den Ruhemodus und beendet den Stream. Dein Spiel bleibt pausiert.</string>
 </resources>

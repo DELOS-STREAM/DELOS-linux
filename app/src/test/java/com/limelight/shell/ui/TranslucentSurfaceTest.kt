@@ -99,7 +99,7 @@ class TranslucentSurfaceTest {
             Allowed("screens/SideMenuHeader.kt", ".background(colors.surface)", "the streaming card inside the side menu's glass panel (no blur nested in a blur)"),
             // Dividers, tracks, bar segments, dots
             Allowed("ui/FirstUseHint.kt", "size(56.px).clip(CircleShape).background(colors.accent2.copy(alpha = .16f))", "an accent disc inside the glass hint, not a surface"),
-            Allowed("ui/FirstUseHint.kt", "key = \"hintClose\", onTap = onClose).clip(CircleShape).background(Color.White.copy(alpha = .08f))", "an accent chip inside the glass hint, not a surface"),
+            Allowed("ui/FirstUseHint.kt", "pointerTap(999f, key = key, onTap = onTap).clip(CircleShape).background(Color.White.copy(alpha = .08f))", "a chip inside the glass hint, not a surface"),
             Allowed("ui/FirstUseHint.kt", "size(HintSize.CLOSE_GLYPH.px).clip(CircleShape).background(Color.White.copy(alpha = .14f))", "an accent disc inside the glass hint, not a surface"),
             Allowed("screens/TutorialParts.kt", "size(64.px).clip(CircleShape).background(Color.White.copy(alpha = .3f))", "an accent disc inside the glass hint, not a surface"),
             Allowed("screens/TutorialParts.kt", "i < index -> colors.accent.copy(alpha = .55f)", "the tutorial's progress dots"),

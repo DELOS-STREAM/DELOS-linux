@@ -39,4 +39,22 @@
     <string name="hint_ps_note_tv">部分电视会占用 PS 或 Guide 键。此时请改为长按返回键半秒。</string>
     <string name="hint_guide_note_tv">部分电视会占用此按键。此时请改为长按返回键半秒。</string>
     <string name="hint_ps_remote">要在 PlayStation 上游玩，请连接手柄。</string>
+    <string name="stream_tour_next">下一步</string>
+    <string name="stream_tour_back">上一步</string>
+    <string name="stream_tour_done">完成</string>
+    <string name="stream_tour_end">结束提示</string>
+    <string name="stream_tour_try">按 {A} 试试看。</string>
+    <string name="stream_tour_resume">**%1$s**：关闭此菜单，回到游戏。</string>
+    <string name="stream_tour_keyboard">**%1$s**：打开 DELOS 键盘，方便你在游戏中输入。菜单会因此关闭。</string>
+    <string name="stream_tour_overlay">**%1$s**：显示串流统计，例如 FPS 和延迟，可选完整或紧凑。</string>
+    <string name="stream_tour_bitrate">**%1$s**：设定电脑发送的画面数据量：越高越清晰，越低越适合较弱的 Wi-Fi。仅对本次串流有效。</string>
+    <string name="stream_tour_brightness">**%1$s**：调整此屏幕的亮度，仅对本次串流有效。</string>
+    <string name="stream_tour_upscaler">**%1$s**：让串流在你的屏幕上更清晰。最佳模式是 DELOS Pearl。</string>
+    <string name="stream_tour_frame_gen">**%1$s**：开启 DELOS Tide，在帧之间补充画面，让动作更流畅。游戏以 60 FPS 运行时效果最佳。</string>
+    <string name="stream_tour_more">**%1$s**：其余功能都在这里：快捷键、剪贴板、电脑命令、亮度、鼠标和振动。</string>
+    <string name="stream_tour_more_ps">**%1$s**：其余功能都在这里，例如“创建”按钮、麦克风和振动。</string>
+    <string name="stream_tour_disconnect">**%1$s**：结束串流，但游戏会继续在电脑上运行。你可以稍后回来。</string>
+    <string name="stream_tour_disconnect_ps">**%1$s**：结束串流。游戏会继续在主机上运行。</string>
+    <string name="stream_tour_quit">**%1$s**：关闭电脑上的游戏并结束串流。请先存档！</string>
+    <string name="stream_tour_rest">**%1$s**：让主机进入休眠并结束串流。游戏会保持暂停。</string>
 </resources>

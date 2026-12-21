@@ -24,10 +24,22 @@ class FirstUseHintStore(context: Context) {
         prefs.edit().putBoolean(doneKey(kind), true).apply()
     }
 
+    /** Whether [kind] ended for good ([finish]). */
+    fun done(kind: HintKind): Boolean = prefs.getBoolean(doneKey(kind), false)
+
+    /** The step a tour of [kind] paused at (the stream menu's, StreamMenuTour), 0 before it ran. */
+    fun step(kind: HintKind): Int = prefs.getInt(stepKey(kind), 0)
+
+    /** The tour of [kind] paused at [step]. */
+    fun pause(kind: HintKind, step: Int) {
+        prefs.edit().putInt(stepKey(kind), step).apply()
+    }
+
     fun resetAll() {
         prefs.edit().clear().apply()
     }
 
     private fun doneKey(kind: HintKind) = "done_" + kind.key
     private fun shownKey(kind: HintKind) = "shown_" + kind.key
+    private fun stepKey(kind: HintKind) = "step_" + kind.key
 }

@@ -32,15 +32,21 @@ class TvGuideHintTest {
         res = ApplicationProvider.getApplicationContext<Context>().resources
     }
 
-    @Test fun theFirstStreamMenuNamesGuideOnATv() {
-        val hint = streamMenuHint(res, TutorialInput.CONTROLLER, xboxTv, null)!!
+    @Test fun theGuideHintNamesGuideOnATv() {
+        val hint = guideHint(res, TutorialInput.CONTROLLER, xboxTv)!!
         assertEquals(res.getString(R.string.hint_guide_title), hint.text)
         assertEquals(listOf(res.getString(R.string.hint_guide_pc)), hint.rows.map { it.text })
         assertEquals(res.getString(R.string.hint_guide_note_tv), hint.note)
     }
 
     @Test fun theTvLineIsOnlyOnATv() {
-        assertNull(streamMenuHint(res, TutorialInput.CONTROLLER, xboxTv.copy(tv = false), null)!!.note)
+        assertNull(guideHint(res, TutorialInput.CONTROLLER, xboxTv.copy(tv = false))!!.note)
+    }
+
+    @Test fun aHandheldsHeldBackReachesTheStreamUnderTheGuideHint() {
+        val handheld = xboxTv.copy(tv = false, touchscreen = true, pad = PadKind.HANDHELD)
+        assertEquals(true, guideHint(res, TutorialInput.CONTROLLER, handheld)!!.backIsAction)
+        assertEquals(false, guideHint(res, TutorialInput.CONTROLLER, xboxTv)!!.backIsAction)
     }
 
     @Test fun thePlayStationHintNamesPsOnATv() {

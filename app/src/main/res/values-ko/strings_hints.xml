@@ -39,4 +39,22 @@
     <string name="hint_ps_note_tv">일부 TV는 PS 또는 Guide 버튼을 직접 사용해요. 그럴 땐 대신 뒤로를 0.5초간 누르세요.</string>
     <string name="hint_guide_note_tv">일부 TV는 이 버튼을 직접 사용해요. 그럴 땐 대신 뒤로를 0.5초간 누르세요.</string>
     <string name="hint_ps_remote">PlayStation에서 플레이하려면 컨트롤러를 연결하세요.</string>
+    <string name="stream_tour_next">다음</string>
+    <string name="stream_tour_back">이전</string>
+    <string name="stream_tour_done">완료</string>
+    <string name="stream_tour_end">팁 끝내기</string>
+    <string name="stream_tour_try">{A} 버튼을 눌러 직접 해 보세요.</string>
+    <string name="stream_tour_resume">**%1$s**: 이 메뉴를 닫고 게임으로 돌아가요.</string>
+    <string name="stream_tour_keyboard">**%1$s**: DELOS 키보드를 열어 게임에서 입력할 수 있어요. 이때 메뉴는 닫혀요.</string>
+    <string name="stream_tour_overlay">**%1$s**: FPS와 지연 시간 같은 스트림 통계를 전체 또는 간단히 보여줘요.</string>
+    <string name="stream_tour_bitrate">**%1$s**: PC가 보내는 화면 데이터 양을 정해요. 높을수록 선명하고, 낮을수록 약한 Wi-Fi에서 도움이 돼요. 이 스트림에만 적용돼요.</string>
+    <string name="stream_tour_brightness">**%1$s**: 이 스트림 동안만 화면 밝기를 조절해요.</string>
+    <string name="stream_tour_upscaler">**%1$s**: 화면에서 스트림을 더 선명하게 해요. 가장 좋은 모드는 DELOS Pearl이에요.</string>
+    <string name="stream_tour_frame_gen">**%1$s**: DELOS Tide를 켜요. 중간 프레임을 더해 움직임을 더 부드럽게 보여줘요. 게임이 60 FPS로 실행될 때 가장 좋아요.</string>
+    <string name="stream_tour_more">**%1$s**: 나머지 기능이 있어요. 키보드 단축키, 클립보드, PC 명령, 밝기, 마우스, 진동.</string>
+    <string name="stream_tour_more_ps">**%1$s**: 만들기 버튼, 마이크, 진동 같은 나머지 기능이 있어요.</string>
+    <string name="stream_tour_disconnect">**%1$s**: 스트림을 끝내지만 게임은 PC에서 계속 실행돼요. 나중에 다시 돌아올 수 있어요.</string>
+    <string name="stream_tour_disconnect_ps">**%1$s**: 스트림을 끝내요. 게임은 콘솔에서 계속 실행돼요.</string>
+    <string name="stream_tour_quit">**%1$s**: PC에서 게임을 닫고 스트림을 끝내요. 먼저 저장하세요!</string>
+    <string name="stream_tour_rest">**%1$s**: 콘솔을 휴식 모드로 바꾸고 스트림을 끝내요. 게임은 일시 정지된 채로 남아요.</string>
 </resources>
