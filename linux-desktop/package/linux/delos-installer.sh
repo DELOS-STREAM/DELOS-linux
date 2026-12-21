@@ -30,6 +30,7 @@ Usage: delos-installer.sh [options]
   --no-kishi       do not install that rule
   --release TAG    install this release (default: the newest release)
   --from DIR       use packages already downloaded to DIR (each with its .sha256 file)
+  --rollback       restore the retained portable version without a download
   --uninstall      remove DELOS (every installed package), its Steam entry and its PSN sign-in; settings stay
   --yes            no questions: the standard package, no Steam entry unless --steam, no start at the end
   --launch         start DELOS when done          --no-launch   do not start DELOS
@@ -85,6 +86,7 @@ parse_args() {
             --no-steam) steam=no ;;
             --kishi) kishi=yes ;;
             --no-kishi) kishi=no ;;
+            --rollback) action=rollback ;;
             --uninstall) action=uninstall ;;
             --status) action=status ;;
             --classic) classic=1 ;;
@@ -678,8 +680,16 @@ uninstall_delos() {
     progress_begin "Removing DELOS"
     progress 10 "Removing DELOS"
     if installed_portable; then
-        rm -rf -- "$portable_root"
-        rm -f -- "$HOME/.local/share/applications/delos-linux.desktop"
+        (
+            exec 9>"$portable_root.install.lock"
+            flock -n 9 || exit 75
+            rm -rf -- "$portable_root"
+            # The retained version, rollback link, recovery helper, an unfinished transaction and the native caches moved aside
+            rm -rf -- "$portable_root".version.* "$portable_root.transaction" "${XDG_CACHE_HOME:-$HOME/.cache}/delos"/native.before-install.*
+            rm -f -- "$portable_root.rollback" "$portable_root.recovery.sh"
+            rm -f -- "${XDG_DATA_HOME:-$HOME/.local/share}/applications/delos-linux.desktop"
+            rm -f -- "$portable_root.install.lock"
+        ) || fail "Another DELOS installation is active; portable removal was refused."
         removed+=("standard install")
     fi
     if installed_flatpak; then
@@ -710,6 +720,14 @@ uninstall_delos() {
     else
         say "DELOS is not installed.${steam_note:+ $steam_note}"
     fi
+}
+
+# The helper lives outside the exchanged application; even an older rollback app can be restored again.
+rollback_delos() {
+    [[ $mode == ask || $mode == auto || $mode == portable ]] || fail "Rollback selects a portable installation. Use a verified older package for other formats."
+    [[ -f $portable_root.recovery.sh ]] || fail "No retained portable rollback helper is available."
+    run bash "$portable_root.recovery.sh" --rollback --no-steam || fail "Rollback failed; the current installation was retained."
+    say "The previous portable installation was restored. Settings were retained."
 }
 
 install_delos() {
@@ -862,7 +880,11 @@ main() {
     elif [[ $action == install && $backend != none ]]; then
         say "Welcome to the DELOS installer."$'\n\n'"Found: $pretty"
     fi
-    if [[ $action == uninstall ]]; then uninstall_delos; else install_delos "$system" "$pretty"; fi
+    case $action in
+        uninstall) uninstall_delos ;;
+        rollback) rollback_delos ;;
+        *) install_delos "$system" "$pretty" ;;
+    esac
 }
 
 # Sourced by the tests with DELOS_INSTALLER_NO_MAIN=1. Standard input is closed for main: under `curl | bash` it is the script.
