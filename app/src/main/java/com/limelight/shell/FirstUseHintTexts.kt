@@ -124,11 +124,11 @@ internal fun streamHint(res: ShellText, input: TutorialInput, device: TutorialDe
 
 /**
  * The stream menu's first opening (prototype "First stream menu"): how the input sends Guide to the PC (Guide itself, DELOS-android#320;
- * a handheld's held Back too, with the Windows Back line; the Deck's held L4), and DELOS Pearl's verdict from the device benchmark
- * ([verdict]); null where it has neither.
+ * a handheld's held Back too, with the Windows Back line; the Deck's held L4; on a TV the line that a few TVs keep Guide, where a held
+ * Back sends it), and DELOS Pearl's verdict from the device benchmark ([verdict]); null where it has neither.
  */
 internal fun streamMenuHint(res: ShellText, input: TutorialInput, device: TutorialDevice, verdict: GpuVerdict?): HintContent? {
-    val guide: Pair<List<List<Glyph>>, Int>? = if (input != TutorialInput.CONTROLLER || device.tv) null else when (device.pad) {
+    val guide: Pair<List<List<Glyph>>, Int>? = if (input != TutorialInput.CONTROLLER) null else when (device.pad) {
         PadKind.DECK -> listOf(listOf(GUIDE)) to R.string.hint_guide_deck
         PadKind.HANDHELD -> if (device.windowsBack) listOf(listOf(GUIDE)) to R.string.hint_guide_pc else listOf(listOf(GUIDE), listOf(PAD_BACK)) to R.string.hint_guide_handheld
         PadKind.PLAYSTATION, PadKind.OTHER, PadKind.XBOX -> listOf(listOf(GUIDE)) to R.string.hint_guide_pc
@@ -138,15 +138,22 @@ internal fun streamMenuHint(res: ShellText, input: TutorialInput, device: Tutori
     }
     val rows = listOfNotNull(guide?.let { HintRow(res.getString(it.second), glyphs = it.first) }, pearl?.let { HintRow(it, icon = Symbols.DELOS_PEARL) })
     if (rows.isEmpty()) return null
+    val note = when {
+        guide == null || device.windowsBack -> null
+        device.pad == PadKind.HANDHELD -> R.string.hint_windows_back
+        device.tv -> R.string.hint_guide_note_tv
+        else -> null
+    }
     return HintContent(res.getString(if (guide != null) R.string.hint_guide_title else R.string.stream_menu_tile_upscaler), rows = rows,
-        note = res.getString(R.string.hint_windows_back).takeIf { device.pad == PadKind.HANDHELD && guide != null && !device.windowsBack }, card = true)
+        note = note?.let(res::getString), card = true)
 }
 
 /**
  * The first PlayStation stream (prototype "First PlayStation stream"): the PS button, the touchpad and Create on the input in hand
  * (owner's device facts, 2026-12-16): a handheld's Select (tap: touchpad, hold: Create) and held Back (PS); the Deck's View (tap, hold)
- * and L4 (PS); another pad's View and held Guide; a DualSense's own buttons, only its held PS named; a TV keeps Home, so no PS; touch: the
- * screen is the touchpad; a remote: connect a controller. Null for the keyboard (nothing to show).
+ * and L4 (PS); another pad's View and held Guide; a DualSense's own buttons, only its held PS named; on a TV the same, with the line that a
+ * few TVs keep the PS or Guide button, where a held Back sends PS (DELOS-android#320: most TVs pass it to the app); touch: the screen is
+ * the touchpad; a remote: connect a controller. Null for the keyboard (nothing to show).
  */
 internal fun playStationHint(res: ShellText, input: TutorialInput, device: TutorialDevice): HintContent? {
     val icon = Symbols.PLAYSTATION_MARK
@@ -160,18 +167,15 @@ internal fun playStationHint(res: ShellText, input: TutorialInput, device: Tutor
             val create = res.getString(R.string.hint_ps_create)
             val view = listOf(listOf(Glyph.MENU_LEFT))
             val rows = when {
-                device.pad == PadKind.PLAYSTATION -> if (device.tv) emptyList() else listOf(HintRow(res.getString(R.string.hint_ps_press_ps), listOf(listOf(GUIDE)), result = ps))
+                device.pad == PadKind.PLAYSTATION -> listOf(HintRow(res.getString(R.string.hint_ps_press_ps), listOf(listOf(GUIDE)), result = ps))
                 device.pad == PadKind.HANDHELD -> listOf(
                     HintRow(res.getString(R.string.tutorial_ps_back_hold), listOf(listOf(BACK_KEY)), result = ps),
                     HintRow(res.getString(R.string.tutorial_ps_select_tap), view, result = touchpad),
                     HintRow(res.getString(R.string.tutorial_ps_select_hold), view, result = create),
                 )
-                else -> listOfNotNull(
-                    when {
-                        device.tv -> null
-                        device.pad == PadKind.DECK -> HintRow(res.getString(R.string.hint_ps_press_l4), listOf(listOf(GUIDE)), result = ps)
-                        else -> HintRow(res.getString(R.string.hint_ps_press_guide), listOf(listOf(GUIDE)), result = ps)
-                    },
+                else -> listOf(
+                    if (device.pad == PadKind.DECK) HintRow(res.getString(R.string.hint_ps_press_l4), listOf(listOf(GUIDE)), result = ps)
+                    else HintRow(res.getString(R.string.hint_ps_press_guide), listOf(listOf(GUIDE)), result = ps),
                     HintRow(res.getString(R.string.hint_ps_tap_view), view, result = touchpad),
                     HintRow(res.getString(R.string.hint_ps_hold_view), view, result = create),
                 )

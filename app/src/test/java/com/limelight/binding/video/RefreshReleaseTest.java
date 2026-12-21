@@ -41,19 +41,22 @@ public class RefreshReleaseTest {
         assertFalse(late.replaces);
     }
 
-    @Test public void aNewerBalancedFrameTakesTheRefreshOfTheOneStillWaiting() {
+    @Test public void aBalancedFrameThatComesEarlyWaitsForItsRefreshAndOnlyABurstReplacesTheWaitingOne() {
         RefreshRelease release = grid(100 * MS, 96 * MS, 16 * MS);
         decide(release, 90 * MS, RefreshRelease.Policy.NEWEST, 13 * MS);
-        RefreshRelease.Decision newer = decide(release, 95 * MS, RefreshRelease.Policy.NEWEST, 13 * MS);
-        // Same refresh, both due: the compositor latches only the newer one, no frame queues behind another
-        assertEquals(100 * MS, newer.targetNs);
-        assertEquals(95 * MS, newer.timestampNs);
-        assertTrue(newer.replaces);
+        // Early, before the first frame's refresh: it waits for the next refresh instead of dropping the first (#324)
+        RefreshRelease.Decision early = decide(release, 95 * MS, RefreshRelease.Policy.NEWEST, 13 * MS);
+        assertEquals(116 * MS, early.targetNs);
+        assertFalse(early.replaces);
+        // A third frame in the same refresh would wait more than a frame: it takes the waiting frame's refresh
+        RefreshRelease.Decision burst = decide(release, 95 * MS + 500_000L, RefreshRelease.Policy.NEWEST, 13 * MS);
+        assertEquals(116 * MS, burst.targetNs);
+        assertTrue(burst.replaces);
     }
 
     @Test public void balancedKeepsAnEvenCadenceForSixtyFramesOnAHundredTwentyHertzDisplay() {
         RefreshRelease release = grid(100 * MS, 98 * MS, 8 * MS);
-        long minInterval = 800_000_000L / 60;
+        long minInterval = 1_000_000_000L / 60;
         assertEquals(100 * MS, decide(release, 97 * MS, RefreshRelease.Policy.NEWEST, minInterval).targetNs);
         // An early frame would land on the very next refresh: it waits in the display for the one after, not in the app
         RefreshRelease.Decision early = decide(release, 99 * MS, RefreshRelease.Policy.NEWEST, minInterval);
@@ -72,57 +75,42 @@ public class RefreshReleaseTest {
         return (long) ((((k * 7919) % 11) - 5) / 5.0 * spreadMs * MS);
     }
 
-    @Test public void atTheDisplayRateTheFrameWaitIsOnlyTheAppsOwnStep() {
-        // 120 FPS on a 120 Hz display, frames +-3 ms off their slot; each frame leaves the codec, is released 50 us later
-        long period = 8_333_333L;
-        RefreshRelease release = grid(100 * MS, 94 * MS, period);
-        AbFrames frames = new AbFrames();
-        frames.drain(0);
+    /**
+     * Balanced at a stream rate and display refresh with jitter: no frame is dropped, every shown frame follows the one before
+     * by {@code refreshes} refreshes once the cadence has settled (at most one late start), and no frame waits more than a
+     * stream frame beyond the first refresh it could make. The host's clock drifts by one refresh over the run, so the
+     * frames' phase against the latch sweeps over every offset.
+     */
+    private static void assertEvenWithoutDrops(long periodNs, long frameNs, int refreshes, double jitterMs) {
+        RefreshRelease release = grid(100 * MS, 100 * MS - periodNs * 6 / 10, periodNs);
         RefreshRelease.Decision decision = new RefreshRelease.Decision();
-        for (int k = 0; k < 240; k++) {
-            long decodedNs = 200 * MS + k * period + jitterNs(k, 3);
-            long releaseNs = decodedNs + 50_000L;
-            release.decide(releaseNs, RefreshRelease.Policy.NEWEST, 800_000_000L / 120, decision);
-            frames.onReleased(k, decodedNs, releaseNs, releaseNs + 30_000L, decision.timestampNs);
+        int frames = 600, restarts = 0;
+        long shown = 0;
+        for (int k = 0; k < frames; k++) {
+            long nowNs = 200 * MS + k * frameNs + k * periodNs / frames + jitterNs(k, jitterMs);
+            release.decide(nowNs, RefreshRelease.Policy.NEWEST, frameNs, decision);
+            assertFalse("frame " + k + " dropped the waiting one", decision.replaces);
+            // The first refresh it could make is at most a period and its latch margin away; the wait adds at most a frame
+            assertTrue("frame " + k + " waits " + (decision.targetNs - nowNs) / 1e6 + " ms",
+                    decision.targetNs - nowNs <= frameNs + periodNs + periodNs * 6 / 10 + MS);
+            if (shown != 0 && Math.abs(decision.targetNs - shown - refreshes * periodNs) > periodNs / 2) restarts++;
+            shown = decision.targetNs;
         }
-        AbFrames.Window window = frames.drain(3000 * MS);
-        // Nothing is held for a later refresh: the wait is the 50 us from the codec to the release (Linux: 0.26 ms)
-        assertEquals(0.05f, window.frameWait.avgMs, 0.001f);
-        assertEquals(0.05f, window.frameWait.p95Ms, 0.001f);
+        assertTrue("the cadence restarted " + restarts + " times", restarts <= 2);
+    }
+
+    /** DELOS-android #324: 1.7.0's newest-wins Balanced dropped about 4 % of a 60 FPS stream on 60 Hz with +-2 ms jitter. */
+    @Test public void sixtyFramesOnSixtyHertzWithJitterDropNothing() {
+        assertEvenWithoutDrops(16_666_667L, 16_666_667L, 1, 2);
+        assertEvenWithoutDrops(16_666_667L, 16_666_667L, 1, 5);
+    }
+
+    @Test public void atTheDisplayRateWithJitterNoFrameIsDroppedOrShownTwice() {
+        assertEvenWithoutDrops(8_333_333L, 8_333_333L, 1, 3);
     }
 
     @Test public void sixtyFramesOnAHundredTwentyHertzKeepAnEvenCadenceUnderJitter() {
-        long period = 8_333_333L;
-        long minInterval = 800_000_000L / 60;
-        RefreshRelease release = grid(100 * MS, 94 * MS, period);
-        RefreshRelease.Decision decision = new RefreshRelease.Decision();
-        long shown = 0;
-        boolean shownHeld = false;
-        int held = 0, frames = 0;
-        for (int k = 0; k < 300; k++) {
-            long nowNs = 200 * MS + k * 16_666_667L + jitterNs(k, 5);
-            release.decide(nowNs, RefreshRelease.Policy.NEWEST, minInterval, decision);
-            boolean isHeld = decision.timestampNs > nowNs;
-            if (!isHeld) assertEquals("not held: due at once", nowNs, decision.timestampNs);
-            if (decision.replaces) {
-                // It takes the waiting frame's refresh: the shown refresh stays the same
-                assertEquals(shown, decision.targetNs);
-                continue;
-            }
-            frames++;
-            if (isHeld) {
-                held++;
-                // A hold never follows a hold: no steady extra refresh of delay
-                assertFalse("two holds in a row at frame " + k, shownHeld);
-            }
-            // At least 80 % of a stream frame between shown refreshes, except the one step that ends a hold
-            if (shown != 0 && !shownHeld) {
-                assertTrue("uneven at frame " + k, decision.targetNs - shown >= minInterval - RefreshRelease.GRID_JITTER_NS);
-            }
-            shown = decision.targetNs;
-            shownHeld = isHeld;
-        }
-        assertTrue("held " + held + " of " + frames, held * 3 < frames);
+        assertEvenWithoutDrops(8_333_333L, 16_666_667L, 2, 5);
     }
 
     @Test public void aResetForgetsTheWaitingFrame() {

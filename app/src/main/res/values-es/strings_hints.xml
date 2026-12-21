@@ -36,6 +36,7 @@
     <string name="hint_ps_note_handheld">Una consola portátil no tiene panel táctil ni botón Crear, así que estos los sustituyen.</string>
     <string name="hint_ps_note_deck">El Steam Deck no tiene botón PS, panel táctil ni botón Crear, así que estos los sustituyen.</string>
     <string name="hint_ps_note_ps">El panel táctil y Crear funcionan como en tu PlayStation.</string>
-    <string name="hint_ps_note_tv">Tu TV se reserva el botón Home, así que no puede enviar PS.</string>
+    <string name="hint_ps_note_tv">Algunas TV se reservan el botón PS o Guide. En ellas, mantén pulsado Atrás medio segundo.</string>
+    <string name="hint_guide_note_tv">Algunas TV se reservan este botón. En ellas, mantén pulsado Atrás medio segundo.</string>
     <string name="hint_ps_remote">Para jugar en tu PlayStation, conecta un mando.</string>
 </resources>

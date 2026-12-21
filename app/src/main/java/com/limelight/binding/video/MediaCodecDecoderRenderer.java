@@ -2767,11 +2767,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
      */
     private void releaseAtRefresh(int index, long ptsUs, long dequeueNs) {
         final boolean balanced = prefs.framePacing == PreferenceConfiguration.FRAME_PACING_BALANCED;
-        // Balanced's old rule: at most one new frame per 80 % of a stream frame
-        final long minIntervalNs = balanced && refreshRate > 0 ? 800_000_000L / refreshRate : 0L;
+        // Balanced keeps the stream's cadence with one frame of slack (#324): one stream frame is its step
+        final long frameIntervalNs = balanced && refreshRate > 0 ? 1_000_000_000L / refreshRate : 0L;
         final long releaseNs = System.nanoTime();
         refreshRelease.decide(releaseNs, balanced ? RefreshRelease.Policy.NEWEST : RefreshRelease.Policy.IN_ORDER,
-                minIntervalNs, refreshDecision);
+                frameIntervalNs, refreshDecision);
         videoDecoder.releaseOutputBuffer(index, refreshDecision.timestampNs);
         released(ptsUs, dequeueNs, releaseNs, refreshDecision.timestampNs);
     }

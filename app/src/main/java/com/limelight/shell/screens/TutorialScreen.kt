@@ -75,7 +75,7 @@ internal object TutorialPreview {
 
 /** What a lesson page shows and has been done on it: its step, success, wrong presses, Continue, and the scene's layers. */
 @Stable
-private class LessonState(menuOpen: Boolean) {
+internal class LessonState(menuOpen: Boolean) {
     var step by mutableIntStateOf(0)
     var success by mutableStateOf(false)
     var wrong by mutableIntStateOf(0)
@@ -200,7 +200,7 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, paired: Boolean, o
         }
     }
     var tryPill by remember(index, input) { mutableStateOf(false) }
-    val chord = remember(control) { control?.chord?.takeIf { it.isNotEmpty() }?.let { ButtonShortcut(it) { if (lessonId == LessonId.STREAM) openStream() } } }
+    val chord = remember(control) { control?.chord?.takeIf { it.isNotEmpty() }?.let { TutorialChord(it) } }
     val keyboardCombo = remember { StreamMenuKeyboard.Combo() }
     val handle by rememberUpdatedState<(AndroidKey) -> Boolean>({ event ->
         handleKey(event, KeyContext(page, lessonId, step, state, control, chord, keyboardCombo, wayOut, skipFocus, input, device),
@@ -358,8 +358,8 @@ private fun ghostFor(goal: StepGoal): GhostPath? = when (goal) {
 }
 
 /** What [handleKey] reads of the page. */
-private class KeyContext(
-    val page: Page, val lesson: LessonId?, val step: LessonStep?, val state: LessonState, val control: StreamControl?, val chord: ButtonShortcut?,
+internal class KeyContext(
+    val page: Page, val lesson: LessonId?, val step: LessonStep?, val state: LessonState, val control: StreamControl?, val chord: TutorialChord?,
     val keyboard: StreamMenuKeyboard.Combo, val wayOut: WayOut, val skipFocus: Boolean, val input: TutorialInput, val device: TutorialDevice,
 )
 
@@ -368,7 +368,7 @@ private class KeyContext(
  * then Y's skip (a held Y skips the tutorial), the stream lesson's controls, the options buttons; the other pad buttons count as wrong
  * presses. D-pad and A go to the focused element; Back goes to [back] through the BackHandler unless it is the stream lesson's control.
  */
-private fun handleKey(
+internal fun handleKey(
     event: AndroidKey, c: KeyContext, onSkipFocus: (Boolean) -> Unit, onY: (down: Boolean, at: Long) -> Unit, skipAll: () -> Unit,
     complete: () -> Unit, openStream: () -> Unit, wrong: () -> Unit, advance: () -> Unit, back: () -> Unit,
 ): Boolean {
@@ -396,9 +396,9 @@ private fun handleKey(
         }
         return true
     }
-    // A TV's stream menu buttons, held together and let go
-    if (c.lesson == LessonId.STREAM && c.chord != null && event.keyCode in c.control!!.chord) {
-        if (!c.state.success && !event.isCanceled) c.chord.onKey(event.keyCode, event.action, event.repeatCount)
+    // The stream menu buttons, held together and let go
+    if (c.lesson == LessonId.STREAM && c.chord != null && event.keyCode in c.chord.buttons) {
+        if (!c.state.success && !event.isCanceled && c.chord.onKey(event.keyCode, event.action, event.repeatCount)) openStream()
         return true
     }
     when (event.keyCode) {

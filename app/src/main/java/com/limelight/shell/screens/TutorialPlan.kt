@@ -277,3 +277,20 @@ internal data class StreamControl(
     val glyphs: List<List<Glyph>>, val body: Int, val action: Int, val hint: Int,
     val arg: String? = null, val chord: Set<Int> = emptySet(), val backIsAction: Boolean = false, val extra: Int? = null,
 )
+
+/**
+ * The stream lesson's [buttons] (the stream menu buttons, Select + Start by default), held together in any order and let go: [onKey]
+ * says when a key completes them, and the tutorial's key handling opens the stream with the lesson it is on at that key. One instance
+ * lives for the whole tutorial, so it holds no callback: a callback made with the page that created it (the intro) never opened the
+ * stream on the stream lesson (owner, 2026-12-21: Select + Start did nothing in the tutorial).
+ */
+internal class TutorialChord(val buttons: Set<Int>) {
+    private var completed = false
+    private val shortcut = com.limelight.shell.ButtonShortcut(buttons) { completed = true }
+
+    /** A key of [buttons]; true when it completes the chord (the last of them let go after all were held together). */
+    fun onKey(keyCode: Int, action: Int, repeatCount: Int): Boolean {
+        shortcut.onKey(keyCode, action, repeatCount)
+        return completed.also { completed = false }
+    }
+}

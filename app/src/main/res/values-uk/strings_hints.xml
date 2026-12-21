@@ -36,6 +36,7 @@
     <string name="hint_ps_note_handheld">Портативна консоль не має сенсорної панелі чи кнопки Створити, тож їх замінюють ці кнопки.</string>
     <string name="hint_ps_note_deck">Steam Deck не має кнопки PS, сенсорної панелі чи кнопки Створити, тож їх замінюють ці кнопки.</string>
     <string name="hint_ps_note_ps">Сенсорна панель і Створити працюють як на PlayStation.</string>
-    <string name="hint_ps_note_tv">Кнопку Home використовує телевізор, тож вона не може надіслати PS.</string>
+    <string name="hint_ps_note_tv">Деякі телевізори залишають кнопку PS або Guide собі. Тоді утримуй Назад пів секунди.</string>
+    <string name="hint_guide_note_tv">Деякі телевізори залишають цю кнопку собі. Тоді утримуй Назад пів секунди.</string>
     <string name="hint_ps_remote">Щоб грати на PlayStation, підключи геймпад.</string>
 </resources>

@@ -16,13 +16,16 @@ final class RefreshRelease {
     /** How a frame is placed when an earlier one is still waiting for its refresh. */
     enum Policy {
         /**
-         * Balanced: a newer frame takes the refresh of the one still waiting (the display shows only the newer), and at
-         * most one new frame is shown per 80 % of a stream frame (the old Choreographer rule, so a 60 FPS stream on a
-         * 120 Hz display keeps an even cadence). A frame that would come too early waits in the display for the refresh
-         * the rule allows, not in the app; every other frame is due at once for the next refresh it can make. The rule
-         * never holds two frames in a row: after a held frame the next one is shown at the first refresh it can make,
-         * so a hold cannot settle into a steady extra refresh of delay (each frame would otherwise be one refresh
-         * after the held one before it, and be held in turn).
+         * Balanced: the frames keep the stream's cadence with one frame of slack (DELOS-android #324). Each frame is aimed
+         * at the refresh nearest to one stream frame after the one before (60 FPS on 120 Hz: every second refresh; on
+         * 144 Hz: two and three refreshes in turn), never before the first refresh it can make. A frame that comes a little
+         * early waits in the display for its refresh, not in the app, so arrival jitter of up to a frame neither drops a
+         * frame nor shows one twice; a late frame is shown at the first refresh it can make and the cadence goes on from
+         * there. Only a frame more than one stream frame ahead of the first refresh it could make (frames came in a burst,
+         * or the host's clock ran ahead of the display's) takes the refresh of the frame still waiting, which the display
+         * then drops, so the delay never grows past one frame. 1.7.0's newest-wins release dropped a frame at every
+         * jitter that put two frames before one latch (about 4 % of the frames at 60 FPS on 60 Hz with +-2 ms), which
+         * showed as jitter in smooth camera pans.
          */
         NEWEST,
         /**
@@ -57,8 +60,8 @@ final class RefreshRelease {
     private long lastTargetNs;
     // Since when every released frame waited behind another (IN_ORDER), 0 when the last one did not
     private long backlogSinceNs;
-    // The last NEWEST frame was held for a later refresh than the first it could make (the cadence rule)
-    private boolean lastHeld;
+    // NEWEST's cadence: the exact time one stream frame after the last frame's (not on the grid), 0 after a reset
+    private long cadenceNs;
 
     /** Choreographer thread: a refresh expected at {@code presentNs}, buffers for it due by {@code deadlineNs}. */
     synchronized void publish(long presentNs, long deadlineNs, long refreshPeriodNs) {
@@ -72,15 +75,15 @@ final class RefreshRelease {
     synchronized void reset() {
         lastTargetNs = 0;
         backlogSinceNs = 0;
-        lastHeld = false;
+        cadenceNs = 0;
     }
 
     /**
-     * Places a frame released at {@code nowNs}. {@code minIntervalNs} is {@link Policy#NEWEST}'s smallest step between
-     * two shown frames (0: none). Without a refresh grid yet the frame is released as the old modes did: due at once
-     * for Balanced, timestamp 0 for the in-order modes.
+     * Places a frame released at {@code nowNs}. {@code frameIntervalNs} is one stream frame, {@link Policy#NEWEST}'s
+     * cadence (0: unknown, the newest frame takes the next refresh). Without a refresh grid yet the frame is released as
+     * the old modes did: due at once for Balanced, timestamp 0 for the in-order modes.
      */
-    synchronized void decide(long nowNs, Policy policy, long minIntervalNs, Decision out) {
+    synchronized void decide(long nowNs, Policy policy, long frameIntervalNs, Decision out) {
         out.replaces = false;
         out.backlog = 0;
         final long period = periodNs;
@@ -94,21 +97,31 @@ final class RefreshRelease {
         // A target within half a period of a refresh is that refresh (the published grid jitters slightly)
         final boolean lastStillWaiting = lastTargetNs != 0 && lastTargetNs > next - period / 2;
         if (policy == Policy.NEWEST) {
-            long target = next;
-            boolean held = false;
-            if (lastStillWaiting) {
-                target = lastTargetNs;
-                out.replaces = true;
-                held = lastHeld;
-            } else if (!lastHeld && lastTargetNs != 0 && minIntervalNs > 0 && next - lastTargetNs < minIntervalNs - GRID_JITTER_NS) {
-                target = next + ceilDiv(lastTargetNs + minIntervalNs - GRID_JITTER_NS - next, period) * period;
-                held = true;
+            long target;
+            if (lastTargetNs == 0 || frameIntervalNs <= 0) {
+                target = lastStillWaiting ? lastTargetNs : next;
+            } else {
+                // The refresh nearest one stream frame after the last frame
+                final long cadence = cadenceNs + frameIntervalNs;
+                final long slot = gridPresentNs + Math.floorDiv(cadence - gridPresentNs + period / 2, period) * period;
+                if (slot < next) {
+                    // Late: the first refresh it can make
+                    target = next;
+                } else if (slot - next > frameIntervalNs + period / 2) {
+                    // More than a frame ahead of the first refresh it could make: it takes the waiting frame's refresh
+                    target = lastStillWaiting ? lastTargetNs : next;
+                } else {
+                    target = slot;
+                }
             }
-            lastHeld = held;
+            // The cadence goes on from the refresh the frame got, or from its exact time when it got the refresh nearest it
+            cadenceNs = lastTargetNs != 0 && frameIntervalNs > 0 && Math.abs(target - (cadenceNs + frameIntervalNs)) <= period / 2
+                    ? cadenceNs + frameIntervalNs : target;
+            out.replaces = lastStillWaiting && target == lastTargetNs;
             lastTargetNs = target;
             out.targetNs = target;
             // The next refresh it can make: due at once, so the compositor's next latch takes it (and the newest wins). A
-            // later refresh (the cadence rule): half a refresh before it, so it is neither shown earlier nor later.
+            // later refresh (its cadence): half a refresh before it, so it is neither shown earlier nor later.
             out.timestampNs = target > next + period / 2 ? PhaseLockDriver.releaseTimestampNs(target, period) : nowNs;
             return;
         }

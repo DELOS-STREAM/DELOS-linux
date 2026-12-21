@@ -36,6 +36,7 @@
     <string name="hint_ps_note_handheld">携帯ゲーム機にはタッチパッドやクリエイトボタンがないため、これらで代用します。</string>
     <string name="hint_ps_note_deck">Steam DeckにはPSボタン、タッチパッド、クリエイトボタンがないため、これらで代用します。</string>
     <string name="hint_ps_note_ps">タッチパッドとクリエイトはPlayStationと同じように使えます。</string>
-    <string name="hint_ps_note_tv">Homeボタンはテレビが使うため、PSを送れません。</string>
+    <string name="hint_ps_note_tv">一部のテレビはPSボタンやGuideボタンを自分で使います。その場合は、代わりに戻るを0.5秒長押ししてください。</string>
+    <string name="hint_guide_note_tv">一部のテレビはこのボタンを自分で使います。その場合は、代わりに戻るを0.5秒長押ししてください。</string>
     <string name="hint_ps_remote">PlayStationで遊ぶには、コントローラーを接続してください。</string>
 </resources>

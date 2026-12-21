@@ -36,6 +36,7 @@
     <string name="hint_ps_note_handheld">휴대용 게임기에는 터치패드나 만들기 버튼이 없어서 이 버튼들이 대신해요.</string>
     <string name="hint_ps_note_deck">Steam Deck에는 PS 버튼, 터치패드, 만들기 버튼이 없어서 이 버튼들이 대신해요.</string>
     <string name="hint_ps_note_ps">터치패드와 만들기는 PlayStation에서처럼 작동해요.</string>
-    <string name="hint_ps_note_tv">Home 버튼은 TV가 사용하므로 PS를 보낼 수 없어요.</string>
+    <string name="hint_ps_note_tv">일부 TV는 PS 또는 Guide 버튼을 직접 사용해요. 그럴 땐 대신 뒤로를 0.5초간 누르세요.</string>
+    <string name="hint_guide_note_tv">일부 TV는 이 버튼을 직접 사용해요. 그럴 땐 대신 뒤로를 0.5초간 누르세요.</string>
     <string name="hint_ps_remote">PlayStation에서 플레이하려면 컨트롤러를 연결하세요.</string>
 </resources>

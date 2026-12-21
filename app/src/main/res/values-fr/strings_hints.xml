@@ -36,6 +36,7 @@
     <string name="hint_ps_note_handheld">Une console portable n’a ni pavé tactile ni bouton Créer : ces boutons les remplacent.</string>
     <string name="hint_ps_note_deck">Le Steam Deck n’a ni bouton PS, ni pavé tactile, ni bouton Créer : ces boutons les remplacent.</string>
     <string name="hint_ps_note_ps">Le pavé tactile et Créer fonctionnent comme sur ta PlayStation.</string>
-    <string name="hint_ps_note_tv">Ta TV garde le bouton Home pour elle : il ne peut pas envoyer PS.</string>
+    <string name="hint_ps_note_tv">Quelques TV gardent le bouton PS ou Guide pour elles. Dans ce cas, maintiens Retour une demi-seconde.</string>
+    <string name="hint_guide_note_tv">Quelques TV gardent ce bouton pour elles. Dans ce cas, maintiens Retour une demi-seconde.</string>
     <string name="hint_ps_remote">Pour jouer sur ta PlayStation, connecte une manette.</string>
 </resources>

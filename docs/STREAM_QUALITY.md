@@ -72,7 +72,7 @@ The frame-pacing help describes each mode in all ten app languages.
 | Choice | Behavior and selection guidance |
 |---|---|
 | Lowest latency | Shows the newest decoded frame immediately; may stutter. Start here. |
-| Balanced | Hands each decoded frame to the display at once for the next refresh it can make (the newest frame wins), but never shows two new frames closer than 80 % of a stream frame. Try it when Lowest latency stutters. |
+| Balanced | Hands each decoded frame to the display for the refresh one stream frame after the one before, never before the first refresh it can make; a frame that comes a little early waits there, so arrival jitter of up to a frame drops nothing (#324). Try it when Lowest latency stutters. |
 | Balanced with FPS limit | Requests fewer frames near display refresh; frames are shown in order, as Smoothest video. |
 | Smoothest video | Shows every frame in order, which adds buffering and latency for steadier delivery; a queue that persists half a second is cut by one frame. |
 | Warp Drive / Warp 2 | Request 2× / 4× FPS. Both need spare PC GPU capacity; device support varies. |
@@ -110,6 +110,30 @@ waits in the app for a display callback. It applies to GameStream and PlayStatio
 | Balanced | Decoded frames waited in a two-frame queue; each Choreographer callback released the *oldest*, so a frame that arrived just after a callback waited a refresh, and a steady one-frame delay could settle in. | The renderer thread releases the newest frame as it leaves the codec. A frame that can still make the next refresh (its latch deadline is ahead) is due at once (timestamp now): SurfaceFlinger's next latch takes it, and of two due frames it shows the newer (Moonlight's late latch, done by the compositor). Balanced's rule stays: at most one new frame per 80 % of a stream frame, so a 60 FPS stream on a 120 Hz display keeps an even cadence. A frame the rule moves to a later refresh is released with `target − period/2` and waits in the display, not in the app; a newer frame takes its place. The rule never holds two frames in a row: otherwise every frame after a held one would be one refresh after it and be held in turn, a steady extra refresh of delay (a 60 FPS simulation with ±5 ms jitter: 216 of 300 frames held, 10 ms average wait, against 27 held and 0.9 ms with the cap). With the upscaler the SDR swap presents at the same timestamp (as Phase lock). |
 | Smoothest video, Balanced with FPS limit | Released at once with timestamp 0: never dropped, shown in order, so a backlog in the display could grow and stay. | Still timestamp 0 and in order. A backlog that held for half a second (every frame waited behind another) is cut by one frame: the newest frame is released with a real timestamp, and SurfaceFlinger drops the frame queued right before it (Moonlight Qt's pacer drops a queue that never falls back the same way). |
 | Lowest latency, Fast V-Sync, Phase lock | Unchanged: Lowest latency already shows the newest frame at once; Fast V-Sync and Phase lock are deliberate pacers with their own comparison (`DelosPacing`). | |
+
+**Balanced's cadence (#324, 1.7.2).** The newest-wins release above dropped a frame whenever arrival jitter put two
+frames before one latch, and broke the 120 Hz cadence when a frame came late; a Lenovo Legion Y700 (Gen 3) showed it as
+jitter in smooth camera pans after 1.7.0. Balanced now keeps the stream's cadence with one frame of slack
+(`RefreshRelease.Policy.NEWEST`): each frame is aimed at the refresh nearest one stream frame after the one before
+(60 FPS on 120 Hz: every second refresh; on 144 Hz: two and three refreshes in turn), never before the first refresh it
+can make, and waits in the display (`target − period/2`), not in the app. A late frame is shown at the first refresh it
+can make and the cadence goes on from there; only a frame more than one stream frame ahead of the first refresh it
+could make (a burst, or the host's clock running ahead) takes the refresh of the frame still waiting, so the delay never
+grows past one frame. This replaces the 80 % rule. A simulation of 3000 frames of a 60 FPS stream whose phase sweeps
+across the latch, uniform jitter, latch 0.6 of a refresh before it (a one-off run of `RefreshRelease`;
+`RefreshReleaseTest` keeps the properties: nothing dropped, an even cadence, at most a frame of extra wait):
+
+| Display, jitter | 1.7.0 dropped | 1.7.0 uneven steps | Now dropped | Now uneven steps | Mean wait 1.7.0 → now |
+|---|---|---|---|---|---|
+| 60 Hz, ±2 ms | 4.3 % | 4.5 % | 0 | 0 | 18.2 → 20.0 ms |
+| 60 Hz, ±4 ms | 8.2 % | 9.0 % | 0 | 0 | 18.2 → 21.8 ms |
+| 90 Hz, ±2 ms | 6.5 % | 39.6 % | 0 | 49.9 % (the steady 1-2 pattern) | 17.1 → 16.8 ms |
+| 120 Hz, ±2 ms | 0 | 8.0 % | 0 | 0 | 9.8 → 10.9 ms |
+| 120 Hz, ±4 ms | 0 | 14.9 % | 0 | 0.1 % | 10.5 → 12.8 ms |
+| 144 Hz, ±4 ms | 0 | 39.4 % | 0 | 40 % (the steady 2-3 pattern) | 8.1 → 12.7 ms |
+
+The wait is from release to the refresh, latch margin included. Not verified on a device yet: the Odin A/B
+(`ab_pacing new` before and after) and the reporter's Y700.
 
 The refresh grid comes from a Choreographer frame callback on the "Video - Choreographer" thread: the callback's
 hardware vsync plus a period is the next refresh, the display's presentation deadline before it is its latch deadline

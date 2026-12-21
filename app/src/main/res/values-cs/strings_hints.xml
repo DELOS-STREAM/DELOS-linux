@@ -36,6 +36,7 @@
     <string name="hint_ps_note_handheld">Handheld nemá touchpad ani tlačítko Vytvořit, tak je zastoupí tato tlačítka.</string>
     <string name="hint_ps_note_deck">Steam Deck nemá tlačítko PS, touchpad ani tlačítko Vytvořit, tak je zastoupí tato tlačítka.</string>
     <string name="hint_ps_note_ps">Touchpad a Vytvořit fungují jako na PlayStation.</string>
-    <string name="hint_ps_note_tv">Tlačítko Home si nechává televize, takže PS poslat nemůže.</string>
+    <string name="hint_ps_note_tv">Některé televize si tlačítko PS nebo Guide nechávají pro sebe. Tam místo toho podrž Zpět půl sekundy.</string>
+    <string name="hint_guide_note_tv">Některé televize si toto tlačítko nechávají pro sebe. Tam místo toho podrž Zpět půl sekundy.</string>
     <string name="hint_ps_remote">Ke hraní na PlayStation připoj gamepad.</string>
 </resources>

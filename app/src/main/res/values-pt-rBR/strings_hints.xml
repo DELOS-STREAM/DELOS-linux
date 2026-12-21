@@ -36,6 +36,7 @@
     <string name="hint_ps_note_handheld">Um portátil não tem touchpad nem botão Criar, então estes fazem esse papel.</string>
     <string name="hint_ps_note_deck">O Steam Deck não tem botão PS, touchpad nem botão Criar, então estes fazem esse papel.</string>
     <string name="hint_ps_note_ps">O touchpad e Criar funcionam como no seu PlayStation.</string>
-    <string name="hint_ps_note_tv">Sua TV reserva o botão Home para si, então ele não pode enviar PS.</string>
+    <string name="hint_ps_note_tv">Algumas TVs reservam o botão PS ou Guide para si. Nelas, segure Voltar por meio segundo.</string>
+    <string name="hint_guide_note_tv">Algumas TVs reservam este botão para si. Nelas, segure Voltar por meio segundo.</string>
     <string name="hint_ps_remote">Para jogar no seu PlayStation, conecte um controle.</string>
 </resources>

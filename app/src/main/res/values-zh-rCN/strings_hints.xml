@@ -36,6 +36,7 @@
     <string name="hint_ps_note_handheld">掌机没有触摸板或创建键，由这些按键代替。</string>
     <string name="hint_ps_note_deck">Steam Deck 没有 PS 键、触摸板或创建键，由这些按键代替。</string>
     <string name="hint_ps_note_ps">触摸板和创建键的用法与 PlayStation 上相同。</string>
-    <string name="hint_ps_note_tv">电视会占用 Home 键，因此无法发送 PS。</string>
+    <string name="hint_ps_note_tv">部分电视会占用 PS 或 Guide 键。此时请改为长按返回键半秒。</string>
+    <string name="hint_guide_note_tv">部分电视会占用此按键。此时请改为长按返回键半秒。</string>
     <string name="hint_ps_remote">要在 PlayStation 上游玩，请连接手柄。</string>
 </resources>
