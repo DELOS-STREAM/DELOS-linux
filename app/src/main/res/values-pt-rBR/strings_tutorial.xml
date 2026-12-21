@@ -36,7 +36,6 @@
     <string name="tutorial_stream_chord_try">Pressionar %1$s juntos e soltar</string>
     <string name="hint_guide_title">Guide no seu PC</string>
     <string name="hint_guide_handheld">Pressione Guide ou segure Voltar por meio segundo para enviar o botão Guide ao PC: o overlay do Steam ou a Game Bar.</string>
-    <string name="tutorial_guide_sent">Guide enviado ao PC</string>
     <string name="tutorial_leave_title">Desconectar ou sair</string>
     <string name="tutorial_leave_body">Desconectar deixa o jogo rodando no PC para você voltar depois. Sair do app fecha o jogo no PC sem perguntar.</string>
     <string name="tutorial_leave_try">Escolha Desconectar</string>
@@ -114,11 +113,11 @@
     <string name="tutorial_options_try_ps">Pressione Options</string>
     <string name="tutorial_options_try_keys">Clique com o botão direito no jogo ou pressione O</string>
     <string name="tutorial_options_try_remote">Segure OK</string>
-    <string name="tutorial_stream_body_deck">Enquanto joga, pressione brevemente L4 para abrir o menu do stream: teclado, overlay de desempenho, bitrate, upscaler e mais. O jogo não recebe esse comando.</string>
+    <string name="tutorial_stream_body_deck">Enquanto joga, pressione R4 para abrir o menu do stream: teclado, overlay de desempenho, bitrate, upscaler e mais. O jogo não recebe esse comando.</string>
     <string name="tutorial_stream_body_keys">Enquanto joga, pressione %1$s para abrir o menu do stream: teclado, overlay de desempenho, bitrate, upscaler e mais. Todas as outras teclas vão para o jogo.</string>
     <string name="tutorial_stream_body_remote">Enquanto joga, pressione {B} para abrir o menu do stream: overlay de desempenho, bitrate e mais. Para jogar, conecte um controle; o controle remoto basta para configurar o DELOS.</string>
     <string name="tutorial_stream_back_gesture">O gesto ou o botão Voltar do seu dispositivo também o abre.</string>
-    <string name="tutorial_stream_try_deck">Pressione brevemente L4</string>
+    <string name="tutorial_stream_try_deck">Pressione R4</string>
     <string name="tutorial_stream_try_keys">Pressione %1$s</string>
     <string name="tutorial_stream_try_remote">Pressione Voltar</string>
     <string name="tutorial_short_move">Mover</string>

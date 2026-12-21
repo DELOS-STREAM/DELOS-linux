@@ -3,13 +3,13 @@
     <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
     <string name="hint_tip">Astuce</string>
     <string name="hint_close">Fermer</string>
-    <string name="hint_stream_deck">Appuie brièvement sur **L4** pour ouvrir le menu du stream.</string>
+    <string name="hint_stream_deck">Appuie sur **R4** pour ouvrir le menu du stream.</string>
     <string name="hint_stream_chord">Appuie en même temps sur **%1$s**, puis relâche pour ouvrir le menu du stream.</string>
     <string name="hint_stream_touch">**Balaye vers le haut** depuis le bord inférieur pour ouvrir le menu du stream.</string>
     <string name="hint_stream_keys">Appuie sur **%1$s** pour ouvrir le menu du stream.</string>
     <string name="hint_stream_remote">Appuie sur {B} pour ouvrir le menu du stream. Pour jouer, connecte une manette.</string>
     <string name="hint_guide_pc">Appuie sur {GUIDE} pour envoyer **Guide** au PC : l’overlay Steam ou la Game Bar.</string>
-    <string name="hint_guide_deck">Maintiens **L4** une demi-seconde pour envoyer Guide au PC : l’overlay Steam ou la Game Bar.</string>
+    <string name="hint_guide_deck">Appuie sur **L4** pour envoyer **Guide** au PC : l’overlay Steam ou la Game Bar. Le bouton Steam reste à Steam.</string>
     <string name="hint_windows_back">Sous Windows, Retour peut envoyer la Game Bar et la Vue des tâches à la place : Réglages › Commandes.</string>
     <string name="hint_pearl_fits">DELOS Pearl fonctionne bien sur cet appareil : jusqu’à %1$dp à %2$d FPS. Modifie-le dans Upscaler.</string>
     <string name="hint_pearl_slow">DELOS Pearl est trop lourd pour cet appareil à cette taille de stream. L’upscaler propose des modes plus légers.</string>

@@ -36,7 +36,6 @@
     <string name="tutorial_stream_chord_try">Appuyer sur %1$s ensemble, puis relâcher</string>
     <string name="hint_guide_title">Guide sur ton PC</string>
     <string name="hint_guide_handheld">Appuie sur Guide ou maintiens Retour une demi-seconde pour envoyer Guide au PC : l’overlay Steam ou la Game Bar.</string>
-    <string name="tutorial_guide_sent">Guide envoyé au PC</string>
     <string name="tutorial_leave_title">Déconnecter ou quitter</string>
     <string name="tutorial_leave_body">Déconnecter laisse le jeu tourner sur ton PC pour que tu puisses reprendre plus tard. Quitter l’appli ferme le jeu sur ton PC, sans confirmation.</string>
     <string name="tutorial_leave_try">Choisis Déconnecter</string>
@@ -114,11 +113,11 @@
     <string name="tutorial_options_try_ps">Appuie sur Options</string>
     <string name="tutorial_options_try_keys">Fais un clic droit sur le jeu ou appuie sur O</string>
     <string name="tutorial_options_try_remote">Maintiens OK</string>
-    <string name="tutorial_stream_body_deck">Pendant le jeu, appuie brièvement sur L4 pour ouvrir le menu du stream : clavier, overlay de performances, débit, upscaler et plus encore. Cet appui n’est pas transmis au jeu.</string>
+    <string name="tutorial_stream_body_deck">Pendant le jeu, appuie sur R4 pour ouvrir le menu du stream : clavier, overlay de performances, débit, upscaler et plus encore. Cet appui n’est pas transmis au jeu.</string>
     <string name="tutorial_stream_body_keys">Pendant le jeu, appuie sur %1$s pour ouvrir le menu du stream : clavier, overlay de performances, débit, upscaler et plus encore. Toutes les autres touches vont au jeu.</string>
     <string name="tutorial_stream_body_remote">Pendant le jeu, appuie sur {B} pour ouvrir le menu du stream : overlay de performances, débit et plus encore. Pour jouer, connecte une manette ; la télécommande suffit pour configurer DELOS.</string>
     <string name="tutorial_stream_back_gesture">Le geste ou le bouton Retour de ton appareil l’ouvre aussi.</string>
-    <string name="tutorial_stream_try_deck">Appuie brièvement sur L4</string>
+    <string name="tutorial_stream_try_deck">Appuie sur R4</string>
     <string name="tutorial_stream_try_keys">Appuie sur %1$s</string>
     <string name="tutorial_stream_try_remote">Appuie sur Retour</string>
     <string name="tutorial_short_move">Bouger</string>

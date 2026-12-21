@@ -3,13 +3,13 @@
     <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
     <string name="hint_tip">Dica</string>
     <string name="hint_close">Fechar</string>
-    <string name="hint_stream_deck">Pressione brevemente **L4** para abrir o menu do stream.</string>
+    <string name="hint_stream_deck">Pressione **R4** para abrir o menu do stream.</string>
     <string name="hint_stream_chord">Pressione **%1$s** ao mesmo tempo e solte para abrir o menu do stream.</string>
     <string name="hint_stream_touch">**Deslize da borda inferior para cima** para abrir o menu do stream.</string>
     <string name="hint_stream_keys">Pressione **%1$s** para abrir o menu do stream.</string>
     <string name="hint_stream_remote">Pressione {B} para abrir o menu do stream. Para jogar, conecte um controle.</string>
     <string name="hint_guide_pc">Pressione {GUIDE} para enviar o botão **Guide** ao PC: o overlay do Steam ou a Game Bar.</string>
-    <string name="hint_guide_deck">Segure **L4** por meio segundo para enviar o botão Guide ao PC: o overlay do Steam ou a Game Bar.</string>
+    <string name="hint_guide_deck">Pressione **L4** para enviar o botão **Guide** ao PC: o overlay do Steam ou a Game Bar. O botão Steam continua sendo do Steam.</string>
     <string name="hint_windows_back">No Windows, Voltar pode enviar Game Bar e Visão de Tarefas em vez disso: Configurações › Controles.</string>
     <string name="hint_pearl_fits">O DELOS Pearl roda bem neste dispositivo: até %1$dp a %2$d FPS. Altere em Upscaler.</string>
     <string name="hint_pearl_slow">O DELOS Pearl é pesado demais para este dispositivo neste tamanho de stream. O upscaler tem modos mais leves.</string>

@@ -36,7 +36,6 @@
     <string name="tutorial_stream_chord_try">Натисни %1$s разом і відпусти</string>
     <string name="hint_guide_title">Guide на ПК</string>
     <string name="hint_guide_handheld">Натисни Guide або утримуй Назад пів секунди, щоб надіслати на ПК кнопку Guide: для оверлею Steam або Game Bar.</string>
-    <string name="tutorial_guide_sent">Guide надіслано на ПК</string>
     <string name="tutorial_leave_title">Відключитись чи закрити</string>
     <string name="tutorial_leave_body">Відключитись залишає гру запущеною на ПК, тож ти зможеш повернутися пізніше. Закрити застосунок закриває гру на ПК без запитання.</string>
     <string name="tutorial_leave_try">Вибери Відключитись</string>
@@ -114,11 +113,11 @@
     <string name="tutorial_options_try_ps">Натисни Options</string>
     <string name="tutorial_options_try_keys">Клацни гру правою кнопкою або натисни O</string>
     <string name="tutorial_options_try_remote">Утримуй OK</string>
-    <string name="tutorial_stream_body_deck">Під час гри коротко натисни L4, щоб відкрити меню стріму: клавіатуру, оверлей продуктивності, бітрейт, апскейлер тощо. Гра не отримає це натискання.</string>
+    <string name="tutorial_stream_body_deck">Під час гри натисни R4, щоб відкрити меню стріму: клавіатуру, оверлей продуктивності, бітрейт, апскейлер тощо. Гра не отримає це натискання.</string>
     <string name="tutorial_stream_body_keys">Під час гри натисни %1$s, щоб відкрити меню стріму: клавіатуру, оверлей продуктивності, бітрейт, апскейлер тощо. Усі інші клавіші отримує гра.</string>
     <string name="tutorial_stream_body_remote">Під час гри натисни {B}, щоб відкрити меню стріму: оверлей продуктивності, бітрейт тощо. Щоб грати, підключи геймпад; для налаштування DELOS вистачить пульта.</string>
     <string name="tutorial_stream_back_gesture">Його також відкриває жест або кнопка Назад твого пристрою.</string>
-    <string name="tutorial_stream_try_deck">Коротко натисни L4</string>
+    <string name="tutorial_stream_try_deck">Натисни R4</string>
     <string name="tutorial_stream_try_keys">Натисни %1$s</string>
     <string name="tutorial_stream_try_remote">Натисни Назад</string>
     <string name="tutorial_short_move">Рух</string>

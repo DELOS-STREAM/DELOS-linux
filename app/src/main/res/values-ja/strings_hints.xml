@@ -3,13 +3,13 @@
     <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
     <string name="hint_tip">ヒント</string>
     <string name="hint_close">閉じる</string>
-    <string name="hint_stream_deck">**L4**を短く押すと、ストリームメニューが開きます。</string>
+    <string name="hint_stream_deck">**R4**を押すと、ストリームメニューが開きます。</string>
     <string name="hint_stream_chord">**%1$s** を同時に押してから離すと、ストリームメニューが開きます。</string>
     <string name="hint_stream_touch">画面の下端から**上にスワイプ**すると、ストリームメニューが開きます。</string>
     <string name="hint_stream_keys">**%1$s** を押すと、ストリームメニューが開きます。</string>
     <string name="hint_stream_remote">{B}を押すと、ストリームメニューが開きます。遊ぶにはコントローラーを接続してください。</string>
     <string name="hint_guide_pc">{GUIDE}を押すと、PCに**Guide**ボタンが送信され、SteamオーバーレイやGame Barを開けます。</string>
-    <string name="hint_guide_deck">**L4**を0.5秒長押しすると、PCにGuideボタンが送信され、SteamオーバーレイやGame Barを開けます。</string>
+    <string name="hint_guide_deck">**L4**を押すと、PCに**Guide**ボタンが送信され、SteamオーバーレイやGame Barを開けます。Steamボタンは引き続きSteamが使います。</string>
     <string name="hint_windows_back">Windowsでは、戻るでGame Barとタスクビューを送ることもできます：設定 › 操作。</string>
     <string name="hint_pearl_fits">DELOS Pearlはこの端末で快適に動作します：最大%1$dp、%2$d FPS。アップスケーラーで変更できます。</string>
     <string name="hint_pearl_slow">このストリームサイズでは、DELOS Pearlはこの端末には重すぎます。アップスケーラーには軽いモードがあります。</string>

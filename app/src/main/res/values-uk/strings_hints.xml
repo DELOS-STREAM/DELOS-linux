@@ -3,13 +3,13 @@
     <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
     <string name="hint_tip">Порада</string>
     <string name="hint_close">Закрити</string>
-    <string name="hint_stream_deck">Коротко натисни **L4**, щоб відкрити меню стріму.</string>
+    <string name="hint_stream_deck">Натисни **R4**, щоб відкрити меню стріму.</string>
     <string name="hint_stream_chord">Натисни **%1$s** разом і відпусти, щоб відкрити меню стріму.</string>
     <string name="hint_stream_touch">**Проведи вгору** від нижнього краю, щоб відкрити меню стріму.</string>
     <string name="hint_stream_keys">Натисни **%1$s**, щоб відкрити меню стріму.</string>
     <string name="hint_stream_remote">Натисни {B}, щоб відкрити меню стріму. Щоб грати, підключи геймпад.</string>
     <string name="hint_guide_pc">Натисни {GUIDE}, щоб надіслати на ПК кнопку **Guide**: для оверлею Steam або Game Bar.</string>
-    <string name="hint_guide_deck">Утримуй **L4** пів секунди, щоб надіслати на ПК кнопку Guide: для оверлею Steam або Game Bar.</string>
+    <string name="hint_guide_deck">Натисни **L4**, щоб надіслати на ПК кнопку **Guide**: для оверлею Steam або Game Bar. Кнопка Steam і далі належить Steam.</string>
     <string name="hint_windows_back">У Windows Назад може натомість надсилати Game Bar і Подання завдань: Налаштування › Керування.</string>
     <string name="hint_pearl_fits">DELOS Pearl добре працює на цьому пристрої: до %1$dp при %2$d FPS. Зміни це в апскейлері.</string>
     <string name="hint_pearl_slow">За такого розміру стріму DELOS Pearl завеликий для цього пристрою. В апскейлері є легші режими.</string>

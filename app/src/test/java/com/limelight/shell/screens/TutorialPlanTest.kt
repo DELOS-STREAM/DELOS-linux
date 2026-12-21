@@ -88,8 +88,15 @@ class TutorialPlanTest {
         assertFalse(windows.backIsAction)
         // Buttons the player turned off: no lesson that asks for them
         assertNull(TutorialPlan.streamControl(TutorialInput.CONTROLLER, odin.copy(menuButtons = emptySet())))
-        // A Steam Deck: L4 (its Steam button is Steam's); no system Back
-        assertEquals(listOf(listOf(GUIDE)), TutorialPlan.streamControl(TutorialInput.CONTROLLER, deck)!!.glyphs)
+        // A Steam Deck: R4, its own button let go, as in a stream (L4 is Guide, the Steam button Steam's); no glyph draws it, no chord,
+        // no system Back
+        val deckControl = TutorialPlan.streamControl(TutorialInput.CONTROLLER, deck)!!
+        assertEquals(ShellKeys.KEYCODE_DECK_R4, deckControl.key)
+        assertTrue(deckControl.glyphs.isEmpty())
+        assertTrue(deckControl.chord.isEmpty())
+        assertFalse(deckControl.backIsAction)
+        // No other control has a button of its own
+        assertNull(handheld.key)
         // A TV: the stored chord, no Guide
         assertEquals(tv.menuButtons, TutorialPlan.streamControl(TutorialInput.CONTROLLER, tv)!!.chord)
         // A remote: its Back

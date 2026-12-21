@@ -37,7 +37,6 @@
     <string name="tutorial_stream_chord_try">Press %1$s together, then release</string>
     <string name="hint_guide_title">Guide on your PC</string>
     <string name="hint_guide_handheld">Press Guide, or hold Back for half a second, and your PC gets the Guide button: the Steam overlay or the Game Bar.</string>
-    <string name="tutorial_guide_sent">Guide sent to your PC</string>
     <string name="tutorial_leave_title">Disconnect or quit</string>
     <string name="tutorial_leave_body">Disconnect leaves the game running on your PC, so you can jump back in later. Quit app closes the game on your PC, without asking.</string>
     <string name="tutorial_leave_try">Choose Disconnect</string>
@@ -115,11 +114,11 @@
     <string name="tutorial_options_try_ps">Press Options</string>
     <string name="tutorial_options_try_keys">Right-click the game or press O</string>
     <string name="tutorial_options_try_remote">Hold OK</string>
-    <string name="tutorial_stream_body_deck">While you play, tap L4 to open the stream menu: keyboard, performance overlay, bitrate, upscaler and more. The game doesn’t get the press.</string>
+    <string name="tutorial_stream_body_deck">While you play, press R4 to open the stream menu: keyboard, performance overlay, bitrate, upscaler and more. The game doesn’t get the press.</string>
     <string name="tutorial_stream_body_keys">While you play, press %1$s to open the stream menu: keyboard, performance overlay, bitrate, upscaler and more. Every other key goes to the game.</string>
     <string name="tutorial_stream_body_remote">While you play, press {B} to open the stream menu: performance overlay, bitrate and more. To play games, connect a controller; the remote is enough to set DELOS up.</string>
     <string name="tutorial_stream_back_gesture">Your device’s Back gesture or Back button opens it too.</string>
-    <string name="tutorial_stream_try_deck">Tap L4</string>
+    <string name="tutorial_stream_try_deck">Press R4</string>
     <string name="tutorial_stream_try_keys">Press %1$s</string>
     <string name="tutorial_stream_try_remote">Press Back</string>
     <string name="tutorial_short_move">Move</string>

@@ -36,7 +36,6 @@
     <string name="tutorial_stream_chord_try">%1$s gleichzeitig drücken, dann loslassen</string>
     <string name="hint_guide_title">Guide am PC</string>
     <string name="hint_guide_handheld">Drücke Guide oder halte Zurück eine halbe Sekunde gedrückt, um Guide an deinen PC zu senden: für das Steam-Overlay oder die Game Bar.</string>
-    <string name="tutorial_guide_sent">Guide an deinen PC gesendet</string>
     <string name="tutorial_leave_title">Trennen oder beenden</string>
     <string name="tutorial_leave_body">Trennen lässt das Spiel auf deinem PC weiterlaufen, damit du später weiterspielen kannst. App beenden schließt das Spiel auf deinem PC ohne Nachfrage.</string>
     <string name="tutorial_leave_try">Wähle Trennen</string>
@@ -114,11 +113,11 @@
     <string name="tutorial_options_try_ps">Drücke Options</string>
     <string name="tutorial_options_try_keys">Klicke mit rechts auf das Spiel oder drücke O</string>
     <string name="tutorial_options_try_remote">Halte OK gedrückt</string>
-    <string name="tutorial_stream_body_deck">Drücke beim Spielen kurz L4, um das Stream-Menü zu öffnen: Tastatur, Leistungs-Overlay, Bitrate, Upscaler und mehr. Das Spiel erhält diesen Tastendruck nicht.</string>
+    <string name="tutorial_stream_body_deck">Drücke beim Spielen R4, um das Stream-Menü zu öffnen: Tastatur, Leistungs-Overlay, Bitrate, Upscaler und mehr. Das Spiel erhält diesen Tastendruck nicht.</string>
     <string name="tutorial_stream_body_keys">Drücke beim Spielen %1$s, um das Stream-Menü zu öffnen: Tastatur, Leistungs-Overlay, Bitrate, Upscaler und mehr. Alle anderen Tasten gehen an das Spiel.</string>
     <string name="tutorial_stream_body_remote">Drücke beim Spielen {B}, um das Stream-Menü zu öffnen: Leistungs-Overlay, Bitrate und mehr. Zum Spielen verbinde einen Controller; zum Einrichten von DELOS reicht die Fernbedienung.</string>
     <string name="tutorial_stream_back_gesture">Auch die Zurück-Geste oder Zurück-Taste deines Geräts öffnet es.</string>
-    <string name="tutorial_stream_try_deck">Drücke kurz L4</string>
+    <string name="tutorial_stream_try_deck">Drücke R4</string>
     <string name="tutorial_stream_try_keys">Drücke %1$s</string>
     <string name="tutorial_stream_try_remote">Drücke Zurück</string>
     <string name="tutorial_short_move">Bewegen</string>

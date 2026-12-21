@@ -3,13 +3,13 @@
     <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
     <string name="hint_tip">提示</string>
     <string name="hint_close">关闭</string>
-    <string name="hint_stream_deck">短按 **L4** 打开串流菜单。</string>
+    <string name="hint_stream_deck">按 **R4** 打开串流菜单。</string>
     <string name="hint_stream_chord">同时按下 **%1$s** 再松开，即可打开串流菜单。</string>
     <string name="hint_stream_touch">从底部边缘**向上滑动**即可打开串流菜单。</string>
     <string name="hint_stream_keys">按 **%1$s** 打开串流菜单。</string>
     <string name="hint_stream_remote">按{B}打开串流菜单。玩游戏请连接手柄。</string>
     <string name="hint_guide_pc">按下 {GUIDE}，即可向 PC 发送 **Guide** 按键，打开 Steam 浮层或 Game Bar。</string>
-    <string name="hint_guide_deck">长按 **L4** 半秒，即可向 PC 发送 Guide 按键，打开 Steam 浮层或 Game Bar。</string>
+    <string name="hint_guide_deck">按 **L4** 即可向 PC 发送 **Guide** 按键，打开 Steam 浮层或 Game Bar。Steam 按键仍归 Steam 使用。</string>
     <string name="hint_windows_back">在 Windows 上，返回键也可以改为发送 Game Bar 和任务视图：设置 › 操控。</string>
     <string name="hint_pearl_fits">DELOS Pearl 在此设备上运行良好：最高 %1$dp、%2$d FPS。可在超分辨率中更改。</string>
     <string name="hint_pearl_slow">在此串流尺寸下，DELOS Pearl 对此设备负担过重。超分辨率中有更轻量的模式。</string>

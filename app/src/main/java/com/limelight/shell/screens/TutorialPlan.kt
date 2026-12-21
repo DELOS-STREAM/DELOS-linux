@@ -21,7 +21,7 @@ internal enum class TutorialInput { CONTROLLER, TOUCH, KEYBOARD, REMOTE }
 /**
  * The controller in hand, for the lessons' wording and the stream menu's button: an Xbox-style pad ([XBOX], also a pad that is neither
  * PlayStation nor Xbox: [OTHER]), a DualSense or DualShock ([PLAYSTATION]), a handheld's built-in controls with the device's own Back
- * key ([HANDHELD], the Odin), the Steam Deck's ([DECK]: L4 is its Guide).
+ * key ([HANDHELD], the Odin), the Steam Deck's ([DECK]: R4 opens the stream menu, L4 is its Guide, the Steam button is Steam's).
  */
 internal enum class PadKind { XBOX, PLAYSTATION, OTHER, HANDHELD, DECK }
 
@@ -172,9 +172,11 @@ internal object TutorialPlan {
         TutorialInput.KEYBOARD -> StreamControl(listOf(StreamMenuKeyboard.caps()), R.string.tutorial_stream_body_keys, R.string.tutorial_stream_try_keys,
             R.string.hint_stream_keys, arg = StreamMenuKeyboard.label())
         TutorialInput.CONTROLLER -> when {
-            // The Deck: L4 (Steam keeps its own Steam button)
+            // The Deck: R4, as in a stream (DELOS for Linux's PadMenuButtons; Steam keeps its own Steam button, L4 is Guide). No glyph
+            // draws a back button, so the texts name it
             !device.tv && device.pad == PadKind.DECK ->
-                StreamControl(listOf(listOf(GUIDE)), R.string.tutorial_stream_body_deck, R.string.tutorial_stream_try_deck, R.string.hint_stream_deck)
+                StreamControl(emptyList(), R.string.tutorial_stream_body_deck, R.string.tutorial_stream_try_deck, R.string.hint_stream_deck,
+                    key = ShellKeys.KEYCODE_DECK_R4)
             // Every other pad: the stream menu buttons held together (Guide is the PC's, DELOS-android#320), else nothing (no lesson
             // that asks for a shortcut the player turned off); the device's Back opens it too (not with the Windows Back preference)
             device.menuButtons.isEmpty() -> null
@@ -271,11 +273,13 @@ internal enum class WayOut {
 /**
  * How the input opens the stream menu: the try's [glyphs] (alternatives of chords), the lesson's [body] ([arg] formats it and [action]),
  * the first stream's hint ([hint]), the stream menu buttons ([chord], held together and let go), whether Back is how ([backIsAction]: a remote's
- * Back, a handheld's key, a phone's gesture) and a sentence appended to the body ([extra]).
+ * Back, a handheld's key, a phone's gesture), a sentence appended to the body ([extra]) and a button of its own that opens it when let
+ * go ([key]: the Steam Deck's R4).
  */
 internal data class StreamControl(
     val glyphs: List<List<Glyph>>, val body: Int, val action: Int, val hint: Int,
     val arg: String? = null, val chord: Set<Int> = emptySet(), val backIsAction: Boolean = false, val extra: Int? = null,
+    val key: Int? = null,
 )
 
 /**

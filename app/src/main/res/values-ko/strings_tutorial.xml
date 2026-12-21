@@ -36,7 +36,6 @@
     <string name="tutorial_stream_chord_try">%1$s 함께 누른 뒤 놓기</string>
     <string name="hint_guide_title">PC의 Guide</string>
     <string name="hint_guide_handheld">Guide를 누르거나 뒤로를 0.5초간 누르면 PC에 Guide 버튼을 보내 Steam 오버레이나 Game Bar를 열어요.</string>
-    <string name="tutorial_guide_sent">PC에 Guide를 보냈어요</string>
     <string name="tutorial_leave_title">연결 끊기와 종료</string>
     <string name="tutorial_leave_body">연결 끊기는 PC의 게임을 계속 실행해 나중에 돌아올 수 있어요. 앱 종료는 확인 없이 PC의 게임을 닫아요.</string>
     <string name="tutorial_leave_try">연결 끊기 선택</string>
@@ -114,11 +113,11 @@
     <string name="tutorial_options_try_ps">OPTIONS 버튼을 눌러요</string>
     <string name="tutorial_options_try_keys">게임을 오른쪽 클릭하거나 O를 눌러요</string>
     <string name="tutorial_options_try_remote">확인을 길게 눌러요</string>
-    <string name="tutorial_stream_body_deck">플레이 중 L4를 짧게 누르면 스트림 메뉴가 열려요. 키보드, 성능 오버레이, 비트레이트, 업스케일러 등을 사용할 수 있어요. 이 입력은 게임에 전달되지 않아요.</string>
+    <string name="tutorial_stream_body_deck">플레이 중 R4를 누르면 스트림 메뉴가 열려요. 키보드, 성능 오버레이, 비트레이트, 업스케일러 등을 사용할 수 있어요. 이 입력은 게임에 전달되지 않아요.</string>
     <string name="tutorial_stream_body_keys">플레이 중 %1$s 를 누르면 스트림 메뉴가 열려요. 키보드, 성능 오버레이, 비트레이트, 업스케일러 등을 사용할 수 있어요. 다른 키는 모두 게임으로 전달돼요.</string>
     <string name="tutorial_stream_body_remote">플레이 중 {B}를 누르면 스트림 메뉴가 열려요. 성능 오버레이, 비트레이트 등을 사용할 수 있어요. 게임을 하려면 컨트롤러를 연결하세요. DELOS 설정은 리모컨만으로 충분해요.</string>
     <string name="tutorial_stream_back_gesture">기기의 뒤로 제스처나 뒤로 버튼으로도 열려요.</string>
-    <string name="tutorial_stream_try_deck">L4를 짧게 눌러요</string>
+    <string name="tutorial_stream_try_deck">R4를 눌러요</string>
     <string name="tutorial_stream_try_keys">%1$s 를 눌러요</string>
     <string name="tutorial_stream_try_remote">뒤로를 눌러요</string>
     <string name="tutorial_short_move">이동</string>

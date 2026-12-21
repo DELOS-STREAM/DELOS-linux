@@ -36,7 +36,6 @@
     <string name="tutorial_stream_chord_try">同时按下%1$s，然后松开</string>
     <string name="hint_guide_title">电脑上的 Guide</string>
     <string name="hint_guide_handheld">按下 Guide，或长按返回键半秒，即可向 PC 发送 Guide 按键，打开 Steam 浮层或 Game Bar。</string>
-    <string name="tutorial_guide_sent">已向 PC 发送 Guide</string>
     <string name="tutorial_leave_title">断开或退出</string>
     <string name="tutorial_leave_body">断开会让游戏继续在 PC 上运行，方便你稍后回来。退出应用会直接关闭 PC 上的游戏，不再询问。</string>
     <string name="tutorial_leave_try">选择断开</string>
@@ -114,11 +113,11 @@
     <string name="tutorial_options_try_ps">按 OPTIONS 键</string>
     <string name="tutorial_options_try_keys">右键单击游戏或按 O</string>
     <string name="tutorial_options_try_remote">长按确定键</string>
-    <string name="tutorial_stream_body_deck">游玩时短按 L4，打开串流菜单：键盘、性能浮层、码率、超分等功能都在这里。游戏不会收到这次按键。</string>
+    <string name="tutorial_stream_body_deck">游玩时按 R4，打开串流菜单：键盘、性能浮层、码率、超分等功能都在这里。游戏不会收到这次按键。</string>
     <string name="tutorial_stream_body_keys">游玩时按 %1$s 打开串流菜单：键盘、性能浮层、码率、超分等功能都在这里。其他按键都会发送给游戏。</string>
     <string name="tutorial_stream_body_remote">游玩时按{B}打开串流菜单：性能浮层、码率等功能都在这里。玩游戏请连接手柄；设置 DELOS 用遥控器就够了。</string>
     <string name="tutorial_stream_back_gesture">设备的返回手势或返回键也能打开它。</string>
-    <string name="tutorial_stream_try_deck">短按 L4</string>
+    <string name="tutorial_stream_try_deck">按 R4</string>
     <string name="tutorial_stream_try_keys">按 %1$s</string>
     <string name="tutorial_stream_try_remote">按返回键</string>
     <string name="tutorial_short_move">移动</string>

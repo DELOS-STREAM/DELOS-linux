@@ -124,7 +124,7 @@ internal fun streamHint(res: ShellText, input: TutorialInput, device: TutorialDe
 
 /**
  * The stream menu's first opening (prototype "First stream menu"): how the input sends Guide to the PC (Guide itself, DELOS-android#320;
- * a handheld's held Back too, with the Windows Back line; the Deck's held L4; on a TV the line that a few TVs keep Guide, where a held
+ * a handheld's held Back too, with the Windows Back line; the Deck's L4; on a TV the line that a few TVs keep Guide, where a held
  * Back sends it), and DELOS Pearl's verdict from the device benchmark ([verdict]); null where it has neither.
  */
 internal fun streamMenuHint(res: ShellText, input: TutorialInput, device: TutorialDevice, verdict: GpuVerdict?): HintContent? {

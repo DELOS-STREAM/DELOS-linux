@@ -3,13 +3,13 @@
     <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
     <string name="hint_tip">Consejo</string>
     <string name="hint_close">Cerrar</string>
-    <string name="hint_stream_deck">Pulsa brevemente **L4** para abrir el menú del stream.</string>
+    <string name="hint_stream_deck">Pulsa **R4** para abrir el menú del stream.</string>
     <string name="hint_stream_chord">Pulsa **%1$s** a la vez y suelta para abrir el menú del stream.</string>
     <string name="hint_stream_touch">**Desliza hacia arriba** desde el borde inferior para abrir el menú del stream.</string>
     <string name="hint_stream_keys">Pulsa **%1$s** para abrir el menú del stream.</string>
     <string name="hint_stream_remote">Pulsa {B} para abrir el menú del stream. Para jugar, conecta un mando.</string>
     <string name="hint_guide_pc">Pulsa {GUIDE} para enviar **Guide** al PC: el overlay de Steam o la Game Bar.</string>
-    <string name="hint_guide_deck">Mantén pulsado **L4** medio segundo para enviar Guide al PC: el overlay de Steam o la Game Bar.</string>
+    <string name="hint_guide_deck">Pulsa **L4** para enviar **Guide** al PC: el overlay de Steam o la Game Bar. El botón Steam sigue siendo de Steam.</string>
     <string name="hint_windows_back">En Windows, Atrás puede enviar Game Bar y Vista de tareas en su lugar: Ajustes › Controles.</string>
     <string name="hint_pearl_fits">DELOS Pearl funciona bien en este dispositivo: hasta %1$dp a %2$d FPS. Cámbialo en Escalador.</string>
     <string name="hint_pearl_slow">DELOS Pearl es demasiado exigente para este dispositivo con este tamaño de stream. El escalador tiene modos más ligeros.</string>

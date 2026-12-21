@@ -85,9 +85,6 @@ internal class LessonState(menuOpen: Boolean) {
     var info by mutableStateOf(false)
     var launching by mutableStateOf(false)
     var stream by mutableStateOf(false)
-    /** Guide held since (uptime ms; 0 while up) and whether a hold reached Guide (the "Guide sent" chip, never the lesson). */
-    var guideSince by mutableLongStateOf(0L)
-    var guideSent by mutableStateOf(false)
     var picked by mutableStateOf<BarItem?>(null)
 }
 
@@ -215,15 +212,6 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, paired: Boolean, o
             val held = com.limelight.shell.platform.SystemClock.uptimeMillis() - since
             skipHold = (held / TutorialPlan.SKIP_HOLD_MS.toFloat()).coerceIn(0f, 1f)
             if (held >= TutorialPlan.SKIP_HOLD_MS) { ySince = 0L; skipHold = 0f; skipAll(); break }
-            withFrameNanos { }
-        }
-    }
-    // Guide held in the stream lesson: at the hold time the PC would get Guide (the chip), not the menu
-    LaunchedEffect(state.guideSince) {
-        val since = state.guideSince
-        if (since == 0L) return@LaunchedEffect
-        while (state.guideSince == since) {
-            if (com.limelight.shell.platform.SystemClock.uptimeMillis() - since >= TUTORIAL_HOLD_MS) { state.guideSent = true; break }
             withFrameNanos { }
         }
     }
@@ -401,24 +389,17 @@ internal fun handleKey(
         if (!c.state.success && !event.isCanceled && c.chord.onKey(event.keyCode, event.action, event.repeatCount)) openStream()
         return true
     }
+    // The lesson's own button (the Steam Deck's R4), let go
+    if (c.lesson == LessonId.STREAM && c.control?.key == event.keyCode) {
+        if (up && !c.state.success && !event.isCanceled) openStream()
+        return true
+    }
     when (event.keyCode) {
         ShellKeys.KEYCODE_BUTTON_Y -> {
             if (learning && c.wayOut != WayOut.SKIP_PILL) {
                 if (down) onY(true, event.downTime)
                 else if (event.action == AndroidKey.ACTION_UP) onY(false, event.eventTime)
             }
-            return true
-        }
-        ShellKeys.KEYCODE_BUTTON_MODE -> {
-            // Guide (the Deck's L4): a tap opens the stream menu where it is the lesson's control; a hold would be Guide on the PC
-            if (c.lesson == LessonId.STREAM && !c.device.tv && GUIDE in c.control?.glyphs.orEmpty().flatten()) {
-                if (down) c.state.guideSince = event.downTime
-                else if (event.action == AndroidKey.ACTION_UP) {
-                    val held = event.eventTime - event.downTime
-                    c.state.guideSince = 0L
-                    if (held < TUTORIAL_HOLD_MS && !event.isCanceled && !c.state.success) openStream()
-                }
-            } else if (up) wrong()
             return true
         }
         ShellKeys.KEYCODE_BACK -> {
@@ -437,7 +418,9 @@ internal fun handleKey(
             }
             return true
         }
-        ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_L1, ShellKeys.KEYCODE_BUTTON_R1, ShellKeys.KEYCODE_BUTTON_L2, ShellKeys.KEYCODE_BUTTON_R2 -> {
+        // Guide is the PC's in a stream (the Deck's L4 too), never the stream menu: a wrong press here
+        ShellKeys.KEYCODE_BUTTON_MODE, ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_L1, ShellKeys.KEYCODE_BUTTON_R1,
+        ShellKeys.KEYCODE_BUTTON_L2, ShellKeys.KEYCODE_BUTTON_R2 -> {
             if (up) wrong()
             return true
         }
@@ -709,10 +692,6 @@ private fun BoxScope.LessonScene(lesson: LessonId, goal: StepGoal, input: Tutori
             .then(if (input == TutorialInput.TOUCH) Modifier.bottomSwipe { if (!state.success) openStream() } else Modifier),
             if (state.stream || state.success) "" else stringResource(R.string.tutorial_game)) {
             DockIn(state.stream || state.success, Modifier.align(Alignment.BottomCenter))
-            androidx.compose.animation.AnimatedVisibility(state.guideSent && !state.stream, Modifier.align(Alignment.TopCenter).padding(top = 34.px),
-                enter = fadeIn() + slideInVertically { -it }) {
-                TutorialChip(Symbols.CHECK_CIRCLE, stringResource(R.string.tutorial_guide_sent), LocalDelosColors.current.text)
-            }
         }
         LessonId.LEAVE -> TutorialGameScreen(Modifier.fillMaxWidth(.94f).aspectRatio(16f / 9f), "") {
             LeaveDock(Modifier.align(Alignment.BottomCenter)) { item ->

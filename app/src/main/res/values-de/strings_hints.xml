@@ -3,13 +3,13 @@
     <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
     <string name="hint_tip">Tipp</string>
     <string name="hint_close">Schließen</string>
-    <string name="hint_stream_deck">Drücke kurz **L4**, um das Stream-Menü zu öffnen.</string>
+    <string name="hint_stream_deck">Drücke **R4**, um das Stream-Menü zu öffnen.</string>
     <string name="hint_stream_chord">Drücke **%1$s** gleichzeitig und lass los, um das Stream-Menü zu öffnen.</string>
     <string name="hint_stream_touch">**Wische vom unteren Rand nach oben**, um das Stream-Menü zu öffnen.</string>
     <string name="hint_stream_keys">Drücke **%1$s**, um das Stream-Menü zu öffnen.</string>
     <string name="hint_stream_remote">Drücke {B}, um das Stream-Menü zu öffnen. Zum Spielen verbinde einen Controller.</string>
     <string name="hint_guide_pc">Drücke {GUIDE}, um **Guide** an deinen PC zu senden: für das Steam-Overlay oder die Game Bar.</string>
-    <string name="hint_guide_deck">Halte **L4** eine halbe Sekunde gedrückt, um Guide an deinen PC zu senden: für das Steam-Overlay oder die Game Bar.</string>
+    <string name="hint_guide_deck">Drücke **L4**, um **Guide** an deinen PC zu senden: für das Steam-Overlay oder die Game Bar. Die Steam-Taste bleibt bei Steam.</string>
     <string name="hint_windows_back">Unter Windows kann Zurück stattdessen Game Bar und Taskansicht senden: Einstellungen › Steuerung.</string>
     <string name="hint_pearl_fits">DELOS Pearl läuft gut auf diesem Gerät: bis %1$dp bei %2$d FPS. Ändern kannst du das unter Upscaler.</string>
     <string name="hint_pearl_slow">DELOS Pearl ist für dieses Gerät bei dieser Stream-Größe zu aufwendig. Der Upscaler hat leichtere Modi.</string>

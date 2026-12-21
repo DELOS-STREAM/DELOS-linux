@@ -113,6 +113,12 @@ object ShellKeys {
     const val KEYCODE_PROG_YELLOW = 185
     const val KEYCODE_PROG_BLUE = 186
     const val KEYCODE_APP_SWITCH = 187
+    const val KEYCODE_BUTTON_16 = 203
+    /**
+     * The Steam Deck's R4 back button as DELOS for Linux hands it to the shell outside a stream (the tutorial's stream lesson): Android has
+     * no key code for a back button, so it is Android's generic pad button 16, which no pad DELOS maps sends.
+     */
+    const val KEYCODE_DECK_R4 = KEYCODE_BUTTON_16
     const val KEYCODE_BRIGHTNESS_DOWN = 220
     const val KEYCODE_BRIGHTNESS_UP = 221
     const val KEYCODE_SLEEP = 223

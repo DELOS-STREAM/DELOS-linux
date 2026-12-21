@@ -3,13 +3,13 @@
     <!-- The one-time hints at first use (owner, 2026-12-16). "DELOS" is never translated or inflected. -->
     <string name="hint_tip">Tip</string>
     <string name="hint_close">Zavřít</string>
-    <string name="hint_stream_deck">Krátkým stiskem **L4** otevřeš menu streamu.</string>
+    <string name="hint_stream_deck">Stiskem **R4** otevřeš menu streamu.</string>
     <string name="hint_stream_chord">Současným stiskem **%1$s** a puštěním otevřeš menu streamu.</string>
     <string name="hint_stream_touch">**Přejetím** od spodního okraje nahoru otevřeš menu streamu.</string>
     <string name="hint_stream_keys">Klávesami **%1$s** otevřeš menu streamu.</string>
     <string name="hint_stream_remote">Tlačítkem {B} otevřeš menu streamu. Ke hraní připoj gamepad.</string>
     <string name="hint_guide_pc">**Stiskni** {GUIDE} a do PC se pošle tlačítko **Guide**: otevře Overlay služby Steam nebo Game Bar.</string>
-    <string name="hint_guide_deck">**Podrž L4** půl sekundy a do PC se pošle tlačítko **Guide**: otevře Overlay služby Steam nebo Game Bar.</string>
+    <string name="hint_guide_deck">**Stiskni L4** a do PC se pošle tlačítko **Guide**: otevře Overlay služby Steam nebo Game Bar. Tlačítko Steam dál ovládá Steam.</string>
     <string name="hint_windows_back">Ve Windows může Zpět místo toho posílat Game Bar a Task View: Nastavení › Ovládání.</string>
     <string name="hint_pearl_fits">DELOS Pearl na tomto zařízení běží dobře: až %1$dp při %2$d FPS. Změníš ho v Upscaleru.</string>
     <string name="hint_pearl_slow">DELOS Pearl je pro toto zařízení při této velikosti streamu příliš náročný. Upscaler má lehčí režimy.</string>
