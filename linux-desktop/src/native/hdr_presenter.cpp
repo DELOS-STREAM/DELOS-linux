@@ -3001,8 +3001,13 @@ bool openWindow(int width, int height, const int32_t display[4], char* report, i
     state.measure();
     // No system cursor over the launch: the stream shows it only when its pointer mode wants it (setPointer)
     SDL_ShowCursor(SDL_DISABLE);
-    // Steam's on-screen keyboard types text (SDL_TEXTINPUT, watchEvents); only in gamescope, where no input method can take a game's keys
-    if (inGamescope()) SDL_StartTextInput();
+    // Steam's on-screen keyboard types text (SDL_TEXTINPUT, watchEvents); only in gamescope, where no input method can take a game's keys.
+    // Text input alone: on a Steam Deck SDL would open Steam's keyboard with it (steam://open/keyboard; owner, 2026-12-21: it opened
+    // over the stream's launch); the player opens it with Steam + X
+    if (inGamescope()) {
+        SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");
+        SDL_StartTextInput();
+    }
     // KDE Plasma: out of the task bar and the window switcher, as the player sees one DELOS window
     DelosHdrSession::keepOutOfTaskbar(state.window);
     // gamescope shows PQ as it is: the interface's white is the brightness it shows SDR windows at
