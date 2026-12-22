@@ -35,9 +35,6 @@ import com.limelight.shell.data.IgdbImageCache
 import com.limelight.shell.data.PcRepository
 import com.limelight.shell.data.PcSetup
 import com.limelight.shell.data.ProfileStore
-import com.limelight.shell.keyboard.FullKeyboardOverlay
-import com.limelight.shell.keyboard.TextKeyboard
-import com.limelight.shell.keyboard.TextKeyboardHost
 import com.limelight.shell.platform.BackDispatcher
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.InputDevice
@@ -52,6 +49,7 @@ import com.limelight.shell.platform.MotionEvent
 import com.limelight.shell.platform.OnSharedPreferenceChangeListener
 import com.limelight.shell.platform.SharedPreferences
 import com.limelight.shell.platform.ShellKeys
+import com.limelight.shell.platform.SystemClock
 import com.limelight.shell.platform.ShellText
 import com.limelight.shell.settings.AppLanguage
 import com.limelight.shell.settings.AppearanceStore
@@ -123,9 +121,6 @@ class LinuxShell(
     /** Streams the shell starts; the host sets [LinuxStreams.window] once the window exists. */
     val streams = LinuxStreams(app)
 
-    /** The Delos keyboard of the shell's text fields: a desktop has no system on-screen keyboard (Controls.kt opens Android's). */
-    val textKeyboard = TextKeyboard()
-
     /** Brings the window to the front (the shell's own request, a stream's result). */
     var toFront: () -> Unit = {}
 
@@ -182,6 +177,7 @@ class LinuxShell(
         volumeHud = VolumeHud.attach(app) { appearance.appearance.value }
         repo = PcRepository(app, profiles::settings)
         shell = ShellState(if (profiles.profiles.value.all.isEmpty()) Screen.Boot() else Screen.Start)
+        prepareTextEntry()
         DelosToast.register(app, show = { message, durationMs, kind -> shell.showToast(message, durationMs = durationMs, kind = kind) })
         shell.onToast = { kind ->
             feedback.play(when (kind) {
@@ -338,12 +334,11 @@ class LinuxShell(
      */
     fun dispatchKey(event: KeyEvent, typing: Boolean): KeyEvent? {
         ControllerGlyphs.key(event)
-        // The text fields' keyboard owns the pad while it is up, as Android's system keyboard owns its window's keys
-        if (InputKinds.fromPad(event.source) && textKeyboard.onControllerKey(event)) return null
         // Any key shows the fullscreen viewer's overlay again, before a global shortcut may consume it
         shell.overviewViewerInput?.invoke()
         // Recording a button wants the raw key; the tutorial wants the keys as the shell sees them
         if (keys.capture != null && !keys.captureMapped) return if (keys.dispatch(event)) null else event
+        if (shell.textEntry.isOpen) return typeInField(event)
         val shellEvent = when {
             InputKinds.fromPad(event.source) -> event.also(::logUnknownPadKey)
             InputKinds.isKeyboard(InputDevice.getDevice(event.deviceId)) -> keyboardAsPad(event, typing)
@@ -352,6 +347,33 @@ class LinuxShell(
         if (keys.dispatch(shellEvent)) return null
         // A D-pad press that finds no element focused only gives the focus back, as Android's window does
         return if (focus.takesKey(shellEvent)) null else shellEvent
+    }
+
+    /**
+     * ShellActivity.typeInField: the DELOS keyboard is open over a text field, so a pad's keys are its keys. A hardware keyboard types into
+     * the field under it (that field keeps the focus); its Enter finishes and its Escape closes. Returns the event for the focused field.
+     */
+    private fun typeInField(event: KeyEvent): KeyEvent? {
+        val entry = shell.textEntry
+        if (InputKinds.fromPad(event.source)) {
+            entry.state.onKey(event.keyCode, event.action == KeyEvent.ACTION_DOWN, event.repeatCount, event.isCanceled, SystemClock.uptimeMillis())
+            return null
+        }
+        when (event.keyCode) {
+            ShellKeys.KEYCODE_ENTER, ShellKeys.KEYCODE_NUMPAD_ENTER -> if (event.action == KeyEvent.ACTION_UP) entry.finish()
+            ShellKeys.KEYCODE_ESCAPE -> if (event.action == KeyEvent.ACTION_UP) entry.cancel()
+            else -> return event
+        }
+        return null
+    }
+
+    /** Gives the shell's text fields the DELOS keyboard (ShellActivity.prepareTextEntry): a desktop has no other one on the screen. */
+    private fun prepareTextEntry() = with(shell.textEntry) {
+        available = true
+        onlyKeyboard = true
+        clipboard = {
+            runCatching { java.awt.Toolkit.getDefaultToolkit().systemClipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor) as? String }.getOrNull()
+        }
     }
 
     /** A touch, a click or a pointer move reached the window ([touch]: a press, else a move or the wheel). */
@@ -558,7 +580,6 @@ class LinuxShell(
                 LocalBackDispatcher provides back, LocalConfiguration provides shown.configuration,
                 androidx.compose.ui.platform.LocalViewConfiguration provides touchConfiguration,
             ) {
-                TextKeyboardHost(textKeyboard) {
                 Box(with(focus) { Modifier.shellFocus() }) {
                     CompositionLocalProvider(LocalLifecycleOwner provides shellLifecycle) {
                         // Behind a stream the shell keeps its state but is not drawn (Android's stopped activity)
@@ -566,8 +587,6 @@ class LinuxShell(
                             ShellRoot(appearance, feedback, keys, repo, boxArt, artwork, metadata, igdbImages, launcher, profiles, startup, setup, links, results, shell)
                         }
                     }
-                    // The text fields' keyboard, over the shell at the bottom of the window (ImeAvoidance moves the field above it)
-                    if (stream == null) FullKeyboardOverlay(app, textKeyboard.state) { textKeyboard.heightPx = it }
                     // Sony's sign-in page on its way (LinuxPsSignIn): the PlayStation background and DELOS's spinner over the shell
                     if (stream == null) LinuxPsSignIn.LoadingScreen(appearance, feedback)
                     // Reduced motion reaches the stream window too (the letterbox trim of Ambient mode, the stream menu)
@@ -576,7 +595,6 @@ class LinuxShell(
                     ) { com.limelight.desktop.streaming.StreamScreen(stream) }
                     // Above everything the shell shows; a stream draws its own as its top overlay
                     if (stream == null) volumeHud.Content()
-                }
                 }
             }
         }

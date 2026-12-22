@@ -104,8 +104,10 @@ private val platformUnportedRows: Set<String> = setOf(
     "checkbox_low_latency_audio",
 
     // Android display and input controls a desktop has no counterpart for (owner, 2026-12-05, DELOS-STREAM/DELOS-linux#10):
+    // the choice of the system's on-screen keyboard (a desktop has none),
     // screen orientation, the external-display and display-mode switches, the Joy-Con fix, the soft keyboard's QWERTY and
     // commit-text paths and Android's synthetic key events
+    "checkbox_system_text_keyboard",
     "checkbox_auto_orientation",
     "checkbox_auto_invert_video_resolution",
     "checkbox_enable_fullexdisplay",

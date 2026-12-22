@@ -314,6 +314,8 @@ internal class StreamInput(
         val menu = stream.menu
         val menuWasOpen = menu?.isOpen == true
         if (menu != null && menu.onExternalKey(event)) {
+            // Start held with the button the menu took is its shortcut, not the keyboard's Close (DelosStreamActivity.menuTook)
+            if (keyboard.shown) keyboard.state.menuTookKey()
             syncPad()
             return
         }
