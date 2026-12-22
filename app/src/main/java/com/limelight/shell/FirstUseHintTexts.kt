@@ -42,6 +42,12 @@ internal fun currentTutorialInput(): TutorialInput = when (ControllerGlyphs.kind
 }
 
 /**
+ * The input the Guide hint ([guideHint]) teaches: a connected pad's, whatever touched the game last. In a stream the pointer moves without
+ * meaning to leave the pad (a Steam Deck's trackpad, the touch screen), and the hint is about the pad's Guide all the same.
+ */
+internal fun guideInput(): TutorialInput = if (ControllerGlyphs.padConnected && ControllerGlyphs.remote == null) TutorialInput.CONTROLLER else currentTutorialInput()
+
+/**
  * The controller kind for [family] on a device with [deck] (a Steam Deck) or a [builtIn] pad (a handheld): a PlayStation pad is one
  * wherever it is connected; else the Deck's or the handheld's own controls; else a Nintendo or other pad, or an Xbox-style one.
  */

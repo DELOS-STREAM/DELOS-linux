@@ -126,7 +126,7 @@ internal class StreamHints(private val game: StreamSession, private val scope: C
             delay(GUIDE_DELAY_MS)
             game.runOnUiThread {
                 if (game.isFinishing || menuOpen() || shown.any { it.first == HintKind.GUIDE }) return@runOnUiThread
-                val content = guideHint(game.resources, currentTutorialInput(), tutorialDevice(game, ProfileStore.currentSettings(game), ControllerGlyphs.family))
+                val content = guideHint(game.resources, guideInput(), tutorialDevice(game, ProfileStore.currentSettings(game), ControllerGlyphs.family))
                     ?: return@runOnUiThread
                 present(listOf(HintKind.GUIDE to content))
             }
