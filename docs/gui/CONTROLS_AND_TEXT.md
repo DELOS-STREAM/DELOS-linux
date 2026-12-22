@@ -261,6 +261,9 @@ The profile pages (first run "Who's playing?", new and edit profile) do not have
 
 ### When Android's keyboard opens
 
+With a controller or a TV remote the fields open the DELOS keyboard instead ([TEXT_KEYBOARD.md](TEXT_KEYBOARD.md)); this section is about
+every other input, and about the setting and the languages that keep the system's keyboard.
+
 **Android's keyboard opens only when the field is activated.**
 
 | Event | Keyboard |

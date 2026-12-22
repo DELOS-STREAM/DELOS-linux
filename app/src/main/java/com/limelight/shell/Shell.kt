@@ -162,6 +162,7 @@ import com.limelight.diag.ReportOutcomeText
 import com.limelight.diag.ReportUploader
 import com.limelight.shell.ui.LocalImeAvoidance
 import com.limelight.shell.ui.rememberImeAvoidance
+import com.limelight.shell.keyboard.dialogOverKeys
 import com.limelight.shell.ui.secondaryClickOutside
 import com.limelight.shell.data.LocalArtwork
 import com.limelight.shell.data.downloadAll
@@ -856,7 +857,7 @@ fun Shell(
     val hintLifts = remember { com.limelight.shell.ui.HintLifts() }
     CompositionLocalProvider(
         LocalShell provides shell, LocalFocusTracker provides tracker, LocalGameActions provides actions, LocalDeviceActions provides devices,
-        com.limelight.shell.ui.LocalHintLifts provides hintLifts,
+        com.limelight.shell.ui.LocalHintLifts provides hintLifts, com.limelight.shell.keyboard.LocalTextEntry provides shell.textEntry,
         LocalBackdropHaze provides backdropHaze.takeUnless { tv }, LocalBackdropMirror provides backdropMirror, LocalLibrary provides library, LocalImeAvoidance provides imeAvoidance,
         com.limelight.shell.screens.LocalLinkTests provides linkTests, com.limelight.shell.ui.LocalStatusBarEdges provides statusEdges,
         // Touch: a focused choice or slider row's tap opens its popup at the row (issue #92)
@@ -1073,10 +1074,15 @@ fun Shell(
                     }
                 }
 
-                DialogLayer((shell.layer as? Layer.Dialog)?.dialog, haze) {
-                    feedback.play(Cue.BACK)
-                    shell.closeLayer()
+                Box(Modifier.fillMaxSize().dialogOverKeys(shell.textEntry)) {
+                    DialogLayer((shell.layer as? Layer.Dialog)?.dialog, haze) {
+                        feedback.play(Cue.BACK)
+                        shell.closeLayer()
+                    }
                 }
+
+                // Over the dialog or the page whose field it types into, under the hint bar
+                com.limelight.shell.keyboard.TextKeyboardLayer(shell.textEntry)
 
                 // "Which console?" (#180): the card goes first, then the chosen model's settings open
                 com.limelight.shell.ps.PsModelLayer(shell.layer == Layer.PsModel, haze) { model ->
@@ -1292,6 +1298,7 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
     fun hint(glyph: Glyph, @StringRes label: Int, @StringRes short: Int? = null) = Hint(glyph, res.getString(label), short?.let { res.getString(it) })
     val optionsHint = hint(Glyph.MENU_RIGHT, R.string.shell_hint_options).takeIf { options }
     val adjust = if (adjustable) listOf(hint(Glyph.ADJUST, R.string.shell_hint_adjust)) else emptyList()
+    if (shell.textEntry.isOpen) return textKeyboardHints(res, shell.textEntry)
     shell.portal?.let { return if (it.cancellable) listOf(hint(Glyph.B, R.string.shell_hint_cancel)) else emptyList() }
     if (shell.result != null) return listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back_to_library, R.string.shell_hint_back))
     shell.picker?.let { request ->
@@ -1370,6 +1377,24 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
             Screen.Profile, Screen.Devices -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back), hint(Glyph.MENU_LEFT, R.string.shell_hint_menu))
         }
     }
+}
+
+/** The DELOS keyboard's buttons while it types into a field (docs/gui/TEXT_KEYBOARD.md). */
+private fun textKeyboardHints(res: ShellText, entry: com.limelight.shell.keyboard.TextEntry): List<Hint> {
+    val keyboard = entry.state
+    fun hint(glyph: Glyph, @StringRes label: Int) = Hint(glyph, res.getString(label))
+    val type = Hint(Glyph.A, res.getString(R.string.keyboard_hint_type), hold = { entry.hold.value })
+    if (keyboard.strip != null) return listOf(type, hint(Glyph.B, R.string.keyboard_hint_close))
+    val text = !keyboard.field.digits
+    return listOfNotNull(
+        type,
+        hint(Glyph.B, R.string.keyboard_hint_delete),
+        hint(Glyph.X, R.string.keyboard_hint_space).takeIf { text },
+        hint(Glyph.Y, R.string.keyboard_hint_shift).takeIf { text && !keyboard.symbols },
+        Hint(Glyph.L1, res.getString(R.string.keyboard_hint_cursor), pair = Glyph.R1),
+        hint(Glyph.L2, R.string.keyboard_hint_accents).takeIf { keyboard.hasAccents },
+        hint(Glyph.MENU_RIGHT, R.string.keyboard_hint_done),
+    )
 }
 
 /** How long after the stream window took over the launch overlay is swapped for the exit background (before the system snapshots the stopped window). */

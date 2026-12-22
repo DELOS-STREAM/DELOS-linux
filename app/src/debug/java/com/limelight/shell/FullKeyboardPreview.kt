@@ -36,7 +36,7 @@ import com.limelight.shell.keyboard.KeyboardPrefs
  * `adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellActivity --es preview_screen full_keyboard`
  * and optionally `--ei preview_opacity <0..100>`, `--es preview_align <left|center|right>` and, to try the size settings,
  * `--ez preview_custom_size true --ei preview_height <dp> --ei preview_width <dp>` (1000 = full width). Touch, the D-pad, the left
- * stick, A, B and X work as in a stream; the keys that would go to the PC are listed at the top left. A tap on the scene
+ * stick and the pad's buttons work as in a stream; the keys that would go to the PC are listed at the top left. A tap on the scene
  * opens the keyboard again. Handled by `ShellActivity` before the shell (docs/GUI.md, "Full keyboard").
  */
 internal object FullKeyboardPreview {

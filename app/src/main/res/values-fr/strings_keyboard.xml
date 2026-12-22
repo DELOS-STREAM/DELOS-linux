@@ -5,5 +5,12 @@
     <string name="keyboard_hint_shift">Maj</string>
     <string name="keyboard_hint_delete">Suppr.</string>
     <string name="keyboard_hint_space">Espace</string>
+    <string name="keyboard_hint_cursor">Curseur</string>
     <string name="keyboard_title">CLAVIER À L’ÉCRAN</string>
+    <!-- The keyboard for the shell's own text fields -->
+    <string name="keyboard_hint_type">Écrire</string>
+    <string name="keyboard_hint_accents">Accents</string>
+    <string name="keyboard_hint_done">Terminé</string>
+    <string name="keyboard_key_done">Terminé</string>
+    <string name="keyboard_key_paste">Coller</string>
 </resources>

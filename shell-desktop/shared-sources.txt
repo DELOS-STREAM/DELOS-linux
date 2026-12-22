@@ -352,6 +352,10 @@ com/limelight/shell/keyboard/FullKeyboard.kt
 com/limelight/shell/keyboard/FullKeyboardInput.kt
 com/limelight/shell/keyboard/FullKeyboardState.kt
 com/limelight/shell/keyboard/KeyboardFit.kt
+com/limelight/shell/keyboard/TextEntry.kt
+com/limelight/shell/keyboard/TextInputState.kt
+com/limelight/shell/keyboard/TextKeyboardLayer.kt
+com/limelight/shell/keyboard/TextLayouts.kt
 com/limelight/shell/link/LinkFormats.kt
 com/limelight/shell/link/LinkGuidance.kt
 com/limelight/shell/link/LinkProbeClient.kt

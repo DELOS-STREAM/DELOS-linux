@@ -409,6 +409,7 @@ internal object ScreenPreviews {
         val size = LocalPreviewSize.current
         val world = remember(route) { PreviewWorld(base, activity, route, size) }
         DisposableEffect(world) {
+            (activity as? ShellActivity)?.prepareTextEntry(world.shell.textEntry)
             CompanionPreview.liveShell = world.shell // the companion window of a real second display follows this shell
             CompanionPreview.liveAppearance = world.appearanceStore.appearance // and its theme, palette and scale
             onDispose {

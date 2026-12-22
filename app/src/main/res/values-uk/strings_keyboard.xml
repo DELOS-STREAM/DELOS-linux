@@ -5,5 +5,12 @@
     <string name="keyboard_hint_shift">Shift</string>
     <string name="keyboard_hint_delete">Видалити</string>
     <string name="keyboard_hint_space">Пробіл</string>
+    <string name="keyboard_hint_cursor">Курсор</string>
     <string name="keyboard_title">ЕКРАННА КЛАВІАТУРА</string>
+    <!-- The keyboard for the shell's own text fields -->
+    <string name="keyboard_hint_type">Ввести</string>
+    <string name="keyboard_hint_accents">Літера ґ</string>
+    <string name="keyboard_hint_done">Готово</string>
+    <string name="keyboard_key_done">Готово</string>
+    <string name="keyboard_key_paste">Вставити</string>
 </resources>

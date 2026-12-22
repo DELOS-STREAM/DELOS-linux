@@ -5,5 +5,12 @@
     <string name="keyboard_hint_shift">Shift</string>
     <string name="keyboard_hint_delete">删除</string>
     <string name="keyboard_hint_space">空格</string>
+    <string name="keyboard_hint_cursor">光标</string>
     <string name="keyboard_title">屏幕键盘</string>
+    <!-- The keyboard for the shell's own text fields -->
+    <string name="keyboard_hint_type">输入</string>
+    <string name="keyboard_hint_accents">重音</string>
+    <string name="keyboard_hint_done">完成</string>
+    <string name="keyboard_key_done">完成</string>
+    <string name="keyboard_key_paste">粘贴</string>
 </resources>

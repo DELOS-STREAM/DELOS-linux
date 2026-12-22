@@ -172,6 +172,7 @@ fun settingIcon(key: String): String? = when (key) {
     "checkbox_smart_clipboard_sync_toast" -> Symbols.NOTIFICATIONS
     "checkbox_hide_clipboard_content" -> Symbols.CLIPBOARD_PRIVACY
     "seekbar_keyboard_axi_opacity", "seekbar_osc_opacity", "seekbar_osc_free_analog_stick_opacity" -> Symbols.OPACITY
+    "checkbox_system_text_keyboard" -> Symbols.ANDROID_KEYBOARD
     "onscreen_keyboard_autofit" -> Symbols.FIT_SCREEN
     "seekbar_onscreen_keyboard_height" -> Symbols.HEIGHT
     "seekbar_onscreen_keyboard_width" -> Symbols.WIDTH

@@ -1,8 +1,13 @@
 package com.limelight.shell.keyboard
 
+import com.limelight.shell.ui.BUTTON_INK_FRACTION
 import com.limelight.shell.ui.Compact
+import com.limelight.shell.ui.HintDetail
+import com.limelight.shell.ui.HintFitItem
 import com.limelight.shell.ui.StagePlanner
 import com.limelight.shell.ui.StageShape
+import com.limelight.shell.ui.fitHints
+import kotlin.math.ceil
 import kotlin.math.max
 import kotlin.math.min
 
@@ -122,5 +127,39 @@ object KeyboardFit {
             val size = if (key.small) fontSize * .8f else fontSize
             listOf(false, true).maxOf { shift -> measure(keyLabel(key, shift, caps = false).primary, size, false) }
         }
+    }
+}
+
+/**
+ * How the hint strip under the keys stays one line, in stage px: the title shows only where it has [TITLE_GAP] after the last hint; where
+ * the hints alone are wider than the keys (long translations on a narrow stage or a small custom width), the labels of the least important
+ * ones go and their caps stay ([fitHints]), as in the shell's hint bar.
+ */
+object HintStripFit {
+    /** A cap's visible size. The font's caps carry [CAP_AIR] of air on each side, so a cap is [CAP] wide. */
+    const val GLYPH = 36
+    const val CAP = GLYPH / BUTTON_INK_FRACTION
+    const val CAP_AIR = (CAP - GLYPH) / 2f
+
+    /** Between L1 and R1, between a cap and its label (12 visible) and between two hints (30 visible). */
+    const val PAIR_GAP = 4f
+    const val LABEL_GAP = 6f
+    const val HINT_GAP = 24f
+    const val TITLE_GAP = 30f
+
+    /** A hint: how wide its label is, whether it has a second cap and how important its label is ([rank], 0 most). */
+    class Item(val label: Float, val pair: Boolean, val rank: Int)
+
+    /** Whether each hint has its label, and whether the title shows. */
+    class Fit(val labels: List<Boolean>, val title: Boolean)
+
+    fun fit(width: Float, hints: List<Item>, title: Float): Fit {
+        val items = hints.map {
+            val caps = if (it.pair) 2 * CAP + PAIR_GAP else CAP
+            HintFitItem(it.rank, ceil(caps).toInt(), null, ceil(caps + LABEL_GAP + it.label).toInt())
+        }
+        val labels = fitHints(items, HINT_GAP.toInt(), width.toInt()).map { it == HintDetail.FULL }
+        val full = items.sumOf { it.full } + HINT_GAP * (items.size - 1)
+        return Fit(labels, full + TITLE_GAP + title <= width)
     }
 }

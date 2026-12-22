@@ -386,7 +386,9 @@
     <string name="summary_checkbox_ultra_low_latency">Fonctionne uniquement sur Snapdragon 8 Gen 2, 8(s) Gen 3, 8 Elite et les appareils MediaTek.</string>
     <string name="title_checkbox_use_virtual_display">Écran virtuel du PC</string>
     <string name="summary_checkbox_use_virtual_display">Utilise l’écran virtuel par défaut.\nL’écran virtuel peut adapter automatiquement la résolution et la fréquence d’images à tes réglages côté client, pour un streaming fluide.\nNécessite Apollo comme logiciel de streaming hôte.</string>
+    <string name="title_checkbox_system_text_keyboard">Toujours utiliser le clavier du système</string>
     <string name="title_checkbox_enable_sticky_modifier_key_virtual_keyboard">Touches de modification persistantes</string>
+    <string name="summary_checkbox_system_text_keyboard">Les champs de texte de DELOS ouvrent le clavier de l’appareil, même avec une manette.</string>
     <string name="summary_checkbox_enable_sticky_modifier_key_virtual_keyboard">Utilise des touches de modification persistantes sur le clavier complet virtuel et le clavier personnalisé à l’écran.</string>
     <string name="mouse_mode_multi_touch">Multitouch</string>
     <string name="mouse_mode_absolute_touch">La souris suit le doigt</string>

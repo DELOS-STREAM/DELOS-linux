@@ -32,13 +32,13 @@ object StreamMenuHelp {
     }
 
     /**
-     * The button names a help sentence mentions, in the order of its placeholders: the Keyboard help says "A types, B closes"
-     * (`%1$s` = A, `%2$s` = B), the Rumble feel help "B goes back" (`%1$s` = B).
+     * The button names a help sentence mentions, in the order of its placeholders: the Keyboard help says "A types, Start closes"
+     * (`%1$s` = A, `%2$s` = Start), the Rumble feel help "B goes back" (`%1$s` = B).
      */
     private fun buttonArgs(res: ShellText, key: String): Array<Any> {
         fun name(code: Int) = StreamMenuSettings.buttonName(res, code)
         return when (key) {
-            MenuKey.KEYBOARD -> arrayOf(name(ShellKeys.KEYCODE_BUTTON_A), name(ShellKeys.KEYCODE_BUTTON_B))
+            MenuKey.KEYBOARD -> arrayOf(name(ShellKeys.KEYCODE_BUTTON_A), name(ShellKeys.KEYCODE_BUTTON_START))
             MoreRow.RUMBLE -> arrayOf(name(ShellKeys.KEYCODE_BUTTON_B))
             else -> emptyArray()
         }

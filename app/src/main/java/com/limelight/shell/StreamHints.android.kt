@@ -151,7 +151,7 @@ internal class StreamHints(private val game: DelosStreamActivity) {
         game.lifecycleScope.launch {
             delay(GUIDE_DELAY_MS)
             if (game.isFinishing || game.isStreamMenuOpen() || shown.any { it.first == HintKind.GUIDE }) return@launch
-            val content = guideHint(game.resources, currentTutorialInput(), tutorialDevice(game, ProfileStore.currentSettings(game), ControllerGlyphs.family))
+            val content = guideHint(game.resources, guideInput(), tutorialDevice(game, ProfileStore.currentSettings(game), ControllerGlyphs.family))
                 ?: return@launch
             present(listOf(HintKind.GUIDE to content))
         }

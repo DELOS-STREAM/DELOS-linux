@@ -189,6 +189,7 @@ class ShellActivity : ComponentActivity() {
             else -> Screen.Start
         })
         shellState = shell
+        prepareTextEntry(shell.textEntry)
         if (settingsAgain) shell.settingsTab = SettingsTab.DISPLAY
         DelosToast.register(this, show = { text, durationMs, kind -> shell.showToast(text, durationMs = durationMs, kind = kind) })
         shell.onToast = { kind ->
@@ -284,6 +285,7 @@ class ShellActivity : ComponentActivity() {
         shellState?.overviewViewerInput?.invoke()
         // Recording a button wants the raw key; the tutorial wants the keys as the shell sees them (a remote's keys as pad buttons)
         if (keys.capture != null && !keys.captureMapped) return keys.dispatch(event) || super.dispatchKeyEvent(event)
+        if (typeInField(event)) return true
         if (event.keyCode == ShellKeys.KEYCODE_DPAD_CENTER && tvRemote(event)) {
             when (remoteHold.step(event.action, event.repeatCount)) {
                 RemoteHold.Step.FIRE -> {
@@ -302,6 +304,46 @@ class ShellActivity : ComponentActivity() {
             else -> event
         }
         return keys.dispatch(shellEvent) || super.dispatchKeyEvent(shellEvent)
+    }
+
+    /** Gives the shell's text fields the DELOS keyboard: this activity routes the keys to it. */
+    internal fun prepareTextEntry(entry: com.limelight.shell.keyboard.TextEntry) {
+        entry.available = true
+        entry.systemKeyboard = { profiles.settings().getBoolean(com.limelight.preferences.PreferenceConfiguration.SYSTEM_TEXT_KEYBOARD, false) }
+        entry.clipboard = { getSystemService(android.content.ClipboardManager::class.java)?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString() }
+    }
+
+    /** The keyboard that is typed on now (a screen preview of a debug build runs its own shell). */
+    private fun openTextEntry() = (CompanionPreview.liveShell ?: shellState)?.textEntry?.takeIf { it.isOpen }
+
+    /**
+     * The DELOS keyboard is open over a text field: a pad's or a remote's keys are its keys. A hardware keyboard types into the field under
+     * it by itself (that field keeps the focus); its Enter finishes and its Escape closes.
+     */
+    @SuppressLint("RestrictedApi")
+    private fun typeInField(event: KeyEvent): Boolean {
+        val entry = openTextEntry() ?: return false
+        if (!InputKinds.fromPad(event.source) && InputKinds.isKeyboard(event.device)) {
+            when (event.keyCode) {
+                ShellKeys.KEYCODE_ENTER, ShellKeys.KEYCODE_NUMPAD_ENTER -> if (event.action == KeyEvent.ACTION_UP) entry.finish()
+                ShellKeys.KEYCODE_ESCAPE -> if (event.action == KeyEvent.ACTION_UP) entry.cancel()
+                else -> super.dispatchKeyEvent(event)
+            }
+            return true
+        }
+        val key = if (tvRemote(event)) remoteAsPad(event) else event
+        return entry.state.onKey(key.keyCode, key.action == KeyEvent.ACTION_DOWN, key.repeatCount, key.isCanceled, android.os.SystemClock.uptimeMillis())
+    }
+
+    /** The sticks, the hat and the triggers of a pad while the DELOS keyboard is open. */
+    private fun moveInField(event: MotionEvent): Boolean {
+        val entry = openTextEntry() ?: return false
+        if (!event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) || event.action != MotionEvent.ACTION_MOVE) return false
+        return entry.state.onMotion(
+            event.getAxisValue(MotionEvent.AXIS_HAT_X), event.getAxisValue(MotionEvent.AXIS_HAT_Y),
+            event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y),
+            maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE)), android.os.SystemClock.uptimeMillis(),
+        )
     }
 
     private val tv by lazy { isTvDevice(this) }
@@ -351,7 +393,7 @@ class ShellActivity : ComponentActivity() {
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         ControllerGlyphs.motion(event)
         shellState?.overviewViewerInput?.invoke()
-        return super.dispatchGenericMotionEvent(event)
+        return moveInField(event) || super.dispatchGenericMotionEvent(event)
     }
 
     /** Follows the current profile's settings for the Language row: it shows the app language, and choosing there sets it. */

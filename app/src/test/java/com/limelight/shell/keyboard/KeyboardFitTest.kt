@@ -132,4 +132,39 @@ class KeyboardFitTest {
         assertEquals(0f, KeyboardFit.legendWidth(key("___"), 10f, width), 0f)
         assertEquals(1004f, KeyboardFit.legendWidth(key("Hide"), 10f, width), 0f)
     }
+
+    // ---- Hint strip ----
+
+    /** The strip's labels as wide as Figtree SemiBold 22 draws them: Press, Delete, Space, Shift, Cursor (two caps), Close. */
+    private fun hints(vararg labels: Float) = labels.mapIndexed { i, w -> HintStripFit.Item(w, pair = i == 4, rank = listOf(0, 2, 3, 4, 5, 1)[i]) }
+
+    private val english = hints(53.7f, 65.5f, 62.2f, 48.4f, 67.3f, 56.3f)
+    private val german = hints(83.6f, 83.6f, 95.1f, 94.5f, 67.3f, 97.9f)
+    private val ukrainian = hints(118.8f, 105.6f, 79.2f, 48.4f, 79.2f, 92.4f)
+
+    @Test
+    fun theStripShowsAllHintsAndTheTitleOnTheStandardKeyboard() {
+        for ((hints, title) in listOf(english to 237f, german to 231f, ukrainian to 220f)) {
+            val fit = HintStripFit.fit(1840f, hints, title)
+            assertTrue(fit.labels.all { it })
+            assertTrue(fit.title)
+        }
+    }
+
+    @Test
+    fun onTheThorsLowerScreenTheTitleGoesAndEveryLabelStaysInTheWidestLanguages() {
+        val body = 1099f - 2f * KeyboardMetrics.SIDE
+        for (hints in listOf(english, german, ukrainian)) {
+            val fit = HintStripFit.fit(body, hints, 231f)
+            assertTrue(fit.labels.all { it })
+            assertEquals(false, fit.title)
+        }
+    }
+
+    @Test
+    fun aNarrowCustomKeyboardDropsTheLeastImportantLabelsAndKeepsPressAndClose() {
+        val fit = HintStripFit.fit(700f, german, 231f)
+        assertEquals(listOf(true, false, false, false, false, true), fit.labels)
+        assertEquals(false, fit.title)
+    }
 }

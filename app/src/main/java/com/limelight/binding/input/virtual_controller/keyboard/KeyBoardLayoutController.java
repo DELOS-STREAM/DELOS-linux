@@ -115,6 +115,11 @@ public class KeyBoardLayoutController implements FullKeyboardHost {
         return state.onControllerKey(event);
     }
 
+    /** The stream menu took a controller button before the keyboard saw it: a held Start belongs to the menu's shortcut and does not close the keyboard. */
+    public void menuTookKey() {
+        state.menuTookKey();
+    }
+
     /** A joystick event while the keyboard is up: the hat (D-pad) and the left stick move the focus. Always consumed. */
     public boolean onControllerMotion(MotionEvent event) {
         return state.onControllerMotion(event);

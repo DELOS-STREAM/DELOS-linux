@@ -48,6 +48,15 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import com.limelight.shell.keyboard.LocalTextEntry
+import com.limelight.shell.keyboard.TextFieldSpec
+import com.limelight.shell.keyboard.TextEntrySession
+import androidx.compose.ui.unit.toSize
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
@@ -787,6 +796,8 @@ fun TextFieldPill(
     width: Float = 560f,
     /** The field's breath, for a breathing group it does not stand in directly (a dialog's last field over its buttons). */
     breath: FocusBreath? = null,
+    /** What is typed, for the DELOS keyboard's field bar (a dialog's title); the [placeholder] without one. */
+    label: String? = null,
     onDone: () -> Unit = {},
 ) {
     val colors = LocalDelosColors.current
@@ -805,6 +816,30 @@ fun TextFieldPill(
     val scale by animateFloatAsState(if (focused) FIELD_LOOK.scale else 1f, tween(Motion.FOCUS, easing = EaseSpring), label = "fieldScale")
     val ring by animateFloatAsState(if (focused) 1f else 0f, tween(Motion.FOCUS, easing = EaseOut), label = "fieldRing")
     val fieldFocus = remember { FocusRequester() }
+    // With a controller the field is typed into with the DELOS keyboard; the system's never starts then (keyboard/TextEntry.kt)
+    val entry = LocalTextEntry.current
+    val language = androidx.compose.ui.text.intl.Locale.current.toLanguageTag()
+    val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
+    fun openEntry(): Boolean {
+        val place = coordinates[0]?.takeIf { it.isAttached }
+        if (entry == null || place == null || !entry.canOpen(ControllerGlyphs.kind == InputKind.CONTROLLER, language)) return false
+        keyboard?.hide()
+        entry.open(
+            TextEntrySession(
+                state, icon, label ?: placeholder,
+                TextFieldSpec(
+                    maxLength,
+                    capitalizeWords = keyboardType == KeyboardType.Text && !password,
+                    secret = password || keyboardType == KeyboardType.NumberPassword,
+                    digits = keyboardType == KeyboardType.NumberPassword || keyboardType == KeyboardType.Number,
+                ),
+                Rect(place.positionInWindow(), place.size.toSize()), onDone,
+            ),
+            language,
+        )
+        return true
+    }
+    if (entry != null) DisposableEffect(entry, state) { onDispose { entry.fieldGone(state) } }
     BasicTextField(
         state = state,
         modifier = modifier
@@ -819,9 +854,11 @@ fun TextFieldPill(
                     engaged = true
                 }
             }
+            .onGloballyPositioned { coordinates[0] = it }
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
+                if (entry?.hides(state) == true) alpha = 0f
             }
             .drawWithContent {
                 drawContent()
@@ -842,8 +879,10 @@ fun TextFieldPill(
                     Key.ButtonA, Key.DirectionCenter -> {
                         if (it.type == KeyEventType.KeyUp) {
                             // Already activated (or tapped): the input method is running, so just show the keyboard again
-                            engaged = true
-                            if (activated) keyboard?.show() else activated = true
+                            if (activated || !openEntry()) {
+                                engaged = true
+                                if (activated) keyboard?.show() else activated = true
+                            }
                         }
                         true
                     }

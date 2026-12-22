@@ -7,9 +7,14 @@ import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 
+import android.content.Context;
 import android.view.KeyEvent;
+import android.widget.FrameLayout;
+
+import androidx.test.core.app.ApplicationProvider;
 
 import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutController;
 import com.limelight.nvstream.NvConnection;
@@ -53,6 +58,7 @@ public class StreamKeyHandlerTest {
         final List<String> actions = new ArrayList<>();
         boolean grabbed = true;
         boolean loaderShowing;
+        KeyBoardLayoutController fullKeyboard;
 
         @Override public NvConnection conn() { return conn; }
         @Override public KeyboardTranslator keyboardTranslator() { return translator; }
@@ -62,7 +68,9 @@ public class StreamKeyHandlerTest {
         @Override public boolean loaderTakesKey(KeyEvent event) {
             return loaderShowing && com.limelight.shell.LoaderKeys.decide(event) != com.limelight.shell.LoaderKey.NONE;
         }
-        @Override public KeyBoardLayoutController visibleFullKeyboard() { return null; }
+        @Override public KeyBoardLayoutController visibleFullKeyboard() {
+            return fullKeyboard != null && fullKeyboard.isKeyboardVisible() ? fullKeyboard : null;
+        }
         @Override public void toggleInputGrabLater() { actions.add("grab"); }
         @Override public void quit() { actions.add("quit"); }
         @Override public void toggleLocalCursor() { actions.add("cursor"); }
@@ -89,6 +97,19 @@ public class StreamKeyHandlerTest {
         assertFalse(down(KeyEvent.KEYCODE_CTRL_LEFT));
         assertFalse(down(KeyEvent.KEYCODE_ALT_LEFT));
         assertFalse(down(KeyEvent.KEYCODE_SHIFT_LEFT));
+    }
+
+    @Test
+    public void startClosesTheFullKeyboardAndItsReleaseNeverReachesTheStream() {
+        Context context = ApplicationProvider.getApplicationContext();
+        host.fullKeyboard = new KeyBoardLayoutController(new FrameLayout(context), context, prefs);
+        host.fullKeyboard.show();
+
+        assertTrue(handler.handleKeyDown(key(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BUTTON_START)));
+        assertTrue(host.fullKeyboard.isKeyboardVisible());
+        assertTrue(handler.handleKeyUp(key(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BUTTON_START)));
+        assertFalse(host.fullKeyboard.isKeyboardVisible());
+        verifyNoInteractions(controllers, conn);
     }
 
     @Test

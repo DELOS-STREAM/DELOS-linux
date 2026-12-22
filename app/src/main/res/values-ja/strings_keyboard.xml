@@ -5,5 +5,12 @@
     <string name="keyboard_hint_shift">Shift</string>
     <string name="keyboard_hint_delete">削除</string>
     <string name="keyboard_hint_space">スペース</string>
+    <string name="keyboard_hint_cursor">カーソル</string>
     <string name="keyboard_title">オンスクリーンキーボード</string>
+    <!-- The keyboard for the shell's own text fields -->
+    <string name="keyboard_hint_type">入力</string>
+    <string name="keyboard_hint_accents">アクセント</string>
+    <string name="keyboard_hint_done">完了</string>
+    <string name="keyboard_key_done">完了</string>
+    <string name="keyboard_key_paste">貼り付け</string>
 </resources>

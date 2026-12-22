@@ -5,5 +5,12 @@
     <string name="keyboard_hint_shift">Mayús</string>
     <string name="keyboard_hint_delete">Borrar</string>
     <string name="keyboard_hint_space">Espacio</string>
+    <string name="keyboard_hint_cursor">Cursor</string>
     <string name="keyboard_title">TECLADO EN PANTALLA</string>
+    <!-- The keyboard for the shell's own text fields -->
+    <string name="keyboard_hint_type">Escribir</string>
+    <string name="keyboard_hint_accents">Acentos</string>
+    <string name="keyboard_hint_done">Hecho</string>
+    <string name="keyboard_key_done">Hecho</string>
+    <string name="keyboard_key_paste">Pegar</string>
 </resources>

@@ -82,6 +82,7 @@
     <string name="help_seekbar_onscreen_keyboard_height">수동 키보드 크기가 켜져 있을 때 전체 키보드의 높이를 설정해요. 키보드가 높을수록 키가 커지지만 스트리밍 화면을 더 많이 가려요.</string>
     <string name="help_seekbar_onscreen_keyboard_width">수동 키보드 크기가 켜져 있을 때 전체 키보드의 너비를 설정해요. 키 사이 간격을 넓히려면 넓게, 컨트롤이 손에 닿게 하려면 좁게 설정하세요.</string>
     <string name="help_list_onscreen_keyboard_align_mode">수동 키보드 크기를 사용할 때 전체 화면 키보드의 가로 위치를 정해요. 손이 가장 잘 닿는 쪽을 선택하세요. 키보드 레이아웃이나 보내는 키는 바뀌지 않아요.</string>
+    <string name="help_checkbox_system_text_keyboard">컨트롤러나 TV 리모컨을 쓰면 입력란에서 방향 패드에 맞춘 DELOS 키보드가 열려요. 기기에 설치된 키보드가 더 편하면 켜세요. 터치로 입력할 때와 일본어, 한국어, 중국어에서는 항상 기기 키보드를 사용해요.</string>
     <string name="help_checkbox_enable_sticky_modifier_key_virtual_keyboard">Shift, Ctrl, Alt 같은 화면 보조 키를 탭한 뒤에도 활성 상태로 유지해요. 여러 가상 키를 함께 누르지 않고 단축키를 한 키씩 입력할 수 있어요.</string>
     <string name="help_checkbox_disable_warnings">스트림 위에 표시되는 연결 품질 경고 메시지를 숨겨요. 네트워크 문제를 해결하거나 통계 패널을 숨기지는 않아요. 문제를 해결하는 동안에는 경고를 표시해 두세요.</string>
     <string name="help_checkbox_remember_zoom_pan">다음 세션에서도 스트림 확대와 화면 위치를 복원해요. 끄면 현재 스트림이 끝날 때 확대 및 이동 조정이 사라져요.</string>
@@ -206,7 +207,7 @@
     <string name="settings_gpu_fit_testing">백그라운드 벤치마크 실행 중…</string>
 
     <string name="stream_help_resume">이 메뉴를 닫고 스트림을 이어서 진행해요.</string>
-    <string name="stream_help_keyboard">DELOS 화면 키보드를 열거나 닫아요. 방향 패드로 이동, %1$s로 입력, %2$s로 닫기예요. 시스템 키보드(더보기)와는 달라요.</string>
+    <string name="stream_help_keyboard">DELOS 화면 키보드를 열거나 닫아요. 방향 패드로 이동, %1$s로 입력, %2$s 버튼으로 닫기예요. 시스템 키보드(더보기)와는 달라요.</string>
     <string name="stream_help_overlay">통계 켜기/끄기, 전체 또는 간단, 크기를 정해요. 하위 1%% FPS는 약 10초 동안 가장 느린 프레임을 기준으로 해요.</string>
     <string name="stream_help_overlay_on">스트리밍 통계를 바로 표시하거나 숨겨요. 다음 스트림에도 유지돼요.</string>
     <string name="stream_help_overlay_mode">전체: 모서리에 패널을 표시해요. 간단: 상단 가운데에 한 줄로 표시해요. 바로 적용되고 저장돼요.</string>

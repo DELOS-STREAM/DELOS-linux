@@ -42,6 +42,9 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalFocusManager
+import com.limelight.shell.keyboard.LocalTextEntry
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -66,6 +69,8 @@ fun DialogLayer(spec: DialogSpec?, haze: HazeState, onDismiss: () -> Unit) {
     var shown by remember { mutableStateOf(spec) }
     if (spec != null) shown = spec
     val open by rememberUpdatedState(spec != null)
+    val entry = LocalTextEntry.current
+    val focusManager = LocalFocusManager.current
     // While the keyboard is up the card ends a gap above it (DELOS for Apple DialogLayer.swift, inventory G-04): its buttons stay whole
     // and the title, note and fields scroll in what is left; the keyboard's height in stage pixels, 0 without it
     val keyboard = WindowInsets.ime.getBottom(LocalDensity.current) / (stage.dpPerPx * density)
@@ -101,6 +106,19 @@ fun DialogLayer(spec: DialogSpec?, haze: HazeState, onDismiss: () -> Unit) {
                     .then(if (typing) Modifier.heightIn(max = DialogLayout.typingHeight(stage.stageHeight, area.top, keyboard).px) else Modifier)
                     // The dialog (card, shadow, blur) glides up while its field is being edited; the scrim and everything else stay put
                     .moveAboveIme()
+                    // While the DELOS keyboard has its field, the dialog steps aside with its own exit (it stays composed: its focus and values)
+                    .graphicsLayer {
+                        val aside = entry?.cover?.value ?: 0f
+                        if (aside > 0f) {
+                            alpha = 1f - aside
+                            if (!reduced) {
+                                val s = Motion.lerp(1f, Motion.DIALOG_FROM_SCALE, aside)
+                                scaleX = s
+                                scaleY = s
+                                translationY = size.height / 25f * aside
+                            }
+                        }
+                    }
                     .focusProperties { onExit = { if (open) cancelFocusChange() } }
                     .focusGroup()
                     .rowNavScope()
@@ -132,8 +150,9 @@ fun DialogLayer(spec: DialogSpec?, haze: HazeState, onDismiss: () -> Unit) {
                                         modifier = (if (i == 0) Modifier.focusRequester(first) else Modifier).staggerEntrance(i + 2, Motion.MENU_DELAY),
                                         placeholder = field.placeholder, keyboardType = field.keyboard, password = field.password, maxLength = field.maxLength,
                                         breath = if (i == d.fields.lastIndex) lastField else null,
-                                        // Done on the last field confirms, like the button
-                                        onDone = { if (i == d.fields.lastIndex) confirm() },
+                                        label = if (d.fields.size > 1) "${d.title} · ${field.placeholder}" else d.title,
+                                        // Done on the last field confirms, like the button; on an earlier one it goes on to the next
+                                        onDone = { if (i == d.fields.lastIndex) confirm() else RowNav.moveFocus(focusManager, down = true) },
                                     )
                                 }
                             }

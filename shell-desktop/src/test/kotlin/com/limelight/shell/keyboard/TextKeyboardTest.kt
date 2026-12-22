@@ -1,6 +1,7 @@
 package com.limelight.shell.keyboard
 
 import androidx.compose.ui.text.TextRange
+import com.limelight.shell.platform.KeyEvent
 import com.limelight.shell.platform.ShellKeys
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -114,5 +115,30 @@ class TextKeyboardTest {
         assertEquals(false, keyboard.open)
         keyboard.sendKey(ShellKeys.KEYCODE_Q, true)
         assertEquals("q", field.text)
+    }
+
+    @Test
+    fun `B deletes, X types a space, Y shifts, L1 and R1 move the cursor and Start closes`() {
+        val keyboard = TextKeyboard { true }
+        val field = Field("ab")
+        keyboard.started(field)
+        fun press(button: Int) {
+            for (action in listOf(KeyEvent.ACTION_DOWN, KeyEvent.ACTION_UP)) assertEquals(true, keyboard.onControllerKey(KeyEvent(0, 0, action, button, 0)))
+        }
+        press(ShellKeys.KEYCODE_BUTTON_L1)
+        assertEquals(TextRange(1), field.selection)
+        press(ShellKeys.KEYCODE_BUTTON_X)
+        assertEquals("a b", field.text)
+        press(ShellKeys.KEYCODE_BUTTON_R1)
+        assertEquals(TextRange(3), field.selection)
+        press(ShellKeys.KEYCODE_BUTTON_B)
+        assertEquals("a ", field.text)
+        press(ShellKeys.KEYCODE_BUTTON_Y)
+        keyboard.sendKey(ShellKeys.KEYCODE_Q, true)
+        assertEquals("a Q", field.text)
+        assertEquals(true, keyboard.open)
+        press(ShellKeys.KEYCODE_BUTTON_START)
+        assertEquals(false, keyboard.open)
+        assertEquals("a Q", field.text)
     }
 }

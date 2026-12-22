@@ -82,6 +82,7 @@
     <string name="help_seekbar_onscreen_keyboard_height">キーボードサイズの手動設定が有効なときのフルキーボードの高さを設定します。高くするとキーが大きくなりますが、ストリーム映像を覆う範囲も広がります。</string>
     <string name="help_seekbar_onscreen_keyboard_width">キーボードサイズの手動設定が有効なときのフルキーボードの幅を設定します。広くするとキーの間隔が広がり、狭くすると操作部に指が届きやすくなります。</string>
     <string name="help_list_onscreen_keyboard_align_mode">キーボードサイズの手動設定時に、画面上のフルキーボードの横位置を設定します。手が届きやすい側を選んでください。キーボード配列や送信されるキーは変わりません。</string>
+    <string name="help_checkbox_system_text_keyboard">コントローラーやテレビのリモコンを使うと、入力欄で方向キー向けの DELOS キーボードが開きます。デバイスのキーボードを使いたい場合はオンにしてください。タッチでの入力と、日本語・韓国語・中国語では、常にデバイスのキーボードを使います。</string>
     <string name="help_checkbox_enable_sticky_modifier_key_virtual_keyboard">画面上のShift、Ctrl、Altなどの修飾キーを、タップした後も有効なままにします。複数の仮想キーを同時に押さずに、ショートカットを1キーずつ入力できます。</string>
     <string name="help_checkbox_disable_warnings">ストリーム上の接続品質に関する警告メッセージを非表示にします。ネットワークの問題は解決されず、統計パネルも非表示になりません。トラブルシューティング中は警告を表示したままにしてください。</string>
     <string name="help_checkbox_remember_zoom_pan">ストリームのズームと映像の位置を次回以降のセッションでも復元します。無効にすると、ズームとパンの調整は現在のストリーム終了時に破棄されます。</string>

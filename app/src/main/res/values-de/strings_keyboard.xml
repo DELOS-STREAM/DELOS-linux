@@ -4,10 +4,18 @@
     <!-- A is the controller button that presses the focused key -->
     <string name="keyboard_hint_press">Drücken</string>
     <string name="keyboard_hint_close">Schließen</string>
-    <!-- L3 is the left stick click; it holds Shift for the next key -->
+    <!-- Y holds Shift down until it is pressed again -->
     <string name="keyboard_hint_shift">Umschalt</string>
     <string name="keyboard_hint_delete">Löschen</string>
     <string name="keyboard_hint_space">Leertaste</string>
+    <!-- L1 and R1 move the text cursor on the PC left and right -->
+    <string name="keyboard_hint_cursor">Cursor</string>
     <!-- Small caps title at the right end of the hint strip -->
     <string name="keyboard_title">BILDSCHIRMTASTATUR</string>
+    <!-- The keyboard for the shell's own text fields -->
+    <string name="keyboard_hint_type">Tippen</string>
+    <string name="keyboard_hint_accents">Akzente</string>
+    <string name="keyboard_hint_done">Fertig</string>
+    <string name="keyboard_key_done">Fertig</string>
+    <string name="keyboard_key_paste">Einfügen</string>
 </resources>

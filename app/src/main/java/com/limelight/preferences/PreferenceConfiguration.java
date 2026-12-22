@@ -111,6 +111,8 @@ public class PreferenceConfiguration {
     private static final String CHECKBOX_SMART_CLIPBOARD_SYNC_TOAST = "checkbox_smart_clipboard_sync_toast";
     private static final String CHECKBOX_HIDE_CLIPBOARD_CONTENT = "checkbox_hide_clipboard_content";
 
+    /** The shell's text fields always open the system keyboard, also with a controller ({@code TextEntry}). */
+    public static final String SYSTEM_TEXT_KEYBOARD = "checkbox_system_text_keyboard";
     private static final String CHECKBOX_ENABLE_STICKY_MODIFIER_KEY_VIRTUAL_KEYBOARD = "checkbox_enable_sticky_modifier_key_virtual_keyboard";
 
 

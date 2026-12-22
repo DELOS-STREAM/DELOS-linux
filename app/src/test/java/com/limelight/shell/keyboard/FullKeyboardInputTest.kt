@@ -368,39 +368,33 @@ class FullKeyboardInputTest {
     }
 
     @Test
-    fun bAndBackCloseOnRelease() {
-        for (key in intArrayOf(KeyEvent.KEYCODE_BUTTON_B, KeyEvent.KEYCODE_BACK)) {
-            assertNull(padKeyAction(key, KeyEvent.ACTION_DOWN, 0, false))
-            assertEquals(PadAction.Close, padKeyAction(key, KeyEvent.ACTION_UP, 0, false))
-            assertNull(padKeyAction(key, KeyEvent.ACTION_UP, 0, true))
-        }
+    fun startAndBackCloseOnRelease() {
+        val start = KeyEvent.KEYCODE_BUTTON_START
+        assertEquals(PadAction.StartDown, padKeyAction(start, KeyEvent.ACTION_DOWN, 0, false))
+        assertNull(padKeyAction(start, KeyEvent.ACTION_DOWN, 1, false))
+        assertEquals(PadAction.StartUp, padKeyAction(start, KeyEvent.ACTION_UP, 0, false))
+        assertNull(padKeyAction(start, KeyEvent.ACTION_UP, 0, true))
+        val back = KeyEvent.KEYCODE_BACK
+        assertNull(padKeyAction(back, KeyEvent.ACTION_DOWN, 0, false))
+        assertEquals(PadAction.Close, padKeyAction(back, KeyEvent.ACTION_UP, 0, false))
+        assertNull(padKeyAction(back, KeyEvent.ACTION_UP, 0, true))
     }
 
     @Test
-    fun l3TogglesShiftOnPressOnlyAndMovesNoFocus() {
-        val l3 = KeyEvent.KEYCODE_BUTTON_THUMBL
-        assertEquals(PadAction.ToggleShift, padKeyAction(l3, KeyEvent.ACTION_DOWN, 0, false))
-        assertNull(padKeyAction(l3, KeyEvent.ACTION_DOWN, 2, false))
-        assertNull(padKeyAction(l3, KeyEvent.ACTION_UP, 0, false))
-        assertNull(dpadDirection(l3))
-        assertFalse(padKeyAction(l3, KeyEvent.ACTION_DOWN, 0, false) is PadAction.Move)
+    fun yTogglesShiftOnPressOnly() {
+        val y = KeyEvent.KEYCODE_BUTTON_Y
+        assertEquals(PadAction.ToggleShift, padKeyAction(y, KeyEvent.ACTION_DOWN, 0, false))
+        assertNull(padKeyAction(y, KeyEvent.ACTION_DOWN, 2, false))
+        assertNull(padKeyAction(y, KeyEvent.ACTION_UP, 0, false))
     }
 
     @Test
-    fun l3LatchesShiftAndTheNextPressReleasesIt() {
-        val latch = ModifierLatch()
-        val shift = KeyEvent.KEYCODE_SHIFT_LEFT
-        assertEquals(KeySend.DOWN, latch.padPress(shift))
-        assertTrue(latch.isLatched(shift))
-        assertEquals(KeySend.UP, latch.padPress(shift))
-        assertFalse(latch.isLatched(shift))
-    }
-
-    @Test
-    fun xIsBackspaceAndYIsSpaceDownOnPressUpOnReleaseOrCancel() {
+    fun bXL1AndR1TypeTheirKeysDownOnPressUpOnReleaseOrCancel() {
         val keys = mapOf(
-            KeyEvent.KEYCODE_BUTTON_X to KeyEvent.KEYCODE_DEL,
-            KeyEvent.KEYCODE_BUTTON_Y to KeyEvent.KEYCODE_SPACE,
+            KeyEvent.KEYCODE_BUTTON_B to KeyEvent.KEYCODE_DEL,
+            KeyEvent.KEYCODE_BUTTON_X to KeyEvent.KEYCODE_SPACE,
+            KeyEvent.KEYCODE_BUTTON_L1 to KeyEvent.KEYCODE_DPAD_LEFT,
+            KeyEvent.KEYCODE_BUTTON_R1 to KeyEvent.KEYCODE_DPAD_RIGHT,
         )
         for ((button, key) in keys) {
             assertEquals(PadAction.BoundDown(key), padKeyAction(button, KeyEvent.ACTION_DOWN, 0, false))
@@ -408,7 +402,6 @@ class FullKeyboardInputTest {
             assertNull(padKeyAction(button, KeyEvent.ACTION_DOWN, 1, false))
             assertEquals(PadAction.BoundUp(key), padKeyAction(button, KeyEvent.ACTION_UP, 0, false))
             assertEquals(PadAction.BoundUp(key), padKeyAction(button, KeyEvent.ACTION_UP, 0, true))
-            assertEquals(key, boundKeyCode(button))
         }
     }
 
@@ -423,7 +416,7 @@ class FullKeyboardInputTest {
 
     @Test
     fun otherButtonsDoNothingForTheKeyboard() {
-        for (key in intArrayOf(KeyEvent.KEYCODE_BUTTON_L1, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_THUMBR)) {
+        for (key in intArrayOf(KeyEvent.KEYCODE_BUTTON_L2, KeyEvent.KEYCODE_BUTTON_R2, KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_THUMBL, KeyEvent.KEYCODE_BUTTON_THUMBR)) {
             assertNull(padKeyAction(key, KeyEvent.ACTION_DOWN, 0, false))
             assertNull(padKeyAction(key, KeyEvent.ACTION_UP, 0, false))
         }

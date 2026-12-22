@@ -60,7 +60,7 @@ The keys show what they type (`keyLabel`, US layout).
 
 | Keys | Label |
 |---|---|
-| Letters | Lower case. Upper case while Shift is held (touch or latched, also X on the controller) or Caps Lock is on. Lower case again when both apply. |
+| Letters | Lower case. Upper case while Shift is held (touch or latched, also Y on the controller) or Caps Lock is on. Lower case again when both apply. |
 | Number row | `!@#$%^&*()` while Shift is down. |
 | Punctuation keys | The two characters are stacked: the other one small above, the typed one below. Shift swaps them. |
 | Space | A thin bar. |
@@ -125,13 +125,16 @@ State never relies on color alone.
 
 | Property | Value |
 |---|---|
-| Text | **A Press, B Close, L3 Shift, X Delete, Y Space** |
-| Glyph circles | 36 px |
-| `L3` | A two-letter glyph in the same circle |
+| Hints | **A Press, B Delete, X Space, Y Shift, L1 R1 Cursor, Start Close** |
+| Glyphs | The caps of the controller in use (`GlyphButton`, as in the shell's hint bar), 36 px visible: Xbox LB / RB and Menu, PlayStation L1 / R1 and Options, Nintendo L / R and + |
+| Gaps, visible | 12 between a cap and its label, 30 between two hints |
+| TV remote | Only **OK Press, Back Close** |
 | Label size | 22 |
 | Right end | "ON-SCREEN KEYBOARD" |
 
-1. "ON-SCREEN KEYBOARD" is left out when the keys are narrower than 1100 px, so the strip stays one line.
+1. The strip is always one line (`HintStripFit`, from the measured labels): "ON-SCREEN KEYBOARD" shows only where it has 30 px
+   after the last hint. The six labels fit the Thor's lower screen in every language. Where they do not (a small custom
+   width), labels go and their caps stay, in this order: Cursor, Shift, Space, Delete, Close, Press.
 2. The strip only shows while a controller drives the keyboard.
 3. Touching hides the strip, the ring and the focused key's white. The next D-pad press brings them back.
 
@@ -215,32 +218,33 @@ nothing of the controller reaches the game.
 |---|---|
 | D-pad, left stick | Move the focus. |
 | **A** | Presses the focused key. The key is held for as long as A is held. A modifier latches and unlatches. |
-| **B**, Back | Closes the keyboard. |
-| **L3** (the left stick click) | Toggles Shift as a latch. |
-| **X** | Types **Backspace**. |
-| **Y** | Types **Space**. |
-| The controller's other buttons | Swallowed. |
+| **B** | Types **Backspace**. |
+| **X** | Types **Space**. |
+| **Y** | Toggles Shift as a latch. |
+| **L1**, **R1** | Type the **Left** and **Right** arrow keys: the text cursor on the PC. |
+| **Start**, Back | Closes the keyboard on release. |
+| The controller's other buttons (L3 too) | Swallowed. |
 
 1. A modifier pressed with A latches whatever the sticky setting says, because a controller cannot hold one key while
    pressing another.
-2. While Shift is latched by L3, Shift is down on the host and the labels are shifted. L3 again releases it. The stick
-   click never moves the focus.
-3. X and Y send down on press and up on release.
-4. X and Y go through the same send path as a touch (haptics, popup).
-5. X and Y flash the Back and Space keys even when the layout hides them.
-6. Closing the keyboard lets go of both X and Y.
-7. The stream menu's open/close buttons keep working: they are handled first.
+2. While Shift is latched by Y, Shift is down on the host and the labels are shifted. Y again releases it.
+3. B, X, L1 and R1 send down on press and up on release.
+4. They go through the same send path as a touch (haptics, popup).
+5. They flash the Back, Space, ← and → keys.
+6. Closing the keyboard lets go of all of them.
+7. The stream menu's open/close buttons keep working: they are handled first. Start closes the keyboard only when it is
+   pressed alone: a Start that another button joins (Select + Start, the menu's default shortcut) does not.
 8. Rumble keeps running.
 
 ### Repeat timing
 
 | Input | Delay | Interval | Source |
 |---|---|---|---|
-| X and Y while held | 350 ms | 100 ms | `PAD_REPEAT_DELAY_MS` / `PAD_REPEAT_INTERVAL_MS` |
+| B, X, L1 and R1 while held | 350 ms | 100 ms | `PAD_REPEAT_DELAY_MS` / `PAD_REPEAT_INTERVAL_MS` |
 | Hat direction until the hat is back at the center | 350 ms | 100 ms | `DpadTracker` |
 | `DPAD_*` key events | Not specified here | Not specified here | The system repeats them |
 
-The keyboard repeats X and Y itself and ignores the system's repeats.
+The keyboard repeats B, X, L1 and R1 itself and ignores the system's repeats.
 
 ### Focus moves
 
@@ -270,7 +274,7 @@ The D-pad works in both shapes a pad reports it.
 
 ### Button codes
 
-A, B, X, Y and L3 are the raw Android codes. They are also recognized when a handheld's built-in pad reports them with
+A, B, X, Y, L1, R1 and Start are the raw Android codes. They are also recognized when a handheld's built-in pad reports them with
 a plain keyboard source.
 
 | Button | Code | Value |
@@ -279,7 +283,9 @@ a plain keyboard source.
 | B | `BUTTON_B` | 97 |
 | X | `BUTTON_X` | 99 |
 | Y | `BUTTON_Y` | 100 |
-| L3 | `BUTTON_THUMBL` | 106 |
+| L1 | `BUTTON_L1` | 102 |
+| R1 | `BUTTON_R1` | 103 |
+| Start | `BUTTON_START` | 108 |
 
 ### No stuck input
 
@@ -289,7 +295,7 @@ a plain keyboard source.
 3. Keys the keyboard itself holds are released when it is hidden.
 4. Every latched modifier (Shift, Ctrl, Alt, Win) is released when the keyboard is hidden: each gets its key up and
    the latch is cleared (`ModifierLatch.releaseAll`).
-5. Items 3 and 4 apply whichever way the keyboard closes (B, Hide, the menu toggle, PiP), so nothing stays down on the
+5. Items 3 and 4 apply whichever way the keyboard closes (Start, Back, Hide, the menu toggle, PiP), so nothing stays down on the
    PC.
 
 ### Interception
@@ -353,9 +359,9 @@ adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellAc
 | `preview_height` | `--ei` | `<dp>` |
 | `preview_width` | `--ei` | `<dp>` |
 
-1. Touch, D-pad, left stick, A, B and X work as in a stream.
+1. Touch, D-pad, left stick and the pad's buttons work as in a stream.
 2. The keys that would go to the PC are listed at the top left.
-3. After B or the Hide key, a tap on the scene opens the keyboard again.
+3. After Start or the Hide key, a tap on the scene opens the keyboard again.
 
 ## Settings
 
@@ -379,11 +385,12 @@ adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellAc
 | `FullKeyboardKeys` | The key table. |
 | `FullKeyboardInput` | The pure logic. |
 | `KeyboardFit` | The stage, key size and rows for a window (pure, tested). |
+| `HintStripFit` | Which labels and whether the title the hint strip shows (pure, tested). |
 | `keyLabel` | What a key shows (US layout). |
 | `KeyGrid` | The row-aware focus moves. |
 | `DpadTracker` | Turns the hat axes into moves (pure, tested). |
 | `ModifierLatch.releaseAll` | Releases every latched modifier and clears the latch. |
-| `PAD_REPEAT_DELAY_MS`, `PAD_REPEAT_INTERVAL_MS` | The repeat delay and interval of X and Y. |
+| `PAD_REPEAT_DELAY_MS`, `PAD_REPEAT_INTERVAL_MS` | The repeat delay and interval of B, X, L1 and R1. |
 | `KeyBoardLayoutController` | Adds the `ComposeView` to the stream's layout. The class `DelosStreamActivity` and `ExternalDisplayControlActivity` use (`show`, `hide`, `toggleVisibility`, `refreshLayout`, `isKeyboardVisible`, `shown`). |
 | `KeyBoardLayoutController.sendKeyEvent` | Sends the keys to the host through `ActiveKeyboardInput`. |
 | `ActiveKeyboardInput` | The path of the keys to the host. |
@@ -400,8 +407,10 @@ adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellAc
 | Test | What it enforces |
 |---|---|
 | `FullKeyboardKeysTest` | Pins the 80 keys, six rows and weights, and the seven rows. |
-| `FullKeyboardInputTest` | The row-aware focus moves of `KeyGrid`; every key reachable in seven rows. |
-| `KeyboardFitTest` | Six or seven rows per stage shape; key and legend floors. |
+| `FullKeyboardInputTest` | The row-aware focus moves of `KeyGrid`; every key reachable in seven rows; what each controller button does. |
+| `FullKeyboardStateTest` | The controller buttons end to end: what reaches the PC, the repeats, the Shift latch, closing with Start and the menu's Select + Start. |
+| `StreamKeyHandlerTest` | Start's press and release stay with the keyboard when it closes. |
+| `KeyboardFitTest` | Six or seven rows per stage shape; key and legend floors; the hint strip on one line. |
 
 `DpadTracker` is pure and tested.
 

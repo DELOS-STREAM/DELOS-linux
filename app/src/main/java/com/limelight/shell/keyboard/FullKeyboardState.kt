@@ -27,7 +27,7 @@ interface FullKeyboardHost {
 
     fun haptic(haptic: KeyHaptic)
 
-    /** The Hide key or B: hides the keyboard. */
+    /** The Hide key, Start or Back: hides the keyboard. */
     fun close()
 }
 
@@ -119,8 +119,11 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
     private val held = HashSet<Int>()
     private var padHeld: Int? = null
     private var padHeldSendsUp = false
-    /** X / Y keys (Backspace, Space) held by the controller, each with the timer that repeats it. */
+    /** The keys of B, X, L1 and R1 ([boundKeyCode]) held by the controller, each with the timer that repeats it. */
     private val boundHeld = HashMap<Int, Runnable>()
+
+    /** Start is down and nothing joined it: its release closes the keyboard. */
+    private var startHeld = false
     private val latchTimers = HashMap<Int, Runnable>()
     private val pressStart = HashMap<Int, Long>()
     private val releaseTimers = HashMap<Int, Runnable>()
@@ -146,6 +149,7 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
         releaseLatched()
         analog.reset()
         resetDpad()
+        startHeld = false
         shiftTouched = false
         open = false
         ringReady = false
@@ -210,6 +214,7 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
             if (dpad.onKey(direction, event.action == KeyEvent.ACTION_DOWN)) act(PadAction.Move(direction))
             scheduleDpadRepeat()
         } else {
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) startHeld = false
             padKeyAction(event.keyCode, event.action, event.repeatCount, event.isCanceled)?.let(::act)
         }
         return true
@@ -228,6 +233,14 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
         val direction = analogDirection(event.getAxisValue(MotionEvent.AXIS_X), event.getAxisValue(MotionEvent.AXIS_Y))
         if (analog.shouldMove(direction, event.eventTime)) act(PadAction.Move(direction!!))
         return true
+    }
+
+    /**
+     * The stream menu took a button that this keyboard does not see (the one that completes Select + Start): a Start held with it is part
+     * of that shortcut, so its release does not close the keyboard.
+     */
+    fun menuTookKey() {
+        startHeld = false
     }
 
     /** Arms the timer for the hat's next repeat (or disarms it when the hat does not repeat). */
@@ -249,6 +262,11 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
             PadAction.PressDown -> padDown()
             PadAction.PressUp -> padUp()
             PadAction.Close -> host.close()
+            PadAction.StartDown -> startHeld = true
+            PadAction.StartUp -> if (startHeld) {
+                startHeld = false
+                host.close()
+            }
             PadAction.ToggleShift -> toggleShift()
             is PadAction.BoundDown -> boundDown(action.code)
             is PadAction.BoundUp -> boundUp(action.code)
@@ -309,7 +327,7 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
         if (code == HIDE_CODE) host.close() else if (padHeldSendsUp) keyUp(code)
     }
 
-    /** L3: Shift is latched (down on the host) or, when any Shift is latched, every latched Shift is let go. */
+    /** Y: Shift is latched (down on the host) or, when any Shift is latched, every latched Shift is let go. */
     private fun toggleShift() {
         val latchedShifts = latch.codes().filter(::isShiftCode)
         val toggled = latchedShifts.ifEmpty { listOf(ShellKeys.KEYCODE_SHIFT_LEFT) }
@@ -321,7 +339,7 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
         }
     }
 
-    /** X or Y went down: [code] is typed through the same path as a press of A and repeats while the button is held. */
+    /** B, X, L1 or R1 went down: [code] is typed through the same path as a press of A and repeats while the button is held. */
     private fun boundDown(code: Int) {
         if (code in boundHeld || code in held) return
         addPressed(code)
@@ -345,7 +363,7 @@ class FullKeyboardState(private val host: FullKeyboardHost) {
         keyUp(code)
     }
 
-    /** A or L3 on a modifier: latch it (down on the host) or let it go. */
+    /** A on a modifier, or Y: latch it (down on the host) or let it go. */
     private fun toggleLatch(code: Int) {
         val send = latch.padPress(code)
         syncLatched()

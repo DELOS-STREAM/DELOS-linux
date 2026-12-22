@@ -84,6 +84,7 @@
     <string name="help_seekbar_onscreen_keyboard_height">启用手动键盘尺寸时，设置完整键盘的高度。键盘越高，按键越大，但遮挡的串流画面也越多。</string>
     <string name="help_seekbar_onscreen_keyboard_width">启用手动键盘尺寸时，设置完整键盘的宽度。加宽可增大按键间距，缩窄可让按键更易触及。</string>
     <string name="help_list_onscreen_keyboard_align_mode">使用手动键盘尺寸时，设置完整屏幕键盘的水平位置。选择最容易触及的一侧；这不会改变键盘布局或发送的按键。</string>
+    <string name="help_checkbox_system_text_keyboard">使用手柄或电视遥控器时，文本框会打开专为方向键设计的 DELOS 键盘。如果更喜欢设备上安装的键盘，请开启此项。触控输入以及日语、韩语和中文始终使用设备的键盘。</string>
     <string name="help_checkbox_enable_sticky_modifier_key_virtual_keyboard">点按 Shift、Ctrl、Alt 等屏幕修饰键后保持其激活。这样可以逐个按键输入快捷键，而不必同时按住多个虚拟按键。</string>
     <string name="help_checkbox_disable_warnings">隐藏串流画面上的连接质量警告。这不会解决网络问题，也不会隐藏统计信息面板；排查问题时请保留警告。</string>
     <string name="help_checkbox_remember_zoom_pan">在之后的会话中恢复串流的缩放和画面位置。关闭时，当前串流结束后会丢弃缩放和平移调整。</string>
@@ -211,7 +212,7 @@
     <string name="help_note_gpu_testing">正在测试此设备的图形芯片在 %1$s 下能否跟上…</string>
     <string name="settings_gpu_fit_testing">正在进行后台基准测试…</string>
     <string name="stream_help_resume">关闭此菜单并继续串流。</string>
-    <string name="stream_help_keyboard">打开或关闭 DELOS 屏幕键盘：方向键移动，%1$s输入，%2$s关闭。不是系统键盘（更多）。</string>
+    <string name="stream_help_keyboard">打开或关闭 DELOS 屏幕键盘：方向键移动，%1$s输入，按“%2$s”关闭。不是系统键盘（更多）。</string>
     <string name="stream_help_overlay">统计的开关、完整或紧凑，以及大小。1%% Low FPS 涵盖约十秒内最慢的那些帧。</string>
     <string name="stream_help_overlay_on">立即显示或隐藏串流统计，并保留到之后的串流。</string>
     <string name="stream_help_overlay_mode">完整：面板显示在角落。紧凑：顶部中央一行。立即生效并保留。</string>

@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.drawWithContent
 import dev.chrisbanes.haze.hazeSource
+import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.shellKeyEvent
 import com.limelight.shell.platform.BackHandler
 import androidx.annotation.StringRes
@@ -304,30 +305,6 @@ internal fun StreamMenuRoot(
     }
     BackHandler(enabled = !closing) { backOrClosePicker() }
     LaunchedEffect(Unit) { closeRequests.collect { close() } }
-    LaunchedEffect(Unit) {
-        actions.collect { action ->
-            when (action) {
-                ExternalMenuAction.Activate -> focusTracker.activate()
-                ExternalMenuAction.Back -> backOrClosePicker()
-                is ExternalMenuAction.Move -> {
-                    val adjustment = when (action.direction) {
-                        MenuDirection.LEFT -> -1
-                        MenuDirection.RIGHT -> 1
-                        else -> 0
-                    }
-                    if (adjustment == 0 || !focusTracker.adjust(adjustment, action.repeatCount)) {
-                        // Up and Down land on the first element of the next row (RowNav, docs/GUI.md)
-                        when (action.direction) {
-                            MenuDirection.UP -> RowNav.moveFocus(focusManager, down = false)
-                            MenuDirection.DOWN -> RowNav.moveFocus(focusManager, down = true)
-                            MenuDirection.LEFT -> focusManager.moveFocus(FocusDirection.Left)
-                            MenuDirection.RIGHT -> focusManager.moveFocus(FocusDirection.Right)
-                        }
-                    }
-                }
-            }
-        }
-    }
     // Toggles keep the menu open; reading [changes] redraws their On / Off state after each one
     var changes by remember { mutableIntStateOf(0) }
     fun toggle(action: () -> Unit) {
@@ -562,6 +539,51 @@ internal fun StreamMenuRoot(
         tourHint(res, run.step, run.index, run.steps.size, circles.firstOrNull { it.item == run.step.item }?.label.orEmpty(), ps, host.gpuVerdict)
     }
     val tourItem = tour?.takeIf { tourTick >= 0 && !it.ended }?.step?.item
+    // The tour's keys while its hint shows, true when the tour took the key: Right and Left move it (and the focus), B ends it and does
+    // nothing else; A tries the step's tile (the page opens, the tour waits) or does its action, which counts as read. One handler for
+    // the menu's own keys and the host's (a stream's pad on Linux, a stick on Android), which never reach onPreviewKeyEvent
+    val tourKey by rememberUpdatedState { keyCode: Int, down: Boolean ->
+        val run = tour
+        if (run == null || tourContent == null || page != MenuPage.MAIN || picker != null) false
+        else when (StreamMenuTour.key(keyCode, run.step)) {
+            TourKey.NEXT -> { if (down) tourMove(next = true); true }
+            TourKey.BACK -> { if (down) tourMove(next = false); true }
+            TourKey.END -> { if (!down) tourEnd(); true }
+            TourKey.TRY -> { if (down && focusedItem == run.step.item) { run.tried(); tourTick++ }; false }
+            TourKey.ACT -> { if (down && focusedItem == run.step.item) { run.next(); tourChanged() }; false }
+            TourKey.PASS -> false
+        }
+    }
+    // The host's moves, Activate and Back (moves come on press, Activate and Back on release: externalMenuKeyAction)
+    LaunchedEffect(Unit) {
+        actions.collect { action ->
+            when (action) {
+                ExternalMenuAction.Activate -> {
+                    tourKey(ShellKeys.KEYCODE_BUTTON_A, true)
+                    focusTracker.activate()
+                }
+                ExternalMenuAction.Back -> if (!tourKey(ShellKeys.KEYCODE_BUTTON_B, false)) backOrClosePicker()
+                is ExternalMenuAction.Move -> {
+                    val adjustment = when (action.direction) {
+                        MenuDirection.LEFT -> -1
+                        MenuDirection.RIGHT -> 1
+                        else -> 0
+                    }
+                    val tourTook = adjustment != 0 &&
+                        tourKey(if (adjustment > 0) ShellKeys.KEYCODE_DPAD_RIGHT else ShellKeys.KEYCODE_DPAD_LEFT, true)
+                    if (!tourTook && (adjustment == 0 || !focusTracker.adjust(adjustment, action.repeatCount))) {
+                        // Up and Down land on the first element of the next row (RowNav, docs/GUI.md)
+                        when (action.direction) {
+                            MenuDirection.UP -> RowNav.moveFocus(focusManager, down = false)
+                            MenuDirection.DOWN -> RowNav.moveFocus(focusManager, down = true)
+                            MenuDirection.LEFT -> focusManager.moveFocus(FocusDirection.Left)
+                            MenuDirection.RIGHT -> focusManager.moveFocus(FocusDirection.Right)
+                        }
+                    }
+                }
+            }
+        }
+    }
     val cameraShows = picker == null && tourContent == null && screenshotButtonShows(cameraRest.shifted(0f, cameraShift), nearCamera)
     // The tour hint's anchor: the tile it explains, lifted above the hint's scrim (TileCell marks it with Modifier.hintLift)
     val hintLifts = remember { com.limelight.shell.ui.HintLifts() }
@@ -576,20 +598,7 @@ internal fun StreamMenuRoot(
         com.limelight.shell.ui.LocalGlassOverMedia provides true,
     ) {
         Box(Modifier.fillMaxSize().onPreviewKeyEvent {
-            // The tour's keys while its hint shows: Right and Left move it (and the focus), B ends it and does nothing else; A tries the
-            // step's tile (the page opens, the tour waits) or does its action, which counts as read
-            val run = tour
-            if (run != null && tourContent != null && page == MenuPage.MAIN && picker == null) {
-                val down = it.type == KeyEventType.KeyDown
-                when (StreamMenuTour.key(it.shellKeyEvent.keyCode, run.step)) {
-                    TourKey.NEXT -> { if (down) tourMove(next = true); return@onPreviewKeyEvent true }
-                    TourKey.BACK -> { if (down) tourMove(next = false); return@onPreviewKeyEvent true }
-                    TourKey.END -> { if (it.type == KeyEventType.KeyUp) tourEnd(); return@onPreviewKeyEvent true }
-                    TourKey.TRY -> if (down && focusedItem == run.step.item) { run.tried(); tourTick++ }
-                    TourKey.ACT -> if (down && focusedItem == run.step.item) { run.next(); tourChanged() }
-                    TourKey.PASS -> Unit
-                }
-            }
+            if (tourKey(it.shellKeyEvent.keyCode, it.type == KeyEventType.KeyDown)) return@onPreviewKeyEvent true
             val from = focusedItem
             if (page == MenuPage.MAIN && !popPresent && picker == null && from != null && it.key == Key.DirectionUp) {
                 if (cameraShows && it.type == KeyEventType.KeyDown && it.shellKeyEvent.repeatCount == 0) {

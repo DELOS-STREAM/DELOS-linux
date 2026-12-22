@@ -609,6 +609,12 @@
             app:iconSpaceReserved="false" />
         <CheckBoxPreference
             android:defaultValue="false"
+            android:key="checkbox_system_text_keyboard"
+            android:summary="@string/summary_checkbox_system_text_keyboard"
+            android:title="@string/title_checkbox_system_text_keyboard"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="false"
             android:key="onscreen_keyboard_autofit"
             android:summary="@string/summary_onscreen_keyboard_autofit"
             android:title="@string/title_onscreen_keyboard_autofit"

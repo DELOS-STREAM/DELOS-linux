@@ -413,7 +413,7 @@ class StreamMenuLayoutTest {
     @Test
     fun theKeyboardAndRumbleHelpPlaceTheButtonNamesWhereTheTextSaysThem() {
         val keyboard = StreamMenuHelp.description(res, MenuKey.KEYBOARD)
-        assertTrue(keyboard, keyboard.contains("A types, B closes"))
+        assertTrue(keyboard, keyboard.contains("A types, Start closes"))
         assertTrue(StreamMenuHelp.description(res, MoreRow.RUMBLE).endsWith("B goes back."))
     }
 

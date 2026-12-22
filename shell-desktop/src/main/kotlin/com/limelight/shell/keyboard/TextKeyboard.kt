@@ -76,8 +76,8 @@ private fun next(text: String, index: Int): Int =
  * The Delos keyboard for the shell's text fields on a desktop, which has no system on-screen keyboard: on Android pressing A on a field or
  * tapping it opens the system keyboard (Controls.kt, TextFieldPill), here a field that starts its input method while a controller or a
  * finger is the input ([showFor]) shows the Delos keyboard at the bottom of the window, and its keys edit that field
- * (DELOS-STREAM/DELOS-linux#8). A field opened with the mouse or a keyboard shows none: that player types on the keyboard. B, the Hide key
- * and leaving the field close it; the field's own SoftwareKeyboardController.show (A again) opens it again.
+ * (DELOS-STREAM/DELOS-linux#8). A field opened with the mouse or a keyboard shows none: that player types on the keyboard. Start, Back,
+ * the Hide key and leaving the field close it; the field's own SoftwareKeyboardController.show (A again) opens it again.
  */
 @Stable
 class TextKeyboard(

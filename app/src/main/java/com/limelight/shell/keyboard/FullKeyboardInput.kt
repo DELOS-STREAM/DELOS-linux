@@ -152,7 +152,7 @@ class ModifierLatch {
         if (latched.remove(code)) KeySend.UP else { latched.add(code); KeySend.DOWN }
 }
 
-/** The controller's key repeat: the D-pad hat and the held X / Y keys repeat after the delay, then every interval. */
+/** The controller's key repeat: the D-pad hat and the held B / X / L1 / R1 keys repeat after the delay, then every interval. */
 internal const val PAD_REPEAT_DELAY_MS = 350L
 internal const val PAD_REPEAT_INTERVAL_MS = 100L
 
@@ -162,28 +162,36 @@ internal sealed interface PadAction {
     data object PressDown : PadAction
     data object PressUp : PadAction
     data object Close : PadAction
-    /** L3: Shift on or off as a latch. */
+
+    /** Start went down: letting it go closes the keyboard ([StartUp]), unless another button joins it (the stream menu's Select + Start). */
+    data object StartDown : PadAction
+    data object StartUp : PadAction
+
+    /** Y: Shift on or off as a latch. */
     data object ToggleShift : PadAction
 
-    /** X or Y went down: the key [code] (Backspace, Space) goes down and repeats while the button is held. */
+    /** B, X, L1 or R1 went down: the key [code] ([boundKeyCode]) goes down and repeats while the button is held. */
     data class BoundDown(val code: Int) : PadAction
 
     data class BoundUp(val code: Int) : PadAction
 }
 
-/** The key a face button types while the keyboard is up: X is Backspace, Y is Space. */
+/** The key a button types while the keyboard is up: B is Backspace, X is Space, L1 and R1 are the left and right arrows (the text cursor). */
 internal fun boundKeyCode(keyCode: Int): Int? = when (keyCode) {
-    ShellKeys.KEYCODE_BUTTON_X -> ShellKeys.KEYCODE_DEL
-    ShellKeys.KEYCODE_BUTTON_Y -> ShellKeys.KEYCODE_SPACE
+    ShellKeys.KEYCODE_BUTTON_B -> ShellKeys.KEYCODE_DEL
+    ShellKeys.KEYCODE_BUTTON_X -> ShellKeys.KEYCODE_SPACE
+    ShellKeys.KEYCODE_BUTTON_L1 -> ShellKeys.KEYCODE_DPAD_LEFT
+    ShellKeys.KEYCODE_BUTTON_R1 -> ShellKeys.KEYCODE_DPAD_RIGHT
     else -> null
 }
 
 /**
  * The keyboard action of a controller key event, or null for a key the keyboard does not use (it still swallows it, so
- * nothing reaches the game): A holds the focused key down and lets it go (also when the release is cancelled), B and Back
- * close on release, L3 (the left stick click) toggles Shift, X types Backspace and Y Space (down on press, up on release or
- * cancel; the keyboard repeats them itself, so the system's repeats are ignored). The D-pad keys are not here: they go through [DpadTracker] ([dpadDirection]), which
- * also takes the hat axes of the same D-pad.
+ * nothing reaches the game): A holds the focused key down and lets it go (also when the release is cancelled), Start and Back
+ * close on release (so the release is the keyboard's too and never reaches the game), Y toggles Shift, B types Backspace, X Space
+ * and L1 / R1 the left and right arrows ([boundKeyCode]: down on press, up on release or cancel; the keyboard repeats them itself,
+ * so the system's repeats are ignored). The D-pad keys are not here: they go through [DpadTracker] ([dpadDirection]), which also
+ * takes the hat axes of the same D-pad.
  */
 internal fun padKeyAction(keyCode: Int, keyAction: Int, repeatCount: Int, canceled: Boolean): PadAction? = when (keyCode) {
     ShellKeys.KEYCODE_BUTTON_A, ShellKeys.KEYCODE_DPAD_CENTER -> when (keyAction) {
@@ -191,16 +199,22 @@ internal fun padKeyAction(keyCode: Int, keyAction: Int, repeatCount: Int, cancel
         KeyEvent.ACTION_UP -> PadAction.PressUp
         else -> null
     }
-    ShellKeys.KEYCODE_BUTTON_B, ShellKeys.KEYCODE_BACK ->
-        if (keyAction == KeyEvent.ACTION_UP && !canceled) PadAction.Close else null
-    ShellKeys.KEYCODE_BUTTON_THUMBL ->
-        if (keyAction == KeyEvent.ACTION_DOWN && repeatCount == 0) PadAction.ToggleShift else null
-    ShellKeys.KEYCODE_BUTTON_X, ShellKeys.KEYCODE_BUTTON_Y -> when (keyAction) {
-        KeyEvent.ACTION_DOWN -> if (repeatCount == 0) PadAction.BoundDown(boundKeyCode(keyCode)!!) else null
-        KeyEvent.ACTION_UP -> PadAction.BoundUp(boundKeyCode(keyCode)!!)
+    ShellKeys.KEYCODE_BUTTON_START -> when (keyAction) {
+        KeyEvent.ACTION_DOWN -> if (repeatCount == 0) PadAction.StartDown else null
+        KeyEvent.ACTION_UP -> if (!canceled) PadAction.StartUp else null
         else -> null
     }
-    else -> null
+    ShellKeys.KEYCODE_BACK ->
+        if (keyAction == KeyEvent.ACTION_UP && !canceled) PadAction.Close else null
+    ShellKeys.KEYCODE_BUTTON_Y ->
+        if (keyAction == KeyEvent.ACTION_DOWN && repeatCount == 0) PadAction.ToggleShift else null
+    else -> boundKeyCode(keyCode)?.let { code ->
+        when (keyAction) {
+            KeyEvent.ACTION_DOWN -> if (repeatCount == 0) PadAction.BoundDown(code) else null
+            KeyEvent.ACTION_UP -> PadAction.BoundUp(code)
+            else -> null
+        }
+    }
 }
 
 /** The direction a D-pad key code means, null for any other key. */

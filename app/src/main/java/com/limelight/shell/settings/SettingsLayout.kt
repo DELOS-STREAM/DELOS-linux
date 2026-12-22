@@ -156,6 +156,7 @@ internal object SettingsLayout {
             "checkbox_enable_commit_text",
         )),
         Section(SettingsTab.CONTROLS, R.string.settings_section_onscreen_keyboard, listOf(
+            "checkbox_system_text_keyboard",
             "onscreen_keyboard_autofit",
             "seekbar_onscreen_keyboard_height",
             "seekbar_onscreen_keyboard_width",

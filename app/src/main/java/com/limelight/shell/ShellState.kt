@@ -363,6 +363,9 @@ class FocusTracker {
 /** Navigation, overlays and toasts of the shell. */
 @Stable
 class ShellState(initial: Screen) {
+    /** The DELOS keyboard for the shell's text fields. */
+    val textEntry = com.limelight.shell.keyboard.TextEntry()
+
     var screen by mutableStateOf(initial)
         private set
     var layer by mutableStateOf<Layer?>(null)

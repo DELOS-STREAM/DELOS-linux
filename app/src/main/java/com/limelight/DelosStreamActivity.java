@@ -1594,7 +1594,16 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     // Delos: the stream menu shortcut, or the open stream menu, on this display
     private boolean streamMenuTakesKey(KeyEvent event) {
-        return streamMenu != null && !isOnExternalDisplay() && streamMenu.onKey(event);
+        return streamMenu != null && !isOnExternalDisplay() && menuTook(streamMenu.onKey(event));
+    }
+
+    /** Tells the open Full keyboard when the stream menu [took] a button: Start held with it is the menu's shortcut, not the keyboard's Close. */
+    private boolean menuTook(boolean took) {
+        KeyBoardLayoutController fullKeyboard = took ? visibleFullKeyboard() : null;
+        if (fullKeyboard != null) {
+            fullKeyboard.menuTookKey();
+        }
+        return took;
     }
 
     @Override
@@ -2495,7 +2504,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         ControllerGlyphs.INSTANCE.key(event);
         if (cancelLoaderOnKey(event)) return true;
         if (inputBlocked) return true;
-        if (streamMenu != null && streamMenu.onExternalKey(event)) return true;
+        if (streamMenu != null && menuTook(streamMenu.onExternalKey(event))) return true;
         return keyHandler.handleKeyEvent(event);
     }
 
@@ -2522,7 +2531,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     @Override
     public boolean streamMenuKey(KeyEvent event) {
-        return streamMenu != null && streamMenu.onExternalKey(event);
+        return streamMenu != null && menuTook(streamMenu.onExternalKey(event));
     }
 
     public void hideGameMenu() {
