@@ -1383,6 +1383,9 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
 private fun textKeyboardHints(res: ShellText, entry: com.limelight.shell.keyboard.TextEntry): List<Hint> {
     val keyboard = entry.state
     fun hint(glyph: Glyph, @StringRes label: Int) = Hint(glyph, res.getString(label))
+    // A hardware keyboard types into the field itself: its Enter finishes and its Escape closes
+    if (com.limelight.shell.ui.ControllerGlyphs.kind == com.limelight.shell.ui.InputKind.KEYBOARD)
+        return listOf(hint(Glyph.A, R.string.keyboard_hint_done), hint(Glyph.B, R.string.keyboard_hint_close))
     val type = Hint(Glyph.A, res.getString(R.string.keyboard_hint_type), hold = { entry.hold.value })
     if (keyboard.strip != null) return listOf(type, hint(Glyph.B, R.string.keyboard_hint_close))
     val text = !keyboard.field.digits

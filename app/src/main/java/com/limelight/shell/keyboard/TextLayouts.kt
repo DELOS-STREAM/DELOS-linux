@@ -53,6 +53,8 @@ object TextKeys {
 class TextLetters internal constructor(
     /** The language of the letters (`en` on the Latin page of a Ukrainian keyboard). */
     val tag: String,
+    /** The language in itself. Data, not interface text: a desktop's Java runtime names languages in English only. */
+    val name: String,
     internal val rows: List<String>,
     internal val apostrophe: Char,
     private val accents: Map<Char, String>,
@@ -126,7 +128,7 @@ object TextLayouts {
     private val QWERTZ = listOf("qwertzuiop", "asdfghjkl", "yxcvbnm")
 
     private val english = TextLetters(
-        "en", QWERTY, '\'',
+        "en", "English", QWERTY, '\'', // l10n-ignore
         accents = mapOf(
             'a' to "àáâäãåā", 'c' to "çćč", 'e' to "èéêëēė", 'i' to "ìíîïī", 'n' to "ñń", 'o' to "òóôöõøō", 's' to "ßśš",
             'u' to "ùúûüū", 'y' to "ýÿ", 'z' to "žźż",
@@ -135,7 +137,7 @@ object TextLayouts {
     )
 
     private val czech = TextLetters(
-        "cs", QWERTZ, '\'',
+        "cs", "Čeština", QWERTZ, '\'', // l10n-ignore
         accents = mapOf(
             'a' to "á", 'c' to "č", 'd' to "ď", 'e' to "ěé", 'i' to "í", 'n' to "ň", 'o' to "ó", 'r' to "ř", 's' to "š", 't' to "ť",
             'u' to "ůú", 'y' to "ý", 'z' to "ž",
@@ -145,7 +147,7 @@ object TextLayouts {
 
     // Shift leaves ß as it is (its upper case is SS), so the capital ẞ has its own place
     private val german = TextLetters(
-        "de", QWERTZ, '\'',
+        "de", "Deutsch", QWERTZ, '\'', // l10n-ignore
         accents = mapOf(
             'a' to "äàáâ", 'c' to "ç", 'e' to "éèê", 'n' to "ñ", 'o' to "öóô", 's' to "ßẞ", 'u' to "üúû",
         ),
@@ -154,7 +156,7 @@ object TextLayouts {
 
     // ¿ and ¡ are on the symbols page's ? and !
     private val spanish = TextLetters(
-        "es", QWERTY, '\'',
+        "es", "Español", QWERTY, '\'', // l10n-ignore
         accents = mapOf(
             'a' to "áàâäª", 'c' to "ç", 'e' to "éèêë", 'i' to "íìîï", 'n' to "ñ", 'o' to "óòôöº", 'u' to "úüùû", '?' to "¿", '!' to "¡",
         ),
@@ -162,7 +164,7 @@ object TextLayouts {
     )
 
     private val french = TextLetters(
-        "fr", QWERTY, '\'',
+        "fr", "Français", QWERTY, '\'', // l10n-ignore
         accents = mapOf(
             'a' to "àâæáä", 'c' to "ç", 'e' to "éèêë", 'i' to "îïí", 'n' to "ñ", 'o' to "ôœóö", 'u' to "ùûüú", 'y' to "ÿ",
         ),
@@ -170,7 +172,7 @@ object TextLayouts {
     )
 
     private val portuguese = TextLetters(
-        "pt-BR", QWERTY, '\'',
+        "pt-BR", "Português", QWERTY, '\'', // l10n-ignore
         accents = mapOf(
             'a' to "ãáâàª", 'c' to "ç", 'e' to "éêè", 'i' to "íî", 'n' to "ñ", 'o' to "óõôº", 'u' to "úü",
         ),
@@ -179,7 +181,7 @@ object TextLayouts {
 
     // The Ukrainian apostrophe is ’; ґ is on г, as on the phone keyboards
     private val ukrainian = TextLetters(
-        "uk", listOf("йцукенгшщзхї", "фівапролджє", "ячсмитьбю"), '\u2019',
+        "uk", "Українська", listOf("йцукенгшщзхї", "фівапролджє", "ячсмитьбю"), '\u2019', // l10n-ignore
         accents = mapOf('г' to "ґ"),
         onL2 = "ґ",
     )

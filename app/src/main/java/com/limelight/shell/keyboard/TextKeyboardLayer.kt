@@ -379,7 +379,7 @@ private fun LanguageTag(state: TextInputState, fade: Animatable<Float, *>, modif
     ) {
         Symbol(Symbols.PUBLIC, 22.tpx, colors.text3)
         BasicText(
-            locale.getDisplayLanguage(locale).uppercase(locale),
+            state.letters.name.uppercase(locale),
             style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 17.tpx, letterSpacing = .14.em), maxLines = 1,
         )
     }
