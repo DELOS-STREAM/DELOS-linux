@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.TextRange
 import com.limelight.shell.platform.ShellKeys
+import com.limelight.shell.ui.InputKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -23,19 +24,32 @@ class TextEntryTest {
 
     @Test
     fun onlyAControllerInALanguageWithALayoutGetsTheDelosKeyboard() {
-        assertTrue(entry.canOpen(controller = true, "cs-CZ"))
-        assertTrue(entry.canOpen(controller = true, "pt-BR"))
-        assertFalse(entry.canOpen(controller = false, "cs-CZ"))
-        for (tag in listOf("ja-JP", "ko-KR", "zh-CN")) assertFalse(tag, entry.canOpen(controller = true, tag))
+        assertTrue(entry.canOpen(InputKind.CONTROLLER, "cs-CZ"))
+        assertTrue(entry.canOpen(InputKind.CONTROLLER, "pt-BR"))
+        assertFalse(entry.canOpen(InputKind.TOUCH, "cs-CZ"))
+        for (tag in listOf("ja-JP", "ko-KR", "zh-CN")) assertFalse(tag, entry.canOpen(InputKind.CONTROLLER, tag))
     }
 
     @Test
     fun thePlayersChoiceAndAPlatformWithoutTheLayerKeepTheSystemKeyboard() {
         entry.systemKeyboard = { true }
-        assertFalse(entry.canOpen(controller = true, "en"))
+        assertFalse(entry.canOpen(InputKind.CONTROLLER, "en"))
         entry.systemKeyboard = { false }
         entry.available = false
-        assertFalse(entry.canOpen(controller = true, "en"))
+        assertFalse(entry.canOpen(InputKind.CONTROLLER, "en"))
+    }
+
+    @Test
+    fun withoutASystemKeyboardAFingerGetsItTooInEveryLanguage() {
+        entry.onlyKeyboard = true
+        entry.systemKeyboard = { true }
+        for (tag in listOf("cs-CZ", "ja-JP", "zh-CN")) {
+            assertTrue(tag, entry.canOpen(InputKind.CONTROLLER, tag))
+            assertTrue(tag, entry.canOpen(InputKind.TOUCH, tag))
+            assertFalse(tag, entry.canOpen(InputKind.KEYBOARD, tag))
+        }
+        entry.open(TextEntrySession(TextFieldState(), icon = "", label = "", TextFieldSpec(maxLength = 24), Rect.Zero) {}, "ja-JP")
+        assertTrue(entry.isOpen)
     }
 
     @Test

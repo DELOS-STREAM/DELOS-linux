@@ -64,7 +64,8 @@ accent is in the strip of the held key. `?123` opens the symbols. A PIN gets a n
 | `keyboard/TextKeyboardLayer.kt` | Drawing, the field's flight, the accent strip |
 | `ShellActivity.android.kt` | `typeInField`, `moveInField`: a pad's keys and axes |
 
-DELOS for Linux compiles the same files but does not draw this layer yet (`TextEntry.available` is off there); it uses its own `TextKeyboard`.
+DELOS for Linux has no system keyboard on the screen (`TextEntry.onlyKeyboard`): the DELOS keyboard opens there for a finger too and in every
+language, on the English layout where a language has none, and the setting is not shown. A mouse or a hardware keyboard opens none.
 
 ## Verification
 

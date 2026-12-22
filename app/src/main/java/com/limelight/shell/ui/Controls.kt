@@ -74,11 +74,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -818,11 +820,11 @@ fun TextFieldPill(
     val fieldFocus = remember { FocusRequester() }
     // With a controller the field is typed into with the DELOS keyboard; the system's never starts then (keyboard/TextEntry.kt)
     val entry = LocalTextEntry.current
-    val language = androidx.compose.ui.text.intl.Locale.current.toLanguageTag()
+    val language = com.limelight.shell.platform.LocalConfiguration.current.locales[0].toLanguageTag()
     val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     fun openEntry(): Boolean {
         val place = coordinates[0]?.takeIf { it.isAttached }
-        if (entry == null || place == null || !entry.canOpen(ControllerGlyphs.kind == InputKind.CONTROLLER, language)) return false
+        if (entry == null || place == null || !entry.canOpen(ControllerGlyphs.kind, language)) return false
         keyboard?.hide()
         entry.open(
             TextEntrySession(
@@ -847,10 +849,18 @@ fun TextFieldPill(
             .breathingItem(FIELD_LOOK, lit = focused, breath = breath)
             // The shell moves up while the keyboard is open, so the field stays above it (ImeAvoidance.kt)
             .keepFieldAboveIme(engaged)
-            .pointerInput(Unit) {
+            .pointerInput(entry, language) {
                 // A tap starts the keyboard by itself; here it only marks the field as engaged (nothing is consumed)
                 awaitEachGesture {
-                    awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                    // Without a system keyboard a finger's tap opens the DELOS keyboard, before the field takes the tap for itself
+                    if (entry?.onlyKeyboard == true && down.type == PointerType.Touch) {
+                        val up = waitForUpOrCancellation(PointerEventPass.Initial) ?: return@awaitEachGesture
+                        up.consume()
+                        fieldFocus.requestFocus()
+                        openEntry()
+                        return@awaitEachGesture
+                    }
                     engaged = true
                 }
             }

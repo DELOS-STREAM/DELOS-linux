@@ -377,7 +377,7 @@ private fun LanguageTag(state: TextInputState, fade: Animatable<Float, *>, modif
         modifier.height(hintBarHeight(stage).px).padding(start = (72f * BarZoom.factor + stage.safe.left).px).graphicsLayer { alpha = fade.value },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px),
     ) {
-        Symbol(Symbols.LANGUAGE, 22.tpx, colors.text3)
+        Symbol(Symbols.PUBLIC, 22.tpx, colors.text3)
         BasicText(
             locale.getDisplayLanguage(locale).uppercase(locale),
             style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 17.tpx, letterSpacing = .14.em), maxLines = 1,

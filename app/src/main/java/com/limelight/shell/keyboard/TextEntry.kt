@@ -10,6 +10,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.text.TextRange
+import com.limelight.shell.ui.InputKind
 
 /** One text field being edited with the DELOS keyboard: what its bar shows, and where the bar flies from and back to. */
 @Stable
@@ -31,7 +32,8 @@ class TextEntrySession(
  * drawn by [TextKeyboardLayer]; the window hands its keys to [state] first while this is [open].
  *
  * A field that [open] refuses uses the system keyboard: no controller in use, a language without a layout (Japanese, Korean, Chinese), the
- * player's own choice ([systemKeyboard]), or a platform that does not draw this layer ([available]).
+ * player's own choice ([systemKeyboard]), or a platform that does not draw this layer ([available]). Where there is no system keyboard at
+ * all ([onlyKeyboard]) it opens for a finger too, and in every language: one without a layout types on the English one.
  */
 @Stable
 class TextEntry : TextInputHost {
@@ -39,6 +41,9 @@ class TextEntry : TextInputHost {
 
     /** Set by the platform that draws [TextKeyboardLayer] and routes its keys here. */
     var available = false
+
+    /** The platform has no on-screen keyboard of its own (DELOS for Linux). */
+    var onlyKeyboard = false
 
     /** The setting "Always use the system keyboard". */
     var systemKeyboard: () -> Boolean = { false }
@@ -67,11 +72,17 @@ class TextEntry : TextInputHost {
     var clipboard: () -> String? = { null }
     var onHaptic: (KeyHaptic) -> Unit = {}
 
-    fun canOpen(controller: Boolean, languageTag: String): Boolean =
-        available && controller && !systemKeyboard() && TextLayouts.forTag(languageTag) != null
+    fun canOpen(input: InputKind, languageTag: String): Boolean = available && when (input) {
+        InputKind.CONTROLLER -> onlyKeyboard || (!systemKeyboard() && layout(languageTag) != null)
+        InputKind.TOUCH -> onlyKeyboard
+        else -> false
+    }
+
+    private fun layout(languageTag: String): TextLayout? =
+        TextLayouts.forTag(languageTag) ?: if (onlyKeyboard) TextLayouts.forTag("en") else null
 
     fun open(session: TextEntrySession, languageTag: String) {
-        val layout = TextLayouts.forTag(languageTag) ?: return
+        val layout = layout(languageTag) ?: return
         this.session = session
         sourceGone = false
         fieldHidden = true
