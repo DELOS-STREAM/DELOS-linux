@@ -43,13 +43,20 @@ class SdlControllerTest {
         assertArrayEquals(intArrayOf(0x13001, 255, 0, -32767, 32767, 1, 1), mapped)
     }
 
-    @Test fun steamInputIsRespectedUnlessThePhysicalDeckIsForced() {
+    @Test fun theSteamDeckIsOnePlayerWithSteamInputsSticksAndItsOwnBackButtons() {
         val result = SdlController.controllerSelectionSmoke()
         assumeTrue("The SDL controller bridge is not built here", result != null)
-        // Default: with a virtual Steam Deck pad present the physical hidraw Deck is skipped; a virtual pad alone opens; a physical pad
-        // alone opens (desktop without Steam Input). Forced: the physical Deck wins and the virtual copy is skipped; a virtual pad alone
-        // still opens. Other pads always open alongside a virtual pad (physical Deck skipped).
-        assertArrayEquals(intArrayOf(0, 1, 1, 1, 1, 0, 1, 0, 1, 1), result)
+        assertArrayEquals(intArrayOf(
+            1, 2, // the real Deck is the pad, Steam Input's copy its sticks and buttons
+            1, 0, // Steam Input does not handle the Deck (a desktop start): the copy may be silent and is skipped
+            1, 1, // either alone is a pad
+            1, 1, 1, 2, // the copy with the Deck's ids is the Deck's; another virtual pad and an Xbox pad are players of their own
+            1, 2, // a copy SDL could not name still belongs to the Deck
+            -1, 1, // the joined Deck's own A is not heard, its back button is
+            1, // the copy's A is the Deck's
+            3, 3, // another pad keeps its buttons
+            1, // without a copy the Deck's own A counts again
+        ), result)
     }
 
     @Test fun theNativePadRulesFollowAndroid() {

@@ -341,7 +341,7 @@ object SdlController {
         return if (libraryLoaded) nativeArrivalSmoke() else null
     }
 
-    /** The native controller selection policy (respect Steam Input by default, force the physical Deck when asked); null without the bridge. */
+    /** The native choice of controllers (the Steam Deck joined to Steam Input's copy of it) run without devices; null without the bridge. */
     internal fun controllerSelectionSmoke(): IntArray? {
         if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
         return if (libraryLoaded) nativeControllerSelectionSmoke() else null
@@ -451,7 +451,7 @@ object SdlController {
     private external fun nativeSetMouseEmulation(instance: Int, on: Boolean, scrollStick: Int)
     private external fun nativeMappingSmoke(): IntArray
     private external fun nativeNumberingSmoke(): IntArray
-    private external fun nativeControllerSelectionSmoke(): IntArray?
+    private external fun nativeControllerSelectionSmoke(): IntArray
     private external fun nativePadRulesSmoke(): IntArray
     private external fun nativeArrivalSmoke(): IntArray
     private external fun nativeTrackpadSmoke(): IntArray

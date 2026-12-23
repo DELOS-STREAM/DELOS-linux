@@ -98,14 +98,18 @@ touch contact on it. With "Touchpad as mouse" the first finger moves the PC's mo
 half that up and down) and the click is also the left mouse button. Any other pad's touchpad has no touchpad on the PC to go to,
 so it always works as the mouse.
 
-The Steam Deck's trackpads (SDL 3's Steam Deck driver, so Steam Input off for DELOS; SteamOS runs SDL 3 under sdl2-compat) work
+The Steam Deck's own controller follows the player's Steam Input layout when Steam starts DELOS with Steam Input on for it: its
+sticks, triggers and buttons come from Steam's virtual pad, so a stick the layout turns into a mouse reaches the PC only as a
+mouse. The back buttons, trackpads, motion sensors and rumble are always the real controller's, also when the layout gives them
+another job. Started outside Steam, DELOS reads the real controller alone. `DELOS_STEAM_DECK_FORCE_REAL=1` does so everywhere
+(for diagnosis).
+
+The Steam Deck's trackpads (SDL 3's Steam Deck driver; SteamOS runs SDL 3 under sdl2-compat) work
 as in Steam's desktop layout: the right trackpad is the mouse (a full swipe across: 1200 pixels each way, the pads are square)
 and its click the left mouse button; the left trackpad is the wheel (a full swipe: six notches, finger up scrolls up) and its
 click stays the pad's touchpad button. The Deck stays an Xbox pad on the PC. When Steam's desktop layout turns the same fingers
 into a mouse as well (DELOS started outside Steam in Desktop Mode), the window's pointer motion and wheel are dropped while a
-finger is on the trackpad and 100 ms after, so the PC gets each finger once. With Steam Input on, SDL sees only Steam's virtual
-pad (no trackpads) and the trackpads arrive as Steam's mouse in the window: captured, as relative motion; with "Remote desktop
-mouse" as positions.
+finger is on the trackpad and 100 ms after, so the PC gets each finger once.
 
 Without a stream in Game Mode the trackpads drive DELOS's own pointer, wheel and clicks the same way. In Desktop Mode with DELOS
 started by Steam, Steam applies DELOS's own layout (Steam Input off) while a DELOS window has the focus, so nothing else makes the
