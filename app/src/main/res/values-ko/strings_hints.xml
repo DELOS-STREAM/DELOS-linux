@@ -51,6 +51,7 @@
     <string name="stream_tour_brightness">**%1$s**: 이 스트림 동안만 화면 밝기를 조절해요.</string>
     <string name="stream_tour_upscaler">**%1$s**: 화면에서 스트림을 더 선명하게 해요. 가장 좋은 모드는 DELOS Pearl이에요.</string>
     <string name="stream_tour_frame_gen">**%1$s**: DELOS Tide를 켜요. 중간 프레임을 더해 움직임을 더 부드럽게 보여줘요. 게임이 60 FPS로 실행될 때 가장 좋아요.</string>
+    <string name="stream_tour_touch">**%1$s**: 화면에 스틱과 버튼을 표시해요. DELOS Geranos 설정을 플레이하면서 여기에서 바꿀 수 있어요.</string>
     <string name="stream_tour_more">**%1$s**: 나머지 기능이 있어요. 키보드 단축키, 클립보드, PC 명령, 밝기, 마우스, 진동.</string>
     <string name="stream_tour_more_ps">**%1$s**: 만들기 버튼, 마이크, 진동 같은 나머지 기능이 있어요.</string>
     <string name="stream_tour_disconnect">**%1$s**: 스트림을 끝내지만 게임은 PC에서 계속 실행돼요. 나중에 다시 돌아올 수 있어요.</string>

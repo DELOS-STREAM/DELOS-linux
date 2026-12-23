@@ -8,4 +8,7 @@
     <string name="stream_help_create">按下主机的创建按钮：截图和片段。</string>
     <string name="stream_menu_row_microphone">麦克风</string>
     <string name="stream_help_microphone">将本设备的麦克风发送到主机用于语音聊天；关闭即静音。</string>
+    <!-- DELOS Geranos, the touch controls: its tile -->
+    <string name="stream_menu_tile_touch">触控</string>
+    <string name="stream_help_touch_controls">DELOS Geranos（测试版）：用于触控游戏的摇杆和按键。可设置布局、视角和大小。立即生效并保存。</string>
 </resources>

@@ -90,6 +90,21 @@ internal object SettingsLayout {
         Section(SettingsTab.AUDIO, R.string.settings_native_section_interface, listOf(
             "ui_sounds",
         )),
+        // The first thing in Controls (owner, 2026-12-22): on a phone the touch controls are the gamepad
+        Section(SettingsTab.CONTROLS, R.string.subtitle_geranos, listOf(
+            "checkbox_geranos",
+            "list_geranos_layout",
+            "list_geranos_pins",
+            "list_geranos_main",
+            "list_geranos_camera",
+            "seekbar_geranos_sensitivity",
+            "checkbox_geranos_invert",
+            "seekbar_geranos_dead_zone",
+            "seekbar_geranos_size",
+            "seekbar_geranos_opacity",
+            "checkbox_geranos_toggle",
+            "checkbox_geranos_haptics",
+        )),
         Section(SettingsTab.CONTROLS, R.string.settings_section_controllers, listOf(
             "checkbox_multi_controller",
             "seekbar_deadzone",

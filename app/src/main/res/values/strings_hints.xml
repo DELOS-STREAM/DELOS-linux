@@ -53,6 +53,7 @@
     <string name="stream_tour_brightness">**%1$s** sets this screen’s brightness, only for this stream.</string>
     <string name="stream_tour_upscaler">**%1$s** makes the stream sharper on your screen. Its best mode is DELOS Pearl.</string>
     <string name="stream_tour_frame_gen">**%1$s** turns on DELOS Tide: it adds frames in between, so motion looks smoother. Best when the game runs at 60 FPS.</string>
+    <string name="stream_tour_touch">**%1$s** puts a stick and buttons on the screen: DELOS Geranos. Set them up here while you play.</string>
     <string name="stream_tour_more">**%1$s** holds the rest: key shortcuts, the clipboard, PC commands, brightness, mouse and rumble.</string>
     <string name="stream_tour_more_ps">**%1$s** holds the rest, like the Create button, the microphone and rumble.</string>
     <string name="stream_tour_disconnect">**%1$s** ends the stream, but your game keeps running on the PC. You can come back to it.</string>

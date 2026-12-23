@@ -8,4 +8,7 @@
     <string name="stream_help_create">본체의 만들기 버튼을 눌러요: 스크린샷과 클립.</string>
     <string name="stream_menu_row_microphone">마이크</string>
     <string name="stream_help_microphone">이 기기의 마이크를 음성 채팅용으로 콘솔에 보내요. 끄면 음소거돼요.</string>
+    <!-- DELOS Geranos, the touch controls: its tile -->
+    <string name="stream_menu_tile_touch">터치</string>
+    <string name="stream_help_touch_controls">DELOS Geranos(베타): 터치 플레이용 스틱과 버튼이에요. 배치, 카메라, 크기를 설정해요. 바로 적용되고 저장돼요.</string>
 </resources>

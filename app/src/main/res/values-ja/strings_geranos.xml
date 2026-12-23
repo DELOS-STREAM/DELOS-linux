@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
+    <string name="title_checkbox_geranos">DELOS Geranos</string>
+    <string name="subtitle_geranos">タッチコントロール</string>
+    <string name="help_checkbox_geranos">スマートフォンやタブレットでのプレイ向けの新しいタッチコントロールです。スティックは左の親指の下に現れ、右側をスワイプするとカメラが回ります。ボタンの上をスワイプしてもボタンは押されません。画面上のコントローラーを置き換え、コントローラーを接続している間は隠れます。</string>
+    <string name="title_list_geranos_layout">レイアウト</string>
+    <string name="help_list_geranos_layout">どのボタンを画面のどこに置くか。</string>
+    <string name="geranos_layout_clean">すっきり</string>
+    <string name="geranos_layout_action">すべてのボタン</string>
+    <string name="geranos_layout_gamepad">コントローラー風</string>
+    <string name="help_list_geranos_layout_clean">もっとも使うものだけを表示します。スティック、フェイスボタン、トリガーです。三点ボタンを押すと、残りを数秒間表示します。カメラのために最も広い場所を確保します。</string>
+    <string name="help_list_geranos_layout_action">ゲームパッドのすべてのボタンを右の親指のまわりに常に表示します。多くのボタンが必要なゲーム向けです。カメラのスペースは少なくなります。</string>
+    <string name="help_list_geranos_layout_gamepad">2本の固定スティック、十字キー、それぞれのボタンがいつもと同じ位置にあります。1つのフェイスボタンから別のフェイスボタンへ指を滑らせることもできます。プラットフォームゲーム、格闘ゲーム、メニューに向いています。</string>
+    <string name="title_list_geranos_pins">常に表示するボタン</string>
+    <string name="help_list_geranos_pins">すっきりレイアウトで画面に残るボタン。</string>
+    <string name="geranos_pins_none">なし</string>
+    <string name="geranos_pins_shoulders">LB と RB</string>
+    <string name="geranos_pins_dpad">十字キー</string>
+    <string name="geranos_pins_both">LB、RB と十字キー</string>
+    <string name="help_list_geranos_pins_none">LB、RB、十字キーは、三点ボタンをタップした後にだけ表示されます。</string>
+    <string name="help_list_geranos_pins_shoulders">LB と RB が画面に残ります。PlayStation のストリームでは L1 と R1 です。</string>
+    <string name="help_list_geranos_pins_dpad">十字キーが画面に残ります。</string>
+    <string name="help_list_geranos_pins_both">LB、RB、十字キーが画面に残ります。</string>
+    <string name="title_list_geranos_main">大きなボタン</string>
+    <string name="help_list_geranos_main">一番大きく、右の親指に一番近いボタン。</string>
+    <string name="geranos_main_a">A（ジャンプ）</string>
+    <string name="geranos_main_x">X（攻撃）</string>
+    <string name="geranos_main_rt">RT（射撃）</string>
+    <string name="help_list_geranos_main_a">A は大きなボタンです。ほとんどのゲームではジャンプや決定になります。PlayStation のストリームでは ×（バツ）です。</string>
+    <string name="help_list_geranos_main_x">X は大きなボタンです。多くのアクションゲームでは攻撃になります。PlayStation のストリームでは 四角ボタンです。</string>
+    <string name="help_list_geranos_main_rt">RT は大きなボタンで、触れた瞬間に射撃します。シューティングゲーム向けです。PlayStation のストリームでは R2 です。</string>
+    <string name="title_list_geranos_camera">カメラ</string>
+    <string name="help_list_geranos_camera">右側をスワイプするとゲームに何が送られるか。</string>
+    <string name="geranos_camera_stick">右スティック</string>
+    <string name="geranos_camera_mouse">マウス</string>
+    <string name="help_list_geranos_camera_stick">カメラは指の動いた距離だけ回り、右スティックとして送られます。すべてのゲームと PlayStation で動きます。</string>
+    <string name="help_list_geranos_camera_mouse">最も正確なカメラですが、ゲームがマウスとコントローラーを同時に受け付ける必要があります。ボタン表示が変わり続ける場合は、右スティックを選んでください。PlayStation は常に右スティックを使います。</string>
+    <string name="title_seekbar_geranos_sensitivity">カメラ感度</string>
+    <string name="help_seekbar_geranos_sensitivity">同じスワイプでカメラがどれだけ回るか。右スティックを使う場合は、ゲーム内のカメラ速度も最大に設定してください。</string>
+    <string name="title_checkbox_geranos_invert">カメラを縦方向に反転</string>
+    <string name="help_checkbox_geranos_invert">上にスワイプすると下を向き、下にスワイプすると上を向きます。</string>
+    <string name="title_seekbar_geranos_dead_zone">ゲームのデッドゾーン</string>
+    <string name="help_seekbar_geranos_dead_zone">スティックをどれだけ動かすとゲームが反応し始めるか。小さなスワイプでカメラが回らない場合は上げ、スワイプの始めにカメラが跳ねる場合は下げます。</string>
+    <string name="title_seekbar_geranos_size">ボタンサイズ</string>
+    <string name="help_seekbar_geranos_size">コントロールのサイズです。すべての画面で同じ実際のサイズを保ちます。とても小さい画面では収まるように小さくなります。</string>
+    <string name="title_seekbar_geranos_opacity">不透明度</string>
+    <string name="help_seekbar_geranos_opacity">コントロールがどれだけ見えるか。押されているボタンは常にはっきり見えます。ストリームメニューにも同じスライダーがあります。</string>
+    <string name="title_checkbox_geranos_toggle">タップで LT、LB、L3 を保持</string>
+    <string name="help_checkbox_geranos_toggle">タップすると、もう一度タップするまでボタンが押されたままになり、照準を合わせながらカメラを回せます。長押しはいつものように動きます。すっきりとすべてのボタンのレイアウトで使えます。</string>
+    <string name="title_checkbox_geranos_haptics">タッチで振動</string>
+    <string name="help_checkbox_geranos_haptics">画面のボタンを押すと短く振動します。</string>
+</resources>

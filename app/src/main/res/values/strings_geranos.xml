@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
+    <string name="title_checkbox_geranos">DELOS Geranos</string>
+    <string name="subtitle_geranos">Touch controls</string>
+    <string name="help_checkbox_geranos">New touch controls made for playing on a phone or a tablet. The stick appears under your left thumb, a swipe on the right turns the camera, and a swipe over a button never presses it. They replace the on-screen gamepad and hide while a controller is connected.</string>
+    <string name="title_list_geranos_layout">Layout</string>
+    <string name="help_list_geranos_layout">Which buttons are on the screen and where.</string>
+    <string name="geranos_layout_clean">Clean</string>
+    <string name="geranos_layout_action">All buttons</string>
+    <string name="geranos_layout_gamepad">Like a gamepad</string>
+    <string name="help_list_geranos_layout_clean">Shows only what you use most: the stick, the face buttons and the triggers. The button with three dots shows the rest for a few seconds. Leaves the most room for the camera.</string>
+    <string name="help_list_geranos_layout_action">Every button of a gamepad is always visible around the right thumb. For games that need many buttons; less room for the camera.</string>
+    <string name="help_list_geranos_layout_gamepad">Two fixed sticks, the D-pad and the buttons in their usual places. A finger can slide from one face button to another. For platformers, fighting games and menus.</string>
+    <string name="title_list_geranos_pins">Always visible buttons</string>
+    <string name="help_list_geranos_pins">Buttons that stay on the screen in the Clean layout.</string>
+    <string name="geranos_pins_none">None</string>
+    <string name="geranos_pins_shoulders">LB and RB</string>
+    <string name="geranos_pins_dpad">D-pad</string>
+    <string name="geranos_pins_both">LB, RB and D-pad</string>
+    <string name="help_list_geranos_pins_none">LB, RB and the D-pad show only after you tap the button with three dots.</string>
+    <string name="help_list_geranos_pins_shoulders">LB and RB stay on the screen. On a PlayStation stream these are L1 and R1.</string>
+    <string name="help_list_geranos_pins_dpad">The D-pad stays on the screen.</string>
+    <string name="help_list_geranos_pins_both">LB, RB and the D-pad stay on the screen.</string>
+    <string name="title_list_geranos_main">Large button</string>
+    <string name="help_list_geranos_main">The button that is the largest and closest to your right thumb.</string>
+    <string name="geranos_main_a">A (jump)</string>
+    <string name="geranos_main_x">X (attack)</string>
+    <string name="geranos_main_rt">RT (fire)</string>
+    <string name="help_list_geranos_main_a">A is the large button: jump or confirm in most games. Cross on a PlayStation stream.</string>
+    <string name="help_list_geranos_main_x">X is the large button: attack in many action games. Square on a PlayStation stream.</string>
+    <string name="help_list_geranos_main_rt">RT is the large button and fires the moment you touch it, for shooters. R2 on a PlayStation stream.</string>
+    <string name="title_list_geranos_camera">Camera</string>
+    <string name="help_list_geranos_camera">What a swipe on the right side sends to the game.</string>
+    <string name="geranos_camera_stick">Right stick</string>
+    <string name="geranos_camera_mouse">Mouse</string>
+    <string name="help_list_geranos_camera_stick">The camera turns by how far your finger moves, sent as the right stick. Works in every game and on PlayStation.</string>
+    <string name="help_list_geranos_camera_mouse">The most precise camera, but the game must accept a mouse and a controller at the same time. If its button prompts keep changing, choose Right stick. PlayStation always uses the right stick.</string>
+    <string name="title_seekbar_geranos_sensitivity">Camera sensitivity</string>
+    <string name="help_seekbar_geranos_sensitivity">How far the camera turns for the same swipe. For the right stick, also set the camera speed in the game to its highest value.</string>
+    <string name="title_checkbox_geranos_invert">Invert camera vertically</string>
+    <string name="help_checkbox_geranos_invert">A swipe up looks down and a swipe down looks up.</string>
+    <string name="title_seekbar_geranos_dead_zone">Dead zone of the game</string>
+    <string name="help_seekbar_geranos_dead_zone">How far the game lets a stick move before it reacts. Raise it when small swipes do not turn the camera, lower it when the camera jumps at the start of a swipe.</string>
+    <string name="title_seekbar_geranos_size">Button size</string>
+    <string name="help_seekbar_geranos_size">The size of the controls. They keep the same real size on every screen; on a very small one they get smaller to fit.</string>
+    <string name="title_seekbar_geranos_opacity">Opacity</string>
+    <string name="help_seekbar_geranos_opacity">How visible the controls are. A pressed button always shows clearly. The stream menu has the same slider.</string>
+    <string name="title_checkbox_geranos_toggle">Tap to hold LT, LB and L3</string>
+    <string name="help_checkbox_geranos_toggle">A tap keeps the button down until you tap it again, so you can aim and still turn the camera. Holding it works as usual. In the Clean and All buttons layouts.</string>
+    <string name="title_checkbox_geranos_haptics">Vibrate on touch</string>
+    <string name="help_checkbox_geranos_haptics">A short tick when you press a button on the screen.</string>
+</resources>

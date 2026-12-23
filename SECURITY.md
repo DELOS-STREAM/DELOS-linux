@@ -121,6 +121,7 @@ it does not use the PC host's encryption setting. See [docs/PS_REMOTE_PLAY.md](d
 | Data | Access and lifetime |
 |---|---|
 | Report discussion and media | A forum moderator reviews the current thread for private data and approves publication with the GitHub reaction. Media is cached in a private temporary directory only during transfer, then removed locally. GitHub stores published text and attachments under the destination issue's access rules. The bot does not publish signed Discord file URLs. |
+| A reporter's diagnostic log | A log the post's author sends in a post linked to an open issue is published by the bot without a moderator: its text goes into a comment and the whole file to the repository's public `reports` branch, where it stays until it is deleted. Only a file that starts as a DELOS diagnostic report counts; DELOS removes addresses, names, ids and keys before it writes one. Any other file or reply waits for a moderator. |
 
 ### Network
 
@@ -164,7 +165,7 @@ Outbound connections:
 | The Delos metadata service (see below) | Game facts are loaded, in builds that have its address | App names |
 | `stun.moonlight-stream.org` (Moonlight project) | A PC on the local network is added or found, to learn the public address for streaming from elsewhere | A STUN request; the server sees the public IP address |
 | `android.conntest.moonlight-stream.org` (Moonlight project) | A stream fails to connect or is cut off, to tell the user which ports are blocked | A connection test; the server sees the public IP address |
-| The Delos report service (see below) | The user reports a problem, in builds that have its address | The cleaned diagnostic log, over HTTPS |
+| The Delos report service (see below) | The user reports a problem, or on an Android TV shares the diagnostic log, in builds that have its address | The cleaned diagnostic log, over HTTPS |
 | GitHub, in the browser | The user opens a link or reports a problem | What the user submits |
 | `api.github.com` | When the Delos interface opens, every 15 minutes while it stays open (never during a stream), and on Settings → About → Check now, unless "Check for updates" is off | A request for the latest release of DELOS-STREAM/DELOS-android with `User-Agent: Delos/<version>`; GitHub sees the public IP address |
 | `github.com` and the download host it redirects to | Only when a newer release exists (the checksum list) and after the user presses Update (the APK) | A plain download request |
@@ -218,7 +219,8 @@ PlayStation registration credentials also rely on private preferences rather tha
 - **Nothing is uploaded automatically.** A log leaves the device only when the user shares it from Debug info or
   chooses "Report this problem" (or "Report a problem" in Debug info). In a build that has the report service (below)
   that uploads the cleaned log and opens a GitHub issue draft with its link in the browser for the user to read and
-  submit; "Save the log to Downloads instead", and a build without the service, save a file to Downloads for the user to
+  submit. An Android TV, which has no browser or app to share with, uploads for "Share diagnostic log" too and shows the
+  log or the draft as a QR code for the phone. "Save the log to Downloads instead", and a build without the service, save a file to Downloads for the user to
   attach.
 - Shared logs pass through the scrubber: IP and MAC addresses, PC and account names, console names, PSN account
   IDs, registration keys, other IDs, keys and tokens are replaced. Known gaps: app (game) titles are not removed,

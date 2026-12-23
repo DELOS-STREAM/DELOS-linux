@@ -51,6 +51,7 @@
     <string name="stream_tour_brightness">**%1$s** ajusta el brillo de esta pantalla, solo para este stream.</string>
     <string name="stream_tour_upscaler">**%1$s** hace el stream más nítido en tu pantalla. Su mejor modo es DELOS Pearl.</string>
     <string name="stream_tour_frame_gen">**%1$s** activa DELOS Tide: añade fotogramas intermedios para que el movimiento se vea más fluido. Funciona mejor si el juego va a 60 FPS.</string>
+    <string name="stream_tour_touch">**%1$s** pone un stick y botones en la pantalla: DELOS Geranos. Ajústalos aquí mientras juegas.</string>
     <string name="stream_tour_more">**%1$s** guarda el resto: atajos de teclado, el portapapeles, comandos del PC, brillo, ratón y vibración.</string>
     <string name="stream_tour_more_ps">**%1$s** guarda el resto, como el botón Crear, el micrófono y la vibración.</string>
     <string name="stream_tour_disconnect">**%1$s** termina el stream, pero tu juego sigue en el PC. Puedes volver a él.</string>

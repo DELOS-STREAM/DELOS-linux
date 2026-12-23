@@ -76,16 +76,31 @@ class StreamMenuLayoutTest {
         assertEquals(109f, tileLeft(BarItem.RESUME), 0f)
         val last = tileLeft(BarItem.QUIT) + c.TILE
         assertEquals(c.STAGE_WIDTH - 109f, last, 0f)
-        for (item in BarItem.entries) {
-            assertEquals(109f + item.ordinal * 194f, tileLeft(item), 0f)
+        for (item in DockGeometry.PC_ITEMS) {
+            assertEquals(109f + DockGeometry.PC_ITEMS.indexOf(item) * 194f, tileLeft(item), 0f)
             assertEquals(tileLeft(item) + 75f, tileCenterX(item), 0f)
         }
     }
 
     @Test
+    fun aTouchscreensTenTilesKeepTheWidthOfNine() {
+        val g = DockGeometry(c.STAGE_WIDTH, c.POPOVER_MARGIN, compact = false, items = DockGeometry.items(playStation = false, touch = true))
+        assertEquals(10, g.items.size)
+        assertEquals(109f, tileLeft(BarItem.RESUME, g), .01f)
+        assertEquals(c.STAGE_WIDTH - 109f, tileLeft(BarItem.QUIT, g) + g.tile, .01f)
+        // Everything of a tile keeps its proportions, and it stays larger than 130 px
+        assertEquals(c.RING / c.TILE, g.ring / g.tile, .001f)
+        assertEquals(c.TILE_GAP / c.TILE, g.gap / g.tile, .001f)
+        assertTrue("${g.tile}", g.tile > 130f)
+        // A console's row has room for the tile at full size
+        assertEquals(1f, DockGeometry.tileScale(DockGeometry.items(playStation = true, touch = true).size), 0f)
+        assertEquals(BarItem.TOUCH, pageAfterBack(MenuPage.TOUCH)?.focusCircle)
+    }
+
+    @Test
     fun aPlayStationRowOfEightTilesIsCentredWithoutTheKeyboardTile() {
         val g = DockGeometry.PlayStation
-        assertEquals(BarItem.entries - BarItem.KEYBOARD, g.items)
+        assertEquals(DockGeometry.PC_ITEMS - BarItem.KEYBOARD, g.items)
         assertEquals(1508f, g.tilesWidth, 0f)
         assertEquals(206f, g.tilesLeft, 0f)
         g.items.forEachIndexed { index, item ->
@@ -102,7 +117,7 @@ class StreamMenuLayoutTest {
 
     @Test
     fun theRingIsA186BoxCenteredOnItsTileAndReachesAbove() {
-        for (item in BarItem.entries) assertEquals(tileCenterX(item), ringLeft(item) + c.RING / 2f, 0f)
+        for (item in DockGeometry.PC_ITEMS) assertEquals(tileCenterX(item), ringLeft(item) + c.RING / 2f, 0f)
         assertEquals(-18f, RING_TOP, 0f)
         // The focused tile at 1.12 is 168 wide: the ring is 9 px outside it
         assertEquals(9f, (c.RING - c.TILE * c.FOCUS_SCALE) / 2f, .001f)
@@ -110,9 +125,10 @@ class StreamMenuLayoutTest {
 
     @Test
     fun aPopoverSitsAboveItsOwnTileWithTheCaretPointingAtIt() {
-        for (page in MenuPage.entries.filter { it != MenuPage.MAIN }) {
-            val placement = popoverPlacement(page)!!
-            val tile = tileCenterX(page.barItem()!!)
+        val touch = DockGeometry(c.STAGE_WIDTH, c.POPOVER_MARGIN, compact = false, items = DockGeometry.items(playStation = false, touch = true))
+        for (g in listOf(DockGeometry.Standard, touch)) for (page in MenuPage.entries.filter { it.barItem() in g.items }) {
+            val placement = popoverPlacement(page, g)!!
+            val tile = tileCenterX(page.barItem()!!, g)
             // The caret is where the tile is, whatever the card had to move to stay inside the stage
             assertEquals("$page caret", tile, placement.left + placement.caretX, .01f)
             assertTrue("$page left ${placement.left}", placement.left >= c.POPOVER_MIN_LEFT)
@@ -315,10 +331,19 @@ class StreamMenuLayoutTest {
             MenuPage.UPSCALER to listOf("Upscaling", "Supersampling on", "Supersampling quality", "Mode", "Sharpness"),
             MenuPage.MOUSE to listOf("Touchscreen mode", "Local mouse cursor"),
             MenuPage.FRAME_GEN to listOf(MenuKey.FRAME_GEN_ON, MenuKey.MULTIPLIER),
+            MenuPage.TOUCH to listOf(MenuKey.TOUCH),
             // Rumble feel page
             MenuPage.RUMBLE to listOf("Rumble feel") + RumblePresets.values().map { StreamMenuHelp.rumbleKey(it) },
         )
         assertEquals(MenuPage.entries.filter { it != MenuPage.MAIN }.toSet(), footerKeys.keys)
+        // DELOS Geranos' rows say what Settings says of them, each choice its own
+        val choices = mapOf("list_geranos_layout" to listOf("clean", "action", "gamepad"), "list_geranos_pins" to listOf("none", "shoulders", "dpad", "both"),
+            "list_geranos_main" to listOf("a", "x", "rt"), "list_geranos_camera" to listOf("stick", "mouse"))
+        for ((key, value) in com.limelight.binding.input.geranos.GeranosPrefs.DEFAULTS) for (v in choices[key] ?: listOf(value)) {
+            val help = touchControlHelp(res, key, v)
+            // Longer than the box, it travels through it (AutoScrollingHelp)
+            assertNotEquals("$key $v", "", help)
+        }
         for ((page, keys) in footerKeys) {
             val chars = popoverHelpLineChars(page)
             for (key in keys) for (status in statuses) for (mode in 0..4) for (mouse in 0..5) {
@@ -438,7 +463,7 @@ class StreamMenuLayoutTest {
 
     @Test
     fun everyTileAndEveryPageHasHelp() {
-        val circles = listOf("Resume", "Keyboard", "Overlay", "Brightness", "Bitrate", "DELOS Pearl", "Supersampling", "More", "Disconnect", "Quit game")
+        val circles = listOf("Resume", "Keyboard", "Overlay", "Brightness", "Bitrate", "DELOS Pearl", "Supersampling", "Touch controls", "More", "Disconnect", "Quit game")
         // The mouse page's help comes from the settings catalog (the active mode), not from StreamMenuHelp
         val pages = MenuPage.entries.filter { it != MenuPage.MOUSE }.map { pageHelpKey(it) }
         for (key in circles + pages) {
@@ -466,6 +491,7 @@ class StreamMenuLayoutTest {
     fun theEntranceStaggersTheTilesBy42AndTheRingEntersWithItsTile() {
         assertEquals(100, StreamMenuMotion.tileDelay(0))
         assertEquals(100 + 8 * 42, StreamMenuMotion.tileDelay(8))
+        assertTrue("the last of ten tiles", StreamMenuMotion.tileDelay(9) + Motion.ENTER <= StreamMenuMotion.ENTER_TOTAL)
         assertEquals(StreamMenuMotion.tileDelay(3) + 140, StreamMenuMotion.labelDelay(3))
         assertEquals(496, StreamMenuMotion.LABEL_DURATION)
         // The caption is now last; the ring no longer extends the entrance with its own delay.
@@ -487,9 +513,9 @@ class StreamMenuLayoutTest {
 
     @Test
     fun theExitStartsWithTheLastTileAndTheMenuClosesEightyMillisecondsAfterIt() {
-        assertEquals(0, StreamMenuMotion.exitDelay(8))
-        assertEquals(64, StreamMenuMotion.exitDelay(0))
-        assertEquals(64 + 240, StreamMenuMotion.EXIT_TOTAL)
+        assertEquals(0, StreamMenuMotion.exitDelay(9))
+        assertEquals(72, StreamMenuMotion.exitDelay(0))
+        assertEquals(72 + 240, StreamMenuMotion.EXIT_TOTAL)
         assertEquals(240 + 80, StreamMenuMotion.CLOSE)
         assertTrue(StreamMenuMotion.EXIT_TOTAL <= StreamMenuMotion.CLOSE)
     }

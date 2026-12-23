@@ -230,6 +230,20 @@ public class VirtualControllerFrameTest {
         assertNull("the old layout is gone", saved.getString(String.valueOf(VirtualControllerElement.EID_GDB), null));
     }
 
+    @Test
+    public void removedControlsLeaveTheStreamAndDoNotComeBackWithANewSize() {
+        FrameLayout frame = new FrameLayout(context);
+        layOut(frame, ODIN_WIDTH, ODIN_HEIGHT);
+        VirtualController controller = new VirtualController(null, frame, context);
+        controller.refreshLayout();
+        controller.show();
+        assertTrue(frame.getChildCount() > 0);
+        controller.remove();
+        layOut(frame, METRICS_WIDTH, ODIN_HEIGHT);
+        assertFalse(controller.isShown());
+        assertEquals(0, frame.getChildCount());
+    }
+
     /** {left on the screen, width} of an element in a frame whose content starts {@code offsetX} from the window's left edge. */
     private static int[] onScreen(VirtualControllerElement element, int offsetX) {
         FrameLayout.LayoutParams lp = margins(element);

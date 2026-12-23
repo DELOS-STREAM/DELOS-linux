@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
+    <string name="title_checkbox_geranos">DELOS Geranos</string>
+    <string name="subtitle_geranos">Commandes tactiles</string>
+    <string name="help_checkbox_geranos">Nouvelles commandes tactiles pour jouer sur un téléphone ou une tablette. Le stick apparaît sous le pouce gauche, un glissement du côté droit tourne la caméra et un glissement sur un bouton ne l’appuie jamais. Elles remplacent la manette à l’écran et se masquent tant qu’une manette est connectée.</string>
+    <string name="title_list_geranos_layout">Disposition</string>
+    <string name="help_list_geranos_layout">Quels boutons sont à l’écran et où.</string>
+    <string name="geranos_layout_clean">Épuré</string>
+    <string name="geranos_layout_action">Tous les boutons</string>
+    <string name="geranos_layout_gamepad">Comme une manette</string>
+    <string name="help_list_geranos_layout_clean">N’affiche que ce que tu utilises le plus : le stick, les boutons d’action et les gâchettes. Le bouton à trois points affiche le reste pendant quelques secondes. Laisse le plus de place pour la caméra.</string>
+    <string name="help_list_geranos_layout_action">Tous les boutons d’une manette sont toujours visibles autour du pouce droit. Pour les jeux qui ont besoin de beaucoup de boutons ; moins de place pour la caméra.</string>
+    <string name="help_list_geranos_layout_gamepad">Deux sticks fixes, la croix et les boutons à leur place habituelle. Un doigt peut glisser d’un bouton d’action à un autre. Pour les jeux de plateforme, de combat et les menus.</string>
+    <string name="title_list_geranos_pins">Boutons toujours visibles</string>
+    <string name="help_list_geranos_pins">Boutons qui restent à l’écran dans la disposition Épuré.</string>
+    <string name="geranos_pins_none">Aucun</string>
+    <string name="geranos_pins_shoulders">LB et RB</string>
+    <string name="geranos_pins_dpad">Croix</string>
+    <string name="geranos_pins_both">LB, RB et croix</string>
+    <string name="help_list_geranos_pins_none">LB, RB et la croix ne s’affichent qu’après un appui sur le bouton à trois points.</string>
+    <string name="help_list_geranos_pins_shoulders">LB et RB restent à l’écran. Sur un stream PlayStation, ce sont L1 et R1.</string>
+    <string name="help_list_geranos_pins_dpad">La croix reste à l’écran.</string>
+    <string name="help_list_geranos_pins_both">LB, RB et la croix restent à l’écran.</string>
+    <string name="title_list_geranos_main">Grand bouton</string>
+    <string name="help_list_geranos_main">Le bouton le plus grand et le plus proche de ton pouce droit.</string>
+    <string name="geranos_main_a">A (saut)</string>
+    <string name="geranos_main_x">X (attaque)</string>
+    <string name="geranos_main_rt">RT (tir)</string>
+    <string name="help_list_geranos_main_a">A est le grand bouton : saut ou confirmation dans la plupart des jeux. Sur un stream PlayStation, c’est Croix.</string>
+    <string name="help_list_geranos_main_x">X est le grand bouton : attaque dans de nombreux jeux d’action. Sur un stream PlayStation, c’est Carré.</string>
+    <string name="help_list_geranos_main_rt">RT est le grand bouton et tire dès que tu le touches, pour les jeux de tir. Sur un stream PlayStation, c’est R2.</string>
+    <string name="title_list_geranos_camera">Caméra</string>
+    <string name="help_list_geranos_camera">Ce qu’un glissement du côté droit envoie au jeu.</string>
+    <string name="geranos_camera_stick">Stick droit</string>
+    <string name="geranos_camera_mouse">Souris</string>
+    <string name="help_list_geranos_camera_stick">La caméra tourne selon la distance parcourue par ton doigt, envoyée comme stick droit. Fonctionne dans tous les jeux et sur PlayStation.</string>
+    <string name="help_list_geranos_camera_mouse">La caméra la plus précise, mais le jeu doit accepter une souris et une manette en même temps. Si ses invites de boutons changent sans cesse, choisis Stick droit. PlayStation utilise toujours le stick droit.</string>
+    <string name="title_seekbar_geranos_sensitivity">Sensibilité de la caméra</string>
+    <string name="help_seekbar_geranos_sensitivity">À quel point la caméra tourne pour le même glissement. Pour le stick droit, règle aussi la vitesse de caméra dans le jeu sur sa valeur la plus élevée.</string>
+    <string name="title_checkbox_geranos_invert">Inverser la caméra verticalement</string>
+    <string name="help_checkbox_geranos_invert">Un glissement vers le haut regarde en bas et un glissement vers le bas regarde en haut.</string>
+    <string name="title_seekbar_geranos_dead_zone">Zone morte du jeu</string>
+    <string name="help_seekbar_geranos_dead_zone">À quel point le jeu laisse bouger un stick avant de réagir. Augmente-la quand de petits glissements ne tournent pas la caméra, diminue-la quand la caméra saute au début d’un glissement.</string>
+    <string name="title_seekbar_geranos_size">Taille des boutons</string>
+    <string name="help_seekbar_geranos_size">La taille des commandes. Elles gardent la même taille réelle sur chaque écran ; sur un très petit écran, elles réduisent pour tenir.</string>
+    <string name="title_seekbar_geranos_opacity">Opacité</string>
+    <string name="help_seekbar_geranos_opacity">À quel point les commandes sont visibles. Un bouton appuyé s’affiche toujours clairement. Le menu du stream a le même curseur.</string>
+    <string name="title_checkbox_geranos_toggle">Maintenir LT, LB et L3 avec un appui</string>
+    <string name="help_checkbox_geranos_toggle">Un appui maintient le bouton enfoncé jusqu’au prochain appui, tu peux donc viser tout en tournant la caméra. Le maintien fonctionne comme d’habitude. Dans les dispositions Épuré et Tous les boutons.</string>
+    <string name="title_checkbox_geranos_haptics">Vibrer au toucher</string>
+    <string name="help_checkbox_geranos_haptics">Une brève vibration quand tu appuies sur un bouton à l’écran.</string>
+</resources>

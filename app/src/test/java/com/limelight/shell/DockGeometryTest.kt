@@ -49,7 +49,7 @@ class DockGeometryTest {
         assertFalse(g.scrolls)
         assertEquals(0f, g.scrollMax, 0f)
         assertEquals(1920f, g.rowWidth, 0f)
-        for (item in BarItem.entries) assertEquals(0f, dockScrollFor(item, 0f, g), 0f)
+        for (item in DockGeometry.PC_ITEMS) assertEquals(0f, dockScrollFor(item, 0f, g), 0f)
         assertEquals(1f, stage(1920f, 1080f, 369f).compactScale, 0f)
         // 21:9 keeps it too (a 1440 x 1080 panel at this density is a compact stage: 1440 stage pixels across)
         assertTrue(DockGeometry.forStage(stage(2520f, 1080f, 369f)) === DockGeometry.Standard)
@@ -140,7 +140,7 @@ class DockGeometryTest {
     @Test
     fun aRowWithoutUpscalerAndFrameGenerationClosesTheGapAndStaysCentred() {
         val items = DockGeometry.items(playStation = false, upscaler = false, frameGen = false)
-        assertEquals(BarItem.entries - BarItem.BITRATE - BarItem.UPSCALER, items)
+        assertEquals(DockGeometry.PC_ITEMS - BarItem.BITRATE - BarItem.UPSCALER, items)
         val g = DockGeometry.forStage(stage(1920f, 1080f, 369f), items = items)
         // Bitrate (the Brightness slot) is followed directly by More; the seven tiles are centred on the stage
         assertEquals(tileLeft(BarItem.BRIGHTNESS, g) + g.tile + g.gap, tileLeft(BarItem.MORE, g), 0f)
@@ -154,7 +154,7 @@ class DockGeometryTest {
             val g = DockGeometry.forStage(s)
             // Walk right from Resume to Quit game, then back
             var scroll = 0f
-            val walk = BarItem.entries + BarItem.entries.reversed()
+            val walk = DockGeometry.PC_ITEMS + DockGeometry.PC_ITEMS.reversed()
             for (item in walk) {
                 scroll = dockScrollFor(item, scroll, g)
                 assertTrue("$name $item scroll $scroll", scroll >= 0f && scroll <= g.scrollMax + .01f)
@@ -195,8 +195,8 @@ class DockGeometryTest {
     @Test
     fun thePopoverFollowsItsTileAndKeepsItsMargins() {
         for (size in sizes) for ((name, s) in panels(size)) for (lines in 1..2) {
-            val g = DockGeometry.forStage(s, labelLines = lines)
-            for (page in MenuPage.entries.filter { it != MenuPage.MAIN }) {
+            val g = DockGeometry.forStage(s, items = DockGeometry.items(playStation = false, touch = true), labelLines = lines)
+            for (page in MenuPage.entries.filter { it.barItem() in g.items }) {
                 // The page opens from its focused tile: the row is where the focus put it, coming from either end
                 for (from in listOf(0f, g.scrollMax)) {
                     val scroll = dockScrollFor(page.barItem()!!, from, g)

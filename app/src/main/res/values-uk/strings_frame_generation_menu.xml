@@ -8,4 +8,7 @@
     <string name="stream_help_create">Натискає кнопку «Створити» на консолі: знімки екрана й кліпи.</string>
     <string name="stream_menu_row_microphone">Мікрофон</string>
     <string name="stream_help_microphone">Надсилає мікрофон цього пристрою на консоль для голосового чату; вимкнення глушить його.</string>
+    <!-- DELOS Geranos, the touch controls: its tile -->
+    <string name="stream_menu_tile_touch">Дотик</string>
+    <string name="stream_help_touch_controls">DELOS Geranos (бета): стік і кнопки для гри дотиком. Налаштуй розташування, камеру й розмір. Діє одразу й зберігається.</string>
 </resources>

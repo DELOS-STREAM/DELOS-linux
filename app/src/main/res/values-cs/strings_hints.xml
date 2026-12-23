@@ -51,6 +51,7 @@
     <string name="stream_tour_brightness">**%1$s** nastaví jas obrazovky, jen pro tento stream.</string>
     <string name="stream_tour_upscaler">**%1$s** zostří stream na tvé obrazovce. Jeho nejlepší režim je DELOS Pearl.</string>
     <string name="stream_tour_frame_gen">**%1$s** zapne DELOS Tide: dopočítá snímky mezi ty skutečné, takže pohyb je plynulejší. Nejlíp funguje, když hra běží na 60 FPS.</string>
+    <string name="stream_tour_touch">**%1$s** dá na obrazovku stick a tlačítka: DELOS Geranos. Nastavíš si je tady přímo při hraní.</string>
     <string name="stream_tour_more">**%1$s** skrývá zbytek: klávesové zkratky, schránku, příkazy pro PC, jas, myš a vibrace.</string>
     <string name="stream_tour_more_ps">**%1$s** skrývá zbytek, třeba tlačítko Vytvořit, mikrofon a vibrace.</string>
     <string name="stream_tour_disconnect">**%1$s** ukončí stream, ale hra na PC běží dál. Můžeš se k ní vrátit.</string>

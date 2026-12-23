@@ -65,8 +65,12 @@ class ReportOutcomeTextTest {
         assertEquals(setOf("values", "values-cs", "values-de", "values-es", "values-fr", "values-ja", "values-ko", "values-pt-rBR", "values-uk", "values-zh-rCN"), languages)
         for (folder in folders) {
             // The facts of the privacy statement: kept 30 days, readable by anyone with the link, GitHub, nothing before the choice
-            val note = text(folder, "shell_problem_note_upload")
-            assertTrue("${folder.name}: $note", note.contains("30") && note.contains("GitHub") && note.contains("DELOS"))
+            for (key in listOf("shell_problem_note_upload", "shell_problem_note_upload_tv")) {
+                val note = text(folder, key)
+                assertTrue("${folder.name}: $note", note.contains("30") && note.contains("GitHub") && note.contains("DELOS"))
+            }
+            val share = text(folder, "debug_share_description_tv")
+            assertTrue("${folder.name}: $share", share.contains("30") && share.contains("DELOS") && (share.contains("QR") || share.contains("二维码")))
             assertTrue("${folder.name}: the toast names the 30 days", text(folder, "report_uploaded").contains("30"))
         }
     }

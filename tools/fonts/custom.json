@@ -1803,5 +1803,10 @@
     "codepoint": "F168",
     "regular": "controller/ayn/outline/y.svg",
     "fill": "controller/ayn/solid/y.svg"
+  },
+  "delos-geranos": {
+    "codepoint": "F169",
+    "regular": "geranos/geranos-regular.svg",
+    "fill": "geranos/geranos-fill.svg"
   }
 }

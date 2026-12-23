@@ -28,14 +28,14 @@ class CompanionRoutesTest {
 
     private val routes: List<Screen> = listOf(
         Screen.Home, Screen.Settings, Screen.SettingsSearch, Screen.Profile, Screen.Devices, Screen.Start, Screen.Boot(), Screen.Boot(Screen.Settings),
-        Screen.CreateProfile(false, null), Screen.PairPc(Screen.Start), Screen.DebugInfo, Screen.DeviceDetails, Screen.OscPreview, Screen.GameSettings(pc, app), Screen.Artwork(pc, app),
+        Screen.CreateProfile(false, null), Screen.PairPc(Screen.Start), Screen.DebugInfo, Screen.ReportCode(com.limelight.diag.ReportCode("u", draft = true), Screen.Start), Screen.DeviceDetails, Screen.OscPreview, Screen.GameSettings(pc, app), Screen.Artwork(pc, app),
         Screen.Pin("pc-1", "Gaming PC", null, Screen.Start), Screen.PsSettings(true), Screen.PsSettings(false),
     )
 
     @Test fun everyRouteOfTheShellIsListed() {
-        // Screen's direct subclasses listed here: 16 data objects and classes, Boot twice
+        // Screen's direct subclasses listed here: 17 data objects and classes, Boot twice
         val kinds = routes.map { it::class }.toSet()
-        assertEquals(16, kinds.size)
+        assertEquals(17, kinds.size)
     }
 
     @Test fun everyRouteHasAContentKind() {

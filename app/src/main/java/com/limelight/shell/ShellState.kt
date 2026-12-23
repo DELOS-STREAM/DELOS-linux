@@ -105,6 +105,9 @@ sealed interface Screen {
         override val back: Screen get() = Settings
     }
 
+    /** An uploaded log or its GitHub draft as a QR code for the phone (an Android TV, docs/DIAGNOSTICS.md); B returns to where the report started. */
+    data class ReportCode(val code: com.limelight.diag.ReportCode, override val back: Screen) : Screen
+
     /** Debug info: the device, a vibration test and the connected controllers (Settings → About). */
     data object DebugInfo : Screen {
         override val back: Screen get() = Settings

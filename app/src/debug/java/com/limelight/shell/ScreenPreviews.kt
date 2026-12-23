@@ -109,7 +109,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * - `overview_viewer`: the real viewer with public Hades Steam trailers and screenshots (network required).
  * - `update`, `launch`, `volume_hud`, `stream_toast`, `stream_exit_window`: single layers over a background, see [LayerPreviews].
  * Every shell preview takes `--ez preview_menu true`: Options (Start) 3 s after the start, the focused element's context menu (a PC's, a console's),
- * and `--es preview_theme light`: the light theme instead of the dark one.
+ * `--es preview_theme light`: the light theme instead of the dark one, and `--es preview_geranos clean|action|gamepad`: DELOS Geranos on.
+ * `settings --es preview_row <key>` starts on that row.
  * All of them but `loader`, `result`, the stream ones and [LayerPreviews] run the real `Shell` in a [PreviewWorld] (docs/GUI.md, "Screen previews");
  * `loader`, `result` and `stream_stats` draw `LaunchScene`, `StreamResultLayer` and `StreamStatsPanel` alone. Any other name is not handled here.
  * Every preview of `ShellActivity` takes `--ei preview_interface_size 80…120` and `--es preview_locale <tag>` ([Variant]).
@@ -128,6 +129,7 @@ internal object ScreenPreviews {
     fun from(intent: Intent, @Suppress("UNUSED_PARAMETER") shell: ShellState): (@Composable () -> Unit)? {
         resetHooks()
         PreviewFixtures.pairedPcs = intent.getIntExtra("preview_pcs", 0)
+        PreviewFixtures.geranos = intent.getStringExtra("preview_geranos")
         PreviewFixtures.light = intent.getStringExtra("preview_theme") == "light"
         val name = intent.getStringExtra("preview_screen") ?: return null
         val state = intent.getStringExtra("preview_state")
@@ -184,6 +186,11 @@ internal object ScreenPreviews {
                 shellPreview(ShellRoute(after = playStation(consoles = true)) { Screen.PsSettings(ps5 = !intent.getBooleanExtra("preview_ps4", false), startTab = tab) })
             }
             "phone_key" -> shellPreview(ShellRoute(after = { it.shell.settingsTab = SettingsTab.COVERS }) { Screen.PhoneKey })
+            "report_code" -> shellPreview(ShellRoute {
+                val link = "https://reports.example/r/AbCdEfGhIjKlMnOpQrStUv"
+                val code = if (state == "log") link else com.limelight.diag.IssueUrl.forCode("?title=Crash%3A%20IllegalStateException&area=Other", link)
+                Screen.ReportCode(com.limelight.diag.ReportCode(code, draft = state != "log"), back = Screen.DebugInfo)
+            })
             "osc_preview" -> shellPreview(ShellRoute { Screen.OscPreview })
             "filter" -> shellPreview(ShellRoute(layer = Layer.Filters) { Screen.Home })
             "dialog" -> shellPreview(ShellRoute(after = { it.shell.openLayer(Layer.Dialog(dialog(it, state)), FocusTracker()) }) { Screen.Home })
@@ -297,6 +304,7 @@ internal object ScreenPreviews {
     private fun settingsTab(intent: Intent): (PreviewWorld) -> Unit = { world ->
         intent.getStringExtra("preview_tab")?.let { tab -> SettingsTab.entries.firstOrNull { it.name.equals(tab, ignoreCase = true) } }
             ?.let { world.shell.settingsTab = it }
+        intent.getStringExtra("preview_row")?.let { world.shell.settingsFocus = it }
     }
 
     /** The PlayStation side of the start screen (PlayStation colours), with the fake consoles paired or none. */

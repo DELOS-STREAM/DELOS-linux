@@ -93,6 +93,7 @@ import com.limelight.shell.ui.animateFocusScale
 import com.limelight.shell.ui.rememberPressPulse
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.Symbol
+import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.GlassRole
@@ -133,6 +134,20 @@ internal class BarCircleSpec(
     override fun hashCode(): Int = item.hashCode() * 31 + label.hashCode()
 }
 
+/** The tile's picture; the stream menu and the tutorial's dock both take it from here, so a new tile cannot miss one. */
+internal fun BarItem.icon(playStation: Boolean): String = when (this) {
+    BarItem.RESUME -> Symbols.RESUME
+    BarItem.KEYBOARD -> Symbols.KEYBOARD
+    BarItem.OVERLAY -> Symbols.OVERLAY
+    BarItem.BRIGHTNESS -> if (playStation) Symbols.BRIGHTNESS_MEDIUM else Symbols.NETWORK_CHECK
+    BarItem.BITRATE -> Symbols.DELOS_PEARL
+    BarItem.UPSCALER -> Symbols.DELOS_TIDE
+    BarItem.TOUCH -> Symbols.DELOS_GERANOS
+    BarItem.MORE -> Symbols.MORE_HORIZ
+    BarItem.DISCONNECT -> Symbols.LOGOUT
+    BarItem.QUIT -> if (playStation) Symbols.DARK_MODE else Symbols.POWER_SETTINGS_NEW
+}
+
 /** The shadow of a tile at rest and of the focused tile (its deeper shadow and its glow), each blurred once and shared by all tiles. */
 internal class TileShadows(val rest: androidx.compose.ui.graphics.ImageBitmap, val focused: androidx.compose.ui.graphics.ImageBitmap)
 
@@ -142,22 +157,22 @@ private fun dockLabelStyle() = TextStyle(fontFamily = Figtree, fontWeight = Font
 
 /** How each of [labels] (the row's, in order) is set under its tile, measured with the label's font ([DockLabels.fit]). */
 @Composable
-internal fun rememberDockLabelFits(labels: List<String>): List<DockLabelFit> {
+internal fun rememberDockLabelFits(labels: List<String>, pitch: Float = DockLabels.PITCH): List<DockLabelFit> {
     val measurer = androidx.compose.ui.text.rememberTextMeasurer()
     val style = dockLabelStyle()
     val k = stageScale()
-    return remember(labels, style, k) {
+    return remember(labels, style, k, pitch) {
         val width = { text: String -> measurer.measure(text, style, softWrap = false, maxLines = 1).size.width / k }
-        DockLabels.fit(labels.map(width), labels.map { DockLabels.twoLineWidth(it, width) })
+        DockLabels.fit(labels.map(width), labels.map { DockLabels.twoLineWidth(it, width) }, pitch)
     }
 }
 
 /** The lines the labels of a row of [items] take with either name of the DELOS Pearl tile (Upscaler or Supersampling). */
 @Composable
-internal fun rememberDockLabelLines(items: List<BarItem>, playStation: Boolean): Int {
+internal fun rememberDockLabelLines(items: List<BarItem>, playStation: Boolean, pitch: Float): Int {
     val res = com.limelight.shell.ui.textResources()
-    val upscaler = rememberDockLabelFits(items.map { res.getString(DockLabels.labelRes(it, playStation, supersampling = false)) })
-    val supersampling = rememberDockLabelFits(items.map { res.getString(DockLabels.labelRes(it, playStation, supersampling = true)) })
+    val upscaler = rememberDockLabelFits(items.map { res.getString(DockLabels.labelRes(it, playStation, supersampling = false)) }, pitch)
+    val supersampling = rememberDockLabelFits(items.map { res.getString(DockLabels.labelRes(it, playStation, supersampling = true)) }, pitch)
     return maxOf(DockLabels.lines(upscaler), DockLabels.lines(supersampling))
 }
 
@@ -274,7 +289,7 @@ internal fun StreamMenuDock(
             }
             // A tile whose spec is unchanged is skipped when the menu recomposes, so its click goes through the newest list
             val newest = androidx.compose.runtime.rememberUpdatedState(circles)
-            val labelFits = rememberDockLabelFits(circles.map { it.label })
+            val labelFits = rememberDockLabelFits(circles.map { it.label }, g.tile + g.gap)
             circles.forEachIndexed { at, spec ->
                 val wrapLeft = if (spec === firstReachable && lastReachable !== spec) requesters.getValue(lastReachable!!.item) else null
                 val wrapRight = if (spec === lastReachable && firstReachable !== spec) requesters.getValue(firstReachable!!.item) else null

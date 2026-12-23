@@ -200,6 +200,17 @@
 .ms[data-icon="height"] { --phosphor-glyph: "\e536"; }
 .ms[data-icon="alignment"] { --phosphor-glyph: "\e50a"; }
 .ms[data-icon="sticky_keys"] { --phosphor-glyph: "\e3e2"; }
+.ms[data-icon="delos_geranos"] { --phosphor-glyph: "\f169"; }
+.ms[data-icon="geranos_layout"] { --phosphor-glyph: "\e1fc"; }
+.ms[data-icon="geranos_main"] { --phosphor-glyph: "\e3ee"; }
+.ms[data-icon="geranos_pins"] { --phosphor-glyph: "\e65c"; }
+.ms[data-icon="geranos_camera"] { --phosphor-glyph: "\ebe6"; }
+.ms[data-icon="geranos_sensitivity"] { --phosphor-glyph: "\ea0e"; }
+.ms[data-icon="geranos_invert"] { --phosphor-glyph: "\ed6c"; }
+.ms[data-icon="geranos_dead_zone"] { --phosphor-glyph: "\e18e"; }
+.ms[data-icon="geranos_size"] { --phosphor-glyph: "\e0a6"; }
+.ms[data-icon="geranos_toggles"] { --phosphor-glyph: "\e51c"; }
+.ms[data-icon="geranos_haptics"] { --phosphor-glyph: "\e23e"; }
 .ms[data-icon="picture_in_picture"] { --phosphor-glyph: "\e64c"; }
 .ms[data-icon="free_stick"] { --phosphor-glyph: "\e0a4"; }
 .ms[data-icon="reset"] { --phosphor-glyph: "\e08a"; }

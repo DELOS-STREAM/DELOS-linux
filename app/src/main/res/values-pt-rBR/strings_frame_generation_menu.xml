@@ -8,4 +8,7 @@
     <string name="stream_help_create">Aperta o botão Criar do console: capturas e clipes.</string>
     <string name="stream_menu_row_microphone">Microfone</string>
     <string name="stream_help_microphone">Envia o microfone deste dispositivo ao console para o chat de voz; desligado o silencia.</string>
+    <!-- DELOS Geranos, the touch controls: its tile -->
+    <string name="stream_menu_tile_touch">Toque</string>
+    <string name="stream_help_touch_controls">DELOS Geranos (beta): analógico e botões para jogar pelo toque. Ajuste layout, câmera e tamanho. Vale na hora e fica salvo.</string>
 </resources>

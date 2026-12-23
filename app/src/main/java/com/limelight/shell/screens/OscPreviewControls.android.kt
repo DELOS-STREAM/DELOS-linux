@@ -6,21 +6,27 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
+import com.limelight.binding.input.OnScreenControls
+import com.limelight.binding.input.geranos.GeranosControls
 import com.limelight.binding.input.virtual_controller.VirtualController
+import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.platform.LocalContext
 
-/** The profile's on-screen controls in their own view, reacting to touch with nothing sent anywhere; the gear edits the layout. */
+/** The profile's on-screen controls in their own view, reacting to touch with nothing sent anywhere; the free layout's gear edits it. */
 @Composable
 internal fun OscPreviewControls(modifier: Modifier) {
     val context = LocalContext.current
     val layout = remember { FrameLayout(context) }
     val controller = remember {
         // No controller handler: the presses go nowhere
-        VirtualController(null, layout, context).apply {
+        val prefs = PreferenceConfiguration.readPreferences(context)
+        val controls: OnScreenControls = if (prefs.geranos) GeranosControls(null, layout, context, prefs.geranosSettings, prefs.geranosHaptics, false, prefs.oscOpacity, null)
+            else VirtualController(null, layout, context)
+        controls.apply {
             refreshLayout()
             show()
         }
     }
-    DisposableEffect(controller) { onDispose { controller.hide() } }
+    DisposableEffect(controller) { onDispose { controller.hide(false) } }
     AndroidView(factory = { layout }, modifier = modifier)
 }

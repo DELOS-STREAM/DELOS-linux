@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
+    <string name="title_checkbox_geranos">DELOS Geranos</string>
+    <string name="subtitle_geranos">Controles por toque</string>
+    <string name="help_checkbox_geranos">Novos controles por toque para jogar no celular ou em um tablet. O analógico aparece sob o polegar esquerdo, um deslize no lado direito gira a câmera e um deslize sobre um botão nunca o pressiona. Eles substituem o controle na tela e ficam ocultos enquanto um controle está conectado.</string>
+    <string name="title_list_geranos_layout">Layout</string>
+    <string name="help_list_geranos_layout">Quais botões ficam na tela e onde.</string>
+    <string name="geranos_layout_clean">Limpo</string>
+    <string name="geranos_layout_action">Todos os botões</string>
+    <string name="geranos_layout_gamepad">Como um controle</string>
+    <string name="help_list_geranos_layout_clean">Mostra só o que você mais usa: o analógico, os botões frontais e os gatilhos. O botão com três pontos mostra o resto por alguns segundos. Deixa mais espaço para a câmera.</string>
+    <string name="help_list_geranos_layout_action">Todos os botões de um controle ficam sempre visíveis ao redor do polegar direito. Para jogos que precisam de muitos botões; menos espaço para a câmera.</string>
+    <string name="help_list_geranos_layout_gamepad">Dois analógicos fixos, o direcional e os botões em seus lugares de sempre. Um dedo pode deslizar de um botão frontal para outro. Para plataformas, jogos de luta e menus.</string>
+    <string name="title_list_geranos_pins">Botões sempre visíveis</string>
+    <string name="help_list_geranos_pins">Botões que ficam na tela no layout Limpo.</string>
+    <string name="geranos_pins_none">Nenhum</string>
+    <string name="geranos_pins_shoulders">LB e RB</string>
+    <string name="geranos_pins_dpad">Direcional</string>
+    <string name="geranos_pins_both">LB, RB e direcional</string>
+    <string name="help_list_geranos_pins_none">LB, RB e o direcional só aparecem depois que você toca no botão com três pontos.</string>
+    <string name="help_list_geranos_pins_shoulders">LB e RB ficam na tela. Em um stream de PlayStation, são L1 e R1.</string>
+    <string name="help_list_geranos_pins_dpad">O direcional fica na tela.</string>
+    <string name="help_list_geranos_pins_both">LB, RB e o direcional ficam na tela.</string>
+    <string name="title_list_geranos_main">Botão grande</string>
+    <string name="help_list_geranos_main">O botão que é o maior e mais perto do seu polegar direito.</string>
+    <string name="geranos_main_a">A (pulo)</string>
+    <string name="geranos_main_x">X (ataque)</string>
+    <string name="geranos_main_rt">RT (tiro)</string>
+    <string name="help_list_geranos_main_a">A é o botão grande: pulo ou confirmar na maioria dos jogos. Em um stream de PlayStation, é Cruz.</string>
+    <string name="help_list_geranos_main_x">X é o botão grande: ataque em muitos jogos de ação. Em um stream de PlayStation, é Quadrado.</string>
+    <string name="help_list_geranos_main_rt">RT é o botão grande e atira no momento em que você toca, para jogos de tiro. Em um stream de PlayStation, é R2.</string>
+    <string name="title_list_geranos_camera">Câmera</string>
+    <string name="help_list_geranos_camera">O que um deslize no lado direito envia ao jogo.</string>
+    <string name="geranos_camera_stick">Analógico direito</string>
+    <string name="geranos_camera_mouse">Mouse</string>
+    <string name="help_list_geranos_camera_stick">A câmera gira conforme a distância que seu dedo percorre, enviada como analógico direito. Funciona em todo jogo e no PlayStation.</string>
+    <string name="help_list_geranos_camera_mouse">A câmera mais precisa, mas o jogo precisa aceitar mouse e controle ao mesmo tempo. Se as indicações de botões ficarem mudando, escolha Analógico direito. O PlayStation sempre usa o analógico direito.</string>
+    <string name="title_seekbar_geranos_sensitivity">Sensibilidade da câmera</string>
+    <string name="help_seekbar_geranos_sensitivity">Quanto a câmera gira para o mesmo deslize. Para o analógico direito, também ajuste a velocidade da câmera no jogo para o valor máximo.</string>
+    <string name="title_checkbox_geranos_invert">Inverter a câmera verticalmente</string>
+    <string name="help_checkbox_geranos_invert">Um deslize para cima olha para baixo e um deslize para baixo olha para cima.</string>
+    <string name="title_seekbar_geranos_dead_zone">Zona morta do jogo</string>
+    <string name="help_seekbar_geranos_dead_zone">Quanto o jogo deixa o analógico se mover antes de reagir. Aumente quando deslizes pequenos não giram a câmera, diminua quando a câmera pula no início de um deslize.</string>
+    <string name="title_seekbar_geranos_size">Tamanho dos botões</string>
+    <string name="help_seekbar_geranos_size">O tamanho dos controles. Eles mantêm o mesmo tamanho real em cada tela; em uma tela muito pequena ficam menores para caber.</string>
+    <string name="title_seekbar_geranos_opacity">Opacidade</string>
+    <string name="help_seekbar_geranos_opacity">Quão visíveis são os controles. Um botão pressionado sempre aparece claramente. O menu do stream tem a mesma barra deslizante.</string>
+    <string name="title_checkbox_geranos_toggle">Manter LT, LB e L3 ao tocar</string>
+    <string name="help_checkbox_geranos_toggle">Um toque mantém o botão pressionado até você tocar de novo, então dá para mirar e girar a câmera ao mesmo tempo. Segurar funciona como sempre. Nos layouts Limpo e Todos os botões.</string>
+    <string name="title_checkbox_geranos_haptics">Vibrar ao tocar</string>
+    <string name="help_checkbox_geranos_haptics">Uma vibração curta quando você pressiona um botão na tela.</string>
+</resources>

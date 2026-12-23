@@ -54,10 +54,10 @@ class DockLabelsTest {
 
     /** Every row the dock shows: a PC's and a console's, without DELOS Pearl and / or DELOS Tide, each with either name of the Pearl tile. */
     private fun rows(): List<Pair<String, List<Pair<BarItem, Boolean>>>> = buildList {
-        for (ps in listOf(false, true)) for (upscaler in listOf(true, false)) for (frameGen in listOf(true, false)) for (supersampling in listOf(false, true)) {
+        for (ps in listOf(false, true)) for (upscaler in listOf(true, false)) for (frameGen in listOf(true, false)) for (touch in listOf(false, true)) for (supersampling in listOf(false, true)) {
             if (!upscaler && supersampling) continue
-            val items = DockGeometry.items(ps, upscaler, frameGen)
-            add("${if (ps) "ps" else "pc"} upscaler=$upscaler frameGen=$frameGen supersampling=$supersampling" to items.map { it to ps })
+            val items = DockGeometry.items(ps, upscaler, frameGen, touch)
+            add("${if (ps) "ps" else "pc"} upscaler=$upscaler frameGen=$frameGen touch=$touch supersampling=$supersampling" to items.map { it to ps })
         }
     }
 
@@ -71,10 +71,11 @@ class DockLabelsTest {
             for (ts in scales) for ((name, row) in rows()) {
                 val labels = labels(row, name.endsWith("supersampling=true"), table)
                 val width = { text: String -> em(text) * StreamMenuLayout.LABEL_SIZE * ts }
-                val fits = DockLabels.fit(labels.map(width), labels.map { DockLabels.twoLineWidth(it, width) })
+                val pitch = DockLabels.PITCH * DockGeometry.tileScale(labels.size)
+                val fits = DockLabels.fit(labels.map(width), labels.map { DockLabels.twoLineWidth(it, width) }, pitch)
                 val where = "values$language at $ts, $name"
                 for (i in 0 until fits.size - 1) {
-                    val clear = DockLabels.PITCH - fits[i].width / 2f - fits[i + 1].width / 2f
+                    val clear = pitch - fits[i].width / 2f - fits[i + 1].width / 2f
                     assertTrue("$where: ${labels[i]} / ${labels[i + 1]} $clear", clear >= DockLabels.CLEARANCE - .01f)
                 }
                 for (i in fits.indices) {
@@ -87,6 +88,19 @@ class DockLabelsTest {
         }
     }
 
+    @Test(timeout = 20_000)
+    fun everyRowSettlesWhateverItsWordsAre() {
+        // Widths from a short word to one far wider than the row, with and without a place to wrap: the fit ends and holds the clearance
+        val widths = listOf(20f, 90f, 146f, 160f, 205f, 290f, 700f)
+        for (pitch in listOf(DockLabels.PITCH, DockLabels.PITCH * DockGeometry.tileScale(10)))
+            for (a in widths) for (b in widths) for (c in widths) for (mask in 0 until 8) {
+                val one = listOf(a, b, c)
+                val fits = DockLabels.fit(one, one.mapIndexed { i, w -> if (mask shr i and 1 == 1) w * .6f else null }, pitch)
+                for (i in 0 until 2) assertTrue("$one $mask $pitch", pitch - fits[i].width / 2f - fits[i + 1].width / 2f >= DockLabels.CLEARANCE - .01f)
+                assertTrue("$one $mask", fits.all { it.width > 0f })
+            }
+    }
+
     @Test
     fun aRowThatFitsOnOneLineKeepsIt() {
         // English at 100 %: every row as it was, one line each, the labels at their own widths
@@ -94,7 +108,7 @@ class DockLabelsTest {
         for ((name, row) in rows()) {
             val labels = labels(row, name.endsWith("supersampling=true"), table)
             val width = { text: String -> em(text) * StreamMenuLayout.LABEL_SIZE }
-            val fits = DockLabels.fit(labels.map(width), labels.map { DockLabels.twoLineWidth(it, width) })
+            val fits = DockLabels.fit(labels.map(width), labels.map { DockLabels.twoLineWidth(it, width) }, DockLabels.PITCH * DockGeometry.tileScale(labels.size))
             assertEquals(name, List(labels.size) { 1 }, fits.map { it.lines })
             assertEquals(name, labels.map(width), fits.map { it.width })
         }

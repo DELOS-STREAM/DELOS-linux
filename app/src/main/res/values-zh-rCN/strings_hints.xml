@@ -51,6 +51,7 @@
     <string name="stream_tour_brightness">**%1$s**：调整此屏幕的亮度，仅对本次串流有效。</string>
     <string name="stream_tour_upscaler">**%1$s**：让串流在你的屏幕上更清晰。最佳模式是 DELOS Pearl。</string>
     <string name="stream_tour_frame_gen">**%1$s**：开启 DELOS Tide，在帧之间补充画面，让动作更流畅。游戏以 60 FPS 运行时效果最佳。</string>
+    <string name="stream_tour_touch">**%1$s**会在屏幕上显示摇杆和按键：DELOS Geranos。边玩边在这里调整。</string>
     <string name="stream_tour_more">**%1$s**：其余功能都在这里：快捷键、剪贴板、电脑命令、亮度、鼠标和振动。</string>
     <string name="stream_tour_more_ps">**%1$s**：其余功能都在这里，例如“创建”按钮、麦克风和振动。</string>
     <string name="stream_tour_disconnect">**%1$s**：结束串流，但游戏会继续在电脑上运行。你可以稍后回来。</string>

@@ -99,6 +99,9 @@ internal object PreviewFixtures {
     /** More paired PCs than the three of [HOSTS], for the circle rows that scroll: [pairedPcs] in all (`--ei preview_pcs <n>`, [ScreenPreviews]); 0 leaves [HOSTS] alone. */
     var pairedPcs = 0
 
+    /** DELOS Geranos on, in this layout (`--es preview_geranos clean|action|gamepad`: `settings`, `osc_preview`); null: off. */
+    var geranos: String? = null
+
     /** The shell previews in the light theme (`--es preview_theme light`, [ScreenPreviews]); otherwise dark. */
     var light = false
 
@@ -153,6 +156,7 @@ internal object PreviewFixtures {
      * hidden games and the PC home shows.
      */
     fun seed(repo: PcRepository, prefs: SharedPreferences) {
+        geranos?.let { prefs.edit().putBoolean("checkbox_geranos", true).putString("list_geranos_layout", it).apply() }
         prefs.edit()
             .putString("ui_played_apps_$ACTIVE_PC", PLAYED_IDS.mapIndexed { i, id -> "$id:${NOW - i * 3_600_000L}" }.joinToString(","))
             .putInt("ui_last_app_$ACTIVE_PC", LAST_PLAYED_ID)

@@ -283,7 +283,7 @@ sensor threads) for this stream and keeps it automatically (`MenuAutoSave`, like
 The touch-mouse and on-screen gamepad settings that issue #65 hid are visible again (handhelds have touchscreens):
 Controls → Mouse and touch lists the touchscreen mode, absolute mouse mode, trackpad and touch sensitivity, drag and drop,
 axis swap and remembered zoom and pan; Controls → On-screen controls lists show, opacity, hide with a gamepad, vibration,
-L3/R3 only, Guide button, free stick and reset. A touchscreen mode chosen in the stream menu applies at once and becomes the
+L3/R3 only, Guide button, free stick and reset; with DELOS Geranos on, its own rows instead ([gui/GERANOS.md](gui/GERANOS.md)). A touchscreen mode chosen in the stream menu applies at once and becomes the
 saved touchscreen mode (there is no separate "Remember mouse mode" switch any more).
 
 On a device without a touchscreen (Android TV; `PackageManager.FEATURE_TOUCHSCREEN`) the touch-only rows are hidden in

@@ -606,6 +606,13 @@ class StreamMenu(private val game: DelosStreamActivity) {
         override fun setOscOpacity(percent: Int) {
             game.setVirtualControllerOpacity(OscOpacity.write(savedIn(OscOpacity.KEY), percent))
         }
+        override val touchControlsAvailable get() = touchscreen
+        override val touchControlValues: Map<String, Any> get() =
+            prefs.geranosValues + (com.limelight.binding.input.geranos.GeranosPrefs.ENABLED to (prefs.geranos && game.isVirtualControllerShown))
+        override fun setTouchControl(key: String, value: Any) {
+            game.setTouchControl(key, value)
+            if (playStation) savePlayStation(mapOf(key to value)) else keepSetting(mapOf(key to value))
+        }
         override val fullKeyboardOn get() = game.isFullKeyboardShown
         override fun toggleFullKeyboard() { game.toggleFullKeyboard() }
         override val touchSensitivityOn get() = prefs.enableTouchSensitivity

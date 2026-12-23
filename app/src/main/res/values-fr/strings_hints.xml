@@ -51,6 +51,7 @@
     <string name="stream_tour_brightness">**%1$s** règle la luminosité de cet écran, seulement pour ce stream.</string>
     <string name="stream_tour_upscaler">**%1$s** rend le stream plus net sur ton écran. Son meilleur mode est DELOS Pearl.</string>
     <string name="stream_tour_frame_gen">**%1$s** active DELOS Tide : il ajoute des images intermédiaires pour des mouvements plus fluides. Idéal quand le jeu tourne à 60 FPS.</string>
+    <string name="stream_tour_touch">**%1$s** affiche un stick et des boutons à l’écran : DELOS Geranos. Règle-les ici pendant que tu joues.</string>
     <string name="stream_tour_more">**%1$s** regroupe le reste : raccourcis clavier, presse-papiers, commandes du PC, luminosité, souris et vibrations.</string>
     <string name="stream_tour_more_ps">**%1$s** regroupe le reste, comme le bouton Créer, le micro et les vibrations.</string>
     <string name="stream_tour_disconnect">**%1$s** arrête le stream, mais ton jeu continue sur le PC. Tu peux y revenir.</string>

@@ -15,4 +15,17 @@
     <string name="report_reason_service">el servicio de informes no lo aceptó</string>
     <string name="debug_report_label">Informar de un problema</string>
     <string name="debug_report_save_description">Guarda el mismo registro limpio en Descargas y abre el borrador de GitHub para que lo adjuntes. No se sube nada.</string>
+    <!-- An Android TV: the log and the GitHub draft go to the phone as a QR code -->
+    <string name="shell_problem_note_upload_tv">Informar envía un registro limpio al servicio de informes de DELOS (se guarda 30 días y lo puede leer cualquiera que tenga el enlace) y muestra un código QR que abre un borrador de GitHub en tu móvil. No se envía nada hasta que lo elijas.</string>
+    <string name="debug_share_description_tv">Sube un registro limpio al servicio de informes de DELOS (se guarda 30 días y lo puede leer cualquiera que tenga el enlace) y muestra un código QR para abrirlo en tu móvil. No se envía nada hasta que lo elijas.</string>
+    <string name="debug_report_save_description_tv">Guarda el mismo registro limpio en Descargas. No se sube nada.</string>
+    <string name="report_upload_failed_tv">El registro no se subió (%1$s). Inténtalo de nuevo o guárdalo en Descargas.</string>
+    <string name="report_code_title_draft">El informe en tu móvil</string>
+    <string name="report_code_title_log">El registro en tu móvil</string>
+    <string name="report_code_note">Cualquiera que tenga el enlace puede leer el registro. Se guarda 30 días.</string>
+    <string name="report_code_step_scan">Escanea el código con la cámara del móvil.</string>
+    <string name="report_code_step_draft">GitHub abre un borrador con el enlace al registro. Necesitas una cuenta de GitHub.</string>
+    <string name="report_code_step_submit">Escribe qué pasó y envíalo.</string>
+    <string name="report_code_step_log">El registro limpio se abre en el navegador.</string>
+    <string name="report_code_step_share">Comparte el enlace de la página con quien te ayude.</string>
 </resources>

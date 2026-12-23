@@ -123,7 +123,7 @@ private val platformUnportedRows: Set<String> = setOf(
  * The rows of the stream's GPU passes while the platform's presenter cannot run them: the upscaler (DELOS Pearl, Sharpen only) without
  * [DesktopDecoders.delosOutput], frame generation (DELOS Tide) without [DesktopDecoders.frameGeneration].
  */
-internal val platformUnportedKeys: Set<String> get() = platformUnportedRows +
+internal val platformUnportedKeys: Set<String> get() = platformUnportedRows + com.limelight.binding.input.geranos.GeranosPrefs.KEYS +
     (if (DesktopDecoders.delosOutput) emptyList() else UPSCALER_KEYS) +
     (if (DesktopDecoders.frameGeneration) emptyList() else listOf("list_frame_generation"))
 

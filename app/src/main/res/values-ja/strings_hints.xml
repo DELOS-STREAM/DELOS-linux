@@ -51,6 +51,7 @@
     <string name="stream_tour_brightness">**%1$s**は、このストリームの間だけ画面の明るさを調整します。</string>
     <string name="stream_tour_upscaler">**%1$s**は、画面上のストリームをより鮮明にします。最高のモードは DELOS Pearl です。</string>
     <string name="stream_tour_frame_gen">**%1$s**は DELOS Tide をオンにします。中間フレームを追加して、動きをより滑らかに見せます。ゲームが60 FPSで動いているときに最適です。</string>
+    <string name="stream_tour_touch">**%1$s**で、画面にスティックとボタンを表示します（ DELOS Geranos ）。プレイしながらここで調整できます。</string>
     <string name="stream_tour_more">**%1$s**にはその他の機能があります：キーボードショートカット、クリップボード、PCコマンド、明るさ、マウス、振動。</string>
     <string name="stream_tour_more_ps">**%1$s**にはその他の機能があります。クリエイトボタン、マイク、振動など。</string>
     <string name="stream_tour_disconnect">**%1$s**はストリームを終了しますが、ゲームはPCで動き続けます。あとで戻れます。</string>

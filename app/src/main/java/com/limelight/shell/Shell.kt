@@ -77,6 +77,7 @@ import com.limelight.shell.data.PcRepository
 import com.limelight.shell.data.PcSetup
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.data.LocalGameMetadata
+import com.limelight.shell.screens.followReport
 import com.limelight.shell.screens.HomeScreen
 import com.limelight.shell.screens.openMetadataMenu
 import com.limelight.shell.screens.BootScreen
@@ -401,9 +402,7 @@ fun Shell(
             if (mode == ReportMode.UPLOAD && ReportUploader.shared.enabled) shell.showToast(ReportOutcomeText.uploading(res), Symbols.REPORT_ISSUE)
             val result = ProblemReporter.report(appContext, p, mode)
             ProblemMonitor.resolve(p)
-            shell.showToast(ReportOutcomeText.text(res, result), if (ReportOutcomeText.succeeded(result)) Symbols.CHECK_CIRCLE else Symbols.WARNING, durationMs = 6_500)
-            delay(900)
-            if (!ProblemReporter.openIssue(appContext, result.issueUrl)) {
+            if (!shell.followReport(appContext, res, result)) {
                 feedback.play(Cue.ERROR)
                 shell.showToast(res.getString(R.string.shell_report_no_browser), Symbols.ERROR)
             }
@@ -978,6 +977,7 @@ fun Shell(
                         Screen.DebugInfo -> DebugInfoScreen()
                         Screen.DeviceDetails -> com.limelight.shell.screens.DeviceDetailsScreen()
                         Screen.PhoneKey -> com.limelight.shell.screens.PhoneKeyScreen { shell.back() }
+                        is Screen.ReportCode -> com.limelight.shell.screens.ReportCodeScreen(screen.code) { shell.back() }
                         Screen.OscPreview -> OscPreviewScreen()
                         is Screen.Pin -> PinScreen(
                             screen, repo, setup,
@@ -1364,7 +1364,7 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
                 optionsHint, hint(Glyph.B, R.string.shell_hint_back))
             is Screen.Pin -> listOf(hint(Glyph.B, R.string.shell_hint_cancel))
             Screen.DebugInfo -> adjust + listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
-            Screen.PhoneKey -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
+            Screen.PhoneKey, is Screen.ReportCode -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
             Screen.DeviceDetails -> listOfNotNull(hint(Glyph.DPAD_HORIZONTAL, R.string.overview_hint_browse).takeIf { shell.deviceDetailsPages },
                 hint(Glyph.A, R.string.device_details_ok), hint(Glyph.B, R.string.shell_hint_back))
             // Like a stream: nothing over the controls

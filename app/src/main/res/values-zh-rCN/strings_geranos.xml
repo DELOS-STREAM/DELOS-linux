@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
+    <string name="title_checkbox_geranos">DELOS Geranos</string>
+    <string name="subtitle_geranos">触摸控制</string>
+    <string name="help_checkbox_geranos">专为在手机或平板上游玩打造的全新触摸控制。摇杆出现在左手拇指下方，在屏幕右侧滑动可转动视角，在按钮上滑动则不会按下它。它们取代屏幕手柄，并在连接控制器时隐藏。</string>
+    <string name="title_list_geranos_layout">布局</string>
+    <string name="help_list_geranos_layout">屏幕上有哪些按钮以及它们的位置。</string>
+    <string name="geranos_layout_clean">简洁</string>
+    <string name="geranos_layout_action">所有按键</string>
+    <string name="geranos_layout_gamepad">类似手柄</string>
+    <string name="help_list_geranos_layout_clean">只显示你最常用的：摇杆、面键和扳机。带三个点的按钮会显示其余按键几秒钟。为视角留出最多的空间。</string>
+    <string name="help_list_geranos_layout_action">手柄的每个按键都始终显示在右手拇指周围。适合需要许多按键的游戏；视角的空间会减少。</string>
+    <string name="help_list_geranos_layout_gamepad">两个固定摇杆、方向键以及各按键在通常的位置。手指可以从一个面键滑到另一个。适合平台游戏、格斗游戏和菜单。</string>
+    <string name="title_list_geranos_pins">始终显示的按键</string>
+    <string name="help_list_geranos_pins">在简洁布局中保留在屏幕上的按键。</string>
+    <string name="geranos_pins_none">无</string>
+    <string name="geranos_pins_shoulders">LB 和 RB</string>
+    <string name="geranos_pins_dpad">方向键</string>
+    <string name="geranos_pins_both">LB、RB 和方向键</string>
+    <string name="help_list_geranos_pins_none">LB、RB 和方向键只在点按带三个点的按钮后显示。</string>
+    <string name="help_list_geranos_pins_shoulders">LB 和 RB 保留在屏幕上。在 PlayStation 串流中它们是 L1 和 R1。</string>
+    <string name="help_list_geranos_pins_dpad">方向键保留在屏幕上。</string>
+    <string name="help_list_geranos_pins_both">LB、RB 和方向键保留在屏幕上。</string>
+    <string name="title_list_geranos_main">大按键</string>
+    <string name="help_list_geranos_main">最大且最靠近右手拇指的按键。</string>
+    <string name="geranos_main_a">A（跳跃）</string>
+    <string name="geranos_main_x">X（攻击）</string>
+    <string name="geranos_main_rt">RT（射击）</string>
+    <string name="help_list_geranos_main_a">A 是大按键：在大多数游戏中是跳跃或确认。在 PlayStation 串流中是叉（×）。</string>
+    <string name="help_list_geranos_main_x">X 是大按键：在许多动作游戏中是攻击。在 PlayStation 串流中是方块键。</string>
+    <string name="help_list_geranos_main_rt">RT 是大按键，触碰瞬间即射击，适合射击游戏。在 PlayStation 串流中是 R2。</string>
+    <string name="title_list_geranos_camera">视角</string>
+    <string name="help_list_geranos_camera">在屏幕右侧滑动时发送给游戏的内容。</string>
+    <string name="geranos_camera_stick">右摇杆</string>
+    <string name="geranos_camera_mouse">鼠标</string>
+    <string name="help_list_geranos_camera_stick">视角按手指移动的距离转动，作为右摇杆发送。适用于所有游戏和 PlayStation。</string>
+    <string name="help_list_geranos_camera_mouse">最精确的视角，但游戏必须同时接受鼠标和控制器。如果它的按键提示不断变化，请选择右摇杆。PlayStation 始终使用右摇杆。</string>
+    <string name="title_seekbar_geranos_sensitivity">视角灵敏度</string>
+    <string name="help_seekbar_geranos_sensitivity">相同的滑动使视角转动多少。对于右摇杆，请将游戏中的视角速度也设为最高值。</string>
+    <string name="title_checkbox_geranos_invert">垂直反转视角</string>
+    <string name="help_checkbox_geranos_invert">向上滑动看向下方，向下滑动看向上方。</string>
+    <string name="title_seekbar_geranos_dead_zone">游戏死区</string>
+    <string name="help_seekbar_geranos_dead_zone">游戏在反应前允许摇杆移动的距离。当小滑动无法转动视角时调高，当滑动开始时视角跳动则调低。</string>
+    <string name="title_seekbar_geranos_size">按键大小</string>
+    <string name="help_seekbar_geranos_size">控制的大小。它们在每个屏幕上保持相同的实际大小；在很小的屏幕上会变小以适应。</string>
+    <string name="title_seekbar_geranos_opacity">不透明度</string>
+    <string name="help_seekbar_geranos_opacity">控制的可见程度。按下的按键始终清晰可见。串流菜单也有相同的滑块。</string>
+    <string name="title_checkbox_geranos_toggle">点按以保持 LT、LB 和 L3</string>
+    <string name="help_checkbox_geranos_toggle">点按后按键会保持按下状态，直到再次点按，因此你可以在瞄准的同时转动视角。按住则像往常一样工作。适用于简洁和所有按键布局。</string>
+    <string name="title_checkbox_geranos_haptics">触摸时震动</string>
+    <string name="help_checkbox_geranos_haptics">按下屏幕上的按键时会短促震动。</string>
+</resources>

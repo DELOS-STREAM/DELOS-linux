@@ -84,7 +84,7 @@ class ShellSettingsTest {
             SettingsTab.DISPLAY to listOf(R.string.settings_section_picture, R.string.settings_section_enhancement,
                 R.string.settings_section_refresh, R.string.settings_native_section_displays, R.string.settings_native_section_statistics),
             SettingsTab.AUDIO to listOf(R.string.settings_section_stream_audio, R.string.settings_native_section_interface),
-            SettingsTab.CONTROLS to listOf(R.string.settings_section_controllers, R.string.settings_section_rumble,
+            SettingsTab.CONTROLS to listOf(R.string.subtitle_geranos, R.string.settings_section_controllers, R.string.settings_section_rumble,
                 R.string.settings_section_motion, R.string.settings_section_mouse, R.string.debug_section_osc, R.string.settings_section_physical_keyboard,
                 R.string.settings_section_onscreen_keyboard, R.string.settings_section_send_keys,
                 R.string.settings_section_clipboard, R.string.settings_native_section_stream_menu,

@@ -225,6 +225,17 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Keyboard width | `arrows-out-line-horizontal` | `WIDTH` |  |
 | Keyboard alignment | `align-center-horizontal` | `ALIGNMENT` |  |
 | Sticky modifier keys | `push-pin` | `STICKY_KEYS` |  |
+| DELOS Geranos | local `delos-geranos` (U+F169, "Two cranes, one print") | `DELOS_GERANOS` | two cranes in a fingerprint = touch controls named after the crane dance |
+| Layout | `dots-nine` | `GERANOS_LAYOUT` | DELOS Geranos |
+| Always visible buttons | `push-pin-simple` | `GERANOS_PINS` | DELOS Geranos |
+| Large button | `record` | `GERANOS_MAIN` | DELOS Geranos |
+| Camera | `perspective` | `GERANOS_CAMERA` | DELOS Geranos |
+| Camera sensitivity | `compass-tool` | `GERANOS_SENSITIVITY` | DELOS Geranos |
+| Invert camera vertically | `flip-vertical` | `GERANOS_INVERT` | DELOS Geranos |
+| Dead zone of the game | `circle-half-tilt` | `GERANOS_DEAD_ZONE` | DELOS Geranos |
+| Button size | `arrows-out-simple` | `GERANOS_SIZE` | DELOS Geranos |
+| Tap to hold LT, LB and L3 | `arrow-fat-line-down` | `GERANOS_TOGGLES` | DELOS Geranos |
+| Vibrate on touch | `fingerprint` | `GERANOS_HAPTICS` | DELOS Geranos |
 | Show on-screen controls | `joystick` | `JOYSTICK` | same as the stream menu row and Debug preview |
 | Hide controls when a gamepad is present | `eye-slash` | `VISIBILITY_OFF` | same meaning as Hide game |
 | On-screen controls vibration | `wave-sawtooth` | `OSC_HAPTICS` | the three tap-feedback rows each get one wave |
@@ -567,6 +578,7 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Bar: Bitrate | `gauge` | `NETWORK_CHECK` |  |
 | Bar: Upscaler | `frame-corners` | `UPSCALER` |  |
 | Bar: Frame generation | `delos-frame-generation` | `FRAME_GENERATION` | PC and PlayStation |
+| Bar: Touch (touchscreens) | local `delos-geranos` (U+F169) | `DELOS_GERANOS` | the glyph of the DELOS Geranos setting it opens |
 | Bar: More | `dots-three` | `MORE_HORIZ` |  |
 | Bar: Disconnect | `sign-out` | `LOGOUT` |  |
 | Bar: Quit game | `power` | `POWER_SETTINGS_NEW` |  |

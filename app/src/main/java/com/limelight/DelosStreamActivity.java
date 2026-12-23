@@ -19,6 +19,8 @@ import com.limelight.binding.input.capture.InputCaptureManager;
 import com.limelight.binding.input.capture.InputCaptureProvider;
 import com.limelight.binding.input.driver.UsbDriverService;
 import com.limelight.binding.input.evdev.EvdevListener;
+import com.limelight.binding.input.OnScreenControls;
+import com.limelight.binding.input.geranos.GeranosControls;
 import com.limelight.binding.input.virtual_controller.VirtualController;
 import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardController;
 import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutController;
@@ -136,7 +138,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     private ControllerHandler controllerHandler;
     private KeyboardTranslator keyboardTranslator;
-    private VirtualController virtualController;
+    private OnScreenControls virtualController;
 
     private KeyBoardController keyBoardController;
 
@@ -815,7 +817,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
         if (prefConfig.onscreenController) {
             // create virtual onscreen controller
-            if (prefConfig.hideOSCWhenHasGamepad) {
+            if (prefConfig.hideOSCWhenHasGamepad || prefConfig.geranos) {
                 if (!controllerHandler.hasController()) {
                     initVirtualController();
                 }
@@ -891,7 +893,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     }
 
     private void initVirtualController(){
-        virtualController = new VirtualController(controllerHandler, (FrameLayout)rootView, this, psConsoleId != null);
+        boolean playStation = psConsoleId != null;
+        virtualController = prefConfig.geranos
+                ? new GeranosControls(controllerHandler, (FrameLayout)rootView, this,
+                        prefConfig.geranosSettings, prefConfig.geranosHaptics, playStation, prefConfig.oscOpacity, conn::sendMouseMove)
+                : new VirtualController(controllerHandler, (FrameLayout)rootView, this, playStation);
         virtualController.refreshLayout();
         virtualController.show();
     }
@@ -935,7 +941,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     /** Whether the on-screen gamepad is really up (not the stored preference). */
     public boolean isVirtualControllerShown() {
-        return virtualController != null && virtualController.shown;
+        return virtualController != null && virtualController.isShown();
     }
 
     // Show/hide the virtual gamepad controller
@@ -945,7 +951,25 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             prefConfig.onscreenController=true;
             return;
         }
-        prefConfig.onscreenController= virtualController.switchShowHide() != 0;
+        prefConfig.onscreenController = virtualController.toggle();
+    }
+
+    /**
+     * The stream menu's page of DELOS Geranos: a row's new {@code value}, at once. Its switch puts it over the stream, also with a gamepad
+     * connected, or takes it away; a row of controls that are up lays them out again.
+     */
+    public void setTouchControl(String key, Object value) {
+        java.util.Map<String, Object> values = new java.util.LinkedHashMap<>(prefConfig.geranosValues);
+        values.put(key, value);
+        prefConfig.setGeranos(values);
+        if (key.equals(com.limelight.binding.input.geranos.GeranosPrefs.ENABLED)) {
+            if (virtualController != null) virtualController.remove();
+            virtualController = null;
+            if (prefConfig.geranos) initVirtualController();
+            prefConfig.onscreenController = prefConfig.geranos;
+        } else if (virtualController instanceof GeranosControls) {
+            ((GeranosControls) virtualController).update(prefConfig.geranosSettings, prefConfig.geranosHaptics, prefConfig.oscOpacity);
+        }
     }
 
     /** The stream menu's opacity slider: the running on-screen controls take {@code percent} at once, and so does every later layout of them. */
@@ -1049,7 +1073,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
         @Override
         public void restoreControlsAfterPip() {
-            if (virtualController != null && virtualController.shown) {
+            if (virtualController != null && virtualController.isShown()) {
                 virtualController.show();
             }
 
@@ -1197,9 +1221,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
         @Override
         public boolean isConfiguringOnscreenControls() {
-            return virtualController != null &&
-                    (virtualController.getControllerMode() == VirtualController.ControllerMode.MoveButtons ||
-                            virtualController.getControllerMode() == VirtualController.ControllerMode.ResizeButtons);
+            return virtualController != null && virtualController.isEditing();
         }
 
         @Override
@@ -1537,7 +1559,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         if (companionHost != null) companionHost.stop();
 
         if (virtualController != null) {
-            virtualController.hide();
+            virtualController.hide(false);
         }
         if (keyBoardController != null) {
             keyBoardController.hide();

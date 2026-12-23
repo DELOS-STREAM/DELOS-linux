@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
+    <string name="title_checkbox_geranos">DELOS Geranos</string>
+    <string name="subtitle_geranos">Dotykové ovládání</string>
+    <string name="help_checkbox_geranos">Nové dotykové ovládání pro hraní na telefonu nebo tabletu. Stick se objeví pod levým palcem, tah vpravo otáčí kamerou a tah přes tlačítko ho nikdy nezmáčkne. Nahrazuje gamepad na obrazovce a schová se, když je připojený skutečný gamepad.</string>
+    <string name="title_list_geranos_layout">Rozložení</string>
+    <string name="help_list_geranos_layout">Která tlačítka jsou na obrazovce a kde.</string>
+    <string name="geranos_layout_clean">Čisté</string>
+    <string name="geranos_layout_action">Všechna tlačítka</string>
+    <string name="geranos_layout_gamepad">Jako gamepad</string>
+    <string name="help_list_geranos_layout_clean">Ukazuje jen to, co používáš nejčastěji: stick, hlavní tlačítka a spouště. Tlačítko se třemi tečkami na pár sekund ukáže zbytek. Nechává nejvíc místa pro kameru.</string>
+    <string name="help_list_geranos_layout_action">Všechna tlačítka gamepadu jsou pořád vidět kolem pravého palce. Pro hry, které potřebují hodně tlačítek. Na kameru zbývá míň místa.</string>
+    <string name="help_list_geranos_layout_gamepad">Dva pevné sticky, křížek a tlačítka na obvyklých místech. Prst může přejet z jednoho hlavního tlačítka na druhé. Pro plošinovky, bojovky a nabídky.</string>
+    <string name="title_list_geranos_pins">Vždy viditelná tlačítka</string>
+    <string name="help_list_geranos_pins">Tlačítka, která v rozložení Čisté zůstanou na obrazovce.</string>
+    <string name="geranos_pins_none">Žádná</string>
+    <string name="geranos_pins_shoulders">LB a RB</string>
+    <string name="geranos_pins_dpad">Křížek</string>
+    <string name="geranos_pins_both">LB, RB a křížek</string>
+    <string name="help_list_geranos_pins_none">LB, RB a křížek se ukážou až po klepnutí na tlačítko se třemi tečkami.</string>
+    <string name="help_list_geranos_pins_shoulders">LB a RB zůstanou na obrazovce. Při streamu z PlayStation jsou to L1 a R1.</string>
+    <string name="help_list_geranos_pins_dpad">Křížek zůstane na obrazovce.</string>
+    <string name="help_list_geranos_pins_both">LB, RB a křížek zůstanou na obrazovce.</string>
+    <string name="title_list_geranos_main">Velké tlačítko</string>
+    <string name="help_list_geranos_main">Tlačítko, které je největší a nejblíž pravému palci.</string>
+    <string name="geranos_main_a">A (skok)</string>
+    <string name="geranos_main_x">X (útok)</string>
+    <string name="geranos_main_rt">RT (střelba)</string>
+    <string name="help_list_geranos_main_a">Velké tlačítko je A: ve většině her skok nebo potvrzení. Při streamu z PlayStation je to křížek.</string>
+    <string name="help_list_geranos_main_x">Velké tlačítko je X: v mnoha akčních hrách útok. Při streamu z PlayStation je to čtvereček.</string>
+    <string name="help_list_geranos_main_rt">Velké tlačítko je RT a střílí hned při dotyku, pro střílečky. Při streamu z PlayStation je to R2.</string>
+    <string name="title_list_geranos_camera">Kamera</string>
+    <string name="help_list_geranos_camera">Co hra dostane, když táhneš prstem po pravé straně.</string>
+    <string name="geranos_camera_stick">Pravý stick</string>
+    <string name="geranos_camera_mouse">Myš</string>
+    <string name="help_list_geranos_camera_stick">Kamera se otočí podle toho, jak daleko prst přejede, a hra to dostane jako pravý stick. Funguje v každé hře i na PlayStation.</string>
+    <string name="help_list_geranos_camera_mouse">Nejpřesnější kamera, ale hra musí zvládat myš a gamepad zároveň. Pokud se v ní pořád mění nápověda tlačítek, vyber Pravý stick. PlayStation používá pravý stick vždy.</string>
+    <string name="title_seekbar_geranos_sensitivity">Citlivost kamery</string>
+    <string name="help_seekbar_geranos_sensitivity">Jak moc se kamera otočí při stejně dlouhém tahu. S pravým stickem nastav i rychlost kamery ve hře na nejvyšší hodnotu.</string>
+    <string name="title_checkbox_geranos_invert">Obrátit kameru svisle</string>
+    <string name="help_checkbox_geranos_invert">Tah nahoru se podívá dolů a tah dolů nahoru.</string>
+    <string name="title_seekbar_geranos_dead_zone">Mrtvá zóna hry</string>
+    <string name="help_seekbar_geranos_dead_zone">Jak daleko se stick pohne, než na ni hra zareaguje. Zvyš ji, když malé tahy kamerou neotočí. Sniž ji, když kamera na začátku tahu poskočí.</string>
+    <string name="title_seekbar_geranos_size">Velikost tlačítek</string>
+    <string name="help_seekbar_geranos_size">Velikost ovládání. Na každé obrazovce je ve skutečnosti stejně velké, jen na hodně malé se zmenší, aby se vešlo.</string>
+    <string name="title_seekbar_geranos_opacity">Viditelnost</string>
+    <string name="help_seekbar_geranos_opacity">Jak moc jsou tlačítka vidět. Zmáčknuté tlačítko je vidět vždy. Stejný posuvník má i menu streamu.</string>
+    <string name="title_checkbox_geranos_toggle">Klepnutím držet LT, LB a L3</string>
+    <string name="help_checkbox_geranos_toggle">Po klepnutí zůstane tlačítko zmáčknuté, dokud na něj neklepneš znovu, takže můžeš mířit a přitom otáčet kamerou. Podržení funguje jako obvykle. Platí v rozloženích Čisté a Všechna tlačítka.</string>
+    <string name="title_checkbox_geranos_haptics">Vibrace při dotyku</string>
+    <string name="help_checkbox_geranos_haptics">Krátké ťuknutí, když zmáčkneš tlačítko na obrazovce.</string>
+</resources>

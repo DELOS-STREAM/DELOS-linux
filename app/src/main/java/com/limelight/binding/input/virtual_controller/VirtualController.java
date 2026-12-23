@@ -20,12 +20,13 @@ import com.limelight.utils.DelosToast;
 import com.limelight.LimeLog;
 import com.limelight.R;
 import com.limelight.binding.input.ControllerHandler;
+import com.limelight.binding.input.OnScreenControls;
 import com.limelight.preferences.PreferenceConfiguration;
 
 import java.util.ArrayList;
 import java.util.List;
 
-public class VirtualController {
+public class VirtualController implements OnScreenControls {
     public static class ControllerInputContext {
 //        public short inputMap = 0x0000;
         public int inputMap = 0;
@@ -202,14 +203,32 @@ public class VirtualController {
         shown = true;
     }
 
-    public int switchShowHide() {
+    @Override
+    public boolean isShown() {
+        return shown;
+    }
+
+    @Override
+    public boolean toggle() {
         if (shown) {
             hide();
-            return 0;
         } else {
             show();
-            return 1;
         }
+        return shown;
+    }
+
+    @Override
+    public void remove() {
+        hide();
+        followFrame = false;
+        handler.removeCallbacksAndMessages(null);
+        removeElements();
+    }
+
+    @Override
+    public boolean isEditing() {
+        return currentMode == ControllerMode.MoveButtons || currentMode == ControllerMode.ResizeButtons;
     }
 
     public void showElements(){

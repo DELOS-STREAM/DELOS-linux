@@ -905,7 +905,7 @@ private fun DockIn(visible: Boolean, modifier: Modifier) {
 
 /** The dock with Disconnect and Quit to choose from; the focus starts on Disconnect. */
 @Composable
-private fun LeaveDock(modifier: Modifier, onPick: (BarItem) -> Unit) {
+internal fun LeaveDock(modifier: Modifier, onPick: (BarItem) -> Unit) {
     Box(modifier.fillMaxWidth().padding(bottom = 18.px)) { ScaledDock(focus = true, start = BarItem.DISCONNECT, onPick = onPick) }
 }
 
@@ -913,7 +913,7 @@ private fun LeaveDock(modifier: Modifier, onPick: (BarItem) -> Unit) {
 @Composable
 private fun ScaledDock(focus: Boolean, start: BarItem = BarItem.RESUME, onPick: (BarItem) -> Unit) {
     val stage = LocalStage.current
-    val items = BarItem.entries
+    val items = DockGeometry.PC_ITEMS
     val labels = items.map { stringResource(DockLabels.labelRes(it, playStation = false, supersampling = false)) }
     val labelLines = DockLabels.lines(rememberDockLabelFits(labels))
     val geometry = remember(stage, labelLines) {
@@ -922,9 +922,7 @@ private fun ScaledDock(focus: Boolean, start: BarItem = BarItem.RESUME, onPick: 
     }
     val requesters = remember { items.associateWith { FocusRequester() } }
     var focused by remember { mutableStateOf(start) }
-    val icons = listOf(Symbols.RESUME, Symbols.KEYBOARD, Symbols.OVERLAY, Symbols.NETWORK_CHECK, Symbols.DELOS_PEARL, Symbols.DELOS_TIDE, Symbols.MORE_HORIZ,
-        Symbols.LOGOUT, Symbols.POWER_SETTINGS_NEW)
-    val circles = items.mapIndexed { i, item -> BarCircleSpec(item, icons[i], labels[i]) { onPick(item) } }
+    val circles = items.mapIndexed { i, item -> BarCircleSpec(item, item.icon(playStation = false), labels[i]) { onPick(item) } }
     if (focus) InitialFocus(requesters.getValue(start))
     CompositionLocalProvider(LocalDockGeometry provides geometry) {
         androidx.compose.ui.layout.Layout({

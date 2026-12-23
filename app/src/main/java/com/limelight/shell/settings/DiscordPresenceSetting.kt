@@ -25,7 +25,7 @@ enum class DiscordPlace(val text: Int) {
 /** The [DiscordPlace] of [screen]: the library and a game's pages, the start, settings of every kind, pairing, the first start. */
 fun discordPlace(screen: Screen): DiscordPlace = when (screen) {
     Screen.Start, Screen.Devices -> DiscordPlace.START
-    Screen.Settings, Screen.SettingsSearch, Screen.Profile, Screen.PhoneKey, Screen.DebugInfo, Screen.DeviceDetails, Screen.OscPreview,
+    Screen.Settings, Screen.SettingsSearch, Screen.Profile, Screen.PhoneKey, is Screen.ReportCode, Screen.DebugInfo, Screen.DeviceDetails, Screen.OscPreview,
     is Screen.PsSettings, is Screen.PsSettingsSearch, is Screen.GameSettings -> DiscordPlace.SETTINGS
     is Screen.PairPc, is Screen.PairPs, is Screen.Pin -> DiscordPlace.PAIRING
     is Screen.Boot, is Screen.Tutorial, is Screen.CreateProfile, is Screen.DeviceBenchmark -> DiscordPlace.SETUP

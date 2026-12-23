@@ -15,4 +15,17 @@
     <string name="report_reason_service">o serviço de relatórios não o aceitou</string>
     <string name="debug_report_label">Relatar um problema</string>
     <string name="debug_report_save_description">Salva o mesmo log limpo em Downloads e abre o rascunho do GitHub para você anexá-lo. Nada é enviado.</string>
+    <!-- An Android TV: the log and the GitHub draft go to the phone as a QR code -->
+    <string name="shell_problem_note_upload_tv">Relatar envia um log limpo ao serviço de relatórios DELOS (guardado por 30 dias e legível por quem tiver o link) e mostra um código QR que abre um rascunho do GitHub no seu celular. Nada é enviado antes de você escolher.</string>
+    <string name="debug_share_description_tv">Envia um log limpo ao serviço de relatórios DELOS (guardado por 30 dias e legível por quem tiver o link) e mostra um código QR para abri-lo no celular. Nada é enviado antes de você escolher.</string>
+    <string name="debug_report_save_description_tv">Salva o mesmo log limpo em Downloads. Nada é enviado.</string>
+    <string name="report_upload_failed_tv">O log não foi enviado (%1$s). Tente de novo ou salve-o em Downloads.</string>
+    <string name="report_code_title_draft">O relatório no seu celular</string>
+    <string name="report_code_title_log">O log no seu celular</string>
+    <string name="report_code_note">Quem tiver o link pode ler o log. Ele fica guardado por 30 dias.</string>
+    <string name="report_code_step_scan">Escaneie o código com a câmera do celular.</string>
+    <string name="report_code_step_draft">O GitHub abre um rascunho com o link do log. Você precisa de uma conta do GitHub.</string>
+    <string name="report_code_step_submit">Escreva o que aconteceu e envie.</string>
+    <string name="report_code_step_log">O log limpo abre no navegador.</string>
+    <string name="report_code_step_share">Compartilhe o link da página com quem estiver ajudando você.</string>
 </resources>

@@ -22,13 +22,13 @@ import com.limelight.shell.ui.FocusSpacing
  */
 
 /** The tiles of the dock, in the order they appear. */
-internal enum class BarItem { RESUME, KEYBOARD, OVERLAY, BRIGHTNESS, BITRATE, UPSCALER, MORE, DISCONNECT, QUIT }
+internal enum class BarItem { RESUME, KEYBOARD, OVERLAY, BRIGHTNESS, BITRATE, UPSCALER, TOUCH, MORE, DISCONNECT, QUIT }
 
 /**
  * What the popover above the dock shows; [MAIN] is no popover (the dock alone).
  * Categories open from More; their nested controls reuse the same page navigation.
  */
-internal enum class MenuPage { MAIN, MORE, INPUT, CONTROLLER, DISPLAY, VISUALS, PC, CONSOLE, KEYS, COMMANDS, OVERLAY, BRIGHTNESS, BITRATE, UPSCALER, FRAME_GEN, MOUSE, RUMBLE }
+internal enum class MenuPage { MAIN, MORE, INPUT, CONTROLLER, DISPLAY, VISUALS, PC, CONSOLE, KEYS, COMMANDS, OVERLAY, BRIGHTNESS, BITRATE, UPSCALER, FRAME_GEN, TOUCH, MOUSE, RUMBLE }
 
 /** B returns to the immediate parent: dock, More category list, or category controls. */
 internal fun MenuPage.parent(): MenuPage? = when (this) {
@@ -44,7 +44,7 @@ internal fun MenuPage.parent(): MenuPage? = when (this) {
  * The pages whose rows change the picture itself, so the menu's blur over the stream lifts while they show: the Upscaler, and
  * Visuals with Ambient mode's bars (#174; DELOS for Apple `MenuPage.showsVideoSharp`).
  */
-internal val MenuPage.showsStreamSharp: Boolean get() = this == MenuPage.UPSCALER || this == MenuPage.VISUALS
+internal val MenuPage.showsStreamSharp: Boolean get() = this == MenuPage.UPSCALER || this == MenuPage.VISUALS || this == MenuPage.TOUCH
 
 /**
  * The tile that opens this page, directly or through More. The Bitrate slot holds the Upscaler and the Upscaler slot Frame
@@ -56,6 +56,7 @@ internal fun MenuPage.barItem(): BarItem? = when (this) {
     MenuPage.MORE, MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.VISUALS, MenuPage.PC, MenuPage.CONSOLE,
     MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE -> BarItem.MORE
     MenuPage.FRAME_GEN -> BarItem.UPSCALER
+    MenuPage.TOUCH -> BarItem.TOUCH
     MenuPage.OVERLAY -> BarItem.OVERLAY
     MenuPage.BRIGHTNESS -> BarItem.BRIGHTNESS
     MenuPage.BITRATE -> BarItem.BRIGHTNESS
@@ -181,7 +182,8 @@ internal fun moreMenuSections(host: StreamMenuHost): List<MoreMenuSection> =
         }
         // A device without a touchscreen (a TV) has no use for the on-screen controls, touch sensitivity or the touch-driven zoom
         if (host.touchscreen) add(MenuKey.TOUCH_SENSITIVITY)
-        if (host.onscreenControlsAvailable) {
+        // With DELOS Geranos up they are its tile's (owner, 2026-12-22)
+        if (host.onscreenControlsAvailable && !host.touchControlsOn) {
             add(MenuKey.ONSCREEN_CONTROLS)
             add(MoreRow.OSC_OPACITY)
         }
@@ -214,6 +216,8 @@ internal object MenuKey {
     const val UPSCALING = "Upscaling"
     const val SUPERSAMPLING = "Supersampling"
     const val SUPERSAMPLING_ON = "Supersampling on"
+    /** The tile of DELOS Geranos; the rows of its page are known by their setting keys. */
+    const val TOUCH = "Touch controls"
     const val MORE = "More"
     const val DISCONNECT = "Disconnect"
     const val QUIT_GAME = "Quit game"
@@ -489,8 +493,9 @@ internal object StreamMenuLayout {
  * caption ends 48 px above the bottom) and the popover gets the margin of 48 on the sides and above, so it keeps the room a short stage
  * has.
  *
- * [items] are the tiles the row shows, in order: all nine, or a PlayStation stream's eight ([PLAYSTATION_ITEMS]). The row is laid out
- * for them: centred as the nine are, or scrolling as far as they reach.
+ * [items] are the tiles the row shows, in order: a PC's nine ([PC_ITEMS]), a PlayStation stream's eight ([PLAYSTATION_ITEMS]), and Touch on a
+ * touchscreen. The row is laid out for them: centred as the nine are, or scrolling as far as they reach. A tenth tile does not fit the
+ * prototype's dock: there the tiles, gaps, icons and ring get smaller together until the row is as wide as nine ([scale], L12).
  */
 internal class DockGeometry(
     val width: Float,
@@ -499,19 +504,21 @@ internal class DockGeometry(
     val compact: Boolean,
     /** The stage's height: a low compact stage sets the two button hints side by side. */
     height: Float = StreamMenuLayout.STAGE_HEIGHT,
-    val items: List<BarItem> = BarItem.entries,
+    val items: List<BarItem> = PC_ITEMS,
     /** The lines the tiles' labels take (1 or 2, [DockLabels.fit]): the caption and a compact dock's height leave room for them. */
     val labelLines: Int = 1,
 ) {
     private val c = StreamMenuLayout
 
-    val tile = c.TILE
-    val gap = c.TILE_GAP
+    /** The size of the tiles against the prototype's. */
+    val scale = if (compact) 1f else tileScale(items.size)
+    val tile = c.TILE * scale
+    val gap = c.TILE_GAP * scale
     val tilesWidth = items.size * tile + (items.size - 1) * gap
-    val tileRadius = c.TILE_RADIUS
-    val icon = c.TILE_ICON
-    val ring = c.RING
-    val ringRadius = c.RING_RADIUS
+    val tileRadius = c.TILE_RADIUS * scale
+    val icon = c.TILE_ICON * scale
+    val ring = c.RING * scale
+    val ringRadius = c.RING_RADIUS * scale
 
     /** How far the row can scroll: the tiles and the two side margins less the stage's width; 0 where they fit (every shape but the compact one). */
     val scrollMax = if (compact) (tilesWidth + 2f * COMPACT_SIDE - width).coerceAtLeast(0f) else 0f
@@ -556,21 +563,34 @@ internal class DockGeometry(
     val popoverCardBottomInset = popoverBottom + c.CARET_HEIGHT
 
     companion object {
+        /** A PC's row without a touchscreen (before [Standard], which is laid out for it). */
+        val PC_ITEMS: List<BarItem> = BarItem.entries - BarItem.TOUCH
+
         val Standard = DockGeometry(StreamMenuLayout.STAGE_WIDTH, StreamMenuLayout.POPOVER_MARGIN, compact = false)
 
+        /** The size of [count] tiles that keep to the width of nine, against the prototype's. */
+        fun tileScale(count: Int): Float = minOf(1f, StreamMenuLayout.TILES_WIDTH / (count * StreamMenuLayout.TILE + (count - 1) * StreamMenuLayout.TILE_GAP))
+
+        private fun scrolling(stage: com.limelight.shell.ui.StageMetrics) =
+            stage.shape == com.limelight.shell.ui.StageShape.COMPACT || stage.stageWidth < StreamMenuLayout.STAGE_WIDTH
+
+        /** The distance between two neighbouring tiles' centres in a row of [count] on [stage]. */
+        fun pitch(stage: com.limelight.shell.ui.StageMetrics, count: Int): Float = DockLabels.PITCH * if (scrolling(stage)) 1f else tileScale(count)
+
         /** A PlayStation stream's row: a console takes no keyboard, so that tile is not in it. */
-        val PLAYSTATION_ITEMS: List<BarItem> = BarItem.entries - BarItem.KEYBOARD
+        val PLAYSTATION_ITEMS: List<BarItem> = PC_ITEMS - BarItem.KEYBOARD
 
         /** The prototype's dock with a PlayStation stream's row. */
         val PlayStation = DockGeometry(StreamMenuLayout.STAGE_WIDTH, StreamMenuLayout.POPOVER_MARGIN, compact = false, items = PLAYSTATION_ITEMS)
 
         /**
          * The tiles of this stream's row: a console's has no Keyboard; a device that cannot run the upscaler (a TV) has no Upscaler tile
-         * (the Bitrate slot) and one without frame generation no Frame generation tile (the Upscaler slot).
+         * (the Bitrate slot) and one without frame generation no Frame generation tile (the Upscaler slot). Only a
+         * touchscreen has [touch], the tile of DELOS Geranos.
          */
-        fun items(playStation: Boolean, upscaler: Boolean = true, frameGen: Boolean = true): List<BarItem> =
+        fun items(playStation: Boolean, upscaler: Boolean = true, frameGen: Boolean = true, touch: Boolean = false): List<BarItem> =
             BarItem.entries.filter {
-                !(playStation && it == BarItem.KEYBOARD) && (upscaler || it != BarItem.BITRATE) && (frameGen || it != BarItem.UPSCALER)
+                !(playStation && it == BarItem.KEYBOARD) && (upscaler || it != BarItem.BITRATE) && (frameGen || it != BarItem.UPSCALER) && (touch || it != BarItem.TOUCH)
             }
 
         /**
@@ -581,9 +601,9 @@ internal class DockGeometry(
         fun forStage(
             stage: com.limelight.shell.ui.StageMetrics, playStation: Boolean = false, items: List<BarItem> = items(playStation), labelLines: Int = 1,
         ): DockGeometry {
-            if (stage.shape != com.limelight.shell.ui.StageShape.COMPACT && stage.stageWidth >= StreamMenuLayout.STAGE_WIDTH) return when {
+            if (!scrolling(stage)) return when {
                 labelLines != 1 -> DockGeometry(StreamMenuLayout.STAGE_WIDTH, StreamMenuLayout.POPOVER_MARGIN, compact = false, items = items, labelLines = labelLines)
-                items == BarItem.entries -> Standard
+                items == PC_ITEMS -> Standard
                 items == PLAYSTATION_ITEMS -> PlayStation
                 else -> DockGeometry(StreamMenuLayout.STAGE_WIDTH, StreamMenuLayout.POPOVER_MARGIN, compact = false, items = items)
             }
@@ -657,7 +677,7 @@ internal fun popoverWidth(page: MenuPage, g: DockGeometry = DockGeometry.Standar
         MenuPage.BITRATE -> 860f
         MenuPage.UPSCALER -> 980f
         MenuPage.MORE, MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.VISUALS, MenuPage.PC, MenuPage.CONSOLE,
-        MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE -> 920f
+        MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE, MenuPage.TOUCH -> 920f
         MenuPage.FRAME_GEN -> 860f
     }
     // A stage narrower than the card keeps its margins and the card gets what is left
@@ -861,6 +881,9 @@ internal object DockLabels {
     /** The least gap between two neighbouring labels, stage px. */
     const val CLEARANCE = 28f
 
+    /** The narrowest a broken word is set, as a share of the pitch. */
+    private const val LEAST_BROKEN = .6f
+
     /** The distance between two neighbouring tiles' centres. */
     const val PITCH = StreamMenuLayout.TILE + StreamMenuLayout.TILE_GAP
 
@@ -903,9 +926,13 @@ internal object DockLabels {
             }
             // Nothing left to wrap: the wider of the first pair that does not hold is set as wide as its neighbour leaves it
             val i = bad.first()
-            val wide = if (w[i] >= w[i + 1]) i else i + 1
+            // A word that has a place to wrap is not broken inside while its neighbour, which has none, can give the room
+            val stuck = if ((twoLines[i] == null) != (twoLines[i + 1] == null)) (if (twoLines[i] == null) i else i + 1) else -1
+            val left = if (stuck < 0) 0f else 2f * (pitch - clearance) - w[if (stuck == i) i + 1 else i]
+            val wide = if (stuck >= 0 && left >= pitch * LEAST_BROKEN && left < w[stuck]) stuck else if (w[i] >= w[i + 1]) i else i + 1
             val other = if (wide == i) i + 1 else i
-            w[wide] = maxOf(2f * (pitch - clearance) - w[other], pitch - clearance)
+            // Each turn makes one label narrower and settles its pair or leaves both at the same width, so this ends
+            w[wide] = if (wide == stuck && left >= pitch * LEAST_BROKEN) left else maxOf(2f * (pitch - clearance) - w[other], pitch - clearance)
             lines[wide] = 2
             broken[wide] = true
         }
@@ -927,6 +954,7 @@ internal object DockLabels {
         BarItem.BRIGHTNESS -> if (playStation) R.string.stream_menu_tile_brightness else R.string.stream_menu_tile_bitrate
         BarItem.BITRATE -> if (supersampling) R.string.stream_menu_tile_supersampling else R.string.stream_menu_tile_upscaler
         BarItem.UPSCALER -> R.string.stream_menu_tile_frame_gen
+        BarItem.TOUCH -> R.string.stream_menu_tile_touch
         BarItem.MORE -> R.string.stream_menu_tile_more
         BarItem.DISCONNECT -> R.string.stream_menu_tile_disconnect
         BarItem.QUIT -> if (playStation) R.string.ps_menu_rest else R.string.stream_menu_tile_quit
@@ -976,6 +1004,7 @@ internal fun pageTitle(res: ShellText, page: MenuPage, supersampling: Boolean): 
     // DELOS Pearl in both cases; the subtitle says whether it upscales or supersamples
     MenuPage.UPSCALER -> res.getString(R.string.stream_menu_title_upscaler)
     MenuPage.FRAME_GEN -> res.getString(R.string.title_frame_generation)
+    MenuPage.TOUCH -> res.getString(R.string.title_checkbox_geranos)
     MenuPage.MOUSE -> res.getString(R.string.stream_menu_title_mouse)
     MenuPage.RUMBLE -> res.getString(R.string.stream_menu_title_rumble)
 }
@@ -997,6 +1026,7 @@ internal fun pageHelpKey(page: MenuPage): String = when (page) {
     MenuPage.BITRATE -> MenuKey.BITRATE
     MenuPage.UPSCALER -> MenuKey.UPSCALING
     MenuPage.FRAME_GEN -> MenuKey.FRAME_GEN_ON
+    MenuPage.TOUCH -> MenuKey.TOUCH
     MenuPage.MOUSE -> MenuKey.TOUCHSCREEN_MODE
     MenuPage.RUMBLE -> MoreRow.RUMBLE
 }
@@ -1009,6 +1039,7 @@ internal fun circleHelpKey(item: BarItem, supersampling: Boolean, playStation: B
     BarItem.BRIGHTNESS -> if (playStation) MenuKey.BRIGHTNESS else MenuKey.BITRATE
     BarItem.BITRATE -> if (supersampling) MenuKey.SUPERSAMPLING else MenuKey.UPSCALER
     BarItem.UPSCALER -> MoreRow.FRAME_GEN
+    BarItem.TOUCH -> MenuKey.TOUCH
     BarItem.MORE -> MenuKey.MORE
     BarItem.DISCONNECT -> MenuKey.DISCONNECT
     BarItem.QUIT -> MenuKey.QUIT_GAME
@@ -1046,6 +1077,11 @@ internal fun streamMenuHelp(
     MenuKey.UPSCALER, MenuKey.UPSCALING, MenuKey.SUPERSAMPLING, MenuKey.SUPERSAMPLING_ON -> "${upscalerStatus.statusText(res)}\n\n${StreamMenuHelp.description(res, key)}"
     else -> StreamMenuHelp.description(res, key)
 }
+
+/** The help of a row of DELOS Geranos' page with its [value]: the setting's own, a choice's where it has one; the switch says what the tile says. */
+internal fun touchControlHelp(res: ShellText, key: String, value: Any?): String =
+    if (key == com.limelight.binding.input.geranos.GeranosPrefs.ENABLED) StreamMenuHelp.description(res, MenuKey.TOUCH)
+    else SettingsHelp.choice(res, key, value.toString()).ifEmpty { SettingsHelp.description(res, key, "") }
 
 /**
  * The background benchmark's result for the help of DELOS Pearl's switch (in its Pearl mode) and DELOS Tide's switch, in Settings'

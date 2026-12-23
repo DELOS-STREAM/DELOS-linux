@@ -8,4 +8,7 @@
     <string name="stream_help_create">Stiskne na konzoli tlačítko Vytvořit: snímky obrazovky a klipy.</string>
     <string name="stream_menu_row_microphone">Mikrofon</string>
     <string name="stream_help_microphone">Posílá mikrofon tohoto zařízení do konzole pro hlasový chat; vypnutí ho ztlumí.</string>
+    <!-- DELOS Geranos, the touch controls: its tile -->
+    <string name="stream_menu_tile_touch">Dotyk</string>
+    <string name="stream_help_touch_controls">DELOS Geranos (beta): stick a tlačítka pro hraní dotykem. Nastav rozložení, kameru a velikost. Platí hned a zůstane uložené.</string>
 </resources>

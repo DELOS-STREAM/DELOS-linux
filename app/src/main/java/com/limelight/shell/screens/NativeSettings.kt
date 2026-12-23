@@ -92,11 +92,13 @@ private val gpuBenchmarkLock = kotlinx.coroutines.sync.Mutex()
 /**
  * This device's GPU verdict for the settings [values] ([com.limelight.shell.settings.GpuFitStore]): Settings greys out DELOS Pearl and
  * DELOS Tide when they do not fit. Sizes nothing was measured for yet are benchmarked in the background ([platformGpuBenchmark]) once
- * the values rest for a moment; until then nothing is greyed out except Tide without room.
+ * the values rest for a moment; until then nothing is greyed out except Tide without room. Null on a TV: it offers neither, and the
+ * benchmark's 4K pictures (over 400 MB of GPU memory) made a TV with 2.4 GB run out of memory and restart.
  */
 @Composable
 internal fun rememberGpuFit(values: Map<String, *>): com.limelight.shell.settings.GpuVerdict? {
     val context = LocalContext.current
+    if (remember(context) { com.limelight.shell.ui.isTvDevice(context) }) return null
     val store = remember(context) { com.limelight.shell.settings.GpuFitStore(context) }
     val display = remember(context) { platformGpuDisplay(context)?.also { store.recordDisplay(it) } } ?: return null
     val stream = com.limelight.shell.settings.GpuStream.of(values) ?: return null
@@ -373,7 +375,8 @@ internal fun nativeSettings(
     }
     // The on-screen controls' opacity, the same profile value as the stream menu's More slider; only where there is a touchscreen to use them
     // (the other on-screen controls settings are phone-only, see PhoneOnlySettings)
-    if (hasTouchscreen(context) && OscOpacity.KEY !in com.limelight.shell.settings.platformUnportedKeys) {
+    if (hasTouchscreen(context) && OscOpacity.KEY !in com.limelight.shell.settings.platformUnportedKeys &&
+        !settings.getBoolean(com.limelight.binding.input.geranos.GeranosPrefs.ENABLED, false)) {
         row(OscOpacity.KEY, Symbols.OPACITY, res.getString(R.string.settings_native_osc_opacity_title),
             RowValue.Slider(OscOpacity.read(settings), OscOpacity.MIN, OscOpacity.MAX, OscOpacity.STEP, " %") { v -> OscOpacity.write(settings, v) },
             res.getString(R.string.summary_osc_opacity), tab = SettingsTab.CONTROLS, section = res.getString(R.string.category_on_screen_controls_settings))

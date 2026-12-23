@@ -291,4 +291,44 @@
         <item>right</item>
     </string-array>
 
+    <string-array name="geranos_layout_names">
+        <item>@string/geranos_layout_clean</item>
+        <item>@string/geranos_layout_action</item>
+        <item>@string/geranos_layout_gamepad</item>
+    </string-array>
+    <string-array name="geranos_layout_values" translatable="false">
+        <item>clean</item>
+        <item>action</item>
+        <item>gamepad</item>
+    </string-array>
+    <string-array name="geranos_pins_names">
+        <item>@string/geranos_pins_none</item>
+        <item>@string/geranos_pins_shoulders</item>
+        <item>@string/geranos_pins_dpad</item>
+        <item>@string/geranos_pins_both</item>
+    </string-array>
+    <string-array name="geranos_pins_values" translatable="false">
+        <item>none</item>
+        <item>shoulders</item>
+        <item>dpad</item>
+        <item>both</item>
+    </string-array>
+    <string-array name="geranos_main_names">
+        <item>@string/geranos_main_a</item>
+        <item>@string/geranos_main_x</item>
+        <item>@string/geranos_main_rt</item>
+    </string-array>
+    <string-array name="geranos_main_values" translatable="false">
+        <item>a</item>
+        <item>x</item>
+        <item>rt</item>
+    </string-array>
+    <string-array name="geranos_camera_names">
+        <item>@string/geranos_camera_stick</item>
+        <item>@string/geranos_camera_mouse</item>
+    </string-array>
+    <string-array name="geranos_camera_values" translatable="false">
+        <item>stick</item>
+        <item>mouse</item>
+    </string-array>
 </resources>

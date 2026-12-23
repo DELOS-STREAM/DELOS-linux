@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
+    <string name="title_checkbox_geranos">DELOS Geranos</string>
+    <string name="subtitle_geranos">Controles táctiles</string>
+    <string name="help_checkbox_geranos">Nuevos controles táctiles para jugar en el teléfono o en una tablet. El stick aparece bajo el pulgar izquierdo, un deslizamiento en el lado derecho gira la cámara y un deslizamiento sobre un botón nunca lo pulsa. Reemplazan al mando en pantalla y se ocultan mientras hay un mando conectado.</string>
+    <string name="title_list_geranos_layout">Distribución</string>
+    <string name="help_list_geranos_layout">Qué botones hay en la pantalla y dónde.</string>
+    <string name="geranos_layout_clean">Limpio</string>
+    <string name="geranos_layout_action">Todos los botones</string>
+    <string name="geranos_layout_gamepad">Como un mando</string>
+    <string name="help_list_geranos_layout_clean">Muestra solo lo que más usas: el stick, los botones frontales y los gatillos. El botón con tres puntos muestra el resto durante unos segundos. Deja más espacio para la cámara.</string>
+    <string name="help_list_geranos_layout_action">Todos los botones de un mando están siempre visibles alrededor del pulgar derecho. Para juegos que necesitan muchos botones; menos espacio para la cámara.</string>
+    <string name="help_list_geranos_layout_gamepad">Dos sticks fijos, la cruceta y los botones en sus lugares de siempre. Un dedo puede deslizarse de un botón frontal a otro. Para plataformas, juegos de pelea y menús.</string>
+    <string name="title_list_geranos_pins">Botones siempre visibles</string>
+    <string name="help_list_geranos_pins">Botones que se quedan en la pantalla en la distribución Limpio.</string>
+    <string name="geranos_pins_none">Ninguno</string>
+    <string name="geranos_pins_shoulders">LB y RB</string>
+    <string name="geranos_pins_dpad">Cruceta</string>
+    <string name="geranos_pins_both">LB, RB y cruceta</string>
+    <string name="help_list_geranos_pins_none">LB, RB y la cruceta solo se muestran después de tocar el botón con tres puntos.</string>
+    <string name="help_list_geranos_pins_shoulders">LB y RB se quedan en la pantalla. En un stream de PlayStation son L1 y R1.</string>
+    <string name="help_list_geranos_pins_dpad">La cruceta se queda en la pantalla.</string>
+    <string name="help_list_geranos_pins_both">LB, RB y la cruceta se quedan en la pantalla.</string>
+    <string name="title_list_geranos_main">Botón grande</string>
+    <string name="help_list_geranos_main">El botón que es el más grande y está más cerca de tu pulgar derecho.</string>
+    <string name="geranos_main_a">A (salto)</string>
+    <string name="geranos_main_x">X (ataque)</string>
+    <string name="geranos_main_rt">RT (disparo)</string>
+    <string name="help_list_geranos_main_a">A es el botón grande: salto o confirmar en la mayoría de los juegos. En un stream de PlayStation es Cruz.</string>
+    <string name="help_list_geranos_main_x">X es el botón grande: ataque en muchos juegos de acción. En un stream de PlayStation es Cuadrado.</string>
+    <string name="help_list_geranos_main_rt">RT es el botón grande y dispara en cuanto lo tocas, para juegos de disparos. En un stream de PlayStation es R2.</string>
+    <string name="title_list_geranos_camera">Cámara</string>
+    <string name="help_list_geranos_camera">Lo que un deslizamiento en el lado derecho envía al juego.</string>
+    <string name="geranos_camera_stick">Stick derecho</string>
+    <string name="geranos_camera_mouse">Ratón</string>
+    <string name="help_list_geranos_camera_stick">La cámara gira según lo que se mueva tu dedo, enviado como stick derecho. Funciona en todos los juegos y en PlayStation.</string>
+    <string name="help_list_geranos_camera_mouse">La cámara más precisa, pero el juego debe aceptar un ratón y un mando a la vez. Si sus indicaciones de botones siguen cambiando, elige Stick derecho. PlayStation siempre usa el stick derecho.</string>
+    <string name="title_seekbar_geranos_sensitivity">Sensibilidad de la cámara</string>
+    <string name="help_seekbar_geranos_sensitivity">Cuánto gira la cámara con el mismo deslizamiento. Para el stick derecho, también ajusta la velocidad de la cámara en el juego a su valor máximo.</string>
+    <string name="title_checkbox_geranos_invert">Invertir la cámara verticalmente</string>
+    <string name="help_checkbox_geranos_invert">Un deslizamiento hacia arriba mira abajo y un deslizamiento hacia abajo mira arriba.</string>
+    <string name="title_seekbar_geranos_dead_zone">Zona muerta del juego</string>
+    <string name="help_seekbar_geranos_dead_zone">Cuánto deja el juego mover un stick antes de reaccionar. Súbela cuando deslizamientos pequeños no giran la cámara, bájala cuando la cámara salta al empezar un deslizamiento.</string>
+    <string name="title_seekbar_geranos_size">Tamaño de los botones</string>
+    <string name="help_seekbar_geranos_size">El tamaño de los controles. Mantienen el mismo tamaño real en cada pantalla; en una muy pequeña se hacen más pequeños para caber.</string>
+    <string name="title_seekbar_geranos_opacity">Opacidad</string>
+    <string name="help_seekbar_geranos_opacity">Qué tan visibles son los controles. Un botón presionado siempre se ve claro. El menú del stream tiene la misma barra deslizante.</string>
+    <string name="title_checkbox_geranos_toggle">Mantener LT, LB y L3 al tocar</string>
+    <string name="help_checkbox_geranos_toggle">Un toque mantiene el botón presionado hasta que lo tocas de nuevo, así puedes apuntar y girar la cámara a la vez. Mantenerlo funciona como siempre. En las distribuciones Limpio y Todos los botones.</string>
+    <string name="title_checkbox_geranos_haptics">Vibrar al tocar</string>
+    <string name="help_checkbox_geranos_haptics">Una vibración corta cuando pulsas un botón en la pantalla.</string>
+</resources>

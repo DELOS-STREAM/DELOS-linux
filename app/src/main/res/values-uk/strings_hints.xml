@@ -51,6 +51,7 @@
     <string name="stream_tour_brightness">**%1$s** налаштовує яскравість цього екрана, лише для цього стріму.</string>
     <string name="stream_tour_upscaler">**%1$s** робить стрім чіткішим на твоєму екрані. Найкращий режим — DELOS Pearl.</string>
     <string name="stream_tour_frame_gen">**%1$s** вмикає DELOS Tide: додає проміжні кадри, щоб рух виглядав плавнішим. Найкраще, коли гра працює на 60 FPS.</string>
+    <string name="stream_tour_touch">**%1$s** показує на екрані стік і кнопки: DELOS Geranos. Налаштуй їх тут просто під час гри.</string>
     <string name="stream_tour_more">**%1$s** містить решту: гарячі клавіші, буфер обміну, команди ПК, яскравість, мишу й вібрацію.</string>
     <string name="stream_tour_more_ps">**%1$s** містить решту, як-от кнопку «Створити», мікрофон і вібрацію.</string>
     <string name="stream_tour_disconnect">**%1$s** завершує стрім, але гра на ПК працює далі. До неї можна повернутися.</string>

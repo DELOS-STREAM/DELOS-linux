@@ -145,6 +145,7 @@ internal fun tourHint(res: ShellText, step: StreamMenuTour.Step, index: Int, cou
         BarItem.BRIGHTNESS -> if (ps) R.string.stream_tour_brightness else R.string.stream_tour_bitrate
         BarItem.BITRATE -> R.string.stream_tour_upscaler
         BarItem.UPSCALER -> R.string.stream_tour_frame_gen
+        BarItem.TOUCH -> R.string.stream_tour_touch
         BarItem.MORE -> if (ps) R.string.stream_tour_more_ps else R.string.stream_tour_more
         BarItem.DISCONNECT -> if (ps) R.string.stream_tour_disconnect_ps else R.string.stream_tour_disconnect
         BarItem.QUIT -> if (ps) R.string.stream_tour_rest else R.string.stream_tour_quit

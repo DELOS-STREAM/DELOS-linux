@@ -184,6 +184,14 @@ internal interface StreamMenuHost {
     /** The on-screen controls' opacity in percent; [setOscOpacity] applies it to the running controls and saves it in the profile. */
     val oscOpacity: Int
     fun setOscOpacity(percent: Int)
+    /**
+     * DELOS Geranos, the touch controls: its tile and page, on a touchscreen. [touchControlValues] are its rows as the stream has them now
+     * (`GeranosPrefs.DEFAULTS`' keys, the switch on only while the controls are up); [setTouchControl] applies one at once and keeps it.
+     */
+    val touchControlsAvailable: Boolean get() = false
+    val touchControlValues: Map<String, Any> get() = com.limelight.binding.input.geranos.GeranosPrefs.DEFAULTS
+    val touchControlsOn: Boolean get() = touchControlValues[com.limelight.binding.input.geranos.GeranosPrefs.ENABLED] == true
+    fun setTouchControl(key: String, value: Any) {}
     val fullKeyboardOn: Boolean
     fun toggleFullKeyboard()
     val touchSensitivityOn: Boolean

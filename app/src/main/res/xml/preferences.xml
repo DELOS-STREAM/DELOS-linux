@@ -733,6 +733,106 @@
         app:iconSpaceReserved="false">
         <CheckBoxPreference
             android:defaultValue="false"
+            android:key="checkbox_geranos"
+            android:summary="@string/help_checkbox_geranos"
+            android:title="@string/title_checkbox_geranos"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="clean"
+            android:entries="@array/geranos_layout_names"
+            android:entryValues="@array/geranos_layout_values"
+            android:key="list_geranos_layout"
+            android:summary="@string/help_list_geranos_layout"
+            android:title="@string/title_list_geranos_layout"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="none"
+            android:entries="@array/geranos_pins_names"
+            android:entryValues="@array/geranos_pins_values"
+            android:key="list_geranos_pins"
+            android:summary="@string/help_list_geranos_pins"
+            android:title="@string/title_list_geranos_pins"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="a"
+            android:entries="@array/geranos_main_names"
+            android:entryValues="@array/geranos_main_values"
+            android:key="list_geranos_main"
+            android:summary="@string/help_list_geranos_main"
+            android:title="@string/title_list_geranos_main"
+            app:iconSpaceReserved="false" />
+        <ListPreference
+            android:defaultValue="stick"
+            android:entries="@array/geranos_camera_names"
+            android:entryValues="@array/geranos_camera_values"
+            android:key="list_geranos_camera"
+            android:summary="@string/help_list_geranos_camera"
+            android:title="@string/title_list_geranos_camera"
+            app:iconSpaceReserved="false" />
+        <com.limelight.preferences.SeekBarPreference
+            android:defaultValue="100"
+            android:dialogMessage="@string/help_seekbar_geranos_sensitivity"
+            android:key="seekbar_geranos_sensitivity"
+            android:max="250"
+            android:summary="@string/help_seekbar_geranos_sensitivity"
+            android:text="@string/suffix_osc_opacity"
+            android:title="@string/title_seekbar_geranos_sensitivity"
+            app:iconSpaceReserved="false"
+            seekbar:min="40"
+            seekbar:step="10" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="checkbox_geranos_invert"
+            android:summary="@string/help_checkbox_geranos_invert"
+            android:title="@string/title_checkbox_geranos_invert"
+            app:iconSpaceReserved="false" />
+        <com.limelight.preferences.SeekBarPreference
+            android:defaultValue="25"
+            android:dialogMessage="@string/help_seekbar_geranos_dead_zone"
+            android:key="seekbar_geranos_dead_zone"
+            android:max="40"
+            android:summary="@string/help_seekbar_geranos_dead_zone"
+            android:text="@string/suffix_osc_opacity"
+            android:title="@string/title_seekbar_geranos_dead_zone"
+            app:iconSpaceReserved="false"
+            seekbar:min="0"
+            seekbar:step="1" />
+        <com.limelight.preferences.SeekBarPreference
+            android:defaultValue="100"
+            android:dialogMessage="@string/help_seekbar_geranos_size"
+            android:key="seekbar_geranos_size"
+            android:max="130"
+            android:summary="@string/help_seekbar_geranos_size"
+            android:text="@string/suffix_osc_opacity"
+            android:title="@string/title_seekbar_geranos_size"
+            app:iconSpaceReserved="false"
+            seekbar:min="80"
+            seekbar:step="5" />
+        <com.limelight.preferences.SeekBarPreference
+            android:defaultValue="75"
+            android:dialogMessage="@string/help_seekbar_geranos_opacity"
+            android:key="seekbar_geranos_opacity"
+            android:max="100"
+            android:summary="@string/help_seekbar_geranos_opacity"
+            android:text="@string/suffix_osc_opacity"
+            android:title="@string/title_seekbar_geranos_opacity"
+            app:iconSpaceReserved="false"
+            seekbar:min="0"
+            seekbar:step="5" />
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="checkbox_geranos_toggle"
+            android:summary="@string/help_checkbox_geranos_toggle"
+            android:title="@string/title_checkbox_geranos_toggle"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="true"
+            android:key="checkbox_geranos_haptics"
+            android:summary="@string/help_checkbox_geranos_haptics"
+            android:title="@string/title_checkbox_geranos_haptics"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="false"
             android:key="checkbox_show_onscreen_controls"
             android:summary="@string/summary_checkbox_show_onscreen_controls"
             android:title="@string/title_checkbox_show_onscreen_controls"

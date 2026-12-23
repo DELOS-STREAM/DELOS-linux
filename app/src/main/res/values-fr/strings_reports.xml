@@ -15,4 +15,17 @@
     <string name="report_reason_service">le service de rapports ne l’a pas accepté</string>
     <string name="debug_report_label">Signaler un problème</string>
     <string name="debug_report_save_description">Enregistre le même journal nettoyé dans Téléchargements et ouvre le brouillon GitHub pour que tu le joignes. Rien n’est envoyé.</string>
+    <!-- An Android TV: the log and the GitHub draft go to the phone as a QR code -->
+    <string name="shell_problem_note_upload_tv">« Signaler » envoie un journal nettoyé au service de rapports DELOS (conservé 30 jours, lisible par toute personne qui a le lien) et affiche un code QR qui ouvre un brouillon GitHub sur ton téléphone. Rien n’est envoyé avant ton choix.</string>
+    <string name="debug_share_description_tv">Envoie un journal nettoyé au service de rapports DELOS (conservé 30 jours, lisible par toute personne qui a le lien) et affiche un code QR pour l’ouvrir sur ton téléphone. Rien n’est envoyé avant ton choix.</string>
+    <string name="debug_report_save_description_tv">Enregistre le même journal nettoyé dans Téléchargements. Rien n’est envoyé.</string>
+    <string name="report_upload_failed_tv">Le journal n’a pas été envoyé (%1$s). Réessaie ou enregistre-le dans Téléchargements.</string>
+    <string name="report_code_title_draft">Le rapport sur ton téléphone</string>
+    <string name="report_code_title_log">Le journal sur ton téléphone</string>
+    <string name="report_code_note">Toute personne qui a le lien peut lire le journal. Il est conservé 30 jours.</string>
+    <string name="report_code_step_scan">Scanne le code avec l’appareil photo du téléphone.</string>
+    <string name="report_code_step_draft">GitHub ouvre un brouillon avec le lien du journal. Il te faut un compte GitHub.</string>
+    <string name="report_code_step_submit">Écris ce qui s’est passé et envoie-le.</string>
+    <string name="report_code_step_log">Le journal nettoyé s’ouvre dans le navigateur.</string>
+    <string name="report_code_step_share">Partage le lien de la page avec la personne qui t’aide.</string>
 </resources>

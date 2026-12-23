@@ -1,7 +1,7 @@
 {
   "overall": {
-    "line": 36,
-    "branch": 26
+    "line": 37,
+    "branch": 27
   },
   "packages": {
     "com.limelight": {
@@ -13,8 +13,8 @@
       "branch": null
     },
     "com.limelight.binding.audio": {
-      "line": 21,
-      "branch": 21
+      "line": 33,
+      "branch": 27
     },
     "com.limelight.binding.crypto": {
       "line": 86,
@@ -36,6 +36,10 @@
       "line": null,
       "branch": null
     },
+    "com.limelight.binding.input.geranos": {
+      "line": 97,
+      "branch": 81
+    },
     "com.limelight.binding.input.razer": {
       "line": 74,
       "branch": 59
@@ -45,11 +49,11 @@
       "branch": 16
     },
     "com.limelight.binding.input.virtual_controller": {
-      "line": 44,
-      "branch": 32
+      "line": 48,
+      "branch": 37
     },
     "com.limelight.binding.input.virtual_controller.keyboard": {
-      "line": 1,
+      "line": 2,
       "branch": 0
     },
     "com.limelight.binding.video": {
@@ -133,8 +137,8 @@
       "branch": 69
     },
     "com.limelight.shell.keyboard": {
-      "line": 32,
-      "branch": 28
+      "line": 53,
+      "branch": 36
     },
     "com.limelight.shell.link": {
       "line": 66,
@@ -161,8 +165,8 @@
       "branch": 44
     },
     "com.limelight.shell.ui": {
-      "line": 22,
-      "branch": 14
+      "line": 25,
+      "branch": 16
     },
     "com.limelight.ui": {
       "line": 40,

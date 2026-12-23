@@ -1,5 +1,6 @@
 package com.limelight.shell.settings
 
+import com.limelight.binding.input.geranos.GeranosPrefs
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.ShellText
 import com.limelight.shell.platform.LocaleList
@@ -69,13 +70,14 @@ data class SettingSpec(
     val icon: String get() = settingIcon(key) ?: tab.icon
 }
 
-/** Settings whose rows carry the Beta badge under their name: DELOS Tide and the upscaler (owner, 2026-11-28). */
-fun isBetaSetting(key: String): Boolean = key == "list_frame_generation" || key == "checkbox_sgsr"
+/** Settings whose rows carry the Beta badge under their name: DELOS Tide and the upscaler (owner, 2026-11-28), DELOS Geranos (owner, 2026-12-22). */
+fun isBetaSetting(key: String): Boolean = key == "list_frame_generation" || key == "checkbox_sgsr" || key == GeranosPrefs.ENABLED
 
-/** The second line under a setting's name, for a setting titled by a product name: DELOS Tide is the frame generation, DELOS Pearl the upscaler. */
+/** The second line under a setting's name, for a setting titled by a product name: DELOS Tide is the frame generation, DELOS Pearl the upscaler, DELOS Geranos the touch controls. */
 fun settingSubtitle(res: ShellText, key: String): String? = when (key) {
     "list_frame_generation" -> res.getString(R.string.subtitle_frame_generation)
     "checkbox_sgsr" -> res.getString(R.string.subtitle_sgsr)
+    GeranosPrefs.ENABLED -> res.getString(R.string.subtitle_geranos)
     else -> null
 }
 
@@ -145,6 +147,17 @@ fun settingIcon(key: String): String? = when (key) {
     "controller_rumble_intensity" -> Symbols.EQUALIZER
     "checkbox_vibrate_fallback" -> Symbols.DEVICE_VIBRATION
     "checkbox_vibrate_osc" -> Symbols.OSC_HAPTICS
+    GeranosPrefs.ENABLED -> Symbols.DELOS_GERANOS
+    GeranosPrefs.LAYOUT -> Symbols.GERANOS_LAYOUT
+    GeranosPrefs.MAIN -> Symbols.GERANOS_MAIN
+    GeranosPrefs.PINS -> Symbols.GERANOS_PINS
+    GeranosPrefs.CAMERA -> Symbols.GERANOS_CAMERA
+    GeranosPrefs.SENSITIVITY -> Symbols.GERANOS_SENSITIVITY
+    GeranosPrefs.INVERT -> Symbols.GERANOS_INVERT
+    GeranosPrefs.DEAD_ZONE -> Symbols.GERANOS_DEAD_ZONE
+    GeranosPrefs.SIZE -> Symbols.GERANOS_SIZE
+    GeranosPrefs.TOGGLES -> Symbols.GERANOS_TOGGLES
+    GeranosPrefs.HAPTICS -> Symbols.GERANOS_HAPTICS
     "checkbox_vibrate_keyboard" -> Symbols.KEYBOARD_HAPTICS
     "checkbox_enable_device_rumble" -> Symbols.DEVICE_FORCE
     "seekbar_vibrate_fallback_strength" -> Symbols.STRENGTH
@@ -171,7 +184,7 @@ fun settingIcon(key: String): String? = when (key) {
     "checkbox_smart_clipboard_sync" -> Symbols.CLIPBOARD_SYNC
     "checkbox_smart_clipboard_sync_toast" -> Symbols.NOTIFICATIONS
     "checkbox_hide_clipboard_content" -> Symbols.CLIPBOARD_PRIVACY
-    "seekbar_keyboard_axi_opacity", "seekbar_osc_opacity", "seekbar_osc_free_analog_stick_opacity" -> Symbols.OPACITY
+    "seekbar_keyboard_axi_opacity", "seekbar_osc_opacity", "seekbar_osc_free_analog_stick_opacity", GeranosPrefs.OPACITY -> Symbols.OPACITY
     "checkbox_system_text_keyboard" -> Symbols.ANDROID_KEYBOARD
     "onscreen_keyboard_autofit" -> Symbols.FIT_SCREEN
     "seekbar_onscreen_keyboard_height" -> Symbols.HEIGHT

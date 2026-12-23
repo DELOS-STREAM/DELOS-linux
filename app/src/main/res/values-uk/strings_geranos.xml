@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
+    <string name="title_checkbox_geranos">DELOS Geranos</string>
+    <string name="subtitle_geranos">Сенсорне керування</string>
+    <string name="help_checkbox_geranos">Нове сенсорне керування для гри на телефоні чи планшеті. Стік з’являється під лівим великим пальцем, свайп у правій частині екрана повертає камеру, а свайп по кнопці ніколи її не натискає. Воно замінює екранний контролер і ховається, доки підключено контролер.</string>
+    <string name="title_list_geranos_layout">Розташування</string>
+    <string name="help_list_geranos_layout">Які кнопки на екрані й де.</string>
+    <string name="geranos_layout_clean">Чисте</string>
+    <string name="geranos_layout_action">Усі кнопки</string>
+    <string name="geranos_layout_gamepad">Як контролер</string>
+    <string name="help_list_geranos_layout_clean">Показує лише те, чим ти користуєшся найчастіше: стік, кнопки A, B, X, Y та тригери. Кнопка з трьома крапками покаже решту на кілька секунд. Залишає найбільше місця для камери.</string>
+    <string name="help_list_geranos_layout_action">Кожна кнопка контролера завжди видна навколо правого великого пальця. Для ігор, які потребують багато кнопок; менше місця для камери.</string>
+    <string name="help_list_geranos_layout_gamepad">Два фіксовані стіки, хрестовина та кнопки на звичних місцях. Палець може прослизнути з однієї з кнопок A, B, X, Y на іншу. Для платформерів, файтингів і меню.</string>
+    <string name="title_list_geranos_pins">Завжди видимі кнопки</string>
+    <string name="help_list_geranos_pins">Кнопки, які залишаються на екрані в розташуванні Чисте.</string>
+    <string name="geranos_pins_none">Жодна</string>
+    <string name="geranos_pins_shoulders">LB та RB</string>
+    <string name="geranos_pins_dpad">Хрестовина</string>
+    <string name="geranos_pins_both">LB, RB та хрестовина</string>
+    <string name="help_list_geranos_pins_none">LB, RB та хрестовина показуються лише після дотику до кнопки з трьома крапками.</string>
+    <string name="help_list_geranos_pins_shoulders">LB та RB залишаються на екрані. У стрімі з PlayStation це L1 та R1.</string>
+    <string name="help_list_geranos_pins_dpad">Хрестовина залишається на екрані.</string>
+    <string name="help_list_geranos_pins_both">LB, RB та хрестовина залишаються на екрані.</string>
+    <string name="title_list_geranos_main">Велика кнопка</string>
+    <string name="help_list_geranos_main">Кнопка, яка є найбільшою й найближче до правого великого пальця.</string>
+    <string name="geranos_main_a">A (стрибок)</string>
+    <string name="geranos_main_x">X (атака)</string>
+    <string name="geranos_main_rt">RT (стрільба)</string>
+    <string name="help_list_geranos_main_a">A є великою кнопкою: стрибок або підтвердження в більшості ігор. У стрімі з PlayStation це хрест.</string>
+    <string name="help_list_geranos_main_x">X є великою кнопкою: атака в багатьох екшн-іграх. У стрімі з PlayStation це квадрат.</string>
+    <string name="help_list_geranos_main_rt">RT є великою кнопкою й стріляє одразу від дотику, для шутерів. У стрімі з PlayStation це R2.</string>
+    <string name="title_list_geranos_camera">Камера</string>
+    <string name="help_list_geranos_camera">Що надсилає грі свайп у правій частині екрана.</string>
+    <string name="geranos_camera_stick">Правий стік</string>
+    <string name="geranos_camera_mouse">Миша</string>
+    <string name="help_list_geranos_camera_stick">Камера повертається залежно від того, як далеко рухається палець, надсилається як правий стік. Працює в кожній грі та на PlayStation.</string>
+    <string name="help_list_geranos_camera_mouse">Найточніша камера, але гра має приймати мишу та контролер одночасно. Якщо її підказки кнопок постійно змінюються, вибери Правий стік. PlayStation завжди використовує правий стік.</string>
+    <string name="title_seekbar_geranos_sensitivity">Чутливість камери</string>
+    <string name="help_seekbar_geranos_sensitivity">Наскільки камера повертається при тому самому свайпі. Для правого стіка також установи швидкість камери в грі на максимальне значення.</string>
+    <string name="title_checkbox_geranos_invert">Інвертувати камеру по вертикалі</string>
+    <string name="help_checkbox_geranos_invert">Свайп вгору дивиться вниз, а свайп униз дивиться вгору.</string>
+    <string name="title_seekbar_geranos_dead_zone">Мертва зона гри</string>
+    <string name="help_seekbar_geranos_dead_zone">Як далеко гра дозволяє стіку рухатися, перш ніж відреагує. Підвищуй, коли маленькі свайпи не повертають камеру, знижуй, коли камера стрибає на початку свайпа.</string>
+    <string name="title_seekbar_geranos_size">Розмір кнопок</string>
+    <string name="help_seekbar_geranos_size">Розмір керування. Воно має той самий реальний розмір на кожному екрані; на дуже маленькому стає меншим, щоб уміститися.</string>
+    <string name="title_seekbar_geranos_opacity">Непрозорість</string>
+    <string name="help_seekbar_geranos_opacity">Наскільки видимі елементи керування. Натиснута кнопка завжди чітко видна. У меню стріму є такий самий повзунок.</string>
+    <string name="title_checkbox_geranos_toggle">Утримувати LT, LB і L3 дотиком</string>
+    <string name="help_checkbox_geranos_toggle">Дотик утримує кнопку натиснутою, доки ти не торкнешся її знову, тож можна прицілюватися й одночас повертати камеру. Утримання працює як завжди. У розташуваннях Чисте та Усі кнопки.</string>
+    <string name="title_checkbox_geranos_haptics">Вібрація при дотику</string>
+    <string name="help_checkbox_geranos_haptics">Коротка вібрація, коли ти натискаєш кнопку на екрані.</string>
+</resources>

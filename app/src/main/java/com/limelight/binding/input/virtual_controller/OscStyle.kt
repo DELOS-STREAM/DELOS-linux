@@ -208,5 +208,25 @@ object OscStyle {
         canvas.drawCircle(knobX, knobY, knob, line)
     }
 
+    /** The arrow of a round direction button of [radius], pointing to ([dx], [dy]); the canvas starts at the button's corner. */
+    fun drawArrow(canvas: Canvas, radius: Float, dx: Float, dy: Float, pressed: Boolean, opacity: Float) {
+        val tip = radius * .42f
+        val back = radius * .26f
+        path.reset()
+        path.moveTo(radius + dx * tip, radius + dy * tip)
+        path.lineTo(radius - dx * back - dy * tip, radius - dy * back - dx * tip)
+        path.lineTo(radius - dx * back + dy * tip, radius - dy * back + dx * tip)
+        path.close()
+        fill.color = if (pressed) alpha(onAccent, pressedAlpha(opacity)) else alpha(Color.WHITE, .85f * opacity)
+        canvas.drawPath(path, fill)
+    }
+
+    /** The ring around a round button that stays down by itself (DELOS Geranos), at the canvas' ([cx], [cy]). */
+    fun drawLatch(canvas: Canvas, cx: Float, cy: Float, radius: Float, opacity: Float, density: Float) {
+        line.strokeWidth = stroke(density) * 2f
+        line.color = alpha(accent, pressedAlpha(opacity))
+        canvas.drawCircle(cx, cy, radius + stroke(density) * 4f, line)
+    }
+
     private fun abs(v: Float) = kotlin.math.abs(v)
 }

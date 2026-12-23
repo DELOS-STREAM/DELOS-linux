@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.draw.drawWithContent
 import dev.chrisbanes.haze.hazeSource
+import com.limelight.binding.input.geranos.GeranosPrefs
 import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.shellKeyEvent
 import com.limelight.shell.platform.BackHandler
@@ -131,10 +132,11 @@ internal fun StreamMenuRoot(
     val ps = host.playStation
     val upscaler = host.upscalerAvailable
     val frameGen = host.frameGenAvailable
-    val dockItems = remember(ps, upscaler, frameGen) { DockGeometry.items(ps, upscaler, frameGen) }
+    val touchControls = host.touchControlsAvailable
+    val dockItems = remember(ps, upscaler, frameGen, touchControls) { DockGeometry.items(ps, upscaler, frameGen, touchControls) }
     // The lines the tiles' labels take (two where neighbours would touch), with either name of the DELOS Pearl tile: switching to
     // Supersampling never moves the caption
-    val labelLines = rememberDockLabelLines(dockItems, ps)
+    val labelLines = rememberDockLabelLines(dockItems, ps, DockGeometry.pitch(stageMetrics, dockItems.size))
     val dock = remember(stageMetrics.stageWidth, stageMetrics.stageHeight, stageMetrics.shape, ps, dockItems, labelLines) {
         DockGeometry.forStage(stageMetrics, ps, dockItems, labelLines)
     }
@@ -367,29 +369,31 @@ internal fun StreamMenuRoot(
 
     fun label(item: BarItem) = res.getString(DockLabels.labelRes(item, ps, supersamplingMode))
     val circles = listOfNotNull(
-        BarCircleSpec(BarItem.RESUME, Symbols.RESUME, label(BarItem.RESUME)) { close() },
+        BarCircleSpec(BarItem.RESUME, BarItem.RESUME.icon(ps), label(BarItem.RESUME)) { close() },
         // The Delos keyboard takes the controller, so the menu closes first. A toggle without a state word: only the accent shows it.
         // A console takes no keyboard: its row has no such tile
-        if (ps) null else BarCircleSpec(BarItem.KEYBOARD, Symbols.KEYBOARD, label(BarItem.KEYBOARD), on = host.fullKeyboardOn, showState = false) {
+        if (ps) null else BarCircleSpec(BarItem.KEYBOARD, BarItem.KEYBOARD.icon(ps), label(BarItem.KEYBOARD), on = host.fullKeyboardOn, showState = false) {
             close { host.toggleFullKeyboard() }
         },
         // The statistics' own page: on or off, Full or Compact, and their size (owner, 2026-12-19)
-        BarCircleSpec(BarItem.OVERLAY, Symbols.OVERLAY, label(BarItem.OVERLAY), on = host.overlayOn,
+        BarCircleSpec(BarItem.OVERLAY, BarItem.OVERLAY.icon(ps), label(BarItem.OVERLAY), on = host.overlayOn,
             state = res.getString(if (!host.overlayOn) R.string.common_off else if (host.overlayCompact) R.string.stream_menu_overlay_compact else R.string.common_on),
             opensPage = true) { openPage(MenuPage.OVERLAY) },
         // The Brightness slot: a console keeps its bitrate for the session, so it stays Brightness there; on a PC it holds the Bitrate
         // and brightness is a More row. The Bitrate slot holds the Upscaler, the Upscaler slot Frame generation (owner, 2026-11-22)
-        if (ps) BarCircleSpec(BarItem.BRIGHTNESS, Symbols.BRIGHTNESS_MEDIUM, label(BarItem.BRIGHTNESS), opensPage = true) { openPage(MenuPage.BRIGHTNESS) }
-        else BarCircleSpec(BarItem.BRIGHTNESS, Symbols.NETWORK_CHECK, label(BarItem.BRIGHTNESS), opensPage = true) { openPage(MenuPage.BITRATE) },
-        BarCircleSpec(BarItem.BITRATE, Symbols.DELOS_PEARL, label(BarItem.BITRATE),
+        if (ps) BarCircleSpec(BarItem.BRIGHTNESS, BarItem.BRIGHTNESS.icon(ps), label(BarItem.BRIGHTNESS), opensPage = true) { openPage(MenuPage.BRIGHTNESS) }
+        else BarCircleSpec(BarItem.BRIGHTNESS, BarItem.BRIGHTNESS.icon(ps), label(BarItem.BRIGHTNESS), opensPage = true) { openPage(MenuPage.BITRATE) },
+        BarCircleSpec(BarItem.BITRATE, BarItem.BITRATE.icon(ps), label(BarItem.BITRATE),
             on = host.upscalerRequested, state = upscalerStatus.pillText(res), opensPage = true) { openPage(MenuPage.UPSCALER) },
-        BarCircleSpec(BarItem.UPSCALER, Symbols.DELOS_TIDE, label(BarItem.UPSCALER), on = host.frameGenMultiplier > 1,
+        BarCircleSpec(BarItem.UPSCALER, BarItem.UPSCALER.icon(ps), label(BarItem.UPSCALER), on = host.frameGenMultiplier > 1,
             state = if (host.frameGenMultiplier > 1) "${host.frameGenMultiplier}×" else res.getString(R.string.common_off), opensPage = true) { // l10n-ignore
             openPage(MenuPage.FRAME_GEN)
         },
-        BarCircleSpec(BarItem.MORE, Symbols.MORE_HORIZ, label(BarItem.MORE), opensPage = true) { openPage(MenuPage.MORE) },
-        BarCircleSpec(BarItem.DISCONNECT, Symbols.LOGOUT, label(BarItem.DISCONNECT)) { close { host.leave(quit = false) } },
-        BarCircleSpec(BarItem.QUIT, if (host.playStation) Symbols.DARK_MODE else Symbols.POWER_SETTINGS_NEW, label(BarItem.QUIT)) { close { host.leave(quit = true) } },
+        BarCircleSpec(BarItem.TOUCH, BarItem.TOUCH.icon(ps), label(BarItem.TOUCH), on = host.touchControlsOn,
+            state = res.getString(if (host.touchControlsOn) R.string.common_on else R.string.common_off), opensPage = true) { openPage(MenuPage.TOUCH) },
+        BarCircleSpec(BarItem.MORE, BarItem.MORE.icon(ps), label(BarItem.MORE), opensPage = true) { openPage(MenuPage.MORE) },
+        BarCircleSpec(BarItem.DISCONNECT, BarItem.DISCONNECT.icon(ps), label(BarItem.DISCONNECT)) { close { host.leave(quit = false) } },
+        BarCircleSpec(BarItem.QUIT, BarItem.QUIT.icon(ps), label(BarItem.QUIT)) { close { host.leave(quit = true) } },
     ).filter { it.item in dock.items }
     // A rumble preset the device cannot run, or whose technique failed in the stream, says so in its help line; a console's own tiles
     // say what they do on the console
@@ -398,6 +402,8 @@ internal fun StreamMenuRoot(
     } else if (key == MoreRow.VIDEO_SCALE_MODE) {
         helpLineText(com.limelight.shell.settings.SettingsHelp.description(res, key, "") + "\n" +
             com.limelight.shell.settings.SettingsHelp.choice(res, key, host.videoScaleMode.name.lowercase(java.util.Locale.ROOT)))
+    } else if (key in GeranosPrefs.KEYS) {
+        helpLineText(touchControlHelp(res, key, host.touchControlValues[key]))
     } else if (host.playStation && key in PS_HELP) {
         helpLineText(res.getString(PS_HELP.getValue(key)))
     } else if (key == MenuKey.MORE && !host.touchscreen) {
@@ -702,12 +708,13 @@ internal fun StreamMenuRoot(
                                         navigation = navigation,
                                         subtitle = when {
                                             contentPage == MenuPage.FRAME_GEN -> res.getString(R.string.subtitle_frame_generation)
+                                            contentPage == MenuPage.TOUCH -> res.getString(R.string.subtitle_geranos)
                                             contentPage == MenuPage.UPSCALER -> res.getString(
                                                 if (supersamplingMode) R.string.stream_menu_tile_supersampling else R.string.subtitle_sgsr)
                                             else -> null
                                         },
-                                        beta = contentPage == MenuPage.FRAME_GEN || contentPage == MenuPage.UPSCALER,
-                                        titleIcon = when (contentPage) { MenuPage.FRAME_GEN -> Symbols.DELOS_TIDE; MenuPage.UPSCALER -> Symbols.DELOS_PEARL; else -> null },
+                                        beta = contentPage == MenuPage.FRAME_GEN || contentPage == MenuPage.UPSCALER || contentPage == MenuPage.TOUCH,
+                                        titleIcon = when (contentPage) { MenuPage.FRAME_GEN -> Symbols.DELOS_TIDE; MenuPage.UPSCALER -> Symbols.DELOS_PEARL; MenuPage.TOUCH -> Symbols.DELOS_GERANOS; else -> null },
                                         overflowFade = contentPage == MenuPage.UPSCALER,
                                         textSwap = if (contentPage == MenuPage.UPSCALER) host.upscalerMode else null,
                                     ) {
@@ -785,6 +792,7 @@ internal fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamples: B
             add(MenuKey.SHARPNESS)
         }
         MenuPage.FRAME_GEN -> listOf(MenuKey.FRAME_GEN_ON, MenuKey.MULTIPLIER)
+        MenuPage.TOUCH -> GeranosPrefs.rows(host.touchControlValues)
         MenuPage.MOUSE -> listOf(MenuKey.TOUCHSCREEN_MODE, MenuKey.LOCAL_MOUSE_CURSOR)
         MenuPage.RUMBLE -> RumblePresets.values().map { StreamMenuHelp.rumbleKey(it) }
     }
@@ -1071,6 +1079,31 @@ private fun PageRows(
                 pick(i + 2)
                 changesTick()
             }), enabled = available)
+        }
+        // DELOS Geranos: the rows of Settings → Controls → Touch controls, live
+        MenuPage.TOUCH -> {
+            val context = com.limelight.shell.platform.LocalContext.current
+            val specs = remember(res) { com.limelight.shell.settings.SettingsCatalog(context).all.filter { it.key in GeranosPrefs.KEYS }.associateBy { it.key } }
+            val values = host.touchControlValues
+            fun set(key: String, value: Any) { host.setTouchControl(key, value); changesTick() }
+            GeranosPrefs.rows(values).forEach { row ->
+                key(row) {
+                    val spec = specs.getValue(row)
+                    val current = values.getValue(row)
+                    val value = when (spec.kind) {
+                        com.limelight.shell.settings.SettingKind.TOGGLE -> RowValue.Toggle(current == true) { set(row, it) }
+                        com.limelight.shell.settings.SettingKind.SLIDER -> RowValue.Slider(current as Int, spec.min, spec.max, spec.step, spec.unit, spec.divisor) { set(row, it) }
+                        else -> {
+                            val selected = spec.choices.indexOfFirst { it.value == current }.coerceAtLeast(0)
+                            RowValue.Choice(spec.choices[selected].label, { dir -> set(row, spec.choices[Math.floorMod(selected + dir, spec.choices.size)].value) },
+                                options = spec.choices.map { it.label }, selected = selected, onPick = { i -> set(row, spec.choices[i].value) })
+                        }
+                    }
+                    val switch = row == GeranosPrefs.ENABLED
+                    MenuRow(spec.icon, if (switch) stringResource(R.string.stream_menu_row_enabled) else spec.label, value,
+                        if (switch) Modifier.focusRequester(first) else Modifier, help = row, key = row)
+                }
+            }
         }
         MenuPage.MOUSE -> {
             val modes = remember { host.mouseModes() }

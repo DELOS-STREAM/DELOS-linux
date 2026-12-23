@@ -15,4 +15,17 @@
     <string name="report_reason_service">служба звітів його не прийняла</string>
     <string name="debug_report_label">Повідомити про проблему</string>
     <string name="debug_report_save_description">Зберігає той самий очищений журнал у Завантаження й відкриває чернетку GitHub, щоб ти його додав. Нічого не надсилається.</string>
+    <!-- An Android TV: the log and the GitHub draft go to the phone as a QR code -->
+    <string name="shell_problem_note_upload_tv">«Повідомити» надсилає очищений журнал до служби звітів DELOS (зберігається 30 днів, його може прочитати кожен, хто має посилання) і показує QR-код, який відкриває чернетку GitHub на телефоні. Нічого не надсилається, доки ти не обереш.</string>
+    <string name="debug_share_description_tv">Надсилає очищений журнал до служби звітів DELOS (зберігається 30 днів, його може прочитати кожен, хто має посилання) і показує QR-код, щоб відкрити його на телефоні. Нічого не надсилається, доки ти не обереш.</string>
+    <string name="debug_report_save_description_tv">Зберігає той самий очищений журнал у Завантаження. Нічого не надсилається.</string>
+    <string name="report_upload_failed_tv">Журнал не надіслано (%1$s). Спробуй ще раз або збережи його в Завантаження.</string>
+    <string name="report_code_title_draft">Звіт на телефоні</string>
+    <string name="report_code_title_log">Журнал на телефоні</string>
+    <string name="report_code_note">Журнал може прочитати кожен, хто має посилання. Він зберігається 30 днів.</string>
+    <string name="report_code_step_scan">Відскануй код камерою телефона.</string>
+    <string name="report_code_step_draft">GitHub відкриє чернетку з посиланням на журнал. Потрібен обліковий запис GitHub.</string>
+    <string name="report_code_step_submit">Напиши, що сталося, і надішли звіт.</string>
+    <string name="report_code_step_log">Очищений журнал відкриється у браузері.</string>
+    <string name="report_code_step_share">Поділися посиланням на сторінку з тим, хто тобі допомагає.</string>
 </resources>

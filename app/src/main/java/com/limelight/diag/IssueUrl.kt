@@ -1,5 +1,6 @@
 package com.limelight.diag
 
+import java.net.URLDecoder
 import java.net.URLEncoder
 
 /**
@@ -51,6 +52,9 @@ object IssueUrl {
     /** Browsers and GitHub accept far longer addresses; this keeps clear of any proxy or intent limit. */
     const val MAX_LENGTH = 6000
 
+    /** The longest address of a QR code ([forCode]): 77 modules a side at most, so each stays large enough on a TV. */
+    const val MAX_CODE_LENGTH = 400
+
     /** The start of the first line of "What happened?" when the log was uploaded. */
     const val LOG_LINK_LABEL = "Diagnostic log:"
 
@@ -94,6 +98,22 @@ object IssueUrl {
             result = url(shownLogs, shownWhat)
         }
         return result
+    }
+
+    /**
+     * [issueUrl]'s draft as an address short enough for a QR code a phone reads across a room (an Android TV shows it, it has no browser
+     * of its own): the form, the area, the title and the log's [link]. Everything else is in the log. Only the title is ever cut.
+     */
+    fun forCode(issueUrl: String, link: String, maxLength: Int = MAX_CODE_LENGTH): String {
+        val sent = issueUrl.substringAfter('?').split('&').associate { it.substringBefore('=') to it.substringAfter('=') }
+        val area = sent["area"]?.let { "&area=$it" }.orEmpty()
+        val tail = "$area&what-happened=${encode("$LOG_LINK_LABEL $link\n\n")}"
+        var title = URLDecoder.decode(sent["title"].orEmpty(), "UTF-8")
+        while (true) {
+            val url = "$NEW_ISSUE?template=${encode(TEMPLATE)}&title=${encode(title)}$tail"
+            if (url.length <= maxLength || title.isEmpty()) return url
+            title = title.substring(0, title.offsetByCodePoints(title.length, -1)).trimEnd()
+        }
     }
 
     /** Percent-encoding with `%20` for a space, as the GitHub form expects. */

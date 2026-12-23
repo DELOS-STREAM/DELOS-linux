@@ -59,6 +59,7 @@ internal object StreamMenuPreview {
             "mouse" -> MenuPage.MOUSE
             "rumble" -> MenuPage.RUMBLE
             "frame_gen" -> MenuPage.FRAME_GEN
+            "touch" -> MenuPage.TOUCH
             "input" -> MenuPage.INPUT
             "controller" -> MenuPage.CONTROLLER
             "display" -> MenuPage.DISPLAY
@@ -74,17 +75,21 @@ internal object StreamMenuPreview {
         // `--es preview_overlay <full|compact|off>` and `--ei preview_stats_size <80..120>`: the Overlay page's state
         val overlay = intent.getStringExtra("preview_overlay") ?: "full"
         val statsSize = intent.getIntExtra("preview_stats_size", StatsSize.DEFAULT)
-        return { StreamMenuPreviewScreen(start, upscalerMode, console, overlay, statsSize) }
+        val geranos = intent.getStringExtra("preview_geranos")
+        val touch = geranos != null || intent.getBooleanExtra("preview_touch", false)
+        return { StreamMenuPreviewScreen(start, upscalerMode, console, overlay, statsSize, touch, geranos) }
     }
 }
 
 /** The menu over the scene; closing it (Resume, B) leaves the scene alone, a tap on it opens the menu again. */
 @Composable
-private fun StreamMenuPreviewScreen(start: StreamMenuStart, upscalerMode: Int, console: Boolean, overlay: String, statsSize: Int) {
+private fun StreamMenuPreviewScreen(start: StreamMenuStart, upscalerMode: Int, console: Boolean, overlay: String, statsSize: Int, touch: Boolean, geranos: String?) {
     val scene = remember { SceneBackdrop() }
     val host = remember {
         FakeStreamMenuHost(upscalerMode).also {
             it.console = console
+            it.touch = touch
+            geranos?.let { layout -> it.setTouchControl("checkbox_geranos", true); it.setTouchControl("list_geranos_layout", layout) }
             it.liveBackdrop = scene
             it.overlayOn = overlay != "off"
             it.overlayCompact = overlay == "compact"
@@ -165,6 +170,12 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGameScene() {
 
 /** The stream menu's [StreamMenuHost] with made-up values: every row works, nothing reaches a stream. */
 internal class FakeStreamMenuHost(initialUpscalerMode: Int = 2, private val longLists: Boolean = false) : StreamMenuHost {
+    /** A touchscreen's dock with the Touch tile (`--ez preview_touch true`; on with `--es preview_geranos <layout>`). */
+    var touch = false
+    private var touchValues by mutableStateOf(com.limelight.binding.input.geranos.GeranosPrefs.DEFAULTS)
+    override val touchControlsAvailable get() = touch
+    override val touchControlValues get() = touchValues
+    override fun setTouchControl(key: String, value: Any) { touchValues = touchValues + (key to value) }
     override fun takeScreenshot(onPicture: (android.graphics.Bitmap, android.graphics.Rect) -> Unit, onSaved: (Boolean) -> Unit) { onSaved(true) }
     var onDismiss: () -> Unit = {}
     private val handler = Handler(Looper.getMainLooper())

@@ -8,4 +8,7 @@
     <string name="stream_help_create">Drückt die Erstellen-Taste der Konsole: Screenshots und Clips.</string>
     <string name="stream_menu_row_microphone">Mikrofon</string>
     <string name="stream_help_microphone">Sendet das Mikrofon dieses Geräts für den Sprachchat an die Konsole; aus schaltet es stumm.</string>
+    <!-- DELOS Geranos, the touch controls: its tile -->
+    <string name="stream_menu_tile_touch">Touch</string>
+    <string name="stream_help_touch_controls">DELOS Geranos (Beta): Stick und Tasten zum Spielen per Touch. Stelle Layout, Kamera und Größe ein. Gilt sofort und bleibt.</string>
 </resources>

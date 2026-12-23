@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
+    <string name="title_checkbox_geranos">DELOS Geranos</string>
+    <string name="subtitle_geranos">Touch-Steuerung</string>
+    <string name="help_checkbox_geranos">Neue Touch-Steuerung zum Spielen auf dem Telefon oder Tablet. Der Stick erscheint unter dem linken Daumen, ein Wisch auf der rechten Seite dreht die Kamera, und ein Wisch über eine Taste drückt sie nie. Sie ersetzen die Bildschirmsteuerung und werden ausgeblendet, solange ein Controller angeschlossen ist.</string>
+    <string name="title_list_geranos_layout">Layout</string>
+    <string name="help_list_geranos_layout">Welche Tasten auf dem Bildschirm sind und wo.</string>
+    <string name="geranos_layout_clean">Schlicht</string>
+    <string name="geranos_layout_action">Alle Tasten</string>
+    <string name="geranos_layout_gamepad">Wie ein Gamepad</string>
+    <string name="help_list_geranos_layout_clean">Zeigt nur, was du am meisten brauchst: den Stick, die Fronttasten und die Trigger. Die Taste mit drei Punkten zeigt den Rest für ein paar Sekunden. Lässt am meisten Platz für die Kamera.</string>
+    <string name="help_list_geranos_layout_action">Jede Taste eines Gamepads ist immer um den rechten Daumen sichtbar. Für Spiele, die viele Tasten brauchen; weniger Platz für die Kamera.</string>
+    <string name="help_list_geranos_layout_gamepad">Zwei feste Sticks, das Steuerkreuz und die Tasten an ihren gewohnten Plätzen. Ein Finger kann von einer Fronttaste zur anderen gleiten. Für Jump-and-Runs, Kampfspiele und Menüs.</string>
+    <string name="title_list_geranos_pins">Immer sichtbare Tasten</string>
+    <string name="help_list_geranos_pins">Tasten, die im Layout Schlicht auf dem Bildschirm bleiben.</string>
+    <string name="geranos_pins_none">Keine</string>
+    <string name="geranos_pins_shoulders">LB und RB</string>
+    <string name="geranos_pins_dpad">Steuerkreuz</string>
+    <string name="geranos_pins_both">LB, RB und Steuerkreuz</string>
+    <string name="help_list_geranos_pins_none">LB, RB und das Steuerkreuz werden erst nach einem Tippen auf die Taste mit drei Punkten angezeigt.</string>
+    <string name="help_list_geranos_pins_shoulders">LB und RB bleiben auf dem Bildschirm. Bei einem PlayStation-Stream sind das L1 und R1.</string>
+    <string name="help_list_geranos_pins_dpad">Das Steuerkreuz bleibt auf dem Bildschirm.</string>
+    <string name="help_list_geranos_pins_both">LB, RB und das Steuerkreuz bleiben auf dem Bildschirm.</string>
+    <string name="title_list_geranos_main">Große Taste</string>
+    <string name="help_list_geranos_main">Die Taste, die am größten ist und deinem rechten Daumen am nächsten liegt.</string>
+    <string name="geranos_main_a">A (Springen)</string>
+    <string name="geranos_main_x">X (Angriff)</string>
+    <string name="geranos_main_rt">RT (Feuern)</string>
+    <string name="help_list_geranos_main_a">A ist die große Taste: Springen oder Bestätigen in den meisten Spielen. Bei einem PlayStation-Stream ist es Kreuz.</string>
+    <string name="help_list_geranos_main_x">X ist die große Taste: Angriff in vielen Actionspielen. Bei einem PlayStation-Stream ist es Quadrat.</string>
+    <string name="help_list_geranos_main_rt">RT ist die große Taste und feuert sofort beim Berühren, für Shooter. Bei einem PlayStation-Stream ist es R2.</string>
+    <string name="title_list_geranos_camera">Kamera</string>
+    <string name="help_list_geranos_camera">Was ein Wisch auf der rechten Seite an das Spiel sendet.</string>
+    <string name="geranos_camera_stick">Rechter Stick</string>
+    <string name="geranos_camera_mouse">Maus</string>
+    <string name="help_list_geranos_camera_stick">Die Kamera dreht sich so weit, wie dein Finger wandert, und das wird als rechter Stick gesendet. Funktioniert in jedem Spiel und auf PlayStation.</string>
+    <string name="help_list_geranos_camera_mouse">Die präziseste Kamera, aber das Spiel muss Maus und Controller gleichzeitig annehmen. Wenn sich die Tastenhinweise ständig ändern, wähle Rechter Stick. PlayStation verwendet immer den rechten Stick.</string>
+    <string name="title_seekbar_geranos_sensitivity">Kameraempfindlichkeit</string>
+    <string name="help_seekbar_geranos_sensitivity">Wie weit die Kamera sich bei demselben Wisch dreht. Stelle für den rechten Stick auch die Kamerageschwindigkeit im Spiel auf den höchsten Wert.</string>
+    <string name="title_checkbox_geranos_invert">Kamera vertikal umkehren</string>
+    <string name="help_checkbox_geranos_invert">Ein Wisch nach oben blickt nach unten und ein Wisch nach unten blickt nach oben.</string>
+    <string name="title_seekbar_geranos_dead_zone">Deadzone des Spiels</string>
+    <string name="help_seekbar_geranos_dead_zone">Wie weit der Stick sich bewegt, bevor das Spiel reagiert. Erhöhe sie, wenn kleine Wischbewegungen die Kamera nicht drehen, verringere sie, wenn die Kamera zu Beginn eines Wisches springt.</string>
+    <string name="title_seekbar_geranos_size">Tastengröße</string>
+    <string name="help_seekbar_geranos_size">Die Größe der Steuerung. Sie behalten auf jedem Bildschirm dieselbe reale Größe; auf einem sehr kleinen Bildschirm werden sie kleiner, damit sie passen.</string>
+    <string name="title_seekbar_geranos_opacity">Deckkraft</string>
+    <string name="help_seekbar_geranos_opacity">Wie sichtbar die Steuerung ist. Eine gedrückte Taste ist immer deutlich zu sehen. Das Stream-Menü hat den gleichen Regler.</string>
+    <string name="title_checkbox_geranos_toggle">Beim Tippen LT, LB und L3 halten</string>
+    <string name="help_checkbox_geranos_toggle">Ein Tippen hält die Taste so lange gedrückt, bis du erneut darauf tippst, sodass du zielen und dabei die Kamera drehen kannst. Halten funktioniert wie gewohnt. Gilt in den Layouts Schlicht und Alle Tasten.</string>
+    <string name="title_checkbox_geranos_haptics">Bei Touch vibrieren</string>
+    <string name="help_checkbox_geranos_haptics">Ein kurzes Vibrieren, wenn du eine Taste auf dem Bildschirm drückst.</string>
+</resources>

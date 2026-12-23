@@ -8,4 +8,7 @@
     <string name="stream_help_create">本体のクリエイトボタンを押します：スクリーンショットとクリップ。</string>
     <string name="stream_menu_row_microphone">マイク</string>
     <string name="stream_help_microphone">この端末のマイクをボイスチャット用にコンソールへ送ります。オフでミュートします。</string>
+    <!-- DELOS Geranos, the touch controls: its tile -->
+    <string name="stream_menu_tile_touch">タッチ</string>
+    <string name="stream_help_touch_controls">DELOS Geranos（ベータ版）：タッチで遊ぶためのスティックとボタン。配置、カメラ、大きさを設定。すぐに反映され、保存されます。</string>
 </resources>

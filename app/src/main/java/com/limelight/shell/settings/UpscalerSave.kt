@@ -33,7 +33,7 @@ fun sharpnessSwapValues(from: UpscalerMode, to: UpscalerMode, stored: (String) -
 fun rowShownFor(key: String, values: Map<String, *>): Boolean = when (key) {
     "list_pearl_net", "list_sgsr_supersampling_level" -> UpscalerMode.fromValue(values["list_sgsr_quality"] as? String) == UpscalerMode.PEARL
     "list_pyrowave_chroma" -> values["video_format"] == "pyrowave"
-    else -> true
+    else -> com.limelight.binding.input.geranos.GeranosPrefs.shows(key, values)
 }
 
 /**

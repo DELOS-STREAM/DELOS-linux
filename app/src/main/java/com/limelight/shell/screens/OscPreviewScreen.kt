@@ -4,10 +4,9 @@ import com.limelight.shell.platform.ShellKeys
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -18,7 +17,6 @@ import com.limelight.R
 import com.limelight.shell.settings.StreamMenuSettings
 import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.textResources
-import com.limelight.shell.ui.px
 import com.limelight.shell.ui.tpx
 
 /**
@@ -37,7 +35,7 @@ fun OscPreviewScreen() {
         BasicText(
             stringResource(R.string.settings_osc_preview_note, StreamMenuSettings.buttonName(textResources(), ShellKeys.KEYCODE_BUTTON_B)),
             style = TextStyle(color = Color.White.copy(alpha = .45f), fontFamily = Figtree, fontSize = 20.tpx, textAlign = TextAlign.Center),
-            modifier = Modifier.align(Alignment.TopCenter).padding(top = 40.px),
+            modifier = Modifier.align(BiasAlignment(0f, -.4f)),
         )
         OscPreviewControls(Modifier.fillMaxSize())
     }

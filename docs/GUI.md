@@ -38,6 +38,7 @@ Each document is a complete living specification of one area.
 | [gui/STREAM_MENU.md](gui/STREAM_MENU.md) | The stream screen, the stream menu, the context menu and stream menu previews |
 | [gui/FULL_KEYBOARD.md](gui/FULL_KEYBOARD.md) | The Full keyboard over the stream and its preview |
 | [gui/TEXT_KEYBOARD.md](gui/TEXT_KEYBOARD.md) | The DELOS keyboard for the interface's text fields |
+| [gui/GERANOS.md](gui/GERANOS.md) | DELOS Geranos, the touch controls over a stream |
 | [gui/SCREEN_SHAPES.md](gui/SCREEN_SHAPES.md) | Layouts for other screen shapes, the screen previews, the shape simulator, the layout tools |
 | [gui/SHELL_ARCHITECTURE.md](gui/SHELL_ARCHITECTURE.md) | The code map of the shell, design constraints, stream exits, actions without confirmation |
 | [gui/PERFORMANCE.md](gui/PERFORMANCE.md) | Steady 60 fps on TVs and TV boxes: the TV optimisations, the bench build, how to measure |

@@ -15,4 +15,17 @@
     <string name="report_reason_service">報告サービスが受け付けませんでした</string>
     <string name="debug_report_label">問題を報告</string>
     <string name="debug_report_save_description">同じ整理済みのログをダウンロードフォルダに保存し、添付できるようにGitHubの下書きを開きます。何もアップロードされません。</string>
+    <!-- An Android TV: the log and the GitHub draft go to the phone as a QR code -->
+    <string name="shell_problem_note_upload_tv">「報告」を押すと、整理済みのログが DELOS の報告サービスに送信され（30日間保存され、リンクを知っている人なら誰でも読めます）、スマートフォンでGitHubの下書きを開くQRコードが表示されます。あなたが選ぶまで何も送信されません。</string>
+    <string name="debug_share_description_tv">整理済みのログを DELOS の報告サービスにアップロードし（30日間保存され、リンクを知っている人なら誰でも読めます）、スマートフォンで開くためのQRコードを表示します。あなたが選ぶまで何も送信されません。</string>
+    <string name="debug_report_save_description_tv">同じ整理済みのログをダウンロードに保存します。何もアップロードされません。</string>
+    <string name="report_upload_failed_tv">ログをアップロードできませんでした（%1$s）。もう一度試すか、ダウンロードに保存してください。</string>
+    <string name="report_code_title_draft">スマートフォンで報告</string>
+    <string name="report_code_title_log">スマートフォンでログを開く</string>
+    <string name="report_code_note">リンクを知っている人なら誰でもログを読めます。30日間保存されます。</string>
+    <string name="report_code_step_scan">スマートフォンのカメラでコードを読み取ります。</string>
+    <string name="report_code_step_draft">ログのリンクが入ったGitHubの下書きが開きます。GitHubのアカウントが必要です。</string>
+    <string name="report_code_step_submit">何が起きたかを書いて送信します。</string>
+    <string name="report_code_step_log">整理済みのログがブラウザで開きます。</string>
+    <string name="report_code_step_share">サポートしてくれる人にページのリンクを共有します。</string>
 </resources>

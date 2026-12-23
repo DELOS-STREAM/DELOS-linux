@@ -10,7 +10,7 @@ handheld controls and remaining parity boundaries are in
 
 ## Purpose
 
-The stream menu is the in-stream menu of Delos: nine glass tiles for PC streams and eight for PlayStation streams,
+The stream menu is the in-stream menu of Delos: nine glass tiles for PC streams and eight for PlayStation streams, one more on a touchscreen,
 over the lower part of the stream with pages in a popover. This document specifies the Upscaler and Bitrate pages and
 the statistics panel, the layout, navigation and motion of the stream menu, and the two debug previews that draw the
 context menu and the stream menu without a stream.
@@ -244,7 +244,7 @@ everything.
 
 The design is "Console tiles" (prototype B, approved):
 
-1. **Nine glass tiles on PC, eight on PlayStation**, in one row (`StreamMenuRoot`).
+1. **Nine glass tiles on PC, eight on PlayStation**, in one row (`StreamMenuRoot`); a touchscreen adds Touch.
 2. The game's name and the A / B hints above the row's left end.
 3. The **complete help text** of the focused tile under the row.
 4. The pages behind the tiles in a **popover above the tile that opened it**, a caret on its bottom edge pointing at
@@ -321,6 +321,9 @@ Three delayed actions use explicit main-Looper handlers:
 | 8 | Disconnect | Rest mode |
 | 9 | Quit app | — |
 
+On a device with a touchscreen (`touchControlsAvailable`) the **Touch** tile stands before More on both kinds of stream. It has an On / Off pill and opens
+the page of the touch controls, [GERANOS.md](GERANOS.md).
+
 Keyboard closes the menu and toggles the [Full keyboard](FULL_KEYBOARD.md). Overlay shows its On/Off/Compact state and
 opens the Statistics page (1.4). Brightness, Bitrate, Upscaler, Frame generation and More open pages. Upscaler shows its status; Frame generation shows
 Off or the multiplier. Resume closes the menu. Console exits: [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md).
@@ -329,7 +332,7 @@ Off or the multiplier. Resume closes the menu. Console exits: [PS_REMOTE_PLAY.md
 |---|---|
 | Tile | 150 px glass, corner 42 |
 | Gap | 40 |
-| Row width | PC: 9 × 150 + 8 × 40 = 1670; PlayStation: 8 × 150 + 7 × 40 = 1480 (`StreamMenuRoot`, `DockGeometry`) |
+| Row width | PC: 9 × 150 + 8 × 40 = 1670; PlayStation: 8 × 150 + 7 × 40 = 1480 (`StreamMenuRoot`, `DockGeometry`). Ten tiles (PC with Touch) keep the width of nine: tiles, gaps and the labels' pitch are scaled by `DockGeometry.tileScale` |
 | Top edge of the tiles | y 628 |
 | Icon | 64, Phosphor, filled on focus |
 | Label | 24 SemiBold, 24 below the tile, centred on it. One line where it keeps 28 px from its neighbours' labels; else the widest label that can wrap (between words, after a hyphen, between CJK characters) goes on two lines, until every pair keeps 28 (owner, 2026-12-15). A single word that still does not fit is set as wide as its neighbours leave it and hyphenated. The caption (and a compact dock) leaves room for the second line whenever either name of the DELOS Pearl tile needs it (`DockLabels`, `DockGeometry.labelLines`) |

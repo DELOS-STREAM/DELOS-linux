@@ -82,7 +82,7 @@ class PhoneKeyReceiverTest {
 
     @Test fun qrEncodesCompleteUrlWithFourModuleQuietZoneAndMediumCorrection() {
         val url = "http://192.0.2.2:42424/AaBbCcDdEeFfGgHhIiJjKk"
-        val matrix = phoneKeyQr(url)
+        val matrix = qrCode(url)
         val body = matrix.enclosingRectangle
         assertEquals(4, body[0])
         assertEquals(4, body[1])

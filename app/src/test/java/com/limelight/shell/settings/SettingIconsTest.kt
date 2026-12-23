@@ -29,7 +29,7 @@ class SettingIconsTest {
     private val sameMeaning = listOf(
         setOf("option_reset_osc_preference", "option_reset_osc"),
         setOf("import_keyboard_file", "import_special_button_file"),
-        setOf("seekbar_keyboard_axi_opacity", "seekbar_osc_opacity", "seekbar_osc_free_analog_stick_opacity"),
+        setOf("seekbar_keyboard_axi_opacity", "seekbar_osc_opacity", "seekbar_osc_free_analog_stick_opacity", "seekbar_geranos_opacity"),
     )
 
     @Test fun everyRowHasItsOwnIconEntry() {

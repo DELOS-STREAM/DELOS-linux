@@ -151,7 +151,9 @@ Neither bundled console silhouette contains a logo or wordmark. U+F153 is `PLAYS
 U+F154 is `FRAME_GENERATION`, U+F155 is `DELOS_TIDE`, U+F158 is `DELOS_PEARL` (`pearl/`, concept 3 "Pixel to polish" by Codex, chosen by the owner 2026-12-07) and U+F159 is
 `NEURAL_MODEL` (`neural/`, "Direct feed": three traces feeding a sparkle, the middle one joining it, chosen by the owner
 2026-12-13; `neural-model-source.svg` is the stroked original, the Regular and Fill files its outlines: the strokes 16 units
-wide with round caps and joins, the Fill with the sparkle filled), as assigned by `custom.json`. The stream menu tiles of the upscaler and frame generation use the two product glyphs.
+wide with round caps and joins, the Fill with the sparkle filled), as assigned by `custom.json`. U+F169 is `DELOS_GERANOS`
+(`geranos/`, "Two cranes, one print" by Codex, variant 25B chosen by the owner 2026-12-23: the Regular is the Fill's contours
+inset by 7 units, because a 16-unit stroke would close the narrow ridges). The stream menu tiles of the upscaler and frame generation use the two product glyphs.
 
 `console/playstation-mark.svg` and its Fill variant derive from Simple Icons 11.0.0, CC0-1.0
 (recorded in their SVG metadata and [THIRD_PARTY.md](THIRD_PARTY.md)); Sony trademark rights remain.

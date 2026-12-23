@@ -41,6 +41,7 @@ Each describes how a part of Delos behaves now and must match the code. Dated re
 | [gui/STREAM_MENU.md](gui/STREAM_MENU.md) | The stream screen and the stream menu |
 | [gui/FULL_KEYBOARD.md](gui/FULL_KEYBOARD.md) | The Full keyboard over the stream |
 | [gui/TEXT_KEYBOARD.md](gui/TEXT_KEYBOARD.md) | The keyboard for the interface's text fields |
+| [gui/GERANOS.md](gui/GERANOS.md) | The touch controls over a stream (Beta) |
 | [gui/SCREEN_SHAPES.md](gui/SCREEN_SHAPES.md) | Layouts for other screen shapes, the screen previews, the layout tools |
 | [gui/SHELL_ARCHITECTURE.md](gui/SHELL_ARCHITECTURE.md) | The code map of the shell, design constraints, stream exits |
 | [SETTINGS.md](SETTINGS.md) | The Settings screen, the settings catalog, impact chips, profiles |

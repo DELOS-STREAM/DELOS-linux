@@ -15,4 +15,17 @@
     <string name="report_reason_service">der Meldedienst hat es nicht angenommen</string>
     <string name="debug_report_label">Problem melden</string>
     <string name="debug_report_save_description">Speichert dasselbe bereinigte Protokoll in Downloads und öffnet den GitHub-Entwurf, an den du es anhängst. Es wird nichts hochgeladen.</string>
+    <!-- An Android TV: the log and the GitHub draft go to the phone as a QR code -->
+    <string name="shell_problem_note_upload_tv">„Melden“ sendet ein bereinigtes Protokoll an den DELOS-Meldedienst (30 Tage gespeichert, für jeden lesbar, der den Link hat) und zeigt einen QR-Code, der auf deinem Handy einen GitHub-Entwurf öffnet. Vor deiner Wahl wird nichts gesendet.</string>
+    <string name="debug_share_description_tv">Lädt ein bereinigtes Protokoll zum DELOS-Meldedienst hoch (30 Tage gespeichert, für jeden lesbar, der den Link hat) und zeigt einen QR-Code, mit dem du es auf dem Handy öffnest. Vor deiner Wahl wird nichts gesendet.</string>
+    <string name="debug_report_save_description_tv">Speichert dasselbe bereinigte Protokoll unter Downloads. Es wird nichts hochgeladen.</string>
+    <string name="report_upload_failed_tv">Das Protokoll wurde nicht hochgeladen (%1$s). Versuche es erneut oder speichere es unter Downloads.</string>
+    <string name="report_code_title_draft">Die Meldung auf deinem Handy</string>
+    <string name="report_code_title_log">Das Protokoll auf deinem Handy</string>
+    <string name="report_code_note">Jeder, der den Link hat, kann das Protokoll lesen. Es wird 30 Tage gespeichert.</string>
+    <string name="report_code_step_scan">Scanne den Code mit der Handykamera.</string>
+    <string name="report_code_step_draft">GitHub öffnet einen Entwurf mit dem Link zum Protokoll. Du brauchst ein GitHub-Konto.</string>
+    <string name="report_code_step_submit">Schreibe, was passiert ist, und sende die Meldung ab.</string>
+    <string name="report_code_step_log">Das bereinigte Protokoll öffnet sich im Browser.</string>
+    <string name="report_code_step_share">Teile den Link der Seite mit der Person, die dir hilft.</string>
 </resources>

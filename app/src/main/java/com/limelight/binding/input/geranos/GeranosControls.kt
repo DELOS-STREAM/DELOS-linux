@@ -1,0 +1,347 @@
+package com.limelight.binding.input.geranos
+
+import android.annotation.SuppressLint
+import android.content.Context
+import android.graphics.Canvas
+import android.os.Handler
+import android.os.Looper
+import android.view.Choreographer
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.View
+import android.widget.FrameLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.limelight.binding.input.ControllerHandler
+import com.limelight.binding.input.OnScreenControls
+import com.limelight.binding.input.virtual_controller.OscStyle
+import com.limelight.nvstream.input.ControllerPacket
+import com.limelight.shell.ui.Symbols
+import com.limelight.shell.ui.panelMmPerDp
+import kotlin.math.abs
+import kotlin.math.hypot
+
+/** Takes the camera's mouse movement, in counts. */
+fun interface GeranosMouse { fun move(dx: Short, dy: Short) }
+
+/**
+ * DELOS Geranos over a stream (docs/gui/GERANOS.md): one view that owns every finger ([GeranosTouch]) and draws the controls in the
+ * on-screen controls' style. [pad] null draws and reacts without sending anything (a preview).
+ */
+class GeranosControls(
+    private val pad: ControllerHandler?, private val frame: FrameLayout, context: Context,
+    settings: GeranosSettings, private var haptics: Boolean, private val playStation: Boolean, opacity: Int, private val mouse: GeranosMouse?,
+) : OnScreenControls {
+    // PlayStation has no mouse and a touchpad to click
+    private var settings = here(settings)
+    private val view = GeranosView(context)
+    private var wanted = false
+    private var opacity = opacity / 100f
+
+    init { OscStyle.refresh(context) }
+
+    private fun here(settings: GeranosSettings) = if (playStation) settings.copy(camera = GeranosCamera.STICK, touchpad = true) else settings
+
+    /** Other choices while the stream runs: the controls lay themselves out again at once. */
+    fun update(settings: GeranosSettings, haptics: Boolean, opacity: Int) {
+        this.settings = here(settings)
+        this.haptics = haptics
+        this.opacity = opacity / 100f
+        view.layOut()
+    }
+
+    override fun isShown() = wanted
+    override fun isEditing() = false
+
+    override fun show() {
+        wanted = true
+        if (view.parent == null) frame.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        view.visibility = View.VISIBLE
+    }
+
+    override fun hide(temporary: Boolean) {
+        view.release()
+        view.visibility = View.GONE
+        if (!temporary) wanted = false
+    }
+
+    override fun remove() {
+        hide(false)
+        frame.removeView(view)
+    }
+
+    override fun toggle(): Boolean {
+        if (wanted) hide(false) else show()
+        return wanted
+    }
+
+    override fun setOpacity(percent: Int) {
+        opacity = percent / 100f
+        view.invalidate()
+    }
+
+    override fun refreshLayout() = view.layOut()
+
+    @SuppressLint("ViewConstructor")
+    private inner class GeranosView(context: Context) : View(context), Choreographer.FrameCallback {
+        private val density = resources.displayMetrics.density
+        private val pxPerMm = density / (panelMmPerDp(context) ?: (25.4f / 160f))
+        private var touch: GeranosTouch? = null
+        private var insetLeft = 0
+
+        /** How visible each control is, 0 to 1: a hidden button grows out of its place. */
+        private var visible = FloatArray(0)
+        private var ticking = false
+        private var lastFrame = 0L
+        private val sent = PadState()
+        private val state = PadState()
+        private var resend = 0
+        private val main = Handler(Looper.getMainLooper())
+
+        // A lost packet must not leave a stick or a button held: the last state goes out three more times
+        private val resender = object : Runnable {
+            override fun run() {
+                if (resend <= 0) return
+                resend--
+                report(sent)
+                main.postDelayed(this, RESEND_MS)
+            }
+        }
+
+        init {
+            isHapticFeedbackEnabled = true
+            contentDescription = "DELOS Geranos" // l10n-ignore: product name
+            ViewCompat.setOnApplyWindowInsetsListener(this) { _, insets -> layOut(); insets }
+        }
+
+        fun layOut() {
+            if (width == 0 || height == 0) return
+            release()
+            val cutout = ViewCompat.getRootWindowInsets(this)?.getInsets(WindowInsetsCompat.Type.displayCutout())
+            insetLeft = cutout?.left ?: 0
+            val room = width - insetLeft - (cutout?.right ?: 0)
+            val layout = GeranosLayout(room / pxPerMm, (height - (cutout?.bottom ?: 0)) / pxPerMm, settings)
+            val next = GeranosTouch(layout) { if (haptics) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
+            touch = next
+            visible = FloatArray(layout.controls.size) { if (next.shown(layout.controls[it])) 1f else 0f }
+            invalidate()
+        }
+
+        override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = layOut()
+
+        /** Lets every finger and button go. */
+        fun release() {
+            touch?.reset()
+            send()
+        }
+
+        override fun onDetachedFromWindow() {
+            release()
+            Choreographer.getInstance().removeFrameCallback(this)
+            ticking = false
+            super.onDetachedFromWindow()
+        }
+
+        override fun onWindowFocusChanged(hasWindowFocus: Boolean) {
+            if (!hasWindowFocus) release()
+            super.onWindowFocusChanged(hasWindowFocus)
+        }
+
+        @SuppressLint("ClickableViewAccessibility")
+        override fun onTouchEvent(event: MotionEvent): Boolean {
+            val touch = touch ?: return false
+            val now = event.eventTime
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> event.actionIndex.let { touch.down(event.getPointerId(it), mmX(event.getX(it)), mmY(event.getY(it)), now) }
+                MotionEvent.ACTION_MOVE -> {
+                    for (h in 0 until event.historySize) for (p in 0 until event.pointerCount)
+                        touch.move(event.getPointerId(p), mmX(event.getHistoricalX(p, h)), mmY(event.getHistoricalY(p, h)), event.getHistoricalEventTime(h))
+                    for (p in 0 until event.pointerCount) touch.move(event.getPointerId(p), mmX(event.getX(p)), mmY(event.getY(p)), now)
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP ->
+                    touch.up(event.getPointerId(event.actionIndex), now, canceled = event.flags and MotionEvent.FLAG_CANCELED != 0)
+                MotionEvent.ACTION_CANCEL -> for (p in 0 until event.pointerCount) touch.up(event.getPointerId(p), now, canceled = true)
+            }
+            // A press goes out with its touch, not with the next frame
+            send()
+            wake()
+            return true
+        }
+
+        private fun mmX(x: Float) = (x - insetLeft) / pxPerMm
+        private fun mmY(y: Float) = y / pxPerMm
+
+        private fun wake() {
+            invalidate()
+            if (ticking) return
+            ticking = true
+            lastFrame = 0
+            Choreographer.getInstance().postFrameCallback(this)
+        }
+
+        override fun doFrame(frameTimeNanos: Long) {
+            val touch = touch
+            if (touch == null) { ticking = false; return }
+            val seconds = if (lastFrame == 0L) FIRST_FRAME else ((frameTimeNanos - lastFrame) / 1e9f).coerceIn(0f, LONGEST_FRAME)
+            lastFrame = frameTimeNanos
+            touch.tick(seconds, android.os.SystemClock.uptimeMillis())
+            send()
+            var moving = false
+            touch.layout.controls.forEachIndexed { i, control ->
+                val goal = if (touch.shown(control)) 1f else 0f
+                if (visible[i] != goal) {
+                    moving = true
+                    visible[i] += (goal - visible[i]) * (seconds * REVEAL).coerceAtMost(1f)
+                    if (abs(goal - visible[i]) < .01f) visible[i] = goal
+                }
+            }
+            invalidate()
+            if (touch.busy || moving) Choreographer.getInstance().postFrameCallback(this) else ticking = false
+        }
+
+        private fun send() {
+            val touch = touch ?: return
+            state.take(touch)
+            if (touch.mouseX != 0f || touch.mouseY != 0f) {
+                val dx = (touch.mouseX * COUNTS_PER_MM).toInt()
+                val dy = (touch.mouseY * COUNTS_PER_MM).toInt()
+                if (dx != 0 || dy != 0) { mouse?.move(dx.toShort(), dy.toShort()); touch.takeMouse(dx / COUNTS_PER_MM, dy / COUNTS_PER_MM) }
+            }
+            if (state == sent) return
+            sent.set(state)
+            report(sent)
+            resend = RESENDS
+            main.removeCallbacks(resender)
+            main.postDelayed(resender, RESEND_MS)
+        }
+
+        private fun report(state: PadState) {
+            pad?.reportOscState(state.buttons, state.leftX, state.leftY, state.rightX, state.rightY, state.leftTrigger, state.rightTrigger)
+        }
+
+        /** The controls as the PC gets them. */
+        private inner class PadState {
+            var buttons = 0
+            var leftX: Short = 0
+            var leftY: Short = 0
+            var rightX: Short = 0
+            var rightY: Short = 0
+            var leftTrigger: Byte = 0
+            var rightTrigger: Byte = 0
+
+            fun take(touch: GeranosTouch) {
+                buttons = 0
+                for (button in GeranosButton.entries) if (touch.isDown(button)) buttons = buttons or flag(button, playStation)
+                leftX = axis(touch.left.x); leftY = axis(-touch.left.y)
+                rightX = axis(touch.rightX); rightY = axis(-touch.rightY)
+                leftTrigger = if (touch.isDown(GeranosButton.LT)) -1 else 0
+                rightTrigger = if (touch.isDown(GeranosButton.RT)) -1 else 0
+            }
+
+            fun set(o: PadState) {
+                buttons = o.buttons; leftX = o.leftX; leftY = o.leftY; rightX = o.rightX; rightY = o.rightY
+                leftTrigger = o.leftTrigger; rightTrigger = o.rightTrigger
+            }
+
+            override fun equals(other: Any?) = other is PadState && buttons == other.buttons && leftX == other.leftX && leftY == other.leftY &&
+                rightX == other.rightX && rightY == other.rightY && leftTrigger == other.leftTrigger && rightTrigger == other.rightTrigger
+
+            override fun hashCode() = buttons
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            val touch = touch ?: return
+            canvas.save()
+            canvas.translate(insetLeft.toFloat(), 0f)
+            touch.layout.controls.forEachIndexed { i, control ->
+                val shown = visible[i]
+                if (shown <= 0f) return@forEachIndexed
+                val on = touch.isDown(control.button) || (control.button == GeranosButton.MORE && touch.open)
+                val radius = control.radius * pxPerMm * (.7f + .3f * shown) * if (on) .94f else 1f
+                canvas.save()
+                canvas.translate(control.x * pxPerMm - radius, control.y * pxPerMm - radius)
+                OscStyle.drawButton(canvas, radius * 2, radius * 2, label(control.button), on, opacity * shown, density)
+                when (control.button) {
+                    GeranosButton.UP -> OscStyle.drawArrow(canvas, radius, 0f, -1f, on, opacity * shown)
+                    GeranosButton.DOWN -> OscStyle.drawArrow(canvas, radius, 0f, 1f, on, opacity * shown)
+                    GeranosButton.LEFT -> OscStyle.drawArrow(canvas, radius, -1f, 0f, on, opacity * shown)
+                    GeranosButton.RIGHT -> OscStyle.drawArrow(canvas, radius, 1f, 0f, on, opacity * shown)
+                    else -> {}
+                }
+                canvas.restore()
+                if (touch.isLatched(control.button)) OscStyle.drawLatch(canvas, control.x * pxPerMm, control.y * pxPerMm, radius, opacity, density)
+            }
+            stick(canvas, touch.left, touch.layout.scale)
+            touch.right?.let { stick(canvas, it, touch.layout.scale) }
+            canvas.restore()
+        }
+
+        private fun stick(canvas: Canvas, stick: GeranosStick, scale: Float) {
+            val reach = hypot(stick.x, stick.y)
+            val k = if (reach > 1f) 1f / reach else 1f
+            val cx = stick.baseX * pxPerMm
+            val cy = stick.baseY * pxPerMm
+            OscStyle.drawStick(canvas, cx, cy, 10f * scale * pxPerMm, 0f, cx + stick.x * k * GeranosStick.TRAVEL * pxPerMm, cy + stick.y * k * GeranosStick.TRAVEL * pxPerMm,
+                5f * scale * pxPerMm, stick.held, false, opacity, density)
+        }
+
+        /** What a button says; null for the cross, which gets an arrow. */
+        private fun label(button: GeranosButton): String? = when (button) {
+            GeranosButton.A -> if (playStation) Symbols.FACE_CROSS else "A"
+            GeranosButton.B -> if (playStation) Symbols.FACE_CIRCLE else "B"
+            GeranosButton.X -> if (playStation) Symbols.FACE_SQUARE else "X"
+            GeranosButton.Y -> if (playStation) Symbols.FACE_TRIANGLE else "Y"
+            GeranosButton.LB -> if (playStation) "L1" else "LB"
+            GeranosButton.RB -> if (playStation) "R1" else "RB"
+            GeranosButton.LT -> if (playStation) "L2" else "LT"
+            GeranosButton.RT -> if (playStation) "R2" else "RT"
+            GeranosButton.L3 -> "L3"
+            GeranosButton.R3 -> "R3"
+            GeranosButton.UP, GeranosButton.DOWN, GeranosButton.LEFT, GeranosButton.RIGHT -> null
+            GeranosButton.BACK -> if (playStation) Symbols.PAD_DUALSENSE_CREATE else Symbols.FILTER_NONE
+            GeranosButton.GUIDE -> if (playStation) Symbols.PAD_DUALSENSE_PS else Symbols.HOME
+            GeranosButton.START -> if (playStation) Symbols.PAD_DUALSENSE_OPTIONS else Symbols.MENU
+            GeranosButton.TOUCHPAD -> Symbols.TOUCHPAD
+            GeranosButton.MORE -> Symbols.MORE_HORIZ
+        }
+    }
+
+    companion object {
+        private const val RESENDS = 3
+        private const val RESEND_MS = 25L
+        private const val FIRST_FRAME = .008f
+
+        /** A frame that took longer turns the camera no farther than this. */
+        private const val LONGEST_FRAME = .05f
+
+        /** How fast a control appears: about 200 ms. */
+        private const val REVEAL = 18f
+
+        /** The mouse's way for one mm of swipe. */
+        private const val COUNTS_PER_MM = 12f
+
+        /** The PC's flag of [button]; the triggers are analog and the drawer's button is ours. */
+        internal fun flag(button: GeranosButton, playStation: Boolean): Int = when (button) {
+            GeranosButton.A -> ControllerPacket.A_FLAG
+            GeranosButton.B -> ControllerPacket.B_FLAG
+            GeranosButton.X -> ControllerPacket.X_FLAG
+            GeranosButton.Y -> ControllerPacket.Y_FLAG
+            GeranosButton.LB -> ControllerPacket.LB_FLAG
+            GeranosButton.RB -> ControllerPacket.RB_FLAG
+            GeranosButton.L3 -> ControllerPacket.LS_CLK_FLAG
+            GeranosButton.R3 -> ControllerPacket.RS_CLK_FLAG
+            GeranosButton.UP -> ControllerPacket.UP_FLAG
+            GeranosButton.DOWN -> ControllerPacket.DOWN_FLAG
+            GeranosButton.LEFT -> ControllerPacket.LEFT_FLAG
+            GeranosButton.RIGHT -> ControllerPacket.RIGHT_FLAG
+            // As the free layout: Create is the misc button of a PlayStation stream
+            GeranosButton.BACK -> if (playStation) ControllerPacket.MISC_FLAG else ControllerPacket.BACK_FLAG
+            GeranosButton.START -> ControllerPacket.PLAY_FLAG
+            GeranosButton.GUIDE -> ControllerPacket.SPECIAL_BUTTON_FLAG
+            GeranosButton.TOUCHPAD -> ControllerPacket.TOUCHPAD_FLAG
+            GeranosButton.LT, GeranosButton.RT, GeranosButton.MORE -> 0
+        }
+
+        private fun axis(value: Float): Short = (value.coerceIn(-1f, 1f) * 0x7FFE).toInt().toShort()
+    }
+}
