@@ -43,6 +43,15 @@ class SdlControllerTest {
         assertArrayEquals(intArrayOf(0x13001, 255, 0, -32767, 32767, 1, 1), mapped)
     }
 
+    @Test fun steamInputIsRespectedUnlessThePhysicalDeckIsForced() {
+        val result = SdlController.controllerSelectionSmoke()
+        assumeTrue("The SDL controller bridge is not built here", result != null)
+        // Default: with a virtual Steam Deck pad present the physical hidraw Deck is skipped; a virtual pad alone opens; a physical pad
+        // alone opens (desktop without Steam Input). Forced: the physical Deck wins and the virtual copy is skipped; a virtual pad alone
+        // still opens. Other pads always open alongside a virtual pad (physical Deck skipped).
+        assertArrayEquals(intArrayOf(0, 1, 1, 1, 1, 0, 1, 0, 1, 1), result)
+    }
+
     @Test fun theNativePadRulesFollowAndroid() {
         val result = SdlController.padRulesSmoke()
         assumeTrue("The SDL controller bridge is not built here", result != null)
