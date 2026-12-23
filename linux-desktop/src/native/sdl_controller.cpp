@@ -153,6 +153,8 @@ SDL_JoystickID guideInstance = -1;
 // (PadMenuButtons.DECK_BACK_BUTTONS) and never reach the PC.
 constexpr Uint16 STEAM_DECK_VENDOR = 0x28de;
 constexpr Uint16 STEAM_DECK_PRODUCT = 0x1205;
+// Steam Input's virtual controller on the Deck (28de:11ff, or the Deck's own ids on an evdev node)
+constexpr Uint16 STEAM_VIRTUAL_PRODUCT = 0x11ff;
 // What one of a pad's first two touchpads does in the stream (trackpadUse)
 enum TrackpadUse { TRACKPAD_UNUSED = 0, TRACKPAD_TOUCHES = 1, TRACKPAD_MOUSE = 2, TRACKPAD_SCROLL = 3 };
 // A trackpad that drives the PC's mouse (index 0) or wheel (1) from a pad's own report: until when (steady clock, ms) the window's own
@@ -441,22 +443,65 @@ SDL_JoystickID instanceOf(SDL_GameController* controller) {
 void learnTrackpads(Pad& pad);
 void closeController(SDL_JoystickID which);
 
-bool isSteamDeckDevice(int index) {
-    return SDL_JoystickGetDeviceVendor(index) == STEAM_DECK_VENDOR && SDL_JoystickGetDeviceProduct(index) == STEAM_DECK_PRODUCT;
+// A diagnostic switch for physical Deck testing. Default: respect Steam Input, so its virtual pad and stick handling stay in use.
+// DELOS_STEAM_DECK_FORCE_REAL=1 restores commit 4cb8b5116's choice: take the Deck off the ignore list and prefer its hidraw pad.
+bool forceRealSteamDeck() {
+    const char* value = std::getenv("DELOS_STEAM_DECK_FORCE_REAL");
+    return value != nullptr && value[0] != '\0' && std::strcmp(value, "0") != 0;
 }
 
-// SDL's own Steam Deck driver reads the pad from hidraw; Steam Input's virtual copy of it is an evdev device without the back buttons.
-bool isRealSteamDeck(int index) {
-    const char* path = SDL_JoystickPathForIndex(index);
-    return isSteamDeckDevice(index) && path != nullptr && std::strncmp(path, "/dev/hidraw", 11) == 0;
+// One SDL joystick as controller selection sees it ([hidraw]: SDL's Deck driver opened the physical pad).
+struct JoystickInfo {
+    Uint16 vendor;
+    Uint16 product;
+    bool gameController;
+    bool hidraw;
+};
+
+bool isSteamDeckDevice(const JoystickInfo& device) {
+    return device.vendor == STEAM_DECK_VENDOR && device.product == STEAM_DECK_PRODUCT;
+}
+
+bool isVirtualSteamDeck(const JoystickInfo& device) {
+    return device.vendor == STEAM_DECK_VENDOR
+        && (device.product == STEAM_DECK_PRODUCT || device.product == STEAM_VIRTUAL_PRODUCT) && !device.hidraw;
+}
+
+bool isPhysicalSteamDeck(const JoystickInfo& device) {
+    return isSteamDeckDevice(device) && device.hidraw;
+}
+
+/**
+ * Which SDL joystick indices openControllers opens. By default Steam Input is respected: when its virtual Deck pad is present, the
+ * physical Deck (28de:1205 on hidraw) is skipped so one pad drives one player. With [forcePhysicalDeck] the physical Deck is preferred
+ * and the virtual copy is skipped, as commit 4cb8b5116 did for the back buttons. Other pads are always opened.
+ */
+std::vector<bool> selectControllers(const std::vector<JoystickInfo>& devices, bool forcePhysicalDeck) {
+    bool physical = false, virtualPad = false;
+    for (const JoystickInfo& device : devices) {
+        if (!device.gameController) continue;
+        physical = physical || isPhysicalSteamDeck(device);
+        virtualPad = virtualPad || isVirtualSteamDeck(device);
+    }
+    std::vector<bool> open(devices.size(), false);
+    for (size_t i = 0; i < devices.size(); ++i) {
+        const JoystickInfo& device = devices[i];
+        if (!device.gameController) continue;
+        if (forcePhysicalDeck && physical) open[i] = !isVirtualSteamDeck(device);
+        else if (!forcePhysicalDeck && virtualPad) open[i] = !isPhysicalSteamDeck(device);
+        else open[i] = true;
+    }
+    return open;
 }
 
 /**
  * A game Steam launches (Game Mode, or a Steam shortcut on the desktop) gets SDL_GAMECONTROLLER_IGNORE_DEVICES with the Deck's own
- * controller in it, so SDL sees only Steam Input's virtual copy, which has no back buttons (L4, R4, L5, R5). DELOS's shortcuts need
- * them: the Deck is taken off the list so SDL's Deck driver opens the real pad, and openControllers drops the virtual copy.
+ * controller in it, so SDL sees only Steam Input's virtual copy, which has no back buttons (L4, R4, L5, R5). By default the list is
+ * left alone. With DELOS_STEAM_DECK_FORCE_REAL=1 the Deck is taken off the list so SDL's Deck driver opens the real pad, and
+ * openControllers drops the virtual copy.
  */
 void allowRealSteamDeck() {
+    if (!forceRealSteamDeck()) return;
     const char* list = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES);
     if (list == nullptr) return;
     std::string kept;
@@ -529,21 +574,29 @@ bool usbAudioBehind(const char* node, const std::string& sysRoot) {
 }
 
 void openControllers() {
-    bool realDeck = false;
-    for (int i = 0; i < SDL_NumJoysticks(); ++i) realDeck = realDeck || isRealSteamDeck(i);
-    if (realDeck) {
-        // A virtual Deck opened before the real one arrived goes now; one pad, one player
-        std::vector<SDL_JoystickID> virtualDecks;
-        for (const Pad& pad : pads) {
-            SDL_Joystick* joystick = SDL_GameControllerGetJoystick(pad.controller);
-            const char* path = SDL_JoystickPath(joystick);
-            if (pad.steamDeck && (path == nullptr || std::strncmp(path, "/dev/hidraw", 11) != 0)) virtualDecks.push_back(pad.instance);
-        }
-        for (SDL_JoystickID which : virtualDecks) closeController(which);
+    const int count = SDL_NumJoysticks();
+    std::vector<JoystickInfo> devices;
+    devices.reserve(static_cast<size_t>(std::max(count, 0)));
+    for (int i = 0; i < count; ++i) {
+        const char* path = SDL_JoystickPathForIndex(i);
+        devices.push_back({SDL_JoystickGetDeviceVendor(i), SDL_JoystickGetDeviceProduct(i), SDL_IsGameController(i) == SDL_TRUE,
+            path != nullptr && std::strncmp(path, "/dev/hidraw", 11) == 0});
     }
-    for (int i = 0; i < SDL_NumJoysticks(); ++i) {
-        if (!SDL_IsGameController(i)) continue;
-        if (realDeck && isSteamDeckDevice(i) && !isRealSteamDeck(i)) continue;
+    const std::vector<bool> open = selectControllers(devices, forceRealSteamDeck());
+    // A Deck device the current policy drops (the virtual copy when the physical pad is forced, or the physical pad when Steam Input is
+    // respected) goes now; one pad, one player
+    std::vector<SDL_JoystickID> closing;
+    for (const Pad& pad : pads) {
+        for (int i = 0; i < count; ++i) {
+            if (SDL_JoystickGetDeviceInstanceID(i) == pad.instance) {
+                if (!open[static_cast<size_t>(i)]) closing.push_back(pad.instance);
+                break;
+            }
+        }
+    }
+    for (SDL_JoystickID which : closing) closeController(which);
+    for (int i = 0; i < count; ++i) {
+        if (!open[static_cast<size_t>(i)]) continue;
         const SDL_JoystickID instance = SDL_JoystickGetDeviceInstanceID(i);
         const bool alreadyOpen = std::any_of(pads.begin(), pads.end(), [instance](const Pad& pad) {
             return SDL_GameControllerGetAttached(pad.controller) && pad.instance == instance;
@@ -1615,7 +1668,7 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeInit(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
-    allowRealSteamDeck();
+    allowRealSteamDeck(); // only strips the Deck from Steam's ignore list when DELOS_STEAM_DECK_FORCE_REAL=1
     if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0) return JNI_FALSE;
     SDL_GameControllerEventState(SDL_ENABLE);
     joystickRecordsLeft = JOYSTICK_RECORDS;
@@ -2169,6 +2222,29 @@ Java_com_limelight_desktop_input_SdlController_nativeArrivalSmoke(JNIEnv* env, j
 // The pad rules without SDL devices, in order: the touchpad click's flag; a Steam Deck's state with A and every paddle down as the PC
 // gets it (the paddles never go); another pad's paddles (they go); a pad without Guide: Start+Select is Guide, then Start alone (back to
 // Start after Select's release); a pad with Guide: Start+Select stay as they are. The live state is kept aside.
+// Controller selection without SDL devices: for each scripted case, the indices selectControllers opens. Default policy respects
+// Steam Input (its virtual pad stays, the physical Deck is skipped); the force policy prefers the physical hidraw Deck. Other pads are
+// always opened.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeControllerSelectionSmoke(JNIEnv* env, jobject) {
+    const Uint16 deck = STEAM_DECK_VENDOR, deckProduct = STEAM_DECK_PRODUCT, virtualProduct = STEAM_VIRTUAL_PRODUCT;
+    const auto flags = [](const std::vector<JoystickInfo>& devices, bool force) {
+        std::vector<jint> out;
+        for (const bool open : selectControllers(devices, force)) out.push_back(open ? 1 : 0);
+        return out;
+    };
+    std::vector<jint> values = flags({{deck, deckProduct, true, true}, {deck, virtualProduct, true, false}}, false);
+    for (const jint value : flags({{deck, deckProduct, true, true}}, false)) values.push_back(value);
+    for (const jint value : flags({{deck, virtualProduct, true, false}}, false)) values.push_back(value);
+    for (const jint value : flags({{deck, deckProduct, true, true}, {deck, virtualProduct, true, false}}, true)) values.push_back(value);
+    for (const jint value : flags({{deck, virtualProduct, true, false}}, true)) values.push_back(value);
+    for (const jint value : flags({{deck, deckProduct, true, true}, {0x045e, 0x0b12, true, true}, {deck, virtualProduct, true, false}}, false))
+        values.push_back(value);
+    jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));
+    if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+    return result;
+}
+
 extern "C" JNIEXPORT jintArray JNICALL
 Java_com_limelight_desktop_input_SdlController_nativePadRulesSmoke(JNIEnv* env, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
