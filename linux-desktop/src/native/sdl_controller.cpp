@@ -153,6 +153,8 @@ SDL_JoystickID guideInstance = -1;
 // (PadMenuButtons.DECK_BACK_BUTTONS) and never reach the PC.
 constexpr Uint16 STEAM_DECK_VENDOR = 0x28de;
 constexpr Uint16 STEAM_DECK_PRODUCT = 0x1205;
+// Steam Input's virtual controller on the Deck (28de:11ff, or the Deck's own ids on an evdev node)
+constexpr Uint16 STEAM_VIRTUAL_PRODUCT = 0x11ff;
 // What one of a pad's first two touchpads does in the stream (trackpadUse)
 enum TrackpadUse { TRACKPAD_UNUSED = 0, TRACKPAD_TOUCHES = 1, TRACKPAD_MOUSE = 2, TRACKPAD_SCROLL = 3 };
 // A trackpad that drives the PC's mouse (index 0) or wheel (1) from a pad's own report: until when (steady clock, ms) the window's own
@@ -219,6 +221,10 @@ struct Glide {
 struct Pad {
     SDL_GameController* controller = nullptr;
     SDL_JoystickID instance = -1;
+    // The built-in Steam Deck pad only: Steam Input's virtual copy of it, whose sticks, triggers and buttons stand for the pad's own
+    // (the player's Steam Input layout), and its SDL instance; the back buttons, trackpads, motion and rumble stay the real pad's
+    SDL_GameController* steamCopy = nullptr;
+    SDL_JoystickID steamCopyInstance = -1;
     // The pad has its controller number (it sent input during the stream), and whether it holds that number in currentControllers
     bool assigned = false;
     bool reserved = false;
@@ -441,20 +447,68 @@ SDL_JoystickID instanceOf(SDL_GameController* controller) {
 void learnTrackpads(Pad& pad);
 void closeController(SDL_JoystickID which);
 
-bool isSteamDeckDevice(int index) {
-    return SDL_JoystickGetDeviceVendor(index) == STEAM_DECK_VENDOR && SDL_JoystickGetDeviceProduct(index) == STEAM_DECK_PRODUCT;
+// Steam started DELOS with Steam Input on for the Deck's own controller (it is on Steam's ignore list, allowRealSteamDeck): the
+// virtual pad then carries the player's layout. Without it (DELOS started outside Steam, or Steam Input off for it) a virtual pad
+// may exist and stay silent, so the real pad is read alone.
+bool steamInputHandlesDeck = false;
+
+// A diagnostic switch: DELOS_STEAM_DECK_FORCE_REAL=1 reads the real Deck alone, whatever the Steam Input layout does.
+bool forceRealSteamDeck() {
+    static const char* const value = std::getenv("DELOS_STEAM_DECK_FORCE_REAL");
+    return value != nullptr && value[0] != '\0' && std::strcmp(value, "0") != 0;
 }
 
-// SDL's own Steam Deck driver reads the pad from hidraw; Steam Input's virtual copy of it is an evdev device without the back buttons.
-bool isRealSteamDeck(int index) {
-    const char* path = SDL_JoystickPathForIndex(index);
-    return isSteamDeckDevice(index) && path != nullptr && std::strncmp(path, "/dev/hidraw", 11) == 0;
+// One SDL joystick as controller selection sees it ([hidraw]: SDL's Deck driver opened the physical pad).
+struct JoystickInfo {
+    Uint16 vendor;
+    Uint16 product;
+    bool gameController;
+    bool hidraw;
+};
+
+bool isSteamDeckDevice(const JoystickInfo& device) {
+    return device.vendor == STEAM_DECK_VENDOR && device.product == STEAM_DECK_PRODUCT;
+}
+
+bool isVirtualSteamDeck(const JoystickInfo& device) {
+    return device.vendor == STEAM_DECK_VENDOR
+        && (device.product == STEAM_DECK_PRODUCT || device.product == STEAM_VIRTUAL_PRODUCT) && !device.hidraw;
+}
+
+bool isPhysicalSteamDeck(const JoystickInfo& device) {
+    return isSteamDeckDevice(device) && device.hidraw;
+}
+
+// What openControllers does with an SDL joystick: nothing, a pad of its own, or the sticks and buttons of the real Deck (Pad.steamCopy)
+enum ControllerRole { ROLE_SKIP = 0, ROLE_PAD = 1, ROLE_STEAM_COPY = 2 };
+
+/**
+ * The role of each SDL joystick. The Deck is one player: beside the real Deck, Steam Input's virtual copy of it is its sticks and
+ * buttons with [steamInput], else it is skipped. SDL names the copy by the Deck's ids; one under Steam's own ids counts only when no
+ * other has the Deck's, and any further virtual pad belongs to another controller. Everything else is a pad of its own.
+ */
+std::vector<ControllerRole> controllerRoles(const std::vector<JoystickInfo>& devices, bool steamInput) {
+    bool physical = false;
+    int copy = -1;
+    for (size_t i = 0; i < devices.size(); ++i) {
+        const JoystickInfo& device = devices[i];
+        if (!device.gameController) continue;
+        physical = physical || isPhysicalSteamDeck(device);
+        if (isVirtualSteamDeck(device) && (copy < 0 || (isSteamDeckDevice(device) && !isSteamDeckDevice(devices[copy])))) copy = static_cast<int>(i);
+    }
+    std::vector<ControllerRole> roles(devices.size(), ROLE_SKIP);
+    for (size_t i = 0; i < devices.size(); ++i) {
+        if (!devices[i].gameController) continue;
+        if (physical && static_cast<int>(i) == copy) roles[i] = steamInput ? ROLE_STEAM_COPY : ROLE_SKIP;
+        else roles[i] = ROLE_PAD;
+    }
+    return roles;
 }
 
 /**
  * A game Steam launches (Game Mode, or a Steam shortcut on the desktop) gets SDL_GAMECONTROLLER_IGNORE_DEVICES with the Deck's own
  * controller in it, so SDL sees only Steam Input's virtual copy, which has no back buttons (L4, R4, L5, R5). DELOS's shortcuts need
- * them: the Deck is taken off the list so SDL's Deck driver opens the real pad, and openControllers drops the virtual copy.
+ * them: the Deck is taken off the list so SDL's Deck driver opens the real pad, and openControllers joins the virtual copy to it.
  */
 void allowRealSteamDeck() {
     const char* list = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES);
@@ -467,6 +521,7 @@ void allowRealSteamDeck() {
         unsigned vendor = 0, product = 0;
         const bool deck = std::sscanf(item.c_str(), "%x/%x", &vendor, &product) == 2
             && vendor == STEAM_DECK_VENDOR && product == STEAM_DECK_PRODUCT;
+        if (deck) steamInputHandlesDeck = true;
         if (!deck && !item.empty()) {
             if (!kept.empty()) kept += ',';
             kept += item;
@@ -528,22 +583,71 @@ bool usbAudioBehind(const char* node, const std::string& sysRoot) {
     return false;
 }
 
-void openControllers() {
-    bool realDeck = false;
-    for (int i = 0; i < SDL_NumJoysticks(); ++i) realDeck = realDeck || isRealSteamDeck(i);
-    if (realDeck) {
-        // A virtual Deck opened before the real one arrived goes now; one pad, one player
-        std::vector<SDL_JoystickID> virtualDecks;
-        for (const Pad& pad : pads) {
-            SDL_Joystick* joystick = SDL_GameControllerGetJoystick(pad.controller);
-            const char* path = SDL_JoystickPath(joystick);
-            if (pad.steamDeck && (path == nullptr || std::strncmp(path, "/dev/hidraw", 11) != 0)) virtualDecks.push_back(pad.instance);
-        }
-        for (SDL_JoystickID which : virtualDecks) closeController(which);
+/** The controller whose sticks, triggers and buttons are [pad]'s: Steam Input's copy of the Steam Deck while it has one, else its own. */
+SDL_GameController* inputOf(const Pad& pad) {
+    return pad.steamCopy != nullptr ? pad.steamCopy : pad.controller;
+}
+
+bool isPaddle(int button) {
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    return button >= SDL_CONTROLLER_BUTTON_PADDLE1 && button <= SDL_CONTROLLER_BUTTON_PADDLE4;
+#else
+    return false;
+#endif
+}
+
+/**
+ * [pad]'s sticks and buttons come from [copy] (SDL instance [instance]) from now on, or from the pad itself (null). A button held on
+ * the controller read until now is let go for the shell, as its release will not be heard.
+ */
+void setSteamCopy(Pad& pad, SDL_GameController* copy, SDL_JoystickID instance) {
+    SDL_GameController* before = inputOf(pad);
+    for (int button = 0; button < SDL_CONTROLLER_BUTTON_MAX; ++button) {
+        if (!isPaddle(button) && SDL_GameControllerGetButton(before, static_cast<SDL_GameControllerButton>(button)) != 0)
+            pushEvent(EVENT_BUTTON, pad.instance, button, 0);
     }
-    for (int i = 0; i < SDL_NumJoysticks(); ++i) {
-        if (!SDL_IsGameController(i)) continue;
-        if (realDeck && isSteamDeckDevice(i) && !isRealSteamDeck(i)) continue;
+    if (pad.steamCopy != nullptr) SDL_GameControllerClose(pad.steamCopy);
+    pad.steamCopy = copy;
+    pad.steamCopyInstance = copy != nullptr ? instance : -1;
+    std::fprintf(stderr, "[DELOS input] Steam Deck sticks and buttons from %s\n", copy != nullptr ? "Steam Input" : "the controller itself");
+}
+
+/**
+ * The pad (its SDL instance) a button event of [which] belongs to, or -1 for none: Steam Input's copy speaks for the Steam Deck, whose
+ * own report then counts for the back buttons only.
+ */
+SDL_JoystickID buttonOwner(const std::vector<Pad>& from, SDL_JoystickID which, int button) {
+    for (const Pad& pad : from) {
+        if (pad.steamCopyInstance < 0) continue;
+        if (pad.steamCopyInstance == which) return isPaddle(button) ? -1 : pad.instance;
+        if (pad.instance == which) return isPaddle(button) ? which : -1;
+    }
+    return which;
+}
+
+void openControllers() {
+    const int count = SDL_NumJoysticks();
+    std::vector<JoystickInfo> devices;
+    devices.reserve(static_cast<size_t>(std::max(count, 0)));
+    for (int i = 0; i < count; ++i) {
+        const char* path = SDL_JoystickPathForIndex(i);
+        devices.push_back({SDL_JoystickGetDeviceVendor(i), SDL_JoystickGetDeviceProduct(i), SDL_IsGameController(i) == SDL_TRUE,
+            path != nullptr && std::strncmp(path, "/dev/hidraw", 11) == 0});
+    }
+    const std::vector<ControllerRole> roles = controllerRoles(devices, steamInputHandlesDeck && !forceRealSteamDeck());
+    // A virtual Deck opened as a pad before the real one arrived goes now; one pad, one player
+    std::vector<SDL_JoystickID> closing;
+    for (const Pad& pad : pads) {
+        for (int i = 0; i < count; ++i) {
+            if (SDL_JoystickGetDeviceInstanceID(i) == pad.instance) {
+                if (roles[static_cast<size_t>(i)] != ROLE_PAD) closing.push_back(pad.instance);
+                break;
+            }
+        }
+    }
+    for (SDL_JoystickID which : closing) closeController(which);
+    for (int i = 0; i < count; ++i) {
+        if (roles[static_cast<size_t>(i)] != ROLE_PAD) continue;
         const SDL_JoystickID instance = SDL_JoystickGetDeviceInstanceID(i);
         const bool alreadyOpen = std::any_of(pads.begin(), pads.end(), [instance](const Pad& pad) {
             return SDL_GameControllerGetAttached(pad.controller) && pad.instance == instance;
@@ -564,6 +668,13 @@ void openControllers() {
                 pushEvent(EVENT_ADDED, instance, SDL_GameControllerGetVendor(controller), SDL_GameControllerGetProduct(controller));
             }
         }
+    }
+    for (int i = 0; i < count; ++i) {
+        if (roles[static_cast<size_t>(i)] != ROLE_STEAM_COPY) continue;
+        const SDL_JoystickID instance = SDL_JoystickGetDeviceInstanceID(i);
+        const auto deck = std::find_if(pads.begin(), pads.end(), [](const Pad& pad) { return pad.steamDeck; });
+        if (deck == pads.end() || deck->steamCopyInstance == instance) continue;
+        if (SDL_GameController* copy = SDL_GameControllerOpen(i)) setSteamCopy(*deck, copy, instance);
     }
 }
 
@@ -1231,7 +1342,7 @@ void announce(Pad& pad) {
 void forwardPads() {
     for (Pad& pad : pads) {
         if (!SDL_GameControllerGetAttached(pad.controller)) continue;
-        ControllerState own = readController(pad.controller);
+        ControllerState own = readController(inputOf(pad));
         // A console's DualSense touchpad: a press of either trackpad of a pad with two is its click (pressTrackpads)
         if (padSink != nullptr && pad.touchpads >= 2) {
             if (pad.trackpadDown[0] || pad.trackpadDown[1]) own.buttons |= TOUCHPAD_FLAG;
@@ -1292,7 +1403,7 @@ void setShellButtons(Pad& pad, int buttons) {
 void shellPointerButtons() {
     for (Pad& pad : pads) {
         if (pad.touchpads == 0 || !SDL_GameControllerGetAttached(pad.controller)) continue;
-        const ControllerState own = readController(pad.controller);
+        const ControllerState own = readController(inputOf(pad));
         setShellButtons(pad, (mouseClickDown(pad, own) ? SHELL_LEFT : 0) | (mouseRightClickDown(pad) ? SHELL_RIGHT : 0));
     }
 }
@@ -1334,6 +1445,9 @@ void logControllerDiagnosticsIfDue() {
 }
 
 void closeController(SDL_JoystickID which) {
+    for (Pad& pad : pads) {
+        if (pad.steamCopyInstance == which) setSteamCopy(pad, nullptr, -1);
+    }
     for (auto it = pads.begin(); it != pads.end();) {
         if (it->instance == which) {
             // ControllerHandler.releaseControllerNumber: the number is freed first, then the pad's rest goes with the new mask,
@@ -1349,6 +1463,7 @@ void closeController(SDL_JoystickID which) {
             if (it->touchpadClick) LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_LEFT);
             if (it->touchpadRightClick) LiSendMouseButtonEvent(BUTTON_ACTION_RELEASE, BUTTON_RIGHT);
             setShellButtons(*it, 0);
+            if (it->steamCopy != nullptr) SDL_GameControllerClose(it->steamCopy);
             SDL_GameControllerClose(it->controller);
             pushEvent(EVENT_REMOVED, which, 0, 0);
             it = pads.erase(it);
@@ -1553,9 +1668,11 @@ void drainPadEvents() {
             case SDL_CONTROLLERDEVICEADDED: openControllers(); break;
             case SDL_CONTROLLERDEVICEREMOVED: closeController(event.cdevice.which); break;
             case SDL_CONTROLLERBUTTONDOWN:
-            case SDL_CONTROLLERBUTTONUP:
-                pushEvent(EVENT_BUTTON, event.cbutton.which, event.cbutton.button, event.type == SDL_CONTROLLERBUTTONDOWN ? 1 : 0);
+            case SDL_CONTROLLERBUTTONUP: {
+                const SDL_JoystickID owner = buttonOwner(pads, event.cbutton.which, event.cbutton.button);
+                if (owner >= 0) pushEvent(EVENT_BUTTON, owner, event.cbutton.button, event.type == SDL_CONTROLLERBUTTONDOWN ? 1 : 0);
                 break;
+            }
             case SDL_JOYHATMOTION: recordJoystick(event, event.jhat.which, event.jhat.hat, event.jhat.value); break;
 #if SDL_VERSION_ATLEAST(2, 0, 14)
             case SDL_CONTROLLERSENSORUPDATE:
@@ -1637,10 +1754,11 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
     // repeat itself is timed on the Kotlin side).
     for (const Pad& pad : pads) {
         if (!SDL_GameControllerGetAttached(pad.controller)) continue;
-        pushEvent(EVENT_STICK, pad.instance, SDL_GameControllerGetAxis(pad.controller, SDL_CONTROLLER_AXIS_LEFTX),
-            SDL_GameControllerGetAxis(pad.controller, SDL_CONTROLLER_AXIS_LEFTY));
-        pushEvent(EVENT_TRIGGERS, pad.instance, SDL_GameControllerGetAxis(pad.controller, SDL_CONTROLLER_AXIS_TRIGGERLEFT),
-            SDL_GameControllerGetAxis(pad.controller, SDL_CONTROLLER_AXIS_TRIGGERRIGHT));
+        SDL_GameController* input = inputOf(pad);
+        pushEvent(EVENT_STICK, pad.instance, SDL_GameControllerGetAxis(input, SDL_CONTROLLER_AXIS_LEFTX),
+            SDL_GameControllerGetAxis(input, SDL_CONTROLLER_AXIS_LEFTY));
+        pushEvent(EVENT_TRIGGERS, pad.instance, SDL_GameControllerGetAxis(input, SDL_CONTROLLER_AXIS_TRIGGERLEFT),
+            SDL_GameControllerGetAxis(input, SDL_CONTROLLER_AXIS_TRIGGERRIGHT));
     }
 
     if (streamForwarding || shellPointer) glideTrackpads(SDL_GetTicks());
@@ -2164,6 +2282,41 @@ Java_com_limelight_desktop_input_SdlController_nativeArrivalSmoke(JNIEnv* env, j
     jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));
     if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
     return result;
+}
+
+// Controller selection without SDL devices: each scripted case's roles (controllerRoles), then the owners of button events
+// (buttonOwner) of a Steam Deck (instance 1) joined to Steam Input's copy (instance 2) beside another pad (instance 3).
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeControllerSelectionSmoke(JNIEnv* env, jobject) {
+    const JoystickInfo real{STEAM_DECK_VENDOR, STEAM_DECK_PRODUCT, true, true};
+    const JoystickInfo copy{STEAM_DECK_VENDOR, STEAM_DECK_PRODUCT, true, false};
+    const JoystickInfo unnamed{STEAM_DECK_VENDOR, STEAM_VIRTUAL_PRODUCT, true, false};
+    const JoystickInfo xbox{0x045e, 0x0b12, true, false};
+    std::vector<jint> values;
+    const auto add = [&values](const std::vector<JoystickInfo>& devices, bool steamInput) {
+        for (const ControllerRole role : controllerRoles(devices, steamInput)) values.push_back(role);
+    };
+    add({real, copy}, true);
+    add({real, copy}, false);
+    add({real}, true);
+    add({copy}, true);
+    add({unnamed, xbox, real, copy}, true);
+    add({real, unnamed}, true);
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    std::vector<Pad> joined(2);
+    joined[0].instance = 1;
+    joined[0].steamCopyInstance = 2;
+    joined[1].instance = 3;
+    const auto owner = [&](SDL_JoystickID which, int button) { values.push_back(buttonOwner(joined, which, button)); };
+    owner(1, SDL_CONTROLLER_BUTTON_A);
+    owner(1, SDL_CONTROLLER_BUTTON_PADDLE2);
+    owner(2, SDL_CONTROLLER_BUTTON_A);
+    owner(3, SDL_CONTROLLER_BUTTON_A);
+    owner(3, SDL_CONTROLLER_BUTTON_PADDLE2);
+    joined[0].steamCopyInstance = -1;
+    owner(1, SDL_CONTROLLER_BUTTON_A);
+#endif
+    return toIntArray(env, values);
 }
 
 // The pad rules without SDL devices, in order: the touchpad click's flag; a Steam Deck's state with A and every paddle down as the PC
