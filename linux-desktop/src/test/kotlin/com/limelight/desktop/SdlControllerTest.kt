@@ -102,6 +102,38 @@ class SdlControllerTest {
         assertArrayEquals(intArrayOf(4, 0, 1, 2, 2, 4, 0, 0, 2, 1, 1, 0, 1, 0), result)
     }
 
+    @Test fun steamDeckHidrawMotionParsesMapsCapsRatesWakesAndZeros() {
+        val result = SdlController.motionSmoke()
+        assumeTrue("The SDL controller bridge is not built here", result != null)
+        // Parsed report; accel x/y/z in thousandths of m/s² and gyro x/y/z in thousandths of deg/s on SDL axes (x, z, -y); a 65-byte
+        // leading-zero report is accepted; a wrong header is rejected; a zero report has no motion. Source choice prefers SDL sensors,
+        // uses hidraw for a virtual Deck beside the physical node, refuses direct source with the physical Deck open or without a node.
+        // Motion capabilities follow the existing settings. 100 Hz keeps two of three gyro samples under the pad's instance, and the
+        // pad maps to its controller number and LI_MOTION_TYPE_GYRO. Hold sends one exact zero gyro and stop sends one; wake retries
+        // are bounded by interval, retry count, a recent nonzero sample, and need.
+        assertArrayEquals(intArrayOf(
+            1, 9807, 2452, 4903, 1000000, 500000, 1000000, 1, 0, 1,
+            1, 2, 0, 0,
+            0, 1, 0,
+            2, 7, 2, 12,
+            1, 3, 2, 1,
+            1, 0, 1, 0, 0, 0,
+        ), result)
+    }
+
+    @Test fun theSteamDecksHidrawNodeIsFoundByItsUsbIds() {
+        val sys = java.nio.file.Files.createTempDirectory("sysfs-deck")
+        fun dir(path: String) = java.nio.file.Files.createDirectories(sys.resolve(path))
+        dir("class/hidraw/hidraw3/device").resolve("uevent").toFile().writeText("DRIVER=hid-generic\nHID_ID=0003:000028DE:00001205\n")
+        dir("class/hidraw/hidraw4/device").resolve("uevent").toFile().writeText("DRIVER=hid-generic\nHID_ID=0003:0000054C:00000CE6\n")
+        val found = SdlController.deckHidrawSmoke(sys.toString())
+        assumeTrue("The SDL controller bridge is not built here", found != null)
+        assertEquals("/dev/hidraw3", found)
+        java.nio.file.Files.delete(sys.resolve("class/hidraw/hidraw3/device/uevent"))
+        assertEquals("", SdlController.deckHidrawSmoke(sys.toString()))
+        sys.toFile().deleteRecursively()
+    }
+
     @Test fun theDecksTrackpadsAreThePcsMouseAndWheelAndAConsolesTouchpad() {
         val result = SdlController.trackpadSmoke()
         assumeTrue("The SDL controller bridge is not built here", result != null)

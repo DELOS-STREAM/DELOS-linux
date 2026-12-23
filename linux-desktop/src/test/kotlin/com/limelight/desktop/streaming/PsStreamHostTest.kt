@@ -87,5 +87,10 @@ class PsStreamHostTest {
         assertEquals(0, state().touches.size)
         sink.controllerMotion(0, MoonBridge.LI_MOTION_TYPE_ACCEL.toInt(), 0f, 9.80665f, 0f)
         assertEquals("m/s² become g", 1f, state().accelY, 1e-4f)
+        sink.controllerMotion(0, MoonBridge.LI_MOTION_TYPE_GYRO.toInt(), 90f, -45f, 0f)
+        assertEquals("deg/s become rad/s", kotlin.math.PI.toFloat() / 2, state().gyroX, 1e-4f)
+        assertEquals(-kotlin.math.PI.toFloat() / 4, state().gyroY, 1e-4f)
+        sink.controllerMotion(0, MoonBridge.LI_MOTION_TYPE_GYRO.toInt(), 0f, 0f, 0f)
+        assertEquals("stop zero reaches the console exactly", 0f, state().gyroX, 0f)
     }
 }

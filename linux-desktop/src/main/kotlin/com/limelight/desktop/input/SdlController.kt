@@ -287,7 +287,7 @@ object SdlController {
     /** The Steam Deck's newest accelerometer reading (x, y, z in m/s², SDL's axes) while the glass follows the tilt, else null; pad thread. */
     fun glassGravity(): FloatArray? = if (initialized) runCatching { nativeGlassGravity() }.getOrNull() else null
 
-    /** Asks the Steam Deck's controller for raw motion data again (Steam switches it off); pad thread. */
+    /** Asks the Steam Deck's controller for raw motion data again (also the virtual Steam Input pad's hidraw source); pad thread. */
     fun wakeDeckImu() {
         if (initialized) runCatching { nativeWakeDeckImu() }
     }
@@ -345,6 +345,18 @@ object SdlController {
     internal fun controllerSelectionSmoke(): IntArray? {
         if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
         return if (libraryLoaded) nativeControllerSelectionSmoke() else null
+    }
+
+    /** The native Steam Deck motion path (report parse, axes/units, source selection, capabilities, rate, mapping, zero, wake); null without the bridge. */
+    internal fun motionSmoke(): IntArray? {
+        if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
+        return if (libraryLoaded) nativeMotionSmoke() else null
+    }
+
+    /** The Steam Deck hidraw node under [sysRoot] whose HID_ID matches 28de:1205, or empty; null without the native bridge. */
+    internal fun deckHidrawSmoke(sysRoot: String): String? {
+        if (!libraryLoaded) libraryLoaded = loadNativeLibrary()
+        return if (libraryLoaded) nativeDeckHidrawSmoke(sysRoot) else null
     }
 
     /** The native pad rules (touchpad flag, Deck paddles, Start+Select as Guide) run without devices; null without the native bridge. */
@@ -449,6 +461,8 @@ object SdlController {
                                            rightY: Int)
     private external fun nativeOscTouch(eventType: Int, pointerId: Int, x: Float, y: Float)
     private external fun nativeSetMouseEmulation(instance: Int, on: Boolean, scrollStick: Int)
+    private external fun nativeMotionSmoke(): IntArray
+    private external fun nativeDeckHidrawSmoke(sysRoot: String): String
     private external fun nativeMappingSmoke(): IntArray
     private external fun nativeNumberingSmoke(): IntArray
     private external fun nativeControllerSelectionSmoke(): IntArray?

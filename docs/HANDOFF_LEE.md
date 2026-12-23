@@ -254,6 +254,10 @@ preview line with its own UI and the worker. They are history; where they disagr
   can therefore lose the Deck's back buttons, trackpad handling and shortcuts. gamescope's own focus
   (`GAMESCOPE_FOCUSED_APP`, `GamescopeFocus.kt`) decides whether DELOS takes the pads (not while Steam's menus are open)
   and keeps touches as touches (`STEAM_TOUCH_CLICK_MODE` Passthrough while DELOS has the focus, the old mode given back).
+  **Steam Deck native motion:** beside Steam's virtual pad, `sdl_controller.cpp` reads the Deck's hidraw `0x09` IMU report
+  directly (same SDL axes and scales), announces accel/gyro when the existing motion settings allow it, wakes with bounded
+  retries, sends exact zero gyro on menu hold/focus loss/stop/sensor off, and falls back to the existing SDL path when the
+  physical Deck (or `DELOS_STEAM_DECK_FORCE_REAL=1`) or SDL sensors are in use.
   Never run `gamescopectl <convar>` without a value to read it: on this gamescope a bool convar without a value is set
   to false (it turned HDR output off once).
 
