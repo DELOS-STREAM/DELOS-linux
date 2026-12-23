@@ -10,6 +10,7 @@ extern "C" {
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cerrno>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
@@ -17,6 +18,7 @@ extern "C" {
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <limits>
 #include <mutex>
 #include <string>
@@ -33,6 +35,11 @@ std::vector<jint> pendingEvents;
 // What nativePollMotion hands to Kotlin: records of six floats (SDL instance id, LI_MOTION_TYPE_*, x, y, z in the host's units, SDL
 // timestamp in ms) for the shared GyroSmoother (Kotlin), in event order.
 std::vector<jfloat> pendingMotion;
+// How many reliable zero-gyro samples were sent (menu/focus hold, stream stop, sensor off); diagnostic and smoke tests.
+uint64_t motionZeroSends = 0;
+uint8_t lastMotionNumber = 0;
+int lastMotionType = 0;
+float lastMotionX = 0, lastMotionY = 0, lastMotionZ = 0;
 // Settings: "Gamepad motion sensors" (PreferenceConfiguration.gamepadMotionSensors): announce and forward a pad's sensors
 bool gamepadMotion = true;
 // Settings: "Gyroscope on other gamepads" (gamepadMotionOtherPads): a pad that is not a PlayStation pad announces and forwards its
@@ -153,6 +160,18 @@ SDL_JoystickID guideInstance = -1;
 // (PadMenuButtons.DECK_BACK_BUTTONS) and never reach the PC.
 constexpr Uint16 STEAM_DECK_VENDOR = 0x28de;
 constexpr Uint16 STEAM_DECK_PRODUCT = 0x1205;
+// Steam Input's virtual controller on the Deck (28de:11ff, or the Deck's own ids on an evdev node)
+constexpr Uint16 STEAM_VIRTUAL_PRODUCT = 0x11ff;
+// Steam Deck state report (SDL's Steam Deck driver): header 01 00 09 40, accel at byte 24, gyro at byte 30, int16 little-endian.
+// Full scales: 32768 counts = 2 g and 2000 deg/s. SDL's axes are (x, z, -y).
+constexpr int DECK_REPORT_BYTES = 64;
+constexpr Uint8 DECK_REPORT_TYPE = 0x09;
+constexpr float DECK_GYRO_DEG_PER_COUNT = 2000.0f / 32768.0f;
+constexpr float DECK_ACCEL_MPS2_PER_COUNT = 2.0f * 9.80665f / 32768.0f;
+// Wake retries are bounded: at most one attempt per interval, with a limited burst until real data arrives.
+constexpr Uint32 DECK_IMU_WAKE_INTERVAL_MS = 2000;
+constexpr int DECK_IMU_WAKE_MAX_ATTEMPTS = 3;
+constexpr Uint32 DECK_IMU_ZERO_GRACE_MS = 500;
 // What one of a pad's first two touchpads does in the stream (trackpadUse)
 enum TrackpadUse { TRACKPAD_UNUSED = 0, TRACKPAD_TOUCHES = 1, TRACKPAD_MOUSE = 2, TRACKPAD_SCROLL = 3 };
 // A trackpad that drives the PC's mouse (index 0) or wheel (1) from a pad's own report: until when (steady clock, ms) the window's own
@@ -177,6 +196,94 @@ uint64_t controllerArrivalAccepted = 0;
 int lastInputReturnCode = 0;
 int lastArrivalReturnCode = 0;
 auto controllerDiagnosticsAt = std::chrono::steady_clock::now();
+
+struct DeckImuSample {
+    float gyro[3] = {0, 0, 0};
+    float accel[3] = {0, 0, 0};
+    bool hasMotion = false;
+};
+
+int16_t readLe16(const Uint8* p) {
+    return static_cast<int16_t>(static_cast<uint16_t>(p[0]) | (static_cast<uint16_t>(p[1]) << 8));
+}
+
+/** Decodes a Steam Deck 64-byte state report (or 65 bytes with a leading zero report id) into SDL-axis m/s² and deg/s. */
+bool parseDeckImuReport(const Uint8* data, size_t size, DeckImuSample& out) {
+    if (data == nullptr) return false;
+    const Uint8* p = data;
+    if (size == 65 && data[0] == 0x00) {
+        p = data + 1;
+        size = 64;
+    }
+    if (size != DECK_REPORT_BYTES || p[0] != 0x01 || p[1] != 0x00 || p[2] != DECK_REPORT_TYPE || p[3] != DECK_REPORT_BYTES) return false;
+    const int16_t ax = readLe16(p + 24), ay = readLe16(p + 26), az = readLe16(p + 28);
+    const int16_t gx = readLe16(p + 30), gy = readLe16(p + 32), gz = readLe16(p + 34);
+    // SDL's Steam Deck axes: (x, z, -y), as its hidapi Steam Deck driver reports them.
+    out.accel[0] = ax * DECK_ACCEL_MPS2_PER_COUNT;
+    out.accel[1] = az * DECK_ACCEL_MPS2_PER_COUNT;
+    out.accel[2] = -ay * DECK_ACCEL_MPS2_PER_COUNT;
+    out.gyro[0] = gx * DECK_GYRO_DEG_PER_COUNT;
+    out.gyro[1] = gz * DECK_GYRO_DEG_PER_COUNT;
+    out.gyro[2] = -gy * DECK_GYRO_DEG_PER_COUNT;
+    out.hasMotion = ax != 0 || ay != 0 || az != 0 || gx != 0 || gy != 0 || gz != 0;
+    return true;
+}
+
+/** The Steam Deck controller's hidraw node (/dev/hidrawN) under [sysRoot], or empty when none is present. */
+std::string findDeckHidrawNode(const std::string& sysRoot) {
+    namespace fs = std::filesystem;
+    std::error_code error;
+    const fs::path root = fs::path(sysRoot) / "class" / "hidraw";
+    if (!fs::is_directory(root, error)) return {};
+    for (fs::directory_iterator it(root, error), end; !error && it != end; it.increment(error)) {
+        const std::string name = it->path().filename().string();
+        if (name.rfind("hidraw", 0) != 0) continue;
+        std::ifstream uevent(it->path() / "device" / "uevent");
+        std::string line;
+        while (std::getline(uevent, line)) {
+            if (line.rfind("HID_ID=", 0) != 0) continue;
+            unsigned bus = 0, vendor = 0, product = 0;
+            if (std::sscanf(line.c_str(), "HID_ID=%x:%x:%x", &bus, &vendor, &product) == 3 &&
+                vendor == STEAM_DECK_VENDOR && product == STEAM_DECK_PRODUCT) return "/dev/" + name;
+        }
+    }
+    return {};
+}
+
+bool wakeDeckImuFd(int fd) {
+    if (fd < 0) return false;
+    unsigned char report[65] = {};
+    report[1] = 0x87;
+    report[2] = 3;
+    report[3] = 48;
+    report[4] = 0x18;
+    return ioctl(fd, HIDIOCSFEATURE(sizeof(report)), report) >= 0;
+}
+
+bool wakeDeckImuPath(const char* path) {
+    if (path == nullptr || std::strncmp(path, "/dev/hidraw", 11) != 0) return false;
+    const int fd = open(path, O_RDWR | O_CLOEXEC);
+    if (fd < 0) return false;
+    const bool woke = wakeDeckImuFd(fd);
+    close(fd);
+    return woke;
+}
+
+enum DeckImuChoice { DECK_IMU_NONE = 0, DECK_IMU_SDL = 1, DECK_IMU_HIDRAW = 2 };
+
+/** Chooses one motion source per pad: SDL's sensors first, else the physical Deck hidraw node beside a virtual pad. */
+DeckImuChoice chooseDeckImuSource(bool hasSdlSensors, bool physicalDeckOpen, bool virtualDeckOpen, bool hidrawNode) {
+    if (hasSdlSensors) return DECK_IMU_SDL;
+    if (!physicalDeckOpen && virtualDeckOpen && hidrawNode) return DECK_IMU_HIDRAW;
+    return DECK_IMU_NONE;
+}
+
+bool shouldWakeDeckImu(Uint32 now, Uint32 lastWakeAt, int attempts, Uint32 lastNonzeroAt, bool needed) {
+    if (!needed || attempts >= DECK_IMU_WAKE_MAX_ATTEMPTS) return false;
+    if (lastWakeAt != 0 && now - lastWakeAt < DECK_IMU_WAKE_INTERVAL_MS) return false;
+    if (lastNonzeroAt != 0 && now - lastNonzeroAt < DECK_IMU_ZERO_GRACE_MS) return false;
+    return true;
+}
 
 struct ControllerState {
     int buttons = 0;
@@ -216,6 +323,16 @@ struct Glide {
 };
 
 // One SDL game controller and what the PC knows of it (Android's ControllerHandler context of an input device).
+struct DeckImuSource {
+    int fd = -1;
+    SDL_JoystickID targetInstance = -1;
+    bool attempted = false;
+    bool warned = false;
+    Uint32 wakeAt = 0;
+    int wakeAttempts = 0;
+    Uint32 lastNonzeroAt = 0;
+};
+
 struct Pad {
     SDL_GameController* controller = nullptr;
     SDL_JoystickID instance = -1;
@@ -234,6 +351,12 @@ struct Pad {
     ControllerState previous{};
     bool previousValid = false;
     bool steamDeck = false;
+    // A Valve Deck device that SDL opened on an evdev node (Steam Input's virtual copy), not the hidraw controller
+    bool virtualSteamDeck = false;
+    // Bounded wake retries for a Deck pad opened directly by SDL
+    Uint32 deckWakeAt = 0;
+    int deckWakeAttempts = 0;
+    Uint32 deckLastNonzeroAt = 0;
     // No Guide button: Start+Select is Guide (ControllerHandler's EMULATING_SPECIAL)
     bool hasGuide = true;
     bool emulatingSpecial = false;
@@ -275,6 +398,50 @@ struct Pad {
     bool voiceCoils = false;
 };
 std::vector<Pad> pads;
+DeckImuSource deckImu;
+
+/** Motion sensors SDL reports for [pad], or the Deck hidraw source when it feeds a virtual Steam Deck pad. */
+struct SensorCaps {
+    bool accel = false;
+    bool gyro = false;
+};
+
+bool sdlHasAnyMotion(const Pad& pad) {
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    if (pad.controller != nullptr) return SDL_GameControllerHasSensor(pad.controller, SDL_SENSOR_ACCEL) ||
+        SDL_GameControllerHasSensor(pad.controller, SDL_SENSOR_GYRO);
+#endif
+    return false;
+}
+
+SensorCaps sensorCaps(const Pad& pad) {
+    SensorCaps caps;
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    if (pad.controller != nullptr) {
+        caps.accel = SDL_GameControllerHasSensor(pad.controller, SDL_SENSOR_ACCEL);
+        caps.gyro = SDL_GameControllerHasSensor(pad.controller, SDL_SENSOR_GYRO);
+    }
+#endif
+    if (!caps.accel && !caps.gyro && pad.virtualSteamDeck && deckImu.fd >= 0) {
+        caps.accel = true;
+        caps.gyro = true;
+    }
+    return caps;
+}
+
+Pad* virtualDeckPad() {
+    for (Pad& pad : pads) {
+        if (pad.virtualSteamDeck && SDL_GameControllerGetAttached(pad.controller)) return &pad;
+    }
+    return nullptr;
+}
+
+bool physicalDeckOpen() {
+    for (const Pad& pad : pads) {
+        if (pad.steamDeck && !pad.virtualSteamDeck && SDL_GameControllerGetAttached(pad.controller)) return true;
+    }
+    return false;
+}
 
 // The glass light follows the device's tilt (SdlController.setGlassTilt; shell-desktop GlassTilt.kt): while on, the Steam Deck's own
 // controller keeps its accelerometer on and its newest reading (m/s², SDL's controller axes) waits for nativeGlassGravity. Only the
@@ -289,6 +456,13 @@ void applyMotion(Pad& pad, int type);
 /** The Steam Deck pad [pad]'s accelerometer on while the glass follows the tilt, else as the host wants it (applyMotion). */
 void applyGlassTilt(Pad& pad);
 namespace {
+void syncDeckImuSource();
+void closeDeckImuSource();
+void sendMotionZero(Pad& pad);
+void sendMotionZeroToAll();
+void setStreamHeldState(bool held);
+void maybeWakeDeckImuSdl(Pad& pad);
+void pollDeckImu();
 // The PC may send waveform haptics for a pad with voice coils (SdlController.setVoiceCoils: the DualSense USB setting)
 bool voiceCoilsAllowed = true;
 
@@ -353,6 +527,9 @@ void padTouch(uint8_t number, uint8_t kind, uint32_t finger, float x, float y, f
 }
 
 void padMotion(uint8_t number, uint8_t type, float x, float y, float z) {
+    lastMotionNumber = number;
+    lastMotionType = type;
+    lastMotionX = x; lastMotionY = y; lastMotionZ = z;
     if (padSink == nullptr) { LiSendControllerMotionEvent(number, type, x, y, z); return; }
     JNIEnv* env = padSinkEnv();
     if (env == nullptr) return;
@@ -441,22 +618,65 @@ SDL_JoystickID instanceOf(SDL_GameController* controller) {
 void learnTrackpads(Pad& pad);
 void closeController(SDL_JoystickID which);
 
-bool isSteamDeckDevice(int index) {
-    return SDL_JoystickGetDeviceVendor(index) == STEAM_DECK_VENDOR && SDL_JoystickGetDeviceProduct(index) == STEAM_DECK_PRODUCT;
+// A diagnostic switch for physical Deck testing. Default: respect Steam Input, so its virtual pad and stick handling stay in use.
+// DELOS_STEAM_DECK_FORCE_REAL=1 restores commit 4cb8b5116's choice: take the Deck off the ignore list and prefer its hidraw pad.
+bool forceRealSteamDeck() {
+    const char* value = std::getenv("DELOS_STEAM_DECK_FORCE_REAL");
+    return value != nullptr && value[0] != '\0' && std::strcmp(value, "0") != 0;
 }
 
-// SDL's own Steam Deck driver reads the pad from hidraw; Steam Input's virtual copy of it is an evdev device without the back buttons.
-bool isRealSteamDeck(int index) {
-    const char* path = SDL_JoystickPathForIndex(index);
-    return isSteamDeckDevice(index) && path != nullptr && std::strncmp(path, "/dev/hidraw", 11) == 0;
+// One SDL joystick as controller selection sees it ([hidraw]: SDL's Deck driver opened the physical pad).
+struct JoystickInfo {
+    Uint16 vendor;
+    Uint16 product;
+    bool gameController;
+    bool hidraw;
+};
+
+bool isSteamDeckDevice(const JoystickInfo& device) {
+    return device.vendor == STEAM_DECK_VENDOR && device.product == STEAM_DECK_PRODUCT;
+}
+
+bool isVirtualSteamDeck(const JoystickInfo& device) {
+    return device.vendor == STEAM_DECK_VENDOR
+        && (device.product == STEAM_DECK_PRODUCT || device.product == STEAM_VIRTUAL_PRODUCT) && !device.hidraw;
+}
+
+bool isPhysicalSteamDeck(const JoystickInfo& device) {
+    return isSteamDeckDevice(device) && device.hidraw;
+}
+
+/**
+ * Which SDL joystick indices openControllers opens. By default Steam Input is respected: when its virtual Deck pad is present, the
+ * physical Deck (28de:1205 on hidraw) is skipped so one pad drives one player. With [forcePhysicalDeck] the physical Deck is preferred
+ * and the virtual copy is skipped, as commit 4cb8b5116 did for the back buttons. Other pads are always opened.
+ */
+std::vector<bool> selectControllers(const std::vector<JoystickInfo>& devices, bool forcePhysicalDeck) {
+    bool physical = false, virtualPad = false;
+    for (const JoystickInfo& device : devices) {
+        if (!device.gameController) continue;
+        physical = physical || isPhysicalSteamDeck(device);
+        virtualPad = virtualPad || isVirtualSteamDeck(device);
+    }
+    std::vector<bool> open(devices.size(), false);
+    for (size_t i = 0; i < devices.size(); ++i) {
+        const JoystickInfo& device = devices[i];
+        if (!device.gameController) continue;
+        if (forcePhysicalDeck && physical) open[i] = !isVirtualSteamDeck(device);
+        else if (!forcePhysicalDeck && virtualPad) open[i] = !isPhysicalSteamDeck(device);
+        else open[i] = true;
+    }
+    return open;
 }
 
 /**
  * A game Steam launches (Game Mode, or a Steam shortcut on the desktop) gets SDL_GAMECONTROLLER_IGNORE_DEVICES with the Deck's own
- * controller in it, so SDL sees only Steam Input's virtual copy, which has no back buttons (L4, R4, L5, R5). DELOS's shortcuts need
- * them: the Deck is taken off the list so SDL's Deck driver opens the real pad, and openControllers drops the virtual copy.
+ * controller in it, so SDL sees only Steam Input's virtual copy, which has no back buttons (L4, R4, L5, R5). By default the list is
+ * left alone. With DELOS_STEAM_DECK_FORCE_REAL=1 the Deck is taken off the list so SDL's Deck driver opens the real pad, and
+ * openControllers drops the virtual copy.
  */
 void allowRealSteamDeck() {
+    if (!forceRealSteamDeck()) return;
     const char* list = SDL_GetHint(SDL_HINT_GAMECONTROLLER_IGNORE_DEVICES);
     if (list == nullptr) return;
     std::string kept;
@@ -529,21 +749,29 @@ bool usbAudioBehind(const char* node, const std::string& sysRoot) {
 }
 
 void openControllers() {
-    bool realDeck = false;
-    for (int i = 0; i < SDL_NumJoysticks(); ++i) realDeck = realDeck || isRealSteamDeck(i);
-    if (realDeck) {
-        // A virtual Deck opened before the real one arrived goes now; one pad, one player
-        std::vector<SDL_JoystickID> virtualDecks;
-        for (const Pad& pad : pads) {
-            SDL_Joystick* joystick = SDL_GameControllerGetJoystick(pad.controller);
-            const char* path = SDL_JoystickPath(joystick);
-            if (pad.steamDeck && (path == nullptr || std::strncmp(path, "/dev/hidraw", 11) != 0)) virtualDecks.push_back(pad.instance);
-        }
-        for (SDL_JoystickID which : virtualDecks) closeController(which);
+    const int count = SDL_NumJoysticks();
+    std::vector<JoystickInfo> devices;
+    devices.reserve(static_cast<size_t>(std::max(count, 0)));
+    for (int i = 0; i < count; ++i) {
+        const char* path = SDL_JoystickPathForIndex(i);
+        devices.push_back({SDL_JoystickGetDeviceVendor(i), SDL_JoystickGetDeviceProduct(i), SDL_IsGameController(i) == SDL_TRUE,
+            path != nullptr && std::strncmp(path, "/dev/hidraw", 11) == 0});
     }
-    for (int i = 0; i < SDL_NumJoysticks(); ++i) {
-        if (!SDL_IsGameController(i)) continue;
-        if (realDeck && isSteamDeckDevice(i) && !isRealSteamDeck(i)) continue;
+    const std::vector<bool> open = selectControllers(devices, forceRealSteamDeck());
+    // A Deck device the current policy drops (the virtual copy when the physical pad is forced, or the physical pad when Steam Input is
+    // respected) goes now; one pad, one player
+    std::vector<SDL_JoystickID> closing;
+    for (const Pad& pad : pads) {
+        for (int i = 0; i < count; ++i) {
+            if (SDL_JoystickGetDeviceInstanceID(i) == pad.instance) {
+                if (!open[static_cast<size_t>(i)]) closing.push_back(pad.instance);
+                break;
+            }
+        }
+    }
+    for (SDL_JoystickID which : closing) closeController(which);
+    for (int i = 0; i < count; ++i) {
+        if (!open[static_cast<size_t>(i)]) continue;
         const SDL_JoystickID instance = SDL_JoystickGetDeviceInstanceID(i);
         const bool alreadyOpen = std::any_of(pads.begin(), pads.end(), [instance](const Pad& pad) {
             return SDL_GameControllerGetAttached(pad.controller) && pad.instance == instance;
@@ -553,15 +781,21 @@ void openControllers() {
                 Pad pad;
                 pad.controller = controller;
                 pad.instance = instance;
-                pad.steamDeck = SDL_GameControllerGetVendor(controller) == STEAM_DECK_VENDOR
-                    && SDL_GameControllerGetProduct(controller) == STEAM_DECK_PRODUCT;
+                const Uint16 vendor = SDL_GameControllerGetVendor(controller);
+                const Uint16 product = SDL_GameControllerGetProduct(controller);
+                const char* path = SDL_JoystickPath(SDL_GameControllerGetJoystick(controller));
+                const bool hidraw = path != nullptr && std::strncmp(path, "/dev/hidraw", 11) == 0;
+                pad.steamDeck = vendor == STEAM_DECK_VENDOR && product == STEAM_DECK_PRODUCT;
+                pad.virtualSteamDeck = vendor == STEAM_DECK_VENDOR
+                    && (product == STEAM_DECK_PRODUCT || product == STEAM_VIRTUAL_PRODUCT) && !hidraw;
                 pad.hasGuide = SDL_GameControllerHasButton(controller, SDL_CONTROLLER_BUTTON_GUIDE) == SDL_TRUE;
                 pad.voiceCoils = isDualSense(SDL_GameControllerGetVendor(controller), SDL_GameControllerGetProduct(controller))
                     && usbAudioBehind(SDL_JoystickPath(SDL_GameControllerGetJoystick(controller)), "/sys");
                 learnTrackpads(pad);
                 pads.push_back(pad);
                 if (pad.steamDeck && glassTilt) applyGlassTilt(pads.back());
-                pushEvent(EVENT_ADDED, instance, SDL_GameControllerGetVendor(controller), SDL_GameControllerGetProduct(controller));
+                pushEvent(EVENT_ADDED, instance, vendor, product);
+                syncDeckImuSource();
             }
         }
     }
@@ -1179,16 +1413,17 @@ void announce(Pad& pad) {
     SDL_GameController* controller = pad.controller;
     const char* name = SDL_GameControllerName(controller);
     const uint8_t detected = arrivalType(SDL_GameControllerGetVendor(controller), SDL_GameControllerGetProduct(controller), name);
-    bool hasMotion = false, hasTouchpad = false;
+    const SensorCaps caps = sensorCaps(pad);
+    bool hasMotion = caps.accel || caps.gyro;
+    bool hasTouchpad = false;
 #if SDL_VERSION_ATLEAST(2, 0, 14)
-    hasMotion = SDL_GameControllerHasSensor(controller, SDL_SENSOR_ACCEL) || SDL_GameControllerHasSensor(controller, SDL_SENSOR_GYRO);
     hasTouchpad = SDL_GameControllerGetNumTouchpads(controller) > 0;
 #endif
     const Arrival arrival = arrivalFor(detected, hasMotion, hasTouchpad);
     uint16_t capabilities = LI_CCAP_ANALOG_TRIGGERS;
 #if SDL_VERSION_ATLEAST(2, 0, 14)
-    if (arrival.motion && SDL_GameControllerHasSensor(controller, SDL_SENSOR_ACCEL)) capabilities |= LI_CCAP_ACCEL;
-    if (arrival.motion && SDL_GameControllerHasSensor(controller, SDL_SENSOR_GYRO)) capabilities |= LI_CCAP_GYRO;
+    if (arrival.motion && caps.accel) capabilities |= LI_CCAP_ACCEL;
+    if (arrival.motion && caps.gyro) capabilities |= LI_CCAP_GYRO;
     if (arrival.touchpad) capabilities |= LI_CCAP_TOUCHPAD;
 #endif
     int batteryState = 0, batteryPercent = 0;
@@ -1297,8 +1532,9 @@ void shellPointerButtons() {
     }
 }
 
-/** Every pad the PC knows goes to rest (the stream ends). */
+/** Every pad the PC knows goes to rest (the stream ends), with exact zero gyro for motion-forwarding pads. */
 void releaseForwardedPads() {
+    sendMotionZeroToAll();
     for (Pad& pad : pads) {
         if (pad.announced && pad.previousValid) sendControllerState(pad.number, ControllerState{});
         pad.previousValid = false;
@@ -1354,12 +1590,28 @@ void closeController(SDL_JoystickID which) {
             it = pads.erase(it);
         } else ++it;
     }
+    syncDeckImuSource();
 }
 
 #if SDL_VERSION_ATLEAST(2, 0, 14)
+/** Queues one rate-limited motion reading of [pad] for the shared GyroSmoother/Kotlin pipeline. */
+void queueMotionSample(Pad& pad, bool gyro, float x, float y, float z, Uint32 timestamp) {
+    if (!streamForwarding || streamHeld || !gamepadMotion || !pad.announced || !pad.motionAnnounced) return;
+    const int rate = gyro ? pad.gyroRateHz : pad.accelRateHz;
+    if (rate <= 0) return;
+    Uint32& sentAt = gyro ? pad.gyroSentAt : pad.accelSentAt;
+    if (sentAt != 0 && timestamp - sentAt < static_cast<Uint32>(1000 / rate)) return;
+    sentAt = timestamp;
+    // The time as a float stays exact in its low 24 bits (4.6 hours); the wrap restarts the smoother once, as a gap does
+    pendingMotion.insert(pendingMotion.end(), {static_cast<jfloat>(pad.instance),
+        static_cast<jfloat>(gyro ? LI_MOTION_TYPE_GYRO : LI_MOTION_TYPE_ACCEL),
+        x, y, z, static_cast<jfloat>(timestamp & 0xFFFFFF)});
+}
+
 /**
  * A pad's gyroscope or accelerometer reading while the host wants it: at most at the host's rate, converted to the host's units (the
  * gyroscope from rad/s to deg/s, the accelerometer in m/s² as it is; SDL's axes are the host's), queued for the shared GyroSmoother.
+ * The direct Steam Deck hidraw source also feeds the virtual Steam Input pad, but never when SDL already has motion sensors on it.
  */
 void queueMotion(const SDL_ControllerSensorEvent& sensor) {
     if (!streamForwarding || streamHeld || !gamepadMotion) return;
@@ -1367,20 +1619,154 @@ void queueMotion(const SDL_ControllerSensorEvent& sensor) {
         if (pad.instance != sensor.which || !pad.announced || !pad.motionAnnounced) continue;
         const bool gyro = sensor.sensor == SDL_SENSOR_GYRO;
         if (!gyro && sensor.sensor != SDL_SENSOR_ACCEL) return;
-        const int rate = gyro ? pad.gyroRateHz : pad.accelRateHz;
-        if (rate <= 0) return;
-        Uint32& sentAt = gyro ? pad.gyroSentAt : pad.accelSentAt;
-        if (sentAt != 0 && sensor.timestamp - sentAt < static_cast<Uint32>(1000 / rate)) return;
-        sentAt = sensor.timestamp;
+        if (pad.virtualSteamDeck && deckImu.fd >= 0) return; // the direct hidraw source is this pad's single motion input
+        if (pad.steamDeck && (sensor.data[0] != 0 || sensor.data[1] != 0 || sensor.data[2] != 0)) {
+            pad.deckLastNonzeroAt = sensor.timestamp;
+            pad.deckWakeAttempts = 0;
+        }
         const float scale = gyro ? 57.2957795f : 1.0f;
-        // The time as a float stays exact in its low 24 bits (4.6 hours); the wrap restarts the smoother once, as a gap does
-        pendingMotion.insert(pendingMotion.end(), {static_cast<jfloat>(pad.instance),
-            static_cast<jfloat>(gyro ? LI_MOTION_TYPE_GYRO : LI_MOTION_TYPE_ACCEL),
-            sensor.data[0] * scale, sensor.data[1] * scale, sensor.data[2] * scale, static_cast<jfloat>(sensor.timestamp & 0xFFFFFF)});
+        queueMotionSample(pad, gyro, sensor.data[0] * scale, sensor.data[1] * scale, sensor.data[2] * scale, sensor.timestamp);
         return;
     }
 }
 #endif
+
+/** Sends exact zero gyro for [pad] (bypasses smoothing), only once the pad's motion was announced. */
+void sendMotionZero(Pad& pad) {
+    if (!pad.announced || !pad.motionAnnounced) return;
+    ++motionZeroSends;
+    if (pad.controller == nullptr) { // smoke tests use a synthetic pad with no stream core connection
+        lastMotionNumber = static_cast<uint8_t>(pad.number);
+        lastMotionType = LI_MOTION_TYPE_GYRO;
+        lastMotionX = lastMotionY = lastMotionZ = 0;
+        return;
+    }
+    padMotion(static_cast<uint8_t>(pad.number), static_cast<uint8_t>(LI_MOTION_TYPE_GYRO), 0, 0, 0);
+}
+
+void sendMotionZeroToAll() {
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    for (Pad& pad : pads) sendMotionZero(pad);
+#endif
+}
+
+/** Menu open and focus loss hold the pads (and zero their gyro); resuming lets fresh readings through again. */
+void setStreamHeldState(bool held) {
+    if (streamHeld == held) return;
+    streamHeld = held;
+    if (held) {
+        sendMotionZeroToAll();
+    } else {
+        for (Pad& pad : pads) {
+            pad.accelSentAt = pad.gyroSentAt = 0;
+            pad.deckWakeAt = 0;
+            pad.deckWakeAttempts = 0;
+            pad.deckLastNonzeroAt = 0;
+        }
+        deckImu.wakeAt = 0;
+        deckImu.wakeAttempts = 0;
+        deckImu.lastNonzeroAt = 0;
+    }
+}
+
+void closeDeckImuSource() {
+    if (deckImu.fd >= 0) close(deckImu.fd);
+    deckImu = DeckImuSource{};
+}
+
+/** Opens at most one direct hidraw source, beside the virtual Steam Deck pad, when SDL has no motion sensors and no physical Deck is open. */
+void syncDeckImuSource() {
+    Pad* target = virtualDeckPad();
+    const bool physical = physicalDeckOpen();
+    if (target == nullptr || physical || sdlHasAnyMotion(*target)) {
+        if (deckImu.fd >= 0 || deckImu.targetInstance != -1) closeDeckImuSource();
+        return;
+    }
+    if (deckImu.targetInstance != target->instance) {
+        closeDeckImuSource();
+        deckImu.targetInstance = target->instance;
+    }
+    if (deckImu.fd >= 0 || deckImu.attempted) return;
+    deckImu.attempted = true;
+    const std::string node = findDeckHidrawNode("/sys");
+    if (chooseDeckImuSource(false, physical, true, !node.empty()) != DECK_IMU_HIDRAW) return;
+    const int fd = open(node.c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC);
+    if (fd >= 0) {
+        deckImu.fd = fd;
+        std::fprintf(stderr, "[DELOS input] Steam Deck IMU reading from %s beside the virtual pad\n", node.c_str());
+        return;
+    }
+    if (!deckImu.warned) {
+        deckImu.warned = true;
+        std::fprintf(stderr, "[DELOS input] Steam Deck IMU node %s cannot be opened: %s\n", node.c_str(), std::strerror(errno));
+    }
+}
+
+/** Reads the direct hidraw source: exact zero when not needed, bounded wake retries until nonzero samples, one motion path only. */
+void pollDeckImu() {
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    if (deckImu.fd < 0) return;
+    Pad* target = nullptr;
+    for (Pad& pad : pads) {
+        if (pad.instance == deckImu.targetInstance && pad.virtualSteamDeck) { target = &pad; break; }
+    }
+    if (target == nullptr || !SDL_GameControllerGetAttached(target->controller)) return;
+    const Uint32 now = SDL_GetTicks();
+    const bool streamWants = streamForwarding && !streamHeld && gamepadMotion && target->announced && target->motionAnnounced
+        && (target->accelRateHz > 0 || target->gyroRateHz > 0);
+    const bool tiltWants = glassTilt;
+    if (!streamWants && !tiltWants) {
+        deckImu.wakeAttempts = 0;
+        deckImu.lastNonzeroAt = 0;
+        return;
+    }
+    for (;;) {
+        unsigned char buffer[65] = {};
+        const ssize_t got = read(deckImu.fd, buffer, sizeof(buffer));
+        if (got < 0) {
+            if (errno == EINTR) continue;
+            if (errno != EAGAIN && errno != EWOULDBLOCK) closeDeckImuSource();
+            break;
+        }
+        if (got == 0) break;
+        DeckImuSample sample{};
+        if (!parseDeckImuReport(buffer, static_cast<size_t>(got), sample)) continue;
+        if (!sample.hasMotion) continue;
+        deckImu.wakeAttempts = 0;
+        deckImu.lastNonzeroAt = now;
+        if (tiltWants) {
+            std::copy(sample.accel, sample.accel + 3, glassGravity);
+            glassGravityRead = true;
+        }
+        if (streamWants) {
+            if (target->accelRateHz > 0) queueMotionSample(*target, false, sample.accel[0], sample.accel[1], sample.accel[2], now);
+            if (target->gyroRateHz > 0) queueMotionSample(*target, true, sample.gyro[0], sample.gyro[1], sample.gyro[2], now);
+        }
+    }
+    const bool needed = streamWants || (tiltWants && target->virtualSteamDeck);
+    if (shouldWakeDeckImu(now, deckImu.wakeAt, deckImu.wakeAttempts, deckImu.lastNonzeroAt, needed)) {
+        deckImu.wakeAt = now;
+        ++deckImu.wakeAttempts;
+        if (!wakeDeckImuFd(deckImu.fd) && !deckImu.warned) {
+            deckImu.warned = true;
+            std::fprintf(stderr, "[DELOS input] Steam Deck IMU wake report failed: %s\n", std::strerror(errno));
+        }
+    }
+#endif
+}
+
+/** Bounded wake for a Steam Deck pad SDL opened on hidraw (when the physical pad is selected directly). */
+void maybeWakeDeckImuSdl(Pad& pad) {
+    if (pad.virtualSteamDeck || pad.controller == nullptr) return;
+    const Uint32 now = SDL_GetTicks();
+    const bool needed = streamForwarding && !streamHeld && gamepadMotion && pad.announced && pad.motionAnnounced
+        && (pad.accelRateHz > 0 || pad.gyroRateHz > 0);
+    if (shouldWakeDeckImu(now, pad.deckWakeAt, pad.deckWakeAttempts, pad.deckLastNonzeroAt, needed)) {
+        pad.deckWakeAt = now;
+        ++pad.deckWakeAttempts;
+        wakeDeckImuPath(SDL_JoystickPath(SDL_GameControllerGetJoystick(pad.controller)));
+    }
+}
 
 /**
  * A haptic pulse of [pad]'s trackpad [touchpad] at SDL's [now] (ms), [kind] HAPTIC_TICK (at most one in TRACKPAD_TICK_GAP_MS) or
@@ -1615,7 +2001,7 @@ extern "C" JNIEXPORT jboolean JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeInit(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     SDL_SetHint(SDL_HINT_GAMECONTROLLER_USE_BUTTON_LABELS, "0");
-    allowRealSteamDeck();
+    allowRealSteamDeck(); // only strips the Deck from Steam's ignore list when DELOS_STEAM_DECK_FORCE_REAL=1
     if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS) != 0) return JNI_FALSE;
     SDL_GameControllerEventState(SDL_ENABLE);
     joystickRecordsLeft = JOYSTICK_RECORDS;
@@ -1632,6 +2018,13 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
     // never fills up and hides pad events.
     SDL_FlushEvents(SDL_KEYDOWN, SDL_MOUSEWHEEL);
     drainPadEvents();
+    pollDeckImu();
+    if (streamForwarding && !streamHeld && gamepadMotion) {
+        for (Pad& pad : pads) {
+            if (pad.steamDeck && !pad.virtualSteamDeck && pad.announced && pad.motionAnnounced
+                && (pad.accelRateHz > 0 || pad.gyroRateHz > 0)) maybeWakeDeckImuSdl(pad);
+        }
+    }
     // SDL emits axis-motion events only when the value changes. Sample the
     // controller state every poll so a held stick keeps repeating (the
     // repeat itself is timed on the Kotlin side).
@@ -1846,6 +2239,9 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
         pad.emulatingSpecial = false;
         pad.accelRateHz = pad.gyroRateHz = 0;
         pad.accelSentAt = pad.gyroSentAt = 0;
+        pad.deckWakeAt = 0;
+        pad.deckWakeAttempts = 0;
+        pad.deckLastNonzeroAt = 0;
         pad.batteryState = pad.batteryPercent = -1;
 #if SDL_VERSION_ATLEAST(2, 0, 14)
         // Off with the rates, except the Steam Deck's accelerometer while the glass light follows the tilt (applyMotion)
@@ -1853,6 +2249,9 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
         applyMotion(pad, LI_MOTION_TYPE_GYRO);
 #endif
     }
+    deckImu.wakeAt = 0;
+    deckImu.wakeAttempts = 0;
+    deckImu.lastNonzeroAt = 0;
     trackpadOwnerUntil[0] = 0;
     trackpadOwnerUntil[1] = 0;
     resetNumbering(multi == JNI_TRUE, attachedCount());
@@ -1877,7 +2276,7 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
 extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeSetStreamInput(JNIEnv*, jobject, jboolean held, jboolean guide, jint instance) {
     std::lock_guard<std::mutex> guard(sdlMutex);
-    streamHeld = held == JNI_TRUE;
+    setStreamHeldState(held == JNI_TRUE);
     guideDown = guide == JNI_TRUE;
     guideInstance = static_cast<SDL_JoystickID>(instance);
 }
@@ -1979,19 +2378,10 @@ extern "C" JNIEXPORT void JNICALL
 Java_com_limelight_desktop_input_SdlController_nativeWakeDeckImu(JNIEnv*, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     for (Pad& pad : pads) {
-        if (!pad.steamDeck) continue;
-        const char* path = SDL_JoystickPath(SDL_GameControllerGetJoystick(pad.controller));
-        if (path == nullptr || std::strncmp(path, "/dev/hidraw", 11) != 0) continue;
-        const int fd = open(path, O_RDWR | O_CLOEXEC);
-        if (fd < 0) continue;
-        unsigned char report[65] = {};
-        report[1] = 0x87;
-        report[2] = 3;
-        report[3] = 48;
-        report[4] = 0x18;
-        ioctl(fd, HIDIOCSFEATURE(sizeof(report)), report);
-        close(fd);
+        if (!pad.steamDeck || pad.virtualSteamDeck) continue;
+        wakeDeckImuPath(SDL_JoystickPath(SDL_GameControllerGetJoystick(pad.controller)));
     }
+    if (deckImu.fd >= 0) wakeDeckImuFd(deckImu.fd);
 }
 
 // The Steam Deck's newest accelerometer reading (x, y, z in m/s², SDL's controller axes) while the glass follows the tilt, else null.
@@ -2012,10 +2402,14 @@ Java_com_limelight_desktop_input_SdlController_nativeSetMotionEventState(JNIEnv*
     const int rate = std::clamp(rateHz, 0, 200);
     for (Pad& pad : pads) {
         if (!pad.assigned || pad.number != number) continue;
-        if (type == LI_MOTION_TYPE_GYRO) pad.gyroRateHz = rate;
-        else if (type == LI_MOTION_TYPE_ACCEL) pad.accelRateHz = rate;
-        else continue;
+        if (type == LI_MOTION_TYPE_GYRO) {
+            if (rate == 0 && pad.gyroRateHz > 0 && streamForwarding) sendMotionZero(pad);
+            pad.gyroRateHz = rate;
+        } else if (type == LI_MOTION_TYPE_ACCEL) {
+            pad.accelRateHz = rate;
+        } else continue;
         applyMotion(pad, type);
+        if (rate > 0 && pad.steamDeck && !pad.virtualSteamDeck) maybeWakeDeckImuSdl(pad);
     }
 }
 
@@ -2114,10 +2508,137 @@ Java_com_limelight_desktop_input_SdlController_nativeClose(JNIEnv*, jobject) {
     if (streamForwarding) releaseForwardedPads();
     stopRumble();
     streamForwarding = false;
+    closeDeckImuSource();
     for (const Pad& pad : pads) SDL_GameControllerClose(pad.controller);
     pads.clear();
     pendingEvents.clear();
     SDL_QuitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS);
+}
+
+// The Steam Deck motion path without hardware, in order: valid report parsed; accel x/y/z and gyro x/y/z in thousandths of m/s² and
+// deg/s (SDL axes x, z, -y); 65-byte leading-zero report accepted; wrong report type rejected; zero report has no motion; source
+// choices (SDL, hidraw, physical present, no node); motion capabilities with and without "Gyroscope on other gamepads"; 100 Hz
+// limiting of three gyro samples; mapped instance and LI_MOTION_TYPE_GYRO and the last x; zero-gyro count on hold, its mapped
+// controller number and type; zero-gyro count on stop; wake decisions (first, interval, after interval, retry limit, nonzero grace,
+// not needed). The live pads and pending samples are kept aside.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeMotionSmoke(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    std::vector<jint> values;
+    Uint8 report[64] = {};
+    report[0] = 0x01; report[1] = 0x00; report[2] = DECK_REPORT_TYPE; report[3] = DECK_REPORT_BYTES;
+    const auto put16 = [](Uint8* p, int16_t v) {
+        p[0] = static_cast<Uint8>(v & 0xFF);
+        p[1] = static_cast<Uint8>((v >> 8) & 0xFF);
+    };
+    put16(report + 24, 16384);
+    put16(report + 26, -8192);
+    put16(report + 28, 4096);
+    put16(report + 30, 16384);
+    put16(report + 32, -16384);
+    put16(report + 34, 8192);
+    DeckImuSample sample{};
+    const bool parsed = parseDeckImuReport(report, sizeof(report), sample);
+    values.push_back(parsed ? 1 : 0);
+    values.push_back(static_cast<jint>(std::lround(sample.accel[0] * 1000)));
+    values.push_back(static_cast<jint>(std::lround(sample.accel[1] * 1000)));
+    values.push_back(static_cast<jint>(std::lround(sample.accel[2] * 1000)));
+    values.push_back(static_cast<jint>(std::lround(sample.gyro[0] * 1000)));
+    values.push_back(static_cast<jint>(std::lround(sample.gyro[1] * 1000)));
+    values.push_back(static_cast<jint>(std::lround(sample.gyro[2] * 1000)));
+    Uint8 prefixed[65] = {};
+    std::copy(report, report + sizeof(report), prefixed + 1);
+    DeckImuSample prefixedSample{};
+    values.push_back(parseDeckImuReport(prefixed, sizeof(prefixed), prefixedSample) && prefixedSample.hasMotion ? 1 : 0);
+    Uint8 bad[64];
+    std::copy(report, report + sizeof(report), bad);
+    bad[2] = 0x01;
+    DeckImuSample badSample{};
+    values.push_back(parseDeckImuReport(bad, sizeof(bad), badSample) ? 1 : 0);
+    Uint8 zero[64];
+    std::copy(report, report + sizeof(report), zero);
+    std::fill(zero + 24, zero + 36, 0);
+    DeckImuSample zeroSample{};
+    values.push_back(parseDeckImuReport(zero, sizeof(zero), zeroSample) && !zeroSample.hasMotion ? 1 : 0);
+    values.push_back(chooseDeckImuSource(true, false, true, true));
+    values.push_back(chooseDeckImuSource(false, false, true, true));
+    values.push_back(chooseDeckImuSource(false, true, true, true));
+    values.push_back(chooseDeckImuSource(false, false, true, false));
+    const bool savedMotion = gamepadMotion;
+    const bool savedOther = otherPadMotion;
+    gamepadMotion = true;
+    otherPadMotion = true;
+    const Arrival virtualOn = arrivalFor(LI_CTYPE_STEAM, true, false);
+    values.push_back(virtualOn.type);
+    values.push_back(virtualOn.motion ? 1 : 0);
+    otherPadMotion = false;
+    const Arrival virtualOff = arrivalFor(LI_CTYPE_STEAM, true, false);
+    values.push_back(virtualOff.motion ? 1 : 0);
+    gamepadMotion = savedMotion;
+    otherPadMotion = savedOther;
+    std::vector<Pad> live;
+    live.swap(pads);
+    std::vector<jfloat> liveMotion;
+    liveMotion.swap(pendingMotion);
+    const bool savedForward = streamForwarding;
+    const bool savedHeld = streamHeld;
+    streamForwarding = true;
+    streamHeld = false;
+    gamepadMotion = true;
+    Pad deck;
+    deck.instance = 7;
+    deck.number = 3;
+    deck.announced = true;
+    deck.motionAnnounced = true;
+    deck.virtualSteamDeck = true;
+    deck.accelRateHz = 100;
+    deck.gyroRateHz = 100;
+    pads.push_back(deck);
+    queueMotionSample(pads.back(), true, 10, 20, 30, 1000);
+    queueMotionSample(pads.back(), true, 11, 21, 31, 1005);
+    queueMotionSample(pads.back(), true, 12, 22, 32, 1010);
+    values.push_back(static_cast<jint>(pendingMotion.size() / 6));
+    values.push_back(static_cast<jint>(pendingMotion[0]));
+    values.push_back(static_cast<jint>(pendingMotion[1]));
+    values.push_back(static_cast<jint>(std::lround(pendingMotion[pendingMotion.size() - 4])));
+    pendingMotion.clear();
+    const uint64_t zeroBefore = motionZeroSends;
+    setStreamHeldState(true);
+    setStreamHeldState(true);
+    values.push_back(static_cast<jint>(motionZeroSends - zeroBefore));
+    values.push_back(static_cast<jint>(lastMotionNumber));
+    values.push_back(static_cast<jint>(lastMotionType));
+    const uint64_t releaseBefore = motionZeroSends;
+    releaseForwardedPads();
+    values.push_back(static_cast<jint>(motionZeroSends - releaseBefore));
+    values.push_back(shouldWakeDeckImu(1000, 0, 0, 0, true) ? 1 : 0);
+    values.push_back(shouldWakeDeckImu(1500, 1000, 1, 0, true) ? 1 : 0);
+    values.push_back(shouldWakeDeckImu(3000, 1000, 1, 0, true) ? 1 : 0);
+    values.push_back(shouldWakeDeckImu(5000, 3000, 3, 0, true) ? 1 : 0);
+    values.push_back(shouldWakeDeckImu(5000, 3000, 1, 4900, true) ? 1 : 0);
+    values.push_back(shouldWakeDeckImu(5000, 3000, 1, 0, false) ? 1 : 0);
+    pads.swap(live);
+    pendingMotion.swap(liveMotion);
+    streamForwarding = savedForward;
+    streamHeld = savedHeld;
+    gamepadMotion = savedMotion;
+    lastMotionNumber = 0;
+    lastMotionType = 0;
+    lastMotionX = lastMotionY = lastMotionZ = 0;
+    jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));
+    if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+    return result;
+}
+
+// The Steam Deck hidraw node under [sysRoot] whose HID_ID is 000028de:00001205, or empty; for the tests' own sysfs tree.
+extern "C" JNIEXPORT jstring JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeDeckHidrawSmoke(JNIEnv* env, jobject, jstring sysRoot) {
+    if (sysRoot == nullptr) return env->NewStringUTF("");
+    const char* utf = env->GetStringUTFChars(sysRoot, nullptr);
+    std::string found;
+    if (utf != nullptr) found = findDeckHidrawNode(utf);
+    if (utf != nullptr) env->ReleaseStringUTFChars(sysRoot, utf);
+    return env->NewStringUTF(found.c_str());
 }
 
 extern "C" JNIEXPORT jintArray JNICALL
@@ -2169,6 +2690,29 @@ Java_com_limelight_desktop_input_SdlController_nativeArrivalSmoke(JNIEnv* env, j
 // The pad rules without SDL devices, in order: the touchpad click's flag; a Steam Deck's state with A and every paddle down as the PC
 // gets it (the paddles never go); another pad's paddles (they go); a pad without Guide: Start+Select is Guide, then Start alone (back to
 // Start after Select's release); a pad with Guide: Start+Select stay as they are. The live state is kept aside.
+// Controller selection without SDL devices: for each scripted case, the indices selectControllers opens. Default policy respects
+// Steam Input (its virtual pad stays, the physical Deck is skipped); the force policy prefers the physical hidraw Deck. Other pads are
+// always opened.
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeControllerSelectionSmoke(JNIEnv* env, jobject) {
+    const Uint16 deck = STEAM_DECK_VENDOR, deckProduct = STEAM_DECK_PRODUCT, virtualProduct = STEAM_VIRTUAL_PRODUCT;
+    const auto flags = [](const std::vector<JoystickInfo>& devices, bool force) {
+        std::vector<jint> out;
+        for (const bool open : selectControllers(devices, force)) out.push_back(open ? 1 : 0);
+        return out;
+    };
+    std::vector<jint> values = flags({{deck, deckProduct, true, true}, {deck, virtualProduct, true, false}}, false);
+    for (const jint value : flags({{deck, deckProduct, true, true}}, false)) values.push_back(value);
+    for (const jint value : flags({{deck, virtualProduct, true, false}}, false)) values.push_back(value);
+    for (const jint value : flags({{deck, deckProduct, true, true}, {deck, virtualProduct, true, false}}, true)) values.push_back(value);
+    for (const jint value : flags({{deck, virtualProduct, true, false}}, true)) values.push_back(value);
+    for (const jint value : flags({{deck, deckProduct, true, true}, {0x045e, 0x0b12, true, true}, {deck, virtualProduct, true, false}}, false))
+        values.push_back(value);
+    jintArray result = env->NewIntArray(static_cast<jsize>(values.size()));
+    if (result != nullptr) env->SetIntArrayRegion(result, 0, static_cast<jsize>(values.size()), values.data());
+    return result;
+}
+
 extern "C" JNIEXPORT jintArray JNICALL
 Java_com_limelight_desktop_input_SdlController_nativePadRulesSmoke(JNIEnv* env, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);

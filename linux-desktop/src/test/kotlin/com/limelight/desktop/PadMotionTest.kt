@@ -37,6 +37,11 @@ class PadMotionTest {
         assertEquals(listOf(50f, -50f), sent.map { it.x })
     }
 
+    @Test fun anExplicitZeroGyroIsForwardedForStopAndHold() {
+        motion.forward(sample(3, GYRO, 10f, 0f, -5f, 0) + sample(3, GYRO, 0f, 0f, 0f, 5), 1)
+        assertEquals(listOf(Sent(3, GYRO, 10f, 0f, -5f), Sent(3, GYRO, 0f, 0f, 0f)), sent)
+    }
+
     private companion object {
         const val ACCEL = 1
         const val GYRO = 2

@@ -72,6 +72,17 @@ With "Gamepad motion sensors" on, a pad with a gyroscope or accelerometer (DualS
 Input off) announces them to the PC, and SDL's readings go to the PC at the rate the PC asks for (at most 200 Hz), the gyroscope
 through the shared `GyroSmoother` at the "Gyro smoothing" strength (`PadMotion.kt`).
 
+On the Steam Deck with Steam Input on, SDL sees only Steam's virtual pad (no motion sensors). DELOS then reads the Deck's own
+`/dev/hidraw*` (`28de:1205`) state reports directly, parses accelerometer and gyroscope in SDL's axes and full scales, and feeds
+them through the same rate limiter, `PadMotion`/`GyroSmoother` and Moonlight or PlayStation motion path under the virtual pad's
+controller number. "Gyroscope on other gamepads" is still required for the PC stream, as for any non-PlayStation pad. The direct
+source is opened only beside the virtual pad and only when neither a physical Deck nor SDL motion sensors are already active, so
+one pad has one motion source. Wake feature reports are retried at most every 2 s, three times per inactive period, and stop until
+new data arrives; a missing hidraw node is handled as no motion sensors. Gyro is sent as an exact zero (smoothing bypassed) when
+the stream menu opens, when focus is lost, when the stream stops and when the host turns gyro off. With
+`DELOS_STEAM_DECK_FORCE_REAL=1` the physical Deck path is used instead and uses the same wake/zero rules. Physical Deck testing
+remains required for the hidraw reporting rate, axis direction and Steam Input coexistence.
+
 ## Razer Kishi V3 Pro / Pro XL rumble
 
 SDL drives a wired Razer Kishi V3 Pro (1532:0724) or V3 Pro XL (1532:0729, 1532:0728) as a gamepad without rumble: the motors

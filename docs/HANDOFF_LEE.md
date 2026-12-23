@@ -247,10 +247,17 @@ preview line with its own UI and the worker. They are history; where they disagr
   shell-desktop's `LocalBackdropBlur` reports the pill's rounded rectangle, blur and opacity (`DelosHdrEffect.pill*`).
 - **PlayStation** frames never use `LiGetHdrMetadata` (that is the PC host's metadata).
 - **Docs:** `linux-desktop/package/linux/GRAPHICS_ARCHITECTURE.md`, the HDR section.
-- **Game Mode input.** Steam hides the Deck's own pad from SDL (`SDL_GAMECONTROLLER_IGNORE_DEVICES`); DELOS takes it off
-  the list and skips Steam Input's virtual copy, which has no back buttons (`sdl_controller.cpp`). gamescope's own focus
+- **Game Mode input.** Steam hides the Deck's own pad from SDL (`SDL_GAMECONTROLLER_IGNORE_DEVICES`). By default DELOS
+  respects Steam Input: it leaves that list alone and skips the physical Deck when Steam Input's virtual pad is present
+  (`sdl_controller.cpp`, issue #56 diagnostic for joystick jitter). `DELOS_STEAM_DECK_FORCE_REAL=1` restores taking the
+  Deck off the list and skipping the virtual copy, which has no back buttons (L4, R4, L5, R5); respecting Steam Input
+  can therefore lose the Deck's back buttons, trackpad handling and shortcuts. gamescope's own focus
   (`GAMESCOPE_FOCUSED_APP`, `GamescopeFocus.kt`) decides whether DELOS takes the pads (not while Steam's menus are open)
   and keeps touches as touches (`STEAM_TOUCH_CLICK_MODE` Passthrough while DELOS has the focus, the old mode given back).
+  **Steam Deck native motion:** beside Steam's virtual pad, `sdl_controller.cpp` reads the Deck's hidraw `0x09` IMU report
+  directly (same SDL axes and scales), announces accel/gyro when the existing motion settings allow it, wakes with bounded
+  retries, sends exact zero gyro on menu hold/focus loss/stop/sensor off, and falls back to the existing SDL path when the
+  physical Deck (or `DELOS_STEAM_DECK_FORCE_REAL=1`) or SDL sensors are in use.
   Never run `gamescopectl <convar>` without a value to read it: on this gamescope a bool convar without a value is set
   to false (it turned HDR output off once).
 
