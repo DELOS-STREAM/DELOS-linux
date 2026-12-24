@@ -1,15 +1,24 @@
 package com.limelight.shell.companion
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.limelight.shell.platform.pluralStringResource
-import com.limelight.shell.platform.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import com.limelight.R
 import com.limelight.shell.data.Avatar
+import com.limelight.shell.platform.pluralStringResource
+import com.limelight.shell.platform.stringResource
 import com.limelight.shell.ui.AvatarBadge
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.Symbols
+import com.limelight.shell.ui.px
 
 /*
  * The companion pages of the screens that show a summary of the main display (docs/DUAL_SCREEN.md): the two filter sheets, the profile, the profile
@@ -17,30 +26,23 @@ import com.limelight.shell.ui.Symbols
  * the owner's own reset path. The artwork page is in CompanionArtworkPage.kt.
  */
 
-/** How many matches a filter sheet shows: the chips of a filter row are cut to this many, the rest is counted ("+2"). */
-internal const val FILTER_CHIPS = 3
-
-/** The sentence about the number of matches: "12 of 36 images match." / "All 36 images." / "12 images match." (the total of an artwork list is not always known). */
+/** What a filter sheet leaves: [Of] so many of all, [All] while no filter is set, [Some] when the total was never loaded (an artwork list). */
 internal sealed interface FilterCount {
     data class Of(val shown: Int, val total: Int) : FilterCount
     data class All(val total: Int) : FilterCount
     data class Some(val shown: Int) : FilterCount
 }
 
-/** Which sentence of [FilterCount] tells [shown] of [total] while the filters are [active]; [total] null means it is not known (then only [shown] is said). */
+/** Which [FilterCount] tells [shown] of [total] while the filters are [active]; [total] null means it is not known (then only [shown] is said). */
 internal fun filterCount(shown: Int, total: Int?, active: Boolean): FilterCount = when {
     !active -> FilterCount.All(total ?: shown)
     total != null -> FilterCount.Of(shown, total)
     else -> FilterCount.Some(shown)
 }
 
-/** The "Reset filters" button: primary and live while a filter is set, dimmed and disabled when none is. [onReset] is the sheet's own reset path. */
-internal fun filterResetAction(label: String, active: Boolean, onReset: () -> Unit): PageAction =
-    PageAction(label, onReset, if (active) ButtonStyle.PRIMARY else ButtonStyle.NORMAL, enabled = active)
-
 /**
- * The summary of a filter sheet that is open on the main display: [chips] are the labels of the filters that are set (the library's or the artwork
- * tab's own, never both), [count] says how many items match. [onReset] runs what the sheet's X runs, for THIS list only, and leaves the sheet open.
+ * The summary of a filter sheet that is open on the main display: how many items match as one large number, and the [chips], the labels of the filters that
+ * are set (the library's or the artwork tab's own, never both). [onReset] runs what the sheet's X runs, for THIS list only, and leaves the sheet open.
  */
 @Immutable
 internal data class FilterPage(
@@ -56,50 +58,46 @@ internal data class FilterPage(
     override val priority: Int get() = PagePriority.MODAL
 
     @Composable
-    override fun Content() {
-        val colors = LocalDelosColors.current
-        PageCard { fit ->
-            PageHeading(
-                Symbols.FILTER,
-                stringResource(if (library) R.string.companion_filter_library_title else R.string.companion_filter_art_title),
-                stringResource(R.string.companion_filter_sub),
-            )
-            filterCountText(count, unit)?.let { BodyText(it, color = colors.accent2) }
-            val moreFormat = stringResource(R.string.companion_filter_more)
-            val labels = CompanionFit.chips(chips, FILTER_CHIPS, fit.budget.innerWidth, fit.metrics, more = { moreFormat.format(it) })
-            ChipRow(labels.ifEmpty { listOf(stringResource(R.string.companion_filter_none)) })
-            BodyText(stringResource(R.string.companion_filter_change_main), Modifier.optional(60), color = colors.text2)
-            Filler()
-            ActionRow(listOf(filterResetAction(stringResource(R.string.filters_art_reset), chips.isNotEmpty(), onReset)))
+    override fun Content() = CompanionFullPage {
+        val none = stringResource(R.string.companion_filter_none)
+        val rows = messageChips(chips.ifEmpty { listOf(none) }, CHIP_ROWS, stringResource(R.string.companion_filter_more))
+        val told = count?.let { filterCountText(it, unit) }
+        if (told == null) MessageBox(
+            stringResource(if (library) R.string.companion_filter_library_title else R.string.companion_filter_art_title), null, Symbols.FILTER, extraHeight = chipsHeight(rows.size),
+        ) { MessageChips(rows) }
+        else CompanionBox(Modifier.weight(1f).fillMaxWidth()) {
+            Column(Modifier.fillMaxSize().padding(horizontal = MessageFit.PAD_X.px, vertical = MessageFit.PAD_Y.px), Arrangement.spacedBy(MessageFit.GAP.px, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                CompanionText(told.first.toString(), 230, lineHeight = 1f, display = true)
+                CompanionText(told.second, MessageFit.TEXT, color = LocalDelosColors.current.text2, weight = FontWeight.Normal, maxLines = 2, align = TextAlign.Center, lineHeight = MessageFit.TEXT_LINE)
+                MessageChips(rows)
+            }
         }
+        CompanionActions(listOf(CompanionAction(stringResource(R.string.filters_art_reset), Symbols.CLOSE, onReset, primary = chips.isNotEmpty(), enabled = chips.isNotEmpty())))
+    }
+
+    private companion object {
+        /** The rows of chips; what does not fit them is counted ("+2"). */
+        const val CHIP_ROWS = 2
     }
 }
 
 /** What the sheet counts: the games of the library or the images of an artwork tab. */
 internal enum class FilterUnit { GAMES, IMAGES }
 
+/** The number that is shown large and the words that follow it. */
 @Composable
-private fun filterCountText(count: FilterCount?, unit: FilterUnit): String? = when (count) {
-    null -> null
-    is FilterCount.Of -> pluralStringResource(if (unit == FilterUnit.GAMES) R.plurals.companion_filter_games_of else R.plurals.companion_filter_images_of, count.total, count.shown, count.total)
-    is FilterCount.All -> pluralStringResource(if (unit == FilterUnit.GAMES) R.plurals.companion_filter_games_all else R.plurals.companion_filter_images_all, count.total, count.total)
-    is FilterCount.Some -> pluralStringResource(R.plurals.companion_filter_images_some, count.shown, count.shown)
+private fun filterCountText(count: FilterCount, unit: FilterUnit): Pair<Int, String> {
+    val apps = unit == FilterUnit.GAMES
+    return when (count) {
+        is FilterCount.Of -> count.shown to pluralStringResource(if (apps) R.plurals.companion_shell_match_apps else R.plurals.companion_shell_match_images, count.shown, count.total)
+        is FilterCount.All -> count.total to pluralStringResource(if (apps) R.plurals.companion_shell_all_apps else R.plurals.companion_shell_all_images, count.total)
+        is FilterCount.Some -> count.shown to pluralStringResource(R.plurals.companion_shell_some_images, count.shown)
+    }
 }
 
 /** The number of settings that differ from the catalog's defaults in [all] (a profile's stored preferences); [defaults] maps a setting's key to its default. */
 internal fun customSettingCount(all: Map<String, *>, defaults: Map<String, Any?>): Int =
     defaults.count { (key, default) -> all.containsKey(key) && all[key].toString() != default.toString() }
-
-/** Which sentence says what a profile has changed: [DEFAULTS] when nothing, else the counts that are not zero. [NONE] while the counts are not known yet. */
-internal enum class ProfileLine { NONE, DEFAULTS, SETTINGS, OVERRIDES, BOTH }
-
-internal fun profileLine(settings: Int?, overrides: Int?): ProfileLine = when {
-    settings == null || overrides == null -> ProfileLine.NONE
-    settings > 0 && overrides > 0 -> ProfileLine.BOTH
-    settings > 0 -> ProfileLine.SETTINGS
-    overrides > 0 -> ProfileLine.OVERRIDES
-    else -> ProfileLine.DEFAULTS
-}
 
 /**
  * The current profile (docs/DUAL_SCREEN.md): the avatar and name, how many settings and per-game overrides it holds (null while they are being counted,
@@ -110,34 +108,20 @@ internal data class ProfilePage(val name: String, val look: Avatar, val settings
     override val key: String get() = "profile"
 
     @Composable
-    override fun Content() {
-        val colors = LocalDelosColors.current
-        PageCard { fit ->
-            val title = CompanionFit.title(name, stringResource(R.string.companion_screen_profile), fit.budget.innerWidth - HEADING_DISC, fit.metrics)
-            PageHeading(Symbols.ACCOUNT_CIRCLE, title, stringResource(R.string.companion_profile_current))
-            AvatarBadge(look, AVATAR_SIZE, AVATAR_SIZE / 2, Modifier.optional(40))
-            val line = profileLine(settings, overrides)
-            val text = when (line) {
-                ProfileLine.NONE -> null
-                ProfileLine.DEFAULTS -> stringResource(R.string.companion_profile_defaults)
-                ProfileLine.SETTINGS -> stringResource(R.string.companion_profile_line_one, pluralStringResource(R.plurals.companion_profile_settings, settings ?: 0, settings ?: 0))
-                ProfileLine.OVERRIDES -> stringResource(R.string.companion_profile_line_one, pluralStringResource(R.plurals.companion_profile_overrides, overrides ?: 0, overrides ?: 0))
-                ProfileLine.BOTH -> stringResource(
-                    R.string.companion_profile_line_both,
-                    pluralStringResource(R.plurals.companion_profile_settings, settings ?: 0, settings ?: 0),
-                    pluralStringResource(R.plurals.companion_profile_overrides, overrides ?: 0, overrides ?: 0),
-                )
-            }
-            if (text != null && fit.metrics.lines(text, fit.budget.innerWidth) <= fit.budget.bodyLines) BodyText(text, Modifier.optional(60))
-            defaultPc?.let {
-                val pc = stringResource(R.string.companion_profile_default_pc, it)
-                if (fit.metrics.lines(pc, fit.budget.innerWidth) <= 1) BodyText(pc, Modifier.optional(50), color = colors.text2)
-            }
-            Filler()
-            BodyText(stringResource(R.string.companion_profile_edit_main), Modifier.optional(30), color = colors.accent)
-        }
+    override fun Content() = CompanionFullPage {
+        ProfileHead(name, look, stringResource(R.string.companion_profile_current))
+        val numbers = listOfNotNull(
+            settings?.let { CompanionFact(stringResource(R.string.companion_shell_fact_settings), it.toString(), big = true) },
+            overrides?.let { CompanionFact(stringResource(R.string.companion_shell_fact_apps), it.toString(), big = true) },
+        )
+        if (numbers.isNotEmpty()) CompanionFacts(numbers, Modifier.weight(1f), columns = 2)
+        if (defaultPc != null) CompanionFacts(listOf(CompanionFact(stringResource(R.string.pc_flags_default), defaultPc)), Modifier.weight(1f), columns = 1)
     }
 }
+
+@Composable
+private fun ProfileHead(name: String, look: Avatar, line: String) =
+    PageHead(name, stringResource(R.string.companion_screen_profile), line) { AvatarBadge(look, ROUND.toFloat(), ROUND / 2f) }
 
 /** The profile being created or edited, as it is typed on the main display (a draft: nothing is saved). */
 @Immutable
@@ -145,50 +129,21 @@ internal data class CreateProfilePage(val name: String, val look: Avatar) : Comp
     override val key: String get() = "create-profile"
 
     @Composable
-    override fun Content() {
-        val colors = LocalDelosColors.current
-        PageCard { fit ->
-            val shown = name.trim().ifEmpty { stringResource(R.string.firstrun_create_name_placeholder) }
-            val title = CompanionFit.title(shown, stringResource(R.string.companion_screen_create_profile), fit.budget.innerWidth - HEADING_DISC, fit.metrics)
-            PageHeading(Symbols.ACCOUNT_CIRCLE, title, stringResource(R.string.companion_create_draft))
-            AvatarBadge(look, AVATAR_SIZE, AVATAR_SIZE / 2, Modifier.optional(40))
-            BodyText(stringResource(R.string.companion_create_choose), color = colors.text)
-            BodyText(stringResource(R.string.companion_create_no_account), Modifier.optional(50), color = colors.text2)
-            Filler()
-            BodyText(stringResource(R.string.companion_profile_edit_main), Modifier.optional(30), color = colors.accent)
-        }
+    override fun Content() = CompanionFullPage {
+        ProfileHead(name.trim().ifEmpty { stringResource(R.string.firstrun_create_name_placeholder) }, look, stringResource(R.string.companion_create_draft))
+        MessageBox(
+            stringResource(R.string.companion_screen_create_profile), stringResource(R.string.companion_create_choose) + "\n" + stringResource(R.string.companion_create_no_account), Symbols.ACCOUNT_CIRCLE,
+        )
     }
 }
 
-/** The first run's welcome: what the second display is for, and the one step to take on the main display (B only when the step has a way back). */
+/** The first run's welcome: what the second display is for, and the one step to take on the main display. */
 @Immutable
-internal data class BootPage(val canGoBack: Boolean) : CompanionPage {
+internal data object BootPage : CompanionPage {
     override val key: String get() = "boot"
 
     @Composable
-    override fun Content() {
-        val colors = LocalDelosColors.current
-        val begin = stringResource(R.string.companion_boot_hint_begin)
-        val back = stringResource(R.string.shell_hint_back)
-        PageCard { fit ->
-            PageHeading(Symbols.INFO, stringResource(R.string.companion_screen_boot), stringResource(R.string.companion_boot_sub))
-            val text = CompanionFit.summary(
-                stringResource(R.string.companion_boot_text), stringResource(R.string.companion_purpose_boot), fit.budget.bodyLines, fit.budget.innerWidth, fit.metrics,
-                stringResource(R.string.companion_see_main),
-            )
-            BodyText(text, color = colors.text)
-            Filler()
-            HintList(bootHints(canGoBack, begin, back), 0, Modifier.optional(70))
-        }
+    override fun Content() = CompanionFullPage {
+        MessageBox(stringResource(R.string.companion_screen_boot), stringResource(R.string.companion_boot_text), Symbols.WAVING_HAND, short = stringResource(R.string.companion_purpose_boot))
     }
 }
-
-/** The hints of the Boot screen: A begins, B goes back only when the screen was opened from another one. */
-internal fun bootHints(canGoBack: Boolean, begin: String, back: String): List<CompanionHint> =
-    listOfNotNull(CompanionHint("A", null, begin), CompanionHint("B", null, back).takeIf { canGoBack })
-
-/** The diameter of the avatar of the profile pages, stage px. */
-private const val AVATAR_SIZE = 100f
-
-/** The disc of a page heading and the gap after it, stage px: what the title has less than the card's inner width. */
-private const val HEADING_DISC = 64f + 16f

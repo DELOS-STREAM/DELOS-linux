@@ -116,11 +116,10 @@ internal fun CompanionTheme(appearance: () -> StateFlow<Appearance>, content: @C
     val current by appearance().collectAsState()
     val context = LocalContext.current
     val systemHue = remember { systemAccentHue(context) }
-    val colors = animateDelosColors(delosColors(current, systemHue))
-    // The window behind Compose (it shows at the edges and before the first frame) is the palette's background too, not the theme's dark one
+    val colors = animateDelosColors(delosColors(current.copy(dark = true), systemHue))
+    // The panel is black in every theme (an OLED panel's own black), the window behind Compose too
     val window = (context as? Activity)?.window
-    val windowBackground = colors.bg.toArgb()
-    SideEffect { window?.setBackgroundDrawable(ColorDrawable(windowBackground)) }
+    SideEffect { window?.setBackgroundDrawable(ColorDrawable(android.graphics.Color.BLACK)) }
     CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides current.reducedMotion, com.limelight.shell.ui.LocalEdgeBlur provides current.edgeBlur.sigma) {
         Stage(current.stageSize, content = content)
     }

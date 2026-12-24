@@ -1,12 +1,14 @@
 package com.limelight.shell.companion
 
 import androidx.compose.runtime.Immutable
+import androidx.compose.ui.graphics.ImageBitmap
 import com.limelight.shell.StreamResultKind
+import java.lang.ref.WeakReference
 
 /*
  * The data and the pure choices of the launch / connect flow pages (docs/DUAL_SCREEN.md, "Launch and connect"): the loader of a game that is
  * starting, the result of a stream that ended and the problem of a connection that failed. Nothing here draws, nothing here reaches the shell: the
- * pages (CompanionFlowPages.kt) take what these functions choose, and the tests (CompanionFlowPagesTest) run them on every panel shape.
+ * pages (CompanionFlowPages.kt) take what these functions choose, and the tests (CompanionFlowPagesTest) run them at the lowest canvas.
  */
 
 /**
@@ -40,13 +42,7 @@ internal enum class StepKind { HOST_FOUND, LAUNCH_ACCEPTED, WAITING_VIDEO, STREA
 
 internal enum class StepMark { DONE, CURRENT, PENDING }
 
-/** One shown line of the step list; [hiddenAfter] is the number of pending steps folded into it ("+1 pending"). */
-internal data class StepRow(val kind: StepKind, val mark: StepMark, val hiddenAfter: Int = 0)
-
 internal object FlowSteps {
-    /** The rows a panel gives the list: all four on a tall panel, three on a short one (the fourth folds into "+1 pending"). */
-    fun rowBudget(budget: FitBudget): Int = if (budget.roomy) 4 else 3
-
     /**
      * The four steps with their marks: the host was found whenever a start runs at all; exactly one step is current, the ones before it are done, the ones
      * after it are pending.
@@ -64,19 +60,6 @@ internal object FlowSteps {
                 else -> StepMark.PENDING
             }
         }
-    }
-
-    /**
-     * The steps cut to [maxRows]: trailing pending steps fold into the count on the last shown row; when the current step would still not show,
-     * the oldest completed steps leave first. The current step is always shown.
-     */
-    fun rows(stage: StartStage, maxRows: Int): List<StepRow> {
-        val all = steps(stage)
-        if (all.size <= maxRows) return all.map { (kind, mark) -> StepRow(kind, mark) }
-        val current = all.indexOfFirst { it.second == StepMark.CURRENT }
-        val first = (current - (maxRows - 1)).coerceAtLeast(0)
-        val end = first + maxRows
-        return all.subList(first, end).mapIndexed { i, (kind, mark) -> StepRow(kind, mark, if (first + i == end - 1) all.size - end else 0) }
     }
 }
 
@@ -102,7 +85,33 @@ internal data class FlowLoader(
     /** The requested stream settings as the loader of the main display tells them ("1920 × 1080 · HEVC · 120 FPS"), null while unknown. */
     val requested: String?,
     val stage: StartStage,
-)
+    /** The game's logo; the stream activity knows none and takes the one the shell showed ([LoaderArt]). */
+    val art: LoaderArt? = null,
+) {
+    /** A console's stream: it is started without a PC, under the name of the platform (`launchPsStream`). */
+    val console: Boolean get() = pcId.isEmpty() && game == CONSOLE_APP
+
+    /** What starts, as its title: the game, else (a console's stream has none) the device. */
+    val title: String? get() = (if (console) pc else game)?.takeIf { it.isNotBlank() }
+
+    companion object {
+        const val CONSOLE_APP = "PlayStation"
+    }
+}
+
+/** The logo over a loader's steps. The shell keeps the last one here, so the loader the stream activity shows after it goes on with the same. */
+@Immutable
+internal class LoaderArt(val pcId: String, val game: String, logo: ImageBitmap?) {
+    private val picture = WeakReference(logo)
+    val logo: ImageBitmap? get() = picture.get()
+
+    companion object {
+        @Volatile var last: LoaderArt? = null
+
+        /** The logo of [loader]: its own, else the shell's last one when it is of the same game on the same PC. */
+        fun of(loader: FlowLoader): LoaderArt? = loader.art ?: last?.takeIf { it.pcId == loader.pcId && it.game == loader.game }
+    }
+}
 
 /** What a result of a stream that ended is made of. */
 @Immutable
@@ -112,84 +121,44 @@ internal data class FlowResult(
     val sentence: String,
     /** The technical text behind Details on the main display, null when there is none. */
     val details: String?,
-    val game: String,
-    val pc: String,
-    val pcId: String,
+    /** A console's stream: its pages wear the PlayStation look and say console. */
+    val console: Boolean = false,
 )
 
 internal object FlowText {
-    /** The disc of a heading and the gap after it: the title and the subtitle have the card's width less this. */
-    const val HEADING_INSET = 80f
+    /** What a wide chip of technical text may hold: longer, it stays on the main display. */
+    const val CODE_LENGTH = 56
 
-    /** The first of [candidates] that fits one line of [width] (null when none does). */
-    fun oneLine(candidates: List<String>, width: Float, metrics: TextMetrics, kind: FitText = FitText.BODY): String? =
-        candidates.firstOrNull { it.isNotBlank() && metrics.lines(it, width, kind) <= 1 }
-
-    /** A short name for a PC whose own name does not fit: "PC · 7C2A" (the prefix alone when the PC has no id). */
-    fun pcAlias(prefix: String, uuid: String): String = if (uuid.any { it.isLetterOrDigit() }) CompanionFit.alias(prefix, uuid) else prefix
-
-    /** The title of a heading: the first of [candidates] that fits one line, else the last one (an authored short title). */
-    fun title(candidates: List<String>, width: Float, metrics: TextMetrics): String =
-        oneLine(candidates.dropLast(1), width, metrics, FitText.TITLE) ?: candidates.last()
+    private val NUMBER = Regex("-?\\d{2,}|0x[0-9A-Fa-f]+")
 
     /**
-     * "game · PC" under a heading: the whole line, then with the PC's alias, then the game alone, then the PC alone; the alias when nothing fits
-     * (a blank game or PC is left out).
+     * What identifies a failure for whoever helps with it: the first short line of its technical text with an error code, else the first short line; null when
+     * there is none or it only repeats the [sentence].
      */
-    fun gameAndPc(game: String, pc: String, alias: String, width: Float, metrics: TextMetrics): String {
-        val both = { name: String -> listOf(game, name).filter { it.isNotBlank() }.joinToString(" \u00b7 ") }
-        return oneLine(listOf(both(pc), both(alias), game, pc), width, metrics) ?: alias
+    fun code(details: String?, sentence: String): String? {
+        val lines = details.orEmpty().lineSequence().map { it.trim() }.filter { it.isNotEmpty() && it.length <= CODE_LENGTH && it != sentence.trim() }.toList()
+        return lines.firstOrNull { NUMBER.containsMatchIn(it) } ?: lines.firstOrNull()
     }
+
+    /** What a portal says under its title without its last part, the way out with a controller ("... · B cancels"): the page has a button for it. */
+    fun portalNote(sub: String, cancellable: Boolean): String = if (cancellable) sub.substringBeforeLast(SEPARATOR, "") else sub
 
     /** The parts of the requested settings from the long to the short form: everything, resolution and the last part (codec left out), the resolution. */
     fun requestedForms(requested: String?): List<String> {
-        val parts = requested.orEmpty().split(" \u00b7 ").map { it.trim() }.filter { it.isNotEmpty() }
+        val parts = requested.orEmpty().split(SEPARATOR).map { it.trim() }.filter { it.isNotEmpty() }
         if (parts.isEmpty()) return emptyList()
-        return listOfNotNull(parts.joinToString(" \u00b7 "), if (parts.size >= 3) "${parts.first()} \u00b7 ${parts.last()}" else null, parts.first()).distinct()
+        return listOfNotNull(parts.joinToString(SEPARATOR), if (parts.size >= 3) "${parts.first()}$SEPARATOR${parts.last()}" else null, parts.first()).distinct()
     }
 
     /**
-     * The loader's line under its title: "PC · requested 1920 × 1080 · HEVC · 120 FPS" in the longest form that fits one line (the PC's alias when
-     * its name is too long), else the PC alone; [format] joins the PC and the settings ("%1$s · requested %2$s").
+     * The loader's line under its title: the PC and the settings in the longest form that fits one line, the settings alone when the PC's name is too long for
+     * all of them, else null.
      */
-    fun requestedLine(pc: String, alias: String, requested: String?, format: (String, String) -> String, width: Float, metrics: TextMetrics): String {
-        val candidates = ArrayList<String>()
-        for (name in listOf(pc, alias)) {
-            if (name.isBlank()) continue
-            requestedForms(requested).forEach { candidates += format(name, it) }
-        }
-        candidates += listOf(pc, alias)
-        return oneLine(candidates, width, metrics) ?: alias
+    fun requestedLine(pc: String, requested: String?, width: Float, metrics: TextMetrics): String? {
+        val forms = requestedForms(requested)
+        val named = if (pc.isBlank()) emptyList() else forms.map { "$pc$SEPARATOR$it" }
+        return (named + forms + pc).firstOrNull { it.isNotBlank() && metrics.lines(it, width) <= 1 }
     }
 
-    /**
-     * The text of a result under its heading, in the body budget and made of whole sentences only: what the app says happened and what to do next
-     * ([sentence] and [guidance]); when both do not fit, the sentence with the short guidance, then the guidance, then the short guidance, then [last].
-     */
-    fun resultBody(sentence: String, guidance: String, guidanceShort: String, budget: FitBudget, metrics: TextMetrics, last: String): String {
-        fun fits(text: String) = text.isNotBlank() && metrics.lines(text, budget.innerWidth) <= budget.bodyLines
-        val candidates = listOf(
-            listOf(sentence, guidance), listOf(sentence, guidanceShort), listOf(guidance), listOf(guidanceShort),
-        ).map { parts -> parts.filter { it.isNotBlank() }.joinToString(" ") }
-        return candidates.firstOrNull(::fits) ?: last
-    }
-
-    /** The first line of a failure's technical text (the failing stage and its error code), when it fits [maxLines]; else null (the sentence says it). */
-    fun errorLine(details: String?, maxLines: Int, width: Float, metrics: TextMetrics): String? =
-        details?.lineSequence()?.map { it.trim() }?.firstOrNull { it.isNotEmpty() }?.takeIf { metrics.lines(it, width) <= maxLines }
-
-    /** The error text of a failed start: what the app says plus the technical lines after the first one; [short] and [last] are the authored fallbacks. */
-    fun errorText(sentence: String, details: String?, short: String, budget: FitBudget, metrics: TextMetrics, last: String): String {
-        val rest = details.orEmpty().lines().map { it.trim() }.filter { it.isNotEmpty() }.drop(1)
-        val full = (listOf(sentence.trim()) + rest).filter { it.isNotEmpty() }.joinToString("\n")
-        return CompanionFit.summary(full, short, budget.errorLines, budget.innerWidth, metrics, last)
-    }
-
-    /** The recovery sentence in its two lines; blank when even the short form does not fit. */
-    fun recovery(full: String, short: String, budget: FitBudget, metrics: TextMetrics): String =
-        CompanionFit.summary(full, short, budget.recoveryLines, budget.innerWidth, metrics, "")
-
-    /** The text under the portal's heading: [sub] in whole sentences within the body budget, blank when nothing fits. */
-    fun portalNote(sub: String, budget: FitBudget, metrics: TextMetrics): String =
-        CompanionFit.summary(sub, "", budget.bodyLines, budget.innerWidth, metrics, "")
+    const val SEPARATOR = " \u00b7 "
 }

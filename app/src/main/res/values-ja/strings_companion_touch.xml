@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_touch_latency">総遅延 %1$s ms</string>
+    <string name="companion_touch_tap">1本指でタップ</string>
+    <string name="companion_touch_tap_note">左ボタン</string>
+    <string name="companion_touch_two">2本指</string>
+    <string name="companion_touch_two_note">右ボタン</string>
+    <string name="companion_touch_scroll">2本指でドラッグ</string>
+    <string name="companion_touch_scroll_note">ページをスクロール</string>
+    <string name="companion_touch_console_tap">タップ</string>
+    <string name="companion_touch_console_tap_note">押し込み（地図など）</string>
+    <string name="companion_touch_console_swipe">スワイプ</string>
+    <string name="companion_touch_console_swipe_note">ゲームごとの操作</string>
+    <string name="companion_touch_console_two_note">ズームなど</string>
+    <string name="companion_touch_create">クリエイト</string>
+    <string name="companion_touch_options">オプション</string>
+    <string name="companion_touch_muted">ミュート中</string>
+</resources>

@@ -263,6 +263,26 @@ internal class FakeStreamMenuHost(initialUpscalerMode: Int = 2, private val long
     override val microphoneMuted get() = muted
     override fun setMicrophoneMuted(muted: Boolean) { this.muted = muted }
 
+    /** What only some devices have (`preview_screen companion`): gyro aiming on a console, gyro smoothing and a measured GPU that keeps up. */
+    var everything = false
+    override val gpuVerdict get() = if (!everything) null else com.limelight.binding.video.GpuFit.Fit.FITS.let { com.limelight.shell.settings.GpuVerdict(it, true, it, 60, 120, 1080) }
+    private var aim by mutableStateOf("aim")
+    private var aimH by mutableIntStateOf(100)
+    private var aimV by mutableIntStateOf(80)
+    private var smoothing by mutableIntStateOf(30)
+    override val gyroAimMode get() = aim.takeIf { everything && console }
+    override val gyroAimAvailable get() = gyroAimMode != null && aim != "off"
+    override fun setGyroAimMode(mode: String) { aim = mode }
+    override fun gyroAimSensitivity(horizontal: Boolean) = if (horizontal) aimH else aimV
+    override fun setGyroAimSensitivity(horizontal: Boolean, percent: Int) { if (horizontal) aimH = percent else aimV = percent }
+    override val gyroSmoothingAvailable get() = everything
+    override val gyroSmoothingEnabled get() = everything
+    override val gyroSmoothing get() = smoothing
+    override fun setGyroSmoothing(percent: Int) { smoothing = percent }
+    private var fit by mutableStateOf(com.limelight.preferences.PreferenceConfiguration.ScaleMode.FIT)
+    override val videoScaleMode get() = fit
+    override fun setVideoScaleMode(mode: com.limelight.preferences.PreferenceConfiguration.ScaleMode) { fit = mode }
+
     override fun sendClipboard() = Unit
     override fun getClipboard() = Unit
     override fun sendTaskManager() = Unit

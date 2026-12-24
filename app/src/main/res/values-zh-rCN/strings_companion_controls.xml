@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_controls_rumble">震动</string>
+    <string name="companion_controls_mouse">鼠标与触控板</string>
+    <string name="companion_controls_pointer_speed">指针速度</string>
+    <string name="companion_controls_glide">惯性</string>
+    <string name="companion_controls_glide_note">轻扫后指针会继续滑动</string>
+    <string name="companion_controls_glide_short">短</string>
+    <string name="companion_controls_glide_medium">中</string>
+    <string name="companion_controls_glide_long">长</string>
+    <string name="companion_controls_haptics">振动</string>
+    <string name="companion_controls_tap">轻触点击</string>
+    <string name="companion_controls_natural">自然滚动</string>
+    <string name="companion_controls_main_touch">主屏幕上的触控</string>
+    <string name="companion_controls_overlay_off_note">纯净画面</string>
+    <string name="companion_controls_overlay_compact_note">一行</string>
+    <string name="companion_controls_overlay_full_note">全部显示在角落</string>
+    <string name="companion_controls_overlay_example">画面效果：不显示数据</string>
+    <string name="companion_controls_pearl_note">低分辨率下画面也更清晰</string>
+    <string name="companion_controls_sharpen_note">负载最低，仅锐化边缘</string>
+    <string name="companion_controls_tide_note">DELOS Tide 在游戏帧之间补充帧。画面更流畅，响应略慢。</string>
+    <string name="companion_controls_fps_note">从 %1$d 到 %2$d FPS</string>
+    <string name="companion_controls_gyro_sideways">左右</string>
+    <string name="companion_controls_gyro_up_down">上下</string>
+    <string name="companion_controls_shot_saved">截图已保存</string>
+</resources>

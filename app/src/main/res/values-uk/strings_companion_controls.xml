@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_controls_rumble">Вібрація</string>
+    <string name="companion_controls_mouse">Миша й тачпад</string>
+    <string name="companion_controls_pointer_speed">Швидкість курсора</string>
+    <string name="companion_controls_glide">Інерція</string>
+    <string name="companion_controls_glide_note">Після змаху курсор котиться далі</string>
+    <string name="companion_controls_glide_short">Коротка</string>
+    <string name="companion_controls_glide_medium">Середня</string>
+    <string name="companion_controls_glide_long">Довга</string>
+    <string name="companion_controls_haptics">Вібрація</string>
+    <string name="companion_controls_tap">Дотик клацає</string>
+    <string name="companion_controls_natural">Природне прокручування</string>
+    <string name="companion_controls_main_touch">Дотик на головному екрані</string>
+    <string name="companion_controls_overlay_off_note">Чиста картинка</string>
+    <string name="companion_controls_overlay_compact_note">Один рядок</string>
+    <string name="companion_controls_overlay_full_note">Усе в кутку</string>
+    <string name="companion_controls_overlay_example">Так виглядатиме картинка: без даних</string>
+    <string name="companion_controls_pearl_note">Чіткіша картинка навіть із нижчої роздільності</string>
+    <string name="companion_controls_sharpen_note">Найменше навантаження, лише різкіші краї</string>
+    <string name="companion_controls_tide_note">DELOS Tide додає кадри між кадрами гри. Картинка плавніша, відгук трохи повільніший.</string>
+    <string name="companion_controls_fps_note">З %1$d до %2$d FPS</string>
+    <string name="companion_controls_gyro_sideways">Ліворуч і праворуч</string>
+    <string name="companion_controls_gyro_up_down">Угору та вниз</string>
+    <string name="companion_controls_shot_saved">Знімок екрана збережено</string>
+</resources>

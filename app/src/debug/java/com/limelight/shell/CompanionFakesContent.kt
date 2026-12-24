@@ -5,11 +5,9 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
-import com.limelight.shell.companion.ArtLine
-import com.limelight.shell.companion.ArtTone
 import com.limelight.shell.companion.ArtworkPage
 import com.limelight.shell.companion.BootPage
-import com.limelight.shell.companion.CompanionHint
+import com.limelight.shell.companion.CompanionFact
 import com.limelight.shell.companion.CompanionHostLine
 import com.limelight.shell.companion.CompanionPage
 import com.limelight.shell.companion.CompanionState
@@ -23,7 +21,7 @@ import com.limelight.shell.data.AVATARS
 
 /**
  * Debug builds only: made-up companion states of the artwork, filter, profile, create-profile and boot pages, by the name of `companion_fake`:
- * `artwork`, `artwork_filter`, `library_filter`, `library_filter_none`, `profile`, `create_profile`, `boot`. The data has the shape the screens publish;
+ * `artwork`, `artwork_wide`, `artwork_first`, `artwork_filter`, `library_filter`, `library_filter_many`, `library_filter_none`, `profile`, `create_profile`, `boot`. The data has the shape the screens publish;
  * the buttons only write to the log (`adb logcat -s CompanionPreview`).
  */
 internal object CompanionFakesContent {
@@ -31,12 +29,15 @@ internal object CompanionFakesContent {
 
     fun state(name: String): CompanionState? = when (name) {
         "artwork" -> shell(artwork())
+        "artwork_wide" -> shell(artwork(portal(1920, 620)))
+        "artwork_first" -> shell(ArtworkPage(null, 2f / 3f, listOf(CompanionFact("Source", "Your PC (Vibepollo)")), inUse = true) { log("use image") })
         "artwork_filter" -> shell(artwork(), FilterPage(false, listOf("Cover", "Alternative", "600 × 900"), FilterCount.Of(12, 36), FilterUnit.IMAGES) { log("reset artwork filters") })
         "library_filter" -> shell(FilterPage(true, listOf("Action", "Native HDR", "10–30 h"), FilterCount.Of(7, 48), FilterUnit.GAMES) { log("reset library filters") })
+        "library_filter_many" -> shell(FilterPage(true, List(14) { "Role-playing ${it + 1}" }, FilterCount.Of(1204, 2048), FilterUnit.GAMES) { log("reset library filters") })
         "library_filter_none" -> shell(FilterPage(true, emptyList(), FilterCount.All(48), FilterUnit.GAMES) { log("reset library filters") })
         "profile" -> shell(ProfilePage("Voyager", AVATARS[1], 8, 3, "Gaming PC"))
         "create_profile" -> shell(CreateProfilePage("Voyager", AVATARS[1]))
-        "boot" -> shell(BootPage(canGoBack = false), welcome = true)
+        "boot" -> shell(BootPage, welcome = true)
         else -> null
     }
 
@@ -44,24 +45,17 @@ internal object CompanionFakesContent {
         android.util.Log.i(TAG, message)
     }
 
-    private fun artwork() = ArtworkPage(
-        title = "Asterfall cover",
-        image = portal(),
-        placeholderRatio = 600f / 900f,
-        lines = listOf(
-            ArtLine("600 × 900 · PNG", "600 × 900 · PNG", ArtTone.NORMAL, 90),
-            ArtLine("Score 95", "Score 95", ArtTone.SEA, 70),
-            ArtLine("Studio Sample", "Studio Sample", ArtTone.NORMAL, 30),
-            ArtLine("Added 10 Nov 2026", "10 Nov 2026", ArtTone.MUTED, 50),
-            ArtLine("In use", "In use", ArtTone.GOLD, 100),
-        ),
+    private fun artwork(image: androidx.compose.ui.graphics.ImageBitmap = portal(600, 900)) = ArtworkPage(
+        image = image, placeholderRatio = 600f / 900f,
+        facts = listOf(CompanionFact("Dimensions", "${image.width} \u00d7 ${image.height} \u00b7 PNG"), CompanionFact("Type", "Static"), CompanionFact("Author", "Studio Sample"), CompanionFact("Score", "95")),
         inUse = false,
     ) { log("use image") }
 
-    /** A 600 x 900 picture drawn in code (a ring over dark mountains), the 2:3 shape of a cover; no asset file. */
-    private fun portal(): androidx.compose.ui.graphics.ImageBitmap {
-        val bitmap = Bitmap.createBitmap(600, 900, Bitmap.Config.ARGB_8888)
+    /** A [width] x [height] picture drawn in code (a ring over dark mountains); no asset file. */
+    internal fun portal(width: Int, height: Int): androidx.compose.ui.graphics.ImageBitmap {
+        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
+        canvas.scale(width / 600f, height / 900f)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = 0xFF0B1B2B.toInt()
         canvas.drawRect(0f, 0f, 600f, 900f, paint)
@@ -77,10 +71,6 @@ internal object CompanionFakesContent {
         return bitmap.asImageBitmap()
     }
 
-    private val hints = listOf(CompanionHint("A", null, "Select"), CompanionHint("B", null, "Back"))
-
-    private fun shell(vararg pages: CompanionPage, welcome: Boolean = false): CompanionState {
-        val context = ShellContext("Artwork", "Choose the pictures for this game.", hints, CompanionHostLine("GAMING-PC", "Online", null), welcome)
-        return CompanionState.Shell(if (welcome) null else "GAMING-PC", pages.toList(), context)
-    }
+    private fun shell(vararg pages: CompanionPage, welcome: Boolean = false): CompanionState =
+        CompanionState.Shell(if (welcome) null else "GAMING-PC", pages.toList(), ShellContext(CompanionHostLine("GAMING-PC", "Online", null), welcome))
 }

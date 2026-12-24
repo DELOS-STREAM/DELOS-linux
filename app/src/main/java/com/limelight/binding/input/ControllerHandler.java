@@ -370,6 +370,15 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         return active == null ? null : active.playback.getProblem();
     }
 
+    /**
+     * Whether a game's rumble plays now on a vibrator Android drives. The device's motor plays one vibration at a time, so a tick of the
+     * companion screen's touchpad would end a rumble that lasts until the game's next value.
+     */
+    public boolean isGameRumbling() {
+        ActiveRumble active = activeRumble;
+        return active != null && (active.playback.getLastAmplitude() > 0 || active.devicePlayback.getLastAmplitude() > 0);
+    }
+
     /** The stream menu's live gain applies to held controller rumble, not emulated device vibration. */
     public void refreshRumbleIntensity() {
         ActiveRumble active = activeRumble;

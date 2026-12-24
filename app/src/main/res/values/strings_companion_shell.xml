@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- The pages of the shell on the companion screen, the second panel of a dual-screen device (docs/DUAL_SCREEN.md) -->
+    <!-- A sleeping PC is focused: the title of its page -->
+    <string name="companion_shell_asleep_title">This PC is asleep</string>
+    <string name="companion_shell_asleep_text">DELOS wakes it over the network. It usually takes about half a minute.</string>
+    <!-- A PC that does not answer is focused -->
+    <string name="companion_shell_offline_title">This PC is offline</string>
+    <!-- How pairing with a PIN goes; the title over it is Pair a PC -->
+    <string name="companion_shell_pair_text">DELOS shows four digits. You type them on the PC.</string>
+    <!-- Label of a fact of a PC: the speed its last link test found -->
+    <string name="companion_shell_link_test">Link test</string>
+    <!-- Label of a number: how many settings of the profile differ from the defaults -->
+    <string name="companion_shell_fact_settings">Own settings</string>
+    <!-- Label of a number: how many apps have settings of their own -->
+    <string name="companion_shell_fact_apps">Apps with own settings</string>
+    <!-- The steps of a stream start, in order: the PC (or the console) was found, the app starts, waiting for video, the stream runs -->
+    <string name="companion_shell_step_pc">PC found</string>
+    <string name="companion_shell_step_console">Console found</string>
+    <string name="companion_shell_step_start">Starting the app</string>
+    <!-- The same step on a console, where no app is started -->
+    <string name="companion_shell_step_connect">Connecting to the console</string>
+    <string name="companion_shell_step_run">Stream running</string>
+    <!-- After a console stream was lost -->
+    <string name="companion_shell_lost_console">The app may still be running on the console. Connect again to go on.</string>
+    <!-- What to check after a console stream could not start -->
+    <string name="companion_shell_recovery_console">Check that the console is on and on the same network. Then try again.</string>
+    <!-- Before the current value of a setting -->
+    <string name="companion_shell_now_set">Now set to</string>
+    <!-- What a setting costs on one axis (GPU, latency, network); under the axis's name -->
+    <string name="companion_shell_load_none">No load</string>
+    <string name="companion_shell_load_low">Low load</string>
+    <string name="companion_shell_load_medium">Medium load</string>
+    <string name="companion_shell_load_high">High load</string>
+    <!-- Labels of the clock page's facts -->
+    <string name="companion_shell_fact_status">Status</string>
+    <string name="companion_shell_fact_battery">Battery</string>
+    <!-- Button: open the screen that finds and pairs a PC -->
+    <string name="companion_shell_find_pc">Find a PC</string>
+    <!-- A console that was found and is not paired is focused -->
+    <string name="companion_shell_pair_console_title">Pair the console with a code</string>
+    <string name="companion_shell_pair_console_text">You sign in to PlayStation once. Then you type the code from the console’s Remote Play settings.</string>
+    <!-- The console's eight-digit code is being typed on the main display -->
+    <string name="companion_shell_code_title">Enter the code from the console</string>
+    <string name="companion_shell_code_text">Find it in Settings › System › Remote Play › Pair Device. Type the eight digits on the main display.</string>
+    <!-- Labels of a console's and an image's facts -->
+    <string name="companion_shell_fact_model">Model</string>
+    <string name="companion_shell_fact_author">Author</string>
+    <string name="companion_shell_fact_score">Score</string>
+    <string name="companion_shell_fact_added">Added</string>
+    <string name="companion_shell_fact_source">Source</string>
+    <!-- Under a very large number of apps that match the filters; %1$d is the number of all apps -->
+    <plurals name="companion_shell_match_apps">
+        <item quantity="one">app matches the filters, out of %1$d</item>
+        <item quantity="other">apps match the filters, out of %1$d</item>
+    </plurals>
+    <!-- The same for the images of an artwork tab -->
+    <plurals name="companion_shell_match_images">
+        <item quantity="one">image matches the filters, out of %1$d</item>
+        <item quantity="other">images match the filters, out of %1$d</item>
+    </plurals>
+    <!-- The same while the number of all images is not known -->
+    <plurals name="companion_shell_some_images" tools:ignore="ImpliedQuantity">
+        <item quantity="one">image matches the filters</item>
+        <item quantity="other">images match the filters</item>
+    </plurals>
+    <!-- Under the number of all apps while no filter is set -->
+    <plurals name="companion_shell_all_apps" tools:ignore="ImpliedQuantity">
+        <item quantity="one">app in the library</item>
+        <item quantity="other">apps in the library</item>
+    </plurals>
+    <!-- Under the number of all images while no filter is set -->
+    <plurals name="companion_shell_all_images" tools:ignore="ImpliedQuantity">
+        <item quantity="one">image to choose from</item>
+        <item quantity="other">images to choose from</item>
+    </plurals>
+    <string name="companion_shell_game_played">Played</string>
+    <string name="companion_shell_game_last">Last played</string>
+    <string name="companion_shell_game_length">Full game</string>
+</resources>

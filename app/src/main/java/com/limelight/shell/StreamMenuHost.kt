@@ -264,3 +264,13 @@ internal interface StreamMenuHost {
 internal fun StreamMenuHost.setOverlay(on: Boolean, compact: Boolean) {
     repeat(overlayPresses(overlayOn, overlayCompact, on, compact)) { toggleOverlay() }
 }
+
+/** Turns off a DELOS Pearl or DELOS Tide that runs but is too slow for the stream as it is now, by this [verdict]; true when it did. */
+internal fun StreamMenuHost.turnOffWhatDoesNotFit(verdict: com.limelight.shell.settings.GpuVerdict?): Boolean {
+    if (verdict == null) return false
+    val pearl = verdict.measured && !verdict.pearlFits && upscalerRequested && upscalerMode == com.limelight.preferences.UpscalerMode.PEARL.index()
+    val tide = frameGenMultiplier > 1 && !verdict.tideFits && (verdict.measured || !verdict.tideRoom)
+    if (pearl) setUpscalingEnabled(false)
+    if (tide) setFrameGenMultiplier(1)
+    return pearl || tide
+}

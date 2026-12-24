@@ -88,6 +88,24 @@ class ArtworkStoreTest {
         }
     }
 
+    /** The companion's logo has the size of its own box; the title's was stretched there. A replaced one is not the old one from memory. */
+    @Test fun theLargeLogoFitsItsBoxAndFollowsANewChoice() {
+        JpegServer(jpeg(600, 300, Color.BLUE)).use { server ->
+            CompositionDriver().use { driver ->
+                fun large(of: App = app) = driver.await(driver.scope.async { store.largeLogo(pc, of, 1240f, 620f) })
+                assertNull("no logo", large())
+                imageFile(app, ArtKind.LOGO).writeBytes(jpeg(2400, 1800, Color.RED))
+                assertImage(large(), 827, 620, Color.RED)
+                assertImage(large(), 827, 620, Color.RED)
+                driver.await(driver.scope.async { store.apply(pc, app, ArtKind.LOGO, SgdbImage(5019, server.url, server.url, 600, 300)) })
+                assertImage(large(), 600, 300, Color.BLUE)
+                imageFile(app, ArtKind.LOGO).writeText("")
+                driver.await(driver.scope.async { store.apply(pc, app, ArtKind.LOGO, null) })
+                assertNull("removed", large())
+            }
+        }
+    }
+
     @Test fun manualSelectionRemovalAndReselectionUpdateAnAlreadyComposedConsumer() {
         JpegServer(jpeg(1920, 620, Color.RED)).use { server ->
             val first = SgdbImage(5018, server.url, server.url, 1920, 620)

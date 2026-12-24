@@ -49,7 +49,6 @@
     <string name="ps_settings_model">%1$s 设置</string>
     <string name="ps_model_ps5_meta">HEVC 和 HDR</string>
     <string name="ps_model_ps4_meta">H.264，无 HDR</string>
-    <string name="ps_settings_purpose">每次 PlayStation 串流的画面、声音和连接方式。</string>
     <string name="ps_settings_note">这些设置适用于每次 PlayStation 串流。电脑的设置保持不变。</string>
     <string name="ps_settings_tab_picture">画面</string>
     <string name="ps_settings_tab_network">网络</string>

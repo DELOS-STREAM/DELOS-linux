@@ -74,6 +74,7 @@ import com.limelight.shell.ShapeSimulatorMenu
 import com.limelight.shell.companion.CompanionDim
 import com.limelight.shell.companion.CompanionHelp
 import com.limelight.shell.companion.PublishCompanionHelp
+import com.limelight.shell.companion.settingValue
 import com.limelight.shell.companion.companionShowsHelp
 import com.limelight.shell.companion.helpShort
 import com.limelight.shell.companion.hidesDescription
@@ -626,7 +627,7 @@ fun DebugInfoScreen() {
         title = helpTitle,
         body = helpBody,
         short = helpShort(null, helpBody, helpTitle),
-        section = stringResource(R.string.companion_screen_debug),
+        value = settingValue(res, focused?.value),
         details = focused?.details,
     )
     PublishCompanionHelp(help)

@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_controls_rumble">振動</string>
+    <string name="companion_controls_mouse">マウスとタッチパッド</string>
+    <string name="companion_controls_pointer_speed">ポインターの速度</string>
+    <string name="companion_controls_glide">慣性</string>
+    <string name="companion_controls_glide_note">はじくとポインターが滑り続けます</string>
+    <string name="companion_controls_glide_short">短い</string>
+    <string name="companion_controls_glide_medium">中</string>
+    <string name="companion_controls_glide_long">長い</string>
+    <string name="companion_controls_haptics">振動</string>
+    <string name="companion_controls_tap">タップでクリック</string>
+    <string name="companion_controls_natural">ナチュラルスクロール</string>
+    <string name="companion_controls_main_touch">メイン画面のタッチ</string>
+    <string name="companion_controls_overlay_off_note">映像だけ</string>
+    <string name="companion_controls_overlay_compact_note">1行</string>
+    <string name="companion_controls_overlay_full_note">隅にすべて表示</string>
+    <string name="companion_controls_overlay_example">映像の見え方：情報なし</string>
+    <string name="companion_controls_pearl_note">低い解像度でもくっきりした映像</string>
+    <string name="companion_controls_sharpen_note">負荷は最小、輪郭だけをシャープに</string>
+    <string name="companion_controls_tide_note">DELOS Tideがゲームのフレームの間を補います。映像は滑らかに、反応は少し遅くなります。</string>
+    <string name="companion_controls_fps_note">%1$dから%2$d FPSへ</string>
+    <string name="companion_controls_gyro_sideways">左右</string>
+    <string name="companion_controls_gyro_up_down">上下</string>
+    <string name="companion_controls_shot_saved">スクリーンショットを保存しました</string>
+</resources>

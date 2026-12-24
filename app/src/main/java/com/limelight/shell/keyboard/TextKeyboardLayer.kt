@@ -88,6 +88,7 @@ import com.limelight.shell.ui.glideTarget
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.stageUnit
 import com.limelight.shell.ui.tpx
+import com.limelight.shell.ui.fullLook
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
@@ -418,13 +419,13 @@ private fun Keys(
             Modifier
                 .matchParentSize()
                 .graphicsLayer { alpha = barFade.value }
-                .dropShadow(RectangleShape) {
+                .fullLook { dropShadow(RectangleShape) {
                     radius = 60f * k
                     spread = -8f * k
                     offset = Offset(0f, -24f * k)
                     color = Color.Black
                     alpha = .5f
-                }
+                } }
                 .background(Brush.verticalGradient(listOf(palette.barTop, palette.barBottom))),
         )
         GlideRingHost(
@@ -523,6 +524,7 @@ private fun AccentStripLayer(
     val side = KeyboardMetrics.SIDE * k
     // Its first choice over the key, kept inside the window
     val left = (bounds.center.x - (STRIP_PAD + cell / 2f) * k).coerceIn(side, maxOf(side, layer.size.width - side - width * k))
+    val stripShape = RoundedCornerShape(STRIP_CORNER.px)
     Row(
         Modifier
             .offset { IntOffset(left.roundToInt(), (bounds.top - (STRIP_LIFT + height) * k).roundToInt()) }
@@ -532,16 +534,16 @@ private fun AccentStripLayer(
                 scaleX = grow.value
                 scaleY = grow.value
             }
-            .dropShadow(RoundedCornerShape(STRIP_CORNER.px)) {
+            .fullLook { dropShadow(stripShape) {
                 radius = 34f * k
                 spread = -8f * k
                 offset = Offset(0f, 16f * k)
                 color = Color.Black
                 alpha = .7f
-            }
-            .clip(RoundedCornerShape(STRIP_CORNER.px))
+            } }
+            .clip(stripShape)
             .background(palette.barTop)
-            .border(1.px, colors.line, RoundedCornerShape(STRIP_CORNER.px))
+            .border(1.px, colors.line, stripShape)
             .padding(STRIP_PAD.px),
     ) {
         GlideRingHost(ring = KeyRing, corner = KEY_CORNER, focusScale = 1f, inFront = true, offset = nudged) {

@@ -1,11 +1,11 @@
 package com.limelight.shell.companion
 
+import com.limelight.shell.data.Playtime
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import com.limelight.shell.StreamMenuHost
 import com.limelight.shell.StreamStats
 import com.limelight.shell.data.NativeHdr
-import com.limelight.shell.settings.SettingImpact
 
 /**
  * What the owner of the companion window wants it to show (docs/DUAL_SCREEN.md). The owning activity builds one; the
@@ -67,21 +67,23 @@ data class CompanionGame(
     val running: Boolean,
     /** The name of another game that runs on the PC, null when none or when this one runs. */
     val otherRunning: String?,
-    /** The game's hero, else its cover, else the PC's art; null while there is none (the placeholder colors are used). */
-    val image: ImageBitmap?,
-    /** The placeholder's hues while there is no [image]. */
-    val hue: Float,
-    val hue2: Float,
+    /** The game's logo, null while there is none one can read on black: its name stands there then. */
+    val logo: ImageBitmap?,
+    val year: Int?,
+    val studio: String?,
+    /** The critics' score of 100. */
+    val rating: Int?,
     val summary: String?,
     val genres: List<String>,
     /** HowLongToBeat's completion time in seconds, null when unknown. */
     val completionSeconds: Long?,
     val hdr: NativeHdr?,
-    /** What the game's effective stream settings cost, null while unknown. */
-    val impact: SettingImpact?,
+    val playtime: Playtime,
     val onAction: (ShellButton) -> Unit,
     /** The name of the PC the library belongs to, for the line under the game's name; null when unknown. */
     val pcName: String? = null,
+    /** Whether it is known yet if there is a [logo]; until then the page shows neither it nor the name. */
+    val logoKnown: Boolean = true,
 ) {
     val buttons: List<ShellButton> get() = shellButtons(running, otherRunning != null)
 }
@@ -100,7 +102,7 @@ fun shellButtons(running: Boolean, otherRunning: Boolean): List<ShellButton> = w
 /**
  * What the stream's companion can do: the stream menu's own handlers ([menu], the same [StreamMenuHost] the menu on the main panel
  * is built on, so every tile does what its twin does there) and the one path keys take into the stream ([sendKey], the Full
- * keyboard's: `KeyBoardLayoutController.sendKeyEvent`). The menu's getters are not observable: the screen reads them again after
- * every command and once a second.
+ * keyboard's: `KeyBoardLayoutController.sendKeyEvent`). [touch] is what the touchpad page moves and presses in the stream. The menu's
+ * getters are not observable: the screen reads them again after every command and once a second.
  */
-internal class StreamCommands(val menu: StreamMenuHost, val sendKey: (code: Int, down: Boolean) -> Unit)
+internal class StreamCommands(val menu: StreamMenuHost, val touch: StreamTouch, val sendKey: (code: Int, down: Boolean) -> Unit)

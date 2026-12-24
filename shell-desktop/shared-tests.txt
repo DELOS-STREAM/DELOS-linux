@@ -28,7 +28,7 @@ com/limelight/shell/ps/PinStepFitTest.kt
 com/limelight/shell/ps/PinEntryTest.kt
 com/limelight/shell/ScreenshotButtonTest.kt
 com/limelight/shell/companion/CompanionFitTest.kt
-com/limelight/shell/companion/SheetHeaderFitTest.kt
+com/limelight/shell/companion/CompanionTestSupport.kt
 com/limelight/shell/data/AnimatedWebpTest.kt
 com/limelight/shell/link/WireBudgetTest.kt
 com/limelight/shell/screens/OverviewViewerDecisionsTest.kt

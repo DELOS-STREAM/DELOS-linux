@@ -1,15 +1,11 @@
 package com.limelight.shell.companion
 
-import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.StreamStats
-import com.limelight.shell.settings.ImpactLevel
-import com.limelight.shell.settings.SettingImpact
-import com.limelight.shell.settings.impact
 import java.util.Locale
 
 /*
  * The pure parts of the companion screen (no Compose, no views), unit tested in CompanionLogicTest: the burn-in policy, the
- * statistics throttle, the touch keyboard's key mapping and echo, and the impact summary of a game.
+ * statistics throttle and the readout.
  */
 
 /**
@@ -93,81 +89,6 @@ class StatsThrottle(private val minIntervalMs: Long = 500L) {
     fun reset() {
         last = Long.MIN_VALUE
     }
-}
-
-/** A key of the host's keyboard and whether Shift has to be held with it. */
-data class KeyStroke(val code: Int, val shift: Boolean = false)
-
-/**
- * The US layout the host expects from the key events the Full keyboard sends (the host turns Android key codes into its own
- * through `KeyboardTranslator`): the key and Shift for a typed character.
- */
-object KeyMap {
-    private val SHIFTED_DIGITS = ")!@#$%^&*("
-    private const val PLAIN_PUNCTUATION = "`-=[]\\;',./"
-    private const val SHIFTED_PUNCTUATION = "~_+{}|:\"<>?"
-    private val PUNCTUATION_CODES = intArrayOf(
-        ShellKeys.KEYCODE_GRAVE, ShellKeys.KEYCODE_MINUS, ShellKeys.KEYCODE_EQUALS, ShellKeys.KEYCODE_LEFT_BRACKET, ShellKeys.KEYCODE_RIGHT_BRACKET,
-        ShellKeys.KEYCODE_BACKSLASH, ShellKeys.KEYCODE_SEMICOLON, ShellKeys.KEYCODE_APOSTROPHE, ShellKeys.KEYCODE_COMMA, ShellKeys.KEYCODE_PERIOD,
-        ShellKeys.KEYCODE_SLASH,
-    )
-
-    /** The stroke that types [c], null for a character the US layout has no key for. */
-    fun stroke(c: Char): KeyStroke? = when (c) {
-        in 'a'..'z' -> KeyStroke(ShellKeys.KEYCODE_A + (c - 'a'))
-        in 'A'..'Z' -> KeyStroke(ShellKeys.KEYCODE_A + (c - 'A'), shift = true)
-        in '0'..'9' -> KeyStroke(ShellKeys.KEYCODE_0 + (c - '0'))
-        ' ' -> KeyStroke(ShellKeys.KEYCODE_SPACE)
-        else -> SHIFTED_DIGITS.indexOf(c).takeIf { it >= 0 }?.let { KeyStroke(ShellKeys.KEYCODE_0 + it, shift = true) }
-            ?: PLAIN_PUNCTUATION.indexOf(c).takeIf { it >= 0 }?.let { KeyStroke(PUNCTUATION_CODES[it]) }
-            ?: SHIFTED_PUNCTUATION.indexOf(c).takeIf { it >= 0 }?.let { KeyStroke(PUNCTUATION_CODES[it], shift = true) }
-    }
-
-    /** The key events of a finger going down on [stroke], in order: the modifier first. */
-    fun down(stroke: KeyStroke): List<Pair<Int, Boolean>> =
-        if (stroke.shift) listOf(ShellKeys.KEYCODE_SHIFT_LEFT to true, stroke.code to true) else listOf(stroke.code to true)
-
-    /** The key events of the finger coming up: the key first, then the modifier. */
-    fun up(stroke: KeyStroke): List<Pair<Int, Boolean>> =
-        if (stroke.shift) listOf(stroke.code to false, ShellKeys.KEYCODE_SHIFT_LEFT to false) else listOf(stroke.code to false)
-}
-
-/**
- * The little echo of what was typed (the companion keyboard has no text field: the keys go to the stream). It keeps the last
- * [MAX] characters; Backspace takes one off, Enter shows as a return mark.
- */
-class TypedEcho(private val text: String = "") {
-    val value: String get() = text
-
-    fun typed(c: Char): TypedEcho = TypedEcho((text + c).takeLast(MAX))
-
-    fun enter(): TypedEcho = typed(RETURN)
-
-    fun backspace(): TypedEcho = TypedEcho(text.dropLast(1))
-
-    fun cleared(): TypedEcho = TypedEcho()
-
-    companion object {
-        const val MAX = 40
-        const val RETURN = '\u21B5'
-    }
-}
-
-/** The settings whose cost the chips of a game add up (the keys of `impact`, the same chips the settings rows have). */
-private val IMPACT_KEYS = listOf(
-    "list_resolution", "list_fps", "seekbar_bitrate_kbps", "video_format", "checkbox_enable_hdr", "frame_pacing", "checkbox_sgsr",
-    "list_sgsr_quality", "seekbar_sgsr_sharpness", "list_sgsr_supersampling_level",
-)
-
-/**
- * What a game costs in one summary: on each axis the highest level any of its effective stream settings has (the settings rows' own
- * chips, [impact]). Never a measurement, like the chips. Null when no setting has a chip (the settings are not loaded yet).
- */
-fun gameImpact(values: Map<String, *>): SettingImpact? {
-    val all = IMPACT_KEYS.mapNotNull { impact(it, values) }
-    if (all.isEmpty()) return null
-    fun top(level: (SettingImpact) -> ImpactLevel) = all.maxOf { level(it) }
-    return SettingImpact(top { it.gpu }, top { it.latency }, top { it.network })
 }
 
 /** The numbers the stream state shows, formatted like the statistics panel does ([Locale.US]: readouts are not translated). */

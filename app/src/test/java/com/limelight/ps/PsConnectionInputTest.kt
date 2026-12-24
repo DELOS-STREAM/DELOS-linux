@@ -109,6 +109,32 @@ class PsConnectionInputTest {
         assertEquals(PsPrefs.GYRO_AIM_MIN, connection.gyroAimSensitivity(false))
     }
 
+    @Test fun aButtonHeldOnAScreenAndThePadsOwnNeverTouchEachOther() {
+        playStationPad()
+        input(buttons = ControllerPacket.A_FLAG)
+        connection.holdButton(PsButton.SHARE, true)
+        assertEquals("the pad's button stays", PsButton.CROSS.mask or PsButton.SHARE.mask, connection.outgoing().buttons)
+        input(buttons = 0, lx = 5000)
+        assertEquals("the pad's next report does not let it go", PsButton.SHARE.mask, connection.outgoing().buttons)
+
+        // Both hold the same button: it is down until both have let go
+        input(buttons = ControllerPacket.PLAY_FLAG)
+        connection.holdButton(PsButton.OPTIONS, true)
+        connection.holdButton(PsButton.SHARE, false)
+        connection.holdButton(PsButton.OPTIONS, false)
+        assertEquals(PsButton.OPTIONS.mask, connection.outgoing().buttons)
+        input(buttons = 0)
+        assertEquals(0, connection.outgoing().buttons)
+    }
+
+    @Test fun aFingerOnAScreensTouchpadEndsEvenAfterAnotherPadTookOver() {
+        connection.touchpadContact(MoonBridge.LI_TOUCH_EVENT_DOWN, 0x70, .5f, .5f)
+        input(pad = 1, buttons = ControllerPacket.A_FLAG)
+        assertEquals("another pad takes over without touching it", listOf(0x70), state().touches.map { it.id })
+        connection.touchpadContact(MoonBridge.LI_TOUCH_EVENT_UP, 0x70, .5f, .5f)
+        assertTrue(state().touches.isEmpty())
+    }
+
     @Test fun touchpadPointersAreConsoleCoordinates() {
         connection.sendControllerTouchEvent(0, MoonBridge.LI_TOUCH_EVENT_DOWN, 1, 0.5f, 1f, 1f)
         connection.sendControllerTouchEvent(0, MoonBridge.LI_TOUCH_EVENT_DOWN, 2, 2f, -1f, 1f)

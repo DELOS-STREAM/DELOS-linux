@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_touch_latency">总延迟 %1$s ms</string>
+    <string name="companion_touch_tap">单指轻点</string>
+    <string name="companion_touch_tap_note">左键</string>
+    <string name="companion_touch_two">双指轻点</string>
+    <string name="companion_touch_two_note">右键</string>
+    <string name="companion_touch_scroll">双指拖动</string>
+    <string name="companion_touch_scroll_note">滚动页面</string>
+    <string name="companion_touch_console_tap">轻点</string>
+    <string name="companion_touch_console_tap_note">按下，常为地图</string>
+    <string name="companion_touch_console_swipe">滑动</string>
+    <string name="companion_touch_console_swipe_note">由游戏决定的手势</string>
+    <string name="companion_touch_console_two_note">例如缩放</string>
+    <string name="companion_touch_create">创建</string>
+    <string name="companion_touch_options">选项</string>
+    <string name="companion_touch_muted">已静音</string>
+</resources>

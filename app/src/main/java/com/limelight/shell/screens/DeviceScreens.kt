@@ -116,7 +116,7 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
     if (!com.limelight.shell.ps.PsMode.swiping && !playStation) InitialFocus(first, focusKey)
     // The PC the focus is on, for the companion screen's card of it (null on the "Pair a new PC" circle: the welcome or fallback card shows)
     var focusedUuid by remember { mutableStateOf<String?>(null) }
-    PublishCompanionPc(paired.firstOrNull { it.uuid == focusedUuid }, PcContext.START, startup.defaultPc)
+    PublishCompanionPc(paired.firstOrNull { it.uuid == focusedUuid && !playStation }, PcContext.START, startup.defaultPc)
     // A tablet's card follows the circle the focus is on (a PC's uuid or StartFocus.ADD); the pill keeps the last one
     var cardKey by remember { mutableStateOf(focusKey.takeIf { it != StartFocus.SETTINGS } ?: paired.firstOrNull()?.uuid ?: StartFocus.ADD) }
     // PC | PlayStation: L1 / R1 (through the shell's shoulder hook, prototype F) or a tap on a tab; a change sounds like a Settings tab

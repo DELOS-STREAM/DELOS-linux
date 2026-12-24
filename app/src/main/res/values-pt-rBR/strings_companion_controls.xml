@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_controls_rumble">Vibração</string>
+    <string name="companion_controls_mouse">Mouse e touchpad</string>
+    <string name="companion_controls_pointer_speed">Velocidade do ponteiro</string>
+    <string name="companion_controls_glide">Inércia</string>
+    <string name="companion_controls_glide_note">O ponteiro continua após um deslize</string>
+    <string name="companion_controls_glide_short">Curta</string>
+    <string name="companion_controls_glide_medium">Média</string>
+    <string name="companion_controls_glide_long">Longa</string>
+    <string name="companion_controls_haptics">Vibração</string>
+    <string name="companion_controls_tap">Tocar clica</string>
+    <string name="companion_controls_natural">Rolagem natural</string>
+    <string name="companion_controls_main_touch">Toque na tela principal</string>
+    <string name="companion_controls_overlay_off_note">Imagem limpa</string>
+    <string name="companion_controls_overlay_compact_note">Uma linha</string>
+    <string name="companion_controls_overlay_full_note">Tudo em um canto</string>
+    <string name="companion_controls_overlay_example">A imagem fica assim: sem dados</string>
+    <string name="companion_controls_pearl_note">Imagem mais nítida mesmo em baixa resolução</string>
+    <string name="companion_controls_sharpen_note">Carga mínima, só realça as bordas</string>
+    <string name="companion_controls_tide_note">DELOS Tide adiciona quadros entre os do jogo. A imagem fica mais fluida e a resposta, um pouco mais lenta.</string>
+    <string name="companion_controls_fps_note">De %1$d para %2$d FPS</string>
+    <string name="companion_controls_gyro_sideways">Esquerda e direita</string>
+    <string name="companion_controls_gyro_up_down">Cima e baixo</string>
+    <string name="companion_controls_shot_saved">Captura de tela salva</string>
+</resources>

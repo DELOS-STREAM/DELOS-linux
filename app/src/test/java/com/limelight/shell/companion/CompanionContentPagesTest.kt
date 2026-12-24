@@ -1,47 +1,39 @@
 package com.limelight.shell.companion
 
 import com.limelight.shell.settings.GameSettingsStore
-import com.limelight.shell.ui.StagePlanner
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
 
-/** The pure parts of the artwork, filter, profile, create-profile and boot pages: what they cut, count, enable and fit. */
+/** The pure parts of the artwork, filter and profile pages: what they cut, count and fit. */
 class CompanionContentPagesTest {
-    private val metrics = object : TextMetrics {
-        override fun lines(text: String, width: Float, kind: FitText): Int = if (text.length * 15f <= width) 1 else 2
-        override fun width(text: String, kind: FitText): Float = text.length * 15f
-    }
-
-    private fun panel(w: Int, h: Int, dpi: Int): Panel {
-        val plan = StagePlanner.plan(w / (dpi / 160f), h / (dpi / 160f))
-        return Panel(plan.stageWidth, plan.stageHeight)
-    }
-
-    private val panels = listOf(
-        panel(1240, 1080, 420), panel(960, 720, 300), panel(1024, 768, 320), panel(720, 720, 255), panel(960, 640, 330),
-    )
+    private val chipMetrics = SizedMetrics(36)
+    private val width = PAGE_WIDTH - 2 * MessageFit.PAD_X
 
     // ---- Filters ----
-    private fun chips(items: List<String>, width: Float) = CompanionFit.chips(items, FILTER_CHIPS, width, metrics, more = { "+$it" })
+    private fun rows(items: List<String>, max: Int = 2) = ChipFit.rows(items, width, max, chipMetrics, 36f, 18f) { "+$it" }
 
-    @Test fun chipsAreCutToThreeAndTheRestIsCounted() {
-        val items = listOf("Action", "Native HDR", "10\u201330 h", "Racing", "Static")
-        assertEquals(listOf("Action", "Native HDR", "10\u201330 h", "+2"), chips(items, 1000f))
-        assertEquals(listOf("Action", "Native HDR"), chips(items.take(2), 1000f))
-        assertEquals(emptyList<String>(), chips(emptyList(), 1000f))
+    @Test fun filtersThatFitAreAllShown() {
+        assertEquals(listOf(listOf("Action", "Native HDR", "10\u201330 h")), rows(listOf("Action", "Native HDR", "10\u201330 h")))
+        assertEquals(emptyList<List<String>>(), rows(emptyList()))
     }
 
-    @Test fun chipsOnEveryPanelFitTheirRow() {
-        val items = listOf("Action", "Native HDR", "10\u201330 h", "Racing", "Static")
-        for (p in panels) {
-            val width = CompanionFit.budget(p).innerWidth
-            val row = chips(items, width)
-            assertTrue(row.size <= FILTER_CHIPS + 1)
-            assertTrue(row.sumOf { (metrics.width(it) + 26f).toDouble() } + 8f * (row.size - 1) <= width || row.isEmpty())
-        }
+    @Test fun filtersPastTwoRowsAreCountedAndNoRowIsWiderThanTheBox() {
+        val items = List(14) { "Role-playing ${it + 1}" }
+        val rows = rows(items)
+        assertEquals(2, rows.size)
+        rows.forEach { row -> assertTrue("$row", row.sumOf { (chipMetrics.width(it) + 72f).toDouble() } + 18f * (row.size - 1) <= width) }
+        val named = rows.flatten().dropLast(1)
+        assertEquals(items.take(named.size), named)
+        assertEquals("+${items.size - named.size}", rows.last().last())
+        assertTrue("a second row is used", rows[1].size > 1)
+    }
+
+    @Test fun theFilterPageFitsTheLowestPanelWithTwoRowsOfChips() {
+        val used = 230f + 2 * MessageFit.TEXT * MessageFit.TEXT_LINE + chipsHeight(2) + 2 * MessageFit.GAP
+        assertTrue("$used", used <= messageRoom(LOW_PAGE))
     }
 
     @Test fun theCountSentenceFollowsTheFiltersAndWhatIsKnown() {
@@ -54,18 +46,6 @@ class CompanionContentPagesTest {
         assertEquals(FilterCount.Some(12), filterCount(12, null, active = true))
     }
 
-    @Test fun resetIsEnabledOnlyWhileFiltersAreActive() {
-        var ran = 0
-        val live = filterResetAction("Reset filters", active = true) { ran++ }
-        assertTrue(live.enabled)
-        assertEquals(ButtonStyle.PRIMARY, live.style)
-        live.onClick()
-        assertEquals(1, ran)
-        val idle = filterResetAction("Reset filters", active = false) { ran++ }
-        assertFalse(idle.enabled)
-        assertFalse(idle.style == ButtonStyle.PRIMARY)
-    }
-
     @Test fun filterPagesAreModalAndIndependent() {
         val library = FilterPage(true, emptyList(), null, FilterUnit.GAMES) {}
         val art = FilterPage(false, emptyList(), null, FilterUnit.IMAGES) {}
@@ -76,60 +56,36 @@ class CompanionContentPagesTest {
 
     // ---- Artwork ----
 
-    @Test fun theArtworkBoxNeverExceedsWhatItGetsAndKeepsItsRatio() {
-        val ratios = listOf(2f / 3f, 3f / 2f, 16f / 9f, 1f, 1f / 4f, 4f / 1f)
-        for (p in panels) {
-            val budget = CompanionFit.budget(p)
-            // The card's height less the heading, the button and the gaps: a generous guess of the room of the picture's row
-            for (height in listOf(CompanionFit.cardHeight(p) * .6f, CompanionFit.cardHeight(p) * .35f, 64f)) {
-                for (ratio in ratios) {
-                    val (w, h) = ArtworkFit.box(budget.innerWidth, height, ratio)
-                    assertTrue("$p $ratio $w x $h", w <= budget.innerWidth * ArtworkFit.WIDTH_SHARE + .01f && h <= height + .01f)
-                    assertEquals("$p $ratio ratio", ratio, w / h, ratio * 1e-4f)
-                    // It is the biggest box: it touches the width share or the height
-                    assertTrue(w >= budget.innerWidth * ArtworkFit.WIDTH_SHARE - .01f || h >= height - .01f)
-                }
+    @Test fun thePictureKeepsItsRatioAndLeavesTheFactsTheirRoom() {
+        for (height in listOf(LOW_PAGE, THOR_PAGE).map { it - 150f - CompanionCanvas.GAP }) for (facts in 0..ArtworkFit.FACTS) {
+            for (ratio in listOf(2f / 3f, 1f, 1f / 4f, 460f / 215f, 1920f / 620f, 4f)) {
+                val place = ArtworkFit.place(PAGE_WIDTH, height, ratio, facts)
+                val what = "$ratio in $height with $facts facts: $place"
+                assertEquals(what, ratio, place.width / place.height, ratio * 1e-4f)
+                val factsWidth = PAGE_WIDTH - ArtworkFit.GAP - place.width
+                val factsHeight = height - place.height
+                assertTrue(what, place.width <= PAGE_WIDTH + .01f && place.height <= height + .01f)
+                if (facts > 0) assertTrue(what, if (place.beside) factsWidth >= ArtworkFit.FACTS_WIDTH - .01f else factsHeight >= (facts + 1) / 2 * (ArtworkFit.FACTS_ROW + 18f) - .01f)
             }
         }
     }
 
+    @Test fun aCoverStandsBesideItsFactsAndAWideImageOverThem() {
+        val height = THOR_PAGE - 168f
+        assertTrue(ArtworkFit.place(PAGE_WIDTH, height, 2f / 3f, 4).beside)
+        assertFalse(ArtworkFit.place(PAGE_WIDTH, height, 1920f / 620f, 4).beside)
+        // A cover uses all the height there is
+        assertEquals(height, ArtworkFit.place(PAGE_WIDTH, height, 2f / 3f, 4).height, .01f)
+    }
+
     @Test fun anEmptyAreaOrABadRatioGivesAnEmptyBox() {
-        assertEquals(0f to 0f, ArtworkFit.box(0f, 100f, 1f))
-        assertEquals(0f to 0f, ArtworkFit.box(100f, -1f, 1f))
-        assertEquals(0f to 0f, ArtworkFit.box(100f, 100f, 0f))
-        assertEquals(0f to 0f, ArtworkFit.box(100f, 100f, Float.NaN))
+        for (place in listOf(ArtworkFit.place(0f, 100f, 1f, 4), ArtworkFit.place(100f, -1f, 1f, 4), ArtworkFit.place(100f, 100f, 0f, 4), ArtworkFit.place(100f, 100f, Float.NaN, 4))) {
+            assertEquals(0f, place.width, 0f)
+            assertEquals(0f, place.height, 0f)
+        }
     }
 
-    @Test fun theLineColumnHoldsWholeLinesOnly() {
-        assertEquals(5, ArtworkFit.lineCapacity(5 * 40f + 4 * 8f, 40f, 8f))
-        assertEquals(4, ArtworkFit.lineCapacity(5 * 40f + 4 * 8f - 1f, 40f, 8f))
-        assertEquals(0, ArtworkFit.lineCapacity(30f, 40f, 8f))
-        assertEquals(0, ArtworkFit.lineCapacity(0f, 40f, 8f))
-    }
-
-    @Test fun theLowestPriorityLinesGoFirstAndTheOrderStays() {
-        val lines = listOf(
-            ArtLine("size", "size", ArtTone.NORMAL, 90), ArtLine("score", "score", ArtTone.SEA, 70), ArtLine("author", "author", ArtTone.NORMAL, 30),
-            ArtLine("added", "added", ArtTone.MUTED, 50), ArtLine("use", "use", ArtTone.GOLD, 100),
-        )
-        assertEquals(lines, keepTop(lines, 5))
-        assertEquals(lines, keepTop(lines, 9))
-        assertEquals(listOf("size", "score", "added", "use"), keepTop(lines, 4).map { it.text })
-        assertEquals(listOf("size", "score", "use"), keepTop(lines, 3).map { it.text })
-        assertEquals(listOf("size", "use"), keepTop(lines, 2).map { it.text })
-        assertEquals(listOf("use"), keepTop(lines, 1).map { it.text })
-        assertEquals(emptyList<ArtLine>(), keepTop(lines, 0))
-    }
-
-    // ---- Profile, create profile, boot ----
-
-    @Test fun profileLineSaysOnlyWhatIsKnownAndNotZero() {
-        assertEquals(ProfileLine.NONE, profileLine(null, null))
-        assertEquals(ProfileLine.DEFAULTS, profileLine(0, 0))
-        assertEquals(ProfileLine.SETTINGS, profileLine(8, 0))
-        assertEquals(ProfileLine.OVERRIDES, profileLine(0, 3))
-        assertEquals(ProfileLine.BOTH, profileLine(8, 3))
-    }
+    // ---- Profile ----
 
     @Test fun customSettingsAreThoseThatDifferFromTheirDefault() {
         val defaults = mapOf("a" to 1, "b" to "x", "c" to true, "d" to 5)
@@ -152,24 +108,5 @@ class CompanionContentPagesTest {
         )
         assertEquals(3, GameSettingsStore.overriddenGameCount(all))
         assertEquals(0, GameSettingsStore.overriddenGameCount(emptyMap<String, Any>()))
-    }
-
-    @Test fun bootListsBackOnlyWhenThereIsAWayBack() {
-        assertEquals(listOf("A"), bootHints(false, "Begin", "Back").map { it.key })
-        assertEquals(listOf("A", "B"), bootHints(true, "Begin", "Back").map { it.key })
-        assertEquals("Back", bootHints(true, "Begin", "Back").last().label)
-    }
-
-    @Test fun theBootTextIsCutAtASentenceOrShortened() {
-        val full = "Your main display holds the library, settings and stream. This panel adds useful details and touch controls. Choose Get started on the main display."
-        val short = "Choose Get started on the main display."
-        val roomy = CompanionFit.budget(panels[0])
-        assertEquals(full, CompanionFit.summary(full, short, roomy.bodyLines, roomy.innerWidth, metrics, "See main."))
-        // A narrow room: whole sentences or the authored short text, never a cut sentence
-        for (lines in 1..3) {
-            val text = CompanionFit.summary(full, short, lines, 700f, metrics, "See main.")
-            assertTrue(text == short || text == "See main." || CompanionFit.sentences(full).any { text.startsWith(it) })
-            assertTrue(text.endsWith("."))
-        }
     }
 }

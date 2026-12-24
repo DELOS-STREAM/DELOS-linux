@@ -34,6 +34,10 @@ internal object CompanionSession {
 
     /** The running window, if any. */
     var window: CompanionActivity? = null
+        set(value) {
+            field = value
+            (owner as? CompanionHost)?.windowShown(value != null)
+        }
 
     /**
      * The window that has taken the settings help ([CompanionHelp]) and draws it, null while none does. Snapshot state: the settings
@@ -68,11 +72,14 @@ internal object CompanionSession {
         this.owner = owner
         this.ownerActivity = ownerActivity
         shown.value = content
+        // The window of the owner before may already be there
+        (owner as? CompanionHost)?.windowShown(window != null)
     }
 
     /** True when [owner] was the current owner, i.e. the window has to close now. */
     fun detach(owner: Any): Boolean {
         if (this.owner !== owner) return false
+        (owner as? CompanionHost)?.windowShown(false)
         this.owner = null
         ownerActivity = null
         shown.value = null

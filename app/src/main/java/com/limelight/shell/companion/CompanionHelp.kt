@@ -3,7 +3,11 @@ package com.limelight.shell.companion
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
+import com.limelight.shell.platform.ShellText
 import com.limelight.shell.settings.SettingImpact
+import com.limelight.shell.ui.RowValue
+import com.limelight.shell.ui.SliderEdit
+import com.limelight.R
 
 /*
  * What a settings screen hands to the companion window (docs/DUAL_SCREEN.md, "Settings help"): the description of the focused row, as
@@ -28,17 +32,17 @@ internal data class CompanionHelp(
      * not even the first sentence of [body] fits its line budget (docs/DUAL_SCREEN.md, "No scrolling, ever").
      */
     val short: String? = null,
-    /** The small line under the title: where the row lives ("Settings · Display", "Game settings", "Debug info"). Null for none. */
-    val section: String? = null,
+    /** A setting of the PlayStation streams: the page wears their look. */
+    val playStation: Boolean = false,
     /** The body warns about a risk (a setting whose Off state has a cost): it is set in the warm notice color. */
     val notice: Boolean = false,
     /** Per-game settings: where the focused value comes from. */
     val source: HelpSource? = null,
     /** The row cannot be changed on this device ("Not available here"). */
     val unavailable: Boolean = false,
-    /** A text row's current text (a name, a path), set apart from the help in the accent color. */
+    /** What the row is set to, as the row itself reads ([settingValue]); null for a row without a value (an action) or with none focused. */
     val value: String? = null,
-    /** The row's impact chips; null for a row without them (the page then shows dashes). */
+    /** What the current value costs; null for a row without a cost (nothing is shown then). */
     val impact: SettingImpact? = null,
     /** The palette row: the three colors with their names. */
     val swatches: List<HelpSwatch> = emptyList(),
@@ -88,6 +92,16 @@ internal fun helpSource(custom: Boolean, icon: String, title: String, sentence: 
     return if (marker.isEmpty() || at < 0) HelpSource(custom, icon, title, sentence, "", "")
     else HelpSource(custom, icon, title, sentence.substring(0, at), strong, sentence.substring(at + marker.length))
 }
+
+/** What a settings row is set to, in the row's own words; null for one that only opens something. */
+internal fun settingValue(res: ShellText, value: RowValue?): String? = when (value) {
+    is RowValue.Toggle -> res.getString(if (value.on) R.string.common_on else R.string.common_off)
+    is RowValue.Choice -> value.label
+    is RowValue.Slider -> SliderEdit.label(value, value.value, res.configuration.locales[0])
+    is RowValue.Text -> value.text
+    is RowValue.Info -> value.text
+    is RowValue.Action, null -> null
+}?.takeIf { it.isNotBlank() }
 
 /**
  * The authored short form of a row's help ([CompanionHelp.short]): the catalog's one-line [summary] when the row has one, else the first sentence of

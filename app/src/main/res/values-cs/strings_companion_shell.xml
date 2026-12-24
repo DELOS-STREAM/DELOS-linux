@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="companion_shell_asleep_title">PC spí</string>
+    <string name="companion_shell_asleep_text">DELOS ho probudí po síti. Obvykle to trvá asi půl minuty.</string>
+    <string name="companion_shell_offline_title">PC je offline</string>
+    <string name="companion_shell_pair_text">DELOS ukáže čtyři číslice. Ty je napíšeš na počítači.</string>
+    <string name="companion_shell_link_test">Test spojení</string>
+    <string name="companion_shell_fact_settings">Vlastní nastavení</string>
+    <string name="companion_shell_fact_apps">Aplikace s vlastním nastavením</string>
+    <string name="companion_shell_step_pc">Počítač nalezen</string>
+    <string name="companion_shell_step_console">Konzole nalezena</string>
+    <string name="companion_shell_step_start">Aplikace se spouští</string>
+    <string name="companion_shell_step_connect">Připojuji se ke konzoli</string>
+    <string name="companion_shell_step_run">Stream běží</string>
+    <string name="companion_shell_lost_console">Aplikace na konzoli možná pořád běží. Připoj se znovu a pokračuj.</string>
+    <string name="companion_shell_recovery_console">Zkontroluj, že je konzole zapnutá a ve stejné síti. Pak to zkus znovu.</string>
+    <string name="companion_shell_now_set">Teď nastaveno</string>
+    <string name="companion_shell_load_none">Bez zátěže</string>
+    <string name="companion_shell_load_low">Nízká zátěž</string>
+    <string name="companion_shell_load_medium">Střední zátěž</string>
+    <string name="companion_shell_load_high">Vysoká zátěž</string>
+    <string name="companion_shell_fact_status">Stav</string>
+    <string name="companion_shell_fact_battery">Baterie</string>
+    <string name="companion_shell_find_pc">Najít počítač</string>
+    <string name="companion_shell_pair_console_title">Spáruj konzoli kódem</string>
+    <string name="companion_shell_pair_console_text">Jednou se přihlásíš k PlayStation. Pak opíšeš kód z nastavení Remote Play na konzoli.</string>
+    <string name="companion_shell_code_title">Zadej kód z konzole</string>
+    <string name="companion_shell_code_text">Najdeš ho v Nastavení › Systém › Remote Play › Spárovat zařízení. Osm číslic napiš na hlavní obrazovce.</string>
+    <string name="companion_shell_fact_model">Model</string>
+    <string name="companion_shell_fact_author">Autor</string>
+    <string name="companion_shell_fact_score">Hodnocení</string>
+    <string name="companion_shell_fact_added">Přidáno</string>
+    <string name="companion_shell_fact_source">Zdroj</string>
+    <plurals name="companion_shell_match_apps">
+        <item quantity="one">aplikace odpovídá filtrům, celkem je jich %1$d</item>
+        <item quantity="few">aplikace odpovídají filtrům, celkem je jich %1$d</item>
+        <item quantity="many">aplikace odpovídá filtrům, celkem je jich %1$d</item>
+        <item quantity="other">aplikací odpovídá filtrům, celkem je jich %1$d</item>
+    </plurals>
+    <plurals name="companion_shell_match_images">
+        <item quantity="one">obrázek odpovídá filtrům, celkem je jich %1$d</item>
+        <item quantity="few">obrázky odpovídají filtrům, celkem je jich %1$d</item>
+        <item quantity="many">obrázku odpovídá filtrům, celkem je jich %1$d</item>
+        <item quantity="other">obrázků odpovídá filtrům, celkem je jich %1$d</item>
+    </plurals>
+    <plurals name="companion_shell_some_images" tools:ignore="ImpliedQuantity">
+        <item quantity="one">obrázek odpovídá filtrům</item>
+        <item quantity="few">obrázky odpovídají filtrům</item>
+        <item quantity="many">obrázku odpovídá filtrům</item>
+        <item quantity="other">obrázků odpovídá filtrům</item>
+    </plurals>
+    <plurals name="companion_shell_all_apps" tools:ignore="ImpliedQuantity">
+        <item quantity="one">aplikace v knihovně</item>
+        <item quantity="few">aplikace v knihovně</item>
+        <item quantity="many">aplikace v knihovně</item>
+        <item quantity="other">aplikací v knihovně</item>
+    </plurals>
+    <plurals name="companion_shell_all_images" tools:ignore="ImpliedQuantity">
+        <item quantity="one">obrázek na výběr</item>
+        <item quantity="few">obrázky na výběr</item>
+        <item quantity="many">obrázku na výběr</item>
+        <item quantity="other">obrázků na výběr</item>
+    </plurals>
+    <string name="companion_shell_game_played">Odehráno</string>
+    <string name="companion_shell_game_last">Naposledy</string>
+    <string name="companion_shell_game_length">Celá hra</string>
+</resources>

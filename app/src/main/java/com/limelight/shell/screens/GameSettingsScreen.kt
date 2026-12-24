@@ -237,7 +237,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
         title = helpTitle,
         body = helpBody,
         short = helpShort(focused?.description, helpBody, helpTitle),
-        section = res.getString(R.string.companion_screen_game_settings),
+        value = currentLabel,
         source = gameSettingsSource(res, focused, focused?.key in custom, touch, currentLabel, profileLabel, tabCustom),
         impact = focused?.let { impact(it.key, values) },
         savedNote = true,

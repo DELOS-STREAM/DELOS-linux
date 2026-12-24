@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="companion_shell_asleep_title">Dieser PC schläft</string>
+    <string name="companion_shell_asleep_text">DELOS weckt ihn über das Netzwerk. Das dauert meist etwa eine halbe Minute.</string>
+    <string name="companion_shell_offline_title">Dieser PC ist offline</string>
+    <string name="companion_shell_pair_text">DELOS zeigt vier Ziffern. Du gibst sie am PC ein.</string>
+    <string name="companion_shell_link_test">Verbindungstest</string>
+    <string name="companion_shell_fact_settings">Eigene Einstellungen</string>
+    <string name="companion_shell_fact_apps">Apps mit eigenen Einstellungen</string>
+    <string name="companion_shell_step_pc">PC gefunden</string>
+    <string name="companion_shell_step_console">Konsole gefunden</string>
+    <string name="companion_shell_step_start">App wird gestartet</string>
+    <string name="companion_shell_step_connect">Verbindung zur Konsole</string>
+    <string name="companion_shell_step_run">Stream läuft</string>
+    <string name="companion_shell_lost_console">Die App läuft auf der Konsole vielleicht noch. Verbinde dich neu, um weiterzumachen.</string>
+    <string name="companion_shell_recovery_console">Prüfe, ob die Konsole an und im selben Netzwerk ist. Versuche es dann erneut.</string>
+    <string name="companion_shell_now_set">Jetzt eingestellt</string>
+    <string name="companion_shell_load_none">Keine Last</string>
+    <string name="companion_shell_load_low">Geringe Last</string>
+    <string name="companion_shell_load_medium">Mittlere Last</string>
+    <string name="companion_shell_load_high">Hohe Last</string>
+    <string name="companion_shell_fact_status">Status</string>
+    <string name="companion_shell_fact_battery">Akku</string>
+    <string name="companion_shell_find_pc">PC suchen</string>
+    <string name="companion_shell_pair_console_title">Koppel die Konsole mit einem Code</string>
+    <string name="companion_shell_pair_console_text">Du meldest dich einmal bei PlayStation an. Dann gibst du den Code aus den Remote-Play-Einstellungen der Konsole ein.</string>
+    <string name="companion_shell_code_title">Gib den Code der Konsole ein</string>
+    <string name="companion_shell_code_text">Du findest ihn unter Einstellungen › System › Remote Play › Gerät koppeln. Gib die acht Ziffern auf dem Hauptbildschirm ein.</string>
+    <string name="companion_shell_fact_model">Modell</string>
+    <string name="companion_shell_fact_author">Von</string>
+    <string name="companion_shell_fact_score">Bewertung</string>
+    <string name="companion_shell_fact_added">Hinzugefügt</string>
+    <string name="companion_shell_fact_source">Quelle</string>
+    <plurals name="companion_shell_match_apps">
+        <item quantity="one">App passt zu den Filtern, von insgesamt %1$d</item>
+        <item quantity="other">Apps passen zu den Filtern, von insgesamt %1$d</item>
+    </plurals>
+    <plurals name="companion_shell_match_images">
+        <item quantity="one">Bild passt zu den Filtern, von insgesamt %1$d</item>
+        <item quantity="other">Bilder passen zu den Filtern, von insgesamt %1$d</item>
+    </plurals>
+    <plurals name="companion_shell_some_images" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Bild passt zu den Filtern</item>
+        <item quantity="other">Bilder passen zu den Filtern</item>
+    </plurals>
+    <plurals name="companion_shell_all_apps" tools:ignore="ImpliedQuantity">
+        <item quantity="one">App in der Bibliothek</item>
+        <item quantity="other">Apps in der Bibliothek</item>
+    </plurals>
+    <plurals name="companion_shell_all_images" tools:ignore="ImpliedQuantity">
+        <item quantity="one">Bild zur Auswahl</item>
+        <item quantity="other">Bilder zur Auswahl</item>
+    </plurals>
+    <string name="companion_shell_game_played">Gespielt</string>
+    <string name="companion_shell_game_last">Zuletzt</string>
+    <string name="companion_shell_game_length">Ganzes Spiel</string>
+</resources>

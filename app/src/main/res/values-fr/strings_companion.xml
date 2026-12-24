@@ -1,13 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="companion_streaming">Diffusion en cours</string>
-    <string name="companion_hdr_native">HDR natif</string>
     <string name="companion_menu_unavailable">Le menu du stream n\'est pas encore prêt.</string>
-    <string name="companion_back_to_main">Retour à l\'écran principal</string>
-    <string name="companion_back_hint">Le menu tactile est replié.</string>
-    <string name="companion_open_menu">Ouvrir le menu du stream</string>
-    <string name="companion_close">Fermer</string>
-    <string name="companion_typing_menu">Menu du stream</string>
-    <string name="companion_typing_hint">Touche les touches : elles vont au PC.</string>
-    <string name="companion_typing_clear">Effacer</string>
+    <string name="companion_tab_touchpad">Pavé tactile</string>
+    <string name="companion_tab_controls">Commandes</string>
+    <string name="companion_tab_keyboard">Clavier</string>
 </resources>

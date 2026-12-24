@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_controls_rumble">진동</string>
+    <string name="companion_controls_mouse">마우스와 터치패드</string>
+    <string name="companion_controls_pointer_speed">포인터 속도</string>
+    <string name="companion_controls_glide">관성</string>
+    <string name="companion_controls_glide_note">튕기면 포인터가 계속 미끄러집니다</string>
+    <string name="companion_controls_glide_short">짧게</string>
+    <string name="companion_controls_glide_medium">중간</string>
+    <string name="companion_controls_glide_long">길게</string>
+    <string name="companion_controls_haptics">진동</string>
+    <string name="companion_controls_tap">탭하여 클릭</string>
+    <string name="companion_controls_natural">자연스러운 스크롤</string>
+    <string name="companion_controls_main_touch">메인 화면 터치</string>
+    <string name="companion_controls_overlay_off_note">깨끗한 화면</string>
+    <string name="companion_controls_overlay_compact_note">한 줄</string>
+    <string name="companion_controls_overlay_full_note">구석에 모두 표시</string>
+    <string name="companion_controls_overlay_example">화면이 이렇게 보입니다: 정보 없음</string>
+    <string name="companion_controls_pearl_note">낮은 해상도에서도 더 선명한 화면</string>
+    <string name="companion_controls_sharpen_note">부하 최소, 윤곽만 선명하게</string>
+    <string name="companion_controls_tide_note">DELOS Tide가 게임 프레임 사이에 프레임을 추가합니다. 화면은 더 부드럽고 반응은 조금 느려집니다.</string>
+    <string name="companion_controls_fps_note">%1$d에서 %2$d FPS로</string>
+    <string name="companion_controls_gyro_sideways">좌우</string>
+    <string name="companion_controls_gyro_up_down">상하</string>
+    <string name="companion_controls_shot_saved">스크린샷 저장됨</string>
+</resources>

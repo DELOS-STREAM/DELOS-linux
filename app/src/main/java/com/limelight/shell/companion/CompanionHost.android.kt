@@ -13,7 +13,9 @@ import com.limelight.shell.platform.KeyEvent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.limelight.binding.input.ControllerHandler
 import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutController
+import com.limelight.nvstream.StreamConnection
 import com.limelight.shell.StreamMenu
 import com.limelight.shell.StreamStats
 import com.limelight.shell.platform.PreferenceManager
@@ -86,9 +88,30 @@ internal class CompanionHost(
         stream?.startDone()
     }
 
-    /** From the stream activity once its menu exists: the companion's tiles run the menu's own handlers from now on. */
-    fun bindStream(menu: StreamMenu) {
-        stream?.commands = StreamCommands(menu.companionMenu(), ::sendKey)
+    /**
+     * From the stream activity once its menu exists: the companion's tiles run the menu's own handlers from now on and its touchpad plays into [conn];
+     * [pads] are the stream's controllers, whose rumble has the motor first.
+     */
+    fun bindStream(menu: StreamMenu, conn: StreamConnection, pads: ControllerHandler) {
+        stream?.commands = StreamCommands(menu.companionMenu(), streamTouch(conn, pads), ::sendKey)
+    }
+
+    /** Learns whether a companion window shows this owner's content ([watchWindow]). */
+    fun interface WindowWatcher { fun shown(shown: Boolean) }
+
+    private var watcher: WindowWatcher? = null
+    private var windowShown = false
+
+    /** [watcher] hears at once and with every change whether the companion window shows: the stream measures its statistics for it only then. */
+    fun watchWindow(watcher: WindowWatcher) {
+        this.watcher = watcher
+        watcher.shown(windowShown)
+    }
+
+    internal fun windowShown(shown: Boolean) {
+        if (windowShown == shown) return
+        windowShown = shown
+        watcher?.shown(shown)
     }
 
     /** From `onResume`: take over the companion and start its window if there is a companion display. Safe to call again. */

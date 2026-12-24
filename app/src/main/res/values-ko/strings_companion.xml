@@ -1,13 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="companion_streaming">스트리밍 중</string>
-    <string name="companion_hdr_native">네이티브 HDR</string>
     <string name="companion_menu_unavailable">스트림 메뉴가 아직 준비되지 않았어요.</string>
-    <string name="companion_back_to_main">메인 화면으로 돌아가기</string>
-    <string name="companion_back_hint">터치 메뉴가 접혀 있어요.</string>
-    <string name="companion_open_menu">스트림 메뉴 열기</string>
-    <string name="companion_close">닫기</string>
-    <string name="companion_typing_menu">스트림 메뉴</string>
-    <string name="companion_typing_hint">키를 누르면 PC로 전송돼요.</string>
-    <string name="companion_typing_clear">지우기</string>
+    <string name="companion_tab_touchpad">터치패드</string>
+    <string name="companion_tab_controls">제어</string>
+    <string name="companion_tab_keyboard">키보드</string>
 </resources>

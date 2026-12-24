@@ -345,15 +345,7 @@ internal fun StreamMenuRoot(
         while (true) { value = host.gpuVerdict; delay(250) }
     }
     LaunchedEffect(gpuVerdict) {
-        val verdict = gpuVerdict ?: return@LaunchedEffect
-        if (verdict.measured && !verdict.pearlFits && host.upscalerRequested && host.upscalerMode == UpscalerMode.PEARL.index()) {
-            host.setUpscalingEnabled(false)
-            changes++
-        }
-        if (host.frameGenMultiplier > 1 && !verdict.tideFits && (verdict.measured || !verdict.tideRoom)) {
-            host.setFrameGenMultiplier(1)
-            changes++
-        }
+        if (host.turnOffWhatDoesNotFit(gpuVerdict)) changes++
     }
     // The level the renderer reports: it follows a press at once, and the poll shows a later correction (the
     // renderer found that 2× does not fit). Reading the level the last frame applied instead made the row

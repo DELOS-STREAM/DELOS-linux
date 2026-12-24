@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_touch_latency">총 지연 %1$s ms</string>
+    <string name="companion_touch_tap">한 번 탭</string>
+    <string name="companion_touch_tap_note">왼쪽 버튼</string>
+    <string name="companion_touch_two">두 손가락</string>
+    <string name="companion_touch_two_note">오른쪽 버튼</string>
+    <string name="companion_touch_scroll">두 손가락 드래그</string>
+    <string name="companion_touch_scroll_note">페이지 스크롤</string>
+    <string name="companion_touch_console_tap">탭</string>
+    <string name="companion_touch_console_tap_note">누르기, 주로 지도</string>
+    <string name="companion_touch_console_swipe">밀기</string>
+    <string name="companion_touch_console_swipe_note">게임별 제스처</string>
+    <string name="companion_touch_console_two_note">예: 확대</string>
+    <string name="companion_touch_create">만들기</string>
+    <string name="companion_touch_options">옵션</string>
+    <string name="companion_touch_muted">음소거됨</string>
+</resources>

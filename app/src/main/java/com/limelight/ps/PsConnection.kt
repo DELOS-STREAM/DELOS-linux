@@ -502,7 +502,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         val s = stream; val info = streamInfo; val request = sessionRequest
         if (parkOnStop && !restOnStop && s != null && s.alive && info != null && request != null) {
             // Nothing stays held in the game while nobody plays: sticks centred, buttons and triggers released
-            synchronized(padLock) { pad = PsControllerState(); touches.clear() }
+            synchronized(padLock) { pad = PsControllerState(); touches.clear(); heldButtons = 0 }
             s.updateController(PsControllerState())
             PsSessionPark.park(consoleId, s, ctrl, request, info, internetSession, sessionNetwork)
         }
@@ -581,6 +581,12 @@ class PsConnection(context: Context, private val consoleId: String, private val 
 
     private val padLock = Any()
     private var pad = PsControllerState()
+
+    /**
+     * The buttons held on a screen ([holdButton]), kept apart from what the [pad] holds and added to it only as the state goes out
+     * ([update]): the pad's next report never lets them go, and letting them go never lets go of what the pad holds itself.
+     */
+    private var heldButtons = 0
     private var orientation = floatArrayOf(0f, 0f, 0f, 1f)
     private var lastGyroNs = 0L
     private val touches = LinkedHashMap<Int, PsTouch>()
@@ -729,7 +735,14 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     /** Touchpad pointers (0..1 of the pad) as the console's touch coordinates (8.3). */
     override fun sendControllerTouchEvent(controllerNumber: Byte, eventType: Byte, pointerId: Int, x: Float, y: Float, pressure: Float): Int {
         if (controllerNumber.toInt() != activePad) return 0
-        val id = pointerId and 0x7F
+        return touchpadContact(eventType, pointerId and 0x7F, x, y)
+    }
+
+    /**
+     * A finger on the console's touchpad ([x] and [y] from 0 to 1 over it) from a screen, whichever controller plays: a contact that
+     * began before another pad took over still ends.
+     */
+    fun touchpadContact(eventType: Byte, id: Int, x: Float, y: Float): Int {
         synchronized(padLock) {
             when (eventType) {
                 MoonBridge.LI_TOUCH_EVENT_DOWN, MoonBridge.LI_TOUCH_EVENT_MOVE ->
@@ -745,9 +758,24 @@ class PsConnection(context: Context, private val consoleId: String, private val 
 
     private fun touchHeight() = if (ps5) TOUCH_HEIGHT_DUALSENSE else TOUCH_HEIGHT_DS4
 
+    /**
+     * Changes the pad's state and sends it with the [heldButtons]. Under one lock: the pad, its motion and the screens report from
+     * threads of their own, and an older state sent last would press a released button again.
+     */
     private fun update(change: (PsControllerState) -> PsControllerState) {
-        val next = synchronized(padLock) { change(pad).also { pad = it } }
-        stream?.updateController(next)
+        synchronized(padLock) {
+            pad = change(pad)
+            stream?.updateController(outgoing())
+        }
+    }
+
+    /** What the console gets: the pad's state with the [heldButtons] added. */
+    internal fun outgoing(): PsControllerState = synchronized(padLock) { if (heldButtons == 0) pad else pad.copy(buttons = pad.buttons or heldButtons) }
+
+    /** Holds [button] down, or lets it go, for a screen's button (the companion screen, the stream menu), beside whatever the pad holds. */
+    fun holdButton(button: PsButton, down: Boolean) = update {
+        heldButtons = if (down) heldButtons or button.mask else heldButtons and button.mask.inv()
+        it
     }
 
     // --- Microphone (8.5, #124) ------------------------------------------------------------------------------------------------
@@ -778,10 +806,10 @@ class PsConnection(context: Context, private val consoleId: String, private val 
 
     /** A press of [button] from the stream menu (PS or Create, which a handheld's controls may not have): down, then up 120 ms later. */
     fun tapButton(button: PsButton) {
-        update { it.copy(buttons = it.buttons or button.mask) }
+        holdButton(button, true)
         thread(name = "ps-button", isDaemon = true) {
             Thread.sleep(120)
-            update { it.copy(buttons = it.buttons and button.mask.inv()) }
+            holdButton(button, false)
         }
     }
 

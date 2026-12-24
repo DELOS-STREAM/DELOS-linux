@@ -1,59 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pc_eyebrow_focused">PC sélectionné · %1$s</string>
-    <string name="pc_eyebrow_devices">Appareils · %1$s</string>
-    <string name="pc_eyebrow_library">Bibliothèque · %1$s</string>
     <string name="pc_name_status">%1$s · %2$s</string>
     <string name="pc_alias_prefix">PC</string>
-    <string name="pc_fact_flags">Statut</string>
     <string name="pc_fact_host">Hôte</string>
-    <string name="pc_fact_version">Version</string>
     <string name="pc_fact_host_name">Nom de l’hôte</string>
     <string name="pc_fact_library">Bibliothèque</string>
-    <string name="pc_fact_session">Session</string>
     <string name="pc_fact_wake">Réveil</string>
-    <string name="pc_fact_last_seen">Dernière activité</string>
-    <string name="pc_unknown_host">Hôte indisponible</string>
-    <string name="pc_unknown_version">Version indisponible</string>
-    <string name="pc_unknown_last_seen">Dernière activité inconnue</string>
-    <string name="pc_unknown_session">Appli en cours inconnue</string>
-    <string name="pc_unknown_library">Applications inconnues</string>
-    <string name="pc_unknown_flags">Défaut inconnu</string>
-    <string name="pc_value_now">Maintenant</string>
     <string name="pc_flags_default">PC par défaut</string>
-    <string name="pc_flags_none">Pas par défaut</string>
     <string name="pc_host_vibepollo">Vibepollo</string>
     <string name="pc_host_geforce">GeForce Experience</string>
     <string name="pc_host_sunshine">Basé sur Sunshine</string>
     <string name="pc_session_idle">Rien en cours</string>
     <string name="pc_session_busy">Une appli est en cours</string>
-    <string name="pc_wake_saved">MAC enregistrée</string>
-    <string name="pc_wake_none">Pas de MAC enregistrée</string>
     <string name="pc_action_library">Bibliothèque</string>
     <string name="pc_action_wake">Réveiller</string>
     <string name="pc_action_search">Chercher</string>
     <string name="pc_action_default_on">Par défaut</string>
     <string name="pc_action_default_off">Retirer défaut</string>
-    <string name="pc_action_remove">Retirer le PC</string>
     <string name="pc_no_mac_note">Aucune adresse MAC enregistrée : impossible de réveiller ce PC. Relance la recherche sur le réseau.</string>
     <string name="pc_no_mac_short">Aucune MAC enregistrée.</string>
-    <string name="pc_main_hint">Principal : %1$s %2$s</string>
-    <string name="pair_eyebrow_host">Hôte détecté · non appairé</string>
-    <string name="pair_host_online">En ligne. N’appaire qu’un hôte que tu reconnais.</string>
     <string name="pair_host_offline">Hors ligne. Démarre l’hôte avant d’appairer.</string>
-    <string name="pair_host_software">%1$s · version pas encore connue.</string>
     <string name="pair_action_code">Utiliser un code</string>
     <string name="pair_address_note">Saisis l’adresse ou le nom de l’hôte sur l’écran principal. DELOS l’ajoute et lance l’appairage.</string>
     <string name="pair_address_short">Saisis l’adresse de l’hôte sur l’écran principal.</string>
     <string name="pair_search_note">Recherche à nouveau des hôtes sur le réseau local.</string>
-    <string name="pair_pin_title">Appairer %1$s</string>
-    <string name="pair_pin_eyebrow">PIN</string>
     <string name="pair_pin_short">Saisis ce PIN dans l’interface web de l’hôte.</string>
     <string name="pair_cancel_action">Annuler l’appairage</string>
-    <string name="pair_code_title">Code à usage unique</string>
-    <string name="pair_code_text">Crée un code à usage unique dans l’interface web de l’hôte. Saisis le code et la phrase secrète sur l’écran principal.</string>
-    <string name="pair_code_short">Saisis le code de l’hôte sur l’écran principal.</string>
-    <string name="pair_code_privacy">Le second écran ne répète jamais la phrase secrète.</string>
     <string name="pair_result_eyebrow">Appairage terminé</string>
     <string name="pair_result_text">L’hôte est prêt à s’ouvrir sur l’écran principal.</string>
     <string name="pair_open_library">Ouvrir la bibliothèque</string>
@@ -64,9 +36,7 @@
     <string name="pc_action_reconnect">Reconnecter</string>
     <string name="pc_action_details">Détails du PC</string>
     <string name="pc_loading_title">Lecture de la bibliothèque</string>
-    <string name="pc_loading_eyebrow">En attente de l’hôte</string>
     <string name="pc_loading_text">En attente de la liste d’applications de l’hôte.</string>
-    <string name="pc_loading_note">Aucune appli n’est en cours de lancement.</string>
     <string name="pc_action_back_pcs">Retour aux PC</string>
     <string name="pc_nopc_title">Aucun PC appairé pour l’instant</string>
     <string name="pc_nopc_text">Appaire un PC et ses applis s’afficheront sur l’écran principal.</string>
@@ -74,15 +44,5 @@
         <item quantity="one">%1$d application</item>
         <item quantity="many">%1$d d’applications</item>
         <item quantity="other">%1$d applications</item>
-    </plurals>
-    <plurals name="pc_apps_cached">
-        <item quantity="one">%1$d application en cache</item>
-        <item quantity="many">%1$d d’applications en cache</item>
-        <item quantity="other">%1$d applications en cache</item>
-    </plurals>
-    <plurals name="pc_main_hint_more">
-        <item quantity="one">Principal : %1$s %2$s · %3$d astuce de plus</item>
-        <item quantity="many">Principal : %1$s %2$s · %3$d astuces de plus</item>
-        <item quantity="other">Principal : %1$s %2$s · %3$d astuces de plus</item>
     </plurals>
 </resources>

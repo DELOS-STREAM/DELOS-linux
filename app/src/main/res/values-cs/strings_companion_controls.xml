@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_controls_rumble">Vibrace</string>
+    <string name="companion_controls_mouse">Myš a touchpad</string>
+    <string name="companion_controls_pointer_speed">Rychlost kurzoru</string>
+    <string name="companion_controls_glide">Setrvačnost</string>
+    <string name="companion_controls_glide_note">po švihnutí kurzor dojede sám</string>
+    <string name="companion_controls_glide_short">Krátká</string>
+    <string name="companion_controls_glide_medium">Střední</string>
+    <string name="companion_controls_glide_long">Dlouhá</string>
+    <string name="companion_controls_haptics">Vibrace</string>
+    <string name="companion_controls_tap">Klepnutí kliká</string>
+    <string name="companion_controls_natural">Přirozený posun</string>
+    <string name="companion_controls_main_touch">Dotyk na hlavní obrazovce</string>
+    <string name="companion_controls_overlay_off_note">Čistý obraz</string>
+    <string name="companion_controls_overlay_compact_note">Jeden řádek</string>
+    <string name="companion_controls_overlay_full_note">Vše v rohu</string>
+    <string name="companion_controls_overlay_example">Takhle bude vypadat obraz: bez údajů</string>
+    <string name="companion_controls_pearl_note">Ostřejší obraz i z nižšího rozlišení</string>
+    <string name="companion_controls_sharpen_note">Nejmenší zátěž, jen doostří hrany</string>
+    <string name="companion_controls_tide_note">DELOS Tide dopočítá snímky mezi těmi ze hry. Obraz je plynulejší, odezva o něco vyšší.</string>
+    <string name="companion_controls_fps_note">Z %1$d na %2$d FPS</string>
+    <string name="companion_controls_gyro_sideways">Vodorovně</string>
+    <string name="companion_controls_gyro_up_down">Svisle</string>
+    <string name="companion_controls_shot_saved">Snímek obrazovky uložen</string>
+</resources>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_touch_latency">Celková latence %1$s ms</string>
+    <string name="companion_touch_tap">Jedno klepnutí</string>
+    <string name="companion_touch_tap_note">levé tlačítko</string>
+    <string name="companion_touch_two">Dva prsty</string>
+    <string name="companion_touch_two_note">pravé tlačítko</string>
+    <string name="companion_touch_scroll">Tah dvěma prsty</string>
+    <string name="companion_touch_scroll_note">posun stránky</string>
+    <string name="companion_touch_console_tap">Klepnutí</string>
+    <string name="companion_touch_console_tap_note">stisk, často mapa</string>
+    <string name="companion_touch_console_swipe">Přejetí</string>
+    <string name="companion_touch_console_swipe_note">gesta podle hry</string>
+    <string name="companion_touch_console_two_note">třeba přiblížení</string>
+    <string name="companion_touch_create">Create</string>
+    <string name="companion_touch_options">Options</string>
+    <string name="companion_touch_muted">Ztlumeno</string>
+</resources>

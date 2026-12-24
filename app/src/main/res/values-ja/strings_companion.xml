@@ -1,13 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="companion_streaming">ストリーミング中</string>
-    <string name="companion_hdr_native">ネイティブHDR</string>
     <string name="companion_menu_unavailable">ストリームメニューはまだ準備できていません。</string>
-    <string name="companion_back_to_main">メイン画面に戻る</string>
-    <string name="companion_back_hint">タッチメニューは閉じています。</string>
-    <string name="companion_open_menu">ストリームメニューを開く</string>
-    <string name="companion_close">閉じる</string>
-    <string name="companion_typing_menu">ストリームメニュー</string>
-    <string name="companion_typing_hint">キーをタップするとPCに送られます。</string>
-    <string name="companion_typing_clear">クリア</string>
+    <string name="companion_tab_touchpad">タッチパッド</string>
+    <string name="companion_tab_controls">コントロール</string>
+    <string name="companion_tab_keyboard">キーボード</string>
 </resources>

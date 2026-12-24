@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_touch_latency">Latence totale %1$s ms</string>
+    <string name="companion_touch_tap">Un appui</string>
+    <string name="companion_touch_tap_note">bouton gauche</string>
+    <string name="companion_touch_two">Deux doigts</string>
+    <string name="companion_touch_two_note">bouton droit</string>
+    <string name="companion_touch_scroll">Glisser deux doigts</string>
+    <string name="companion_touch_scroll_note">fait défiler la page</string>
+    <string name="companion_touch_console_tap">Appui</string>
+    <string name="companion_touch_console_tap_note">clic, souvent la carte</string>
+    <string name="companion_touch_console_swipe">Glissement</string>
+    <string name="companion_touch_console_swipe_note">gestes selon le jeu</string>
+    <string name="companion_touch_console_two_note">zoom, par exemple</string>
+    <string name="companion_touch_create">Créer</string>
+    <string name="companion_touch_options">Options</string>
+    <string name="companion_touch_muted">Micro coupé</string>
+</resources>

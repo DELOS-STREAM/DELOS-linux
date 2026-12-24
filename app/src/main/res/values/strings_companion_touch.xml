@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The Companion Screen's touchpad: the measured total latency over the touch surface; a dash while unknown -->
+    <string name="companion_touch_latency">Total latency %1$s ms</string>
+    <!-- Hints on a PC's touchpad: the gesture, and under it what it does -->
+    <string name="companion_touch_tap">One tap</string>
+    <string name="companion_touch_tap_note">left button</string>
+    <string name="companion_touch_two">Two fingers</string>
+    <string name="companion_touch_two_note">right button</string>
+    <string name="companion_touch_scroll">Drag two fingers</string>
+    <string name="companion_touch_scroll_note">scrolls the page</string>
+    <!-- Hints on a console's touchpad, which works as the controller's own -->
+    <string name="companion_touch_console_tap">Tap</string>
+    <string name="companion_touch_console_tap_note">press, often the map</string>
+    <string name="companion_touch_console_swipe">Swipe</string>
+    <string name="companion_touch_console_swipe_note">the game\'s gestures</string>
+    <string name="companion_touch_console_two_note">zoom, for example</string>
+    <!-- The console's buttons under its touchpad, named as on the controller -->
+    <string name="companion_touch_create">Create</string>
+    <string name="companion_touch_options">Options</string>
+    <string name="companion_touch_muted">Muted</string>
+</resources>

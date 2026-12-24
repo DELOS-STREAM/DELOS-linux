@@ -92,9 +92,8 @@ import com.limelight.shell.ui.rowNavGrid
 /** First launch (`#scr-boot`): the intro film ([WelcomeIntro]); [onSkip] when PCs are paired already. */
 @Composable
 fun BootScreen(onBegin: () -> Unit, onSkip: (() -> Unit)?) {
-    // The second display says what the step is; B is listed only when this Boot was opened from another screen
-    val canGoBack = (LocalShell.current.screen as? Screen.Boot)?.back != null
-    PublishCompanionPage(remember(canGoBack) { BootPage(canGoBack) })
+    // The second display says what the step is
+    PublishCompanionPage(BootPage)
     WelcomeIntro(onBegin, onSkip)
 }
 

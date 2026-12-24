@@ -6,6 +6,7 @@ import com.limelight.shell.companion.CompanionPage
 import com.limelight.shell.companion.CompanionState
 import com.limelight.shell.companion.FlowLoader
 import com.limelight.shell.companion.FlowResult
+import com.limelight.shell.companion.LoaderArt
 import com.limelight.shell.companion.LoaderPage
 import com.limelight.shell.companion.PortalPage
 import com.limelight.shell.companion.ProblemPage
@@ -18,7 +19,7 @@ import com.limelight.shell.ui.Symbols
  * Debug builds only: made-up companion states of the launch / connect flow, by the name of `preview_state` / `companion_fake`:
  * `loader` (the host accepted the launch, video awaited, Cancel offered), `loader_short` (long names, the settings in their short forms),
  * `loader_started` (the connection runs, no Cancel), `loader_launching` (the request is still being sent), `portal` (a PC that wakes up, cancellable),
- * `portal_closing` (the exit of a game, not cancellable), `result` (a stream that lost its connection), `result_disconnected` (the PC ended the stream),
+ * `loader_ps` and `result_ps` (a console's), `portal_closing` (the exit of a game, not cancellable), `result` (a stream that lost its connection), `result_disconnected` (the PC ended the stream),
  * `problem` (a start that failed), `worst_error` (the same with a 610-character error), `report` (the report offer of a crash).
  * Buttons only write a line to the log (`adb logcat -s CompanionPreview`).
  */
@@ -32,13 +33,17 @@ internal object CompanionFakesFlow {
             ),
             pc = LONG_PC,
         )
+        "loader_ps" -> shell(LoaderPage(FlowLoader(FlowLoader.CONSOLE_APP, "PS5-Obyvak", "", "1920 \u00d7 1080 \u00b7 HEVC \u00b7 60 FPS", StartStage.CONNECTING), log("cancel stream start")))
         "loader_started" -> shell(LoaderPage(loader(StartStage.CONNECTED), null))
         "loader_launching" -> shell(LoaderPage(loader(StartStage.LAUNCHING), log("cancel stream start")))
         "portal" -> shell(PortalPage(Symbols.WAKE, "Waking up GAMING-PC", "Wake-up signal sent \u00b7 B cancels", log("cancel portal")))
         "portal_closing" -> shell(PortalPage(Symbols.POWER_SETTINGS_NEW, "Closing Asterfall", "GAMING-PC", null))
-        "result" -> shell(ResultPage(result(StreamResultKind.CONNECTION_LOST, "Connection lost", "No video arrived from the PC.", null), log("reconnect"), log("back to library")))
+        "result" -> shell(ResultPage(result(StreamResultKind.CONNECTION_LOST, "Connection lost", "No video arrived from the PC.", "The connection was terminated.\n\nError code: -100"), log("reconnect"), log("back to library")))
         "result_disconnected" -> shell(
             ResultPage(result(StreamResultKind.HOST_CLOSED, "The PC ended the stream", "", null), log("reconnect"), log("back to library")),
+        )
+        "result_ps" -> shell(
+            ResultPage(result(StreamResultKind.CONNECTION_LOST, "Connection lost", "No video arrived from the console.", "The connection was terminated.\n\nError code: -100").copy(console = true), log("reconnect"), log("back to start")),
         )
         "problem" -> shell(
             ProblemPage(
@@ -61,7 +66,7 @@ internal object CompanionFakesFlow {
         )
         "report" -> shell(
             ReportPage(
-                "Delos had a problem", "Delos crashed in its native code the last time.", "Native crash: SIGSEGV (SEGV_MAPERR)",
+                "DELOS had a problem", "DELOS crashed in its native code the last time.", "Native crash: SIGSEGV (SEGV_MAPERR)",
                 log("report"), log("dismiss"),
             ),
         )
@@ -79,10 +84,11 @@ internal object CompanionFakesFlow {
 
     private fun shell(page: CompanionPage, pc: String = "GAMING-PC") = CompanionState.Shell(pc, listOf(page))
 
-    private fun loader(stage: StartStage) = FlowLoader("Asterfall", "GAMING-PC", "0c3e2a71-77d1-4b8e-91a4-6f5d3b7e2a10", "1920 \u00d7 1080 \u00b7 HEVC \u00b7 120 FPS", stage)
+    private fun loader(stage: StartStage) =
+        FlowLoader("Asterfall", "GAMING-PC", "0c3e2a71-77d1-4b8e-91a4-6f5d3b7e2a10", "1920 \u00d7 1080 \u00b7 HEVC \u00b7 120 FPS", stage, LoaderArt("", "Asterfall", null))
 
     private fun result(kind: StreamResultKind, title: String, sentence: String, details: String?) =
-        FlowResult(kind, title, sentence, details, "Asterfall", "GAMING-PC", "0c3e2a71-77d1-4b8e-91a4-6f5d3b7e2a10")
+        FlowResult(kind, title, sentence, details)
 
     private fun log(what: String): () -> Unit = { Log.i("CompanionPreview", what) }
 }

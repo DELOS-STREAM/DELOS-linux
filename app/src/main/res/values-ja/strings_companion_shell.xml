@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="companion_shell_asleep_title">このPCはスリープ中です</string>
+    <string name="companion_shell_asleep_text">DELOSがネットワーク経由で起動します。通常は30秒ほどかかります。</string>
+    <string name="companion_shell_offline_title">このPCはオフラインです</string>
+    <string name="companion_shell_pair_text">DELOSが4桁の数字を表示します。それをPCで入力してください。</string>
+    <string name="companion_shell_link_test">接続テスト</string>
+    <string name="companion_shell_fact_settings">変更した設定</string>
+    <string name="companion_shell_fact_apps">個別設定のあるアプリ</string>
+    <string name="companion_shell_step_pc">PCが見つかりました</string>
+    <string name="companion_shell_step_console">本体が見つかりました</string>
+    <string name="companion_shell_step_start">アプリを起動中</string>
+    <string name="companion_shell_step_connect">本体に接続中</string>
+    <string name="companion_shell_step_run">ストリーム中</string>
+    <string name="companion_shell_lost_console">アプリは本体でまだ動いている可能性があります。続けるには再接続してください。</string>
+    <string name="companion_shell_recovery_console">本体の電源が入っていて、同じネットワークにあるか確認してください。それからもう一度お試しください。</string>
+    <string name="companion_shell_now_set">現在の設定</string>
+    <string name="companion_shell_load_none">負荷なし</string>
+    <string name="companion_shell_load_low">負荷：低</string>
+    <string name="companion_shell_load_medium">負荷：中</string>
+    <string name="companion_shell_load_high">負荷：高</string>
+    <string name="companion_shell_fact_status">状態</string>
+    <string name="companion_shell_fact_battery">バッテリー</string>
+    <string name="companion_shell_find_pc">PCを探す</string>
+    <string name="companion_shell_pair_console_title">コードで本体を登録</string>
+    <string name="companion_shell_pair_console_text">PlayStationに一度サインインします。その後、本体のリモートプレイ設定に表示されるコードを入力します。</string>
+    <string name="companion_shell_code_title">本体のコードを入力</string>
+    <string name="companion_shell_code_text">設定 › システム › リモートプレイ › 機器を登録する で確認できます。8桁をメイン画面で入力してください。</string>
+    <string name="companion_shell_fact_model">モデル</string>
+    <string name="companion_shell_fact_author">作者</string>
+    <string name="companion_shell_fact_score">スコア</string>
+    <string name="companion_shell_fact_added">追加日</string>
+    <string name="companion_shell_fact_source">ソース</string>
+    <plurals name="companion_shell_match_apps">
+        <item quantity="other">個のアプリがフィルターに一致（全%1$d個）</item>
+    </plurals>
+    <plurals name="companion_shell_match_images">
+        <item quantity="other">枚の画像がフィルターに一致（全%1$d枚）</item>
+    </plurals>
+    <plurals name="companion_shell_some_images" tools:ignore="ImpliedQuantity">
+        <item quantity="other">枚の画像がフィルターに一致</item>
+    </plurals>
+    <plurals name="companion_shell_all_apps" tools:ignore="ImpliedQuantity">
+        <item quantity="other">個のアプリがライブラリにあります</item>
+    </plurals>
+    <plurals name="companion_shell_all_images" tools:ignore="ImpliedQuantity">
+        <item quantity="other">枚の画像から選べます</item>
+    </plurals>
+    <string name="companion_shell_game_played">プレイ時間</string>
+    <string name="companion_shell_game_last">最後のプレイ</string>
+    <string name="companion_shell_game_length">クリアまで</string>
+</resources>

@@ -1270,7 +1270,7 @@ private fun ShellHints(shell: ShellState, library: Library, pcs: List<Pc>, track
     val filterHint = (library as? Library.Ready)?.takeIf { it.apps.isNotEmpty() }?.let { filterHintLabel(res, metadata.filters) }
     // Written for a controller, shown for the input in use (a finger, a mouse, a keyboard: ui/HintKinds.kt)
     val hintEntries = hints(res, shell, tracker.adjustable, tracker.hasContextMenu, filterHint).adaptedTo(ControllerGlyphs.kind)
-    com.limelight.shell.companion.PublishCompanionContext(hintEntries, library, pcs)
+    com.limelight.shell.companion.PublishCompanionContext(library, pcs)
     // A tap on the Filter pill (no controller in use) does what Y does: opens the library's filters
     HintBarLayer(shell, hintEntries, note) { if (keys.canFilter()) keys.onFilter?.invoke() }
 }

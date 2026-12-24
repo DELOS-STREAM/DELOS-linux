@@ -110,6 +110,7 @@ import com.limelight.shell.companion.HelpSwatch
 import com.limelight.shell.companion.PublishCompanionHelp
 import com.limelight.shell.companion.companionShowsHelp
 import com.limelight.shell.companion.helpShort
+import com.limelight.shell.companion.settingValue
 import com.limelight.shell.LocalShell
 import com.limelight.shell.Screen
 import com.limelight.shell.data.Pc
@@ -295,13 +296,15 @@ fun SettingsScreen(
     val all = (nativeSettings(appearance, update, startup, updateStartup, pcs, profiles.settings()) + withLink)
         .sortedBy { com.limelight.shell.settings.SettingsLayout.order(it.key) }
     if (search) {
+        var found by remember { mutableStateOf<String?>(null) }
+        all.firstOrNull { it.key == found }?.let { PublishCompanionHelp(settingsHelp(it.tab, it, appearance, null)) }
         SettingsSearch(all.map { item ->
             item.searchEntry(res) {
                 shell.settingsTab = item.tab
                 shell.settingsFocus = item.key
                 shell.navigate(Screen.Settings)
             }
-        })
+        }, onFocused = { found = it })
         return
     }
     // Hold focus while a tab's eager list is replaced, then assign its intended row silently.
@@ -798,10 +801,9 @@ private fun settingsHelp(tab: SettingsTab, focused: SettingsItem?, appearance: A
         title = title,
         body = body,
         short = helpShort(focused?.description, body, title),
-        section = res.getString(R.string.companion_help_settings_section, tab.label(res)),
         unavailable = focused?.enabled == false,
         notice = focused?.key == com.limelight.shell.companion.CompanionDim.KEY_ENABLED && (rowValue as? RowValue.Choice)?.label == res.getString(R.string.common_off),
-        value = (rowValue as? RowValue.Text)?.text,
+        value = settingValue(res, rowValue),
         impact = focused?.impact,
         swatches = if (focused?.key == "ui_palette") listOf(
             HelpSwatch(colors.accent, res.getString(R.string.settings_screen_palette_main)),
@@ -1050,10 +1052,13 @@ internal fun SettingsHelpPanel(
     }
 }
 
-/** Controller letter picker and typed search share one query and jump to the exact settings row (the PC and the PlayStation settings). */
+/**
+ * Controller letter picker and typed search share one query and jump to the exact settings row (the PC and the PlayStation settings). [onFocused] gets the
+ * key of the result the focus is on, null when the query changes (the companion screen shows that row's help).
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-internal fun SettingsSearch(all: List<SettingsSearchEntry>) {
+internal fun SettingsSearch(all: List<SettingsSearchEntry>, onFocused: (key: String?) -> Unit = {}) {
     val res = textResources()
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
@@ -1062,6 +1067,8 @@ internal fun SettingsSearch(all: List<SettingsSearchEntry>) {
     val first = remember { FocusRequester() }
     InitialFocus(first)
     val results = searchEntries(res, all, query)
+    val focusedResult by rememberUpdatedState(onFocused)
+    LaunchedEffect(query) { focusedResult(null) }
     val compact = stage.shape == StageShape.COMPACT
     val margin = SettingsLayout.margin(stage)
     // The widest result name or place as drawn (stage px): a non-compact stage keeps the results beside the picker only where they fit
@@ -1106,7 +1113,7 @@ internal fun SettingsSearch(all: List<SettingsSearchEntry>) {
                                 SettingRow(item.icon, item.label, RowValue.Action(item.open), Modifier.focusedListRow(navigation, item.key),
                                     description = dotJoin(res, item.place, item.section),
                                     beta = com.limelight.shell.settings.isBetaSetting(item.key),
-                                    subtitle = com.limelight.shell.settings.settingSubtitle(res, item.key))
+                                    subtitle = com.limelight.shell.settings.settingSubtitle(res, item.key), onFocused = { focusedResult(item.key) })
                             }
                         }
                     }

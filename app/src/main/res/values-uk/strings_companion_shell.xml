@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="companion_shell_asleep_title">Цей ПК спить</string>
+    <string name="companion_shell_asleep_text">DELOS розбудить його через мережу. Зазвичай це триває пів хвилини.</string>
+    <string name="companion_shell_offline_title">Цей ПК не в мережі</string>
+    <string name="companion_shell_pair_text">DELOS покаже чотири цифри. Введи їх на ПК.</string>
+    <string name="companion_shell_link_test">Тест з’єднання</string>
+    <string name="companion_shell_fact_settings">Власні налаштування</string>
+    <string name="companion_shell_fact_apps">Застосунки з власними налаштуваннями</string>
+    <string name="companion_shell_step_pc">ПК знайдено</string>
+    <string name="companion_shell_step_console">Консоль знайдено</string>
+    <string name="companion_shell_step_start">Запуск застосунку</string>
+    <string name="companion_shell_step_connect">З’єднання з консоллю</string>
+    <string name="companion_shell_step_run">Стрім працює</string>
+    <string name="companion_shell_lost_console">Застосунок на консолі, можливо, ще працює. Підключися знову, щоб продовжити.</string>
+    <string name="companion_shell_recovery_console">Перевір, чи консоль увімкнена й у тій самій мережі. Потім спробуй ще раз.</string>
+    <string name="companion_shell_now_set">Зараз</string>
+    <string name="companion_shell_load_none">Без навантаження</string>
+    <string name="companion_shell_load_low">Низьке навантаження</string>
+    <string name="companion_shell_load_medium">Середнє навантаження</string>
+    <string name="companion_shell_load_high">Високе навантаження</string>
+    <string name="companion_shell_fact_status">Стан</string>
+    <string name="companion_shell_fact_battery">Батарея</string>
+    <string name="companion_shell_find_pc">Знайти ПК</string>
+    <string name="companion_shell_pair_console_title">Підключи консоль за кодом</string>
+    <string name="companion_shell_pair_console_text">Один раз увійди в PlayStation. Потім введи код із налаштувань Remote Play на консолі.</string>
+    <string name="companion_shell_code_title">Введи код із консолі</string>
+    <string name="companion_shell_code_text">Він у Налаштування › Система › Remote Play › Сполучити пристрій. Введи вісім цифр на головному екрані.</string>
+    <string name="companion_shell_fact_model">Модель</string>
+    <string name="companion_shell_fact_author">Автор</string>
+    <string name="companion_shell_fact_score">Оцінка</string>
+    <string name="companion_shell_fact_added">Додано</string>
+    <string name="companion_shell_fact_source">Джерело</string>
+    <plurals name="companion_shell_match_apps">
+        <item quantity="one">застосунок відповідає фільтрам, усього їх %1$d</item>
+        <item quantity="few">застосунки відповідають фільтрам, усього їх %1$d</item>
+        <item quantity="many">застосунків відповідають фільтрам, усього їх %1$d</item>
+        <item quantity="other">застосунку відповідає фільтрам, усього їх %1$d</item>
+    </plurals>
+    <plurals name="companion_shell_match_images">
+        <item quantity="one">зображення відповідає фільтрам, усього їх %1$d</item>
+        <item quantity="few">зображення відповідають фільтрам, усього їх %1$d</item>
+        <item quantity="many">зображень відповідають фільтрам, усього їх %1$d</item>
+        <item quantity="other">зображення відповідає фільтрам, усього їх %1$d</item>
+    </plurals>
+    <plurals name="companion_shell_some_images" tools:ignore="ImpliedQuantity">
+        <item quantity="one">зображення відповідає фільтрам</item>
+        <item quantity="few">зображення відповідають фільтрам</item>
+        <item quantity="many">зображень відповідають фільтрам</item>
+        <item quantity="other">зображення відповідає фільтрам</item>
+    </plurals>
+    <plurals name="companion_shell_all_apps" tools:ignore="ImpliedQuantity">
+        <item quantity="one">застосунок в бібліотеці</item>
+        <item quantity="few">застосунки в бібліотеці</item>
+        <item quantity="many">застосунків у бібліотеці</item>
+        <item quantity="other">застосунку в бібліотеці</item>
+    </plurals>
+    <plurals name="companion_shell_all_images" tools:ignore="ImpliedQuantity">
+        <item quantity="one">зображення на вибір</item>
+        <item quantity="few">зображення на вибір</item>
+        <item quantity="many">зображень на вибір</item>
+        <item quantity="other">зображення на вибір</item>
+    </plurals>
+    <string name="companion_shell_game_played">Зіграно</string>
+    <string name="companion_shell_game_last">Востаннє</string>
+    <string name="companion_shell_game_length">Уся гра</string>
+</resources>

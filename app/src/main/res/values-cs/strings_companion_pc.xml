@@ -1,59 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pc_eyebrow_focused">Vybrané PC · %1$s</string>
-    <string name="pc_eyebrow_devices">Zařízení · %1$s</string>
-    <string name="pc_eyebrow_library">Knihovna · %1$s</string>
     <string name="pc_name_status">%1$s · %2$s</string>
     <string name="pc_alias_prefix">PC</string>
-    <string name="pc_fact_flags">Příznaky</string>
     <string name="pc_fact_host">Hostitel</string>
-    <string name="pc_fact_version">Verze</string>
     <string name="pc_fact_host_name">Název hostitele</string>
     <string name="pc_fact_library">Knihovna</string>
-    <string name="pc_fact_session">Relace</string>
     <string name="pc_fact_wake">Probuzení</string>
-    <string name="pc_fact_last_seen">Naposledy viděno</string>
-    <string name="pc_unknown_host">Hostitel nedostupný</string>
-    <string name="pc_unknown_version">Verze nedostupná</string>
-    <string name="pc_unknown_last_seen">Poslední aktivita neznámá</string>
-    <string name="pc_unknown_session">Běžící aplikace neznámá</string>
-    <string name="pc_unknown_library">Aplikace neznámé</string>
-    <string name="pc_unknown_flags">Výchozí neznámé</string>
-    <string name="pc_value_now">Právě teď</string>
     <string name="pc_flags_default">Výchozí PC</string>
-    <string name="pc_flags_none">Není výchozí</string>
     <string name="pc_host_vibepollo">Vibepollo</string>
     <string name="pc_host_geforce">GeForce Experience</string>
     <string name="pc_host_sunshine">Na bázi Sunshine</string>
     <string name="pc_session_idle">Nic neběží</string>
     <string name="pc_session_busy">Běží nějaká aplikace</string>
-    <string name="pc_wake_saved">MAC adresa uložena</string>
-    <string name="pc_wake_none">Žádná uložená MAC</string>
     <string name="pc_action_library">Knihovna</string>
     <string name="pc_action_wake">Probudit PC</string>
     <string name="pc_action_search">Hledat</string>
     <string name="pc_action_default_on">Nastavit jako výchozí</string>
     <string name="pc_action_default_off">Zrušit výchozí</string>
-    <string name="pc_action_remove">Odebrat PC</string>
     <string name="pc_no_mac_note">Není uložená MAC adresa, takže PC nejde probudit. Zkus znovu prohledat síť.</string>
     <string name="pc_no_mac_short">Nemá uloženou MAC adresu.</string>
-    <string name="pc_main_hint">Hlavní: %1$s %2$s</string>
-    <string name="pair_eyebrow_host">Nalezený hostitel · nespárovaný</string>
-    <string name="pair_host_online">Online. Spáruj jen hostitele, který znáš.</string>
     <string name="pair_host_offline">Offline. Před párováním hostitele spusť.</string>
-    <string name="pair_host_software">%1$s · verze zatím není známa.</string>
     <string name="pair_action_code">Použít kód</string>
     <string name="pair_address_note">Adresu nebo název hostitele zadej na hlavní obrazovce. DELOS ho přidá a zahájí párování.</string>
     <string name="pair_address_short">Adresu hostitele zadej na hlavní obrazovce.</string>
     <string name="pair_search_note">Znovu prohledá místní síť a hledá hostitele.</string>
-    <string name="pair_pin_title">Párování: %1$s</string>
-    <string name="pair_pin_eyebrow">PIN</string>
     <string name="pair_pin_short">Zadej tento PIN ve webovém rozhraní hostitele.</string>
     <string name="pair_cancel_action">Zrušit párování</string>
-    <string name="pair_code_title">Jednorázový kód</string>
-    <string name="pair_code_text">Vytvoř ve webovém rozhraní hostitele jednorázový kód. Kód a přístupovou frázi zadej na hlavní obrazovce.</string>
-    <string name="pair_code_short">Kód hostitele zadej na hlavní obrazovce.</string>
-    <string name="pair_code_privacy">Druhá obrazovka přístupovou frázi nikdy neopakuje.</string>
     <string name="pair_result_eyebrow">Párování dokončeno</string>
     <string name="pair_result_text">Hostitele můžeš otevřít na hlavní obrazovce.</string>
     <string name="pair_open_library">Otevřít knihovnu</string>
@@ -64,9 +36,7 @@
     <string name="pc_action_reconnect">Připojit PC znovu</string>
     <string name="pc_action_details">Podrobnosti PC</string>
     <string name="pc_loading_title">Načítám knihovnu</string>
-    <string name="pc_loading_eyebrow">Čekám na hostitele</string>
     <string name="pc_loading_text">Čekám na seznam aplikací od hostitele.</string>
-    <string name="pc_loading_note">Žádná aplikace se nespouští.</string>
     <string name="pc_action_back_pcs">Zpět na PC</string>
     <string name="pc_nopc_title">Zatím žádné spárované PC</string>
     <string name="pc_nopc_text">Spáruj PC a jeho aplikace se zobrazí na hlavní obrazovce.</string>
@@ -75,17 +45,5 @@
         <item quantity="few">%1$d aplikace</item>
         <item quantity="many">%1$d aplikace</item>
         <item quantity="other">%1$d aplikací</item>
-    </plurals>
-    <plurals name="pc_apps_cached">
-        <item quantity="one">%1$d aplikace v mezipaměti</item>
-        <item quantity="few">%1$d aplikace v mezipaměti</item>
-        <item quantity="many">%1$d aplikace v mezipaměti</item>
-        <item quantity="other">%1$d aplikací v mezipaměti</item>
-    </plurals>
-    <plurals name="pc_main_hint_more">
-        <item quantity="one">Hlavní: %1$s %2$s · ještě %3$d tip</item>
-        <item quantity="few">Hlavní: %1$s %2$s · ještě %3$d tipy</item>
-        <item quantity="many">Hlavní: %1$s %2$s · ještě %3$d tipu</item>
-        <item quantity="other">Hlavní: %1$s %2$s · ještě %3$d tipů</item>
     </plurals>
 </resources>

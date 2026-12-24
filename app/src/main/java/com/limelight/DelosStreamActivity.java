@@ -844,8 +844,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
         gameMenuCallbacks = new GameMenu(this);
         streamMenu = new com.limelight.shell.StreamMenu(this);
-        // The companion screen's tiles run the stream menu's own handlers
-        if (companionHost != null) companionHost.bindStream(streamMenu);
+        // The companion screen's tiles run the stream menu's own handlers, its touchpad plays into the connection
+        if (companionHost != null) {
+            companionHost.bindStream(streamMenu, conn, controllerHandler);
+            companionHost.watchWindow(decoderRenderer::setCompanionStats);
+        }
 
         surfaceController.configureStreamSurface(findViewById(android.R.id.content));
 
@@ -2349,7 +2352,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             }
             statsPanel.setCompact(prefConfig.enablePerfOverlayLite);
             statsPanel.setEnabled(prefConfig.enablePerfOverlay);
-            if (decoderRenderer != null) decoderRenderer.setLiveStatsEnabled(prefConfig.enablePerfOverlay);
+            if (decoderRenderer != null) decoderRenderer.updateLiveStats();
             performanceOverlayView.setVisibility(prefConfig.enablePerfOverlay ? View.VISIBLE : View.GONE);
             // Kept for the next streams: a console stream in the PlayStation settings, which its next stream reads; a PC
             // stream as this game's own value, the profile only without a game (MenuSaveRule)

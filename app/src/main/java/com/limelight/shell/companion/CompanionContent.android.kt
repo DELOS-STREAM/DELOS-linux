@@ -2,7 +2,6 @@ package com.limelight.shell.companion
 
 import com.limelight.shell.platform.SystemClock
 import com.limelight.shell.platform.LocalActivity
-import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -10,17 +9,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -31,28 +22,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import com.limelight.shell.platform.LocalContext
-import com.limelight.shell.platform.stringResource
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.em
 import com.limelight.shell.platform.PreferenceManager
-import com.limelight.R
-import com.limelight.shell.ui.Figtree
-import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
-import com.limelight.shell.ui.LogoMark
-import com.limelight.shell.ui.Motion
-import com.limelight.shell.ui.Unbounded
-import com.limelight.shell.ui.px
-import com.limelight.shell.ui.tpx
 import kotlinx.coroutines.delay
 
 /** True only inside the real companion window ([CompanionActivity]): a preview drawn in the shell's own window must not tell the main screen that its description is shown here. */
@@ -71,14 +48,14 @@ internal val LocalInWindow = compositionLocalOf { false }
  * one that is waited at ([CompanionPage.keepsAwake]) or dimming is off, and the touch that wakes it is not passed on. A new page counts like a touch.
  */
 @Composable
-internal fun CompanionContent(state: CompanionState, startTyping: Boolean = false, startSheet: String? = null, inWindow: Boolean = false) {
-    val colors = LocalDelosColors.current
+internal fun CompanionContent(state: CompanionState, startTyping: Boolean = false, startSheet: String? = null, inWindow: Boolean = false, startTab: StreamTab = StreamTab.TOUCHPAD) {
     val reducedMotion = LocalReducedMotion.current
     // The shell's page; a stream that is still starting shows the loader page (an update of the shell's loader, not a new page) until it runs
     val page = when (state) {
         is CompanionState.Shell -> state.page
         is CompanionState.Stream -> state.loaderPage()
     }
+    val playStation = page?.playStation ?: ((state as? CompanionState.Stream)?.commands?.menu?.playStation == true)
     val policy = rememberDimPolicy()
     var lastTouch by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var dimmed by remember { mutableStateOf(false) }
@@ -98,11 +75,12 @@ internal fun CompanionContent(state: CompanionState, startTyping: Boolean = fals
         }
     }
     val alpha by animateFloatAsState(if (dimmed) CompanionBurnIn.DIM_ALPHA else 1f, if (reducedMotion) snap() else tween(1200), label = "companionDim")
-    CompositionLocalProvider(LocalInWindow provides inWindow) {
+    val haptics = rememberCompanionHaptics((state as? CompanionState.Stream)?.commands?.touch)
+    CompositionLocalProvider(LocalInWindow provides inWindow, LocalTouchHaptics provides haptics) {
         Box(
             Modifier
                 .fillMaxSize()
-                .background(colors.bg)
+                .background(Color.Black)
                 // Every touch counts, whoever consumes it
                 .pointerInput(Unit) {
                     awaitEachGesture {
@@ -118,15 +96,9 @@ internal fun CompanionContent(state: CompanionState, startTyping: Boolean = fals
                     this.alpha = alpha
                 },
             ) {
-                Column(Modifier.fillMaxSize()) {
-                    Header(
-                        when (state) {
-                            is CompanionState.Shell -> state.pcName ?: if (state.context?.welcome == true) stringResource(R.string.companion_no_pc) else null
-                            is CompanionState.Stream -> state.pcName
-                        },
-                    )
-                    Box(Modifier.fillMaxSize()) {
-                        if (page != null) PageHost(page) else if (state is CompanionState.Stream) StreamContent(state, startTyping, startSheet)
+                CompanionStage {
+                    CompanionLook(playStation) {
+                        if (page != null) PageHost(page) else if (state is CompanionState.Stream) StreamFrame(state, if (startTyping) StreamTab.KEYBOARD else if (startSheet != null) StreamTab.CONTROLS else startTab, startSheet)
                     }
                 }
             }
@@ -164,12 +136,11 @@ internal fun rememberDimPolicy(): CompanionDim.Policy {
 }
 
 /**
- * Shows [page] and fades to the next one when the page's key changes (a different row, game, screen: [Motion.FADE], snapped with reduced motion);
- * a page with the same key is the same page updated and does not fade. The page that fades out keeps the data it last had.
+ * Shows [page] and turns to the next one when the page's key changes (a different row, game, screen: [CompanionPageTurn]);
+ * a page with the same key is the same page updated and does not turn. The page that leaves keeps the data it last had.
  */
 @Composable
 private fun PageHost(page: CompanionPage) {
-    val reduced = LocalReducedMotion.current
     val seen = remember { LastPages() }
     seen[page.key] = page
     // One window, one registration: the page that fades out must not tell the main screen the help is gone while the next help is fading in
@@ -180,10 +151,7 @@ private fun PageHost(page: CompanionPage) {
             onDispose { CompanionSession.helpGone(window) }
         }
     }
-    Crossfade(
-        page.key, Modifier.fillMaxSize(),
-        animationSpec = if (reduced) snap() else tween(Motion.FADE, easing = Motion.Ease), label = "companionPage",
-    ) { key -> (if (key == page.key) page else seen[key] ?: page).Content() }
+    CompanionPages(page.key, Modifier.fillMaxSize()) { key -> (if (key == page.key) page else seen[key] ?: page).Content() }
 }
 
 /** The last few pages: the access order is the recency, the oldest goes first (the one fading out is always the newest but one). */
@@ -195,33 +163,3 @@ private class LastPages : LinkedHashMap<String, CompanionPage>(16, .75f, true) {
     }
 }
 
-/** The strip at the top (`.stage-header`): the brand on the left, the PC on the right; 64 stage px with its rule. */
-@Composable
-private fun Header(pcName: String?) {
-    val colors = LocalDelosColors.current
-    Row(
-        Modifier.fillMaxWidth().height((CompanionFit.HEADER - 1).px).padding(horizontal = CompanionFit.MARGIN.px),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(14.px), verticalAlignment = Alignment.CenterVertically) {
-            LogoMark(size = 34f)
-            BasicText(
-                "DELOS",
-                style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Medium, fontSize = MIN_TEXT.tpx, letterSpacing = .08.em),
-            )
-        }
-        if (!pcName.isNullOrBlank()) {
-            Row(Modifier.padding(start = 28.px).weight(1f, fill = false), horizontalArrangement = Arrangement.spacedBy(14.px, Alignment.End), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(14.px).clip(CircleShape).background(colors.accent2))
-                BasicText(
-                    pcName,
-                    style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = MIN_TEXT.tpx),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-    }
-    Box(Modifier.fillMaxWidth().height(1.px).background(colors.line))
-}

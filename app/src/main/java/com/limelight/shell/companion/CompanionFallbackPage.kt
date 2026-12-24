@@ -1,72 +1,89 @@
 package com.limelight.shell.companion
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import com.limelight.shell.platform.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import com.limelight.R
+import com.limelight.shell.platform.LocalConfiguration
+import com.limelight.shell.platform.stringResource
 import com.limelight.shell.settings.ClockFormat
+import com.limelight.shell.system.bestTimePattern
 import com.limelight.shell.system.rememberBatteryStatus
 import com.limelight.shell.system.rememberClock
-import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.Symbols
+import com.limelight.shell.ui.px
+import java.text.SimpleDateFormat
+import java.util.Date
 import kotlin.math.roundToInt
 
 /**
- * The status card of every screen that has no content of its own, new routes included (docs/DUAL_SCREEN.md, "The fallback"): the screen's title and its
- * one-line purpose, the PC the shell is connected to with its status and the running game, the clock and the battery, and what the controller does here
- * (the entries of the main hint bar, the same list). Never the empty "choose a game" card.
+ * The page of every screen that has no content of its own, new routes included (docs/DUAL_SCREEN.md, "The clock"): a large clock with the date, the device the
+ * shell is connected to, what it runs or how it is doing, and the battery. One key for all of them: another such screen does not turn the page.
  */
 internal data class FallbackPage(val context: ShellContext) : CompanionPage {
-    override val key: String get() = "fallback/${context.title}"
+    override val key: String get() = "fallback"
+    override val playStation: Boolean get() = context.playStation
 
     @Composable
-    override fun Content() {
-        val colors = LocalDelosColors.current
+    override fun Content() = CompanionFullPage {
         val battery by rememberBatteryStatus()
         val clock by rememberClock(ClockFormat.SYSTEM)
-        PageCard { fit ->
-            val b = fit.budget
-            val width = b.innerWidth
-            PageHeading(Symbols.INFO, context.title.ifBlank { stringResource(R.string.companion_screen_home) }, stringResource(R.string.companion_context_eyebrow))
-            val purpose = CompanionFit.summary(context.purpose, context.purpose, if (b.roomy) 3 else 1, width, fit.metrics, stringResource(R.string.companion_see_main))
-            if (purpose.isNotBlank()) BodyText(purpose, Modifier.optional(60), color = colors.text2)
-            context.host?.let { host ->
-                val full = if (b.roomy || host.runningGame == null) "${host.name} \u00b7 ${host.status}" else "${host.name} \u00b7 ${host.status} \u00b7 ${host.runningGame}"
-                BodyText(if (fit.metrics.lines(full, width) <= 1) full else host.status, Modifier.optional(80), color = colors.accent2, maxLines = 1)
-                if (b.roomy && host.runningGame != null) BodyText(stringResource(R.string.companion_host_running, host.runningGame), Modifier.optional(30), color = colors.text, maxLines = 1)
+        CompanionBox(Modifier.weight(1f).fillMaxWidth()) {
+            Column(Modifier.fillMaxSize(), Arrangement.spacedBy(26.px, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                val fit = rememberTextFit()
+                val width = pageWidth() - 2 * MessageFit.PAD_X
+                // A clock with AM / PM is wider than the panel at the full size
+                val size = remember(clock.length, width, fit) { (CLOCK * minOf(1f, width / fit.at(CLOCK, display = true).width(clock))).toInt() }
+                CompanionText(clock, size, lineHeight = 1f, display = true)
+                CompanionText(date(clock), 38, weight = FontWeight.Normal)
             }
-            Row(Modifier.fillMaxWidth().optional(40), horizontalArrangement = Arrangement.SpaceBetween) {
-                BodyText(clock, color = colors.text, maxLines = 1)
-                battery?.let { BodyText(stringResource(R.string.companion_battery, (it.level * 100).roundToInt()), color = colors.text, maxLines = 1) }
-            }
-            Filler()
-            val (shown, rest) = CompanionFit.top(context.hints, b.hints)
-            if (shown.isEmpty()) BodyText(stringResource(R.string.companion_no_hints), color = colors.text2, maxLines = 2)
-            else HintList(shown, rest, Modifier.optional(70))
         }
+        val facts = listOfNotNull(
+            context.host?.let { CompanionFact(stringResource(R.string.debug_section_device), shortValue(it.name, it.shortName)) },
+            context.host?.let { host ->
+                if (host.runningGame == null) CompanionFact(stringResource(R.string.companion_shell_fact_status), host.status)
+                else CompanionFact(stringResource(R.string.companion_game_running), shortValue(host.runningGame, stringResource(R.string.pc_session_busy)))
+            },
+            battery?.let { CompanionFact(stringResource(R.string.companion_shell_fact_battery), "${(it.level * 100).roundToInt()} %") },
+        )
+        if (facts.isNotEmpty()) CompanionFacts(facts, Modifier.height(230.px), columns = facts.size)
+    }
+
+    /** Today's date with its weekday in the app's language; read again with every tick of the [clock]. */
+    @Composable
+    private fun date(clock: String): String {
+        val locale = LocalConfiguration.current.locales[0]
+        val format = remember(locale) { SimpleDateFormat(bestTimePattern(locale, "EEEEdMMMM"), locale) }
+        return remember(clock, format) { format.format(Date()) }
+    }
+
+    private companion object {
+        const val CLOCK = 230
     }
 }
 
-/** No PC is paired yet: a short welcome and the one thing to do (docs/DUAL_SCREEN.md). */
+/** Nothing is paired yet: a short welcome and the one thing to do (docs/DUAL_SCREEN.md). */
 internal data class WelcomePage(val context: ShellContext) : CompanionPage {
     override val key: String get() = "welcome"
+    override val playStation: Boolean get() = context.playStation
 
     @Composable
-    override fun Content() {
-        val colors = LocalDelosColors.current
-        PageCard { fit ->
-            val b = fit.budget
-            PageHeading(Symbols.ADD_LINK, stringResource(R.string.companion_screen_boot), stringResource(R.string.companion_welcome_sub))
-            val text = CompanionFit.summary(
-                stringResource(R.string.companion_welcome_text), stringResource(R.string.companion_welcome_short), b.bodyLines, b.innerWidth, fit.metrics, stringResource(R.string.companion_see_main),
-            )
-            BodyText(text, Modifier.optional(60), color = colors.text2)
-            Filler()
-            if (context.hints.isNotEmpty()) HintList(context.hints.take(1), 0, Modifier.optional(70))
+    override fun Content() = CompanionFullPage {
+        val console = context.playStation
+        MessageBox(
+            stringResource(R.string.companion_screen_boot), stringResource(if (console) R.string.ps_start_pair_note else R.string.companion_welcome_text),
+            if (console) Symbols.CONSOLE_PS5 else Symbols.DESKTOP_WINDOWS, short = if (console) "" else stringResource(R.string.companion_welcome_short),
+        )
+        context.onFind?.let {
+            CompanionActions(listOf(CompanionAction(stringResource(if (console) R.string.ps_step_find else R.string.companion_shell_find_pc), Symbols.SEARCH, it, primary = true)))
         }
     }
 }

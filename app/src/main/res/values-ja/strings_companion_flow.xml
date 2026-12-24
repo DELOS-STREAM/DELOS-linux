@@ -1,28 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="companion_flow_pc">PC</string>
-    <string name="companion_flow_starting">%1$sを起動中</string>
     <string name="companion_flow_starting_generic">アプリを起動中</string>
-    <string name="companion_flow_requested">%1$s · リクエスト %2$s</string>
-    <string name="companion_flow_step_host">ホストを検出</string>
-    <string name="companion_flow_step_launch">起動リクエストを受理</string>
     <string name="companion_flow_step_video">映像を待機中</string>
-    <string name="companion_flow_step_ready">ストリーム準備完了</string>
-    <string name="companion_flow_step_pending">%1$s · 待機中</string>
-    <string name="companion_flow_step_more">%1$s · +%2$d 件待機中</string>
-    <string name="companion_flow_no_percentage">完了までの割合は不明です。</string>
-    <string name="companion_flow_cancel_start">ストリーム開始をキャンセル</string>
     <string name="companion_flow_wait">しばらくお待ちください</string>
     <string name="companion_flow_result_title">ストリームが終了しました</string>
     <string name="companion_flow_reconnect">再接続</string>
     <string name="companion_flow_lost_guidance">ホストでアプリがまだ実行中の可能性があります。利用できるようになったら再接続して再開してください。</string>
-    <string name="companion_flow_lost_short">アプリはまだ実行中の可能性があります。</string>
     <string name="companion_flow_closed_guidance">ライブラリを開いて、アプリがまだ実行中か確認してください。</string>
-    <string name="companion_flow_closed_short">アプリの状態はライブラリで確認できます。</string>
     <string name="companion_flow_problem_title">接続の問題</string>
-    <string name="companion_flow_error_short">ストリームを開始できませんでした。</string>
     <string name="companion_flow_recovery">ホストのサービス、ファイアウォール、ネットワークを確認してから、もう一度お試しください。</string>
-    <string name="companion_flow_recovery_short">ホストのサービスとネットワークを確認してください。</string>
-    <string name="companion_flow_full_on_main">エラーの全文はメイン画面に表示されています。</string>
     <string name="companion_flow_report_short">報告するとGitHubが開き、確認用の下書きが表示されます。</string>
 </resources>

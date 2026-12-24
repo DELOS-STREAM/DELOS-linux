@@ -171,6 +171,7 @@ object Symbols {
     const val ANALOG_SCROLL = "\uE332"
     const val GAMEPAD_BUTTONS = "\uE190"
     const val TOUCHPAD = "\uE29A"
+    const val GRID_VIEW = "\uE464"
     const val TOUCH_GESTURES = "\uEC94"
     const val MOTION_SENSORS = "\uE1C8"
     const val MOTION_FALLBACK = "\uEADE"

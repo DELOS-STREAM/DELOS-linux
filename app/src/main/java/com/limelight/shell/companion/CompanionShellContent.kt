@@ -1,144 +1,245 @@
 package com.limelight.shell.companion
 
-import androidx.compose.foundation.Image
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.limelight.shell.ui.tpx
+import com.limelight.shell.ui.Symbol
+import com.limelight.shell.data.PlaytimeFormat
+import com.limelight.shell.data.LastStreamed
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.Alignment
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import com.limelight.shell.platform.stringResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.em
+import androidx.compose.ui.text.style.TextAlign
 import com.limelight.R
+import com.limelight.shell.data.App
+import com.limelight.shell.data.LocalArtwork
 import com.limelight.shell.data.NativeHdr
-import com.limelight.shell.screens.completionText
+import com.limelight.shell.data.Pc
+import com.limelight.shell.platform.stringResource
 import com.limelight.shell.ui.LocalDelosColors
-import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.Symbols
-import com.limelight.shell.ui.Unbounded
-import com.limelight.shell.ui.hsl
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.textResources
-import com.limelight.shell.ui.tpx
 
 /**
- * The game focused on the main panel as the companion shows it (home screen), with its details and the big buttons (docs/DUAL_SCREEN.md, "The game card").
- * Wrapped as a page ([GamePage]) so the window chooses between it, the settings help and the pages of the other screens ([chooseShellPage]).
- *
- * One card that never scrolls: the heading, the banner (the game's image, or its placeholder colors, with its name on it) that takes the height the
- * other blocks leave, the genre chips, one muted line, the three impact chips and the buttons ([CompanionGame.buttons], at least 64 px high). What
- * does not fit is cut by [GameFit]: genres are counted ("+3 genres"), the summary is cut at a sentence, and [FitColumn] drops the optional lines
- * before it would let anything overflow.
+ * The game focused on the main panel (docs/DUAL_SCREEN.md, "The game page"): its logo on the bare black (its name
+ * without one), one quiet line of facts, two lines of the description, how far the player is, and the buttons ([CompanionGame.buttons]), the only
+ * boxes. No picture: its end would show the panel's edge. While another game runs a line
+ * says so and the buttons are the two ways on; the game's settings wait until that is decided.
  */
 internal data class GamePage(val game: CompanionGame) : CompanionPage {
     override val key: String get() = "game/${game.key}"
     override val priority: Int get() = PagePriority.GAME
 
     @Composable
-    override fun Content() = GameDetails(game)
+    override fun Content() {
+        CompanionFullPage {
+            GameText(game, Modifier.weight(1f).fillMaxWidth())
+            CompanionActions(actions())
+        }
+    }
+
+    @Composable
+    private fun actions(): List<CompanionAction> {
+        val other = game.otherRunning != null
+        val resume = game.otherRunning?.let { shortLabel(stringResource(R.string.home_menu_resume_other, it), stringResource(R.string.companion_game_resume_other)) }.orEmpty()
+        return game.buttons.filter { !other || it != ShellButton.GAME_SETTINGS }.mapIndexed { i, button ->
+            val (label, icon) = when (button) {
+                ShellButton.START -> R.string.home_menu_start to Symbols.PLAY_ARROW
+                ShellButton.RESUME -> R.string.home_menu_resume to Symbols.PLAY_ARROW
+                ShellButton.RESUME_OTHER -> R.string.companion_game_resume_other to Symbols.PLAY_ARROW
+                ShellButton.QUIT_AND_START -> R.string.companion_game_quit_start to Symbols.POWER_SETTINGS_NEW
+                ShellButton.GAME_SETTINGS -> R.string.home_menu_settings to Symbols.SETTINGS
+            }
+            CompanionAction(if (button == ShellButton.RESUME_OTHER) resume else stringResource(label), icon, { game.onAction(button) }, primary = i == 0, weight = if (i == 0 && !other) 1.6f else 1f)
+        }
+    }
+}
+
+/** [label] on a button of half the page when it takes at most two lines there, else the [short] one. */
+@Composable
+private fun shortLabel(label: String, short: String): String {
+    val width = (pageWidth() - CompanionCanvas.GAP) / 2 - 2 * 30 - 60 - 22
+    return if (rememberTextFit().at(34, weight = FontWeight.SemiBold).lines(label, width) <= 2) label else short
 }
 
 @Composable
-private fun GameDetails(game: CompanionGame) {
-    val colors = LocalDelosColors.current
+private fun GameText(game: CompanionGame, modifier: Modifier) {
     val res = textResources()
-    PageCard { fit ->
-        val b = fit.budget
-        val state = stringResource(if (game.running) R.string.companion_game_running else R.string.companion_game_focused)
-        val pc = game.pcName?.takeIf { it.isNotBlank() }
-        // The name in the display face when it fits one line; else the state is the title and the PC the line under it (the banner has the whole name)
-        val title = CompanionFit.title(game.name, state, b.innerWidth - HelpFit.HEADING_CHROME, fit.metrics)
-        PageHeading(Symbols.PLAY_ARROW, title, if (title == game.name) listOfNotNull(state, pc).joinToString(" \u00b7 ") else pc)
-
-        Banner(game, Modifier.fills(minHeight = BANNER_MIN.px))
-
-        val facts = listOfNotNull(
-            game.completionSeconds?.let { stringResource(R.string.home_chip_hltb, completionText(res, it)) },
-            when (game.hdr) {
-                NativeHdr.HDR -> stringResource(R.string.companion_hdr_native)
-                NativeHdr.SDR -> "SDR" // l10n-ignore
-                NativeHdr.UNKNOWN -> stringResource(R.string.metadata_hdr_unverified)
-                null -> null
-            },
-        ).joinToString(" \u00b7 ")
-        val text = GameFit.text(game.genres, game.summary, facts, b, fit.metrics) { res.getQuantityString(R.plurals.companion_genres_more, it, it) }
-        if (text.genres.isNotEmpty()) ChipRow(text.genres, Modifier.optional(50))
-        val running = game.otherRunning?.let { stringResource(R.string.companion_host_running, it) }?.takeIf { fit.metrics.lines(it, b.innerWidth) <= 1 }
-        when {
-            running != null -> BodyText(running, Modifier.optional(60), color = colors.accent2)
-            text.body != null -> BodyText(text.body, Modifier.optional(40), color = colors.text2, maxLines = GameFit.PROSE_LINES)
-        }
-
-        ImpactChips(game.impact)
-
-        WrappingActionRow(
-            game.buttons.mapIndexed { i, button ->
-                PageAction(
-                    label = when (button) {
-                        ShellButton.START -> stringResource(R.string.home_menu_start)
-                        ShellButton.RESUME -> stringResource(R.string.home_menu_resume)
-                        ShellButton.RESUME_OTHER -> stringResource(R.string.companion_game_resume_other)
-                        ShellButton.QUIT_AND_START -> stringResource(R.string.companion_game_quit_start)
-                        ShellButton.GAME_SETTINGS -> stringResource(R.string.home_menu_settings)
-                    },
-                    onClick = { game.onAction(button) },
-                    style = when {
-                        i == 0 -> ButtonStyle.PRIMARY
-                        button == ShellButton.QUIT_AND_START -> ButtonStyle.DANGER
-                        button == ShellButton.GAME_SETTINGS -> ButtonStyle.NORMAL
-                        else -> ButtonStyle.SECONDARY
-                    },
-                )
-            },
-        )
-    }
-}
-
-/** The banner's least height, in stage px: below it the page drops its optional lines first. */
-private const val BANNER_MIN = 120
-
-/** The banner: the game's art (else its placeholder colors) with a scrim, and the name in the display face on it, as large as the banner allows. */
-@Composable
-private fun Banner(game: CompanionGame, modifier: Modifier) {
+    val fit = rememberTextFit()
     val colors = LocalDelosColors.current
-    val stage = LocalStage.current
-    val shape = RoundedCornerShape(28.px)
-    BoxWithConstraints(modifier.clip(shape).border(1.px, colors.line, shape).background(placeholder(game))) {
-        game.image?.let {
-            Image(it, contentDescription = null, contentScale = ContentScale.Crop, alignment = Alignment.Center, modifier = Modifier.fillMaxSize())
+    val width = pageWidth() - 2 * GameFit.PAD_X
+    // Only what is known for sure is told; "not verified" is a matter of the main screen's details
+    val hdr = when (game.hdr) { NativeHdr.HDR -> "HDR"; NativeHdr.SDR -> "SDR"; else -> null } // l10n-ignore
+    val facts = remember(game, hdr, width, fit) {
+        GameFit.facts(game.year?.toString(), game.studio, game.genres, hdr, if (game.rating == null) 0f else SCORE_WIDTH + 2 * GameFit.BADGE_PAD, width, fit.at(GameFit.FACT))
+    }
+    val (size, lines) = remember(game.name, width, fit) { GameFit.title(game.name, width) { fit.at(it, display = true, weight = FontWeight.Bold) } }
+    // Every row has its own height, filled or not: nothing moves from one game to the next, and the logo gets all the rest
+    Column(
+        modifier.padding(start = GameFit.PAD_X.px, end = GameFit.PAD_X.px, top = GameFit.PAD_TOP.px, bottom = GameFit.PAD_BOTTOM.px),
+        verticalArrangement = Arrangement.spacedBy(GameFit.GAP.px), horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        GameTitle(game.name.takeIf { game.logoKnown }.orEmpty(), game.logo, size, lines, Modifier.weight(1f))
+        Box(Modifier.height(GameFit.FACT_HEIGHT.px), contentAlignment = Alignment.Center) {
+            if (game.otherRunning != null) CompanionText(stringResource(R.string.companion_host_running, game.otherRunning), GameFit.FACT, color = colors.accent2)
+            else GameFactsLine(facts, game.rating)
         }
-        // Legibility: the bottom fades into the page color
-        Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color.Transparent, .45f to Color.Transparent, 1f to colors.bg.copy(alpha = .92f))))
-        val inset = BANNER_INSET
-        val width = maxWidth.value / stage.dpPerPx - 2 * inset
-        val height = maxHeight.value / stage.dpPerPx - 2 * inset
-        val size = remember(game.name, width, height) { GameFit.nameSize(game.name, width, height) }
-        BasicText(
-            game.name,
-            Modifier.align(Alignment.BottomStart).padding(horizontal = inset.px, vertical = (inset * .75f).px),
-            style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = size.tpx, letterSpacing = (-.01).em, lineHeight = 1.15.em),
-            maxLines = 2,
-            overflow = TextOverflow.Clip,
-        )
+        Box(Modifier.fillMaxWidth().height(GameFit.TEXT_HEIGHT.px)) {
+            CompanionText(
+                game.summary.orEmpty(), GameFit.TEXT, Modifier.fillMaxWidth(), color = colors.text2, weight = FontWeight.Normal, maxLines = GameFit.TEXT_LINES,
+                align = TextAlign.Center, lineHeight = GameFit.TEXT_LINE,
+            )
+        }
+        Box(Modifier.fillMaxWidth().height(GameFit.PROGRESS_HEIGHT.px)) { if (game.playtime.totalMillis > 0 || game.completionSeconds != null) Progress(game, width) }
     }
 }
 
-private const val BANNER_INSET = 28f
-
-/** The colors behind a game without art (the same hues the dashboard's placeholder uses). */
+/** The [logo] on the bare black, else the [name] at [size]; in the middle of its room, with air around. */
 @Composable
-private fun placeholder(game: CompanionGame): Brush =
-    Brush.linearGradient(listOf(hsl(game.hue, 45f, 22f), hsl(game.hue2, 55f, 12f)))
+internal fun GameTitle(name: String, logo: ImageBitmap?, size: Int, lines: Int, modifier: Modifier) {
+    Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        if (logo != null) Image(logo, name, Modifier.fillMaxWidth(GameFit.TITLE_WIDTH).fillMaxHeight(GameFit.LOGO_HEIGHT), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium)
+        else CompanionText(name, size, weight = FontWeight.Bold, maxLines = lines, align = TextAlign.Center, lineHeight = GameFit.TITLE_LINE, display = true)
+    }
+}
+
+/** What is told in one line with dots between. */
+@Composable
+internal fun Facts(facts: List<String>) {
+    Row(Modifier.height(GameFit.FACT_HEIGHT.px), horizontalArrangement = Arrangement.spacedBy(GameFit.FACT_GAP.px), verticalAlignment = Alignment.CenterVertically) {
+        facts.forEachIndexed { i, fact ->
+            if (i > 0) Dot()
+            CompanionText(fact, GameFit.FACT, color = LocalDelosColors.current.text2)
+        }
+    }
+}
+
+/** A game's year and studio, then its genres, HDR in the two accents and the critics' [score] as badges. */
+@Composable
+private fun GameFactsLine(facts: GameFacts, score: Int?) {
+    val colors = LocalDelosColors.current
+    val accents = Brush.horizontalGradient(listOf(colors.accent2, colors.accent))
+    Row(horizontalArrangement = Arrangement.spacedBy(GameFit.BADGE_GAP.px), verticalAlignment = Alignment.CenterVertically) {
+        if (facts.told.isNotEmpty()) Box(Modifier.padding(end = GameFit.TOLD_GAP.px)) { Facts(facts.told) }
+        for (genre in facts.genres) Badge(Modifier.background(LocalCompanionFills.current.tile, CircleShape)) { CompanionText(genre, GameFit.FACT) }
+        if (facts.hdr != null) Badge(Modifier.border(3.px, accents, CircleShape)) { CompanionText(facts.hdr, GameFit.FACT, weight = FontWeight.Bold) }
+        if (score != null) Badge(Modifier.background(colors.accent.copy(alpha = .16f), CircleShape)) {
+            Symbol(Symbols.STAR, 36.tpx, colors.accent, filled = true)
+            CompanionText("$score", GameFit.FACT, color = colors.accent, weight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun Badge(modifier: Modifier, content: @Composable RowScope.() -> Unit) = Row(
+    modifier.height(GameFit.FACT_HEIGHT.px).padding(horizontal = GameFit.BADGE_PAD.px),
+    horizontalArrangement = Arrangement.spacedBy(12.px), verticalAlignment = Alignment.CenterVertically, content = content,
+)
+
+@Composable
+private fun Dot() = Box(Modifier.size(GameFit.FACT_DOT.px).background(LocalDelosColors.current.text3, CircleShape))
+
+/** How far the player is: the bar against the game's length where that is known, and under it the play time, when it was last played and the length. */
+@Composable
+private fun Progress(game: CompanionGame, width: Float) {
+    val res = textResources()
+    val colors = LocalDelosColors.current
+    val fit = rememberTextFit()
+    fun hours(millis: Long) = PlaytimeFormat.parts(res, millis, short = true).let { "${it.number} ${it.unit}" }
+    val played = stringResource(R.string.companion_shell_game_played) to hours(game.playtime.totalMillis)
+    val last = if (game.playtime.totalMillis > 0) stringResource(R.string.companion_shell_game_last) to LastStreamed.format(res, game.playtime.lastStreamedMillis) else null
+    val length = game.completionSeconds?.let { stringResource(R.string.companion_shell_game_length) to hours(it * 1000) }
+    // The day goes first where a language is too long for all three
+    val told = remember(played, last, length, width, fit) {
+        val all = listOfNotNull(played, last, length)
+        val used = all.sumOf { (label, value) -> fit.at(PROGRESS_TEXT, weight = FontWeight.SemiBold).width("$label  $value").toDouble() } + (all.size - 1) * 40
+        if (used <= width) all else listOfNotNull(played, length)
+    }
+    Column(Modifier.height(GameFit.PROGRESS_HEIGHT.px), verticalArrangement = Arrangement.spacedBy(20.px, Alignment.Bottom)) {
+        game.completionSeconds?.let { seconds ->
+            val share = (game.playtime.totalMillis / (seconds * 1000f)).coerceIn(0f, 1f)
+            Box(Modifier.fillMaxWidth().height(18.px).clip(CircleShape).background(LocalCompanionFills.current.tile)) {
+                if (share > 0f) Box(Modifier.width(maxOf(18f, share * width).px).fillMaxHeight().clip(CircleShape).background(Brush.horizontalGradient(listOf(colors.accent2, colors.accent))))
+            }
+        }
+        Row(Modifier.fillMaxWidth(), if (length == null) Arrangement.spacedBy(60.px, Alignment.CenterHorizontally) else Arrangement.SpaceBetween) {
+            told.forEach { (label, value) ->
+                Row(horizontalArrangement = Arrangement.spacedBy(12.px)) {
+                    CompanionText(label, PROGRESS_TEXT, color = colors.text3, weight = FontWeight.Medium)
+                    CompanionText(value, PROGRESS_TEXT)
+                }
+            }
+        }
+    }
+}
+
+/** The logo of a game for the companion: [image] null when there is none one can read on black; not [known] while that is being found out. */
+internal data class CompanionLogo(val image: ImageBitmap?, val known: Boolean)
+
+/**
+ * [app]'s logo at the size the companion draws it, looked at once away from the main thread: a logo drawn in black for a light picture would be a hole in
+ * the page. Until then neither the logo nor the name shows, so the one never flashes before the other.
+ */
+@Composable
+internal fun rememberCompanionLogo(pc: Pc, app: App): CompanionLogo {
+    val store = LocalArtwork.current
+    val version = store.version.intValue
+    return key(pc.uuid, app.id, app.name) {
+        produceState(CompanionLogo(null, known = false), version) {
+            val image = store.largeLogo(pc, app, GameFit.LOGO_BOX_WIDTH, GameFit.LOGO_BOX_HEIGHT)
+            value = CompanionLogo(image?.takeIf { withContext(Dispatchers.Default) { LogoLight.readable(it) } }, known = true)
+        }.value
+    }
+}
+
+/** How light a logo is, from a few of its rows. */
+internal object LogoLight {
+    private const val ROWS = 24
+    private const val LEAST = 60
+
+    fun readable(image: ImageBitmap): Boolean {
+        val row = IntArray(image.width)
+        val step = maxOf(1, image.height / ROWS)
+        var weight = 0L
+        var light = 0L
+        for (y in step / 2 until image.height step step) {
+            image.readPixels(row, startY = y, height = 1)
+            for (x in row.indices step 4) {
+                val argb = row[x]
+                val alpha = argb ushr 24
+                weight += alpha
+                light += alpha * maxOf(argb shr 16 and 255, argb shr 8 and 255, argb and 255).toLong()
+            }
+        }
+        return weight > 0 && light / weight >= LEAST
+    }
+}
+
+private const val SCORE_WIDTH = 100f
+private const val PROGRESS_TEXT = 33

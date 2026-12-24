@@ -1,13 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="companion_streaming">Stream läuft</string>
-    <string name="companion_hdr_native">Natives HDR</string>
     <string name="companion_menu_unavailable">Das Stream-Menü ist noch nicht bereit.</string>
-    <string name="companion_back_to_main">Zurück zum Hauptbildschirm</string>
-    <string name="companion_back_hint">Das Touch-Menü ist eingeklappt.</string>
-    <string name="companion_open_menu">Stream-Menü öffnen</string>
-    <string name="companion_close">Schließen</string>
-    <string name="companion_typing_menu">Stream-Menü</string>
-    <string name="companion_typing_hint">Tippe auf die Tasten: Die Eingaben gehen an den PC.</string>
-    <string name="companion_typing_clear">Löschen</string>
+    <string name="companion_tab_touchpad">Touchpad</string>
+    <string name="companion_tab_controls">Steuerung</string>
+    <string name="companion_tab_keyboard">Tastatur</string>
 </resources>

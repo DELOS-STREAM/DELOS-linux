@@ -49,7 +49,6 @@
     <string name="ps_settings_model">Ajustes de %1$s</string>
     <string name="ps_model_ps5_meta">HEVC y HDR</string>
     <string name="ps_model_ps4_meta">H.264, sin HDR</string>
-    <string name="ps_settings_purpose">Cómo se ve, suena y se conecta cada transmisión de PlayStation.</string>
     <string name="ps_settings_note">Estos ajustes se aplican a cada transmisión de PlayStation. Los ajustes de tus PC no cambian.</string>
     <string name="ps_settings_tab_picture">Imagen</string>
     <string name="ps_settings_tab_network">Red</string>

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_touch_latency">Gesamtlatenz %1$s ms</string>
+    <string name="companion_touch_tap">Einmal tippen</string>
+    <string name="companion_touch_tap_note">linke Taste</string>
+    <string name="companion_touch_two">Zwei Finger</string>
+    <string name="companion_touch_two_note">rechte Taste</string>
+    <string name="companion_touch_scroll">Zwei Finger ziehen</string>
+    <string name="companion_touch_scroll_note">Seite scrollen</string>
+    <string name="companion_touch_console_tap">Tippen</string>
+    <string name="companion_touch_console_tap_note">Klick, oft die Karte</string>
+    <string name="companion_touch_console_swipe">Wischen</string>
+    <string name="companion_touch_console_swipe_note">Gesten je nach Spiel</string>
+    <string name="companion_touch_console_two_note">zum Beispiel Zoom</string>
+    <string name="companion_touch_create">Create</string>
+    <string name="companion_touch_options">Options</string>
+    <string name="companion_touch_muted">Stumm</string>
+</resources>

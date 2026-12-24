@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_touch_latency">Загальна затримка %1$s мс</string>
+    <string name="companion_touch_tap">Один дотик</string>
+    <string name="companion_touch_tap_note">ліва кнопка</string>
+    <string name="companion_touch_two">Два пальці</string>
+    <string name="companion_touch_two_note">права кнопка</string>
+    <string name="companion_touch_scroll">Рух двома пальцями</string>
+    <string name="companion_touch_scroll_note">гортає сторінку</string>
+    <string name="companion_touch_console_tap">Дотик</string>
+    <string name="companion_touch_console_tap_note">натискання, часто мапа</string>
+    <string name="companion_touch_console_swipe">Свайп</string>
+    <string name="companion_touch_console_swipe_note">жести залежно від гри</string>
+    <string name="companion_touch_console_two_note">наприклад, масштаб</string>
+    <string name="companion_touch_create">Створити</string>
+    <string name="companion_touch_options">Options</string>
+    <string name="companion_touch_muted">Вимкнено</string>
+</resources>

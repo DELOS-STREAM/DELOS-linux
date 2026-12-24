@@ -1,28 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="companion_flow_pc">PC</string>
-    <string name="companion_flow_starting">Iniciando %1$s</string>
     <string name="companion_flow_starting_generic">Iniciando la app</string>
-    <string name="companion_flow_requested">%1$s · solicitado %2$s</string>
-    <string name="companion_flow_step_host">Host encontrado</string>
-    <string name="companion_flow_step_launch">Solicitud de inicio aceptada</string>
     <string name="companion_flow_step_video">Esperando el vídeo</string>
-    <string name="companion_flow_step_ready">Stream listo</string>
-    <string name="companion_flow_step_pending">%1$s · pendiente</string>
-    <string name="companion_flow_step_more">%1$s · +%2$d pendientes</string>
-    <string name="companion_flow_no_percentage">No se conoce el porcentaje de progreso.</string>
-    <string name="companion_flow_cancel_start">Cancelar el inicio del stream</string>
     <string name="companion_flow_wait">Espera un momento</string>
     <string name="companion_flow_result_title">El stream terminó</string>
     <string name="companion_flow_reconnect">Reconectar</string>
     <string name="companion_flow_lost_guidance">Puede que la app siga en ejecución en el host. Reconecta para continuar cuando esté disponible.</string>
-    <string name="companion_flow_lost_short">Puede que la app siga en ejecución.</string>
     <string name="companion_flow_closed_guidance">Abre la biblioteca para ver si la app sigue en ejecución.</string>
-    <string name="companion_flow_closed_short">Mira el estado de la app en la biblioteca.</string>
     <string name="companion_flow_problem_title">Problema de conexión</string>
-    <string name="companion_flow_error_short">No se pudo iniciar el stream.</string>
     <string name="companion_flow_recovery">Revisa el servicio del host, el cortafuegos y la red. Luego inténtalo de nuevo.</string>
-    <string name="companion_flow_recovery_short">Revisa el servicio del host y la red.</string>
-    <string name="companion_flow_full_on_main">El error completo sigue en la pantalla principal.</string>
     <string name="companion_flow_report_short">El informe abre GitHub con un borrador para revisar.</string>
 </resources>

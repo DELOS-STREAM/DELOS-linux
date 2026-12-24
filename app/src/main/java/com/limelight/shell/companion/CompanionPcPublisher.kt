@@ -4,14 +4,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import com.limelight.shell.platform.stringResource
-import com.limelight.R
 import com.limelight.shell.LocalDeviceActions
 import com.limelight.shell.LocalLibrary
 import com.limelight.shell.LocalShell
 import com.limelight.shell.Screen
 import com.limelight.shell.data.Library
 import com.limelight.shell.data.Pc
+import com.limelight.shell.link.currentTransport
+import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.screens.LocalLinkTests
 import java.util.concurrent.atomic.AtomicBoolean
 
 /*
@@ -27,18 +28,16 @@ internal sealed interface PairFocus {
     data object Search : PairFocus
 }
 
-/** The hints of the main hint bar as the screen publishes them for the fallback (the very list the bar draws); empty before the shell has published them. */
-@Composable
-private fun mainHints(): List<CompanionHint> = LocalShell.current.companionContext?.hints.orEmpty()
-
-/** The card of [pc] for [context]; null while no PC is focused. [defaultUuid] is the default PC of the profile. */
+/** The page of [pc] for [context]; null while no PC is focused. [defaultUuid] is the default PC of the profile. */
 @Composable
 private fun rememberPcPage(pc: Pc?, context: PcContext, defaultUuid: String?): PcPage? {
     val actions = LocalDeviceActions.current
     val library = LocalLibrary.current
-    // The library's card is not about the main screen's A (Start): no hint line there
-    val hints = if (context == PcContext.HOME) emptyList() else mainHints()
-    val data = pc?.let { PcCard.of(it, defaultUuid, library, defaultKnown = context != PcContext.HOME) }
+    val tests = LocalLinkTests.current
+    val app = LocalContext.current
+    // The network is asked once per PC, not on every recomposition of a focus move
+    val transport = remember(pc?.uuid) { currentTransport(app) }
+    val data = pc?.let { PcCard.of(it, defaultUuid, library, defaultKnown = context != PcContext.HOME, linkKbps = tests?.get(it.uuid, transport)?.wireKbps) }
     val calls = remember(pc, actions) {
         pc?.let {
             PcCallbacks(
@@ -48,41 +47,36 @@ private fun rememberPcPage(pc: Pc?, context: PcContext, defaultUuid: String?): P
                 rename = { actions.rename(it) },
                 setDefault = { actions.setDefault(it) },
                 clearDefault = { actions.setDefault(null) },
-                unpair = { actions.unpair(it) },
-                remove = { actions.remove(it) },
             )
         }
     }
-    return remember(data, calls, hints, context) { if (data == null || calls == null) null else PcPage(data, context, hints, calls) }
+    return remember(data, calls, context) { if (data == null || calls == null) null else PcPage(data, context, calls) }
 }
 
-/** Start and Devices: the focused PC's card ([pc] null when nothing PC-like is focused: the welcome or fallback card shows then). */
+/** Start and Devices: the focused PC's page ([pc] null when nothing PC-like is focused: the welcome or the clock shows then). */
 @Composable
 internal fun PublishCompanionPc(pc: Pc?, context: PcContext, defaultUuid: String?) {
     PublishCompanionPage(rememberPcPage(pc, context, defaultUuid))
 }
 
 /**
- * Pair a PC: a host that is not paired shows its status and the two ways to pair; a paired one the PC card; the address and search circles an
+ * Pair a PC: a host that is not paired shows its status and the two ways to pair; a paired one its PC page; the address and search circles an
  * explanation ([focus] null before anything is focused: nothing is published).
  */
 @Composable
 internal fun PublishCompanionPairList(focus: PairFocus?, pcs: List<Pc>, screen: Screen.PairPc, defaultUuid: String?) {
     val actions = LocalDeviceActions.current
-    val hints = mainHints()
     val host = (focus as? PairFocus.Host)?.let { f -> pcs.firstOrNull { it.uuid == f.uuid } }
     val pcPage = rememberPcPage(host?.takeIf { it.paired }, PcContext.PAIR, defaultUuid)
     val hostPage = remember(host, actions, screen) {
         host?.takeIf { !it.paired }?.let {
-            PairHostPage(it.uuid, it.name, it.online, PcCard.software(it), onPin = { actions.pair(it, screen) }, onCode = { actions.pairWithCode(it, screen) })
+            PairHostPage(it.uuid, it.name, it.online, onPin = { actions.pair(it, screen) }, onCode = { actions.pairWithCode(it, screen) })
         }
     }
-    val enterAddress = stringResource(R.string.pairing_pc_address)
-    val infoHints = remember(enterAddress) { listOf(CompanionHint("A", null, enterAddress)) }
-    val infoPage = remember(focus, infoHints, actions) {
+    val infoPage = remember(focus, screen, actions) {
         when (focus) {
-            PairFocus.Address -> PairInfoPage(PairInfo.ADDRESS, infoHints) { actions.rescan() }
-            PairFocus.Search -> PairInfoPage(PairInfo.SEARCH, infoHints) { actions.rescan() }
+            PairFocus.Address -> PairInfoPage(PairInfo.ADDRESS) { actions.addByAddress(screen) }
+            PairFocus.Search -> PairInfoPage(PairInfo.SEARCH) { actions.rescan() }
             else -> null
         }
     }
@@ -97,14 +91,13 @@ internal fun PublishCompanionPairList(focus: PairFocus?, pcs: List<Pc>, screen: 
 @Composable
 internal fun PublishCompanionPin(screen: Screen.Pin, pin: String, accepted: Boolean, onCancel: () -> Unit, onOpen: () -> Unit) {
     val shell = LocalShell.current
-    val hints = mainHints()
     val cancel by rememberUpdatedState(onCancel)
     val open by rememberUpdatedState(onOpen)
     val oneTime = screen.otp != null
-    val page = remember(screen.pcUuid, screen.pcName, pin, accepted, oneTime, hints, shell) {
+    val page = remember(screen.pcUuid, screen.pcName, pin, accepted, oneTime, shell) {
         when {
             accepted -> PairResultPage(screen.pcUuid, screen.pcName, { open() }, { shell.navigate(screen.back) })
-            oneTime -> CodePage(screen.pcUuid, screen.pcName, hints)
+            oneTime -> CodePage(screen.pcUuid, screen.pcName) { cancel() }
             else -> PinPage(screen.pcUuid, screen.pcName, pin) { cancel() }
         }
     }
@@ -118,7 +111,7 @@ internal fun runOnce(action: () -> Unit): () -> Unit {
 }
 
 /**
- * Home when there is no game to focus: an offline PC gets its card with Wake (or Search without a saved MAC) and Rename, an empty library "No applications"
+ * Home when there is no game to focus: an offline PC gets its page with Wake (or Search without a saved MAC) and Rename, an empty library "No applications"
  * with Reconnect and the PC's details, a library that is still being read says so with a way back, and no PC at all says that. A library with games
  * publishes nothing here (the focused game does; the filtered-out state belongs to the library filter).
  */
@@ -129,10 +122,10 @@ internal fun PublishCompanionLibraryState(library: Library) {
     val card = rememberPcPage((library as? Library.Offline)?.pc, PcContext.HOME, null)
     val notice = remember(library.noticeKey(), shell, actions) {
         when (library) {
-            Library.Loading -> LibraryNoticePage(LibraryNotice.LOADING, null, null, {}, { shell.navigate(Screen.Start) })
-            Library.NoPc -> LibraryNoticePage(LibraryNotice.NO_PC, null, null, {}, { shell.navigate(Screen.Start) })
+            Library.Loading -> LibraryNoticePage(LibraryNotice.LOADING, {}, { shell.navigate(Screen.Start) })
+            Library.NoPc -> LibraryNoticePage(LibraryNotice.NO_PC, {}, { shell.navigate(Screen.Start) })
             is Library.Ready -> if (library.apps.isEmpty()) {
-                LibraryNoticePage(LibraryNotice.EMPTY, library.pc.name, PcCard.status(library.pc), { actions.connect(library.pc) }, { shell.navigate(Screen.Devices) })
+                LibraryNoticePage(LibraryNotice.EMPTY, { actions.connect(library.pc) }, { shell.navigate(Screen.Devices) })
             } else null
             is Library.Offline -> null
         }

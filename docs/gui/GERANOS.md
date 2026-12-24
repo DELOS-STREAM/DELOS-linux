@@ -82,4 +82,5 @@ game. The controls are hidden while a gamepad is connected; the stream menu show
 
 ## Related
 
-- DELOS for Linux and DELOS for Apple have not ported it.
+- DELOS for Apple has it on iPhone and iPad: `docs/ARCHITECTURE.md` of DELOS-apple, section "DELOS Geranos, the touch controls".
+- DELOS for Linux has not ported it.

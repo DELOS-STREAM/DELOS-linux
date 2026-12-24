@@ -1,33 +1,37 @@
 package com.limelight.shell.companion
 
+import kotlin.math.roundToInt
+import com.limelight.shell.screens.rememberResumes
+import com.limelight.shell.screens.rememberPlaytime
+import com.limelight.shell.screens.OverviewModel
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.limelight.R
 import com.limelight.shell.LocalGameActions
 import com.limelight.shell.LocalShell
 import com.limelight.shell.Screen
 import com.limelight.shell.data.App
+import com.limelight.shell.data.Library
 import com.limelight.shell.data.LocalGameMetadata
 import com.limelight.shell.data.Pc
 import com.limelight.shell.data.ProfileStore
-import com.limelight.shell.screens.appArt
+import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.platform.ShellText
+import com.limelight.shell.ps.PsConsoleStore
+import com.limelight.shell.ps.PsMode
+import com.limelight.shell.ps.PsPairStep
 import com.limelight.shell.screens.hdrBadgeKind
-import com.limelight.shell.settings.GameSettingsStore
-import com.limelight.shell.ui.fontSymbol
 import com.limelight.shell.ui.genreName
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.ui.themeName
 import com.limelight.shell.ui.topGenres
 import com.limelight.shell.ui.topThemes
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.withContext
 
 /**
  * Publishes the game focused on the home screen to the companion screen ([ShellState.companionGame][com.limelight.shell.ShellState.companionGame]),
@@ -40,15 +44,6 @@ internal fun PublishCompanionGame(pc: Pc, app: App, image: ImageBitmap?, running
     val shell = LocalShell.current
     val actions = LocalGameActions.current
     val metadata = LocalGameMetadata.current.entry(pc, app).data
-    val profile by profiles.profiles.collectAsStateWithLifecycle()
-    // Settled a moment after the focus stopped moving: reading the stream settings is not done for every game a fast scroll passes
-    val impact by produceState<com.limelight.shell.settings.SettingImpact?>(null, pc.uuid, app.id, profile.currentId) {
-        delay(IMPACT_DELAY_MS)
-        value = withContext(Dispatchers.Default) {
-            val defaults = profiles.catalog.all.mapNotNull { spec -> spec.default?.let { spec.key to it } }.toMap()
-            gameImpact(defaults + GameSettingsStore(profiles.settings(), pc.uuid, app.id).preferences.all)
-        }
-    }
     val currentImage by rememberUpdatedState(image)
     val other = running?.takeIf { it.id != app.id }
     val onAction: (ShellButton) -> Unit = remember(shell, actions, pc, app, other) {
@@ -61,27 +56,30 @@ internal fun PublishCompanionGame(pc: Pc, app: App, image: ImageBitmap?, running
             }
         }
     }
-    val art = appArt(pc, app)
+    val logo = rememberCompanionLogo(pc, app)
+    val playtime = rememberPlaytime(profiles, pc.uuid, app.id, rememberResumes())
     val res = textResources()
-    // Every genre and theme the game has, best first and in the user's language: the card shows what fits and counts the rest
+    // Every genre and theme the game has, best first and in the user's language: the page shows what fits
     val genres = remember(metadata, res) {
         (topGenres(metadata?.candidate?.genres.orEmpty().filter { it.name.isNotBlank() }, metadata?.steamTags.orEmpty(), MAX_GENRES).map { genreName(res, it) } +
             topThemes(metadata?.candidate?.themes.orEmpty().filter { it.name.isNotBlank() }, metadata?.steamTags.orEmpty(), MAX_THEMES).map { themeName(res, it) }).distinct()
     }
-    val game = remember(pc.uuid, pc.name, app.id, app.name, app.running, other?.name, image, art.hue, art.hue2, metadata, genres, impact, onAction) {
+    val game = remember(pc.uuid, pc.name, app.id, app.name, app.running, other?.name, logo, metadata, genres, playtime, onAction) {
         CompanionGame(
             key = "${pc.uuid}/${app.id}",
             name = app.name,
             running = app.running,
             otherRunning = other?.name.takeIf { !app.running },
-            image = image,
-            hue = art.hue,
-            hue2 = art.hue2,
+            logo = logo.image,
+            logoKnown = logo.known,
+            year = metadata?.details?.firstReleaseDate?.let(OverviewModel::year) ?: metadata?.candidate?.year,
+            studio = metadata?.details?.let(OverviewModel::developers)?.firstOrNull(),
+            rating = metadata?.details?.criticRating?.roundToInt(),
             summary = metadata?.candidate?.summary,
             genres = genres,
             completionSeconds = metadata?.completion?.seconds?.takeIf { it > 0 },
             hdr = hdrBadgeKind(metadata),
-            impact = impact,
+            playtime = playtime,
             onAction = onAction,
             pcName = pc.name,
         )
@@ -89,11 +87,9 @@ internal fun PublishCompanionGame(pc: Pc, app: App, image: ImageBitmap?, running
     PublishCompanionPage(remember(game) { GamePage(game) })
 }
 
-private const val IMPACT_DELAY_MS = 300L
-
-/** How many genres and themes the game card gets to choose from: more than any panel shows, so "+N genres" counts the real rest. */
-private const val MAX_GENRES = 6
-private const val MAX_THEMES = 4
+/** How many genres and themes the game page gets to choose from. */
+private const val MAX_GENRES = 2
+private const val MAX_THEMES = 1
 
 /**
  * Publishes what a screen (or a layer over it) wants the companion window to show ([ShellState.companionPages][com.limelight.shell.ShellState.companionPages]):
@@ -127,44 +123,48 @@ internal fun PublishCompanionHelp(help: CompanionHelp) {
 internal fun companionShowsHelp(): Boolean = CompanionSession.showsHelp
 
 /**
- * Publishes what the fallback card is made of ([ShellContext]): the title and purpose of the current screen, the entries of the hint bar (the very list
- * the main screen draws, so the two never disagree), the PC the shell is connected to with its status and the game that runs on it, and whether any PC is
- * paired at all. Called once by the shell.
+ * Publishes what the clock page and the welcome are made of ([ShellContext]): the PC the shell is connected to with its status and the game that runs on it, on a
+ * screen of the PlayStation world the console, and whether anything is paired at all. Called once by the shell.
  */
 @Composable
-internal fun PublishCompanionContext(hints: List<com.limelight.shell.ui.Hint>, library: com.limelight.shell.data.Library, pcs: List<Pc>) {
+internal fun PublishCompanionContext(library: Library, pcs: List<Pc>) {
     val shell = LocalShell.current
-    val res = com.limelight.shell.ui.textResources()
+    val res = textResources()
     val screen = shell.screen
+    val playStation = isPlayStation(screen, PsMode.active.collectAsStateWithLifecycle().value)
+    val app = LocalContext.current
+    val consoles by remember(app) { PsConsoleStore.get(app) }.consoles.collectAsStateWithLifecycle()
     val pc = when (library) {
-        is com.limelight.shell.data.Library.Ready -> library.pc
-        is com.limelight.shell.data.Library.Offline -> library.pc
+        is Library.Ready -> library.pc
+        is Library.Offline -> library.pc
         else -> null
     }
-    val running = (library as? com.limelight.shell.data.Library.Ready)?.apps?.firstOrNull { it.running }?.name
-    val welcome = pcs.none { it.paired }
-    val family = com.limelight.shell.ui.ControllerGlyphs.family
-    val context = remember(res, screen, hints, family, pc?.name, pc?.online, pc?.canWake, running, welcome) {
+    val running = (library as? Library.Ready)?.apps?.firstOrNull { it.running }?.name
+    val console = consoles.firstOrNull { it.id == shell.startFocus } ?: consoles.firstOrNull()
+    val welcome = if (playStation) consoles.isEmpty() else pcs.none { it.paired }
+    // Only from the screens one goes to pair from: never out of a guide or a benchmark that is running
+    val canFind = screen == Screen.Start || screen == Screen.Home || screen == Screen.Devices
+    val context = remember(res, playStation, canFind, screen, pc?.name, pc?.uuid, pc?.online, pc?.canWake, running, welcome, console?.name, console?.console?.target) {
+        val find = if (playStation) Screen.PairPs(PsPairStep.Find, back = Screen.Start) else Screen.PairPc(back = screen)
         ShellContext(
-            title = res.getString(screenTitle(screen)),
-            purpose = res.getString(screenPurpose(screen)),
-            hints = hints.map { hint ->
-                when (val glyph = hint.glyph) {
-                    is com.limelight.shell.ui.Glyph.Pad -> CompanionHint(null, family.fontSymbol(glyph.role), hint.label, completeButton = true)
-                    is com.limelight.shell.ui.Glyph.Cap -> CompanionHint(null, glyph.cap.symbols.joinToString(""), hint.label, completeButton = true)
-                    is com.limelight.shell.ui.Glyph.Icon -> CompanionHint(null, glyph.symbol, hint.label)
-                    is com.limelight.shell.ui.Glyph.Key -> CompanionHint(glyph.name, null, hint.label)
-                }
-            },
-            host = pc?.let { CompanionHostLine(it.name, pcStatusText(res, it), running) },
+            host = if (playStation) console?.let { CompanionHostLine(it.name, res.getString(R.string.ps_console_meta, if (it.console.target.ps5) "PS5" else "PS4"), null) } // l10n-ignore
+            else pc?.let { CompanionHostLine(it.name, pcStatusText(res, it), running, CompanionFit.alias(res.getString(R.string.pc_alias_prefix), it.uuid)) },
             welcome = welcome,
+            playStation = playStation,
+            onFind = if (canFind) ({ shell.navigate(find) }) else null,
         )
     }
     SideEffect { shell.companionContext = context }
     DisposableEffect(shell) { onDispose { shell.companionContext = null } }
 }
 
-/** The status of a PC as a word, as the PC screens say it: online, asleep and waking up, or offline. */
-internal fun pcStatusText(res: com.limelight.shell.platform.ShellText, pc: Pc): String =
-    res.getString(if (pc.online) com.limelight.R.string.devices_status_online else if (pc.canWake) com.limelight.R.string.devices_status_asleep_wakes else com.limelight.R.string.devices_status_offline)
+/** Whether [screen] belongs to the PlayStation world: its pairing and settings always, the start screen on its PlayStation side ([mode]). */
+internal fun isPlayStation(screen: Screen, mode: Boolean): Boolean = when (screen) {
+    is Screen.PairPs, is Screen.PsSettings, is Screen.PsSettingsSearch -> true
+    Screen.Start -> mode
+    else -> false
+}
 
+/** The status of a PC as a word, as the PC screens say it: online, asleep and waking up, or offline. */
+internal fun pcStatusText(res: ShellText, pc: Pc): String =
+    res.getString(if (pc.online) R.string.devices_status_online else if (pc.canWake) R.string.devices_status_asleep_wakes else R.string.devices_status_offline)

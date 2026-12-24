@@ -1,39 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="companion_screen_home">主页</string>
-    <string name="companion_screen_start">开始</string>
-    <string name="companion_screen_pairing">配对</string>
     <string name="companion_screen_settings">设置</string>
-    <string name="companion_screen_settings_search">搜索设置</string>
-    <string name="companion_screen_game_settings">应用设置</string>
-    <string name="companion_screen_debug">调试信息</string>
-    <string name="companion_screen_osc">屏幕控件</string>
-    <string name="companion_screen_artwork">图片</string>
     <string name="companion_screen_profile">个人资料</string>
     <string name="companion_screen_create_profile">新建个人资料</string>
     <string name="companion_screen_boot">欢迎使用 DELOS</string>
-    <string name="companion_purpose_home">已连接电脑上的应用。</string>
-    <string name="companion_purpose_start">选择要游玩的电脑。</string>
-    <string name="companion_purpose_devices">已与 DELOS 配对的电脑。</string>
-    <string name="companion_purpose_pair_pc">在网络中查找电脑并配对。</string>
-    <string name="companion_purpose_pin">请在电脑上确认配对。</string>
-    <string name="companion_purpose_settings">请在主屏幕上选择设置。</string>
-    <string name="companion_purpose_settings_search">请在主屏幕上搜索设置。</string>
-    <string name="companion_purpose_game_settings">仅适用于此应用的设置。</string>
-    <string name="companion_purpose_debug">此设备的技术详情。</string>
-    <string name="companion_purpose_osc">请在主屏幕上排列屏幕控件。</string>
-    <string name="companion_purpose_artwork">为此应用选择图片。</string>
-    <string name="companion_purpose_profile">你的个人资料及其设置。</string>
-    <string name="companion_purpose_create_profile">选择头像和名称。</string>
     <string name="companion_purpose_boot">请在主屏幕上选择开始使用。</string>
-    <string name="companion_context_eyebrow">主屏幕上下文</string>
-    <string name="companion_hints_more">主屏幕上的更多提示：%1$d</string>
-    <string name="companion_no_hints">此屏幕上没有手柄快捷键。</string>
     <string name="companion_host_running">%1$s 正在运行</string>
-    <string name="companion_battery">电量 · %1$d%%</string>
-    <string name="companion_welcome_sub">尚未配对任何电脑</string>
     <string name="companion_welcome_text">请在电脑上运行受支持的串流主机。然后在主屏幕上选择配对电脑开始。</string>
     <string name="companion_welcome_short">请在主屏幕上配对你的第一台电脑。</string>
     <string name="companion_see_main">详情请见主屏幕。</string>
-    <string name="companion_no_pc">未连接电脑</string>
 </resources>

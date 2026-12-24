@@ -532,7 +532,7 @@ Issue #76, [DUAL_SCREEN.md](../DUAL_SCREEN.md).
    - the stream tiles and keyboard;
    - for every other screen, a status card with its purpose, the connected PC, the clock, the battery and the main
      hint bar's entries.
-6. What does not fit is dropped by priority, cut at a sentence boundary or counted (`CompanionFit`, `FitColumn`).
+6. What does not fit is dropped by priority, cut at a sentence boundary or counted (`CompanionFit`, `CompanionPageFit`).
 7. The stream menu's long lists are paged, never scrolled.
 8. The settings screens publish the description of the focused row (`PublishCompanionHelp`, "Settings help" in
    [DUAL_SCREEN.md](../DUAL_SCREEN.md#9-settings-help)). The main panel then gives the room of its own description to the list
@@ -837,7 +837,7 @@ tools/layout/sheets.sh compare <labelA> <labelB>
 | `SideMenuScroll` | Side menu scroll area and fade layer |
 | `ContextMenuLayout.compactTopMargin`, `ContextMenuLayout.compactBottomMargin` | Compact context menu margins |
 | `DockGeometry` in `StreamMenuLayout.kt`, `DockScroller` in `StreamMenuBar.kt`, `dockScrollFor` | Compact stream menu dock |
-| `CompanionActivity`, `CompanionContent`, `CompanionTheme`, `CompanionFit`, `FitColumn` | Companion screen and the fitting of its cards |
+| `CompanionActivity`, `CompanionContent`, `CompanionTheme`, `CompanionFit`, `CompanionStage` | Companion screen and the fitting of its cards |
 | `CompanionSession.showsHelp`, `PublishCompanionHelp`, `ShellState.companionState()` | The settings description on the companion and the state the window gets |
 | `OscGeometry`, `OscDefaultLayout`, `VirtualController` | On-screen controls: default layout and saved layouts (`REF_W`, `REF_H`) |
 | `KeyBoardGeometry`, `KeyBoardController` | Key grid |

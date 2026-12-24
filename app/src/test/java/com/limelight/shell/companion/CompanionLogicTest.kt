@@ -1,15 +1,13 @@
 package com.limelight.shell.companion
 
-import android.view.KeyEvent
 import com.limelight.shell.StreamStats
-import com.limelight.shell.settings.ImpactLevel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** The pure parts of the companion screen: burn-in policy, statistics throttle, key mapping, echo, buttons, impact summary and readout. */
+/** The pure parts of the companion screen: burn-in policy, statistics throttle, buttons, impact summary and readout. */
 class CompanionLogicTest {
     // ---- Burn-in ----
 
@@ -102,68 +100,6 @@ class CompanionLogicTest {
         assertTrue(throttle.accept(1))
     }
 
-    // ---- Keys ----
-
-    @Test fun lettersAndDigitsMapToTheirKeys() {
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_A), KeyMap.stroke('a'))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_Z), KeyMap.stroke('z'))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_A, shift = true), KeyMap.stroke('A'))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_0), KeyMap.stroke('0'))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_9), KeyMap.stroke('9'))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_SPACE), KeyMap.stroke(' '))
-    }
-
-    @Test fun symbolsUseTheUsLayoutShiftStates() {
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_1, shift = true), KeyMap.stroke('!'))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_2, shift = true), KeyMap.stroke('@'))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_0, shift = true), KeyMap.stroke(')'))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_COMMA), KeyMap.stroke(','))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_COMMA, shift = true), KeyMap.stroke('<'))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_SLASH, shift = true), KeyMap.stroke('?'))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_BACKSLASH), KeyMap.stroke('\\'))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_BACKSLASH, shift = true), KeyMap.stroke('|'))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_APOSTROPHE, shift = true), KeyMap.stroke('"'))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_GRAVE, shift = true), KeyMap.stroke('~'))
-        assertEquals(KeyStroke(KeyEvent.KEYCODE_EQUALS, shift = true), KeyMap.stroke('+'))
-    }
-
-    @Test fun everyCharacterOfBothKeyboardPagesHasAKey() {
-        val pages = "1234567890qwertyuiopasdfghjklzxcvbnm,.!@#$%^&*()[]{}<>+=_~;:'\"/\\|?-`"
-        pages.forEach { assertTrue("no key for $it", KeyMap.stroke(it) != null) }
-    }
-
-    @Test fun noKeyForACharacterTheLayoutLacks() {
-        assertNull(KeyMap.stroke('\u20ac'))
-        assertNull(KeyMap.stroke('\u00e9'))
-    }
-
-    @Test fun shiftIsHeldAroundAShiftedKeyAndLetGoAfterIt() {
-        val bang = KeyMap.stroke('!')!!
-        assertEquals(listOf(KeyEvent.KEYCODE_SHIFT_LEFT to true, KeyEvent.KEYCODE_1 to true), KeyMap.down(bang))
-        assertEquals(listOf(KeyEvent.KEYCODE_1 to false, KeyEvent.KEYCODE_SHIFT_LEFT to false), KeyMap.up(bang))
-        assertEquals(listOf(KeyEvent.KEYCODE_A to true), KeyMap.down(KeyStroke(KeyEvent.KEYCODE_A)))
-        assertEquals(listOf(KeyEvent.KEYCODE_A to false), KeyMap.up(KeyStroke(KeyEvent.KEYCODE_A)))
-    }
-
-    // ---- Echo ----
-
-    @Test fun echoCollectsBacksUpAndClears() {
-        var echo = TypedEcho()
-        "hi".forEach { echo = echo.typed(it) }
-        assertEquals("hi", echo.value)
-        assertEquals("h", echo.backspace().value)
-        assertEquals("", TypedEcho().backspace().value)
-        assertEquals("hi\u21B5", echo.enter().value)
-        assertEquals("", echo.cleared().value)
-    }
-
-    @Test fun echoKeepsOnlyTheNewestCharacters() {
-        var echo = TypedEcho()
-        repeat(TypedEcho.MAX + 5) { echo = echo.typed('a' + it % 3) }
-        assertEquals(TypedEcho.MAX, echo.value.length)
-        assertEquals('a' + (TypedEcho.MAX + 4) % 3, echo.value.last())
-    }
-
     // ---- Buttons ----
 
     @Test fun buttonsFollowWhatRunsOnThePc() {
@@ -178,20 +114,6 @@ class CompanionLogicTest {
     }
 
     // ---- Impact ----
-
-    @Test fun impactIsTheHighestLevelOfEachAxis() {
-        val light = mapOf("list_resolution" to "1920x1080", "list_fps" to "60", "seekbar_bitrate_kbps" to 20000, "video_format" to "auto")
-        val heavy = light + mapOf("list_resolution" to "3840x2160", "list_fps" to "120", "seekbar_bitrate_kbps" to 150000)
-        val a = gameImpact(light)!!
-        val b = gameImpact(heavy)!!
-        assertTrue(b.gpu.ordinal >= a.gpu.ordinal && b.network.ordinal >= a.network.ordinal)
-        assertTrue(b.gpu != ImpactLevel.NONE || b.network != ImpactLevel.NONE)
-    }
-
-    @Test fun impactIsUnknownWithoutAnySetting() {
-        // Every key has a default inside the impact tables, so an empty map still gives a summary: never null for a real value map
-        assertTrue(gameImpact(emptyMap<String, Any>()) != null)
-    }
 
     // ---- Readout ----
 

@@ -1,28 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="companion_flow_pc">PC</string>
-    <string name="companion_flow_starting">%1$s wird gestartet</string>
     <string name="companion_flow_starting_generic">App wird gestartet</string>
-    <string name="companion_flow_requested">%1$s · angefordert %2$s</string>
-    <string name="companion_flow_step_host">Host gefunden</string>
-    <string name="companion_flow_step_launch">Startanfrage angenommen</string>
     <string name="companion_flow_step_video">Warten auf Video</string>
-    <string name="companion_flow_step_ready">Stream bereit</string>
-    <string name="companion_flow_step_pending">%1$s · ausstehend</string>
-    <string name="companion_flow_step_more">%1$s · +%2$d ausstehend</string>
-    <string name="companion_flow_no_percentage">Ein Fortschritt in Prozent ist nicht bekannt.</string>
-    <string name="companion_flow_cancel_start">Stream-Start abbrechen</string>
     <string name="companion_flow_wait">Einen Moment</string>
     <string name="companion_flow_result_title">Stream beendet</string>
     <string name="companion_flow_reconnect">Neu verbinden</string>
     <string name="companion_flow_lost_guidance">Die App läuft auf dem Host möglicherweise noch. Verbinde dich neu, um fortzufahren, sobald sie verfügbar ist.</string>
-    <string name="companion_flow_lost_short">Die App läuft möglicherweise noch.</string>
     <string name="companion_flow_closed_guidance">Öffne die Bibliothek, um zu prüfen, ob die App noch läuft.</string>
-    <string name="companion_flow_closed_short">Den Status der App siehst du in der Bibliothek.</string>
     <string name="companion_flow_problem_title">Verbindungsproblem</string>
-    <string name="companion_flow_error_short">Der Stream konnte nicht gestartet werden.</string>
     <string name="companion_flow_recovery">Prüfe den Dienst auf dem Host, die Firewall und das Netzwerk. Versuche es dann erneut.</string>
-    <string name="companion_flow_recovery_short">Prüfe den Dienst auf dem Host und das Netzwerk.</string>
-    <string name="companion_flow_full_on_main">Der vollständige Fehler bleibt auf dem Hauptbildschirm.</string>
     <string name="companion_flow_report_short">Der Bericht öffnet GitHub mit einem Entwurf zur Prüfung.</string>
 </resources>

@@ -49,7 +49,6 @@
     <string name="ps_settings_model">%1$s の設定</string>
     <string name="ps_model_ps5_meta">HEVC と HDR</string>
     <string name="ps_model_ps4_meta">H.264、HDR なし</string>
-    <string name="ps_settings_purpose">PlayStation のストリームの映像・音声・接続。</string>
     <string name="ps_settings_note">この設定はすべての PlayStation ストリームに適用されます。PC の設定は変わりません。</string>
     <string name="ps_settings_tab_picture">映像</string>
     <string name="ps_settings_tab_network">ネットワーク</string>

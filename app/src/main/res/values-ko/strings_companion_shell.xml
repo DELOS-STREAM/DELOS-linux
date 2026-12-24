@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="companion_shell_asleep_title">이 PC는 절전 중이에요</string>
+    <string name="companion_shell_asleep_text">DELOS가 네트워크로 깨워요. 보통 30초쯤 걸려요.</string>
+    <string name="companion_shell_offline_title">이 PC는 오프라인이에요</string>
+    <string name="companion_shell_pair_text">DELOS가 숫자 네 자리를 보여줘요. PC에서 입력하세요.</string>
+    <string name="companion_shell_link_test">연결 테스트</string>
+    <string name="companion_shell_fact_settings">바꾼 설정</string>
+    <string name="companion_shell_fact_apps">따로 설정한 앱</string>
+    <string name="companion_shell_step_pc">PC를 찾았어요</string>
+    <string name="companion_shell_step_console">본체를 찾았어요</string>
+    <string name="companion_shell_step_start">앱 시작 중</string>
+    <string name="companion_shell_step_connect">본체에 연결 중</string>
+    <string name="companion_shell_step_run">스트리밍 중</string>
+    <string name="companion_shell_lost_console">앱이 본체에서 아직 실행 중일 수 있어요. 이어 하려면 다시 연결하세요.</string>
+    <string name="companion_shell_recovery_console">본체가 켜져 있고 같은 네트워크에 있는지 확인하세요. 그런 다음 다시 시도하세요.</string>
+    <string name="companion_shell_now_set">현재 설정</string>
+    <string name="companion_shell_load_none">부하 없음</string>
+    <string name="companion_shell_load_low">부하 낮음</string>
+    <string name="companion_shell_load_medium">부하 보통</string>
+    <string name="companion_shell_load_high">부하 높음</string>
+    <string name="companion_shell_fact_status">상태</string>
+    <string name="companion_shell_fact_battery">배터리</string>
+    <string name="companion_shell_find_pc">PC 찾기</string>
+    <string name="companion_shell_pair_console_title">코드로 본체 등록</string>
+    <string name="companion_shell_pair_console_text">PlayStation에 한 번 로그인해요. 그런 다음 본체의 리모트 플레이 설정에 나오는 코드를 입력해요.</string>
+    <string name="companion_shell_code_title">본체의 코드를 입력하세요</string>
+    <string name="companion_shell_code_text">설정 › 시스템 › 리모트 플레이 › 기기 등록에 있어요. 여덟 자리를 메인 화면에서 입력하세요.</string>
+    <string name="companion_shell_fact_model">모델</string>
+    <string name="companion_shell_fact_author">제작자</string>
+    <string name="companion_shell_fact_score">점수</string>
+    <string name="companion_shell_fact_added">추가됨</string>
+    <string name="companion_shell_fact_source">출처</string>
+    <plurals name="companion_shell_match_apps">
+        <item quantity="other">개의 앱이 필터와 일치해요 (전체 %1$d개)</item>
+    </plurals>
+    <plurals name="companion_shell_match_images">
+        <item quantity="other">개의 이미지가 필터와 일치해요 (전체 %1$d개)</item>
+    </plurals>
+    <plurals name="companion_shell_some_images" tools:ignore="ImpliedQuantity">
+        <item quantity="other">개의 이미지가 필터와 일치해요</item>
+    </plurals>
+    <plurals name="companion_shell_all_apps" tools:ignore="ImpliedQuantity">
+        <item quantity="other">개의 앱이 라이브러리에 있어요</item>
+    </plurals>
+    <plurals name="companion_shell_all_images" tools:ignore="ImpliedQuantity">
+        <item quantity="other">개의 이미지 중에서 고를 수 있어요</item>
+    </plurals>
+    <string name="companion_shell_game_played">플레이 시간</string>
+    <string name="companion_shell_game_last">마지막 플레이</string>
+    <string name="companion_shell_game_length">전체 게임</string>
+</resources>

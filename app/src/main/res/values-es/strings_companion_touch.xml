@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_touch_latency">Latencia total %1$s ms</string>
+    <string name="companion_touch_tap">Un toque</string>
+    <string name="companion_touch_tap_note">botón izquierdo</string>
+    <string name="companion_touch_two">Dos dedos</string>
+    <string name="companion_touch_two_note">botón derecho</string>
+    <string name="companion_touch_scroll">Arrastrar dos dedos</string>
+    <string name="companion_touch_scroll_note">desplaza la página</string>
+    <string name="companion_touch_console_tap">Toque</string>
+    <string name="companion_touch_console_tap_note">clic, a menudo el mapa</string>
+    <string name="companion_touch_console_swipe">Deslizar</string>
+    <string name="companion_touch_console_swipe_note">gestos según el juego</string>
+    <string name="companion_touch_console_two_note">zoom, por ejemplo</string>
+    <string name="companion_touch_create">Crear</string>
+    <string name="companion_touch_options">Options</string>
+    <string name="companion_touch_muted">Silenciado</string>
+</resources>

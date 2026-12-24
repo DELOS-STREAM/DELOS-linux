@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="companion_shell_asleep_title">Ce PC est en veille</string>
+    <string name="companion_shell_asleep_text">DELOS le réveille par le réseau. Cela prend en général une demi-minute.</string>
+    <string name="companion_shell_offline_title">Ce PC est hors ligne</string>
+    <string name="companion_shell_pair_text">DELOS affiche quatre chiffres. Tu les saisis sur le PC.</string>
+    <string name="companion_shell_link_test">Test de liaison</string>
+    <string name="companion_shell_fact_settings">Réglages modifiés</string>
+    <string name="companion_shell_fact_apps">Applis avec leurs réglages</string>
+    <string name="companion_shell_step_pc">PC trouvé</string>
+    <string name="companion_shell_step_console">Console trouvée</string>
+    <string name="companion_shell_step_start">Lancement de l’appli</string>
+    <string name="companion_shell_step_connect">Connexion à la console</string>
+    <string name="companion_shell_step_run">Stream en cours</string>
+    <string name="companion_shell_lost_console">L’appli tourne peut-être encore sur la console. Reconnecte-toi pour continuer.</string>
+    <string name="companion_shell_recovery_console">Vérifie que la console est allumée et sur le même réseau. Puis réessaie.</string>
+    <string name="companion_shell_now_set">Réglage actuel</string>
+    <string name="companion_shell_load_none">Aucune charge</string>
+    <string name="companion_shell_load_low">Charge faible</string>
+    <string name="companion_shell_load_medium">Charge moyenne</string>
+    <string name="companion_shell_load_high">Charge élevée</string>
+    <string name="companion_shell_fact_status">État</string>
+    <string name="companion_shell_fact_battery">Batterie</string>
+    <string name="companion_shell_find_pc">Trouver un PC</string>
+    <string name="companion_shell_pair_console_title">Associe la console avec un code</string>
+    <string name="companion_shell_pair_console_text">Tu te connectes une fois à PlayStation. Ensuite, tu saisis le code des paramètres Remote Play de la console.</string>
+    <string name="companion_shell_code_title">Saisis le code de la console</string>
+    <string name="companion_shell_code_text">Il est dans Paramètres › Système › Remote Play › Associer un appareil. Saisis les huit chiffres sur l’écran principal.</string>
+    <string name="companion_shell_fact_model">Modèle</string>
+    <string name="companion_shell_fact_author">Auteur</string>
+    <string name="companion_shell_fact_score">Note</string>
+    <string name="companion_shell_fact_added">Ajoutée</string>
+    <string name="companion_shell_fact_source">Source</string>
+    <plurals name="companion_shell_match_apps">
+        <item quantity="one">appli correspond aux filtres, sur %1$d</item>
+        <item quantity="many">applis correspondent aux filtres, sur %1$d</item>
+        <item quantity="other">applis correspondent aux filtres, sur %1$d</item>
+    </plurals>
+    <plurals name="companion_shell_match_images">
+        <item quantity="one">image correspond aux filtres, sur %1$d</item>
+        <item quantity="many">images correspondent aux filtres, sur %1$d</item>
+        <item quantity="other">images correspondent aux filtres, sur %1$d</item>
+    </plurals>
+    <plurals name="companion_shell_some_images" tools:ignore="ImpliedQuantity">
+        <item quantity="one">image correspond aux filtres</item>
+        <item quantity="many">images correspondent aux filtres</item>
+        <item quantity="other">images correspondent aux filtres</item>
+    </plurals>
+    <plurals name="companion_shell_all_apps" tools:ignore="ImpliedQuantity">
+        <item quantity="one">appli dans la bibliothèque</item>
+        <item quantity="many">applis dans la bibliothèque</item>
+        <item quantity="other">applis dans la bibliothèque</item>
+    </plurals>
+    <plurals name="companion_shell_all_images" tools:ignore="ImpliedQuantity">
+        <item quantity="one">image au choix</item>
+        <item quantity="many">images au choix</item>
+        <item quantity="other">images au choix</item>
+    </plurals>
+    <string name="companion_shell_game_played">Temps de jeu</string>
+    <string name="companion_shell_game_last">Dernière fois</string>
+    <string name="companion_shell_game_length">Jeu complet</string>
+</resources>

@@ -259,6 +259,11 @@ internal fun PsStartContent(title: String, sides: List<com.limelight.shell.scree
     // Kept when this side goes, not while the consoles load (as the PC side)
     val lastFocus = remember { mutableStateOf<String?>(null) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { lastFocus.value?.let { StartFocus.console = it } } }
+    // The console the focus is on, for the companion screen; both sides exist while the start screen is swiped, the active one publishes
+    var focused by remember { mutableStateOf<String?>(null) }
+    val active by PsMode.active.collectAsStateWithLifecycle()
+    com.limelight.shell.companion.PublishCompanionConsole(consoles.firstOrNull { it.id == focused && active }, adding = active && focused == StartFocus.ADD, PsRoutes.internet,
+        onPlay = { startPsStream(context, it.id, it.name, feedback) }, onRename = ::rename)
     // Internet play's state at a glance under the heading (owner, 2026-12-12), while a PS5 is paired
     val side = sides.last()
     com.limelight.shell.screens.StartColumn(title, sides, heading = { plan ->
@@ -270,7 +275,7 @@ internal fun PsStartContent(title: String, sides: List<com.limelight.shell.scree
                     if (c.console.target.ps5) Symbols.CONSOLE_PS5 else Symbols.CONSOLE_PS4, c.name,
                     onClick = { startPsStream(context, c.id, c.name, feedback) },
                     modifier = if (c.id == focusKey) Modifier.focusRequester(first) else Modifier,
-                    onFocused = { lastFocus.value = c.id; shell.startFocus = c.id },
+                    onFocused = { focused = c.id; lastFocus.value = c.id; shell.startFocus = c.id },
                     meta = side.items.getOrNull(i)?.meta,
                     big = true, selected = i == 0, width = plan.item, scale = plan.scale, beside = plan.fit.beside,
                     contextMenu = ContextMenu(c.name, below = true, items = listOf(
@@ -291,7 +296,7 @@ internal fun PsStartContent(title: String, sides: List<com.limelight.shell.scree
                 Symbols.ADD_DEVICE, add.label, { shell.navigate(Screen.PairPs(PsPairStep.Find, back = Screen.Start)) },
                 modifier = if (focusKey == StartFocus.ADD) Modifier.focusRequester(first) else Modifier,
                 meta = add.meta, big = true, width = plan.item, scale = plan.scale, beside = plan.fit.beside,
-                onFocused = { lastFocus.value = StartFocus.ADD; shell.startFocus = StartFocus.ADD },
+                onFocused = { focused = StartFocus.ADD; lastFocus.value = StartFocus.ADD; shell.startFocus = StartFocus.ADD },
             )
         }
     }, pill = { plan ->
@@ -300,7 +305,7 @@ internal fun PsStartContent(title: String, sides: List<com.limelight.shell.scree
         com.limelight.shell.screens.StartPill(side.notice, plan) {
             PillButton(side.pill, Symbols.SETTINGS, { shell.openLayer(com.limelight.shell.Layer.PsModel, tracker) },
                 Modifier.popEntrance().then(if (focusKey == StartFocus.SETTINGS) Modifier.focusRequester(first) else Modifier)
-                    .onFocusChanged { if (it.isFocused) { lastFocus.value = StartFocus.SETTINGS; shell.startFocus = StartFocus.SETTINGS } })
+                    .onFocusChanged { if (it.isFocused) { focused = null; lastFocus.value = StartFocus.SETTINGS; shell.startFocus = StartFocus.SETTINGS } })
         }
     })
 }
@@ -367,6 +372,9 @@ private fun FindStep(screen: Screen.PairPs) {
     }
     val first = remember { FocusRequester() }
     InitialFocus(first, hosts?.size)
+    val pick = { host: PsHost -> shell.navigate(Screen.PairPs(PsPairStep.SignIn(host), back = screen)) }
+    var focused by remember { mutableStateOf<PsHost?>(null) }
+    com.limelight.shell.companion.PublishCompanionConsoleFind(hosts, focused, onPick = pick, onSearch = { round++ })
     CenterColumn(gap = 44f) {
         // Smaller before scrolling (L12): where the column overflows (a phone in landscape) the circles take their normal size and the
         // step line sits close over the heading instead of a whole gap above it; where even that overflows (a small 3:2 screen) the step
@@ -395,16 +403,16 @@ private fun FindStep(screen: Screen.PairPs) {
             hosts.orEmpty().forEachIndexed { i, h ->
                 CircleItem(
                     if (h.ps5) Symbols.CONSOLE_PS5 else Symbols.CONSOLE_PS4, h.name ?: h.address.hostAddress.orEmpty(),
-                    onClick = { shell.navigate(Screen.PairPs(PsPairStep.SignIn(h), back = screen)) },
+                    onClick = { pick(h) },
                     modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
                     meta = stringResource(if (h.awake) R.string.ps_find_on else R.string.ps_find_rest),
-                    metaDot = if (h.awake) OnlineGreen else null, big = big, pulse = h.awake,
+                    metaDot = if (h.awake) OnlineGreen else null, big = big, pulse = h.awake, onFocused = { focused = h },
                 )
             }
             CircleItem(
                 Symbols.REFRESH, stringResource(R.string.ps_search_again), { round++ },
                 modifier = if (hosts.isNullOrEmpty()) Modifier.focusRequester(first) else Modifier,
-                meta = stringResource(R.string.ps_search_meta), big = big,
+                meta = stringResource(R.string.ps_search_meta), big = big, onFocused = { focused = null },
             )
         }
     }
@@ -523,6 +531,7 @@ private fun SignInPrompt(
             null -> Unit
         }
     }
+    com.limelight.shell.companion.PublishCompanionConsoleSignIn(stringResource(psSignInNote), error, onSignIn = { error = null; signIn() }, onKeep = saved?.let { { onKeep(it) } })
     // The account the "Continue" pill shows while it gives way; the pills stand 36 px apart (owner, 2026-12-12: more room)
     var shownSaved by remember { mutableStateOf(saved) }
     if (saved != null) shownSaved = saved
@@ -573,6 +582,7 @@ private fun PinStep(screen: Screen.PairPs, step: PsPairStep.Pin) {
     val error = entry.error
     val first = remember { FocusRequester() }
     InitialFocus(first)
+    com.limelight.shell.companion.PublishCompanionConsoleCode(busy, error)
     val name = step.host.name ?: "PlayStation"
     fun type(digit: Char) { entry = entry.type(digit) }
     fun erase() { entry = entry.erase() }
@@ -803,13 +813,15 @@ private fun DoneStep(step: PsPairStep.Done) {
     val feedback = com.limelight.shell.ui.LocalFeedback.current
     val first = remember { FocusRequester() }
     InitialFocus(first)
+    val play = {
+        shell.navigate(Screen.Start)
+        startPsStream(context, step.consoleId, step.name, feedback)
+    }
+    com.limelight.shell.companion.PublishCompanionConsoleDone(step.name, onPlay = play, onStart = { shell.navigate(Screen.Start) })
     CenterColumn(gap = 48f) {
         Heading(stringResource(R.string.ps_paired_title, step.name), stringResource(R.string.ps_paired_note))
         FocusRow(FocusSpacing.PILL, PsPills.DONE_GAP) {
-            PillButton(stringResource(R.string.ps_play_now), Symbols.PLAY_ARROW, {
-                shell.navigate(Screen.Start)
-                startPsStream(context, step.consoleId, step.name, feedback)
-            }, Modifier.focusRequester(first), primary = true)
+            PillButton(stringResource(R.string.ps_play_now), Symbols.PLAY_ARROW, play, Modifier.focusRequester(first), primary = true)
             PillButton(stringResource(R.string.ps_back_to_start), Symbols.CHECK, { shell.navigate(Screen.Start) })
         }
     }

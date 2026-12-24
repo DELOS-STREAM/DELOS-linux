@@ -2,7 +2,6 @@
 <!-- The device benchmark (owner, 2026-12-14): DeviceBenchmarkScreen.kt and its row in Settings -->
 <resources>
     <string name="device_benchmark_title">Probando el dispositivo</string>
-    <string name="device_benchmark_purpose">DELOS mide lo bien que funcionan DELOS Pearl y DELOS Tide en este dispositivo.</string>
     <!-- What is measured now: the step, the stream size and SDR or HDR, e.g. "DELOS Pearl · 1920 × 1080 · SDR" -->
     <string name="device_benchmark_step_line">%1$s · %2$s · %3$s</string>
     <string name="device_benchmark_sdr_short">SDR</string>

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="companion_controls_rumble">Rumble</string>
+    <!-- The Controls page of the companion screen (second panel of a dual-screen device): the page that sets its touchpad -->
+    <string name="companion_controls_mouse">Mouse and touchpad</string>
+    <string name="companion_controls_pointer_speed">Pointer speed</string>
+    <!-- How far the pointer rolls on after a flick on the touchpad; Off, Short, Medium or Long -->
+    <string name="companion_controls_glide">Glide</string>
+    <string name="companion_controls_glide_note">The pointer rolls on after a flick</string>
+    <string name="companion_controls_glide_short">Short</string>
+    <string name="companion_controls_glide_medium">Medium</string>
+    <string name="companion_controls_glide_long">Long</string>
+    <string name="companion_controls_haptics">Vibration</string>
+    <string name="companion_controls_tap">Tap to click</string>
+    <string name="companion_controls_natural">Natural scrolling</string>
+    <!-- Opens the choice of what a touch of the main display does in the stream -->
+    <string name="companion_controls_main_touch">Touch on the main display</string>
+    <!-- Notes of the statistics' choices: off, compact, full -->
+    <string name="companion_controls_overlay_off_note">Clean picture</string>
+    <string name="companion_controls_overlay_compact_note">One line</string>
+    <string name="companion_controls_overlay_full_note">All in a corner</string>
+    <!-- The example of the statistics while they are off -->
+    <string name="companion_controls_overlay_example">This is how the picture will look: no readings</string>
+    <!-- Notes of the upscaler's modes: DELOS Pearl, Sharpen only -->
+    <string name="companion_controls_pearl_note">Sharper even at a lower resolution</string>
+    <string name="companion_controls_sharpen_note">Least load, only sharpens the edges</string>
+    <string name="companion_controls_tide_note">DELOS Tide adds frames between the ones of the game. The picture is smoother, the response a little slower.</string>
+    <!-- Under a multiplier of DELOS Tide: the stream's frame rate and the one shown -->
+    <string name="companion_controls_fps_note">From %1$d to %2$d FPS</string>
+    <!-- The gyro aiming page of a console stream: the sensitivity of each direction -->
+    <string name="companion_controls_gyro_sideways">Left and right</string>
+    <string name="companion_controls_gyro_up_down">Up and down</string>
+    <string name="companion_controls_shot_saved">Screenshot saved</string>
+</resources>

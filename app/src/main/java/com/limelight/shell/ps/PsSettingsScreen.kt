@@ -33,6 +33,7 @@ import com.limelight.shell.LocalShell
 import com.limelight.shell.Screen
 import com.limelight.shell.companion.CompanionHelp
 import com.limelight.shell.companion.PublishCompanionHelp
+import com.limelight.shell.companion.settingValue
 import com.limelight.shell.companion.companionShowsHelp
 import com.limelight.shell.companion.helpShort
 import com.limelight.shell.companion.hidesDescription
@@ -150,10 +151,15 @@ fun PsSettingsScreen(
     }
     if (search) {
         val rowsByTab = shownTabs.associateWith { shown -> key(shown) { rowsOf(shown) } }
+        var found by remember { mutableStateOf<String?>(null) }
+        rowsByTab.values.firstNotNullOfOrNull { rows -> rows.firstOrNull { it.key == found } }?.let { row ->
+            PublishCompanionHelp(CompanionHelp(row.key, row.icon, row.label, row.detail, short = helpShort(row.summary, row.detail, row.label), playStation = true,
+                unavailable = !row.enabled, value = settingValue(res, row.value), impact = row.impact))
+        }
         SettingsSearch(psSearchEntries(rowsByTab, { res.getString(it) },
             { key -> profiles.catalog.all.firstOrNull { it.key == key }?.let { settingSearchTerms(res, it) } }) { shown, row ->
             shell.navigate(Screen.PsSettings(ps5, startTab = shown.name, startRow = row))
-        })
+        }, onFocused = { found = it })
         return
     }
     val rows = rowsOf(tab)
@@ -193,7 +199,6 @@ fun PsSettingsScreen(
         feedback.silenceNextFocus()
         navigation.requester(first).requestFocus()
     }
-    val title = stringResource(R.string.ps_settings_title)
     val helpTitle = focused?.label ?: res.getString(tab.label)
     val helpBody = focused?.detail?.takeIf { it.isNotBlank() } ?: res.getString(R.string.ps_settings_note)
     val help = CompanionHelp(
@@ -202,8 +207,9 @@ fun PsSettingsScreen(
         title = helpTitle,
         body = helpBody,
         short = helpShort(focused?.summary, helpBody, helpTitle),
-        section = title,
+        playStation = true,
         unavailable = focused?.enabled == false,
+        value = settingValue(res, focused?.value),
         impact = focused?.impact,
         savedNote = true,
     )

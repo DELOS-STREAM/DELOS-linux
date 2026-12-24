@@ -1,26 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="companion_game_focused">App seleccionada</string>
     <string name="companion_game_running">En ejecución</string>
     <string name="companion_game_resume_other">Reanudar otro</string>
     <string name="companion_game_quit_start">Cerrar e iniciar</string>
-    <string name="companion_help_settings_section">Ajustes · %1$s</string>
     <string name="companion_pager_previous">Anterior</string>
     <string name="companion_pager_next">Siguiente</string>
-    <string name="companion_typing_hint_short">Toca las teclas.</string>
-    <plurals name="companion_genres_more">
-        <item quantity="one">+%1$d género</item>
-        <item quantity="many">+%1$d de géneros</item>
-        <item quantity="other">+%1$d géneros</item>
-    </plurals>
     <plurals name="companion_details_more">
         <item quantity="one">+%1$d línea</item>
         <item quantity="many">+%1$d de líneas</item>
         <item quantity="other">+%1$d líneas</item>
-    </plurals>
-    <plurals name="companion_typing_count">
-        <item quantity="one">%1$d carácter escrito</item>
-        <item quantity="many">%1$d de caracteres escritos</item>
-        <item quantity="other">%1$d caracteres escritos</item>
     </plurals>
 </resources>

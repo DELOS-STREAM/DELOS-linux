@@ -1025,8 +1025,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
         if (outputFailed && output != null) { output.close(); output = null; }
         // Stage timestamps cost a few stores per frame: only while the overlay shows them or in debug builds
-        if ((BuildConfig.DEBUG || prefs.enablePerfOverlay) && latency == null) latency = new LatencyStages();
-        if ((BuildConfig.DEBUG || prefs.enablePerfOverlay) && pacingStats == null && isPhaseOrFastVsync()) {
+        if ((BuildConfig.DEBUG || statsWanted()) && latency == null) latency = new LatencyStages();
+        if ((BuildConfig.DEBUG || statsWanted()) && pacingStats == null && isPhaseOrFastVsync()) {
             pacingStats = new PacingStats();
         }
         if (output != null) configureOutputStage(output);
@@ -1754,7 +1754,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         long clientFrames = stats[PyroWaveRenderer.STAT_CLIENT_FRAMES];
         float clientMs = stage != null ? stage.takeClientTimeMs()
                 : clientFrames > 0 ? stats[PyroWaveRenderer.STAT_CLIENT_TOTAL_US] / 1000f / clientFrames : -1f;
-        if (!prefs.enablePerfOverlay) return;
+        if (!statsWanted()) return;
 
         StringBuilder sb = new StringBuilder();
         sb.append(context.getString(R.string.perf_overlay_streamdetails, initialWidth + "x" + initialHeight, totalFps)).append('\n');
@@ -1804,8 +1804,23 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         else result.accept(null);
     }
 
-    /** The diagnostics recorder keeps its independent lifetime when the player hides the overlay. */
-    public void setLiveStatsEnabled(boolean enabled) {
+    /** The companion screen of a dual-screen device shows the frame rate and the latency, whether the overlay is on or not. */
+    private volatile boolean companionStats;
+
+    public void setCompanionStats(boolean shown) {
+        if (companionStats == shown) return;
+        companionStats = shown;
+        updateLiveStats();
+    }
+
+    /** Whether somebody looks at the statistics now: the overlay or the companion screen. */
+    private boolean statsWanted() {
+        return prefs.enablePerfOverlay || companionStats;
+    }
+
+    /** After the overlay or the companion screen came or went. The diagnostics recorder keeps its independent lifetime. */
+    public void updateLiveStats() {
+        boolean enabled = statsWanted();
         synchronized (codecRecoveryMonitor) {
             // The stage timestamps (DELOS output present times, frame queue) start with the overlay too; they stay once running
             if (enabled && latency == null) {
@@ -2900,7 +2915,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
         if (StreamAb.getArmed()) {
             startAb();
-        } else if (prefs.enablePerfOverlay) {
+        } else if (statsWanted()) {
             abFrames = withPresentEstimate(new AbFrames());
             abFrames.drain(System.nanoTime());
             synchronized (codecRecoveryMonitor) {
@@ -3278,7 +3293,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             float stageClientMs = windowOutput != null ? windowOutput.takeClientTimeMs() : -1f;
             StreamReceiveWindow.Sample receive = statsReceive.drain(
                     SystemClock.uptimeMillis() - activeWindowVideoStats.measurementStartTimestamp);
-            if (prefs.enablePerfOverlay) {
+            if (statsWanted()) {
                 VideoStats lastTwo = new VideoStats();
                 lastTwo.add(lastWindowVideoStats);
                 lastTwo.add(activeWindowVideoStats);

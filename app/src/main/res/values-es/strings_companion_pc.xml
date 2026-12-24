@@ -1,59 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pc_eyebrow_focused">PC seleccionado · %1$s</string>
-    <string name="pc_eyebrow_devices">Dispositivos · %1$s</string>
-    <string name="pc_eyebrow_library">Biblioteca · %1$s</string>
     <string name="pc_name_status">%1$s · %2$s</string>
     <string name="pc_alias_prefix">PC</string>
-    <string name="pc_fact_flags">Marcas</string>
     <string name="pc_fact_host">Host</string>
-    <string name="pc_fact_version">Versión</string>
     <string name="pc_fact_host_name">Nombre del host</string>
     <string name="pc_fact_library">Biblioteca</string>
-    <string name="pc_fact_session">Sesión</string>
     <string name="pc_fact_wake">Reactivación</string>
-    <string name="pc_fact_last_seen">Visto por última vez</string>
-    <string name="pc_unknown_host">Host no disponible</string>
-    <string name="pc_unknown_version">Versión no disponible</string>
-    <string name="pc_unknown_last_seen">Última vez no disponible</string>
-    <string name="pc_unknown_session">App en ejecución desconocida</string>
-    <string name="pc_unknown_library">Aplicaciones desconocidas</string>
-    <string name="pc_unknown_flags">Predeterminado desconocido</string>
-    <string name="pc_value_now">Ahora</string>
     <string name="pc_flags_default">PC predeterminado</string>
-    <string name="pc_flags_none">No predeterminado</string>
     <string name="pc_host_vibepollo">Vibepollo</string>
     <string name="pc_host_geforce">GeForce Experience</string>
     <string name="pc_host_sunshine">Basado en Sunshine</string>
     <string name="pc_session_idle">Nada en ejecución</string>
     <string name="pc_session_busy">Hay una app en ejecución</string>
-    <string name="pc_wake_saved">MAC guardada</string>
-    <string name="pc_wake_none">Sin MAC guardada</string>
     <string name="pc_action_library">Biblioteca</string>
     <string name="pc_action_wake">Reactivar PC</string>
     <string name="pc_action_search">Buscar</string>
     <string name="pc_action_default_on">Predeterminado</string>
     <string name="pc_action_default_off">Quitar predet.</string>
-    <string name="pc_action_remove">Quitar PC</string>
     <string name="pc_no_mac_note">No hay una MAC guardada, así que no se puede reactivar este PC. Busca de nuevo en la red.</string>
     <string name="pc_no_mac_short">No tiene MAC guardada.</string>
-    <string name="pc_main_hint">Principal: %1$s %2$s</string>
-    <string name="pair_eyebrow_host">Host detectado · sin emparejar</string>
-    <string name="pair_host_online">En línea. Empareja solo un host que reconozcas.</string>
     <string name="pair_host_offline">Sin conexión. Inicia el host antes de emparejar.</string>
-    <string name="pair_host_software">%1$s · versión aún desconocida.</string>
     <string name="pair_action_code">Usar código</string>
     <string name="pair_address_note">Escribe la dirección o el nombre del host en la pantalla principal. DELOS lo añade y empieza a emparejar.</string>
     <string name="pair_address_short">Escribe la dirección del host en la pantalla principal.</string>
     <string name="pair_search_note">Busca de nuevo hosts en la red local.</string>
-    <string name="pair_pin_title">Emparejar %1$s</string>
-    <string name="pair_pin_eyebrow">PIN</string>
     <string name="pair_pin_short">Introduce este PIN en la interfaz web del host.</string>
     <string name="pair_cancel_action">Cancelar emparejamiento</string>
-    <string name="pair_code_title">Código de un solo uso</string>
-    <string name="pair_code_text">Crea un código de un solo uso en la interfaz web del host. Introduce el código y la frase de acceso en la pantalla principal.</string>
-    <string name="pair_code_short">Introduce el código del host en la pantalla principal.</string>
-    <string name="pair_code_privacy">La pantalla secundaria nunca repite la frase de acceso.</string>
     <string name="pair_result_eyebrow">Emparejamiento completado</string>
     <string name="pair_result_text">El host está listo para abrirse en la pantalla principal.</string>
     <string name="pair_open_library">Abrir biblioteca</string>
@@ -64,9 +36,7 @@
     <string name="pc_action_reconnect">Reconectar PC</string>
     <string name="pc_action_details">Detalles del PC</string>
     <string name="pc_loading_title">Leyendo la biblioteca</string>
-    <string name="pc_loading_eyebrow">Esperando al host</string>
     <string name="pc_loading_text">Esperando la lista de aplicaciones del host.</string>
-    <string name="pc_loading_note">No se está iniciando ninguna app.</string>
     <string name="pc_action_back_pcs">Volver a los PC</string>
     <string name="pc_nopc_title">Aún no hay ningún PC emparejado</string>
     <string name="pc_nopc_text">Empareja un PC y sus apps aparecerán en la pantalla principal.</string>
@@ -74,15 +44,5 @@
         <item quantity="one">%1$d aplicación</item>
         <item quantity="many">%1$d de aplicaciones</item>
         <item quantity="other">%1$d aplicaciones</item>
-    </plurals>
-    <plurals name="pc_apps_cached">
-        <item quantity="one">%1$d aplicación en caché</item>
-        <item quantity="many">%1$d de aplicaciones en caché</item>
-        <item quantity="other">%1$d aplicaciones en caché</item>
-    </plurals>
-    <plurals name="pc_main_hint_more">
-        <item quantity="one">Principal: %1$s %2$s · %3$d sugerencia más</item>
-        <item quantity="many">Principal: %1$s %2$s · %3$d sugerencias más</item>
-        <item quantity="other">Principal: %1$s %2$s · %3$d sugerencias más</item>
     </plurals>
 </resources>

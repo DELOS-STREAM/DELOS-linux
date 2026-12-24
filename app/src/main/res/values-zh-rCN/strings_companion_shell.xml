@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <string name="companion_shell_asleep_title">这台 PC 正在睡眠</string>
+    <string name="companion_shell_asleep_text">DELOS 通过网络唤醒它，通常需要半分钟左右。</string>
+    <string name="companion_shell_offline_title">这台 PC 已离线</string>
+    <string name="companion_shell_pair_text">DELOS 会显示四位数字，请在 PC 上输入。</string>
+    <string name="companion_shell_link_test">连接测试</string>
+    <string name="companion_shell_fact_settings">自定义设置</string>
+    <string name="companion_shell_fact_apps">有单独设置的应用</string>
+    <string name="companion_shell_step_pc">已找到 PC</string>
+    <string name="companion_shell_step_console">已找到主机</string>
+    <string name="companion_shell_step_start">正在启动应用</string>
+    <string name="companion_shell_step_connect">正在连接主机</string>
+    <string name="companion_shell_step_run">正在串流</string>
+    <string name="companion_shell_lost_console">应用可能仍在主机上运行。重新连接即可继续。</string>
+    <string name="companion_shell_recovery_console">请确认主机已开机并在同一网络中，然后重试。</string>
+    <string name="companion_shell_now_set">当前设置</string>
+    <string name="companion_shell_load_none">无负载</string>
+    <string name="companion_shell_load_low">低负载</string>
+    <string name="companion_shell_load_medium">中等负载</string>
+    <string name="companion_shell_load_high">高负载</string>
+    <string name="companion_shell_fact_status">状态</string>
+    <string name="companion_shell_fact_battery">电量</string>
+    <string name="companion_shell_find_pc">查找 PC</string>
+    <string name="companion_shell_pair_console_title">用代码配对主机</string>
+    <string name="companion_shell_pair_console_text">先登录一次 PlayStation，然后输入主机遥控游玩设置中的代码。</string>
+    <string name="companion_shell_code_title">输入主机上的代码</string>
+    <string name="companion_shell_code_text">代码位于“设置 › 系统 › 遥控游玩 › 配对设备”。请在主屏幕上输入这八位数字。</string>
+    <string name="companion_shell_fact_model">型号</string>
+    <string name="companion_shell_fact_author">作者</string>
+    <string name="companion_shell_fact_score">评分</string>
+    <string name="companion_shell_fact_added">添加日期</string>
+    <string name="companion_shell_fact_source">来源</string>
+    <plurals name="companion_shell_match_apps">
+        <item quantity="other">个应用符合筛选条件，共 %1$d 个</item>
+    </plurals>
+    <plurals name="companion_shell_match_images">
+        <item quantity="other">张图片符合筛选条件，共 %1$d 张</item>
+    </plurals>
+    <plurals name="companion_shell_some_images" tools:ignore="ImpliedQuantity">
+        <item quantity="other">张图片符合筛选条件</item>
+    </plurals>
+    <plurals name="companion_shell_all_apps" tools:ignore="ImpliedQuantity">
+        <item quantity="other">个应用在库中</item>
+    </plurals>
+    <plurals name="companion_shell_all_images" tools:ignore="ImpliedQuantity">
+        <item quantity="other">张图片可选</item>
+    </plurals>
+    <string name="companion_shell_game_played">已玩</string>
+    <string name="companion_shell_game_last">上次游玩</string>
+    <string name="companion_shell_game_length">通关时长</string>
+</resources>

@@ -1,59 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pc_eyebrow_focused">Gewählter PC · %1$s</string>
-    <string name="pc_eyebrow_devices">Geräte · %1$s</string>
-    <string name="pc_eyebrow_library">Bibliothek · %1$s</string>
     <string name="pc_name_status">%1$s · %2$s</string>
     <string name="pc_alias_prefix">PC</string>
-    <string name="pc_fact_flags">Merkmale</string>
     <string name="pc_fact_host">Host</string>
-    <string name="pc_fact_version">Version</string>
     <string name="pc_fact_host_name">Hostname</string>
     <string name="pc_fact_library">Bibliothek</string>
-    <string name="pc_fact_session">Sitzung</string>
     <string name="pc_fact_wake">Aufwecken</string>
-    <string name="pc_fact_last_seen">Zuletzt gesehen</string>
-    <string name="pc_unknown_host">Host nicht verfügbar</string>
-    <string name="pc_unknown_version">Version nicht verfügbar</string>
-    <string name="pc_unknown_last_seen">Zuletzt gesehen unbekannt</string>
-    <string name="pc_unknown_session">Laufende App unbekannt</string>
-    <string name="pc_unknown_library">Anwendungen unbekannt</string>
-    <string name="pc_unknown_flags">Standard unbekannt</string>
-    <string name="pc_value_now">Jetzt</string>
     <string name="pc_flags_default">Standard-PC</string>
-    <string name="pc_flags_none">Nicht Standard</string>
     <string name="pc_host_vibepollo">Vibepollo</string>
     <string name="pc_host_geforce">GeForce Experience</string>
     <string name="pc_host_sunshine">Sunshine-basiert</string>
     <string name="pc_session_idle">Nichts läuft</string>
     <string name="pc_session_busy">Eine App läuft</string>
-    <string name="pc_wake_saved">MAC gespeichert</string>
-    <string name="pc_wake_none">Keine MAC gespeichert</string>
     <string name="pc_action_library">Bibliothek</string>
     <string name="pc_action_wake">PC wecken</string>
     <string name="pc_action_search">Suchen</string>
     <string name="pc_action_default_on">Als Standard</string>
     <string name="pc_action_default_off">Standard lösen</string>
-    <string name="pc_action_remove">PC entfernen</string>
     <string name="pc_no_mac_note">Keine MAC-Adresse gespeichert, daher lässt sich dieser PC nicht wecken. Such erneut im Netzwerk.</string>
     <string name="pc_no_mac_short">Keine MAC gespeichert.</string>
-    <string name="pc_main_hint">Haupt: %1$s %2$s</string>
-    <string name="pair_eyebrow_host">Gefundener Host · nicht gekoppelt</string>
-    <string name="pair_host_online">Online. Koppel nur einen Host, den du kennst.</string>
     <string name="pair_host_offline">Offline. Starte den Host vor dem Koppeln.</string>
-    <string name="pair_host_software">%1$s · Version noch unbekannt.</string>
     <string name="pair_action_code">Code nutzen</string>
     <string name="pair_address_note">Gib die Adresse oder den Namen des Hosts auf dem Hauptbildschirm ein. DELOS fügt ihn hinzu und startet die Kopplung.</string>
     <string name="pair_address_short">Gib die Adresse des Hosts auf dem Hauptbildschirm ein.</string>
     <string name="pair_search_note">Sucht erneut nach Hosts im lokalen Netzwerk.</string>
-    <string name="pair_pin_title">%1$s koppeln</string>
-    <string name="pair_pin_eyebrow">PIN</string>
     <string name="pair_pin_short">Gib diese PIN in der Weboberfläche des Hosts ein.</string>
     <string name="pair_cancel_action">Kopplung abbrechen</string>
-    <string name="pair_code_title">Einmalcode</string>
-    <string name="pair_code_text">Erstelle in der Weboberfläche des Hosts einen Einmalcode. Gib Code und Passphrase auf dem Hauptbildschirm ein.</string>
-    <string name="pair_code_short">Gib den Code des Hosts auf dem Hauptbildschirm ein.</string>
-    <string name="pair_code_privacy">Der zweite Bildschirm wiederholt die Passphrase nie.</string>
     <string name="pair_result_eyebrow">Kopplung abgeschlossen</string>
     <string name="pair_result_text">Der Host lässt sich jetzt auf dem Hauptbildschirm öffnen.</string>
     <string name="pair_open_library">Bibliothek öffnen</string>
@@ -64,22 +36,12 @@
     <string name="pc_action_reconnect">PC neu verbinden</string>
     <string name="pc_action_details">PC-Details</string>
     <string name="pc_loading_title">Bibliothek wird gelesen</string>
-    <string name="pc_loading_eyebrow">Warte auf den Host</string>
     <string name="pc_loading_text">Warte auf die Anwendungsliste des Hosts.</string>
-    <string name="pc_loading_note">Es wird keine App gestartet.</string>
     <string name="pc_action_back_pcs">Zurück zu den PCs</string>
     <string name="pc_nopc_title">Noch kein PC gekoppelt</string>
     <string name="pc_nopc_text">Koppel einen PC, und seine Apps erscheinen auf dem Hauptbildschirm.</string>
     <plurals name="pc_apps">
         <item quantity="one">%1$d Anwendung</item>
         <item quantity="other">%1$d Anwendungen</item>
-    </plurals>
-    <plurals name="pc_apps_cached">
-        <item quantity="one">%1$d Anwendung im Cache</item>
-        <item quantity="other">%1$d Anwendungen im Cache</item>
-    </plurals>
-    <plurals name="pc_main_hint_more">
-        <item quantity="one">Haupt: %1$s %2$s · %3$d weiterer Hinweis</item>
-        <item quantity="other">Haupt: %1$s %2$s · %3$d weitere Hinweise</item>
     </plurals>
 </resources>

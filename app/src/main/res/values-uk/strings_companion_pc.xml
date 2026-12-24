@@ -1,59 +1,31 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="pc_eyebrow_focused">Вибраний ПК · %1$s</string>
-    <string name="pc_eyebrow_devices">Пристрої · %1$s</string>
-    <string name="pc_eyebrow_library">Бібліотека · %1$s</string>
     <string name="pc_name_status">%1$s · %2$s</string>
     <string name="pc_alias_prefix">ПК</string>
-    <string name="pc_fact_flags">Позначки</string>
     <string name="pc_fact_host">Хост</string>
-    <string name="pc_fact_version">Версія</string>
     <string name="pc_fact_host_name">Назва хоста</string>
     <string name="pc_fact_library">Бібліотека</string>
-    <string name="pc_fact_session">Сеанс</string>
     <string name="pc_fact_wake">Пробудження</string>
-    <string name="pc_fact_last_seen">Востаннє в мережі</string>
-    <string name="pc_unknown_host">Хост недоступний</string>
-    <string name="pc_unknown_version">Версія недоступна</string>
-    <string name="pc_unknown_last_seen">Час останньої активності невідомий</string>
-    <string name="pc_unknown_session">Запущений застосунок невідомий</string>
-    <string name="pc_unknown_library">Застосунки невідомі</string>
-    <string name="pc_unknown_flags">Типовий невідомий</string>
-    <string name="pc_value_now">Зараз</string>
     <string name="pc_flags_default">Типовий ПК</string>
-    <string name="pc_flags_none">Не типовий</string>
     <string name="pc_host_vibepollo">Vibepollo</string>
     <string name="pc_host_geforce">GeForce Experience</string>
     <string name="pc_host_sunshine">На основі Sunshine</string>
     <string name="pc_session_idle">Нічого не запущено</string>
     <string name="pc_session_busy">Запущено застосунок</string>
-    <string name="pc_wake_saved">MAC-адресу збережено</string>
-    <string name="pc_wake_none">MAC-адресу не збережено</string>
     <string name="pc_action_library">Бібліотека</string>
     <string name="pc_action_wake">Розбудити ПК</string>
     <string name="pc_action_search">Шукати</string>
     <string name="pc_action_default_on">Зробити типовим</string>
     <string name="pc_action_default_off">Скасувати типовий</string>
-    <string name="pc_action_remove">Вилучити ПК</string>
     <string name="pc_no_mac_note">Немає збереженої MAC-адреси, тому цей ПК не можна розбудити. Знову пошукай у мережі.</string>
     <string name="pc_no_mac_short">Немає збереженої MAC.</string>
-    <string name="pc_main_hint">Основний: %1$s %2$s</string>
-    <string name="pair_eyebrow_host">Знайдений хост · не підключено</string>
-    <string name="pair_host_online">В мережі. Підключай лише хост, який ти знаєш.</string>
     <string name="pair_host_offline">Не в мережі. Запусти хост перед підключенням.</string>
-    <string name="pair_host_software">%1$s · версія поки невідома.</string>
     <string name="pair_action_code">Ввести код</string>
     <string name="pair_address_note">Введи адресу або назву хоста на головному екрані. DELOS додасть його й почне підключення.</string>
     <string name="pair_address_short">Введи адресу хоста на головному екрані.</string>
     <string name="pair_search_note">Знову шукає хости в локальній мережі.</string>
-    <string name="pair_pin_title">Підключення %1$s</string>
-    <string name="pair_pin_eyebrow">PIN</string>
     <string name="pair_pin_short">Введи цей PIN у вебінтерфейсі хоста.</string>
     <string name="pair_cancel_action">Скасувати підключення</string>
-    <string name="pair_code_title">Одноразовий код</string>
-    <string name="pair_code_text">Створи в вебінтерфейсі хоста одноразовий код. Введи код і парольну фразу на головному екрані.</string>
-    <string name="pair_code_short">Введи код хоста на головному екрані.</string>
-    <string name="pair_code_privacy">Другий екран ніколи не повторює парольну фразу.</string>
     <string name="pair_result_eyebrow">Підключення завершено</string>
     <string name="pair_result_text">Хост готовий до відкриття на головному екрані.</string>
     <string name="pair_open_library">Відкрити бібліотеку</string>
@@ -64,9 +36,7 @@
     <string name="pc_action_reconnect">Підключити ПК знову</string>
     <string name="pc_action_details">Про ПК</string>
     <string name="pc_loading_title">Читання бібліотеки</string>
-    <string name="pc_loading_eyebrow">Очікування хоста</string>
     <string name="pc_loading_text">Очікування списку застосунків від хоста.</string>
-    <string name="pc_loading_note">Жоден застосунок не запускається.</string>
     <string name="pc_action_back_pcs">Назад до ПК</string>
     <string name="pc_nopc_title">Ще немає підключених ПК</string>
     <string name="pc_nopc_text">Підключи ПК, і його застосунки з’являться на головному екрані.</string>
@@ -75,17 +45,5 @@
         <item quantity="few">%1$d застосунки</item>
         <item quantity="many">%1$d застосунків</item>
         <item quantity="other">%1$d застосунку</item>
-    </plurals>
-    <plurals name="pc_apps_cached">
-        <item quantity="one">%1$d застосунок у кеші</item>
-        <item quantity="few">%1$d застосунки в кеші</item>
-        <item quantity="many">%1$d застосунків у кеші</item>
-        <item quantity="other">%1$d застосунку в кеші</item>
-    </plurals>
-    <plurals name="pc_main_hint_more">
-        <item quantity="one">Основний: %1$s %2$s · ще %3$d підказка</item>
-        <item quantity="few">Основний: %1$s %2$s · ще %3$d підказки</item>
-        <item quantity="many">Основний: %1$s %2$s · ще %3$d підказок</item>
-        <item quantity="other">Основний: %1$s %2$s · ще %3$d підказки</item>
     </plurals>
 </resources>

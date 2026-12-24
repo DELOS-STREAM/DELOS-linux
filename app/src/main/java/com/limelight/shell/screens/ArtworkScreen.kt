@@ -110,8 +110,7 @@ import com.limelight.shell.data.SgdbGame
 import com.limelight.shell.data.SgdbImage
 import com.limelight.shell.platform.ShellText
 import androidx.compose.ui.graphics.ImageBitmap
-import com.limelight.shell.companion.ArtLine
-import com.limelight.shell.companion.ArtTone
+import com.limelight.shell.companion.CompanionFact
 import com.limelight.shell.companion.ArtworkPage
 import com.limelight.shell.companion.FilterPage
 import com.limelight.shell.companion.FilterUnit
@@ -715,8 +714,8 @@ private fun BuiltInArtworkScreen(pc: Pc, app: App) {
     val stage = LocalStage.current
     PublishCompanionPage(
         remember(app.name, artwork.image) {
-            val builtin = ArtLine(res.getString(R.string.companion_art_builtin), res.getString(R.string.companion_art_builtin), ArtTone.MUTED, 100)
-            ArtworkPage(app.name, artwork.image, ArtTab.WIDE.ratio, listOf(builtin), inUse = false, onUse = null)
+            val builtin = CompanionFact(res.getString(R.string.companion_shell_fact_source), res.getString(R.string.companion_art_builtin))
+            ArtworkPage(artwork.image, ArtTab.WIDE.ratio, listOf(builtin), inUse = false, onUse = null)
         },
     )
     Column(
@@ -761,45 +760,27 @@ private fun PublishArtworkPages(
     PublishCompanionPage(remember(sheetOpen, chips, count, onReset) { if (sheetOpen) FilterPage(false, chips, count, FilterUnit.IMAGES, onReset) else null })
 }
 
-/** The artwork page of [item]: the facts SteamGridDB told (a missing one is left out), or what the first choice is. */
+/** The artwork page of [item]: the facts SteamGridDB told (a missing one is left out), or where the first choice comes from. */
 private fun artworkPage(res: ShellText, tab: ArtTab, item: Described, chosen: Int?, picture: ImageBitmap?, onUse: (SgdbImage?) -> Unit): ArtworkPage {
-    fun line(text: String, tone: ArtTone, priority: Int, short: String = text) = ArtLine(text, short, tone, priority)
-    val title: String
-    val lines = ArrayList<ArtLine>()
-    val inUse: Boolean
-    val image: SgdbImage?
-    when (item) {
-        Described.FirstChoice -> {
-            image = null
-            inUse = chosen == NONE
-            val name = tab == ArtTab.LOGO
-            title = res.getString(if (name) R.string.artwork_first_name_only else R.string.artwork_first_from_pc)
-            lines += line(res.getString(if (name) R.string.artwork_fact_name_source else R.string.artwork_fact_pc_source), ArtTone.NORMAL, 90)
-            lines += line(res.getString(if (name) R.string.artwork_fact_name_shows else R.string.artwork_fact_pc_shows), ArtTone.MUTED, 60)
-        }
-        is Described.Image -> {
-            image = item.image
-            inUse = item.image.id == chosen
-            title = ArtworkInfo.title(res, item.image, res.getString(tab.label))
-            val facts = ArtworkInfo.facts(item.image)
-            val size = facts.filterIsInstance<ArtworkFact.Size>().firstOrNull()
-            val file = facts.filterIsInstance<ArtworkFact.File>().firstOrNull()
-            when {
-                size != null && file != null -> lines += line(res.getString(R.string.companion_art_size_file, size.width, size.height, file.format), ArtTone.NORMAL, 90)
-                size != null -> lines += line(res.getString(R.string.artwork_fact_size_value, size.width, size.height), ArtTone.NORMAL, 90)
-                file != null -> lines += line(file.format, ArtTone.NORMAL, 90)
-            }
-            val score = facts.filterIsInstance<ArtworkFact.Score>().firstOrNull()
-            score?.score?.let { lines += line(res.getString(R.string.companion_art_score, it), ArtTone.SEA, 70) }
-            score?.author?.let { lines += line(it, ArtTone.NORMAL, 30) }
-            facts.filterIsInstance<ArtworkFact.Added>().firstOrNull()?.let {
-                val date = ArtworkInfo.date(it.epochSeconds, res.configuration.locales[0])
-                lines += line(res.getString(R.string.companion_art_added, date), ArtTone.MUTED, 50, short = date)
-            }
-        }
+    fun fact(label: Int, value: String) = CompanionFact(res.getString(label), value)
+    if (item !is Described.Image) {
+        val source = res.getString(if (tab == ArtTab.LOGO) R.string.artwork_fact_name_source else R.string.artwork_fact_pc_source)
+        return ArtworkPage(picture, tab.ratio, listOf(fact(R.string.companion_shell_fact_source, source)), chosen == NONE) { onUse(null) }
     }
-    if (inUse) lines += line(res.getString(R.string.artwork_in_use), ArtTone.GOLD, 100)
-    return ArtworkPage(title, picture, tab.ratio, lines, inUse) { onUse(image) }
+    val image = item.image
+    val told = ArtworkInfo.facts(image)
+    val size = told.filterIsInstance<ArtworkFact.Size>().firstOrNull()
+    val file = told.filterIsInstance<ArtworkFact.File>().firstOrNull()
+    val score = told.filterIsInstance<ArtworkFact.Score>().firstOrNull()
+    val added = told.filterIsInstance<ArtworkFact.Added>().firstOrNull()
+    val facts = listOfNotNull(
+        size?.let { fact(R.string.filters_art_row_dimensions, if (file == null) "${it.width} \u00d7 ${it.height}" else res.getString(R.string.companion_art_size_file, it.width, it.height, file.format)) },
+        fact(R.string.filters_art_row_type, res.getString(if (image.animated) R.string.artwork_animated else R.string.artwork_static)),
+        score?.author?.let { fact(R.string.companion_shell_fact_author, it) },
+        score?.score?.let { fact(R.string.companion_shell_fact_score, it.toString()) },
+        added?.let { fact(R.string.companion_shell_fact_added, ArtworkInfo.date(it.epochSeconds, res.configuration.locales[0])) },
+    )
+    return ArtworkPage(picture, tab.ratio, facts, image.id == chosen) { onUse(image) }
 }
 
 /**
