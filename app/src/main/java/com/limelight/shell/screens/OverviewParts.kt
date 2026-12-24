@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.animation.core.animateFloatAsState
+import com.limelight.shell.ui.inPalette
 import com.limelight.shell.ui.GlassRole
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -346,7 +347,7 @@ internal fun Modifier.overviewGlass(haze: HazeState?, corner: Float): Modifier {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(corner.px)
     val k = stageUnit()
-    val tint = if (colors.dark) Color(22, 32, 60).copy(alpha = .46f) else colors.surface
+    val tint = if (colors.dark) colors.inPalette(Color(22, 32, 60)).copy(alpha = .46f) else colors.surface
     // A TV: a dense plate with its hairline, no blurred shadow (a 90 px blur per panel on every frame) and no clip: a rounded clip made
     // the Mali GPU mask every tag and badge drawn inside the panel (the Details box); the plate is drawn in its shape instead
     // (docs/gui/PERFORMANCE.md)

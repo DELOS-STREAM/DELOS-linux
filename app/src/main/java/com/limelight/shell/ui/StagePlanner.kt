@@ -45,7 +45,17 @@ data class StageSizing(
     val mmPerDp: Float? = null,
     /** The interface size: 1 is Automatic, 0.8–1.2 a smaller or larger interface ([com.limelight.shell.settings.InterfaceSize]). */
     val size: Float = 1f,
-)
+    /** The share of the window's fit a stage pixel takes where the panel's size is unknown: [TV_FIT_SHARE] on a TV. */
+    val fitShare: Float = if (TvLook.on) TV_FIT_SHARE else 1f,
+) {
+    companion object {
+        /**
+         * A TV is the largest screen DELOS runs on: its stage holds 2400 × 1350 stage pixels, so every screen takes its tablet layout with all
+         * of its information, as on an iPad (owner, 2026-12-24).
+         */
+        const val TV_FIT_SHARE = .8f
+    }
+}
 
 /**
  * Turns the size of the window in dp into the stage every screen is laid out on: how many stage pixels fit across and down,
@@ -135,7 +145,7 @@ object StagePlanner {
         val fit = min(widthDp / STAGE_WIDTH, heightDp / STAGE_HEIGHT)
         // The window's diagonal in inches: the panel's, as the shell always runs in full screen
         val inches = sizing.mmPerDp?.let { hypot(widthDp, heightDp) * it / MM_PER_INCH } ?: 0f
-        val dpPerPx = minOf(automatic(fit, sizing.mmPerDp, inches) * sizing.size, widthDp / MIN_STAGE_WIDTH, heightDp / MIN_STAGE_HEIGHT)
+        val dpPerPx = minOf(automatic(fit, sizing.mmPerDp, inches, sizing.fitShare) * sizing.size, widthDp / MIN_STAGE_WIDTH, heightDp / MIN_STAGE_HEIGHT)
         // The limiting axis is 1920 or 1080 stage pixels exactly, not w / (w / 1920) with its rounding error
         val stageWidth = snap(widthDp / dpPerPx, STAGE_WIDTH)
         val stageHeight = snap(heightDp / dpPerPx, STAGE_HEIGHT)
@@ -145,10 +155,10 @@ object StagePlanner {
     /**
      * Dp per stage pixel at the Automatic interface size for a window whose 1920 × 1080 fit is [fit]: on a panel of known size, [inches]
      * across, the Odin's physical stage pixel, growing with the window up to [maxPhysical] of it; otherwise the fit, never under
-     * [MIN_DP_PER_PX].
+     * [MIN_DP_PER_PX], times [fitShare].
      */
-    fun automatic(fit: Float, mmPerDp: Float?, inches: Float): Float {
-        if (mmPerDp == null || mmPerDp <= 0f) return max(fit, MIN_DP_PER_PX)
+    fun automatic(fit: Float, mmPerDp: Float?, inches: Float, fitShare: Float = 1f): Float {
+        if (mmPerDp == null || mmPerDp <= 0f) return max(fit, MIN_DP_PER_PX) * fitShare
         val reference = REFERENCE_MM_PER_PX / mmPerDp
         return fit.coerceIn(reference * PHYSICAL_TOLERANCE, reference * maxPhysical(inches))
     }

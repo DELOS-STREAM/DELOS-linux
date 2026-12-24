@@ -107,7 +107,13 @@ data class SettingsCapabilities(
     }
 
     companion object {
-        fun read(activity: Activity): SettingsCapabilities {
+        /** What [read] found last: a settings screen starts with it instead of laying itself out twice, once without and once with the answer. */
+        @Volatile var last: SettingsCapabilities? = null
+            private set
+
+        fun read(activity: Activity): SettingsCapabilities = readNow(activity).also { last = it }
+
+        private fun readNow(activity: Activity): SettingsCapabilities {
             val device = deviceFacts(activity)
             val modes = device.modes
             val native = mutableListOf<NativeResolution>()

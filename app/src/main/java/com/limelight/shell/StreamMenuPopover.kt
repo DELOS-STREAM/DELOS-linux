@@ -92,6 +92,7 @@ import com.limelight.shell.ui.EaseOut
 import com.limelight.shell.ui.EaseSpring
 import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.LocalDelosColors
+import com.limelight.shell.ui.inPalette
 import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.ChoiceMotion
@@ -199,9 +200,10 @@ internal fun caretCardPath(w: Float, h: Float, cx: Float, k: Float): Path {
 }
 
 /** The popover's glass inside the current clip: the dark backing, the tint, the sheen at the top and the light at the bottom, [a] faded in. */
-internal fun DrawScope.paintPopoverGlass(a: Float, sheen: Color, k: Float) {
-    drawRect(CardBacking.copy(alpha = L.CARD_BACKING_ALPHA * a))
-    drawRect(CardTint.copy(alpha = .50f * a))
+internal fun DrawScope.paintPopoverGlass(a: Float, colors: com.limelight.shell.ui.DelosColors, k: Float) {
+    val sheen = colors.accent2
+    drawRect(colors.inPalette(CardBacking).copy(alpha = L.CARD_BACKING_ALPHA * a))
+    drawRect(colors.inPalette(CardTint).copy(alpha = .50f * a))
     drawRect(Brush.verticalGradient(0f to sheen.copy(alpha = .20f * a), .52f to Color.Transparent, 1f to Color.Transparent))
     drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.White.copy(alpha = .20f * a), startY = size.height - 150f * k, endY = size.height))
 }
@@ -271,7 +273,8 @@ internal fun StreamMenuPopover(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val k = stageScale()
-    val sheen = LocalDelosColors.current.accent2
+    val colors = LocalDelosColors.current
+    val cardTint = remember(colors) { colors.inPalette(CardTint) }
     val dpPerPx = LocalStage.current.dpPerPx
     val maxHeight = ((popoverMaxHeight(LocalStage.current.stageHeight, LocalDockGeometry.current) + L.CARET_HEIGHT) * k).roundToInt()
     val tvCard = remember { TvCardPath() }
@@ -292,7 +295,7 @@ internal fun StreamMenuPopover(
                     // A TV draws the card in its shape, nearly solid, and its content unclipped: a clip to the caret path masked every
                     // row in every frame the focus plate moved (docs/gui/PERFORMANCE.md); the path is kept while the card keeps its size
                     val path = tvCard.of(size.width, maxOf(body, 120f * k), geo.cx.value * k, k)
-                    drawPath(path, CardTint.copy(alpha = TV_CARD_ALPHA * a))
+                    drawPath(path, cardTint.copy(alpha = TV_CARD_ALPHA * a))
                     drawPath(path, Color.White.copy(alpha = .11f * a), style = Stroke(1f * k))
                     drawContent()
                     return@drawWithContent
@@ -311,7 +314,7 @@ internal fun StreamMenuPopover(
                 // The shadow is a sibling of the card with its rounded rectangle (without the caret): 0 40px 90px -20px
                 drawBoxShadow(Rect(0f, 0f, size.width, body), L.POPOVER_RADIUS * k, 40f * k, 90f * k, -20f * k, Color.Black.copy(alpha = .62f * a))
                 clipPath(caretCardPath(size.width, maxOf(body, 120f * k), geo.cx.value * k, k)) {
-                    paintPopoverGlass(a, sheen, k)
+                    paintPopoverGlass(a, colors, k)
                     this@drawWithContent.drawContent()
                 }
             }
@@ -644,6 +647,7 @@ internal fun MenuRow(
     val navigation = LocalPopoverNavigation.current
     val show = LocalStreamHelp.current
     var focused by remember { mutableStateOf(false) }
+    com.limelight.shell.ui.SliderHold(focused && enabled && value is RowValue.Slider)
     val choice = rememberChoiceMotion()
     val adjust: ((Int) -> Unit)? = when (value) {
         is RowValue.Choice -> { dir ->

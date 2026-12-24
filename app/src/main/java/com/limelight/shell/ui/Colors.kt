@@ -8,6 +8,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import com.limelight.shell.settings.Appearance
+import com.limelight.shell.settings.Palette
 
 /**
  * Color tokens of the new UI. Same formulas as applyTheme() in the prototype: everything is derived
@@ -38,7 +39,30 @@ data class DelosColors(
     val onAccent: Color,
     val glow: Color,
     val scrim: Color,
+    /** The saturation of the backgrounds (the palette's), percent: what [inPalette] scales by. */
+    val baseSat: Float = Palette.DELOS.baseSat,
 )
+
+/**
+ * A fixed [navy] of the prototypes (a card, a glass tint: drawn in the DELOS palette) in this palette: turned by as much as the palette's
+ * background is turned from DELOS's and as saturated, as light as before; the DELOS palette keeps the navy itself. Every dark surface
+ * with a colour of its own takes it (owner, 2026-12-24: the facts card stayed blue in Seafoam).
+ */
+fun DelosColors.inPalette(navy: Color): Color {
+    if (baseHue == Palette.DELOS.base && baseSat == Palette.DELOS.baseSat) return navy
+    val high = maxOf(navy.red, navy.green, navy.blue)
+    val low = minOf(navy.red, navy.green, navy.blue)
+    val spread = high - low
+    val light = (high + low) / 2f
+    if (spread == 0f) return navy
+    val hue = 60f * when (high) {
+        navy.red -> (navy.green - navy.blue) / spread
+        navy.green -> 2f + (navy.blue - navy.red) / spread
+        else -> 4f + (navy.red - navy.green) / spread
+    }
+    val sat = spread / (1f - kotlin.math.abs(2f * light - 1f))
+    return hsl(hue + baseHue - Palette.DELOS.base, sat * 100f * baseSat / Palette.DELOS.baseSat, light * 100f, navy.alpha)
+}
 
 /**
  * Visual weights of the three colors on a screen (a guide, not a formula): the main color [DelosColors.accent] about
@@ -112,7 +136,7 @@ fun delosColors(appearance: Appearance, systemHue: SystemHues?): DelosColors {
         val surf = { drop: Float -> if (my) sat - drop else maxOf(2f, sat - drop) }
         val txt = { cap: Float -> if (my) cap else minOf(cap, sat) }
         DelosColors(
-            dark = true, materialYou = my, baseHue = base, accentHue = acc, accent2Hue = acc2, accent3Hue = acc3,
+            dark = true, materialYou = my, baseSat = sat, baseHue = base, accentHue = acc, accent2Hue = acc2, accent3Hue = acc3,
             bg = hsl(base, sat, 7f), bg2 = hsl(base, sat - 4f, 11f),
             surface = hsl(base, surf(10f), 14f, .72f), surface2 = hsl(base, surf(12f), 19f, .84f), surface3 = hsl(base, surf(14f), 23f, .94f),
             line = hsl(base, 35f, 70f, .14f), text = hsl(base, txt(30f), 96f), text2 = hsl(base, txt(16f), 76f), text3 = hsl(base, txt(12f), 58f),
@@ -126,7 +150,7 @@ fun delosColors(appearance: Appearance, systemHue: SystemHues?): DelosColors {
     } else {
         val sat = if (my) 45f else palette.baseSat + 2f
         DelosColors(
-            dark = false, materialYou = my, baseHue = base, accentHue = acc, accent2Hue = acc2, accent3Hue = acc3,
+            dark = false, materialYou = my, baseSat = if (my) 30f else palette.baseSat, baseHue = base, accentHue = acc, accent2Hue = acc2, accent3Hue = acc3,
             bg = hsl(base, sat, 95f), bg2 = hsl(base, if (my) sat - 6f else palette.baseSat - 4f, 90f),
             surface = hsl(base, 60f, 99f, .74f), surface2 = hsl(base, 50f, 99f, .9f), surface3 = hsl(base, 40f, 98f, .97f),
             line = hsl(base, 30f, 30f, .13f), text = hsl(base, 40f, 12f), text2 = hsl(base, 18f, 32f), text3 = hsl(base, 12f, 46f),

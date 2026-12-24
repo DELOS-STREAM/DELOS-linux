@@ -60,18 +60,4 @@ class ProfileStoresTest {
         assertEquals(Appearance().background, a.background)
     }
 
-    @Test fun tvDefaultsAreLighterButKeepAChosenLook() {
-        AppearanceStore.applyTvDefaults(prefs)
-        val tv = AppearanceStore { prefs }.appearance.value
-        assertEquals(BackgroundKind.STILL, tv.background)
-        assertEquals(Appearance().heroBlur, tv.heroBlur) // fixed on a TV (TV_HERO_BLUR), the stored value is left alone
-        assertTrue(tv.reducedMotion)
-
-        prefs.edit().clear().putString("ui_background", BackgroundKind.CONTOUR.name).putInt("ui_hero_blur", 7).commit()
-        AppearanceStore.applyTvDefaults(prefs)
-        val kept = AppearanceStore { prefs }.appearance.value
-        assertEquals(BackgroundKind.CONTOUR, kept.background)
-        assertEquals(7, kept.heroBlur)
-        assertTrue(kept.reducedMotion)
-    }
 }

@@ -539,8 +539,8 @@ open class ArtworkStore(context: Context) {
 
     private fun decode(file: File, kind: ArtKind) = runCatching {
         // The game background is blurred and small anyway; covers keep about their size, logos only their display box
+        if (kind == ArtKind.LOGO) return@runCatching decodeTitleLogo(file)
         val bounds = imageBounds(file.path)
-        if (kind == ArtKind.LOGO) return@runCatching decodeLogo(file, bounds.width, bounds.height)
         val limit = if (kind == ArtKind.HERO) 1280 else 1000
         var sample = 1
         while (bounds.width / (sample * 2) >= limit) sample *= 2
@@ -552,14 +552,25 @@ open class ArtworkStore(context: Context) {
      * A logo is drawn at most [LOGO_BOX_WIDTH] x [LOGO_BOX_HEIGHT] stage pixels (the home screen's title box; the launch card's is smaller), so it
      * is decoded to that box at this display's scale, aspect kept. A tall 1796 x 2161 logo is not kept as a 15 MB bitmap.
      */
-    private fun decodeLogo(file: File, width: Int, height: Int): ImageBitmap? {
+    private fun decodeTitleLogo(file: File): ImageBitmap? {
         val display = displayPixels(appContext)
         val k = minOf(maxOf(display.width, display.height) / 1920f, minOf(display.width, display.height) / 1080f)
-        val target = logoSize(width, height, LOGO_BOX_WIDTH * k * INTERFACE_SCALE_MAX, LOGO_BOX_HEIGHT * k * INTERFACE_SCALE_MAX)
-        val sample = target?.let { sampleSize(width, height, it.first, it.second) } ?: 1
-        val image = decodeImageFile(file.path, sample) ?: return null
-        if (target == null || (image.width == target.first && image.height == target.second)) return image
-        return scaledImage(image, target.first, target.second)
+        return decodeLogo(file, LOGO_BOX_WIDTH * k * INTERFACE_SCALE_MAX, LOGO_BOX_HEIGHT * k * INTERFACE_SCALE_MAX)
+    }
+
+    /**
+     * The logo in [file] scaled down to fit in [boxWidth] x [boxHeight] pixels. It is halved with filtering as often as it can be: subsampling while
+     * decoding a PNG only leaves pixels out, which made a logo's edges jagged, so that is left to files too large to decode whole ([LOGO_WHOLE]).
+     */
+    private fun decodeLogo(file: File, boxWidth: Float, boxHeight: Float): ImageBitmap? {
+        val (width, height) = imageBounds(file.path)
+        val target = logoSize(width, height, boxWidth, boxHeight)
+        var sample = 1
+        while (maxOf(width, height) / sample > LOGO_WHOLE) sample *= 2
+        var image = decodeImageFile(file.path, sample) ?: return null
+        if (target == null) return image
+        for ((w, h) in halvings(image.width, image.height, target.first, target.second)) image = scaledImage(image, w, h)
+        return image
     }
 
     /** The PC id comes from the host: [HostIds.appDir] keeps the directory below [root]. */
@@ -871,4 +882,19 @@ internal fun sampleSize(width: Int, height: Int, targetWidth: Int, targetHeight:
     var sample = 1
     while (width / (sample * 2) >= targetWidth && height / (sample * 2) >= targetHeight) sample *= 2
     return sample
+}
+
+/** The longest side a logo is decoded whole at, pixels. */
+private const val LOGO_WHOLE = 4096
+
+/** The sizes an image of [width] x [height] is scaled down through to [targetWidth] x [targetHeight]: halves, so filtering takes in every pixel, then the target. */
+internal fun halvings(width: Int, height: Int, targetWidth: Int, targetHeight: Int): List<Pair<Int, Int>> = buildList {
+    var w = width
+    var h = height
+    while (w / 2 >= targetWidth && h / 2 >= targetHeight) {
+        w /= 2
+        h /= 2
+        add(w to h)
+    }
+    if (w != targetWidth || h != targetHeight) add(targetWidth to targetHeight)
 }

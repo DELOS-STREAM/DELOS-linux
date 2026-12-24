@@ -10,7 +10,7 @@
     <string name="settings_tab_controls">Ovládání</string>
     <string name="settings_tab_controls_description">Gamepady, myš, dotyk, klávesnice a ovládání na obrazovce.</string>
     <string name="settings_tab_appearance">Vzhled</string>
-    <string name="settings_tab_appearance_description">Motiv, barvy a animované pozadí. Změny se projeví okamžitě.</string>
+    <string name="settings_tab_appearance_description">Motiv, barvy a pozadí DELOS. Změny se projeví okamžitě.</string>
     <string name="settings_tab_covers">Obaly</string>
     <string name="settings_tab_covers_description">Obaly, široké obaly, pozadí a loga z tvého PC nebo ze SteamGridDB.</string>
     <string name="settings_tab_devices">Zařízení</string>

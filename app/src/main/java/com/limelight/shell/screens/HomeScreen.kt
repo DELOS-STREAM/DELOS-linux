@@ -163,7 +163,9 @@ import com.limelight.shell.ui.contentAreaPadding
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.compact
 import com.limelight.shell.ui.CoverTitle
+import com.limelight.shell.ui.HeldBar
 import com.limelight.shell.ui.PlaceholderArt
+import com.limelight.shell.ui.heldBlocks
 import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.Unbounded
@@ -232,7 +234,7 @@ fun homeKey(pc: Pc, app: App) = "${pc.uuid}/${app.id}"
 
 /** Lazy containers must not scroll on their own when the focus moves: the home screen anchors the focused tile itself. */
 @OptIn(ExperimentalFoundationApi::class)
-private object NoAutoScroll : BringIntoViewSpec {
+internal object NoAutoScroll : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = 0f
 }
 
@@ -277,29 +279,34 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
 
     val focusedIndex = apps.indexOfFirst { homeKey(pc, it) == shell.homeGame }.takeIf { it >= 0 } ?: 0
     val focused = apps[focusedIndex]
+    // The game the focus rests on: while a held direction runs through the row (HoldPace) the one it left, so nothing is looked up,
+    // decoded or blurred for the games it passes
+    val restedOn = remember(pc.uuid) { arrayOf(focused) }
+    if (!com.limelight.shell.ui.HoldPace.holding || apps.none { it.id == restedOn[0].id }) restedOn[0] = focused
+    val rested = restedOn[0]
     val metadata = LocalGameMetadata.current
-    LaunchedEffect(metadata, pc.uuid, focused.id, focused.name) { metadata.ensure(pc, focused) }
+    LaunchedEffect(metadata, pc.uuid, rested.id, rested.name) { metadata.ensure(pc, rested) }
     val artwork = LocalArtwork.current
-    val heroImage by rememberArtwork(artwork, pc, focused, ArtKind.HERO)
+    val heroImage by rememberArtwork(artwork, pc, rested, ArtKind.HERO)
     // The hero's file when it is an animated WebP: it plays as the game background (heroImage is its first frame)
-    val heroAnimation by rememberAnimatedArtwork(artwork, pc, focused, ArtKind.HERO)
+    val heroAnimation by rememberAnimatedArtwork(artwork, pc, rested, ArtKind.HERO)
     // The game's colors come from its cover, which its tile hands to HeroBitmaps.analyzeCover
-    val coverImage by rememberArtwork(artwork, pc, focused, ArtKind.COVER)
+    val coverImage by rememberArtwork(artwork, pc, rested, ArtKind.COVER)
     // The local/built-in hero, else the cover, then the PC's artwork for ordinary games.
-    val focusedResolved by rememberLookupResolved(artwork, pc, focused)
-    val boxSource = tileArtSource(artwork.lookupExpected(focused), focusedResolved, coverImage != null) == TileArtSource.BOX_ART
-    val boxImage by rememberBoxArt(boxArt, pc, focused, load = boxSource)
+    val focusedResolved by rememberLookupResolved(artwork, pc, rested)
+    val boxSource = tileArtSource(artwork.lookupExpected(rested), focusedResolved, coverImage != null) == TileArtSource.BOX_ART
+    val boxImage by rememberBoxArt(boxArt, pc, rested, load = boxSource)
     val image = heroImage ?: coverImage ?: boxImage.takeIf { boxSource }
     // The game background follows the focus with a short delay, so it does not flicker while scrolling fast (a TV switches it without
     // a cross-fade, Backdrop). While the new game's picture is still decoding the previous background stays, so the bare theme color
     // does not flash in between; a game with no picture gets its placeholder once none has come
-    LaunchedEffect(homeKey(pc, focused), image, heroAnimation) {
+    LaunchedEffect(homeKey(pc, rested), image, heroAnimation) {
         val started = com.limelight.shell.platform.SystemClock.uptimeMillis()
-        val art = appArt(pc, focused, image, heroAnimation.takeIf { heroImage != null })
+        val art = appArt(pc, rested, image, heroAnimation.takeIf { heroImage != null })
         // A TV switches without a cross-fade: its blurred picture is made before the switch (during the delay, not after it), so the
         // bare theme color never shows between two games while it is being blurred
         val area = com.limelight.shell.ui.HeroArea.of(stage)
-        if (tv) art.image?.let { tvHeroBlur(art.id, it, area) }
+        if (tv) art.image?.let { tvHeroBlur(art.id, it, appearance.heroBlur, area) }
         val wait = if (image == null) 140L + HERO_PICTURE_WAIT_MS else 140L
         delay((wait - (com.limelight.shell.platform.SystemClock.uptimeMillis() - started)).coerceAtLeast(0L))
         shell.hero = art
@@ -308,7 +315,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         for (neighbour in listOf(focusedIndex + 1, focusedIndex - 1)) {
             val next = apps.getOrNull(neighbour) ?: continue
             val picture = artwork.loadResult(pc, next, ArtKind.HERO).image ?: artwork.loadResult(pc, next, ArtKind.COVER).image ?: continue
-            if (tv) tvHeroBlur(appArt(pc, next).id, picture, area)
+            if (tv) tvHeroBlur(appArt(pc, next).id, picture, appearance.heroBlur, area)
         }
     }
 
@@ -761,7 +768,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                             tile(i, app, isFocused)
                             // "Game info" on the focused cover's lower edge: it never covers the hint bar's library note below the row
                             if (isFocused) GameInfoHint(
-                                visible = hasOverview(app) && overview.app == null,
+                                visible = hasOverview(app) && overview.app == null && !com.limelight.shell.ui.HoldPace.holding,
                                 progress = { (-lift / OverviewMotion.DRAG_OPENS).coerceIn(0f, 1f) },
                                 onOpen = { openOverview(app) },
                                 // Above the cover, which a focus look lifts to z 1 (focusEffects)
@@ -778,7 +785,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
             GameOverview(
                 overview, pc, shown, library.apps, cover, appArt(pc, shown), cardLayer,
                 playtime = rememberPlaytime(profileStore, pc.uuid, shown.id, resumes), resumes = resumes, reducedMotion = appearance.reducedMotion,
-                dashboardBlur = com.limelight.shell.ui.heroBlur(appearance.heroBlur),
+                dashboardBlur = appearance.heroBlur,
                 onPlay = {
                     // As A on the card: another game running on the PC offers the choices (quit it, go back to it) first
                     if (running != null && running.id != shown.id) {
@@ -815,10 +822,10 @@ private fun OverviewLayer(overview: OverviewController, content: @Composable (Ap
 /** How long the previous game background stays while the focused game's picture is still decoding (HeroBitmaps, ArtDecode.hero). */
 private const val HERO_PICTURE_WAIT_MS = 600L
 
-/** A TV's blurred game background for [id], made on the hero thread unless it is cached already (HeroBitmaps, TV_HERO_BLUR). */
-private suspend fun tvHeroBlur(id: String, picture: androidx.compose.ui.graphics.ImageBitmap, area: com.limelight.shell.ui.HeroArea) {
-    if (com.limelight.shell.ui.HeroBitmaps.cached(id, picture, com.limelight.shell.ui.TV_HERO_BLUR, area) != null) return
-    kotlinx.coroutines.withContext(com.limelight.shell.data.ArtDecode.hero) { com.limelight.shell.ui.HeroBitmaps.render(id, picture, com.limelight.shell.ui.TV_HERO_BLUR, area) }
+/** A TV's blurred game background for [id], made on the hero thread unless it is cached already (HeroBitmaps); a sharp one ([blur] 0) needs none. */
+private suspend fun tvHeroBlur(id: String, picture: androidx.compose.ui.graphics.ImageBitmap, blur: Int, area: com.limelight.shell.ui.HeroArea) {
+    if (com.limelight.shell.ui.HeroBitmaps.cached(id, picture, blur, area) != null) return
+    kotlinx.coroutines.withContext(com.limelight.shell.data.ArtDecode.hero) { com.limelight.shell.ui.HeroBitmaps.render(id, picture, blur, area) }
 }
 
 /** A compact stage: the room above the row's covers for the focus scale, the ring, the pulse and the glow (the scroll area would cut them). */
@@ -960,8 +967,9 @@ private fun gameMenuHeader(res: ShellText, app: App, hidden: Boolean, running: A
 /**
  * The [focused] game's info block ([GameInfo]: title, pills, streaming time) one frame behind the focus: a move's first frame then
  * recomposes only the two covers and starts the row's glide, and the block's text and pills are laid out in the next; a TV's run of
- * fast steps lays it out once it pauses ([Motion.infoHold]). In a composable of its own, so its change does not recompose the library
- * (docs/gui/PERFORMANCE.md).
+ * fast steps lays it out once it pauses ([Motion.infoHold]). While a held direction runs through the row ([HoldPace.holding]) quiet bars
+ * stand in its place and nothing of the games passed is laid out; the released one enters. In a composable of its own, so its change does
+ * not recompose the library (docs/gui/PERFORMANCE.md).
  */
 @Composable
 private fun FocusedGameInfo(
@@ -971,7 +979,18 @@ private fun FocusedGameInfo(
     val tv = com.limelight.shell.ui.rememberTv()
     var shown by remember(pc.uuid) { mutableStateOf(focused) }
     val lastStep = remember { longArrayOf(Long.MIN_VALUE / 2) }
-    LaunchedEffect(focused) {
+    val running = com.limelight.shell.ui.HoldPace.holding
+    var passing by remember(pc.uuid) { mutableStateOf(false) }
+    LaunchedEffect(focused, running) {
+        if (running) {
+            if (shown != focused) passing = true
+            return@LaunchedEffect
+        }
+        if (passing) {
+            shown = focused
+            passing = false
+            return@LaunchedEffect
+        }
         val now = com.limelight.shell.platform.SystemClock.uptimeMillis()
         val hold = Motion.infoHold(now - lastStep[0], tv)
         lastStep[0] = now
@@ -981,14 +1000,22 @@ private fun FocusedGameInfo(
     }
     // The game's streaming time (docs/GUI.md): the stat block is always there, an app never streamed shows 0 hours and Never
     GameInfo(pc, shown, remember(apps, shown) { apps.indexOf(shown) }, home, standard, rememberPlaytime(profileStore, pc.uuid, shown.id, resumes), resumes,
-        modifier, reducedMotion, matchGameColors, overview, titleProbe, heroOpacity)
+        modifier, reducedMotion, matchGameColors, overview, titleProbe, heroOpacity, passing)
+}
+
+/** Home's info block while the focus runs past the games ([com.limelight.shell.ui.heldBlocks]): the title, the info row, the description and a tablet's right column. */
+private object HeldInfo {
+    val TITLE = listOf(HeldBar(0f, 0f, 420f, 72f, 20f))
+    val INFO = listOf(HeldBar(0f, 0f, 330f, 36f, 14f), HeldBar(370f, 0f, 110f, 36f), HeldBar(494f, 0f, 190f, 36f), HeldBar(698f, 0f, 260f, 36f))
+    val ABOUT = listOf(HeldBar(0f, -30f, 1100f, 22f), HeldBar(0f, 12f, 1020f, 22f), HeldBar(0f, 54f, 640f, 22f))
+    val DETAILS = listOf(HeldBar(0f, -110f, 90f, 90f), HeldBar(120f, -110f, 90f, 90f), HeldBar(0f, 80f, 560f, 220f, 28f))
 }
 
 @Composable
 private fun GameInfo(
     pc: Pc, app: App, index: Int, home: HomeCompactLayout?, standard: StandardInfo, playtime: Playtime, resumes: Int,
     modifier: Modifier, reducedMotion: Boolean, matchGameColors: Boolean, overview: OverviewController, titleProbe: TitleProbe,
-    heroOpacity: Float = 0f,
+    heroOpacity: Float = 0f, passing: Boolean = false,
 ) {
     val k = LocalStage.current.dpPerPx * LocalDensity.current.density
     // Which way the title and the info row slide as the game changes ([index]: its cover's place in the row): along the focus's move,
@@ -1122,6 +1149,8 @@ private fun GameInfo(
     // nothing beside or under it moves. Its composition moves into the leaving place, so it keeps its logo to the end, and quick moves
     // let every old title fade to its end
     val title: @Composable () -> Unit = {
+        // The name's or logo's own width does not cut the bar
+        Box(Modifier.widthIn(min = minOf(420f, logoWidth).px).heldBlocks(passing, HeldInfo.TITLE, reducedMotion)) {
         if (tv) key(homeKey(pc, app)) { titleOf(app, false) } else LeavingContent(app, { homeKey(pc, it) }, Motion.INFO_OUT, travel) { shown, out, leftWith ->
             Box(
                 if (out == null) Modifier
@@ -1133,6 +1162,7 @@ private fun GameInfo(
                     compositingStrategy = CompositingStrategy.ModulateAlpha
                 },
             ) { titleOf(shown, out != null) }
+        }
         }
     }
     // The info row of one game; [badgesX] / [drives]: InfoBar
@@ -1188,7 +1218,8 @@ private fun GameInfo(
     // from the other side in step with the title (its curve and time, Motion.TitleEase, TITLE_IN); the badges glide to their new x on the
     // geometry spring; with reduced motion they only fade, on a TV they fade in on their place ([arrival])
     val badgesX = rememberInfoGlide(animate = !reducedMotion && !tv)
-    val info: @Composable (above: Boolean, infoModifier: Modifier) -> Unit = { above, infoModifier ->
+    val info: @Composable (above: Boolean, infoModifier: Modifier) -> Unit = { above, place ->
+        val infoModifier = place.heldBlocks(passing, HeldInfo.INFO, reducedMotion)
         if (arrival != null) Box(infoRise.then(infoModifier).staggerEntrance().graphicsLayer {
             alpha = arrival.value
             compositingStrategy = CompositingStrategy.ModulateAlpha
@@ -1220,15 +1251,14 @@ private fun GameInfo(
             directionalFadeThrough(if (homeKey(pc, initialState.app) == homeKey(pc, targetState.app)) 0 else travel, k) using detailsSize
         }
         val detailsKey: (TabletDetails) -> Any = { homeKey(pc, it.app) to (it.details != null) }
+        val settled = if (tv) rememberSettledDetails(shownDetails, detailsKey) else null
         Row(modifier.padding(end = HomeStandard.SIDE.px).height(tablet.band.px), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.width(tablet.column.px)) {
                 title()
                 Spacer(Modifier.height(titleGap.px))
                 info(false, Modifier.fillMaxWidth())
-                AnimatedContent(
-                    targetState = shownDetails, modifier = infoRise.staggerEntrance(), transitionSpec = detailsChange,
-                    contentKey = detailsKey, label = "homeAbout",
-                ) { shown ->
+                @Composable
+                fun about(shown: TabletDetails) {
                     val summary = shown.details?.summary
                     if (summary != null) BasicText(
                         summary, Modifier.padding(top = HomeStandard.TABLET_GAP.px), maxLines = tablet.lines, overflow = TextOverflow.Ellipsis,
@@ -1236,16 +1266,27 @@ private fun GameInfo(
                             shadow = com.limelight.shell.ui.textShadow(.55f, 2f, 8f, k)),
                     )
                 }
+                // On a TV the description's place is always as high as its lines, so the title and the info row stand still
+                if (settled != null) Box(infoRise.height((HomeStandard.TABLET_GAP + tablet.lines * HomeStandard.ABOUT_LINE).px).fillMaxWidth().staggerEntrance()
+                    .heldBlocks(passing, HeldInfo.ABOUT, reducedMotion).graphicsLayer { alpha = settled.alpha(detailsKey(shownDetails)) }) { about(settled.about) }
+                else AnimatedContent(
+                    targetState = shownDetails, modifier = infoRise.staggerEntrance().heldBlocks(passing, HeldInfo.ABOUT, reducedMotion), transitionSpec = detailsChange,
+                    contentKey = detailsKey, label = "homeAbout",
+                ) { about(it) }
             }
             Spacer(Modifier.weight(1f))
-            AnimatedContent(
-                targetState = shownDetails, modifier = infoRise.width(tablet.details.px).staggerEntrance(), transitionSpec = detailsChange,
-                contentKey = detailsKey, label = "homeDetails",
-            ) { shown ->
+            @Composable
+            fun right(shown: TabletDetails) {
                 // The ratings' and the facts' grey labels stay legible over the game background under them (Legibility)
                 val legible = legibleOverHero(colors, stage, tablet, heroOpacity)
-                shown.details?.let { CompositionLocalProvider(LocalDelosColors provides legible) { HomeTabletDetails(it, tablet.band, reducedMotion) } }
+                shown.details?.let { CompositionLocalProvider(LocalDelosColors provides legible) { HomeTabletDetails(it, tablet.band, reducedMotion || tv) } }
             }
+            if (settled != null) Box(infoRise.width(tablet.details.px).staggerEntrance().heldBlocks(passing, HeldInfo.DETAILS, reducedMotion)
+                .graphicsLayer { alpha = settled.alpha(detailsKey(shownDetails)) }) { right(settled.right) }
+            else AnimatedContent(
+                targetState = shownDetails, modifier = infoRise.width(tablet.details.px).staggerEntrance().heldBlocks(passing, HeldInfo.DETAILS, reducedMotion), transitionSpec = detailsChange,
+                contentKey = detailsKey, label = "homeDetails",
+            ) { right(it) }
         }
     } else if (beside) {
         // The badges take the room up to the covers' end margin (they scroll where they do not fit, BadgesFit)
@@ -1286,7 +1327,7 @@ private fun legibleOverHero(colors: com.limelight.shell.ui.DelosColors, stage: S
 
 /**
  * A tablet home's right column (variant A, [HomeTablet]): the critics' and players' rings and the age rating as Game info's header shows
- * them, their rings filling as the game comes in, and under them About's facts card while it fits the [band] (stage px).
+ * them, their rings filling as the game comes in, and under them About's facts card with the rows that fit the [band] (stage px).
  */
 @Composable
 private fun HomeTabletDetails(details: com.limelight.shell.data.GameDetails, band: Float, reduced: Boolean) {
@@ -1298,6 +1339,7 @@ private fun HomeTabletDetails(details: com.limelight.shell.data.GameDetails, ban
     val density = LocalDensity.current
     val gap = with(density) { HomeStandard.DETAILS_GAP.px.roundToPx() }
     val room = with(density) { band.px.roundToPx() }
+    val least = with(density) { HomeStandard.FACTS_MIN.px.roundToPx() }
     androidx.compose.ui.layout.Layout(
         content = {
             HeaderRatings(details, clock::value, reduced, Modifier)
@@ -1306,7 +1348,8 @@ private fun HomeTabletDetails(details: com.limelight.shell.data.GameDetails, ban
     ) { measurables, constraints ->
         val loose = constraints.copy(minWidth = 0, minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
         val ratings = measurables[0].measure(loose)
-        val facts = measurables.getOrNull(1)?.measure(loose.copy(minWidth = constraints.maxWidth))?.takeIf { ratings.height + gap + it.height <= room }
+        val left = room - ratings.height - gap
+        val facts = if (left < least) null else measurables.getOrNull(1)?.measure(loose.copy(minWidth = constraints.maxWidth, maxHeight = left))
         layout(constraints.maxWidth, if (facts == null) ratings.height else ratings.height + gap + facts.height) {
             ratings.place(0, 0)
             facts?.place(0, ratings.height + gap)
@@ -1319,6 +1362,41 @@ private data class ShownInfo(val app: App, val playtime: Playtime)
 
 /** What a tablet home's description and details column show: one game and its details once they are there (they fade in when they arrive). */
 private data class TabletDetails(val app: App, val details: com.limelight.shell.data.GameDetails?)
+
+/** What a TV's [about] and [right] columns show, in the same nodes for every game, and their fade ([rememberSettledDetails]). */
+private class SettledDetails(first: TabletDetails, private val keyOf: (TabletDetails) -> Any) {
+    var about by mutableStateOf(first)
+    var right by mutableStateOf(first)
+    val fade = Animatable(1f)
+
+    /** Nothing while they still hold another game than [key]'s. */
+    fun alpha(key: Any): Float = if (keyOf(about) == key && keyOf(right) == key) fade.value else 0f
+}
+
+/**
+ * A TV's description and right column wait until the row has glided to the game ([TV_DETAILS_MS]), then take it one after the other in a
+ * frame each and fade in: laid out while the row moved, beside the old game's on their way out, they made every tenth frame late
+ * (docs/gui/PERFORMANCE.md, rule 20).
+ */
+@Composable
+private fun rememberSettledDetails(shown: TabletDetails, keyOf: (TabletDetails) -> Any): SettledDetails {
+    val settled = remember { SettledDetails(shown, keyOf) }
+    LaunchedEffect(shown) {
+        val other = keyOf(settled.right) != keyOf(shown) || keyOf(settled.about) != keyOf(shown)
+        if (other) {
+            settled.fade.snapTo(0f)
+            delay(TV_DETAILS_MS)
+        }
+        settled.about = shown
+        androidx.compose.runtime.withFrameNanos { }
+        settled.right = shown
+        androidx.compose.runtime.withFrameNanos { }
+        settled.fade.animateTo(1f, tween(Motion.FADE))
+    }
+    return settled
+}
+
+private const val TV_DETAILS_MS = 260L
 
 /** The dashboard's title where it was last laid out, text or logo, and the text's font size (null for a logo), for the overview's title flight. */
 internal class TitleProbe {

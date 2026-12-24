@@ -132,7 +132,7 @@
     <string name="help_option_help_custom_keys">Opens instructions for writing a custom-key command file. After creating the file, use Import custom keys to load its commands into this profile.</string>
     <string name="help_pref_debug_info">Opens diagnostics without starting a stream: device details, controller identifiers and sensors, a vibration test and a control preview. Use it to inspect hardware support or gather information about a problem.</string>
     <string name="help_about_diag_logs">Keeps a rolling record of events and errors, up to 2 MB, on this device. Nothing is sent automatically. Share it from Debug info for troubleshooting; exported names and addresses are removed. Turning it off stops recording new entries.</string>
-    <string name="help_ui_match_game_colors">Colors the animated background using three colors from the selected app\'s cover, with PC artwork as a fallback. Turn Material You colors off first. This changes the interface background, not the streamed game.</string>
+    <string name="help_ui_match_game_colors">Colors the DELOS background using three colors from the selected app\'s cover, with PC artwork as a fallback. Turn Material You colors off first. This changes the interface background, not the streamed game.</string>
     <!-- Explanations of one choice -->
     <string name="help_frame_pacing_latency">Shows the newest decoded frame immediately to minimize delay. The default choice for responsive play; uneven frame arrival can look less smooth.</string>
     <string name="help_frame_pacing_balanced">Times frames against the display refresh to balance smoothness and delay. Try it when Lowest latency looks uneven.</string>

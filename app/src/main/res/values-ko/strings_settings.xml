@@ -9,7 +9,7 @@
     <string name="settings_tab_controls">컨트롤</string>
     <string name="settings_tab_controls_description">게임패드, 마우스, 터치, 키보드, 화면 컨트롤을 설정해요.</string>
     <string name="settings_tab_appearance">외관</string>
-    <string name="settings_tab_appearance_description">테마, 색상, 움직이는 배경을 설정해요. 변경 사항은 바로 적용돼요.</string>
+    <string name="settings_tab_appearance_description">테마, 색상, DELOS 배경을 설정해요. 변경 사항은 바로 적용돼요.</string>
     <string name="settings_tab_covers">커버</string>
     <string name="settings_tab_covers_description">PC 또는 SteamGridDB의 커버, 와이드 커버, 배경, 로고를 설정해요.</string>
     <string name="settings_tab_devices">기기</string>

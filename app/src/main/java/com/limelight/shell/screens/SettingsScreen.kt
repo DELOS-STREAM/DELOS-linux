@@ -247,7 +247,7 @@ fun SettingsScreen(
     val guidance = rememberLinkGuidance(pc, values)
     // The PC's own line when the link is known (tested or not), else PyroWave's guide alone
     val bitrateHint = guidance?.line(res) ?: pyroWaveRecommendedBitrateKbps(values)?.let { res.getString(R.string.link_recommended_plain, it / 1000) }
-    var capabilities by remember(activity) { mutableStateOf<SettingsCapabilities?>(null) }
+    var capabilities by remember(activity) { mutableStateOf(SettingsCapabilities.last) }
     LaunchedEffect(activity) {
         if (activity != null) capabilities = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }.also { stream.capabilities = it }
     }
@@ -381,7 +381,8 @@ fun SettingsScreen(
                         .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = 14.px, bottom = 140.px),
                         verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px)) {
                         var previous = ""
-                        rows.forEach { row ->
+                        val laidOut = com.limelight.shell.ui.stagedRows(tab, rows.size, rows.indexOfFirst { it.key == target })
+                        rows.take(laidOut).forEach { row ->
                             if (row.section != previous) {
                                 key("section-${row.section}") { SectionHeading(row.section) }
                                 previous = row.section
@@ -413,7 +414,7 @@ fun SettingsScreen(
     Box(Modifier.fillMaxSize()) {
         FocusTransferTarget(focusTransfer, holds = { turn.leaving })
         SettingsHeader(SettingsLayout.top(stage), tabs, SettingsTab.entries.indexOf(selected), { selectTab(SettingsTab.entries[it]) },
-            title = { HeaderTitle(stringResource(R.string.settings_screen_title)) }, buttonBreath = searchBreath) {
+            title = { HeaderTitle(stringResource(R.string.settings_screen_title)) }, buttonBreath = searchBreath, list = navigation) {
             SearchCircle(searchBreath, navigation, { focusedKey.value }) { shell.onSettingsSearch?.invoke() }
         }
         if (compact) {
@@ -592,7 +593,8 @@ internal const val TAB_SCROLL_FADE = 40f
  * The scroll of a tab row that does not fit its room: the row keeps its tabs' sizes and gaps and scrolls, fading at the edge that has more
  * behind it ([TabPill] brings the selected tab into view). A row that fits is untouched: nothing to scroll, no fade. The scroll itself never
  * takes the focus (a scroll container does with a controller or keyboard): it draws no ring, so Up from the start screen's circles seemed to
- * lose the focus (Steam Deck); a tab that takes the focus (a TV's, [TabPill]) still does.
+ * lose the focus (Steam Deck); a tab that takes the focus (a TV's, [TabPill]) still does. The fade's mask cuts at its own edges, so on a TV
+ * it reaches as far above and below the row as a focused tab's ring.
  */
 @Composable
 internal fun Modifier.tabScroll(scroll: ScrollState): Modifier {
@@ -600,7 +602,14 @@ internal fun Modifier.tabScroll(scroll: ScrollState): Modifier {
     val overflow = scroll.maxValue != Int.MAX_VALUE && scroll.maxValue > 0
     // Each end's fade and blur thin out with the scroll left to it and come back as the row leaves it (edgeShows)
     val shows = scroll.edgeShows()
-    return this.then(
+    val ring = if (!com.limelight.shell.ui.rememberTv()) Modifier else Modifier.layout { measurable, constraints ->
+        val room = kotlin.math.ceil(TabFocus.LOOK.peakReach(SettingsLayout.TABS_HEIGHT) * stage.dpPerPx * density).toInt()
+        fun taller(height: Int) = if (height == androidx.compose.ui.unit.Constraints.Infinity) height else height + 2 * room
+        val row = measurable.measure(constraints.copy(minHeight = taller(constraints.minHeight), maxHeight = taller(constraints.maxHeight)))
+        val height = (row.height - 2 * room).coerceAtLeast(0)
+        layout(row.width, height) { row.place(0, (height - row.height) / 2) }
+    }
+    return this.then(ring).then(
         if (overflow) Modifier.fadeMask(stage, vertical = false, startClear = 0f, startSolid = TAB_SCROLL_FADE, endSolid = TAB_SCROLL_FADE, endClear = 0f,
             startShow = shows.start, endShow = shows.end) else Modifier
     ).smoothWheelScrolling(scroll, vertical = false).focusProperties { canFocus = false }.horizontalScroll(scroll)
@@ -635,23 +644,18 @@ internal fun TabPill(
     var size by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
     val k = LocalStage.current.dpPerPx * LocalDensity.current.density
     val spare = 56f * k
-    // On a TV the tabs are a breathing row (docs/DESIGN_SYSTEM.md, "Breathing row"): a focused tab's own side room grows by its opening
-    val breath = remember { FocusBreath() }
-    val push = { breath.progress * Breathing.target(TabFocus.LOOK, size.width / k, TabFocus.TV_REST) }
     // (an anchored tab row, [SettingsHeader], glides the selected tab to its first slot itself)
     LaunchedEffect(selected, size) {
         if (bringIntoView && selected && size.width > 0) requester.bringIntoView(androidx.compose.ui.geometry.Rect(-spare, 0f, size.width + spare, size.height.toFloat()))
     }
     Row(
         // A focused tab grows by its focus scale and draws its ring outside (about 10 px each side): on a TV, where tabs take the focus,
-        // they rest [TabFocus.TV_PAD] more apart on each side (the focus air between two tabs at rest) and the focused one's side room
-        // opens by what its focus edge needs (owner, 2026-12-01 and 2026-12-15)
-        (if (tv) Modifier.breathingSpace(k, before = true, space = push).breathingSpace(k, space = push).padding(horizontal = TabFocus.TV_PAD.px) else Modifier)
+        // that room is always there ([TabFocus.TV_PAD]); opening it at each step pushed every other tab aside (owner, 2026-12-24)
+        (if (tv) Modifier.padding(horizontal = TabFocus.TV_PAD.px) else Modifier)
             .then(modifier)
             .selectionPillTarget(selected)
             .bringIntoViewRequester(requester)
             .onSizeChanged { size = it }
-            .then(if (tv) Modifier.breathingItem(TabFocus.LOOK, breath = breath) else Modifier)
             .then(
                 // An Android TV's remote may have no L1 / R1 stand-in, so the tabs take the focus there; everywhere else they are touch only
                 if (tv) Modifier.focusEffects(
@@ -776,7 +780,7 @@ private fun DescriptionPanel(
 @Composable
 private fun rememberBackgroundPreview(appearance: Appearance): ImageBitmap? {
     val hero = LocalShell.current.hero
-    val blur = com.limelight.shell.ui.heroBlur(appearance.heroBlur)
+    val blur = appearance.heroBlur
     val image by produceState<ImageBitmap?>(null, hero?.id, blur) {
         value = hero?.image?.let { source -> withContext(Dispatchers.Default) { HeroBitmaps.render(hero.id, source, blur) } }
     }
@@ -1312,8 +1316,11 @@ internal object TabFocus {
     /** The least room a tab's callers put on each side of it (a compact row's 3 px). */
     const val CALLER_PAD = 3f
 
-    /** What a TV adds on each side of a tab, so two tabs rest at least [FocusSpacing.AIR] apart; the focused one's side room then breathes. */
-    val TV_PAD: Float = kotlin.math.ceil(FocusSpacing.AIR / 2f - CALLER_PAD)
+    /** A tab is no wider than this in any language: a label of about 22 characters, or a label and its count of custom settings. */
+    const val MAX_WIDTH = 420f
+
+    /** What a TV adds on each side of a tab, so a focused one keeps the focus air from its neighbours and none has to move aside. */
+    val TV_PAD: Float = kotlin.math.ceil((FocusSpacing.AIR + Breathing.target(LOOK, MAX_WIDTH, FocusSpacing.AIR)) / 2f - CALLER_PAD)
 
     /** The least gap between two tabs at rest on a TV: their callers' room and [TV_PAD] on both sides. */
     val TV_REST: Float = 2f * (CALLER_PAD + TV_PAD)

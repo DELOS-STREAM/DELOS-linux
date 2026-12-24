@@ -217,7 +217,10 @@ private fun ToastCard(
         TextStyle(color = look.fill, fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = m.sp(16f), letterSpacing = .18.em)
     }
     val density = LocalDensity.current
-    val cardBrush = remember { Brush.verticalGradient(listOf(CardTop, CardBottom)) }
+    val palette = LocalDelosColors.current
+    val cardBottom = remember(palette) { palette.inPalette(CardBottom) }
+    val cardRing = remember(palette) { palette.inPalette(CardRing) }
+    val cardBrush = remember(palette) { Brush.verticalGradient(listOf(palette.inPalette(CardTop), cardBottom)) }
     // The sweep: a band whose opacity follows a raised cosine (zero, with zero slope, at both ends), so it has no edge; the rect around it is padded by what the 12 degree tilt shifts it
     val sweepBrush = remember(m) {
         val band = SWEEP_BAND * m.pxPerStage
@@ -298,7 +301,7 @@ private fun ToastCard(
                 .drawWithContent {
                     val radius = CornerRadius(CARD_RADIUS * m.pxPerStage)
                     drawRoundRect(cardBrush, cornerRadius = radius)
-                    drawRoundRect(CardRing, topLeft = Offset(.5f, .5f), size = Size(size.width - 1f, size.height - 1f), cornerRadius = radius, style = Stroke(1f))
+                    drawRoundRect(cardRing, topLeft = Offset(.5f, .5f), size = Size(size.width - 1f, size.height - 1f), cornerRadius = radius, style = Stroke(1f))
                     drawContent()
                     // The light sweep crosses the card once
                     if (!reduced) {
@@ -358,7 +361,7 @@ private fun ToastCard(
                         horizontalArrangement = Arrangement.spacedBy(m.dp(10f)),
                     ) {
                         if (pad) Box(Modifier.size(m.dp(38f)).background(CardText, CircleShape), contentAlignment = Alignment.Center) {
-                            BasicText("Y", style = TextStyle(color = CardBottom, fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = m.sp(21f)))
+                            BasicText("Y", style = TextStyle(color = cardBottom, fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = m.sp(21f)))
                         }
                         BasicText(action.label, style = TextStyle(color = goldLabel, fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = m.sp(24f), letterSpacing = .01.em))
                     }

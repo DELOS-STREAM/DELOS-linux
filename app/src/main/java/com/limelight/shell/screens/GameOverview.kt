@@ -1571,7 +1571,8 @@ private object FactTile {
 /**
  * About's facts card (developer, publisher, released, ported, engine, series) in the overview's glass; nothing where the game has none.
  * Two columns of quiet tiles (white 4 %, hairline 6 %), each with its icon in a 48 px second-accent disc and the label over the value;
- * the tiles of a row share its height, an odd last tile takes the whole row, and values wrap instead of being cut.
+ * the tiles of a row share its height, an odd last tile takes the whole row, and values wrap instead of being cut. Where the card's
+ * height is limited (Home's right column) the rows that do not fit whole are left out ([WholeRows]).
  */
 @Composable
 internal fun FactsCard(details: GameDetails, modifier: Modifier) {
@@ -1579,10 +1580,7 @@ internal fun FactsCard(details: GameDetails, modifier: Modifier) {
     val facts = remember(details) { OverviewModel.facts(details) }
     if (facts.isEmpty()) return
     val locale = PlaytimeFormat.localeOf(res)
-    Column(
-        modifier.overviewGlass(LocalBackdropHaze.current, 34f).padding(FactTile.CARD_PAD.px),
-        verticalArrangement = Arrangement.spacedBy(FactTile.GAP.px),
-    ) {
+    WholeRows(modifier.overviewGlass(LocalBackdropHaze.current, 34f).padding(FactTile.CARD_PAD.px), FactTile.GAP) {
         facts.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FactTile.GAP.px)) {
                 pair.forEach { row ->
@@ -1592,6 +1590,31 @@ internal fun FactsCard(details: GameDetails, modifier: Modifier) {
                     val text = if (row.selfPublished) res.getString(R.string.home_meta_join, value, res.getString(R.string.overview_self_published)) else value
                     FactTileView(row.fact, text, Modifier.weight(1f).fillMaxHeight())
                 }
+            }
+        }
+    }
+}
+
+/** Rows under each other, [gap] (stage px) apart, down to the last one that fits the given height whole. */
+@Composable
+private fun WholeRows(modifier: Modifier, gap: Float, content: @Composable () -> Unit) {
+    val space = with(androidx.compose.ui.platform.LocalDensity.current) { gap.px.roundToPx() }
+    androidx.compose.ui.layout.Layout(content, modifier) { rows, constraints ->
+        val loose = constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
+        val placed = ArrayList<androidx.compose.ui.layout.Placeable>(rows.size)
+        var height = 0
+        for (row in rows) {
+            val measured = row.measure(loose)
+            val next = height + (if (placed.isEmpty()) 0 else space) + measured.height
+            if (next > constraints.maxHeight) break
+            height = next
+            placed += measured
+        }
+        layout(constraints.maxWidth, height) {
+            var y = 0
+            for (row in placed) {
+                row.place(0, y)
+                y += row.height + space
             }
         }
     }

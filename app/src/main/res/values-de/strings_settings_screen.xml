@@ -75,14 +75,15 @@
     <!-- %1$s: the name of the fallback palette ("Seafoam") -->
     <string name="settings_native_material_you_fallback_description">Das System stellt auf diesem Gerät keine Hintergrundbild-Farben bereit, daher verwendet die Oberfläche stattdessen die Palette %1$s. Schalte Material You-Farben aus, um eine andere Palette zu wählen.</string>
     <string name="settings_native_palette_title">Farbpalette</string>
-    <string name="settings_native_palette_description">Wählt die Farben für Bedienelemente und animierte Hintergründe. Schalte Material You-Farben aus, um eine Palette auszuwählen; das gestreamte Bild bleibt unverändert.</string>
+    <string name="settings_native_palette_description">Wählt die Farben für Bedienelemente und den DELOS-Hintergrund. Schalte Material You-Farben aus, um eine Palette auszuwählen; das gestreamte Bild bleibt unverändert.</string>
     <string name="settings_native_needs_material_you_off">Erfordert ausgeschaltete Material-You-Farben.</string>
     <string name="settings_native_match_colors_title">Farben der App übernehmen</string>
-    <string name="settings_native_match_colors_description">Passt den animierten Hintergrund an Farben aus dem Artwork der ausgewählten App an. Erfordert ausgeschaltete Material You-Farben; das gestreamte Spiel selbst bleibt unverändert.</string>
+    <string name="settings_native_match_colors_description">Passt den DELOS-Hintergrund an Farben aus dem Artwork der ausgewählten App an. Erfordert ausgeschaltete Material You-Farben; das gestreamte Spiel selbst bleibt unverändert.</string>
     <string name="settings_native_clock_title">Uhr</string>
     <string name="settings_native_clock_description">Legt fest, ob die Uhr in der Statusleiste dem System folgt oder immer das 12- oder 24-Stunden-Format nutzt. Die Gerätezeit wird nicht geändert.</string>
-    <string name="settings_native_background_title">Animierter Hintergrund</string>
+    <string name="settings_native_background_title">DELOS-Hintergrund</string>
     <string name="settings_native_background_description">Wählt das bewegte Muster hinter der Oberfläche oder einen ruhenden Hintergrund ohne Bewegung. Geräte ohne Unterstützung für animierte Shader-Muster nutzen eine Alternative.</string>
+    <string name="settings_native_background_description_still">Wählt das Muster hinter der Oberfläche. Auf diesem Gerät ist es ein ruhendes Bild, damit die Menüs flüssig bleiben.</string>
     <string name="settings_native_hero_background_title">App-Hintergrund</string>
     <string name="settings_native_hero_background_description">Zeigt das Artwork der ausgewählten App hinter der Bibliothek auf dem Startbildschirm. Schalte es aus, wenn du den Oberflächenhintergrund ohne App-Artwork bevorzugst.</string>
     <string name="settings_native_hero_blur_title">Unschärfe des App-Hintergrunds</string>
@@ -203,14 +204,14 @@
     <string name="settings_native_help_background_bokeh">Ein Hintergrund mit weichen, unscharfen Lichtkreisen. Wähle das für verschwommene Lichtformen. Geräte ohne Unterstützung für animierte Shader nutzen eine Alternative.</string>
     <string name="settings_native_help_background_orbit">Ein Hintergrund mit bewegten Farbformen in einem Umlaufmuster. Wähle das für kreisende Bewegung. Geräte ohne Unterstützung für animierte Shader nutzen eine Alternative.</string>
     <string name="settings_native_help_background_still">Verwendet einen statischen Hintergrund ohne Animation. Wähle das, wenn du keine Bewegung im Hintergrund möchtest. Unterstützung für animierte Shader ist nicht nötig.</string>
-    <string name="settings_native_help_palette_delos">Nutzt die DELOS-Palette: tiefes Marineblau mit Akzenten in Bernstein, Cyan und Pink für Menüs und animierte Hintergründe. Schalte Material You-Farben aus, um sie zu verwenden. Die Farben des gestreamten Spiels bleiben unverändert.</string>
-    <string name="settings_native_help_palette_ember">Nutzt dunkles Petrol mit warmen Rotorange- und Bernstein-Akzenten für Menüs und animierte Hintergründe. Wähle sie für wärmere Akzente; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>
-    <string name="settings_native_help_palette_rose">Nutzt Pflaume mit Akzenten in Pink, Koralle und Blau für Menüs und animierte Hintergründe. Wähle sie für rosafarbene Akzente; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>
-    <string name="settings_native_help_palette_orchid">Nutzt tiefes Violett mit Akzenten in Magenta, Lila und Gold für Menüs und animierte Hintergründe. Wähle sie für eine lilafarbene Oberfläche; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>
-    <string name="settings_native_help_palette_dusk">Nutzt gedämpftes Blaugrau mit sanften Lavendel-Akzenten für Menüs und animierte Hintergründe. Wähle sie für gedeckte Farben; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>
-    <string name="settings_native_help_palette_iris">Nutzt warmes Dunkelbraun mit Akzenten in Kobaltblau und Cyan für Menüs und animierte Hintergründe. Wähle sie für blaue Akzente auf warmer Basis; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>
-    <string name="settings_native_help_palette_graphite">Nutzt neutrales Graphitgrau mit sanften eisblauen Akzenten für Menüs und animierte Hintergründe. Wähle sie für die farbärmste Palette; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>
-    <string name="settings_native_help_palette_mint">Nutzt dunkles Petrol mit sanften Grün- und Cyan-Akzenten für Menüs und animierte Hintergründe. Wähle sie für Meeresschaum-Farben; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>
+    <string name="settings_native_help_palette_delos">Nutzt die DELOS-Palette: tiefes Marineblau mit Akzenten in Bernstein, Cyan und Pink für Menüs und den DELOS-Hintergrund. Schalte Material You-Farben aus, um sie zu verwenden. Die Farben des gestreamten Spiels bleiben unverändert.</string>
+    <string name="settings_native_help_palette_ember">Nutzt dunkles Petrol mit warmen Rotorange- und Bernstein-Akzenten für Menüs und den DELOS-Hintergrund. Wähle sie für wärmere Akzente; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>
+    <string name="settings_native_help_palette_rose">Nutzt Pflaume mit Akzenten in Pink, Koralle und Blau für Menüs und den DELOS-Hintergrund. Wähle sie für rosafarbene Akzente; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>
+    <string name="settings_native_help_palette_orchid">Nutzt tiefes Violett mit Akzenten in Magenta, Lila und Gold für Menüs und den DELOS-Hintergrund. Wähle sie für eine lilafarbene Oberfläche; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>
+    <string name="settings_native_help_palette_dusk">Nutzt gedämpftes Blaugrau mit sanften Lavendel-Akzenten für Menüs und den DELOS-Hintergrund. Wähle sie für gedeckte Farben; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>
+    <string name="settings_native_help_palette_iris">Nutzt warmes Dunkelbraun mit Akzenten in Kobaltblau und Cyan für Menüs und den DELOS-Hintergrund. Wähle sie für blaue Akzente auf warmer Basis; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>
+    <string name="settings_native_help_palette_graphite">Nutzt neutrales Graphitgrau mit sanften eisblauen Akzenten für Menüs und den DELOS-Hintergrund. Wähle sie für die farbärmste Palette; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>
+    <string name="settings_native_help_palette_mint">Nutzt dunkles Petrol mit sanften Grün- und Cyan-Akzenten für Menüs und den DELOS-Hintergrund. Wähle sie für Meeresschaum-Farben; Material You-Farben müssen aus sein. Die Farben des gestreamten Spiels bleiben unverändert.</string>
 
     <!-- Per-game settings -->
     <string name="settings_game_follows_profile">Folgt deinem Profil</string>

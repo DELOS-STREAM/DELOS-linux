@@ -23,6 +23,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import com.limelight.shell.ui.inPalette
 import com.limelight.shell.ui.smallBaked
 import com.limelight.shell.ui.hintLift
 import com.limelight.shell.ui.MarqueeText
@@ -733,7 +734,7 @@ private fun TilePill(text: String, on: Boolean, modifier: Modifier) {
                         drawRoundRect(colors.accent, cornerRadius = CornerRadius(corner))
                     } else {
                         drawBoxShadow(box, corner, 8f * k, 18f * k, -6f * k, Color.Black.copy(alpha = .55f))
-                        drawRoundRect(Color(22, 28, 48).copy(alpha = .78f), cornerRadius = CornerRadius(corner))
+                        drawRoundRect(colors.inPalette(Color(22, 28, 48)).copy(alpha = .78f), cornerRadius = CornerRadius(corner))
                     }
                 }
                 .requiredHeight(L.PILL_HEIGHT.px)

@@ -82,10 +82,3 @@ fun rememberTv(): Boolean {
     val context = com.limelight.shell.platform.LocalContext.current
     return androidx.compose.runtime.remember(context) { isTvDevice(context) }
 }
-
-/** The game background's blur in effect: the setting, or [TV_HERO_BLUR] on a TV, which has no setting for it. */
-@androidx.compose.runtime.Composable
-fun heroBlur(setting: Int): Int {
-    val context = com.limelight.shell.platform.LocalContext.current
-    return if (androidx.compose.runtime.remember(context) { isTvDevice(context) }) TV_HERO_BLUR else setting
-}

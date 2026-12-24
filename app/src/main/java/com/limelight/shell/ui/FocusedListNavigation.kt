@@ -40,6 +40,9 @@ class FocusedListNavigation<K : Any> internal constructor() {
      */
     var exitUp: FocusRequester? = null
 
+    /** On a TV, where a header's tabs take the focus: its selected tab, which goes before [exitUp] (as on Apple TV). */
+    var tabs: FocusRequester? = null
+
     internal fun update(next: List<K>): K? {
         val restore = retainedFocusedListKey(keys, next, focused)
             .takeIf { hasFocus && focused != null && focused !in next }
@@ -58,6 +61,9 @@ class FocusedListNavigation<K : Any> internal constructor() {
     /** Where Down from a header's circle over the list goes: the row focused last ([last], when still in the list), else the first. */
     fun downTarget(last: K?): FocusRequester =
         (last?.takeIf { it in keys } ?: keys.firstOrNull())?.let(::requester) ?: FocusRequester.Default
+
+    /** [downTarget] from a header's tab: the row this list had focused last. */
+    fun returnTarget(): FocusRequester = downTarget(focused)
 
     internal fun neighbour(key: K, direction: Int): FocusRequester {
         val index = keys.indexOf(key)
@@ -131,7 +137,7 @@ fun <K : Any> Modifier.focusedListRow(navigation: FocusedListNavigation<K>, key:
                     FocusedListMove.EXIT_UP -> {
                         navigation.deliberateUpExit = true
                         try {
-                            if (navigation.exitUp?.let { runCatching { it.requestFocus() }.getOrDefault(false) } != true) {
+                            if ((navigation.tabs ?: navigation.exitUp)?.let { runCatching { it.requestFocus() }.getOrDefault(false) } != true) {
                                 RowNav.moveFocus(focusManager, down = false)
                             }
                         } finally {

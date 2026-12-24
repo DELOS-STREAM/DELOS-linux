@@ -124,7 +124,7 @@
     <string name="help_option_help_custom_keys">사용자 지정 키 명령 파일 작성 방법을 열어요. 파일을 만든 뒤 사용자 지정 키 가져오기로 명령을 이 프로필에 불러오세요.</string>
     <string name="help_pref_debug_info">스트림을 시작하지 않고 진단 화면을 열어요. 기기 정보, 컨트롤러 식별자와 센서, 진동 테스트, 컨트롤 미리보기를 볼 수 있어요. 하드웨어 지원을 확인하거나 문제 정보를 수집할 때 사용하세요.</string>
     <string name="help_about_diag_logs">이벤트와 오류 기록을 최대 2MB까지 이 기기에 순환 저장해요. 자동으로 전송되는 것은 없어요. 문제 해결을 위해 디버그 정보에서 공유하세요. 내보낼 때 이름과 주소는 제거돼요. 끄면 새 항목 기록을 중지해요.</string>
-    <string name="help_ui_match_game_colors">선택한 앱 커버의 세 가지 색으로 애니메이션 배경을 칠하고, 없으면 PC 아트워크를 사용해요. 먼저 Material You 색상을 꺼 주세요. 스트리밍되는 게임이 아니라 인터페이스 배경만 바뀌어요.</string>
+    <string name="help_ui_match_game_colors">선택한 앱 커버의 세 가지 색으로 DELOS 배경을 칠하고, 없으면 PC 아트워크를 사용해요. 먼저 Material You 색상을 꺼 주세요. 스트리밍되는 게임이 아니라 인터페이스 배경만 바뀌어요.</string>
 
     <string name="help_frame_pacing_latency">지연을 최소화하도록 가장 최근에 디코딩된 프레임을 즉시 표시해요. 반응성 좋은 플레이를 위한 기본 선택이에요. 프레임 도착이 고르지 않으면 덜 부드러워 보일 수 있어요.</string>
     <string name="help_frame_pacing_balanced">디스플레이 주사율에 맞춰 프레임 타이밍을 조절해 부드러움과 지연 시간의 균형을 맞춰요. 최저 지연이 고르지 않게 보일 때 사용해 보세요.</string>

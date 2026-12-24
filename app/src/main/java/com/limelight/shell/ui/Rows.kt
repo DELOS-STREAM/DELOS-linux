@@ -231,6 +231,7 @@ fun SettingRow(
     val reduced = LocalReducedMotion.current
     val calm = glide != null && !reduced
     var focused by remember { mutableStateOf(false) }
+    SliderHold(focused && enabled && value is RowValue.Slider)
     val requester = remember { FocusRequester() }
     // One press for the row and its list's plate: they squeeze as one
     val press = rememberPressPulse()

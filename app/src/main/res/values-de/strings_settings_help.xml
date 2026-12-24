@@ -132,7 +132,7 @@
     <string name="help_option_help_custom_keys">Öffnet eine Anleitung zum Erstellen einer Datei mit eigenen Tastenbefehlen. Lade die Befehle danach mit „Eigene Tasten importieren“ in dieses Profil.</string>
     <string name="help_pref_debug_info">Öffnet die Diagnose, ohne einen Stream zu starten: Gerätedetails, Controller-Kennungen und Sensoren, ein Vibrationstest und eine Steuerungsvorschau. Nutze sie, um die Hardware-Unterstützung zu prüfen oder Informationen zu einem Problem zu sammeln.</string>
     <string name="help_about_diag_logs">Führt auf diesem Gerät ein fortlaufendes Protokoll mit Ereignissen und Fehlern, bis zu 2 MB. Nichts wird automatisch gesendet. Teile es zur Fehlersuche über die Debug-Infos. Namen und Adressen werden beim Export entfernt. Ausschalten beendet die Aufzeichnung neuer Einträge.</string>
-    <string name="help_ui_match_game_colors">Färbt den animierten Hintergrund mit drei Farben aus dem Cover der gewählten App, ersatzweise aus dem PC-Artwork. Schalte zuerst die Material You-Farben aus. Das ändert den Hintergrund der Oberfläche, nicht das gestreamte Spiel.</string>
+    <string name="help_ui_match_game_colors">Färbt den DELOS-Hintergrund mit drei Farben aus dem Cover der gewählten App, ersatzweise aus dem PC-Artwork. Schalte zuerst die Material You-Farben aus. Das ändert den Hintergrund der Oberfläche, nicht das gestreamte Spiel.</string>
 
     <!-- Explanations of one choice -->
     <string name="help_frame_pacing_latency">Zeigt den neuesten decodierten Frame sofort an, um die Verzögerung zu minimieren. Die Standardwahl für reaktionsschnelles Spielen. Ungleichmäßig ankommende Frames können weniger flüssig wirken.</string>

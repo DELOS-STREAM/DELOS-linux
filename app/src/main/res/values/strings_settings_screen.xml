@@ -88,14 +88,15 @@
     <!-- %1$s: the name of the fallback palette ("Seafoam") -->
     <string name="settings_native_material_you_fallback_description">The system does not provide wallpaper colors on this device, so the interface uses the %1$s palette instead. Turn Material You colors off to choose another palette.</string>
     <string name="settings_native_palette_title">Color palette</string>
-    <string name="settings_native_palette_description">Chooses the colors used by interface elements and animated backgrounds. Turn Material You colors off to select a palette; the streamed picture is unchanged.</string>
+    <string name="settings_native_palette_description">Chooses the colors used by interface elements and the DELOS background. Turn Material You colors off to select a palette; the streamed picture is unchanged.</string>
     <string name="settings_native_needs_material_you_off">Needs Material You colors off.</string>
     <string name="settings_native_match_colors_title">Match the app\'s colors</string>
-    <string name="settings_native_match_colors_description">Adapts the animated background to colors sampled from the selected app\'s artwork. Requires Material You colors off; the streamed game itself is unchanged.</string>
+    <string name="settings_native_match_colors_description">Adapts the DELOS background to colors sampled from the selected app\'s artwork. Requires Material You colors off; the streamed game itself is unchanged.</string>
     <string name="settings_native_clock_title">Clock</string>
     <string name="settings_native_clock_description">Chooses whether the status-bar clock follows the system or always uses 12-hour or 24-hour time. It does not change the device time.</string>
-    <string name="settings_native_background_title">Animated background</string>
+    <string name="settings_native_background_title">DELOS background</string>
     <string name="settings_native_background_description">Chooses the moving pattern behind the interface, or a still background without motion. Devices that cannot run animated shader patterns use a fallback.</string>
+    <string name="settings_native_background_description_still">Chooses the pattern behind the interface. On this device it is a still picture, so menus stay smooth.</string>
     <string name="settings_native_hero_background_title">App background</string>
     <string name="settings_native_hero_background_description">Shows artwork for the selected app behind the home-screen library. Turn it off if you prefer the interface background without app artwork.</string>
     <string name="settings_native_hero_blur_title">App background blur</string>
@@ -216,14 +217,14 @@
     <string name="settings_native_help_background_bokeh">An interface background with soft, out-of-focus circles of light. Choose it for blurred light shapes. Devices that cannot run animated shaders use a fallback.</string>
     <string name="settings_native_help_background_orbit">An interface background with moving colored forms in an orbital pattern. Choose it for circling motion. Devices that cannot run animated shaders use a fallback.</string>
     <string name="settings_native_help_background_still">Uses a static interface background without animation. Choose it when you do not want background motion; it does not require animated shader support.</string>
-    <string name="settings_native_help_palette_delos">Uses the DELOS palette: deep navy with amber, cyan and pink accents for menus and animated backgrounds. Turn Material You colors off to use it. Streamed game colors are unchanged.</string>
-    <string name="settings_native_help_palette_ember">Uses dark teal with warm red-orange and amber accents for menus and animated backgrounds. Choose it for warmer accents; Material You colors must be off. Streamed game colors are unchanged.</string>
-    <string name="settings_native_help_palette_rose">Uses plum with pink, coral and blue accents for menus and animated backgrounds. Choose it for pink-toned accents; Material You colors must be off. Streamed game colors are unchanged.</string>
-    <string name="settings_native_help_palette_orchid">Uses deep violet with magenta, purple and gold accents for menus and animated backgrounds. Choose it for a purple-toned interface; Material You colors must be off. Streamed game colors are unchanged.</string>
-    <string name="settings_native_help_palette_dusk">Uses subdued blue-grey with soft lavender accents for menus and animated backgrounds. Choose it for muted colors; Material You colors must be off. Streamed game colors are unchanged.</string>
-    <string name="settings_native_help_palette_iris">Uses warm dark brown with cobalt blue and cyan accents for menus and animated backgrounds. Choose it for blue accents on a warm base; Material You colors must be off. Streamed game colors are unchanged.</string>
-    <string name="settings_native_help_palette_graphite">Uses neutral graphite grey with soft icy-blue accents for menus and animated backgrounds. Choose it for the least colorful palette; Material You colors must be off. Streamed game colors are unchanged.</string>
-    <string name="settings_native_help_palette_mint">Uses dark teal with soft green and cyan accents for menus and animated backgrounds. Choose it for sea-foam colors; Material You colors must be off. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_delos">Uses the DELOS palette: deep navy with amber, cyan and pink accents for menus and the DELOS background. Turn Material You colors off to use it. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_ember">Uses dark teal with warm red-orange and amber accents for menus and the DELOS background. Choose it for warmer accents; Material You colors must be off. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_rose">Uses plum with pink, coral and blue accents for menus and the DELOS background. Choose it for pink-toned accents; Material You colors must be off. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_orchid">Uses deep violet with magenta, purple and gold accents for menus and the DELOS background. Choose it for a purple-toned interface; Material You colors must be off. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_dusk">Uses subdued blue-grey with soft lavender accents for menus and the DELOS background. Choose it for muted colors; Material You colors must be off. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_iris">Uses warm dark brown with cobalt blue and cyan accents for menus and the DELOS background. Choose it for blue accents on a warm base; Material You colors must be off. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_graphite">Uses neutral graphite grey with soft icy-blue accents for menus and the DELOS background. Choose it for the least colorful palette; Material You colors must be off. Streamed game colors are unchanged.</string>
+    <string name="settings_native_help_palette_mint">Uses dark teal with soft green and cyan accents for menus and the DELOS background. Choose it for sea-foam colors; Material You colors must be off. Streamed game colors are unchanged.</string>
 
     <!-- Per-game settings -->
     <string name="settings_game_follows_profile">Follows your profile</string>

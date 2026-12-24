@@ -101,7 +101,7 @@ internal val DelosColors.menuDanger: Color get() = if (dark) Color(0xFFFFB0A8) e
  * surface, as its rows are its dark text (the navy left them at 1.2–1.6:1 on the Odin, 2026-12-19); in the light theme the card
  * thus takes the one glass share (G1). The card and its text come from the same theme.
  */
-internal val DelosColors.menuCardTint: Color get() = if (dark) CardTint else surface3.copy(alpha = 1f)
+internal val DelosColors.menuCardTint: Color get() = if (dark) inPalette(CardTint) else surface3.copy(alpha = 1f)
 
 private val OnlineDot = Color(0xFF3DDC84)
 

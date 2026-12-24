@@ -65,23 +65,17 @@ class AppearanceDefaultsTest {
     }
 
     @Test
-    fun aProfileMadeOnAnAndroidTvStartsWithTheLighterLook() {
+    fun aTvKeepsTheLookItHadWhenItsRowsArrive() {
         val prefs = freshProfile()
-        AppearanceStore.applyTvDefaults(prefs)
-        assertEquals(firstRun.copy(background = BackgroundKind.STILL, reducedMotion = true), AppearanceStore { prefs }.appearance.value)
-    }
-
-    @Test
-    fun theTvLookKeepsWhatWasAlreadyChosen() {
-        val prefs = freshProfile()
-        prefs.edit().putString("ui_background", BackgroundKind.CONTOUR.name).putInt("ui_hero_blur", 5).putBoolean("ui_reduced_motion", false).commit()
-        AppearanceStore.applyTvDefaults(prefs)
-        assertEquals(firstRun, AppearanceStore { prefs }.appearance.value)
+        prefs.edit().putBoolean("ui_dark", false).putString("ui_background", BackgroundKind.STILL.name).putBoolean("ui_reduced_motion", true)
+            .putInt("ui_hero_blur", 20).putInt("ui_interface_size", 90).commit()
+        AppearanceStore.dropUnseenTvLook(prefs)
+        assertEquals(firstRun.copy(interfaceSize = 90), AppearanceStore { prefs }.appearance.value)
     }
 
     @Test
     fun anExistingProfileOnAnAndroidTvKeepsItsLook() {
-        // The leanback feature alone changes nothing: only a profile made on the TV gets the lighter look written
+        // The leanback feature alone changes nothing: the light look is how a TV draws, not what the profile holds
         val context = ApplicationProvider.getApplicationContext<Context>()
         shadowOf(context.packageManager).setSystemFeature(PackageManager.FEATURE_LEANBACK, true)
         val prefs = freshProfile()

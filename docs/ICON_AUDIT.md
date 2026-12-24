@@ -257,7 +257,7 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Color palette | `palette` | `PALETTE` | the user's choice; the tab and the chroma row have other glyphs |
 | Match the game's colors | `eyedropper` | `MATCH_COLORS` | eyedropper = picks colors from the game; the brush is the tab |
 | Clock | `clock` | `SCHEDULE` |  |
-| Animated background | `waves` | `ANIMATION` | waves = flowing shader; the sparkle is HDR |
+| DELOS background | `waves` | `ANIMATION` | waves = flowing shader; the sparkle is HDR |
 | Game background | `panorama` | `WALLPAPER` | the Artwork "Background" glyph; the picture is the Cover |
 | Game background blur | `drop-half` | `BLUR_ON` |  |
 | Game background opacity | `drop` | `OPACITY` | repeat: opacity is one property; other tab than the control opacities |
@@ -804,7 +804,7 @@ that had no glyph before. An empty `Reason` means the reason is the note of the 
 | Settings > Controls: keyboard, clipboard, on-screen controls | Interface haptics | `vibrate` | `bell-ringing` |  |
 | Settings > Controls: keyboard, clipboard, on-screen controls | Stream menu buttons | `game-controller` | `squares-four` |  |
 | Settings > Appearance | Match the game's colors | `paint-brush` | `eyedropper` | eyedropper = picks colors from the game (was a brush, which is the tab now) |
-| Settings > Appearance | Animated background | `sparkle` | `waves` | waves = flowing shader (sparkle moved to HDR) |
+| Settings > Appearance | DELOS background | `sparkle` | `waves` | waves = flowing shader (sparkle moved to HDR) |
 | Settings > Appearance | Game background | `image` | `panorama` |  |
 | Settings > Appearance | Interface scale | `arrows-out` | `text-aa` |  |
 | Settings > Appearance | Animations | `record` | `pinwheel` |  |

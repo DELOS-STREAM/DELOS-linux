@@ -8,6 +8,7 @@ import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.ScreenInsets
 import com.limelight.shell.ui.StagePlanner
 import com.limelight.shell.ui.StageShape
+import com.limelight.shell.ui.StageSizing
 import com.limelight.shell.ui.TestPanel
 import com.limelight.shell.ui.TestPanels
 import com.limelight.shell.ui.contentArea
@@ -92,6 +93,18 @@ class HomeStandardInfoTest {
         assertEquals(HomeStandard.DETAILS_WIDTH, wide.details, 0f)
         assertEquals(2672f - 2f * HomeStandard.SIDE - HomeStandard.COLUMNS_GAP - wide.details, wide.column, .01f)
         assertTrue(wide.column > HomeStandard.COLUMN_MAX)
+    }
+
+    @Test
+    fun aTvShowsTheWholeRightColumn() {
+        // A TV (960 × 540 dp): 2400 × 1350, where the covers give up some of their growth for the ratings and all of the facts
+        val plan = StagePlanner.plan(960f, 540f, StageSizing(fitShare = StageSizing.TV_FIT_SHARE))
+        assertEquals(2400f, plan.stageWidth, .01f)
+        assertEquals(1350f, plan.stageHeight, .01f)
+        val t = HomeStandard.tablet(plan.stageWidth, plan.stageHeight)!!
+        assertTrue("band ${t.band}", t.band >= HomeStandard.DETAILS_NEED)
+        assertTrue("covers ${t.coverScale}", t.coverScale >= 1f && t.coverScale < RoomShare.COVER_CAP)
+        assertEquals(HomeStandard.ABOUT_LINES, t.lines)
     }
 
     @Test

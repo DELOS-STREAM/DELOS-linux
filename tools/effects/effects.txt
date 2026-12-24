@@ -45,8 +45,8 @@ screens/TutorialScreen.kt | glass | 2 | off: rememberTv for the page; the covers
 screens/WelcomeIntro.kt | endless animation | 1 | off: `still` (a TV fades the end state in)
 ui/AutoScrollingHelp.kt | endless animation | 1 | bounded: only help that does not fit, it moves slowly with long pauses; a scroll redraws the text's box, nothing recomposes
 ui/Backdrop.kt | endless animation | 2 | off: heroTilt and AnimatedBackground stand still on rememberTv
-ui/Backdrop.kt | offscreen layer | 6 | light: all inside the backdrop's cached texture (backdropMirrorSource), drawn once per game: TvHeroOverlay is one of them; HeroLive needs an animated hero, which a TV does not load
-ui/BackdropEffects.android.kt | blur | 1 | off: a TV draws the hero blurred ahead as a small bitmap (rememberHeroBlur, TV_HERO_BLUR)
+ui/Backdrop.kt | offscreen layer | 6 | light: all inside the backdrop's cached texture (backdropMirrorSource), drawn once per game, the pattern itself kept over games (TvPatternBackground); HeroLive needs an animated hero, which a TV does not load
+ui/BackdropEffects.android.kt | blur | 1 | off: a TV draws the hero blurred ahead as a small bitmap (rememberHeroBlur, tvHeroBlur)
 ui/BackgroundShaders.android.kt | shader | 1 | light: one still frame inside the backdrop's cached texture (Android 13+)
 ui/Bars.kt | endless animation | 1 | absent: the battery icon while charging; a TV has no battery
 ui/Controls.kt | endless animation | 3 | bounded: Spinner is a small ring while something loads; the pulse and the focus pulse are off (LocalAmbientMotion)

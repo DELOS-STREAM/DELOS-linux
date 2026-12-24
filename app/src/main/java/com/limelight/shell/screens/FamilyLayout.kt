@@ -137,6 +137,20 @@ internal object TabRowLayout {
      */
     const val OVERHANG = 12f
 
+    /** A scrolling row on a TV keeps this much clear on both sides of the tab it brings into view, out of the fade at the cut edges. */
+    const val SCROLL_SPARE = 56f
+
+    /**
+     * Where a row resting at [offset] goes so that its tab from [start] to [end] is seen whole with [spare] on both sides in [room]:
+     * nowhere while it already is, else the shortest way, inside the row's [length]. A tab wider than that shows its start.
+     */
+    fun intoView(offset: Float, start: Float, end: Float, room: Float, spare: Float, length: Float): Float {
+        var target = offset
+        if (end + spare > target + room) target = end + spare - room
+        if (start - spare < target) target = start - spare
+        return target.coerceIn(0f, maxOf(length - room, 0f))
+    }
+
     /** Half a pixel of the row's own rounding does not push a centred row out of the content. */
     const val ROUNDING = .5f
 

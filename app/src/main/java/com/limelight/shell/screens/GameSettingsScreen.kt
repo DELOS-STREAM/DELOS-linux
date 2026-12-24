@@ -113,7 +113,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     // The same recommendation as the settings, for this game's PC; testing the link is done in Settings
     val guidance = rememberLinkGuidance(screen.pc, values)
     val bitrateHint = guidance?.line(res) ?: pyroWaveRecommendedBitrateKbps(values)?.let { res.getString(R.string.link_recommended_plain, it / 1000) }
-    var caps by remember(activity) { mutableStateOf<SettingsCapabilities?>(null) }
+    var caps by remember(activity) { mutableStateOf(SettingsCapabilities.last) }
     LaunchedEffect(activity) {
         if (activity != null) caps = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }.also { stream.capabilities = it }
     }
@@ -270,11 +270,11 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val tabs = GameSettingsStore.TABS.mapIndexed { i, next -> HeaderTab(next.icon, next.label(res), tabCustom[i]) }
     Box(Modifier.fillMaxSize()) {
         FocusTransferTarget(transfer, holds = { turn.leaving })
-        GameBanner(art, heroImage ?: coverImage ?: boxImage, com.limelight.shell.ui.heroBlur(appearance.heroBlur))
+        GameBanner(art, heroImage ?: coverImage ?: boxImage, appearance.heroBlur)
         // The eyebrow and the game's name (it keeps at least TITLE_MIN where the tabs need the room), the tabs and Reset all, which is flush
         // with the content's right edge like the settings' search; the count of the game's custom settings is the accent badge on the circle
         SettingsHeader(headTop, tabs, selected, ::changeTab, title = { GameTitle(screen.pc.name, screen.app.name, Modifier) },
-            height = GameSettingsLayout.HEAD_HEIGHT, titleKeeps = GameSettingsLayout.TITLE_MIN, buttonBreath = resetBreath) {
+            height = GameSettingsLayout.HEAD_HEIGHT, titleKeeps = GameSettingsLayout.TITLE_MIN, buttonBreath = resetBreath, list = navigation) {
             val searchSize = SettingsLayout.searchSize(stage)
             Box(Modifier.size(searchSize.px)) {
                 CircleIconButton(Symbols.RESET, stringResource(R.string.settings_game_reset_all) + " · " + customSettingsLabel(res, custom.size),
@@ -302,7 +302,8 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                             // The global settings' section headings, over the first row of each section
                             var previous = ""
                             val autoAudio = com.limelight.shell.settings.rememberAutoAudio()
-                            rows.forEach { spec ->
+                            val laidOut = com.limelight.shell.ui.stagedRows(tab, rows.size, 0)
+                            rows.take(laidOut).forEach { spec ->
                                 if (spec.section != previous) {
                                     key("section-${spec.section}") { SectionHeading(spec.section) }
                                     previous = spec.section

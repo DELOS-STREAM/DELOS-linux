@@ -73,14 +73,15 @@
     <string name="settings_native_material_you_description">Pro rozhraní použije barvy, které Android odvozuje z tapety, místo palety aplikace DELOS. Vypni to, pokud chceš barvy vybrat ručně.</string>
     <string name="settings_native_material_you_fallback_description">Systém na tomto zařízení barvy tapety neposkytuje, proto rozhraní používá paletu %1$s. Pro výběr jiné palety vypni barvy Material You.</string>
     <string name="settings_native_palette_title">Barevná paleta</string>
-    <string name="settings_native_palette_description">Vybere barvy prvků rozhraní a animovaných pozadí. Pro výběr palety vypni barvy Material You; streamovaný obraz se nemění.</string>
+    <string name="settings_native_palette_description">Vybere barvy prvků rozhraní a pozadí DELOS. Pro výběr palety vypni barvy Material You; streamovaný obraz se nemění.</string>
     <string name="settings_native_needs_material_you_off">Vyžaduje vypnuté barvy Material You.</string>
     <string name="settings_native_match_colors_title">Přizpůsobit barvy aplikaci</string>
-    <string name="settings_native_match_colors_description">Přizpůsobí animované pozadí barvám z obrázků vybrané aplikace. Vyžaduje vypnuté barvy Material You; samotná streamovaná hra se nemění.</string>
+    <string name="settings_native_match_colors_description">Přizpůsobí pozadí DELOS barvám z obrázků vybrané aplikace. Vyžaduje vypnuté barvy Material You; samotná streamovaná hra se nemění.</string>
     <string name="settings_native_clock_title">Hodiny</string>
     <string name="settings_native_clock_description">Určuje, zda hodiny ve stavovém řádku řídí systém, nebo vždy používají 12hodinový či 24hodinový formát. Čas zařízení se nemění.</string>
-    <string name="settings_native_background_title">Animované pozadí</string>
+    <string name="settings_native_background_title">Pozadí DELOS</string>
     <string name="settings_native_background_description">Vybere pohyblivý vzor za rozhraním, nebo statické pozadí bez pohybu. Zařízení, která animované shaderové vzory nezvládnou, použijí náhradu.</string>
+    <string name="settings_native_background_description_still">Vybere vzor za rozhraním. Na tomto zařízení je to nehybný obrázek, aby nabídky zůstaly plynulé.</string>
     <string name="settings_native_hero_background_title">Pozadí aplikace</string>
     <string name="settings_native_hero_background_description">Zobrazí obrázek vybrané aplikace za knihovnou na domovské obrazovce. Vypni to, pokud chceš pozadí rozhraní bez obrázků aplikací.</string>
     <string name="settings_native_hero_blur_title">Rozostření pozadí aplikace</string>
@@ -200,14 +201,14 @@
     <string name="settings_native_help_background_bokeh">Pozadí rozhraní s jemnými rozostřenými kruhy světla. Vyber pro rozmazané světelné tvary. Zařízení, která animované shadery nezvládnou, použijí náhradní pozadí.</string>
     <string name="settings_native_help_background_orbit">Pozadí rozhraní s pohyblivými barevnými tvary v orbitálním vzoru. Vyber pro krouživý pohyb. Zařízení, která animované shadery nezvládnou, použijí náhradní pozadí.</string>
     <string name="settings_native_help_background_still">Používá statické pozadí rozhraní bez animace. Vyber, pokud nechceš pohyb v pozadí; nevyžaduje podporu animovaných shaderů.</string>
-    <string name="settings_native_help_palette_delos">Použije paletu DELOS: tmavě námořnická modrá s jantarovými, azurovými a růžovými akcenty pro nabídky a animovaná pozadí. Pro použití vypni barvy Material You. Barvy streamované hry se nemění.</string>
-    <string name="settings_native_help_palette_ember">Použije tmavě modrozelenou s teplými červenooranžovými a jantarovými akcenty pro nabídky a animovaná pozadí. Vyber ji pro teplejší akcenty; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>
-    <string name="settings_native_help_palette_rose">Použije švestkovou s růžovými, korálovými a modrými akcenty pro nabídky a animovaná pozadí. Vyber ji pro akcenty v růžových tónech; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>
-    <string name="settings_native_help_palette_orchid">Použije sytě fialovou s purpurovými, fialovými a zlatými akcenty pro nabídky a animovaná pozadí. Vyber ji pro rozhraní ve fialových tónech; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>
-    <string name="settings_native_help_palette_dusk">Použije tlumenou modrošedou s jemnými levandulovými akcenty pro nabídky a animovaná pozadí. Vyber ji pro tlumené barvy; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>
-    <string name="settings_native_help_palette_iris">Použije teplou tmavě hnědou s kobaltově modrými a azurovými akcenty pro nabídky a animovaná pozadí. Vyber ji pro modré akcenty na teplém základu; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>
-    <string name="settings_native_help_palette_graphite">Použije neutrální grafitově šedou s jemnými ledově modrými akcenty pro nabídky a animovaná pozadí. Vyber ji pro nejméně barevnou paletu; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>
-    <string name="settings_native_help_palette_mint">Použije tmavě modrozelenou s jemnými zelenými a azurovými akcenty pro nabídky a animovaná pozadí. Vyber ji pro barvy mořské pěny; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>
+    <string name="settings_native_help_palette_delos">Použije paletu DELOS: tmavě námořnická modrá s jantarovými, azurovými a růžovými akcenty pro nabídky a pozadí DELOS. Pro použití vypni barvy Material You. Barvy streamované hry se nemění.</string>
+    <string name="settings_native_help_palette_ember">Použije tmavě modrozelenou s teplými červenooranžovými a jantarovými akcenty pro nabídky a pozadí DELOS. Vyber ji pro teplejší akcenty; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>
+    <string name="settings_native_help_palette_rose">Použije švestkovou s růžovými, korálovými a modrými akcenty pro nabídky a pozadí DELOS. Vyber ji pro akcenty v růžových tónech; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>
+    <string name="settings_native_help_palette_orchid">Použije sytě fialovou s purpurovými, fialovými a zlatými akcenty pro nabídky a pozadí DELOS. Vyber ji pro rozhraní ve fialových tónech; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>
+    <string name="settings_native_help_palette_dusk">Použije tlumenou modrošedou s jemnými levandulovými akcenty pro nabídky a pozadí DELOS. Vyber ji pro tlumené barvy; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>
+    <string name="settings_native_help_palette_iris">Použije teplou tmavě hnědou s kobaltově modrými a azurovými akcenty pro nabídky a pozadí DELOS. Vyber ji pro modré akcenty na teplém základu; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>
+    <string name="settings_native_help_palette_graphite">Použije neutrální grafitově šedou s jemnými ledově modrými akcenty pro nabídky a pozadí DELOS. Vyber ji pro nejméně barevnou paletu; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>
+    <string name="settings_native_help_palette_mint">Použije tmavě modrozelenou s jemnými zelenými a azurovými akcenty pro nabídky a pozadí DELOS. Vyber ji pro barvy mořské pěny; barvy Material You musí být vypnuté. Barvy streamované hry se nemění.</string>
 
     <!-- Per-game settings -->
     <string name="settings_game_follows_profile">Podle profilu</string>

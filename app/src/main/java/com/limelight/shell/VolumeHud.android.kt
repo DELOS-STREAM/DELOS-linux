@@ -99,6 +99,7 @@ class VolumeHud(
                 importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             }
             val initial = volume.state.value.previousLevel
+            val palette = com.limelight.shell.ui.delosColors(look.copy(dark = true), com.limelight.shell.ui.systemAccentHue(activity))
             val glass = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0, 0)).apply { shape = GradientDrawable.OVAL }
             view.setContent {
                 val state by volume.state.collectAsState()
@@ -106,7 +107,7 @@ class VolumeHud(
                 com.limelight.shell.ps.PsMode.active.collectAsState().value
                 CompositionLocalProvider(LocalStage provides metrics,
                     LocalReducedMotion provides look.reducedMotion, com.limelight.shell.ui.LocalEdgeBlur provides look.edgeBlur.sigma) {
-                    VolumeDial(state.level, initial, state.route, playStation.asBoolean) { top, bottom -> glass.colors = intArrayOf(top, bottom) }
+                    VolumeDial(state.level, initial, state.route, playStation.asBoolean, palette) { top, bottom -> glass.colors = intArrayOf(top, bottom) }
                 }
             }
             d.setContentView(view)

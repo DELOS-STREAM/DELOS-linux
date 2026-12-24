@@ -32,20 +32,21 @@ import kotlin.math.roundToInt
  * the tab while the dial shows cross-fades it as the shell's backgrounds do.
  */
 @Composable
-internal fun VolumeDial(level: Int, initialLevel: Float, route: VolumeRoute, playStation: Boolean, modifier: Modifier = Modifier,
+internal fun VolumeDial(level: Int, initialLevel: Float, route: VolumeRoute, playStation: Boolean, palette: DelosColors, modifier: Modifier = Modifier,
                         onGlass: (Int, Int) -> Unit) {
-    // This overlay stays dark over either video or shell; use the approved prototype's foregrounds in light mode too.
+    // This overlay stays dark over either video or shell; use the approved prototype's foregrounds in light mode too;
+    // [palette] is the dark theme's of the chosen palette
     val ps = if (playStation) com.limelight.shell.ps.playStationColors() else null
     val reduced = LocalReducedMotion.current
     @Composable
     fun fade(c: Color) = animateColorAsState(c, if (reduced) snap() else tween(600), label = "volume").value
     val text = fade(ps?.text ?: Color(0xFFEEF3FB))
     val text2 = fade(ps?.text2 ?: Color(0xFFB9C5D8))
-    val accent = fade(ps?.accent ?: Color(0xFFF6B73C))
-    val badge = fade(ps?.surface?.copy(alpha = 1f) ?: Color(0xFF172335))
+    val accent = fade(ps?.accent ?: palette.accent)
+    val badge = fade(ps?.surface?.copy(alpha = 1f) ?: palette.inPalette(Color(0xFF172335)))
     // 72 % opaque gradient of the prototype; the PlayStation palette's blues
-    val glassTop = fade(ps?.bg2?.copy(alpha = .72f) ?: Color(0xB81E2A3F))
-    val glassBottom = fade(ps?.bg?.copy(alpha = .72f) ?: Color(0xB80A111D))
+    val glassTop = fade(ps?.bg2?.copy(alpha = .72f) ?: palette.inPalette(Color(0xB81E2A3F)))
+    val glassBottom = fade(ps?.bg?.copy(alpha = .72f) ?: palette.inPalette(Color(0xB80A111D)))
     SideEffect { onGlass(glassTop.toArgb(), glassBottom.toArgb()) }
     val stage = LocalStage.current
     val target = level.coerceIn(0, 15) / 15f

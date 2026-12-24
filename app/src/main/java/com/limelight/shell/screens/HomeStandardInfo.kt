@@ -118,6 +118,15 @@ internal object HomeStandard {
     const val DETAILS_GAP = 40f
 
     /**
+     * Tablet (A): the height of the whole right column: the rings, [DETAILS_GAP] and the facts card with its three rows, one of them with
+     * a value in two lines.
+     */
+    const val DETAILS_NEED = 494f
+
+    /** Tablet (A): the least height of a facts card: one row of tiles. */
+    const val FACTS_MIN = 134f
+
+    /**
      * Tablet (A): the right column's width (the ratings and the facts card, which fills it whatever its text): the prototype's on the iPad
      * Pro stage it was drawn for (2405 wide: the room beside the left column), less only where the room beside the left column is less.
      */
@@ -156,8 +165,13 @@ internal object HomeStandard {
     fun tablet(stageWidth: Float, stageHeight: Float, safeTop: Float = 0f, safeBottom: Float = 0f): HomeTablet? {
         val area = contentArea(stageHeight, safeTop, safeBottom, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
         if (!RoomShare.tablet(compact = false, area.height)) return null
-        val scale = RoomShare.of(stageWidth, area.height, RoomShare.COVER_CAP)
-        val band = ringTop(stageHeight, safeBottom, scale) - INFO_RING_GAP - area.top
+        val grown = RoomShare.of(stageWidth, area.height, RoomShare.COVER_CAP)
+        fun bandAt(scale: Float) = ringTop(stageHeight, safeBottom, scale) - INFO_RING_GAP - area.top
+        // The covers give up some of their growth where that lets the whole right column in (L12; owner, 2026-12-24: a 16:9 TV)
+        var scale = grown
+        while (scale > 1f && bandAt(scale) < DETAILS_NEED) scale = maxOf(1f, scale - .01f)
+        if (bandAt(scale) < DETAILS_NEED) scale = grown
+        val band = bandAt(scale)
         val room = stageWidth - 2f * SIDE
         val details = minOf(DETAILS_WIDTH, room - minOf(COLUMN_MAX, room * COLUMN_SHARE) - COLUMNS_GAP)
         val column = room - COLUMNS_GAP - details

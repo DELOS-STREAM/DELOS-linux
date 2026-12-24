@@ -9,7 +9,7 @@
     <string name="settings_tab_controls">控制</string>
     <string name="settings_tab_controls_description">手柄、鼠标、触摸、键盘和屏幕按键。</string>
     <string name="settings_tab_appearance">外观</string>
-    <string name="settings_tab_appearance_description">主题、颜色和动态背景。更改立即生效。</string>
+    <string name="settings_tab_appearance_description">主题、颜色和 DELOS 背景。更改立即生效。</string>
     <string name="settings_tab_covers">封面</string>
     <string name="settings_tab_covers_description">来自电脑或 SteamGridDB 的封面、横版封面、背景和标志。</string>
     <string name="settings_tab_devices">设备</string>
