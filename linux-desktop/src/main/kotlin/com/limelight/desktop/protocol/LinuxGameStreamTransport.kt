@@ -2,6 +2,8 @@
 package com.limelight.desktop.protocol
 
 import com.limelight.R
+import com.limelight.diag.DiagLog
+import com.limelight.diag.QuitLog
 import com.limelight.nvstream.http.HostHttpResponseException
 import com.limelight.nvstream.http.LimelightCryptoProvider
 import com.limelight.nvstream.http.PairingManager
@@ -298,11 +300,28 @@ class LinuxGameStreamTransport(
         val serverState: String,
     ) : IOException("The host is already running app ${currentGameId.takeIf { it != 0 } ?: currentGameUuid}; choose Resume Existing or Quit Game and Launch")
 
-    /** Quits the running game (NvHTTP.quitApp): false when the PC refuses; a game that still runs afterwards is another device's (599). */
+    /**
+     * Quits the running game (NvHTTP.quitApp): false when the PC refuses; a game that still runs afterwards is another device's (599).
+     * The request, the PC's answer and the time it took go to the diagnostic log ([QuitLog]: no address, no pin).
+     */
     fun quitApp(): Boolean = requestLock.withLock {
-        val response = request("https", requireHttpsPort(), "cancel", null, ANDROID_NO_READ_TIMEOUT, ANDROID_LONG_CONNECT_TIMEOUT_MS)
-        if (extractXmlString(response, "cancel", true) == "0") return@withLock false
-        if (currentGameId(serverInfo()) != 0) throw HostHttpResponseException(599, "")
+        DiagLog.i(QuitLog.TAG, "Asking the PC to quit the running app") // l10n-ignore
+        val started = System.nanoTime()
+        var answer: String? = null
+        fun line(failure: Exception? = null) = QuitLog.cancelLine(answer, failure, (System.nanoTime() - started) / 1_000_000)
+        try {
+            val response = request("https", requireHttpsPort(), "cancel", null, ANDROID_NO_READ_TIMEOUT, ANDROID_LONG_CONNECT_TIMEOUT_MS)
+            answer = extractXmlString(response, "cancel", true)
+            if (answer == "0") {
+                DiagLog.w(QuitLog.TAG, line())
+                return@withLock false
+            }
+            if (currentGameId(serverInfo()) != 0) throw HostHttpResponseException(599, "")
+        } catch (failure: Exception) {
+            DiagLog.w(QuitLog.TAG, line(failure))
+            throw failure
+        }
+        DiagLog.i(QuitLog.TAG, line())
         true
     }
 

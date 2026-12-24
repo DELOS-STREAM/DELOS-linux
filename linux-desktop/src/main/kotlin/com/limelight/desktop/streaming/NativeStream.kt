@@ -25,6 +25,7 @@ import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.desktop.protocol.LinuxStreamRequest
 import com.limelight.desktop.protocol.SelectedApplication
 import com.limelight.diag.DiagLog
+import com.limelight.diag.QuitLog
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.nvstream.NvConnectionListener
 import com.limelight.desktop.nativeapi.NativePsMedia
@@ -910,6 +911,7 @@ internal class NativeStream(
         var failure: String? = null
         var quit = false
         var attempt = 0
+        DiagLog.i(QuitLog.TAG, "Quit from the stream menu") // l10n-ignore
         while (attempt < QUIT_ATTEMPTS && !quit) {
             Thread.sleep(if (attempt == 0) 1000L else 1500L)
             try {

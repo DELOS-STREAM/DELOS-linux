@@ -8,13 +8,18 @@ import com.limelight.desktop.protocol.LinuxGameStreamTransport.ExistingGameActio
 import com.limelight.desktop.protocol.LinuxPendingSession
 import com.limelight.desktop.protocol.LinuxStreamRequest
 import com.limelight.desktop.protocol.StreamRefusedException
+import com.limelight.diag.DiagLog
 import com.limelight.nvstream.http.HostHttpResponseException
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.ShellText
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 
-/** What the PC refuses at a stream's start, as NvConnection and NvHTTP tell it apart on Android. */
+/** What the PC refuses at a stream's start and at Quit, as NvConnection and NvHTTP tell it apart on Android. */
 class GameStreamRefusalTest {
     private fun FakeGameStreamPc.start(hdr: Boolean = false): LinuxPendingSession =
         transport.prepareSession(game, LinuxStreamRequest(hdr = hdr), "", ExistingGameAction.QUIT_AND_LAUNCH)
@@ -68,5 +73,30 @@ class GameStreamRefusalTest {
         pc.runningGame = 42
         pc.answers["resume"] = { ok("<resume>0</resume>") }
         assertEquals(R.string.conn_resume_failed, pc.refusal().text)
+    }
+
+    @Test fun thePcsAnswerToQuitIsInTheDiagnosticLog() = FakeGameStreamPc().use { pc ->
+        val directory = Files.createTempDirectory("delos-quit-log").toFile()
+        DiagLog.init(Context(directory, directory, ShellText("en")))
+        fun logged(quit: () -> Unit): String {
+            DiagLog.flush()
+            val before = DiagLog.readAll().length
+            quit()
+            DiagLog.flush()
+            return DiagLog.readAll().substring(before)
+        }
+        pc.runningGame = 42
+        val foreign = pc.answers.getValue("cancel").also { pc.answers["cancel"] = { ok("<cancel>1</cancel>") } }.let { quits ->
+            logged { assertEquals(599, assertFailsWith<HostHttpResponseException> { pc.transport.quitApp() }.errorCode) }
+                .also { pc.answers["cancel"] = quits }
+        }
+        assertTrue("Asking the PC to quit the running app" in foreign, foreign)
+        assertTrue("Quit failed: another device's stream is running, cancel=1" in foreign, foreign)
+        val accepted = logged { assertTrue(pc.transport.quitApp()) }
+        assertTrue("PC answered cancel=1 in" in accepted, accepted)
+        pc.answers["cancel"] = { ok("<cancel>0</cancel>") }
+        val refused = logged { assertFalse(pc.transport.quitApp()) }
+        assertTrue("Quit failed: refused, cancel=0" in refused, refused)
+        assertFalse("127.0.0.1" in foreign + accepted + refused)
     }
 }
