@@ -117,6 +117,7 @@ comparison remain pending. Startup/scroll performance on HD 630 is unmeasured.
 | Background / glass | Backdrop.kt, BackgroundShaderSources.kt | Shared shader sources and Haze desktop backend retained. Some selected-game overlays still use tint; no claim of universal glass parity. |
 | Responsiveness | ArtDecode, cached library path | No UI-thread image decoding. Decoded artwork survives list refresh; two network and up to two decode workers retained. No measured startup latency or performance acceptance claim. |
 | Screen shapes | StagePlanner.kt, Compact.kt | Shared stage planner and compact solver; captures at 1920×1080, 1280×800, 3840×2160. Physical Steam Deck/TV testing pending. |
+| TV | `TvLook`, `isTvDevice` | Full look, DELOS Pearl and DELOS Tide on every screen, Steam's Big Picture on a TV included (owner, 2026-12-24): the light look is for weak Android TV boxes. Physical TV testing pending. |
 
 ## Capture and review
 

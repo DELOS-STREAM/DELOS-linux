@@ -5,20 +5,21 @@ import java.io.File
 import kotlin.math.hypot
 
 /**
- * DELOS for Linux on a TV: Steam's Big Picture mode (SteamTenfoot) on a TV-sized screen, the desktop's counterpart of an Android TV,
- * turns on the TV look and TV defaults as Android's leanback check does. Big Picture on a handheld's or a monitor's screen is no TV.
+ * Never on DELOS for Linux: the light look and the hidden DELOS Pearl and Tide are for weak Android TV boxes, while a PC or a docked
+ * Steam Deck on a TV draws the full look (owner, 2026-12-24). It has a controller, not a TV remote, so it needs no remote controls either.
  */
 @Suppress("UNUSED_PARAMETER")
-fun isTvDevice(context: Context): Boolean = DesktopTv.on
+fun isTvDevice(context: Context): Boolean = false
 
+/** Steam's Big Picture mode (SteamTenfoot) on a TV-sized screen: seen from across the room, so sizes in millimetres do not apply to it. */
 internal object DesktopTv {
     /** Read once: the session and its screen do not change while DELOS runs. */
-    val on: Boolean by lazy { tvLook(System.getenv(), screenDiagonalInches(File("/sys/class/drm"))) }
+    val on: Boolean by lazy { bigPictureTv(System.getenv(), screenDiagonalInches(File("/sys/class/drm"))) }
 
     /** The smallest screen, in inches across, that counts as a TV. */
     const val TV_INCHES = 32.0
 
-    fun tvLook(env: Map<String, String>, diagonalInches: Double?): Boolean =
+    fun bigPictureTv(env: Map<String, String>, diagonalInches: Double?): Boolean =
         env["SteamTenfoot"] == "1" && diagonalInches != null && diagonalInches >= TV_INCHES
 
     /**

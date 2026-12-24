@@ -127,7 +127,9 @@ class VolumeHud(
             compose = view
             d.show()
             window.setLayout(side, side)
-            if (Build.VERSION.SDK_INT >= 31) window.setBackgroundBlurRadius((8 * scale).roundToInt())
+            // Not over an HDR stream: the blur would change its brightness while the dial shows (StreamStatsPanel)
+            val hdr = (activity as? com.limelight.DelosStreamActivity)?.isHdrActive == true
+            if (Build.VERSION.SDK_INT >= 31 && !hdr) window.setBackgroundBlurRadius((8 * scale).roundToInt())
             window.decorView.elevation = 50 * scale
             window.decorView.setOutlineAmbientShadowColor(0x55000000)
             window.decorView.setOutlineSpotShadowColor(0x55000000)
