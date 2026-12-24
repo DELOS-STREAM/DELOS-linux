@@ -24,6 +24,7 @@ data class DeviceFacts(
     val usbHost: Boolean,
     val pictureInPicture: Boolean,
     val fireOs: Boolean,
+    /** Something plays rumble that the Rumble feel shapes: here the controllers' motors ([DesktopControllers.rumble]). */
     val vibrator: Boolean,
     val amplitudeControl: Boolean,
     val hdr10: Boolean,
@@ -77,6 +78,11 @@ object DesktopWindow {
     @Volatile var fullscreenChoice: Boolean = false
 }
 
+/** The controllers as the host reads them: [rumble] once it plays rumble on their motors (DELOS for Linux: SDL is running). */
+object DesktopControllers {
+    @Volatile var rumble: Boolean = false
+}
+
 /** Whether DELOS can show its game on Discord ([DISCORD_PRESENCE_KEY]): DELOS for Linux talks to the local Discord app. */
 internal val discordPresenceAvailable: Boolean get() = true
 
@@ -115,6 +121,13 @@ private val platformUnportedRows: Set<String> = setOf(
     "checkbox_force_qwerty",
     "checkbox_enable_commit_text",
     "checkbox_ignore_synth_events",
+
+    // The device's own vibration motor, which a computer has none of (a controller's motors have the Rumble feel and strength rows)
+    "checkbox_vibrate_fallback",
+    "seekbar_vibrate_fallback_strength",
+    "checkbox_vibrate_osc",
+    "checkbox_vibrate_keyboard",
+    "checkbox_enable_device_rumble",
 )
 
 /**
@@ -141,8 +154,8 @@ internal val gamepadSensorSdk: Int get() = 33
 val DECODER_WIDTHS = listOf(1280, 1920, 3840)
 
 /**
- * The main screen's real sizes and DELOS for Linux's answers for the rest: no TV, Shield, Fire OS, cutout, sensors, vibrator or
- * picture-in-picture; no Android USB driver (Linux's kernel drives the controllers); the decoder takes every width up to 4K (FFmpeg
+ * The main screen's real sizes and DELOS for Linux's answers for the rest: no TV, Shield, Fire OS, cutout, sensors or
+ * picture-in-picture; rumble where the host plays it on the controllers ([DesktopControllers]); no Android USB driver (Linux's kernel drives the controllers); the decoder takes every width up to 4K (FFmpeg
  * decodes 4K in software where the GPU cannot), so the resolutions run from HD to 4K as on a 4K Android device; HEVC, AV1 and PyroWave as
  * [DesktopDecoders] reports them; HDR where [DesktopDecoders] reports an HDR10 presenter and a Main10 decoder; Ambient mode where it
  * reports the fill; the upscaler where it reports the DELOS output; API level 0, so the rows of Android-only features stay hidden.
@@ -164,7 +177,7 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         usbHost = false,
         pictureInPicture = false,
         fireOs = false,
-        vibrator = false,
+        vibrator = DesktopControllers.rumble,
         amplitudeControl = false,
         hdr10 = DesktopDecoders.hdr10,
         sdk = 0,

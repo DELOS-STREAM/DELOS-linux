@@ -85,6 +85,25 @@ class SettingsDeviceTest {
     }
 
     @Test
+    fun `Rumble feel shows where the controllers rumble, without the rows of a device's own motor`() {
+        val directory = File(".")
+        val context = com.limelight.shell.platform.Context(directory, directory, com.limelight.shell.platform.ShellText("en"))
+        val ownMotor = setOf("checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_vibrate_osc",
+            "checkbox_vibrate_keyboard", "checkbox_enable_device_rumble")
+        val saved = DesktopControllers.rumble
+        try {
+            for (rumble in listOf(false, true)) {
+                DesktopControllers.rumble = rumble
+                val hidden = SettingsCapabilities.read(context).hidden
+                assertEquals(!rumble, "list_rumble_feel" in hidden)
+                assertEquals(ownMotor, hidden.intersect(ownMotor))
+            }
+        } finally {
+            DesktopControllers.rumble = saved
+        }
+    }
+
+    @Test
     fun `PyroWave is offered where Vulkan decodes it, without Fast V-Sync and the unported upscaler`() {
         val directory = File(".")
         val context = com.limelight.shell.platform.Context(directory, directory, com.limelight.shell.platform.ShellText("en"))
