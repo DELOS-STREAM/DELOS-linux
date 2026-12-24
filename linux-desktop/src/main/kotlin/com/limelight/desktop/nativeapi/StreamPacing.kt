@@ -38,7 +38,7 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
         when (mode) {
             WindowPacingMode.PHASE_LOCK -> phaseLock = LinuxPhaseLock()
             WindowPacingMode.FAST -> nanoPacing = NanoFramePacing(fps, refreshHz)
-            else -> refreshPacing = RefreshFramePacing(mode == WindowPacingMode.BALANCED, 800_000_000L / fps).apply {
+            else -> refreshPacing = RefreshFramePacing(mode == WindowPacingMode.BALANCED, 1_000_000_000L / fps).apply {
                 publish(now + period, now + period - SLACK_NANOS, period)
             }
         }
@@ -100,16 +100,15 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
             return@withLock picture
         }
         refreshPacing?.publish(present, present - SLACK_NANOS, period)
+        lastGridPeriod = period
         val fast = nanoPacing != null
-        val limit = if (fast) now else if (present > lastGridDraw + period / 2) present else Long.MIN_VALUE
+        // A target within half a period of a refresh is that refresh (RefreshRelease.java:97: the measured grid jitters slightly)
+        val limit = if (fast) now else if (present > lastGridDraw + period / 2) present + period / 2 else Long.MIN_VALUE
         val next = queue.nextTarget
         val picture = queue.beginDraw(limit)
         if (next != null && next <= limit) {
             if (fast) nanoPacing?.presented(next)
-            else {
-                lastGridDraw = present
-                lastGridPeriod = period
-            }
+            else lastGridDraw = present
         }
         picture
     }
@@ -127,7 +126,7 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
     fun nextDraw(): Long? = lock.withLock {
         val pending = queue?.nextTarget
         phaseLock?.let { return@withLock if (pending != null || phaseFollowUp) it.nextRefreshNs + 1 else null }
-        pending?.let { if (nanoPacing != null) it else maxOf(it, lastGridDraw + lastGridPeriod) - SLACK_NANOS }
+        pending?.let { if (nanoPacing != null) it else drawFor(maxOf(it, lastGridDraw + lastGridPeriod), lastGridPeriod) }
     }
 
     /**
@@ -170,6 +169,17 @@ internal class StreamPacing<T : Any>(private val idOf: (T) -> Long) {
     companion object {
         /** Moonlight Qt's TIMER_SLACK_MS: how long before the vblank a pacer's wait for a frame ends. */
         const val SLACK_NANOS = 3_000_000L
+
+        /** How late the window's timer may wake: Swing's rounds up to a millisecond, and its thread needs a moment. */
+        private const val TIMER_NANOS = 1_500_000L
+
+        /**
+         * When the window draws a queued picture for the refresh at [target]: halfway between the refresh before it and its deadline
+         * ([SLACK_NANOS] before it), on a fast display at least [TIMER_NANOS] before the deadline, so a timer that wakes a little late
+         * still draws for that refresh. Android gives such a frame a time half a refresh before its target (RefreshRelease.java:125).
+         * Drawn at the deadline itself, a late wake counted for the refresh after it and pushed the pictures behind it back.
+         */
+        internal fun drawFor(target: Long, period: Long): Long = target - maxOf(SLACK_NANOS + TIMER_NANOS, (period + SLACK_NANOS) / 2)
     }
 }
 

@@ -220,3 +220,7 @@ endif()
 # Pure placement regression: no display, driver or HDR-capable monitor is needed.
 add_executable(delos-video-placement-smoke video_placement_smoke.cpp)
 target_compile_features(delos-video-placement-smoke PRIVATE cxx_std_17)
+
+# The stream request's limits (stream_limits.h): Warp above 240 FPS, ultrawide and fast screens.
+add_executable(delos-stream-limits-smoke stream_limits_smoke.cpp)
+target_compile_features(delos-stream-limits-smoke PRIVATE cxx_std_17)

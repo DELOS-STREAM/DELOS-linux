@@ -8,6 +8,7 @@
 #include "hdr_presenter_bridge.h"
 #include "pyrowave_video.h"
 #include "sdl_video_renderer.h"
+#include "stream_limits.h"
 #include "video_gl_frames.h"
 #include <SDL.h>
 
@@ -1601,8 +1602,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     std::lock_guard<std::mutex> lifecycle(g_lifecycle_mutex);
     if (sessionId == nullptr || address == nullptr || appVersion == nullptr || inputKey == nullptr || inputIv == nullptr || listener == nullptr || renderer == nullptr ||
         env->GetArrayLength(inputKey) != 16 || env->GetArrayLength(inputIv) != 16 || codecSupport == 0 ||
-        width < 640 || height < 360 || width > 8192 || height > 8192 || (width & 1) || (height & 1) ||
-        fps < 30 || fps > 240 || bitrate < 1000 || packetSize < 16 || supportedFormats == 0) {
+        !DelosStreamLimits::accepts(width, height, fps, bitrate) || packetSize < 16 || supportedFormats == 0) {
         return -1;
     }
     if (!installRefs(env, owner, listener, renderer)) return -2;
