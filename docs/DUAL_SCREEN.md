@@ -565,7 +565,7 @@ excluded from backup, so a value never travels to another device.
 | `shell/companion/CompanionContent.kt`, `CompanionPage.kt`, `Companion*Page*.kt`, `Companion*Content.kt` | The pages and what each screen publishes to them |
 | `shell/companion/CompanionHelp.kt`, `CompanionHelpContent.kt` | The settings help on the second panel |
 | `shell/companion/CompanionLook.kt`, `CompanionPageTurn.kt`, `CompanionStreamFrame.kt` | The canvas, colours and parts, the page turn, the stream's tabs |
-| `shell/companion/CompanionTouch*.kt`, `CompanionTrail.kt` | The touchpads, their haptics and marks |
+| `shell/companion/CompanionTouch*.kt`, `CompanionTrail.kt` | The touchpads, their haptics and marks: a glow and a trail under each finger, and the background dots within 350 units of it (well beyond the glow) in the glow's colour, gold for a PC and blue for PlayStation (`TouchDots.lit`) |
 | `shell/companion/CompanionFit.kt`, `CompanionPageFit.kt` | How texts and pages fit |
 | `display/DualScreen.kt`, `shell/ShellPlacement.kt` | Panel planning and shell placement |
 | `shell/companion/CompanionLogic.kt` | Companion burn-in and content logic |

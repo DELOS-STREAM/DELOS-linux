@@ -632,6 +632,25 @@ class TouchTrailTest {
 }
 
 class TouchDotsTest {
+    @Test
+    fun `a finger colours the dots that are there, most under it and none beyond its reach`() {
+        val w = 1196f
+        val h = 700f
+        val dots = TouchDots.shades(w, h).flatten().toSet()
+        for ((cx, cy) in listOf(600f to 300f, 10f to 10f, 1190f to 690f, 330f to 420f)) {
+            val lit = mutableListOf<Triple<Float, Float, Float>>()
+            TouchDots.lit(cx, cy, w, h) { x, y, shine -> lit += Triple(x, y, shine) }
+            fun near(x: Float, y: Float) = kotlin.math.hypot(x - cx, y - cy)
+            assertTrue(lit.all { (x, y, shine) -> near(x, y) < TouchDots.LIT_RADIUS && shine <= TouchDots.strength(x, y, w, h) })
+            // Every drawn dot well inside the reach, on the very same places
+            val places = lit.map { it.first to it.second }
+            for ((x, y) in dots) if (near(x, y) < TouchDots.LIT_RADIUS - 1f) assertTrue(places.any { kotlin.math.abs(it.first - x) < .1f && kotlin.math.abs(it.second - y) < .1f })
+        }
+        var under = 0f
+        TouchDots.lit(600f, 300f, w, h) { x, y, shine -> if (kotlin.math.hypot(x - 600f, y - 300f) < 25f) under = maxOf(under, shine) }
+        assertTrue(under > .85f)
+    }
+
     @Test fun theDotsFadeOutBeforeEveryEdge() {
         for ((w, h) in listOf(1196f to 884f, 1306f to 704f, 1196f to 518f)) {
             assertEquals(1f, TouchDots.strength(w / 2, h * .41f, w, h), 0f)

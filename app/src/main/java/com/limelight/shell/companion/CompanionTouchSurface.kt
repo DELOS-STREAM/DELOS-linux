@@ -37,6 +37,7 @@ import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.px
 import kotlinx.coroutines.channels.Channel
 import kotlin.math.PI
+import kotlin.math.ceil
 import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -155,7 +156,7 @@ private suspend fun AwaitPointerEventScope.follow(pad: TouchPad, marks: TouchMar
     }
 }
 
-/** The glows and the trails, and the light of a pressed pad: a layer of its own, so nothing else is drawn again with it. */
+/** The glows, the trails and the dots they colour, and the light of a pressed pad: a layer of its own, so nothing else is drawn again with it. */
 @Composable
 private fun Marks(pad: TouchPad, marks: TouchMarks, glow: Color, unit: Float, picture: () -> Int) {
     val light = remember(glow, unit) {
@@ -182,6 +183,13 @@ private fun Marks(pad: TouchPad, marks: TouchMarks, glow: Color, unit: Float, pi
             for (g in 0 until TouchMarks.GLOWS) {
                 val alpha = marks.glow(g, now)
                 if (alpha > 0f) translate(marks.x[g] * unit, marks.y[g] * unit) { drawCircle(light, GLOW_RADIUS * unit, Offset.Zero, alpha) }
+            }
+            // The dots round each finger take the glow's colour, over the glow and a little beyond it
+            for (g in 0 until TouchMarks.GLOWS) {
+                val alpha = marks.glow(g, now)
+                if (alpha > 0f) TouchDots.lit(marks.x[g], marks.y[g], size.width / unit, size.height / unit) { x, y, shine ->
+                    drawCircle(glow, TouchDots.SIZE / 2f * unit, Offset(x * unit, y * unit), (alpha * shine).coerceAtMost(1f))
+                }
             }
         },
     )
@@ -238,6 +246,31 @@ internal object TouchDots {
     fun strength(x: Float, y: Float, width: Float, height: Float): Float {
         val r = hypot((x - width * .5f) / (width * .5f), (y - height * .41f) / (height * .4f))
         return ((1f - r) / .7f).coerceIn(0f, 1f)
+    }
+
+    /** How far from a finger the dots take its glow's colour: well beyond the glow itself (owner, 2026-12-24). */
+    const val LIT_RADIUS = 350f
+
+    /**
+     * The dots a finger at [cx], [cy] colours on a surface of [width] x [height], each with how much: all of it under the finger, evenly less
+     * to nothing at [LIT_RADIUS], and never more than the dot's own [strength], so a dot that is not there does not appear.
+     */
+    inline fun lit(cx: Float, cy: Float, width: Float, height: Float, each: (x: Float, y: Float, shine: Float) -> Unit) {
+        val half = STEP / 2f
+        val left = (width / 2f) % half
+        val rows = (height / half).toInt()
+        for (row in ((cy - LIT_RADIUS) / half).toInt().coerceAtLeast(1)..((cy + LIT_RADIUS) / half).toInt().coerceAtMost(rows)) {
+            val y = row * half
+            if (y >= height) break
+            // As in [shades]: every other row is moved by half a step
+            val first = left + if (row % 2 == 1) 0f else half
+            var x = first + ceil((cx - LIT_RADIUS - first) / STEP).coerceAtLeast(0f) * STEP
+            while (x < width && x <= cx + LIT_RADIUS) {
+                val shine = (1f - hypot(x - cx, y - cy) / LIT_RADIUS) * strength(x, y, width, height)
+                if (shine > 0f) each(x, y, shine)
+                x += STEP
+            }
+        }
     }
 
     /** The dots by their strength, the weakest first; the ones too weak to see are left out. */
