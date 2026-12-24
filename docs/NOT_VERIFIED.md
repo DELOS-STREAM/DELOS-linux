@@ -62,5 +62,6 @@ is Linux-specific (state of 2026-12-16, release 1.7.0).
 | DELOS Tide's even frames for 30 fps games on 90 or 120 Hz screens on Linux | Not run in a stream on Linux hardware yet | Not tested |
 | The PC's refusals (pairing, another device's session, a minimised game) and the retry while the PC wakes or unlocks, on Linux | Not run against a real PC yet | Unit tests with a stand-in PC |
 | A PC that cannot encode HDR with HDR on: the SDR picture in the HDR stream window | No such PC | Unit tests of the request |
+| Streaming over a VPN on Linux | Not run over a real tunnel yet | Unit tests with stand-ins for the kernel's interface facts |
 | Remove letterboxing on Linux | Not run on Linux hardware yet | Not tested |
 | Variable refresh rate | Not available on Linux | Not applicable |

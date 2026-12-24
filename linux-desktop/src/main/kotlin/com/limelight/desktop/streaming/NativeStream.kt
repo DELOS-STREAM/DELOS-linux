@@ -368,6 +368,9 @@ internal class NativeStream(
                     DelosToast.show(this, getString(R.string.conn_hdr_unsupported_host), DelosToast.LONG)
                 }
             }
+            val address = host.addresses.first()
+            val remote = LinuxRemoteRoute.isRemote(address, host.port)
+            if (remote) DiagLog.i("Stream", "The PC is reached through a VPN or a mobile connection: streaming as a remote connection") // l10n-ignore
             DiagLog.i("Stream", "Starting ${session.app.name} on ${host.displayName}, engine: native (DELOS window): " + // l10n-ignore
                 "${request.width}x${request.height} ${request.framesPerSecond} FPS (stream ${request.streamFramesPerSecond}) " + // l10n-ignore
                 "${request.bitrateKbps} kbps") // l10n-ignore
@@ -379,6 +382,7 @@ internal class NativeStream(
             val started = NativeMoonlightConnection(
                 session, request, supportedVideoFormats(prefConfig, av1Decodable, if (hdrStream) hdr else HdrSupport.NONE, pyroWave), preferHardwareDecoder = true,
                 selectedPresentation = if (hdrStream) HDR_PRESENTATION else PRESENTATION, listener = this, renderer = renderer,
+                remote = remote,
             )
             synchronized(lock) {
                 if (finishing) {
@@ -388,7 +392,7 @@ internal class NativeStream(
                 connection = started
                 connecting = true
             }
-            val result = try { started.startBlocking(host.addresses.first()) } finally { connecting = false }
+            val result = try { started.startBlocking(address) } finally { connecting = false }
             if (result != 0) runOnUiThread { failToStart(null, result, null) }
         } catch (failure: Exception) {
             startEnded(failure, "The stream did not start", intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()) // l10n-ignore
