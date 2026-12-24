@@ -408,6 +408,8 @@ class LinuxGameStreamTransport(
         val verb = if (selectedAppAlreadyRunning) "resume" else "launch"
         streamDiagnostic("session decision: /$verb selected appId=${app.id}; active app match=$selectedAppAlreadyRunning")
         streamDiagnostic("authenticated /$verb request started for appId=${app.id} (${app.name}) at $address:${requireHttpsPort()} using ${settings.width}x${settings.height}@${settings.framesPerSecond} H.264/HEVC settings")
+        // A PC whose GPU cannot encode 10-bit video is asked for SDR (NvConnection.java:304-308); the stream tells the player
+        val hdr = settings.hdr && codecModeSupport and HDR_CODEC_MODES != 0
         val remoteInputKey = ByteArray(16).also(SecureRandom()::nextBytes)
         val remoteInputKeyId = SecureRandom().nextInt()
         val remoteInputIv = ByteArray(16).also { ByteBuffer.wrap(it).putInt(remoteInputKeyId) }
@@ -426,7 +428,7 @@ class LinuxGameStreamTransport(
             append("&gcmap=").append(settings.controllerMask)
             append("&gcpersist=").append(if (settings.persistController) 1 else 0)
             if (settings.virtualDisplay) append("&virtualDisplay=1")
-            if (settings.hdr) append("&hdrMode=1&clientHdrCapVersion=0&clientHdrCapSupportedFlagsInUint32=0&clientHdrCapMetaDataId=NV_STATIC_METADATA_TYPE_1&clientHdrCapDisplayData=0x0x0x0x0x0x0x0x0x0x0")
+            if (hdr) append("&hdrMode=1&clientHdrCapVersion=0&clientHdrCapSupportedFlagsInUint32=0&clientHdrCapMetaDataId=NV_STATIC_METADATA_TYPE_1&clientHdrCapDisplayData=0x0x0x0x0x0x0x0x0x0x0")
             append(coreQueryParameters)
         }
         var effectiveVerb = verb
@@ -460,7 +462,7 @@ class LinuxGameStreamTransport(
         streamDiagnostic("authenticated /$effectiveVerb request accepted for appId=${app.id}; RTSP session data received")
         return LinuxPendingSession(
             app, effectiveVerb, extractXmlString(response, "sessionUrl0", false), serverVersion, gfeVersion, codecModeSupport,
-            settings, remoteInputKey, remoteInputKeyId, remoteInputIv,
+            settings.copy(hdr = hdr), remoteInputKey, remoteInputKeyId, remoteInputIv,
         )
     }
 
@@ -681,6 +683,8 @@ class LinuxGameStreamTransport(
 
     companion object {
         private const val CLIENT_ALIAS = "DELOS-RSA"
+        /** ServerCodecModeSupport's HEVC Main10 and AV1 Main10 (NvConnection.java:305). */
+        private const val HDR_CODEC_MODES = 0x20200
         private const val DEFAULT_HTTPS_PORT = 47984
         const val DEFAULT_PAIRING_PIN_WAIT_TIMEOUT_MS = 120_000
         private const val MIN_PAIRING_PIN_WAIT_TIMEOUT_MS = 100

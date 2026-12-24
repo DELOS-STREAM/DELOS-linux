@@ -75,6 +75,17 @@ class GameStreamRefusalTest {
         assertEquals(R.string.conn_resume_failed, pc.refusal().text)
     }
 
+    @Test fun onlyAPcThatEncodesTenBitVideoIsAskedForHdr() = FakeGameStreamPc().use { pc ->
+        // H.264 and HEVC Main; then with HEVC Main10; then with AV1 Main10
+        for ((modes, hdr) in listOf(0x101 to false, 0x301 to true, 0x20101 to true)) {
+            pc.codecModes = modes
+            pc.requests.clear()
+            assertEquals(hdr, pc.start(hdr = true).request.hdr, "codec modes 0x${modes.toString(16)}")
+            assertEquals(hdr, "hdrMode=1" in pc.requests.single { it.startsWith("launch") })
+        }
+        assertFalse(pc.start(hdr = false).request.hdr)
+    }
+
     @Test fun thePcsAnswerToQuitIsInTheDiagnosticLog() = FakeGameStreamPc().use { pc ->
         val directory = Files.createTempDirectory("delos-quit-log").toFile()
         DiagLog.init(Context(directory, directory, ShellText("en")))

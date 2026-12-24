@@ -361,6 +361,13 @@ internal class NativeStream(
             }
             serverAppVersion = session.serverAppVersion
             goOn("the connection")
+            // The HDR stream window stays the stream's and shows the PC's SDR picture
+            if (request.hdr && !session.request.hdr) {
+                DiagLog.i("Stream", "The PC cannot encode HDR (codec modes 0x${session.serverCodecModeSupport.toString(16)}): the stream is SDR") // l10n-ignore
+                if (!prefConfig.disableWarnings) runOnUiThread {
+                    DelosToast.show(this, getString(R.string.conn_hdr_unsupported_host), DelosToast.LONG)
+                }
+            }
             DiagLog.i("Stream", "Starting ${session.app.name} on ${host.displayName}, engine: native (DELOS window): " + // l10n-ignore
                 "${request.width}x${request.height} ${request.framesPerSecond} FPS (stream ${request.streamFramesPerSecond}) " + // l10n-ignore
                 "${request.bitrateKbps} kbps") // l10n-ignore
@@ -1317,7 +1324,7 @@ internal class NativeStream(
         val frameGenRates = output?.takeFrameGenRates()
         stats?.update(StreamStats(
             width, height, prefConfig.fps,
-            window.receivedFps, window.renderingFps, codecName(renderer.videoFormat), hdr != null, com.limelight.desktop.nativeapi.linuxDecoderLabel(renderer.decoderStatus.value), output?.scaleDescription,
+            window.receivedFps, window.renderingFps, codecName(renderer.videoFormat), renderer.videoFormat and MoonBridge.VIDEO_FORMAT_MASK_10BIT != 0, com.limelight.desktop.nativeapi.linuxDecoderLabel(renderer.decoderStatus.value), output?.scaleDescription,
             window.lossPercent ?: -1f, rttMs, rttVarianceMs,
             window.decodeMs ?: 0f, output?.gpuTimeMs ?: 0f, -1f, -1f, window.hostMs ?: -1f, -1f,
             onePercentLow,
