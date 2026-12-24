@@ -27,7 +27,6 @@ import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.StageInsets
-import com.limelight.shell.ui.StageMetrics
 import com.limelight.shell.ui.StagePlan
 import com.limelight.shell.ui.StagePlanner
 import com.limelight.shell.ui.delosColors
@@ -102,7 +101,7 @@ class StreamStatsPanel internal constructor(
         return fullStatsClearOfMenu(StageInsets(), plan.stageWidth, plan.stageHeight, DockGeometry.forStage(stageFor(plan)), scale)
     }
 
-    private fun stageFor(plan: StagePlan) = StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape, StageInsets())
+    private fun stageFor(plan: StagePlan) = plan.metrics()
 
     /** The Compact notch stays over the open menu where it touches no part of it ([compactStatsClearOfMenu]). */
     private fun compactStaysInMenu(): Boolean {

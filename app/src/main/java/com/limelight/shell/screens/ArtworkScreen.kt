@@ -488,6 +488,8 @@ fun ArtworkScreen(screen: Screen.Artwork) {
     val gridHeight = if (compact) ArtworkLayout.viewport(stage, info) else (infoY - 10f - gridY).coerceAtLeast(0f)
     // The tiles are what the columns leave of the content's width; the room between them is the focus spacing rule's (every shape)
     val art = if (compact) ArtGridLayout.compact(contentWidth, gridHeight, tab.ratio, tab.compactMin, tab.compactMax)
+    // A TV's grid fills the content's width exactly, as on Apple TV: inside its frame the columns are closer than on a wide tablet
+    else if (stage.frame.left > 0f) ArtGridLayout.fitted(contentWidth, tab.ratio, tab.columnsFor(stage.stageWidth - 200f))
     else ArtGridLayout.grid(contentWidth, tab.ratio, tab.columnsFor(stage.stageWidth - 200f))
     val ready = choices as? Choices.Ready
     // The tabs keep their labels and scroll; on a compact stage only a room too narrow for three of them beside the game chip shows icons
@@ -719,8 +721,9 @@ private fun BuiltInArtworkScreen(pc: Pc, app: App) {
             ArtworkPage(app.name, artwork.image, ArtTab.WIDE.ratio, listOf(builtin), inUse = false, onUse = null)
         },
     )
+    val margin = (SettingsLayout.TITLE_X + stage.frame.left).px
     Column(
-        Modifier.fillMaxSize().padding(start = 150.px, end = 150.px, top = SettingsLayout.area(stage).top.px,
+        Modifier.fillMaxSize().padding(start = margin, end = margin, top = SettingsLayout.area(stage).top.px,
             bottom = (SettingsLayout.bottom(stage) + FocusSpacing.PILL.reach(PILL_HEIGHT)).px),
         verticalArrangement = Arrangement.spacedBy(24.px),
     ) {

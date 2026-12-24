@@ -97,7 +97,7 @@ internal fun VolumeDial(level: Int, initialLevel: Float, route: VolumeRoute, pla
             Row(verticalAlignment = Alignment.Bottom) {
                 BasicText((target * 100f).roundToInt().toString(), Modifier.alignByBaseline(), style = TextStyle(
                     color = text, fontFamily = Unbounded, fontWeight = FontWeight.Medium,
-                    fontSize = 32.tpx, lineHeight = 36.8.tpx, letterSpacing = (-.05f).em,
+                    fontSize = 32.tpx, lineHeight = 1.15.em, letterSpacing = (-.05f).em,
                 ))
                 BasicText("%", Modifier.padding(start = 4.px).alignByBaseline(), style = TextStyle(
                     color = text2, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 17.tpx,

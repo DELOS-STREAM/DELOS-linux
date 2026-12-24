@@ -444,7 +444,7 @@ fun SettingsScreen(
                 }
             }
         } else {
-            Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
+            Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
                 if (!hideDescription) FocusedRow(rows, focusedKey) { focused ->
@@ -1417,9 +1417,12 @@ internal object SettingsLayout {
      */
     fun tallRow(stage: StageMetrics): Float = maxOf(120f * stage.compactScale, 64.2f + 28f * stage.compactScale)
 
-    /** The side margin of the screen: [TITLE_X] on every shape but the compact one, where it is the 48 px floor plus the display cutout. */
+    /**
+     * The side margin of the screen: [TITLE_X] inside a TV's frame ([StageMetrics.frame]) on every shape but the compact one, where it is the
+     * 48 px floor plus the display cutout.
+     */
     fun margin(stage: StageMetrics): Float =
-        if (stage.shape == StageShape.COMPACT) COMPACT_MARGIN + maxOf(stage.safe.left, stage.safe.right) else TITLE_X
+        if (stage.shape == StageShape.COMPACT) COMPACT_MARGIN + maxOf(stage.safe.left, stage.safe.right) else TITLE_X + stage.frame.left
 
     /** The room kept free at the bottom: the content area's bottom limit (the hint bar, the cutout and the gap). */
     fun bottom(stage: StageMetrics): Float = area(stage).bottom

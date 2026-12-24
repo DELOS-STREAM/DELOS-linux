@@ -104,9 +104,11 @@ private fun kindColors(kind: ToastKind, colors: DelosColors): KindColors = when 
 /** Sizes of the toast: every number of the prototype is stage pixels. */
 private class ToastMetrics(stage: StageMetrics, density: Float, val fontScale: Float) {
     private val dpPerStage = stage.dpPerPx
+    private val minTextDp = stage.minTextDp
     val pxPerStage = dpPerStage * density
     fun dp(units: Float): Dp = (units * dpPerStage).dp
-    fun sp(units: Float) = (units * dpPerStage / fontScale).sp
+    /** As [tpx]: on a TV never under its smallest text. */
+    fun sp(units: Float) = (maxOf(units * dpPerStage, minTextDp) / fontScale).sp
 }
 
 private const val CARD_RADIUS = 20f
@@ -165,7 +167,7 @@ fun ToastHost(
     // Under the header: the status bar, below the cutout ([TOAST_TOP_GAP] apart), unless the host says otherwise
     val top = topInset ?: (ScreenInsets.header(ScreenHeader.STATUS_BAR, stage.safe.top) + TOAST_TOP_GAP)
     BoxWithConstraints(Modifier.fillMaxSize().padding(top = top.px,
-        end = (rightInset ?: if (stage.compact) Compact.MARGIN else 44f).px), contentAlignment = Alignment.TopEnd) {
+        end = ((rightInset ?: if (stage.compact) Compact.MARGIN else 44f) + stage.frame.right).px), contentAlignment = Alignment.TopEnd) {
         val textMaxPx = toastTextMaxWidth(constraints.maxWidth / metrics.pxPerStage + 44f) * metrics.pxPerStage
         val latest = slots.last()
         slots.forEach { slot ->

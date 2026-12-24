@@ -86,7 +86,7 @@ class VolumeHud(
         val width = decor.width.takeIf { it > 0 } ?: activity.resources.displayMetrics.widthPixels
         val height = decor.height.takeIf { it > 0 } ?: activity.resources.displayMetrics.heightPixels
         val plan = StagePlanner.plan(width / density, height / density, com.limelight.shell.ui.StageSizing(com.limelight.shell.ui.panelMmPerDp(activity), look.stageSize))
-        val metrics = StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape)
+        val metrics = plan.metrics()
         val scale = metrics.dpPerPx * density
         val side = (248 * scale).roundToInt()
         stageScale = scale
@@ -139,7 +139,8 @@ class VolumeHud(
         }
         val window = requireNotNull(dialog?.window)
         val safe = ViewCompat.getRootWindowInsets(decor)?.getInsets(WindowInsetsCompat.Type.displayCutout())
-        val centreY = min(height * .8f, height - (safe?.bottom ?: 0) - (124 + 92) * scale)
+        val bottom = maxOf(safe?.bottom?.toFloat() ?: 0f, metrics.safe.bottom * scale)
+        val centreY = min(height * .8f, height - bottom - (124 + 92) * scale)
         window.attributes = window.attributes.apply {
             x = (width - side) / 2
             y = (centreY - side / 2f).roundToInt()

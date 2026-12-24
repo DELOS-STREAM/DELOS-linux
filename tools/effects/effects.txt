@@ -26,7 +26,7 @@ screens/DeviceBenchmarkScreen.kt | endless animation | 1 | absent: the benchmark
 screens/DeviceBenchmarkScreen.kt | offscreen layer | 1 | bounded: the device details' pager clip, one card, drawn again only while a page turns
 screens/GameOverview.kt | endless animation | 2 | light: Bob is still without LocalAmbientMotion; the Play sweep (owner, 2026-11-30: it stays on a TV) moves 30 times a second there
 screens/GameOverview.kt | glass | 3 | off: `tv` / rememberTv at each source (the page, a trailer tile, a similar game)
-screens/GameOverview.kt | offscreen layer | 2 | off: `!tv` for the page; the story's only while its text is cut, one short box
+screens/GameOverview.kt | offscreen layer | 2 | off: `!tv` for the page (a TV fades two strips, pageEdgeFade); the story's only while its text is cut, one short box
 screens/GameOverview.kt | shadow | 1 | off: rememberTv on the cover in flight
 screens/HomeScreen.kt | endless animation | 1 | absent: SwipeUpCue is the finger's cue; the other inputs' is Bob
 screens/HomeScreen.kt | glass | 1 | off: LocalCoverArt is null on a TV
@@ -68,7 +68,7 @@ ui/Rows.kt | offscreen layer | 1 | bounded: a row that cannot be changed, greyed
 ui/SeamsVisual.android.kt | shader | 1 | off: the tunnel only (TvLoader)
 ui/SeamsVisual.android.kt | shadow | 1 | off: PlateShadow's two users, RowGlide and the context menu's plate, are behind !TvLook.on
 ui/ShockwaveEffect.android.kt | shader | 2 | off: only the welcome film starts it, and a TV shows its end state
-ui/Stage.kt | offscreen layer | 2 | bounded: the edge fade of a list or a text that scrolls, the plain one; never the cover row (anchorRowFade)
+ui/Stage.kt | offscreen layer | 3 | bounded: the edge fade of a list or a text that scrolls, the plain one; never the cover row (anchorRowFade); a TV's page fade (pageEdgeFade), its two strips alone
 ui/StatusDot.kt | endless animation | 1 | bounded: a 14 px dot while a check runs
 ui/StreamResultLayer.kt | endless animation | 1 | off: TvLook.on in FaceBadge
 ui/ToastHost.kt | endless animation | 1 | bounded: only while a toast shows

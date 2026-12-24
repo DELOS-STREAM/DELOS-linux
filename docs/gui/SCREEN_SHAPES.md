@@ -45,6 +45,7 @@ to `dpPerPx`. Text and boxes are always their stage-pixel size; nothing scales t
 | Smallest supported display | 4 in 4:3 (owner, 2026-12-18; Anbernic RG405M 640 × 480, RG406V 960 × 720): its 1080 × 810 stage draws the text at 95 % of the Odin's. Every screen is checked down to it; smaller panels still run, smaller and unchecked |
 | Interface scale | Settings → Appearance: Automatic (100 %) or 80–120 % in steps of 5, multiplying the result; the stage reflows |
 | Unknown panel size | `min(w / 1920, h / 1080)`, never under 0.43 dp per stage px (the Odin's 0.4336 dp, the legibility floor of dp alone) |
+| TV | .684 of that fit (`StageSizing.TV_FIT_SHARE`): 2807 × 1579, with a frame and a smallest text ([2.2](#22-a-tvs-frame-and-smallest-text)) |
 
 1. **Panel size** (`ui/PanelSize.kt`, `panelMmPerDp`): Android reads the display's real size and dpi (`getRealMetrics`
    xdpi / ydpi), DELOS for Linux the only connected screen's EDID (its first detailed timing: pixels and millimetres).
@@ -75,6 +76,31 @@ to `dpPerPx`. Text and boxes are always their stage-pixel size; nothing scales t
 2. The status bar and the hint bar are padded by the display cutout: `WindowInsets.displayCutout` in stage pixels,
    `StageMetrics.safe`. It is zero on the Odin, so nothing moves there.
 3. Other edge-anchored content can read `LocalStage.current.safe`.
+
+### 2.2 A TV's frame and smallest text
+
+A TV may cut the edges of the picture off, and it is watched from afar. So on a TV (`TvLook.on`) the plan has two more values,
+the same as Apple TV's (owner, 2026-12-24); both are zero on every other device, so nothing moves there.
+
+| Value | Size | Where |
+|---|---|---|
+| Frame | 45 dp left and right, 30 dp above and below of a 960 × 540 dp window (shares of the window, so another density gives the same): 131.6 and 87.7 stage px at Automatic | `StagePlan.frame` |
+| Smallest text and icon | 24 stage px at Automatic, 8.2 dp at every interface size | `StagePlan.minTextDp`, `tpx`, `StageMetrics.textPx` |
+
+1. `StagePlan.metrics(cutout)` makes every stage DELOS draws on (the shell's, the stream menu's, the statistics', the volume
+   dial's). `safe` is the cutout, at least the frame, so the bars, the content area and everything that reads `safe` stand
+   inside it.
+2. Home, Game info, the settings family, the context menus, the row pickers and the toasts do not keep clear of a phone's
+   cutout at the sides. Their side margins grow by `StageMetrics.frame` alone.
+3. These run to the screen's edges: the backdrop and the game picture, the scrims, the launch art, the stream's video, Home's
+   covers and the media rows of Game info (they start at the margin and are not clipped).
+4. The side menu's box stands 48 px inside the deepest edge of the frame on all three sides (`SideMenuStyle.gap`).
+5. The stream menu's dock takes the whole stage: its cards stand between the margins inside the frame, and it is lifted until
+   its caption ends 16 px above the frame (`DockGeometry.forStage`).
+6. The Artwork grid fills the content's width exactly (`ArtGridLayout.fitted`), without a wide tablet's overhang.
+7. Home's right column needs 546.5 px instead of 494 with the raised text (`HomeStandard.detailsNeed`).
+8. The raised size is a font's alone. The statistics, the letters in a remote key's disc and the stream menu's title keep
+   theirs (`fixedTpx`).
 
 ## 3. Shape classes
 

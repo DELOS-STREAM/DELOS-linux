@@ -33,7 +33,6 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Shape
@@ -105,7 +104,7 @@ internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosit
     val shown = remember(s, encrypt) { StatsMetric.entries.filter { statsApplicable(it, s, encrypt != null) }.toSet() }
     val measurer = rememberTextMeasurer()
     val density = LocalDensity.current
-    val base = TextStyle(color = colors.text, fontFamily = JetBrainsMono, fontSize = (if (compact) 15 else 16).tpx,
+    val base = TextStyle(color = colors.text, fontFamily = JetBrainsMono, fontSize = (if (compact) 15 else 16).fixedTpx,
         lineHeight = (if (compact) 1.15 else 1.24).em,
         shadow = if (compact) null else Shadow(colors.bg, Offset(0f, with(density) { 1.px.toPx() }), with(density) { 2.px.toPx() }))
     val zero = remember(base, measurer) { measurer.measure("0", base).size.width }
@@ -188,7 +187,7 @@ private const val STATS_WASH_ALPHA = .05f
 
 @Composable
 private fun Kicker(text: String, size: Int, spacing: Float, color: Color, locale: Locale) {
-    BasicText(text.uppercase(locale), style = TextStyle(color = color, fontFamily = JetBrainsMono, fontSize = size.tpx,
+    BasicText(text.uppercase(locale), style = TextStyle(color = color, fontFamily = JetBrainsMono, fontSize = size.fixedTpx,
         fontWeight = FontWeight(650), letterSpacing = spacing.em), maxLines = 1, softWrap = false)
 }
 
@@ -234,23 +233,23 @@ private fun FullPanel(modifier: Modifier, s: StreamStats, base: TextStyle, names
     }) {
         // Header: kicker and the drawn FPS
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Symbol(Symbols.OVERLAY, 20.tpx, colors.accent)
+            Symbol(Symbols.OVERLAY, 20.fixedTpx, colors.accent)
             Spacer(Modifier.width(10.px))
             Box(Modifier.weight(1f)) { Kicker(stringResource(R.string.stats_overlay_title), 12, .075f, colors.accent, locale) }
             val drawn = s.renderingFps.takeIf { it >= 0f }?.let { Math.round(it).coerceAtMost(999).toString() } ?: "—" // l10n-ignore: unavailable data marker
-            val lead = base.copy(fontSize = 27.tpx, lineHeight = 1.em, fontWeight = FontWeight(650), shadow = null)
+            val lead = base.copy(fontSize = 27.fixedTpx, lineHeight = 1.em, fontWeight = FontWeight(650), shadow = null)
             val three = with(LocalDensity.current) { (rememberTextMeasurer().measure("000", lead).size.width).toDp() }
             // The total latency beside the drawn frame rate (owner, 2026-12-10: the reading that matters most, in plain words)
             val total = s.totalLatencyMs?.let { Math.round(it).coerceAtMost(999).toString() } ?: "—" // l10n-ignore: unavailable data marker
             BasicText(total, Modifier.width(three).alignByBaseline(), lead.copy(textAlign = TextAlign.Right), maxLines = 1)
             Spacer(Modifier.width(10.px))
             BasicText(stringResource(R.string.stats_overlay_ms_latency), Modifier.alignByBaseline(),
-                base.copy(fontSize = 13.tpx, color = colors.text2, fontWeight = FontWeight(450)), maxLines = 1)
+                base.copy(fontSize = 13.fixedTpx, color = colors.text2, fontWeight = FontWeight(450)), maxLines = 1)
             Spacer(Modifier.width(18.px))
             BasicText(drawn, Modifier.width(three).alignByBaseline(), lead.copy(textAlign = TextAlign.Right), maxLines = 1)
             Spacer(Modifier.width(10.px))
             BasicText(stringResource(R.string.stats_overlay_fps_drawn), Modifier.alignByBaseline(),
-                base.copy(fontSize = 13.tpx, color = colors.text2, fontWeight = FontWeight(450)), maxLines = 1)
+                base.copy(fontSize = 13.fixedTpx, color = colors.text2, fontWeight = FontWeight(450)), maxLines = 1)
         }
         val unrolled by remember(roll) { derivedStateOf { roll.shown || roll.box.value != 0f } }
         if (unrolled) Column(Modifier.fillMaxWidth().clipToBounds().layout { measurable, constraints ->
@@ -268,7 +267,7 @@ private fun FullPanel(modifier: Modifier, s: StreamStats, base: TextStyle, names
         // With DELOS Tide the measured presents are the game's pictures: their target is the game's own interval
         val cadence = if (s.gameFps > 0f) s.gameFps else s.fps
         val target = if (cadence > 0f) 1000f / cadence else 0f
-        val small = base.copy(fontSize = 12.tpx, color = colors.text2)
+        val small = base.copy(fontSize = 12.fixedTpx, color = colors.text2)
         Column(Modifier.fillMaxWidth().band(0).padding(top = 4.px, bottom = 5.px)) {
             Row(Modifier.fillMaxWidth().padding(bottom = 2.px), horizontalArrangement = Arrangement.SpaceBetween) {
                 BasicText(stringResource(R.string.stats_overlay_trace), style = small, maxLines = 1)
@@ -315,10 +314,6 @@ private fun FullPanel(modifier: Modifier, s: StreamStats, base: TextStyle, names
     }
 }
 
-/** Stage pixels → text size without the interface scale: the Compact capsule has one fixed size (owner, 2026-12-05). */
-private val Number.fpx: androidx.compose.ui.unit.TextUnit
-    @Composable @androidx.compose.runtime.ReadOnlyComposable
-    get() = (toFloat() * LocalStage.current.dpPerPx / LocalDensity.current.fontScale).sp
 
 /** How fast Compact's row runs, in stage pixels per second (owner, 2026-12-10: "medium"). */
 private const val STATS_ROW_SPEED = 55f
@@ -360,9 +355,9 @@ private fun CompactStrip(modifier: Modifier, fit: CompactStatsFit, s: StreamStat
     val density = LocalDensity.current
     val stagePx = with(density) { 1.px.toPx() }
     val reduceMotion = LocalReducedMotion.current
-    val label = TextStyle(color = colors.text2, fontFamily = JetBrainsMono, fontSize = 16.fpx, lineHeight = 1.15.em)
-    val reading = label.copy(fontSize = 22.fpx, fontWeight = FontWeight(650))
-    val pinned = reading.copy(fontSize = 24.fpx)
+    val label = TextStyle(color = colors.text2, fontFamily = JetBrainsMono, fontSize = 16.fixedTpx, lineHeight = 1.15.em)
+    val reading = label.copy(fontSize = 22.fixedTpx, fontWeight = FontWeight(650))
+    val pinned = reading.copy(fontSize = 24.fixedTpx)
 
     val short = if (fit.shortPins) compactPinShortLabels() else null
 
@@ -391,9 +386,9 @@ private fun CompactStrip(modifier: Modifier, fit: CompactStatsFit, s: StreamStat
     @Composable
     fun Divider() = Box(Modifier.width(1.px).height(28.px).background(colors.line))
 
-    val tagStyle = TextStyle(fontFamily = JetBrainsMono, fontSize = 13.fpx, fontWeight = FontWeight(650), letterSpacing = .045.em,
+    val tagStyle = TextStyle(fontFamily = JetBrainsMono, fontSize = 13.fixedTpx, fontWeight = FontWeight(650), letterSpacing = .045.em,
         color = colors.accent2)
-    val signStyle = TextStyle(fontFamily = JetBrainsMono, fontSize = 15.fpx, fontWeight = FontWeight(650), letterSpacing = .07.em)
+    val signStyle = TextStyle(fontFamily = JetBrainsMono, fontSize = 15.fixedTpx, fontWeight = FontWeight(650), letterSpacing = .07.em)
     val groups = remember(shown) { statsRow { it in shown } }
     val tags = groups.map { (section, _) -> pageTag(section).uppercase(locale) }
     var unitWidth by remember { mutableIntStateOf(0) }
@@ -421,7 +416,7 @@ private fun CompactStrip(modifier: Modifier, fit: CompactStatsFit, s: StreamStat
     @Composable
     fun SignAndPins() {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px)) {
-            Symbol(Symbols.OVERLAY, 24.fpx, colors.accent)
+            Symbol(Symbols.OVERLAY, 24.fixedTpx, colors.accent)
             BasicText(stringResource(R.string.stats_overlay_sign), style = signStyle.copy(color = colors.accent), maxLines = 1)
         }
         Divider()

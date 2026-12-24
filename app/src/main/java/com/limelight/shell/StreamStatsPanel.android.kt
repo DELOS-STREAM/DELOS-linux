@@ -35,7 +35,6 @@ import androidx.compose.ui.platform.ComposeView
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.settings.AppearanceStore
 import com.limelight.shell.ui.LocalStage
-import com.limelight.shell.ui.StageMetrics
 import com.limelight.shell.ui.StagePlan
 import com.limelight.shell.ui.StagePlanner
 import kotlinx.coroutines.CoroutineScope
@@ -101,7 +100,7 @@ class StreamStatsPanel internal constructor(
     }
 
     private fun wanted(): Boolean =
-        enabled.value && arrived.value && (!menuOpen.value || staysInMenu(streamSafe ?: StageInsets()))
+        enabled.value && arrived.value && (!menuOpen.value || staysInMenu(streamSafe ?: plan.frame))
 
     private fun present(show: Boolean, replay: Boolean = false) {
         presenceJob?.cancel()
@@ -127,7 +126,7 @@ class StreamStatsPanel internal constructor(
         return fullStatsClearOfMenu(safe, plan.stageWidth, plan.stageHeight, DockGeometry.forStage(stage), scale)
     }
 
-    private fun stageFor(safe: StageInsets) = StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape, safe)
+    private fun stageFor(safe: StageInsets) = plan.metrics(safe)
 
     /** The Compact notch stays over the open menu where it touches no part of it ([compactStatsClearOfMenu]). */
     private fun compactStaysInMenu(safe: StageInsets): Boolean =
@@ -145,7 +144,7 @@ class StreamStatsPanel internal constructor(
      */
     internal fun menuBox(): StageBox? {
         if (!enabled.value || content.stats.value == null) return null
-        val safe = streamSafe ?: StageInsets()
+        val safe = streamSafe ?: plan.frame
         return if (staysInMenu(safe)) statsMenuBox(content.compactState.value, safe, plan.stageWidth, scale) else null
     }
 
@@ -187,7 +186,7 @@ class StreamStatsPanel internal constructor(
                 roll(false)
                 afterFrames(OPEN_HANDOVER_FRAMES, OPEN_HANDOVER_MS) {
                     // Nothing that stays over the menu: the stream's view lets its panel go with its own animation, under the blur
-                    if (step != menuStep || !(enabled.value && staysInMenu(streamSafe ?: StageInsets()))) return@afterFrames
+                    if (step != menuStep || !(enabled.value && staysInMenu(streamSafe ?: plan.frame))) return@afterFrames
                     streamHidden.value = true
                     view.visibility = View.INVISIBLE
                 }
@@ -278,7 +277,7 @@ class StreamStatsPanel internal constructor(
         val insets = WindowInsets.safeDrawing
         fun stage(pixels: Int) = StagePlanner.insetToStage(pixels, density.density, plan.dpPerPx)
         val own = StageInsets(stage(insets.getLeft(density, direction)), stage(insets.getTop(density)),
-            stage(insets.getRight(density, direction)), stage(insets.getBottom(density)))
+            stage(insets.getRight(density, direction)), stage(insets.getBottom(density))).atLeast(plan.frame)
         if (!inMenu) SideEffect { streamSafe = own }
         val safe = if (inMenu) streamSafe ?: own else own
         val stage = stageFor(safe)

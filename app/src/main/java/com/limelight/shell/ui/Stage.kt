@@ -1,9 +1,9 @@
 package com.limelight.shell.ui
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.ScrollableState
-import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.displayCutout
@@ -15,10 +15,17 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.layout.layout
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -26,10 +33,9 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.offset
 import androidx.compose.ui.unit.sp
-import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -47,11 +53,21 @@ data class StageMetrics(
     val stageHeight: Float = StagePlanner.STAGE_HEIGHT,
     /** The layout family of this window shape. */
     val shape: StageShape = StageShape.STANDARD,
-    /** The display cutout in stage pixels on each edge; zero where the screen has none. */
+    /** The display cutout, at least a TV's [frame], in stage pixels on each edge; zero where the screen has none. */
     val safe: StageInsets = StageInsets.None,
     /** What the status bar of the screen in this stage can show, for its [contentArea] (the shell sets it per screen). */
     val barReach: BarReach = BarReach.PILLS,
-)
+    /**
+     * A TV's title-safe frame alone ([StagePlan.frame]), zero on every other device: the side margins of what does not keep clear of a
+     * handheld's cutout (Home, Game info, the settings family) grow by it, so nothing moves there.
+     */
+    val frame: StageInsets = StageInsets.None,
+    /** The smallest text and icon size, dp ([StagePlan.minTextDp]). */
+    val minTextDp: Float = 0f,
+) {
+    /** A text size as [tpx] draws it, stage pixels: what a layout counts for that text. */
+    fun textPx(size: Float): Float = maxOf(size, minTextDp / dpPerPx)
+}
 
 val LocalStage = staticCompositionLocalOf { StageMetrics(dpPerPx = 1f) }
 
@@ -74,9 +90,18 @@ val Number.px: Dp
 
 /**
  * Stage pixels → text size. The system font scale is cancelled out: text size follows the stage (its physical sizing and the interface
- * size), so the layout stays identical to the prototype.
+ * size), so the layout stays identical to the prototype. On a TV never under its smallest size ([StagePlanner.TV_MIN_TEXT]), icons
+ * included. Only for the size of a font: a line's height or a letter's spacing is a share of it (`em`), else that floor would raise it too.
  */
 val Number.tpx: TextUnit
+    @Composable @ReadOnlyComposable
+    get() = LocalStage.current.let { maxOf(toFloat() * it.dpPerPx, it.minTextDp) / LocalDensity.current.fontScale }.sp
+
+/**
+ * [tpx] without a TV's smallest size: for what has one fixed size whatever the screen, the glyphs inside a key's disc, the statistics (the
+ * player chooses their size, StatsSize) and the stream menu's title and icons.
+ */
+val Number.fixedTpx: TextUnit
     @Composable @ReadOnlyComposable
     get() = (toFloat() * LocalStage.current.dpPerPx / LocalDensity.current.fontScale).sp
 
@@ -103,6 +128,27 @@ fun Modifier.fadeMask(
 ): Modifier =
     graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
         .edgeFade(stage, vertical, FadeSpec.Fixed(startClear, startSolid, endSolid, endClear, startShow, endShow), dissolve)
+
+/**
+ * The plain fade of a whole-screen scroll for a TV: the same look as [fadeMask] without its offscreen copy of the whole screen. Only the
+ * two fading strips are drawn into layers of their own; the opaque middle is drawn straight and the clear ends not at all.
+ */
+internal fun Modifier.pageEdgeFade(stage: StageMetrics, spec: FadeSpec.Fixed): Modifier = drawWithContent {
+    val content = this
+    val top = stagePx(spec.startSolid, stage)
+    val bottom = size.height - stagePx(spec.endSolid, stage)
+    clipRect(top = top, bottom = bottom) { content.drawContent() }
+    fun strip(from: Float, to: Float, colors: List<Color>) {
+        if (to <= from) return
+        val area = Rect(0f, from, size.width, to)
+        drawContext.canvas.saveLayer(area, Paint())
+        clipRect(top = from, bottom = to) { content.drawContent() }
+        drawRect(Brush.verticalGradient(colors, startY = from, endY = to), area.topLeft, area.size, blendMode = BlendMode.DstIn)
+        drawContext.canvas.restore()
+    }
+    strip(stagePx(spec.startClear, stage), top, listOf(Color.Transparent, Color.Black))
+    strip(bottom, size.height - stagePx(spec.endClear, stage), listOf(Color.Black, Color.Transparent))
+}
 
 /**
  * Makes what follows (a scroll area, a layer with a fade) [horizontal] and [vertical] larger than its place on each side without moving
@@ -301,7 +347,7 @@ fun Stage(size: Float, content: @Composable () -> Unit) {
                 toStage(cutoutInsets.getRight(density, direction)), toStage(cutoutInsets.getBottom(density)),
             )
         }
-        val metrics = StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape, safe)
+        val metrics = plan.metrics(safe)
         CompositionLocalProvider(LocalStage provides metrics) {
             content()
         }

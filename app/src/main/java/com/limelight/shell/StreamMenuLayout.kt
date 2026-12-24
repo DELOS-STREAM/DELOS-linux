@@ -494,7 +494,7 @@ internal object StreamMenuLayout {
  */
 internal class DockGeometry(
     val width: Float,
-    /** The popover's distance from the stage's left, right and top edges. */
+    /** The popover's distance from the stage's left and right edges, and from its top edge where that is not [topMargin]. */
     val margin: Float,
     val compact: Boolean,
     /** The stage's height: a low compact stage sets the two button hints side by side. */
@@ -502,6 +502,10 @@ internal class DockGeometry(
     val items: List<BarItem> = BarItem.entries,
     /** The lines the tiles' labels take (1 or 2, [DockLabels.fit]): the caption and a compact dock's height leave room for them. */
     val labelLines: Int = 1,
+    /** The tallest card's distance from the stage's top edge (StatsLayout.swift · tallestCardTop). */
+    val topMargin: Float = margin,
+    /** How far the whole dock and its card stand higher than on the prototype: a TV's title-safe frame under them ([forStage]). */
+    val lift: Float = 0f,
 ) {
     private val c = StreamMenuLayout
 
@@ -539,7 +543,7 @@ internal class DockGeometry(
     private val label = c.LABEL_GAP + c.LABEL_SIZE * c.LABEL_LINE_HEIGHT * labelLines
 
     /** The dock's height: the box its tiles hang from, its bottom edge on the stage's. The caption ends [margin] above the bottom on a compact stage. */
-    val dockHeight = if (compact) tile + label + c.CAPTION_GAP + 8f + captionHeight() + margin else c.STAGE_HEIGHT - c.DOCK_TOP
+    val dockHeight = if (compact) tile + label + c.CAPTION_GAP + 8f + captionHeight() + margin else c.STAGE_HEIGHT - c.DOCK_TOP + lift
 
     /**
      * Whether the sunk dock (a popover is open) keeps the labels under its tiles. A compact stage under [LOW_STAGE] high needs their
@@ -551,7 +555,7 @@ internal class DockGeometry(
     val dockShift = if (compact) dockHeight - (tile + (if (sunkLabels) label else 0f) + margin) else c.DOCK_SHIFT
 
     /** The popover's box ends here above the stage's bottom edge: the sunk dock's ring top and the caret's gap to it. */
-    val popoverBottom = if (compact) dockHeight - dockShift - ringTop + 12f else c.POPOVER_BOTTOM
+    val popoverBottom = if (compact) dockHeight - dockShift - ringTop + 12f else c.POPOVER_BOTTOM + lift
 
     val popoverCardBottomInset = popoverBottom + c.CARET_HEIGHT
 
@@ -581,6 +585,17 @@ internal class DockGeometry(
         fun forStage(
             stage: com.limelight.shell.ui.StageMetrics, playStation: Boolean = false, items: List<BarItem> = items(playStation), labelLines: Int = 1,
         ): DockGeometry {
+            // A TV: the dock on the whole stage, so its cards may stand anywhere between the margins inside its frame; its caption keeps
+            // [FRAME_AIR] above the frame's bottom (StreamDock.swift · lift)
+            if (stage.frame != com.limelight.shell.ui.StageInsets.None && stage.shape != com.limelight.shell.ui.StageShape.COMPACT) {
+                val c = StreamMenuLayout
+                val caption = c.TILE + c.LABEL_GAP + c.LABEL_SIZE * c.LABEL_LINE_HEIGHT * labelLines + c.CAPTION_GAP + 8f + captionHeight()
+                return DockGeometry(
+                    stage.stageWidth, c.POPOVER_MARGIN + stage.frame.left, compact = false, items = items, labelLines = labelLines,
+                    topMargin = maxOf(c.POPOVER_MARGIN, stage.frame.top + c.POPOVER_MARGIN / 2f),
+                    lift = (caption + stage.frame.bottom + FRAME_AIR - (c.STAGE_HEIGHT - c.DOCK_TOP)).coerceAtLeast(0f),
+                )
+            }
             if (stage.shape != com.limelight.shell.ui.StageShape.COMPACT && stage.stageWidth >= StreamMenuLayout.STAGE_WIDTH) return when {
                 labelLines != 1 -> DockGeometry(StreamMenuLayout.STAGE_WIDTH, StreamMenuLayout.POPOVER_MARGIN, compact = false, items = items, labelLines = labelLines)
                 items == BarItem.entries -> Standard
@@ -591,6 +606,9 @@ internal class DockGeometry(
                 stage.stageWidth, COMPACT_MARGIN, compact = true, height = stage.stageHeight, items = items, labelLines = labelLines,
             )
         }
+
+        /** Between the dock's caption and the bottom of a TV's title-safe frame. */
+        const val FRAME_AIR = 16f
 
         /** A compact stage: the popover's margin, which is also the least margin of everything else. */
         const val COMPACT_MARGIN = com.limelight.shell.ui.Compact.MARGIN
@@ -707,22 +725,22 @@ internal fun compactStatsBottom(safeTop: Float, scale: Float): Float = safeTop +
 
 /**
  * Whether the Compact statistics notch stays in view over the open stream menu (owner, 2026-12-05): only where it touches no part of
- * the menu: it ends above the tallest popover card ([DockGeometry.margin] below the stage's top) and above the dock's head
+ * the menu: it ends above the tallest popover card ([DockGeometry.topMargin] below the stage's top) and above the dock's head
  * ([dockHeadTop]). It hides where it would not fit (a deep cutout at the top, a short stage).
  */
 internal fun compactStatsClearOfMenu(safeTop: Float, stageHeight: Float, g: DockGeometry, scale: Float): Boolean {
     val bottom = compactStatsBottom(safeTop, scale)
-    return bottom < g.margin && bottom < dockHeadTop(stageHeight, g)
+    return bottom < g.topMargin && bottom < dockHeadTop(stageHeight, g)
 }
 
 /**
  * Whether Full statistics in the top-left corner, rolled up to their header ([statsMenuBox]), stay in view over the open stream menu:
- * like the Compact notch ([compactStatsClearOfMenu]), only where the header ends above the tallest popover card ([DockGeometry.margin]
+ * like the Compact notch ([compactStatsClearOfMenu]), only where the header ends above the tallest popover card ([DockGeometry.topMargin]
  * below the stage's top) and above the dock's head. A compact stage's card reaches 48 px from the top, so Full hides there.
  */
 internal fun fullStatsClearOfMenu(safe: com.limelight.shell.ui.StageInsets, stageWidth: Float, stageHeight: Float, g: DockGeometry, scale: Float): Boolean {
     val bottom = statsMenuBox(compact = false, safe, stageWidth, scale).bottom
-    return bottom < g.margin && bottom < dockHeadTop(stageHeight, g)
+    return bottom < g.topMargin && bottom < dockHeadTop(stageHeight, g)
 }
 
 /** A box on the stage, stage pixels. */
@@ -797,7 +815,7 @@ internal fun rowsHeight(rows: Int): Float =
 internal fun popoverCardBottom(stageHeight: Float, g: DockGeometry = DockGeometry.Standard): Float = stageHeight - g.popoverCardBottomInset
 
 /** The tallest card on a stage [stageHeight] high: from its bottom edge up to the [StreamMenuLayout.POPOVER_MARGIN] below the stage's top. */
-internal fun popoverMaxHeight(stageHeight: Float, g: DockGeometry = DockGeometry.Standard): Float = popoverCardBottom(stageHeight, g) - g.margin
+internal fun popoverMaxHeight(stageHeight: Float, g: DockGeometry = DockGeometry.Standard): Float = popoverCardBottom(stageHeight, g) - g.topMargin
 
 /**
  * The card's height with [rows] rows when nothing scrolls, caret excluded; capped at [popoverMaxHeight], the one height

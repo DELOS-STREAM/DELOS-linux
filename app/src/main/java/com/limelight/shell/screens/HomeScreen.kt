@@ -398,14 +398,15 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         if (stage.compact) HomeCompact.layout(stage.stageWidth, stage.stageHeight, stage.safe.top, stage.safe.bottom) else null
     }
     // A tablet's covers grow by the room share (HomeStandard.tablet, variant A)
-    val standard = remember(stage.safe.top, stage.safe.bottom, stage.stageHeight, stage.stageWidth) {
-        HomeStandard.layout(stage.safe.top, stage.stageHeight, stage.safe.bottom, stage.stageWidth)
+    val standard = remember(stage) {
+        HomeStandard.layout(stage.safe.top, stage.stageHeight, stage.safe.bottom, stage.stageWidth - stage.frame.left - stage.frame.right, stage.textPx(0f))
     }
     val tablet = if (compact) null else standard.tablet
-    val covers = remember(home, tablet) {
+    val covers = remember(home, tablet, stage.frame) {
         when {
             home != null -> CoverGeometry(home.coverScale, HomeCompact.rowStart(home.coverScale))
-            tablet != null -> CoverGeometry(tablet.coverScale, HomeStandard.SIDE)
+            tablet != null -> CoverGeometry(tablet.coverScale, HomeStandard.SIDE + stage.frame.left)
+            stage.frame.left > 0f -> CoverGeometry(1f, HomeStandard.SIDE + stage.frame.left)
             else -> StandardCovers
         }
     }
@@ -592,7 +593,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         // Behind an open context menu the info block dims to 40 %
         val infoDim by animateFloatAsState(if (shell.layer is Layer.Context) .4f else 1f, tween(Motion.FADE, easing = Motion.Ease), label = "infoDim")
         // A compact stage lays the block out between the status bar and the covers (HomeCompact)
-        val infoStart = if (compact) Compact.SIDE else HomeStandard.SIDE
+        val infoStart = if (compact) Compact.SIDE else HomeStandard.SIDE + stage.frame.left
         val infoTop = home?.titleTop ?: standard.titleTop
         CompositionLocalProvider(LocalEntranceStagger provides infoIntro) {
             FocusedGameInfo(pc, focused, apps, profileStore, home, standard, resumes,
@@ -1113,8 +1114,8 @@ private fun GameInfo(
                         when {
                             beside -> Modifier.widthIn(max = logoWidth.px).then(inkLift)
                             compact -> Modifier.padding(end = Compact.SIDE.px).wrapContentHeight(unbounded = true)
-                            inkCentred -> Modifier.padding(end = HomeStandard.SIDE.px).then(inkLift)
-                            else -> Modifier.padding(end = HomeStandard.SIDE.px)
+                            inkCentred -> Modifier.padding(end = (HomeStandard.SIDE + stage.frame.right).px).then(inkLift)
+                            else -> Modifier.padding(end = (HomeStandard.SIDE + stage.frame.right).px)
                         }
                     )
                     .onGloballyPositioned {
@@ -1252,7 +1253,7 @@ private fun GameInfo(
         }
         val detailsKey: (TabletDetails) -> Any = { homeKey(pc, it.app) to (it.details != null) }
         val settled = if (tv) rememberSettledDetails(shownDetails, detailsKey) else null
-        Row(modifier.padding(end = HomeStandard.SIDE.px).height(tablet.band.px), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier.padding(end = (HomeStandard.SIDE + stage.frame.right).px).height(tablet.band.px), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.width(tablet.column.px)) {
                 title()
                 Spacer(Modifier.height(titleGap.px))
@@ -1290,7 +1291,7 @@ private fun GameInfo(
         }
     } else if (beside) {
         // The badges take the room up to the covers' end margin (they scroll where they do not fit, BadgesFit)
-        Row(modifier.padding(end = HomeStandard.SIDE.px), verticalAlignment = Alignment.CenterVertically) {
+        Row(modifier.padding(end = (HomeStandard.SIDE + stage.frame.right).px), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.glideWidth(titleWidth)) { title() }
             Spacer(Modifier.width(HomeStandard.BESIDE_GAP.px))
             info(true, Modifier.weight(1f, fill = false))
@@ -1316,7 +1317,7 @@ private fun legibleOverHero(colors: com.limelight.shell.ui.DelosColors, stage: S
     // The hero area is the stage with a margin round it, centred on it
     val dx = (area.width - stage.stageWidth) / 2f
     val dy = (area.height - stage.stageHeight) / 2f
-    val right = stage.stageWidth - HomeStandard.SIDE
+    val right = stage.stageWidth - HomeStandard.SIDE - stage.frame.right
     val background = luma.over(
         (right - tablet.details + dx) / area.width, (tablet.bandTop + dy) / area.height,
         (right + dx) / area.width, (tablet.bandTop + tablet.band + dy) / area.height,

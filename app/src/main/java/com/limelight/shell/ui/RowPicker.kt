@@ -174,9 +174,10 @@ private fun PickerSheet(request: RowPopupRequest, layerAt: Offset, haze: HazeSta
     val area = ContextMenuLayout.area(stage.stageHeight, stage.safe.top, stage.safe.bottom)
     val top = area.top
     val bottom = area.bottom
+    val side = P.SIDE_MARGIN + stage.frame.left
     val place = when (popup) {
-        is RowPopup.Options -> P.options(anchor, popup.count, popup.selected, stage.stageWidth, stage.stageHeight, top, bottom)
-        is RowPopup.Value -> P.value(anchor, stage.stageWidth, stage.stageHeight, top, bottom)
+        is RowPopup.Options -> P.options(anchor, popup.count, popup.selected, stage.stageWidth, stage.stageHeight, top, bottom, side)
+        is RowPopup.Value -> P.value(anchor, stage.stageWidth, stage.stageHeight, top, bottom, side)
     }
     val hook = remember { CloseHook() }
     val feedback = LocalFeedback.current

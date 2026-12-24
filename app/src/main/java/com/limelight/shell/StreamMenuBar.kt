@@ -23,6 +23,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import com.limelight.shell.ui.fixedTpx
 import com.limelight.shell.ui.inPalette
 import com.limelight.shell.ui.smallBaked
 import com.limelight.shell.ui.hintLift
@@ -369,7 +370,7 @@ private fun DockHead(title: String, enter: () -> Float, exit: () -> Float, modif
         MarqueeText(
             title,
             style = TextStyle(
-                color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = L.TITLE_SIZE.fsp,
+                color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = L.TITLE_SIZE.fixedTpx,
                 lineHeight = L.TITLE_LINE_HEIGHT.em, lineHeightStyle = CssLineHeight, letterSpacing = (-.005f).em, shadow = shadow,
             ),
             modifier = Modifier.widthIn(max = maxTitleWidth.px),
@@ -665,7 +666,7 @@ private fun TileCell(
                 contentAlignment = Alignment.Center,
             ) {
                 Symbol(
-                    spec.icon, g.icon.fsp, iconColor,
+                    spec.icon, g.icon.fixedTpx, iconColor,
                     Modifier.graphicsLayer {
                         scaleX = iconScale
                         scaleY = iconScale

@@ -15,8 +15,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.LineHeightStyle
-import androidx.compose.ui.unit.TextUnit
-import androidx.compose.ui.unit.sp
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.cssLinearGradient
 
@@ -33,10 +31,6 @@ internal val CssLineHeight = LineHeightStyle(LineHeightStyle.Alignment.Center, L
 @ReadOnlyComposable
 internal fun stageScale(): Float = LocalStage.current.dpPerPx * LocalDensity.current.density
 
-/** Stage pixels -> text size that ignores the interface text scale (the prototype's title and icons are not scaled). */
-internal val Number.fsp: TextUnit
-    @Composable @ReadOnlyComposable
-    get() = (toFloat() * LocalStage.current.dpPerPx / LocalDensity.current.fontScale).sp
 
 /**
  * The blur radius of Android's shadow layer for a CSS blur of [cssBlur] pixels: CSS blurs with a Gaussian of

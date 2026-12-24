@@ -409,7 +409,7 @@ fun SignalPill(signal: NetworkSignal, modifier: Modifier = Modifier) {
                 append(line.substring(name.length))
             },
             maxLines = 1, softWrap = false,
-            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 22.tpx, lineHeight = 28.tpx),
+            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 22.tpx, lineHeight = (28f / 22f).em),
             modifier = Modifier
                 .graphicsLayer {
                     this.alpha = alpha.value

@@ -33,7 +33,18 @@ data class StagePlan(
     val stageWidth: Float,
     val stageHeight: Float,
     val shape: StageShape,
-)
+    /** A TV's title-safe frame in stage pixels ([StagePlanner.TV_FRAME_X], [StagePlanner.TV_FRAME_Y]); zero on every other device. */
+    val frame: StageInsets = StageInsets.None,
+    /** The smallest text and icon size, dp: a TV's ([StagePlanner.TV_MIN_TEXT]), 0 (none) on every other device. */
+    val minTextDp: Float = 0f,
+) {
+    /**
+     * The stage of a window planned like this whose display cutout is [cutout]. Every stage DELOS draws on comes from here (the shell's, the
+     * stream menu's, the statistics', the volume dial's), so a TV's frame and smallest text are the same in all of them.
+     */
+    fun metrics(cutout: StageInsets = StageInsets.None): StageMetrics =
+        StageMetrics(dpPerPx, stageWidth, stageHeight, shape, cutout.atLeast(frame), frame = frame, minTextDp = minTextDp)
+}
 
 /** What sizes the stage besides the window: the panel's physical size and Settings → Appearance → Interface size. */
 @Immutable
@@ -45,15 +56,16 @@ data class StageSizing(
     val mmPerDp: Float? = null,
     /** The interface size: 1 is Automatic, 0.8–1.2 a smaller or larger interface ([com.limelight.shell.settings.InterfaceSize]). */
     val size: Float = 1f,
-    /** The share of the window's fit a stage pixel takes where the panel's size is unknown: [TV_FIT_SHARE] on a TV. */
-    val fitShare: Float = if (TvLook.on) TV_FIT_SHARE else 1f,
+    /** The window is a TV's: its stage pixel takes [TV_FIT_SHARE] of the window's fit, and the plan has a TV's frame and smallest text. */
+    val tv: Boolean = TvLook.on,
 ) {
     companion object {
         /**
-         * A TV is the largest screen DELOS runs on: its stage holds 2400 × 1350 stage pixels, so every screen takes its tablet layout with all
-         * of its information, as on an iPad (owner, 2026-12-24).
+         * A TV is the largest screen DELOS runs on: its stage holds 2807 × 1579 stage pixels, so inside its title-safe frame
+         * ([StagePlanner.TV_FRAME_X]) every screen takes its tablet layout with all of its information, as on an iPad (owner, 2026-12-24).
+         * Apple TV has the same number (Stage.swift · StageSizing.tvFitShare).
          */
-        const val TV_FIT_SHARE = .8f
+        const val TV_FIT_SHARE = .684f
     }
 }
 
@@ -140,16 +152,36 @@ object StagePlanner {
 
     private const val STANDARD_ASPECT = 16f / 9f
 
+    /**
+     * A TV's title-safe frame, which content keeps within: a TV may cut the edges of the picture off (overscan). Shares of the window's
+     * width (each side) and height (above and below): 45 and 30 dp of a 960 × 540 dp window, as Apple TV's 90 and 60 of 1920 × 1080 points
+     * (owner, 2026-12-24; Stage.swift · tvTitleSafeArea).
+     */
+    const val TV_FRAME_X = 45f / 960f
+    const val TV_FRAME_Y = 30f / 540f
+
+    /**
+     * A TV's smallest text and icon size, stage pixels at the Automatic interface size: the captions of the design, which was made for a
+     * handheld (14 to 23), are hard to read from the sofa and are raised to it ([tpx]). A fixed size on the screen: the interface size does
+     * not change it (Stage.swift · tvMinimumText).
+     */
+    const val TV_MIN_TEXT = 24f
+
     fun plan(widthDp: Float, heightDp: Float, sizing: StageSizing = StageSizing()): StagePlan {
         if (widthDp <= 0f || heightDp <= 0f) return StagePlan(1f, STAGE_WIDTH, STAGE_HEIGHT, StageShape.STANDARD)
         val fit = min(widthDp / STAGE_WIDTH, heightDp / STAGE_HEIGHT)
         // The window's diagonal in inches: the panel's, as the shell always runs in full screen
         val inches = sizing.mmPerDp?.let { hypot(widthDp, heightDp) * it / MM_PER_INCH } ?: 0f
-        val dpPerPx = minOf(automatic(fit, sizing.mmPerDp, inches, sizing.fitShare) * sizing.size, widthDp / MIN_STAGE_WIDTH, heightDp / MIN_STAGE_HEIGHT)
+        val share = if (sizing.tv) StageSizing.TV_FIT_SHARE else 1f
+        val dpPerPx = minOf(automatic(fit, sizing.mmPerDp, inches, share) * sizing.size, widthDp / MIN_STAGE_WIDTH, heightDp / MIN_STAGE_HEIGHT)
         // The limiting axis is 1920 or 1080 stage pixels exactly, not w / (w / 1920) with its rounding error
         val stageWidth = snap(widthDp / dpPerPx, STAGE_WIDTH)
         val stageHeight = snap(heightDp / dpPerPx, STAGE_HEIGHT)
-        return StagePlan(dpPerPx, stageWidth, stageHeight, classify(stageWidth, stageHeight))
+        val shape = classify(stageWidth, stageHeight)
+        if (!sizing.tv) return StagePlan(dpPerPx, stageWidth, stageHeight, shape)
+        val x = widthDp * TV_FRAME_X / dpPerPx
+        val y = heightDp * TV_FRAME_Y / dpPerPx
+        return StagePlan(dpPerPx, stageWidth, stageHeight, shape, StageInsets(x, y, x, y), TV_MIN_TEXT * automatic(fit, sizing.mmPerDp, inches, share))
     }
 
     /**
@@ -193,12 +225,16 @@ object StagePlanner {
         if (pixels <= 0 || density <= 0f || dpPerPx <= 0f) 0f else pixels / density / dpPerPx
 }
 
-/** The display cutout in stage pixels on each edge: status bar, hint bar and edge-anchored content keep clear of it. */
+/** The display cutout, or a TV's title-safe frame, in stage pixels on each edge: status bar, hint bar and edge-anchored content keep clear of it. */
 @Immutable
 data class StageInsets(val left: Float = 0f, val top: Float = 0f, val right: Float = 0f, val bottom: Float = 0f) {
     /** The same insets in a stage whose pixel is [factor] times as big (the zoomed bars of the interface scale). */
     fun dividedBy(factor: Float): StageInsets =
         if (factor == 1f || factor <= 0f) this else StageInsets(left / factor, top / factor, right / factor, bottom / factor)
+
+    /** These insets, on each edge at least [other]'s. */
+    fun atLeast(other: StageInsets): StageInsets =
+        if (other == None) this else StageInsets(maxOf(left, other.left), maxOf(top, other.top), maxOf(right, other.right), maxOf(bottom, other.bottom))
 
     companion object {
         val None = StageInsets()

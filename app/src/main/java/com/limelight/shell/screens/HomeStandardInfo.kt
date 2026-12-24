@@ -123,6 +123,16 @@ internal object HomeStandard {
      */
     const val DETAILS_NEED = 494f
 
+    /** [DETAILS_NEED] with no text under [textFloor] stage pixels ([StageMetrics.textPx] of 0; a TV's 24): what the tiles' lines grow by. */
+    fun detailsNeed(textFloor: Float): Float {
+        fun rows(floor: Float): Float {
+            val label = maxOf(FactTile.LABEL.toFloat(), floor) * FactTile.LINE + FactTile.VALUE_TOP
+            val value = maxOf(FactTile.VALUE.toFloat(), floor) * FactTile.LINE
+            return 2f * maxOf(FactTile.DISC, label + value) + maxOf(FactTile.DISC, label + 2f * value)
+        }
+        return DETAILS_NEED + rows(textFloor) - rows(0f)
+    }
+
     /** Tablet (A): the least height of a facts card: one row of tiles. */
     const val FACTS_MIN = 134f
 
@@ -158,19 +168,20 @@ internal object HomeStandard {
         ringTop(stageHeight, safeBottom) - INFO_RING_GAP - ScreenInsets.headerContent(ScreenHeader.STATUS_BAR, safeTop) - ScreenInsets.GAP_TOP
 
     /**
-     * The tablet variant A ([HomeTablet]) on a stage [stageWidth] × [stageHeight] whose content area is clearly taller than the Odin's
+     * The tablet variant A ([HomeTablet]) on a stage [stageHeight] high and [stageWidth] wide between a TV's frame, whose content area is clearly taller than the Odin's
      * ([RoomShare.tablet]); null elsewhere or where the band does not hold its left column: the title box gives way first, down to what the
-     * title needs ([TITLE_NEED]), then the description's lines, down to one (L12).
+     * title needs ([TITLE_NEED]), then the description's lines, down to one (L12). [textFloor]: the stage's smallest text.
      */
-    fun tablet(stageWidth: Float, stageHeight: Float, safeTop: Float = 0f, safeBottom: Float = 0f): HomeTablet? {
+    fun tablet(stageWidth: Float, stageHeight: Float, safeTop: Float = 0f, safeBottom: Float = 0f, textFloor: Float = 0f): HomeTablet? {
         val area = contentArea(stageHeight, safeTop, safeBottom, ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
         if (!RoomShare.tablet(compact = false, area.height)) return null
         val grown = RoomShare.of(stageWidth, area.height, RoomShare.COVER_CAP)
         fun bandAt(scale: Float) = ringTop(stageHeight, safeBottom, scale) - INFO_RING_GAP - area.top
         // The covers give up some of their growth where that lets the whole right column in (L12; owner, 2026-12-24: a 16:9 TV)
+        val need = detailsNeed(textFloor)
         var scale = grown
-        while (scale > 1f && bandAt(scale) < DETAILS_NEED) scale = maxOf(1f, scale - .01f)
-        if (bandAt(scale) < DETAILS_NEED) scale = grown
+        while (scale > 1f && bandAt(scale) < need) scale = maxOf(1f, scale - .01f)
+        if (bandAt(scale) < need) scale = grown
         val band = bandAt(scale)
         val room = stageWidth - 2f * SIDE
         val details = minOf(DETAILS_WIDTH, room - minOf(COLUMN_MAX, room * COLUMN_SHARE) - COLUMNS_GAP)
@@ -186,8 +197,8 @@ internal object HomeStandard {
      * The layout; [safeTop] and [safeBottom] are the display cutout. A tablet's ([tablet], first in the chain) where it applies, else the
      * standard one on a stage [stageHeight] high.
      */
-    fun layout(safeTop: Float = 0f, stageHeight: Float = DESIGN_HEIGHT, safeBottom: Float = 0f, stageWidth: Float = StagePlanner.STAGE_WIDTH): StandardInfo {
-        tablet(stageWidth, stageHeight, safeTop, safeBottom)?.let {
+    fun layout(safeTop: Float = 0f, stageHeight: Float = DESIGN_HEIGHT, safeBottom: Float = 0f, stageWidth: Float = StagePlanner.STAGE_WIDTH, textFloor: Float = 0f): StandardInfo {
+        tablet(stageWidth, stageHeight, safeTop, safeBottom, textFloor)?.let {
             return StandardInfo(it.bandTop, it.titleBox, TABLET_GAP, HomeCompact.blockHeight, tablet = it)
         }
         val statusBottom = ScreenInsets.headerContent(ScreenHeader.STATUS_BAR, safeTop)
