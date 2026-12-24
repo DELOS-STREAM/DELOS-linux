@@ -294,13 +294,16 @@ class StreamStatsPanel internal constructor(
             val compact = content.compactState.value
             // Composed while it shows and while it goes (StatsPresence)
             val visible by remember { derivedStateOf { content.presence.visible } }
+            // Blurring what lies under a window makes the system draw the video itself instead of handing it to the display, and an HDR
+            // picture changes its brightness then (owner on the AYN Thor, 2026-12-24): the plain plate over HDR
+            val hdr by remember { derivedStateOf { content.stats.value?.hdr == true } }
             val staysInMenu = if (compact) compactStaysInMenu(safe) else fullStaysInMenu(safe)
             when {
                 !visible -> Unit
                 // Compact as its plain plate: the menu's window has blurred everything under it already
                 inMenu -> if (staysInMenu) Content()
                 streamHidden.value -> Unit
-                compact && content.stats.value != null -> CompactStatsGlass({ content.presence.pill.value },
+                compact && !hdr && content.stats.value != null -> CompactStatsGlass({ content.presence.pill.value },
                     fallback = { Content() }) { content.Content(windowGlass = true) }
                 else -> Content()
             }

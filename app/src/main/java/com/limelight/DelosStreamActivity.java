@@ -2087,6 +2087,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     /** Whether the stream is in HDR now (the screenshot tone-maps its PQ picture). */
     private volatile boolean hdrActive;
 
+    /** Whether the stream is in HDR now: no window may blur the picture then ([CompactStatsGlass], the volume dial). */
+    public boolean isHdrActive() {
+        return hdrActive;
+    }
+
     @Override
     public void setHdrMode(boolean enabled, byte[] hdrMetadata) {
         hdrActive = enabled;
