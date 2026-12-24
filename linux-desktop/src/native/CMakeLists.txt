@@ -159,6 +159,13 @@ add_executable(delos-surround-smoke surround_smoke.cpp linux_audio_renderer.cpp)
 target_compile_features(delos-surround-smoke PRIVATE cxx_std_17)
 target_link_libraries(delos-surround-smoke PRIVATE PkgConfig::OPUS PkgConfig::PULSE PkgConfig::PULSE_SIMPLE Threads::Threads)
 
+# The sound output's waits and recovery (DELOS-STREAM/DELOS-linux#57) against a sound server made up in the program: libpulse's headers
+# only, the functions are the program's own. Not part of the user package.
+add_executable(delos-audio-output-smoke audio_output_smoke.cpp linux_audio_renderer.cpp)
+target_compile_features(delos-audio-output-smoke PRIVATE cxx_std_17)
+target_include_directories(delos-audio-output-smoke PRIVATE ${PULSE_INCLUDE_DIRS})
+target_link_libraries(delos-audio-output-smoke PRIVATE PkgConfig::OPUS Threads::Threads)
+
 # Explicit SDL video renderer smoke program; run with SDL_VIDEODRIVER=dummy
 # for a headless lifecycle/queue check. It is not part of the user package.
 add_executable(delos-sdl-video-smoke sdl_video_renderer_smoke.cpp sdl_video_renderer.cpp)

@@ -209,15 +209,24 @@ class NativeMoonlightConnection(
 
     /**
      * The audio playback's numbers since the audio started, for the diagnostic log ([com.limelight.desktop.streaming.AudioLog]); the
-     * peak is the loudest sample since the last call. Null before the audio renderer exists.
+     * peak is the loudest sample since the last call. [losses] counts the times the sound output was lost during the stream (the last
+     * one's [lossReason]: PulseAudio's error code, or [STALLED]), [reopens] the times DELOS opened it again. Null while no stream has sound.
      */
     data class AudioStats(
         val sampleRate: Int, val channels: Int, val packets: Long, val decodeFailures: Long, val framesWritten: Long,
-        val framesDropped: Long, val queueDrops: Long, val peak: Int, val underruns: Long = 0,
-    )
+        val framesDropped: Long, val queueDrops: Long, val peak: Int, val underruns: Long = 0, val deviceMoves: Long = 0,
+        val losses: Long = 0, val lossReason: Int = 0, val reopens: Long = 0, val open: Boolean = true,
+    ) {
+        companion object {
+            /** [lossReason] of an output that took no sound for two seconds (LinuxAudioRenderer::Stats::kStalled). */
+            const val STALLED = -1
+        }
+    }
 
+    /** Never waits, whatever the sound output does: the UI thread asks. */
     fun audioStats(): AudioStats? = nativeAudioStats()?.let {
-        AudioStats(it[0].toInt(), it[1].toInt(), it[2], it[3], it[4], it[5], it[6], it[7].toInt(), it.getOrElse(8) { 0L })
+        AudioStats(it[0].toInt(), it[1].toInt(), it[2], it[3], it[4], it[5], it[6], it[7].toInt(), it[8], it[9], it[10], it[11].toInt(),
+            it[12], it[13] != 0L)
     }
 
     /** The stream's channels while its sound plays, 0 otherwise (the statistics overlay's Audio reading). */

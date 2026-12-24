@@ -93,8 +93,9 @@ jmethodID g_video_hdr_published = nullptr;
 jmethodID g_video_decoder_status = nullptr;
 std::unique_ptr<FfmpegVideoDecoder> g_video_decoder;
 std::mutex g_video_decoder_mutex;
-std::unique_ptr<LinuxAudioRenderer> g_audio_renderer;
-std::mutex g_audio_renderer_mutex;
+// Every stream's sound output. It has its own lock: one here, held while a packet waited for room, kept the UI thread waiting too when
+// it asked for the numbers (nativeAudioStats, DELOS-STREAM/DELOS-linux#57).
+LinuxAudioRenderer g_audio_renderer;
 // Audio packets left out because Moonlight's playout queue held more than 40 ms (cbAudioSubmit), for the diagnostic log
 std::atomic<uint64_t> g_audio_queue_drops{0};
 FfmpegVideoSurface g_video_surface{};
@@ -1093,56 +1094,35 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
 int cbAudioInit(int audioConfig, const POPUS_MULTISTREAM_CONFIGURATION opus, void*, int) {
     (void)audioConfig;
     if (opus == nullptr || opus->channelCount < 1 || opus->channelCount > AUDIO_CONFIGURATION_MAX_CHANNEL_COUNT) return -1;
-    std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
-    g_audio_renderer = std::make_unique<LinuxAudioRenderer>();
-    if (!g_audio_renderer->initialize(opus->sampleRate, opus->channelCount, opus->streams,
+    if (!g_audio_renderer.initialize(opus->sampleRate, opus->channelCount, opus->streams,
             opus->coupledStreams, opus->mapping, opus->channelCount)) {
         std::fprintf(stderr, "[DELOS stream] Opus/PulseAudio-compatible output initialization failed: rate=%d channels=%d\n",
                      opus->sampleRate, opus->channelCount);
-        g_audio_renderer.reset();
         return -1;
     }
     std::fprintf(stderr, "[DELOS stream] Opus audio initialized: rate=%d channels=%d backend=%s\n",
-                 opus->sampleRate, opus->channelCount, g_audio_renderer->backendName().c_str());
+                 opus->sampleRate, opus->channelCount, g_audio_renderer.backendName().c_str());
     return 0;
 }
 void cbAudioStart() {
-    bool started = true;
-    std::string backend = "none";
-    int rate = 0, channels = 0;
-    {
-        std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
-        g_audio_queue_drops.store(0, std::memory_order_relaxed);
-        if (g_audio_renderer != nullptr) {
-            started = g_audio_renderer->start();
-            backend = g_audio_renderer->backendName();
-            const auto stats = g_audio_renderer->takeStats();
-            rate = stats.sampleRate;
-            channels = stats.channels;
-        }
-    }
+    g_audio_queue_drops.store(0, std::memory_order_relaxed);
+    const bool started = g_audio_renderer.start();
+    const auto stats = g_audio_renderer.takeStats();
     std::fprintf(stderr, "[DELOS stream ts=%lld session=%s] audio renderer start: rate=%d channels=%d backend=%s started=%s\n",
-                 logTimestampMs(), g_session_id.c_str(), rate, channels, backend.c_str(), started ? "yes" : "no");
+                 logTimestampMs(), g_session_id.c_str(), stats.sampleRate, stats.channels, g_audio_renderer.backendName().c_str(),
+                 started ? "yes" : "no");
     if (!started) LiInterruptConnection();
 }
-void cbAudioStop() {
-    std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
-    if (g_audio_renderer != nullptr) g_audio_renderer->stop();
-}
-void cbAudioCleanup() {
-    std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
-    if (g_audio_renderer != nullptr) { g_audio_renderer->cleanup(); g_audio_renderer.reset(); }
-}
+void cbAudioStop() { g_audio_renderer.stop(); }
+void cbAudioCleanup() { g_audio_renderer.cleanup(); }
 void cbAudioSubmit(char* data, int length) {
-    std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
-    if (g_audio_renderer == nullptr) return;
     if (length < 0 || (data == nullptr && length != 0) || length > 65536) return;
     // Keep the playout queue bounded like Android's audio renderer.
     if (LiGetPendingAudioDuration() > 40) {
         g_audio_queue_drops.fetch_add(1, std::memory_order_relaxed);
         return;
     }
-    g_audio_renderer->submit(reinterpret_cast<const unsigned char*>(data), length);
+    g_audio_renderer.submit(reinterpret_cast<const unsigned char*>(data), length);
 }
 
 CONNECTION_LISTENER_CALLBACKS connectionCallbacks = {
@@ -2004,31 +1984,27 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeTakePyroWav
 }
 
 // The stream's sound for the statistics overlay's Audio reading (Android: AndroidAudioRenderer.publishReading): its channels while
-// the audio renderer plays it, 0 before it opened or after it closed. The UI thread asks once a second: it never waits for a renderer
-// that is opening (a sound server connection can take seconds), it reads 0 then.
+// the audio renderer plays it, 0 before it opened or after it closed. The UI thread asks once a second.
 extern "C" JNIEXPORT jint JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeAudioChannels(JNIEnv*, jobject) {
-    std::unique_lock<std::mutex> guard(g_audio_renderer_mutex, std::try_to_lock);
-    if (!guard.owns_lock() || g_audio_renderer == nullptr) return 0;
-    return g_audio_renderer->streamChannels();
+    return g_audio_renderer.streamChannels();
 }
 
 // The audio side of the stream's diagnostic log (LinuxAudioRenderer::Stats): sample rate, channels, packets submitted, packets Opus
 // refused, sample frames written and dropped, packets left out by the 40 ms queue bound, and the loudest sample since the last call
-// (0: the PC sends silence), and the sound server's underruns. Null before the audio renderer exists.
+// (0: the PC sends silence), the sound server's underruns, the moves to another output, the losses of the output, the last one's reason,
+// the times it opened again and whether it is open. Null while no stream has sound. The UI thread asks.
 extern "C" JNIEXPORT jlongArray JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeAudioStats(JNIEnv* env, jobject) {
-    LinuxAudioRenderer::Stats stats;
-    {
-        std::lock_guard<std::mutex> guard(g_audio_renderer_mutex);
-        if (g_audio_renderer == nullptr) return nullptr;
-        stats = g_audio_renderer->takeStats();
-    }
-    const jlong values[9] = {stats.sampleRate, stats.channels, static_cast<jlong>(stats.packets), static_cast<jlong>(stats.decodeFailures),
+    const LinuxAudioRenderer::Stats stats = g_audio_renderer.takeStats();
+    if (stats.sampleRate == 0) return nullptr;
+    const jlong values[14] = {stats.sampleRate, stats.channels, static_cast<jlong>(stats.packets), static_cast<jlong>(stats.decodeFailures),
         static_cast<jlong>(stats.framesWritten), static_cast<jlong>(stats.framesDropped),
-        static_cast<jlong>(g_audio_queue_drops.load(std::memory_order_relaxed)), stats.peak, static_cast<jlong>(stats.underruns)};
-    jlongArray result = env->NewLongArray(9);
-    if (result != nullptr) env->SetLongArrayRegion(result, 0, 9, values);
+        static_cast<jlong>(g_audio_queue_drops.load(std::memory_order_relaxed)), stats.peak, static_cast<jlong>(stats.underruns),
+        static_cast<jlong>(stats.deviceMoves), static_cast<jlong>(stats.losses), stats.lossReason, static_cast<jlong>(stats.reopens),
+        stats.open ? 1 : 0};
+    jlongArray result = env->NewLongArray(14);
+    if (result != nullptr) env->SetLongArrayRegion(result, 0, 14, values);
     return result;
 }
 

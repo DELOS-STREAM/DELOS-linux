@@ -61,4 +61,5 @@ is Linux-specific (state of 2026-12-16, release 1.7.0).
 | Interface haptics, DualSense haptics and Razer Kishi V3 Pro / Pro XL rumble and haptics on Linux | Not run on Linux hardware yet | The Android implementation on the AYN Odin |
 | DELOS Tide's even frames for 30 fps games on 90 or 120 Hz screens on Linux | Not run in a stream on Linux hardware yet | Not tested |
 | Remove letterboxing on Linux | Not run on Linux hardware yet | Not tested |
+| Sound that comes back during a stream after the sound server restarts or its output stops ([DELOS-linux#57](https://github.com/DELOS-STREAM/DELOS-linux/issues/57)) | Not run against PipeWire or on a Steam Deck yet | The recovery against a made-up sound server (`audio_output_smoke.cpp`) on macOS |
 | Variable refresh rate | Not available on Linux | Not applicable |

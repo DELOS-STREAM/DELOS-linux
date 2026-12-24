@@ -21,4 +21,17 @@ class AudioLogTest {
         assertTrue(log.line(stats(2500, 480_000, 7000, dropped = 120_000)).endsWith("dropped 120000, queue-bound drops 0, " +
             "underruns 0, Opus failures 0; peak 7000 of 32767; nothing played"))
     }
+
+    @Test fun aLostOutputIsNamedOnceWithItsReasonAndItsReturn() {
+        val log = AudioLog()
+        val playing = stats(1000, 240_000, 9000)
+        log.line(playing)
+        val lost = playing.copy(packets = 2000, framesDropped = 240_000, losses = 1, lossReason = AudioStats.STALLED, open = false)
+        assertTrue(log.line(lost).endsWith("; no sound output is open; output lost: it took no sound for 2 s"))
+        assertTrue(log.line(lost.copy(packets = 3000, framesDropped = 480_000)).endsWith("peak 9000 of 32767; no sound output is open"))
+        assertTrue(log.line(lost.copy(packets = 4000, framesWritten = 480_000, reopens = 1, open = true))
+            .endsWith("peak 9000 of 32767; output opened again"))
+        assertTrue(log.line(lost.copy(packets = 5000, framesWritten = 720_000, deviceMoves = 1, losses = 2, lossReason = 11, reopens = 2, open = true))
+            .endsWith("; moved to another output; output lost: the sound server ended it (PulseAudio error 11); output opened again"))
+    }
 }
