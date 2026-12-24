@@ -249,6 +249,13 @@ val videoPlacementSmoke = tasks.register<Exec>("videoPlacementSmoke") {
 }
 tasks.named("test") { dependsOn(videoPlacementSmoke) }
 
+// The bridge's limits for a stream request (stream_limits.h), without a host or a decoder.
+val streamLimitsSmoke = tasks.register<Exec>("streamLimitsSmoke") {
+    dependsOn(buildNativeAdapters)
+    commandLine(nativeBuildDirectory.get().file("delos-stream-limits-smoke").asFile.absolutePath)
+}
+tasks.named("test") { dependsOn(streamLimitsSmoke) }
+
 val hdrSmoke = tasks.register<Exec>("hdrSmoke") {
     dependsOn(buildNativeAdapters)
     val window = providers.gradleProperty("hdrSmokeWindow").isPresent

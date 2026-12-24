@@ -309,6 +309,11 @@ internal class NativeStream(
         PsConnection.closeParkedSession()
         try {
             val target = StreamTarget.from(intent)
+            unsupportedSize(prefConfig)?.let { reason ->
+                DiagLog.e("Stream", "The stream cannot start: ${prefConfig.width}x${prefConfig.height} with ${prefConfig.videoFormat}") // l10n-ignore
+                runOnUiThread { failToStart(null, 0, getString(reason)) }
+                return
+            }
             goOn("the HDR check")
             // HDR as DelosStreamActivity decides it: the display (here the presenter's window surface) shows HDR10 and the decoder
             // has a Main10 profile; the stream window then opens, and takes over the launch, before the launch asks the PC for HDR. A
@@ -1471,7 +1476,7 @@ internal class NativeStream(
             return LinuxStreamRequest(
                 width = prefs.width,
                 height = prefs.height,
-                framesPerSecond = prefs.fps.roundToInt(),
+                framesPerSecond = prefs.fps.roundToInt().coerceAtLeast(1),
                 bitrateKbps = if (metered) prefs.meteredBitrate else prefs.bitrate,
                 resolutionScalePercent = prefs.resolutionScaleFactor,
                 localAudio = prefs.playHostAudio,
@@ -1485,8 +1490,20 @@ internal class NativeStream(
                 fullRange = prefs.fullRange,
                 // Warp Drive and Warp 2 (StreamDisplayPlanner.java:313-315): the PC renders at twice or four times the frame rate,
                 // the window shows the newest frame (their Frame pacing is minimum latency, PreferenceConfiguration.getFramePacingValue)
-                streamFramesPerSecond = (prefs.fps * prefs.framePacingWarpFactor.coerceAtLeast(1)).roundToInt(),
+                streamFramesPerSecond = (prefs.fps * prefs.framePacingWarpFactor.coerceAtLeast(1)).roundToInt().coerceAtLeast(1),
             )
+        }
+
+        /**
+         * Why this computer cannot decode the chosen resolution, null when it can: above 4096 pixels PC encoders and hardware
+         * decoders offer no H.264, so HEVC or AV1 must be allowed (NvConnection.java:316-319), and above the decoder's own limit nothing decodes it.
+         * Asked before the PC starts the game.
+         */
+        fun unsupportedSize(prefs: PreferenceConfiguration): Int? = when {
+            prefs.width !in LinuxStreamRequest.SIZE || prefs.height !in LinuxStreamRequest.SIZE -> R.string.stream_result_decoder
+            (prefs.width > 4096 || prefs.height > 4096) &&
+                supportedVideoFormats(prefs) and MoonBridge.VIDEO_FORMAT_MASK_H264.inv() == 0 -> R.string.conn_above_4k_device
+            else -> null
         }
 
         /**

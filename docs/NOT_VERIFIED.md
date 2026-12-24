@@ -59,6 +59,8 @@ is Linux-specific (state of 2026-12-16, release 1.7.0).
 | Arch, CachyOS and other distributions on desktop PCs, the Arch package and the Flatpak outside the Deck | No recorded test run for 1.7.0 | Builds and package checks in the Linux release workflow |
 | NVIDIA graphics cards | No recorded test | Not tested |
 | Balanced frame pacing with the stream's cadence, in the DELOS window and the HDR window | Not yet run in a stream | Unit tests of the rule and of both windows' draw timing on a simulated clock (`RefreshFramePacingTest`, `StreamPacingTest`) |
+| Warp Drive and Warp 2 above 240 FPS in total, and streams from screens above 240 Hz | No such run yet; no screen above 240 Hz | Unit tests of the request and the native limits |
+| Streams wider than 4096 pixels (5120 × 1440) | No ultrawide screen | Unit tests of the request and the native limits |
 | Interface haptics, DualSense haptics and Razer Kishi V3 Pro / Pro XL rumble and haptics on Linux | Not run on Linux hardware yet | The Android implementation on the AYN Odin |
 | DELOS Tide's even frames for 30 fps games on 90 or 120 Hz screens on Linux | Not run in a stream on Linux hardware yet | Not tested |
 | Remove letterboxing on Linux | Not run on Linux hardware yet | Not tested |

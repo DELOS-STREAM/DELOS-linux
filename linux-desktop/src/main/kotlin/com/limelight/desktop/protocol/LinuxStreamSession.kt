@@ -27,13 +27,20 @@ data class LinuxStreamRequest(
     val streamFramesPerSecond: Int = framesPerSecond,
 ) {
     init {
-        require(width in 640..4096 && height in 360..4096) { "Unsupported stream dimensions" }
-        require(framesPerSecond in 30..240) { "Frame rate must be between 30 and 240 Hz" }
-        require(bitrateKbps in 1000..1_000_000) { "Bitrate must be between 1 and 1000 Mbps" }
+        // Android sends what Settings offer. Only what cannot run here is refused, as the native bridge does (stream_limits.h): the
+        // decoder's largest picture, and a frame rate or bitrate of nothing. Warp 2 on a fast screen asks for well above 240 FPS.
+        require(width in SIZE && height in SIZE) { "Unsupported stream dimensions" }
+        require(framesPerSecond > 0 && streamFramesPerSecond > 0) { "Frame rate must be above 0" }
+        require(bitrateKbps > 0) { "Bitrate must be above 0" }
         require(resolutionScalePercent in 20..200) { "Resolution scale must be between 20 and 200 percent" }
         require(audioChannels in setOf(2, 6, 8)) { "Audio must use stereo, 5.1, or 7.1 channels" }
         require(audioChannelMask in 0..0xffff) { "Invalid audio channel mask" }
         require(controllerMask in 0..0xffff) { "Invalid controller mask" }
+    }
+
+    companion object {
+        /** The picture sizes the decoder opens (FfmpegVideoDecoder::open; stream_limits.h). */
+        val SIZE = 16..8192
     }
 }
 
