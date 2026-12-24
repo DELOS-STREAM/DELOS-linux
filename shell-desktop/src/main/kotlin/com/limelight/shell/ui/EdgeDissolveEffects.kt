@@ -34,9 +34,9 @@ internal fun dissolveShaderEffect(vertical: Boolean, inner: Float, outer: Float,
 @Suppress("UNUSED_PARAMETER")
 internal fun dissolveBandEffect(vertical: Boolean, rampFrom: Float, rampTo: Float, sigma: Float): RenderEffect? = null
 
-/** A TV (Steam's Big Picture on a TV, [isTvDevice]) draws the plain fade; Battery Saver has no desktop counterpart. */
+/** Nothing: no desktop is a weak TV device ([isTvDevice]), and Battery Saver has no desktop counterpart. */
 @Suppress("UnusedReceiverParameter")
-internal fun CompositionLocalConsumerModifierNode.dissolveDeviceBlock(): String? = if (DesktopTv.on) "off: TV" else null // l10n-ignore: debug cost line
+internal fun CompositionLocalConsumerModifierNode.dissolveDeviceBlock(): String? = null
 
 /** Whether live backdrop blur may run now ([liquidGlass]): not with Skiko's software renderer. */
 @Suppress("UNUSED_PARAMETER")

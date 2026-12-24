@@ -16,12 +16,12 @@ class DesktopTvTest {
     }
 
     @Test
-    fun `Big Picture on a TV is the TV look, on a handheld or a monitor it is not`() {
-        assertTrue(DesktopTv.tvLook(mapOf("SteamTenfoot" to "1"), 55.0))
-        assertFalse(DesktopTv.tvLook(mapOf("SteamTenfoot" to "1"), 7.0))
-        assertFalse(DesktopTv.tvLook(mapOf("SteamTenfoot" to "1"), 27.0))
-        assertFalse(DesktopTv.tvLook(emptyMap(), 55.0))
-        assertFalse(DesktopTv.tvLook(mapOf("SteamTenfoot" to "1"), null))
+    fun `Big Picture counts as a TV on a TV-sized screen, not on a handheld or a monitor`() {
+        assertTrue(DesktopTv.bigPictureTv(mapOf("SteamTenfoot" to "1"), 55.0))
+        assertFalse(DesktopTv.bigPictureTv(mapOf("SteamTenfoot" to "1"), 7.0))
+        assertFalse(DesktopTv.bigPictureTv(mapOf("SteamTenfoot" to "1"), 27.0))
+        assertFalse(DesktopTv.bigPictureTv(emptyMap(), 55.0))
+        assertFalse(DesktopTv.bigPictureTv(mapOf("SteamTenfoot" to "1"), null))
     }
 
     @Test
