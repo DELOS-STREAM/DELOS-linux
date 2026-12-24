@@ -14,7 +14,8 @@ data class LinuxStreamRequest(
     val audioChannelMask: Int = 0x3,
     // Android DELOS reserves player 1 by default when multi-controller mode is off.
     val controllerMask: Int = 1,
-    val persistController: Boolean = true,
+    /** Keeps the PC's virtual controller after the stream (gcpersist): Android sends it with multi-controller off (DelosStreamActivity.java:775). */
+    val persistController: Boolean = false,
     val virtualDisplay: Boolean = false,
     val hdr: Boolean = false,
     val fullRange: Boolean = false,

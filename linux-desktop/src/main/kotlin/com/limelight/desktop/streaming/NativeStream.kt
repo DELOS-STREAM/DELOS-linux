@@ -1479,6 +1479,7 @@ internal class NativeStream(
                 audioChannelMask = audio?.channelMask ?: 0x3,
                 // With the on-screen controls on, player 1 is always there (DelosStreamActivity's gamepad mask)
                 controllerMask = SdlController.attachedGamepadMask(attachedPads, prefs.multiController) or (if (prefs.onscreenController) 1 else 0),
+                persistController = !prefs.multiController, // DelosStreamActivity.java:775
                 virtualDisplay = prefs.useVirtualDisplay,
                 hdr = hdr,
                 fullRange = prefs.fullRange,
