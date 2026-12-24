@@ -15,4 +15,17 @@
     <string name="report_reason_service">报告服务未接受</string>
     <string name="debug_report_label">报告问题</string>
     <string name="debug_report_save_description">把同一份清理后的日志保存到“下载”文件夹，并打开 GitHub 草稿供你附加。不会上传任何内容。</string>
+    <!-- An Android TV: the log and the GitHub draft go to the phone as a QR code -->
+    <string name="shell_problem_note_upload_tv">点击“报告”会把清理后的日志发送到 DELOS 报告服务（保存 30 天，任何拿到链接的人都能查看），并显示二维码，用手机扫码即可打开 GitHub 草稿。在你选择之前不会发送任何内容。</string>
+    <string name="debug_share_description_tv">把清理后的日志上传到 DELOS 报告服务（保存 30 天，任何拿到链接的人都能查看），并显示二维码，方便你在手机上打开。在你选择之前不会发送任何内容。</string>
+    <string name="debug_report_save_description_tv">把同一份清理后的日志保存到“下载”。不会上传任何内容。</string>
+    <string name="report_upload_failed_tv">日志未上传（%1$s）。请重试，或将其保存到“下载”。</string>
+    <string name="report_code_title_draft">在手机上报告</string>
+    <string name="report_code_title_log">在手机上查看日志</string>
+    <string name="report_code_note">任何拿到链接的人都能查看日志。日志保存 30 天。</string>
+    <string name="report_code_step_scan">用手机相机扫描二维码。</string>
+    <string name="report_code_step_draft">GitHub 会打开带有日志链接的草稿。你需要一个 GitHub 账号。</string>
+    <string name="report_code_step_submit">写下发生了什么并提交。</string>
+    <string name="report_code_step_log">清理后的日志会在浏览器中打开。</string>
+    <string name="report_code_step_share">把页面链接分享给帮助你的人。</string>
 </resources>

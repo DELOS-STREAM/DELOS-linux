@@ -73,7 +73,7 @@ private const val PICTURE_ASPECT = 16f / 9f
  * The live preview in the help of the Ambient mode rows (#174; DELOS for Apple `AmbientPreview.swift`, the approved prototype's
  * `makePreview`): a 16:9 game picture fitted on this screen's shape, with the ambient look in its bars, as [settings] are now. The
  * picture is the app background's game art (its placeholder without art); Blur shows it enlarged and blurred, Glow lights the bars
- * from its edges with the stream's own Glow math ([AmbientGlow]). With [reducedMotion] the Glow holds still in its settled state.
+ * from its edges with the stream's own Glow math ([AmbientGlow]). With [reducedMotion] and on a TV the Glow holds still in its settled state.
  */
 @Composable
 internal fun AmbientPreview(settings: AmbientSettings, reducedMotion: Boolean) {
@@ -92,7 +92,7 @@ internal fun AmbientPreview(settings: AmbientSettings, reducedMotion: Boolean) {
                     Box(Modifier.fillMaxSize().graphicsLayer { alpha = settings.opacity / 100f }) {
                         when (settings.style) {
                             AmbientSettings.Style.BLUR -> BlurFill(hero, settings, screen, picture)
-                            AmbientSettings.Style.GLOW -> GlowFill(hero, settings, screen, picture, reducedMotion)
+                            AmbientSettings.Style.GLOW -> GlowFill(hero, settings, screen, picture, reducedMotion || com.limelight.shell.ui.TvLook.on)
                         }
                     }
                 }

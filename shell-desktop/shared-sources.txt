@@ -131,7 +131,7 @@ com/limelight/diag/ReportUploader.kt
 com/limelight/shell/data/ArtDecode.kt
 com/limelight/shell/data/IgdbImageCache.kt
 com/limelight/shell/data/PhoneKeyPage.kt
-com/limelight/shell/data/PhoneKeyQr.kt
+com/limelight/shell/data/QrCode.kt
 com/limelight/shell/data/TrailerStills.kt
 com/limelight/shell/settings/AppLanguage.kt
 com/limelight/shell/ui/InputKinds.kt
@@ -278,6 +278,7 @@ com/limelight/diag/DiagExport.kt
 com/limelight/diag/ProblemMonitor.kt
 com/limelight/diag/ProblemReporter.kt
 com/limelight/diag/ReportOutcomeText.kt
+com/limelight/diag/ReportCode.kt
 com/limelight/diag/ReportSubmission.kt
 com/limelight/diag/ScrubContextCollector.kt
 com/limelight/shell/settings/AppearanceStore.kt
@@ -398,6 +399,7 @@ com/limelight/shell/screens/OverviewVideo.kt
 com/limelight/shell/screens/OverviewViewer.kt
 com/limelight/shell/screens/PairScreens.kt
 com/limelight/shell/screens/PhoneKeyScreen.kt
+com/limelight/shell/screens/ReportCodeScreen.kt
 com/limelight/shell/screens/PlaytimeBlock.kt
 com/limelight/shell/screens/ProfileScreen.kt
 com/limelight/shell/screens/SettingsActions.kt

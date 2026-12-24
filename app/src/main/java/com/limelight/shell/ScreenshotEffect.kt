@@ -87,7 +87,8 @@ internal class ScreenshotEffect {
  */
 @Composable
 internal fun ScreenshotWarp(fx: ScreenshotEffect, blurPx: () -> Float) {
-    if (LocalReducedMotion.current) return
+    // A TV gets the flash and the motes, as a device below Android 13: the lens is a shader over the whole screen beside the 4K decode
+    if (LocalReducedMotion.current || com.limelight.shell.ui.TvLook.on) return
     // Android 13+ (RuntimeShader) and DELOS for Linux (Skia); null below Android 13
     val lens = remember { screenshotLens() } ?: return
     val k = stageScale()
@@ -131,10 +132,11 @@ internal fun ScreenshotBurst(fx: ScreenshotEffect) {
         // Flash: in over 3 % of the run, then out on a cubic
         val f = if (p < .03f) p / .03f else (1f - (p - .03f) / .97f).pow(3f)
         drawRect(Color.White.copy(alpha = ScreenshotEffect.VEIL * f))
-        drawRect(Brush.radialGradient(
+        // Only the circle it reaches: beyond it the gradient is clear, and a full-screen pass over the stream for nothing
+        drawCircle(Brush.radialGradient(
             0f to Color(1f, .98f, .92f, .9f * f), (70f / 240f) to Color(1f, .94f, .82f, .45f * f), 1f to Color.Transparent,
             center = o, radius = 240f * k,
-        ))
+        ), radius = 240f * k, center = o)
         // Motes: near ones faster, fading as the wave fades
         val appear = if (p < .05f) p / .05f else 1f
         for (m in motes) {

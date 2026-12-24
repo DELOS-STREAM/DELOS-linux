@@ -84,7 +84,6 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
@@ -1258,7 +1257,7 @@ private fun Title(controller: OverviewController, pc: Pc, app: App, hue: Float, 
             brush = Brush.verticalGradient(.3f to colors.text, 1f to hsl(hue, 70f, 68f)),
             fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = TITLE_SIZE.tpx, lineHeight = 1.06.em, letterSpacing = (-.01).em,
             lineBreak = LineBreak.Heading,
-            shadow = Shadow(Color.Black.copy(alpha = .4f), Offset(0f, 6f * k), 28f * k),
+            shadow = com.limelight.shell.ui.textShadow(.4f, 6f, 28f, k),
         ),
     ) else Spacer(Modifier.height(LOGO_H.px))
 }
@@ -1362,10 +1361,19 @@ internal fun BoxScope.PlayEffect(shown: Boolean, running: Boolean, reduced: Bool
     val fade by animateFloatAsState(if (shown) 1f else 0f, if (reduced) snap() else tween(280, easing = Motion.Ease), label = "playFx")
     if (fade <= 0f && !shown) return
     val phase = remember { Animatable(0f) }
-    // The sweep runs on a TV too (owner, 2026-11-30): it covers only the Play pill, a small area
-    val looping = com.limelight.shell.ui.LocalAmbientMotion.current || (com.limelight.shell.ui.TvLook.on && !reduced)
+    // The sweep runs on a TV too (owner, 2026-11-30): it covers only the Play pill, a small area, and moves [PLAY_SWEEP_TV_STEP_MS] apart
+    // instead of in every frame of its display (docs/gui/PERFORMANCE.md)
+    val tv = com.limelight.shell.ui.TvLook.on
+    val looping = com.limelight.shell.ui.LocalAmbientMotion.current || (tv && !reduced)
     LaunchedEffect(running, looping) {
         if (!running || !looping) return@LaunchedEffect
+        if (tv) {
+            val start = com.limelight.shell.platform.SystemClock.uptimeMillis() - (phase.value * PLAY_SWEEP_MS).toLong()
+            while (true) {
+                phase.snapTo((com.limelight.shell.platform.SystemClock.uptimeMillis() - start) % PLAY_SWEEP_MS / PLAY_SWEEP_MS.toFloat())
+                delay(PLAY_SWEEP_TV_STEP_MS)
+            }
+        }
         while (true) {
             phase.animateTo(1f, tween(PLAY_SWEEP_MS, easing = LinearEasing))
             phase.snapTo(0f)
@@ -1410,6 +1418,9 @@ internal fun BoxScope.PlayEffect(shown: Boolean, running: Boolean, reduced: Bool
 }
 
 private const val PLAY_SWEEP_MS = 5800
+
+/** The sweep's steps on a TV, ms: 30 a second (about 3 stage px of the band each), whatever its display runs at. */
+private const val PLAY_SWEEP_TV_STEP_MS = 33L
 
 /**
  * A focusable part of a section: registers, scales on focus and reports it. The part draws its own focus lift and squeeze (like
@@ -1702,7 +1713,7 @@ private fun BoxScope.MediaPicture(
             modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(start = 16.px, end = 16.px, bottom = 14.px),
         ) {
             BasicText(item.name ?: stringResource(R.string.overview_video), maxLines = 1, softWrap = false,
-                style = TextStyle(color = Color.White, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 19.tpx, shadow = Shadow(Color.Black.copy(alpha = .7f), Offset(0f, 2f * k), 10f * k)))
+                style = TextStyle(color = Color.White, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 19.tpx, shadow = com.limelight.shell.ui.textShadow(.7f, 2f, 10f, k)))
         }
     }
 }
@@ -2129,7 +2140,10 @@ private fun OverviewBackdrop(controller: OverviewController, hero: GameArt?, scr
             .graphicsLayer { alpha = enter(); compositingStrategy = CompositingStrategy.ModulateAlpha }
             .then(if (mirror == null) Modifier.background(bg) else Modifier),
     ) {
-        Box(
+        // A TV does not draw the dashboard's background a second time: without the scroll depth the copy is the same picture as the shell's
+        // own below the page, which hides the dashboard already (a full-screen pass less), and it neither draws nor renders the deep layer
+        // (docs/gui/PERFORMANCE.md)
+        if (!tv || mirror == null) Box(
             Modifier
                 .fillMaxSize()
                 .graphicsLayer {
@@ -2138,16 +2152,14 @@ private fun OverviewBackdrop(controller: OverviewController, hero: GameArt?, scr
                     scaleX = d.zoom
                     scaleY = d.zoom
                 }
-                // A TV does not draw the dashboard's background a second time: without the scroll depth the copy is the same picture
-                // as the shell's own below the page, which hides the dashboard already (a full-screen pass less; docs/gui/PERFORMANCE.md)
-                .drawBackdropMirror(if (tv) null else mirror) { anchor[0] },
+                .drawBackdropMirror(mirror) { anchor[0] },
         ) {
             Crossfade(hero, animationSpec = tween(800, easing = Motion.Ease), label = "overviewBackdrop") { art ->
                 val bitmap = art?.image
                 if (bitmap != null) {
                     val key = remember(art?.id) { "overview/${art?.id}" }
                     val deep by produceState(HeroBitmaps.cached(key, bitmap, deepBlur, area), key, bitmap, deepBlur) {
-                        if (value != null) return@produceState
+                        if (value != null || tv) return@produceState
                         // Rendered once the opening has landed: the deep layer is clear at the page's top, and blurring the hero
                         // would take the processor from the flight's frames
                         snapshotFlow { controller.settled }.first { it }

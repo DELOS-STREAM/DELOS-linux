@@ -588,7 +588,8 @@ internal fun StreamMenuRoot(
     // The tour hint's anchor: the tile it explains, lifted above the hint's scrim (TileCell marks it with Modifier.hintLift)
     val hintLifts = remember { com.limelight.shell.ui.HintLifts() }
 
-    // The stream menu hint's glass outline (window px): the menu blurs itself under it ([blurUnder]), a real backdrop blur
+    // The stream menu hint's glass outline (window px): the menu blurs itself under it ([blurUnder]), a real backdrop blur. None on a TV: its
+    // hint is a plate, and neither the menu is drawn again for it nor the live picture copied
     var hintGlass by remember { mutableStateOf<androidx.compose.ui.graphics.Path?>(null) }
     // The menu's glass over the stream (G1, "Over the stream's video"): what its tiles, camera, popover and pickers sample, where live glass runs
     val streamGlass = rememberStreamGlass()
@@ -735,7 +736,7 @@ internal fun StreamMenuRoot(
             com.limelight.shell.ui.FirstUseHintLayer(tourKind, tourContent.takeIf { !popPresent && picker == null },
                 // Over the tile it explains, on every stage (placement by context)
                 com.limelight.shell.ui.HintPlace.Above, null, com.limelight.shell.ui.ScreenHeader.EDGE, com.limelight.shell.ui.ScreenFooter.EDGE,
-                translucent = true, onGlass = { hintGlass = it },
+                translucent = true, onGlass = if (com.limelight.shell.ui.TvLook.on) null else ({ hintGlass = it }),
                 onChip = { id ->
                     when (id) {
                         StreamMenuTour.CHIP_NEXT -> tourMove(next = true)

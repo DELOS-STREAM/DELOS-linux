@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import com.limelight.shell.platform.Context
+import com.limelight.shell.ui.isTvDevice
 import com.limelight.shell.ui.GlassRole
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -61,6 +62,9 @@ import com.limelight.diag.DiagnosticReport
 import com.limelight.diag.ProblemReporter
 import com.limelight.diag.ReportMode
 import com.limelight.diag.ReportOutcomeText
+import com.limelight.diag.ReportCode
+import com.limelight.diag.ReportSubmission
+import com.limelight.diag.ReportUpload
 import com.limelight.diag.ReportUploader
 import com.limelight.diag.shareFailedToast
 import com.limelight.diag.shareRowDescription
@@ -218,9 +222,19 @@ fun DebugInfoScreen() {
     }
     LaunchedEffect(reportTask) { report = reportTask.await() }
 
+    val tvUploads = remember(context) { isTvDevice(context) && ReportUploader.shared.enabled }
     fun shareLog() {
         scope.launch {
             val ready = reportTask.await()
+            // A TV has no app to share with: the log goes to the report service and the phone opens it from a QR code
+            if (tvUploads) {
+                shell.showToast(ReportOutcomeText.uploading(res), Symbols.REPORT_ISSUE)
+                when (val upload = ReportSubmission.upload(ready)) {
+                    is ReportUpload.Uploaded -> shell.navigate(Screen.ReportCode(ReportCode(upload.link, draft = false), back = Screen.DebugInfo))
+                    is ReportUpload.Failed -> shell.showToast(res.getString(R.string.report_upload_failed_tv, ReportOutcomeText.reason(res, upload.reason)), Symbols.WARNING, durationMs = 6_500)
+                }
+                return@launch
+            }
             val shared = DiagExport.share(context, ready, res.getString(R.string.debug_share_label))
             val savedTo = shared.savedTo
             when {
@@ -238,9 +252,7 @@ fun DebugInfoScreen() {
         scope.launch {
             if (mode == ReportMode.UPLOAD) shell.showToast(ReportOutcomeText.uploading(res), Symbols.REPORT_ISSUE)
             val result = ProblemReporter.report(context, null, mode)
-            shell.showToast(ReportOutcomeText.text(res, result), if (ReportOutcomeText.succeeded(result)) Symbols.CHECK_CIRCLE else Symbols.WARNING, durationMs = 6_500)
-            delay(900)
-            if (!ProblemReporter.openIssue(context, result.issueUrl)) shell.showToast(res.getString(R.string.shell_report_no_browser), Symbols.ERROR)
+            if (!shell.followReport(context, res, result)) shell.showToast(res.getString(R.string.shell_report_no_browser), Symbols.ERROR)
         }
     }
 
@@ -416,12 +428,12 @@ fun DebugInfoScreen() {
         // Only in a build with the report service: without it the log leaves the device through Share alone
         if (ReportUploader.shared.enabled) {
             add(DebugRow("diag_report", DebugSection.DIAGNOSTICS, Symbols.REPORT_ISSUE, res.getString(R.string.debug_report_label), RowValue.Action { reportNow(ReportMode.UPLOAD) },
-                res.getString(R.string.shell_problem_note_upload)))
+                res.getString(if (tvUploads) R.string.shell_problem_note_upload_tv else R.string.shell_problem_note_upload)))
             add(DebugRow("diag_report_save", DebugSection.DIAGNOSTICS, Symbols.DOWNLOAD, res.getString(R.string.report_save_downloads), RowValue.Action { reportNow(ReportMode.DOWNLOADS) },
-                res.getString(R.string.debug_report_save_description)))
+                res.getString(if (tvUploads) R.string.debug_report_save_description_tv else R.string.debug_report_save_description)))
         }
         add(DebugRow("diag_share", DebugSection.DIAGNOSTICS, Symbols.SHARE_LOG, res.getString(R.string.debug_share_label), RowValue.Action { shareLog() },
-            res.getString(shareRowDescription)))
+            res.getString(if (tvUploads) R.string.debug_share_description_tv else shareRowDescription)))
         add(DebugRow("diag_copy", DebugSection.DIAGNOSTICS, Symbols.COPY_SUMMARY, res.getString(R.string.debug_copy_label), RowValue.Action { copySummary() },
             res.getString(R.string.debug_copy_description)))
         add(DebugRow("diag_clear", DebugSection.DIAGNOSTICS, Symbols.DELETE, res.getString(R.string.debug_clear_label), RowValue.Action { clearLogs() },

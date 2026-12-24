@@ -144,6 +144,8 @@ android {
 
     testOptions {
         unitTests.includeAndroidResources = true
+        // Every Robolectric configuration keeps its own Android in memory; Gradle's 512 MB are not enough for all of them
+        unitTests.all { maxHeapSize = '2g' }
     }
 }
 

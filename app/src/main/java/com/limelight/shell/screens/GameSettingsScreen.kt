@@ -30,12 +30,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import com.limelight.shell.ui.ControllerGlyphs
 import com.limelight.shell.ui.InputKind
@@ -531,7 +529,7 @@ internal fun GameTitle(pc: String, game: String, modifier: Modifier) {
     val colors = LocalDelosColors.current
     val k = stageUnit()
     // The prototype's text shadows (0 2 10 and 0 4 24) keep the text legible on a bright hero
-    val shadow = if (colors.dark) Shadow(Color.Black.copy(alpha = .5f), Offset(0f, 3f * k), 12f * k) else null
+    val shadow = if (colors.dark) com.limelight.shell.ui.textShadow(.5f, 3f, 12f, k) else null
     Column(modifier, verticalArrangement = Arrangement.spacedBy(GameSettingsLayout.TITLE_GAP.px)) {
         BasicText(stringResource(R.string.settings_game_eyebrow, pc).uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = GameSettingsLayout.EYEBROW_SIZE.tpx, letterSpacing = .14.em, shadow = shadow))

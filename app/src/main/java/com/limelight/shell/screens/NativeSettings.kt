@@ -92,11 +92,13 @@ private val gpuBenchmarkLock = kotlinx.coroutines.sync.Mutex()
 /**
  * This device's GPU verdict for the settings [values] ([com.limelight.shell.settings.GpuFitStore]): Settings greys out DELOS Pearl and
  * DELOS Tide when they do not fit. Sizes nothing was measured for yet are benchmarked in the background ([platformGpuBenchmark]) once
- * the values rest for a moment; until then nothing is greyed out except Tide without room.
+ * the values rest for a moment; until then nothing is greyed out except Tide without room. Null on a TV: it offers neither, and the
+ * benchmark's 4K pictures (over 400 MB of GPU memory) made a TV with 2.4 GB run out of memory and restart.
  */
 @Composable
 internal fun rememberGpuFit(values: Map<String, *>): com.limelight.shell.settings.GpuVerdict? {
     val context = LocalContext.current
+    if (remember(context) { com.limelight.shell.ui.isTvDevice(context) }) return null
     val store = remember(context) { com.limelight.shell.settings.GpuFitStore(context) }
     val display = remember(context) { platformGpuDisplay(context)?.also { store.recordDisplay(it) } } ?: return null
     val stream = com.limelight.shell.settings.GpuStream.of(values) ?: return null

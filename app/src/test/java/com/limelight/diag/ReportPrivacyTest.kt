@@ -134,7 +134,8 @@ class ReportPrivacyTest {
             assertTrue(sent.contains("== Problem =="))
             assertTrue(sent.contains("Connecting to"))
             assertNoSecrets("the uploaded text", sent)
-            assertEquals(prepared.report.text, sent)
+            // The log holds what every test before this one wrote, so it may be over the service's limit
+            assertEquals(ReportUploader.fit(prepared.report.text), sent)
             assertNoSecrets("the issue address", URLDecoder.decode(result.issueUrl, "UTF-8"))
         } finally {
             server.close()

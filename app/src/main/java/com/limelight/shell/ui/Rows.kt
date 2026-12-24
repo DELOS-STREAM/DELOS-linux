@@ -287,6 +287,8 @@ fun SettingRow(
         adjust(direction * if (value is RowValue.Slider) sliderAcceleration(value, repeatCount) else 1)
     }
     val shape = RoundedCornerShape(ROW_CORNER.px)
+    // A TV's hosted row has nothing that reaches its corners but the tint below, drawn in its shape: no clip to mask its texts (docs/gui/PERFORMANCE.md)
+    val clipped = glide == null || !TvLook.on
     // The whole control enters once: content, local glass and its local or hosted focus plate.
     Box(
         modifier
@@ -328,7 +330,7 @@ fun SettingRow(
                 onTouchTap = touchTap,
                 onOptions = options,
             )
-            .clip(shape),
+            .then(if (clipped) Modifier.clip(shape) else Modifier),
     ) {
         // Hosted rows never create a glass layer; an isolated row's glass enters with its content.
         if (glide == null && focused) {
@@ -346,7 +348,8 @@ fun SettingRow(
             val rest = if (danger) .06f else .05f
             Box(
                 Modifier.matchParentSize().drawBehind {
-                    drawRect(Brush.horizontalGradient(0f to tint.copy(alpha = fill), .7f to tint.copy(alpha = rest), 1f to tint.copy(alpha = rest)))
+                    drawRoundRect(Brush.horizontalGradient(0f to tint.copy(alpha = fill), .7f to tint.copy(alpha = rest), 1f to tint.copy(alpha = rest)),
+                        cornerRadius = if (clipped) CornerRadius.Zero else CornerRadius(ROW_CORNER * k))
                     val line = (if (danger) 1.5f else 1f) * k
                     drawRoundRect(
                         tint.copy(alpha = if (danger) .45f else .28f), topLeft = Offset(line / 2f, line / 2f), size = androidx.compose.ui.geometry.Size(size.width - line, size.height - line),
@@ -685,12 +688,12 @@ fun Modifier.settingListViewport(stage: StageMetrics, scroll: ScrollState, fade:
 private fun RowIcon(icon: String, focused: Boolean, calm: Boolean) {
     val colors = LocalDelosColors.current
     // The palette's accent: full on the focused row, softer on the others
-    val color by animateColorAsState(
+    val color = animateColorAsState(
         if (focused) colors.accent2 else colors.accent2.copy(alpha = .62f),
         if (calm) tween(Motion.ROW_FOCUS, easing = Motion.Ease) else snap(),
         label = "rowIcon",
     )
-    Symbol(icon, 34.tpx, color, filled = focused)
+    Symbol(icon, 34.tpx, { color.value }, filled = focused)
 }
 
 /**
@@ -731,18 +734,16 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
         is RowValue.Toggle -> Box(Modifier.partTap(0)) { Switch(value.on) }
         // Stacked: the arrows at the pill's ends, the label (and its swatch) centred between them, sliding in as beside
         is RowValue.Choice -> if (pill) SelectorPill(focused, calm) {
-            val arrows by arrowColor
-            Symbol(Symbols.CHEVRON_LEFT, RowValueFit.ARROW.tpx, arrows, Modifier.chevronBump(choice, -1).partTap(-1))
+            Symbol(Symbols.CHEVRON_LEFT, RowValueFit.ARROW.tpx, { arrowColor.value }, Modifier.chevronBump(choice, -1).partTap(-1))
             Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
                 Row(Modifier.valueSlide(choice), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
                     if (value.swatch != null) Box(Modifier.size(26.px).clip(CircleShape).background(value.swatch))
                     MarqueeText(value.label, style = text.copy(color = colors.text), active = focused, modifier = Modifier.weight(1f, fill = false))
                 }
             }
-            Symbol(Symbols.CHEVRON_RIGHT, RowValueFit.ARROW.tpx, arrows, Modifier.chevronBump(choice, 1).partTap(1))
+            Symbol(Symbols.CHEVRON_RIGHT, RowValueFit.ARROW.tpx, { arrowColor.value }, Modifier.chevronBump(choice, 1).partTap(1))
         } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RowValueFit.VALUE_GAP.px)) {
-            val arrows by arrowColor
-            Symbol(Symbols.CHEVRON_LEFT, RowValueFit.ARROW.tpx, arrows, Modifier.chevronBump(choice, -1).partTap(-1))
+            Symbol(Symbols.CHEVRON_LEFT, RowValueFit.ARROW.tpx, { arrowColor.value }, Modifier.chevronBump(choice, -1).partTap(-1))
             // A new value slides in from the side the key came from. In a wide list the label is at most 260 / 360 px; in a narrow one
             // ([natural]) it keeps its natural width, which the row gives it beside the name or, failing that, under it (RowValueFit),
             // so it is never cut where the row has the room. Less only where even the row's whole width is less (both arrows kept)
@@ -753,7 +754,7 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
                         .then(if (natural) Modifier else Modifier.widthIn(max = (if (tight) RowValueFit.CHOICE_LABEL_TIGHT else RowValueFit.CHOICE_LABEL).px)))
             }
             // The glyph has empty space on its right; shift it so its visible edge lines up with switches and values
-            Symbol(Symbols.CHEVRON_RIGHT, RowValueFit.ARROW.tpx, arrows, Modifier.offset(x = 9.px).chevronBump(choice, 1).partTap(1))
+            Symbol(Symbols.CHEVRON_RIGHT, RowValueFit.ARROW.tpx, { arrowColor.value }, Modifier.offset(x = 9.px).chevronBump(choice, 1).partTap(1))
         }
         is RowValue.Slider -> {
             // Stacked: the track fills the pill (inset so the focused knob's halo stays inside it), the number at the pill's end
@@ -828,10 +829,10 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
             if (pill) SelectorPill(focused, calm, slider)
             else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(RowValueFit.VALUE_GAP.px), content = slider)
         }
-        is RowValue.Action -> Symbol(Symbols.CHEVRON_RIGHT, 30.tpx, if (calm) arrowColor.value else staticArrows)
+        is RowValue.Action -> Symbol(Symbols.CHEVRON_RIGHT, 30.tpx, { if (calm) arrowColor.value else staticArrows })
         is RowValue.Text -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px)) {
             MarqueeText(value.text.ifEmpty { stringResource(R.string.row_not_set) }, style = text, active = focused, modifier = Modifier.widthIn(max = (if (tight) 180 else 220).px))
-            Symbol(Symbols.CHEVRON_RIGHT, 30.tpx, if (calm) arrowColor.value else staticArrows)
+            Symbol(Symbols.CHEVRON_RIGHT, 30.tpx, { if (calm) arrowColor.value else staticArrows })
         }
         is RowValue.Info -> if (value.progress == null) BasicText(value.text, style = text) else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.px)) {

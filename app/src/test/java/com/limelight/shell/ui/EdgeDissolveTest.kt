@@ -70,4 +70,20 @@ class EdgeDissolveTest {
         assertEquals(54f, s.drawTo, 0f)
         assertEquals(30f, s.outer, 0f)
     }
+
+    /** The mask changes only the two fades: a list's middle is left alone, every pixel a fade touches is in one of the ends. */
+    @Test
+    fun theMaskIsDrawnOverTheFadesAlone() {
+        assertEquals(MaskParts(27f, 819f), maskParts(FadeZones(0f, 26.4f, 80.3f, 0f), length = 900f))
+        // Nothing behind the start edge: only the end is drawn
+        assertEquals(MaskParts(0f, 820f), maskParts(FadeZones(0f, 0f, 80f, 0f), length = 900f))
+    }
+
+    /** Fades that share a pixel are one mask over everything: two would fade the shared pixels twice. */
+    @Test
+    fun fadesThatMeetAreOneMask() {
+        assertNull(maskParts(FadeZones(0f, 90f, 90f, 0f), length = 120f))
+        assertNull(maskParts(FadeZones(0f, 60.5f, 59.5f, 0f), length = 120f))
+        assertEquals(MaskParts(60f, 60f), maskParts(FadeZones(0f, 60f, 60f, 0f), length = 120f))
+    }
 }

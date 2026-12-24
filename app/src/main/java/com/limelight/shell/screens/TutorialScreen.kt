@@ -231,13 +231,13 @@ fun TutorialScreen(screen: Screen.Tutorial, keys: GlobalKeys, paired: Boolean, o
     BackHandler(onBack = back)
 
     // The page is a layer of the animated background's source, over it: the menu over the page takes both, as Home's menu takes the
-    // whole screen; the page's own glass still takes only the background (Haze's Behind), as on every page. A TV has no background
-    // source (no glass), so the page records into a state of its own for the scrim.
+    // whole screen; the page's own glass still takes only the background (Haze's Behind), as on every page. A TV has no glass and its
+    // scrim is a plate, so nothing records there.
     val own = rememberHazeState()
     val haze = LocalBackdropHaze.current ?: own
     val reduced = LocalReducedMotion.current
     Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize().hazeSource(haze, zIndex = TutorialGlass.PAGE)) {
+        Box(Modifier.fillMaxSize().then(if (com.limelight.shell.ui.rememberTv()) Modifier else Modifier.hazeSource(haze, zIndex = TutorialGlass.PAGE))) {
             AnimatedContent(index to input, transitionSpec = { pageSlide(forward, reduced) }, label = "tutorialPage") { (at, shownInput) ->
                 val shown = list.getOrNull(at.coerceIn(list.indices)) ?: return@AnimatedContent
                 // Every page holds the focus somewhere (its own element asks after this), or the window would drop the pad's keys

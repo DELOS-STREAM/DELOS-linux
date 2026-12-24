@@ -93,6 +93,7 @@ internal fun problemSummary(res: ShellText, problem: Problem): String {
 fun ProblemOfferCard(problem: Problem?, haze: HazeState, reducedMotion: Boolean, onReport: () -> Unit, onSaveToDownloads: () -> Unit, onDismiss: () -> Unit) {
     val colors = LocalDelosColors.current
     val uploads = remember { ReportUploader.shared.enabled }
+    val tv = com.limelight.shell.platform.LocalContext.current.let { context -> remember(context) { isTvDevice(context) } }
     var shown by remember { mutableStateOf(problem) }
     if (problem != null) shown = problem
     val origin = TransformOrigin.Center
@@ -128,7 +129,7 @@ fun ProblemOfferCard(problem: Problem?, haze: HazeState, reducedMotion: Boolean,
                     style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx, lineHeight = 1.45.em),
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
-                BasicText(stringResource(if (uploads) R.string.shell_problem_note_upload else R.string.shell_problem_note), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.5.em))
+                BasicText(stringResource(if (uploads && tv) R.string.shell_problem_note_upload_tv else if (uploads) R.string.shell_problem_note_upload else R.string.shell_problem_note), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.5.em))
                 },
                 footerGap = CARD_GAP + 8f,
             ) {

@@ -62,6 +62,28 @@ class MotionTest {
         assertEquals(0f, Motion.slide(1, 22f, 1f, reduced = false), 0f)
     }
 
+    /** Off a TV every step's info block follows in the next frame; on one a run of fast steps (a held key) waits until it pauses. */
+    @Test
+    fun onlyATvHoldsTheInfoBlockThroughARunOfFastSteps() {
+        assertEquals(0L, Motion.infoHold(50, tv = false))
+        assertEquals(0L, Motion.infoHold(5000, tv = false))
+        assertEquals(Motion.INFO_HOLD_SETTLE, Motion.infoHold(50, tv = true))
+        assertEquals(Motion.INFO_HOLD_SETTLE, Motion.infoHold(Motion.INFO_HOLD_STEP - 1, tv = true))
+        assertEquals(0L, Motion.infoHold(Motion.INFO_HOLD_STEP, tv = true))
+        // A key held down repeats faster than the block settles, so a run never lays it out on the way
+        assertTrue(Motion.INFO_HOLD_SETTLE > 50)
+    }
+
+    @Test
+    fun theTitleSlidesInButOnATvItOnlyFadesAndIsDoneSooner() {
+        val full = Motion.titleEntrance(tv = false)
+        assertTrue(full.slides)
+        assertEquals(Motion.TITLE_IN, full.ms)
+        val light = Motion.titleEntrance(tv = true)
+        assertTrue(!light.slides)
+        assertTrue(light.ms <= Motion.FADE)
+    }
+
     @Test
     fun onlyTheChevronOfTheKeyThatWasPressedNudges() {
         assertEquals(-Motion.CHEVRON_BUMP, Motion.chevronBump(-1, -1, 1f, reduced = false), 0f)

@@ -8,6 +8,10 @@ import kotlinx.coroutines.withContext
  * [ProblemReporter.report] wires it to the build's uploader and to MediaStore; the tests wire it to a loopback server.
  */
 object ReportSubmission {
+    /** Uploads [report], cut to what the service accepts. */
+    suspend fun upload(report: DiagnosticReport, uploader: ReportUploader = ReportUploader.shared): ReportUpload =
+        withContext(Dispatchers.IO) { uploader.upload(ReportUploader.fit(report.text)) }
+
     suspend fun run(
         prepared: ProblemReporter.Prepared,
         mode: ReportMode,
@@ -16,8 +20,7 @@ object ReportSubmission {
     ): ReportResult {
         var failure: UploadFailure? = null
         if (mode == ReportMode.UPLOAD && uploader.enabled) {
-            val text = ReportUploader.fit(prepared.report.text)
-            when (val upload = withContext(Dispatchers.IO) { uploader.upload(text) }) {
+            when (val upload = upload(prepared.report, uploader)) {
                 is ReportUpload.Uploaded -> return ReportResult.Uploaded(
                     prepared.issueUrl(ReportAttachment.Link(upload.link, upload.expires)), upload.link, upload.expires,
                 )

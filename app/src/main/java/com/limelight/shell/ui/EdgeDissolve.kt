@@ -23,6 +23,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -267,6 +269,19 @@ internal fun dissolveZones(z: FadeZones, length: Float): FadeZones {
     return FadeZones(z.startClear.coerceIn(0f, ss), ss, es, z.endClear.coerceIn(0f, es))
 }
 
+/** Where a fade's mask is not opaque, whole px along the fade's axis: up to [startTo] and from [endFrom]. */
+internal data class MaskParts(val startTo: Float, val endFrom: Float)
+
+/**
+ * The two ends of an element [length] px long that the mask of [z] changes: between them it is opaque and leaves every pixel as it is, so
+ * it is drawn over the ends alone, not over a whole list. Null where the two meet: one mask over all of it (two would fade the shared part twice).
+ */
+internal fun maskParts(z: FadeZones, length: Float): MaskParts? {
+    val startTo = ceil(z.startSolid.coerceIn(0f, length))
+    val endFrom = floor(length - z.endSolid.coerceIn(0f, length))
+    return if (startTo > endFrom) null else MaskParts(startTo, endFrom)
+}
+
 /** The debug cost line (Settings → About → Edge blur cost): strips recorded and their pixels, counted while drawing. */
 internal object EdgeDissolveStats {
     var records = 0
@@ -367,8 +382,8 @@ private class EdgeFadeNode(var stage: StageMetrics, var vertical: Boolean, var s
                 FadeZones(0f, shownStart, shownEnd, 0f)
             }
         }
-        // A live fade with nothing behind either edge draws nothing (the focus ring of an item resting at an end stays whole)
-        if (length <= 0f || (live != null && zones.startSolid <= 0f && zones.endSolid <= 0f)) {
+        // A fade with nothing behind either edge draws nothing (the focus ring of an item resting at an end stays whole)
+        if (length <= 0f || (zones.startSolid <= 0f && zones.endSolid <= 0f)) {
             drawContent()
             return
         }
@@ -467,6 +482,17 @@ private class EdgeFadeNode(var stage: StageMetrics, var vertical: Boolean, var s
                 (1f - at(z.endSolid)) to Color.Black, (1f - at(z.endClear)) to Color.Transparent, 1f to Color.Transparent,
             )
         }
-        drawRect(if (vertical) Brush.verticalGradient(*stops) else Brush.horizontalGradient(*stops), blendMode = BlendMode.DstIn)
+        val brush = if (vertical) Brush.verticalGradient(*stops) else Brush.horizontalGradient(*stops)
+        val parts = maskParts(z, length)
+        if (parts == null) drawRect(brush, blendMode = BlendMode.DstIn) else {
+            drawMaskPart(brush, 0f, parts.startTo)
+            drawMaskPart(brush, parts.endFrom, length)
+        }
+    }
+
+    private fun DrawScope.drawMaskPart(brush: Brush, from: Float, to: Float) {
+        if (to <= from) return
+        if (vertical) drawRect(brush, Offset(0f, from), Size(size.width, to - from), blendMode = BlendMode.DstIn)
+        else drawRect(brush, Offset(from, 0f), Size(to - from, size.height), blendMode = BlendMode.DstIn)
     }
 }

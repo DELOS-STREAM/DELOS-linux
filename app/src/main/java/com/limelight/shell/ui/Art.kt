@@ -18,7 +18,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -160,7 +159,7 @@ fun PlaceholderArt(
         if (title != null) {
             // CSS text-shadow 0 4px 24px: blur 24 = 2 sigma; Android's shadow radius ≈ (sigma - 0.5) / 0.577
             val k = LocalStage.current.dpPerPx * LocalDensity.current.density
-            val titleShadow = Shadow(Color.Black.copy(alpha = .45f), Offset(0f, 4f * k), 20f * k)
+            val titleShadow = textShadow(.45f, 4f, 20f, k)
             val measurer = rememberTextMeasurer()
             val fullSize = titleSize.tpx
             val room = constraints.maxWidth - 2f * titleInset * k

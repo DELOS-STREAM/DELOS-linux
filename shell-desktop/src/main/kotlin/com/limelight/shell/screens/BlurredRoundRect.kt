@@ -13,13 +13,14 @@ import org.jetbrains.skia.RRect
 /**
  * A rounded rectangle blurred by a mask filter on the Skia canvas, as Android draws it with a BlurMaskFilter (the same radius, turned
  * into Skia's sigma the way Android does): stroked `strokeWidth` wide, or filled when it is 0. The filter is made again only when its
- * radius changes.
+ * radius changes. The TV look draws no glow, as on Android.
  */
 internal class BlurredRoundRect {
     private val paint = Paint().apply { isAntiAlias = true }
     private var blur: Pair<Float, MaskFilter>? = null
 
     fun draw(scope: DrawScope, left: Float, top: Float, right: Float, bottom: Float, corner: Float, color: Color, blurRadius: Float, strokeWidth: Float = 0f) {
+        if (com.limelight.shell.ui.TvLook.on) return
         paint.mode = if (strokeWidth > 0f) PaintMode.STROKE else PaintMode.FILL
         paint.strokeWidth = strokeWidth
         paint.maskFilter = blurFilter(blurRadius)

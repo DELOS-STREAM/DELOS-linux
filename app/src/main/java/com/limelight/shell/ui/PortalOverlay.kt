@@ -75,8 +75,6 @@ fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMoti
     // An arriving burst is there at once: the window it comes in with fades in already
     AnimatedVisibility(portal != null, enter = fadeIn(tween(if (portal?.arriving == true) 400 else 300)), exit = fadeOut(tween(300))) {
         val p = last[0] ?: return@AnimatedVisibility
-        val start = remember(p.id) { System.nanoTime() }
-        val clock = rememberLaunchClock(start)
         val flash = remember(p.id) { Animatable(0f) }
         LaunchedEffect(burst) {
             if (!burst) flash.snapTo(0f)
@@ -98,6 +96,8 @@ fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMoti
             )
             return@AnimatedVisibility
         }
+        val start = remember(p.id) { System.nanoTime() }
+        val clock = rememberLaunchClock(start)
         Box(
             Modifier
                 .fillMaxSize()

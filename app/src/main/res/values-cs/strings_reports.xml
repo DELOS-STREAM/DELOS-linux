@@ -15,4 +15,17 @@
     <string name="report_reason_service">služba ho nepřijala</string>
     <string name="debug_report_label">Nahlásit problém</string>
     <string name="debug_report_save_description">Uloží stejný vyčištěný záznam do Stažených a otevře koncept na GitHubu, kam ho přiložíš. Nic se nenahrává.</string>
+    <!-- An Android TV: the log and the GitHub draft go to the phone as a QR code -->
+    <string name="shell_problem_note_upload_tv">Nahlásit odešle vyčištěný záznam do služby pro hlášení problémů DELOS (uchová se 30 dní a přečte ho každý, kdo má odkaz) a ukáže QR kód, který v telefonu otevře koncept na GitHubu. Nic se neodešle, dokud nevybereš.</string>
+    <string name="debug_share_description_tv">Nahraje vyčištěný záznam do služby pro hlášení problémů DELOS (uchová se 30 dní a přečte ho každý, kdo má odkaz) a ukáže QR kód, kterým ho otevřeš v telefonu. Nic se neodešle, dokud nevybereš.</string>
+    <string name="debug_report_save_description_tv">Uloží stejný vyčištěný záznam do Stažených. Nic se nenahrává.</string>
+    <string name="report_upload_failed_tv">Záznam se nenahrál (%1$s). Zkus to znovu, nebo ho ulož do Stažených.</string>
+    <string name="report_code_title_draft">Hlášení v telefonu</string>
+    <string name="report_code_title_log">Záznam v telefonu</string>
+    <string name="report_code_note">Záznam přečte každý, kdo má odkaz. Uchová se 30 dní.</string>
+    <string name="report_code_step_scan">Naskenuj kód fotoaparátem telefonu.</string>
+    <string name="report_code_step_draft">GitHub otevře koncept s odkazem na záznam. Potřebuješ účet na GitHubu.</string>
+    <string name="report_code_step_submit">Napiš, co se stalo, a hlášení odešli.</string>
+    <string name="report_code_step_log">Vyčištěný záznam se otevře v prohlížeči.</string>
+    <string name="report_code_step_share">Pošli odkaz na stránku tomu, kdo ti pomáhá.</string>
 </resources>

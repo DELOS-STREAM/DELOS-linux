@@ -15,4 +15,17 @@
     <string name="report_reason_service">the report service did not accept it</string>
     <string name="debug_report_label">Report a problem</string>
     <string name="debug_report_save_description">Saves the same cleaned log to Downloads and opens the GitHub draft for you to attach it. Nothing is uploaded.</string>
+    <!-- An Android TV: the log and the GitHub draft go to the phone as a QR code -->
+    <string name="shell_problem_note_upload_tv">Report sends a cleaned log to the DELOS report service (kept 30 days, readable by anyone who has the link) and shows a QR code that opens a GitHub draft on your phone. Nothing is sent before you choose.</string>
+    <string name="debug_share_description_tv">Uploads a cleaned log to the DELOS report service (kept 30 days, readable by anyone who has the link) and shows a QR code to open it on your phone. Nothing is sent before you choose.</string>
+    <string name="debug_report_save_description_tv">Saves the same cleaned log to Downloads. Nothing is uploaded.</string>
+    <string name="report_upload_failed_tv">The log was not uploaded (%1$s). Try again, or save it to Downloads.</string>
+    <string name="report_code_title_draft">The report on your phone</string>
+    <string name="report_code_title_log">The log on your phone</string>
+    <string name="report_code_note">Anyone who has the link can read the log. It is kept for 30 days.</string>
+    <string name="report_code_step_scan">Scan the code with your phone camera.</string>
+    <string name="report_code_step_draft">GitHub opens a draft with the link to the log. You need a GitHub account.</string>
+    <string name="report_code_step_submit">Write what happened and submit it.</string>
+    <string name="report_code_step_log">The cleaned log opens in the browser.</string>
+    <string name="report_code_step_share">Share the page\'s link with whoever helps you.</string>
 </resources>

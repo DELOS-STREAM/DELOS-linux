@@ -378,10 +378,11 @@ internal fun OverviewViewer(
         // Effects belong to this backdrop sibling
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = scrim.value }
             .backdropBlur(haze, 40f, Color(4, 8, 16).copy(alpha = .55f)))
-        // The pictures are the dock's blur source
+        // The pictures are the dock's blur source (a TV's dock is a plate: nothing records there)
         val pictures = remember { HazeState() }
         val origin = root?.positionInWindow() ?: Offset.Zero
-        Box(Modifier.fillMaxSize().hazeSource(pictures)) {
+        val tv = com.limelight.shell.ui.rememberTv()
+        Box(Modifier.fillMaxSize().then(if (tv) Modifier else Modifier.hazeSource(pictures))) {
             // The thumbnail covers the trailer until its first frame.
             listOfNotNull(leaving, shown).forEach { index -> key(index) {
                 val item = media.getOrNull(index) ?: return@forEach
@@ -427,11 +428,12 @@ internal fun OverviewViewer(
                     val trailer = item.kind == OverviewModel.MediaKind.VIDEO
                     val still by com.limelight.shell.data.rememberTrailerStill(item.id, item.stream.takeIf { trailer }, (maxOf(fit.width, fit.height) * k).toInt())
                     // A trailer's still fills the stage like the video will (cropped), softly blurred until the video plays and
-                    // crossfades over it: its own frame when made, else the full picture, else (missing or still loading) the thumbnail
+                    // crossfades over it: its own frame when made, else the full picture, else (missing or still loading) the thumbnail.
+                    // A TV keeps it sharp: a full-screen blur beside the decoder of the trailer that is about to start
                     (still.picture ?: full ?: thumb)?.let {
                         Image(it, null, Modifier.fillMaxSize()
                             .then(if (trailerHere) Modifier.graphicsLayer { alpha = if (isLeaving && surface?.started == true) 0f else thumbnailAlpha } else Modifier)
-                            .then(if (trailer) Modifier.blur(16.px) else Modifier),
+                            .then(if (trailer && !tv) Modifier.blur(16.px) else Modifier),
                             contentScale = if (trailer) ContentScale.Crop else ContentScale.Fit)
                     }
                 }
@@ -532,7 +534,7 @@ private val VIEWER_KEYS = setOf(
 /** The gap between the viewer's item and the one a swipe brings in beside it (stage pixels). */
 private const val SLIDE_GAP = 40f
 
-/** The picture of an item a swipe brings in beside the current one: a trailer's still (blurred, as before it plays) or the screenshot. */
+/** The picture of an item a swipe brings in beside the current one: a trailer's still (blurred but on a TV, as before it plays) or the screenshot. */
 @Composable
 private fun ViewerPicture(item: OverviewModel.Media, fit: Rect, k: Float) {
     val trailer = item.kind == OverviewModel.MediaKind.VIDEO
@@ -540,7 +542,7 @@ private fun ViewerPicture(item: OverviewModel.Media, fit: Rect, k: Float) {
     val full by rememberIgdbImage(item.full, (maxOf(fit.width, fit.height) * k).toInt())
     val still by com.limelight.shell.data.rememberTrailerStill(item.id, item.stream.takeIf { trailer }, (maxOf(fit.width, fit.height) * k).toInt())
     (still.picture ?: full ?: thumb)?.let {
-        Image(it, null, Modifier.fillMaxSize().then(if (trailer) Modifier.blur(16.px) else Modifier),
+        Image(it, null, Modifier.fillMaxSize().then(if (trailer && !com.limelight.shell.ui.rememberTv()) Modifier.blur(16.px) else Modifier),
             contentScale = if (trailer) ContentScale.Crop else ContentScale.Fit)
     }
 }

@@ -15,4 +15,17 @@
     <string name="report_reason_service">신고 서비스가 받지 않음</string>
     <string name="debug_report_label">문제 신고</string>
     <string name="debug_report_save_description">같은 정리된 로그를 다운로드 폴더에 저장하고, 첨부할 수 있도록 GitHub 초안을 열어요. 아무것도 업로드되지 않아요.</string>
+    <!-- An Android TV: the log and the GitHub draft go to the phone as a QR code -->
+    <string name="shell_problem_note_upload_tv">신고를 누르면 정리된 로그를 DELOS 신고 서비스로 보내고(30일간 보관되며 링크가 있는 사람은 누구나 읽을 수 있어요) 휴대전화에서 GitHub 초안을 여는 QR 코드를 보여줘요. 선택하기 전에는 아무것도 전송되지 않아요.</string>
+    <string name="debug_share_description_tv">정리된 로그를 DELOS 신고 서비스에 업로드하고(30일간 보관되며 링크가 있는 사람은 누구나 읽을 수 있어요) 휴대전화에서 열 수 있는 QR 코드를 보여줘요. 선택하기 전에는 아무것도 전송되지 않아요.</string>
+    <string name="debug_report_save_description_tv">같은 정리된 로그를 다운로드에 저장해요. 아무것도 업로드되지 않아요.</string>
+    <string name="report_upload_failed_tv">로그를 업로드하지 못했어요(%1$s). 다시 시도하거나 다운로드에 저장하세요.</string>
+    <string name="report_code_title_draft">휴대전화에서 신고</string>
+    <string name="report_code_title_log">휴대전화에서 로그 보기</string>
+    <string name="report_code_note">링크가 있는 사람은 누구나 로그를 읽을 수 있어요. 30일간 보관돼요.</string>
+    <string name="report_code_step_scan">휴대전화 카메라로 코드를 스캔하세요.</string>
+    <string name="report_code_step_draft">로그 링크가 들어 있는 GitHub 초안이 열려요. GitHub 계정이 필요해요.</string>
+    <string name="report_code_step_submit">무슨 일이 있었는지 적고 제출하세요.</string>
+    <string name="report_code_step_log">정리된 로그가 브라우저에서 열려요.</string>
+    <string name="report_code_step_share">도와주는 사람에게 페이지 링크를 공유하세요.</string>
 </resources>

@@ -184,6 +184,11 @@ internal object ScreenPreviews {
                 shellPreview(ShellRoute(after = playStation(consoles = true)) { Screen.PsSettings(ps5 = !intent.getBooleanExtra("preview_ps4", false), startTab = tab) })
             }
             "phone_key" -> shellPreview(ShellRoute(after = { it.shell.settingsTab = SettingsTab.COVERS }) { Screen.PhoneKey })
+            "report_code" -> shellPreview(ShellRoute {
+                val link = "https://reports.example/r/AbCdEfGhIjKlMnOpQrStUv"
+                val code = if (state == "log") link else com.limelight.diag.IssueUrl.forCode("?title=Crash%3A%20IllegalStateException&area=Other", link)
+                Screen.ReportCode(com.limelight.diag.ReportCode(code, draft = state != "log"), back = Screen.DebugInfo)
+            })
             "osc_preview" -> shellPreview(ShellRoute { Screen.OscPreview })
             "filter" -> shellPreview(ShellRoute(layer = Layer.Filters) { Screen.Home })
             "dialog" -> shellPreview(ShellRoute(after = { it.shell.openLayer(Layer.Dialog(dialog(it, state)), FocusTracker()) }) { Screen.Home })

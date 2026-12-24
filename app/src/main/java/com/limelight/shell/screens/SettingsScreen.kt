@@ -156,6 +156,7 @@ import com.limelight.shell.ui.cpx
 import com.limelight.shell.ui.LocalRowValueUnder
 import com.limelight.shell.ui.glass
 import com.limelight.shell.ui.glassHalo
+import com.limelight.shell.ui.glassPanel
 import com.limelight.shell.ui.targetPx
 import com.limelight.shell.ui.InitialFocus
 import com.limelight.shell.ui.HeroBitmaps
@@ -402,7 +403,7 @@ fun SettingsScreen(
     // On a dual-screen device the second panel shows the focused row's description, large; the list then has the room of the panel (docs/DUAL_SCREEN.md)
     val previewShown by remember(focusedKey) { derivedStateOf { focusedKey.value in GAME_BACKGROUND_ROWS } }
     val backgroundPreview = if (previewShown) rememberBackgroundPreview(appearance) else null
-    FocusedRow(rows, focusedKey) { focused -> PublishCompanionHelp(settingsHelp(tab, focused, appearance, backgroundPreview)) }
+    if (!com.limelight.shell.ui.rememberTv()) FocusedRow(rows, focusedKey) { focused -> PublishCompanionHelp(settingsHelp(tab, focused, appearance, backgroundPreview)) }
     // The companion's help is never empty (settingsHelp), so only the window decides
     val hideDescription = companionShowsHelp()
     // The header row (SettingsHeader): the title, the tabs and the search circle; the tabs give way while the circle has the focus
@@ -453,10 +454,19 @@ fun SettingsScreen(
     }
 }
 
-/** [content] for the row of [rows] whose key [focusedKey] holds (null: none); reading it here, a focus move recomposes only this. */
+/**
+ * [content] for the row of [rows] whose key [focusedKey] holds (null: none); reading it here, a focus move recomposes only this. On a TV
+ * one frame after the focus: the move's first frame starts the ring's glide, the next lays out the help (docs/gui/PERFORMANCE.md).
+ */
 @Composable
 private fun FocusedRow(rows: List<SettingsItem>, focusedKey: State<String?>, content: @Composable (SettingsItem?) -> Unit) {
-    content(rows.firstOrNull { it.key == focusedKey.value })
+    val key = if (com.limelight.shell.ui.rememberTv()) produceState(focusedKey.value, focusedKey) {
+        snapshotFlow { focusedKey.value }.collect {
+            if (it != value) withFrameNanos { }
+            value = it
+        }
+    } else focusedKey
+    content(rows.firstOrNull { it.key == key.value })
 }
 
 @Composable
@@ -618,7 +628,7 @@ internal fun TabPill(
     // Inside a SelectionPillHost the selected tab's accent pill is the host's, gliding between the tabs
     val hosted = LocalSelectionPill.current != null
     val fade = if (reduced) snap<Color>() else tween(Motion.FADE, easing = Motion.Ease)
-    val contentColor by animateColorAsState(if (selected) colors.onAccent else if (focused) colors.text else colors.text2, fade, label = "tabContent")
+    val contentColor = animateColorAsState(if (selected) colors.onAccent else if (focused) colors.text else colors.text2, fade, label = "tabContent")
     val currentClick by rememberUpdatedState(onClick)
     // In a row that scrolls (TabRow) the selected tab is brought into view with 56 px to spare, out of the fade at the cut edges
     val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
@@ -667,10 +677,10 @@ internal fun TabPill(
         // Icon, label and count 14 px apart; each gap belongs to what follows it, so the count's gap comes and goes with the count
         val gap = 14.px
         // A tab without an icon is its label alone (the device benchmark's frame rates)
-        if (icon != null) Symbol(icon, SettingsLayout.TAB_ICON.tpx, contentColor, filled = selected || focused)
+        if (icon != null) Symbol(icon, SettingsLayout.TAB_ICON.tpx, { contentColor.value }, filled = selected || focused)
         // A collapsed tab shows its icon alone until it is the selected or focused one
         val labelShown = !collapse || selected || focused
-        if (labelShown) BasicText(label, style = TextStyle(color = contentColor,
+        if (labelShown) BasicText(label, color = { contentColor.value }, style = TextStyle(
             fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = SettingsLayout.TAB_LABEL.tpx),
             modifier = if (icon != null) Modifier.padding(start = gap) else Modifier)
         // The count of this tab's custom per-game settings (a quiet accent3 pill; dark on the selected tab's accent pill). It pops in and out
@@ -863,9 +873,7 @@ internal fun <T> HelpDock(
         val e = entry(shown)
         val dock = subcompose("dock") {
             val inHeader = legendInHeader(e, innerStage)
-            Column(Modifier.glassHalo(shape)
-                .clip(shape)
-                .glass(GlassRole.PANEL, colors.surface, shape)
+            Column(Modifier.glassPanel(colors.surface, shape)
                 .border(1.px, colors.line, shape).padding(horizontal = HelpDockLayout.PAD_X.px, vertical = HelpDockLayout.PAD_Y.px),
                 verticalArrangement = Arrangement.spacedBy(HelpDockLayout.BODY_GAP.px)) {
                 Row(Modifier.height(HelpDockLayout.DISC.px), verticalAlignment = Alignment.CenterVertically) {
@@ -906,9 +914,7 @@ internal fun CircleIconButton(icon: String, label: String, modifier: Modifier, c
 internal fun SettingsPanelFrame(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(34.px)
-    Column(modifier.glassHalo(shape)
-        .clip(shape)
-        .glass(GlassRole.PANEL, colors.surface, shape)
+    Column(modifier.glassPanel(colors.surface, shape)
         .border(1.px, colors.line, shape).settingsPanelPadding(),
         verticalArrangement = Arrangement.spacedBy(SettingsPanelLayout.GAP.px), content = content)
 }

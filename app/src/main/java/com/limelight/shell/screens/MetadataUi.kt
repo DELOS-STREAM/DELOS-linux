@@ -72,12 +72,13 @@ internal fun NativeHdrChip() {
     val gradient = remember { Brush.linearGradient(listOf(HdrCyan, HdrIndigo, HdrFuchsia)) }
     Row(
         Modifier
-            // A very soft glow in the gradient's middle color, behind the pill
-            .dropShadow(CircleShape) {
+            // A very soft glow in the gradient's middle color, behind the pill (not on a TV: Home makes the pill anew, its shadow blurred in
+            // software, on a focus move)
+            .then(if (com.limelight.shell.ui.rememberTv()) Modifier else Modifier.dropShadow(CircleShape) {
                 radius = 8f * k
                 color = HdrIndigo
                 alpha = .35f
-            }
+            })
             .clip(CircleShape).background(gradient).background(Color.Black.copy(alpha = HDR_SCRIM))
             .border(1.px, Color.White.copy(alpha = .35f), CircleShape).padding(horizontal = 16.px, vertical = 6.px),
         verticalAlignment = Alignment.CenterVertically,

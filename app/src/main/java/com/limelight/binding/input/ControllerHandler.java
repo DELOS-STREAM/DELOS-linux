@@ -1398,7 +1398,12 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
      * from a gamepad ([fromGamepad]); the Shield remote's Back stays Back.
      */
     static boolean isShieldGamepadSelect(int keyCode, String model, boolean fromGamepad) {
-        return keyCode == KeyEvent.KEYCODE_BACK && fromGamepad && "SHIELD Android TV".equalsIgnoreCase(model);
+        return keyCode == KeyEvent.KEYCODE_BACK && fromGamepad && isShieldTv(model);
+    }
+
+    /** Whether [model] (`Build.MODEL`) is an NVIDIA Shield TV. */
+    public static boolean isShieldTv(String model) {
+        return "SHIELD Android TV".equalsIgnoreCase(model);
     }
 
     private static boolean areBatteryCapacitiesEqual(float first, float second) {

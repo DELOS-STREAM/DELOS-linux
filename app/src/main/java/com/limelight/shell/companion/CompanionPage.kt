@@ -87,7 +87,7 @@ internal fun contentKind(screen: Screen): ContentKind = when (screen) {
     is Screen.PairPc -> ContentKind.PAIR_HOST
     is Screen.Pin -> ContentKind.PIN
     Screen.Settings, is Screen.GameSettings, Screen.DebugInfo, is Screen.PsSettings -> ContentKind.HELP
-    Screen.PhoneKey, Screen.DeviceDetails -> ContentKind.FALLBACK
+    Screen.PhoneKey, is Screen.ReportCode, Screen.DeviceDetails -> ContentKind.FALLBACK
     is Screen.Artwork -> ContentKind.ARTWORK
     Screen.Profile -> ContentKind.PROFILE
     is Screen.CreateProfile -> ContentKind.CREATE_PROFILE
@@ -111,6 +111,7 @@ internal fun screenTitle(screen: Screen): Int = when (screen) {
     Screen.DebugInfo -> R.string.companion_screen_debug
     Screen.DeviceDetails -> R.string.device_details_title
     Screen.PhoneKey -> R.string.phone_key_title
+    is Screen.ReportCode -> if (screen.code.draft) R.string.report_code_title_draft else R.string.report_code_title_log
     Screen.OscPreview -> R.string.companion_screen_osc
     is Screen.Artwork -> R.string.companion_screen_artwork
     Screen.Profile -> R.string.companion_screen_profile
@@ -136,6 +137,7 @@ internal fun screenPurpose(screen: Screen): Int = when (screen) {
     Screen.DebugInfo -> R.string.companion_purpose_debug
     Screen.DeviceDetails -> R.string.device_details_note
     Screen.PhoneKey -> R.string.phone_key_note
+    is Screen.ReportCode -> R.string.report_code_note
     Screen.OscPreview -> R.string.companion_purpose_osc
     is Screen.Artwork -> R.string.companion_purpose_artwork
     Screen.Profile -> R.string.companion_purpose_profile

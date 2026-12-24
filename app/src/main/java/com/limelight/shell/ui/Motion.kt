@@ -78,14 +78,34 @@ object Motion {
     /**
      * Along with that fade-through the info row and the title slide [INFO_SLIDE] stage pixels in the direction of the move (owner,
      * 2026-12-15): to the next cover the old row leaves sliding left and the new one (and the title) arrive from the right, to the previous
-     * one mirrored ([infoTravel]); on [TitleEase], the title's own entrance curve (it settles over [TITLE_IN]). Reduced motion and a TV
-     * keep the fade only.
+     * one mirrored ([infoTravel]); on [TitleEase], the title's own entrance curve (it settles over [TITLE_IN]). Reduced motion keeps the
+     * fade only; on a TV the title and the row change on their place and fade in over [FADE] ([titleEntrance]).
      */
     const val INFO_SLIDE = 32f
     const val TITLE_IN = 800
 
     /** The title's and the info row's slide: ease-out without overshoot, a long soft landing. */
     val TitleEase: Easing = CubicBezierEasing(.3f, 0f, .2f, 1f)
+
+    /**
+     * On a TV a focus step this soon after the one before (ms) belongs to a run (a held D-pad repeats every 50 ms): Home's info block keeps
+     * the game it shows and takes the focused one once no step has come for [INFO_HOLD_SETTLE] ms, so a run lays the block out once, not
+     * at every cover it passes (Apple `Motion.infoHoldStep`, `infoHoldSettle`; docs/gui/PERFORMANCE.md).
+     */
+    const val INFO_HOLD_STEP = 200L
+    const val INFO_HOLD_SETTLE = 120L
+
+    /**
+     * How long Home's info block waits before it shows the newly focused game, [sinceStepMs] after the focus step before this one: 0 the
+     * next frame (every step off a [tv], and a single step on one), else [INFO_HOLD_SETTLE] ms.
+     */
+    fun infoHold(sinceStepMs: Long, tv: Boolean): Long = if (tv && sinceStepMs < INFO_HOLD_STEP) INFO_HOLD_SETTLE else 0L
+
+    /** How Home's title comes in: over [ms] on [easing], from the side ([slides], [INFO_SLIDE]) or fading in on its place. */
+    data class TitleEntrance(val ms: Int, val easing: Easing, val slides: Boolean)
+
+    /** The title's slide over [TITLE_IN]; a TV fades it in over [FADE]: the slide kept the screen redrawing for 0.8 s after every focus step. */
+    fun titleEntrance(tv: Boolean): TitleEntrance = if (tv) TitleEntrance(FADE, Ease, slides = false) else TitleEntrance(TITLE_IN, TitleEase, slides = true)
 
     /**
      * Which way Home's title and info row slide when the focus goes from cover [from] to cover [to] (their places in the row; -1:

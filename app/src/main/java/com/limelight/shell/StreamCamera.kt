@@ -178,16 +178,17 @@ internal fun StreamCamera(
                 shadow = menuTextShadow(k, 2f, 12f, .6f))
             Box(contentAlignment = Alignment.CenterStart) {
                 val rise = 40f * .7f * k
-                // The blur exists only while a word moves, and never clips (a clipped layer cut the text's shadow into a box)
+                val tv = com.limelight.shell.ui.TvLook.on
+                // The blur exists only while a word moves (never on a TV, over its 4K stream), and never clips (a clipped layer cut the text's shadow into a box)
                 BasicText(label, Modifier.graphicsLayer {
                     translationY = -rise * wordMove; alpha = 1f - wordFade
                     val r = 4f * k * wordFade
-                    renderEffect = if (r > .3f) BlurEffect(r, r, TileMode.Decal) else null
+                    renderEffect = if (r > .3f && !tv) BlurEffect(r, r, TileMode.Decal) else null
                 }, style = style)
                 BasicText(savedLabel, Modifier.graphicsLayer {
                     translationY = rise * (1f - nextMove); alpha = nextFade
                     val r = 4f * k * (1f - nextFade)
-                    renderEffect = if (r > .3f && nextFade > 0f) BlurEffect(r, r, TileMode.Decal) else null
+                    renderEffect = if (r > .3f && nextFade > 0f && !tv) BlurEffect(r, r, TileMode.Decal) else null
                 }, style = style)
             }
         }

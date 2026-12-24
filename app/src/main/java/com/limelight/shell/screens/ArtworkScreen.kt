@@ -170,6 +170,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import com.limelight.shell.ui.focusEffects
 import com.limelight.shell.ui.glass
 import com.limelight.shell.ui.glassHalo
+import com.limelight.shell.ui.glassPanel
 import com.limelight.shell.ui.popEnter
 import com.limelight.shell.ui.popExit
 import com.limelight.shell.ui.px
@@ -969,7 +970,7 @@ private fun InfoStrip(item: Described, tab: ArtTab, chosen: Int?, modifier: Modi
     val colors = LocalDelosColors.current
     val shape = RoundedCornerShape(26.px)
     Row(
-        modifier.glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = 30.cpx),
+        modifier.glassPanel(colors.surface, shape).border(1.px, colors.line, shape).padding(horizontal = 30.cpx),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(44.cpx),
     ) {
         val title: String
@@ -1089,7 +1090,7 @@ private fun FilterSheetLayer(
             ArtworkLayout.SHEET_HEADER.gap,
             Modifier
                 .width((stage.stageWidth - 2 * margin).px)
-                .glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface3, shape).border(1.px, colors.line, shape)
+                .glassPanel(colors.surface3, shape).border(1.px, colors.line, shape)
                 .padding(start = 40.cpx, end = 40.cpx, top = padTop.px, bottom = padBottom.px)
                 .onFocusChanged { panelFocused = it.hasFocus }
                 .focusProperties { onExit = { if (open) cancelFocusChange() } }
@@ -1278,8 +1279,8 @@ private fun TileDownloadBar(progress: Float?) {
 
 /**
  * A choice in the grid: the image in [tab]'s shape, the "In use" badge, an "Animated" badge, a spinner while [loading], an optional caption.
- * The image is the blur source of the dark glass on it (the caption, the "Animated" badge). A logo is transparent: its tile's own fill is
- * glass over the background; the other tabs' images cover theirs.
+ * The image is the blur source of the dark glass on it (the caption, the "Animated" badge; not on a TV, where they are plates). A logo is
+ * transparent: its tile's own fill is glass over the background; the other tabs' images cover theirs.
  */
 @Composable
 private fun Tile(
@@ -1303,7 +1304,7 @@ private fun Tile(
             .then(if (tab == ArtTab.LOGO) Modifier.glass(GlassRole.PANEL, colors.surface2, shape) else Modifier.background(colors.surface2))
             .then(if (inUse) Modifier.border(3.px, colors.accent, shape) else Modifier.border(1.px, colors.line, shape)),
     ) {
-        Box(Modifier.matchParentSize().hazeSource(art)) { content() }
+        Box(Modifier.matchParentSize().then(if (com.limelight.shell.ui.rememberTv()) Modifier else Modifier.hazeSource(art))) { content() }
         if (caption != null) {
             BasicText(
                 caption,

@@ -107,6 +107,19 @@ its version and API level, or on DELOS for Linux the operating system (`Linux`) 
 
 All of it is built on a worker thread from the PC list as it is at that moment.
 
+### On an Android TV
+
+A TV has no browser and no app to share a log with ([#325](https://github.com/DELOS-STREAM/DELOS-android/issues/325)), so in a build with the
+report service the log goes to the phone as a QR code (`ReportNext`, `ReportCodeScreen`; leanback devices only, `isTvDevice`):
+
+- **Share diagnostic log** uploads the cleaned log (the same upload as a report) and shows the code and the address of the stored log. A failed upload says why in a toast.
+- **Report a problem** and the card's **Report this problem** upload the log and show the code of a **short GitHub draft**: the form, the area, the
+  title and the log's link (`IssueUrl.forCode`, at most 400 characters, so the code stays readable from the sofa; only the title is ever cut). Device, build
+  and settings are in the log. When the upload fails the log is saved to Downloads and nothing opens.
+- **Save the log to Downloads instead** saves the file and opens nothing.
+
+The texts of the card and of the three rows say this before anything is sent. A build without the report service behaves as on every other device.
+
 ## Crash capture and the report offer
 
 **Markers** (all in `files/diagnostics`, nothing else is kept):
@@ -251,6 +264,7 @@ Rules, repeated in the comment at the top of both forms:
 | `diag/ProblemDetector.kt`, `diag/ProblemMonitor.kt` | Detection at the next start, the ledger |
 | `diag/ProblemReporter.kt`, `diag/ProblemIssue.kt`, `diag/IssueUrl.kt` | The report, the issue draft and the prefilled address |
 | `diag/ReportUploader.kt`, `diag/ReportSubmission.kt`, `diag/ReportOutcomeText.kt` | The upload to the report service, the choice between upload and Downloads, the toasts |
+| `diag/ReportCode.kt`, `shell/screens/ReportCodeScreen.kt` | Where a finished report goes on; the QR code page of an Android TV |
 | `shell/ui/ProblemOfferCard.kt`, `shell/companion/CompanionFlowPages.kt` | The card on the main display and on the second panel |
 | `shell/screens/DebugInfoScreen.kt` | The Debug info rows, including **Report a problem** |
 | `res/values*/strings_reports.xml` | The texts of the report service, in the ten languages |

@@ -152,6 +152,15 @@ class GlobalKeysRemoteTest {
         assertEquals(listOf("undo", "search", "filter"), actions)
     }
 
+    @Test
+    fun `a pad's View button that the Shield reports as Back is Select`() {
+        assertEquals(KeyEvent.KEYCODE_BUTTON_SELECT, GlobalKeys.padButton(KeyEvent.KEYCODE_BACK, 314, shieldTv = true))
+        assertNull(GlobalKeys.padButton(KeyEvent.KEYCODE_BACK, 305, shieldTv = true)) // the Back Android makes of an unused B
+        assertNull(GlobalKeys.padButton(KeyEvent.KEYCODE_BACK, 158, shieldTv = true)) // a real Back key
+        assertNull(GlobalKeys.padButton(KeyEvent.KEYCODE_BUTTON_B, 305, shieldTv = true))
+        assertNull(GlobalKeys.padButton(KeyEvent.KEYCODE_BACK, 314, shieldTv = false))
+    }
+
     private fun event(code: Int, action: Int, repeat: Int = 0, canceled: Boolean = false) =
         mock(KeyEvent::class.java).apply {
             `when`(keyCode).thenReturn(code)

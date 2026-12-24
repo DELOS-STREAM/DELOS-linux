@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
@@ -106,7 +107,8 @@ internal enum class BadgesFit {
 }
 
 /**
- * The info row under the title: the streaming-time block at its start, in its full form, its left edge on the logo's; then
+ * The info row of [game] (its key: another game's badges scroll from their start) under the title: the streaming-time block at its start,
+ * in its full form, its left edge on the logo's; then
  * [HomeCompact.BLOCK_GAP_X] of air (no divider) and the badges (the [facts], then a divider and the [tags]). The block is fixed; the badges are
  * the flexible part: they never wrap and take the width right of that gap up to the row's right edge, and when they do not fit there they
  * scroll in it with the edge fade of [MarqueeContent], which works against the gap. Only when the whole row is too
@@ -118,6 +120,7 @@ internal enum class BadgesFit {
  */
 @Composable
 internal fun InfoBar(
+    game: String,
     playtime: Playtime,
     resumes: Int,
     above: Boolean,
@@ -146,29 +149,26 @@ internal fun InfoBar(
             val block = subcompose("block") { StreamingTimeBlock(playtime, resumes) }.first().measure(Constraints(maxWidth = width))
             val shown = natural?.let { placed ->
                 if (BadgesFit.pick(placed.width, width) == BadgesFit.NATURAL) placed
-                else subcompose("scroll") { MarqueeContent(Unit, Modifier, true, bounce = true, badges) }.first().measure(Constraints(minWidth = width, maxWidth = width))
+                else subcompose("scroll") { MarqueeContent(game, Modifier, true, bounce = true, badges) }.first().measure(Constraints(minWidth = width, maxWidth = width))
             }
             layout(width, rowHeight) {
                 block.place(0, 0)
                 shown?.let { placeBadges(it, 0, rowHeight - it.height, badgesAlpha) }
             }
         } else {
-            val forms = listOf(PlaytimeFit.FULL, PlaytimeFit.STAT_ONLY, PlaytimeFit.SHORT).associateWith { fit ->
-                subcompose(fit) { StatRow(texts, fit, blockHeight) }.first().measure(Constraints())
-            }
             // The air between the block and the first pill
             val between = if (hasBadges) gap.roundToPx() else 0
             val leastBadges = if (hasBadges) minBadges.roundToPx() else 0
-            // The block is full; it shortens only when even then the badges would keep less than their least room
-            val fit = PlaytimeFit.pick(
-                forms.getValue(PlaytimeFit.FULL).width, forms.getValue(PlaytimeFit.STAT_ONLY).width,
-                forms.getValue(PlaytimeFit.SHORT).width, width - between - leastBadges,
-            ).let { if (it == PlaytimeFit.SCROLL) PlaytimeFit.SHORT else it }
-            val block = forms.getValue(fit)
+            // The block is full; it shortens only when even then the badges would keep less than their least room, at most to the short form
+            lateinit var block: Placeable
+            PlaytimeFit.pick(width - between - leastBadges) { fit ->
+                block = subcompose(fit) { StatRow(texts, fit, blockHeight) }.first().measure(Constraints())
+                block.width
+            }
             val room = (width - block.width - between).coerceAtLeast(0)
             val shown = natural?.let { placed ->
                 if (BadgesFit.pick(placed.width, room) == BadgesFit.NATURAL) placed
-                else subcompose("scroll") { MarqueeContent(Unit, Modifier, true, bounce = true, badges) }.first().measure(Constraints(minWidth = room, maxWidth = room))
+                else subcompose("scroll") { MarqueeContent(game, Modifier, true, bounce = true, badges) }.first().measure(Constraints(minWidth = room, maxWidth = room))
             }
             layout(width, rowHeight) {
                 block.place(0, (rowHeight - block.height) / 2)
@@ -181,8 +181,8 @@ internal fun InfoBar(
 }
 
 /** The [badges] at [x], [y]; in a layer of their own only while [alpha] fades them. */
-private fun androidx.compose.ui.layout.Placeable.PlacementScope.placeBadges(
-    badges: androidx.compose.ui.layout.Placeable, x: Int, y: Int, alpha: (() -> Float)?,
+private fun Placeable.PlacementScope.placeBadges(
+    badges: Placeable, x: Int, y: Int, alpha: (() -> Float)?,
 ) {
     if (alpha == null) badges.place(x, y) else badges.placeWithLayer(x, y) { this.alpha = alpha() }
 }

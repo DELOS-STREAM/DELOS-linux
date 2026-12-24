@@ -37,7 +37,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -104,9 +103,7 @@ fun DialogLayer(spec: DialogSpec?, haze: HazeState, onDismiss: () -> Unit) {
                     .focusProperties { onExit = { if (open) cancelFocusChange() } }
                     .focusGroup()
                     .rowNavScope()
-                    .glassHalo(shape, haze)
-                    .clip(shape)
-                    .glass(GlassRole.PANEL, colors.surface3, shape, haze)
+                    .glassPanel(colors.surface3, shape, haze)
                     .border(1.px, colors.line, shape)
                     .padding((if (stage.compact) 36 else 52).px),
             ) {

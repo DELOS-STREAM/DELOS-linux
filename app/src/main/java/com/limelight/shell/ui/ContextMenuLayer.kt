@@ -481,7 +481,7 @@ private fun MenuRow(item: MenuItem, index: Int, modifier: Modifier, onFocused: (
     val colors = LocalDelosColors.current
     var focused by remember { mutableStateOf(false) }
     val rest = if (item.danger) colors.menuDanger else colors.text2
-    val iconTint by animateColorAsState(if (item.danger) colors.menuDanger else if (focused) colors.accent else rest, tween(Motion.ROW_FOCUS, easing = Motion.Ease), label = "menuItemIcon")
+    val iconTint = animateColorAsState(if (item.danger) colors.menuDanger else if (focused) colors.accent else rest, tween(Motion.ROW_FOCUS, easing = Motion.Ease), label = "menuItemIcon")
     Row(
         modifier
             .staggerEntrance(minOf(index, Motion.STAGGER_CAP), Motion.MENU_DELAY)
@@ -499,7 +499,7 @@ private fun MenuRow(item: MenuItem, index: Int, modifier: Modifier, onFocused: (
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.px),
     ) {
-        Symbol(item.icon, 30.tpx, iconTint, filled = focused)
+        Symbol(item.icon, 30.tpx, { iconTint.value }, filled = focused)
         MarqueeText(
             item.label, active = focused,
             style = TextStyle(color = if (item.danger) colors.menuDanger else colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 25.tpx),

@@ -97,8 +97,8 @@ fun ProfileScreen(profiles: Profiles, store: ProfileStore, defaultPcName: String
         val avatar = @Composable {
             AvatarBadge(
                 profile.look, side, side / 2f,
-                // box-shadow: 0 30px 80px -24px glow
-                Modifier.dropShadow(CircleShape) {
+                // box-shadow: 0 30px 80px -24px glow (a TV draws no blurred shadow)
+                if (com.limelight.shell.ui.rememberTv()) Modifier else Modifier.dropShadow(CircleShape) {
                     radius = 80f * k
                     spread = -24f * k
                     offset = Offset(0f, 30f * k)

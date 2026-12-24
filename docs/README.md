@@ -85,6 +85,7 @@ Each records what was researched or measured on one day. It is not edited afterw
 |---|---|
 | `tools/docs/` | `check_links.py`: relative links, anchors and the structure of the living specifications |
 | `tools/hooks/` | `commit-msg`: the commit message check; `pre-push` and `check-branch-name.sh`: the branch name check ([ENGINEERING_RULES.md](ENGINEERING_RULES.md#9-commit-messages-and-branch-names)) |
+| `tools/effects/` | `check_effects.py`: every costly drawing effect has a light look for weak TV devices ([PERFORMANCE.md](gui/PERFORMANCE.md#the-light-look)) |
 | `tools/l10n/` | `find_literals.py`: user-visible text that is not a string resource ([LOCALIZATION.md](LOCALIZATION.md)) |
 | `tools/fonts/` | The font and icon generator ([ICONS.md](ICONS.md)) |
 | `tools/icon/` | The launcher icon generator ([gui/START_AND_HOME.md](gui/START_AND_HOME.md#1-android-launcher-identity)) |

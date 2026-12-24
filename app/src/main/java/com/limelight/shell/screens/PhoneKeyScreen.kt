@@ -34,7 +34,7 @@ import com.limelight.shell.data.LocalArtwork
 import com.limelight.shell.data.PhoneKeyPage
 import com.limelight.shell.data.PhoneKeyReceiver
 import com.limelight.shell.data.SteamGridDbClient
-import com.limelight.shell.data.phoneKeyQr
+import com.limelight.shell.data.qrCode
 import com.limelight.shell.ui.*
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -114,15 +114,6 @@ internal fun PhoneKeyScreen(onBack: () -> Unit) {
     }
     val action = remember { FocusRequester() }
     InitialFocus(action)
-    val stage = LocalStage.current
-    // A smaller title than the shared Heading: the QR code and the steps are the point of this screen. The content area keeps it clear of
-    // the status bar (docs/DESIGN_SYSTEM.md L2: no inset of its own)
-    val head: @Composable () -> Unit = {
-        Column(Modifier.staggerEntrance(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PhoneKeyLayout.HEAD_GAP.px)) {
-            BasicText(res.getString(R.string.phone_key_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 42.tpx, textAlign = TextAlign.Center))
-            BasicText(res.getString(R.string.phone_key_note), Modifier.widthIn(max = 1100.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 24.tpx, textAlign = TextAlign.Center))
-        }
-    }
     val url = receiver?.url
     val steps: @Composable () -> Unit = {
         PhoneStep(1, res.getString(R.string.phone_key_step_open), url)
@@ -143,6 +134,36 @@ internal fun PhoneKeyScreen(onBack: () -> Unit) {
             }
         }
     }
+    val expired = state == PhoneKeyReceiver.State.EXPIRED
+    QrPage(res.getString(R.string.phone_key_title), res.getString(R.string.phone_key_note), url, liveCode, steps, statusLines) { modifier ->
+        PillButton(res.getString(when {
+            expired -> R.string.phone_key_renew
+            receiver == null -> R.string.shell_hint_back
+            else -> R.string.pairing_cancel
+        }), if (expired) Symbols.KEY else Symbols.CLOSE, { if (expired) round++ else { receiver?.close(); onBack() } }, modifier.focusRequester(action))
+    }
+}
+
+/**
+ * A page around a QR code for the phone (the SteamGridDB key, a TV's log): [title] and [note], the code of [url] (dimmed while not
+ * [active]) beside a card with the numbered [steps] ([PhoneStep]), the [status] lines (their argument: measured only) and the page's
+ * [button], which takes the modifier it is given. Its sizes come from [PhoneKeyLayout].
+ */
+@Composable
+internal fun QrPage(
+    title: String, note: String, url: String?, active: Boolean, steps: @Composable () -> Unit,
+    status: @Composable (Boolean) -> Unit = {}, button: @Composable (Modifier) -> Unit,
+) {
+    val colors = LocalDelosColors.current
+    val stage = LocalStage.current
+    // A smaller title than the shared Heading: the QR code and the steps are the point of this screen. The content area keeps it clear of
+    // the status bar (docs/DESIGN_SYSTEM.md L2: no inset of its own)
+    val head: @Composable () -> Unit = {
+        Column(Modifier.staggerEntrance(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(PhoneKeyLayout.HEAD_GAP.px)) {
+            BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 42.tpx, textAlign = TextAlign.Center))
+            BasicText(note, Modifier.widthIn(max = 1100.px), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 24.tpx, textAlign = TextAlign.Center))
+        }
+    }
     SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
         // Stage px → layout px
         val k = stage.dpPerPx * density
@@ -154,7 +175,7 @@ internal fun PhoneKeyScreen(onBack: () -> Unit) {
                 CompositionLocalProvider(LocalEntranceStagger provides remember { EntranceStagger(enabled = false) }) {
                     head()
                     Column(Modifier.width((PhoneKeyLayout.STEPS_WIDTH - 2f * PhoneKeyLayout.STEPS_PAD_H).px), verticalArrangement = Arrangement.spacedBy(PhoneKeyLayout.STEP_GAP.px)) { steps() }
-                    statusLines(true)
+                    Box { status(true) }
                 }
             }.map { it.measure(Constraints(maxWidth = constraints.maxWidth)).height / k }
             PhoneKeyLayout.fit(stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).height, parts[0], parts[1], parts[2])
@@ -163,7 +184,7 @@ internal fun PhoneKeyScreen(onBack: () -> Unit) {
             CenterColumn(gap = fit.gap) {
                 head()
                 val body: @Composable () -> Unit = {
-                    QrCard(url, liveCode, fit.qr)
+                    QrCard(url, active, fit.qr)
                     val card = RoundedCornerShape(32.px)
                     Column(
                         // At least as tall as the QR card beside it, taller where its steps need it (a longer translation, a larger interface)
@@ -174,29 +195,21 @@ internal fun PhoneKeyScreen(onBack: () -> Unit) {
                 }
                 if (stacked) Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(32.px)) { body() }
                 else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(56.px)) { body() }
-                statusLines(false)
-                val expired = state == PhoneKeyReceiver.State.EXPIRED
-                val saved = state == PhoneKeyReceiver.State.SAVED
+                status(false)
                 // The pill keeps its focus gap ([PhoneKeyLayout.GAP]) where the gaps above it tighten
-                PillButton(res.getString(when {
-                    expired -> R.string.phone_key_renew
-                    saved -> R.string.phone_key_page_saved_action
-                    receiver == null -> R.string.shell_hint_back
-                    else -> R.string.pairing_cancel
-                }), if (expired) Symbols.KEY else if (saved) Symbols.CHECK_CIRCLE else Symbols.CLOSE,
-                    { if (expired) round++ else { receiver?.close(); onBack() } },
-                    Modifier.padding(top = (PhoneKeyLayout.GAP - fit.gap).px).focusRequester(action))
+                button(Modifier.padding(top = (PhoneKeyLayout.GAP - fit.gap).px))
             }
         }.single().measure(Constraints.fixed(constraints.maxWidth, constraints.maxHeight))
         layout(constraints.maxWidth, constraints.maxHeight) { shown.place(0, 0) }
     }
 }
 
-/** [PhoneKeyScreen]'s subcomposition slots. */
+/** [QrPage]'s subcomposition slots. */
 private enum class PhoneKeySlot { PROBE, SHOWN }
 
+/** One numbered step of a [QrPage], with the address to type where there is one. */
 @Composable
-private fun PhoneStep(number: Int, text: String, url: String? = null) {
+internal fun PhoneStep(number: Int, text: String, url: String? = null) {
     val colors = LocalDelosColors.current
     Row(horizontalArrangement = Arrangement.spacedBy(20.px)) {
         // The step number: a small accent disc, like the selected badge of a device circle
@@ -216,7 +229,7 @@ private fun PhoneStep(number: Int, text: String, url: String? = null) {
 
 @Composable
 private fun QrCard(url: String?, active: Boolean, side: Float) {
-    val code = remember(url) { url?.let(::phoneKeyQr) }
+    val code = remember(url) { url?.let(::qrCode) }
     val shape = RoundedCornerShape(32.px)
     Canvas(Modifier.size(side.px).alpha(if (active) 1f else .25f).clip(shape).background(Color(0xFFF4F1EA)).padding(26.px)) {
         if (code != null) {
@@ -230,7 +243,7 @@ private fun QrCard(url: String?, active: Boolean, side: Float) {
 }
 
 /**
- * The phone key screen's column on a full-size stage (stage pixels): the title and its note, the QR card beside the steps card, the
+ * The [QrPage]'s column on a full-size stage (stage pixels): the title and its note, the QR card beside the steps card, the
  * status lines and the pill, [GAP] apart, centred in the content area. The steps card is at least as tall as the QR card and grows
  * with its steps ([stepsHeight]); nothing in it is cut. Where the column is taller than the area ([fit]; 16:10 at 120 %), the gaps
  * around the cards give way first, down to [GAP_FLOOR] (L4), then the QR card gets smaller, down to [QR_MIN] and never under the steps
