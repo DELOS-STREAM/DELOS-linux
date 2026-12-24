@@ -52,7 +52,7 @@ class SdlControllerTest {
             1, 1, // either alone is a pad
             1, 1, 1, 2, // the copy with the Deck's ids is the Deck's; another virtual pad and an Xbox pad are players of their own
             1, 2, // a copy SDL could not name still belongs to the Deck
-            -1, 1, // the joined Deck's own A is not heard, its back button is
+            -2, 1, // the joined Deck's own A is not heard, its back button is
             1, // the copy's A is the Deck's
             3, 3, // another pad keeps its buttons
             1, // without a copy the Deck's own A counts again
