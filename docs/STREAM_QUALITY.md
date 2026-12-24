@@ -84,17 +84,33 @@ The timing modes and their verification limits are described below.
 
 ## Frame pacing on Linux
 
-The SDR window keeps Lowest latency as its default. Balanced targets the next available refresh and keeps Android's
-80% spacing and never-hold-twice rules. Smoothest video and Balanced with FPS limit select queued pictures in order;
+Lowest latency is the default. Both windows, SDR and HDR, share one implementation (`StreamPacing`). Balanced keeps the
+stream's cadence with one frame of slack, Android's rule since 1.7.2 (`RefreshRelease.Policy.NEWEST`, #324, below),
+in `RefreshFramePacing`. Smoothest video and Balanced with FPS limit select queued pictures in order;
 the latter applies Android's cap to PC stream requests without changing PlayStation's 30/60 FPS choices. Fast V-Sync
 uses the NanoPacer stability and stream timestamp rules, keeping only the newest picture while it waits.
 
 The SDR renderer has two pending picture slots in addition to the slot being displayed and the decoder's write slot.
 An ordered mode trims a persistent backlog after half a second and drops an incoming picture if its queue is already
-full. Waiting pictures do not block the decoder. The Linux HDR window keeps its existing presentation. Warp is not
-available in the Linux settings.
+full. Waiting pictures do not block the decoder. Warp Drive and Warp 2 ask the PC for two and four times the frame rate,
+without an upper limit, and show the newest picture.
 
-Phase lock is available for SDR PC streams. Enable the frame timing timer on the Vibepollo host first. Linux reuses
+A picture that waits is drawn halfway between the refresh before its own and the deadline 3 ms before its own
+(`StreamPacing.drawFor`; at least 1.5 ms before the deadline on fast displays), as Android gives it a time half a refresh early. Drawn at the deadline itself, a timer that woke
+a little late missed the refresh and the pictures behind it moved back too. `StreamPacingTest` runs the decoder, the
+timer (up to 1.2 ms late) and the refreshes on a simulated clock, 900 frames whose phase sweeps across the deadline:
+
+| Stream, display, jitter | 1.7.2 dropped | 1.7.2 uneven steps | Now dropped | Now uneven steps |
+|---|---|---|---|---|
+| 60 FPS, 60 Hz, ±2 ms | 20 | 23 | 0 | 1 |
+| 60 FPS, 60 Hz, ±4 ms | 39 | 42 | 0 | 2 |
+| 90 FPS, 90 Hz, ±2 ms | 31 | 33 | 0 | 1 |
+| 120 FPS, 120 Hz, ±3 ms | 61 | 64 | 0 | 1 |
+| 60 FPS, 120 Hz, ±4 ms | 0 | 426 | 0 | 6 |
+
+Not verified on a device yet.
+
+Phase lock is available for PC streams. Enable the frame timing timer on the Vibepollo host first. Linux reuses
 Android's `PhaseLockDriver` with the window's DRM vblank estimate (or a nominal refresh timer). It keeps the newest
 decoded picture, briefly waits for a predicted arrival when it can still make the refresh, and retries a missed
 refresh rather than queueing old pictures. PlayStation streams do not offer Phase lock.
