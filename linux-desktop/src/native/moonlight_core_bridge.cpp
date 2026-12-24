@@ -1594,7 +1594,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeAudioSmoke(JNIEnv
 extern "C" JNIEXPORT jint JNICALL
 Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     JNIEnv* env, jobject owner, jstring sessionId, jstring address, jstring appVersion, jstring gfeVersion, jstring sessionUrl,
-    jint codecSupport, jint width, jint height, jint fps, jint bitrate, jint packetSize, jint audioConfiguration,
+    jint codecSupport, jint width, jint height, jint fps, jint bitrate, jint packetSize, jint streamingRemotely, jint audioConfiguration,
     jint supportedFormats, jint refreshRate, jstring preferredHardwareApi, jstring selectedRenderer,
     jstring selectedRendererImplementation,
     jbyteArray inputKey, jbyteArray inputIv,
@@ -1656,7 +1656,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
     g_prepared_start = true;
     const int result = Java_com_limelight_nvstream_jni_MoonBridge_startConnection(
         env, nullptr, address, appVersion, gfeVersion, sessionUrl, codecSupport,
-        width, height, fps, bitrate, packetSize, STREAM_CFG_AUTO, audioConfiguration,
+        width, height, fps, bitrate, packetSize, streamingRemotely, audioConfiguration,
         supportedFormats, refreshRate, inputKey, inputIv, 0, COLORSPACE_REC_709, preferredColorRange(fullRange));
     g_prepared_start = false;
     if (env->ExceptionCheck()) env->ExceptionClear();

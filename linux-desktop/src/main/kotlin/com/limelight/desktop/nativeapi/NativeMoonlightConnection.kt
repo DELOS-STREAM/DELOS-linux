@@ -3,6 +3,7 @@ package com.limelight.desktop.nativeapi
 
 import com.limelight.desktop.protocol.LinuxPendingSession
 import com.limelight.desktop.protocol.LinuxStreamRequest
+import com.limelight.nvstream.StreamConfiguration
 import java.util.concurrent.atomic.AtomicReference
 import java.time.Instant
 import java.util.UUID
@@ -82,6 +83,8 @@ class NativeMoonlightConnection(
     private val preferHardwareDecoder: Boolean = true,
     private val graphicsSelection: GraphicsBackendPair? = null,
     private val selectedPresentation: String = NativeGraphicsProbe.presentationFor(graphicsSelection),
+    /** The PC is reached through a VPN or a mobile connection; otherwise the core decides from the PC's address (NvConnection.java:334-337). */
+    private val remote: Boolean = false,
     val sessionId: String = UUID.randomUUID().toString(),
     private val listener: NativeConnectionListener,
     private val renderer: NativeStreamRenderer,
@@ -116,7 +119,7 @@ class NativeMoonlightConnection(
                 val result = nativeStart(
                     sessionId, address, session.serverAppVersion, session.serverGfeVersion, session.sessionUrl,
                     session.serverCodecModeSupport, settings.width, settings.height,
-                    settings.streamFramesPerSecond, settings.bitrateKbps, 1392,
+                    settings.streamFramesPerSecond, settings.bitrateKbps, packetSize(remote), streamingRemotely(remote),
                     audioConfiguration(settings.audioChannels, settings.audioChannelMask),
                     supportedVideoFormats, settings.framesPerSecond * 100,
                     selectedApi, selectedPresentation, graphicsSelection?.renderer?.implementation.orEmpty(),
@@ -265,7 +268,7 @@ class NativeMoonlightConnection(
 
     private external fun nativeStart(
         sessionId: String, address: String, appVersion: String, gfeVersion: String?, sessionUrl: String?, codecSupport: Int,
-        width: Int, height: Int, fps: Int, bitrateKbps: Int, packetSize: Int,
+        width: Int, height: Int, fps: Int, bitrateKbps: Int, packetSize: Int, streamingRemotely: Int,
         audioConfiguration: Int, supportedVideoFormats: Int, clientRefreshRateX100: Int,
         preferredHardwareApi: String, selectedRenderer: String, selectedRendererImplementation: String,
         inputKey: ByteArray, inputIv: ByteArray, listener: NativeConnectionListener, renderer: NativeStreamRenderer,
@@ -292,6 +295,10 @@ class NativeMoonlightConnection(
         /** Limelight.h's SS_KBE_FLAG_NON_NORMALIZED. */
         const val SS_KBE_FLAG_NON_NORMALIZED = 0x01
         const val VIDEO_FORMAT_H265 = 0x0100
+        /** A remote connection's packets leave room for the tunnel's own headers. */
+        internal fun packetSize(remote: Boolean): Int = if (remote) 1024 else 1392
+        internal fun streamingRemotely(remote: Boolean): Int =
+            if (remote) StreamConfiguration.STREAM_CFG_REMOTE else StreamConfiguration.STREAM_CFG_AUTO
         private fun audioConfiguration(channels: Int, mask: Int): Int = (mask shl 16) or (channels shl 8) or 0xCA
     }
 }

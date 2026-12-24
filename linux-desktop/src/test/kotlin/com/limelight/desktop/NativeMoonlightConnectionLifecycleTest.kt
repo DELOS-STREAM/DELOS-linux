@@ -7,6 +7,7 @@ import com.limelight.desktop.nativeapi.NativeStreamRenderer
 import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.desktop.protocol.LinuxPendingSession
 import com.limelight.desktop.protocol.LinuxStreamRequest
+import com.limelight.nvstream.StreamConfiguration
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -53,5 +54,14 @@ class NativeMoonlightConnectionLifecycleTest {
         connection.close("test intentional disconnect")
         connection.close("duplicate cleanup")
         assertFalse(connection.isActive())
+    }
+
+    /** NvConnection.java:334-337: a VPN's or a mobile connection's packets are smaller; else the core decides by the PC's address. */
+    @Test
+    fun aRemoteConnectionUsesSmallerPackets() {
+        assertEquals(1024 to StreamConfiguration.STREAM_CFG_REMOTE,
+            NativeMoonlightConnection.packetSize(true) to NativeMoonlightConnection.streamingRemotely(true))
+        assertEquals(1392 to StreamConfiguration.STREAM_CFG_AUTO,
+            NativeMoonlightConnection.packetSize(false) to NativeMoonlightConnection.streamingRemotely(false))
     }
 }

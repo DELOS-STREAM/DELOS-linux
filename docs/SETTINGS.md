@@ -107,7 +107,7 @@ The **About → Debug info** screen also contains an opt-in [rumble laboratory](
 with profile-scoped translation parameters, fixed test patterns and a live amplitude readout.
 Translation is off by default. The four presets chosen there are offered in the normal Controls tab as the
 **Rumble feel** row (Original, Soft, Kick-start, Pulsing; Controls → Rumble, below *Enable Rumble*, hidden
-without a vibration motor, no per-app override). The row is not stored: it shows and applies the rumble
+without a vibration motor on Android, no per-app override). The row is not stored: it shows and applies the rumble
 preset keys through `RumblePreferences` (see [RUMBLE.md](RUMBLE.md)) and reads Custom after Advanced edits.
 
 - `checkbox_dualsense_usb` (Controls → Gamepad, default on, depends on `checkbox_usb_driver`, hidden without USB host): wired DualSense adaptive triggers and light bar; Android requests USB permission once, and off leaves Android in charge with simple rumble (no PC audio haptics).
