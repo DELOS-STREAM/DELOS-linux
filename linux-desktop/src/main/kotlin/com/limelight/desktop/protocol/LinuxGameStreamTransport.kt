@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.protocol
 
+import com.limelight.R
+import com.limelight.nvstream.http.HostHttpResponseException
 import com.limelight.nvstream.http.LimelightCryptoProvider
 import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.http.PairingTransport
@@ -13,6 +15,7 @@ import org.bouncycastle.openssl.jcajce.JcaPEMWriter
 import org.bouncycastle.operator.jcajce.JcaContentSignerBuilder
 import org.xmlpull.v1.XmlPullParserException
 import java.io.ByteArrayInputStream
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.net.SocketTimeoutException
 import java.net.URLEncoder
@@ -183,6 +186,15 @@ class LinuxGameStreamTransport(
 
     fun serverInfo(): String = requestLock.withLock { serverInfoLocked() }
 
+    /** [serverInfo] of a PC that this device is still paired with; refuses the stream otherwise (NvConnection.java:297). */
+    fun pairedServerInfo(): String = requestLock.withLock {
+        serverInfo().also {
+            if (!serverInfoAuthenticated || !hostReportsPaired) {
+                throw StreamRefusedException(R.string.conn_not_paired, reason = "The PC did not confirm this device's pairing over pinned HTTPS")
+            }
+        }
+    }
+
     private fun serverInfoLocked(): String {
         val pin = serverCertificate
         serverInfoAuthenticated = false
@@ -199,7 +211,7 @@ class LinuxGameStreamTransport(
         require(httpsPort in 1..65535) { "A validated GameStream HTTPS port is required" }
         diagnostic("stage authenticated serverinfo via pinned HTTPS $address:$httpsPort started")
         try {
-            val response = request("https", httpsPort, "serverinfo", null, 7000)
+            val response = request("https", httpsPort, "serverinfo", null, 7000, ANDROID_LONG_CONNECT_TIMEOUT_MS)
             // Android NvHTTP validates the essential host version after TLS. The pinned
             // HTTPS response, not an HTTP PairStatus value, is authoritative here.
             checkNotNull(extractXmlString(response, "appversion", true))
@@ -208,19 +220,12 @@ class LinuxGameStreamTransport(
             diagnostic("stage authenticated serverinfo via pinned HTTPS completed (PairStatus=${if (hostReportsPaired) 1 else 0})")
             return response
         } catch (failure: IOException) {
-            val certificateMismatch = failure is SSLHandshakeException &&
-                generateSequence<Throwable>(failure) { it.cause }.any { it is CertificateException }
-            val unauthorized = failure is GameStreamHttpException && failure.statusCode == 401
-            if (!certificateMismatch && !unauthorized) {
-                diagnostic("stage authenticated serverinfo via pinned HTTPS failed: ${failure.message ?: failure.javaClass.simpleName}")
-                throw failure
+            diagnostic("stage authenticated serverinfo via pinned HTTPS failed: ${failure.message ?: failure.javaClass.simpleName}")
+            // A paired PC is only ever asked over pinned HTTPS: another certificate is a refused pairing (NvHTTP.fetchServerInfo's 401)
+            if (failure is SSLHandshakeException && generateSequence<Throwable>(failure) { it.cause }.any { it is CertificateException }) {
+                throw HostHttpResponseException(401, "Server certificate mismatch")
             }
-            diagnostic("pinned HTTPS serverinfo could not authenticate (${if (certificateMismatch) "certificate mismatch" else "HTTP 401"}); falling back to unverified HTTP; saved certificate pin is retained")
-            val response = request("http", httpPort, "serverinfo", null, 7000)
-            updateHttpsPort(response)
-            hostReportsPaired = extractXmlString(response, "PairStatus", false) == "1"
-            diagnostic("stage unverified serverinfo via HTTP completed (PairStatus=${if (hostReportsPaired) 1 else 0}); authenticated operations remain disabled")
-            return response
+            throw failure
         }
     }
 
@@ -253,7 +258,7 @@ class LinuxGameStreamTransport(
         }
         diagnostic("stage authenticated applist via pinned HTTPS $address:${requireHttpsPort()} started")
         return try {
-            val xml = request("https", requireHttpsPort(), "applist", null, 7000)
+            val xml = request("https", requireHttpsPort(), "applist", null, 7000, ANDROID_LONG_CONNECT_TIMEOUT_MS)
             val root = parseResponseXml(xml)
             val entries = root.getElementsByTagName("App")
             (0 until entries.length).mapNotNull { index ->
@@ -293,41 +298,12 @@ class LinuxGameStreamTransport(
         val serverState: String,
     ) : IOException("The host is already running app ${currentGameId.takeIf { it != 0 } ?: currentGameUuid}; choose Resume Existing or Quit Game and Launch")
 
-    /** Cancels only the session started by this client when native RTSP startup failed. */
-    fun cancelSession() = requestLock.withLock {
-        check(serverCertificate != null) { "Pair with this host before stopping its session" }
-        val info = serverInfo()
-        check(serverInfoAuthenticated && extractXmlString(info, "PairStatus", true) == "1") {
-            "The host did not confirm this DELOS identity over pinned HTTPS; refusing to cancel its session"
-        }
-        streamDiagnostic("authenticated /cancel request started at $address:${requireHttpsPort()}")
+    /** Quits the running game (NvHTTP.quitApp): false when the PC refuses; a game that still runs afterwards is another device's (599). */
+    fun quitApp(): Boolean = requestLock.withLock {
         val response = request("https", requireHttpsPort(), "cancel", null, ANDROID_NO_READ_TIMEOUT, ANDROID_LONG_CONNECT_TIMEOUT_MS)
-        check(extractXmlString(response, "cancel", true) != "0") { "The host refused to cancel its active session" }
-        streamDiagnostic("authenticated /cancel request accepted")
-    }
-
-    /** Explicit Quit Game action; verifies the pinned host reports no active app after /cancel. */
-    fun quitGame() = requestLock.withLock {
-        check(serverCertificate != null) { "Pair with this host before quitting a game" }
-        val info = serverInfo()
-        check(serverInfoAuthenticated && extractXmlString(info, "PairStatus", true) == "1") {
-            "The host did not confirm this DELOS identity over pinned HTTPS; refusing to quit its game"
-        }
-        val state = extractXmlString(info, "state", true).orEmpty()
-        val currentId = currentGameId(info)
-        val currentUuid = currentGameUuid(info)
-        streamDiagnostic("explicit Quit Game requested; host state=$state currentgame=${extractXmlString(info, "currentgame", false).orEmpty()} activeId=$currentId")
-        check(currentId != 0 || currentUuid.isNotBlank()) { "The host does not report a running game to quit" }
-        val response = request("https", requireHttpsPort(), "cancel", null, ANDROID_NO_READ_TIMEOUT, ANDROID_LONG_CONNECT_TIMEOUT_MS)
-        check(extractXmlString(response, "cancel", true) != "0") { "The host refused to quit the running game" }
-        val after = serverInfo()
-        check(serverInfoAuthenticated && extractXmlString(after, "PairStatus", true) == "1") {
-            "Could not verify the host's game state after the quit request"
-        }
-        val afterState = extractXmlString(after, "state", true).orEmpty()
-        val afterId = currentGameId(after)
-        streamDiagnostic("post-quit verification; host state=$afterState currentgame=${extractXmlString(after, "currentgame", false).orEmpty()} activeId=$afterId")
-        if (afterState.endsWith("_SERVER_BUSY") || afterId != 0) throw IOException("The host accepted /cancel but still reports a running game")
+        if (extractXmlString(response, "cancel", true) == "0") return@withLock false
+        if (currentGameId(serverInfo()) != 0) throw HostHttpResponseException(599, "")
+        true
     }
 
     /**
@@ -338,17 +314,8 @@ class LinuxGameStreamTransport(
     fun setRuntimeBitrate(bitrateKbps: Int): Int {
         require(bitrateKbps in 1000..1_000_000) { "Bitrate must be between 1 and 1000 Mbps" }
         check(serverCertificate != null) { "Pair with this host before changing its stream" }
-        val response = try {
-            request("https", requireHttpsPort(), "bitrate", "bitrate=$bitrateKbps", FOLLOW_UP_PAIRING_TIMEOUT_MS)
-        } catch (failure: GameStreamHttpException) {
-            if (failure.statusCode == 404) throw java.io.FileNotFoundException(failure.message)
-            throw com.limelight.nvstream.http.HostHttpResponseException(failure.statusCode, failure.message)
-        }
-        val applied = try {
-            extractXmlString(response, "bitrate", true)
-        } catch (failure: GameStreamHttpException) {
-            throw com.limelight.nvstream.http.HostHttpResponseException(failure.statusCode, failure.message)
-        }?.toIntOrNull()
+        val response = request("https", requireHttpsPort(), "bitrate", "bitrate=$bitrateKbps", FOLLOW_UP_PAIRING_TIMEOUT_MS)
+        val applied = extractXmlString(response, "bitrate", true)?.toIntOrNull()
         if (applied == null || applied !in 1000..1_000_000) throw IOException("The host did not confirm a valid bitrate")
         return applied
     }
@@ -391,10 +358,7 @@ class LinuxGameStreamTransport(
     private fun prepareSessionLocked(app: GameStreamApp, settings: LinuxStreamRequest, coreQueryParameters: String,
                                      existingGameAction: ExistingGameAction): LinuxPendingSession {
         check(serverCertificate != null) { "Pair with this host before starting a session" }
-        val info = serverInfo()
-        check(serverInfoAuthenticated && extractXmlString(info, "PairStatus", true) == "1") {
-            "The host did not confirm this DELOS identity as paired over pinned HTTPS"
-        }
+        val info = pairedServerInfo()
         val serverVersion = checkNotNull(extractXmlString(info, "appversion", true))
         val gfeVersion = extractXmlString(info, "GfeVersion", false)
         val codecModeSupport = extractXmlString(info, "ServerCodecModeSupport", false)?.toLongOrNull()
@@ -420,18 +384,7 @@ class LinuxGameStreamTransport(
                 throw ExistingGameConflictException(runningId, runningUuid, serverState)
             }
             streamDiagnostic("user confirmed Quit Game and Launch; requesting authenticated /cancel before launch appId=${app.id}")
-            val cancel = request("https", requireHttpsPort(), "cancel", null, ANDROID_NO_READ_TIMEOUT, ANDROID_LONG_CONNECT_TIMEOUT_MS)
-            if (extractXmlString(cancel, "cancel", true) == "0") {
-                throw IOException("The host refused to stop its running app")
-            }
-            val afterCancel = serverInfo()
-            val afterState = extractXmlString(afterCancel, "state", false).orEmpty()
-            val remainsBusy = afterState.endsWith("_SERVER_BUSY")
-            val remainingId = currentGameId(afterCancel)
-            streamDiagnostic("post-switch quit verification: host state=$afterState host currentgame=${extractXmlString(afterCancel, "currentgame", false).orEmpty()} activeId=$remainingId")
-            if (remainsBusy || remainingId != 0) {
-                throw IOException("The host still reports an active app after the quit request; selected app was not launched")
-            }
+            quitForLaunch()
         }
         val verb = if (selectedAppAlreadyRunning) "resume" else "launch"
         streamDiagnostic("session decision: /$verb selected appId=${app.id}; active app match=$selectedAppAlreadyRunning")
@@ -459,7 +412,7 @@ class LinuxGameStreamTransport(
         }
         var effectiveVerb = verb
         val response = try {
-            request("https", requireHttpsPort(), verb, query, sessionControlReadTimeoutMs, ANDROID_LONG_CONNECT_TIMEOUT_MS)
+            sessionRequest(alreadyRunning, verb, query)
         } catch (timeout: SocketTimeoutException) {
             if (verb != "launch") throw timeout
             streamDiagnostic("authenticated /launch timed out for appId=${app.id}; checking pinned host state before any retry")
@@ -478,15 +431,46 @@ class LinuxGameStreamTransport(
             }
             streamDiagnostic("host reports appId=${app.id} active after the timed-out /launch; issuing authenticated /resume, not a second /launch")
             effectiveVerb = "resume"
-            request("https", requireHttpsPort(), "resume", query, sessionControlReadTimeoutMs, ANDROID_LONG_CONNECT_TIMEOUT_MS)
+            sessionRequest(true, "resume", query)
         }
         val resultTag = if (effectiveVerb == "launch") "gamesession" else "resume"
-        if (extractXmlString(response, resultTag, true) == "0") throw IOException("The host rejected the $verb request for ${app.name}")
+        if (extractXmlString(response, resultTag, true) == "0") {
+            throw StreamRefusedException(if (effectiveVerb == "launch") R.string.conn_launch_failed else R.string.conn_resume_failed,
+                reason = "The PC refused /$effectiveVerb")
+        }
         streamDiagnostic("authenticated /$effectiveVerb request accepted for appId=${app.id}; RTSP session data received")
         return LinuxPendingSession(
             app, effectiveVerb, extractXmlString(response, "sessionUrl0", false), serverVersion, gfeVersion, codecModeSupport,
             settings, remoteInputKey, remoteInputKeyId, remoteInputIv,
         )
+    }
+
+    /**
+     * `/launch` or `/resume` with the PC's status checked. While a game runs there, a session of another device (470) and a minimised
+     * game (525) have messages of their own (NvConnection.java:383-394).
+     */
+    private fun sessionRequest(gameRunning: Boolean, verb: String, query: String): String = try {
+        request("https", requireHttpsPort(), verb, query, sessionControlReadTimeoutMs, ANDROID_LONG_CONNECT_TIMEOUT_MS).also(::parseResponseXml)
+    } catch (refusal: HostHttpResponseException) {
+        throw if (gameRunning) explained(refusal) else refusal
+    }
+
+    /** A refusal while a game runs on the PC, with its own message where Android has one. */
+    private fun explained(refusal: HostHttpResponseException): IOException = when (refusal.errorCode) {
+        470 -> StreamRefusedException(R.string.conn_resume_foreign, refusal.errorCode, reason = "The session is another device's")
+        525 -> StreamRefusedException(R.string.conn_app_minimized, reason = "The running game is minimised")
+        else -> refusal
+    }
+
+    /** Quits the game in the way of a launch (NvConnection.quitAndLaunch): a PC that keeps it refuses the stream. */
+    private fun quitForLaunch() {
+        val quit = try {
+            quitApp()
+        } catch (refusal: HostHttpResponseException) {
+            if (refusal.errorCode != 599) throw explained(refusal)
+            throw StreamRefusedException(R.string.conn_quit_foreign, refusal.errorCode, reason = "/cancel: another device's stream is running")
+        }
+        if (!quit) throw StreamRefusedException(R.string.conn_quit_failed, reason = "/cancel: the PC refused to quit the running game")
     }
 
     override fun getServerMajorVersion(serverInfo: String): Int = checkNotNull(extractXmlString(serverInfo, "appversion", true)).substringBefore('.').toInt()
@@ -525,7 +509,12 @@ class LinuxGameStreamTransport(
         if (root.tagName == "root") {
             val status = root.getAttribute("status_code").toLongOrNull()?.toInt()
                 ?: throw IOException("GameStream host response has no valid status code")
-            if (status != 200) throw GameStreamHttpException(status, "GameStream host returned status $status")
+            if (status != 200) {
+                val message = root.getAttribute("status_message")
+                // The PC names no audio capture device this way (NvHTTP.verifyResponseStatus)
+                if (status == -1 && message == "Invalid") throw HostHttpResponseException(418, "Missing audio capture device. Reinstall GeForce Experience.")
+                throw HostHttpResponseException(status, message)
+            }
         }
     }
 
@@ -628,7 +617,9 @@ class LinuxGameStreamTransport(
             call.execute().use { response ->
                 val status = response.code
                 if (!response.isSuccessful) {
-                    throw GameStreamHttpException(status, "GameStream $path request to $scheme://$address:$port failed with HTTP $status")
+                    // As NvHTTP.openHttpConnection: a command the host does not have, or its refusal with the status
+                    if (status == 404) throw FileNotFoundException("GameStream $path request failed with HTTP $status")
+                    throw HostHttpResponseException(status, response.message)
                 }
                 val body = response.body?.byteStream()?.use { it.readNBytes(maxResponseBytes + 1) } ?: ByteArray(0)
                 if (body.size > maxResponseBytes) throw IOException("GameStream $path response exceeds the $maxResponseBytes-byte limit")
@@ -668,8 +659,6 @@ class LinuxGameStreamTransport(
     private fun streamDiagnostic(message: String) {
         System.err.println("[DELOS stream] $message")
     }
-
-    private class GameStreamHttpException(val statusCode: Int, message: String) : IOException(message)
 
     companion object {
         private const val CLIENT_ALIAS = "DELOS-RSA"

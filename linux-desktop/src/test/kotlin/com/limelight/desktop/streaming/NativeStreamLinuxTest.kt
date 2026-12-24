@@ -62,7 +62,7 @@ class NativeStreamLinuxTest {
                 .putExtra(DelosStreamActivity.EXTRA_APP_ID, 881448767)
                 .putExtra(DelosStreamActivity.EXTRA_APP_NAME, "Desktop")
             val ended = AtomicInteger()
-            val stream = NativeStream(app, intent) { ended.incrementAndGet() }
+            val stream = NativeStream(app, intent, portsBlocked = { false }) { ended.incrementAndGet() }
             // The PC closes the game, then the same connection's late failures arrive
             stream.onConnectionTerminated(MoonBridge.ML_ERROR_GRACEFUL_TERMINATION)
             stream.onConnectionTerminated(-1)

@@ -83,6 +83,8 @@ internal class NativeStream(
     private val host: StreamWindowHost? = null,
     /** Whether the network is metered ([LinuxMeteredNetwork.read]); tests give their own. Stream thread. */
     private val meteredNetwork: () -> LinuxMeteredNetwork.State = LinuxMeteredNetwork::read,
+    /** Whether this network blocks these ports ([StreamStart.testPorts]); tests give their own. Never the UI thread. */
+    private val portsBlocked: (Int) -> Boolean = StreamStart::testPorts,
     private val onEnded: (NativeStream) -> Unit,
 ) : StreamSession(app, intent), NativeConnectionListener {
     /** The console this stream plays (PsConnection.EXTRA_CONSOLE), or null for a PC stream (DelosStreamActivity.psConsoleId). */
@@ -344,22 +346,21 @@ internal class NativeStream(
                 }
                 this.transport = transport
             }
-            val serverInfo = transport.serverInfo()
-            check(transport.extractXmlString(serverInfo, "PairStatus", true) == "1") {
-                "The host did not verify the saved DELOS pairing identity over pinned HTTPS"
+            val session = streamStart.run {
+                goOn("the PC's pairing check")
+                serverCommands = transport.serverCommands(transport.pairedServerInfo())
+                goOn("the app list")
+                val requested = LinuxGameStreamTransport.GameStreamApp(target.appId, 0, target.appName, target.appUuid, false)
+                val app = SelectedApplication.verify(requested, transport.appList(), nameLookup = true)
+                // The game is launched (and a running one quit, below) only for a stream the player still wants
+                goOn("the game's launch")
+                // The shell asked the player before a game that replaces a running one (GameLauncher): the running game is quit
+                transport.prepareSession(app, request, NativeMoonlightCore.launchQueryParameters(),
+                    LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH)
             }
-            serverCommands = transport.serverCommands(serverInfo)
-            goOn("the app list")
-            val requested = LinuxGameStreamTransport.GameStreamApp(target.appId, 0, target.appName, target.appUuid, false)
-            val app = SelectedApplication.verify(requested, transport.appList(), nameLookup = true)
-            // The game is launched (and a running one quit, below) only for a stream the player still wants
-            goOn("the game's launch")
-            // The shell asked the player before a game that replaces a running one (GameLauncher): the running game is quit
-            val session = transport.prepareSession(app, request, NativeMoonlightCore.launchQueryParameters(),
-                LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH)
             serverAppVersion = session.serverAppVersion
             goOn("the connection")
-            DiagLog.i("Stream", "Starting ${app.name} on ${host.displayName}, engine: native (DELOS window): " + // l10n-ignore
+            DiagLog.i("Stream", "Starting ${session.app.name} on ${host.displayName}, engine: native (DELOS window): " + // l10n-ignore
                 "${request.width}x${request.height} ${request.framesPerSecond} FPS (stream ${request.streamFramesPerSecond}) " + // l10n-ignore
                 "${request.bitrateKbps} kbps") // l10n-ignore
             val av1Decodable = prefConfig.videoFormat == PreferenceConfiguration.FormatOption.FORCE_AV1 &&
@@ -382,9 +383,22 @@ internal class NativeStream(
             val result = try { started.startBlocking(host.addresses.first()) } finally { connecting = false }
             if (result != 0) runOnUiThread { failToStart(null, result, null) }
         } catch (failure: Exception) {
-            startEnded(failure, "The stream did not start") // l10n-ignore
+            startEnded(failure, "The stream did not start", intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()) // l10n-ignore
         }
     }
+
+    /** Opens once the stream is left, so a start that waits for the PC ends at once. */
+    private val left = java.util.concurrent.CountDownLatch(1)
+
+    private val streamStart = StreamStart(
+        wanted = { !finishing },
+        portsBlocked = portsBlocked,
+        waiting = { failure ->
+            DiagLog.i("Stream", "The PC does not answer yet (${failure.javaClass.simpleName}); asking it again in ${StreamStart.RETRY_DELAY_MS / 1000} s") // l10n-ignore
+            loader?.setMessage(getString(R.string.unlocking_or_starting))
+        },
+        pause = { left.await(it, java.util.concurrent.TimeUnit.MILLISECONDS) },
+    )
 
     /** The stream was left (the player's Cancel, DELOS closing) while it started: its start stops before [step]. */
     private class StartLeft(val step: String) : Exception(step)
@@ -396,16 +410,18 @@ internal class NativeStream(
 
     /**
      * The start ended with [failure] (stream thread): a stream that was left stops quietly, the start's step or the request its
-     * closed transport broke in the log; any other failure is logged as [what] and shows the result overlay.
+     * closed transport broke in the log; any other failure of [name]'s start is logged as [what] and shows the result overlay.
      */
-    private fun startEnded(failure: Exception, what: String) {
+    private fun startEnded(failure: Exception, what: String, name: String) {
         if (failure is StartLeft || finishing) {
             val where = if (failure is StartLeft) "before ${failure.step}" else "in ${failure.message ?: failure.javaClass.simpleName}"
             DiagLog.i("Stream", "The stream start stopped $where: the stream was left") // l10n-ignore
             return
         }
         DiagLog.e("Stream", what, failure)
-        runOnUiThread { failToStart(null, 0, failure.message ?: failure.javaClass.simpleName) }
+        val ports = if (failure is HostUnreachableException) MoonBridge.stringifyPortFlags(StreamStart.PORT_FLAGS, "\n") else null
+        val text = StreamStart.describe(resources, name, failure, ports)
+        runOnUiThread { failToStart(text) }
     }
 
     /**
@@ -464,7 +480,7 @@ internal class NativeStream(
             val audio = PsAudioOutput().also { psAudio = it }
             started.start(audio, PsVideoDecoder(this, renderer) { presentation }, psListener)
         } catch (failure: Exception) {
-            startEnded(failure, "The PlayStation stream did not start") // l10n-ignore
+            startEnded(failure, "The PlayStation stream did not start", consoleName) // l10n-ignore
         }
     }
 
@@ -602,16 +618,20 @@ internal class NativeStream(
 
     /** The start failed with no result shown yet: the result overlay says so. UI thread. */
     private fun failToStart(stage: String?, errorCode: Int, details: String?) {
-        entrance.failed()
-        if (endedWithResult || finishing) return
-        endedWithResult = true
         val res = resources
-        val text = when {
+        failToStart(when {
             details != null -> ResultText(res.getString(R.string.stream_result_start_title), res.getString(R.string.stream_result_connecting), details)
             psConsoleId != null && stage != null -> describePlayStationStreamFailure(res, stage, errorCode, consoleName,
                 stage.contains("video", ignoreCase = true) || errorCode == MoonBridge.ML_ERROR_NO_VIDEO_FRAME)
             else -> describeStreamFailure(res, stage, errorCode, null, false, stage?.contains("video", ignoreCase = true) == true)
-        }
+        })
+    }
+
+    /** The start failed: the result overlay shows [text], unless the stream ended with a result before. UI thread. */
+    private fun failToStart(text: ResultText) {
+        entrance.failed()
+        if (endedWithResult || finishing) return
+        endedWithResult = true
         StreamOutcome.failed(this, StreamResultKind.FAILED_TO_START, text)
     }
 
@@ -628,11 +648,12 @@ internal class NativeStream(
         val portFlags = MoonBridge.getPortFlagsFromStage(stage)
         val ports = if (portFlags != 0) MoonBridge.stringifyPortFlags(portFlags, "\n") else null
         DiagLog.e("Stream", "$name failed: $errorCode") // l10n-ignore
+        val blocked = !finishing && portsBlocked(portFlags)
         runOnUiThread {
             if (endedWithResult || finishing) return@runOnUiThread
             endedWithResult = true
             StreamOutcome.failed(this, StreamResultKind.FAILED_TO_START,
-                describeStreamFailure(resources, name, errorCode, ports, false, name.contains("video", ignoreCase = true)))
+                describeStreamFailure(resources, name, errorCode, ports, blocked, name.contains("video", ignoreCase = true)))
         }
     }
 
@@ -685,6 +706,7 @@ internal class NativeStream(
     override fun onConnectionTerminated(errorCode: Int) {
         idleInhibitor.close()
         val portFlags = MoonBridge.getPortFlagsFromTerminationErrorCode(errorCode)
+        val blocked = console == null && !finishing && portsBlocked(portFlags)
         runOnUiThread {
             if (endedWithResult || finishing) return@runOnUiThread
             endedWithResult = true
@@ -692,7 +714,7 @@ internal class NativeStream(
             // An unexpected end shows the result overlay, the PC ending the session normally a toast (docs/GUI.md, "Stream exits")
             if (errorCode != MoonBridge.ML_ERROR_GRACEFUL_TERMINATION) {
                 val ports = if (portFlags != 0) MoonBridge.stringifyPortFlags(portFlags, "\n") else null
-                StreamOutcome.failed(this, StreamResultKind.CONNECTION_LOST, describeStreamFailure(resources, null, errorCode, ports, false, false))
+                StreamOutcome.failed(this, StreamResultKind.CONNECTION_LOST, describeStreamFailure(resources, null, errorCode, ports, blocked, false))
             } else {
                 StreamOutcome.hostClosed(this)
             }
@@ -798,6 +820,7 @@ internal class NativeStream(
         synchronized(lock) {
             if (finishing) return
             finishing = true
+            left.countDown()
             stopping = connection
             stoppingConsole = console
             openTransport = transport
@@ -890,8 +913,7 @@ internal class NativeStream(
         while (attempt < QUIT_ATTEMPTS && !quit) {
             Thread.sleep(if (attempt == 0) 1000L else 1500L)
             try {
-                transport.quitGame()
-                quit = true
+                quit = transport.quitApp()
                 failure = null
             } catch (e: Exception) {
                 failure = e.message
