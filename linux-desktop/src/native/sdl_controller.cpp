@@ -612,15 +612,18 @@ void setSteamCopy(Pad& pad, SDL_GameController* copy, SDL_JoystickID instance) {
     std::fprintf(stderr, "[DELOS input] Steam Deck sticks and buttons from %s\n", copy != nullptr ? "Steam Input" : "the controller itself");
 }
 
+// Not -1: that is the instance sdl2-compat gives an event it can match to no open controller, and such an event is passed on.
+constexpr SDL_JoystickID NO_OWNER = -2;
+
 /**
- * The pad (its SDL instance) a button event of [which] belongs to, or -1 for none: Steam Input's copy speaks for the Steam Deck, whose
+ * The pad (its SDL instance) a button event of [which] belongs to, or NO_OWNER for none: Steam Input's copy speaks for the Steam Deck, whose
  * own report then counts for the back buttons only.
  */
 SDL_JoystickID buttonOwner(const std::vector<Pad>& from, SDL_JoystickID which, int button) {
     for (const Pad& pad : from) {
         if (pad.steamCopyInstance < 0) continue;
-        if (pad.steamCopyInstance == which) return isPaddle(button) ? -1 : pad.instance;
-        if (pad.instance == which) return isPaddle(button) ? which : -1;
+        if (pad.steamCopyInstance == which) return isPaddle(button) ? NO_OWNER : pad.instance;
+        if (pad.instance == which) return isPaddle(button) ? which : NO_OWNER;
     }
     return which;
 }
@@ -1670,7 +1673,7 @@ void drainPadEvents() {
             case SDL_CONTROLLERBUTTONDOWN:
             case SDL_CONTROLLERBUTTONUP: {
                 const SDL_JoystickID owner = buttonOwner(pads, event.cbutton.which, event.cbutton.button);
-                if (owner >= 0) pushEvent(EVENT_BUTTON, owner, event.cbutton.button, event.type == SDL_CONTROLLERBUTTONDOWN ? 1 : 0);
+                if (owner != NO_OWNER) pushEvent(EVENT_BUTTON, owner, event.cbutton.button, event.type == SDL_CONTROLLERBUTTONDOWN ? 1 : 0);
                 break;
             }
             case SDL_JOYHATMOTION: recordJoystick(event, event.jhat.which, event.jhat.hat, event.jhat.value); break;
