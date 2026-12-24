@@ -61,7 +61,7 @@ import dev.chrisbanes.haze.HazeState
  */
 @Composable
 fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boolean, onRetry: () -> Unit, onBack: () -> Unit, detailsOpen: Boolean = false) {
-    val colors = LocalDelosColors.current
+    val theme = LocalDelosColors.current
     var shown by remember { mutableStateOf(result) }
     if (result != null) shown = result
     val open by rememberUpdatedState(result != null)
@@ -70,6 +70,8 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
         var expanded by remember(r.id) { mutableStateOf(detailsOpen) }
         val retry = remember { FocusRequester() }
         InitialFocus(retry, r.id)
+        androidx.compose.runtime.CompositionLocalProvider(LocalDelosColors provides remember(theme) { theme.onScrim() }) {
+        val colors = LocalDelosColors.current
         Box(
             Modifier
                 .fillMaxSize()
@@ -140,6 +142,7 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
             }
             }
         }
+        }
     }
 }
 
@@ -176,7 +179,7 @@ private fun FaceBadge(id: Long, reducedMotion: Boolean, side: Float) {
             .border(2.px, colors.accent.copy(alpha = .42f), shape),
         contentAlignment = Alignment.Center,
     ) {
-        Symbol(Symbols.SENTIMENT_DISSATISFIED, (side * 128f / 220f).tpx, colors.accent, filled = true)
+        Symbol(Symbols.SENTIMENT_DISSATISFIED, (side * 128f / 220f).tpx, colors.accentText, filled = true)
     }
 }
 

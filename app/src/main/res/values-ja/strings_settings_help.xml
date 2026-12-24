@@ -215,7 +215,7 @@
     <string name="stream_help_brightness">このストリームの間、この端末の明るさを調整します。終了後はシステム設定に戻ります。</string>
     <string name="stream_help_screen_brightness">この端末の画面の明るさをすぐに変更します。終了後はシステム設定に戻ります。PCやモニターには影響しません。</string>
     <string name="stream_help_bitrate">再接続せずに、新しいビデオビットレートを要求します。Vibepolloが必要で、ホスト側で上限が設けられる場合があります。このストリームの間だけ有効です。</string>
-    <string name="stream_help_apply_bitrate">要求したビットレートをVibepolloに送信します。受け入れられる値は、より低い場合があります。保存済みの既定値は変わりません。</string>
+    <string name="stream_help_apply_bitrate">要求したビットレートをPCに送信します。受け入れられる値は、より低い場合があります。保存済みの既定値は変わりません。</string>
     <string name="stream_help_delos_pearl">DELOS チーム独自のアップスケーラー。低解像度のストリームを拡大するか、ネイティブ解像度をスーパーサンプリングします。すぐに適用され、保存されます。</string>
     <string name="stream_help_upscaling">アップスケーラー（または「シャープのみ」）をオン/オフします。次回も保持されます。ちらつくことがあります。</string>
     <string name="stream_help_supersampling">ネイティブ解像度のストリームを大きなサイズでレンダリングしてから縮小します。GPU時間を消費します。保存されます。</string>

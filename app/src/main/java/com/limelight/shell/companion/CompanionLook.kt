@@ -48,6 +48,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
@@ -57,6 +58,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.em
 import com.limelight.shell.ui.DelosColors
 import com.limelight.shell.ui.Figtree
+import com.limelight.shell.ui.Legibility
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.LocalStage
@@ -67,6 +69,7 @@ import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.hsl
 import com.limelight.shell.ui.px
+import com.limelight.shell.ui.readableOn
 import com.limelight.shell.ui.tpx
 
 /*
@@ -93,7 +96,8 @@ internal fun CompanionStage(content: @Composable BoxScope.() -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val unit = CompanionCanvas.unit(maxWidth.value, maxHeight.value)
         if (unit <= 0f) return@BoxWithConstraints
-        val stage = StageMetrics(unit, maxWidth.value / unit, maxHeight.value / unit, LocalStage.current.shape)
+        // The device's smallest text holds here too (docs/DESIGN_SYSTEM.md, L18): 29 units on the Thor's lower panel
+        val stage = StageMetrics(unit, maxWidth.value / unit, maxHeight.value / unit, LocalStage.current.shape, minTextDp = LocalStage.current.minTextDp)
         CompositionLocalProvider(LocalStage provides stage) { Box(Modifier.fillMaxSize(), content = content) }
     }
 }
@@ -136,10 +140,21 @@ internal object CompanionPalette {
         )
     }
 
-    /** The colours of text and accents: the dark theme's in every theme (the panel is black), a console's blue ones. */
+    /**
+     * The colours of text and accents: the dark theme's in every theme (the panel is black), a console's blue ones. The texts read on the boxes and the
+     * tiles in them, the accent as text also on a tile that is on, and what sits on an accent is the ink that reads there (docs/DESIGN_SYSTEM.md, C1, C2).
+     */
     fun colors(dark: DelosColors, playStation: Boolean): DelosColors {
         val black = dark.copy(bg = Color.Black)
-        return if (!playStation) black else black.copy(accent = hsl(212f, 100f, 62f), accent2 = hsl(205f, 100f, 72f), onAccent = Color.White)
+        val fills = fills(black, playStation)
+        val own = if (!playStation) black else hsl(212f, 100f, 62f).let { accent ->
+            val accent2 = hsl(205f, 100f, 72f)
+            black.copy(
+                accent = accent, accent2 = accent2, accentText = accent, accent2Text = accent2, onAccent = Legibility.inkOn(accent, Color.White, PS_HUE),
+                onAccent2 = Legibility.markOn(listOf(accent, accent2), Color.White, PS_HUE),
+            )
+        }
+        return own.readableOn(listOf(fills.box, fills.tile)).let { it.copy(accentText = Legibility.lifted(it.accentText, fills.on.luminance(), lighter = true)) }
     }
 
     private const val PS_HUE = 222f
@@ -188,7 +203,7 @@ internal fun Modifier.companionPress(enabled: Boolean = true, scale: Float = Mot
     return graphicsLayer { scaleX = s.value; scaleY = s.value }.clickable(source, null, enabled, role = Role.Button, onClick = onClick)
 }
 
-/** A text of the Companion Screen in the body face. Never under 26 units. */
+/** A text of the Companion Screen in the body face. Never under the device's smallest text. */
 @Composable
 internal fun CompanionText(
     text: String, size: Number, modifier: Modifier = Modifier, color: Color = LocalDelosColors.current.text, weight: FontWeight = FontWeight.SemiBold,
@@ -218,7 +233,7 @@ internal fun CompanionTileButton(
     val fill = when { primary -> colors.accent; on -> fills.on; inBox -> fills.tile; else -> fills.box }
     val text = if (primary) colors.onAccent else colors.text
     val quiet = when { primary -> colors.onAccent; on -> fills.onText; else -> colors.text2 }
-    val tint = when { primary -> colors.onAccent; on -> colors.accent; else -> colors.accent2 }
+    val tint = when { primary -> colors.onAccent; on -> colors.accentText; else -> colors.accent2Text }
     val alpha = if (enabled) 1f else .4f
     Box(
         modifier.companionPress(enabled, onClick = onClick).graphicsLayer { this.alpha = alpha }.clip(RoundedCornerShape(44.px)).background(fill)
@@ -230,13 +245,13 @@ internal fun CompanionTileButton(
                 if (icon != null) Symbol(icon, 60.tpx, tint, filled = on || primary)
                 Column(if (centred) Modifier else Modifier.weight(1f)) {
                     CompanionText(label, 34, color = text, maxLines = 2, lineHeight = 1.12f)
-                    if (state != null) CompanionText(state, 28, color = if (on) colors.accent else quiet)
+                    if (state != null) CompanionText(state, 28, color = if (on) colors.accentText else quiet)
                 }
             }
         } else {
             Row(Modifier.fillMaxWidth().align(Alignment.TopStart), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) Symbol(icon, 76.tpx, tint, filled = on || primary) else Box(Modifier)
-                if (state != null) CompanionText(state, 31, Modifier.padding(start = 12.px).weight(1f), color = if (on) colors.accent else quiet, align = TextAlign.End)
+                if (state != null) CompanionText(state, 31, Modifier.padding(start = 12.px).weight(1f), color = if (on) colors.accentText else quiet, align = TextAlign.End)
             }
             Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy(10.px)) {
                 CompanionText(label, 37, color = text, maxLines = 2, lineHeight = 1.12f)
@@ -272,7 +287,7 @@ internal fun CompanionHeading(title: String, icon: String?, onBack: (() -> Unit)
     val colors = LocalDelosColors.current
     Row(Modifier.fillMaxWidth().height(104.px), horizontalArrangement = Arrangement.spacedBy(24.px), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) CompanionRoundButton(Symbols.CHEVRON_LEFT, onBack)
-        if (icon != null) Symbol(icon, 62.tpx, colors.accent, filled = true)
+        if (icon != null) Symbol(icon, 62.tpx, colors.accentText, filled = true)
         CompanionText(title, 44, Modifier.weight(1f), display = true)
         end?.invoke()
     }
@@ -291,7 +306,7 @@ internal fun CompanionSwitch(on: Boolean, onChange: (Boolean) -> Unit, enabled: 
         contentAlignment = Alignment.CenterStart,
     ) {
         val travel = 90.px
-        Box(Modifier.padding(start = 12.px).graphicsLayer { translationX = travel.toPx() * p }.size(76.px).clip(CircleShape).background(if (on) Color.Black else colors.text2))
+        Box(Modifier.padding(start = 12.px).graphicsLayer { translationX = travel.toPx() * p }.size(76.px).clip(CircleShape).background(if (on) colors.onAccent2 else colors.text2))
     }
 }
 
@@ -312,7 +327,7 @@ internal fun CompanionSlider(
     Column(modifier.fillMaxWidth().graphicsLayer { alpha = if (enabled) 1f else .4f }, verticalArrangement = Arrangement.spacedBy(16.px)) {
         if (label != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             CompanionText(label, 36, Modifier.weight(1f))
-            if (text != null) CompanionText(text, 52, color = colors.accent2)
+            if (text != null) CompanionText(text, 52, color = colors.accent2Text)
         }
         Row(Modifier.fillMaxWidth().height(132.px), horizontalArrangement = Arrangement.spacedBy(CompanionCanvas.GAP.px)) {
             StepButton("\u2212", enabled) { nudge(-step) }
@@ -376,7 +391,7 @@ internal fun CompanionFacts(facts: List<CompanionFact>, modifier: Modifier = Mod
                     CompanionBox(Modifier.weight(1f).fillMaxHeight(), corner = 40) {
                         Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 32.px), verticalArrangement = Arrangement.spacedBy(12.px)) {
                             CompanionText(fact.label, 27, color = colors.text3)
-                            CompanionText(fact.value, if (fact.big) 70 else 38, color = if (fact.big) colors.accent2 else colors.text, maxLines = if (fact.big) 1 else 2, lineHeight = 1.12f, display = fact.big)
+                            CompanionText(fact.value, if (fact.big) 70 else 38, color = if (fact.big) colors.accent2Text else colors.text, maxLines = if (fact.big) 1 else 2, lineHeight = 1.12f, display = fact.big)
                         }
                     }
                 }
@@ -391,7 +406,7 @@ internal fun CompanionMessage(title: String, text: String?, modifier: Modifier =
     val colors = LocalDelosColors.current
     CompanionBox(modifier.fillMaxWidth()) {
         Column(Modifier.align(Alignment.Center).padding(48.px), verticalArrangement = Arrangement.spacedBy(26.px), horizontalAlignment = Alignment.CenterHorizontally) {
-            if (icon != null) Symbol(icon, 150.tpx, colors.accent, filled = true)
+            if (icon != null) Symbol(icon, 150.tpx, colors.accentText, filled = true)
             CompanionText(title, 60, maxLines = 2, align = TextAlign.Center, lineHeight = 1.15f, display = true)
             if (!text.isNullOrBlank()) CompanionText(text, 38, color = colors.text2, weight = FontWeight.Normal, maxLines = 5, align = TextAlign.Center, lineHeight = 1.42f)
             extra?.invoke()

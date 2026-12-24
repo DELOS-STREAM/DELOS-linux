@@ -167,7 +167,7 @@ internal class ShellRoute(
  * preferences, files in a cache folder that is emptied at each start), a [PcRepository] that was never bound to the service and is
  * fed [PreviewFixtures] PCs, the artwork and metadata stores of the fixtures (no network), and a [ProfileStore] that never has a
  * profile (a profile would be projected into the user's stream settings profiles); the profiles the screens show are
- * [PreviewFixtures.profiles] (`Shell`'s `previewProfiles`). The appearance is the defaults, dark (light with [PreviewFixtures.light]); it is
+ * [PreviewFixtures.profiles] (`Shell`'s `previewProfiles`). The appearance is the defaults, in [PreviewFixtures.look]'s theme and palette; it is
  * kept in the memory preferences, so the user's settings are not touched.
  */
 internal class PreviewWorld(base: Context, activity: Activity, route: ShellRoute, interfaceSize: Int) {
@@ -207,7 +207,7 @@ internal class PreviewWorld(base: Context, activity: Activity, route: ShellRoute
         psInstance.set(null, psConsoles)
         // The shell offers a report for a crash of an earlier run, once per process: that was this call, so no card covers a preview
         runCatching { ProblemMonitor.detectAtStart(context) }
-        appearanceStore.update { it.copy(dark = !PreviewFixtures.light, interfaceSize = interfaceSize) }
+        appearanceStore.update { it.copy(dark = PreviewFixtures.look.dark, palette = PreviewFixtures.look.palette, interfaceSize = interfaceSize) }
         startupStore.update { it.copy(defaultPc = PreviewFixtures.ACTIVE_PC) }
         PreviewFixtures.seed(repo, profiles.settings())
         checkNotNull(repo.library.value as? Library.Ready) { "The preview library did not load" } // l10n-ignore

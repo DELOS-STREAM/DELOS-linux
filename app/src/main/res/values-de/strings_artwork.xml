@@ -30,7 +30,7 @@
     <string name="artwork_fact_shows">ZEIGT</string>
     <string name="artwork_fact_name_source">Der Name des Spiels</string>
     <string name="artwork_fact_name_shows">Den Namen statt eines Logos</string>
-    <string name="artwork_fact_pc_source">Dein PC (Vibepollo)</string>
+    <string name="artwork_fact_pc_source">Dein PC</string>
     <string name="artwork_fact_pc_shows">Boxart vom PC</string>
     <!-- Facts about the focused image -->
     <string name="artwork_fact_size">GRÖSSE</string>

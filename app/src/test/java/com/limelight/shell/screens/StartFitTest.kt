@@ -115,34 +115,36 @@ class StartFitTest {
     /** Both sides' parts on [stage] in [lang], as StartColumn measures them (the taller side's each). */
     private fun parts(lang: String, stage: StageMetrics): Pair<StartFit.Parts, StartFit.Stage> {
         val w = words.getValue(lang)
+        // The sizes as the screen draws them, the device's smallest text included
+        fun t(size: Float) = stage.textPx(size)
         val compact = stage.shape == StageShape.COMPACT
         val width = stage.stageWidth - 144f - (if (compact) 96f else 0f)
         val subWidth = if (compact) minOf(1000f, stage.stageWidth - 144f) else 1000f
-        val heading = (if (compact) 42f else 44f) * 1.24f + (if (compact) 10f else 14f) +
-            maxOf(lines(w.getValue("pcSub"), 26f, subWidth), lines(w.getValue("psSub"), 26f, subWidth)) * 26f * 1.4f
-        val status = lines(w.getValue("status"), 20f, stage.stageWidth - 144f - 26f) * 20f * 1.4f
+        val heading = t(if (compact) 42f else 44f) * 1.24f + (if (compact) 10f else 14f) +
+            maxOf(lines(w.getValue("pcSub"), t(26f), subWidth), lines(w.getValue("psSub"), t(26f), subWidth)) * t(26f) * 1.4f
+        val status = lines(w.getValue("status"), t(20f), stage.stageWidth - 144f - 26f) * t(20f) * 1.4f
         // label, meta, whether the meta has the online dot (12 px and 8 apart)
         val items = listOf(
             Triple(listOf(floatArrayOf(names[0])), w.getValue("online"), true), Triple(listOf(floatArrayOf(names[1])), w.getValue("asleep"), false),
             Triple(w.getValue("pairNew"), w.getValue("pairMeta"), false), Triple(listOf(floatArrayOf(names[2])), w.getValue("psMeta"), false),
             Triple(w.getValue("psPair"), w.getValue("psPairMeta"), false),
         )
-        val label = 26f * 1.2f
-        val meta = 20f * 1.2f
+        val label = t(26f) * 1.2f
+        val meta = t(20f) * 1.2f
         val below = items.maxOf { (l, m, dot) ->
             if (compact) label + 8f + 2f * meta
-            else minOf(2, lines(l, 26f, 220f, semi = true)) * label + 8f + 2f * meta
+            else minOf(2, lines(l, t(26f), 220f, semi = true)) * label + 8f + 2f * meta
         }
         // Beside its circle a label is 28 px and its status 22 (CircleItemText)
         val beside = items.maxOf { (l, m, dot) ->
-            minOf(2, lines(l, 28f, 300f, semi = true)) * 28f * 1.2f + 8f + minOf(2, lines(m, 22f, 300f - if (dot) 20f else 0f)) * 22f * 1.2f
+            minOf(2, lines(l, t(28f), 300f, semi = true)) * t(28f) * 1.2f + 8f + minOf(2, lines(m, t(22f), 300f - if (dot) 20f else 0f)) * t(22f) * 1.2f
         }
         // The notice is 20 px (startNoticeStyle)
-        val noticeLine = 20f * 1.4f
-        val notice = maxOf(lines(w.getValue("pcNotice"), 20f, minOf(1200f, width)), lines(w.getValue("psNotice"), 20f, minOf(1200f, width))) * noticeLine
+        val noticeLine = t(20f) * 1.4f
+        val notice = maxOf(lines(w.getValue("pcNotice"), t(20f), minOf(1200f, width)), lines(w.getValue("psNotice"), t(20f), minOf(1200f, width))) * noticeLine
         val pill = maxOf(w.getValue("pcPill")[0].sum() + .242f * (w.getValue("pcPill")[0].size - 1), w.getValue("psPill")[0].sum() + .242f * (w.getValue("psPill")[0].size - 1))
-        val noticeWidth = StartFit.noticeWidth(width, 80f + 32f + 14f + pill * 26f)
-        val noticeBeside = maxOf(lines(w.getValue("pcNotice"), 20f, noticeWidth), lines(w.getValue("psNotice"), 20f, noticeWidth)) * noticeLine
+        val noticeWidth = StartFit.noticeWidth(width, 80f + t(32f) + 14f + pill * t(26f))
+        val noticeBeside = maxOf(lines(w.getValue("pcNotice"), t(20f), noticeWidth), lines(w.getValue("psNotice"), t(20f), noticeWidth)) * noticeLine
         val area = SettingsLayout.area(stage).height
         return StartFit.Parts(heading, status, below, beside, notice, noticeBeside) to StartFit.Stage(compact, stage.compactScale, area, stage.stageWidth)
     }

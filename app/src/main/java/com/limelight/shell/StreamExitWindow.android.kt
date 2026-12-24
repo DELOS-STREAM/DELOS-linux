@@ -49,7 +49,7 @@ fun StreamExit.play(game: DelosStreamActivity, quit: Boolean, end: Runnable) {
         }
     }
     // A toast raised while the stream blurs behind this window is drawn by this window's own host, on top and sharp
-    val toastCover = DelosToastOverlay.coverView(game, dialog.context, appearance, colors)
+    val toastCover = DelosToastOverlay.coverView(game, dialog.context, appearance)
     val content = FrameLayout(dialog.context)
     content.addView(view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
     if (toastCover != null) content.addView(toastCover.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))

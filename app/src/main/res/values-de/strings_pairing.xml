@@ -3,7 +3,7 @@
     <!-- Pair a PC screen (discovered PCs, address, search) and the PIN screen -->
     <string name="pairing_pc_title">PC koppeln</string>
     <string name="pairing_pc_searching">Suche im lokalen Netzwerk…</string>
-    <string name="pairing_pc_none">Noch kein PC gefunden. Starte Vibepollo auf deinem PC oder gib seine Adresse ein.</string>
+    <string name="pairing_pc_none">Noch kein PC gefunden. Starte Vibepollo, Apollo oder Sunshine auf deinem PC oder gib seine Adresse ein.</string>
     <plurals name="pairing_pc_found">
         <!-- %1$d: number of PCs found on the local network -->
         <item quantity="one">DELOS hat %1$d PC in deinem Netzwerk gefunden.</item>
@@ -21,11 +21,11 @@
     <string name="pairing_pc_network">Lokales Netzwerk</string>
     <!-- %1$s: PC name -->
     <string name="pairing_pin_title">Gib diese PIN auf %1$s ein</string>
-    <string name="pairing_pin_note">Öffne die Vibepollo-Weboberfläche auf deinem PC, geh zu PIN und gib den Code ein.</string>
+    <string name="pairing_pin_note">Öffne auf deinem PC die Weboberfläche des Servers, geh zu PIN und gib den Code ein.</string>
     <!-- %1$s: PC name -->
     <string name="pairing_code_title">Kopplung mit %1$s</string>
-    <string name="pairing_code_note">Mit dem Einmalcode von Vibepollo.</string>
-    <string name="pairing_pin_waiting">Warte auf Vibepollo…</string>
+    <string name="pairing_code_note">Mit dem Einmalcode von deinem PC.</string>
+    <string name="pairing_pin_waiting">Warte auf deinen PC…</string>
     <string name="pairing_pin_accepted">PIN akzeptiert</string>
     <string name="pairing_code_accepted">Code akzeptiert</string>
     <string name="pairing_cancel">Abbrechen</string>
@@ -42,7 +42,7 @@
 
     <!-- The dialog that pairs with a one-time code from the Vibepollo web UI -->
     <string name="pairing_otp_title">Mit Einmalcode koppeln</string>
-    <string name="pairing_otp_note">Erstelle in der Vibepollo-Weboberfläche eine Einmal-PIN mit Passphrase und gib beides hier ein.</string>
+    <string name="pairing_otp_note">Erstelle in der Weboberfläche des Servers auf deinem PC eine Einmal-PIN mit Passphrase und gib beides hier ein.</string>
     <string name="pairing_otp_pin_hint">PIN</string>
     <string name="pairing_otp_passphrase_hint">Passphrase</string>
     <string name="pairing_otp_action">Koppeln</string>

@@ -107,7 +107,7 @@ private fun GameText(game: CompanionGame, modifier: Modifier) {
     ) {
         GameTitle(game.name.takeIf { game.logoKnown }.orEmpty(), game.logo, size, lines, Modifier.weight(1f))
         Box(Modifier.height(GameFit.FACT_HEIGHT.px), contentAlignment = Alignment.Center) {
-            if (game.otherRunning != null) CompanionText(stringResource(R.string.companion_host_running, game.otherRunning), GameFit.FACT, color = colors.accent2)
+            if (game.otherRunning != null) CompanionText(stringResource(R.string.companion_host_running, game.otherRunning), GameFit.FACT, color = colors.accent2Text)
             else GameFactsLine(facts, game.rating)
         }
         Box(Modifier.fillMaxWidth().height(GameFit.TEXT_HEIGHT.px)) {
@@ -150,8 +150,8 @@ private fun GameFactsLine(facts: GameFacts, score: Int?) {
         for (genre in facts.genres) Badge(Modifier.background(LocalCompanionFills.current.tile, CircleShape)) { CompanionText(genre, GameFit.FACT) }
         if (facts.hdr != null) Badge(Modifier.border(3.px, accents, CircleShape)) { CompanionText(facts.hdr, GameFit.FACT, weight = FontWeight.Bold) }
         if (score != null) Badge(Modifier.background(colors.accent.copy(alpha = .16f), CircleShape)) {
-            Symbol(Symbols.STAR, 36.tpx, colors.accent, filled = true)
-            CompanionText("$score", GameFit.FACT, color = colors.accent, weight = FontWeight.Bold)
+            Symbol(Symbols.STAR, 36.tpx, colors.accentText, filled = true)
+            CompanionText("$score", GameFit.FACT, color = colors.accentText, weight = FontWeight.Bold)
         }
     }
 }

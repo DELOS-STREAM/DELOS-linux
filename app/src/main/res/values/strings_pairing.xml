@@ -3,7 +3,7 @@
     <!-- Pair a PC screen (discovered PCs, address, search) and the PIN screen -->
     <string name="pairing_pc_title">Pair a PC</string>
     <string name="pairing_pc_searching">Searching the local network…</string>
-    <string name="pairing_pc_none">No PC found yet. Start Vibepollo on your PC, or enter its address.</string>
+    <string name="pairing_pc_none">No PC found yet. Start Vibepollo, Apollo or Sunshine on your PC, or enter its address.</string>
     <plurals name="pairing_pc_found">
         <!-- %1$d: number of PCs found on the local network -->
         <item quantity="one">DELOS found %1$d PC on your network.</item>
@@ -21,11 +21,11 @@
     <string name="pairing_pc_network">Local network</string>
     <!-- %1$s: PC name -->
     <string name="pairing_pin_title">Enter this PIN on %1$s</string>
-    <string name="pairing_pin_note">Open the Vibepollo web UI on your PC, go to PIN and type the code.</string>
+    <string name="pairing_pin_note">Open the web UI of the server on your PC, go to PIN and type the code.</string>
     <!-- %1$s: PC name -->
     <string name="pairing_code_title">Pairing with %1$s</string>
-    <string name="pairing_code_note">Using the one-time code from Vibepollo.</string>
-    <string name="pairing_pin_waiting">Waiting for Vibepollo…</string>
+    <string name="pairing_code_note">Using the one-time code from your PC.</string>
+    <string name="pairing_pin_waiting">Waiting for your PC…</string>
     <string name="pairing_pin_accepted">PIN accepted</string>
     <string name="pairing_code_accepted">Code accepted</string>
     <string name="pairing_cancel">Cancel</string>
@@ -42,7 +42,7 @@
 
     <!-- The dialog that pairs with a one-time code from the Vibepollo web UI -->
     <string name="pairing_otp_title">Pair with a one-time code</string>
-    <string name="pairing_otp_note">In the Vibepollo web UI, create a one-time PIN with a passphrase, then enter both here.</string>
+    <string name="pairing_otp_note">In the web UI of the server on your PC, create a one-time PIN with a passphrase, then enter both here.</string>
     <string name="pairing_otp_pin_hint">PIN</string>
     <string name="pairing_otp_passphrase_hint">Passphrase</string>
     <string name="pairing_otp_action">Pair</string>

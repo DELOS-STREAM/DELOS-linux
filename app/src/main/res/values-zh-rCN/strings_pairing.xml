@@ -2,7 +2,7 @@
 <resources>
     <string name="pairing_pc_title">配对 PC</string>
     <string name="pairing_pc_searching">正在搜索本地网络…</string>
-    <string name="pairing_pc_none">尚未发现 PC。请在 PC 上启动 Vibepollo，或输入其地址。</string>
+    <string name="pairing_pc_none">尚未发现 PC。请在 PC 上启动 Vibepollo、Apollo 或 Sunshine，或输入其地址。</string>
     <plurals name="pairing_pc_found">
         <item quantity="other">DELOS 在你的网络中发现了 %1$d 台 PC。</item>
     </plurals>
@@ -17,10 +17,10 @@
     <string name="pairing_pc_search_again">重新搜索</string>
     <string name="pairing_pc_network">本地网络</string>
     <string name="pairing_pin_title">在 %1$s 上输入此 PIN</string>
-    <string name="pairing_pin_note">在 PC 上打开 Vibepollo 网页界面，进入 PIN 页面并输入此代码。</string>
+    <string name="pairing_pin_note">在 PC 上打开服务器的网页界面，进入 PIN 页面并输入此代码。</string>
     <string name="pairing_code_title">正在与 %1$s 配对</string>
-    <string name="pairing_code_note">使用来自 Vibepollo 的一次性代码。</string>
-    <string name="pairing_pin_waiting">正在等待 Vibepollo…</string>
+    <string name="pairing_code_note">使用来自 PC 的一次性代码。</string>
+    <string name="pairing_pin_waiting">正在等待 PC…</string>
     <string name="pairing_pin_accepted">PIN 已接受</string>
     <string name="pairing_code_accepted">代码已接受</string>
     <string name="pairing_cancel">取消</string>
@@ -35,7 +35,7 @@
     <string name="pairing_failed">与 %1$s 配对失败</string>
 
     <string name="pairing_otp_title">使用一次性代码配对</string>
-    <string name="pairing_otp_note">在 Vibepollo 网页界面中创建带口令的一次性 PIN，然后在此输入两者。</string>
+    <string name="pairing_otp_note">在 PC 上服务器的网页界面中创建带口令的一次性 PIN，然后在此输入两者。</string>
     <string name="pairing_otp_pin_hint">PIN</string>
     <string name="pairing_otp_passphrase_hint">口令</string>
     <string name="pairing_otp_action">配对</string>

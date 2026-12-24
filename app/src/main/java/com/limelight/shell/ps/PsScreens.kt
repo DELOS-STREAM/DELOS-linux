@@ -337,9 +337,9 @@ private fun Steps(current: Int, mini: Boolean = false) {
                     Modifier.size(42.px).then(if (on) Modifier.glassHalo(CircleShape) else Modifier).clip(CircleShape).then(if (on) Modifier.glass(GlassRole.BADGE, colors.accent, CircleShape) else Modifier).border(1.5.px, if (on) colors.accent else colors.line, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    BasicText(if (done) "✓" else n.toString(), style = TextStyle(color = if (on) colors.onAccent else if (done) colors.accent2 else colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 21.tpx))
+                    BasicText(if (done) "✓" else n.toString(), style = TextStyle(color = if (on) colors.onAccent else if (done) colors.accent2Text else colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 21.tpx))
                 }
-                if (!mini || on) BasicText(stringResource(label), style = TextStyle(color = if (on) colors.text else if (done) colors.accent2 else colors.text3, fontFamily = Figtree, fontSize = 23.tpx))
+                if (!mini || on) BasicText(stringResource(label), style = TextStyle(color = if (on) colors.text else if (done) colors.accent2Text else colors.text3, fontFamily = Figtree, fontSize = 23.tpx))
             }
         }
     }
@@ -610,7 +610,7 @@ private fun PinStep(screen: Screen.PairPs, step: PsPairStep.Pin) {
     val titleStyle = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (if (stage.compact) 40 else 48).tpx, letterSpacing = (-.01).em)
     val noteStyle = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx)
     val lineStyle = TextStyle(color = if (error != null) colors.text else colors.text3, fontFamily = Figtree, fontSize = 22.tpx)
-    val eyebrowStyle = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 20.tpx, letterSpacing = .08.em)
+    val eyebrowStyle = TextStyle(color = colors.accent2Text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 20.tpx, letterSpacing = .08.em)
     val stepStyle = TextStyle(fontFamily = Figtree, fontSize = 23.tpx)
     // The layout (PinStepFit) from the texts as Compose measures them at the content area's width
     val measurer = rememberTextMeasurer()

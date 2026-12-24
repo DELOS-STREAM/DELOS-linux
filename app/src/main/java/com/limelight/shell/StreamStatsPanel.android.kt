@@ -20,6 +20,7 @@ import com.limelight.shell.ui.DelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.StageInsets
 import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
 import com.limelight.shell.ui.zoomed
 import androidx.compose.runtime.Composable
@@ -329,7 +330,7 @@ class StreamStatsPanel internal constructor(
             val appearance = AppearanceStore { settings }.appearance.value
             // The corner is a per-game setting: this game's launch values over the profile
             val colors = if (activity.intent.hasExtra(PsConnection.EXTRA_CONSOLE)) playStationStatsColors()
-                else delosColors(appearance, systemAccentHue(activity))
+                else overVideoColors(appearance, systemAccentHue(activity))
             val panel = StreamStatsPanel(view, container, StatsPosition.read(com.limelight.shell.settings.GameSettingsStore.overlay(activity, settings)),
                 compact, colors, enabled, appearance, arrivedAtStart = false, size = size)
             panel.applyGravity()

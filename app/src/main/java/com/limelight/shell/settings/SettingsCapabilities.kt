@@ -10,11 +10,11 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * A resolution of this display offered next to the catalog's fixed ones. Only the numbers are kept: the label is built
+ * A resolution of this display offered next to the catalog's fixed ones, with even sides ([AspectRatios.even]). Only the numbers are kept: the label is built
  * when the choices are listed, so it follows the language.
  */
 data class NativeResolution(val width: Int, val height: Int, val portrait: Boolean = false) {
-    val value: String get() = "${width}x$height"
+    val value: String get() = AspectRatios.even("${width}x$height")
 
     fun label(res: ShellText): String = res.getString(
         if (portrait) R.string.settings_resolution_native_portrait else R.string.settings_resolution_native, AspectRatios.name(value))
@@ -68,7 +68,7 @@ data class SettingsCapabilities(
     fun choices(res: ShellText, spec: SettingSpec, values: Map<String, *>): List<SettingChoice> = when (spec.key) {
         "list_resolution" -> {
             val aspect = values[AspectRatios.KEY] as? String ?: AspectRatios.NATIVE
-            val custom = (values["edit_diy_w_h"] as? String)?.takeIf { it.matches(Regex("[1-9][0-9]*x[1-9][0-9]*")) }
+            val custom = (values["edit_diy_w_h"] as? String)?.takeIf { it.matches(Regex("[1-9][0-9]*x[1-9][0-9]*")) }?.let(AspectRatios::even)
             val (width, height) = nativeSize(values)
             // The screen's own sizes keep their Native label; in a preset ratio only those of that shape stay
             val native = natives(values).filter { aspect == AspectRatios.NATIVE || aspect == AspectRatios.ALL ||

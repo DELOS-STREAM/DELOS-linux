@@ -56,7 +56,7 @@ import com.limelight.shell.ui.tpx
 
 /** Measures text as [CompanionText] draws it, in the canvas's units. */
 @Stable
-internal class TextFit(private val measurer: TextMeasurer, private val density: Density, private val dpPerUnit: Float) {
+internal class TextFit(private val measurer: TextMeasurer, private val density: Density, private val dpPerUnit: Float, private val minTextDp: Float) {
     private val pxPerUnit = dpPerUnit * density.density
     private val sized = HashMap<Int, TextMetrics>()
 
@@ -64,7 +64,7 @@ internal class TextFit(private val measurer: TextMeasurer, private val density: 
     fun at(size: Int, display: Boolean = false, weight: FontWeight = if (display) FontWeight.SemiBold else FontWeight.Normal): TextMetrics =
         sized.getOrPut((size * 1000 + weight.weight) * if (display) -1 else 1) {
             val style = TextStyle(
-                fontFamily = if (display) Unbounded else Figtree, fontWeight = weight, fontSize = (size * dpPerUnit / density.fontScale).sp, fontFeatureSettings = "tnum",
+                fontFamily = if (display) Unbounded else Figtree, fontWeight = weight, fontSize = (maxOf(size * dpPerUnit, minTextDp) / density.fontScale).sp, fontFeatureSettings = "tnum",
             )
             object : TextMetrics {
                 override fun lines(text: String, width: Float, kind: FitText): Int =
@@ -81,7 +81,7 @@ internal fun rememberTextFit(): TextFit {
     val stage = LocalStage.current
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer()
-    return remember(measurer, density, stage.dpPerPx) { TextFit(measurer, density, stage.dpPerPx) }
+    return remember(measurer, density, stage.dpPerPx, stage.minTextDp) { TextFit(measurer, density, stage.dpPerPx, stage.minTextDp) }
 }
 
 /** This length in the canvas's units. */
@@ -138,7 +138,7 @@ internal fun ColumnScope.MessageBox(
             }
             val iconSize = if (icon == null) 0f else MessageFit.icon(height, titleLines, prose.lines, extraHeight)
             Column(Modifier.fillMaxSize(), Arrangement.spacedBy(MessageFit.GAP.px, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                if (icon != null && iconSize > 0f) Symbol(icon, iconSize.tpx, colors.accent, filled = true)
+                if (icon != null && iconSize > 0f) Symbol(icon, iconSize.tpx, colors.accentText, filled = true)
                 CentredText(named, MessageFit.TITLE, 2, MessageFit.TITLE_LINE, colors.text, display = true)
                 if (prose.lines > 0) CentredText(prose.text, prose.size, prose.lines, MessageFit.TEXT_LINE, colors.text2, Modifier.widthIn(max = MessageFit.TEXT_WIDTH.px))
                 extra?.invoke()

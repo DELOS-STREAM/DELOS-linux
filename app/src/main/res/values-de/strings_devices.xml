@@ -41,7 +41,7 @@
     <!-- %1$s: PC name -->
     <string name="devices_wake_timeout_toast">%1$s ist nicht aufgewacht</string>
     <string name="devices_portal_connecting_title">Verbinde mit %1$s</string>
-    <string name="devices_portal_connecting_note">Vibepollo · gekoppelt</string>
+    <string name="devices_portal_connecting_note">Gekoppelt</string>
 
     <!-- Link test. %1$s: PC name, %2$s: network type (Wi-Fi ...), %3$s: speed, %4$s: the name of the Back button (B) -->
     <string name="devices_link_portal_title">Verbindung zu %1$s wird getestet</string>
@@ -55,7 +55,7 @@
 
     <!-- Entering the address of a PC -->
     <string name="devices_address_title">PC-Adresse eingeben</string>
-    <string name="devices_address_note">IP-Adresse oder Hostname des PCs, auf dem Vibepollo läuft, optional mit Port.</string>
+    <string name="devices_address_note">IP-Adresse oder Hostname des PCs, auf dem Vibepollo, Apollo oder Sunshine läuft, optional mit Port.</string>
     <string name="devices_address_action">PC hinzufügen</string>
     <string name="devices_address_required">Gib eine Adresse ein</string>
     <!-- %1$s: the address that was typed -->

@@ -2,7 +2,7 @@
 <resources>
     <string name="pairing_pc_title">PC 페어링</string>
     <string name="pairing_pc_searching">로컬 네트워크 검색 중…</string>
-    <string name="pairing_pc_none">아직 PC를 찾지 못했어요. PC에서 Vibepollo를 실행하거나 주소를 직접 입력해 주세요.</string>
+    <string name="pairing_pc_none">아직 PC를 찾지 못했어요. PC에서 Vibepollo, Apollo 또는 Sunshine을 실행하거나 주소를 직접 입력해 주세요.</string>
     <plurals name="pairing_pc_found">
         <item quantity="other">DELOS 가 네트워크에서 PC %1$d대를 찾았어요.</item>
     </plurals>
@@ -17,10 +17,10 @@
     <string name="pairing_pc_search_again">다시 검색</string>
     <string name="pairing_pc_network">로컬 네트워크</string>
     <string name="pairing_pin_title">%1$s에서 이 PIN을 입력하세요</string>
-    <string name="pairing_pin_note">PC에서 Vibepollo 웹 UI를 열고 PIN 메뉴에서 코드를 입력해 주세요.</string>
+    <string name="pairing_pin_note">PC에서 서버의 웹 UI를 열고 PIN 메뉴에서 코드를 입력해 주세요.</string>
     <string name="pairing_code_title">%1$s와(과) 페어링 중</string>
-    <string name="pairing_code_note">Vibepollo의 일회용 코드를 사용해요.</string>
-    <string name="pairing_pin_waiting">Vibepollo 대기 중…</string>
+    <string name="pairing_code_note">PC의 일회용 코드를 사용해요.</string>
+    <string name="pairing_pin_waiting">PC 대기 중…</string>
     <string name="pairing_pin_accepted">PIN 확인됨</string>
     <string name="pairing_code_accepted">코드 확인됨</string>
     <string name="pairing_cancel">취소</string>
@@ -35,7 +35,7 @@
     <string name="pairing_failed">%1$s와(과) 페어링하지 못했어요</string>
 
     <string name="pairing_otp_title">일회용 코드로 페어링</string>
-    <string name="pairing_otp_note">Vibepollo 웹 UI에서 암호가 포함된 일회용 PIN을 만든 뒤 둘 다 여기에 입력해 주세요.</string>
+    <string name="pairing_otp_note">PC 서버의 웹 UI에서 암호가 포함된 일회용 PIN을 만든 뒤 둘 다 여기에 입력해 주세요.</string>
     <string name="pairing_otp_pin_hint">PIN</string>
     <string name="pairing_otp_passphrase_hint">암호</string>
     <string name="pairing_otp_action">페어링</string>

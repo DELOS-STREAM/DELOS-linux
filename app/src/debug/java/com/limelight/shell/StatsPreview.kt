@@ -26,7 +26,7 @@ internal object StatsPreview {
         val compact = intent.getStringExtra("preview_state") == "compact"
         val position = StatsPosition.entries.firstOrNull { it.name == intent.getStringExtra("preview_position") } ?: StatsPosition.TOP_LEFT
         val size = intent.getIntExtra("preview_stats_size", StatsSize.DEFAULT)
-        return { Preview(compact, position, size) }
+        return { ScreenPreviews.OverVideo { Preview(compact, position, size, it) } }
     }
 
     private val STATS = StreamStats(
@@ -38,10 +38,10 @@ internal object StatsPreview {
     )
 
     @Composable
-    private fun Preview(compact: Boolean, position: StatsPosition, size: Int) {
+    private fun Preview(compact: Boolean, position: StatsPosition, size: Int, colors: com.limelight.shell.ui.DelosColors) {
         val context = LocalContext.current
         val panel = remember {
-            StreamStatsPanel(ComposeView(context), FrameLayout(context), position, compact).also { it.show(STATS) }
+            StreamStatsPanel(ComposeView(context), FrameLayout(context), position, compact, colors).also { it.show(STATS) }
         }
         Box(Modifier.fillMaxSize()) {
             GameScene()

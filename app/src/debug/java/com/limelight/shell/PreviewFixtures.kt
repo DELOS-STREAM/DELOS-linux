@@ -102,8 +102,11 @@ internal object PreviewFixtures {
     /** DELOS Geranos on, in this layout (`--es preview_geranos clean|action|gamepad`: `settings`, `osc_preview`); null: off. */
     var geranos: String? = null
 
-    /** The shell previews in the light theme (`--es preview_theme light`, [ScreenPreviews]); otherwise dark. */
-    var light = false
+    /** The theme and palette every preview is drawn in (`--es preview_theme light`, `--es preview_palette <name>`, [ScreenPreviews.Variant]). */
+    var look = com.limelight.shell.settings.Appearance()
+
+    /** The plain picture under the previews of what is drawn over the video (`--es preview_picture white|black`); null: the game scene. */
+    var picture: androidx.compose.ui.graphics.Color? = null
 
     private val MORE_NAMES = listOf("OFFICE-PC", "Bedroom", "STEAM-MACHINE", "Garage Workstation", "HTPC", "Dad's Laptop", "ROG-ALLY-DOCK", "Server", "Kids-PC")
 

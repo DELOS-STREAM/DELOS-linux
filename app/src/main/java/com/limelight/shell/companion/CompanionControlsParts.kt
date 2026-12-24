@@ -170,7 +170,7 @@ internal fun ControlLine(label: String, modifier: Modifier = Modifier, value: St
     Row(modifier.fillMaxWidth().height(LINE_HEIGHT.px), horizontalArrangement = Arrangement.spacedBy(CompanionCanvas.GAP.px), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.width(300.px).graphicsLayer { alpha = if (enabled) 1f else .4f }) {
             CompanionText(label, 28, maxLines = if (value == null) 3 else 2, lineHeight = 1.12f)
-            if (value != null) CompanionText(value, 42, color = LocalDelosColors.current.accent2)
+            if (value != null) CompanionText(value, 42, color = LocalDelosColors.current.accent2Text)
         }
         content()
     }
@@ -181,7 +181,7 @@ internal fun ControlLine(label: String, modifier: Modifier = Modifier, value: St
 internal fun Hero(icon: String?, value: () -> Int, unit: String, modifier: Modifier = Modifier, small: Boolean = false) {
     val colors = LocalDelosColors.current
     Row(modifier, horizontalArrangement = Arrangement.spacedBy((if (small) 18 else 34).px, Alignment.CenterHorizontally), verticalAlignment = Alignment.CenterVertically) {
-        if (icon != null) Symbol(icon, (if (small) 110 else 150).tpx, colors.accent)
+        if (icon != null) Symbol(icon, (if (small) 110 else 150).tpx, colors.accentText)
         CompanionText("${value()}", if (small) 110 else 170, weight = FontWeight.SemiBold, lineHeight = 1f, display = true)
         CompanionText(unit, if (small) 40 else 52, color = colors.text2)
     }

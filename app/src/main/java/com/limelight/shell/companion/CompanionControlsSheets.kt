@@ -219,7 +219,7 @@ private fun RecommendedTile(mbps: Int, why: String?, enabled: Boolean, modifier:
             .background(LocalCompanionFills.current.tile).padding(horizontal = 28.px),
         horizontalArrangement = Arrangement.spacedBy(22.px), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Symbol(Symbols.RECOMMEND, 56.tpx, colors.accent2)
+        Symbol(Symbols.RECOMMEND, 56.tpx, colors.accent2Text)
         Column(Modifier.weight(1f)) {
             CompanionText(stringResource(R.string.link_recommended_plain, mbps), 34, maxLines = 1)
             if (why != null) CompanionText(why, 26, color = colors.text2, weight = FontWeight.Normal, maxLines = 2, lineHeight = 1.15f)
@@ -321,7 +321,7 @@ private fun NumberTile(number: String, note: String?, on: Boolean, enabled: Bool
         modifier.companionPress(enabled, onClick = onClick).graphicsLayer { alpha = if (enabled) 1f else .4f }.clip(RoundedCornerShape(44.px)).background(if (on) fills.on else fills.tile)
             .padding(horizontal = 30.px, vertical = (if (tall) 28 else 20).px),
     ) {
-        Symbol(Symbols.DELOS_TIDE, (if (tall) 68 else 56).tpx, if (on) colors.accent else colors.accent2, Modifier.align(Alignment.TopStart), filled = on)
+        Symbol(Symbols.DELOS_TIDE, (if (tall) 68 else 56).tpx, if (on) colors.accentText else colors.accent2Text, Modifier.align(Alignment.TopStart), filled = on)
         Column(Modifier.align(Alignment.BottomStart), verticalArrangement = Arrangement.spacedBy((if (tall) 22 else 10).px)) {
             CompanionText(number, if (tall) 104 else 84, lineHeight = 1f, display = true)
             if (note != null) CompanionText(note, 29, color = if (on) fills.onText else colors.text2, weight = FontWeight.Normal, maxLines = if (tall) 2 else 1)
@@ -472,7 +472,7 @@ private fun TouchControlsSheet(model: ControlsModel, onBack: () -> Unit) {
         end = { CompanionSwitch(model.state.touchControlsOn, { set(GeranosPrefs.ENABLED, it) }) },
         empty = {
             Column(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 60.px), verticalArrangement = Arrangement.spacedBy(30.px, Alignment.CenterVertically), horizontalAlignment = Alignment.CenterHorizontally) {
-                Symbol(Symbols.DELOS_GERANOS, 150.tpx, LocalDelosColors.current.accent)
+                Symbol(Symbols.DELOS_GERANOS, 150.tpx, LocalDelosColors.current.accentText)
                 CompanionText(StreamMenuHelp.description(res, MenuKey.TOUCH), 38, color = LocalDelosColors.current.text2, weight = FontWeight.Normal, maxLines = 5, align = TextAlign.Center, lineHeight = 1.42f)
             }
         },

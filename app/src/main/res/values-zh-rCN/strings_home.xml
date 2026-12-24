@@ -6,7 +6,7 @@
     <string name="home_offline_title">%1$s 已离线</string>
     <string name="home_offline_note">请开启 PC，或在“设备”页面通过其菜单唤醒。</string>
     <string name="home_empty_title">%1$s 上没有应用</string>
-    <string name="home_empty_note">在 Vibepollo 的网页界面中添加应用，它们会自动显示在这里。</string>
+    <string name="home_empty_note">在 PC 上服务器的网页界面中添加应用，它们会自动显示在这里。</string>
     <string name="home_hidden_toast">%1$s 已隐藏 · 侧边菜单可显示已隐藏的应用</string>
 
     <string name="home_badge_running">运行中</string>

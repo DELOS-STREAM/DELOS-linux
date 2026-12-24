@@ -158,7 +158,7 @@ private fun DetailsRow(row: DeviceDetails.Row, text: String, value: Float) {
     val res = textResources()
     Row(Modifier.heightIn(min = 74.px).padding(vertical = 8.px), verticalAlignment = Alignment.CenterVertically) {
         Row(Modifier.width(LABEL_COLUMN.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
-            Symbol(row.icon(), 28.tpx, colors.accent2)
+            Symbol(row.icon(), 28.tpx, colors.accent2Text)
             BasicText(res.getString(row.label()), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx))
         }
         BasicText(text, Modifier.width(value.px), style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 25.tpx),

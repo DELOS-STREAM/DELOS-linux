@@ -123,7 +123,7 @@ internal fun GraphicsLayerScope.stagger(entrance: Float, delay: Float, rise: Flo
 }
 
 @Composable
-internal fun TutorialKicker(text: String, modifier: Modifier = Modifier, color: Color = LocalDelosColors.current.accent) {
+internal fun TutorialKicker(text: String, modifier: Modifier = Modifier, color: Color = LocalDelosColors.current.accentText) {
     BasicText(text.uppercase(LocalConfiguration.current.locales[0]), modifier,
         style = TextStyle(color = color, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx, letterSpacing = .24.em))
 }
@@ -516,7 +516,7 @@ internal fun TutorialChoiceCard(title: String, note: String, icon: String, badge
         Canvas(Modifier.fillMaxSize()) {
             if (focused) drawRect(Brush.radialGradient(listOf(colors.accent.copy(alpha = .16f), Color.Transparent), center = Offset(size.width * .25f, size.height * .3f), radius = size.maxDimension * .7f))
         }
-        val iconColor = if (focused) colors.accent else colors.text2
+        val iconColor = if (focused) colors.accentText else colors.text2
         val badgeAt = stack?.badge
         if (badge != null) {
             if (badgeAt != null) TutorialChoiceBadge(badge, Modifier.offset(badgeAt.left.px, badgeAt.top.px))

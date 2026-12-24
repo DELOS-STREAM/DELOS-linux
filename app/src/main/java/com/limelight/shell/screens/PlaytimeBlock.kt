@@ -6,8 +6,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
@@ -45,6 +47,7 @@ import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.MarqueeContent
+import com.limelight.shell.ui.fixedTpx
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.ui.tpx
@@ -162,7 +165,7 @@ internal fun StatRow(texts: PlaytimeTexts, fit: PlaytimeFit, height: Dp) {
     ) {
         val parts = if (fit == PlaytimeFit.SHORT) texts.short else texts.full
         Column(Modifier.height(height), verticalArrangement = Arrangement.Center) {
-            Eyebrow(texts.eyebrowTime, colors.accent)
+            Eyebrow(texts.eyebrowTime, colors.accentText)
             Row(Modifier.height(StatLines.value.px), horizontalArrangement = Arrangement.spacedBy(8.px)) {
                 BasicText(
                     parts.number, Modifier.alignByBaseline(),
@@ -188,21 +191,29 @@ internal fun StatRow(texts: PlaytimeTexts, fit: PlaytimeFit, height: Dp) {
     }
 }
 
+/** The eyebrows' size; raised to the device's smallest text, except where that does not fit ([sideMenuEyebrow] gives the size then). */
+internal const val EYEBROW_SIZE = 14f
+
+/** Half the height of Figtree's capitals, a share of the text's size. */
+private const val CAP_HALF = .35f
+
 /** The small caps label over a stat; [shadow] is the block's own over the art (none on a card, the side menu's). */
 @Composable
-internal fun Eyebrow(text: String, color: Color, shadow: Shadow? = TEXT_SHADOW) {
+internal fun Eyebrow(text: String, color: Color, shadow: Shadow? = headerShadow(), size: Float? = null) {
     BasicText(
         text,
-        style = eyebrowStyle(color, shadow),
-        modifier = Modifier.padding(end = eyebrowTrail().px),
+        style = eyebrowStyle(color, shadow, size),
+        // The line keeps its height, the block's, also where the device's smallest text raises the capitals: they fill it
+        // and rise over it by what their lower half gains, so the air to the value stays the design's
+        modifier = Modifier.padding(end = eyebrowTrail().px).offset(y = ((EYEBROW_SIZE - (size ?: LocalStage.current.textPx(EYEBROW_SIZE))) * CAP_HALF).px)
+            .height(StatLines.eyebrow.px).wrapContentHeight(unbounded = true),
         maxLines = 1, softWrap = false, overflow = TextOverflow.Visible,
     )
 }
 
 @Composable
-internal fun eyebrowStyle(color: Color, shadow: Shadow? = TEXT_SHADOW) = TextStyle(
-    color = color, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 14.tpx, letterSpacing = .16.em, shadow = shadow,
-    lineHeight = StatLines.eyebrow.tpx, lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
+internal fun eyebrowStyle(color: Color, shadow: Shadow? = headerShadow(), size: Float? = null) = TextStyle(
+    color = color, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = size?.fixedTpx ?: EYEBROW_SIZE.tpx, letterSpacing = .16.em, shadow = shadow,
 )
 
 /** The room after an eyebrow, stage pixels: its letter spacing trails the last letter. */
@@ -210,14 +221,11 @@ internal fun eyebrowStyle(color: Color, shadow: Shadow? = TEXT_SHADOW) = TextSty
 internal fun eyebrowTrail(): Float = EYEBROW_TRAIL
 
 @Composable
-internal fun valueStyle(color: Color, size: Int, weight: FontWeight, shadow: Shadow? = TEXT_SHADOW) = TextStyle(
+internal fun valueStyle(color: Color, size: Int, weight: FontWeight, shadow: Shadow? = headerShadow()) = TextStyle(
     color = color, fontFamily = Figtree, fontWeight = weight, fontSize = size.tpx, fontFeatureSettings = "tnum", shadow = shadow,
-    lineHeight = StatLines.value.tpx,
+    lineHeight = StatLines.value.fixedTpx,
     lineHeightStyle = LineHeightStyle(LineHeightStyle.Alignment.Center, LineHeightStyle.Trim.None),
 )
-
-/** A soft dark shadow under the block's texts: all the readability they get, no plate behind them. */
-private val TEXT_SHADOW: Shadow get() = com.limelight.shell.ui.textShadow(.6f, 2f, 8f, k = 1f)
 
 /**
  * The thin bar between the block's two columns: 2 px wide, [StatLines.bar] high, the accent at 70 % in the middle and fading to

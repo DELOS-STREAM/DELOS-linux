@@ -285,9 +285,11 @@ private fun startNoticeStyle(align: TextAlign): TextStyle =
 internal fun StartPill(notice: String, plan: StartPlan, pill: @Composable () -> Unit) {
     val fit = plan.fit
     if (fit.noticeBeside) {
-        // The pill and the notice's lines on one line, the pill on their middle
+        // The pill and the notice's lines on one line, the pill on their middle; in a column that scrolls at their top, where it shows
+        // without scrolling
         Row(Modifier.heightIn(min = maxOf(com.limelight.shell.ui.PILL_HEIGHT, plan.noticeBeside).px),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(StartFit.NOTICE_BESIDE_GAP.px)) {
+            verticalAlignment = if (fit.layout == StartFit.Layout.SCROLL) Alignment.Top else Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(StartFit.NOTICE_BESIDE_GAP.px)) {
             pill()
             BasicText(notice, style = startNoticeStyle(TextAlign.Start), modifier = Modifier.staggerEntrance().width(plan.noticeWidth.px))
         }
@@ -583,7 +585,7 @@ private fun ProfileChip(profiles: Profiles, store: ProfileStore, modifier: Modif
             maxLines = if (shrink) 1 else Int.MAX_VALUE, overflow = if (shrink) TextOverflow.Ellipsis else TextOverflow.Clip,
             modifier = if (shrink) Modifier.weight(1f, fill = false) else Modifier,
         )
-        Symbol(Symbols.EXPAND_MORE, 28.tpx, if (focused) colors.accent else colors.text3)
+        Symbol(Symbols.EXPAND_MORE, 28.tpx, if (focused) colors.accentText else colors.text3)
     }
 }
 

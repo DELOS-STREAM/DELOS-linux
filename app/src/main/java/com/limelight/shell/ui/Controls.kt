@@ -426,7 +426,7 @@ fun CircleItem(
                         Modifier.offset(x = (side - edge - badge / 2f).px, y = (edge - badge / 2f).px).size(badge.px).clip(CircleShape).background(colors.accent2),
                         contentAlignment = Alignment.Center,
                     ) {
-                        Symbol(Symbols.CHECK, (26f * cs).tpx, colors.onAccent)
+                        Symbol(Symbols.CHECK, (26f * cs).tpx, colors.onAccent2)
                     }
                 }
             }

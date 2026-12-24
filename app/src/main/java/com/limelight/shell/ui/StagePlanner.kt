@@ -35,7 +35,7 @@ data class StagePlan(
     val shape: StageShape,
     /** A TV's title-safe frame in stage pixels ([StagePlanner.TV_FRAME_X], [StagePlanner.TV_FRAME_Y]); zero on every other device. */
     val frame: StageInsets = StageInsets.None,
-    /** The smallest text and icon size, dp: a TV's ([StagePlanner.TV_MIN_TEXT]), 0 (none) on every other device. */
+    /** The smallest text and icon size, dp: a TV's ([StagePlanner.TV_MIN_TEXT]) or, on every other device, [StagePlanner.minText]. */
     val minTextDp: Float = 0f,
 ) {
     /**
@@ -167,6 +167,21 @@ object StagePlanner {
      */
     const val TV_MIN_TEXT = 24f
 
+    /**
+     * The smallest text and icon size of every device but a TV: 11 dp, each 1/160 inch on the panel, Apple's 11 points (owner's rule for
+     * small text, 2026-12-24, after a player found it "teeny tiny"; Stage.swift · minimumText). 21.9 stage px on the Odin.
+     */
+    const val MIN_TEXT = 11f
+
+    /**
+     * [MIN_TEXT] never makes a text larger than this, stage pixels: where a stage pixel is smaller than on the Odin (a 3.5 in panel, a small
+     * interface size) a larger one would break the compact layouts and leave no difference between a note and the row it belongs to.
+     */
+    const val MAX_MIN_TEXT = 26f
+
+    /** The nominal size of a dp, 1/160 inch: millimetres. */
+    private const val MM_PER_NOMINAL_DP = MM_PER_INCH / 160f
+
     fun plan(widthDp: Float, heightDp: Float, sizing: StageSizing = StageSizing()): StagePlan {
         if (widthDp <= 0f || heightDp <= 0f) return StagePlan(1f, STAGE_WIDTH, STAGE_HEIGHT, StageShape.STANDARD)
         val fit = min(widthDp / STAGE_WIDTH, heightDp / STAGE_HEIGHT)
@@ -178,7 +193,7 @@ object StagePlanner {
         val stageWidth = snap(widthDp / dpPerPx, STAGE_WIDTH)
         val stageHeight = snap(heightDp / dpPerPx, STAGE_HEIGHT)
         val shape = classify(stageWidth, stageHeight)
-        if (!sizing.tv) return StagePlan(dpPerPx, stageWidth, stageHeight, shape)
+        if (!sizing.tv) return StagePlan(dpPerPx, stageWidth, stageHeight, shape, minTextDp = minText(dpPerPx, sizing.mmPerDp, inches))
         val x = widthDp * TV_FRAME_X / dpPerPx
         val y = heightDp * TV_FRAME_Y / dpPerPx
         return StagePlan(dpPerPx, stageWidth, stageHeight, shape, StageInsets(x, y, x, y), TV_MIN_TEXT * automatic(fit, sizing.mmPerDp, inches, share))
@@ -193,6 +208,15 @@ object StagePlanner {
         if (mmPerDp == null || mmPerDp <= 0f) return max(fit, MIN_DP_PER_PX) * fitShare
         val reference = REFERENCE_MM_PER_PX / mmPerDp
         return fit.coerceIn(reference * PHYSICAL_TOLERANCE, reference * maxPhysical(inches))
+    }
+
+    /**
+     * The smallest text on a stage of [dpPerPx], dp: [MIN_TEXT] at its physical size where the panel's is known, as much larger on a tablet as
+     * its text is ([maxPhysical]), at most [MAX_MIN_TEXT] stage pixels. Like a TV's it is a fixed size on the screen, whatever the interface size.
+     */
+    fun minText(dpPerPx: Float, mmPerDp: Float?, inches: Float): Float {
+        val dp = if (mmPerDp == null || mmPerDp <= 0f) MIN_TEXT else MIN_TEXT * MM_PER_NOMINAL_DP / mmPerDp * maxPhysical(inches) / MAX_PHYSICAL
+        return min(dp, MAX_MIN_TEXT * dpPerPx)
     }
 
     /**

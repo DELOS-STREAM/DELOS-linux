@@ -2,7 +2,7 @@
 <resources>
     <string name="pairing_pc_title">Parear um PC</string>
     <string name="pairing_pc_searching">Procurando na rede local…</string>
-    <string name="pairing_pc_none">Nenhum PC encontrado ainda. Inicie o Vibepollo no seu PC ou digite o endereço dele.</string>
+    <string name="pairing_pc_none">Nenhum PC encontrado ainda. Inicie o Vibepollo, Apollo ou Sunshine no seu PC ou digite o endereço dele.</string>
     <plurals name="pairing_pc_found">
         <item quantity="one">O app DELOS encontrou %1$d PC na sua rede.</item>
         <item quantity="many">O app DELOS encontrou %1$d PCs na sua rede.</item>
@@ -19,10 +19,10 @@
     <string name="pairing_pc_search_again">Buscar novamente</string>
     <string name="pairing_pc_network">Rede local</string>
     <string name="pairing_pin_title">Digite este PIN em %1$s</string>
-    <string name="pairing_pin_note">Abra a interface web do Vibepollo no seu PC, vá em PIN e digite o código.</string>
+    <string name="pairing_pin_note">Abra a interface web do servidor no seu PC, vá em PIN e digite o código.</string>
     <string name="pairing_code_title">Pareando com %1$s</string>
-    <string name="pairing_code_note">Usando o código único do Vibepollo.</string>
-    <string name="pairing_pin_waiting">Aguardando o Vibepollo…</string>
+    <string name="pairing_code_note">Usando o código único do seu PC.</string>
+    <string name="pairing_pin_waiting">Aguardando o seu PC…</string>
     <string name="pairing_pin_accepted">PIN aceito</string>
     <string name="pairing_code_accepted">Código aceito</string>
     <string name="pairing_cancel">Cancelar</string>
@@ -37,7 +37,7 @@
     <string name="pairing_failed">Falha no pareamento com %1$s</string>
 
     <string name="pairing_otp_title">Parear com código único</string>
-    <string name="pairing_otp_note">Na interface web do Vibepollo, crie um PIN único com uma frase secreta e digite os dois aqui.</string>
+    <string name="pairing_otp_note">Na interface web do servidor no seu PC, crie um PIN único com uma frase secreta e digite os dois aqui.</string>
     <string name="pairing_otp_pin_hint">PIN</string>
     <string name="pairing_otp_passphrase_hint">Frase secreta</string>
     <string name="pairing_otp_action">Parear</string>

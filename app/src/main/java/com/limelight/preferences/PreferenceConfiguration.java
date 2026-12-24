@@ -512,6 +512,11 @@ public class PreferenceConfiguration {
         }
     }
 
+    /** A stream's side in pixels, rounded down to an even number: a PC's encoder and PyroWave take no odd size (4:2:0 colour). */
+    public static int evenSide(int side) {
+        return Math.max(side & ~1, 2);
+    }
+
     private static int getWidthFromResolutionString(String resString) {
         return Integer.parseInt(resString.split("x")[0]);
     }
@@ -826,8 +831,8 @@ public class PreferenceConfiguration {
                 prefs.edit().putString(RESOLUTION_PREF_STRING, resStr).apply();
             }
 
-            config.width = PreferenceConfiguration.getWidthFromResolutionString(resStr);
-            config.height = PreferenceConfiguration.getHeightFromResolutionString(resStr);
+            config.width = evenSide(PreferenceConfiguration.getWidthFromResolutionString(resStr));
+            config.height = evenSide(PreferenceConfiguration.getHeightFromResolutionString(resStr));
             config.fps = Float.parseFloat(prefs.getString(FPS_PREF_STRING, PreferenceConfiguration.DEFAULT_FPS));
         }
 

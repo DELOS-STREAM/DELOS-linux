@@ -54,7 +54,7 @@ import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.Stage
-import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
 import com.limelight.utils.ExternalDisplayControlActivity
 import com.limelight.utils.RumblePreferences
@@ -231,7 +231,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
             WindowCompat.setDecorFitsSystemWindows(this, false)
         }
         // A PlayStation stream wears the PlayStation theme, as its loader and the shell's PlayStation mode do
-        val colors = if (game.conn is com.limelight.ps.PsConnection) com.limelight.shell.ps.playStationColors() else delosColors(appearance, systemAccentHue(game))
+        val colors = overVideoColors(appearance, systemAccentHue(game), playStation = game.conn is com.limelight.ps.PsConnection)
         val host = GameHost(d)
         menuReady = false
         val composeView = ComposeView(d.context).apply {
@@ -257,7 +257,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
         stats?.menuOpening(root, root.childCount)
         // The same goes for a toast: the window's own host draws it, the topmost layer of the window (above the tiles, the popover and the
         // statistics), sharp; the stream window's host stops while this one is up and carries on where it was when the window is gone
-        val toastCover = DelosToastOverlay.coverView(game, d.context, appearance, colors)
+        val toastCover = DelosToastOverlay.coverView(game, d.context, appearance)
         if (toastCover != null) {
             root.addView(toastCover.view, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         }

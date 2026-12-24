@@ -67,7 +67,7 @@
 
     <!-- Why the PC cannot run the test -->
     <string name="link_unavailable_newer_delos">Toto PC vyžaduje pro test spojení novější aplikaci DELOS.</string>
-    <string name="link_unavailable_host_outdated">Vibepollo v tomto PC zatím neumí test spojení. Aktualizuj ho.</string>
+    <string name="link_unavailable_host_outdated">Toto PC zatím neumí test spojení. Test potřebuje v PC aktuální Vibepollo.</string>
 
     <!-- Stream menu help for the recommendation row -->
     <string name="link_stream_help_dropping">Spojení zahazuje snímky při %1$s. %2$s doplní posuvník, tlačítko Použít ho odešle.</string>
@@ -82,7 +82,7 @@
     <string name="link_reading_device_behind">Zařízení přeskakuje snímky; spojení je v pořádku</string>
 
     <!-- Why a link test failed -->
-    <string name="link_failure_host_unsupported">Vibepollo v tomto PC neumí test spojení. Aktualizuj ho.</string>
+    <string name="link_failure_host_unsupported">Toto PC neumí test spojení. Test potřebuje v PC aktuální Vibepollo.</string>
     <string name="link_failure_stream_active">PC právě streamuje. Zastav stream a test zopakuj.</string>
     <string name="link_failure_denied">PC test nepovolilo. Spáruj toto zařízení znovu.</string>
     <string name="link_failure_udp_blocked">Nepřišla žádná testovací data. Na této síti může být zablokovaný UDP.</string>

@@ -76,7 +76,7 @@
 
     <!-- Why the PC cannot run the test -->
     <string name="link_unavailable_newer_delos">This PC needs a newer DELOS for the link test.</string>
-    <string name="link_unavailable_host_outdated">This PC\'s Vibepollo cannot test the link yet. Update it.</string>
+    <string name="link_unavailable_host_outdated">This PC cannot test the link yet. The test needs a current Vibepollo on it.</string>
 
     <!-- Stream menu help for the recommendation row (no test can run during a stream) -->
     <!-- %1$s: the rate the stream drops frames at, %2$s: the name of the confirm button (A) -->
@@ -96,7 +96,7 @@
     <string name="link_reading_device_behind">Device skips frames; the link is fine</string>
 
     <!-- Why a link test failed -->
-    <string name="link_failure_host_unsupported">This PC\'s Vibepollo cannot test the link. Update it.</string>
+    <string name="link_failure_host_unsupported">This PC cannot test the link. The test needs a current Vibepollo on it.</string>
     <string name="link_failure_stream_active">The PC is streaming. Stop the stream, then test again.</string>
     <string name="link_failure_denied">The PC did not allow the test. Pair this device again.</string>
     <string name="link_failure_udp_blocked">No test data arrived. UDP may be blocked on this network.</string>

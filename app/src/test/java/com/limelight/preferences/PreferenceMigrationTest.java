@@ -74,6 +74,19 @@ public class PreferenceMigrationTest {
         assertEquals(PreferenceConfiguration.FRAME_PACING_BALANCED, read().framePacing);
     }
 
+    // ---- resolution ----
+
+    /** A PC's encoder takes no odd size: a resolution stored with an odd side streams one pixel smaller. */
+    @Test
+    public void anOddStoredResolutionStreamsWithEvenSides() {
+        prefs.edit().putString("list_resolution", "2853x2007").commit();
+
+        PreferenceConfiguration config = read();
+
+        assertEquals(2852, config.width);
+        assertEquals(2006, config.height);
+    }
+
     // ---- audio ----
 
     @Test

@@ -62,7 +62,7 @@ import com.limelight.shell.ui.ScreenFooter
 import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.Stage
 import com.limelight.shell.ui.contentArea
-import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.isTvDevice
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.liveBlurAllowed
@@ -114,7 +114,7 @@ internal class StreamHints(private val game: DelosStreamActivity) {
         shown.addAll(due)
         if (detach != null) return
         val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
-        val colors = if (game.conn is com.limelight.ps.PsConnection) com.limelight.shell.ps.playStationColors() else delosColors(appearance, systemAccentHue(game))
+        val colors = overVideoColors(appearance, systemAccentHue(game), playStation = game.conn is com.limelight.ps.PsConnection)
         detach = addStreamOverlay(game) {
             CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides appearance.reducedMotion) {
                 Stage(appearance.stageSize) { StreamHintLayer(game, shown) { finish(it) } }

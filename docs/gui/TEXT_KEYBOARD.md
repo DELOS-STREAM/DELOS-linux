@@ -49,7 +49,8 @@ accent is in the strip of the held key. `?123` opens the symbols. A PIN gets a n
 ## Look and motion
 
 1. The keys are the Full keyboard's (`FullKeyboard.kt`: `KeyFace`, `KeyLegend`, `KeyBubble`). Letter keys are 122 wide, their height is the
-   Full keyboard's; on a compact stage the keyboard takes at most .78 of the height (`TextKeyboardMetrics`).
+   Full keyboard's; on a compact stage the keyboard takes at most .78 of the height (`TextKeyboardMetrics`). It is a part of the app, not of the
+   video, so it follows the theme: a light bar with light keys in the light one (`keyboardPalette`), where the stream's keyboard stays dark.
 2. The edited field becomes the keyboard's top bar: [Field morph](../DESIGN_SYSTEM.md#field-morph). Its label is the dialog's title, its
    count the length. A dialog steps aside meanwhile and stays composed, with its values and focus.
 3. The hint bar shows the keyboard's buttons; the typing language stands at its start on stages at least 1900 wide.

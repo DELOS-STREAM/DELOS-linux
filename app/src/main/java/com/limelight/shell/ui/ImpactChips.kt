@@ -47,8 +47,8 @@ internal fun impactColor(level: ImpactLevel): Color {
     val colors = LocalDelosColors.current
     return when (level) {
         ImpactLevel.NONE -> colors.text3
-        ImpactLevel.LOW -> colors.accent2
-        ImpactLevel.MEDIUM -> colors.accent
+        ImpactLevel.LOW -> colors.accent2Text
+        ImpactLevel.MEDIUM -> colors.accentText
         ImpactLevel.HIGH -> LowRed
     }
 }

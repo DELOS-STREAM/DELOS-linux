@@ -26,7 +26,7 @@
     <string name="artwork_fact_shows">AFFICHE</string>
     <string name="artwork_fact_name_source">Le nom du jeu</string>
     <string name="artwork_fact_name_shows">Le nom à la place d’un logo</string>
-    <string name="artwork_fact_pc_source">Ton PC (Vibepollo)</string>
+    <string name="artwork_fact_pc_source">Ton PC</string>
     <string name="artwork_fact_pc_shows">La jaquette du PC</string>
     <string name="artwork_fact_size">TAILLE</string>
     <string name="artwork_fact_file">FICHIER</string>

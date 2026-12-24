@@ -48,8 +48,10 @@ import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.OnlineGreen
+import com.limelight.shell.ui.SIDE_MENU_PADDING
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.px
+import com.limelight.shell.ui.sideMenuWidth
 import com.limelight.shell.ui.staggerEntrance
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.ui.tpx
@@ -108,6 +110,14 @@ fun sideMenuHeaderNeed(playtime: Playtime): Float {
     return 2 * (12f + 24f) + time + 28f + 2f + 28f + lastWidth + 1f
 }
 
+/**
+ * The size of the card's two eyebrows, stage pixels, on a stage whose panel stops growing [over] stage pixels before their texts fit
+ * ([sideMenuWidth]; Thor's lower screen, the Pocket Micro): what is left of the smallest text [size] at which they are [width] wide together,
+ * never under their design size. Null: they fit.
+ */
+internal fun sideMenuEyebrow(size: Float, width: Float, over: Float): Float? =
+    if (over <= 0f) null else maxOf(EYEBROW_SIZE, size * (1f - over / width))
+
 /** The PC in the side menu's header: its name and live state. */
 data class SidePc(val name: String, val state: SidePcState)
 
@@ -121,6 +131,13 @@ fun SideMenuHeader(avatar: @Composable BoxScope.() -> Unit, name: String, pc: Si
     val colors = LocalDelosColors.current
     val res = textResources()
     val texts = rememberPlaytimeTexts(playtime, rememberResumes())
+    val stage = LocalStage.current
+    val measurer = rememberTextMeasurer()
+    val eyebrowStyle = eyebrowStyle(colors.text3, shadow = null)
+    val eyebrowsWidth = (measurer.measure(texts.eyebrowTime, eyebrowStyle).size.width + measurer.measure(texts.eyebrowLast, eyebrowStyle).size.width) /
+        (stage.dpPerPx * LocalDensity.current.density)
+    val need = sideMenuHeaderNeed(playtime)
+    val eyebrow = sideMenuEyebrow(stage.textPx(EYEBROW_SIZE), eyebrowsWidth, need - (sideMenuWidth(need, stage.stageWidth, 0f) - 2 * SIDE_MENU_PADDING))
     val pcText = pc?.let { "${it.name} · ${res.getString(it.state.label)}" } ?: res.getString(R.string.shell_side_not_connected)
     val spoken = "$name, $pcText, ${texts.eyebrowTime} ${texts.full.number} ${texts.full.unit}, ${texts.eyebrowLast} ${texts.last}"
     Column(Modifier.staggerEntrance().fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }) {
@@ -150,7 +167,7 @@ fun SideMenuHeader(avatar: @Composable BoxScope.() -> Unit, name: String, pc: Si
             horizontalArrangement = Arrangement.spacedBy(28.px),
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(6.px)) {
-                Eyebrow(texts.eyebrowTime, colors.accent, shadow = null)
+                Eyebrow(texts.eyebrowTime, colors.accentText, shadow = null, size = eyebrow)
                 Row(Modifier.height(StatLines.value.px), horizontalArrangement = Arrangement.spacedBy(8.px)) {
                     BasicText(texts.full.number, Modifier.alignByBaseline(), style = valueStyle(colors.text, 31, FontWeight.Bold, shadow = null), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
                     BasicText(texts.full.unit, Modifier.alignByBaseline(), style = valueStyle(colors.text2, 21, FontWeight.SemiBold, shadow = null), maxLines = 1, softWrap = false, overflow = androidx.compose.ui.text.style.TextOverflow.Visible)
@@ -158,7 +175,7 @@ fun SideMenuHeader(avatar: @Composable BoxScope.() -> Unit, name: String, pc: Si
             }
             StatDivider()
             Column(verticalArrangement = Arrangement.spacedBy(6.px)) {
-                Eyebrow(texts.eyebrowLast, colors.text3, shadow = null)
+                Eyebrow(texts.eyebrowLast, colors.text3, shadow = null, size = eyebrow)
                 Box(Modifier.height(StatLines.value.px), contentAlignment = Alignment.CenterStart) {
                     BasicText(
                         texts.last, style = valueStyle(colors.text2, 24, FontWeight.SemiBold, shadow = null),

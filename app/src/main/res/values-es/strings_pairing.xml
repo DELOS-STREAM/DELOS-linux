@@ -2,7 +2,7 @@
 <resources>
     <string name="pairing_pc_title">Emparejar un PC</string>
     <string name="pairing_pc_searching">Buscando en la red local…</string>
-    <string name="pairing_pc_none">Aún no se ha encontrado ningún PC. Inicia Vibepollo en tu PC o introduce su dirección.</string>
+    <string name="pairing_pc_none">Aún no se ha encontrado ningún PC. Inicia Vibepollo, Apollo o Sunshine en tu PC o introduce su dirección.</string>
     <plurals name="pairing_pc_found">
         <item quantity="one">DELOS ha encontrado %1$d PC en tu red.</item>
         <item quantity="many">DELOS ha encontrado %1$d PC en tu red.</item>
@@ -19,10 +19,10 @@
     <string name="pairing_pc_search_again">Buscar de nuevo</string>
     <string name="pairing_pc_network">Red local</string>
     <string name="pairing_pin_title">Introduce este PIN en %1$s</string>
-    <string name="pairing_pin_note">Abre la interfaz web de Vibepollo en tu PC, ve a PIN y escribe el código.</string>
+    <string name="pairing_pin_note">Abre la interfaz web del servidor en tu PC, ve a PIN y escribe el código.</string>
     <string name="pairing_code_title">Emparejando con %1$s</string>
-    <string name="pairing_code_note">Con el código de un solo uso de Vibepollo.</string>
-    <string name="pairing_pin_waiting">Esperando a Vibepollo…</string>
+    <string name="pairing_code_note">Con el código de un solo uso de tu PC.</string>
+    <string name="pairing_pin_waiting">Esperando a tu PC…</string>
     <string name="pairing_pin_accepted">PIN aceptado</string>
     <string name="pairing_code_accepted">Código aceptado</string>
     <string name="pairing_cancel">Cancelar</string>
@@ -37,7 +37,7 @@
     <string name="pairing_failed">Error al emparejar con %1$s</string>
 
     <string name="pairing_otp_title">Emparejar con un código de un solo uso</string>
-    <string name="pairing_otp_note">En la interfaz web de Vibepollo, crea un PIN de un solo uso con una frase de contraseña y escribe ambos aquí.</string>
+    <string name="pairing_otp_note">En la interfaz web del servidor de tu PC, crea un PIN de un solo uso con una frase de contraseña y escribe ambos aquí.</string>
     <string name="pairing_otp_pin_hint">PIN</string>
     <string name="pairing_otp_passphrase_hint">Frase de contraseña</string>
     <string name="pairing_otp_action">Emparejar</string>

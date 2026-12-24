@@ -53,6 +53,7 @@ import com.limelight.shell.keyboard.keyboardPlatformTextStyle
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.ui.Figtree
+import com.limelight.shell.ui.Legibility
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.Motion
@@ -177,7 +178,7 @@ private fun PlateKey(key: KeyDef, state: CompanionKeyState) {
     val press = animateFloatAsState(if (pressed) 1f else 0f, if (reduced) snap() else tween(if (pressed) PRESS_IN_MS else Motion.FADE, easing = Motion.Ease), label = "keyPress")
     val latch = animateFloatAsState(if (latched) 1f else 0f, if (reduced) snap() else tween(Motion.FADE, easing = Motion.Ease), label = "keyLatch")
     val base = if (CompanionKeys.quiet(key)) fills.quietKey else fills.key
-    val onPressed = remember(colors) { hsl(colors.accent2Hue, 85f, 9f) }
+    val onPressed = remember(colors) { Legibility.inkOn(colors.accent2, hsl(colors.accent2Hue, 85f, 9f), colors.accent2Hue) }
     fun ink(rest: Color) = ColorProducer { lerp(lerp(rest, colors.onAccent, latch.value), onPressed, press.value) }
     val ink = remember(colors) { ink(colors.text) }
     val quietInk = remember(colors) { ink(colors.text2) }

@@ -9,7 +9,7 @@
     <string name="home_offline_note">Start the PC, or wake it from its menu on the Devices screen.</string>
     <!-- %1$s: PC name -->
     <string name="home_empty_title">No apps on %1$s</string>
-    <string name="home_empty_note">Add apps in Vibepollo\'s web UI, they show up here automatically.</string>
+    <string name="home_empty_note">Add apps in the web UI of the server on your PC, they show up here automatically.</string>
     <!-- %1$s: game name -->
     <string name="home_hidden_toast">%1$s is hidden · the side menu shows hidden apps</string>
 

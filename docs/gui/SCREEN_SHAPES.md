@@ -80,7 +80,7 @@ to `dpPerPx`. Text and boxes are always their stage-pixel size; nothing scales t
 ### 2.2 A TV's frame and smallest text
 
 A TV may cut the edges of the picture off, and it is watched from afar. So on a TV (`TvLook.on`) the plan has two more values,
-the same as Apple TV's (owner, 2026-12-24); both are zero on every other device, so nothing moves there.
+the same as Apple TV's (owner, 2026-12-24). No other device has the frame; its smallest text is in [2.3](#23-the-smallest-text-on-every-other-device).
 
 | Value | Size | Where |
 |---|---|---|
@@ -101,6 +101,22 @@ the same as Apple TV's (owner, 2026-12-24); both are zero on every other device,
 7. Home's right column needs 546.5 px instead of 494 with the raised text (`HomeStandard.detailsNeed`).
 8. The raised size is a font's alone. The statistics, the letters in a remote key's disc and the stream menu's title keep
    theirs (`fixedTpx`).
+
+### 2.3 The smallest text on every other device
+
+No text or icon is under 11 points (docs/DESIGN_SYSTEM.md, L18). `StagePlanner.minText` gives the plan its `minTextDp`; `tpx` and
+`StageMetrics.textPx` read it as on a TV.
+
+| Panel | Smallest text, stage px |
+|---|---|
+| Odin 2 Portal, a phone | 21.9–22.1 |
+| Tablet 11 in and more | 18.3 |
+| Thor's lower screen, Pocket Micro (smaller stage px) | 25.2–25.4 |
+| Panel of unknown size | 11 dp |
+| Any panel at a small interface size | at most 26 (`MAX_MIN_TEXT`) |
+
+The stream menu's dock counts it: its labels and the popover's help grow with it, and the caption and the card make room
+(`DockGeometry.labelSize`, `helpSize`).
 
 ## 3. Shape classes
 
@@ -800,7 +816,9 @@ Other extras of the previews:
 | Extra | Preview | Specified in |
 |---|---|---|
 | `--ei preview_pcs <n>` | Circle rows | [Circle rows](#65-circle-rows) |
-| `--es preview_theme light` | Every shell preview in the light theme | — |
+| `--es preview_theme light` | Every preview in the light theme | — |
+| `--es preview_palette <name>` | Every preview in that palette (`iris`, `dusk`, …) | — |
+| `--es preview_picture white\|black` | The previews of what is drawn over the video over a plain picture instead of the game scene | — |
 | `--es preview_saved_from <W>x<H>` | `stream_osc` | [Saved layouts](#92-saved-layouts) |
 | `--es preview_state <fit|fill|stretch>`, `--es preview_video <W>x<H>` | `stream_video` | [Video rectangle](#95-video-rectangle) |
 | `--es preview_shape`, `--es preview_cutout` | Every preview | [Adb extras](#103-adb-extras) |

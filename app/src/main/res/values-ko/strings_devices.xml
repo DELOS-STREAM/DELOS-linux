@@ -33,7 +33,7 @@
     <string name="devices_portal_waiting_note">PC를 켜 주세요 · %1$s: 취소</string>
     <string name="devices_wake_timeout_toast">%1$s이(가) 깨어나지 않았어요</string>
     <string name="devices_portal_connecting_title">%1$s에 연결 중</string>
-    <string name="devices_portal_connecting_note">Vibepollo · 페어링됨</string>
+    <string name="devices_portal_connecting_note">페어링됨</string>
 
     <string name="devices_link_portal_title">%1$s 연결 상태 테스트 중</string>
     <string name="devices_link_portal_start">%1$s 연결 유지 · %2$s: 취소</string>
@@ -44,7 +44,7 @@
     <string name="devices_link_stopped">연결 테스트를 중단했어요</string>
 
     <string name="devices_address_title">PC 주소 입력</string>
-    <string name="devices_address_note">Vibepollo를 실행 중인 PC의 IP 주소 또는 호스트 이름이에요. 포트는 선택 사항이에요.</string>
+    <string name="devices_address_note">Vibepollo, Apollo 또는 Sunshine을 실행 중인 PC의 IP 주소 또는 호스트 이름이에요. 포트는 선택 사항이에요.</string>
     <string name="devices_address_action">PC 추가</string>
     <string name="devices_address_required">주소를 입력해 주세요</string>
     <string name="devices_address_looking">%1$s 찾는 중…</string>

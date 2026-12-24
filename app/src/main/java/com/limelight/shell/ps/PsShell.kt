@@ -11,6 +11,8 @@ import com.limelight.ps.PsRegisteredConsole
 import com.limelight.ps.PsTarget
 import com.limelight.shell.ui.DelosColors
 import com.limelight.shell.ui.hsl
+import com.limelight.shell.ui.legible
+import com.limelight.shell.ui.overVideo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import org.json.JSONArray
@@ -54,13 +56,13 @@ fun playStationColors(): DelosColors = DelosColors(
     onAccent = Color.White,
     glow = hsl(212f, 100f, 58f, .5f),
     scrim = hsl(222f, 80f, 3f, .62f),
-)
+).legible()
 
 /**
  * The statistics overlays' colours in a PlayStation stream: the PlayStation theme on a calmer plate, the same deep background
  * with a quarter of the navy's saturation (owner, 2026-12-06: the navy plate read too blue over the game).
  */
-fun playStationStatsColors(): DelosColors = playStationColors().copy(bg = hsl(220f, 25f, 7f))
+fun playStationStatsColors(): DelosColors = playStationColors().copy(bg = hsl(220f, 25f, 7f)).overVideo()
 
 /** A paired console as the shell lists it. */
 data class PsConsole(val id: String, val name: String, val address: String, val console: PsRegisteredConsole)

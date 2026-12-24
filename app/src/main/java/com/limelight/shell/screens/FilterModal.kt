@@ -302,7 +302,7 @@ private fun FilterPanel(ready: Library.Ready, open: Boolean, draft: FilterDraft,
                     .background(if (filters.active) colors.accent.copy(alpha = .16f) else colors.surface)
                     .border(1.px, if (filters.active) colors.accent.copy(alpha = .45f) else colors.line, CircleShape)
                     .padding(horizontal = 26.px, vertical = 10.px),
-                style = TextStyle(color = if (filters.active) colors.accent3 else colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx),
+                style = TextStyle(color = if (filters.active) colors.accent3Text else colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx),
             )
         }
         // The chips scroll when the genres need more room than the panel has; the focused one stays in view
@@ -408,7 +408,7 @@ private fun FilterSection(icon: String, title: String, content: @Composable () -
     Column(verticalArrangement = Arrangement.spacedBy(LibraryFilterLayout.HEADING_GAP.cpx)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.px)) {
             Box(Modifier.size(LibraryFilterLayout.HEADING_HEIGHT.cpx).clip(CircleShape).background(colors.accent.copy(alpha = .18f)), contentAlignment = Alignment.Center) {
-                Symbol(icon, 32.tpx, colors.accent2, filled = true)
+                Symbol(icon, 32.tpx, colors.accent2Text, filled = true)
             }
             BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 29.tpx))
         }

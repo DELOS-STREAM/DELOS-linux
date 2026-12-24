@@ -220,7 +220,7 @@
     <string name="stream_help_brightness">Upraví jas tohoto zařízení pro tento stream; systémové nastavení se poté vrátí.</string>
     <string name="stream_help_screen_brightness">Hned změní jas obrazovky tohoto zařízení; systémové nastavení se poté vrátí. Netýká se PC ani monitoru.</string>
     <string name="stream_help_bitrate">Požádá o nový bitrate videa bez opětovného připojení. Vyžaduje Vibepollo; PC ho může omezit. Platí pro tento stream.</string>
-    <string name="stream_help_apply_bitrate">Pošle požadovaný bitrate do Vibepollo. Přijatá hodnota může být nižší. Uložené výchozí hodnoty se nemění.</string>
+    <string name="stream_help_apply_bitrate">Pošle požadovaný bitrate do PC. Přijatá hodnota může být nižší. Uložené výchozí hodnoty se nemění.</string>
     <string name="stream_help_delos_pearl">Vlastní upscaler týmu DELOS: zvětší stream s nízkým rozlišením, nebo udělá supersampling nativního. Projeví se hned a uloží se.</string>
     <string name="stream_help_upscaling">Zapne nebo vypne upscaler či Jen zostření; uloží se i na příště. Může blikat.</string>
     <string name="stream_help_supersampling">Vykreslí stream v nativním rozlišení větší a pak ho zmenší. Stojí výkon GPU; uloží se.</string>

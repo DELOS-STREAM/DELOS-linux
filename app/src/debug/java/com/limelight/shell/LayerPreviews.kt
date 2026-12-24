@@ -154,13 +154,15 @@ internal object LayerPreviews {
                 Modifier.align(Alignment.TopCenter).offset(y = (centreY - 124f).roundToInt().px).clip(CircleShape)
                     .background(Brush.linearGradient(listOf(glass.first, glass.second))),
             ) {
-                VolumeDial(level, (level - 1).coerceAtLeast(0).toFloat(), route, ps, com.limelight.shell.ui.LocalDelosColors.current) { top, bottom -> glass = Color(top) to Color(bottom) }
+                ScreenPreviews.OverVideo { colors ->
+                    VolumeDial(level, (level - 1).coerceAtLeast(0).toFloat(), route, ps, colors) { top, bottom -> glass = Color(top) to Color(bottom) }
+                }
             }
         }
     }
 
     @Composable
-    private fun StreamToastPreview(kind: String?, long: Boolean) = ScreenPreviews.PreviewTheme { appearance, colors ->
+    private fun StreamToastPreview(kind: String?, long: Boolean) = ScreenPreviews.PreviewTheme { appearance, _ ->
         val session = remember { ToastSession(ShellState(Screen.Start)) }
         LaunchedEffect(session) {
             delay(400)
@@ -178,7 +180,7 @@ internal object LayerPreviews {
         }
         Box(Modifier.fillMaxSize()) {
             GameScene()
-            ToastOverlayContent(session, appearance, colors, window = null)
+            ScreenPreviews.OverVideo { colors -> ToastOverlayContent(session, appearance, colors, window = null) }
         }
     }
 

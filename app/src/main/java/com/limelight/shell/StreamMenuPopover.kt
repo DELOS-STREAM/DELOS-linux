@@ -402,7 +402,7 @@ internal fun ColumnScope.PopoverPage(
             },
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
-                if (titleIcon != null) com.limelight.shell.ui.Symbol(titleIcon, L.POPOVER_TITLE_SIZE.fixedTpx * 1.15f, colors.accent)
+                if (titleIcon != null) com.limelight.shell.ui.Symbol(titleIcon, L.POPOVER_TITLE_SIZE.fixedTpx * 1.15f, colors.accentText)
                 MarqueeText(
                     title,
                     style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = L.POPOVER_TITLE_SIZE.fixedTpx, letterSpacing = (-.005f).em),
@@ -460,7 +460,7 @@ internal fun ColumnScope.PopoverPage(
         }
     }
     Spacer(Modifier.height(L.POPOVER_HELP_GAP.px))
-    PageHelp(help, textSwap, Modifier.fillMaxWidth().height(popoverHelpHeight().px))
+    PageHelp(help, textSwap, Modifier.fillMaxWidth().height(popoverHelpHeight(LocalDockGeometry.current).px))
 }
 
 /**
@@ -621,7 +621,7 @@ private fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Symbol(Symbols.CHEVRON_LEFT, 36.fixedTpx, colors.accent2)
+        Symbol(Symbols.CHEVRON_LEFT, 36.fixedTpx, colors.accent2Text)
     }
 }
 
@@ -681,7 +681,7 @@ internal fun MenuRow(
         feedback.play(Cue.MOVE)
         adjust(direction * if (value is RowValue.Slider) com.limelight.shell.ui.sliderAcceleration(value, repeatCount) else 1)
     }
-    val iconColor by animateColorAsState(if (focused) colors.accent2 else colors.accent2.copy(alpha = .62f), tween(Motion.FADE, easing = Motion.Ease), label = "rowIcon")
+    val iconColor by animateColorAsState(if (focused) colors.accent2Text else colors.accent2Text.copy(alpha = .62f), tween(Motion.FADE, easing = Motion.Ease), label = "rowIcon")
     Row(
         modifier
             .then(if (navigation != null) Modifier.focusedListRow(navigation, key) else Modifier)
@@ -740,11 +740,11 @@ internal fun MenuRow(
 private fun RowValueView(value: RowValue, focused: Boolean, confirmation: String?, choice: ChoiceMotion) {
     val colors = LocalDelosColors.current
     val text = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = L.ROW_SIZE.tpx, fontFeatureSettings = "tnum")
-    val chevronColor by animateColorAsState(if (focused) colors.accent else colors.text3.copy(alpha = .5f), tween(Motion.FADE, easing = Motion.Ease), label = "chevron")
+    val chevronColor by animateColorAsState(if (focused) colors.accentText else colors.text3.copy(alpha = .5f), tween(Motion.FADE, easing = Motion.Ease), label = "chevron")
     when {
         confirmation != null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
-            Symbol(Symbols.CHECK, 28.fixedTpx, colors.accent)
-            BasicText(confirmation, style = text.copy(color = colors.accent, fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
+            Symbol(Symbols.CHECK, 28.fixedTpx, colors.accentText)
+            BasicText(confirmation, style = text.copy(color = colors.accentText, fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
         }
         value is RowValue.Toggle -> MotionSwitch(value.on, L.SWITCH_WIDTH, L.SWITCH_HEIGHT, Color.White.copy(alpha = .18f))
         value is RowValue.Choice -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {

@@ -103,7 +103,7 @@ fun ButtonCaptureLayer(visible: Boolean, keys: GlobalKeys, haze: HazeState, onDo
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy((if (compact) 18 else 26).px),
             ) {
-                Symbol(Symbols.SPORTS_ESPORTS, (if (compact) 52 else 72).tpx, colors.accent, filled = true)
+                Symbol(Symbols.SPORTS_ESPORTS, (if (compact) 52 else 72).tpx, colors.accentText, filled = true)
                 BasicText(stringResource(R.string.shell_button_capture_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 36.tpx, textAlign = TextAlign.Center))
                 BasicText(
                     stringResource(R.string.shell_button_capture_note),

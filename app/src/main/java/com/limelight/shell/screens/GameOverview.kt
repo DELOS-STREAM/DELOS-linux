@@ -298,6 +298,8 @@ internal fun GameOverview(
     reducedMotion: Boolean,
     /** The dashboard hero's blur (Appearance): the overview's deepening starts there and never ends sharper. */
     dashboardBlur: Int,
+    /** The game background's opacity (Appearance), 0 while it is off: the light theme's header text follows what lies under it ([legibleHeader]). */
+    heroOpacity: Float,
     onPlay: () -> Unit,
     onSettings: () -> Unit,
     onJump: (App) -> Unit,
@@ -604,7 +606,7 @@ internal fun GameOverview(
                             .fillMaxWidth()
                             .onGloballyPositioned { focus.host = it },
                     ) {
-                        Header(
+                        CompositionLocalProvider(LocalDelosColors provides legibleHeader(LocalDelosColors.current, heroOpacity)) { Header(
                             controller, pc, app, details, data?.hdr?.support, data?.completion?.seconds, candidate,
                             art, cover, card, playtime, resumes, pageSections, ratings::value, pageMotion, playRequester,
                             onPlay, onSettings, coverArt, pull = { pull },
@@ -633,7 +635,7 @@ internal fun GameOverview(
                                     }
                                 }
                             } },
-                        )
+                        ) }
                         // Fading out while it closes: its alpha applies to each of its parts as they draw (no offscreen copy of the page)
                         if (sectionsReady) Column(
                             Modifier.graphicsLayer {
@@ -939,7 +941,7 @@ private fun Header(
                 val developers = details?.let(OverviewModel::developers).orEmpty()
                 val eyebrow = listOfNotNull(year?.toString(), developers.joinToString(", ").takeIf { it.isNotEmpty() })
                     .reduceOrNull { a, b -> res.getString(R.string.home_meta_join, a, b) }
-                OverviewEyebrow(eyebrow ?: "\u00a0", colors.accent, Modifier.st(0))
+                OverviewEyebrow(eyebrow ?: "\u00a0", colors.accentText, Modifier.st(0))
                 Title(controller, pc, app, hue, pageMotion)
                 // Up to two genres and two themes (as on the dashboard), then HDR; each chip pops in as its row rises, one after another
                 val tagsStart = OverviewMotion.HEADER_DELAY + OverviewMotion.HEADER_STAGGER
@@ -984,7 +986,7 @@ private fun Header(
                 Modifier.align(Alignment.BottomCenter).padding(bottom = 18.px).hintLift(com.limelight.shell.ui.HintKind.GAME_INFO).st(5, OverviewMotion.CUE_DELAY),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.px),
             ) {
-                Bob(down = true, active = cueActive) { Symbol(Symbols.EXPAND_MORE, 24.tpx, colors.accent, filled = true) }
+                Bob(down = true, active = cueActive) { Symbol(Symbols.EXPAND_MORE, 24.tpx, colors.accentText, filled = true) }
                 BasicText(
                     names.reduce { a, b -> res.getString(R.string.home_meta_join, a, b) },
                     style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx, letterSpacing = .04.em),
@@ -1063,15 +1065,11 @@ private fun HeaderStats(playtime: Playtime, resumes: Int, hltbSeconds: Long?, mo
         StatRow(texts, PlaytimeFit.FULL, HomeCompact.blockHeight.px)
         if (hltbSeconds != null && hltbSeconds > 0) {
             Box(Modifier.width(2.px).height(38.px).background(Color(133, 146, 168).copy(alpha = .4f)))
-            Column {
-                BasicText(
-                    stringResource(R.string.overview_hltb).uppercase(PlaytimeFormat.localeOf(res)),
-                    style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 14.tpx, letterSpacing = .16.em, shadow = headerShadow()),
-                )
-                BasicText(
-                    completionText(res, hltbSeconds),
-                    style = TextStyle(color = colors.text2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx, shadow = headerShadow()),
-                )
+            Column(Modifier.height(HomeCompact.blockHeight.px), verticalArrangement = Arrangement.Center) {
+                Eyebrow(stringResource(R.string.overview_hltb).uppercase(PlaytimeFormat.localeOf(res)), colors.text3)
+                Box(Modifier.height(StatLines.value.px), contentAlignment = Alignment.CenterStart) {
+                    BasicText(completionText(res, hltbSeconds), style = valueStyle(colors.text2, 24, FontWeight.SemiBold), maxLines = 1, softWrap = false)
+                }
             }
         }
     }
@@ -1263,7 +1261,7 @@ private fun Title(controller: OverviewController, pc: Pc, app: App, hue: Float, 
             brush = Brush.verticalGradient(.3f to colors.text, 1f to hsl(hue, 70f, 68f)),
             fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = TITLE_SIZE.tpx, lineHeight = 1.06.em, letterSpacing = (-.01).em,
             lineBreak = LineBreak.Heading,
-            shadow = com.limelight.shell.ui.textShadow(.4f, 6f, 28f, k),
+            shadow = if (colors.dark) com.limelight.shell.ui.textShadow(.4f, 6f, 28f, k) else null,
         ),
     ) else Spacer(Modifier.height(LOGO_H.px))
 }
@@ -1647,7 +1645,7 @@ private fun FactTileView(fact: OverviewModel.Fact, value: String, modifier: Modi
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(FactTile.ICON_GAP.px),
     ) {
         Box(Modifier.size(FactTile.DISC.px).clip(CircleShape).background(colors.accent2.copy(alpha = .12f)), contentAlignment = Alignment.Center) {
-            Symbol(icon, FactTile.ICON.tpx, colors.accent2.copy(alpha = .85f))
+            Symbol(icon, FactTile.ICON.tpx, colors.accent2Text.copy(alpha = .85f))
         }
         Column(Modifier.weight(1f)) {
             OverviewEyebrow(stringResource(label), colors.text3, size = FactTile.LABEL, wrap = true)
@@ -1890,7 +1888,7 @@ private fun StreamingSection(
                 .padding(horizontal = 40.px, vertical = 36.px),
         ) {
             Column {
-                OverviewEyebrow(texts.eyebrowTime, colors.accent)
+                OverviewEyebrow(texts.eyebrowTime, colors.accentText)
                 Row(verticalAlignment = Alignment.Bottom) {
                     val amount = PlaytimeFormat.amount(playtime.totalMillis)
                     val value = if (amount.unit == PlaytimeFormat.Amount.Unit.HOURS) amount.tenths / 10.0 else amount.tenths.toDouble()
@@ -1965,7 +1963,7 @@ private fun LinksSection(
                         OverviewModel.LinkKind.VIDEO -> Symbols.WEBSITE_VIDEO
                         OverviewModel.LinkKind.OTHER -> Symbols.OVERVIEW_LINKS
                     }
-                    Symbol(icon, 28.tpx, colors.accent2, filled = focused)
+                    Symbol(icon, 28.tpx, colors.accent2Text, filled = focused)
                     BasicText(link.name ?: stringResource(R.string.overview_official_site), maxLines = 1,
             style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 23.tpx))
         Symbol(Symbols.LINK_OPEN_EXTERNAL, 21.tpx, colors.text3)
@@ -2027,7 +2025,7 @@ private fun SimilarSection(
                         BasicText(
                             stringResource(R.string.overview_in_library),
                             Modifier.padding(12.px).glassHalo(CircleShape, art).clip(CircleShape).glass(GlassRole.BADGE, Color(5, 10, 20).copy(alpha = .6f), CircleShape, art).padding(horizontal = 10.px, vertical = 4.px),
-                            style = TextStyle(color = colors.accent, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx),
+                            style = TextStyle(color = colors.accentText, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx),
                         )
                     }
                 }

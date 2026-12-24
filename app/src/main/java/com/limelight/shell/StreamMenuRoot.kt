@@ -137,7 +137,7 @@ internal fun StreamMenuRoot(
     // The lines the tiles' labels take (two where neighbours would touch), with either name of the DELOS Pearl tile: switching to
     // Supersampling never moves the caption
     val labelLines = rememberDockLabelLines(dockItems, ps, DockGeometry.pitch(stageMetrics, dockItems.size))
-    val dock = remember(stageMetrics.stageWidth, stageMetrics.stageHeight, stageMetrics.shape, stageMetrics.frame, ps, dockItems, labelLines) {
+    val dock = remember(stageMetrics, ps, dockItems, labelLines) {
         DockGeometry.forStage(stageMetrics, ps, dockItems, labelLines)
     }
     val stagePixel = stageScale()

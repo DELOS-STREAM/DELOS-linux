@@ -590,7 +590,7 @@ private fun NavButtonView(button: NavButton, requester: FocusRequester, wrapLeft
     val iconColor = animateColorAsState(
         when {
             focused -> colors.onAccent
-            button.current -> colors.accent
+            button.current -> colors.accentText
             else -> colors.text
         },
         if (reduced) snap() else tween(Motion.FADE, easing = Motion.Ease), label = "navIcon",
@@ -816,7 +816,7 @@ fun HintBar(hints: List<Hint>, note: String?, modifier: Modifier = Modifier, not
 private fun HintNote(note: String, noteLabel: String?) {
     val colors = LocalDelosColors.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.px)) {
-        if (noteLabel != null) BasicText(noteLabel, style = TextStyle(color = colors.accent3,
+        if (noteLabel != null) BasicText(noteLabel, style = TextStyle(color = colors.accent3Text,
             fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx, letterSpacing = .14.em),
             modifier = Modifier.alignByBaseline())
         BasicText(note, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 21.tpx),

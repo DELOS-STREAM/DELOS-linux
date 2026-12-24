@@ -55,7 +55,8 @@ class PaletteColorsTest {
         assertEquals(hsl(222f, 35f, 70f, .14f), c.line)
         assertEquals(hsl(222f, 30f, 96f), c.text)
         assertEquals(hsl(222f, 16f, 76f), c.text2)
-        assertEquals(hsl(222f, 12f, 58f), c.text3)
+        // The quiet text is lifted just as far as it needs to read on the lightest surface (ReadableColorsTest)
+        assertEquals(65f, c.text3.hsl().third, 3f)
         assertEquals(hsl(40f, 95f, 62f), c.accent)
         assertEquals(hsl(190f, 85f, 62f), c.accent2)
         assertEquals(hsl(40f, 55f, 12f), c.onAccent)
@@ -75,7 +76,6 @@ class PaletteColorsTest {
             assertEquals(hsl(r.base, maxOf(2f, s - 14f), 23f, .94f), d.surface3)
             assertEquals(hsl(r.base, minOf(30f, s), 96f), d.text)
             assertEquals(hsl(r.base, minOf(16f, s), 76f), d.text2)
-            assertEquals(hsl(r.base, minOf(12f, s), 58f), d.text3)
             if (r.soft) {
                 assertEquals(hsl(r.main, 70f, 70f), d.accent)
                 assertEquals(hsl(r.second, 62f, 68f), d.accent2)

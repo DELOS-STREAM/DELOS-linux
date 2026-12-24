@@ -163,7 +163,8 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
             "edit_diy_w_h" -> {
                 val parts = value.split('x').map { it.toIntOrNull() }
                 if (parts.size != 2 || parts.any { it == null || it !in 1..32768 }) return res.getString(R.string.settings_error_resolution_format)
-                write(spec, "${parts[0]}x${parts[1]}")
+                // An odd side is stored as the even one the stream uses
+                write(spec, AspectRatios.even("${parts[0]}x${parts[1]}"))
             }
             "custom_refresh_rate" -> {
                 // A decimal comma as typed on a number pad in Czech, German, French and others (59,94) is the decimal point
@@ -223,6 +224,9 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
         val current = value(spec) as String
         val unset = state.value[spec.key] == null
         if (!unset && choices.any { it.value == current }) return
+        // An odd size stored by a version up to 1.7.3 becomes the even one the stream uses
+        val even = AspectRatios.even(current)
+        if (!unset && even != current && choices.any { it.value == even }) return write(spec, even)
         val offered = caps.choices(res, spec, state.value).map { it.value }
         // The unset default takes this screen's default; a size the device cannot decode the closest size the ratio offers
         val fallback = (if (unset) caps.nativeSize(state.value).let { (w, h) -> AspectRatios.defaultResolution(w, h, caps.largeScreen, offered) }

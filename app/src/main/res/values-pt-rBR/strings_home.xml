@@ -6,7 +6,7 @@
     <string name="home_offline_title">%1$s está offline</string>
     <string name="home_offline_note">Ligue o PC ou ative-o pelo menu dele na tela Dispositivos.</string>
     <string name="home_empty_title">Nenhum app em %1$s</string>
-    <string name="home_empty_note">Adicione apps na interface web do Vibepollo e eles aparecem aqui automaticamente.</string>
+    <string name="home_empty_note">Adicione apps na interface web do servidor no seu PC e eles aparecem aqui automaticamente.</string>
     <string name="home_hidden_toast">%1$s está oculto · o menu lateral mostra os apps ocultos</string>
 
     <string name="home_badge_running">Em execução</string>

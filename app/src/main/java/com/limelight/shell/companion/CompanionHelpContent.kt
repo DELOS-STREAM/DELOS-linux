@@ -107,7 +107,7 @@ private const val ROOMY = 1000f
 @Composable
 private fun HelpHeading(icon: String, title: String) {
     Row(Modifier.fillMaxWidth().heightIn(min = 104.px), horizontalArrangement = Arrangement.spacedBy(24.px), verticalAlignment = Alignment.CenterVertically) {
-        Symbol(icon, 62.tpx, LocalDelosColors.current.accent, filled = true)
+        Symbol(icon, 62.tpx, LocalDelosColors.current.accentText, filled = true)
         CompanionText(title, 44, Modifier.weight(1f), maxLines = 2, lineHeight = 1.15f, display = true)
     }
 }
@@ -123,7 +123,7 @@ private fun ValueBox(value: String) {
             val width = pageWidth() - 2 * PAD - 32 - fit.at(VALUE_LABEL, weight = FontWeight.SemiBold).width(label) - 4
             val shown = remember(value, width, fit) { HelpFit.value(value, 2, width, fit.at(VALUE, weight = FontWeight.SemiBold)) }
             CompanionText(label, VALUE_LABEL, color = colors.text2)
-            CompanionText(shown, VALUE, Modifier.weight(1f), color = colors.accent2, maxLines = 2, align = TextAlign.End)
+            CompanionText(shown, VALUE, Modifier.weight(1f), color = colors.accent2Text, maxLines = 2, align = TextAlign.End)
         }
     }
 }
@@ -151,7 +151,7 @@ private fun SourceLine(source: HelpSource) {
     val fit = rememberTextFit()
     val width = pageWidth() - 2 * PAD - 44 - 18
     val view = remember(source, width, fit) { HelpFit.source(source, 2, width, fit.at(33, weight = FontWeight.SemiBold)) }
-    val tint = if (source.custom) colors.accent3 else colors.text
+    val tint = if (source.custom) colors.accent3Text else colors.text
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(18.px), verticalAlignment = Alignment.CenterVertically) {
         Symbol(source.icon, 44.tpx, tint, filled = true)
         BasicText(

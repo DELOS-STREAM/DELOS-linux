@@ -31,7 +31,7 @@
     <string name="devices_portal_waiting_note">Allume le PC · %1$s pour annuler</string>
     <string name="devices_wake_timeout_toast">%1$s ne s’est pas réveillé</string>
     <string name="devices_portal_connecting_title">Connexion à %1$s</string>
-    <string name="devices_portal_connecting_note">Vibepollo · associé</string>
+    <string name="devices_portal_connecting_note">Associé</string>
     <string name="devices_link_portal_title">Test de la liaison vers %1$s</string>
     <string name="devices_link_portal_start">Reste sur %1$s · %2$s pour annuler</string>
     <string name="devices_link_portal_testing">Test de %1$s · reste sur %2$s · %3$s pour annuler</string>
@@ -40,7 +40,7 @@
     <string name="devices_link_done_jitter">%1$s supporte %2$s (un peu de gigue)</string>
     <string name="devices_link_stopped">Test de liaison arrêté</string>
     <string name="devices_address_title">Saisir l’adresse du PC</string>
-    <string name="devices_address_note">L’adresse IP ou le nom d’hôte du PC qui exécute Vibepollo, avec un port si besoin.</string>
+    <string name="devices_address_note">L’adresse IP ou le nom d’hôte du PC qui exécute Vibepollo, Apollo ou Sunshine, avec un port si besoin.</string>
     <string name="devices_address_action">Ajouter le PC</string>
     <string name="devices_address_required">Saisis une adresse</string>
     <string name="devices_address_looking">Recherche de %1$s…</string>

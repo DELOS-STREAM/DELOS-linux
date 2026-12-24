@@ -25,14 +25,13 @@ import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.AppearanceStore
-import com.limelight.shell.ui.DelosColors
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.Stage
 import com.limelight.shell.ui.ToastCovers
 import com.limelight.shell.ui.ToastHost
 import com.limelight.shell.ui.ToastStage
-import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
 import com.limelight.utils.DelosToast
 import java.util.WeakHashMap
@@ -61,7 +60,7 @@ object DelosToastOverlay {
             onStart = {
                 // Wait for onStart: setContentView and the intended window geometry are now ready.
                 val appearance = AppearanceStore { ProfileStore.currentSettings(activity) }.appearance.value
-                val colors = delosColors(appearance, systemAccentHue(activity))
+                val colors = overVideoColors(appearance, systemAccentHue(activity))
                 val (overlay, view) = overlayView(activity) {
                     ToastOverlayContent(session, appearance, colors, window = null)
                 }
@@ -103,8 +102,9 @@ object DelosToastOverlay {
      * that window above everything else (it takes no touch, key or focus) and call [ToastCover.release] when the window is gone. Null when the
      * Activity has no toast host (then there is no toast to keep sharp).
      */
-    fun coverView(activity: Activity, context: Context, appearance: Appearance, colors: DelosColors): ToastCover? {
+    fun coverView(activity: Activity, context: Context, appearance: Appearance): ToastCover? {
         val session = sessions[activity] ?: return null
+        val colors = overVideoColors(appearance, systemAccentHue(activity))
         val token = Any()
         val (overlay, _) = overlayView(context) {
             // The window shows the toast from its first drawn frame on, so the stream window's host can stop in the same frame

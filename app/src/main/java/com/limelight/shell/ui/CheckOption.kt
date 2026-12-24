@@ -233,7 +233,7 @@ fun CheckBox(checked: Boolean, focused: Boolean, modifier: Modifier = Modifier) 
             measure.setPath(path, false)
             segment.reset()
             measure.getSegment(0f, measure.length * drawn, segment, true)
-            drawPath(segment, colors.onAccent, style = Stroke(4f * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            drawPath(segment, colors.onAccent2, style = Stroke(4f * k, cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }

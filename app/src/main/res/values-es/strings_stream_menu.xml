@@ -61,7 +61,7 @@
     <string name="stream_menu_row_touchscreen_mode">Modo de pantalla táctil</string>
     <string name="stream_menu_row_local_cursor">Cursor de ratón local</string>
     <string name="stream_menu_not_set">Sin definir</string>
-    <string name="stream_menu_no_commands">No hay comandos configurados en el PC. Vibepollo puede añadirlos en su interfaz web.</string>
+    <string name="stream_menu_no_commands">No hay comandos configurados en el PC. Vibepollo y Apollo pueden añadirlos en su interfaz web.</string>
 
     <string name="stream_menu_rumble_problem_word">Problema</string>
     <string name="stream_menu_rumble_active">Activa</string>

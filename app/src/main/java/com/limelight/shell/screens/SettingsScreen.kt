@@ -702,7 +702,7 @@ internal fun TabPill(
             exit = popExit(TransformOrigin.Center, reduced) + shrinkHorizontally(room, Alignment.Start, clip = false),
         ) {
             val badgeFill by animateColorAsState(if (selected) colors.onAccent.copy(alpha = .16f) else colors.accent3.copy(alpha = .22f), fade, label = "tabBadgeFill")
-            val badgeText by animateColorAsState(if (selected) colors.onAccent else colors.accent3, fade, label = "tabBadgeText")
+            val badgeText by animateColorAsState(if (selected) colors.onAccent else colors.accent3Text, fade, label = "tabBadgeText")
             BasicText("${if (badge > 0) badge else shownBadge[0]}", style = TextStyle(color = badgeText, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx),
                 modifier = Modifier.padding(start = if (icon != null || labelShown) gap else 0.px)
                     .clip(CircleShape).background(badgeFill).padding(horizontal = 9.px, vertical = 2.px))
@@ -730,7 +730,7 @@ private fun DescriptionPanel(
         if (item?.enabled == false) BasicText(stringResource(R.string.settings_screen_unavailable), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
         val rowValue = item?.value
         if (rowValue is RowValue.Text) BasicText(rowValue.text,
-            style = TextStyle(color = colors.accent, fontFamily = Figtree, fontSize = 24.tpx, lineHeight = 1.3.em))
+            style = TextStyle(color = colors.accentText, fontFamily = Figtree, fontSize = 24.tpx, lineHeight = 1.3.em))
         // The palette's three colors, only for the palette row
         if (item?.key == "ui_palette") {
             Row(horizontalArrangement = Arrangement.spacedBy(16.px)) {
@@ -1309,7 +1309,7 @@ private fun LetterKey(letter: String, size: Int, modifier: Modifier, wide: Boole
         .focusEffects(click, corner = 18f, focusScale = LetterPicker.KEY_LOOK.scale, ring = LetterPicker.KEY_RING, glow = null, onFocusChange = { focused = it })
         .clip(RoundedCornerShape(18.px)).background(if (focused) colors.surface2 else colors.surface)
         .then(if (wide) Modifier.padding(horizontal = LetterPicker.WIDE_PADDING.px) else Modifier), contentAlignment = Alignment.Center) {
-        BasicText(letter, maxLines = 1, style = TextStyle(color = if (focused) colors.accent else colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx))
+        BasicText(letter, maxLines = 1, style = TextStyle(color = if (focused) colors.accentText else colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx))
     }
 }
 

@@ -127,12 +127,11 @@ class TvStageTest {
         }
     }
 
-    @Test fun everyOtherDeviceHasNoFrameAndNoSmallestText() {
+    @Test fun everyOtherDeviceHasNoFrame() {
         for (panel in TestPanels.ALL + TestPanels.PHONE + TestPanels.THREE_TWO) for (size in TestPanels.SIZES) {
             val cutout = StageInsets(left = 40f, top = 12f)
             val plan = panel.plan(size)
-            assertEquals("$panel", StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape, cutout), plan.metrics(cutout))
-            assertEquals("$panel", 14f, plan.metrics().textPx(14f), 0f)
+            assertEquals("$panel", StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape, cutout, minTextDp = plan.minTextDp), plan.metrics(cutout))
         }
         // A cutout deeper than a TV's frame wins on its edge
         val wide = StagePlanner.plan(960f, 540f, StageSizing(tv = true)).metrics(StageInsets(left = 200f))

@@ -192,7 +192,7 @@ fun PortalOverlay(portal: Portal?, burst: Boolean, haze: HazeState?, reducedMoti
                         .border(2.px, colors.line, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (brand) LogoMark(ORB_MARK) else Symbol(p.icon, 100.tpx, colors.accent, filled = true)
+                    if (brand) LogoMark(ORB_MARK) else Symbol(p.icon, 100.tpx, colors.accentText, filled = true)
                 }
                 Spacer(Modifier.height(30.px))
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.px)) {
