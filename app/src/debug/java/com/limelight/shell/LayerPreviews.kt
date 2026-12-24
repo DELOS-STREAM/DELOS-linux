@@ -154,7 +154,7 @@ internal object LayerPreviews {
                 Modifier.align(Alignment.TopCenter).offset(y = (centreY - 124f).roundToInt().px).clip(CircleShape)
                     .background(Brush.linearGradient(listOf(glass.first, glass.second))),
             ) {
-                VolumeDial(level, (level - 1).coerceAtLeast(0).toFloat(), route, ps) { top, bottom -> glass = Color(top) to Color(bottom) }
+                VolumeDial(level, (level - 1).coerceAtLeast(0).toFloat(), route, ps, com.limelight.shell.ui.LocalDelosColors.current) { top, bottom -> glass = Color(top) to Color(bottom) }
             }
         }
     }

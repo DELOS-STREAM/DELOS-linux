@@ -47,7 +47,7 @@ class FamilyLayoutTest {
                 SettingsLayout.listTop(stage) > SettingsLayout.top(stage) + SettingsLayout.TABS_HEIGHT)
             // The per-game header row starts where the settings' does; its banner holds it
             assertEquals(n, SettingsLayout.top(stage), GameSettingsLayout.headTop(stage), 0f)
-            assertTrue(n, GameSettingsLayout.bannerHeight(stage) >= GameSettingsLayout.headTop(stage) + GameSettingsLayout.HEAD_HEIGHT)
+            assertTrue(n, GameSettingsLayout.bannerHeight(stage) >= GameSettingsLayout.headTop(stage) + GameSettingsLayout.headHeight(stage))
             // The artwork's info strip ends at the content area's bottom, its grid starts under its toolbar
             assertTrue(n, ArtworkLayout.gridY(stage) > ArtworkLayout.toolbarY(stage) + ArtworkLayout.TOOLBAR_HEIGHT - .01f)
         }
@@ -143,6 +143,18 @@ class FamilyLayoutTest {
             val x = TabRowLayout.x(stage.stageWidth, row, SHOULDER_OUTSET, margin, stage.stageWidth - margin)
             assertEquals("${name(stage)} left and right of the row", x, stage.stageWidth - (x + row), .001f)
         }
+    }
+
+    @Test fun aTvTabRowMovesOnlyForATabThatIsNotSeenWhole() {
+        // A 2000 px row in a 1000 px room, 56 px to spare
+        fun goTo(offset: Float, start: Float, end: Float) = TabRowLayout.intoView(offset, start, end, 1000f, 56f, 2000f)
+        assertEquals(300f, goTo(300f, 500f, 700f), 0f)
+        assertEquals(356f, goTo(0f, 1100f, 1300f), 0f)
+        assertEquals(144f, goTo(400f, 200f, 400f), 0f)
+        assertEquals(0f, goTo(400f, 0f, 200f), 0f)
+        assertEquals(1000f, goTo(0f, 1800f, 2000f), 0f)
+        assertEquals(444f, goTo(0f, 500f, 1600f), 0f)
+        assertEquals(0f, TabRowLayout.intoView(0f, 500f, 700f, 1000f, 56f, 800f), 0f)
     }
 
     @Test fun aTabRowThatWouldLeaveTheContentIsFlushWithItsRightEdge() {

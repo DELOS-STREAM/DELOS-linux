@@ -172,14 +172,13 @@ class AppearanceStore(private val settings: () -> SharedPreferences) {
 
     companion object {
         /**
-         * The lighter look a profile starts with on an Android TV (TV hardware is usually slower than a handheld): the still
-         * background and reduced motion, written into the new profile's [prefs]. A value already stored there (a look chosen
-         * before the profile existed) is kept. Existing profiles are never touched. The hero blur is fixed on a TV (TV_HERO_BLUR).
+         * Until 1.7.2 a TV drew one fixed look (dark, Contour, the game background at its defaults, full animations) whatever the profile
+         * held, without rows to change it. The rows are there now, so what a profile still holds of them, which nobody saw, is dropped
+         * once: the TV keeps the look it had until somebody changes it.
          */
-        fun applyTvDefaults(prefs: SharedPreferences) {
+        fun dropUnseenTvLook(prefs: SharedPreferences) {
             val editor = prefs.edit()
-            if (!prefs.contains(KEY_BACKGROUND)) editor.putString(KEY_BACKGROUND, BackgroundKind.STILL.name)
-            if (!prefs.contains(KEY_REDUCED_MOTION)) editor.putBoolean(KEY_REDUCED_MOTION, true)
+            for (key in listOf(KEY_DARK, KEY_MATERIAL_YOU, KEY_MATCH_GAME, KEY_BACKGROUND, KEY_HERO, KEY_HERO_BLUR, KEY_HERO_OPACITY, KEY_REDUCED_MOTION)) editor.remove(key)
             editor.apply()
         }
 

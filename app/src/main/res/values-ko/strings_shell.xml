@@ -28,7 +28,7 @@
     <string name="shell_side_theme_dark">다크</string>
     <string name="shell_side_theme_light">라이트</string>
     <string name="shell_side_material_you">Material You</string>
-    <string name="shell_side_background">배경</string>
+    <string name="shell_side_background">DELOS 배경</string>
     <string name="shell_side_sounds">인터페이스 효과음</string>
     <string name="shell_side_haptics">햅틱</string>
 

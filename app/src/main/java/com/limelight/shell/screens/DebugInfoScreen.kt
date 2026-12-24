@@ -688,8 +688,8 @@ fun DebugInfoScreen() {
             }
         } else {
             BasicText(stringResource(R.string.debug_title), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 46.tpx),
-                modifier = Modifier.offset(150.px, top.px))
-            Row(Modifier.fillMaxSize().padding(start = 150.px, end = 150.px, top = (top + DebugLayout.TITLE_TO_LIST).px, bottom = bottom.px), horizontalArrangement = Arrangement.spacedBy(56.px)) {
+                modifier = Modifier.offset(margin.px, top.px))
+            Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = (top + DebugLayout.TITLE_TO_LIST).px, bottom = bottom.px), horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
                 if (!hideDescription) DetailsPanel(focused, Modifier.width(SettingsFit.widePanel(stage).px))
             }

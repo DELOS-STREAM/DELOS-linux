@@ -9,7 +9,7 @@
     <string name="settings_tab_controls">操作</string>
     <string name="settings_tab_controls_description">コントローラー、マウス、タッチ、キーボード、画面上のコントロールです。</string>
     <string name="settings_tab_appearance">外観</string>
-    <string name="settings_tab_appearance_description">テーマ、色、アニメーション背景です。変更はすぐに反映されます。</string>
+    <string name="settings_tab_appearance_description">テーマ、色、DELOS の背景です。変更はすぐに反映されます。</string>
     <string name="settings_tab_covers">カバー</string>
     <string name="settings_tab_covers_description">PCまたはSteamGridDBのカバー、ワイドカバー、背景、ロゴです。</string>
     <string name="settings_tab_devices">デバイス</string>

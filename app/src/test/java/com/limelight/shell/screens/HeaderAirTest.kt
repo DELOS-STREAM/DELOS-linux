@@ -37,14 +37,14 @@ class HeaderAirTest {
      */
     @Test fun theHeaderRowHoldsItsTitleAndCircle() {
         assertTrue(SettingsHeaderLayout.TITLE_SIZE * unboundedInk <= SettingsLayout.TABS_HEIGHT)
-        assertTrue(GameSettingsLayout.TITLE_HEIGHT <= GameSettingsLayout.HEAD_HEIGHT)
         for ((id, stage) in stages()) {
+            assertTrue(id, GameSettingsLayout.titleHeight(stage) <= GameSettingsLayout.headHeight(stage))
             val size = SettingsLayout.searchSize(stage)
             assertTrue(id, size <= SettingsLayout.TABS_HEIGHT)
             val circleTop = SettingsLayout.top(stage) + (SettingsLayout.TABS_HEIGHT - size) / 2f
             assertTrue("$id: the focused circle's ring", circleTop - FocusSpacing.PILL.reach(size) >= SettingsLayout.area(stage).top - EPSILON)
             assertTrue(id, SettingsLayout.listTop(stage) > SettingsLayout.top(stage) + SettingsLayout.TABS_HEIGHT)
-            assertTrue(id, GameSettingsLayout.listTop(stage) >= GameSettingsLayout.headTop(stage) + GameSettingsLayout.HEAD_HEIGHT)
+            assertTrue(id, GameSettingsLayout.listTop(stage) >= GameSettingsLayout.headTop(stage) + GameSettingsLayout.headHeight(stage))
         }
     }
 

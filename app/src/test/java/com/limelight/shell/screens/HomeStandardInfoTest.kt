@@ -95,6 +95,18 @@ class HomeStandardInfoTest {
     }
 
     @Test
+    fun aTvShowsTheWholeRightColumn() {
+        // Inside its frame and with its smallest text the covers give up their growth for the ratings and all of the facts
+        val s = TestPanels.tv()
+        val t = HomeStandard.tablet(s.stageWidth - s.frame.left - s.frame.right, s.stageHeight, s.safe.top, s.safe.bottom, s.textPx(0f))!!
+        assertEquals(546.5f, HomeStandard.detailsNeed(24f), .01f)
+        assertEquals(HomeStandard.DETAILS_NEED, HomeStandard.detailsNeed(0f), 0f)
+        assertTrue("band ${t.band}", t.band >= HomeStandard.detailsNeed(s.textPx(0f)))
+        assertTrue("covers ${t.coverScale}", t.coverScale >= 1f && t.coverScale < RoomShare.COVER_CAP)
+        assertEquals(HomeStandard.ABOUT_LINES, t.lines)
+    }
+
+    @Test
     fun aLowTabletBandGivesUpTheLogosRoomBeforeTheDescription() {
         // A 16:10 11 in tablet at 145 % (2052 × 1283): the title box gives way to what the title needs, the description keeps its lines
         val t = HomeStandard.tablet(2052f, 1283f)!!

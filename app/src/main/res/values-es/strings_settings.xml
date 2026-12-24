@@ -9,7 +9,7 @@
     <string name="settings_tab_controls">Controles</string>
     <string name="settings_tab_controls_description">Mandos, ratón, táctil, teclado y controles en pantalla.</string>
     <string name="settings_tab_appearance">Apariencia</string>
-    <string name="settings_tab_appearance_description">Tema, colores y fondo animado. Los cambios se aplican al instante.</string>
+    <string name="settings_tab_appearance_description">Tema, colores y fondo de DELOS. Los cambios se aplican al instante.</string>
     <string name="settings_tab_covers">Portadas</string>
     <string name="settings_tab_covers_description">Portadas, portadas panorámicas, fondos y logos de tu PC o de SteamGridDB.</string>
     <string name="settings_tab_devices">Dispositivos</string>

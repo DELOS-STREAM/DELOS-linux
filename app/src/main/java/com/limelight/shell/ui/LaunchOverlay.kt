@@ -70,6 +70,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlin.math.PI
@@ -262,10 +263,10 @@ private fun LaunchInformation(card: LaunchCard, stage: String?, progress: () -> 
         }
         Spacer(Modifier.height(18.px))
         BasicText(card.streamParameters, style = TextStyle(color = colors.text2, fontFamily = Figtree,
-            fontSize = 17.tpx, letterSpacing = 2.tpx, textAlign = TextAlign.Center))
+            fontSize = 17.tpx, letterSpacing = (2f / 17f).em, textAlign = TextAlign.Center))
         Spacer(Modifier.height(15.px))
         BasicText(stage ?: card.subtitle, style = TextStyle(color = colors.text, fontFamily = Figtree,
-            fontSize = 23.tpx, lineHeight = (23f * 1.35f).tpx, textAlign = TextAlign.Center))
+            fontSize = 23.tpx, lineHeight = 1.35.em, textAlign = TextAlign.Center))
         Spacer(Modifier.height(15.px))
         Canvas(Modifier.width(360.px).height(3.px)) {
             val radius = CornerRadius(size.height / 2f)
@@ -284,7 +285,7 @@ private fun LaunchPercentage(progress: () -> Float) {
     val labels = remember { Array(101) { "$it%" } }
     val percent by remember(progress) { derivedStateOf { (progress().coerceIn(0f, 1f) * 100).roundToInt() } }
     BasicText(labels[percent], style = TextStyle(color = colors.text2, fontFamily = Figtree,
-        fontSize = 15.tpx, letterSpacing = 3.tpx, fontFeatureSettings = "tnum", textAlign = TextAlign.Center))
+        fontSize = 15.tpx, letterSpacing = (3f / 15f).em, fontFeatureSettings = "tnum", textAlign = TextAlign.Center))
 }
 
 /** Ring geometry in stage pixels (the prototype's 300 px loader with a 248 px cover). */

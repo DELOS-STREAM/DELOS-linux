@@ -126,7 +126,7 @@ fun PsSettingsScreen(
     DisposableEffect(stream) { onDispose { stream.close() } }
     val consoleValues by stream.values.collectAsStateWithLifecycle()
     val values = consoleValues + ("controller_rumble_intensity" to (controllerValues["controller_rumble_intensity"] ?: 100))
-    var caps by remember(activity) { mutableStateOf<SettingsCapabilities?>(null) }
+    var caps by remember(activity) { mutableStateOf(SettingsCapabilities.last) }
     LaunchedEffect(activity) {
         if (activity != null) caps = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }
     }
@@ -238,7 +238,8 @@ fun PsSettingsScreen(
                         .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = 14.px, bottom = 140.px),
                         verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px)) {
                         var previousSection: Int? = null
-                        rows.forEach { row ->
+                        val laidOut = com.limelight.shell.ui.stagedRows(tab, rows.size, rows.indexOfFirst { it.key == landing })
+                        rows.take(laidOut).forEach { row ->
                             val section = tab.section(row.key)
                             if (section != previousSection) {
                                 key("section-$section") { SectionHeading(res.getString(section)) }
@@ -261,7 +262,7 @@ fun PsSettingsScreen(
         FocusTransferTarget(transfer, holds = { turn.leaving })
         // "Settings", as on PC (#179): the status bar's badge says which ones
         SettingsHeader(SettingsLayout.top(stage), tabs, tabIndex.coerceIn(0, shownTabs.lastIndex), ::changeTab,
-            title = { HeaderTitle(stringResource(R.string.settings_screen_title)) }, buttonBreath = searchBreath) {
+            title = { HeaderTitle(stringResource(R.string.settings_screen_title)) }, buttonBreath = searchBreath, list = navigation) {
             SearchCircle(searchBreath, navigation, { focusedKey }) { shell.onSettingsSearch?.invoke() }
         }
         if (compact) {
@@ -282,7 +283,7 @@ fun PsSettingsScreen(
                 }
             }
         } else {
-            Row(Modifier.fillMaxSize().padding(start = SettingsLayout.TITLE_X.px, end = SettingsLayout.TITLE_X.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
+            Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
                 horizontalArrangement = Arrangement.spacedBy(56.px)) {
                 list(Modifier.weight(1f))
                 if (!hideDescription) PsSettingsPanel(tab, focused, Modifier.width(com.limelight.shell.screens.SettingsFit.widePanel(stage).px).fillMaxHeight(), AmbientSettings.read(values), appearance.reducedMotion, dock = false)

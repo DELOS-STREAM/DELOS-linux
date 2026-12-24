@@ -93,6 +93,10 @@ class ProfileStore(context: Context, private val later: (Long, () -> Unit) -> Un
         }
         // Profiles made before they had their own settings take over the new UI's settings so far
         state.value.all.forEach { p -> settingsOf(p.id).takeIf { it.all.isEmpty() }?.let { copySettings(into = it, from = null) } }
+        if (isTvDevice(app) && !prefs.getBoolean(KEY_TV_LOOK, false)) {
+            state.value.all.forEach { AppearanceStore.dropUnseenTvLook(settingsOf(it.id)) }
+            prefs.edit().putBoolean(KEY_TV_LOOK, true).apply()
+        }
         streamProfiles.activate(state.value.current, settings())
         state.value.current?.let { ProfileLayouts.initialize(app, it.id, settings()) }
     }
@@ -109,8 +113,6 @@ class ProfileStore(context: Context, private val later: (Long, () -> Unit) -> Un
     fun create(name: String, avatar: Int): Profile {
         val profile = Profile(UUID.randomUUID().toString(), name, avatar)
         copySettings(into = settingsOf(profile.id), from = state.value.current)
-        // The first profile made on an Android TV starts with the lighter look; later ones copy the current profile's
-        if (state.value.current == null && isTvDevice(app)) AppearanceStore.applyTvDefaults(settingsOf(profile.id))
         ProfileLayouts.copy(app, state.value.current?.id, profile.id)
         settingsOf(profile.id).edit().putBoolean("ui_layouts_initialized", true).apply()
         save(Profiles(state.value.all + profile, profile.id))
@@ -252,6 +254,8 @@ class ProfileStore(context: Context, private val later: (Long, () -> Unit) -> Un
 
         /** Ids of the profiles deleted but not yet purged (the undo grace period); the next start finishes them. */
         private const val KEY_DELETED = "ui_profiles_deleted"
+        /** What a TV's profiles held of the look it never showed has been dropped ([AppearanceStore.dropUnseenTvLook]). */
+        private const val KEY_TV_LOOK = "ui_tv_look_rows"
 
         /** How long a deleted profile can still be restored. */
         const val DELETE_GRACE_MS = 10_000L

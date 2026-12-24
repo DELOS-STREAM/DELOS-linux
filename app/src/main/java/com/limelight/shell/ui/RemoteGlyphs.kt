@@ -1,5 +1,6 @@
 package com.limelight.shell.ui
 
+import androidx.compose.ui.unit.em
 import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.InputDevice
 import androidx.compose.foundation.Canvas
@@ -132,10 +133,10 @@ fun RemoteCap(key: RemoteKey, size: Int = 38) {
             )
             RemoteKey.CHANNEL_UP, RemoteKey.CHANNEL_DOWN -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 val arrow = @Composable { Symbol(if (key == RemoteKey.CHANNEL_UP) Symbols.EXPAND_LESS else Symbols.EXPAND_MORE,
-                    (12f * size / 38f).tpx, colors.bg, filled = true) }
+                    (12f * size / 38f).fixedTpx, colors.bg, filled = true) }
                 if (key == RemoteKey.CHANNEL_UP) arrow()
                 BasicText("CH", style = TextStyle(color = colors.bg, fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, // l10n-ignore: the key's printed label
-                    fontSize = (11f * size / 38f).tpx, lineHeight = (11f * size / 38f).tpx))
+                    fontSize = (11f * size / 38f).fixedTpx, lineHeight = 1.em))
                 if (key == RemoteKey.CHANNEL_DOWN) arrow()
             }
             else -> Symbol(

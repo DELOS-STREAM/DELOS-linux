@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.limelight.binding.audio.VolumeController
@@ -38,6 +39,8 @@ import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.Stage
 import com.limelight.shell.ui.VolumeDial
+import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.inPalette
 import com.limelight.shell.ui.px
 import kotlinx.coroutines.launch
 import java.util.WeakHashMap
@@ -125,8 +128,10 @@ class VolumeHud(
         val state by volume.state.collectAsState()
         // Recomposes on the shell's PC <-> PS switch while the dial shows; the supplier says which palette applies
         PsMode.active.collectAsState().value
+        // The chosen palette's dark theme (VolumeHud.android.kt:102)
+        val palette = remember(look) { delosColors(look.copy(dark = true), null) }
         // The window's glass: VolumeDial's gradient, top-left to bottom-right (Android: the dialog window's GradientDrawable)
-        var glass by remember(dial) { mutableStateOf(GLASS_TOP to GLASS_BOTTOM) }
+        var glass by remember(dial) { mutableStateOf(palette.inPalette(Color(GLASS_TOP)).toArgb() to palette.inPalette(Color(GLASS_BOTTOM)).toArgb()) }
         Stage(look.stageSize) {
             val stage = LocalStage.current
             // Android: centred 80 % down, clear of the cutout and of the hints' 124 + 92 stage px at the bottom
@@ -139,7 +144,7 @@ class VolumeHud(
                     .graphicsLayer { this.alpha = alpha.value }
                     .shadow(50.px, CircleShape, clip = false, ambientColor = SHADOW, spotColor = SHADOW)
                     .drawBehind { drawCircle(Brush.linearGradient(listOf(Color(glass.first), Color(glass.second)))) }) {
-                    VolumeDial(state.level, dial.initial, state.route, playStation()) { top, bottom -> glass = top to bottom }
+                    VolumeDial(state.level, dial.initial, state.route, playStation(), palette) { top, bottom -> glass = top to bottom }
                 }
             }
         }
@@ -158,7 +163,7 @@ class VolumeHud(
         private val EASE_IN = CubicBezierEasing(.5f, 0f, .75f, 0f)
         private val SHADOW = Color(0x55000000)
 
-        /** VolumeDial's glass before its first frame says it (the Delos palette's). */
+        /** VolumeDial's glass before its first frame says it, in the DELOS palette (turned into the chosen one). */
         private const val GLASS_TOP = 0xB81E2A3F.toInt()
         private const val GLASS_BOTTOM = 0xB80A111D.toInt()
 

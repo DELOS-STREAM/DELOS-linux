@@ -174,9 +174,10 @@ private fun PickerSheet(request: RowPopupRequest, layerAt: Offset, haze: HazeSta
     val area = ContextMenuLayout.area(stage.stageHeight, stage.safe.top, stage.safe.bottom)
     val top = area.top
     val bottom = area.bottom
+    val side = P.SIDE_MARGIN + stage.frame.left
     val place = when (popup) {
-        is RowPopup.Options -> P.options(anchor, popup.count, popup.selected, stage.stageWidth, stage.stageHeight, top, bottom)
-        is RowPopup.Value -> P.value(anchor, stage.stageWidth, stage.stageHeight, top, bottom)
+        is RowPopup.Options -> P.options(anchor, popup.count, popup.selected, stage.stageWidth, stage.stageHeight, top, bottom, side)
+        is RowPopup.Value -> P.value(anchor, stage.stageWidth, stage.stageHeight, top, bottom, side)
     }
     val hook = remember { CloseHook() }
     val feedback = LocalFeedback.current
@@ -254,7 +255,7 @@ private fun BoxScope.PickerGlass(place: PickerPlacement, caret: Float, haze: Haz
             // A TV has no blur: the card's dense tint (as the context menu's)
             .then(if (haze != null && TvLook.on) Modifier.background(colors.menuCardTint.copy(alpha = .94f)) else Modifier)
             .drawBehind {
-                if (haze == null) paintPopoverGlass(1f, sheen, k)
+                if (haze == null) paintPopoverGlass(1f, colors, k)
                 else drawRect(Brush.verticalGradient(0f to Color.White.copy(alpha = .13f), .52f to Color.Transparent, 1f to Color.Transparent))
             },
     )
@@ -384,6 +385,7 @@ private fun ValueCard(popup: RowPopup.Value, active: Boolean, hook: CloseHook, o
         leaveEditing()
         return true
     }
+    SliderHold(active && !editing)
     // A tap beside the card applies a number that is typed and valid, and drops one that is not
     SideEffect { hook.before = { if (editing) SliderEdit.parse(slider, text.text.toString())?.let(::change) } }
     // B leaves the number field first, and closes the popup the second time

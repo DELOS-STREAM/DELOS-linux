@@ -308,6 +308,9 @@ class ShellActivity : ComponentActivity() {
             tvRemote(event) -> remoteAsPad(event)
             else -> event
         }
+        // A held direction steps at one steady pace; the cursor of a text field keeps the system's
+        val typing = shellEvent.repeatCount > 0 && currentFocus?.onCheckIsTextEditor() == true
+        if (!typing && holdPace.drops(shellEvent.keyCode, shellEvent.action, shellEvent.repeatCount, shellEvent.eventTime)) return true
         return keys.dispatch(shellEvent) || super.dispatchKeyEvent(shellEvent)
     }
 
@@ -351,6 +354,7 @@ class ShellActivity : ComponentActivity() {
         )
     }
 
+    private val holdPace = com.limelight.shell.ui.HoldPace()
     private val tv by lazy { isTvDevice(this) }
     private val remoteHold = RemoteHold()
 
@@ -480,6 +484,7 @@ class ShellActivity : ComponentActivity() {
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) com.limelight.shell.ui.HoldPace.release()
         // The system shows the bars again after the notification shade or a dialog
         if (hasFocus) hideSystemBars()
         if (hasFocus && !movedToMain) resumeParkedConsole()

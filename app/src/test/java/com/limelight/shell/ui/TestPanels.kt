@@ -11,8 +11,7 @@ internal data class TestPanel(val name: String, val widthPx: Float, val heightPx
     }
 
     fun metrics(size: Float = 1f, safe: StageInsets = StageInsets.None): StageMetrics {
-        val p = plan(size)
-        return StageMetrics(p.dpPerPx, p.stageWidth, p.stageHeight, p.shape, safe)
+        return plan(size).metrics(safe)
     }
 
     override fun toString() = name
@@ -52,6 +51,9 @@ internal object TestPanels {
 
     /** 1082 × 722. */
     val MICRO = TestPanel("Pocket Micro", 960f, 640f, 330f)
+
+    /** A TV's stage at the interface size [size]: 960 × 540 dp at every resolution, 2807 × 1579 stage px. */
+    fun tv(size: Float = 1f): StageMetrics = StagePlanner.plan(960f, 540f, StageSizing(size = size, tv = true)).metrics()
 
     val STANDARD = listOf(ODIN, SIXTEEN_TEN, TWENTY_NINE, FOUR_THREE)
     val SMALL = listOf(SQUARE, THOR, RETROID_MINI, MICRO)

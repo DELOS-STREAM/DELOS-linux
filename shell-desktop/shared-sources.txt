@@ -4,6 +4,9 @@
 com/limelight/shell/ui/Colors.kt
 com/limelight/shell/ui/Motion.kt
 com/limelight/shell/ui/TvLook.kt
+com/limelight/shell/ui/HoldPace.kt
+com/limelight/shell/ui/StagedRows.kt
+com/limelight/shell/ui/HeldBlocks.kt
 com/limelight/shell/ui/StagePlanner.kt
 com/limelight/shell/ui/BarZoom.kt
 com/limelight/shell/ui/PanelSize.kt

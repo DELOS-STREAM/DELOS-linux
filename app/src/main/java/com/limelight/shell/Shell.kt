@@ -1056,8 +1056,8 @@ fun Shell(
                     val hiddenRow = showsHiddenRow(shell.screen, library, showHidden)
                     val hapticsRow = com.limelight.shell.ui.uiHapticsAvailable()
                     val rowKeys = remember(hiddenRow, hapticsRow, tv) {
-                        // A TV has no look rows here: its look is fixed but for the palette (docs/gui/PERFORMANCE.md)
-                        (if (tv) emptyList() else listOf("theme", "material-you", "background")) + listOf("sounds") +
+                        // A TV has no wallpaper colors to take over, as an Apple TV
+                        (if (tv) listOf("theme", "background") else listOf("theme", "material-you", "background")) + listOf("sounds") +
                             (if (hapticsRow) listOf("haptics") else emptyList()) +
                             if (hiddenRow) listOf("show-hidden") else emptyList()
                     }
@@ -1184,18 +1184,15 @@ private fun SideMenuRows(
     val res = textResources()
     val themeDark = stringResource(R.string.shell_side_theme_dark)
     val themeLight = stringResource(R.string.shell_side_theme_light)
-    // A TV's look is fixed but for the palette: no theme, Material You or background rows; the first row takes the opening focus
-    if (!tv) {
-        SettingRow(Symbols.DARK_MODE, stringResource(R.string.shell_side_theme), RowValue.Choice(if (appearance.dark) themeDark else themeLight, { update { it.copy(dark = !it.dark) } },
-            options = listOf(themeDark, themeLight), selected = if (appearance.dark) 0 else 1, onPick = { i -> update { it.copy(dark = i == 0) } }),
-            firstModifier.focusedListRow(navigation, "theme"), compact = true)
-        SettingRow(Symbols.SYSTEM_COLORS, stringResource(R.string.shell_side_material_you), RowValue.Toggle(appearance.materialYou) { on -> update { it.copy(materialYou = on) } }, Modifier.focusedListRow(navigation, "material-you"), compact = true)
-        SettingRow(Symbols.ANIMATION, stringResource(R.string.shell_side_background), RowValue.Choice(appearance.background.label(res), { dir -> update { it.copy(background = it.background.step(dir)) } },
-            options = BackgroundKind.entries.map { it.label(res) }, selected = appearance.background.ordinal, onPick = { i -> update { it.copy(background = BackgroundKind.entries[i]) } }),
-            Modifier.focusedListRow(navigation, "background"), compact = true)
-    }
+    SettingRow(Symbols.DARK_MODE, stringResource(R.string.shell_side_theme), RowValue.Choice(if (appearance.dark) themeDark else themeLight, { update { it.copy(dark = !it.dark) } },
+        options = listOf(themeDark, themeLight), selected = if (appearance.dark) 0 else 1, onPick = { i -> update { it.copy(dark = i == 0) } }),
+        firstModifier.focusedListRow(navigation, "theme"), compact = true)
+    if (!tv) SettingRow(Symbols.SYSTEM_COLORS, stringResource(R.string.shell_side_material_you), RowValue.Toggle(appearance.materialYou) { on -> update { it.copy(materialYou = on) } }, Modifier.focusedListRow(navigation, "material-you"), compact = true)
+    SettingRow(Symbols.ANIMATION, stringResource(R.string.shell_side_background), RowValue.Choice(appearance.background.label(res), { dir -> update { it.copy(background = it.background.step(dir)) } },
+        options = BackgroundKind.entries.map { it.label(res) }, selected = appearance.background.ordinal, onPick = { i -> update { it.copy(background = BackgroundKind.entries[i]) } }),
+        Modifier.focusedListRow(navigation, "background"), compact = true)
     SettingRow(Symbols.MUSIC_NOTE, stringResource(R.string.shell_side_sounds), RowValue.Toggle(appearance.sounds) { on -> update { it.copy(sounds = on) } },
-        (if (tv) firstModifier else Modifier).focusedListRow(navigation, "sounds"), compact = true)
+        Modifier.focusedListRow(navigation, "sounds"), compact = true)
     if (haptics) SettingRow(Symbols.HAPTICS, stringResource(R.string.shell_side_haptics), RowValue.Toggle(appearance.haptics) { on -> update { it.copy(haptics = on) } }, Modifier.focusedListRow(navigation, "haptics"), compact = true)
 }
 

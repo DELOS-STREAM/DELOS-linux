@@ -113,7 +113,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     // The same recommendation as the settings, for this game's PC; testing the link is done in Settings
     val guidance = rememberLinkGuidance(screen.pc, values)
     val bitrateHint = guidance?.line(res) ?: pyroWaveRecommendedBitrateKbps(values)?.let { res.getString(R.string.link_recommended_plain, it / 1000) }
-    var caps by remember(activity) { mutableStateOf<SettingsCapabilities?>(null) }
+    var caps by remember(activity) { mutableStateOf(SettingsCapabilities.last) }
     LaunchedEffect(activity) {
         if (activity != null) caps = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }.also { stream.capabilities = it }
     }
@@ -270,11 +270,11 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val tabs = GameSettingsStore.TABS.mapIndexed { i, next -> HeaderTab(next.icon, next.label(res), tabCustom[i]) }
     Box(Modifier.fillMaxSize()) {
         FocusTransferTarget(transfer, holds = { turn.leaving })
-        GameBanner(art, heroImage ?: coverImage ?: boxImage, com.limelight.shell.ui.heroBlur(appearance.heroBlur))
+        GameBanner(art, heroImage ?: coverImage ?: boxImage, appearance.heroBlur)
         // The eyebrow and the game's name (it keeps at least TITLE_MIN where the tabs need the room), the tabs and Reset all, which is flush
         // with the content's right edge like the settings' search; the count of the game's custom settings is the accent badge on the circle
         SettingsHeader(headTop, tabs, selected, ::changeTab, title = { GameTitle(screen.pc.name, screen.app.name, Modifier) },
-            height = GameSettingsLayout.HEAD_HEIGHT, titleKeeps = GameSettingsLayout.TITLE_MIN, buttonBreath = resetBreath) {
+            height = GameSettingsLayout.headHeight(stage), titleKeeps = GameSettingsLayout.TITLE_MIN, buttonBreath = resetBreath, list = navigation) {
             val searchSize = SettingsLayout.searchSize(stage)
             Box(Modifier.size(searchSize.px)) {
                 CircleIconButton(Symbols.RESET, stringResource(R.string.settings_game_reset_all) + " · " + customSettingsLabel(res, custom.size),
@@ -302,7 +302,8 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                             // The global settings' section headings, over the first row of each section
                             var previous = ""
                             val autoAudio = com.limelight.shell.settings.rememberAutoAudio()
-                            rows.forEach { spec ->
+                            val laidOut = com.limelight.shell.ui.stagedRows(tab, rows.size, 0)
+                            rows.take(laidOut).forEach { spec ->
                                 if (spec.section != previous) {
                                     key("section-${spec.section}") { SectionHeading(spec.section) }
                                     previous = spec.section
@@ -372,8 +373,8 @@ internal object GameSettingsLayout {
     const val NAME_SIZE = SettingsHeaderLayout.TITLE_SIZE
     const val NAME_LINE = 1.35f
 
-    /** The title block's height: the eyebrow's line, the gap and the name's line. */
-    const val TITLE_HEIGHT = EYEBROW_SIZE * EYEBROW_LINE + NAME_SIZE * NAME_LINE + TITLE_GAP
+    /** The title block's height: the eyebrow's line, the gap and the name's line, both texts as large as they are drawn ([StageMetrics.textPx]). */
+    fun titleHeight(stage: StageMetrics): Float = stage.textPx(EYEBROW_SIZE) * EYEBROW_LINE + stage.textPx(NAME_SIZE) * NAME_LINE + TITLE_GAP
 
     /**
      * From the header row's bottom to the list's top edge, and the list's padding over its first row: its first row 44 px under the row
@@ -382,13 +383,9 @@ internal object GameSettingsLayout {
     const val HEAD_TO_LIST = 14f
     const val LIST_INNER_TOP = 30f
     const val COMPACT_LIST_INNER_TOP = 20f
-    const val LIST_X = 132f
 
-    /**
-     * The list spans from [LIST_X] to the panel's left edge (38 px short of it): its width is the stage width less this, 1080 at 1920.
-     * It is the panel's 520 px plus the right margin of 150, the gap of 38 and [LIST_X].
-     */
-    const val LIST_WIDTH_LESS = 840f
+    /** Between the list's right edge and the wide panel: the list is 1080 wide on the 1920 stage, and narrower as the panel grows ([SettingsFit.widePanel]). */
+    const val WIDE_GAP = 38f
 
     /** The 520 px panel's top under the list's: level with the list's first row less the 14 px the global settings' list keeps over it. */
     const val PANEL_BELOW_LIST = LIST_INNER_TOP - 14f
@@ -401,24 +398,24 @@ internal object GameSettingsLayout {
     fun headTop(stage: StageMetrics): Float = SettingsLayout.top(stage)
 
     /** The header row's height: the tab row's, or the title block's where that is taller. */
-    val HEAD_HEIGHT: Float = maxOf(SettingsLayout.TABS_HEIGHT, TITLE_HEIGHT)
+    fun headHeight(stage: StageMetrics): Float = maxOf(SettingsLayout.TABS_HEIGHT, titleHeight(stage))
 
     /** The list's top edge, under the header row. */
-    fun listTop(stage: StageMetrics): Float = headTop(stage) + HEAD_HEIGHT + if (stage.shape == StageShape.COMPACT) 0f else HEAD_TO_LIST
+    fun listTop(stage: StageMetrics): Float = headTop(stage) + headHeight(stage) + if (stage.shape == StageShape.COMPACT) 0f else HEAD_TO_LIST
 
     /** The 520 px panel's top on the taller shapes. */
     fun panelTop(stage: StageMetrics): Float = listTop(stage) + PANEL_BELOW_LIST
 
     /** The banner's height: it holds the header row. */
     fun bannerHeight(stage: StageMetrics): Float =
-        headTop(stage) + HEAD_HEIGHT + if (stage.shape == StageShape.COMPACT) COMPACT_BANNER_BELOW_HEAD else BANNER_BELOW_HEAD
+        headTop(stage) + headHeight(stage) + if (stage.shape == StageShape.COMPACT) COMPACT_BANNER_BELOW_HEAD else BANNER_BELOW_HEAD
 
     /** The game's name keeps at least this much of the header row where the tabs need the room; the tabs scroll in the rest. */
     const val TITLE_MIN = 240f
 
     /**
      * Where the list and the description stand on [stage] (the screen and its debug preview share it, so the preview never draws another
-     * layout): wide, the list from [LIST_X] and the 520 px panel; compact, the list at the content's full width over the help dock, or
+     * layout): wide, the list with its rows' text at the content's margin and the panel; compact, the list at the content's full width over the help dock, or
      * beside the help panel where the dock leaves fewer than three whole rows ([SettingsFit]); [hideDescription]: a companion screen shows
      * the help, the list takes its room.
      */
@@ -427,14 +424,14 @@ internal object GameSettingsLayout {
         val margin = SettingsLayout.margin(stage)
         val listTop = listTop(stage)
         val listInnerTop = if (compact) COMPACT_LIST_INNER_TOP else LIST_INNER_TOP
-        val listX = if (compact) margin - 18f else LIST_X
+        val listX = margin - 18f
         val beside = compact && !hideDescription && SettingsFit.variant(stage, listTop + listInnerTop) == SettingsFit.Variant.BESIDE
         val panelWidth = SettingsFit.panelWidth(stage)
         val listWidth = when {
             beside -> stage.stageWidth - margin - panelWidth - SettingsFit.PANEL_GAP - listX
             compact -> stage.stageWidth - 2 * (margin - 18f)
-            hideDescription -> stage.stageWidth - 2 * LIST_X
-            else -> stage.stageWidth - LIST_WIDTH_LESS
+            hideDescription -> stage.stageWidth - 2 * listX
+            else -> stage.stageWidth - listX - WIDE_GAP - SettingsFit.widePanel(stage) - margin
         }
         val bottom = SettingsLayout.bottom(stage)
         val docked = compact && !hideDescription && !beside
@@ -476,7 +473,7 @@ internal object GameSettingsLayout {
                 beside -> Modifier.align(Alignment.TopEnd).padding(end = margin.px, bottom = bottom.px).width(panelWidth.px).fillMaxHeight()
                 compact -> Modifier.align(Alignment.BottomCenter).padding(start = margin.px, end = margin.px, bottom = bottom.px)
                     .onSizeChanged { dockShown.intValue = it.height }.fillMaxWidth().heightIn(max = dockHeight.px)
-                else -> Modifier.align(Alignment.TopEnd).padding(top = (panelTop(stage) - listTop).px, end = SettingsLayout.TITLE_X.px, bottom = bottom.px)
+                else -> Modifier.align(Alignment.TopEnd).padding(top = (panelTop(stage) - listTop).px, end = margin.px, bottom = bottom.px)
                     .width(SettingsFit.widePanel(stage).px).fillMaxHeight()
             }
         }

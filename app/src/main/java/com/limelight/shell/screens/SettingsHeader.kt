@@ -1,5 +1,7 @@
 package com.limelight.shell.screens
 
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -7,16 +9,24 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.rememberScrollAnchor
+import com.limelight.shell.ui.rememberTv
 import com.limelight.shell.ui.stageUnit
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
@@ -28,6 +38,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.FocusBreath
+import com.limelight.shell.ui.FocusedListNavigation
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.SelectionPillHost
@@ -106,17 +117,25 @@ internal fun rememberTabWidths(tabs: List<HeaderTab>): List<Float> {
 /**
  * A row of tabs between its shoulder badges ([shoulders], [ShoulderLabel]): one [TabPill] per entry of [tabs], [selected] on the accent pill of
  * the surrounding [SelectionPillHost]. [collapse]: the unselected tabs show their icons alone ([SettingsHeaderLayout.collapses]). [shoulders]
- * false: the badges stand outside the strip ([SettingsHeader]). [starts]: an anchored row ([ScrollAnchor]) records each tab's start in the
- * strip (px) there, and its tabs do not bring themselves into view.
+ * false: the badges stand outside the strip ([SettingsHeader]). [starts], [ends]: an anchored row ([ScrollAnchor]) records where each tab
+ * starts and ends in the strip (px) there, and its tabs do not bring themselves into view. On a TV [chosen] is given to the selected tab and
+ * [onFocus] hears of a tab taking (true) or losing the focus; Down goes back to the row of [list] focused last.
  */
 @Composable
 internal fun TabStrip(tabs: List<HeaderTab>, selected: Int, collapse: Boolean, shoulders: Boolean = true,
-                      starts: FloatArray? = null, onSelect: (Int) -> Unit) {
+                      starts: FloatArray? = null, ends: FloatArray? = null, chosen: FocusRequester? = null, list: FocusedListNavigation<*>? = null,
+                      onFocus: ((Int, Boolean) -> Unit)? = null, onSelect: (Int) -> Unit) {
     val pad = SettingsHeaderLayout.callerPad(LocalStage.current)
     if (shoulders) ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_SHOULDER)
     tabs.forEachIndexed { i, tab ->
-        val place = if (starts == null) Modifier else Modifier.onPlaced { if (i < starts.size) starts[i] = it.positionInParent().x }
-        TabPill(tab.icon, tab.label, i == selected, place.padding(horizontal = pad.px), tab.badge, collapse = collapse,
+        val place = if (starts == null) Modifier else Modifier.onPlaced {
+            if (i < starts.size) starts[i] = it.positionInParent().x
+            if (ends != null && i < ends.size) ends[i] = it.positionInParent().x + it.size.width
+        }
+        val focus = (if (chosen != null && i == selected) Modifier.focusRequester(chosen) else Modifier)
+            .then(if (onFocus != null) Modifier.onFocusChanged { onFocus(i, it.hasFocus) } else Modifier)
+            .then(if (chosen != null && list != null) Modifier.focusProperties { down = list.returnTarget() } else Modifier)
+        TabPill(tab.icon, tab.label, i == selected, place.then(focus).padding(horizontal = pad.px), tab.badge, collapse = collapse,
             bringIntoView = starts == null) { onSelect(i) }
     }
     if (shoulders) ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_SHOULDER)
@@ -143,17 +162,22 @@ internal fun HeaderTitle(text: String) {
  * [ScrollAnchor]): the selected tab glides to the first slot, just clear of the start fade, until the row reaches its end; from there only
  * the selection moves on. A row that fits does not scroll.
  *
+ * On a TV the focus walks the tabs, so they stand still (owner, 2026-12-24, as on Apple TV): the row moves only as far as the focused tab
+ * (else the selected one) needs to be seen whole ([TabRowLayout.intoView]), nothing else scrolls it, and Up from the [list]'s first row, or
+ * Down from the status bar, lands on the selected tab.
+ *
  * The artwork screen's compact header is the same row (owner, 2026-12-19): its game chip is the [title] ([titleFills]: it keeps exactly
  * [titleKeeps] = `ArtworkLayout.CHIP_MIN`, is never asked its own width (a marquee cannot tell it) and fills what the tabs leave), [gap]
  * 24 to the L1 badge, no button, and the tabs flush with the content's right edge ([centred] false). [modifier] moves the whole row (a
  * breathing opening above it).
  */
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 internal fun SettingsHeader(
     y: Float, tabs: List<HeaderTab>, selected: Int, onSelect: (Int) -> Unit, title: @Composable () -> Unit,
     height: Float = SettingsLayout.TABS_HEIGHT, titleKeeps: Float = Float.MAX_VALUE,
     buttonBreath: FocusBreath? = null, gap: Float = SettingsHeaderLayout.TITLE_GAP, centred: Boolean = true, titleFills: Boolean = false,
-    modifier: Modifier = Modifier, button: (@Composable () -> Unit)? = null,
+    modifier: Modifier = Modifier, list: FocusedListNavigation<*>? = null, button: (@Composable () -> Unit)? = null,
 ) {
     val stage = LocalStage.current
     val margin = SettingsLayout.margin(stage)
@@ -162,13 +186,23 @@ internal fun SettingsHeader(
     val anchor = rememberScrollAnchor(scroll)
     val reduced = LocalReducedMotion.current
     val unit = stageUnit()
+    val tv = rememberTv()
     val starts = remember(tabs.size) { FloatArray(tabs.size) { Float.NaN } }
+    val ends = remember(tabs.size) { FloatArray(tabs.size) { Float.NaN } }
+    val chosen = remember { FocusRequester() }
+    if (tv) list?.tabs = chosen
+    var focusedTab by remember(tabs.size) { mutableIntStateOf(-1) }
     var anchored by remember { mutableStateOf(false) }
-    LaunchedEffect(selected, tabs.size) {
+    LaunchedEffect(selected, tabs.size, focusedTab) {
         if (selected !in tabs.indices) return@LaunchedEffect
         // Once the row is laid out (its tab known and its length too); the first time at once, where the screen opens
         while (starts[selected].isNaN() || scroll.maxValue == Int.MAX_VALUE) withFrameNanos { }
-        anchor.anchor(starts[selected] - TAB_SCROLL_FADE * unit - scroll.value, reduced || !anchored)
+        val target = if (tv) {
+            val shown = if (focusedTab in tabs.indices) focusedTab else selected
+            TabRowLayout.intoView(anchor.rest, starts[shown], ends[shown], scroll.viewportSize.toFloat(), TabRowLayout.SCROLL_SPARE * unit,
+                (scroll.maxValue + scroll.viewportSize).toFloat())
+        } else starts[selected] - TAB_SCROLL_FADE * unit
+        anchor.anchor(target - scroll.value, reduced || !anchored)
         anchored = true
     }
     SubcomposeLayout(modifier.offset(y = y.px).fillMaxWidth().height(height.px)) { constraints ->
@@ -188,8 +222,15 @@ internal fun SettingsHeader(
         val l1 = subcompose(Slot.L1) { ShoulderLabel(com.limelight.shell.ui.GlyphRole.LEFT_SHOULDER) }.first().measure(loose)
         val r1 = subcompose(Slot.R1) { ShoulderLabel(com.limelight.shell.ui.GlyphRole.RIGHT_SHOULDER) }.first().measure(loose)
         val strip = subcompose(Slot.TABS) {
-            SelectionPillHost(Modifier.height(targetPx(SettingsLayout.TABS_HEIGHT)).tabScroll(scroll)) {
-                TabStrip(tabs, selected, collapse, shoulders = false, starts = starts, onSelect = onSelect)
+            // The anchor alone moves the row: a focused tab does not bring itself into view against its glide
+            CompositionLocalProvider(LocalBringIntoViewSpec provides NoAutoScroll) {
+                val entry = if (tv) Modifier.focusProperties {
+                    onEnter = { if (requestedFocusDirection == FocusDirection.Up || requestedFocusDirection == FocusDirection.Down) chosen.requestFocus() }
+                }.focusGroup() else Modifier
+                SelectionPillHost(entry.height(targetPx(SettingsLayout.TABS_HEIGHT)).tabScroll(scroll)) {
+                    TabStrip(tabs, selected, collapse, shoulders = false, starts = starts, ends = ends, chosen = if (tv) chosen else null, list = list,
+                        onFocus = if (tv) { i, has -> if (has) focusedTab = i else if (focusedTab == i) focusedTab = -1 } else null, onSelect = onSelect)
+                }
             }
         }.first()
         val badges = l1.width + r1.width

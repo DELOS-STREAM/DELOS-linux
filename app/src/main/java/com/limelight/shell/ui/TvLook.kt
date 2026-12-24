@@ -16,9 +16,6 @@ object TvLook {
     @Volatile @JvmField var preview = false
 }
 
-/** The game background's blur on a TV, fixed (owner, 2026-11-30): blurred it is one small cached picture; sharp it is a full-size draw. */
-const val TV_HERO_BLUR = 10
-
 /**
  * The soft black shadow under a text on artwork: opacity [alpha], [offsetY] below it and blurred by [blur], both stage px at [k] pixels each.
  * A TV draws it sharp and close under the text (at most [TV_TEXT_SHADOW_DROP]): the text stays legible without a blur for each of its

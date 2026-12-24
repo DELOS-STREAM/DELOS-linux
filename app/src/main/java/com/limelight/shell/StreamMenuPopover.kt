@@ -92,6 +92,8 @@ import com.limelight.shell.ui.EaseOut
 import com.limelight.shell.ui.EaseSpring
 import com.limelight.shell.ui.Figtree
 import com.limelight.shell.ui.LocalDelosColors
+import com.limelight.shell.ui.fixedTpx
+import com.limelight.shell.ui.inPalette
 import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.ChoiceMotion
@@ -199,9 +201,10 @@ internal fun caretCardPath(w: Float, h: Float, cx: Float, k: Float): Path {
 }
 
 /** The popover's glass inside the current clip: the dark backing, the tint, the sheen at the top and the light at the bottom, [a] faded in. */
-internal fun DrawScope.paintPopoverGlass(a: Float, sheen: Color, k: Float) {
-    drawRect(CardBacking.copy(alpha = L.CARD_BACKING_ALPHA * a))
-    drawRect(CardTint.copy(alpha = .50f * a))
+internal fun DrawScope.paintPopoverGlass(a: Float, colors: com.limelight.shell.ui.DelosColors, k: Float) {
+    val sheen = colors.accent2
+    drawRect(colors.inPalette(CardBacking).copy(alpha = L.CARD_BACKING_ALPHA * a))
+    drawRect(colors.inPalette(CardTint).copy(alpha = .50f * a))
     drawRect(Brush.verticalGradient(0f to sheen.copy(alpha = .20f * a), .52f to Color.Transparent, 1f to Color.Transparent))
     drawRect(Brush.verticalGradient(0f to Color.Transparent, 1f to Color.White.copy(alpha = .20f * a), startY = size.height - 150f * k, endY = size.height))
 }
@@ -271,7 +274,8 @@ internal fun StreamMenuPopover(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val k = stageScale()
-    val sheen = LocalDelosColors.current.accent2
+    val colors = LocalDelosColors.current
+    val cardTint = remember(colors) { colors.inPalette(CardTint) }
     val dpPerPx = LocalStage.current.dpPerPx
     val maxHeight = ((popoverMaxHeight(LocalStage.current.stageHeight, LocalDockGeometry.current) + L.CARET_HEIGHT) * k).roundToInt()
     val tvCard = remember { TvCardPath() }
@@ -292,7 +296,7 @@ internal fun StreamMenuPopover(
                     // A TV draws the card in its shape, nearly solid, and its content unclipped: a clip to the caret path masked every
                     // row in every frame the focus plate moved (docs/gui/PERFORMANCE.md); the path is kept while the card keeps its size
                     val path = tvCard.of(size.width, maxOf(body, 120f * k), geo.cx.value * k, k)
-                    drawPath(path, CardTint.copy(alpha = TV_CARD_ALPHA * a))
+                    drawPath(path, cardTint.copy(alpha = TV_CARD_ALPHA * a))
                     drawPath(path, Color.White.copy(alpha = .11f * a), style = Stroke(1f * k))
                     drawContent()
                     return@drawWithContent
@@ -311,7 +315,7 @@ internal fun StreamMenuPopover(
                 // The shadow is a sibling of the card with its rounded rectangle (without the caret): 0 40px 90px -20px
                 drawBoxShadow(Rect(0f, 0f, size.width, body), L.POPOVER_RADIUS * k, 40f * k, 90f * k, -20f * k, Color.Black.copy(alpha = .62f * a))
                 clipPath(caretCardPath(size.width, maxOf(body, 120f * k), geo.cx.value * k, k)) {
-                    paintPopoverGlass(a, sheen, k)
+                    paintPopoverGlass(a, colors, k)
                     this@drawWithContent.drawContent()
                 }
             }
@@ -398,10 +402,10 @@ internal fun ColumnScope.PopoverPage(
             },
         ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
-                if (titleIcon != null) com.limelight.shell.ui.Symbol(titleIcon, L.POPOVER_TITLE_SIZE.fsp * 1.15f, colors.accent)
+                if (titleIcon != null) com.limelight.shell.ui.Symbol(titleIcon, L.POPOVER_TITLE_SIZE.fixedTpx * 1.15f, colors.accent)
                 MarqueeText(
                     title,
-                    style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = L.POPOVER_TITLE_SIZE.fsp, letterSpacing = (-.005f).em),
+                    style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = L.POPOVER_TITLE_SIZE.fixedTpx, letterSpacing = (-.005f).em),
                     modifier = Modifier.weight(1f, fill = false),
                 )
                 // A page without a second line (the upscaler) has its badge beside the title
@@ -412,7 +416,7 @@ internal fun ColumnScope.PopoverPage(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.px),
             ) {
-                SubtitleSwap(subtitle, TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.fsp))
+                SubtitleSwap(subtitle, TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx))
                 if (beta) com.limelight.shell.ui.BetaBadge()
             }
         }
@@ -617,7 +621,7 @@ private fun BackButton(onBack: () -> Unit, modifier: Modifier = Modifier) {
             },
         contentAlignment = Alignment.Center,
     ) {
-        Symbol(Symbols.CHEVRON_LEFT, 36.fsp, colors.accent2)
+        Symbol(Symbols.CHEVRON_LEFT, 36.fixedTpx, colors.accent2)
     }
 }
 
@@ -644,6 +648,7 @@ internal fun MenuRow(
     val navigation = LocalPopoverNavigation.current
     val show = LocalStreamHelp.current
     var focused by remember { mutableStateOf(false) }
+    com.limelight.shell.ui.SliderHold(focused && enabled && value is RowValue.Slider)
     val choice = rememberChoiceMotion()
     val adjust: ((Int) -> Unit)? = when (value) {
         is RowValue.Choice -> { dir ->
@@ -717,7 +722,7 @@ internal fun MenuRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(Modifier.width(L.ROW_ICON_COLUMN.px), contentAlignment = Alignment.Center) {
-            Symbol(icon, L.ROW_ICON.fsp, iconColor, filled = focused, fadeMillis = Motion.FADE)
+            Symbol(icon, L.ROW_ICON.fixedTpx, iconColor, filled = focused, fadeMillis = Motion.FADE)
         }
         Spacer(Modifier.width(L.ROW_COLUMN_GAP.px))
         MarqueeText(
@@ -738,12 +743,12 @@ private fun RowValueView(value: RowValue, focused: Boolean, confirmation: String
     val chevronColor by animateColorAsState(if (focused) colors.accent else colors.text3.copy(alpha = .5f), tween(Motion.FADE, easing = Motion.Ease), label = "chevron")
     when {
         confirmation != null -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
-            Symbol(Symbols.CHECK, 28.fsp, colors.accent)
+            Symbol(Symbols.CHECK, 28.fixedTpx, colors.accent)
             BasicText(confirmation, style = text.copy(color = colors.accent, fontWeight = FontWeight.SemiBold), maxLines = 1, softWrap = false)
         }
         value is RowValue.Toggle -> MotionSwitch(value.on, L.SWITCH_WIDTH, L.SWITCH_HEIGHT, Color.White.copy(alpha = .18f))
         value is RowValue.Choice -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
-            Symbol(Symbols.CHEVRON_LEFT, 28.fsp, chevronColor, Modifier.chevronBump(choice, -1))
+            Symbol(Symbols.CHEVRON_LEFT, 28.fixedTpx, chevronColor, Modifier.chevronBump(choice, -1))
             // A new value slides in from the side the key came from
             Box(
                 Modifier
@@ -753,7 +758,7 @@ private fun RowValueView(value: RowValue, focused: Boolean, confirmation: String
             ) {
                 MarqueeText(value.label, style = text, active = focused, modifier = Modifier.widthIn(max = 520.px))
             }
-            Symbol(Symbols.CHEVRON_RIGHT, 28.fsp, chevronColor, Modifier.chevronBump(choice, 1))
+            Symbol(Symbols.CHEVRON_RIGHT, 28.fixedTpx, chevronColor, Modifier.chevronBump(choice, 1))
         }
         value is RowValue.Slider -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
             val number = MenuSlider(value, focused)
@@ -765,10 +770,10 @@ private fun RowValueView(value: RowValue, focused: Boolean, confirmation: String
                 modifier = Modifier.width(L.NUMBER_MIN_WIDTH.px),
             )
         }
-        value is RowValue.Action -> Symbol(Symbols.CHEVRON_RIGHT, 28.fsp, chevronColor)
+        value is RowValue.Action -> Symbol(Symbols.CHEVRON_RIGHT, 28.fixedTpx, chevronColor)
         value is RowValue.Text -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
             MarqueeText(value.text.ifEmpty { stringResource(R.string.stream_menu_not_set) }, style = text, active = focused, modifier = Modifier.widthIn(max = 420.px))
-            Symbol(Symbols.CHEVRON_RIGHT, 28.fsp, chevronColor)
+            Symbol(Symbols.CHEVRON_RIGHT, 28.fixedTpx, chevronColor)
         }
         value is RowValue.Info -> BasicText(value.text, style = text)
     }

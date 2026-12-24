@@ -22,14 +22,16 @@ class GameSettingsHeaderTest {
 
     /** The header row holds its eyebrow and the game's name (their lines), so MarqueeText's clip never cuts a "g" or "y". */
     @Test fun thePerGameHeaderHoldsItsLines() {
-        val nameBox = GameSettingsLayout.HEAD_HEIGHT - 16f * figtreeLine - 4f
-        assertTrue("the name gets $nameBox px", nameBox >= GameSettingsLayout.NAME_SIZE * maxOf(1.35f, unboundedInk) - .01f)
+        for ((id, stage) in stages() + ("tv" to TestPanels.tv())) {
+            val nameBox = GameSettingsLayout.headHeight(stage) - stage.textPx(16f) * figtreeLine - 4f
+            assertTrue("$id: the name gets $nameBox px", nameBox >= GameSettingsLayout.NAME_SIZE * maxOf(1.35f, unboundedInk) - .01f)
+        }
     }
 
     /** The list and the panel keep the global settings' distances under the header row, and the banner holds the row. */
     @Test fun thePerGameHeaderKeepsTheSettingsGaps() {
         for ((id, stage) in stages()) {
-            val under = GameSettingsLayout.headTop(stage) + GameSettingsLayout.HEAD_HEIGHT
+            val under = GameSettingsLayout.headTop(stage) + GameSettingsLayout.headHeight(stage)
             val firstRow = GameSettingsLayout.listTop(stage) + if (stage.shape == StageShape.COMPACT) GameSettingsLayout.COMPACT_LIST_INNER_TOP else GameSettingsLayout.LIST_INNER_TOP
             val settingsRow = SettingsLayout.listTop(stage) + 14f
             assertEquals(id, settingsRow - SettingsLayout.top(stage) - SettingsLayout.TABS_HEIGHT, firstRow - under, 2.01f)

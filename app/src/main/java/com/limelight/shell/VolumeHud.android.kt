@@ -86,7 +86,7 @@ class VolumeHud(
         val width = decor.width.takeIf { it > 0 } ?: activity.resources.displayMetrics.widthPixels
         val height = decor.height.takeIf { it > 0 } ?: activity.resources.displayMetrics.heightPixels
         val plan = StagePlanner.plan(width / density, height / density, com.limelight.shell.ui.StageSizing(com.limelight.shell.ui.panelMmPerDp(activity), look.stageSize))
-        val metrics = StageMetrics(plan.dpPerPx, plan.stageWidth, plan.stageHeight, plan.shape)
+        val metrics = plan.metrics()
         val scale = metrics.dpPerPx * density
         val side = (248 * scale).roundToInt()
         stageScale = scale
@@ -99,6 +99,7 @@ class VolumeHud(
                 importantForAccessibility = android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             }
             val initial = volume.state.value.previousLevel
+            val palette = com.limelight.shell.ui.delosColors(look.copy(dark = true), com.limelight.shell.ui.systemAccentHue(activity))
             val glass = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0, 0)).apply { shape = GradientDrawable.OVAL }
             view.setContent {
                 val state by volume.state.collectAsState()
@@ -106,7 +107,7 @@ class VolumeHud(
                 com.limelight.shell.ps.PsMode.active.collectAsState().value
                 CompositionLocalProvider(LocalStage provides metrics,
                     LocalReducedMotion provides look.reducedMotion, com.limelight.shell.ui.LocalEdgeBlur provides look.edgeBlur.sigma) {
-                    VolumeDial(state.level, initial, state.route, playStation.asBoolean) { top, bottom -> glass.colors = intArrayOf(top, bottom) }
+                    VolumeDial(state.level, initial, state.route, playStation.asBoolean, palette) { top, bottom -> glass.colors = intArrayOf(top, bottom) }
                 }
             }
             d.setContentView(view)
@@ -138,7 +139,8 @@ class VolumeHud(
         }
         val window = requireNotNull(dialog?.window)
         val safe = ViewCompat.getRootWindowInsets(decor)?.getInsets(WindowInsetsCompat.Type.displayCutout())
-        val centreY = min(height * .8f, height - (safe?.bottom ?: 0) - (124 + 92) * scale)
+        val bottom = maxOf(safe?.bottom?.toFloat() ?: 0f, metrics.safe.bottom * scale)
+        val centreY = min(height * .8f, height - bottom - (124 + 92) * scale)
         window.attributes = window.attributes.apply {
             x = (width - side) / 2
             y = (centreY - side / 2f).roundToInt()

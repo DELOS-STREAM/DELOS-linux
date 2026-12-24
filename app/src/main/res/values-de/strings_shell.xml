@@ -40,7 +40,7 @@
     <string name="shell_side_theme_dark">Dunkel</string>
     <string name="shell_side_theme_light">Hell</string>
     <string name="shell_side_material_you">Material You</string>
-    <string name="shell_side_background">Hintergrund</string>
+    <string name="shell_side_background">DELOS-Hintergrund</string>
     <string name="shell_side_sounds">UI-Sounds</string>
     <string name="shell_side_haptics">Haptik</string>
 

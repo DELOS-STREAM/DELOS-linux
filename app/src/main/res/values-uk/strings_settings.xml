@@ -9,7 +9,7 @@
     <string name="settings_tab_controls">Керування</string>
     <string name="settings_tab_controls_description">Контролери, миша, сенсор, клавіатура й екранні елементи керування.</string>
     <string name="settings_tab_appearance">Вигляд</string>
-    <string name="settings_tab_appearance_description">Тема, кольори й анімоване тло. Зміни застосовуються одразу.</string>
+    <string name="settings_tab_appearance_description">Тема, кольори й тло DELOS. Зміни застосовуються одразу.</string>
     <string name="settings_tab_covers">Обкладинки</string>
     <string name="settings_tab_covers_description">Обкладинки, широкі обкладинки, тло й логотипи з твого ПК або SteamGridDB.</string>
     <string name="settings_tab_devices">Пристрої</string>

@@ -93,4 +93,17 @@ class SettingsFitTest {
         assertEquals(((1099f - 2f * (48f + 40f)) * .4f).let { Math.round(it).toFloat() }, SettingsFit.panelWidth(cut), 0f)
         assertTrue(SettingsFit.panelWidth(cut) < SettingsFit.panelWidth(thor))
     }
+
+    @Test
+    fun theGameSettingsListEndsAtTheWidePanelOnEveryStage() {
+        // The Odin, a 21:9 panel, a TV and an iPad Pro: the panel grows, the list gives way (it ran under the panel on a TV, 2026-12-24)
+        for ((width, height) in listOf(1920f to 1080f, 2520f to 1080f, 2400f to 1350f, 2405f to 1680f)) {
+            val stage = com.limelight.shell.ui.StageMetrics(1f, width, height, com.limelight.shell.ui.StagePlanner.classify(width, height))
+            val a = GameSettingsLayout.arrangement(stage, hideDescription = false)
+            val panelLeft = width - SettingsLayout.TITLE_X - SettingsFit.widePanel(stage)
+            assertEquals("$width x $height", panelLeft - GameSettingsLayout.WIDE_GAP, a.listX + a.listWidth, .01f)
+        }
+        val odin = com.limelight.shell.ui.StageMetrics(1f, 1920f, 1080f, com.limelight.shell.ui.StagePlanner.classify(1920f, 1080f))
+        assertEquals(1080f, GameSettingsLayout.arrangement(odin, hideDescription = false).listWidth, .01f)
+    }
 }

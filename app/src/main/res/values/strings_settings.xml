@@ -10,7 +10,7 @@
     <string name="settings_tab_controls">Controls</string>
     <string name="settings_tab_controls_description">Gamepads, mouse, touch, keyboard and on-screen controls.</string>
     <string name="settings_tab_appearance">Appearance</string>
-    <string name="settings_tab_appearance_description">Theme, colors and the animated background. Changes apply immediately.</string>
+    <string name="settings_tab_appearance_description">Theme, colors and the DELOS background. Changes apply immediately.</string>
     <string name="settings_tab_covers">Covers</string>
     <string name="settings_tab_covers_description">Covers, wide covers, backgrounds and logos from your PC or SteamGridDB.</string>
     <string name="settings_tab_devices">Devices</string>

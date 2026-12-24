@@ -116,7 +116,7 @@ internal object GameSettingsPreview {
             CompositionLocalProvider(LocalFocusTracker provides remember { FocusTracker() }, LocalStage provides stage) {
                 GameBanner(GameArt("preview", 210f, 245f, Symbols.SPORTS_ESPORTS), null, 0)
                 SettingsHeader(headTop, listOf(HeaderTab(Symbols.CAST, "Stream", 2), HeaderTab(Symbols.MONITOR, "Display")), 0, {},
-                    title = { GameTitle("Gaming PC", "Elden Ring", Modifier) }, height = GameSettingsLayout.HEAD_HEIGHT) {
+                    title = { GameTitle("Gaming PC", "Elden Ring", Modifier) }, height = GameSettingsLayout.headHeight(stage)) {
                     CircleIconButton(Symbols.RESET, "Reset all", Modifier.size(SettingsLayout.searchSize(stage).px)) {}
                 }
                 Box(Modifier.fillMaxSize().padding(top = a.listTop.px)) {

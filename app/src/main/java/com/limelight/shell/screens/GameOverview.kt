@@ -157,6 +157,7 @@ import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.FadeSpec
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.edgeFade
+import com.limelight.shell.ui.pageEdgeFade
 import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.glass
 import com.limelight.shell.ui.glassHalo
@@ -235,7 +236,7 @@ internal val LocalOverviewLayout = compositionLocalOf { OverviewHeaderFit.Today 
 /** The page's sides (stage px). */
 @Composable
 @ReadOnlyComposable
-private fun side(): Float = LocalOverviewLayout.current.side
+private fun side(): Float = LocalOverviewLayout.current.side + LocalStage.current.frame.left
 
 /** The carousels' pictures (screenshots, similar covers) scale with the stage on a compact layout (L7). */
 @Composable
@@ -585,7 +586,12 @@ internal fun GameOverview(
                         // A whole-screen scroll: a plain fade, no edge dissolve (EdgeDissolve; owner, 2026-12-15). The bottom fades out
                         // between the content area's bottom and the hint glyphs' top, so nothing runs behind the hint labels (L1)
                         .graphicsLayer { compositingStrategy = if (sectionsReady && !tv) CompositingStrategy.Offscreen else CompositingStrategy.Auto }
-                        .then(if (sectionsReady && !tv) Modifier.edgeFade(stage, vertical = true, pageFade(stage), dissolve = false) else Modifier)
+                        // A TV has no room for that copy: it fades the two strips alone, the same look (pageEdgeFade)
+                        .then(when {
+                            !sectionsReady -> Modifier
+                            tv -> Modifier.pageEdgeFade(stage, pageFade(stage))
+                            else -> Modifier.edgeFade(stage, vertical = true, pageFade(stage), dissolve = false)
+                        })
                         .nestedScroll(pullConnection)
                         .smoothWheelScrolling(scroll)
                         .verticalScroll(scroll),
@@ -814,7 +820,7 @@ private fun Header(
       // room kept under it
       Column(Modifier.padding(top = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR).top.px,
           bottom = (if (band != null) CUE_ROOM else 0f).px)) {
-        Row(Modifier.padding(start = fit.side.px, end = fit.side.px)) {
+        Row(Modifier.padding(start = side().px, end = side().px)) {
             // The cover: a frame flying from the card's place and shape into the slot and back ([OverviewMotion.cover]). The picture
             // in it keeps its proportions (one scale, cropped to the frame), and the card as the row drew it ([card]: its own art,
             // a wide card's too, the current frame of its animation) crossfades into it on the way
@@ -953,7 +959,7 @@ private fun Header(
                 if (!fit.compact) HeaderStats(playtime, resumes, hltbSeconds, Modifier.st(4))
             }
         }
-        band?.let { Box(Modifier.padding(start = fit.side.px, top = OverviewSize.BAND_GAP.px, end = fit.side.px)) { it() } }
+        band?.let { Box(Modifier.padding(start = side().px, top = OverviewSize.BAND_GAP.px, end = side().px)) { it() } }
       }
         // The cue: the sections below, with a bobbing caret (none on the shortest stages, C2)
         val cue = OverviewModel.cue(sections)
@@ -1152,7 +1158,7 @@ private fun rememberOverviewHeaderFit(
             return rows * 40f + (rows - 1) * OverviewGaps.TAG_GAP + 24f
         }
         fun title(column: Float) = height(app.name, titleStyle, column)
-        overviewHeaderFit(stage.stageWidth, area.height, OverviewHeaderNeed(
+        overviewHeaderFit(stage.stageWidth - stage.frame.left - stage.frame.right, area.height, OverviewHeaderNeed(
             buttons = playWidth + gap + settingsWidth,
             ratings = ratings,
             titleWord = app.name.split(' ').maxOf { width(it, titleStyle) },
@@ -1554,7 +1560,7 @@ private fun AboutSection(
 }
 
 /** The facts card's measures (stage px, prototype `build/facts-proto` variant B `.fb`). */
-private object FactTile {
+internal object FactTile {
     const val CARD_PAD = 24f
     const val GAP = 14f
     const val PAD_V = 18f
@@ -1566,12 +1572,16 @@ private object FactTile {
     const val LABEL = 14
     const val VALUE = 21
     const val VALUE_TOP = 5f
+
+    /** Figtree's line, per pixel of its size, with its rounding to whole pixels. */
+    const val LINE = 1.25f
 }
 
 /**
  * About's facts card (developer, publisher, released, ported, engine, series) in the overview's glass; nothing where the game has none.
  * Two columns of quiet tiles (white 4 %, hairline 6 %), each with its icon in a 48 px second-accent disc and the label over the value;
- * the tiles of a row share its height, an odd last tile takes the whole row, and values wrap instead of being cut.
+ * the tiles of a row share its height, an odd last tile takes the whole row, and values wrap instead of being cut. Where the card's
+ * height is limited (Home's right column) the rows that do not fit whole are left out ([WholeRows]).
  */
 @Composable
 internal fun FactsCard(details: GameDetails, modifier: Modifier) {
@@ -1579,10 +1589,7 @@ internal fun FactsCard(details: GameDetails, modifier: Modifier) {
     val facts = remember(details) { OverviewModel.facts(details) }
     if (facts.isEmpty()) return
     val locale = PlaytimeFormat.localeOf(res)
-    Column(
-        modifier.overviewGlass(LocalBackdropHaze.current, 34f).padding(FactTile.CARD_PAD.px),
-        verticalArrangement = Arrangement.spacedBy(FactTile.GAP.px),
-    ) {
+    WholeRows(modifier.overviewGlass(LocalBackdropHaze.current, 34f).padding(FactTile.CARD_PAD.px), FactTile.GAP) {
         facts.chunked(2).forEach { pair ->
             Row(Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(FactTile.GAP.px)) {
                 pair.forEach { row ->
@@ -1592,6 +1599,31 @@ internal fun FactsCard(details: GameDetails, modifier: Modifier) {
                     val text = if (row.selfPublished) res.getString(R.string.home_meta_join, value, res.getString(R.string.overview_self_published)) else value
                     FactTileView(row.fact, text, Modifier.weight(1f).fillMaxHeight())
                 }
+            }
+        }
+    }
+}
+
+/** Rows under each other, [gap] (stage px) apart, down to the last one that fits the given height whole. */
+@Composable
+private fun WholeRows(modifier: Modifier, gap: Float, content: @Composable () -> Unit) {
+    val space = with(androidx.compose.ui.platform.LocalDensity.current) { gap.px.roundToPx() }
+    androidx.compose.ui.layout.Layout(content, modifier) { rows, constraints ->
+        val loose = constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
+        val placed = ArrayList<androidx.compose.ui.layout.Placeable>(rows.size)
+        var height = 0
+        for (row in rows) {
+            val measured = row.measure(loose)
+            val next = height + (if (placed.isEmpty()) 0 else space) + measured.height
+            if (next > constraints.maxHeight) break
+            height = next
+            placed += measured
+        }
+        layout(constraints.maxWidth, height) {
+            var y = 0
+            for (row in placed) {
+                row.place(0, y)
+                y += row.height + space
             }
         }
     }

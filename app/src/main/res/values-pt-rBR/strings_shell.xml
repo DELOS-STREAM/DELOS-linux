@@ -28,7 +28,7 @@
     <string name="shell_side_theme_dark">Escuro</string>
     <string name="shell_side_theme_light">Claro</string>
     <string name="shell_side_material_you">Material You</string>
-    <string name="shell_side_background">Plano de fundo</string>
+    <string name="shell_side_background">Fundo do DELOS</string>
     <string name="shell_side_sounds">Sons da interface</string>
     <string name="shell_side_haptics">Resposta tátil</string>
 

@@ -110,12 +110,11 @@ class FocusSpacingTest {
     }
 
     @Test
-    fun tabsOnATvRestAtTheFocusAirAndBreathe() {
-        // Two tabs at rest: their callers' least room and the TV's room on both sides; a focused tab's side room opens by its target
-        assertTrue(TabFocus.TV_REST >= FocusSpacing.AIR)
+    fun tabsOnATvStandFarEnoughApartForAFocusedOne() {
+        // Their callers' least room and the TV's room on both sides hold a focused tab's edge and the focus air: no tab moves aside
         assertEquals(2f * (TabFocus.CALLER_PAD + TabFocus.TV_PAD), TabFocus.TV_REST, 0f)
         for (width in listOf(66f, 160f, 280f, 420f)) {
-            assertTrue("tab $width", TabFocus.TV_REST + Breathing.target(TabFocus.LOOK, width, TabFocus.TV_REST) - TabFocus.LOOK.peakReach(width) >= FocusSpacing.AIR - EPSILON)
+            assertTrue("tab $width", TabFocus.TV_REST - TabFocus.LOOK.peakReach(width) >= FocusSpacing.AIR - EPSILON)
         }
     }
 

@@ -29,6 +29,6 @@ fun ZoomedBar(content: @Composable () -> Unit) {
  * the window (the bars' zoom, the statistics overlay's size).
  */
 fun StageMetrics.zoomed(zoom: Float): StageMetrics = if (zoom == 1f) this else copy(
-    dpPerPx = dpPerPx * zoom, safe = safe.dividedBy(zoom),
+    dpPerPx = dpPerPx * zoom, safe = safe.dividedBy(zoom), frame = frame.dividedBy(zoom),
     stageWidth = stageWidth / zoom, stageHeight = stageHeight / zoom,
 )

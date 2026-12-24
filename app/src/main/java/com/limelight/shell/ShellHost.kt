@@ -73,16 +73,9 @@ fun ShellRoot(
 /** The palette, feedback, reduced motion and the 1920 x 1080 stage every screen of Delos is drawn in. */
 @Composable
 fun ShellTheme(store: AppearanceStore, feedback: Feedback, content: @Composable (Appearance) -> Unit) {
-    val stored by store.appearance.collectAsStateWithLifecycle()
+    val appearance by store.appearance.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    // A TV changes only the palette of the look (owner, 2026-11-30, for performance): dark, no Material You, the game's colors matched,
-    // the game background shown, full animations, the still Contour frame, the game background's opacity and blur fixed
-    // (docs/gui/PERFORMANCE.md); the interface size and the clock stay the user's
     val tv = remember(context) { com.limelight.shell.ui.isTvDevice(context) }
-    val appearance = if (tv) stored.copy(
-        dark = true, materialYou = false, matchGameColors = true, heroBackground = true, reducedMotion = false,
-        background = com.limelight.shell.settings.BackgroundKind.CONTOUR, heroOpacity = Appearance().heroOpacity,
-    ) else stored
     val systemHue = remember { systemAccentHue(context) }
     // The PlayStation mode turns DELOS blue. That switch happens at once: a cross-fade of the palette recomposed the whole
     // interface every frame for 0.6 s and jerked the PC <-> PS switch (owner, 2026-11-24); the backgrounds still cross-fade

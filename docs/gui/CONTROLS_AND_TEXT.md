@@ -215,8 +215,8 @@ of a virtual device (injected keys, a remote-control app), nothing below applies
   ([MENUS_AND_SETTINGS.md](MENUS_AND_SETTINGS.md), 9.1 rule 8).
 - **Look of a new profile** (`AppearanceStore.applyTvDefaults`, called by `ProfileStore.create`): the first profile made on an
   Android TV starts with the still background and reduced motion on. The values are stored in the profile, so later profiles
-  copy them and the user can change each in Settings → Appearance. Profiles that already exist keep their look. The game
-  background's blur is fixed on a TV (`TV_HERO_BLUR`, 10 px; no Blur row there): the TV optimisations are in
+  copy them and the user can change each in Settings → Appearance. Profiles that already exist keep their look. The
+  look's rows are the same as on an Apple TV, without Material You and Edge blur: the TV optimisations are in
   [PERFORMANCE.md](PERFORMANCE.md).
 
 ### Navigation

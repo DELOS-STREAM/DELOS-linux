@@ -9,7 +9,7 @@
     <string name="settings_tab_controls">Commandes</string>
     <string name="settings_tab_controls_description">Manettes, souris, tactile, clavier et commandes à l’écran.</string>
     <string name="settings_tab_appearance">Apparence</string>
-    <string name="settings_tab_appearance_description">Thème, couleurs et arrière-plan animé. Les changements s’appliquent tout de suite.</string>
+    <string name="settings_tab_appearance_description">Thème, couleurs et arrière-plan DELOS. Les changements s’appliquent tout de suite.</string>
     <string name="settings_tab_covers">Jaquettes</string>
     <string name="settings_tab_covers_description">Jaquettes, jaquettes larges, arrière-plans et logos depuis ton PC ou SteamGridDB.</string>
     <string name="settings_tab_devices">Appareils</string>

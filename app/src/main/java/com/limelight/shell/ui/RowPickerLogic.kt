@@ -164,33 +164,33 @@ internal object PickerLayout {
     /** The card of an options list: [selected] lies over the row ([anchor], stage pixels; null: centred on the stage). */
     fun options(
         anchor: Rect?, count: Int, selected: Int, stageW: Float, stageH: Float,
-        top: Float = ContextMenuLayout.area(stageH).top, bottom: Float = ContextMenuLayout.area(stageH).bottom,
+        top: Float = ContextMenuLayout.area(stageH).top, bottom: Float = ContextMenuLayout.area(stageH).bottom, side: Float = SIDE_MARGIN,
     ): PickerPlacement {
         val room = (stageH - top - bottom - CHROME).coerceAtLeast(OPTION)
         val list = listHeight(count).coerceAtMost(room)
-        return card(anchor, CHROME + list, list, OPTIONS_WIDTH, stageW, stageH, top, bottom)
+        return card(anchor, CHROME + list, list, OPTIONS_WIDTH, stageW, stageH, top, bottom, side)
     }
 
     /** The card of the slider popup, its middle over the row. */
     fun value(
         anchor: Rect?, stageW: Float, stageH: Float,
-        top: Float = ContextMenuLayout.area(stageH).top, bottom: Float = ContextMenuLayout.area(stageH).bottom,
+        top: Float = ContextMenuLayout.area(stageH).top, bottom: Float = ContextMenuLayout.area(stageH).bottom, side: Float = SIDE_MARGIN,
     ): PickerPlacement =
-        card(anchor, VALUE_HEIGHT, 0f, VALUE_WIDTH, stageW, stageH, top, bottom)
+        card(anchor, VALUE_HEIGHT, 0f, VALUE_WIDTH, stageW, stageH, top, bottom, side)
 
     /**
      * A card of [height] centred vertically on the row, inside the margins. Its caret's tip lies [VALUE_AREA] from the row's right edge, moved left as
      * far as the card's [wanted] width needs to fit to the right of it (never beyond [TIP_INSET] inside the row's left edge); where that fails the card flips
      * to the left of a tip [TIP_INSET] inside the row's right edge; where that fails too it takes the side with more room, narrowed to it.
      */
-    private fun card(anchor: Rect?, height: Float, list: Float, wanted: Float, stageW: Float, stageH: Float, top: Float, bottom: Float): PickerPlacement {
+    private fun card(anchor: Rect?, height: Float, list: Float, wanted: Float, stageW: Float, stageH: Float, top: Float, bottom: Float, side: Float): PickerPlacement {
         val h = height.coerceAtMost((stageH - top - bottom).coerceAtLeast(OPTION))
-        val limit = (stageW - 2 * SIDE_MARGIN).coerceAtLeast(OPTION)
+        val limit = (stageW - 2 * side).coerceAtLeast(OPTION)
         if (anchor == null) {
             val width = wanted.coerceAtMost(limit)
             return PickerPlacement((stageW - width) / 2f, ((stageH - h) / 2f).coerceIn(top, (stageH - bottom - h).coerceAtLeast(top)), width, h, list)
         }
-        val farRight = stageW - SIDE_MARGIN
+        val farRight = stageW - side
         val minTip = anchor.left + TIP_INSET
         val maxTip = anchor.right - TIP_INSET
         // Right: the tip as far right as VALUE_AREA allows, moved left until the card fits
@@ -198,13 +198,13 @@ internal object PickerLayout {
         val rightFits = tipRight >= minTip
         // Left: the tip near the value, the card ending a caret before it
         val tipLeft = maxTip
-        val leftFits = tipLeft - CARET_HEIGHT - wanted >= SIDE_MARGIN
+        val leftFits = tipLeft - CARET_HEIGHT - wanted >= side
         val roomRight = farRight - CARET_HEIGHT - minTip
-        val roomLeft = maxTip - CARET_HEIGHT - SIDE_MARGIN
+        val roomLeft = maxTip - CARET_HEIGHT - side
         val onRight = if (rightFits) true else if (leftFits) false else roomRight >= roomLeft
         val width = if (rightFits && onRight || leftFits && !onRight) wanted else wanted.coerceAtMost(if (onRight) roomRight else roomLeft).coerceAtLeast(OPTION)
         val tip = if (onRight) (if (rightFits) tipRight else minTip) else tipLeft
-        val x = (if (onRight) tip + CARET_HEIGHT else tip - CARET_HEIGHT - width).coerceIn(SIDE_MARGIN, (stageW - SIDE_MARGIN - width).coerceAtLeast(SIDE_MARGIN))
+        val x = (if (onRight) tip + CARET_HEIGHT else tip - CARET_HEIGHT - width).coerceIn(side, (stageW - side - width).coerceAtLeast(side))
         val y = (anchor.center.y - h / 2f).coerceIn(top, (stageH - bottom - h).coerceAtLeast(top))
         // The caret stays on the straight part of the edge, clear of the rounded corners
         val edge = (CORNER + CARET_WIDTH / 2f).coerceAtMost(h / 2f)

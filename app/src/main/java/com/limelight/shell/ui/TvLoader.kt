@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.unit.em
 import com.limelight.shell.platform.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
@@ -69,16 +70,17 @@ fun TvLoader(icon: String, title: String, status: String?, detail: String?, redu
             if (!status.isNullOrEmpty()) {
                 Spacer(Modifier.height(24.px))
                 BasicText(status, maxLines = 2, style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = 26.tpx,
-                    lineHeight = (26f * 1.35f).tpx, textAlign = TextAlign.Center))
+                    lineHeight = 1.35.em, textAlign = TextAlign.Center))
             }
             if (!detail.isNullOrEmpty()) {
                 Spacer(Modifier.height(16.px))
                 BasicText(detail, maxLines = 1, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 24.tpx,
-                    letterSpacing = 1.tpx, textAlign = TextAlign.Center))
+                    letterSpacing = (1f / 24f).em, textAlign = TextAlign.Center))
             }
         }
         if (onCancel != null) {
-            InputKindVisibility(InputKindRule.WITHOUT_CONTROLLER, Modifier.align(Alignment.BottomEnd).padding(end = 90.px, bottom = 56.px), collapse = null) {
+            val frame = LocalStage.current.frame
+            InputKindVisibility(InputKindRule.WITHOUT_CONTROLLER, Modifier.align(Alignment.BottomEnd).padding(end = (90f + frame.right).px, bottom = (56f + frame.bottom).px), collapse = null) {
                 val label = stringResource(R.string.common_cancel)
                 Row(
                     Modifier

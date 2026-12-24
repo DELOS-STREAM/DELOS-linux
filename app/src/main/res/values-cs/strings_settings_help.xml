@@ -126,7 +126,7 @@
     <string name="help_option_help_custom_keys">Otevře návod k napsání souboru s příkazy vlastních kláves. Po vytvoření souboru použij Importovat vlastní klávesy, abys jeho příkazy načetl do tohoto profilu.</string>
     <string name="help_pref_debug_info">Otevře diagnostiku bez spuštění streamu: údaje o zařízení, identifikátory a senzory gamepadů, test vibrací a náhled ovládání. Použij ji ke kontrole podpory hardwaru nebo ke sběru informací o problému.</string>
     <string name="help_about_diag_logs">Uchovává na tomto zařízení průběžný záznam událostí a chyb, až 2 MB. Nic se neodesílá automaticky. Pro řešení problémů ho sdílej z Ladicích informací; z exportu se odstraní názvy a adresy. Vypnutím se přestanou zaznamenávat nové položky.</string>
-    <string name="help_ui_match_game_colors">Obarví animované pozadí třemi barvami z obalu vybrané aplikace, záložně z obrázků PC. Nejdřív vypni barvy Material You. Mění to pozadí rozhraní, ne streamovanou hru.</string>
+    <string name="help_ui_match_game_colors">Obarví pozadí DELOS třemi barvami z obalu vybrané aplikace, záložně z obrázků PC. Nejdřív vypni barvy Material You. Mění to pozadí rozhraní, ne streamovanou hru.</string>
 
     <!-- Explanations of one choice -->
     <string name="help_frame_pacing_latency">Okamžitě zobrazí nejnovější dekódovaný snímek, aby bylo zpoždění co nejmenší. Výchozí volba pro svižné hraní; nerovnoměrný příchod snímků může působit méně plynule.</string>
