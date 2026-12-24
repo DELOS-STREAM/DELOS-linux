@@ -385,11 +385,8 @@ internal object GameSettingsLayout {
     const val COMPACT_LIST_INNER_TOP = 20f
     const val LIST_X = 132f
 
-    /**
-     * The list spans from [LIST_X] to the panel's left edge (38 px short of it): its width is the stage width less this, 1080 at 1920.
-     * It is the panel's 520 px plus the right margin of 150, the gap of 38 and [LIST_X].
-     */
-    const val LIST_WIDTH_LESS = 840f
+    /** Between the list's right edge and the wide panel: the list is 1080 wide on the 1920 stage, and narrower as the panel grows ([SettingsFit.widePanel]). */
+    const val WIDE_GAP = 38f
 
     /** The 520 px panel's top under the list's: level with the list's first row less the 14 px the global settings' list keeps over it. */
     const val PANEL_BELOW_LIST = LIST_INNER_TOP - 14f
@@ -435,7 +432,7 @@ internal object GameSettingsLayout {
             beside -> stage.stageWidth - margin - panelWidth - SettingsFit.PANEL_GAP - listX
             compact -> stage.stageWidth - 2 * (margin - 18f)
             hideDescription -> stage.stageWidth - 2 * LIST_X
-            else -> stage.stageWidth - LIST_WIDTH_LESS
+            else -> stage.stageWidth - LIST_X - WIDE_GAP - SettingsFit.widePanel(stage) - SettingsLayout.TITLE_X
         }
         val bottom = SettingsLayout.bottom(stage)
         val docked = compact && !hideDescription && !beside
