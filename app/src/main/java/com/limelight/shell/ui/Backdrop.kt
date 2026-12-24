@@ -148,7 +148,7 @@ fun Backdrop(appearance: Appearance, colors: DelosColors, hero: GameArt?, modifi
         if (swiping || if (swipeTransition) !playStation else psAlpha < 1f) {
             if (appearance.background == BackgroundKind.STILL) {
                 StillBackground(colors, heroActive = heroOn)
-            } else if (tv && tvPattern(appearance.background)) {
+            } else if (tv && tvPattern(appearance.background, colors)) {
                 TvPatternBackground(appearance.background, colors, gameHues, gamePending = matching && !known, heroActive = heroOn)
             } else if (tv) {
                 TvCanvasBackground(appearance, colors, gameHues, gamePending = matching && !known, heroActive = heroOn)
@@ -552,14 +552,18 @@ private fun StillBackground(colors: DelosColors, heroActive: Boolean) {
 private val TV_PATTERNS = mapOf(
     BackgroundKind.CONTOUR to 1, BackgroundKind.NEBULA to 2, BackgroundKind.PLASMA to 4, BackgroundKind.LAVA to 2,
     BackgroundKind.CAUSTICS to 1, BackgroundKind.BOKEH to 1, BackgroundKind.ORBIT to 1,
+    BackgroundKind.TIDE to 1, BackgroundKind.SILK to 1,
 )
 
 /** The kinds whose shader does not compile on this TV: they are drawn as everywhere else, by the fallback. */
 private val tvShaderFailed = mutableStateListOf<BackgroundKind>()
 
-/** Whether a TV draws [kind] as a pattern ([TvPatternBackground]): Contour has a canvas version for a TV without shaders. */
-private fun tvPattern(kind: BackgroundKind): Boolean =
-    kind == BackgroundKind.CONTOUR || kind in TV_PATTERNS && shaderBackgroundsAvailable() && kind !in tvShaderFailed
+/**
+ * Whether a TV draws [kind] as a pattern ([TvPatternBackground]): Contour has a canvas version for a TV without shaders; Tide and Silk come
+ * apart into lights in the dark theme alone.
+ */
+private fun tvPattern(kind: BackgroundKind, colors: DelosColors): Boolean =
+    kind == BackgroundKind.CONTOUR || (kind == BackgroundKind.TIDE || kind == BackgroundKind.SILK) && colors.dark && !colors.materialYou || kind in TV_PATTERNS && kind != BackgroundKind.TIDE && kind != BackgroundKind.SILK && shaderBackgroundsAvailable() && kind !in tvShaderFailed
 
 /** The canvas background a TV draws smaller too: only soft gradients. */
 private val TV_CANVAS = mapOf(BackgroundKind.AURORA to 4)
@@ -603,18 +607,29 @@ private fun TvPatternBackground(kind: BackgroundKind, colors: DelosColors, gameH
         acc = shown?.hues?.get(0) ?: colors.accentHue, acc2 = shown?.hues?.get(1) ?: colors.accent2Hue, acc3 = shown?.hues?.get(2) ?: colors.accent3Hue,
         sat1 = sat(0), sat2 = sat(1), sat3 = sat(2),
     )
-    val lights = params(W, H).let { if (kind == BackgroundKind.CONTOUR) contourLights(it) else lights(it) }
+    val lights = params(W, H).let {
+        when (kind) {
+            BackgroundKind.CONTOUR -> contourLights(it)
+            BackgroundKind.TIDE -> Triple(hsl(it.acc, 70f * it.sat1, 50f), hsl(it.tint, 70f * it.sat2, 50f), hsl(it.acc3, 70f * it.sat3, 50f))
+            BackgroundKind.SILK -> silkLights(it, 0f, 60f)
+            else -> lights(it)
+        }
+    }
     val matrix = remember(lights) { lightsMatrix(lights.first, lights.second, lights.third) }
+    // Silk's ribbons run into a second, lighter shade: the part in that shade is a pattern of its own, added to the first
+    val turned = if (kind == BackgroundKind.SILK) silkLights(params(W, H), 30f, 68f) else null
     val paths = remember { BackgroundPaths() }
     // The colours stay out of the drawing, or it would be drawn again with them
     val coded = remember(dark, colors.materialYou) { { w: Float, h: Float -> BgParams(w, h, STILL_BACKGROUND_T, dark, colors.materialYou, 0f, 0f, acc = 0f, acc2 = 0f, acc3 = 0f) } }
-    val pattern = remember(kind, dark, coded) {
+    fun pattern(part: Int) =
         Modifier.drawBehind {
             val unit = min(size.width / W, size.height / H)
             scale(unit, unit, pivot = Offset.Zero) {
                 val w = size.width / unit
                 val h = size.height / unit
                 if (kind == BackgroundKind.CONTOUR) drawContour(coded(w, h), paths, coded = true)
+                else if (kind == BackgroundKind.TIDE) drawTide(coded(w, h), paths, coded = true)
+                else if (kind == BackgroundKind.SILK) drawSilk(coded(w, h), paths, coded = part)
                 else {
                     val drawn = shaderBackgroundsAvailable() && BackgroundShaders.draw(
                         this, kind, w, h, STILL_BACKGROUND_T, Color.Red, Color.Green, Color.Blue, if (dark) .62f else .5f, BlendMode.SrcOver, dark)
@@ -622,12 +637,25 @@ private fun TvPatternBackground(kind: BackgroundKind, colors: DelosColors, gameH
                 }
             }
         }
-    }
+    val first = remember(kind, dark, coded) { pattern(1) }
     Box(Modifier.fillMaxSize().smallLayer(TV_PATTERNS.getValue(kind)) {
         blendMode = if (dark) BlendMode.Screen else BlendMode.SrcOver
         colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(matrix)
-    }.then(pattern))
+    }.then(first))
+    if (turned != null) {
+        val second = remember(kind, dark, coded) { pattern(2) }
+        val turnedMatrix = remember(turned) { lightsMatrix(turned.first, turned.second, turned.third) }
+        Box(Modifier.fillMaxSize().smallLayer(1) {
+            blendMode = BlendMode.Screen
+            colorFilter = androidx.compose.ui.graphics.ColorFilter.colorMatrix(turnedMatrix)
+        }.then(second))
+    }
 }
+
+/** Silk's three ribbon colours, turned by [turn] degrees, at [light] percent (the dark theme's). */
+private fun silkLights(p: BgParams, turn: Float, light: Float) = Triple(
+    hsl(p.acc + turn, 85f * p.sat1, light), hsl(p.tint + turn, 85f * p.sat2, light), hsl(p.acc3 + turn, 85f * p.sat3, light),
+)
 
 /** Contour's two line colors, from the lowest level to the highest, as its shader and its canvas version take them. */
 private fun contourLights(p: BgParams): Triple<Color, Color, Color> {
@@ -646,7 +674,7 @@ internal fun lightsMatrix(one: Color, two: Color, three: Color) = androidx.compo
 ))
 
 /**
- * Aurora, Tide and Silk on a TV: a still picture whose colours do not come apart into three lights ([TvPatternBackground]), so it is drawn
+ * Aurora, and in the light theme Tide and Silk, on a TV: a still picture whose colours do not come apart into three lights ([TvPatternBackground]), so it is drawn
  * again for a game, at the screen's full size; only once the focus has rested on the game ([TV_RECOLOUR_MS]), when nothing moves that
  * could stutter.
  */
@@ -847,7 +875,8 @@ private fun DrawScope.drawAurora(p: BgParams) {
     }
 }
 
-private fun DrawScope.drawTide(p: BgParams, paths: BackgroundPaths) {
+/** [coded]: in code colours for [TvPatternBackground] (dark theme): pure red, green and blue, as strong as the wave is light. */
+private fun DrawScope.drawTide(p: BgParams, paths: BackgroundPaths, coded: Boolean = false) {
     val t = p.t
     for (i in 0 until 6) {
         // From a third of the height down: the waves fill the lower two thirds
@@ -864,13 +893,23 @@ private fun DrawScope.drawTide(p: BgParams, paths: BackgroundPaths) {
         path.lineTo(p.w, p.h)
         path.close()
         // Three of the six waves in the main color, two in the secondary one, one in the accent
+        if (coded) {
+            val strength = ((30f + i * 5f) / 50f).coerceAtMost(1f)
+            val code = when (i) { 1, 3 -> Color(0f, strength, 0f); 4 -> Color(0f, 0f, strength); else -> Color(strength, 0f, 0f) }
+            drawPath(path, code.copy(alpha = .2f + i * .04f))
+            continue
+        }
         val h = when (i) { 1, 3 -> p.tint; 4 -> p.acc3; else -> p.acc }
         val sat = 70f * p.s(h)
         drawPath(path, if (p.dark) hsl(h, sat, 30f + i * 5f, .2f + i * .04f) else hsl(h, sat, 70f - i * 4f, .22f + i * .05f))
     }
 }
 
-private fun DrawScope.drawSilk(p: BgParams, paths: BackgroundPaths) {
+/**
+ * [coded]: the ribbons in code colours for [TvPatternBackground] (dark theme): 1 the part in their own shade, 2 the part in the turned one with
+ * the sheen; added together they are the ribbons.
+ */
+private fun DrawScope.drawSilk(p: BgParams, paths: BackgroundPaths, coded: Int = 0) {
     // Flowing satin ribbons; a band twists where its width crosses zero
     val blend = if (p.dark) BlendMode.Plus else BlendMode.SrcOver
     val ribbons = if (p.my) floatArrayOf(p.acc, p.acc2, p.base, p.acc3) else floatArrayOf(p.acc, p.tint, p.acc, p.acc3)
@@ -896,6 +935,17 @@ private fun DrawScope.drawSilk(p: BgParams, paths: BackgroundPaths) {
             for (j in count - 1 downTo 0) fill.lineTo(bottom[j * 2], bottom[j * 2 + 1])
             fill.close()
             val a = (if (p.dark) .26f else .3f) * (if (i == 3) .6f else 1f)
+            if (coded != 0) {
+                val code = when (i) { 1 -> Color.Green; 3 -> Color.Blue; else -> Color.Red }
+                val none = code.copy(alpha = 0f)
+                val full = code.copy(alpha = a)
+                drawPath(fill, Brush.horizontalGradient(
+                    *(if (coded == 1) blockSafeStops(0f to none, .3f to full, .7f to none, 1f to none) else blockSafeStops(0f to none, .3f to none, .7f to full, 1f to none)),
+                    startX = 0f, endX = p.w,
+                ), blendMode = BlendMode.Plus)
+                if (coded == 2) drawPath(sheen, code.copy(alpha = .21f), style = Stroke(1.2f), blendMode = BlendMode.Plus)
+                continue
+            }
             val l = if (p.dark) 60f else 62f
             val brush = Brush.horizontalGradient(
                 *blockSafeStops(0f to hsl(h, 85f * sat, l, 0f), .3f to hsl(h, 85f * sat, l, a), .7f to hsl(h + 30f, 85f * sat, l + 8f, a),
