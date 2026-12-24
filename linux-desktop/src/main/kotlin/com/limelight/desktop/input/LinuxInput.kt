@@ -6,6 +6,7 @@ import com.limelight.desktop.LinuxShell
 import com.limelight.diag.DiagLog
 import com.limelight.shell.VolumeHud
 import com.limelight.desktop.streaming.PadMenuButtons
+import com.limelight.shell.ui.HoldPace
 import com.limelight.shell.ui.WheelTouch
 import com.limelight.shell.platform.InputDevice
 import com.limelight.shell.platform.KeyEvent
@@ -82,6 +83,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private val focus = object : java.awt.event.WindowAdapter() {
         override fun windowLostFocus(event: java.awt.event.WindowEvent) {
             DiagLog.i("Window", "Focus lost (to ${event.oppositeWindow?.javaClass?.simpleName ?: "another app"})") // l10n-ignore
+            // A held direction's release goes elsewhere (ShellActivity.android.kt:445)
+            HoldPace.release()
             if (inGamescope) {
                 // Sony's sign-in window (LinuxPsSignIn) has the focus while it shows: taking it back made the two windows hand it
                 // to each other every few milliseconds (DELOS-linux#37)
@@ -105,6 +108,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
      * coming back returns into a parked console stream ([LinuxShell.resumeParkedConsole]).
      */
     private fun gamescopeFocusChanged(focused: Boolean) = EventQueue.invokeLater {
+        if (!focused) HoldPace.release()
         shell.streams.active?.handleFocusChange(focused)
         if (focused) { steamPark.stop(); shell.resumeParkedConsole() } else steamPark.restart()
     }
