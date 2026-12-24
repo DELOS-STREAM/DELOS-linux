@@ -44,4 +44,13 @@ class MarqueeMotionTest {
         assertEquals(0f, MarqueeMotion.bounceOffset(5000, 0f, speed), 0f)
         assertEquals(0f, MarqueeMotion.bounceOffset(5000, travel, 0f), 0f)
     }
+
+    @Test
+    fun `one way there and back ends at the start`() {
+        val end = MarqueeMotion.bounceMs(travel = 100f, speed = 50f)
+        assertEquals(MarqueeMotion.START_DELAY_MS + 2000 + MarqueeMotion.LOOP_DELAY_MS + 2000, end)
+        assertEquals(0f, MarqueeMotion.bounceOffset(end, 100f, 50f), .01f)
+        assertEquals(50f, MarqueeMotion.bounceOffset(end - 1000, 100f, 50f), .01f)
+        assertEquals(0L, MarqueeMotion.bounceMs(travel = 0f, speed = 50f))
+    }
 }

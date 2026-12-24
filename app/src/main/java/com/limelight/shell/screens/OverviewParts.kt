@@ -375,7 +375,4 @@ internal fun Modifier.hoverFocus(requester: FocusRequester, onHover: () -> Unit)
 
 /** The text shadow of the header's lines over the hero (`text-shadow: 0 2px 8px rgba(0,0,0,.6)`). */
 @Composable
-internal fun headerShadow(): Shadow {
-    val k = stageUnit()
-    return Shadow(Color.Black.copy(alpha = .6f), Offset(0f, 2f * k), 8f * k)
-}
+internal fun headerShadow(): Shadow = com.limelight.shell.ui.textShadow(.6f, 2f, 8f, stageUnit())

@@ -112,6 +112,9 @@ internal class PreviewContext(base: Context, private val root: File) : ContextWr
     private fun dir(name: String) = File(root, name).apply { mkdirs() }
 
     override fun getApplicationContext(): Context = this
+    // Before Android 12 a context hands these to its application context: this one, without an end
+    override fun registerComponentCallbacks(callback: android.content.ComponentCallbacks) = baseContext.registerComponentCallbacks(callback)
+    override fun unregisterComponentCallbacks(callback: android.content.ComponentCallbacks) = baseContext.unregisterComponentCallbacks(callback)
     override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences {
         val created: Boolean
         val shared = synchronized(prefs) {

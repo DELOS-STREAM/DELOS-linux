@@ -17,7 +17,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <mutex>
-#include <thread>
+#include <optional>
 #include <vector>
 
 struct LinuxAudioRenderer::Impl {
@@ -25,11 +25,19 @@ struct LinuxAudioRenderer::Impl {
     pa_threaded_mainloop* mainloop = nullptr;
     pa_context* context = nullptr;
     pa_stream* stream = nullptr;
+    /** Ends a write's wait for room when the server asks for nothing (writePlayback). */
+    pa_time_event* roomTimer = nullptr;
     bool mainloopStarted = false;
-    int sampleRate = 0;
+    /** How long the server may take to answer while the output opens. */
+    pa_usec_t replyTimeoutUsec = 0;
+    // The output as it was asked for (openPlayback): it may open again during the stream (outputReady)
+    std::string sinkMatch;
+    std::string streamName;
+    bool foldable = false;
+    std::atomic<int> sampleRate{0};
     /** The sound server's channels, and the decoder's: more when a surround stream folds to stereo for a stereo output. */
-    int channels = 0;
-    int sourceChannels = 0;
+    std::atomic<int> channels{0};
+    std::atomic<int> sourceChannels{0};
     std::vector<std::int16_t> folded;
     std::string backend = "closed";
     std::mutex submitMutex;
@@ -37,8 +45,17 @@ struct LinuxAudioRenderer::Impl {
     std::atomic_bool ready{false};
     std::atomic_bool streamFailed{false};
     std::atomic_bool started{false};
+    /** The output is open; false before that and from the moment it is lost until it is open again. */
+    std::atomic_bool open{false};
+    /** Since when blocking writes have found no room, none written in between. The playing thread's. */
+    std::optional<std::chrono::steady_clock::time_point> refusedSince;
+    /** The earliest time of the next attempt to open a lost output. The playing thread's. */
+    std::chrono::steady_clock::time_point reopenAt{};
     std::atomic<std::uint64_t> underruns{0};
     std::atomic<std::uint64_t> deviceMoves{0};
+    std::atomic<std::uint64_t> losses{0};
+    std::atomic<std::uint64_t> reopens{0};
+    std::atomic<int> lossReason{0};
     // LinuxAudioRenderer::Stats: what playback did, and the loudest sample since the last takeStats
     std::atomic<std::uint64_t> packets{0};
     std::atomic<std::uint64_t> decodeFailures{0};
@@ -49,7 +66,7 @@ struct LinuxAudioRenderer::Impl {
 
 namespace {
 constexpr int kMaximumOpusFrames = 5760; // 120 ms at 48 kHz
-// The server's queue for the stream: 40 ms, at most 120 ms; a write waits at most that long for room (submit, submitPcm)
+// The server's queue for the stream: 40 ms, at most 120 ms; a write waits at most that long for room (writePlayback)
 constexpr std::uint32_t kTargetBufferUsec = 40000;
 constexpr std::uint32_t kMaximumBufferUsec = 120000;
 // Playback starts, and after the queue ran dry starts again, only once this much audio is queued (prebuf). Without it the queue
@@ -57,6 +74,11 @@ constexpr std::uint32_t kMaximumBufferUsec = 120000;
 // Mode), heard as crackling although every sample arrived. 20 ms of cushion absorbs the arrival jitter.
 constexpr std::uint32_t kStartBufferUsec = 20000;
 constexpr pa_usec_t kConnectTimeoutUsec = 5 * PA_USEC_PER_SEC;
+// A lost output (outputReady): how long a server that takes nothing keeps the stream, how often DELOS opens a new one, and how long
+// the server may take to answer then (the playing thread waits for it, and the end of the stream for that thread)
+constexpr std::chrono::seconds kStallTime{2};
+constexpr std::chrono::seconds kReopenInterval{2};
+constexpr pa_usec_t kReopenTimeoutUsec = PA_USEC_PER_SEC;
 
 void signalMainloop(pa_context*, void* userdata) {
     auto* state = static_cast<LinuxAudioRenderer::Impl*>(userdata);
@@ -104,7 +126,7 @@ template<typename Pending, typename Ready>
 bool waitForPulse(LinuxAudioRenderer::Impl* state, Pending pending, Ready ready) {
     if (!pending()) return ready();
     PulseDeadline deadline{state->mainloop};
-    auto* timer = pa_context_rttime_new(state->context, pa_rtclock_now() + kConnectTimeoutUsec, pulseDeadlineReached, &deadline);
+    auto* timer = pa_context_rttime_new(state->context, pa_rtclock_now() + state->replyTimeoutUsec, pulseDeadlineReached, &deadline);
     if (timer == nullptr) return false;
     while (!deadline.expired && pending()) pa_threaded_mainloop_wait(state->mainloop);
     pa_threaded_mainloop_get_api(state->mainloop)->time_free(timer);
@@ -201,16 +223,18 @@ void streamWritable(pa_stream*, size_t, void* userdata) {
     if (state->mainloop != nullptr) pa_threaded_mainloop_signal(state->mainloop, 0);
 }
 
+void roomTimerFired(pa_mainloop_api*, pa_time_event*, const timeval*, void* userdata) { signalMainloop(nullptr, userdata); }
+
 /**
- * Connects to the PulseAudio-protocol server and opens a corked playback stream of 16-bit [channels] at [sampleRate] on the default
- * sink, or on the sink [sinkMatch] names (empty: the default). [foldable]: a surround stream that the default sink cannot play
+ * Connects to the PulseAudio-protocol server and opens a corked playback stream of 16-bit sourceChannels at sampleRate on the default
+ * sink, or on the sink sinkMatch names (empty: the default). foldable: a surround stream that the default sink cannot play
  * (stereo or mono) opens as stereo and [LinuxAudioRenderer::submit] folds it, as Android's audio framework downmixes. The caller
- * holds the renderer's lifecycle lock and cleans up on false.
+ * holds the renderer's lifecycle lock and closes it on false.
  */
-bool openPlayback(LinuxAudioRenderer::Impl* impl, int sampleRate, int channels, const std::string& sinkMatch, const char* streamName,
-                  bool foldable = false) {
-    impl->sampleRate = sampleRate;
-    impl->sourceChannels = channels;
+bool openPlayback(LinuxAudioRenderer::Impl* impl, pa_usec_t replyTimeoutUsec) {
+    impl->replyTimeoutUsec = replyTimeoutUsec;
+    const std::string& sinkMatch = impl->sinkMatch;
+    int channels = impl->sourceChannels;
     impl->channels = channels;
     impl->mainloop = pa_threaded_mainloop_new();
     if (impl->mainloop == nullptr) return false;
@@ -222,7 +246,7 @@ bool openPlayback(LinuxAudioRenderer::Impl* impl, int sampleRate, int channels, 
     pa_threaded_mainloop_lock(impl->mainloop);
     bool ok = pa_context_connect(impl->context, nullptr, PA_CONTEXT_NOFLAGS, nullptr) >= 0 && waitForContext(impl);
     std::string device;
-    if (ok && foldable && sinkMatch.empty()) {
+    if (ok && impl->foldable && sinkMatch.empty()) {
         const int sinkChannels = defaultSinkChannels(impl);
         if (surround::foldsToStereo(channels, sinkChannels)) channels = impl->channels = 2;
     }
@@ -238,10 +262,10 @@ bool openPlayback(LinuxAudioRenderer::Impl* impl, int sampleRate, int channels, 
         map = search.map;
     }
     if (ok) {
-        pa_sample_spec spec{PA_SAMPLE_S16LE, static_cast<std::uint32_t>(sampleRate), static_cast<std::uint8_t>(channels)};
+        pa_sample_spec spec{PA_SAMPLE_S16LE, static_cast<std::uint32_t>(impl->sampleRate.load()), static_cast<std::uint8_t>(channels)};
         if (!pa_sample_spec_valid(&spec)) ok = false;
         else {
-            impl->stream = pa_stream_new(impl->context, streamName, &spec, pa_channel_map_valid(&map) ? &map : nullptr);
+            impl->stream = pa_stream_new(impl->context, impl->streamName.c_str(), &spec, pa_channel_map_valid(&map) ? &map : nullptr);
             if (impl->stream == nullptr) ok = false;
         }
     }
@@ -264,77 +288,27 @@ bool openPlayback(LinuxAudioRenderer::Impl* impl, int sampleRate, int channels, 
             waitForStream(impl);
     }
     if (ok) {
+        impl->roomTimer = pa_context_rttime_new(impl->context, PA_USEC_INVALID, roomTimerFired, impl);
+        ok = impl->roomTimer != nullptr;
+    }
+    if (ok) {
         const char* server = pa_context_get_server(impl->context);
         impl->backend = std::string("pulse-protocol:") + (server == nullptr ? "default" : server) + (device.empty() ? "" : " sink=" + device) +
             (impl->sourceChannels != impl->channels ? " downmix=" + std::to_string(impl->sourceChannels) + "to" + std::to_string(impl->channels) : "");
     }
     pa_threaded_mainloop_unlock(impl->mainloop);
+    impl->open = ok;
     return ok;
 }
-} // namespace
 
-LinuxAudioRenderer::LinuxAudioRenderer() : impl(std::make_unique<Impl>()) {}
-LinuxAudioRenderer::~LinuxAudioRenderer() { cleanup(); }
-
-bool LinuxAudioRenderer::initialize(int sampleRate, int channels, int streams, int coupledStreams,
-                                    const unsigned char* mapping, int mappingLength) {
-    cleanup();
-    std::unique_lock<std::mutex> lifecycle(impl->submitMutex);
-    if (sampleRate < 8000 || sampleRate > 192000 || channels < 1 || channels > 8 || mapping == nullptr ||
-        mappingLength != channels || streams < 1 || coupledStreams < 0 || coupledStreams > streams ||
-        streams + coupledStreams > channels) return false;
-
-    int opusError = OPUS_OK;
-    impl->decoder = opus_multistream_decoder_create(sampleRate, channels, streams, coupledStreams, mapping, &opusError);
-    if (opusError != OPUS_OK || impl->decoder == nullptr || !openPlayback(impl.get(), sampleRate, channels, "", "DELOS GameStream", true)) {
-        lifecycle.unlock();
-        cleanup();
-        return false;
-    }
-    impl->streamFailed = false;
-    return true;
-}
-
-bool LinuxAudioRenderer::initializePcm(int sampleRate, int channels, const std::string& sinkMatch) {
-    cleanup();
-    std::unique_lock<std::mutex> lifecycle(impl->submitMutex);
-    if (sampleRate < 8000 || sampleRate > 192000 || channels < 1 || channels > 8) return false;
-    if (!openPlayback(impl.get(), sampleRate, channels, sinkMatch, sinkMatch.empty() ? "DELOS PlayStation" : "DELOS DualSense haptics")) {
-        lifecycle.unlock();
-        cleanup();
-        return false;
-    }
-    impl->streamFailed = false;
-    return true;
-}
-
-bool LinuxAudioRenderer::start() {
-    std::lock_guard<std::mutex> lifecycle(impl->submitMutex);
-    if (impl->mainloop == nullptr || impl->stream == nullptr || impl->streamFailed) return false;
-    pa_threaded_mainloop_lock(impl->mainloop);
-    pa_operation* operation = pa_stream_cork(impl->stream, 0, nullptr, nullptr);
-    const int result = operation == nullptr ? -1 : 0;
-    if (operation != nullptr) pa_operation_unref(operation);
-    pa_threaded_mainloop_unlock(impl->mainloop);
-    impl->started = result >= 0;
-    return impl->started;
-}
-
-void LinuxAudioRenderer::stop() {
-    if (impl == nullptr) return;
-    std::lock_guard<std::mutex> lifecycle(impl->submitMutex);
-    if (impl->mainloop == nullptr || impl->stream == nullptr) return;
-    pa_threaded_mainloop_lock(impl->mainloop);
-    if (pa_operation* operation = pa_stream_cork(impl->stream, 1, nullptr, nullptr)) pa_operation_unref(operation);
-    if (pa_operation* operation = pa_stream_flush(impl->stream, nullptr, nullptr)) pa_operation_unref(operation);
-    pa_threaded_mainloop_unlock(impl->mainloop);
-    impl->started = false;
-}
-
-void LinuxAudioRenderer::cleanup() {
-    if (impl == nullptr) return;
-    std::lock_guard<std::mutex> lifecycle(impl->submitMutex);
+/** Closes the output, open or not; the decoder and the numbers stay. The caller holds the renderer's lifecycle lock. */
+void closePlayback(LinuxAudioRenderer::Impl* impl) {
+    impl->open = false;
     if (impl->mainloop != nullptr && impl->mainloopStarted) pa_threaded_mainloop_lock(impl->mainloop);
+    if (impl->roomTimer != nullptr) {
+        pa_threaded_mainloop_get_api(impl->mainloop)->time_free(impl->roomTimer);
+        impl->roomTimer = nullptr;
+    }
     if (impl->stream != nullptr) {
         pa_stream_set_state_callback(impl->stream, nullptr, nullptr);
         pa_stream_set_underflow_callback(impl->stream, nullptr, nullptr);
@@ -358,22 +332,164 @@ void LinuxAudioRenderer::cleanup() {
         pa_threaded_mainloop_free(impl->mainloop);
         impl->mainloop = nullptr;
     }
-    if (impl->decoder != nullptr) opus_multistream_decoder_destroy(impl->decoder);
-    impl->decoder = nullptr;
     impl->ready = false;
     impl->streamFailed = false;
-    impl->started = false;
-    impl->sampleRate = 0;
-    impl->channels = 0;
-    impl->sourceChannels = 0;
     impl->backend = "closed";
 }
 
+/** Starts the open stream's playback; whether the request went out. The caller holds the renderer's lifecycle lock. */
+bool uncork(LinuxAudioRenderer::Impl* impl) {
+    impl->refusedSince.reset();
+    pa_threaded_mainloop_lock(impl->mainloop);
+    pa_operation* operation = pa_stream_cork(impl->stream, 0, nullptr, nullptr);
+    if (operation != nullptr) pa_operation_unref(operation);
+    pa_threaded_mainloop_unlock(impl->mainloop);
+    return operation != nullptr;
+}
+
+/**
+ * Whether the output can take sound. One on the default sink that the sound server ended (it restarted, or dropped the stream) or that
+ * took nothing for [kStallTime] (its sink stopped) is lost for good: it is closed and a new one opened, every [kReopenInterval] until
+ * one is, so the sound comes back during the stream (DELOS-STREAM/DELOS-linux#57). A named device's output stays lost: its owner opens the
+ * device again once it is back (PadVoiceCoils). The caller holds the renderer's lifecycle lock.
+ */
+bool outputReady(LinuxAudioRenderer::Impl* impl) {
+    if (!impl->sinkMatch.empty()) return !impl->streamFailed;
+    const auto now = std::chrono::steady_clock::now();
+    if (impl->open) {
+        const bool stalled = impl->refusedSince && now - *impl->refusedSince >= kStallTime;
+        if (!impl->streamFailed && !stalled) return true;
+        int reason = LinuxAudioRenderer::Stats::kStalled;
+        if (impl->streamFailed) {
+            pa_threaded_mainloop_lock(impl->mainloop);
+            reason = pa_context_errno(impl->context);
+            pa_threaded_mainloop_unlock(impl->mainloop);
+        }
+        impl->lossReason = reason;
+        ++impl->losses;
+        closePlayback(impl);
+    }
+    if (now < impl->reopenAt) return false;
+    impl->reopenAt = now + kReopenInterval;
+    if (!openPlayback(impl, kReopenTimeoutUsec) || !uncork(impl)) {
+        closePlayback(impl);
+        return false;
+    }
+    ++impl->reopens;
+    return true;
+}
+
+/**
+ * Writes [frames] interleaved frames once the server has room for them; whether it did. [blocking] waits for it, as Android's
+ * AudioTrack write does, at most [kMaximumBufferUsec]: the server's request for more ends the wait, and roomTimer does when none
+ * comes. Without the timer a server that stopped asking kept the writing thread here for ever. The caller holds the renderer's
+ * lifecycle lock and an output that is ready.
+ */
+bool writePlayback(LinuxAudioRenderer::Impl* impl, const std::int16_t* pcm, int frames, bool blocking) {
+    const size_t bytes = static_cast<size_t>(frames) * static_cast<size_t>(impl->channels) * sizeof(std::int16_t);
+    bool written = false;
+    pa_threaded_mainloop_lock(impl->mainloop);
+    const pa_usec_t giveUp = pa_rtclock_now() + kMaximumBufferUsec;
+    while (impl->started && !impl->streamFailed && pa_stream_get_state(impl->stream) == PA_STREAM_READY) {
+        const size_t writable = pa_stream_writable_size(impl->stream);
+        if (writable != static_cast<size_t>(-1) && writable >= bytes) {
+            written = pa_stream_write(impl->stream, pcm, bytes, nullptr, 0, PA_SEEK_RELATIVE) == 0;
+            break;
+        }
+        if (!blocking || pa_rtclock_now() >= giveUp) break;
+        pa_context_rttime_restart(impl->context, impl->roomTimer, giveUp);
+        pa_threaded_mainloop_wait(impl->mainloop);
+    }
+    pa_threaded_mainloop_unlock(impl->mainloop);
+    if (written) impl->refusedSince.reset();
+    else if (blocking && !impl->refusedSince) impl->refusedSince = std::chrono::steady_clock::now();
+    return written;
+}
+} // namespace
+
+LinuxAudioRenderer::LinuxAudioRenderer() : impl(std::make_unique<Impl>()) {}
+LinuxAudioRenderer::~LinuxAudioRenderer() { cleanup(); }
+
+bool LinuxAudioRenderer::initialize(int sampleRate, int channels, int streams, int coupledStreams,
+                                    const unsigned char* mapping, int mappingLength) {
+    cleanup();
+    std::unique_lock<std::mutex> lifecycle(impl->submitMutex);
+    if (sampleRate < 8000 || sampleRate > 192000 || channels < 1 || channels > 8 || mapping == nullptr ||
+        mappingLength != channels || streams < 1 || coupledStreams < 0 || coupledStreams > streams ||
+        streams + coupledStreams > channels) return false;
+
+    int opusError = OPUS_OK;
+    impl->decoder = opus_multistream_decoder_create(sampleRate, channels, streams, coupledStreams, mapping, &opusError);
+    impl->sampleRate = sampleRate;
+    impl->sourceChannels = channels;
+    impl->sinkMatch.clear();
+    impl->streamName = "DELOS GameStream";
+    impl->foldable = true;
+    if (opusError != OPUS_OK || impl->decoder == nullptr || !openPlayback(impl.get(), kConnectTimeoutUsec)) {
+        lifecycle.unlock();
+        cleanup();
+        return false;
+    }
+    return true;
+}
+
+bool LinuxAudioRenderer::initializePcm(int sampleRate, int channels, const std::string& sinkMatch) {
+    cleanup();
+    std::unique_lock<std::mutex> lifecycle(impl->submitMutex);
+    if (sampleRate < 8000 || sampleRate > 192000 || channels < 1 || channels > 8) return false;
+    impl->sampleRate = sampleRate;
+    impl->sourceChannels = channels;
+    impl->sinkMatch = sinkMatch;
+    impl->streamName = sinkMatch.empty() ? "DELOS PlayStation" : "DELOS DualSense haptics";
+    impl->foldable = false;
+    if (!openPlayback(impl.get(), kConnectTimeoutUsec)) {
+        lifecycle.unlock();
+        cleanup();
+        return false;
+    }
+    return true;
+}
+
+bool LinuxAudioRenderer::start() {
+    std::lock_guard<std::mutex> lifecycle(impl->submitMutex);
+    if (!impl->open || impl->streamFailed) return false;
+    impl->started = uncork(impl.get());
+    return impl->started;
+}
+
+void LinuxAudioRenderer::stop() {
+    if (impl == nullptr) return;
+    // Before the lock: the playing thread takes it packet after packet, and starts no other one from here on
+    impl->started = false;
+    std::lock_guard<std::mutex> lifecycle(impl->submitMutex);
+    if (!impl->open) return;
+    pa_threaded_mainloop_lock(impl->mainloop);
+    if (pa_operation* operation = pa_stream_cork(impl->stream, 1, nullptr, nullptr)) pa_operation_unref(operation);
+    if (pa_operation* operation = pa_stream_flush(impl->stream, nullptr, nullptr)) pa_operation_unref(operation);
+    pa_threaded_mainloop_unlock(impl->mainloop);
+}
+
+void LinuxAudioRenderer::cleanup() {
+    if (impl == nullptr) return;
+    impl->started = false;
+    std::lock_guard<std::mutex> lifecycle(impl->submitMutex);
+    closePlayback(impl.get());
+    if (impl->decoder != nullptr) opus_multistream_decoder_destroy(impl->decoder);
+    impl->decoder = nullptr;
+    impl->sampleRate = 0;
+    impl->channels = 0;
+    impl->sourceChannels = 0;
+    impl->reopenAt = {};
+    for (auto* count : {&impl->packets, &impl->decodeFailures, &impl->framesWritten, &impl->framesDropped, &impl->underruns,
+                        &impl->deviceMoves, &impl->losses, &impl->reopens}) count->store(0, std::memory_order_relaxed);
+    impl->lossReason = 0;
+    impl->peak = 0;
+}
+
 void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
-    if (impl == nullptr || !impl->started || impl->streamFailed || length < 0 ||
-        (length > 0 && packet == nullptr) || length > 65536) return;
+    if (impl == nullptr || !impl->started || length < 0 || (length > 0 && packet == nullptr) || length > 65536) return;
     std::lock_guard<std::mutex> guard(impl->submitMutex);
-    if (!impl->started || impl->streamFailed) return;
+    if (!impl->started) return;
     impl->packets.fetch_add(1, std::memory_order_relaxed);
     auto& pcm = impl->pcm;
     int frames = 0;
@@ -385,29 +501,19 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length) {
     int loudest = 0;
     for (const std::int16_t sample : pcm) loudest = std::max(loudest, std::abs(static_cast<int>(sample)));
     if (loudest > impl->peak.load(std::memory_order_relaxed)) impl->peak.store(loudest, std::memory_order_relaxed);
-    const std::int16_t* out = pcm.data();
-    if (impl->sourceChannels != impl->channels) {
-        impl->folded.resize(static_cast<size_t>(frames) * 2);
-        surround::downmixToStereo(pcm.data(), frames, impl->sourceChannels, impl->folded.data());
-        out = impl->folded.data();
-    }
     bool written = false;
-    pa_threaded_mainloop_lock(impl->mainloop);
-    // Waits for room as Android's AudioTrack write blocks (AndroidAudioRenderer.playDecodedAudio): the server's queue stays full
-    // and the backlog waits in the stream core's queue, which cbAudioSubmit bounds at 40 ms as Android does. Dropping a packet
-    // whenever the queue was full cut the sound in a steady pattern. At most kMaximumBufferUsec, then the packet is dropped.
-    const auto giveUp = std::chrono::steady_clock::now() + std::chrono::microseconds(kMaximumBufferUsec);
-    const size_t bytes = static_cast<size_t>(frames) * static_cast<size_t>(impl->channels) * sizeof(std::int16_t);
-    while (!impl->streamFailed && pa_stream_get_state(impl->stream) == PA_STREAM_READY) {
-        const size_t writable = pa_stream_writable_size(impl->stream);
-        if (writable != static_cast<size_t>(-1) && writable >= bytes) {
-            written = pa_stream_write(impl->stream, out, bytes, nullptr, 0, PA_SEEK_RELATIVE) == 0;
-            break;
+    if (outputReady(impl.get())) {
+        const std::int16_t* out = pcm.data();
+        if (impl->sourceChannels != impl->channels) {
+            impl->folded.resize(static_cast<size_t>(frames) * 2);
+            surround::downmixToStereo(pcm.data(), frames, impl->sourceChannels, impl->folded.data());
+            out = impl->folded.data();
         }
-        if (std::chrono::steady_clock::now() >= giveUp) break;
-        pa_threaded_mainloop_wait(impl->mainloop);
+        // Waits for room as Android's AudioTrack write blocks (AndroidAudioRenderer.playDecodedAudio): the server's queue stays full
+        // and the backlog waits in the stream core's queue, which cbAudioSubmit bounds at 40 ms as Android does. Dropping a packet
+        // whenever the queue was full cut the sound in a steady pattern.
+        written = writePlayback(impl.get(), out, frames, true);
     }
-    pa_threaded_mainloop_unlock(impl->mainloop);
     (written ? impl->framesWritten : impl->framesDropped).fetch_add(static_cast<std::uint64_t>(frames), std::memory_order_relaxed);
 }
 
@@ -422,30 +528,20 @@ LinuxAudioRenderer::Stats LinuxAudioRenderer::takeStats() {
     stats.framesDropped = impl->framesDropped.load(std::memory_order_relaxed);
     stats.underruns = impl->underruns.load(std::memory_order_relaxed);
     stats.peak = impl->peak.exchange(0, std::memory_order_relaxed);
+    stats.deviceMoves = impl->deviceMoves.load(std::memory_order_relaxed);
+    stats.losses = impl->losses.load(std::memory_order_relaxed);
+    stats.reopens = impl->reopens.load(std::memory_order_relaxed);
+    stats.lossReason = impl->lossReason;
+    stats.open = impl->open;
     return stats;
 }
 
 bool LinuxAudioRenderer::submitPcm(const std::int16_t* pcm, int frames, bool blocking) {
-    if (impl == nullptr || pcm == nullptr || frames <= 0 || !impl->started || impl->streamFailed) return false;
+    if (impl == nullptr || pcm == nullptr || frames <= 0 || !impl->started) return false;
     std::lock_guard<std::mutex> guard(impl->submitMutex);
-    if (!impl->started || impl->streamFailed || impl->decoder != nullptr) return false;
-    const size_t bytes = static_cast<size_t>(frames) * static_cast<size_t>(impl->channels) * sizeof(std::int16_t);
-    bool written = false;
-    pa_threaded_mainloop_lock(impl->mainloop);
-    // Blocking: waits for room as Android's AudioTrack write does, so the caller's playback loop is paced by the device; at most
-    // kMaximumBufferUsec, after which the frame is dropped rather than stall the caller
-    const auto giveUp = std::chrono::steady_clock::now() + std::chrono::microseconds(kMaximumBufferUsec);
-    while (!impl->streamFailed && impl->started && pa_stream_get_state(impl->stream) == PA_STREAM_READY) {
-        const size_t writable = pa_stream_writable_size(impl->stream);
-        if (writable != static_cast<size_t>(-1) && writable >= bytes) {
-            written = pa_stream_write(impl->stream, pcm, bytes, nullptr, 0, PA_SEEK_RELATIVE) >= 0;
-            break;
-        }
-        if (!blocking || std::chrono::steady_clock::now() >= giveUp) break;
-        pa_threaded_mainloop_wait(impl->mainloop);
-    }
-    pa_threaded_mainloop_unlock(impl->mainloop);
-    return written;
+    if (!impl->started || impl->decoder != nullptr || !outputReady(impl.get())) return false;
+    // Blocking, the caller's playback loop is paced by the device; what finds no room in time is dropped rather than stall the caller
+    return writePlayback(impl.get(), pcm, frames, blocking);
 }
 
 std::string LinuxAudioRenderer::backendName() const {
@@ -455,9 +551,7 @@ std::string LinuxAudioRenderer::backendName() const {
 }
 
 int LinuxAudioRenderer::streamChannels() const {
-    if (impl == nullptr) return 0;
-    std::lock_guard<std::mutex> lifecycle(impl->submitMutex);
-    return impl->sourceChannels;
+    return impl != nullptr && impl->open ? impl->sourceChannels.load() : 0;
 }
 
 bool LinuxAudioRenderer::decoderSmoke(int& decodedFrames, int& concealedFrames, std::uint64_t& checksum) {

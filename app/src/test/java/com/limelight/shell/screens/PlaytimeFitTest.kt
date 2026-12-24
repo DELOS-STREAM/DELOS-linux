@@ -5,7 +5,16 @@ import org.junit.Test
 
 /** The stat block never shrinks: it gives up the last-streamed column, then the long unit, then scrolls. */
 class PlaytimeFitTest {
-    private fun pick(available: Int) = PlaytimeFit.pick(full = 500, statOnly = 300, short = 200, available = available)
+    private val asked = mutableListOf<PlaytimeFit>()
+
+    private fun pick(available: Int, full: Int = 500, statOnly: Int = 300, short: Int = 200) = PlaytimeFit.pick(available) {
+        asked += it
+        when (it) {
+            PlaytimeFit.FULL -> full
+            PlaytimeFit.STAT_ONLY -> statOnly
+            else -> short
+        }
+    }
 
     @Test fun fullWhileEverythingFits() {
         assertEquals(PlaytimeFit.FULL, pick(900))
@@ -29,7 +38,16 @@ class PlaytimeFitTest {
 
     @Test fun anAlreadyShortFormIsNotShortened() {
         // Without a last-streamed value the full form is as wide as the stat alone
-        assertEquals(PlaytimeFit.FULL, PlaytimeFit.pick(full = 300, statOnly = 300, short = 200, available = 300))
+        assertEquals(PlaytimeFit.FULL, pick(300, full = 300))
+    }
+
+    /** Each form is composed and measured to know its width, at every focus move on Home. */
+    @Test fun aShorterFormIsMeasuredOnlyWhenTheLongerOneDoesNotFit() {
+        pick(500)
+        assertEquals(listOf(PlaytimeFit.FULL), asked)
+        asked.clear()
+        pick(300)
+        assertEquals(listOf(PlaytimeFit.FULL, PlaytimeFit.STAT_ONLY), asked)
     }
 
     @Test fun theBadgesKeepTheirWidthWhileTheyFitBesideTheBlock() {

@@ -19,10 +19,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.SubcomposeLayout
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.LocalContext
@@ -64,11 +64,14 @@ internal enum class PlaytimeFit {
     SCROLL;
 
     companion object {
-        /** The first form whose width ([full], [statOnly], [short], pixels) is at most [available]; the block never shrinks. */
-        fun pick(full: Int, statOnly: Int, short: Int, available: Int): PlaytimeFit = when {
-            full <= available -> FULL
-            statOnly <= available -> STAT_ONLY
-            short <= available -> SHORT
+        /**
+         * The first form whose [width] (pixels) is at most [available]; the block never shrinks. A shorter form's width is asked for only
+         * when the longer one does not fit: each is a composed row of texts, and Home picks one at every focus move.
+         */
+        inline fun pick(available: Int, width: (PlaytimeFit) -> Int): PlaytimeFit = when {
+            width(FULL) <= available -> FULL
+            width(STAT_ONLY) <= available -> STAT_ONLY
+            width(SHORT) <= available -> SHORT
             else -> SCROLL
         }
     }
@@ -137,18 +140,15 @@ internal fun StreamingTimeBlock(playtime: Playtime, resumes: Int, modifier: Modi
     val scrollKey = texts.full.number + texts.short.unit + texts.last
     SubcomposeLayout(modifier) { constraints ->
         val available = constraints.maxWidth
-        val unbounded = Constraints()
-        val measured = listOf(PlaytimeFit.FULL, PlaytimeFit.STAT_ONLY, PlaytimeFit.SHORT).associateWith { fit ->
-            subcompose(fit) { StatRow(texts, fit, height) }.first().measure(unbounded)
+        lateinit var form: Placeable
+        val fit = PlaytimeFit.pick(available) { fit ->
+            form = subcompose(fit) { StatRow(texts, fit, height) }.first().measure(Constraints())
+            form.width
         }
-        val fit = PlaytimeFit.pick(
-            measured.getValue(PlaytimeFit.FULL).width, measured.getValue(PlaytimeFit.STAT_ONLY).width,
-            measured.getValue(PlaytimeFit.SHORT).width, available,
-        )
         val shown = if (fit == PlaytimeFit.SCROLL) {
             subcompose(fit) { MarqueeContent(scrollKey, Modifier.height(height)) { StatRow(texts, PlaytimeFit.SHORT, height) } }
                 .first().measure(Constraints(maxWidth = available))
-        } else measured.getValue(fit)
+        } else form
         layout(shown.width, shown.height) { shown.place(0, 0) }
     }
 }
@@ -217,7 +217,7 @@ internal fun valueStyle(color: Color, size: Int, weight: FontWeight, shadow: Sha
 )
 
 /** A soft dark shadow under the block's texts: all the readability they get, no plate behind them. */
-private val TEXT_SHADOW = Shadow(Color.Black.copy(alpha = .6f), Offset(0f, 2f), 8f)
+private val TEXT_SHADOW: Shadow get() = com.limelight.shell.ui.textShadow(.6f, 2f, 8f, k = 1f)
 
 /**
  * The thin bar between the block's two columns: 2 px wide, [StatLines.bar] high, the accent at 70 % in the middle and fading to

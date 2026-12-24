@@ -374,6 +374,15 @@ fun Modifier.glass(
 }
 
 /**
+ * A large glass surface (a panel, a dialog's card, the side menu's box): its [glassHalo], its clip to [shape] and PANEL [glass] of [tint] over
+ * [source]. A TV draws its plate in the shape without the clip: a rounded clip makes the GPU mask every element drawn inside it, on every
+ * frame the panel redraws, a focus move in it too (docs/gui/PERFORMANCE.md). So the content has to stay inside the shape by itself, by its padding.
+ */
+@Composable
+internal fun Modifier.glassPanel(tint: Color, shape: RoundedCornerShape, source: HazeState? = LocalBackdropHaze.current): Modifier =
+    if (rememberTv()) background(tvPlate(tint), shape) else glassHalo(shape, source).clip(shape).glass(GlassRole.PANEL, tint, shape, source)
+
+/**
  * Liquid Glass's bezel on the iPad: a soft light band along the inside of the edge, brightest where the edge faces the light
  * ([GlassLight]: the top and bottom at rest), never dark. Haze widens its rim light only through its edge softness, which also fades the
  * glass's own fill at the edge into a dark band, so the band is drawn here: [BEZEL_STEPS] strokes of the outline clipped to the shape,
@@ -776,9 +785,7 @@ private fun androidx.compose.animation.AnimatedVisibilityScope.SideMenuBox(
                 renderEffect = if (radius > .5f) androidx.compose.ui.graphics.BlurEffect(radius, radius, androidx.compose.ui.graphics.TileMode.Decal) else null
             })
             .focusTrap(visible)
-            .glassHalo(shape, backdrop)
-            .clip(shape)
-            .glass(GlassRole.PANEL, colors.surface, shape, backdrop)
+            .glassPanel(colors.surface, shape, backdrop)
             .border(1.px, colors.line, shape),
     ) {
         Column(

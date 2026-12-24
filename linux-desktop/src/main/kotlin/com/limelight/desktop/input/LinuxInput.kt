@@ -401,6 +401,8 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
     private fun pollPads() {
         SdlThread.claim()
         val controllers = SdlController.initialize()
+        // Settings then offer the Rumble feel, which PadRumble plays on every controller's motors
+        com.limelight.shell.settings.DesktopControllers.rumble = controllers
         if (controllers) DiagLog.i("Input", "SDL ${SdlController.version()} reads the controllers") // l10n-ignore
         if (controllers) cuePads.refresh()
         else DiagLog.w("Input", "SDL game controller support is unavailable; controllers will not work") // l10n-ignore

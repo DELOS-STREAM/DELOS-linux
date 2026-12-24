@@ -240,6 +240,15 @@ val surroundSmoke = tasks.register<Exec>("surroundSmoke") {
 }
 tasks.named("test") { dependsOn(surroundSmoke) }
 
+// The sound output's waits and recovery (DELOS-STREAM/DELOS-linux#57) against a made-up sound server.
+val audioOutputSmoke = tasks.register<Exec>("audioOutputSmoke") {
+    dependsOn(buildNativeAdapters)
+    val program = nativeBuildDirectory.get().file("delos-audio-output-smoke").asFile
+    onlyIf { program.isFile }
+    commandLine(program.absolutePath)
+}
+tasks.named("test") { dependsOn(audioOutputSmoke) }
+
 // The HDR presenter's check (DELOS-STREAM/DELOS-linux#7): a P010 HDR10 test picture through its mapping and renderer without a window,
 // skipped where there is no Vulkan device. `-PhdrSmokeWindow` also shows it in the stream window's HDR10 swapchain for two seconds
 // (in a desktop or gamescope session); without it the tests never open a window.
@@ -248,6 +257,13 @@ val videoPlacementSmoke = tasks.register<Exec>("videoPlacementSmoke") {
     commandLine(nativeBuildDirectory.get().file("delos-video-placement-smoke").asFile.absolutePath)
 }
 tasks.named("test") { dependsOn(videoPlacementSmoke) }
+
+// The bridge's limits for a stream request (stream_limits.h), without a host or a decoder.
+val streamLimitsSmoke = tasks.register<Exec>("streamLimitsSmoke") {
+    dependsOn(buildNativeAdapters)
+    commandLine(nativeBuildDirectory.get().file("delos-stream-limits-smoke").asFile.absolutePath)
+}
+tasks.named("test") { dependsOn(streamLimitsSmoke) }
 
 val hdrSmoke = tasks.register<Exec>("hdrSmoke") {
     dependsOn(buildNativeAdapters)

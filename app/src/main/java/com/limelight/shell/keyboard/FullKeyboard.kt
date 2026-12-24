@@ -87,6 +87,7 @@ import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.animatePressScale
 import com.limelight.shell.ui.entranceLayer
+import com.limelight.shell.ui.fullLook
 import com.limelight.shell.ui.glideTarget
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.stageUnit
@@ -255,13 +256,14 @@ private fun KeyboardBar(
                 Modifier
                     .matchParentSize()
                     .graphicsLayer { alpha = barFade.value }
-                    .dropShadow(RectangleShape) {
+                    // No blurred shadow over a TV's 4K stream (docs/gui/PERFORMANCE.md)
+                    .fullLook { dropShadow(RectangleShape) {
                         radius = 60f * k
                         spread = -8f * k
                         offset = Offset(0f, -24f * k)
                         color = Color.Black
                         alpha = .5f
-                    }
+                    } }
                     .background(Brush.verticalGradient(listOf(palette.barTop, palette.barBottom))),
             )
             Box(
@@ -575,6 +577,7 @@ internal fun KeyBubble(
     val fade by animateFloatAsState(if (on) 1f else 0f, tween(POPUP_FADE_MS, easing = Motion.Ease), label = "popupFade")
     val settle by animateFloatAsState(if (on) 1f else 0f, if (reduced) snap() else tween(Motion.PRESS, easing = EaseSpring), label = "popupSettle")
     if (fade <= 0f && !on) return
+    val popupShape = RoundedCornerShape(14f.px)
     Box(
         Modifier
             .offset { IntOffset(bounds.center.x.roundToInt(), (bounds.top - POPUP_LIFT * k).roundToInt()) }
@@ -587,15 +590,15 @@ internal fun KeyBubble(
                 scaleX = s
                 scaleY = s
             }
-            .dropShadow(RoundedCornerShape(14f.px)) {
+            .fullLook { dropShadow(popupShape) {
                 radius = 34f * k
                 spread = -8f * k
                 offset = Offset(0f, 16f * k)
                 color = Color.Black
                 alpha = .7f
-            }
+            } }
             .sizeIn(minWidth = (keyHeight * POPUP_MIN_WIDTH).px, minHeight = (keyHeight * POPUP_HEIGHT).px)
-            .clip(RoundedCornerShape(14f.px))
+            .clip(popupShape)
             .background(palette.popup)
             .padding(horizontal = 24f.px),
         contentAlignment = Alignment.Center,

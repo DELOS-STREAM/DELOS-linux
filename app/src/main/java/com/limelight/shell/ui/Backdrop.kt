@@ -856,16 +856,16 @@ private fun DrawScope.drawContour(p: BgParams, paths: BackgroundPaths, coded: Bo
     val lineBlend = if (p.dark && !coded) BlendMode.Plus else BlendMode.SrcOver
     val r0 = if (p.my) p.acc2 else p.acc
     val r1 = if (p.my) p.acc else p.tint
-    // Android 13+: the shader draws the same lines smoothly (see BackgroundShaders); the glow stays here
+    val glow = if (coded) Color.Red.copy(alpha = if (p.dark) .14f else .2f) else hsl(p.acc, 80f * p.sat1, if (p.dark) 50f else 70f, if (p.dark) .14f else .2f)
+    drawRect(
+        Brush.radialGradient(
+            0f to glow, 1f to if (coded) glow.copy(alpha = 0f) else hsl(p.acc, 80f, 50f, 0f),
+            center = Offset(p.w * .66f, p.h * .5f), radius = p.w * .55f,
+        ),
+        size = Size(p.w, p.h), blendMode = lineBlend,
+    )
+    // Android 13+: the shader draws the same lines smoothly (see BackgroundShaders)
     if (shaderBackgroundsAvailable()) {
-        val glow = if (coded) Color.Red.copy(alpha = if (p.dark) .14f else .2f) else hsl(p.acc, 80f * p.sat1, if (p.dark) 50f else 70f, if (p.dark) .14f else .2f)
-        drawRect(
-            Brush.radialGradient(
-                0f to glow, 1f to if (coded) glow.copy(alpha = 0f) else hsl(p.acc, 80f, 50f, 0f),
-                center = Offset(p.w * .66f, p.h * .5f), radius = p.w * .55f,
-            ),
-            size = Size(p.w, p.h), blendMode = lineBlend,
-        )
         val l = if (p.dark) 68f else 40f
         val c0 = if (coded) Color.Red else hsl(r0, 80f * p.s(r0), l)
         val c1 = if (coded) Color.Green else hsl(r1, 80f * p.s(r1), l)
@@ -880,15 +880,6 @@ private fun DrawScope.drawContour(p: BgParams, paths: BackgroundPaths, coded: Bo
         f[j * nx + i] = sin(x * .0062f + t * .07f) + sin(y * .0081f - t * .05f + x * .002f) + .7f * sin((x - y) * .0047f + t * .09f) +
             .5f * cos(hypot(x - p.w * .66f, y - p.h * .5f) * .011f - t * .12f)
     }
-    val blend = if (p.dark) BlendMode.Plus else BlendMode.SrcOver
-    val glowCenter = Offset(p.w * .66f, p.h * .5f)
-    drawRect(
-        Brush.radialGradient(
-            0f to hsl(p.acc, 80f * p.sat1, if (p.dark) 50f else 70f, if (p.dark) .14f else .2f), 1f to hsl(p.acc, 80f, 50f, 0f),
-            center = glowCenter, radius = p.w * .55f,
-        ),
-        size = Size(p.w, p.h), blendMode = blend,
-    )
     val s = CONTOUR_STEP
     val pts = FloatArray(8)
     val lines = paths.contourLines(nx, ny)
@@ -915,11 +906,13 @@ private fun DrawScope.drawContour(p: BgParams, paths: BackgroundPaths, coded: Bo
         }
         // The lines lean to the main color: the secondary one takes over only in the upper levels (like the shader)
         val u = k / 16f
-        val h = lerpHue(r0, r1, u * (.4f + .6f * u))
-        val color = hsl(h, 80f * (p.s(r0) + p.s(r1)) / 2f, if (p.dark) 68f else 40f, (if (major) .46f else .16f) + k / 16f * (if (p.dark) .18f else .14f))
+        val second = u * (.4f + .6f * u)
+        val alpha = (if (major) .46f else .16f) + k / 16f * (if (p.dark) .18f else .14f)
+        val color = if (coded) androidx.compose.ui.graphics.lerp(Color.Red, Color.Green, second).copy(alpha = alpha)
+        else hsl(lerpHue(r0, r1, second), 80f * (p.s(r0) + p.s(r1)) / 2f, if (p.dark) 68f else 40f, alpha)
         // One batched line draw per level: stroking a path of hundreds of pieces every frame is what made
         // the home screen miss frames. Butt caps: neighbouring segments share their end points exactly, so
         // nothing overlaps (round caps would add up to bright dots at every joint)
-        paint.draw(this, lines, count, color, strokeWidth = if (major) 1.7f else 1f, plus = p.dark)
+        paint.draw(this, lines, count, color, strokeWidth = if (major) 1.7f else 1f, plus = p.dark && !coded)
     }
 }

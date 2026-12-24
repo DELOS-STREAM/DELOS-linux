@@ -100,6 +100,7 @@ and the texts of the app. A rule changes only by a change of this file that the 
 | K5 | Code that runs per frame or per input event does not allocate, format strings or build log lines. | Garbage collection pauses are visible as stutter. | Review |
 | K6 | Dead code is deleted, not commented out. A `TODO` names its issue. | Commented code is never maintained. | Review |
 | K7 | JNI code checks every lookup and allocation result, deletes local references on attached threads and keeps debug-only code behind the debug macro. | A failed lookup crashes the process without a Java stack trace. | Review |
+| K8 | Every costly drawing effect (blur, glass, shadow, shader, offscreen layer, endless animation) has a decided light look for weak TV devices. | An effect made for a handheld makes a TV box stutter. | `tools/effects/check_effects.py`; [The light look](gui/PERFORMANCE.md#the-light-look) |
 | K8 | Focusable siblings take their gap from `ui/FocusSpacing.kt` (a named `FocusGap` or `FocusLook.minGap`), or rows and stacks of controls breathe (`ui/Breathing.kt`: `FocusRow`, `FocusColumn`, `BreathingPair`): they rest at their design gap, never under the focus air, and open beside the focused element. The gap is never a bare literal, so the focus air holds in every frame (GUI.md, "Focus spacing"; DESIGN_SYSTEM.md, "Breathing row"). | A focused element's ring or lift touching its neighbour looks broken; a gap widened for the widest label looks empty at rest. | `FocusSpacingTest`, `BreathingTest`; review |
 
 ## 9. Commit messages and branch names

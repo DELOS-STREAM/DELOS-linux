@@ -87,6 +87,17 @@ class GlobalKeys {
             }
         }
 
+        /** Linux `BTN_SELECT`: the scan code of a pad's left menu button (View, Create, −). */
+        private const val SCAN_BTN_SELECT = 314
+
+        /**
+         * The left menu button of a pad on an NVIDIA [shieldTv], whose key layout reports it as Back (issue #153): Select for the scan
+         * code of that button, null for every other key. A real Back key and the Back that Android makes of an unused B carry their own
+         * scan codes and stay Back. The stream does the same (`ControllerHandler.isShieldGamepadSelect`).
+         */
+        fun padButton(keyCode: Int, scanCode: Int, shieldTv: Boolean): Int? =
+            if (shieldTv && keyCode == ShellKeys.KEYCODE_BACK && scanCode == SCAN_BTN_SELECT) ShellKeys.KEYCODE_BUTTON_SELECT else null
+
         /**
          * The shell's TV remote map (docs/gui/CONTROLS_AND_TEXT.md, "TV remote control"): the pad button a remote's [keyCode] stands
          * for, or null for a key the shell leaves alone. Menu and the blue key are X (the context menu, a screen's X action), as the

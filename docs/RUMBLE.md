@@ -22,7 +22,8 @@ DualSense does not forward the stop. Select a DualShock 4 profile on the host un
 ## Rumble feel (Settings)
 
 **Settings → Controls → Gamepad** (next to *Enable Rumble*) has a **Rumble feel** row with four choices.
-It is shown only where the other vibration settings are (not on a device without a vibration motor) and is
+On Android it is shown only where the other vibration settings are (not on a device without a vibration motor); DELOS for
+Linux shows it once SDL reads the controllers, whose motors play it (`DesktopControllers.rumble`). It is
 dimmed while *Enable Rumble* is off. It applies from the next stream, is profile-scoped like the rumble
 keys and has **no per-app override** (the other rumble settings have none either).
 

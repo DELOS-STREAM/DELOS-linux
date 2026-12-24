@@ -105,7 +105,6 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -373,8 +372,9 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         }
     }
     val running = library.apps.firstOrNull { it.running }
-    // The companion screen of a dual-screen device shows the focused game and its buttons
-    PublishCompanionGame(pc, focused, image, running, profileStore)
+    // The companion screen of a dual-screen device shows the focused game and its buttons (a TV has none: its texts would be looked up for
+    // nobody in the frame of every focus move)
+    if (!tv) PublishCompanionGame(pc, focused, image, running, profileStore)
     val onHide: (App, Boolean) -> Unit = remember(pc.uuid) {
         { app, hide ->
             repo.setHidden(pc.uuid, app.id, hide)
@@ -402,17 +402,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
             else -> StandardCovers
         }
     }
-    // The focused game's streaming time (docs/GUI.md): the stat block is always there, an app never streamed shows 0 hours and Never
     val resumes = rememberResumes()
-    // The info block (title, pills, streaming time) follows the focus one frame later: a move's first frame then recomposes only the
-    // two covers and starts the row's glide, and the block's text and pills are laid out in the next (docs/gui/PERFORMANCE.md)
-    var infoGame by remember(pc.uuid) { mutableStateOf(focused) }
-    LaunchedEffect(focused) {
-        if (infoGame == focused) return@LaunchedEffect
-        withFrameNanos { }
-        infoGame = focused
-    }
-    val playtime = rememberPlaytime(profileStore, pc.uuid, infoGame.id, resumes)
 
     // The game overview below the dashboard (docs/gui/GAME_INFO.md, "Game overview"): Down, a swipe up on the cover or the hint opens it
     val overview = remember(pc.uuid) { OverviewController(scope) }
@@ -552,8 +542,11 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
 
     // Home's first-use hint (owner, 2026-12-16): beside the focused cover, which is lifted above its scrim (Modifier.hintLift below);
     // Game info or the game's options end it
+    // Every focus move hands the lift to another cover: read as the one thing it says here, or each move recomposed the whole library again
+    val hintLifts = com.limelight.shell.ui.LocalHintLifts.current
+    val coverLifted by remember(hintLifts) { derivedStateOf { hintLifts?.has(com.limelight.shell.ui.HintKind.HOME) == true } }
     val firstUse = com.limelight.shell.rememberFirstUseHint(com.limelight.shell.ui.HintKind.HOME,
-        ready = com.limelight.shell.ui.LocalHintLifts.current?.has(com.limelight.shell.ui.HintKind.HOME) == true,
+        ready = coverLifted,
         content = com.limelight.shell.homeHint(),
         place = if (overview.app != null || shell.layer != null || shell.launch != null) null else com.limelight.shell.ui.HintPlace.AboveEnd)
     LaunchedEffect(overview.app, shell.layer) { if (overview.app != null || shell.layer is Layer.Context) firstUse.finish() }
@@ -595,7 +588,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
         val infoStart = if (compact) Compact.SIDE else HomeStandard.SIDE
         val infoTop = home?.titleTop ?: standard.titleTop
         CompositionLocalProvider(LocalEntranceStagger provides infoIntro) {
-            GameInfo(pc, infoGame, remember(apps, infoGame) { apps.indexOf(infoGame) }, home, standard, playtime, resumes,
+            FocusedGameInfo(pc, focused, apps, profileStore, home, standard, resumes,
                 // The block (logo, GAME INFO label and pill row) sits high enough that the pills clear the focused cover
                 modifier = Modifier.graphicsLayer { alpha = infoDim }.padding(start = infoStart.px, top = infoTop.px), reducedMotion = appearance.reducedMotion,
                 heroOpacity = if (appearance.heroBackground) appearance.heroOpacity / 100f else 0f,
@@ -964,6 +957,33 @@ private fun gameMenuHeader(res: ShellText, app: App, hidden: Boolean, running: A
     )
 }
 
+/**
+ * The [focused] game's info block ([GameInfo]: title, pills, streaming time) one frame behind the focus: a move's first frame then
+ * recomposes only the two covers and starts the row's glide, and the block's text and pills are laid out in the next; a TV's run of
+ * fast steps lays it out once it pauses ([Motion.infoHold]). In a composable of its own, so its change does not recompose the library
+ * (docs/gui/PERFORMANCE.md).
+ */
+@Composable
+private fun FocusedGameInfo(
+    pc: Pc, focused: App, apps: List<App>, profileStore: ProfileStore, home: HomeCompactLayout?, standard: StandardInfo, resumes: Int,
+    modifier: Modifier, reducedMotion: Boolean, matchGameColors: Boolean, overview: OverviewController, titleProbe: TitleProbe, heroOpacity: Float,
+) {
+    val tv = com.limelight.shell.ui.rememberTv()
+    var shown by remember(pc.uuid) { mutableStateOf(focused) }
+    val lastStep = remember { longArrayOf(Long.MIN_VALUE / 2) }
+    LaunchedEffect(focused) {
+        val now = com.limelight.shell.platform.SystemClock.uptimeMillis()
+        val hold = Motion.infoHold(now - lastStep[0], tv)
+        lastStep[0] = now
+        if (shown == focused) return@LaunchedEffect
+        if (hold > 0L) delay(hold) else withFrameNanos { }
+        shown = focused
+    }
+    // The game's streaming time (docs/GUI.md): the stat block is always there, an app never streamed shows 0 hours and Never
+    GameInfo(pc, shown, remember(apps, shown) { apps.indexOf(shown) }, home, standard, rememberPlaytime(profileStore, pc.uuid, shown.id, resumes), resumes,
+        modifier, reducedMotion, matchGameColors, overview, titleProbe, heroOpacity)
+}
+
 @Composable
 private fun GameInfo(
     pc: Pc, app: App, index: Int, home: HomeCompactLayout?, standard: StandardInfo, playtime: Playtime, resumes: Int,
@@ -1093,12 +1113,16 @@ private fun GameInfo(
             titleFaceOf(shown, face, leaving || out != null, faceLeave)
         }
     }
+    // On a TV the next game takes the old one's place: the title and the info row are swapped in the same nodes and fade in, without the old
+    // content composed, laid out and drawn beside them on its way out (docs/gui/PERFORMANCE.md)
+    val arrival = if (tv) remember(homeKey(pc, app)) { Animatable(0f) } else null
+    if (arrival != null) LaunchedEffect(arrival) { arrival.animateTo(1f, tween(Motion.FADE, easing = Motion.Ease)) }
     // Another game (M1): the old title leaves the way the info row's old content does (Motion.infoLeave: out over INFO_OUT, sliding
     // INFO_SLIDE against the move it left with), over the place of the new one, which enters (gameTitleEntrance); it takes no room, so
     // nothing beside or under it moves. Its composition moves into the leaving place, so it keeps its logo to the end, and quick moves
     // let every old title fade to its end
     val title: @Composable () -> Unit = {
-        LeavingContent(app, { homeKey(pc, it) }, Motion.INFO_OUT, travel) { shown, out, leftWith ->
+        if (tv) key(homeKey(pc, app)) { titleOf(app, false) } else LeavingContent(app, { homeKey(pc, it) }, Motion.INFO_OUT, travel) { shown, out, leftWith ->
             Box(
                 if (out == null) Modifier
                 else Modifier.noRoom().graphicsLayer {
@@ -1116,8 +1140,8 @@ private fun GameInfo(
         val metadata = LocalGameMetadata.current.entry(pc, app).data
         // Metadata that arrives while the game is shown: its badges fade in like the info change's arriving half (M1); a game shown with
         // its metadata already there has them at once
-        val late = remember { if (metadata == null) Animatable(0f) else null }
-        if (late != null && metadata != null) LaunchedEffect(Unit) { late.animateTo(1f, tween(Motion.FADE, Motion.INFO_IN_DELAY, Motion.Ease)) }
+        val late = remember(homeKey(pc, app)) { if (metadata == null) Animatable(0f) else null }
+        if (late != null && metadata != null) LaunchedEffect(late) { late.animateTo(1f, tween(Motion.FADE, Motion.INFO_IN_DELAY, Motion.Ease)) }
         val badgesAlpha: (() -> Float)? = if (late != null && metadata != null) ({ late.value }) else null
         // Up to two genres and two themes: Steam's user tags when the game has them, else IGDB's lists (the filter
         // still offers every IGDB genre and theme); the facts come first
@@ -1136,7 +1160,7 @@ private fun GameInfo(
         val hasFacts = app.running || hdrKind != null || completion != null || virtualDisplay
         // The info row (docs/GUI.md, "Streaming time"): the badges, scrolling when they do not fit, and the stat block at its right end
         InfoBar(
-            playtime, resumes,
+            homeKey(pc, app), playtime, resumes,
             above = above,
             hasFacts = hasFacts,
             hasTags = hasTags,
@@ -1162,10 +1186,13 @@ private fun GameInfo(
     // Another game (owner, 2026-12-15; prototype build/home-info-proto): the streaming time and the badges fade through (Motion.INFO_OUT,
     // INFO_IN_DELAY, FADE) and slide Motion.INFO_SLIDE along the move ([travel]): the old row out the way the covers go, the new one in
     // from the other side in step with the title (its curve and time, Motion.TitleEase, TITLE_IN); the badges glide to their new x on the
-    // geometry spring; with reduced motion they only fade, on a TV they do not slide
-    val badgesX = rememberInfoGlide(animate = !reducedMotion)
+    // geometry spring; with reduced motion they only fade, on a TV they fade in on their place ([arrival])
+    val badgesX = rememberInfoGlide(animate = !reducedMotion && !tv)
     val info: @Composable (above: Boolean, infoModifier: Modifier) -> Unit = { above, infoModifier ->
-        AnimatedContent(
+        if (arrival != null) Box(infoRise.then(infoModifier).staggerEntrance().graphicsLayer {
+            alpha = arrival.value
+            compositingStrategy = CompositingStrategy.ModulateAlpha
+        }) { infoOf(app, playtime, above, badgesX, true) } else AnimatedContent(
             targetState = ShownInfo(app, playtime),
             // Home's entrance (M1): it rises in with the first covers
             modifier = infoRise.then(infoModifier).staggerEntrance(),
@@ -1176,8 +1203,8 @@ private fun GameInfo(
             infoOf(shown.app, shown.playtime, above, badgesX, transition.targetState == EnterExitState.Visible)
         }
     }
-    // B+: the title box's width glides with the game, carrying the info row beside it (not with reduced motion)
-    val titleWidth = rememberInfoGlide(animate = beside && !reducedMotion)
+    // B+: the title box's width glides with the game, carrying the info row beside it (not with reduced motion or on a TV)
+    val titleWidth = rememberInfoGlide(animate = beside && !reducedMotion && !tv)
     val tablet = if (compact) null else standard.tablet
     if (tablet != null) {
         // A tablet (variant A, HomeStandard.tablet): the title, the info row and the description in the left column, the ratings and the facts
@@ -1206,7 +1233,7 @@ private fun GameInfo(
                     if (summary != null) BasicText(
                         summary, Modifier.padding(top = HomeStandard.TABLET_GAP.px), maxLines = tablet.lines, overflow = TextOverflow.Ellipsis,
                         style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = HomeStandard.ABOUT_SIZE.tpx, lineHeight = 1.5.em,
-                            shadow = Shadow(Color.Black.copy(alpha = .55f), Offset(0f, 2f * k), 8f * k)),
+                            shadow = com.limelight.shell.ui.textShadow(.55f, 2f, 8f, k)),
                     )
                 }
             }
@@ -1530,16 +1557,18 @@ private fun Modifier.noRoom(): Modifier = layout { measurable, constraints ->
     layout(0, 0) { placeable.place(0, 0) }
 }
 
-/** Both artwork logos and confirmed text fallbacks share the same selection entrance. */
+/** Both artwork logos and confirmed text fallbacks share the same selection entrance ([Motion.titleEntrance]). */
 @Composable
 private fun Modifier.gameTitleEntrance(game: String, image: ImageBitmap?, reducedMotion: Boolean, travel: Int): Modifier {
     val pixelsPerStagePixel = LocalStage.current.dpPerPx * LocalDensity.current.density
+    val motion = Motion.titleEntrance(com.limelight.shell.ui.rememberTv())
     val entrance = remember(game, image, reducedMotion) { Animatable(if (reducedMotion) 1f else 0f) }
     LaunchedEffect(entrance) {
-        entrance.animateTo(1f, tween(Motion.TITLE_IN, easing = Motion.TitleEase))
+        entrance.animateTo(1f, tween(motion.ms, easing = motion.easing))
     }
+    if (!motion.slides) return graphicsLayer { alpha = entrance.value }
     // From the side the focus moved to, like the info row ([travel]; Motion.infoTravel); from the right when it is not known (the
-    // first title) and on a TV, as always
+    // first title)
     val from = if (travel == 0) 1 else travel
     return graphicsLayer {
         val progress = entrance.value

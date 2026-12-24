@@ -5,6 +5,7 @@ import android.media.MediaCodecInfo
 import android.os.Build
 import android.os.Vibrator
 import android.view.Display
+import com.limelight.LimeLog
 import com.limelight.binding.video.MediaCodecHelper
 import com.limelight.binding.video.PyroWaveRenderer
 import com.limelight.binding.video.DelosOutput
@@ -94,6 +95,10 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         val widths = runCatching { codec?.getCapabilitiesForType(mime)?.videoCapabilities?.supportedWidths }.getOrNull()
         DECODER_WIDTHS.filterTo(HashSet()) { widths?.contains(it) == true }
     }
+    val hevcProfiles = runCatching { hevc?.getCapabilitiesForType("video/hevc")?.profileLevels?.map { it.profile }?.distinct() }.getOrNull().orEmpty()
+    val hdrTypes = display.hdrCapabilities?.supportedHdrTypes
+    // Why the HDR row shows or not, for a device that is not at hand
+    LimeLog.info("HDR: display types ${hdrTypes?.toList()}, HEVC decoder ${hevc?.name}, profiles $hevcProfiles") // l10n-ignore
     val vibrator = activity.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator
     val sdk = Build.VERSION.SDK_INT
     return DeviceFacts(
@@ -111,18 +116,27 @@ fun deviceFacts(activity: Activity): DeviceFacts {
         fireOs = pm.hasSystemFeature("com.amazon.software.fireos"),
         vibrator = vibrator?.hasVibrator() == true,
         amplitudeControl = vibrator?.hasAmplitudeControl() == true,
-        hdr10 = display.hdrCapabilities?.supportedHdrTypes?.contains(Display.HdrCapabilities.HDR_TYPE_HDR10) == true,
+        hdr10 = hdrTypes?.contains(Display.HdrCapabilities.HDR_TYPE_HDR10) == true,
         sdk = sdk,
         decoderWidths = decoderWidths,
         hevc = hevc != null,
         av1 = av1 != null,
-        main10 = runCatching { hevc?.getCapabilitiesForType("video/hevc")?.profileLevels?.any { it.profile == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10 } == true }.getOrDefault(false),
+        main10 = hdrDecoder(hevcProfiles),
         pyroWave = PyroWaveRenderer.isAvailable(),
         delosOutput = DelosOutput.isSupported(activity),
         brokenHdr = PreferenceConfiguration.isShieldAtvFirmwareWithBrokenHdr(),
         windowFullscreen = false,
         ambientFill = sdk >= com.limelight.binding.video.AmbientSettings.MIN_SDK,
     )
+}
+
+/**
+ * Whether an HEVC decoder with these [profiles] decodes HDR: 10 bits under any of its names. A decoder may list only the HDR10 one, which is the one the
+ * stream asks for (`MediaCodecDecoderRenderer.isHevcMain10Hdr10Supported`), without the plain Main10.
+ */
+internal fun hdrDecoder(profiles: List<Int>): Boolean = profiles.any {
+    it == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10 || it == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10 ||
+        it == MediaCodecInfo.CodecProfileLevel.HEVCProfileMain10HDR10Plus
 }
 
 /** The screen's diagonal in inches from its real size and density; null when the system reports no density. */

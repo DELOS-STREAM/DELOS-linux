@@ -63,6 +63,10 @@ object MarqueeMotion {
         }
     }
 
+    /** How long the first way there and back takes, its pauses included: a TV scrolls once and rests at the start ([MarqueeContent]). */
+    fun bounceMs(travel: Float, speed: Float): Long =
+        if (travel <= 0f || speed <= 0f) 0L else START_DELAY_MS + LOOP_DELAY_MS + (2f * travel / speed * 1000f).toLong()
+
     const val START_DELAY_MS = 700L
     const val LOOP_DELAY_MS = 900L
     const val SPEED_PX_PER_S = 56f
@@ -72,7 +76,9 @@ object MarqueeMotion {
  * [MarqueeText] for any single-line [content] (a stat block of several texts, a row of pills): the same fade, scroll and reduced-motion rules.
  * By default [content] is composed twice while it scrolls (the repeat) and loops one way; with [bounce] it goes to its end, pauses, goes back
  * to its start, pauses and repeats ([MarqueeMotion.bounceOffset], same speed and pauses), with no repeat: the left fade shows while content is
- * hidden at the left, the right one while it is hidden at the right. [key] restarts the scroll when the content changes.
+ * hidden at the left, the right one while it is hidden at the right. [key] restarts the scroll when the content changes. A TV scrolls once
+ * and rests at the start: an endless scroll drew the whole Home screen in every frame for as long as it stood there, under a menu too
+ * (docs/gui/PERFORMANCE.md).
  */
 @Composable
 fun MarqueeContent(key: Any?, modifier: Modifier = Modifier, active: Boolean = true, bounce: Boolean = false, content: @Composable () -> Unit) {
@@ -83,6 +89,7 @@ fun MarqueeContent(key: Any?, modifier: Modifier = Modifier, active: Boolean = t
     var textWidth by remember { mutableIntStateOf(0) }
     val overflow = boxWidth > 0 && textWidth > boxWidth
     val scrolling = overflow && active && !rm
+    val once = rememberTv()
     // One lap is the content and the gap; at its end the repeat stands exactly where the content started
     val lap = textWidth + GAP * k
     val offset = remember { Animatable(0f) }
@@ -94,25 +101,30 @@ fun MarqueeContent(key: Any?, modifier: Modifier = Modifier, active: Boolean = t
             val begin = withFrameMillis { it }
             while (true) {
                 val now = withFrameMillis { it }
+                if (once && now - begin >= MarqueeMotion.bounceMs(travel, SPEED * k)) break
                 offset.snapTo(MarqueeMotion.bounceOffset(now - begin, travel, SPEED * k))
             }
+            offset.snapTo(0f)
+            return@LaunchedEffect
         }
         delay(START_DELAY_MS)
         while (true) {
             offset.animateTo(lap, tween((lap / (SPEED * k) * 1000f).toInt().coerceAtLeast(1), easing = LinearEasing))
             offset.snapTo(0f)
+            if (once) break
             delay(LOOP_DELAY_MS)
         }
     }
     val ramp = FADE_START * k
-    val leftFade = if (!scrolling) 0f else if (bounce) (offset.value / ramp).coerceIn(0f, 1f) else (minOf(offset.value, lap - offset.value) / ramp).coerceIn(0f, 1f)
+    // Both read while drawing: the scroll redraws the fade in every frame, it never recomposes the content (docs/gui/PERFORMANCE.md)
+    val leftFade = { if (!scrolling) 0f else if (bounce) (offset.value / ramp).coerceIn(0f, 1f) else (minOf(offset.value, lap - offset.value) / ramp).coerceIn(0f, 1f) }
     // A bouncing content has nothing hidden at the right once it has reached its end
-    val rightFade = if (scrolling && bounce) ((travel - offset.value) / (FADE_END * k)).coerceIn(0f, 1f) else 1f
+    val rightFade = { if (scrolling && bounce) ((travel - offset.value) / (FADE_END * k)).coerceIn(0f, 1f) else 1f }
     Box(
         modifier
             .onSizeChanged { boxWidth = it.width }
             .clipToBounds()
-            .then(if (overflow) Modifier.fadeMask(stage, vertical = false, startClear = 0f, startSolid = FADE_START, endSolid = FADE_END, endClear = 0f, startShow = { leftFade }, endShow = { rightFade }) else Modifier),
+            .then(if (overflow) Modifier.fadeMask(stage, vertical = false, startClear = 0f, startSolid = FADE_START, endSolid = FADE_END, endClear = 0f, startShow = leftFade, endShow = rightFade) else Modifier),
     ) {
         Row(
             Modifier

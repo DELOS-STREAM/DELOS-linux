@@ -84,6 +84,7 @@ class ShellActivity : ComponentActivity() {
     private var companion: CompanionHost? = null
     private var placement: ShellPlacement? = null
     private var inputBoost: com.limelight.shell.ui.InputBoost? = null
+    private var shellFrames: com.limelight.shell.ui.ShellFrames? = null
 
     /** This instance started the shell again on the main panel and ends: nothing in `onCreate` after its first lines was set up. */
     private var movedToMain = false
@@ -142,6 +143,8 @@ class ShellActivity : ComponentActivity() {
         if (savedInstanceState == null) com.limelight.binding.video.StreamAb.configure(intent)
         if (savedInstanceState == null) com.limelight.binding.video.TideMotionSwitch.configure(intent)
         ControllerGlyphs.start(this)
+        // Debug builds only: `--ez preview_tv true` shows the light look of a TV on any device or emulator (docs/gui/PERFORMANCE.md)
+        if (com.limelight.BuildConfig.DEBUG) com.limelight.shell.ui.TvLook.preview = intent.getBooleanExtra("preview_tv", false)
         com.limelight.shell.ui.TvLook.on = com.limelight.shell.ui.isTvDevice(this)
         placement = ShellPlacement(this)
         if (savedInstanceState == null && placement?.moveOnCreate() == true) {
@@ -243,6 +246,7 @@ class ShellActivity : ComponentActivity() {
         // After the first frame, when the render thread exists: higher clocks for the frames a key press causes (docs/gui/PERFORMANCE.md)
         window.decorView.post {
             inputBoost = com.limelight.shell.ui.InputBoost.attach(this)
+            if (tv && !isDestroyed) shellFrames = com.limelight.shell.ui.ShellFrames.attach(this)
             // Compose paints the whole window from here on: the window's own background would be one more full-screen pass under
             // every frame. It stays until the first frame, so the start never flashes (docs/gui/PERFORMANCE.md)
             window.setBackgroundDrawable(null)
@@ -277,7 +281,8 @@ class ShellActivity : ComponentActivity() {
     // (GlobalKeys.keyboardButton), except while a button is being recorded. On an Android TV a remote's keys act as pad buttons too
     // (GlobalKeys.remoteButton) and holding its OK key is X (RemoteHold); on every other device those keys pass through untouched
     @SuppressLint("RestrictedApi")
-    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+    override fun dispatchKeyEvent(rawEvent: KeyEvent): Boolean {
+        val event = if (InputKinds.fromPad(rawEvent.source)) padKey(rawEvent) else rawEvent
         if (event.action == KeyEvent.ACTION_DOWN) inputBoost?.onInput()
         if (volumeHud?.handle(event) == true) return true
         ControllerGlyphs.key(event)
@@ -298,7 +303,7 @@ class ShellActivity : ComponentActivity() {
             }
         }
         val shellEvent = when {
-            InputKinds.fromPad(event.source) -> event.also(::logPadKey)
+            InputKinds.fromPad(event.source) -> event
             InputKinds.isKeyboard(event.device) -> keyboardAsPad(event)
             tvRemote(event) -> remoteAsPad(event)
             else -> event
@@ -352,19 +357,28 @@ class ShellActivity : ComponentActivity() {
     /** A key of a TV remote on an Android TV ([InputKinds.isTvRemote]): the only keys the remote map and the OK hold apply to. */
     private fun tvRemote(event: KeyEvent): Boolean = tv && InputKinds.isTvRemote(event.device)
 
+    private val shieldTv = com.limelight.binding.input.ControllerHandler.isShieldTv(android.os.Build.MODEL)
     private val loggedPadKeys = HashSet<Long>()
 
     /**
-     * Every pad key goes to the diagnostic log once per pad and key, with the scan code and the pad's ids, so a shared log tells which
+     * Every pad key goes to the diagnostic log once per pad, key and scan code, with the pad's ids, so a shared log tells which
      * code each button sends (issue #153: an 8BitDo pad's View button did nothing on an NVIDIA Shield, and a log with only the keys the
-     * shell has no use for showed nothing when the button sends one it knows, such as Back).
+     * shell has no use for showed nothing when the button sends one it knows, such as Back). The scan code counts because two buttons
+     * can send one key: B's fallback is Back too, and hid the View button's.
      */
     private fun logPadKey(event: KeyEvent) {
         if (event.action != KeyEvent.ACTION_DOWN) return
-        if (!loggedPadKeys.add(event.deviceId.toLong() shl 32 or event.keyCode.toLong())) return
+        if (!loggedPadKeys.add(event.deviceId.toLong() shl 32 or (event.scanCode.toLong() and 0xffff shl 16) or event.keyCode.toLong())) return
         val device = event.device
         com.limelight.diag.DiagLog.i("Shell", "Pad key ${KeyEvent.keyCodeToString(event.keyCode)} scan ${event.scanCode} from " + // l10n-ignore
             "${device?.name} (${device?.vendorId?.let { "%04x".format(it) }}:${device?.productId?.let { "%04x".format(it) }})") // l10n-ignore
+    }
+
+    /** A pad's key as the button it is ([GlobalKeys.padButton]), also while a button is recorded; the log keeps what the pad sent. */
+    private fun padKey(event: KeyEvent): KeyEvent {
+        logPadKey(event)
+        val button = GlobalKeys.padButton(event.keyCode, event.scanCode, shieldTv) ?: return event
+        return KeyEvent(event.downTime, event.eventTime, event.action, button, event.repeatCount, event.metaState, event.deviceId, event.scanCode, event.flags, event.source)
     }
 
     /** A TV remote's key as the pad button it stands for ([GlobalKeys.remoteButton]); any other key as it is. */
@@ -406,6 +420,7 @@ class ShellActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        shellFrames?.close()
         companion?.stop()
         if (movedToMain) {
             super.onDestroy()
@@ -450,6 +465,7 @@ class ShellActivity : ComponentActivity() {
     }
 
     override fun onStop() {
+        shellFrames?.log()
         placement?.stop()
         companion?.stop()
         if (::feedback.isInitialized) {

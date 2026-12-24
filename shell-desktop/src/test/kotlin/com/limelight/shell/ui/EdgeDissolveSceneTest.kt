@@ -121,4 +121,26 @@ class EdgeDissolveSceneTest {
         blur.floatValue = EdgeBlur.OFF.sigma
         assertTrue(contrastAt(380, columns = true) > .9f)
     }
+
+    /** The mask drawn over the two ends alone leaves the middle as it is and fades each end once, all the way along. */
+    @Test
+    fun `the plain fade is one even ramp at each end`() {
+        val row = ImageComposeScene(400, 20, Density(1f)) {
+            CompositionLocalProvider(LocalEdgeBlur provides EdgeBlur.OFF.sigma) {
+                Box(Modifier.fillMaxSize().fadeMask(StageMetrics(dpPerPx = 1f), vertical = false, startClear = 0f, startSolid = 60.5f, endSolid = 100f, endClear = 20f)
+                    .drawBehind { drawRect(Color.White) })
+            }
+        }
+        try {
+            val pixels = row.render(0L).peekPixels()!!
+            for (x in 0 until 400) {
+                val at = x + .5f
+                val expected = minOf((at / 60.5f).coerceIn(0f, 1f), ((400f - at - 20f) / 80f).coerceIn(0f, 1f))
+                val alpha = (pixels.getColor(x, 10) ushr 24) / 255f
+                assertTrue(kotlin.math.abs(alpha - expected) < .02f, "x $x: $alpha, expected $expected")
+            }
+        } finally {
+            row.close()
+        }
+    }
 }

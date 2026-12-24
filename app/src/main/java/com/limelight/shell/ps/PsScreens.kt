@@ -96,6 +96,7 @@ import com.limelight.shell.screens.LetterPicker
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.glass
 import com.limelight.shell.ui.glassHalo
+import com.limelight.shell.ui.glassPanel
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.textResources
 import com.limelight.shell.ui.tpx
@@ -733,7 +734,7 @@ private fun PinPad(
     val colors = LocalDelosColors.current
     val panel = RoundedCornerShape(36.px)
     Column(
-        modifier.glassHalo(panel).clip(panel).glass(GlassRole.PANEL, colors.surface, panel).border(1.px, colors.line, panel).padding(PinKey.PAD.px),
+        modifier.glassPanel(colors.surface, panel).border(1.px, colors.line, panel).padding(PinKey.PAD.px),
         verticalArrangement = Arrangement.spacedBy(PinKey.KEYS.gap.px),
     ) {
         pinPadKeys(columns).forEach { row ->

@@ -1589,9 +1589,10 @@ directly whenever a host certificate is stored. Its source notes that
 `/serverinfo` can report `PairStatus=0` over HTTP even after pairing; only a
 pinned HTTPS response is authoritative. Android falls back to unverified HTTP
 only after a server certificate mismatch or HTTP 401, retaining the prior pin.
-Linux now follows that behavior. A successful authenticated response must report
-`PairStatus=1` before app-list or launch requests are allowed. An HTTP fallback is
-explicitly unverified and cannot authorize those operations. The same persistent
+Linux followed that behavior until 1.7.3. Since then a paired PC is asked only over
+pinned HTTPS: a 401 or another certificate ends the stream's start with Android's
+refused-pairing message. A successful authenticated response must report
+`PairStatus=1` before app-list or launch requests are allowed. The same persistent
 client ID, certificate and private key are used for the five pairing stages,
 post-pair HTTPS verification and authenticated app-list retrieval. The validated
 HTTPS port is persisted with known hosts (schema v3; v1/v2 migrate with the

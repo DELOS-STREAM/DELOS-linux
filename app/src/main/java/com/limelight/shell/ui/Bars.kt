@@ -587,7 +587,7 @@ private fun NavButtonView(button: NavButton, requester: FocusRequester, wrapLeft
     var focused by remember { mutableStateOf(false) }
     val position = remember { arrayOfNulls<LayoutCoordinates>(1) }
     // The icon's colour follows the pill under it (dark while the accent pill is there) instead of switching at once
-    val iconColor by animateColorAsState(
+    val iconColor = animateColorAsState(
         when {
             focused -> colors.onAccent
             button.current -> colors.accent
@@ -620,7 +620,7 @@ private fun NavButtonView(button: NavButton, requester: FocusRequester, wrapLeft
                 .drawBehind { if (focused) drawRect(colors.accent, alpha = pill?.handover() ?: 1f) },
             contentAlignment = Alignment.Center,
         ) {
-            Symbol(button.icon, 34.tpx, iconColor, filled = focused)
+            Symbol(button.icon, 34.tpx, { iconColor.value }, filled = focused)
             // The page you are on: a small dot in the third color under its icon (the focused button is filled instead)
             if (button.current && !focused) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 5.px).size(6.px).clip(CircleShape).background(colors.accent3))
         }

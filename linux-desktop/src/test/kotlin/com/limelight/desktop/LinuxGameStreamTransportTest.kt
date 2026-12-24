@@ -6,6 +6,7 @@ import com.limelight.desktop.protocol.LinuxClientIdentity
 import com.limelight.desktop.protocol.LinuxGameStreamTransport
 import com.limelight.desktop.protocol.LinuxHostCertificateStore
 import com.limelight.desktop.protocol.LinuxStreamRequest
+import com.limelight.nvstream.http.HostHttpResponseException
 import com.sun.net.httpserver.HttpServer
 import com.sun.net.httpserver.HttpsServer
 import com.sun.net.httpserver.HttpsConfigurator
@@ -249,7 +250,7 @@ class LinuxGameStreamTransportTest {
         }
     }
 
-    @Test fun authenticatedServerInfo401FallsBackToUnverifiedHttpWithoutAuthorizingAppList() {
+    @Test fun aRefusedPairingIsNotReplacedByUnverifiedHttp() {
         val identityDir = Files.createTempDirectory("delos-linux-serverinfo-401")
         val identity = LinuxClientIdentity(identityDir)
         val password = "test-only".toCharArray()
@@ -276,7 +277,9 @@ class LinuxGameStreamTransportTest {
             exchange.close()
         }
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val plainRequests = AtomicInteger()
         http.createContext("/serverinfo") { exchange ->
+            plainRequests.incrementAndGet()
             val body = "<root status_code=\"200\"><appversion>7.1.431.-1</appversion><HttpsPort>${https.address.port}</HttpsPort><PairStatus>0</PairStatus></root>".toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
@@ -289,8 +292,8 @@ class LinuxGameStreamTransportTest {
                 pinnedServerCertificate = identity.clientCertificate,
                 initialHttpsPort = https.address.port,
             )
-            val response = transport.serverInfo()
-            assertEquals("0", transport.extractXmlString(response, "PairStatus", true))
+            assertEquals(401, assertThrows(HostHttpResponseException::class.java) { transport.serverInfo() }.errorCode)
+            assertEquals("No unverified request follows the refusal", 0, plainRequests.get())
             val failure = assertThrows(IllegalStateException::class.java) { transport.appList() }
             assertTrue(failure.message.orEmpty().contains("not confirmed this DELOS identity over pinned HTTPS"))
             transport.close()
@@ -515,12 +518,14 @@ class LinuxGameStreamTransportTest {
             assertTrue(launchRequest.get().contains("appuuid=game-uuid"))
             assertTrue(launchRequest.get().contains("mode=1920x1080x60"))
             assertTrue(launchRequest.get().contains("scaleFactor=20"))
-            assertTrue(launchRequest.get().contains("gcpersist=1"))
+            assertTrue(launchRequest.get().contains("gcpersist=0"))
             assertTrue("DELOS must request the primary virtual gamepad at launch", launchRequest.get().contains("remoteControllersBitmap=1"))
             assertTrue("The legacy host parameter must advertise the same active mask", launchRequest.get().contains("gcmap=1"))
             assertTrue(launchRequest.get().contains("corever=1"))
             runningAppId.set(42)
-            assertEquals("resume", client.prepareSession(app, LinuxStreamRequest(), "").verb)
+            assertEquals("resume", client.prepareSession(app, LinuxStreamRequest(width = 5120, height = 1440, framesPerSecond = 360, persistController = true), "").verb)
+            assertTrue("Multi-controller off keeps the virtual controller", resumeRequest.get().contains("gcpersist=1"))
+            assertTrue(resumeRequest.get().contains("mode=5120x1440x360"))
             assertTrue(resumeRequest.get().contains("appid=42"))
             runningAppId.set(99)
             val activeAppWithoutUuid = app.copy(id = 99, uuid = "")
@@ -585,10 +590,8 @@ class LinuxGameStreamTransportTest {
             assertEquals("An idle host after timeout does not receive another launch", 4, launchCount.get())
             assertEquals("No resume is sent unless the host confirms the app is active", 3, resumeCount.get())
             stopAllowed.set(true)
-            assertThrows(IllegalStateException::class.java) { client.quitGame() }
-            assertEquals("Quit Game on an idle host must not send /cancel", 3, cancelCount.get())
             runningAppId.set(42)
-            client.quitGame()
+            assertTrue(client.quitApp())
             assertEquals("Explicit Quit Game verifies the host is idle before returning", 0, runningAppId.get())
             assertEquals(4, cancelCount.get())
             goldenEyeList.set(true)
@@ -664,7 +667,7 @@ class LinuxGameStreamTransportTest {
         }
     }
 
-    @Test fun staleHostPinFallsBackToUntrustedServerInfoOnlyForRepair() {
+    @Test fun anotherHostCertificateIsARefusedPairingAndNeverAskedOverHttp() {
         val clientDir = Files.createTempDirectory("delos-linux-client-pin-test")
         val hostDir = Files.createTempDirectory("delos-linux-rotated-host-test")
         val client = LinuxClientIdentity(clientDir)
@@ -693,7 +696,9 @@ class LinuxGameStreamTransportTest {
             exchange.responseBody.use { it.write(body) }
         }
         val http = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val plainRequests = AtomicInteger()
         http.createContext("/serverinfo") { exchange ->
+            plainRequests.incrementAndGet()
             val body = "<root status_code=\"200\" status_message=\"OK\"><appversion>7.1.431</appversion><HttpsPort>${https.address.port}</HttpsPort><PairStatus>0</PairStatus></root>".toByteArray()
             exchange.sendResponseHeaders(200, body.size.toLong())
             exchange.responseBody.use { it.write(body) }
@@ -703,8 +708,8 @@ class LinuxGameStreamTransportTest {
         try {
             val transport = LinuxGameStreamTransport("127.0.0.1", http.address.port, client,
                 pinnedServerCertificate = client.clientCertificate, initialHttpsPort = https.address.port)
-            val response = transport.serverInfo()
-            assertEquals("0", transport.extractXmlString(response, "PairStatus", true))
+            assertEquals(401, assertThrows(HostHttpResponseException::class.java) { transport.serverInfo() }.errorCode)
+            assertEquals(0, plainRequests.get())
             assertThrows(IllegalStateException::class.java) { transport.appList() }
         } finally {
             http.stop(0)

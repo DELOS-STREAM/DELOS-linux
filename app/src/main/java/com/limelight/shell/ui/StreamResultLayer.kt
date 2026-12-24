@@ -147,13 +147,13 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
 private const val FACE_MIN = 120f
 private const val DETAILS_MIN = 140f
 
-/** The sad face in an accent-tinted circle [side] px across: it settles in gently and then floats a little (fade only with reduced motion). */
+/** The sad face in an accent-tinted circle [side] px across: it settles in gently and then floats a little (not on a TV; fade only with reduced motion). */
 @Composable
 private fun FaceBadge(id: Long, reducedMotion: Boolean, side: Float) {
     val colors = LocalDelosColors.current
     val enter = remember(id) { Animatable(0f) }
     LaunchedEffect(id) { enter.animateTo(1f, tween(if (reducedMotion) 300 else 800, easing = EaseOut)) }
-    val float = if (reducedMotion) null else rememberInfiniteTransition(label = "face").animateFloat(
+    val float = if (reducedMotion || TvLook.on) null else rememberInfiniteTransition(label = "face").animateFloat(
         -1f, 1f, infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "faceFloat",
     )
     val shape = CircleShape

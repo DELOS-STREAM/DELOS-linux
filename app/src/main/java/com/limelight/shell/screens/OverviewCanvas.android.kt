@@ -9,20 +9,20 @@ import kotlin.math.roundToInt
 
 /**
  * The card's focus ring flying with the cover ([k] pixels per stage pixel): a stroke [width] pixels wide (the card's own band) and its
- * glow ([FlightGlow]), drawn on the platform canvas.
+ * glow ([FlightGlow]; none on a TV, whose cards have none), drawn on the platform canvas.
  */
 internal class FlightRing(k: Float, width: Float) {
     private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         style = android.graphics.Paint.Style.STROKE
         strokeWidth = width
     }
-    private val glow = FlightGlow(k)
+    private val glow = if (com.limelight.shell.ui.TvLook.on) null else FlightGlow(k)
 
     /** The ring on the frame [left]..[bottom] (the stroke's centre line) with [corner], in [ring], over its glow in [glowColor]. */
     fun draw(scope: DrawScope, left: Float, top: Float, right: Float, bottom: Float, corner: Float, ring: Color, glowColor: Color) {
         paint.color = ring.toArgb()
         val canvas = scope.drawContext.canvas.nativeCanvas
-        glow.draw(canvas, left, top, right, bottom, glowColor.toArgb())
+        glow?.draw(canvas, left, top, right, bottom, glowColor.toArgb())
         canvas.drawRoundRect(left, top, right, bottom, corner, corner, paint)
     }
 }

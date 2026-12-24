@@ -1,0 +1,77 @@
+# The light look of every costly effect (check_effects.py explains the format)
+ScreenshotEffect.kt | blur | 1 | off: ScreenshotWarp returns on TvLook.on; the flash and the motes stay (under a second, on a taken screenshot)
+ScreenshotWarp.android.kt | shader | 1 | off: made only by ScreenshotWarp, which returns on TvLook.on
+Shell.kt | glass | 2 | off: `tv` in both sources (Shell.kt, the screen and the backdrop)
+StatsOverlay.kt | endless animation | 1 | bounded: only the Compact overlay's row, where it does not fit; at most one move every STATS_ROW_FRAME_NS, nothing recomposes, still with reduced motion
+StatsOverlay.kt | offscreen layer | 1 | bounded: the same row, one text line high, only while it runs
+StatsOverlay.kt | text shadow | 1 | bounded: 2 px, the overlay the player turned on; drawn again when its numbers change, once a second
+StreamCamera.kt | blur | 2 | off: `tv` in both words' layers
+StreamGlass.kt | blur | 1 | off: rememberStreamGlass is null on a TV, so StreamPictureSource is never composed
+StreamGlass.kt | glass | 1 | off: the same gate (rememberStreamGlass)
+StreamMenuBar.kt | blur | 1 | off: TvLook.on in the caption's layer
+StreamMenuBar.kt | endless animation | 1 | off: LocalAmbientMotion (false on a TV, StreamMenu.android.kt)
+StreamMenuDraw.kt | text shadow | 1 | light: menuTextShadow draws it sharp
+StreamMenuPopover.kt | offscreen layer | 1 | bounded: SwapText, a box one short line of text high; still but for a change of its words
+StreamMenuRoot.kt | blur | 2 | off: blurUnder draws the menu once while hintGlass is null, and a TV gives the hint layer no onGlass
+StreamMenuRoot.kt | glass | 2 | off: streamGlass is null on a TV (rememberStreamGlass)
+StreamMenuShadow.android.kt | shadow | 2 | off: TvLook.on in StreamMenuDraw.kt (drawShadowLayer's callers) and in the glow's own draw
+keyboard/FullKeyboard.kt | shadow | 2 | off: TvLook.on in the bar and in the key popup
+ps/PsBackground.kt | endless animation | 1 | off: `still` (TvLook.on)
+ps/PsBackground.kt | offscreen layer | 1 | light: one still picture without dust, drawn once
+screens/AmbientPreview.kt | blur | 2 | bounded: the help panel's small preview of a stream picture, still, drawn again only when a setting changes
+screens/AmbientPreview.kt | endless animation | 1 | off: GlowFill gets its settled state on TvLook.on
+screens/ArtworkScreen.kt | glass | 1 | off: rememberTv in Tile (its caption and badge are plates)
+screens/BlurredRoundRect.android.kt | blur | 1 | off: draw returns on TvLook.on (Game info's ring glow, the Play halo, the tutorial's start button)
+screens/DeviceBenchmarkScreen.kt | endless animation | 1 | absent: the benchmark is not offered on a TV (NativeSettings.kt, Shell.kt)
+screens/DeviceBenchmarkScreen.kt | offscreen layer | 1 | bounded: the device details' pager clip, one card, drawn again only while a page turns
+screens/GameOverview.kt | endless animation | 2 | light: Bob is still without LocalAmbientMotion; the Play sweep (owner, 2026-11-30: it stays on a TV) moves 30 times a second there
+screens/GameOverview.kt | glass | 3 | off: `tv` / rememberTv at each source (the page, a trailer tile, a similar game)
+screens/GameOverview.kt | offscreen layer | 2 | off: `!tv` for the page; the story's only while its text is cut, one short box
+screens/GameOverview.kt | shadow | 1 | off: rememberTv on the cover in flight
+screens/HomeScreen.kt | endless animation | 1 | absent: SwipeUpCue is the finger's cue; the other inputs' is Bob
+screens/HomeScreen.kt | glass | 1 | off: LocalCoverArt is null on a TV
+screens/MetadataUi.kt | shadow | 1 | off: rememberTv in NativeHdrChip
+screens/OverviewCanvas.android.kt | blur | 1 | off: FlightRing makes no FlightGlow on TvLook.on
+screens/OverviewController.kt | endless animation | 1 | absent: debug builds only (the frame log of the opening)
+screens/OverviewDock.kt | shadow | 1 | off: rememberTv in the dock's button
+screens/OverviewParts.kt | blur | 1 | off: rememberTv in TrailerPlayBadge
+screens/OverviewViewer.kt | blur | 2 | off: `tv` / rememberTv at both stills (they stay sharp)
+screens/OverviewViewer.kt | glass | 1 | off: `tv` (the dock is a plate)
+screens/PairScreens.kt | endless animation | 1 | bounded: a 30 px spinner while a PC is being paired
+screens/ProfileScreen.kt | shadow | 1 | off: rememberTv on the avatar
+screens/SideMenuHeader.kt | endless animation | 1 | off: LocalAmbientMotion
+screens/TutorialParts.kt | endless animation | 3 | off: TvLook.on in the stage and the glyph; the ghost finger shows for touch only
+screens/TutorialScreen.kt | glass | 2 | off: rememberTv for the page; the covers' `backdrop` is LocalBackdropHaze, null on a TV
+screens/WelcomeIntro.kt | endless animation | 1 | off: `still` (a TV fades the end state in)
+ui/AutoScrollingHelp.kt | endless animation | 1 | bounded: only help that does not fit, it moves slowly with long pauses; a scroll redraws the text's box, nothing recomposes
+ui/Backdrop.kt | endless animation | 2 | off: heroTilt and AnimatedBackground stand still on rememberTv
+ui/Backdrop.kt | offscreen layer | 6 | light: all inside the backdrop's cached texture (backdropMirrorSource), drawn once per game: TvHeroOverlay is one of them; HeroLive needs an animated hero, which a TV does not load
+ui/BackdropEffects.android.kt | blur | 1 | off: a TV draws the hero blurred ahead as a small bitmap (rememberHeroBlur, TV_HERO_BLUR)
+ui/BackgroundShaders.android.kt | shader | 1 | light: one still frame inside the backdrop's cached texture (Android 13+)
+ui/Bars.kt | endless animation | 1 | absent: the battery icon while charging; a TV has no battery
+ui/Controls.kt | endless animation | 3 | bounded: Spinner is a small ring while something loads; the pulse and the focus pulse are off (LocalAmbientMotion)
+ui/EdgeDissolveEffects.android.kt | blur | 1 | off: dissolveDeviceBlock ("off: TV"), the plain fade stays
+ui/EdgeDissolveEffects.android.kt | shader | 3 | off: the same gate
+ui/Focus.kt | shadow | 1 | off: glowShadow is null on TvLook.on
+ui/HeroDraw.android.kt | offscreen layer | 2 | bounded: draws the hero's bitmap once per game, on a background thread
+ui/HeroLoop.kt | endless animation | 1 | off: animated heroes are not loaded on a TV (SteamGridDb.kt)
+ui/HeroLoop.kt | offscreen layer | 1 | off: the same gate
+ui/HyperspaceTunnel.kt | offscreen layer | 1 | off: LaunchOverlay shows TvLoader on a TV
+ui/LaunchOverlay.kt | endless animation | 1 | off: the scene, the stream's loader and the portal return their TvLoader or no clock before it
+ui/LaunchOverlay.kt | glass | 1 | off: TvLoader before it
+ui/LaunchOverlay.kt | offscreen layer | 1 | off: TvLoader before it
+ui/Layers.kt | blur | 1 | off: SideMenuBox gets blur = false on a TV
+ui/Layers.kt | glass | 3 | light: tvPlate instead (backdropBlur, glass, the outline glass)
+ui/Layers.kt | offscreen layer | 1 | light: made for a TV: the background as one texture, rendered again only when it changes
+ui/MarqueeText.kt | endless animation | 2 | bounded: only a text that does not fit and is focused; one line, moved by its layer
+ui/Rows.kt | offscreen layer | 1 | bounded: a row that cannot be changed, greyed; one row high and still
+ui/SeamsVisual.android.kt | shader | 1 | off: the tunnel only (TvLoader)
+ui/SeamsVisual.android.kt | shadow | 1 | off: PlateShadow's two users, RowGlide and the context menu's plate, are behind !TvLook.on
+ui/ShockwaveEffect.android.kt | shader | 2 | off: only the welcome film starts it, and a TV shows its end state
+ui/Stage.kt | offscreen layer | 2 | bounded: the edge fade of a list or a text that scrolls, the plain one; never the cover row (anchorRowFade)
+ui/StatusDot.kt | endless animation | 1 | bounded: a 14 px dot while a check runs
+ui/StreamResultLayer.kt | endless animation | 1 | off: TvLook.on in FaceBadge
+ui/ToastHost.kt | endless animation | 1 | bounded: only while a toast shows
+ui/TvLoader.kt | endless animation | 1 | light: the TV's own loader, one arc
+ui/TvLook.kt | text shadow | 2 | light: textShadow draws it sharp
+ui/WheelScroll.kt | endless animation | 1 | bounded: ends with the glide it draws

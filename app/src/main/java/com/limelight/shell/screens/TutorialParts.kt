@@ -81,6 +81,7 @@ import com.limelight.shell.ui.rememberPressPulse
 import androidx.compose.ui.graphics.toArgb
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.stagePx
+import com.limelight.shell.ui.TvLook
 import com.limelight.shell.ui.tpx
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.CompositionLocalProvider
@@ -260,13 +261,13 @@ internal object TutorialText {
 
 /**
  * The lit stage the lesson's element stands on: dark glass with a hairline, a slow breathing pool of the main colour under the
- * element, turning green for a moment when the lesson is done.
+ * element (still on a TV: it recomposed and redrew the whole card in every frame), turning green for a moment when the lesson is done.
  */
 @Composable
 private fun TutorialStageCard(success: Boolean, modifier: Modifier, content: @Composable BoxScope.() -> Unit) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
-    val breathe = if (reduced) .5f else rememberInfiniteTransition(label = "tutorialStage").animateFloat(0f, 1f,
+    val breathe = if (reduced || TvLook.on) .5f else rememberInfiniteTransition(label = "tutorialStage").animateFloat(0f, 1f,
         infiniteRepeatable(tween(Motion.BREATHE * 2, easing = Motion.EaseInOut), RepeatMode.Reverse), label = "tutorialStageBreathe").value
     val shape = RoundedCornerShape(44.px)
     Box(modifier.glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface.copy(alpha = .55f), shape).border(1.px, colors.line, shape)) {
@@ -374,11 +375,11 @@ internal object TryPill {
     }
 }
 
-/** A button glyph that breathes, as if pressed again and again. */
+/** A button glyph that breathes, as if pressed again and again (still with reduced motion and on a TV). */
 @Composable
 private fun PulsingGlyph(glyph: Glyph, offset: Int) {
     val reduced = LocalReducedMotion.current
-    val press = if (reduced) 0f else rememberInfiniteTransition(label = "tutorialPress").animateFloat(0f, 1f,
+    val press = if (reduced || TvLook.on) 0f else rememberInfiniteTransition(label = "tutorialPress").animateFloat(0f, 1f,
         infiniteRepeatable(tween(1400, offset, easing = LinearEasing)), label = "tutorialPressPhase").value
     // A quick press (down in 120 ms, back in 260 ms) once per cycle, then rest
     val down = when {
