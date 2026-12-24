@@ -152,6 +152,8 @@ class LinuxShell(
     /** The shell's focus while none of its elements has it: the screen's element, else its first one, takes it back. */
     private val focus = ShellFocus { shell.restoreScreenFocus }
 
+    private val keyPath = ShellKeyPath(keys, focus::takesKey)
+
     init {
         // DelosApplication.onCreate
         DiagLog.init(app)
@@ -328,9 +330,9 @@ class LinuxShell(
 
     /**
      * ShellActivity.dispatchKeyEvent for a key or pad button of the window: it tells the input kind what was used, a keyboard's keys
-     * act as the pad's buttons ([GlobalKeys.keyboardButton]) except while a button is being recorded, and the global buttons
-     * ([GlobalKeys]) come first. Returns the event the window's focus gets, or null when the global keys took it. [typing] says a
-     * text field has the focus.
+     * act as the pad's buttons ([GlobalKeys.keyboardButton]) except while a button is being recorded, a held direction steps at one
+     * pace ([ShellKeyPath]), and the global buttons ([GlobalKeys]) come first. Returns the event the window's focus gets, or null when
+     * the global keys took it or the pace left it out. [typing] says a text field has the focus.
      */
     fun dispatchKey(event: KeyEvent, typing: Boolean): KeyEvent? {
         ControllerGlyphs.key(event)
@@ -339,14 +341,13 @@ class LinuxShell(
         // Recording a button wants the raw key; the tutorial wants the keys as the shell sees them
         if (keys.capture != null && !keys.captureMapped) return if (keys.dispatch(event)) null else event
         if (shell.textEntry.isOpen) return typeInField(event)
-        val shellEvent = when {
-            InputKinds.fromPad(event.source) -> event.also(::logUnknownPadKey)
-            InputKinds.isKeyboard(InputDevice.getDevice(event.deviceId)) -> keyboardAsPad(event, typing)
-            else -> event
+        return keyPath.forward(event, typing) {
+            when {
+                InputKinds.fromPad(it.source) -> it.also(::logUnknownPadKey)
+                InputKinds.isKeyboard(InputDevice.getDevice(it.deviceId)) -> keyboardAsPad(it, typing)
+                else -> it
+            }
         }
-        if (keys.dispatch(shellEvent)) return null
-        // A D-pad press that finds no element focused only gives the focus back, as Android's window does
-        return if (focus.takesKey(shellEvent)) null else shellEvent
     }
 
     /**
@@ -528,6 +529,8 @@ class LinuxShell(
     fun Content() {
         val window = LocalLifecycleOwner.current.lifecycle
         val stream = streams.active
+        // A stream takes the keys from here on, a held direction's release too: Android's shell window loses the focus to it
+        androidx.compose.runtime.LaunchedEffect(stream) { com.limelight.shell.ui.HoldPace.release() }
         // The stream covers the shell once it shows its own launch (an HDR stream's window: once it shows its content)
         val covered = stream != null && !stream.holdsShell
         DisposableEffect(window) {
