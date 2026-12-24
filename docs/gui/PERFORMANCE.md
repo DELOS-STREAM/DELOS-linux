@@ -157,6 +157,7 @@ the contour shader renders once at 1920×1080). Tried and not kept: hardware-bit
 | opening Settings, longest frame | 260–430 ms | 165–210 ms |
 | the row's momentum against a 200 ms step | 6 % (step) | 6 % (momentum) |
 | the full layout every TV has now, moves / held | 10 % / 6 % | 4 % / **1 %** |
+| the released build's frame and Apple TV's margins: held / moves / fast presses | not measured | **1.3 %** / 4.4 % / 7.7 % |
 
 A key is held for real with `uinput` (a virtual remote): `input keyevent` never repeats.
 

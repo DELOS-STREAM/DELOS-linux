@@ -21,7 +21,9 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | Feature | Why not | Tested instead |
 |---|---|---|
 | Variable refresh rate | No VRR display available | Not tested |
-| Dual-screen handhelds such as the AYN Thor | No device | Emulators and the shape simulator |
+| Layouts of dual-screen handhelds | The AYN Thor was used only for the brightness of an HDR stream so far | Emulators and the shape simulator |
+| The View button of a controller on NVIDIA Shield TV | No device | Unit tests with the key codes of a reporter's log |
+| The HDR setting on devices that report HEVC Main 10 without HDR10 | No such device | Unit tests |
 | Phase lock frame pacing | Its effect is not measured yet | Not tested |
 | The cellular part of the network warning | No device with a SIM | Not tested |
 | Android TV and Google TV devices other than the TCL TV | No device; low-power TV boxes (Amlogic class) not tested | The TCL TV above |
