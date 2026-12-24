@@ -23,7 +23,7 @@ public:
     void cleanup();
     void submit(const unsigned char* packet, int length);
     std::string backendName() const;
-    /** The stream's channels as it plays them (before a fold to stereo for a stereo output); 0 while nothing plays. */
+    /** The stream's channels as it plays them (before a fold to stereo for a stereo output); 0 while no output is open. Never waits. */
     int streamChannels() const;
     /**
      * PCM playback without the Opus decoder (a PlayStation stream decodes its own audio; a DualSense's voice coils): 16-bit
@@ -36,10 +36,11 @@ public:
 
     /**
      * What playback did so far, for the stream's diagnostic log: the packets handed to [submit], those Opus refused, the sample frames
-     * written to the sound server and those dropped (no room, or a backed-up queue flushed), and the loudest sample since the last
-     * call (0: silence).
+     * written to the sound server and those dropped (no room, or no output), and the loudest sample since the last call (0: silence).
      */
     struct Stats {
+        /** [lossReason] of an output that took nothing for two seconds. */
+        static constexpr int kStalled = -1;
         int sampleRate = 0;
         int channels = 0;
         std::uint64_t packets = 0;
@@ -49,7 +50,15 @@ public:
         /** Times the sound server ran out of samples to play (a gap: a crackle). */
         std::uint64_t underruns = 0;
         int peak = 0;
+        /** Times the sound server moved the stream to another output. */
+        std::uint64_t deviceMoves = 0;
+        /** Times the output was lost during the stream, why the last time (PulseAudio's error code, or [kStalled]), and opened again. */
+        std::uint64_t losses = 0;
+        int lossReason = 0;
+        std::uint64_t reopens = 0;
+        bool open = false;
     };
+    /** Never waits, whatever the output does: the UI thread asks. */
     Stats takeStats();
 
     /** Host-independent generated-sample exercise of the real Opus decoder. */
