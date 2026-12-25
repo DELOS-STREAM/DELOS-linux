@@ -103,3 +103,7 @@ com/limelight/shell/screens/TutorialRemasterFitTest.kt
 com/limelight/shell/ui/SideMenuStyleTest.kt
 com/limelight/shell/ui/WheelSpringTest.kt
 com/limelight/shell/ui/ReadableColorsTest.kt
+com/limelight/shell/ui/EffectPaceTest.kt
+com/limelight/shell/ui/HoldPaceTest.kt
+com/limelight/shell/screens/RowWrapTest.kt
+com/limelight/shell/companion/CompanionPageTurnTest.kt

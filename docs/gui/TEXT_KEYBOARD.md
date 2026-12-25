@@ -74,7 +74,12 @@ language, on the English layout where a language has none, and the setting is no
 - Emulator, 2026-12-22: a profile name in English and Czech, a PIN and a passphrase, a masked key, the settings search; stages 1920 × 1080,
   2400 × 1080, 1440 × 1080 and 1240 × 1080.
 
+- Emulator as a TV (`--ez preview_tv true`), 2026-12-25, with a virtual remote (`uinput`) that reports what the TCL RC833 does: the name
+  field opens the DELOS keyboard, OK types, held it opens the accents, Back closes the strip and the keyboard, and the same after a mouse
+  was used. Before, a remote pressed after a mouse or keyboard counted as that one where no gamepad was connected, and the system's
+  keyboard opened.
+
 ### Not verified
 
 - A real controller on a device: L2 as an axis, the stick, holding A.
-- An Android TV with its remote.
+- A real Android TV with its remote.

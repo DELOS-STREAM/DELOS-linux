@@ -255,7 +255,10 @@ internal fun PsStartContent(title: String, sides: List<com.limelight.shell.scree
     // The first circle from the left, or back where the user was (StartFocus, owner 2026-12-06)
     val focusKey = StartFocus.console?.takeIf { key -> key == StartFocus.ADD || key == StartFocus.SETTINGS || consoles.any { it.id == key } }
         ?: consoles.firstOrNull()?.id ?: StartFocus.ADD
-    if (requestFocus) InitialFocus(first, focusKey)
+    if (requestFocus) {
+        InitialFocus(first, focusKey)
+        com.limelight.shell.ui.RestoresScreenFocus(first)
+    }
     // Kept when this side goes, not while the consoles load (as the PC side)
     val lastFocus = remember { mutableStateOf<String?>(null) }
     androidx.compose.runtime.DisposableEffect(Unit) { onDispose { lastFocus.value?.let { StartFocus.console = it } } }

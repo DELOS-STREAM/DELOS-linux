@@ -40,7 +40,7 @@ import com.limelight.shell.ui.topThemes
  * `quitAndStart` and the game settings screen. Nothing here starts anything by itself.
  */
 @Composable
-internal fun PublishCompanionGame(pc: Pc, app: App, image: ImageBitmap?, running: App?, profiles: ProfileStore) {
+internal fun PublishCompanionGame(pc: Pc, app: App, order: Int, image: ImageBitmap?, running: App?, profiles: ProfileStore) {
     val shell = LocalShell.current
     val actions = LocalGameActions.current
     val metadata = LocalGameMetadata.current.entry(pc, app).data
@@ -64,7 +64,7 @@ internal fun PublishCompanionGame(pc: Pc, app: App, image: ImageBitmap?, running
         (topGenres(metadata?.candidate?.genres.orEmpty().filter { it.name.isNotBlank() }, metadata?.steamTags.orEmpty(), MAX_GENRES).map { genreName(res, it) } +
             topThemes(metadata?.candidate?.themes.orEmpty().filter { it.name.isNotBlank() }, metadata?.steamTags.orEmpty(), MAX_THEMES).map { themeName(res, it) }).distinct()
     }
-    val game = remember(pc.uuid, pc.name, app.id, app.name, app.running, other?.name, logo, metadata, genres, playtime, onAction) {
+    val game = remember(pc.uuid, pc.name, app.id, app.name, app.running, order, other?.name, logo, metadata, genres, playtime, onAction) {
         CompanionGame(
             key = "${pc.uuid}/${app.id}",
             name = app.name,
@@ -82,6 +82,7 @@ internal fun PublishCompanionGame(pc: Pc, app: App, image: ImageBitmap?, running
             playtime = playtime,
             onAction = onAction,
             pcName = pc.name,
+            order = order,
         )
     }
     PublishCompanionPage(remember(game) { GamePage(game) })

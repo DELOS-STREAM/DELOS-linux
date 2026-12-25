@@ -45,7 +45,7 @@
     <string name="debug_log_preview_reading">ログを読み込み中…</string>
     <string name="debug_share_label">診断ログを共有</string>
     <string name="debug_share_description">プレビューに表示されているテキストで、Androidの共有シートを開きます。アプリを選ぶまで何も送信されません。</string>
-    <string name="debug_system_description">このコンピューターのオペレーティングシステムとそのバージョンです。</string>
+    <string name="debug_system_description">オペレーティングシステムとそのバージョンです。</string>
     <string name="debug_share_description_desktop">プレビューに表示されているテキストを、ダウンロードフォルダーにファイルとして保存します。何も送信されません。</string>
     <string name="debug_share_failed_toast_desktop">ログをダウンロードフォルダーに保存できませんでした</string>
     <string name="debug_copy_label">診断サマリーをコピー</string>

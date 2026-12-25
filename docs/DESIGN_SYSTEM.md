@@ -482,6 +482,27 @@ A pattern is a way of laying out or moving things that more than one screen need
 - **Apple:** `BenchmarkResultFit.swift`, `CreateProfileFit.swift`, `SettingsFit.swift`, `StartFit.swift`, `DeviceDetailsFit.swift`, `HintFit.swift`, `KeyboardFit.swift`, `PinStepFit.swift`, `TutorialEndFit.swift`, `TutorialInputFit.swift`, `RowValueFit.swift`; each from its Android fit object.
 - **Example:** `when (StartFit.fit(layout, parts, stage).layout) { … }`: the screen draws the variant the fit returns and nothing decides by shape alone.
 
+### iPhone Duo
+
+iPhone Duo alone has a layout of its own (owner, 2026-12-24); no Android foldable has one. Apple's guidelines apply ("Designing for iPhone Duo"). Source: DELOS-apple `Duo.swift · Duo`,
+its spec `docs/ARCHITECTURE.md`, "iPhone Duo". Android has no counterpart on purpose.
+
+| Rule | Value |
+|---|---|
+| D1. **While the device opens nothing moves; then the picture unfolds** (owner, 2026-12-25). The closed display's picture stands unchanged on the right half until the hinge is fully open or rests partly open, 320 ms longer (1.5 s for a hinge that rests without the system naming a pose), and then unfolds over the whole display in one movement. Never by the window's size alone: it changes much earlier, with a slow hand there and back | `DuoUnfold`, `DuoMotion.hold`, `DuoMotion.unfold` (880 ms, 0.42 0.02 0.16 1); one stage scale in every pose, 1.75 stage px a point |
+| D2. **The dashboard over the whole display:** a screen's column glides to the left half, its panel fades in on the right between the fold and the rail and never repeats the column. The library has the words left, the picture and cards right and one row of covers under both; its second cover starts under the cards, so the fold runs between things | `Duo.column`, `Duo.side`, `DuoSide.swift`; `HomeDuoLayout`, `HomeDuoBoxes` |
+| D3. **The blur of opening is the system's.** DELOS adds none, and closing goes back at once. On the way no text breaks anew: old and new lines cross-fade, and what is drawn twice (a cover and its edge mirror) has one size | `DuoMotion.animation(from:to:reduced:)`, `CoverGlide` |
+| D4. **The rail** at the trailing edge, closed and open wide: clock, network, battery, Back, the navigation, the screen's own buttons, the side menu. It never moves. Back and the navigation's buttons are a little higher than wide (owner, 2026-12-25) | `DuoRail`, 147 stage px; Back 84 × 108, navigation 72 × 82; a screen adds buttons with `duoRailActions` |
+| D5. **Upright on the inner display the bars are on top**, as on every other device; the same in the tent (outer display on its side) | `Duo.rail == nil`: `TopBar`, `HintBar` |
+| D6. **Nothing stands in the active fold:** a dialog, menu, popover or tile stands whole on one half; keyboards split into two halves | `Duo.fold` |
+| D7. **Clamshell:** a screen's column above the fold and its panel below; the library has the upright layout, words above the fold and covers below, so bending the upright device moves nothing. In a stream the picture is above and DELOS Geranos below in its real size, or with a controller the readings and the menu's tiles. DELOS Geranos never drives DELOS itself (owner, 2026-12-25) | `Duo.lower` |
+| D8. **All the room, full DELOS, no small text, not cramped:** the whole dashboard in every pose, no empty band and no two parts pressed together; upright the gaps grow before anything is added. A block of lower priority leaves before anything shrinks (L12, L18) | the screens' `…Duo…` metrics |
+| D9. **Layout from the window, the active fold and the hinge's status**, never from the device's orientation or the hinge's angle | `DuoWindow.pose` |
+| D10. **One scale.** Interface scale does not count on iPhone Duo and its row is hidden: the parts are measured for both displays, another scale would move the picture on opening (D1) | `Duo.unit`, `AppearanceForm.offersInterfaceSize` |
+| D11. **Distances on every screen and pose of the inner display** (owner, 2026-12-25): 64 stage px under the header's visible end, 56 above the hint glyphs, at least 24 between two elements, a focused element's ring included. A focused ring ends at the content's side: 36 open wide, the header's own side upright and bent. Panels reach from the logo's top (48) to the content area's end. Pictures get smaller or lines fewer, never a gap or a text. The closed display keeps its own approved distances | `Duo.openTop`, `Duo.openBottom`, `Stage.duoSide`; `HomeDuoLayoutTests.theOpenLibraryKeepsItsDistances` |
+| D12. **A dialog or sheet keeps the closed display's place** beside the rail while the device unfolds; the scrim covers the whole window | `Duo.layer` |
+| D13. **A video never takes part:** the stream has the new display's size at once. With reduced motion nothing travels: fade out, change, fade in | `DuoMotion.current` |
+
 ### Room share
 
 - **For:** a large part (covers, circles, a header's cover) that grows on a stage with more room than the Odin's, and the choice of a screen's tablet variant (L7, L15; owner, 2026-12-18, #306, prototype `build/tablet-proto`). **Not for:** text or gaps (L5), panels that take a share of the width (`SettingsFit.widePanel`), a compact stage.
@@ -532,7 +553,11 @@ A pattern is a way of laying out or moving things that more than one screen need
 - **Contract:** the old page goes to scale .94 and 34 px aside while it fades out (150 ms); the new one comes from scale .9 and 56 px on the side it lies
   on, fading in (400 ms, 70 ms later). The drift is smaller than what the scale leaves free, so nothing is cut at the panel's edge: on a black OLED
   panel the edge must not be seen (owner, 2026-12-23). Reduced motion snaps.
-- **Shared API:** `companion/CompanionPageTurn.kt · CompanionPages(target, direction)`, `CompanionPageTurn`.
+- **A game after a game is no turn, its texts arrive** (owner, 2026-12-25): the old game is gone at once; the next one's title, facts and text come from
+  the side the game lies on, from scale .9, 56 px aside and 20 % of their light, and settle in 280 ms, drawn at the effects' pace. The buttons stand
+  still. The drift stays inside what the scale leaves free. Both displays are drawn by one thread, and a whole turn took 3 frames a step from the
+  library's row (`docs/gui/PERFORMANCE.md`). Reduced motion: the next game is there at once.
+- **Shared API:** `companion/CompanionPageTurn.kt · CompanionPages(target, direction)`, `CompanionPageTurn`, `CompanionArrive(key, order)`.
 - **Apple:** no counterpart, Apple devices have no second panel.
 
 ### Field morph
@@ -596,6 +621,12 @@ Mistakes found in review and what the design system now says about them. Newest 
 
 | Date | What went wrong | Why | Rule or token now |
 |---|---|---|---|
+| 2026-12-25 | A direction held on the library's first or last cover made the row creep along with no cover focused until the button was let go | Every repeat of the held key started another trip round the row while the first still ran | A press that starts a motion of its own takes one press: repeats of a held key neither start it again nor interrupt it, and a held run stops at the end (`RowWrap`) |
+| 2026-12-24 | The first iPhone Duo layout kept the closed picture on the left half and stretched it, so on a real device everything would have jumped while opening | It was designed from still pictures; nobody had looked at how the device itself moves: the left half swings away and the right one stays in the hand | D1: the closed picture stays on the right half; look at footage of the real device before designing for its hardware |
+| 2026-12-25 | On iPhone Duo's clamshell the tip "Swipe up from the bottom edge to open the menu" stood over the menu, which always lies there | A hint was offered by the screen alone, not by what the pose already shows | A hint is offered only while what it teaches is still hidden; a new layout variant goes through every first-use hint |
+| 2026-12-25 | While iPhone Duo unfolded, a later cover slid out of view, neighbours had two sizes at once and a cover's name sank onto its button for two frames | Every cover animated its own size and place, and a copy of a view started without the measurements of the original | A row moves as one piece from its old size to its new place; a copy computes what it needs before its first frame. Record the movement also with a later item focused, and look at single frames |
+| 2026-12-25 | Splitting iPhone Duo's hint bar for the open display let the library's note run under the hints on the closed one | The change was looked at only in the pose it was made for | A change for one pose is looked at in every pose, with touch and with a controller |
+| 2026-12-25 | The open iPhone Duo kept the closed picture on the right half and filled the left with other things: two half screens instead of one large one. The closed picture was meant as the start of an animation | The first frame of the movement was taken for the layout | D1, D2: the picture of the opening is the system's moment; the layout is made for the whole display. An effect's first frame is never a layout |
 | 2026-12-24 | A player's stream menu in the light theme was dark text on a dark gradient, almost invisible; every overlay over the video followed the app's theme | Each host asked for the theme's colours itself; only the volume dial and the on-screen controls had been given the dark ones | C3: one function for everything over the video (`overVideoColors`); a new overlay is looked at in the light theme over a white and a black picture (`--es preview_theme light --es preview_picture white`) |
 | 2026-12-24 | "Try again" was near black on purple in the light theme, and eyebrows and values in the accent colour were 2:1 on it | The ink on an accent was one fixed dark shade and the accents one token for fills and for text; the tests looked at `text` and `text2` alone | C1 and C2: text tokens lifted and inks chosen by contrast, checked for every palette, theme and hue (`ReadableColorsTest`) |
 | 2026-12-24 | The same player found the text "teeny tiny": badges and eyebrows were 14 to 17 stage px, about 7 points on a phone | Only TVs had a smallest text | L18: no text under 11 points on any device, through the TV's mechanism |

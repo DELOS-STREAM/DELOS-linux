@@ -451,7 +451,7 @@ private fun BatteryIndicator(battery: BatteryStatus) {
     val phase: State<Float>? = if (battery.charging) {
         rememberInfiniteTransition(label = "charging").animateFloat(
             0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "chargingPhase",
-        )
+        ).atEffectPace()
     } else null
     val fill = if (battery.low) LowRed else OnlineGreen
     val well = batteryWell(colors.text)

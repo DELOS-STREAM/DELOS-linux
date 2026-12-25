@@ -379,6 +379,8 @@ class LinuxShell(
 
     /** A touch, a click or a pointer move reached the window ([touch]: a press, else a move or the wheel). */
     fun pointer(event: MotionEvent, touch: Boolean) {
+        // ShellActivity.dispatchTouchEvent; here also a mouse's moves and wheel, which move the focus and scroll as a finger does
+        com.limelight.shell.ui.EffectPace.shared.input(event.eventTime)
         if (touch) ControllerGlyphs.touch(event) else ControllerGlyphs.motion(event)
         shell.overviewViewerInput?.invoke()
     }

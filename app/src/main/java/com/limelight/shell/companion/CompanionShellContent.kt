@@ -28,6 +28,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -59,7 +60,7 @@ internal data class GamePage(val game: CompanionGame) : CompanionPage {
     @Composable
     override fun Content() {
         CompanionFullPage {
-            GameText(game, Modifier.weight(1f).fillMaxWidth())
+            CompanionArrive(game.key, game.order, Modifier.weight(1f).fillMaxWidth()) { GameText(game, Modifier.fillMaxSize()) }
             CompanionActions(actions())
         }
     }

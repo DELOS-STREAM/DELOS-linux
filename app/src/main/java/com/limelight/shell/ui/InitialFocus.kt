@@ -54,6 +54,18 @@ fun InitialFocus(requester: FocusRequester, key: Any? = Unit) {
     }
 }
 
+/** The screen's own element that takes the focus back when a card over the screen closes ([com.limelight.shell.ShellState.restoreScreenFocus]). */
+@Composable
+fun RestoresScreenFocus(requester: FocusRequester) {
+    val shell = com.limelight.shell.LocalShell.current
+    androidx.compose.runtime.DisposableEffect(shell, requester) {
+        val restore = { runCatching { requester.requestFocus() }.getOrDefault(false) }
+        shell.restoreScreenFocus = restore
+        // Another screen may have set its own already
+        onDispose { if (shell.restoreScreenFocus === restore) shell.restoreScreenFocus = null }
+    }
+}
+
 /**
  * Keeps the focus inside a card over the screen (the update and problem offers) while [active]: the D-pad cannot leave it,
  * and when the screen behind takes the focus back (a list restoring its row), [requester] gets it again silently.

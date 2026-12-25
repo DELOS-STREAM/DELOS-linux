@@ -45,7 +45,7 @@
     <string name="debug_log_preview_reading">正在读取日志…</string>
     <string name="debug_share_label">分享诊断日志</string>
     <string name="debug_share_description">用预览中显示的文本打开 Android 分享面板。选择应用之前不会发送任何内容。</string>
-    <string name="debug_system_description">此电脑的操作系统及其版本。</string>
+    <string name="debug_system_description">操作系统及其版本。</string>
     <string name="debug_share_description_desktop">将预览中显示的文本作为文件保存到“下载”文件夹。不会发送任何内容。</string>
     <string name="debug_share_failed_toast_desktop">无法将日志保存到“下载”文件夹</string>
     <string name="debug_copy_label">复制诊断摘要</string>

@@ -47,7 +47,7 @@
     <string name="debug_log_preview_reading">Leyendo el registro…</string>
     <string name="debug_share_label">Compartir registro de diagnóstico</string>
     <string name="debug_share_description">Abre el menú de compartir de Android con el texto de la vista previa. No se envía nada hasta que elijas una app.</string>
-    <string name="debug_system_description">El sistema operativo de este equipo y su versión.</string>
+    <string name="debug_system_description">El sistema operativo y su versión.</string>
     <string name="debug_share_description_desktop">Guarda el texto de la vista previa como archivo en tu carpeta de Descargas. No se envía nada.</string>
     <string name="debug_share_failed_toast_desktop">No se pudo guardar el registro en Descargas</string>
     <string name="debug_copy_label">Copiar resumen de diagnóstico</string>

@@ -138,11 +138,13 @@ internal fun rememberDimPolicy(): CompanionDim.Policy {
 /**
  * Shows [page] and turns to the next one when the page's key changes (a different row, game, screen: [CompanionPageTurn]);
  * a page with the same key is the same page updated and does not turn. The page that leaves keeps the data it last had.
+ * Home's games share one turn: the next game's texts arrive in the page that stands ([CompanionArrive]).
  */
 @Composable
 private fun PageHost(page: CompanionPage) {
     val seen = remember { LastPages() }
-    seen[page.key] = page
+    val turn = CompanionPageTurn.keyOf(page)
+    seen[turn] = page
     // One window, one registration: the page that fades out must not tell the main screen the help is gone while the next help is fading in
     val window = LocalActivity.current
     if (LocalInWindow.current && window != null && page is SettingsHelpPage) {
@@ -151,7 +153,9 @@ private fun PageHost(page: CompanionPage) {
             onDispose { CompanionSession.helpGone(window) }
         }
     }
-    CompanionPages(page.key, Modifier.fillMaxSize()) { key -> (if (key == page.key) page else seen[key] ?: page).Content() }
+    CompanionPages(turn, Modifier.fillMaxSize()) { key ->
+        (if (key == turn) page else seen[key] ?: page).Content()
+    }
 }
 
 /** The last few pages: the access order is the recency, the oldest goes first (the one fading out is always the newest but one). */

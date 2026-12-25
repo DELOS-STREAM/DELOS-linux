@@ -55,7 +55,7 @@
     <string name="debug_log_preview_reading">Reading the log…</string>
     <string name="debug_share_label">Share diagnostic log</string>
     <string name="debug_share_description">Opens Android\'s share sheet with the text shown in the preview. Nothing is sent until you pick an app.</string>
-    <string name="debug_system_description">The operating system of this computer and its version.</string>
+    <string name="debug_system_description">The operating system and its version.</string>
     <string name="debug_share_description_desktop">Saves the text shown in the preview as a file in your Downloads folder. Nothing is sent.</string>
     <string name="debug_share_failed_toast_desktop">The log could not be saved to Downloads</string>
     <string name="debug_copy_label">Copy diagnostic summary</string>

@@ -480,10 +480,18 @@ private fun Modifier.heroTilt(active: Boolean, reducedMotion: Boolean): Modifier
     LaunchedEffect(active, reducedMotion, lifecycle) {
         if (!active || reducedMotion) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            var drawn = Long.MIN_VALUE
             while (true) {
                 // The phase is a pure function of the frame clock: every Backdrop (the stream-exit cover,
                 // a new game's hero) shows the same pose, and nothing restarts at phase 0.
-                withFrameNanos { now -> turn = HeroMotion.turnAt(now) }
+                // At most ~60 times a second, as the animated background: each turn draws the whole window and its glass again, and the
+                // tilt is far too slow for more to be seen (issue #329)
+                withFrameNanos { now ->
+                    if (EffectPace.shared.draws(now, drawn)) {
+                        drawn = now
+                        turn = HeroMotion.turnAt(now)
+                    }
+                }
             }
         }
     }
@@ -499,9 +507,8 @@ private fun Modifier.heroTilt(active: Boolean, reducedMotion: Boolean): Modifier
 }
 
 /**
- * Time and smoothed values of the animated background, advanced every frame. [tick] triggers a redraw
- * at most ~60 times a second: the background moves slowly, so on 120 Hz screens drawing every other
- * frame halves its cost without a visible difference (scrolling and focus still run at full rate).
+ * Time and smoothed values of the animated background, advanced every frame. [tick] triggers a redraw at the effects' pace
+ * ([EffectPace]): the background moves slowly, so fewer frames halve its cost without a visible difference.
  */
 private class BackgroundClock {
     var t = 0f
@@ -515,8 +522,6 @@ private class BackgroundClock {
 
 /** The moment of the animated backgrounds a TV shows as its still frame. */
 private const val STILL_BACKGROUND_T = 14f
-
-private const val MIN_REDRAW_NANOS = 15_000_000L
 
 /** With a game background over it the animated background is a faint light under the hero: it repaints at 30 Hz at most (a 4th of the 120 Hz frames). */
 private const val MIN_REDRAW_NANOS_UNDER_HERO = 31_000_000L
@@ -567,6 +572,12 @@ private fun tvPattern(kind: BackgroundKind, colors: DelosColors): Boolean =
 
 /** The canvas background a TV draws smaller too: only soft gradients. */
 private val TV_CANVAS = mapOf(BackgroundKind.AURORA to 4)
+
+/**
+ * The backgrounds drawn smaller on every other device: their shaders cost about three times the others' (docs/gui/PERFORMANCE.md), and at
+ * half the size nobody can tell them apart (at most 7 of 255 levels).
+ */
+private val SMALL_CANVAS = mapOf(BackgroundKind.NEBULA to 2, BackgroundKind.BOKEH to 2)
 
 /**
  * This element drawn at 1/[share] of its size into a texture of its own and scaled up ([look]: how that texture is composited). The
@@ -697,7 +708,7 @@ private fun AnimatedBackground(appearance: Appearance, colors: DelosColors, game
     val speed by rememberUpdatedState(if (appearance.reducedMotion) .15f else 1f)
     val tintTarget by rememberUpdatedState(gameHues)
     val baseTarget by rememberUpdatedState(if (heroActive) .12f else 1f)
-    val redrawNanos by rememberUpdatedState(if (heroActive) MIN_REDRAW_NANOS_UNDER_HERO else MIN_REDRAW_NANOS)
+    val redrawNanos by rememberUpdatedState(if (heroActive) MIN_REDRAW_NANOS_UNDER_HERO else 0L)
     // A TV shows the chosen background as one still frame (owner, 2026-11-30): no frame loop, it is drawn again only when the game
     // background comes or goes or the game's colors change. Its offscreen layer keeps that frame as a texture (docs/gui/PERFORMANCE.md)
     val tv = rememberTv()
@@ -732,7 +743,7 @@ private fun AnimatedBackground(appearance: Appearance, colors: DelosColors, game
                     }
                 }
                 clock.baseAlpha = if (clock.baseAlpha.isNaN()) baseTarget else clock.baseAlpha + (baseTarget - clock.baseAlpha) * smoothing(.05f, dt)
-                if (now - lastDrawn >= redrawNanos) {
+                if (EffectPace.shared.draws(now, lastDrawn) && now - lastDrawn >= redrawNanos) {
                     lastDrawn = now
                     clock.tick++
                 }
@@ -741,7 +752,7 @@ private fun AnimatedBackground(appearance: Appearance, colors: DelosColors, game
     }
     val paths = remember { BackgroundPaths() }
     val dark = colors.dark
-    val small = if (tv) TV_CANVAS[appearance.background] else null
+    val small = (if (tv) TV_CANVAS else SMALL_CANVAS)[appearance.background]
     Canvas(
         if (small != null) Modifier.fillMaxSize().smallLayer(small) { blendMode = if (dark) BlendMode.Screen else BlendMode.SrcOver }
         else Modifier.fillMaxSize().graphicsLayer {

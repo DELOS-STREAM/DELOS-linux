@@ -113,7 +113,10 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
     val first = remember { FocusRequester() }
     val playStation by com.limelight.shell.ps.PsMode.active.collectAsStateWithLifecycle()
     // Coming back from the PlayStation tab the PC circles are new: the focus goes to the remembered element again, not the profile chip
-    if (!com.limelight.shell.ps.PsMode.swiping && !playStation) InitialFocus(first, focusKey)
+    if (!com.limelight.shell.ps.PsMode.swiping && !playStation) {
+        InitialFocus(first, focusKey)
+        com.limelight.shell.ui.RestoresScreenFocus(first)
+    }
     // The PC the focus is on, for the companion screen's card of it (null on the "Pair a new PC" circle: the welcome or fallback card shows)
     var focusedUuid by remember { mutableStateOf<String?>(null) }
     PublishCompanionPc(paired.firstOrNull { it.uuid == focusedUuid && !playStation }, PcContext.START, startup.defaultPc)

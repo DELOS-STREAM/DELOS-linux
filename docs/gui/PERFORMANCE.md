@@ -89,6 +89,35 @@ it from one texture instead of copying and uploading it at every draw. A screen 
 row only in the parts that show it (`FocusedRow` in Settings): a focus move recomposed the whole Settings screen, every row of the tab and
 the list of every setting (7 ms a move on the Odin).
 
+## Pictures and two displays on phones and handhelds
+
+- **A picture that is only drawn is a hardware bitmap** (`decodeImageFile(upload = true)`, `forDrawing`): it lives in graphics memory once. A
+  bitmap in the heap is copied there for drawing and counts to the renderer's texture budget. Two game backgrounds fading into each other
+  filled it, so the covers on the screen were copied again on every frame after each single step (#329). Code that reads pixels copies the
+  bitmap back first (`HeroDraw`, `scaledPixels`).
+- **An animation on the second display costs the first one's frames.** One main thread and one render thread draw both windows. A game that
+  follows a game therefore does not turn the companion's page: its texts arrive in the page that stands, at the effects' pace
+  (`CompanionArrive`). A delay is no answer: it moves the same frames to the background's fade, and the lower display feels slow.
+- **Effects draw at about 60, movement at the display's rate** (owner, 2026-12-25, on every device). What the player moves (rows, focus,
+  menus, screens, drags) and every transition that belongs to it runs at the display's own rate. What loops for decoration (the game
+  background's tilt, the animated background, pulses, bobbing glyphs) goes through `EffectPace`: at most about 60 a second, always whole
+  steps of the display's frames (60 of 120 Hz, 72 of 144, 55 of 165, 45 of 90). At rest all effects share their frames, so every second
+  frame is free. For a second after an input each keeps its own steps: with everything in every second frame the Thor lost 4 frames a step
+  instead of 1. A new looping effect uses `atEffectPace()`.
+- **Nebula and Bokeh are drawn at half the size** (`SMALL_CANVAS`), on every device but a TV, which has its own drawing. GPU work at rest on
+  the Odin's PC choice, busy share times clock (MHz): Nebula 187 and Bokeh 212 at full size, 70 and 77 at half; the other eight 51 to 73.
+  On Linux a Compose layer is replayed at the screen's pixels, so its size saves nothing there; the desktop's `BackgroundShaders` runs these
+  two shaders at half the size itself (Skia on the CPU, 1920 × 1080: Nebula 1522 to 407 ms, Bokeh 1966 to 516; at most 7 of 255 levels apart).
+- **Judge smoothness on the `bench` build** (`tools/perf/install-bench.sh`), by the frames the display showed. The debug build is not compiled
+  ahead: on the Odin one step lost 4.6 frames there and 0.3 to 0.7 at release speed.
+
+| One D-pad step in the library, 120 Hz, frames missing in the first 400 ms, per step (SurfaceFlinger's present times, 2026-12-25) | debug build | release speed |
+|---|---|---|
+| AYN Odin 2 Portal Max, before / after | 4.6 / not measured | not measured / 0.7 |
+| AYN Thor, before | 22 | not measured |
+| AYN Thor, the companion's page turns | not measured | 3.2 to 3.5 |
+| AYN Thor, the next game's texts arrive (as it is now) | not measured | 0.5 to 0.8 |
+
 ## Measuring
 
 - **Build**: `tools/perf/install-bench.sh <serial> [abi]` builds the `bench` build (release speed: R8, not debuggable;

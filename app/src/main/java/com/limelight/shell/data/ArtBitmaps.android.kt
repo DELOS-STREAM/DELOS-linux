@@ -32,17 +32,36 @@ internal fun imageBounds(bytes: ByteArray): IntSize {
 internal const val ART_MEMORY_KIB = 96 * 1024
 
 /**
- * The image file at [path] decoded at 1/[sample] of its size (a power of two); with [upload] it is uploaded to the GPU now, off the
- * main thread, rather than on its first draw. Null when it cannot be decoded.
+ * The image file at [path] decoded at 1/[sample] of its size (a power of two); with [upload] into graphics memory now, off the main
+ * thread ([decoded]). Null when it cannot be decoded.
  */
 internal fun decodeImageFile(path: String, sample: Int = 1, upload: Boolean = false): ImageBitmap? =
-    BitmapFactory.decodeFile(path, BitmapFactory.Options().apply { inSampleSize = sample })
-        ?.also { if (upload) it.prepareToDraw() }?.asImageBitmap()
+    decoded(sample, upload) { BitmapFactory.decodeFile(path, it) }
 
 /** The encoded image [bytes] decoded at 1/[sample] of their size, uploaded at once with [upload] ([decodeImageFile]). */
 internal fun decodeImageBytes(bytes: ByteArray, sample: Int = 1, upload: Boolean = false): ImageBitmap? =
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-        ?.also { if (upload) it.prepareToDraw() }?.asImageBitmap()
+    decoded(sample, upload) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }
+
+/**
+ * A picture that is only drawn ([upload]) is a hardware bitmap: it lives in graphics memory once. A bitmap in the heap is copied there
+ * for drawing and that copy counts to the renderer's texture budget; two full-screen backgrounds fading into each other filled it, and
+ * the covers on the screen were copied again on every frame (issue #329). Whoever reads its pixels copies it back ([HeroDraw]).
+ */
+private inline fun decoded(sample: Int, upload: Boolean, decode: (BitmapFactory.Options) -> Bitmap?): ImageBitmap? {
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    if (upload) {
+        options.inPreferredConfig = Bitmap.Config.HARDWARE
+        decode(options)?.let { return it.asImageBitmap() }
+        options.inPreferredConfig = Bitmap.Config.ARGB_8888
+    }
+    return decode(options)?.asImageBitmap()
+}
+
+/** [image], which is only drawn from now on, in graphics memory ([decoded]). */
+internal fun forDrawing(image: ImageBitmap): ImageBitmap {
+    val bitmap = image.asAndroidBitmap()
+    return bitmap.copy(Bitmap.Config.HARDWARE, false)?.also { bitmap.recycle() }?.asImageBitmap() ?: image
+}
 
 /** The image read from [input] at full size; null when it cannot be decoded. */
 internal fun decodeImageStream(input: InputStream): ImageBitmap? = BitmapFactory.decodeStream(input)?.asImageBitmap()
@@ -55,7 +74,9 @@ internal fun scaledImage(image: ImageBitmap, width: Int, height: Int): ImageBitm
 
 /** The ARGB pixels of [image] scaled with filtering to [width] x [height], row by row. */
 internal fun scaledPixels(image: ImageBitmap, width: Int, height: Int): IntArray {
-    val small = Bitmap.createScaledBitmap(image.asAndroidBitmap(), width, height, true)
+    val bitmap = image.asAndroidBitmap()
+    val readable = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
+    val small = Bitmap.createScaledBitmap(readable, width, height, true)
     val pixels = IntArray(width * height)
     small.getPixels(pixels, 0, width, 0, 0, width, height)
     return pixels

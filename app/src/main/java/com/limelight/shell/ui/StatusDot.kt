@@ -114,7 +114,7 @@ fun ToneDot(tone: StatusTone, modifier: Modifier = Modifier) {
     val pulse = if (tone == StatusTone.BUSY && !LocalReducedMotion.current) {
         androidx.compose.animation.core.rememberInfiniteTransition(label = "toneDot").animateFloat(.3f, 1f,
             androidx.compose.animation.core.infiniteRepeatable(tween(700, easing = Motion.Ease), androidx.compose.animation.core.RepeatMode.Reverse),
-            label = "toneDotPulse").value
+            label = "toneDotPulse").atEffectPace().value
     } else 1f
     StatusDot(true, modifier.graphicsLayer { alpha = pulse }, color = tone.color())
 }

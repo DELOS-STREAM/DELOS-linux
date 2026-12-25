@@ -1388,7 +1388,8 @@ private fun textKeyboardHints(res: ShellText, entry: com.limelight.shell.keyboar
     val text = !keyboard.field.digits
     return listOfNotNull(
         type,
-        hint(Glyph.B, R.string.keyboard_hint_delete),
+        // A TV remote's Back closes; it deletes with the key on the keyboard
+        hint(Glyph.B, if (com.limelight.shell.ui.ControllerGlyphs.remote != null) R.string.keyboard_hint_close else R.string.keyboard_hint_delete),
         hint(Glyph.X, R.string.keyboard_hint_space).takeIf { text },
         hint(Glyph.Y, R.string.keyboard_hint_shift).takeIf { text && !keyboard.symbols },
         Hint(Glyph.L1, res.getString(R.string.keyboard_hint_cursor), pair = Glyph.R1),

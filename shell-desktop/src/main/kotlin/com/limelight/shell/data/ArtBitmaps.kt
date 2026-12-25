@@ -50,6 +50,9 @@ internal fun decodeImageBytes(bytes: ByteArray, sample: Int = 1, @Suppress("UNUS
     return scaledImage(image, maxOf(1, image.width / sample), maxOf(1, image.height / sample))
 }
 
+/** [image], which is only drawn from now on; Skia keeps it as it is. */
+internal fun forDrawing(image: ImageBitmap): ImageBitmap = image
+
 /** The image read from [input] at full size; null when it cannot be decoded. */
 internal fun decodeImageStream(input: InputStream): ImageBitmap? = decodeImageBytes(input.readBytes())
 

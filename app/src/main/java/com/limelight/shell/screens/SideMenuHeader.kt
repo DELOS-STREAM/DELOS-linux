@@ -43,6 +43,7 @@ import com.limelight.shell.data.Playtime
 import com.limelight.shell.data.PlaytimeStore
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.ui.Figtree
+import com.limelight.shell.ui.atEffectPace
 import com.limelight.shell.ui.dotGlow
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
@@ -218,7 +219,7 @@ private fun SidePcDot(state: SidePcState) {
     val beat = if (moving) {
         val transition = rememberInfiniteTransition(label = "sidePcDot")
         val half = if (state == SidePcState.STREAMING) 800 else 500
-        transition.animateFloat(0f, 1f, infiniteRepeatable(tween(half, easing = EASE_IN_OUT), RepeatMode.Reverse), label = "beat")
+        transition.animateFloat(0f, 1f, infiniteRepeatable(tween(half, easing = EASE_IN_OUT), RepeatMode.Reverse), label = "beat").atEffectPace()
     } else null
     val ring = 2.px
     Box(

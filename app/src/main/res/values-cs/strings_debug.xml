@@ -53,7 +53,7 @@
     <string name="debug_log_preview_reading">Čtu záznam…</string>
     <string name="debug_share_label">Sdílet diagnostický záznam</string>
     <string name="debug_share_description">Otevře sdílecí nabídku Androidu s textem zobrazeným v náhledu. Nic se neodešle, dokud nevybereš aplikaci.</string>
-    <string name="debug_system_description">Operační systém tohoto počítače a jeho verze.</string>
+    <string name="debug_system_description">Operační systém a jeho verze.</string>
     <string name="debug_share_description_desktop">Uloží text zobrazený v náhledu jako soubor do složky Stažené soubory. Nic se neodesílá.</string>
     <string name="debug_share_failed_toast_desktop">Záznam se nepodařilo uložit do Stažených souborů</string>
     <string name="debug_copy_label">Zkopírovat diagnostické shrnutí</string>

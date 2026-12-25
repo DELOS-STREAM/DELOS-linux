@@ -370,7 +370,7 @@ fun CircleItem(
     // transition (pulse or not), which kept a screen redrawing for as long as a circle was composed (docs/gui/PERFORMANCE.md)
     val pulsing = pulse && LocalAmbientMotion.current
     val wave = if (pulsing) rememberInfiniteTransition(label = "pulse")
-        .animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = EaseOut)), label = "pulseWave") else null
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = EaseOut)), label = "pulseWave").atEffectPace() else null
     val circle: @Composable () -> Unit = {
         Box {
             Box(
@@ -990,7 +990,7 @@ fun Modifier.focusPulse(corner: Float, reach: Float = 26f): Modifier = composed 
     if (!LocalAmbientMotion.current) return@composed Modifier
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
-    val wave by rememberInfiniteTransition(label = "focusPulse").animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = EaseOut)), label = "focusPulseWave")
+    val wave by rememberInfiniteTransition(label = "focusPulse").animateFloat(0f, 1f, infiniteRepeatable(tween(2400, easing = EaseOut)), label = "focusPulseWave").atEffectPace()
     drawBehind {
         val k = stage.dpPerPx * density
         val stroke = 2f * k

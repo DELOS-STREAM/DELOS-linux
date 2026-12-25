@@ -23,6 +23,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import com.limelight.shell.ui.atEffectPace
 import com.limelight.shell.ui.fixedTpx
 import com.limelight.shell.ui.inPalette
 import com.limelight.shell.ui.smallBaked
@@ -518,7 +519,7 @@ private fun TileRing(target: BarItem, enter: () -> Float, exit: () -> Float) {
             RepeatMode.Restart,
         ),
         label = "breatheValue",
-    )
+    ).atEffectPace()
     val room = SHADOW_ROOM
     // The glow at rest and at the peak of its breath, each blurred once: breathing cross-fades the two. Blurring the glow again
     // for every frame of the breath (its radius changes) kept the menu from reaching the display's rate.

@@ -142,10 +142,11 @@ class ShellActivity : ComponentActivity() {
         // Debug builds: the A/B measurement's extras (StreamAb), also on an art://launch link
         if (savedInstanceState == null) com.limelight.binding.video.StreamAb.configure(intent)
         if (savedInstanceState == null) com.limelight.binding.video.TideMotionSwitch.configure(intent)
-        ControllerGlyphs.start(this)
         // Debug builds only: `--ez preview_tv true` shows the light look of a TV on any device or emulator (docs/gui/PERFORMANCE.md)
         if (com.limelight.BuildConfig.DEBUG) com.limelight.shell.ui.TvLook.preview = intent.getBooleanExtra("preview_tv", false)
         com.limelight.shell.ui.TvLook.on = com.limelight.shell.ui.isTvDevice(this)
+        // After the preview, which makes this device a TV: a remote's keys count on a TV alone
+        ControllerGlyphs.start(this)
         placement = ShellPlacement(this)
         if (savedInstanceState == null && placement?.moveOnCreate() == true) {
             movedToMain = true
@@ -403,6 +404,7 @@ class ShellActivity : ComponentActivity() {
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        com.limelight.shell.ui.EffectPace.shared.input(event.eventTime)
         ControllerGlyphs.touch(event)
         shellState?.overviewViewerInput?.invoke()
         return super.dispatchTouchEvent(event)

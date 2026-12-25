@@ -84,6 +84,8 @@ data class CompanionGame(
     val pcName: String? = null,
     /** Whether it is known yet if there is a [logo]; until then the page shows neither it nor the name. */
     val logoKnown: Boolean = true,
+    /** Its place in the library, for the side it comes from. */
+    val order: Int = 0,
 ) {
     val buttons: List<ShellButton> get() = shellButtons(running, otherRunning != null)
 }

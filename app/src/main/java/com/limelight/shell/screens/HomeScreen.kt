@@ -10,6 +10,7 @@ import androidx.annotation.StringRes
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.stringResource
 import com.limelight.R
+import com.limelight.shell.ui.atEffectPace
 import com.limelight.shell.ui.textResources
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -384,7 +385,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
     val running = library.apps.firstOrNull { it.running }
     // The companion screen of a dual-screen device shows the focused game and its buttons (a TV has none: its texts would be looked up for
     // nobody in the frame of every focus move)
-    if (!tv) PublishCompanionGame(pc, focused, image, running, profileStore)
+    if (!tv) PublishCompanionGame(pc, focused, focusedIndex, image, running, profileStore)
     val onHide: (App, Boolean) -> Unit = remember(pc.uuid) {
         { app, hide ->
             repo.setHidden(pc.uuid, app.id, hide)
@@ -614,6 +615,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
             val rowAlpha = remember { Animatable(1f) }
             // The spring at the end of a wrap: the row overshoots the end a little and settles back
             val rowBounce = remember { Animatable(0f) }
+            val rowWrap = remember { RowWrap() }
             LazyRow(
                 state = rowState,
                 modifier = Modifier
@@ -631,6 +633,11 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                     .anchorRowFade(stage, rowState, endSolid = if (compact) HomeCompact.FADE_SOLID else AnchorRow.END_SOLID, endClear = if (compact) HomeCompact.FADE_CLEAR else AnchorRow.END_CLEAR)
                     // Left on the first game goes round to the last one, right on the last one back to the first
                     .onPreviewKeyEvent { event ->
+                        val direction = when (event.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> 0 }
+                        val index = apps.indexOfFirst { homeKey(pc, it) == shell.homeGame }
+                        // Asked first, so it also sees a key let go while the overview takes the others
+                        val round = if (direction == 0 || overview.app != null && event.type == KeyEventType.KeyDown) RowWrap.Step.PASS
+                            else rowWrap.onKey(direction, event.type == KeyEventType.KeyDown, index, apps.lastIndex)
                         // While the overview is up or on its way back, the row (which has the focus again as it closes) takes no keys
                         if (overview.app != null) return@onPreviewKeyEvent true
                         // Down goes deeper into the focused game: its overview, or a nudge when it has none
@@ -645,14 +652,12 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                             }
                             return@onPreviewKeyEvent true
                         }
-                        if (event.type != KeyEventType.KeyDown || apps.size < 2) return@onPreviewKeyEvent false
-                        val index = apps.indexOfFirst { homeKey(pc, it) == shell.homeGame }
-                        val target = when {
-                            event.key == Key.DirectionLeft && index == 0 -> apps.lastIndex
-                            event.key == Key.DirectionRight && index == apps.lastIndex -> 0
-                            else -> return@onPreviewKeyEvent false
+                        if (round != RowWrap.Step.ROUND) {
+                            if (round == RowWrap.Step.END) com.limelight.shell.ui.HoldPace.end()
+                            return@onPreviewKeyEvent round != RowWrap.Step.PASS
                         }
-                        scope.launch {
+                        val target = if (direction < 0) apps.lastIndex else 0
+                        scope.launch { try {
                             val k = stage.dpPerPx * density
                             fun now() = covers.itemStart(rowState.firstVisibleItemIndex) * k + rowState.firstVisibleItemScrollOffset
                             // Far away: fade out, jump a few covers short of the other end and fade in again, so the
@@ -684,7 +689,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                             rowAlpha.snapTo(1f)
                             withFrameNanos { }
                             runCatching { requester(apps[target]).requestFocus() }
-                        }
+                        } finally { rowWrap.finished() } }
                         true
                     },
                 // At the end the last cover (focused) is as far from the right edge as the first game (focused) is
@@ -1554,6 +1559,7 @@ private fun SwipeUpCue(visible: Boolean, progress: () -> Float) {
             clock.snapTo(0f)
         }
     }
+    val cue = if (visible && !reduced) clock.asState().atEffectPace() else clock.asState()
     val rise = remember { CubicBezierEasing(.42f, 0f, .58f, 1f) }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy((-4).px)) {
         Spacer(Modifier.size(26.px, 30.px).drawBehind {
@@ -1561,7 +1567,7 @@ private fun SwipeUpCue(visible: Boolean, progress: () -> Float) {
             val lifted = progress()
             for (i in 0..1) {
                 // 45 % of the cycle up, the rest back down (CSS keyframes 0 / 45 / 100 % with ease-in-out per segment)
-                val t = ((clock.value - i * 180f) / SWIPE_CUE_MS).let { it - kotlin.math.floor(it) }
+                val t = ((cue.value - i * 180f) / SWIPE_CUE_MS).let { it - kotlin.math.floor(it) }
                 val p = if (reduced) .5f else if (t < .45f) rise.transform(t / .45f) else 1f - rise.transform((t - .45f) / .55f)
                 val fill = (lifted * 2f - i).coerceIn(0f, 1f)
                 val alpha = Motion.lerp(if (reduced) (if (i == 1) .6f else 1f) else .25f + .75f * p, 1f, fill)

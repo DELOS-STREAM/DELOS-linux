@@ -568,7 +568,7 @@ open class ArtworkStore(context: Context) {
     private fun decodeTitleLogo(file: File): ImageBitmap? {
         val display = displayPixels(appContext)
         val k = minOf(maxOf(display.width, display.height) / 1920f, minOf(display.width, display.height) / 1080f)
-        return decodeLogo(file, LOGO_BOX_WIDTH * k * INTERFACE_SCALE_MAX, LOGO_BOX_HEIGHT * k * INTERFACE_SCALE_MAX)
+        return decodeLogo(file, LOGO_BOX_WIDTH * k * INTERFACE_SCALE_MAX, LOGO_BOX_HEIGHT * k * INTERFACE_SCALE_MAX)?.let(::forDrawing)
     }
 
     /**

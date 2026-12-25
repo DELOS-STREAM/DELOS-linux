@@ -418,6 +418,9 @@ object ControllerGlyphs {
             tvChoice.devicesChanged(devices.any { PadDescriptor.isGamepad(it) && it.isExternal && !InputKinds.isTvRemote(it) })
             val remoteDevice = devices.firstOrNull { InputKinds.isTvRemote(it) }
             defaultRemote = remoteDevice?.let { d -> remoteKeys.getOrPut(d.id) { RemoteKeys.of(d) } }
+            // The remote is a controller that is there: without this its keys counted as the mouse or keyboard used before them, and a field
+            // opened the system's keyboard
+            state.controllersChanged(padConnected || remoteDevice != null)
             val inventory = devices.joinToString { "${it.name} ext=${it.isExternal} pad=${PadDescriptor.isGamepad(it)} remote=${InputKinds.isTvRemote(it)}" } // l10n-ignore
             if (inventory != loggedInventory) {
                 loggedInventory = inventory
