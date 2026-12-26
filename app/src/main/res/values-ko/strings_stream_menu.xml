@@ -61,7 +61,7 @@
     <string name="stream_menu_row_touchscreen_mode">터치스크린 모드</string>
     <string name="stream_menu_row_local_cursor">로컬 마우스 커서</string>
     <string name="stream_menu_not_set">설정 안 됨</string>
-    <string name="stream_menu_no_commands">PC에 설정된 명령이 없어요. Vibepollo 웹 UI에서 추가할 수 있어요.</string>
+    <string name="stream_menu_no_commands">PC에 설정된 명령이 없어요. Vibepollo와 Apollo의 웹 UI에서 추가할 수 있어요.</string>
 
     <string name="stream_menu_rumble_problem_word">문제</string>
     <string name="stream_menu_rumble_active">사용 중</string>

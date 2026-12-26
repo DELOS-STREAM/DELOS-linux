@@ -481,7 +481,7 @@ private fun MenuRow(item: MenuItem, index: Int, modifier: Modifier, onFocused: (
     val colors = LocalDelosColors.current
     var focused by remember { mutableStateOf(false) }
     val rest = if (item.danger) colors.menuDanger else colors.text2
-    val iconTint = animateColorAsState(if (item.danger) colors.menuDanger else if (focused) colors.accent else rest, tween(Motion.ROW_FOCUS, easing = Motion.Ease), label = "menuItemIcon")
+    val iconTint = animateColorAsState(if (item.danger) colors.menuDanger else if (focused) colors.accentText else rest, tween(Motion.ROW_FOCUS, easing = Motion.Ease), label = "menuItemIcon")
     Row(
         modifier
             .staggerEntrance(minOf(index, Motion.STAGGER_CAP), Motion.MENU_DELAY)

@@ -43,6 +43,7 @@ internal fun VolumeDial(level: Int, initialLevel: Float, route: VolumeRoute, pla
     val text = fade(ps?.text ?: Color(0xFFEEF3FB))
     val text2 = fade(ps?.text2 ?: Color(0xFFB9C5D8))
     val accent = fade(ps?.accent ?: palette.accent)
+    val accentText = fade(ps?.accentText ?: palette.accentText)
     val badge = fade(ps?.surface?.copy(alpha = 1f) ?: palette.inPalette(Color(0xFF172335)))
     // 72 % opaque gradient of the prototype; the PlayStation palette's blues
     val glassTop = fade(ps?.bg2?.copy(alpha = .72f) ?: palette.inPalette(Color(0xB81E2A3F)))
@@ -90,7 +91,7 @@ internal fun VolumeDial(level: Int, initialLevel: Float, route: VolumeRoute, pla
                                 CornerRadius(stagePx(11f, stage)))
                         }.background(badge, RoundedCornerShape(8.px)),
                         contentAlignment = Alignment.Center) {
-                        Symbol(Symbols.VOLUME_BLUETOOTH, 22.tpx, accent)
+                        Symbol(Symbols.VOLUME_BLUETOOTH, 22.tpx, accentText)
                     }
                 }
             }

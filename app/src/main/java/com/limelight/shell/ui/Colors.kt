@@ -7,6 +7,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.Palette
 
@@ -36,12 +38,51 @@ data class DelosColors(
     val accent2: Color,
     /** The palette's third color: small highlights (labels, progress) and the animated backgrounds. */
     val accent3: Color,
+    /** What sits on an [accent] fill ([Legibility.inkOn]). */
     val onAccent: Color,
     val glow: Color,
     val scrim: Color,
     /** The saturation of the backgrounds (the palette's), percent: what [inPalette] scales by. */
     val baseSat: Float = Palette.DELOS.baseSat,
+    /** [accent], [accent2] and [accent3] as the colour of a text or an icon on the theme's surfaces; the tokens themselves are fills and lines ([legible]). */
+    val accentText: Color = accent,
+    val accent2Text: Color = accent2,
+    val accent3Text: Color = accent3,
+    /** A mark (a tick, a switch's knob) on an [accent2] fill or on the gradient from [accent] to it ([Legibility.markOn]). */
+    val onAccent2: Color = onAccent,
+    /** What sits on an [accent3] fill ([Legibility.inkOn]). */
+    val onAccent3: Color = onAccent,
 )
+
+/**
+ * These colours with every text token readable ([Legibility.MIN_CONTRAST]) on every surface of the theme ([surface] to [surface3] over
+ * [bg], [bg] and [bg2]): [text2], [text3] and the accents as text are lifted, lighter in a dark theme and darker in a light one, just as
+ * far as they need, and what sits on the accent fills is the ink that reads there. A token that already passes keeps its colour.
+ */
+fun DelosColors.legible(): DelosColors =
+    copy(
+        onAccent = Legibility.inkOn(accent, onAccent, accentHue), onAccent2 = Legibility.markOn(listOf(accent, accent2), onAccent2, accentHue),
+        onAccent3 = Legibility.inkOn(accent3, onAccent3, accentHue),
+    ).readableOn(listOf(bg, bg2, surface.compositeOver(bg), surface2.compositeOver(bg), surface3.compositeOver(bg)))
+
+/** These colours for text that stands on nothing but the [scrim] over the app's background (the stream result), readable there too ([legible]). */
+fun DelosColors.onScrim(): DelosColors = readableOn(listOf(scrim.compositeOver(bg), scrim.compositeOver(bg2)))
+
+/** These colours with the greys and the accent as text moved towards [text] as far as they need to read over a picture of [luminance] ([Legibility.toward]). */
+fun DelosColors.overBackground(luminance: Float): DelosColors {
+    fun Color.over() = Legibility.toward(this, text, luminance)
+    return copy(text2 = text2.over(), text3 = text3.over(), accentText = accentText.over())
+}
+
+/** The text tokens lifted until they read on each of [surfaces]; the one nearest to the text decides: a dark theme's lightest, a light theme's darkest. */
+internal fun DelosColors.readableOn(surfaces: List<Color>): DelosColors {
+    val hardest = surfaces.map { it.luminance() }.let { if (dark) it.max() else it.min() }
+    fun Color.lifted() = Legibility.lifted(this, hardest, lighter = dark)
+    return copy(
+        text2 = text2.lifted(), text3 = text3.lifted(),
+        accentText = accentText.lifted(), accent2Text = accent2Text.lifted(), accent3Text = accent3Text.lifted(),
+    )
+}
 
 /**
  * A fixed [navy] of the prototypes (a card, a glass tint: drawn in the DELOS palette) in this palette: turned by as much as the palette's
@@ -50,29 +91,33 @@ data class DelosColors(
  */
 fun DelosColors.inPalette(navy: Color): Color {
     if (baseHue == Palette.DELOS.base && baseSat == Palette.DELOS.baseSat) return navy
-    val high = maxOf(navy.red, navy.green, navy.blue)
-    val low = minOf(navy.red, navy.green, navy.blue)
+    val (hue, sat, light) = navy.hsl()
+    if (sat == 0f) return navy
+    return hsl(hue + baseHue - Palette.DELOS.base, sat * baseSat / Palette.DELOS.baseSat, light, navy.alpha)
+}
+
+/** The hue in degrees and the saturation and lightness in percent of this color: what [hsl] makes it from. */
+internal fun Color.hsl(): Triple<Float, Float, Float> {
+    val high = maxOf(red, green, blue)
+    val low = minOf(red, green, blue)
     val spread = high - low
     val light = (high + low) / 2f
-    if (spread == 0f) return navy
+    if (spread == 0f) return Triple(0f, 0f, light * 100f)
     val hue = 60f * when (high) {
-        navy.red -> (navy.green - navy.blue) / spread
-        navy.green -> 2f + (navy.blue - navy.red) / spread
-        else -> 4f + (navy.red - navy.green) / spread
+        red -> (green - blue) / spread
+        green -> 2f + (blue - red) / spread
+        else -> 4f + (red - green) / spread
     }
-    val sat = spread / (1f - kotlin.math.abs(2f * light - 1f))
-    return hsl(hue + baseHue - Palette.DELOS.base, sat * 100f * baseSat / Palette.DELOS.baseSat, light * 100f, navy.alpha)
+    return Triple(hue, spread / (1f - kotlin.math.abs(2f * light - 1f)) * 100f, light * 100f)
 }
 
 /**
  * Visual weights of the three colors on a screen (a guide, not a formula): the main color [DelosColors.accent] about
  * 60 % (focus, on states, primary actions, selection), the secondary [DelosColors.accent2] about 35 % (icons, arrows,
  * gradient ends, section kickers, progress, hints) and the accent [DelosColors.accent3] about 15 % (state pills and
- * dots, ends of bars, check badges, thin rings, labels). docs/GUI.md lists where each is used.
+ * dots, ends of bars, check badges, thin rings, labels). docs/GUI.md lists where each is used. A text or an icon takes the
+ * accent's text token ([DelosColors.accentText] and its siblings), a fill or a line the accent itself.
  */
-
-/** What sits on a [DelosColors.accent3] fill: dark on the light colors of the dark theme, white on the darker ones of the light theme. */
-val DelosColors.onAccent3: Color get() = if (dark) onAccent else Color.White
 
 /** A thin ring around panels and pills ([DelosColors.accent3], faint). */
 val DelosColors.accent3Line: Color get() = accent3.copy(alpha = .34f)
@@ -146,7 +191,7 @@ fun delosColors(appearance: Appearance, systemHue: SystemHues?): DelosColors {
             onAccent = hsl(acc, 55f, 12f),
             glow = if (my) hsl(acc, 80f, 60f, .42f) else hsl(acc, if (soft) 70f else 95f, 58f, .45f),
             scrim = hsl(base, 50f, 3f, .62f),
-        )
+        ).legible()
     } else {
         val sat = if (my) 45f else palette.baseSat + 2f
         DelosColors(
@@ -157,12 +202,30 @@ fun delosColors(appearance: Appearance, systemHue: SystemHues?): DelosColors {
             accent = if (my) hsl(acc, 58f, 40f) else if (soft) hsl(acc - 6f, 65f, 46f) else hsl(acc - 6f, 92f, 52f),
             accent2 = if (my || soft) hsl(acc2, 55f, 40f) else hsl(acc2, 80f, 40f),
             accent3 = if (my) hsl(acc3, 55f, 42f) else if (soft) hsl(acc3, 50f, 44f) else hsl(acc3, 75f, 44f),
-            onAccent = if (my) Color.White else hsl(acc, 60f, 12f),
+            onAccent = if (my) Color.White else hsl(acc, 60f, 12f), onAccent3 = Color.White,
             glow = hsl(acc, 85f, 50f, .34f),
             scrim = hsl(base, 30f, 20f, .35f),
-        )
+        ).legible()
     }
 }
+
+/**
+ * The colours of everything drawn over the stream's video (the stream menu, the statistics, toasts, hints, the volume dial, the on-screen
+ * keyboard and controls): always the dark variant of the player's palette, whatever the theme. The video is a picture, not a surface of
+ * the app, so what lies on it cannot follow the app's light theme: dark text on it was lost over any picture (a player, 2026-12-24).
+ * A [playStation] stream wears the PlayStation theme, which is always dark. The one place that decides it: every host of such a layer takes its colours here.
+ */
+fun overVideoColors(appearance: Appearance, systemHue: SystemHues?, playStation: Boolean = false): DelosColors =
+    (if (playStation) com.limelight.shell.ps.playStationColors() else delosColors(appearance.copy(dark = true), systemHue)).overVideo()
+
+/** These dark colours with text that also reads on [OVER_VIDEO_PLATE] of the background over a white picture ([legible]). */
+fun DelosColors.overVideo(): DelosColors = readableOn(listOf(bg.copy(alpha = OVER_VIDEO_PLATE).compositeOver(Color.White)))
+
+/**
+ * How much of the picture the dark behind a text over the video covers at least: the statistics' plates, and the stream menu's gradient
+ * under the tiles' labels. Over a white picture less left the smaller text without contrast.
+ */
+const val OVER_VIDEO_PLATE = .72f
 
 val LocalDelosColors = staticCompositionLocalOf<DelosColors> { error("DelosColors not provided") }
 
@@ -179,5 +242,7 @@ fun animateDelosColors(target: DelosColors, animate: Boolean = true): DelosColor
         surface3 = anim(target.surface3), line = anim(target.line), text = anim(target.text), text2 = anim(target.text2),
         text3 = anim(target.text3), accent = anim(target.accent), accent2 = anim(target.accent2), accent3 = anim(target.accent3),
         onAccent = anim(target.onAccent), glow = anim(target.glow), scrim = anim(target.scrim),
+        accentText = anim(target.accentText), accent2Text = anim(target.accent2Text), accent3Text = anim(target.accent3Text),
+        onAccent2 = anim(target.onAccent2), onAccent3 = anim(target.onAccent3),
     )
 }

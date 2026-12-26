@@ -44,6 +44,19 @@ class StringResourcesTest {
         assertEquals(arrays.getValue("language_names").values.size, arrays.getValue("language_values").values.size)
     }
 
+    /** The host does not say which program it is (docs/LOCALIZATION.md, "Host software"): what every PC shows names none. */
+    @Test
+    fun textsAboutThePlayersPcNameNoHostSoftware() {
+        val keys = listOf("devices_portal_connecting_note", "artwork_fact_pc_source", "home_empty_note", "pairing_pin_note", "pairing_pin_waiting",
+            "pairing_code_note", "pairing_otp_note", "stream_help_apply_bitrate")
+        for ((language, folder) in languageFolders() + ("en" to File(res(), "values"))) {
+            val catalog = parse(stringFiles(folder))
+            for (key in keys) for (text in catalog.getValue(key).values.values) {
+                assertTrue("$language $key: $text", listOf("Vibepollo", "Apollo", "Sunshine").none { it in text })
+            }
+        }
+    }
+
     // ---- the rules, on in-memory catalogs ----
 
     @Test

@@ -60,7 +60,7 @@
     <string name="link_use_detail">Заповнює бітрейт значенням %1$s: %2$s. DELOS ніколи не змінює бітрейт сам.</string>
 
     <string name="link_unavailable_newer_delos">Для перевірки каналу цьому ПК потрібна новіша версія DELOS.</string>
-    <string name="link_unavailable_host_outdated">Vibepollo на цьому ПК ще не вміє перевіряти канал. Онови його.</string>
+    <string name="link_unavailable_host_outdated">Цей ПК ще не вміє перевіряти канал. Для перевірки на ньому потрібен актуальний Vibepollo.</string>
 
     <string name="link_stream_help_dropping">Канал втрачає кадри на %1$s. %2$s заповнює повзунок, «Застосувати» надсилає.</string>
     <string name="link_stream_help_dropping_untested">Канал втрачає кадри на %1$s. %2$s заповнює повзунок, «Застосувати» надсилає. Перевір канал у налаштуваннях до підключення.</string>
@@ -72,7 +72,7 @@
     <string name="link_reading_drops">Канал втрачає кадри на %1$s, спробуй %2$s</string>
     <string name="link_reading_device_behind">Пристрій пропускає кадри; канал у порядку</string>
 
-    <string name="link_failure_host_unsupported">Vibepollo на цьому ПК не вміє перевіряти канал. Онови його.</string>
+    <string name="link_failure_host_unsupported">Цей ПК не вміє перевіряти канал. Для перевірки на ньому потрібен актуальний Vibepollo.</string>
     <string name="link_failure_stream_active">ПК стрімить. Зупини стрім і повтори перевірку.</string>
     <string name="link_failure_denied">ПК не дозволив перевірку. Створи пару з цим пристроєм ще раз.</string>
     <string name="link_failure_udp_blocked">Тестові дані не надійшли. Можливо, UDP заблоковано в цій мережі.</string>

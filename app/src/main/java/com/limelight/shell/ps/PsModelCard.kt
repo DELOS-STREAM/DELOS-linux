@@ -161,7 +161,7 @@ private fun ModelTile(model: PsModel, width: Float, look: ModelTileLook, modifie
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(look.gap.px, Alignment.CenterVertically),
     ) {
-        Symbol(model.glyph, look.glyph.tpx, colors.accent2, filled = lit)
+        Symbol(model.glyph, look.glyph.tpx, colors.accent2Text, filled = lit)
         BasicText(model.fullName, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = look.name.tpx))
         BasicText(stringResource(model.meta), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = look.meta.tpx))
     }

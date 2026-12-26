@@ -33,7 +33,7 @@
     <string name="devices_portal_waiting_note">请开启 PC · %1$s 取消</string>
     <string name="devices_wake_timeout_toast">%1$s 未能唤醒</string>
     <string name="devices_portal_connecting_title">正在连接 %1$s</string>
-    <string name="devices_portal_connecting_note">Vibepollo · 已配对</string>
+    <string name="devices_portal_connecting_note">已配对</string>
 
     <string name="devices_link_portal_title">正在测试与 %1$s 的链路</string>
     <string name="devices_link_portal_start">请停留在 %1$s · %2$s 取消</string>
@@ -44,7 +44,7 @@
     <string name="devices_link_stopped">链路测试已停止</string>
 
     <string name="devices_address_title">输入 PC 地址</string>
-    <string name="devices_address_note">运行 Vibepollo 的 PC 的 IP 地址或主机名，可附带端口。</string>
+    <string name="devices_address_note">运行 Vibepollo、Apollo 或 Sunshine 的 PC 的 IP 地址或主机名，可附带端口。</string>
     <string name="devices_address_action">添加 PC</string>
     <string name="devices_address_required">请输入地址</string>
     <string name="devices_address_looking">正在查找 %1$s…</string>

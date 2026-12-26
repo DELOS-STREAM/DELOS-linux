@@ -10,6 +10,7 @@ import androidx.annotation.StringRes
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.stringResource
 import com.limelight.R
+import com.limelight.shell.ui.inEffectFrames
 import com.limelight.shell.ui.textResources
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -156,6 +157,9 @@ import com.limelight.shell.ui.CoverImage
 import com.limelight.shell.ui.AnimatedArtLayer
 import com.limelight.shell.ui.rememberAnimationTicker
 import kotlin.math.roundToInt
+import com.limelight.shell.ui.DelosColors
+import com.limelight.shell.ui.Legibility
+import com.limelight.shell.ui.overBackground
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.Compact
@@ -611,6 +615,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
             val rowAlpha = remember { Animatable(1f) }
             // The spring at the end of a wrap: the row overshoots the end a little and settles back
             val rowBounce = remember { Animatable(0f) }
+            val rowWrap = remember { RowWrap() }
             LazyRow(
                 state = rowState,
                 modifier = Modifier
@@ -628,6 +633,11 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                     .anchorRowFade(stage, rowState, endSolid = if (compact) HomeCompact.FADE_SOLID else AnchorRow.END_SOLID, endClear = if (compact) HomeCompact.FADE_CLEAR else AnchorRow.END_CLEAR)
                     // Left on the first game goes round to the last one, right on the last one back to the first
                     .onPreviewKeyEvent { event ->
+                        val direction = when (event.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> 0 }
+                        val index = apps.indexOfFirst { homeKey(pc, it) == shell.homeGame }
+                        // Asked first, so it also sees a key let go while the overview takes the others
+                        val round = if (direction == 0 || overview.app != null && event.type == KeyEventType.KeyDown) RowWrap.Step.PASS
+                            else rowWrap.onKey(direction, event.type == KeyEventType.KeyDown, index, apps.lastIndex)
                         // While the overview is up or on its way back, the row (which has the focus again as it closes) takes no keys
                         if (overview.app != null) return@onPreviewKeyEvent true
                         // Down goes deeper into the focused game: its overview, or a nudge when it has none
@@ -642,14 +652,12 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                             }
                             return@onPreviewKeyEvent true
                         }
-                        if (event.type != KeyEventType.KeyDown || apps.size < 2) return@onPreviewKeyEvent false
-                        val index = apps.indexOfFirst { homeKey(pc, it) == shell.homeGame }
-                        val target = when {
-                            event.key == Key.DirectionLeft && index == 0 -> apps.lastIndex
-                            event.key == Key.DirectionRight && index == apps.lastIndex -> 0
-                            else -> return@onPreviewKeyEvent false
+                        if (round != RowWrap.Step.ROUND) {
+                            if (round == RowWrap.Step.END) com.limelight.shell.ui.HoldPace.end()
+                            return@onPreviewKeyEvent round != RowWrap.Step.PASS
                         }
-                        scope.launch {
+                        val target = if (direction < 0) apps.lastIndex else 0
+                        scope.launch { try {
                             val k = stage.dpPerPx * density
                             fun now() = covers.itemStart(rowState.firstVisibleItemIndex) * k + rowState.firstVisibleItemScrollOffset
                             // Far away: fade out, jump a few covers short of the other end and fade in again, so the
@@ -681,7 +689,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
                             rowAlpha.snapTo(1f)
                             withFrameNanos { }
                             runCatching { requester(apps[target]).requestFocus() }
-                        }
+                        } finally { rowWrap.finished() } }
                         true
                     },
                 // At the end the last cover (focused) is as far from the right edge as the first game (focused) is
@@ -786,7 +794,7 @@ private fun GameLibrary(library: Library.Ready, apps: List<App>, appearance: App
             GameOverview(
                 overview, pc, shown, library.apps, cover, appArt(pc, shown), cardLayer,
                 playtime = rememberPlaytime(profileStore, pc.uuid, shown.id, resumes), resumes = resumes, reducedMotion = appearance.reducedMotion,
-                dashboardBlur = appearance.heroBlur,
+                dashboardBlur = appearance.heroBlur, heroOpacity = if (appearance.heroBackground) appearance.heroOpacity / 100f else 0f,
                 onPlay = {
                     // As A on the card: another game running on the PC offers the choices (quit it, go back to it) first
                     if (running != null && running.id != shown.id) {
@@ -1190,7 +1198,7 @@ private fun GameInfo(
         val hasTags = genres.isNotEmpty() || themes.isNotEmpty()
         val hasFacts = app.running || hdrKind != null || completion != null || virtualDisplay
         // The info row (docs/GUI.md, "Streaming time"): the badges, scrolling when they do not fit, and the stat block at its right end
-        InfoBar(
+        CompositionLocalProvider(LocalDelosColors provides legibleHeader(colors, heroOpacity)) { InfoBar(
             homeKey(pc, app), playtime, resumes,
             above = above,
             hasFacts = hasFacts,
@@ -1212,7 +1220,7 @@ private fun GameInfo(
             }
             if (completion != null) Chip(Symbols.COMPLETION_TIME, stringResource(R.string.home_chip_hltb, completionText(textResources(), completion.seconds)))
             if (virtualDisplay) Chip(Symbols.SCREEN_SHARE, stringResource(R.string.home_chip_virtual_display))
-        }
+        } }
     }
     // Another game (owner, 2026-12-15; prototype build/home-info-proto): the streaming time and the badges fade through (Motion.INFO_OUT,
     // INFO_IN_DELAY, FADE) and slide Motion.INFO_SLIDE along the move ([travel]): the old row out the way the covers go, the new one in
@@ -1264,7 +1272,7 @@ private fun GameInfo(
                     if (summary != null) BasicText(
                         summary, Modifier.padding(top = HomeStandard.TABLET_GAP.px), maxLines = tablet.lines, overflow = TextOverflow.Ellipsis,
                         style = TextStyle(color = colors.text, fontFamily = Figtree, fontSize = HomeStandard.ABOUT_SIZE.tpx, lineHeight = 1.5.em,
-                            shadow = com.limelight.shell.ui.textShadow(.55f, 2f, 8f, k)),
+                            shadow = if (colors.dark) com.limelight.shell.ui.textShadow(.55f, 2f, 8f, k) else null),
                     )
                 }
                 // On a TV the description's place is always as high as its lines, so the title and the info row stand still
@@ -1305,25 +1313,47 @@ private fun GameInfo(
 
 /**
  * [colors] with the dim text ([DelosColors.text3]) as legible as [Legibility] asks over the game background where a tablet home's right
- * column lies ([HeroLuma] of the shown background, at [heroOpacity] over the theme color); [colors] itself before the background is
- * measured or without one.
+ * column lies; [colors] itself before the background is measured or without one.
  */
 @Composable
-private fun legibleOverHero(colors: com.limelight.shell.ui.DelosColors, stage: StageMetrics, tablet: HomeTablet, heroOpacity: Float): com.limelight.shell.ui.DelosColors {
-    val key = LocalShell.current.hero?.id ?: return colors
-    val luma = HeroBitmaps.luma(key) ?: return colors
-    if (heroOpacity <= 0f) return colors
+private fun legibleOverHero(colors: DelosColors, stage: StageMetrics, tablet: HomeTablet, heroOpacity: Float): DelosColors {
+    val right = stage.stageWidth - HomeStandard.SIDE - stage.frame.right
+    val background = heroLuminance(colors, stage, heroOpacity, right - tablet.details, tablet.bandTop, right, tablet.bandTop + tablet.band) ?: return colors
+    return colors.copy(text3 = Legibility.toward(colors.text3, colors.text, background))
+}
+
+/**
+ * [colors] for the light theme's small texts over the game background at the left of a screen's upper half (Home's info row, Game info's
+ * header): the greys and the accent text move towards the text color as far as the background there needs. The dark theme keeps its colors:
+ * its texts have a dark shadow there ([headerShadow]), which would only smudge dark text.
+ */
+@Composable
+internal fun legibleHeader(colors: DelosColors, heroOpacity: Float): DelosColors {
+    if (colors.dark) return colors
+    val stage = LocalStage.current
+    if (LocalShell.current.hero == null || heroOpacity <= 0f) return colors
+    val background = heroLuminance(colors, stage, heroOpacity, 0f, stage.stageHeight * .1f, stage.stageWidth * .6f, stage.stageHeight * .55f)
+        ?: (heroOpacity * UNMEASURED_HERO + (1f - heroOpacity) * colors.bg.luminance())
+    return colors.overBackground(background)
+}
+
+/** The luminance taken for a game background that is not measured (yet): the colored placeholder of an app without artwork, a mid tone. */
+private const val UNMEASURED_HERO = .2f
+
+/** How bright the game background is in a rectangle of the stage, stage pixels ([HeroLuma] of the shown one, at [heroOpacity] over the theme color); null before it is measured or without one. */
+@Composable
+private fun heroLuminance(colors: DelosColors, stage: StageMetrics, heroOpacity: Float, left: Float, top: Float, right: Float, bottom: Float): Float? {
+    val key = LocalShell.current.hero?.id ?: return null
+    val luma = HeroBitmaps.luma(key) ?: return null
+    if (heroOpacity <= 0f) return null
     val area = com.limelight.shell.ui.HeroArea.of(stage)
     // The hero area is the stage with a margin round it, centred on it
     val dx = (area.width - stage.stageWidth) / 2f
     val dy = (area.height - stage.stageHeight) / 2f
-    val right = stage.stageWidth - HomeStandard.SIDE - stage.frame.right
-    val background = luma.over(
-        (right - tablet.details + dx) / area.width, (tablet.bandTop + dy) / area.height,
-        (right + dx) / area.width, (tablet.bandTop + tablet.band + dy) / area.height,
+    return luma.over(
+        (left + dx) / area.width, (top + dy) / area.height, (right + dx) / area.width, (bottom + dy) / area.height,
         under = colors.bg.luminance(), opacity = heroOpacity,
     )
-    return colors.copy(text3 = com.limelight.shell.ui.Legibility.toward(colors.text3, colors.text, background))
 }
 
 /**
@@ -1524,10 +1554,10 @@ private fun SwipeUpCue(visible: Boolean, progress: () -> Float) {
     LaunchedEffect(visible, reduced) {
         clock.snapTo(0f)
         if (!visible || reduced) return@LaunchedEffect
-        while (true) {
+        inEffectFrames { while (true) {
             clock.animateTo(SWIPE_CUE_MS.toFloat(), tween(SWIPE_CUE_MS, easing = androidx.compose.animation.core.LinearEasing))
             clock.snapTo(0f)
-        }
+        } }
     }
     val rise = remember { CubicBezierEasing(.42f, 0f, .58f, 1f) }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy((-4).px)) {
@@ -1915,7 +1945,7 @@ private fun HomeMessage(icon: String, title: String, text: String?) {
     // Centred in the content area, clear of the status bar and the hint bar (docs/DESIGN_SYSTEM.md L1–L2)
     Box(Modifier.fillMaxSize().contentAreaPadding().then(if (compact) Modifier.padding(horizontal = Compact.MARGIN.px) else Modifier), contentAlignment = Alignment.Center) {
         Column(Modifier.staggerEntrance(0, Motion.MENU_DELAY), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(22.px)) {
-            Symbol(icon, (if (compact) 84 else 110).tpx, colors.accent, filled = true)
+            Symbol(icon, (if (compact) 84 else 110).tpx, colors.accentText, filled = true)
             BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (if (compact) 42 else 52).tpx, textAlign = if (compact) TextAlign.Center else TextAlign.Unspecified))
             if (text != null) {
                 BasicText(text, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx, lineHeight = 1.45.em, textAlign = TextAlign.Center))

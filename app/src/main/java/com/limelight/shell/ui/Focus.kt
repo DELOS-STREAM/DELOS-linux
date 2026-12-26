@@ -1,10 +1,10 @@
 package com.limelight.shell.ui
 
+import androidx.compose.animation.core.Animatable
 import com.limelight.shell.platform.shellKeyEvent
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.withFrameNanos
 import kotlinx.coroutines.launch
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.snap

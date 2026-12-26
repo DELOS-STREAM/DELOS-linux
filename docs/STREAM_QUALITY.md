@@ -283,6 +283,12 @@ period after the previous one and slews the PTS-to-clock mapping slowly. A conso
 therefore stays available for PlayStation streams; it has not been measured in a console stream (no `DelosPacing`
 record of one).
 
+**Ultra-low-latency decoding** (`checkbox_ultra_low_latency`) adds the chip's own options to Android's `low-latency`. Snapdragon
+devices from Android 13 on always decode with them and have no row for it (`MediaCodecHelper.alwaysUltraLowLatency`); if the decoder
+refuses them, the next configuration without them is tried. Measured on an AYN Odin 2, HEVC 1080p at 120 fps, two runs each: decoding
+4.2 to 2.0 ms at the median, 6.4 to 4.2 at the 99th percentile, the time from there to the display unchanged. Other chips keep the row,
+off by default: their options are not measured.
+
 Decode time in the statistics is stamped when a frame leaves the codec, before any pacer wait, so it does not include
 time spent pacing. The client time of the total latency ends when the frame's release call returns, so a wait in the app
 before the release counts and a render timestamp's wait in the display does not ([STREAM_MENU.md](gui/STREAM_MENU.md)).
@@ -336,14 +342,16 @@ grant back itself (see [Receive buffer and UDP drops](#receive-buffer-and-udp-dr
 
 Thread scheduling is always on while a stream runs and has no setting; the decision is recorded in
 [Evidence (2026-11-07): decisions](#evidence-2026-11-07-decisions). It changes where and how urgently the stream's
-threads run, not what they do. Nothing in moonlight-common-c is modified. The code is `LatencyThreads.java` and
-`latency_threads.c`.
+threads run, not what they do. The code is `LatencyThreads.java` and `latency_threads.c`; the shared core also raises its own
+threads when they start (`ThreadProc` in `Platform.c`), for the platforms without that code.
 
 ### Thread priority
 
 | Thread | Role | How it is found | Priority |
 |---|---|---|---|
 | `VideoRecv` | The video receive thread; for PyroWave it also decodes and presents | It is raised from its first decode-unit callback. For decoders that are not direct-submit, `VideoDec` is the thread that calls back, so `VideoRecv` is found by its thread name | nice -8 (`THREAD_PRIORITY_URGENT_DISPLAY`), the priority the MediaCodec render thread uses |
+| `VideoRecv`, `VideoDec`, `InputSend`, `ControlRecv`, `ReqIdrFrame`, `InvRefFrames` | The core's receive, decode, input and recovery threads | They raise themselves when they start | nice -8, the same value; silently unchanged where the system refuses (a desktop Linux user without the right to lower nice) |
+| `AudioRecv`, `AudioDec` | The core's audio threads | The same | nice -16 (`THREAD_PRIORITY_AUDIO`) |
 | `InputSend`, `ControlRecv` | Threads that never call into Delos; without the raise they run at nice 0 | By their thread names (`/proc/self/task/*/comm`) when the connection has started | Raised the same way, to nice -8 |
 
 ### Big cores
@@ -999,6 +1007,35 @@ latency a player feels is the sway and flick columns. These are filter numbers, 
 Not verified without a real game on a handheld: how it feels in a game, and whether the host (Steam Input, emulators) already
 smooths the data, which would make 0 the right choice.
 
+## Network, input and audio delay
+
+What the shared core and the audio output do about delay that builds up on the way. All of it is always on; none has a
+setting.
+
+| Mechanism | What it does | Code |
+|---|---|---|
+| Early loss reports (speculative reference frame invalidation) | A frame that has lost more packets than its parity repairs is reported from its own packets, not when the next frame starts (about one frame earlier). A packet that was only late turns this off for 30 s (upstream: 300 s); disorder in the first 30 frames, which most streams have, does not count | `RtpVideoQueue.c`, `tools/rtp_video_stats_test.sh` in the core |
+| Unreliable input is not thinned out | ENet drops unreliable packets (motion, analog and pen samples) while the round trip time rises. On Sunshine hosts its throttle is told not to go down | `ControlStream.c` |
+| Catching up after a stall | Playback and network run at the same speed, so the sound that piled up behind a Wi-Fi hiccup would stay late. When even the lowest backlog of 2 s is 10 ms or more above what the stream keeps (10 ms; a console stream: its chosen start depth), packets are shortened by 2 to 5 ms with a crossfade between similar places, at most every 80 ms (about 3 % faster, the same pitch), until the backlog is back. 80 ms are gone in about 5 s. A stream without a backlog is never touched. If the sound then runs dry, the next wait is 8 times as long, and after the third time the stream keeps its backlog | `AudioCatchUp.kt`: in `AndroidAudioRenderer` for PC streams on both outputs, in `PsConnection.AudioSource` for consoles. DELOS for Linux has its own output for PC streams, which does not use it |
+
+A finished catch-up is one log line (`caught up N ms that a stall had left waiting`). A debug build logs ENet's throttle once a
+second while unreliable input is sent (`Input throttle: 32/32 now, lowest 32 | …`); 32 of 32 means that nothing is dropped.
+`-Pdelos.enetDefaultThrottle` builds the core with ENet's default for a comparison ([BUILDING.md](BUILDING.md#native-core-in-debug-builds)).
+
+### Not implemented: asking the host for its VRR policy
+
+Vibepollo reads the launch parameter `clientVrrRequested` and then uses a low-latency frame policy meant for clients with a
+variable refresh rate. DELOS does not send it, because what it does to the game's frame rate and to a virtual display is not
+known. To try it, on a Vibepollo PC:
+
+1. Add `&clientVrrRequested=1` behind `gcpersist` in `NvHTTP.launchApp` (`NvHTTP.java`); DELOS for Apple has the same place.
+2. The host's log must say `Client requested VRR low-latency stream policy`; without that line the host ignored it.
+3. Compare the same scene with and without it: the time from a press to the picture (camera, the
+   [procedure](#latency-measurement-procedure-not-run); the PC processing figure cannot show it), the game's own frame rate, and a
+   4K virtual display at the stream's rate.
+4. It is worth sending only if the press-to-picture time falls and the game's frame rate does not; then only while the
+   client really runs a variable refresh rate.
+
 ## Latency (#75)
 
 The mechanisms below are implemented. **Their effect on latency is not measured on the device** (see
@@ -1159,6 +1196,7 @@ ADPF hint sessions are implemented: see
 
 | Path | Role |
 |---|---|
+| `app/src/main/java/com/limelight/binding/audio/AudioCatchUp.kt` | Catching up with the sound after a stall |
 | `app/src/main/java/com/limelight/shell/link/` | Link test: `LinkProbeClient`, `LinkPolicy`, `LinkSearch`, `LinkRecommendation`, `WireBudget`; the passive hint: `LinkMonitor` |
 | `app/src/main/java/com/limelight/shell/screens/LinkGuidanceRows.kt` | The Test link and recommendation rows |
 | `app/src/main/java/com/limelight/nvstream/http/PyroWaveHostInfo.java` | Parses the PyroWave `/serverinfo` fields into `ComputerDetails.pyroWave` |
@@ -1281,6 +1319,9 @@ push p99 over 4 ms (and 0.1 % loss is tight for a phone's receive path), so no s
 - The constants of the link guidance for ordinary codecs: judgment, not measurement.
 - Memory traffic of the temporal modes: not measured.
 - Variable refresh rate on a display that reports adaptive refresh: no such device was available.
+- [Network, input and audio delay](#network-input-and-audio-delay): checked in unit tests and C harnesses only. How often a
+  real Wi-Fi stream reports a loss early, lowers ENet's throttle or catches up with its sound, and how a cut sounds in a game,
+  are for a device.
 - Gyro smoothing in a game: the numbers are filter numbers from `GyroSmootherTest`.
 - Sustained performance and heat in long sessions, for every upscaler mode.
 - Any host other than Vibepollo on Windows.

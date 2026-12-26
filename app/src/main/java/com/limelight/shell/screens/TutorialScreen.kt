@@ -834,7 +834,7 @@ private fun CoverRow(lesson: LessonId, goal: StepGoal, input: TutorialInput, sta
             androidx.compose.animation.AnimatedVisibility(state.info,
                 enter = fadeIn(tween(300)) + slideInVertically(tween(520, easing = EaseOut)) { it / 3 }) { InfoCard() }
             if (state.launching) androidx.compose.animation.AnimatedVisibility(true, Modifier.align(Alignment.TopCenter).padding(top = 20.px), enter = fadeIn()) {
-                TutorialChip(Symbols.PLAY_ARROW, stringResource(R.string.tutorial_starting), LocalDelosColors.current.accent)
+                TutorialChip(Symbols.PLAY_ARROW, stringResource(R.string.tutorial_starting), LocalDelosColors.current.accentText)
             }
         }
     }
@@ -873,7 +873,7 @@ private fun InfoCard() {
     val shape = RoundedCornerShape(30.px)
     Column(Modifier.width(640.px).glassHalo(shape).clip(shape).glass(GlassRole.PANEL, colors.surface2, shape, selection = TutorialGlass.UNDER_INFO)
         .border(1.px, colors.line, shape).padding(36.px), verticalArrangement = Arrangement.spacedBy(18.px)) {
-        OverviewEyebrow(stringResource(R.string.overview_game_info).uppercase(), colors.accent)
+        OverviewEyebrow(stringResource(R.string.overview_game_info).uppercase(), colors.accentText)
         BasicText(stringResource(R.string.tutorial_game), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 44.tpx))
         BasicText(stringResource(R.string.tutorial_info_played), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx))
         Row(horizontalArrangement = Arrangement.spacedBy(12.px)) {

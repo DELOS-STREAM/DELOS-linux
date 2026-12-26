@@ -349,7 +349,7 @@ private fun RunningPage(done: Float, label: String, secondsLeft: Int?, areaHeigh
     val turn = rememberInfiniteTransition(label = "benchOrbit")
     val breathe by turn.animateFloat(1f, if (still) 1f else 1.03f, infiniteRepeatable(tween(BREATHE_MS), RepeatMode.Reverse), label = "benchBreathe")
     val spin by turn.animateFloat(0f, if (still) 0f else 360f, infiniteRepeatable(tween(MOTE_TURN_MS, easing = LinearEasing)), label = "benchMotes")
-    val kickerStyle = TextStyle(color = colors.accent, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .32.em)
+    val kickerStyle = TextStyle(color = colors.accentText, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .32.em)
     val stepStyle = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 32.tpx)
     val meta = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx)
     val kicker = res.getString(R.string.device_benchmark_title).uppercase()
@@ -1170,7 +1170,7 @@ private fun SizeLine(row: DeviceBenchmark.Row, own: String) {
 @Composable
 private fun ToolHeading(icon: String, name: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
-        Symbol(icon, 28.tpx, LocalDelosColors.current.accent2)
+        Symbol(icon, 28.tpx, LocalDelosColors.current.accent2Text)
         BasicText(textResources().getString(name), style = headingStyle(), maxLines = 1, softWrap = false)
     }
 }

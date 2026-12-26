@@ -59,6 +59,17 @@ class PsMediaBehaviorTest {
         assertEquals("long gaps skip rather than conceal indefinitely", 20, PsAudioOrder.afterGap(10, setOf(21, 20)))
     }
 
+    @Test fun aRepeatedUnitFillsOnlyAHoleThatIsStillToBePlayed() {
+        fun wants(next: Int, index: Int, vararg queued: Int) = PsAudioOrder.wantsRepeat(next, index and 0xFFFF, queued.toSet(), 6)
+        assertTrue("lost and next to play", wants(10, 10))
+        assertTrue("lost behind a queued one, across the wrap", wants(65535, 0, 65535))
+        assertFalse("already played", wants(10, 9))
+        assertFalse("played before the wrap", wants(0, -1))
+        assertFalse("already here", wants(10, 11, 11))
+        assertFalse("before playback older sound must not fill the start depth", wants(-1, 5))
+        assertFalse("a full buffer drops its oldest units", wants(10, 10, 11, 12, 13, 14, 15, 16))
+    }
+
     @Test fun streamInfoParameterSetsPrecedeKeyframesAndLossWaitsForANewKeyframe() {
         val connection = PsConnection(ApplicationProvider.getApplicationContext(), "test-console", PreferenceConfiguration())
         val renderer = mock(VideoDecoderRenderer::class.java)

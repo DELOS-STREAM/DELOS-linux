@@ -229,7 +229,7 @@
     <string name="stream_help_brightness">Adjusts this device\'s brightness for this stream; the system setting returns afterwards.</string>
     <string name="stream_help_screen_brightness">Changes this device\'s screen brightness now; the system setting returns afterwards. Not the PC or a monitor.</string>
     <string name="stream_help_bitrate">Requests a new video bitrate without reconnecting. Needs Vibepollo; the host may cap it. Lasts for this stream.</string>
-    <string name="stream_help_apply_bitrate">Sends the requested bitrate to Vibepollo. The accepted value can be lower. Saved defaults are unchanged.</string>
+    <string name="stream_help_apply_bitrate">Sends the requested bitrate to the PC. The accepted value can be lower. Saved defaults are unchanged.</string>
     <string name="stream_help_delos_pearl">The DELOS team\'s own upscaler: enlarges a low-resolution stream or supersamples a native one. Applies live and is kept.</string>
     <string name="stream_help_upscaling">Turns the upscaler, or Sharpen only, on or off; kept for later streams. May flicker.</string>
     <string name="stream_help_supersampling">Renders a native-resolution stream at a larger size, then reduces it. Costs GPU time; kept.</string>

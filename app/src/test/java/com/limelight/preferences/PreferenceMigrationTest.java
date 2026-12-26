@@ -74,6 +74,19 @@ public class PreferenceMigrationTest {
         assertEquals(PreferenceConfiguration.FRAME_PACING_BALANCED, read().framePacing);
     }
 
+    // ---- resolution ----
+
+    /** A PC's encoder takes no odd size: a resolution stored with an odd side streams one pixel smaller. */
+    @Test
+    public void anOddStoredResolutionStreamsWithEvenSides() {
+        prefs.edit().putString("list_resolution", "2853x2007").commit();
+
+        PreferenceConfiguration config = read();
+
+        assertEquals(2852, config.width);
+        assertEquals(2006, config.height);
+    }
+
     // ---- audio ----
 
     @Test
@@ -245,6 +258,22 @@ public class PreferenceMigrationTest {
         assertTrue(config.bitrate > 0);
         // On a metered network a quarter is used unless the user chose a value.
         assertEquals(config.bitrate / 4, config.meteredBitrate);
+    }
+
+    // ---- decoding the chip decides ----
+
+    @Test
+    @org.robolectric.annotation.Config(sdk = 33)
+    public void aSnapdragonDecodesAtUltraLowLatencyWhateverAnOlderVersionStored() {
+        String maker = android.os.Build.SOC_MANUFACTURER;
+        try {
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.class, "SOC_MANUFACTURER", "QTI");
+            assertTrue(read().enableUltraLowLatency);
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.class, "SOC_MANUFACTURER", "Mediatek");
+            assertFalse(read().enableUltraLowLatency);
+        } finally {
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.class, "SOC_MANUFACTURER", maker);
+        }
     }
 
     // ---- a fresh install ----

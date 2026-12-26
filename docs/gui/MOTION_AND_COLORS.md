@@ -361,13 +361,15 @@ PlayStation mode uses `playStationColors()` in `shell/ps/PsShell.kt`, not the se
 It is always dark: navy backgrounds (HSL 220°/85%/7% and 218°/80%/12%) with blue accents at 212°, 205° and 190°.
 `PlayStationBackground` in `shell/ps/PsBackground.kt` supplies its animated background; reduced motion is passed through.
 The loader, stream menu and exit window also select the PlayStation palette.
+Everything over the stream's video is dark in every theme (`overVideoColors`; docs/DESIGN_SYSTEM.md, "Readable colours").
 See [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md) for the mode and console screens.
 
 The derived colors are all in `ui/Colors.kt`:
 
 | Color | Use |
 |---|---|
-| `onAccent3` | Content on an accent3 fill: dark in the dark theme, white in the light one. |
+| `accentText`, `accent2Text`, `accent3Text` | A text or an icon in an accent's colour: the accent, lifted until it reads on every surface. |
+| `onAccent`, `onAccent2`, `onAccent3` | Content on an accent, accent2 (or the gradient to it) or accent3 fill: the design's ink, or the one that reads there. |
 | `accent3OnDark` | A cover badge. |
 | `accent3Line` | The faint hairline of the palette's third color. |
 

@@ -9,7 +9,7 @@
     <string name="home_offline_note">Starte den PC oder weck ihn über sein Menü auf dem Bildschirm Geräte auf.</string>
     <!-- %1$s: PC name -->
     <string name="home_empty_title">Keine Apps auf %1$s</string>
-    <string name="home_empty_note">Füge Apps in der Vibepollo-Weboberfläche hinzu, sie erscheinen dann automatisch hier.</string>
+    <string name="home_empty_note">Füge Apps in der Weboberfläche des Servers auf deinem PC hinzu, sie erscheinen dann automatisch hier.</string>
     <!-- %1$s: game name -->
     <string name="home_hidden_toast">%1$s ist ausgeblendet · das Seitenmenü zeigt ausgeblendete Apps</string>
 

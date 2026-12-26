@@ -413,6 +413,8 @@ class PsConnection(context: Context, private val consoleId: String, private val 
             audioSource?.offer(opus, frameIndex)
         }
 
+        override fun onAudioRepeat(opus: ByteArray, frameIndex: Int) { audioSource?.offerRepeat(opus, frameIndex) }
+
         override fun onRumble(left: Int, right: Int) = listener.rumble(activePad.toShort(), (left * 257).toShort(), (right * 257).toShort())
         // A DualSense on USB plays the PCM on its voice coils; a Kishi V3 Pro XL as Sensa HD frames (RazerHapticsStream.playWaveform)
         override fun onHaptics(pcm: ByteArray): Boolean =
@@ -1015,12 +1017,17 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         private var restarts = 0
         // Missing units jumped over to reach the first one the buffer holds
         private var skipped = 0
+        // Lost units that a later packet's copy replaced in time
+        private var repaired = 0
         private var statsAtMs = 0L
+        // After a stall the queue stays deeper than chosen: brought back to the chosen start depth
+        private val catchUp: com.limelight.binding.audio.AudioCatchUp
         @Volatile private var active = true
         private val worker = Thread(::run, "ps-audio")
 
         init {
             PsPrefs.audioBuffer(psPrefs, internet).let { (start, max) -> startFrames = start; maxFrames = max }
+            catchUp = com.limelight.binding.audio.AudioCatchUp((startFrames * frameMs).toFloat(), rate, 2)
             val renderer = audio ?: throw IllegalStateException("no audio renderer")
             if (renderer.setup(MoonBridge.AUDIO_CONFIGURATION_STEREO, rate, frameSamples) != 0) throw IllegalStateException("audio renderer setup")
             renderer.start()
@@ -1050,11 +1057,24 @@ class PsConnection(context: Context, private val consoleId: String, private val 
             }
         }
 
+        /** A copy of an earlier unit (7.4): taken only for a unit that is missing and still to be played (PsAudioOrder.wantsRepeat). */
+        fun offerRepeat(packet: ByteArray, frameIndex: Int) {
+            val index = frameIndex and 0xFFFF
+            synchronized(queue) {
+                if (!PsAudioOrder.wantsRepeat(next, index, queue.keys, maxFrames)) return
+                queue[index] = packet
+                repaired++
+                (queue as Object).notifyAll()
+            }
+        }
+
         private fun run() {
             val decoded = ShortArray(frameSamples * channels)
             val stereo = ShortArray(frameSamples * 2)
+            var ranDry = false
             while (active) {
                 val packet: ByteArray?
+                val waitingMs: Long
                 synchronized(queue) {
                     if (next < 0) {
                         while (active && queue.size < startFrames) (queue as Object).wait(50)
@@ -1065,6 +1085,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
                     // The next unit may be a little late: wait up to one frame
                     if (!queue.containsKey(next)) (queue as Object).wait(frameMs)
                     if (!queue.containsKey(next) && queue.isEmpty()) {
+                        ranDry = true
                         // Nothing at all: a short hiccup is waited out frame by frame, a real gap starts the buffer over
                         if (SystemClock.uptimeMillis() - lastUnitMs > AUDIO_GAP_MS) { next = -1; restarts++ }
                         continue
@@ -1080,6 +1101,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
                     packet = queue.remove(next)
                     if (packet == null) concealed++
                     next = (next + 1) and 0xFFFF
+                    waitingMs = queue.size * frameMs
                 }
                 val samples = opus.decode(packet, decoded, frameSamples)
                 if (samples > 0) {
@@ -1089,7 +1111,10 @@ class PsConnection(context: Context, private val consoleId: String, private val 
                         stereo[i * 2] = if (swap) r else l
                         stereo[i * 2 + 1] = if (swap) l else r
                     }
-                    audio?.playDecodedAudio(if (samples == frameSamples) stereo else stereo.copyOf(samples * 2))
+                    val whole = if (samples == frameSamples) stereo else stereo.copyOf(samples * 2)
+                    audio?.playDecodedAudio(catchUp.play(whole, waitingMs.toFloat(), ranDry, SystemClock.uptimeMillis()))
+                    ranDry = false
+                    catchUp.takeFinishedMs().let { if (it > 0) PsLog.i(TAG, "audio: caught up $it ms that a stall had left waiting") }
                 }
                 logStats()
             }
@@ -1099,8 +1124,8 @@ class PsConnection(context: Context, private val consoleId: String, private val 
             val now = SystemClock.uptimeMillis()
             if (statsAtMs == 0L) statsAtMs = now
             if (now - statsAtMs < 10_000) return
-            if (concealed > 0 || restarts > 0 || skipped > 0) PsLog.i(TAG, "audio 10 s: $concealed frames concealed, $skipped skipped, $restarts restarts, depth ${synchronized(queue) { queue.size }}")
-            concealed = 0; restarts = 0; skipped = 0; statsAtMs = now
+            if (concealed > 0 || restarts > 0 || skipped > 0 || repaired > 0) PsLog.i(TAG, "audio 10 s: $concealed frames concealed, $repaired repaired from copies, $skipped skipped, $restarts restarts, depth ${synchronized(queue) { queue.size }}")
+            concealed = 0; repaired = 0; restarts = 0; skipped = 0; statsAtMs = now
         }
 
         override fun close() {
@@ -1261,6 +1286,13 @@ internal object PsAudioOrder {
         val first = indices.minByOrNull { (it - next) and 0xFFFF }!!
         return if (((first - next) and 0xFFFF) > 1) first else next
     }
+
+    /**
+     * Whether a repeated unit [index] fills a hole: playback runs ([next] is 0 or more), it is not played yet and not [queued], and
+     * the buffer has room. Before playback starts a copy would fill the start depth with older sound and keep the stream late.
+     */
+    fun wantsRepeat(next: Int, index: Int, queued: Set<Int>, maxFrames: Int): Boolean =
+        next >= 0 && ((index - next) and 0xFFFF) < 0x8000 && index !in queued && queued.size < maxFrames
 }
 
 /** Annex-B NAL units: split on start codes, each unit keeping its own start code (as the decoder renderer expects). */

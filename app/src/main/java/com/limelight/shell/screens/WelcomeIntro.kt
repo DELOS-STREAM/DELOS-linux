@@ -148,7 +148,7 @@ internal fun WelcomeIntro(onBegin: () -> Unit, onSkip: (() -> Unit)?) {
             BasicText(
                 stringResource(R.string.tutorial_welcome).uppercase(),
                 Modifier.padding(top = 36.px).graphicsLayer { IntroTimeline.rise(this, time, IntroTimeline.KICKER, 24f) },
-                style = TextStyle(color = colors.accent, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .32.em),
+                style = TextStyle(color = colors.accentText, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .32.em),
             )
             Wordmark({ time }, if (stage.compact) 104 else 150)
             BasicText(

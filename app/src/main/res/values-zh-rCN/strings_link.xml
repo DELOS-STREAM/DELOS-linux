@@ -41,7 +41,7 @@
     <string name="link_use_done_toast">码率已设为 %1$s</string>
     <string name="link_use_detail">将码率填为 %1$s：%2$s。 DELOS 绝不会自行更改码率。</string>
     <string name="link_unavailable_newer_delos">此 PC 需要更新版本的 DELOS 才能进行链路测试。</string>
-    <string name="link_unavailable_host_outdated">此 PC 上的 Vibepollo 暂不支持链路测试。请更新。</string>
+    <string name="link_unavailable_host_outdated">此 PC 暂不支持链路测试。测试需要 PC 上装有最新的 Vibepollo。</string>
     <string name="link_stream_help_dropping">链路在 %1$s 时丢帧。%2$s A 填入滑块，点击“应用”发送。</string>
     <string name="link_stream_help_dropping_untested">链路在 %1$s 时丢帧。%2$s A 填入滑块，点击“应用”发送。连接前请先在设置中测试链路。</string>
     <string name="link_stream_help_tested">%1$s。%2$s A 填入滑块，点击“应用”发送。</string>
@@ -50,7 +50,7 @@
     <string name="link_reading_keeps_up">链路可稳定承载 %1$s</string>
     <string name="link_reading_drops">链路在 %1$s 时丢帧，建议尝试 %2$s</string>
     <string name="link_reading_device_behind">设备跳帧，链路正常</string>
-    <string name="link_failure_host_unsupported">此 PC 上的 Vibepollo 不支持链路测试。请更新。</string>
+    <string name="link_failure_host_unsupported">此 PC 不支持链路测试。测试需要 PC 上装有最新的 Vibepollo。</string>
     <string name="link_failure_stream_active">PC 正在串流。请停止串流后重新测试。</string>
     <string name="link_failure_denied">PC 不允许进行测试。请重新配对此设备。</string>
     <string name="link_failure_udp_blocked">未收到测试数据。此网络可能屏蔽了 UDP。</string>

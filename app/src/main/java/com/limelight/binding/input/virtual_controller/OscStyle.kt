@@ -13,7 +13,7 @@ import androidx.core.graphics.ColorUtils
 import com.limelight.R
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.settings.AppearanceStore
-import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
 import androidx.compose.ui.graphics.toArgb
 import kotlin.math.max
@@ -50,7 +50,7 @@ object OscStyle {
     fun refresh(context: Context) {
         runCatching {
             val appearance = AppearanceStore { ProfileStore.currentSettings(context) }.appearance.value
-            val colors = delosColors(appearance.copy(dark = true), systemAccentHue(context))
+            val colors = overVideoColors(appearance, systemAccentHue(context))
             accent = colors.accent.toArgb()
             onAccent = colors.onAccent.toArgb()
         }

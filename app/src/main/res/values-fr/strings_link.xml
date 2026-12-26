@@ -51,7 +51,7 @@
     <string name="link_use_done_toast">Débit réglé sur %1$s</string>
     <string name="link_use_detail">Règle le débit sur %1$s : %2$s. DELOS ne change jamais le débit tout seul.</string>
     <string name="link_unavailable_newer_delos">Ce PC a besoin d’une version plus récente de DELOS pour tester la liaison.</string>
-    <string name="link_unavailable_host_outdated">Le Vibepollo de ce PC ne peut pas encore tester la liaison. Mets-le à jour.</string>
+    <string name="link_unavailable_host_outdated">Ce PC ne peut pas encore tester la liaison. Le test a besoin d’un Vibepollo à jour sur ce PC.</string>
     <string name="link_stream_help_dropping">La liaison perd des images à %1$s. %2$s remplit le curseur, Appliquer l’envoie.</string>
     <string name="link_stream_help_dropping_untested">La liaison perd des images à %1$s. %2$s remplit le curseur, Appliquer l’envoie. Teste la liaison dans les Réglages avant de te connecter.</string>
     <string name="link_stream_help_tested">%1$s. %2$s remplit le curseur, Appliquer l’envoie.</string>
@@ -60,7 +60,7 @@
     <string name="link_reading_keeps_up">La liaison tient à %1$s</string>
     <string name="link_reading_drops">La liaison perd des images à %1$s, essaie %2$s</string>
     <string name="link_reading_device_behind">L’appareil saute des images ; la liaison est bonne</string>
-    <string name="link_failure_host_unsupported">Le Vibepollo de ce PC ne peut pas tester la liaison. Mets-le à jour.</string>
+    <string name="link_failure_host_unsupported">Ce PC ne peut pas tester la liaison. Le test a besoin d’un Vibepollo à jour sur ce PC.</string>
     <string name="link_failure_stream_active">Le PC est en train de streamer. Arrête le stream, puis teste à nouveau.</string>
     <string name="link_failure_denied">Le PC n’a pas autorisé le test. Associe à nouveau cet appareil.</string>
     <string name="link_failure_udp_blocked">Aucune donnée de test reçue. L’UDP est peut-être bloqué sur ce réseau.</string>

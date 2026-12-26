@@ -70,7 +70,7 @@
     <string name="stream_menu_row_touchscreen_mode">Touchscreen mode</string>
     <string name="stream_menu_row_local_cursor">Local mouse cursor</string>
     <string name="stream_menu_not_set">Not set</string>
-    <string name="stream_menu_no_commands">No commands are set up on the PC. Vibepollo can add them in its web UI.</string>
+    <string name="stream_menu_no_commands">No commands are set up on the PC. Vibepollo and Apollo can add them in their web UI.</string>
 
     <!-- Rumble presets: the right side of a row that cannot run, or that is the active preset -->
     <string name="stream_menu_rumble_problem_word">Problem</string>

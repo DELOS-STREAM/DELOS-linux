@@ -84,7 +84,7 @@ internal fun OverviewEyebrow(text: String, color: Color, modifier: Modifier = Mo
 internal fun SectionHeading(icon: String, title: String, count: Int? = null, modifier: Modifier = Modifier) {
     val colors = LocalDelosColors.current
     Row(Modifier.padding(bottom = 28.px).then(modifier), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.px)) {
-        Symbol(icon, 32.tpx, colors.accent2)
+        Symbol(icon, 32.tpx, colors.accent2Text)
         BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 30.tpx, letterSpacing = (-.005).em))
         if (count != null) OverviewEyebrow(count.toString(), colors.text3, Modifier.padding(start = 6.px))
     }
@@ -98,16 +98,17 @@ internal enum class TagLook { PLAIN, GENRE }
 internal fun OverviewTag(icon: String?, label: String, look: TagLook = TagLook.PLAIN, hue: Float = 200f) {
     val colors = LocalDelosColors.current
     val genre = look == TagLook.GENRE
-    val fill = if (genre) hsl(hue, 70f, 34f, .3f) else Color.White.copy(alpha = .06f)
-    val border = if (genre) hsl(hue, 70f, 55f, .5f) else colors.line
-    val content = if (genre) hsl(hue, 80f, 86f) else colors.text2
+    // A light theme's pill is a pale tint with dark words, as Home's genre pill (InfoRow.kt)
+    val fill = if (!genre) Color.White.copy(alpha = .06f) else if (colors.dark) hsl(hue, 70f, 34f, .3f) else hsl(hue, 70f, 50f, .2f)
+    val border = if (!genre) colors.line else hsl(hue, 70f, if (colors.dark) 55f else 40f, .5f)
+    val content = if (!genre) colors.text2 else if (colors.dark) hsl(hue, 80f, 86f) else hsl(hue, 80f, 24f)
     Row(
         // A TV draws the pill's plate in its shape, without a clip per tag (docs/gui/PERFORMANCE.md)
         Modifier.height(40.px).then(if (com.limelight.shell.ui.TvLook.on) Modifier.background(com.limelight.shell.ui.tvPlate(fill), CircleShape) else Modifier.glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.BADGE, fill, CircleShape))
             .border(1.px, border, CircleShape).padding(horizontal = 16.px),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px),
     ) {
-        if (icon != null) Symbol(icon, 23.tpx, if (genre) content else colors.accent2)
+        if (icon != null) Symbol(icon, 23.tpx, if (genre) content else colors.accent2Text)
         BasicText(label, maxLines = 1, style = TextStyle(color = content, fontFamily = Figtree, fontSize = 20.tpx))
     }
 }
@@ -374,6 +375,9 @@ internal fun Modifier.hoverFocus(requester: FocusRequester, onHover: () -> Unit)
     }
 }
 
-/** The text shadow of the header's lines over the hero (`text-shadow: 0 2px 8px rgba(0,0,0,.6)`). */
+/**
+ * The text shadow of the header's lines and of Home's streaming time over the hero (`text-shadow: 0 2px 8px rgba(0,0,0,.6)`): all the
+ * readability they get, no plate behind them. None in the light theme, whose text is dark: a dark shadow only smudges it.
+ */
 @Composable
-internal fun headerShadow(): Shadow = com.limelight.shell.ui.textShadow(.6f, 2f, 8f, stageUnit())
+internal fun headerShadow(): Shadow? = if (LocalDelosColors.current.dark) com.limelight.shell.ui.textShadow(.6f, 2f, 8f, stageUnit()) else null

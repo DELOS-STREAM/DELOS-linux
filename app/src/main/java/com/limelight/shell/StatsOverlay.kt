@@ -43,6 +43,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import com.limelight.R
 import com.limelight.shell.platform.stringResource
+import com.limelight.shell.ui.OVER_VIDEO_PLATE
 import com.limelight.shell.ui.*
 import java.util.Locale
 import kotlinx.coroutines.delay
@@ -72,7 +73,7 @@ private fun pageTag(section: Int): String = when (section) {
 }
 
 /**
- * The statistics overlay as approved in `build/stats-proto` (#162): Full is the C panel (660 stage px, flat 62 % plate with an
+ * The statistics overlay as approved in `build/stats-proto` (#162): Full is the C panel (660 stage px, flat 72 % plate with an
  * accent wash, frame-time trace, grouped two-column readings), Compact the F capsule (sign, four pins, one cross-fading page of
  * fixed slots spread over the remaining width, page marker). Every reading has a fixed JetBrains Mono slot.
  */
@@ -132,13 +133,13 @@ internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosit
                     if (!windowGlass) translationY = -(1f - presence.pill.value.coerceAtMost(1f)) * size.height
                 }
                 // Over the stream there is nothing for Compose to blur (the picture is another window's): the tint alone, a TV's plate
-                .clip(shape).let { if (windowGlass) it else it.background(colors.bg.copy(alpha = .72f).let { c -> if (tv) tvPlate(c) else c }) }
+                .clip(shape).let { if (windowGlass) it else it.background(colors.bg.copy(alpha = OVER_VIDEO_PLATE).let { c -> if (tv) tvPlate(c) else c }) }
                 .background(wash).notchBorder(shape, colors.line)
             CompactStrip(plate, fit, s, values, names, shown, colors, locale, ticker) { presence.readings.value }
         } else {
             val shape = RoundedCornerShape(18.px)
             val plate = Modifier.graphicsLayer { alpha = presence.pill.value.coerceIn(0f, 1f) }
-                .width(StreamMenuLayout.STATS_FULL_WIDTH.px).clip(shape).background(colors.bg.copy(alpha = .62f))
+                .width(StreamMenuLayout.STATS_FULL_WIDTH.px).clip(shape).background(colors.bg.copy(alpha = OVER_VIDEO_PLATE))
                 .background(Brush.verticalGradient(0f to colors.accent.copy(alpha = STATS_WASH_ALPHA), 1f to Color.Transparent, endY = with(density) { 58.px.toPx() }))
                 .border(1.px, colors.line, shape).padding(horizontal = 16.px, vertical = 12.px)
             FullPanel(plate, s, base, names, shown, { m, size -> Value(m, size) }, colors, locale, roll)
@@ -210,7 +211,7 @@ private fun FullPanel(modifier: Modifier, s: StreamStats, base: TextStyle, names
         val visible = metrics.filter { it in shown }
         if (visible.isEmpty()) return
         Column(modifier.fillMaxWidth()) {
-            Box(Modifier.padding(bottom = 2.px)) { Kicker(stringResource(title), 12, .08f, colors.accent2, locale) }
+            Box(Modifier.padding(bottom = 2.px)) { Kicker(stringResource(title), 12, .08f, colors.accent2Text, locale) }
             visible.forEach { Datum(it, rules) }
         }
     }
@@ -233,9 +234,9 @@ private fun FullPanel(modifier: Modifier, s: StreamStats, base: TextStyle, names
     }) {
         // Header: kicker and the drawn FPS
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Symbol(Symbols.OVERLAY, 20.fixedTpx, colors.accent)
+            Symbol(Symbols.OVERLAY, 20.fixedTpx, colors.accentText)
             Spacer(Modifier.width(10.px))
-            Box(Modifier.weight(1f)) { Kicker(stringResource(R.string.stats_overlay_title), 12, .075f, colors.accent, locale) }
+            Box(Modifier.weight(1f)) { Kicker(stringResource(R.string.stats_overlay_title), 12, .075f, colors.accentText, locale) }
             val drawn = s.renderingFps.takeIf { it >= 0f }?.let { Math.round(it).coerceAtMost(999).toString() } ?: "—" // l10n-ignore: unavailable data marker
             val lead = base.copy(fontSize = 27.fixedTpx, lineHeight = 1.em, fontWeight = FontWeight(650), shadow = null)
             val three = with(LocalDensity.current) { (rememberTextMeasurer().measure("000", lead).size.width).toDp() }
@@ -288,7 +289,7 @@ private fun FullPanel(modifier: Modifier, s: StreamStats, base: TextStyle, names
                         val point = Offset((first + i) * step, (28f - (v - target) * 1.48f).coerceIn(1f, 42f) * unit)
                         if (i == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
                     }
-                    drawPath(path, colors.accent2, style = Stroke(1.55f * unit * 43f / 30f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+                    drawPath(path, colors.accent2Text, style = Stroke(1.55f * unit * 43f / 30f, cap = StrokeCap.Round, join = StrokeJoin.Round))
                 }
             }
         }
@@ -302,7 +303,7 @@ private fun FullPanel(modifier: Modifier, s: StreamStats, base: TextStyle, names
         }
         Spacer(Modifier.height(6.px))
         Column(Modifier.fillMaxWidth().band(3)) {
-            Box(Modifier.padding(bottom = 2.px)) { Kicker(stringResource(R.string.stats_overlay_format), 12, .08f, colors.accent2, locale) }
+            Box(Modifier.padding(bottom = 2.px)) { Kicker(stringResource(R.string.stats_overlay_format), 12, .08f, colors.accent2Text, locale) }
             val format = (StatsMetric.pages[6] + StatsMetric.pages[7]).filter { it in shown }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.px)) {
                 for (column in 0..1) Column(Modifier.weight(1f)) {
@@ -372,7 +373,7 @@ private fun CompactStrip(modifier: Modifier, fit: CompactStatsFit, s: StreamStat
         Row(Modifier.let { row -> if (pin) row else row.onPlaced { ticker.placed(metric.ordinal, (it.positionInParent().x + it.size.width) / stagePx) } },
             horizontalArrangement = Arrangement.spacedBy(8.px), verticalAlignment = Alignment.CenterVertically) {
             BasicText(if (tide) "FPS" else shortLabel ?: names[metric.ordinal], // l10n-ignore: FPS is the same in every language
-                style = label.copy(color = if (pin) colors.accent else colors.text2), maxLines = 1, softWrap = false)
+                style = label.copy(color = if (pin) colors.accentText else colors.text2), maxLines = 1, softWrap = false)
             // Every reading takes its own width: 8 px after its label, 32 px before the next one (owner, 2026-12-10). It keeps the
             // widest it has been, right-aligned in it, so a value that changes length each update never jerks the row (StatsTicker.slot)
             BasicText(text, Modifier.layout { measurable, constraints ->
@@ -387,7 +388,7 @@ private fun CompactStrip(modifier: Modifier, fit: CompactStatsFit, s: StreamStat
     fun Divider() = Box(Modifier.width(1.px).height(28.px).background(colors.line))
 
     val tagStyle = TextStyle(fontFamily = JetBrainsMono, fontSize = 13.fixedTpx, fontWeight = FontWeight(650), letterSpacing = .045.em,
-        color = colors.accent2)
+        color = colors.accent2Text)
     val signStyle = TextStyle(fontFamily = JetBrainsMono, fontSize = 15.fixedTpx, fontWeight = FontWeight(650), letterSpacing = .07.em)
     val groups = remember(shown) { statsRow { it in shown } }
     val tags = groups.map { (section, _) -> pageTag(section).uppercase(locale) }
@@ -416,8 +417,8 @@ private fun CompactStrip(modifier: Modifier, fit: CompactStatsFit, s: StreamStat
     @Composable
     fun SignAndPins() {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px)) {
-            Symbol(Symbols.OVERLAY, 24.fixedTpx, colors.accent)
-            BasicText(stringResource(R.string.stats_overlay_sign), style = signStyle.copy(color = colors.accent), maxLines = 1)
+            Symbol(Symbols.OVERLAY, 24.fixedTpx, colors.accentText)
+            BasicText(stringResource(R.string.stats_overlay_sign), style = signStyle.copy(color = colors.accentText), maxLines = 1)
         }
         Divider()
         Row(horizontalArrangement = Arrangement.spacedBy(20.px), verticalAlignment = Alignment.CenterVertically) {

@@ -108,6 +108,22 @@ class SettingsCapabilitiesChoicesTest {
         stream.close()
     }
 
+    /** A window with an odd side (2853 x 2007): its native choice and a typed custom size are even, and a stored odd one follows. */
+    @Test fun anOddScreenOffersAndKeepsEvenSizes() {
+        val odd = SettingsCapabilities(listOf(NativeResolution(2853, 2007)), 3840, 60f, hdr = false, brokenHdr = false, hevc = true,
+            av1 = false, hidden = emptySet(), nativeWidth = 2853, nativeHeight = 2007)
+        val offered = odd.choices(res, spec("list_resolution"), mapOf("edit_diy_w_h" to "1921x1081"))
+        assertTrue(offered.all { c -> c.value.split('x').all { it.toInt() % 2 == 0 } })
+        assertEquals(res.getString(com.limelight.R.string.settings_resolution_native, "2852 × 2006"), offered.first { it.value == "2852x2006" }.label)
+        assertTrue(offered.any { it.value == "1920x1080" })
+        val (stream, prefs) = deckStore("list_resolution" to "2853x2007")
+        stream.normalize(res, odd)
+        assertEquals("2852x2006", prefs.getString("list_resolution", null))
+        assertEquals(null, stream.writeText(res, spec("edit_diy_w_h"), "1921x1081"))
+        assertEquals("1920x1080", prefs.getString("edit_diy_w_h", null))
+        stream.close()
+    }
+
     @Test fun anUnavailableResolutionIsLabelledByItsSize() {
         val spec = spec("list_resolution")
         val offered = deck.choices(res, spec, emptyMap<String, Any>())

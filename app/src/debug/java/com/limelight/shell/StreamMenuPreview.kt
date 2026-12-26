@@ -74,7 +74,7 @@ internal object StreamMenuPreview {
         // `--es preview_overlay <full|compact|off>` and `--ei preview_stats_size <80..120>`: the Overlay page's state
         val overlay = intent.getStringExtra("preview_overlay") ?: "full"
         val statsSize = intent.getIntExtra("preview_stats_size", StatsSize.DEFAULT)
-        return { StreamMenuPreviewScreen(start, upscalerMode, console, overlay, statsSize) }
+        return { ScreenPreviews.OverVideo { StreamMenuPreviewScreen(start, upscalerMode, console, overlay, statsSize) } }
     }
 }
 
@@ -132,13 +132,14 @@ private class SceneBackdrop : LiveBackdrop {
     }
 }
 
-/** A sunset over hills, so the menu (and the Full keyboard preview) is seen on a picture like in a stream. */
+/** A sunset over hills (or the plain [PreviewFixtures.picture]), so the menu (and the Full keyboard preview) is seen on a picture like in a stream. */
 @Composable
 internal fun GameScene(modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxSize()) { drawGameScene() }
 }
 
 private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawGameScene() {
+    PreviewFixtures.picture?.let { return drawRect(it) }
     drawRect(
         Brush.verticalGradient(
             0f to Color(0xFF191347), .35f to Color(0xFF50237E), .55f to Color(0xFFE5518C), .68f to Color(0xFFFF9F5A), .75f to Color(0xFFFFD27A),

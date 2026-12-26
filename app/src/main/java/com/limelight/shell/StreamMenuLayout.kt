@@ -366,6 +366,22 @@ internal object StreamMenuLayout {
     const val HINT_SIZE = 24f
     const val HINT_GLYPH_SIZE = 44
 
+    /** The room of a tile's label under the tiles' top: its line's middle. */
+    private const val LABEL_MIDDLE = TILE + LABEL_GAP + LABEL_SIZE * .6f
+
+    /**
+     * How far the gradient under the menu starts higher than on 16:9, a share of the stage's height: its stops are shares of that height, but
+     * the dock keeps its size, so on a lower stage, or lifted from the bottom edge, its labels would stand on a brighter part. With
+     * their middle at the same share of the gradient everywhere they read over a white picture on every shape (C3). [tilesTop]: stage px.
+     */
+    fun gradientRise(stageHeight: Float, tilesTop: Float): Float =
+        ((DOCK_TOP + LABEL_MIDDLE) / STAGE_HEIGHT - (tilesTop + LABEL_MIDDLE) / stageHeight).coerceIn(0f, .3f)
+
+    /** The shade under the title block ([StreamMenuDock]'s head): how far it reaches past the block at the sides and above and below, and its strength. */
+    const val HEAD_SHADE_X = 620f
+    const val HEAD_SHADE_Y = 300f
+    const val HEAD_SHADE_ALPHA = .56f
+
     /** A long game name stops here (one line, ellipsis) instead of running over the HUD. */
     const val TITLE_MAX_WIDTH = 900f
 
@@ -506,11 +522,18 @@ internal class DockGeometry(
     val topMargin: Float = margin,
     /** How far the whole dock and its card stand higher than on the prototype: a TV's title-safe frame under them ([forStage]). */
     val lift: Float = 0f,
+    /** The stage's smallest text where it is above the labels' and the help's 24 (a small panel), stage px: they are drawn that large. */
+    textFloor: Float = 0f,
 ) {
     private val c = StreamMenuLayout
 
     val tile = c.TILE
     val gap = c.TILE_GAP
+
+    /** The size the tiles' labels, the popover's help and the caption are drawn at ([com.limelight.shell.ui.StageMetrics.textPx]). */
+    val labelSize = maxOf(c.LABEL_SIZE, textFloor)
+    val helpSize = maxOf(c.HELP_SIZE, textFloor)
+
     val tilesWidth = items.size * tile + (items.size - 1) * gap
     val tileRadius = c.TILE_RADIUS
     val icon = c.TILE_ICON
@@ -540,7 +563,7 @@ internal class DockGeometry(
     val captionWidth = if (compact) minOf(c.CAPTION_WIDTH, width - 2f * margin) else c.CAPTION_WIDTH
 
     /** The tile's label under it on a compact stage: its gap and its [labelLines] lines. */
-    private val label = c.LABEL_GAP + c.LABEL_SIZE * c.LABEL_LINE_HEIGHT * labelLines
+    private val label = c.LABEL_GAP + labelSize * c.LABEL_LINE_HEIGHT * labelLines
 
     /** The dock's height: the box its tiles hang from, its bottom edge on the stage's. The caption ends [margin] above the bottom on a compact stage. */
     val dockHeight = if (compact) tile + label + c.CAPTION_GAP + 8f + captionHeight() + margin else c.STAGE_HEIGHT - c.DOCK_TOP + lift
@@ -585,25 +608,27 @@ internal class DockGeometry(
         fun forStage(
             stage: com.limelight.shell.ui.StageMetrics, playStation: Boolean = false, items: List<BarItem> = items(playStation), labelLines: Int = 1,
         ): DockGeometry {
+            val floor = stage.textPx(0f).let { if (it > StreamMenuLayout.LABEL_SIZE) it else 0f }
             // A TV: the dock on the whole stage, so its cards may stand anywhere between the margins inside its frame; its caption keeps
             // [FRAME_AIR] above the frame's bottom (StreamDock.swift · lift)
             if (stage.frame != com.limelight.shell.ui.StageInsets.None && stage.shape != com.limelight.shell.ui.StageShape.COMPACT) {
                 val c = StreamMenuLayout
-                val caption = c.TILE + c.LABEL_GAP + c.LABEL_SIZE * c.LABEL_LINE_HEIGHT * labelLines + c.CAPTION_GAP + 8f + captionHeight()
+                val caption = c.TILE + c.LABEL_GAP + stage.textPx(c.LABEL_SIZE) * c.LABEL_LINE_HEIGHT * labelLines + c.CAPTION_GAP + 8f + captionHeight()
                 return DockGeometry(
                     stage.stageWidth, c.POPOVER_MARGIN + stage.frame.left, compact = false, items = items, labelLines = labelLines,
                     topMargin = maxOf(c.POPOVER_MARGIN, stage.frame.top + c.POPOVER_MARGIN / 2f),
-                    lift = (caption + stage.frame.bottom + FRAME_AIR - (c.STAGE_HEIGHT - c.DOCK_TOP)).coerceAtLeast(0f),
+                    lift = (caption + stage.frame.bottom + FRAME_AIR - (c.STAGE_HEIGHT - c.DOCK_TOP)).coerceAtLeast(0f), textFloor = floor,
                 )
             }
             if (stage.shape != com.limelight.shell.ui.StageShape.COMPACT && stage.stageWidth >= StreamMenuLayout.STAGE_WIDTH) return when {
-                labelLines != 1 -> DockGeometry(StreamMenuLayout.STAGE_WIDTH, StreamMenuLayout.POPOVER_MARGIN, compact = false, items = items, labelLines = labelLines)
+                labelLines != 1 || floor > 0f ->
+                    DockGeometry(StreamMenuLayout.STAGE_WIDTH, StreamMenuLayout.POPOVER_MARGIN, compact = false, items = items, labelLines = labelLines, textFloor = floor)
                 items == BarItem.entries -> Standard
                 items == PLAYSTATION_ITEMS -> PlayStation
                 else -> DockGeometry(StreamMenuLayout.STAGE_WIDTH, StreamMenuLayout.POPOVER_MARGIN, compact = false, items = items)
             }
             return DockGeometry(
-                stage.stageWidth, COMPACT_MARGIN, compact = true, height = stage.stageHeight, items = items, labelLines = labelLines,
+                stage.stageWidth, COMPACT_MARGIN, compact = true, height = stage.stageHeight, items = items, labelLines = labelLines, textFloor = floor,
             )
         }
 
@@ -805,7 +830,7 @@ internal fun screenshotButtonShows(button: StageBox, others: List<StageBox>): Bo
 internal const val HELP_LINES = 2
 
 /** The height of the popover's help box. */
-internal fun popoverHelpHeight(): Float = StreamMenuLayout.HELP_SIZE * StreamMenuLayout.HELP_LINE_HEIGHT * HELP_LINES
+internal fun popoverHelpHeight(g: DockGeometry = DockGeometry.Standard): Float = g.helpSize * StreamMenuLayout.HELP_LINE_HEIGHT * HELP_LINES
 
 /** The height of [rows] rows with the gaps between them. */
 internal fun rowsHeight(rows: Int): Float =
@@ -828,7 +853,7 @@ internal fun popoverCardHeight(
     val c = StreamMenuLayout
     val inset = if (insetRows > 0) c.ROW_GAP + InsetGroupLayout.height(insetRows, c.ROW_HEIGHT) else 0f
     val natural = c.POPOVER_PADDING_Y + c.POPOVER_HEAD_HEIGHT + (if (subtitle) c.POPOVER_SUBTITLE_EXTRA else 0f) + c.POPOVER_GAP_AFTER_HEAD +
-        rowsHeight(rows) + inset + c.POPOVER_HELP_GAP + popoverHelpHeight() + c.POPOVER_PADDING_BOTTOM
+        rowsHeight(rows) + inset + c.POPOVER_HELP_GAP + popoverHelpHeight(g) + c.POPOVER_PADDING_BOTTOM
     return minOf(natural, popoverMaxHeight(stageHeight, g))
 }
 
@@ -859,7 +884,7 @@ internal fun captionHeight(): Float = StreamMenuLayout.CAPTION_SIZE * StreamMenu
 /** The caption's top edge below the tiles' top edge (below the label's [DockGeometry.labelLines] lines, its gap and 8). */
 internal fun captionTop(g: DockGeometry = DockGeometry.Standard): Float {
     val c = StreamMenuLayout
-    return g.tile + c.LABEL_GAP + c.LABEL_SIZE * c.LABEL_LINE_HEIGHT * g.labelLines + c.CAPTION_GAP + 8f
+    return g.tile + c.LABEL_GAP + g.labelSize * c.LABEL_LINE_HEIGHT * g.labelLines + c.CAPTION_GAP + 8f
 }
 
 /**

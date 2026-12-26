@@ -39,7 +39,7 @@ import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.Stage
 import com.limelight.shell.ui.VolumeDial
-import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.inPalette
 import com.limelight.shell.ui.px
 import kotlinx.coroutines.launch
@@ -129,7 +129,7 @@ class VolumeHud(
         // Recomposes on the shell's PC <-> PS switch while the dial shows; the supplier says which palette applies
         PsMode.active.collectAsState().value
         // The chosen palette's dark theme (VolumeHud.android.kt:102)
-        val palette = remember(look) { delosColors(look.copy(dark = true), null) }
+        val palette = remember(look) { overVideoColors(look, null) }
         // The window's glass: VolumeDial's gradient, top-left to bottom-right (Android: the dialog window's GradientDrawable)
         var glass by remember(dial) { mutableStateOf(palette.inPalette(Color(GLASS_TOP)).toArgb() to palette.inPalette(Color(GLASS_BOTTOM)).toArgb()) }
         Stage(look.stageSize) {

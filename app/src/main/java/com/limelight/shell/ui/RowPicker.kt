@@ -320,12 +320,12 @@ private fun OptionRow(label: String, current: Boolean, requester: FocusRequester
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(18.px),
     ) {
-        if (icon != null) Symbol(icon, 30.tpx, if (focused) colors.accent else colors.text2)
+        if (icon != null) Symbol(icon, 30.tpx, if (focused) colors.accentText else colors.text2)
         MarqueeText(
             label, active = focused, modifier = Modifier.weight(1f),
                 style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 25.tpx),
         )
-        if (current) Symbol(Symbols.CHECK, 30.tpx, if (focused) colors.accent else colors.text2)
+        if (current) Symbol(Symbols.CHECK, 30.tpx, if (focused) colors.accentText else colors.text2)
     }
 }
 

@@ -45,7 +45,7 @@
     <string name="link_use_detail">ビットレートを%1$sに設定します（%2$s）。 DELOS がビットレートを自動で変更することはありません。</string>
 
     <string name="link_unavailable_newer_delos">このPCで回線テストを行うには、より新しい DELOS が必要です。</string>
-    <string name="link_unavailable_host_outdated">このPCのVibepolloはまだ回線テストに対応していません。アップデートしてください。</string>
+    <string name="link_unavailable_host_outdated">このPCはまだ回線テストに対応していません。テストにはPCに最新のVibepolloが必要です。</string>
 
     <string name="link_stream_help_dropping">この回線では%1$sでフレームが欠落します。%2$sでスライダーに入力し、適用で送信します。</string>
     <string name="link_stream_help_dropping_untested">この回線では%1$sでフレームが欠落します。%2$sでスライダーに入力し、適用で送信します。接続前に、設定で回線をテストしてください。</string>
@@ -57,7 +57,7 @@
     <string name="link_reading_drops">回線は%1$sでフレームが欠落します。%2$sを試してください</string>
     <string name="link_reading_device_behind">端末側でフレームを飛ばしています。回線は問題ありません</string>
 
-    <string name="link_failure_host_unsupported">このPCのVibepolloは回線テストに対応していません。アップデートしてください。</string>
+    <string name="link_failure_host_unsupported">このPCは回線テストに対応していません。テストにはPCに最新のVibepolloが必要です。</string>
     <string name="link_failure_stream_active">PCがストリーミング中です。ストリームを停止してから、もう一度テストしてください。</string>
     <string name="link_failure_denied">PCがテストを許可しませんでした。この端末をもう一度ペアリングしてください。</string>
     <string name="link_failure_udp_blocked">テストデータが届きませんでした。このネットワークでUDPがブロックされている可能性があります。</string>

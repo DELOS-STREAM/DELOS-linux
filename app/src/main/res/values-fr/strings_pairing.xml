@@ -2,7 +2,7 @@
 <resources>
     <string name="pairing_pc_title">Associer un PC</string>
     <string name="pairing_pc_searching">Recherche sur le réseau local…</string>
-    <string name="pairing_pc_none">Aucun PC trouvé pour l’instant. Lance Vibepollo sur ton PC, ou saisis son adresse.</string>
+    <string name="pairing_pc_none">Aucun PC trouvé pour l’instant. Lance Vibepollo, Apollo ou Sunshine sur ton PC, ou saisis son adresse.</string>
     <plurals name="pairing_pc_found">
         <item quantity="one">DELOS a trouvé %1$d PC sur ton réseau.</item>
         <item quantity="many">DELOS a trouvé %1$d de PC sur ton réseau.</item>
@@ -19,10 +19,10 @@
     <string name="pairing_pc_search_again">Rechercher à nouveau</string>
     <string name="pairing_pc_network">Réseau local</string>
     <string name="pairing_pin_title">Saisis ce PIN sur %1$s</string>
-    <string name="pairing_pin_note">Ouvre l’interface web de Vibepollo sur ton PC, va dans PIN et saisis le code.</string>
+    <string name="pairing_pin_note">Ouvre l’interface web du serveur sur ton PC, va dans PIN et saisis le code.</string>
     <string name="pairing_code_title">Association avec %1$s</string>
-    <string name="pairing_code_note">Avec le code à usage unique de Vibepollo.</string>
-    <string name="pairing_pin_waiting">En attente de Vibepollo…</string>
+    <string name="pairing_code_note">Avec le code à usage unique de ton PC.</string>
+    <string name="pairing_pin_waiting">En attente de ton PC…</string>
     <string name="pairing_pin_accepted">PIN accepté</string>
     <string name="pairing_code_accepted">Code accepté</string>
     <string name="pairing_cancel">Annuler</string>
@@ -35,7 +35,7 @@
     <string name="pairing_failed_unsupported">%1$s ne gère pas l’association</string>
     <string name="pairing_failed">Échec de l’association avec %1$s</string>
     <string name="pairing_otp_title">Associer avec un code à usage unique</string>
-    <string name="pairing_otp_note">Dans l’interface web de Vibepollo, crée un PIN à usage unique avec une phrase secrète, puis saisis les deux ici.</string>
+    <string name="pairing_otp_note">Dans l’interface web du serveur sur ton PC, crée un PIN à usage unique avec une phrase secrète, puis saisis les deux ici.</string>
     <string name="pairing_otp_pin_hint">PIN</string>
     <string name="pairing_otp_passphrase_hint">Phrase secrète</string>
     <string name="pairing_otp_action">Associer</string>

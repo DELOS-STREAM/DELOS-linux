@@ -533,6 +533,20 @@ public class MediaCodecHelper {
                 ) && !isAdreno620;
     }
 
+    /**
+     * Whether this device always decodes with its chip's own low-latency options, so there is nothing to choose: Snapdragon from
+     * Android 13 on. With them (operating rate, output fence) the AYN Odin 2 decodes a 1080p frame at 120 fps in 2.0 instead of 4.2 ms
+     * (docs/STREAM_QUALITY.md). Older Android versions drop the decoder's fence and could show an unfinished picture; other makers'
+     * options are not measured, their devices keep the setting.
+     */
+    public static boolean alwaysUltraLowLatency() {
+        return alwaysUltraLowLatency(Build.VERSION.SDK_INT, Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ? Build.SOC_MANUFACTURER : "");
+    }
+
+    static boolean alwaysUltraLowLatency(int sdk, String socMaker) {
+        return sdk >= 33 && ("QTI".equalsIgnoreCase(socMaker) || "Qualcomm".equalsIgnoreCase(socMaker));
+    }
+
     public static boolean setDecoderLowLatencyOptions(MediaFormat videoFormat, MediaCodecInfo decoderInfo, boolean ultraLowLatency, int tryNumber) {
         // Options here should be tried in the order of most to least risky. The decoder will use
         // the first MediaFormat that doesn't fail in configure().

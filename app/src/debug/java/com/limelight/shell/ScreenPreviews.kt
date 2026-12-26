@@ -109,7 +109,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * - `overview_viewer`: the real viewer with public Hades Steam trailers and screenshots (network required).
  * - `update`, `launch`, `volume_hud`, `stream_toast`, `stream_exit_window`: single layers over a background, see [LayerPreviews].
  * Every shell preview takes `--ez preview_menu true`: Options (Start) 3 s after the start, the focused element's context menu (a PC's, a console's),
- * and `--es preview_theme light`: the light theme instead of the dark one.
+ * Every preview of `ShellActivity` takes `--es preview_theme light` (the light theme instead of the dark one) and `--es preview_palette <name>`
+ * (`iris`, `rose`, ...); what is drawn over the video also `--es preview_picture white|black`: a plain picture instead of the game scene.
  * All of them but `loader`, `result`, the stream ones and [LayerPreviews] run the real `Shell` in a [PreviewWorld] (docs/GUI.md, "Screen previews");
  * `loader`, `result` and `stream_stats` draw `LaunchScene`, `StreamResultLayer` and `StreamStatsPanel` alone. Any other name is not handled here.
  * Every preview of `ShellActivity` takes `--ei preview_interface_size 80…120` and `--es preview_locale <tag>` ([Variant]).
@@ -128,7 +129,6 @@ internal object ScreenPreviews {
     fun from(intent: Intent, @Suppress("UNUSED_PARAMETER") shell: ShellState): (@Composable () -> Unit)? {
         resetHooks()
         PreviewFixtures.pairedPcs = intent.getIntExtra("preview_pcs", 0)
-        PreviewFixtures.light = intent.getStringExtra("preview_theme") == "light"
         val name = intent.getStringExtra("preview_screen") ?: return null
         val state = intent.getStringExtra("preview_state")
         FirstUseHintPreview.kind = intent.getStringExtra("preview_hint")?.let { k -> com.limelight.shell.ui.HintKind.entries.firstOrNull { it.key == k } }
@@ -242,6 +242,28 @@ internal object ScreenPreviews {
      */
     @Composable
     fun Variant(intent: Intent, content: @Composable () -> Unit) {
+        val colors = remember(intent) {
+            val palette = intent.getStringExtra("preview_palette")?.let { name -> com.limelight.shell.settings.Palette.entries.firstOrNull { it.name.equals(name, ignoreCase = true) } }
+            PreviewFixtures.look = Appearance(dark = intent.getStringExtra("preview_theme") != "light", palette = palette ?: com.limelight.shell.settings.Palette.DELOS)
+            PreviewFixtures.picture = when (intent.getStringExtra("preview_picture")) {
+                "white" -> androidx.compose.ui.graphics.Color.White
+                "black" -> androidx.compose.ui.graphics.Color.Black
+                else -> null
+            }
+            delosColors(PreviewFixtures.look, null)
+        }
+        CompositionLocalProvider(LocalDelosColors provides colors) { SizeAndLanguage(intent, content) }
+    }
+
+    /** What is drawn over the video, in the colours a stream of the preview's appearance gives it. */
+    @Composable
+    internal fun OverVideo(content: @Composable (DelosColors) -> Unit) {
+        val colors = remember { com.limelight.shell.ui.overVideoColors(PreviewFixtures.look, null) }
+        CompositionLocalProvider(LocalDelosColors provides colors) { content(colors) }
+    }
+
+    @Composable
+    private fun SizeAndLanguage(intent: Intent, content: @Composable () -> Unit) {
         val asked = intent.getIntExtra("preview_interface_size", 0)
         val scaled: @Composable () -> Unit = {
             if (asked <= 0) content() else {
@@ -453,11 +475,11 @@ internal object ScreenPreviews {
         }
     }
 
-    /** The defaults, dark, at the interface size of the window, and the palette they give: what the previews without a world draw in. */
+    /** The defaults in [PreviewFixtures.look] at the interface size of the window, and the palette they give: what the previews without a world draw in. */
     @Composable
     internal fun PreviewTheme(content: @Composable (Appearance, DelosColors) -> Unit) {
         val size = LocalPreviewSize.current
-        val appearance = remember(size) { Appearance(dark = true, interfaceSize = size) }
+        val appearance = remember(size) { PreviewFixtures.look.copy(interfaceSize = size) }
         val colors = remember(appearance) { delosColors(appearance, null) }
         CompositionLocalProvider(
             LocalDelosColors provides colors, LocalReducedMotion provides false, LocalFocusTracker provides remember { FocusTracker() },
@@ -486,7 +508,7 @@ internal object ScreenPreviews {
      * stream_menu`.
      */
     @Composable
-    private fun StreamHintPreview(kind: com.limelight.shell.ui.HintKind, both: Boolean) = PreviewTheme { _, colors ->
+    private fun StreamHintPreview(kind: com.limelight.shell.ui.HintKind, both: Boolean) = PreviewTheme { _, _ ->
         val res = textResources()
         val context = com.limelight.shell.platform.LocalContext.current
         val device = rememberTutorialDevice(remember(context) { hintPrefs(context) })
@@ -502,8 +524,10 @@ internal object ScreenPreviews {
                 }.toMutableStateList()
             }
             val playStation = kind == com.limelight.shell.ui.HintKind.PLAYSTATION
-            CompositionLocalProvider(LocalDelosColors provides if (playStation) com.limelight.shell.ps.playStationColors() else colors) {
-                StreamHintLayer(activity, shown) { closed -> shown.removeAll { it.first == closed } }
+            OverVideo { colors ->
+                CompositionLocalProvider(LocalDelosColors provides if (playStation) com.limelight.shell.ps.playStationColors() else colors) {
+                    StreamHintLayer(activity, shown) { closed -> shown.removeAll { it.first == closed } }
+                }
             }
         }
     }

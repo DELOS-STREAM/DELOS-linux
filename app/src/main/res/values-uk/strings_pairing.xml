@@ -2,7 +2,7 @@
 <resources>
     <string name="pairing_pc_title">Створення пари з ПК</string>
     <string name="pairing_pc_searching">Шукаємо в локальній мережі…</string>
-    <string name="pairing_pc_none">ПК ще не знайдено. Запусти Vibepollo на ПК або введи його адресу.</string>
+    <string name="pairing_pc_none">ПК ще не знайдено. Запусти Vibepollo, Apollo або Sunshine на ПК або введи його адресу.</string>
     <plurals name="pairing_pc_found">
         <item quantity="one">DELOS знайшов у твоїй мережі ПК: %1$d.</item>
         <item quantity="few">DELOS знайшов у твоїй мережі ПК: %1$d.</item>
@@ -20,10 +20,10 @@
     <string name="pairing_pc_search_again">Шукати знову</string>
     <string name="pairing_pc_network">Локальна мережа</string>
     <string name="pairing_pin_title">Введи цей PIN на %1$s</string>
-    <string name="pairing_pin_note">Відкрий вебінтерфейс Vibepollo на ПК, перейди до PIN і введи код.</string>
+    <string name="pairing_pin_note">Відкрий на ПК вебінтерфейс сервера, перейди до PIN і введи код.</string>
     <string name="pairing_code_title">Створення пари з %1$s</string>
-    <string name="pairing_code_note">Використовується одноразовий код із Vibepollo.</string>
-    <string name="pairing_pin_waiting">Чекаємо на Vibepollo…</string>
+    <string name="pairing_code_note">Використовується одноразовий код із твого ПК.</string>
+    <string name="pairing_pin_waiting">Чекаємо на ПК…</string>
     <string name="pairing_pin_accepted">PIN прийнято</string>
     <string name="pairing_code_accepted">Код прийнято</string>
     <string name="pairing_cancel">Скасувати</string>
@@ -38,7 +38,7 @@
     <string name="pairing_failed">Не вдалося створити пару з %1$s</string>
 
     <string name="pairing_otp_title">Пара через одноразовий код</string>
-    <string name="pairing_otp_note">У вебінтерфейсі Vibepollo створи одноразовий PIN із парольною фразою, потім введи обидва тут.</string>
+    <string name="pairing_otp_note">У вебінтерфейсі сервера на ПК створи одноразовий PIN із парольною фразою, потім введи обидва тут.</string>
     <string name="pairing_otp_pin_hint">PIN</string>
     <string name="pairing_otp_passphrase_hint">Парольна фраза</string>
     <string name="pairing_otp_action">З’єднати</string>

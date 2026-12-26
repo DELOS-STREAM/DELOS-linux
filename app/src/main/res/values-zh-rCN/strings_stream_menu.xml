@@ -61,7 +61,7 @@
     <string name="stream_menu_row_touchscreen_mode">触摸屏模式</string>
     <string name="stream_menu_row_local_cursor">本地鼠标指针</string>
     <string name="stream_menu_not_set">未设置</string>
-    <string name="stream_menu_no_commands">PC 上未设置任何命令。Vibepollo 可在其网页界面中添加。</string>
+    <string name="stream_menu_no_commands">PC 上未设置任何命令。Vibepollo 和 Apollo 可在其网页界面中添加。</string>
 
     <string name="stream_menu_rumble_problem_word">有问题</string>
     <string name="stream_menu_rumble_active">使用中</string>

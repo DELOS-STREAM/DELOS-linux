@@ -10,7 +10,7 @@ import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.settings.AppearanceStore
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
-import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
 
 /**
@@ -20,7 +20,7 @@ import com.limelight.shell.ui.systemAccentHue
  */
 fun createFullKeyboardView(context: Context, state: FullKeyboardState): ComposeView {
     val appearance = AppearanceStore { ProfileStore.currentSettings(context) }.appearance.value
-    val colors = delosColors(appearance, systemAccentHue(context))
+    val colors = overVideoColors(appearance, systemAccentHue(context))
     return ComposeView(context).apply {
         descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
         setContent {

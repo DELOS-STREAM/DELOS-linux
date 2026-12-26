@@ -2,7 +2,7 @@ package com.limelight.shell
 
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.settings.AppearanceStore
-import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
 import com.limelight.utils.DelosToast
 
@@ -22,7 +22,7 @@ object DelosToastOverlay {
             show = { text, durationMs, kind -> session.state.showToast(text, durationMs = durationMs, kind = kind) },
             onStart = {
                 val appearance = AppearanceStore { ProfileStore.currentSettings(activity) }.appearance.value
-                val colors = delosColors(appearance, systemAccentHue(activity))
+                val colors = overVideoColors(appearance, systemAccentHue(activity))
                 remove = activity.addOverlay(StreamSession.Z_TOAST) { ToastOverlayContent(session, appearance, colors, window = null) }
             },
             onStop = {

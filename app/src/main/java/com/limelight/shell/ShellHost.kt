@@ -84,7 +84,8 @@ fun ShellTheme(store: AppearanceStore, feedback: Feedback, content: @Composable 
     val modeSwitch = playStation != lastPlayStation
     SideEffect { lastPlayStation = playStation }
     // A TV switches a palette at once (owner, 2026-11-30): the cross-fade recomposed the whole interface every frame and stuttered there
-    val colors = animateDelosColors(if (playStation) com.limelight.shell.ps.playStationColors() else delosColors(appearance, systemHue), animate = !modeSwitch && !tv)
+    val target = remember(appearance, systemHue, playStation) { if (playStation) com.limelight.shell.ps.playStationColors() else delosColors(appearance, systemHue) }
+    val colors = animateDelosColors(target, animate = !modeSwitch && !tv)
     SideEffect {
         feedback.soundsEnabled = appearance.sounds
         feedback.hapticsEnabled = appearance.haptics

@@ -89,6 +89,31 @@ it from one texture instead of copying and uploading it at every draw. A screen 
 row only in the parts that show it (`FocusedRow` in Settings): a focus move recomposed the whole Settings screen, every row of the tab and
 the list of every setting (7 ms a move on the Odin).
 
+## Pictures and two displays on phones and handhelds
+
+- **A picture that is only drawn is a hardware bitmap** (`decodeImageFile(upload = true)`, `forDrawing`): it lives in graphics memory once. A
+  bitmap in the heap is copied there for drawing and counts to the renderer's texture budget. Two game backgrounds fading into each other
+  filled it, so the covers on the screen were copied again on every frame after each single step (#329). Code that reads pixels copies the
+  bitmap back first (`HeroDraw`, `scaledPixels`).
+- **Effects draw at about 60, movement at the display's rate** (owner, 2026-12-25, on every device). What the player moves (rows, focus,
+  menus, screens, drags) and every transition that belongs to it runs at the display's own rate. What loops for decoration (the game
+  background's tilt, the animated background, pulses, bobbing glyphs) goes through `EffectPace`: at most about 60 a second, always whole
+  steps of the display's frames (60 of 120 Hz, 72 of 144, 55 of 165, 45 of 90). At rest all effects share their frames, so every second
+  frame is free. For a second after an input each keeps its own steps: with everything in every second frame the Thor lost 4 frames a step
+  instead of 1. A new looping effect uses `atEffectPace()`.
+- **Nebula and Bokeh are drawn at half the size** (`SMALL_CANVAS`), on every device but a TV, which has its own drawing. GPU work at rest on
+  the Odin's PC choice, busy share times clock (MHz): Nebula 187 and Bokeh 212 at full size, 70 and 77 at half; the other eight 51 to 73.
+- **Judge smoothness on the `bench` build** (`tools/perf/install-bench.sh`), by the frames the display showed. The debug build is not compiled
+  ahead: on the Odin one step lost 4.6 frames there and 0.3 to 0.7 at release speed.
+
+| One D-pad step in the library, 120 Hz, debug build (2026-12-25) | before | after |
+|---|---|---|
+| AYN Odin 2 Portal Max, frames missing in 8 steps (`gfxinfo framestats`) | 31 | 8, then 3 in a second run |
+| the same, frames that uploaded 3 or more textures again (6 s of `atrace`) | 84 | 0 |
+| AYN Thor, frames missing while the row moves, per step (`atrace`) | 19 to 21 | 4 to 6 |
+
+On the Thor the companion's page turn now costs frames after the row has come to rest, while the background still fades (20 to 31 per step).
+
 ## Measuring
 
 - **Build**: `tools/perf/install-bench.sh <serial> [abi]` builds the `bench` build (release speed: R8, not debuggable;

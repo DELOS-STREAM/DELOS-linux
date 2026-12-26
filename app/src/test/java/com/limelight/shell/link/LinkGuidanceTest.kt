@@ -31,7 +31,7 @@ class LinkGuidanceTest {
         val g = linkGuidance(pw,  none, null)
         assertEquals("Recommended: 225 Mbps · not tested on this link", g.line(res))
         assertEquals(LinkUnavailable.HOST_OUTDATED, g.testUnavailable)
-        assertEquals("This PC's Vibepollo cannot test the link yet. Update it.", g.testRowText(res, now, LinkTransport.WIFI, utc))
+        assertEquals("This PC cannot test the link yet. The test needs a current Vibepollo on it.", g.testRowText(res, now, LinkTransport.WIFI, utc))
     }
 
     @Test

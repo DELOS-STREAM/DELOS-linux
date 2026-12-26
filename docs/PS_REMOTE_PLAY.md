@@ -193,8 +193,13 @@ carry no controller index; multiple-controller support is outside this specifica
     unit's arrival so the receive-to-decode figures include reassembly.
 23. Receive path: the receive thread runs at URGENT_DISPLAY; one AES call per packet keystream on per-thread buffers; the
     MAC checked in place; frames copied once; a table-driven Reed-Solomon decode. Motion-only state at most every 4 ms, the
-    button history resent every 200 ms. The 10 s video log counts units that arrived after their short frame (whether a
+    button history resent every 200 ms, and a new button event also 20, 50 and 100 ms after it, with the same sequence number,
+    until a newer event replaces it (`PsHistoryRepeats`): the console acknowledges none of it. The 10 s video log counts units that arrived after their short frame (whether a
     reorder window would pay off).
+    Sound: a packet may repeat earlier Opus units behind its new ones (7.4); a copy is used only for a unit that is missing and
+    still to be played (`PsAudioOrder.wantsRepeat`), and the number of repeats is logged once. How many a console sends is not
+    recorded yet. Sound a stall left waiting is caught up to the chosen start depth
+    ([STREAM_QUALITY.md](STREAM_QUALITY.md#network-input-and-audio-delay)).
 24. Faster start: the start screen searches for the paired consoles; a tap within a minute skips the search. A reconnect
     keeps the player's resolution (`PsConnection.reconnect`); after three reconnects in a row without a packet the stream ends.
 25. Tide generates extra pictures in PlayStation streams through the shared MediaCodec/DELOS output path, for SDR and HDR.
@@ -300,10 +305,11 @@ The PS unit tests are in `app/src/test/java/com/limelight/ps/`; console-store te
 | `PsCtrlLoopbackTest` | Loopback session init, ctrl acceptance/refusal, heartbeats and decrypted messages |
 | `PsConnectionInputTest` | Controller mapping, sticks/triggers, handheld Select/Create, gyro aiming, motion and touchpad state |
 | `PsFeedbackAvTest` | Feedback button events, state/orientation packing and AV headers |
+| `PsHistoryRepeatsTest` | The repeats of a button packet on a test clock: times, the same number, a newer event ends the series |
 | `PsHevcRefsTest` | HEVC reference rewrite, missing-reference drops and unsupported headers |
 | `PsSmallPartsTest` | Discovery, wake, account id, OAuth redirect, registration responses and preferences |
 | `NalSliceTypeTest` | H.264/HEVC I-slice detection and emulation-prevention removal |
-| `PsMediaBehaviorTest` | STREAMINFO parameter sets, keyframe waits after loss, the audio jitter order (`PsAudioOrder`) and the FEC assembler (recovery, loss, 16-bit wrap) |
+| `PsMediaBehaviorTest` | STREAMINFO parameter sets, keyframe waits after loss, the audio jitter order and repeated units (`PsAudioOrder`) and the FEC assembler (recovery, loss, 16-bit wrap) |
 | `PsParserBehaviorTest` | Discovery replies, wake text, proto parsing, OAuth redirects and registration keys, including non-hex keys refused |
 | `PsRegistrationErrorsLoopbackTest` | Registration error answers from a scripted console |
 | `PsStreamReliabilityLoopbackTest` | A silent console, resend until acked, a bad MAC dropped, the heartbeat timer and disconnect |

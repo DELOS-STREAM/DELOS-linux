@@ -430,10 +430,10 @@ fun FirstUseHintCard(content: HintContent, haze: HazeState?, onClose: () -> Unit
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.size(56.px).clip(CircleShape).background(colors.accent2.copy(alpha = .16f)), contentAlignment = Alignment.Center) {
-                Symbol(content.icon, 30.tpx, colors.accent2, filled = true)
+                Symbol(content.icon, 30.tpx, colors.accent2Text, filled = true)
             }
             Column(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(4.px)) {
-                val kicker = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx, letterSpacing = .2.em)
+                val kicker = TextStyle(color = colors.accent2Text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx, letterSpacing = .2.em)
                 Row(horizontalArrangement = Arrangement.spacedBy(10.px)) {
                     BasicText(stringResource(R.string.hint_tip).uppercase(), style = kicker)
                     content.step?.let { BasicText(it, style = kicker.copy(color = colors.text2)) }
@@ -500,7 +500,7 @@ private fun HintRowLine(row: HintRow) {
     Row(horizontalArrangement = Arrangement.spacedBy(14.px), verticalAlignment = Alignment.CenterVertically) {
         val side = row.sideGlyphs
         if (side.isNotEmpty()) GlyphAlternatives(side, 28)
-        row.icon?.let { Symbol(it, 30.tpx, colors.accent, filled = true) }
+        row.icon?.let { Symbol(it, 30.tpx, colors.accentText, filled = true) }
         GlyphTextView(row.text, style, Modifier.weight(1f, fill = false))
         row.result?.let {
             BasicText("\u2192", style = style.copy(color = colors.text3, fontSize = 22.tpx))

@@ -476,7 +476,7 @@ fun MotionSwitch(on: Boolean, width: Float, height: Float, offTrack: Color, modi
     val k = stageUnit()
     val knob by animateFloatAsState(if (on) 1f else 0f, if (reduced) tween(0) else tween(Motion.FOCUS, easing = EaseSpring), label = "switchKnob")
     val lit by animateFloatAsState(if (on) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "switchTrack")
-    val knobColor by animateColorAsState(if (on) colors.onAccent else colors.text2, tween(Motion.FADE, easing = Motion.Ease), label = "switchKnobColor")
+    val knobColor by animateColorAsState(if (on) colors.onAccent2 else colors.text2, tween(Motion.FADE, easing = Motion.Ease), label = "switchKnobColor")
     Box(
         modifier
             .size(width.px, height.px)

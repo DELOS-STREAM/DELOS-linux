@@ -614,4 +614,18 @@ public class StreamDisplayPlannerTest {
         // The chosen mode counts even when the list does not contain it
         assertEquals(75f, StreamDisplayPlanner.peakRefreshRate(modes, new Mode(9, 1280, 720, 75f)), 0f);
     }
+
+    @Test
+    public void theDecoderKeepsThePlansRefreshRateWhereTheStreamDividesIt() {
+        assertEquals(120f, StreamDisplayPlanner.decoderSurfaceRate(120f, 60f), 0f);
+        assertEquals(119.88f, StreamDisplayPlanner.decoderSurfaceRate(119.88f, 60f), 0f);
+        assertEquals(120f, StreamDisplayPlanner.decoderSurfaceRate(120f, 120f), 0f);
+        assertEquals(144f, StreamDisplayPlanner.decoderSurfaceRate(144f, 48f), 0f);
+        // A plan that asks for the stream's own rate (a lower refresh rate, VRR) and generated frames above it stay as they are
+        assertEquals(60f, StreamDisplayPlanner.decoderSurfaceRate(60f, 60f), 0f);
+        assertEquals(120f, StreamDisplayPlanner.decoderSurfaceRate(60f, 120f), 0f);
+        // Not a multiple: the bare rate, as before; so too before there is a plan
+        assertEquals(80f, StreamDisplayPlanner.decoderSurfaceRate(120f, 80f), 0f);
+        assertEquals(60f, StreamDisplayPlanner.decoderSurfaceRate(0f, 60f), 0f);
+    }
 }

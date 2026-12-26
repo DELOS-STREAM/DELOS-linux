@@ -26,7 +26,7 @@
     <string name="artwork_fact_shows">MUESTRA</string>
     <string name="artwork_fact_name_source">El nombre del juego</string>
     <string name="artwork_fact_name_shows">El nombre en lugar de un logo</string>
-    <string name="artwork_fact_pc_source">Tu PC (Vibepollo)</string>
+    <string name="artwork_fact_pc_source">Tu PC</string>
     <string name="artwork_fact_pc_shows">La carátula del PC</string>
     <string name="artwork_fact_size">TAMAÑO</string>
     <string name="artwork_fact_file">ARCHIVO</string>

@@ -277,4 +277,34 @@ class StagePlannerTest {
         // Never under the smallest stage: the Pocket Micro at 120 % keeps its 720 stage pixels down
         assertEquals(StagePlanner.MIN_STAGE_HEIGHT, TestPanels.MICRO.plan(1.2f).stageHeight, .01f)
     }
+
+    /** Text is never under 11 points of 1/160 inch on a device in the hands, whatever density its vendor reports (docs/DESIGN_SYSTEM.md, L18). */
+    @Test
+    fun theSmallestTextIsElevenPointsOnThePanel() {
+        fun mm(plan: StagePlan, mmPerDp: Float, text: Float) = plan.metrics().textPx(text) * plan.dpPerPx * mmPerDp
+        val points = 11f * 25.4f / 160f
+        val (odin, odinMm) = physical(1920, 1080, 318.976f, 320.842f, 369f)
+        assertEquals(points, mm(odin, odinMm, 14f), .001f)
+        assertEquals(21.9f, odin.metrics().textPx(14f), .1f)
+        // What was large enough keeps its size
+        for (text in listOf(22f, 24f, 28f, 52f)) assertEquals(text, odin.metrics().textPx(text), 0f)
+        // A 6.7 in phone at two densities a vendor may report: the same size on the glass
+        for (dpi in listOf(400f, 480f)) {
+            val (phone, phoneMm) = physical(2400, 1080, 393f, 393f, dpi)
+            assertEquals("$dpi", points, mm(phone, phoneMm, 14f), .001f)
+        }
+        // A tablet is held further away: its smallest text grows as its interface does, to 11 of an iPad's points (132 to the inch)
+        val (tablet, tabletMm) = physical(2388, 1668, 264f, 264f, 320f)
+        assertEquals(11f * 25.4f / 132f, mm(tablet, tabletMm, 14f), .02f)
+    }
+
+    @Test
+    fun theSmallestTextNeverOutgrowsTheRowsItBelongsTo() {
+        // A 3.5 in panel and the smallest interface size have smaller stage pixels: the text stops at 26 of them
+        val (micro, _) = physical(960, 640, 330f, 330f, 330f)
+        val (small, _) = physical(1920, 1080, 318.976f, 320.842f, 369f, size = .8f)
+        for (plan in listOf(micro, small)) assertTrue(plan.metrics().textPx(0f) in 24f..StagePlanner.MAX_MIN_TEXT)
+        // A panel of unknown size: 11 dp
+        assertEquals(11f, StagePlanner.plan(1920f, 1080f).minTextDp, 0f)
+    }
 }

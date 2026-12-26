@@ -26,7 +26,7 @@
     <string name="artwork_fact_shows">ПОКАЗУЄ</string>
     <string name="artwork_fact_name_source">Назва гри</string>
     <string name="artwork_fact_name_shows">Назву замість логотипа</string>
-    <string name="artwork_fact_pc_source">Твій ПК (Vibepollo)</string>
+    <string name="artwork_fact_pc_source">Твій ПК</string>
     <string name="artwork_fact_pc_shows">Обкладинку з ПК</string>
     <string name="artwork_fact_size">РОЗМІР</string>
     <string name="artwork_fact_file">ФАЙЛ</string>

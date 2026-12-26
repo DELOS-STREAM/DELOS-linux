@@ -6,7 +6,7 @@
     <string name="home_offline_title">%1$s не в мережі</string>
     <string name="home_offline_note">Увімкни ПК або розбуди його через його меню на екрані «Пристрої».</string>
     <string name="home_empty_title">Немає застосунків на %1$s</string>
-    <string name="home_empty_note">Додай програми у вебінтерфейсі Vibepollo, і вони з’являться тут автоматично.</string>
+    <string name="home_empty_note">Додай програми у вебінтерфейсі сервера на ПК, і вони з’являться тут автоматично.</string>
     <string name="home_hidden_toast">%1$s приховано · бічне меню показує приховані застосунки</string>
 
     <string name="home_badge_running">Запущено</string>

@@ -16,6 +16,9 @@ object Legibility {
     /** WCAG 2's contrast for normal text (AA). */
     const val MIN_CONTRAST = 4.5f
 
+    /** WCAG 2's contrast for a shape that carries meaning (an icon, a mark). */
+    const val MIN_MARK = 3f
+
     /** WCAG 2's contrast ratio of two relative luminances. */
     fun contrast(a: Float, b: Float): Float = (max(a, b) + .05f) / (min(a, b) + .05f)
 
@@ -43,4 +46,41 @@ object Legibility {
         }
         return lerp(dim, strong, high)
     }
+
+    /**
+     * [text] made [lighter] (or darker) in its own hue and saturation until it reads over a background of luminance [background]; itself
+     * where it already does.
+     */
+    fun lifted(text: Color, background: Float, lighter: Boolean): Color {
+        if (contrast(text.luminance(), background) >= MIN_CONTRAST) return text
+        val (hue, sat, light) = text.hsl()
+        var l = light
+        while (l > 0f && l < 100f) {
+            l = (l + if (lighter) STEP else -STEP).coerceIn(0f, 100f)
+            val lifted = hsl(hue, sat, l)
+            if (contrast(lifted.luminance(), background) >= MIN_CONTRAST) return lifted
+        }
+        return if (lighter) Color.White else Color.Black
+    }
+
+    /**
+     * What is written on a [fill]: the design's [ink] where it reads; else white or the dark ink of [hue], whichever stands out more, the
+     * dark one darkened as far as it needs. One of the two always reads: no fill is too close to both black and white.
+     */
+    fun inkOn(fill: Color, ink: Color, hue: Float): Color {
+        val under = fill.luminance()
+        if (contrast(ink.luminance(), under) >= MIN_CONTRAST) return ink
+        val dark = hsl(hue, 60f, 12f)
+        if (contrast(1f, under) >= maxOf(MIN_CONTRAST, contrast(dark.luminance(), under))) return Color.White
+        return lifted(dark, under, lighter = false)
+    }
+
+    /** A mark (a tick, a knob) that lies on all of [fills], a gradient's ends: the design's [ink] where it holds [MIN_MARK] on each, else white, the dark ink of [hue] or black, whichever does best. */
+    fun markOn(fills: List<Color>, ink: Color, hue: Float): Color {
+        fun worst(c: Color) = fills.minOf { contrast(c.luminance(), it.luminance()) }
+        return if (worst(ink) >= MIN_MARK) ink else listOf(Color.White, hsl(hue, 60f, 12f), Color.Black).maxBy(::worst)
+    }
+
+    /** The lightness step of [lifted], percent: under what the eye tells apart. */
+    private const val STEP = .5f
 }

@@ -33,7 +33,7 @@
     <string name="devices_portal_waiting_note">PCの電源を入れてください · %1$sでキャンセル</string>
     <string name="devices_wake_timeout_toast">%1$sは起動しませんでした</string>
     <string name="devices_portal_connecting_title">%1$sに接続中</string>
-    <string name="devices_portal_connecting_note">Vibepollo · ペアリング済み</string>
+    <string name="devices_portal_connecting_note">ペアリング済み</string>
 
     <string name="devices_link_portal_title">%1$sとの回線をテスト中</string>
     <string name="devices_link_portal_start">%1$sのままにしてください · %2$sでキャンセル</string>
@@ -44,7 +44,7 @@
     <string name="devices_link_stopped">回線テストを中止しました</string>
 
     <string name="devices_address_title">PCのアドレスを入力</string>
-    <string name="devices_address_note">Vibepolloを実行するPCのIPアドレスまたはホスト名です。ポートも指定できます。</string>
+    <string name="devices_address_note">Vibepollo、Apollo、Sunshineのいずれかを実行するPCのIPアドレスまたはホスト名です。ポートも指定できます。</string>
     <string name="devices_address_action">PCを追加</string>
     <string name="devices_address_required">アドレスを入力してください</string>
     <string name="devices_address_looking">%1$sを検索中…</string>

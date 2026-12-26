@@ -49,7 +49,7 @@ internal object FullKeyboardPreview {
             align = KeyboardAlign.parse(intent.getStringExtra("preview_align")),
             opacityPercent = intent.getIntExtra("preview_opacity", 90).coerceIn(0, 100),
         )
-        return { FullKeyboardPreviewScreen(prefs) }
+        return { ScreenPreviews.OverVideo { FullKeyboardPreviewScreen(prefs) } }
     }
 }
 

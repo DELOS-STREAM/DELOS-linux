@@ -368,6 +368,15 @@ Also untranslated: **Vibepollo**, **Apollo**, **Sunshine**, **Moonlight**, **Ste
 **V-Sync**, **USB**, **PC**, **LFR**, **Nacre** (DELOS Pearl's network), key names (**Ctrl**, **Alt**, **Win**, **Esc**, **F11**), game and PC names,
 profile names.
 
+### Host software
+
+A text never says which program the player's PC runs: Sunshine, Apollo and Vibepollo answer `/serverinfo` with the same
+`appversion` and `GfeVersion` and send no name, and an older Vibepollo without PyroWave looks like Apollo. The connecting portal
+said "Vibepollo · paired" for every PC until 1.7.3 (a player with Apollo). Texts say "PC" or "the server on your PC"; Vibepollo,
+Apollo and Sunshine are named only as what a feature needs or what to install ("Needs Vibepollo", "Start Vibepollo, Apollo or
+Sunshine on your PC"). `StringResourcesTest` checks the status texts. The companion's PC card names Vibepollo only when the PC
+advertises PyroWave (`PcCard.software`), else "Sunshine-based", which is true of all three.
+
 ## Tone and style per language
 
 - Short, direct, friendly and calm; the English is already this.
@@ -606,7 +615,7 @@ Each table lists the terms one language uses. The register of each language is i
 | English | Czech | Note |
 |---|---|---|
 | stream | stream (noun), streamování (verb noun) | menu streamu, „stream“ stays |
-| PC / host | PC | host software is „PC“, „server“ for Apollo/Vibepollo |
+| PC / host | PC | host software is „PC“, „server“ for Apollo/Vibepollo; never a program's name for the player's PC ([Host software](#host-software)) |
 | gamepad / controller | gamepad | deliberately not „ovladač“: that word is the Czech for a software **driver** (USB ovladač) |
 | driver | ovladač | |
 | pair / unpair | spárovat / zrušit spárování | |

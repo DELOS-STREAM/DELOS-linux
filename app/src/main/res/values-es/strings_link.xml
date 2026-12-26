@@ -55,7 +55,7 @@
     <string name="link_use_detail">Rellena el bitrate con %1$s: %2$s. DELOS nunca cambia el bitrate por su cuenta.</string>
 
     <string name="link_unavailable_newer_delos">Este PC necesita una versión más reciente de DELOS para probar el enlace.</string>
-    <string name="link_unavailable_host_outdated">El Vibepollo de este PC aún no puede probar el enlace. Actualízalo.</string>
+    <string name="link_unavailable_host_outdated">Este PC aún no puede probar el enlace. La prueba necesita un Vibepollo actualizado en él.</string>
 
     <string name="link_stream_help_dropping">El enlace pierde fotogramas a %1$s. %2$s rellena el control deslizante, Aplicar lo envía.</string>
     <string name="link_stream_help_dropping_untested">El enlace pierde fotogramas a %1$s. %2$s rellena el control deslizante, Aplicar lo envía. Prueba el enlace en Ajustes antes de conectar.</string>
@@ -67,7 +67,7 @@
     <string name="link_reading_drops">El enlace pierde fotogramas a %1$s, prueba %2$s</string>
     <string name="link_reading_device_behind">El dispositivo omite fotogramas; el enlace va bien</string>
 
-    <string name="link_failure_host_unsupported">El Vibepollo de este PC no puede probar el enlace. Actualízalo.</string>
+    <string name="link_failure_host_unsupported">Este PC no puede probar el enlace. La prueba necesita un Vibepollo actualizado en él.</string>
     <string name="link_failure_stream_active">El PC está transmitiendo. Detén el stream y vuelve a probar.</string>
     <string name="link_failure_denied">El PC no ha permitido la prueba. Vuelve a emparejar este dispositivo.</string>
     <string name="link_failure_udp_blocked">No han llegado datos de prueba. Puede que UDP esté bloqueado en esta red.</string>

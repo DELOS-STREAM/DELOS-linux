@@ -33,7 +33,7 @@
     <string name="devices_portal_waiting_note">Ligue o PC · %1$s cancela</string>
     <string name="devices_wake_timeout_toast">%1$s não foi ativado</string>
     <string name="devices_portal_connecting_title">Conectando a %1$s</string>
-    <string name="devices_portal_connecting_note">Vibepollo · pareado</string>
+    <string name="devices_portal_connecting_note">Pareado</string>
 
     <string name="devices_link_portal_title">Testando o link com %1$s</string>
     <string name="devices_link_portal_start">Fique em %1$s · %2$s cancela</string>
@@ -44,7 +44,7 @@
     <string name="devices_link_stopped">Teste de link interrompido</string>
 
     <string name="devices_address_title">Digite o endereço do PC</string>
-    <string name="devices_address_note">O endereço IP ou nome do host do PC que executa o Vibepollo, opcionalmente com uma porta.</string>
+    <string name="devices_address_note">O endereço IP ou nome do host do PC que executa o Vibepollo, Apollo ou Sunshine, opcionalmente com uma porta.</string>
     <string name="devices_address_action">Adicionar PC</string>
     <string name="devices_address_required">Digite um endereço</string>
     <string name="devices_address_looking">Procurando %1$s…</string>

@@ -250,7 +250,7 @@ internal fun ViewerDock(
         Box(Modifier.fillMaxWidth().height(220.px).graphicsLayer { alpha = overlay() }
             .background(Brush.verticalGradient(0f to Color.Black.copy(alpha = .35f), 1f to Color.Transparent)))
         // The layout (DockFit): the title's room from the count as Compose measures it
-        val numberStyle = TextStyle(color = colors.accent, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 34.tpx)
+        val numberStyle = TextStyle(color = colors.accentText, fontFamily = Unbounded, fontWeight = FontWeight.Bold, fontSize = 34.tpx)
         val titleStyle = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 28.tpx)
         val number = (shown + 1).toString()
         val count = stringResource(R.string.overview_viewer_count, media.size, "").trimEnd()

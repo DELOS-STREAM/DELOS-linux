@@ -45,6 +45,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -94,7 +95,10 @@ private val Orange = KindColors(WarnOrange, Color(0xFF2E1500))
 private val Coral = KindColors(Color(0xFFFF6577), Color(0xFF33060D))
 
 private fun kindColors(kind: ToastKind, colors: DelosColors): KindColors = when (kind) {
-    ToastKind.INFO -> KindColors(colors.accent2, hsl(colors.accent2Hue, 85f, 9f))
+    // The card is dark in every theme, so the light theme's darker accent is lifted to read on it
+    ToastKind.INFO -> Legibility.lifted(colors.accent2, colors.inPalette(CardTop).luminance(), lighter = true).let { fill ->
+        KindColors(fill, Legibility.inkOn(fill, hsl(colors.accent2Hue, 85f, 9f), colors.accent2Hue))
+    }
     ToastKind.SUCCESS -> Mint
     ToastKind.WARNING -> Orange
     ToastKind.ERROR -> Coral
@@ -107,7 +111,7 @@ private class ToastMetrics(stage: StageMetrics, density: Float, val fontScale: F
     private val minTextDp = stage.minTextDp
     val pxPerStage = dpPerStage * density
     fun dp(units: Float): Dp = (units * dpPerStage).dp
-    /** As [tpx]: on a TV never under its smallest text. */
+    /** As [tpx]: never under the device's smallest text. */
     fun sp(units: Float) = (maxOf(units * dpPerStage, minTextDp) / fontScale).sp
 }
 

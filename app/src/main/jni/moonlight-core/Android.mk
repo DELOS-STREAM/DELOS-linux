@@ -55,8 +55,20 @@ LOCAL_C_INCLUDES := $(LOCAL_PATH)/moonlight-common-c/enet/include \
 
 LOCAL_CFLAGS := -DHAS_SOCKLEN_T=1 -DLC_ANDROID -DHAVE_CLOCK_GETTIME=1
 
-ifeq ($(NDK_DEBUG),1)
+# Debug builds run the core at release speed: with -O0 and the core's own checks (LC_DEBUG: assertions, and every frame waits for a
+# parity packet and rebuilds a dropped one) a debug build says nothing about latency. The checks are an explicit choice:
+# ./gradlew :app:assembleDebug -Pdelos.coreChecks (docs/BUILDING.md). -O2 comes after the NDK's -O0.
+LOCAL_CFLAGS += -O2
+ifeq ($(DELOS_CORE_CHECKS),1)
 LOCAL_CFLAGS += -DLC_DEBUG
+endif
+ifeq ($(NDK_DEBUG),1)
+# One log line a second about ENet's throttle while motion sensors are sent
+LOCAL_CFLAGS += -DLC_INPUT_DIAGNOSTICS
+endif
+# For comparison only: -Pdelos.enetDefaultThrottle leaves ENet dropping unreliable packets as it does by default
+ifeq ($(DELOS_ENET_DEFAULT_THROTTLE),1)
+LOCAL_CFLAGS += -DLC_ENET_DEFAULT_THROTTLE
 endif
 
 LOCAL_LDLIBS := -llog -landroid -ldl -lEGL -lGLESv3 -laaudio

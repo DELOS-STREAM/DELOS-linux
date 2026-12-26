@@ -33,7 +33,7 @@ import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.Stage
-import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
 import com.limelight.utils.RumblePreferences
 import com.limelight.utils.RumblePresets
@@ -150,7 +150,7 @@ class StreamMenu(private val game: StreamSession) {
         val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
         val feedback = this.feedback.also { it.hapticsEnabled = appearance.haptics; it.soundsEnabled = appearance.sounds; it.silenceNextFocus() }
         // A PlayStation stream wears the PlayStation theme, as its loader and the shell's PlayStation mode do
-        val colors = if (game.playStation != null) com.limelight.shell.ps.playStationColors() else delosColors(appearance, systemAccentHue(game))
+        val colors = overVideoColors(appearance, systemAccentHue(game), playStation = game.playStation != null)
         val host = GameHost(menu = true)
         menuReady = false
         isOpen = true

@@ -401,6 +401,15 @@ internal object ArtworkLayout {
      */
     const val GRID_INSET = 8f
     const val INFO_HEIGHT = 84f
+
+    /**
+     * The info strip's height on [stage]: [INFO_HEIGHT] and what the device's smallest text adds to its badges' line. A compact stage has no
+     * room to give: its strip keeps its height and its badges less air ([infoAir]).
+     */
+    fun infoHeight(stage: StageMetrics): Float = INFO_HEIGHT + if (stage.shape == StageShape.COMPACT) 0f else (stage.textPx(14f) - 14f) * 1.2f
+
+    /** The air between the info strip's title and its badges, and over and under a badge's word, stage pixels. */
+    fun infoAir(stage: StageMetrics): Pair<Float, Float> = if (stage.shape == StageShape.COMPACT) 1f to 1f else 4f to 3f
     const val INFO_GAP = 16f
 
     /**
@@ -439,7 +448,7 @@ internal object ArtworkLayout {
 
     /** The compact grid's height with ([info]) or without the info strip under it, down to the content area's bottom. */
     fun viewport(stage: StageMetrics, info: Boolean): Float =
-        (stage.stageHeight - SettingsLayout.bottom(stage) - (if (info) INFO_HEIGHT + INFO_GAP else 0f) - gridY(stage)).coerceAtLeast(0f)
+        (stage.stageHeight - SettingsLayout.bottom(stage) - (if (info) infoHeight(stage) + INFO_GAP else 0f) - gridY(stage)).coerceAtLeast(0f)
 
     /**
      * Whether the info strip fits: with it, a focused row of the covers (the tallest tiles) still shows whole at their least width the short

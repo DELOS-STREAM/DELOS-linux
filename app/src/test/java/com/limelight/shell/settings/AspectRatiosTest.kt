@@ -43,6 +43,23 @@ class AspectRatiosTest {
         assertEquals("1920 × 1200", AspectRatios.name("1920x1200"))
     }
 
+    /** A PC's encoder and 4:2:0 PyroWave take no odd size: a screen or window with an odd side is offered one pixel smaller. */
+    @Test fun everySizeIsEvenOnAScreenWithAnOddSide() {
+        val screens = listOf(2853 to 2007, 2556 to 1179, 2436 to 1125, 1507 to 1135, 3023 to 1965)
+        for ((w, h) in screens) for (aspect in listOf("native", AspectRatios.ALL, "16:9", "3:2")) {
+            val list = AspectRatios.resolutions(aspect, w, h)
+            list.forEach { r -> assertTrue("$aspect on ${w}x$h: $r", r.split('x').all { it.toInt() % 2 == 0 }) }
+            for (large in listOf(false, true)) {
+                val picked = AspectRatios.defaultResolution(w, h, large, list)!!
+                assertTrue(picked, picked.split('x').all { it.toInt() % 2 == 0 })
+            }
+        }
+        assertTrue("2852x2006" in AspectRatios.resolutions("native", 2853, 2007))
+        assertEquals("2852x2006", AspectRatios.even("2853x2007"))
+        assertEquals("2x2", AspectRatios.even("1x1"))
+        assertEquals("720p", AspectRatios.even("720p"))
+    }
+
     @Test fun allHoldsEveryRatioSoDeviceRulesNeverDropASavedResolution() {
         val all = AspectRatios.resolutions(AspectRatios.ALL, 2400, 1080)
         listOf("854x480", "1920x1080", "2560x1080", "1920x1200", "1920x1440", "2400x1080").forEach { assertTrue(it, it in all) }

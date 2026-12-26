@@ -69,7 +69,7 @@
     <string name="stream_menu_row_touchscreen_mode">Touchscreen-Modus</string>
     <string name="stream_menu_row_local_cursor">Lokaler Mauszeiger</string>
     <string name="stream_menu_not_set">Nicht gesetzt</string>
-    <string name="stream_menu_no_commands">Auf dem PC sind keine Befehle eingerichtet. Vibepollo kann sie in seiner Weboberfläche hinzufügen.</string>
+    <string name="stream_menu_no_commands">Auf dem PC sind keine Befehle eingerichtet. Vibepollo und Apollo können sie in ihrer Weboberfläche hinzufügen.</string>
 
     <!-- Rumble presets: the right side of a row that cannot run, or that is the active preset -->
     <string name="stream_menu_rumble_problem_word">Problem</string>

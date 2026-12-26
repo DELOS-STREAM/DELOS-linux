@@ -66,7 +66,7 @@
     <string name="stream_menu_row_touchscreen_mode">Režim dotykové obrazovky</string>
     <string name="stream_menu_row_local_cursor">Místní kurzor myši</string>
     <string name="stream_menu_not_set">Nenastaveno</string>
-    <string name="stream_menu_no_commands">V PC nejsou nastavené žádné příkazy. Vibepollo je umí přidat ve svém webovém rozhraní.</string>
+    <string name="stream_menu_no_commands">V PC nejsou nastavené žádné příkazy. Vibepollo a Apollo je umí přidat ve svém webovém rozhraní.</string>
 
     <!-- Rumble presets -->
     <string name="stream_menu_rumble_problem_word">Problém</string>

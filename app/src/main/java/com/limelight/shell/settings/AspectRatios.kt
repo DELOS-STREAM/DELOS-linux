@@ -1,5 +1,6 @@
 package com.limelight.shell.settings
 
+import com.limelight.preferences.PreferenceConfiguration
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -48,12 +49,13 @@ internal object AspectRatios {
 
     private fun native(width: Int, height: Int): List<String> {
         if (width <= 0 || height <= 0) return PRESETS.getValue("16:9")
+        val own = even("${width}x$height")
         val wide = width * 9 >= height * 16
         val classes = if (wide) CLASS_HEIGHTS.map { h -> "${even(h * width.toDouble() / height)}x$h" }
             else CLASS_WIDTHS.map { w -> "${w}x${even(w * height.toDouble() / width)}" }
         // A tall screen above 1080 lines also offers its shape at 1080 lines: the default of a large screen ([defaultResolution])
         val tall1080 = if (!wide && height > LARGE_LINES) listOf(large(width, height)) else emptyList()
-        return (classes + tall1080 + "${width}x$height").distinct().sortedBy { pixels(it) }
+        return (classes + tall1080 + own).distinct().sortedBy { pixels(it) }
     }
 
     /** The lines of a large screen's default and the classic default every other screen starts from. */
@@ -62,7 +64,7 @@ internal object AspectRatios {
 
     /** A large screen's default: its shape at 1080 lines (1440 x 1080 on 4:3), or the screen itself when it has no more lines. */
     private fun large(width: Int, height: Int): String =
-        if (height <= LARGE_LINES) "${width}x$height" else "${even(LARGE_LINES * width.toDouble() / height)}x$LARGE_LINES"
+        if (height <= LARGE_LINES) even("${width}x$height") else "${even(LARGE_LINES * width.toDouble() / height)}x$LARGE_LINES"
 
     /**
      * The resolution of a profile that never chose one (owner, 2026-12-13; the same rule on Android, Apple and Linux): on a
@@ -117,6 +119,17 @@ internal object AspectRatios {
     private fun ratio(name: String): Double = name.split(':').let { it[0].toDouble() / it[1].toDouble() }
 
     private fun even(value: Double): Int = (value / 2).roundToInt() * 2
+
+    /**
+     * [value] ("2853x2007") with even sides, each rounded down (2852 x 2006), never below 2: what a stream asks the PC for. H.264,
+     * HEVC and AV1 share one colour sample between two pixels each way: a PC's encoder often does not start at an odd size, and
+     * PyroWave refuses one. A value that is no resolution stays. The same rule as DELOS for Apple's `StreamResolution.even`.
+     */
+    fun even(value: String): String {
+        val width = value.substringBefore('x').toIntOrNull() ?: return value
+        val height = height(value) ?: return value
+        return "${PreferenceConfiguration.evenSide(width)}x${PreferenceConfiguration.evenSide(height)}"
+    }
 
     fun height(value: String): Int? = value.substringAfter('x', "").toIntOrNull()
 

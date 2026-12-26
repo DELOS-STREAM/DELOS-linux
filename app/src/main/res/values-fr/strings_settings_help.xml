@@ -210,7 +210,7 @@
     <string name="stream_help_brightness">Luminosité locale pour ce stream ; le réglage système revient ensuite.</string>
     <string name="stream_help_screen_brightness">Règle cet écran, pas le PC ni le moniteur. Luminosité système rétablie ensuite.</string>
     <string name="stream_help_bitrate">Change le débit sans reconnexion via Vibepollo, pour ce stream. Le PC peut le plafonner.</string>
-    <string name="stream_help_apply_bitrate">Envoie le débit à Vibepollo, qui peut le réduire. Ne change pas les valeurs enregistrées.</string>
+    <string name="stream_help_apply_bitrate">Envoie le débit au PC, qui peut le réduire. Ne change pas les valeurs enregistrées.</string>
     <string name="stream_help_delos_pearl">L’upscaler de l’équipe DELOS : agrandit un stream peu défini ou fait du supersampling. Effet immédiat, gardé.</string>
     <string name="stream_help_upscaling">Active l’upscaler ou Netteté seule ; gardé. Clignotement possible.</string>
     <string name="stream_help_supersampling">Calcule le stream natif plus grand, puis le réduit. Coût GPU ; gardé.</string>

@@ -211,7 +211,7 @@
     <string name="stream_help_brightness">Muda o brilho neste stream; o ajuste do sistema volta depois.</string>
     <string name="stream_help_screen_brightness">Muda o brilho desta tela agora; o ajuste do sistema volta depois. Não afeta o PC nem monitores.</string>
     <string name="stream_help_bitrate">Pede outro bitrate sem reconectar. Requer Vibepollo; o PC pode limitar. Vale só neste stream.</string>
-    <string name="stream_help_apply_bitrate">Envia o bitrate ao Vibepollo. O PC pode aceitar menos. Não altera os padrões salvos.</string>
+    <string name="stream_help_apply_bitrate">Envia o bitrate ao PC, que pode aceitar menos. Não altera os padrões salvos.</string>
     <string name="stream_help_delos_pearl">Upscaler próprio da equipe DELOS: amplia streams menores ou faz supersampling dos nativos. Aplica e salva na hora.</string>
     <string name="stream_help_upscaling">Liga/desliga upscaler ou Apenas nitidez e salva. A imagem pode piscar.</string>
     <string name="stream_help_supersampling">Renderiza o stream nativo maior e o reduz. Usa GPU; fica salvo.</string>

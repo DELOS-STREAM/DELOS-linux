@@ -17,6 +17,7 @@ typedef struct {
     pthread_mutex_t lock;
     atomic_bool failed;
     size_t capacity, read, count; // All positions and counts are stereo frames.
+    size_t lowest;                // Least count after a read since takeLowestAAudio; capacity + 1: nothing read.
     time_t last_overflow;
     int16_t pcm[];
 } Renderer;
@@ -37,6 +38,7 @@ static aaudio_data_callback_result_t render(AAudioStream *stream, void *user, vo
     pthread_mutex_lock(&r->lock);
     size_t available = r->count < (size_t)frames ? r->count : (size_t)frames;
     copy_out(r, out, available);
+    if (r->count < r->lowest) r->lowest = r->count;
     pthread_mutex_unlock(&r->lock);
     memset(out + available * CHANNELS, 0, ((size_t)frames - available) * CHANNELS * sizeof(*out));
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
@@ -64,6 +66,7 @@ JNIEXPORT jlong JNICALL Java_com_limelight_binding_audio_AndroidAudioRenderer_op
     Renderer *r = calloc(1, sizeof(*r) + 2 * capacity * CHANNELS * sizeof(int16_t));
     if (!r) return 0;
     r->capacity = capacity;
+    r->lowest = capacity + 1;
     r->last_overflow = -10;
     atomic_init(&r->failed, 0);
     if (pthread_mutex_init(&r->lock, NULL) != 0) { free(r); return 0; }
@@ -140,6 +143,19 @@ JNIEXPORT jboolean JNICALL Java_com_limelight_binding_audio_AndroidAudioRenderer
         }
     }
     return JNI_TRUE;
+}
+
+// The least sound left behind the output since the last call, in frames (0: it ran dry), or -1 when nothing was read.
+JNIEXPORT jint JNICALL Java_com_limelight_binding_audio_AndroidAudioRenderer_takeLowestAAudio(
+        JNIEnv *env, jclass type, jlong handle) {
+    (void)env;
+    (void)type;
+    Renderer *r = (Renderer *)(intptr_t)handle;
+    pthread_mutex_lock(&r->lock);
+    size_t lowest = r->lowest;
+    r->lowest = r->capacity + 1;
+    pthread_mutex_unlock(&r->lock);
+    return lowest > r->capacity ? -1 : (jint)lowest;
 }
 
 JNIEXPORT void JNICALL Java_com_limelight_binding_audio_AndroidAudioRenderer_closeAAudio(

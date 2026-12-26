@@ -78,7 +78,7 @@ The keys show what they type (`keyLabel`, US layout).
 
 ### Colors
 
-Colors come from the theme. The color roles are in [MOTION_AND_COLORS.md](MOTION_AND_COLORS.md).
+Colors come from the palette, dark in both themes (the keyboard lies over the video: `overVideoColors`). The color roles are in [MOTION_AND_COLORS.md](MOTION_AND_COLORS.md).
 
 | Theme | Element | Color |
 |---|---|---|
@@ -86,7 +86,6 @@ Colors come from the theme. The color roles are in [MOTION_AND_COLORS.md](MOTION
 | Delos palette | Keys | `#1f2b46` |
 | Delos palette | Function and modifier keys | `#151e35` |
 | Delos palette | Hide key | Plum-tinted |
-| Light theme | Bar | A light bar |
 
 ## 3. Look
 

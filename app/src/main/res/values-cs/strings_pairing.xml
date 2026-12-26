@@ -3,7 +3,7 @@
     <!-- Pair a PC screen (discovered PCs, address, search) and the PIN screen -->
     <string name="pairing_pc_title">Spárovat PC</string>
     <string name="pairing_pc_searching">Hledám v místní síti…</string>
-    <string name="pairing_pc_none">Zatím nebylo nalezeno žádné PC. Spusť Vibepollo na svém PC, nebo zadej jeho adresu.</string>
+    <string name="pairing_pc_none">Zatím nebylo nalezeno žádné PC. Spusť na svém PC Vibepollo, Apollo nebo Sunshine, nebo zadej jeho adresu.</string>
     <plurals name="pairing_pc_found">
         <item quantity="one">Aplikace DELOS našla ve tvé síti %1$d PC.</item>
         <item quantity="few">Aplikace DELOS našla ve tvé síti %1$d PC.</item>
@@ -21,10 +21,10 @@
     <string name="pairing_pc_search_again">Hledat znovu</string>
     <string name="pairing_pc_network">Místní síť</string>
     <string name="pairing_pin_title">Zadej tento PIN na %1$s</string>
-    <string name="pairing_pin_note">Otevři v PC webové rozhraní Vibepollo, přejdi na PIN a napiš kód.</string>
+    <string name="pairing_pin_note">Otevři v PC webové rozhraní serveru, přejdi na PIN a napiš kód.</string>
     <string name="pairing_code_title">Párování s %1$s</string>
-    <string name="pairing_code_note">Pomocí jednorázového kódu z Vibepollo.</string>
-    <string name="pairing_pin_waiting">Čekám na Vibepollo…</string>
+    <string name="pairing_code_note">Pomocí jednorázového kódu z tvého PC.</string>
+    <string name="pairing_pin_waiting">Čekám na PC…</string>
     <string name="pairing_pin_accepted">PIN přijat</string>
     <string name="pairing_code_accepted">Kód přijat</string>
     <string name="pairing_cancel">Zrušit</string>
@@ -41,7 +41,7 @@
 
     <!-- The dialog that pairs with a one-time code from the Vibepollo web UI -->
     <string name="pairing_otp_title">Spárovat jednorázovým kódem</string>
-    <string name="pairing_otp_note">Ve webovém rozhraní Vibepollo vytvoř jednorázový PIN s heslem a pak oboje zadej tady.</string>
+    <string name="pairing_otp_note">Ve webovém rozhraní serveru na svém PC vytvoř jednorázový PIN s heslem a pak oboje zadej tady.</string>
     <string name="pairing_otp_pin_hint">PIN</string>
     <string name="pairing_otp_passphrase_hint">Heslo</string>
     <string name="pairing_otp_action">Spárovat</string>

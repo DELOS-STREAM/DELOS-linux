@@ -22,7 +22,10 @@ class HoldPace {
         val horizontal = keyCode == ShellKeys.KEYCODE_DPAD_LEFT || keyCode == ShellKeys.KEYCODE_DPAD_RIGHT
         val vertical = keyCode == ShellKeys.KEYCODE_DPAD_UP || keyCode == ShellKeys.KEYCODE_DPAD_DOWN
         if (!horizontal && !vertical) return false
-        holding = action == KeyEvent.ACTION_DOWN && repeatCount > 0
+        EffectPace.shared.input(time)
+        val repeats = action == KeyEvent.ACTION_DOWN && repeatCount > 0
+        if (!repeats) ended = false
+        holding = repeats && !ended
         if (action != KeyEvent.ACTION_DOWN || horizontal && sliders > 0) return false
         if (repeatCount > 0 && time - lastStep < STEP_MS) return true
         lastStep = time
@@ -39,6 +42,15 @@ class HoldPace {
          */
         var holding by mutableStateOf(false)
             private set
+
+        /** The held direction has come to the end of its row: the button is still down, but nothing moves any more. */
+        private var ended = false
+
+        /** The run stops at the end of its row while the button stays down: what follows the focus catches up now, not at the release. */
+        fun end() {
+            ended = true
+            holding = false
+        }
 
         /** The hold is over without its key coming up here: the window lost the focus. */
         fun release() { holding = false }

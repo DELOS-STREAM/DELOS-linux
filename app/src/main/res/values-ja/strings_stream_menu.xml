@@ -61,7 +61,7 @@
     <string name="stream_menu_row_touchscreen_mode">タッチスクリーンモード</string>
     <string name="stream_menu_row_local_cursor">ローカルのマウスカーソル</string>
     <string name="stream_menu_not_set">未設定</string>
-    <string name="stream_menu_no_commands">PCにコマンドが設定されていません。VibepolloのWeb UIで追加できます。</string>
+    <string name="stream_menu_no_commands">PCにコマンドが設定されていません。VibepolloとApolloのWeb UIで追加できます。</string>
 
     <string name="stream_menu_rumble_problem_word">問題あり</string>
     <string name="stream_menu_rumble_active">使用中</string>

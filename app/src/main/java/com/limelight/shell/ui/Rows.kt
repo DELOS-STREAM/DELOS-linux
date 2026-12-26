@@ -579,11 +579,15 @@ internal fun Modifier.desaturated(): Modifier = drawWithContent {
 @Immutable
 data class RowOverride(val profileLine: String, val touch: Boolean, val onReset: () -> Unit)
 
+/** The height of a small badge in a row (CUSTOM, BETA): 26, and 4 px over and under its 14 px capitals where the device's smallest text is larger. */
+@Composable
+private fun badgeHeight(): androidx.compose.ui.unit.Dp = maxOf(26f, LocalStage.current.textPx(14f) + 8f).px
+
 @Composable
 private fun CustomBadge() {
     val colors = LocalDelosColors.current
     Row(
-        Modifier.height(26.px).clip(CircleShape).background(colors.accent3).padding(start = 7.px, end = 10.px),
+        Modifier.height(badgeHeight()).clip(CircleShape).background(colors.accent3).padding(start = 7.px, end = 10.px),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.px),
     ) {
         Symbol(Symbols.TUNE, 17.tpx, colors.onAccent3, filled = true)
@@ -597,13 +601,13 @@ internal fun BetaBadge(modifier: Modifier = Modifier) {
     val colors = LocalDelosColors.current
     val shape = CircleShape
     Box(
-        modifier.height(26.px).border(1.5.px, colors.accent2, shape)
+        modifier.height(badgeHeight()).border(1.5.px, colors.accent2, shape)
             .padding(horizontal = 11.px),
         contentAlignment = Alignment.Center,
     ) {
         BasicText(
             stringResource(R.string.setting_badge_beta).uppercase(com.limelight.shell.platform.LocalConfiguration.current.locales[0]),
-            style = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = 14.tpx, letterSpacing = .06.em),
+            style = TextStyle(color = colors.accent2Text, fontFamily = Figtree, fontWeight = FontWeight.ExtraBold, fontSize = 14.tpx, letterSpacing = .06.em),
         )
     }
 }
@@ -630,9 +634,9 @@ private fun RowResetButton(override: RowOverride, focused: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = if (override.touch) Arrangement.Center else Arrangement.spacedBy(10.px),
     ) {
-        if (override.touch) Symbol(Symbols.RESET, 28.tpx, tint)
+        if (override.touch) Symbol(Symbols.RESET, 28.tpx, colors.accent3Text)
         else {
-            Symbol(Symbols.RESET, 24.tpx, tint)
+            Symbol(Symbols.RESET, 24.tpx, colors.accent3Text)
             BasicText(stringResource(R.string.row_reset), style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 19.tpx))
             resetGlyph?.let { GlyphButton(it, 30) }
         }
@@ -690,7 +694,7 @@ private fun RowIcon(icon: String, focused: Boolean, calm: Boolean) {
     val colors = LocalDelosColors.current
     // The palette's accent: full on the focused row, softer on the others
     val color = animateColorAsState(
-        if (focused) colors.accent2 else colors.accent2.copy(alpha = .62f),
+        if (focused) colors.accent2Text else colors.accent2Text.copy(alpha = .62f),
         if (calm) tween(Motion.ROW_FOCUS, easing = Motion.Ease) else snap(),
         label = "rowIcon",
     )
@@ -726,8 +730,8 @@ private fun RowValueView(value: RowValue, focused: Boolean, choice: ChoiceMotion
     val tight = LocalStage.current.shape == StageShape.COMPACT
     val text = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 25.tpx)
     // The arrows cross-fade with the rest of the row's focus effects while it is calm; a choice's arrows always fade
-    val arrowColor = animateColorAsState(if (focused) colors.accent2 else colors.text3, tween(if (calm) Motion.ROW_FOCUS else Motion.FADE, easing = Motion.Ease), label = "chevron")
-    val staticArrows = if (focused) colors.accent2 else colors.text3
+    val arrowColor = animateColorAsState(if (focused) colors.accent2Text else colors.text3, tween(if (calm) Motion.ROW_FOCUS else Motion.FADE, easing = Motion.Ease), label = "chevron")
+    val staticArrows = if (focused) colors.accent2Text else colors.text3
     val part by rememberUpdatedState(onPart)
     // Touch targets of their own (Compose widens a small one to the minimum touch size); their taps never reach the row
     fun Modifier.partTap(direction: Int) = pointerInput(direction) { detectTapGestures(onTap = { part(direction) }) }

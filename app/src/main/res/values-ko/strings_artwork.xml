@@ -26,7 +26,7 @@
     <string name="artwork_fact_shows">표시</string>
     <string name="artwork_fact_name_source">게임 이름</string>
     <string name="artwork_fact_name_shows">로고 대신 이름</string>
-    <string name="artwork_fact_pc_source">내 PC (Vibepollo)</string>
+    <string name="artwork_fact_pc_source">내 PC</string>
     <string name="artwork_fact_pc_shows">PC의 박스 아트</string>
     <string name="artwork_fact_size">크기</string>
     <string name="artwork_fact_file">파일</string>

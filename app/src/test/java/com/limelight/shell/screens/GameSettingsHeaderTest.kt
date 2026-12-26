@@ -35,7 +35,12 @@ class GameSettingsHeaderTest {
             val firstRow = GameSettingsLayout.listTop(stage) + if (stage.shape == StageShape.COMPACT) GameSettingsLayout.COMPACT_LIST_INNER_TOP else GameSettingsLayout.LIST_INNER_TOP
             val settingsRow = SettingsLayout.listTop(stage) + 14f
             assertEquals(id, settingsRow - SettingsLayout.top(stage) - SettingsLayout.TABS_HEIGHT, firstRow - under, 2.01f)
-            if (stage.shape != StageShape.COMPACT) assertEquals(id, SettingsLayout.listTop(stage), GameSettingsLayout.panelTop(stage), .01f)
+            if (stage.shape != StageShape.COMPACT) {
+                // Lower only by what the title block is taller than the tab row (a small interface size, whose eyebrow has the smallest text's size)
+                val taller = GameSettingsLayout.headHeight(stage) - SettingsLayout.TABS_HEIGHT
+                assertTrue("$id: $taller", taller in 0f..6f)
+                assertEquals(id, SettingsLayout.listTop(stage) + taller, GameSettingsLayout.panelTop(stage), .01f)
+            }
             assertTrue(id, GameSettingsLayout.bannerHeight(stage) >= under)
         }
     }

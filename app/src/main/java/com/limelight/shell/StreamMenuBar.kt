@@ -7,11 +7,9 @@ import com.limelight.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -23,6 +21,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import com.limelight.shell.ui.rememberEffectLoop
 import com.limelight.shell.ui.fixedTpx
 import com.limelight.shell.ui.inPalette
 import com.limelight.shell.ui.smallBaked
@@ -64,8 +63,10 @@ import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.layout
@@ -177,13 +178,15 @@ private val Backing = Color(0xFF05070F)
  */
 @Composable
 internal fun StreamMenuBackdrop(gradientAlpha: () -> Float, scrimAlpha: () -> Float, modifier: Modifier = Modifier) {
-    val gradient = remember {
+    val stageHeight = LocalStage.current.stageHeight
+    val rise = L.gradientRise(stageHeight, stageHeight - LocalDockGeometry.current.dockHeight)
+    val gradient = remember(rise) {
         Brush.verticalGradient(
             0f to Color(4, 6, 14, 0),
-            .34f to Color(4, 6, 14, 0),
-            .48f to Color(4, 6, 14).copy(alpha = .22f),
-            .66f to Color(4, 6, 14).copy(alpha = .55f),
-            .84f to Color(4, 6, 14).copy(alpha = .80f),
+            .34f - rise to Color(4, 6, 14, 0),
+            .48f - rise to Color(4, 6, 14).copy(alpha = .22f),
+            .66f - rise to Color(4, 6, 14).copy(alpha = .55f),
+            .84f - rise to Color(4, 6, 14).copy(alpha = .80f),
             1f to Color(4, 6, 14).copy(alpha = .90f),
         )
     }
@@ -342,6 +345,24 @@ private fun DockScroller(scroll: ScrollState, edge: Int, onOutsideTap: () -> Uni
 }
 
 /**
+ * The soft shade under the dock's head: the gradient under the menu has only begun where the name and the hints stand, so over a bright
+ * picture they had nothing dark behind them. An oval in the gradient's colour, even under the text and gone well outside it; over a dark
+ * picture it is not seen. A plain gradient: no blur, so a TV draws it too.
+ */
+private fun DrawScope.drawHeadShade(k: Float) {
+    val rx = size.width / 2f + L.HEAD_SHADE_X * k
+    val ry = size.height / 2f + L.HEAD_SHADE_Y * k
+    scale(rx / ry, 1f, center) { drawCircle(Brush.radialGradient(*HeadShade, center = center, radius = ry), ry, center) }
+}
+
+/** A bell curve, so the shade has no edge to see. */
+private val HeadShade = Array(13) { i ->
+    val at = i / 12f
+    val end = kotlin.math.exp(-1f / (2f * .42f * .42f))
+    at to Color(4, 6, 14).copy(alpha = L.HEAD_SHADE_ALPHA * (kotlin.math.exp(-at * at / (2f * .42f * .42f)) - end) / (1f - end))
+}
+
+/**
  * The game's name (Unbounded 36) and the stacked A / B hints, their bottom edge [StreamMenuLayout.HEAD_BOTTOM] above the tiles.
  * [hidden] fades them out; [onWidth] reports their width in stage pixels.
  */
@@ -364,7 +385,8 @@ private fun DockHead(title: String, enter: () -> Float, exit: () -> Float, modif
                 translationY = if (rm) 0f else 24f * (1f - p) * k
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }
-            .onSizeChanged { onWidth(it.width / k) },
+            .onSizeChanged { onWidth(it.width / k) }
+            .drawBehind { drawHeadShade(k) },
         verticalArrangement = Arrangement.spacedBy(L.HEAD_GAP.px),
     ) {
         MarqueeText(
@@ -468,7 +490,7 @@ private fun TileRing(target: BarItem, enter: () -> Float, exit: () -> Float) {
         if (rm || enter() < M.tileDelay(target.ordinal) + Motion.ENTER) x.snapTo(goal)
         else x.animateTo(goal, tween(Motion.RING, easing = Motion.Glide))
     }
-    val breathe = if (!com.limelight.shell.ui.LocalAmbientMotion.current) null else rememberInfiniteTransition(label = "breathe").animateFloat(
+    val breathe = if (!com.limelight.shell.ui.LocalAmbientMotion.current) null else rememberEffectLoop(
         0f, 1f,
         infiniteRepeatable(
             keyframes {
@@ -479,7 +501,6 @@ private fun TileRing(target: BarItem, enter: () -> Float, exit: () -> Float) {
             },
             RepeatMode.Restart,
         ),
-        label = "breatheValue",
     )
     val room = SHADOW_ROOM
     // The glow at rest and at the peak of its breath, each blurred once: breathing cross-fades the two. Blurring the glow again
@@ -586,8 +607,8 @@ private fun TileCell(
     val tileAlpha by animateFloatAsState(if (dim) .46f else 1f, tween(Motion.FADE, easing = Motion.Ease), label = "tileAlpha")
     // A low compact stage's sunk dock has no room for the labels: they fade out while a popover is open
     val labelAlpha by animateFloatAsState(if (popOpen && !g.sunkLabels) 0f else if (dim) .4f else 1f, tween(Motion.FADE, easing = Motion.Ease), label = "labelAlpha")
-    val iconColor by animateColorAsState(if (on) colors.accent else colors.text, tween(Motion.FADE, easing = Motion.Ease), label = "iconColor")
-    val labelColor by animateColorAsState(if (focused) colors.accent else colors.text2, tween(Motion.FADE, easing = Motion.Ease), label = "labelColor")
+    val iconColor by animateColorAsState(if (on) colors.accentText else colors.text, tween(Motion.FADE, easing = Motion.Ease), label = "iconColor")
+    val labelColor by animateColorAsState(if (focused) colors.accentText else colors.text2, tween(Motion.FADE, easing = Motion.Ease), label = "labelColor")
     // Small glass over the stream (G1) where live glass runs: Apple's clear tile glass in the scrim's tint over the video
     val glassSource = LocalStreamGlass.current
     val tileCorner = g.tileRadius.px
@@ -738,7 +759,7 @@ private fun TilePill(text: String, on: Boolean, modifier: Modifier) {
                         drawRoundRect(colors.inPalette(Color(22, 28, 48)).copy(alpha = .78f), cornerRadius = CornerRadius(corner))
                     }
                 }
-                .requiredHeight(L.PILL_HEIGHT.px)
+                .requiredHeight(maxOf(L.PILL_HEIGHT, LocalStage.current.textPx(L.PILL_SIZE) + 10f).px)
                 .padding(horizontal = L.PILL_PADDING_X.px),
             contentAlignment = Alignment.Center,
         ) {

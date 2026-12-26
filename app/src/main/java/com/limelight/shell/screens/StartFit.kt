@@ -46,7 +46,7 @@ internal object StartFit {
     const val SMALL_CIRCLE = 144f
 
     /**
-     * The least circle of [Layout.BESIDE_NOTICE] (L12): [SMALL_CIRCLE] as the smallest stage (the Pocket Micro's 720 px height) draws it,
+     * The least circle of a layout with the labels beside it (L12): [SMALL_CIRCLE] as the smallest stage (the Pocket Micro's 720 px height) draws it,
      * 96 px. Smaller than that, the column scrolls.
      */
     const val MIN_CIRCLE = SMALL_CIRCLE * StagePlanner.MIN_STAGE_HEIGHT / StagePlanner.STAGE_HEIGHT
@@ -260,8 +260,8 @@ internal object StartFit {
     }
 
     /**
-     * The first layout that fits, a tablet's first ([tablet]); then [Layout.BESIDE_NOTICE] with the largest whole circle down to
-     * [MIN_CIRCLE] that fits (L12); [Layout.SCROLL] when none does.
+     * The first layout that fits, a tablet's first ([tablet]); then [Layout.BESIDE_NOTICE], else [Layout.BESIDE_SMALL] (a long notice is
+     * lower under the pill than beside it), with the largest whole circle down to [MIN_CIRCLE] that fits (L12); [Layout.SCROLL] when none does.
      */
     fun choose(parts: Parts, stage: Stage): Fit {
         tablet(parts, stage)?.let { return it }
@@ -276,11 +276,13 @@ internal object StartFit {
             val fit = fit(layout, parts, stage)
             if (fit.height <= region(stage) + .5f) return fit
         }
-        var side = ceil(side(Layout.BESIDE_NOTICE, stage)) - 1f
-        while (side >= MIN_CIRCLE) {
-            val fit = fit(Layout.BESIDE_NOTICE, parts, stage, side)
-            if (fit.height <= region(stage) + .5f) return fit
-            side -= 1f
+        for (layout in listOf(Layout.BESIDE_NOTICE, Layout.BESIDE_SMALL)) {
+            var side = ceil(side(layout, stage)) - 1f
+            while (side >= MIN_CIRCLE) {
+                val fit = fit(layout, parts, stage, side)
+                if (fit.height <= region(stage) + .5f) return fit
+                side -= 1f
+            }
         }
         return fit(Layout.SCROLL, parts, stage)
     }

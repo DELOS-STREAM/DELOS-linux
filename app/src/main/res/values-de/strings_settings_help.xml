@@ -231,7 +231,7 @@
     <string name="stream_help_brightness">Gerätehelligkeit für diesen Stream; danach gilt wieder die Systemeinstellung.</string>
     <string name="stream_help_screen_brightness">Ändert die Gerätehelligkeit sofort, nicht PC oder Monitor. Danach gilt die Systemeinstellung.</string>
     <string name="stream_help_bitrate">Neue Video-Bitrate ohne Neuverbindung anfordern. Braucht Vibepollo; Host kann begrenzen. Nur dieser Stream.</string>
-    <string name="stream_help_apply_bitrate">Sendet die Bitrate an Vibepollo; der Host kann sie senken. Gespeicherte Standardwerte bleiben.</string>
+    <string name="stream_help_apply_bitrate">Sendet die Bitrate an den PC; er kann sie senken. Gespeicherte Standardwerte bleiben.</string>
     <string name="stream_help_delos_pearl">Eigener Upscaler des DELOS-Teams: skaliert hoch oder supersampelt native Streams. Gilt sofort, wird gespeichert.</string>
     <string name="stream_help_upscaling">Upscaler oder „Nur schärfen“ umschalten; wird gespeichert. Kann flackern.</string>
     <string name="stream_help_supersampling">Verarbeitet native Streams größer und verkleinert sie. Kostet GPU-Zeit; wird gespeichert.</string>

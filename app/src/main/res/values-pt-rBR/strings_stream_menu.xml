@@ -61,7 +61,7 @@
     <string name="stream_menu_row_touchscreen_mode">Modo da tela touch</string>
     <string name="stream_menu_row_local_cursor">Cursor local do mouse</string>
     <string name="stream_menu_not_set">Não definido</string>
-    <string name="stream_menu_no_commands">Nenhum comando configurado no PC. O Vibepollo pode adicioná-los na interface web.</string>
+    <string name="stream_menu_no_commands">Nenhum comando configurado no PC. O Vibepollo e o Apollo podem adicioná-los na interface web.</string>
 
     <string name="stream_menu_rumble_problem_word">Problema</string>
     <string name="stream_menu_rumble_active">Ativo</string>

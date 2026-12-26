@@ -61,7 +61,7 @@
     <string name="stream_menu_row_touchscreen_mode">Режим сенсорного екрана</string>
     <string name="stream_menu_row_local_cursor">Локальний курсор миші</string>
     <string name="stream_menu_not_set">Не задано</string>
-    <string name="stream_menu_no_commands">На ПК не налаштовано жодних команд. Vibepollo може додати їх у веб-інтерфейсі.</string>
+    <string name="stream_menu_no_commands">На ПК не налаштовано жодних команд. Vibepollo та Apollo можуть додати їх у вебінтерфейсі.</string>
 
     <string name="stream_menu_rumble_problem_word">Проблема</string>
     <string name="stream_menu_rumble_active">Активно</string>

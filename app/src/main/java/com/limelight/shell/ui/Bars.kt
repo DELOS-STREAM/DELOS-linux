@@ -15,9 +15,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.Canvas
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -449,9 +447,7 @@ private fun BatteryIndicator(battery: BatteryStatus) {
     // a ring pulses out from the outline, like the one around the focused cover. The phase is read while drawing only, so
     // the animation redraws the icon without recomposing it every frame.
     val phase: State<Float>? = if (battery.charging) {
-        rememberInfiniteTransition(label = "charging").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "chargingPhase",
-        )
+        rememberEffectLoop(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)))
     } else null
     val fill = if (battery.low) LowRed else OnlineGreen
     val well = batteryWell(colors.text)
@@ -590,7 +586,7 @@ private fun NavButtonView(button: NavButton, requester: FocusRequester, wrapLeft
     val iconColor = animateColorAsState(
         when {
             focused -> colors.onAccent
-            button.current -> colors.accent
+            button.current -> colors.accentText
             else -> colors.text
         },
         if (reduced) snap() else tween(Motion.FADE, easing = Motion.Ease), label = "navIcon",
@@ -816,7 +812,7 @@ fun HintBar(hints: List<Hint>, note: String?, modifier: Modifier = Modifier, not
 private fun HintNote(note: String, noteLabel: String?) {
     val colors = LocalDelosColors.current
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.px)) {
-        if (noteLabel != null) BasicText(noteLabel, style = TextStyle(color = colors.accent3,
+        if (noteLabel != null) BasicText(noteLabel, style = TextStyle(color = colors.accent3Text,
             fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx, letterSpacing = .14.em),
             modifier = Modifier.alignByBaseline())
         BasicText(note, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 21.tpx),

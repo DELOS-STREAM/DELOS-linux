@@ -61,7 +61,7 @@ fun TvLoader(icon: String, title: String, status: String?, detail: String?, redu
                 Modifier.size(220.px).clip(CircleShape).background(colors.bg2).border(2.px, colors.line, CircleShape),
                 contentAlignment = Alignment.Center,
             ) {
-                if (brand) LogoMark(ORB_MARK) else Symbol(icon, 100.tpx, colors.accent, filled = true)
+                if (brand) LogoMark(ORB_MARK) else Symbol(icon, 100.tpx, colors.accentText, filled = true)
                 OrbitArc(reducedMotion, Modifier.fillMaxSize())
             }
             Spacer(Modifier.height(48.px))

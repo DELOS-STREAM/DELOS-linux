@@ -56,6 +56,17 @@ class DockGeometryTest {
         assertEquals(163.4f, headHeight(g), .01f)
     }
 
+    /** The labels stand on as dark a part of the menu's gradient on every shape as on the Odin, where the gradient keeps its place. */
+    @Test
+    fun theGradientRisesWithTheLabelsOnALowerStage() {
+        assertEquals(0f, c.gradientRise(1080f, c.DOCK_TOP), 0f)
+        val middle = c.TILE + c.LABEL_GAP + c.LABEL_SIZE * .6f
+        for ((name, s) in panels() + ("phone" to stage(2400f, 1080f, 400f))) {
+            val top = s.stageHeight - DockGeometry.forStage(s).dockHeight
+            assertTrue(name, (top + middle) / s.stageHeight + c.gradientRise(s.stageHeight, top) >= (c.DOCK_TOP + middle) / 1080f - .001f)
+        }
+    }
+
     /**
      * Standard and tall stages narrower than the prototype's 1920 (docs/HANDHELD_DEVICES.md, ShapeCatalog): the floor of 0.43 dp per
      * stage pixel makes the Retroid Pocket 5 1786 across, the Odin 2 Mini 1624 and the Retroid Pocket 4 Pro 1504.
@@ -211,10 +222,10 @@ class DockGeometryTest {
             // The sunk dock keeps its tiles and their label above the bottom margin, and the caption its three lines above it
             // (a stage under 800 high sinks the tiles without their labels, which fade out, for a card of three rows instead of two)
             assertEquals("$name sunk labels", s.stageHeight >= 800f, g.sunkLabels)
-            val sunkLabel = if (g.sunkLabels) 24f + lines * 24f * 1.2f else 0f
+            val sunkLabel = if (g.sunkLabels) 24f + lines * s.textPx(24f) * 1.2f else 0f
             assertEquals("$name sunk dock", g.tile + sunkLabel + g.margin, g.dockHeight - g.dockShift, .01f)
             // The card's rows: at least two and a half are in view
-            val chrome = c.POPOVER_PADDING_Y + c.POPOVER_HEAD_HEIGHT + c.POPOVER_GAP_AFTER_HEAD + c.POPOVER_HELP_GAP + popoverHelpHeight() + c.POPOVER_PADDING_BOTTOM
+            val chrome = c.POPOVER_PADDING_Y + c.POPOVER_HEAD_HEIGHT + c.POPOVER_GAP_AFTER_HEAD + c.POPOVER_HELP_GAP + popoverHelpHeight(g) + c.POPOVER_PADDING_BOTTOM
             assertTrue("$name at $size rows ${popoverMaxHeight(s.stageHeight, g) - chrome}", popoverMaxHeight(s.stageHeight, g) - chrome >= 2.5f * 72f + 16f)
             assertEquals("$name caption ends 48 above the bottom", g.dockHeight - g.margin, captionTop(g) + captionHeight(), .01f)
             // (a stage under 800 high sets the two hints side by side)

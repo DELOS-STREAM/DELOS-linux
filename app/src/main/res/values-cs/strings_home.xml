@@ -7,7 +7,7 @@
     <string name="home_offline_title">%1$s je offline</string>
     <string name="home_offline_note">Zapni PC, nebo ho probuď z jeho menu na obrazovce Zařízení.</string>
     <string name="home_empty_title">Na %1$s nejsou žádné aplikace</string>
-    <string name="home_empty_note">Přidej aplikace ve webovém rozhraní Vibepollo, objeví se tu automaticky.</string>
+    <string name="home_empty_note">Přidej aplikace ve webovém rozhraní serveru na svém PC, objeví se tu automaticky.</string>
     <string name="home_hidden_toast">Aplikace %1$s je skrytá · skryté aplikace zobrazíš v bočním menu</string>
 
     <!-- Badge in the corner of a cover -->

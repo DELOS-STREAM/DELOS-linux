@@ -33,7 +33,7 @@
     <string name="devices_portal_waiting_note">Увімкни ПК · %1$s скасовує</string>
     <string name="devices_wake_timeout_toast">%1$s не прокинувся</string>
     <string name="devices_portal_connecting_title">Підключення до %1$s</string>
-    <string name="devices_portal_connecting_note">Vibepollo · спарено</string>
+    <string name="devices_portal_connecting_note">Спарено</string>
 
     <string name="devices_link_portal_title">Перевірка зв’язку з %1$s</string>
     <string name="devices_link_portal_start">Залишайся на %1$s · %2$s скасовує</string>
@@ -44,7 +44,7 @@
     <string name="devices_link_stopped">Перевірку зв’язку зупинено</string>
 
     <string name="devices_address_title">Введи адресу ПК</string>
-    <string name="devices_address_note">IP-адреса або ім’я хоста ПК із Vibepollo, за потреби з портом.</string>
+    <string name="devices_address_note">IP-адреса або ім’я хоста ПК із Vibepollo, Apollo або Sunshine, за потреби з портом.</string>
     <string name="devices_address_action">Додати ПК</string>
     <string name="devices_address_required">Введи адресу</string>
     <string name="devices_address_looking">Шукаємо %1$s…</string>

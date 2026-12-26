@@ -3,6 +3,7 @@ package com.limelight.shell
 import android.content.Intent
 import android.view.KeyEvent
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,7 +21,9 @@ import com.limelight.shell.companion.HelpBackdrop
 import com.limelight.shell.companion.HelpSwatch
 import com.limelight.shell.companion.helpSource
 import androidx.compose.ui.graphics.Color
+import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.Symbols
+import com.limelight.shell.ui.delosColors
 import com.limelight.shell.companion.CompanionState
 import com.limelight.shell.companion.StreamCommands
 import com.limelight.shell.data.NativeHdr
@@ -47,7 +50,9 @@ internal object CompanionPreview {
         val sheet = intent.getStringExtra("preview_sheet")
         return {
             val fake = remember(state) { companionState(state) }
-            CompanionContent(fake, startTyping = state == "typing", startSheet = sheet)
+            // Dark in every theme, as CompanionTheme makes it on the companion's own window
+            val colors = remember { delosColors(PreviewFixtures.look.copy(dark = true), null) }
+            CompositionLocalProvider(LocalDelosColors provides colors) { CompanionContent(fake, startTyping = state == "typing", startSheet = sheet) }
         }
     }
 

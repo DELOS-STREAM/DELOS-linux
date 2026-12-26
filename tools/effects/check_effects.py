@@ -41,8 +41,8 @@ PRIMITIVES = {
     "text shadow": r"(?<!\.)\bShadow\((?!\s*radius\b)",
     "shader": r"\bRuntimeShader\(|createRuntimeShaderEffect\(",
     "offscreen layer": r"CompositingStrategy\.Offscreen|\bsaveLayer\(",
-    # An infinite transition, or a loop without an end that waits for frames or runs an animation within its first lines
-    "endless animation": r"\brememberInfiniteTransition\(|\bwhile \((?:true|isActive)\)(?:[^\n]*?| \{\n(?:[^\n]*\n){0,4}?[^\n]*)"
+    # An infinite transition, an effect's loop (EffectPace.kt), or a loop without an end that waits for frames or runs an animation within its first lines
+    "endless animation": r"\bremember(?:InfiniteTransition|EffectLoop)\(|\bwhile \((?:true|isActive)\)(?:[^\n]*?| \{\n(?:[^\n]*\n){0,4}?[^\n]*)"
                          r"(?:\bwithFrame|\bwithInfiniteAnimationFrame|\.animateTo\(|\.animateScrollTo\()",
 }
 

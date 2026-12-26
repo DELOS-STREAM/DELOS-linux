@@ -74,7 +74,7 @@
 
     <!-- Why the PC cannot run the test -->
     <string name="link_unavailable_newer_delos">Dieser PC braucht eine neuere DELOS-Version für den Verbindungstest.</string>
-    <string name="link_unavailable_host_outdated">Das Vibepollo dieses PCs kann die Verbindung noch nicht testen. Aktualisiere es.</string>
+    <string name="link_unavailable_host_outdated">Dieser PC kann die Verbindung noch nicht testen. Der Test braucht dort ein aktuelles Vibepollo.</string>
 
     <!-- Stream menu help for the recommendation row (no test can run during a stream) -->
     <!-- %1$s: the rate the stream drops frames at -->
@@ -93,7 +93,7 @@
     <string name="link_reading_device_behind">Das Gerät überspringt Bilder; die Verbindung ist in Ordnung</string>
 
     <!-- Why a link test failed -->
-    <string name="link_failure_host_unsupported">Das Vibepollo dieses PCs kann die Verbindung nicht testen. Aktualisiere es.</string>
+    <string name="link_failure_host_unsupported">Dieser PC kann die Verbindung nicht testen. Der Test braucht dort ein aktuelles Vibepollo.</string>
     <string name="link_failure_stream_active">Der PC streamt gerade. Beende den Stream und teste dann erneut.</string>
     <string name="link_failure_denied">Der PC hat den Test nicht erlaubt. Koppel dieses Gerät erneut.</string>
     <string name="link_failure_udp_blocked">Es sind keine Testdaten angekommen. UDP ist in diesem Netzwerk vielleicht blockiert.</string>

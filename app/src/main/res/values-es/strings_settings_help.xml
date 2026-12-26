@@ -213,7 +213,7 @@
     <string name="stream_help_brightness">Ajusta el brillo de este dispositivo para este stream; después vuelve el ajuste del sistema.</string>
     <string name="stream_help_screen_brightness">Cambia ahora el brillo de pantalla de este dispositivo; después vuelve el ajuste del sistema. No el del PC ni el de un monitor.</string>
     <string name="stream_help_bitrate">Solicita un nuevo bitrate de vídeo sin reconectar. Requiere Vibepollo; el host puede limitarlo. Dura lo que dure este stream.</string>
-    <string name="stream_help_apply_bitrate">Envía a Vibepollo el bitrate solicitado. El valor aceptado puede ser menor. Los valores predeterminados guardados no cambian.</string>
+    <string name="stream_help_apply_bitrate">Envía al PC el bitrate solicitado. El valor aceptado puede ser menor. Los valores predeterminados guardados no cambian.</string>
     <string name="stream_help_delos_pearl">Escalador propio del equipo de DELOS: escala un stream de baja resolución o supermuestrea uno nativo. Se aplica en directo y se conserva.</string>
     <string name="stream_help_upscaling">Activa o desactiva el escalador, o Solo nitidez; se guarda. Puede parpadear.</string>
     <string name="stream_help_supersampling">Renderiza un stream de resolución nativa a mayor tamaño y luego lo reduce. Consume GPU; se guarda.</string>

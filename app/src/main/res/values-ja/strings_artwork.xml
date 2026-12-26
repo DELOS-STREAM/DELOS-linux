@@ -26,7 +26,7 @@
     <string name="artwork_fact_shows">表示内容</string>
     <string name="artwork_fact_name_source">ゲームの名前</string>
     <string name="artwork_fact_name_shows">ロゴの代わりに名前を表示</string>
-    <string name="artwork_fact_pc_source">お使いのPC（Vibepollo）</string>
+    <string name="artwork_fact_pc_source">お使いのPC</string>
     <string name="artwork_fact_pc_shows">PCのボックスアート</string>
     <string name="artwork_fact_size">サイズ</string>
     <string name="artwork_fact_file">ファイル</string>

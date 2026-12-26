@@ -529,7 +529,7 @@ internal fun GameTitle(pc: String, game: String, modifier: Modifier) {
     val shadow = if (colors.dark) com.limelight.shell.ui.textShadow(.5f, 3f, 12f, k) else null
     Column(modifier, verticalArrangement = Arrangement.spacedBy(GameSettingsLayout.TITLE_GAP.px)) {
         BasicText(stringResource(R.string.settings_game_eyebrow, pc).uppercase(), maxLines = 1, overflow = TextOverflow.Ellipsis,
-            style = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = GameSettingsLayout.EYEBROW_SIZE.tpx, letterSpacing = .14.em, shadow = shadow))
+            style = TextStyle(color = colors.accent2Text, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = GameSettingsLayout.EYEBROW_SIZE.tpx, letterSpacing = .06.em, shadow = shadow))
         MarqueeText(game,
             style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = GameSettingsLayout.NAME_SIZE.tpx,
                 lineHeight = GameSettingsLayout.NAME_LINE.em, shadow = shadow))
@@ -646,9 +646,9 @@ private fun SourceBox(source: HelpSource) {
         Row(Modifier.fillMaxWidth().clip(shape).background(if (custom) tint.copy(alpha = .22f) else colors.text.copy(alpha = .06f))
             .border(1.px, if (custom) tint.copy(alpha = .5f) else colors.line, shape).padding(horizontal = 14.px, vertical = 8.px),
             horizontalArrangement = Arrangement.spacedBy(10.px)) {
-            Symbol(icon, 22.tpx, if (custom) tint else colors.text2, filled = true)
+            Symbol(icon, 22.tpx, if (custom) colors.accent3Text else colors.text2, filled = true)
             BasicText(buildAnnotatedString {
-                withStyle(SpanStyle(color = if (custom) tint else colors.text2, fontWeight = FontWeight.Bold)) { append(title) }
+                withStyle(SpanStyle(color = if (custom) colors.accent3Text else colors.text2, fontWeight = FontWeight.Bold)) { append(title) }
                 append("   ")
                 append(body)
             }, modifier = Modifier.weight(1f), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 19.tpx, lineHeight = 1.35.em))
@@ -660,8 +660,8 @@ private fun SourceBox(source: HelpSource) {
         .border(1.px, if (custom) tint.copy(alpha = .5f) else colors.line, shape).padding(horizontal = 20.px, vertical = 16.px),
         verticalArrangement = Arrangement.spacedBy(8.px)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px)) {
-            Symbol(icon, 24.tpx, if (custom) tint else colors.text2, filled = true)
-            BasicText(title, style = TextStyle(color = if (custom) tint else colors.text2, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 20.tpx))
+            Symbol(icon, 24.tpx, if (custom) colors.accent3Text else colors.text2, filled = true)
+            BasicText(title, style = TextStyle(color = if (custom) colors.accent3Text else colors.text2, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 20.tpx))
         }
         BasicText(body, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.3.em))
     }

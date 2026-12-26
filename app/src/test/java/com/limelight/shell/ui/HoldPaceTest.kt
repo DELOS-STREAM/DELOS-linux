@@ -11,7 +11,7 @@ import org.junit.Test
 class HoldPaceTest {
     private val pace = HoldPace()
 
-    @After fun tearDown() { HoldPace.sliders = 0; HoldPace.release() }
+    @After fun tearDown() { HoldPace.sliders = 0; pace.drops(ShellKeys.KEYCODE_DPAD_LEFT, KeyEvent.ACTION_UP, 0, 0) }
 
     /** The steps of [key] held for [ms], repeated like Android: first after 400 ms, then every 50 ms. */
     private fun held(key: Int, ms: Long): List<Long> =
@@ -52,5 +52,19 @@ class HoldPaceTest {
         assertTrue(HoldPace.holding)
         pace.drops(ShellKeys.KEYCODE_DPAD_RIGHT, KeyEvent.ACTION_UP, 0, 460)
         assertFalse(HoldPace.holding)
+    }
+
+    @Test fun aRunThatReachedItsEndRestsThoughTheButtonStaysDown() {
+        val right = ShellKeys.KEYCODE_DPAD_RIGHT
+        pace.drops(right, KeyEvent.ACTION_DOWN, 0, 0)
+        pace.drops(right, KeyEvent.ACTION_DOWN, 1, 400)
+        HoldPace.end()
+        assertFalse(HoldPace.holding)
+        // The repeats go on, those the pace drops too
+        for (i in 2..9) { pace.drops(right, KeyEvent.ACTION_DOWN, i, 400L + i * 50); assertFalse(HoldPace.holding) }
+        pace.drops(right, KeyEvent.ACTION_UP, 0, 900)
+        pace.drops(right, KeyEvent.ACTION_DOWN, 0, 1000)
+        pace.drops(right, KeyEvent.ACTION_DOWN, 1, 1400)
+        assertTrue(HoldPace.holding)
     }
 }

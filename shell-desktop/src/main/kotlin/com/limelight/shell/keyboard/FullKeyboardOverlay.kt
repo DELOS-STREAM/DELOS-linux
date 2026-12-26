@@ -15,7 +15,7 @@ import com.limelight.shell.settings.AppearanceStore
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.NoSystemSounds
-import com.limelight.shell.ui.delosColors
+import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
 
 /**
@@ -26,7 +26,7 @@ import com.limelight.shell.ui.systemAccentHue
 @Composable
 fun FullKeyboardOverlay(context: Context, state: FullKeyboardState, onHeight: (Int) -> Unit = {}) {
     val appearance = remember(context) { AppearanceStore { ProfileStore.currentSettings(context) } }.appearance.value
-    val colors = remember(appearance) { delosColors(appearance, systemAccentHue(context)) }
+    val colors = remember(appearance) { overVideoColors(appearance, systemAccentHue(context)) }
     NoSystemSounds()
     CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides appearance.reducedMotion, com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {

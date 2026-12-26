@@ -219,7 +219,7 @@
     <string name="stream_help_brightness">调节本设备在本次串流中的亮度；之后会恢复系统设置。</string>
     <string name="stream_help_screen_brightness">立即更改本设备的屏幕亮度；之后会恢复系统设置。不影响 PC 或显示器。</string>
     <string name="stream_help_bitrate">无需重新连接即可请求新的视频码率。需要 Vibepollo；电脑端可能限制上限。仅对本次串流有效。</string>
-    <string name="stream_help_apply_bitrate">将请求的码率发送给 Vibepollo。实际接受的值可能更低。已保存的默认值不变。</string>
+    <string name="stream_help_apply_bitrate">将请求的码率发送给 PC。实际接受的值可能更低。已保存的默认值不变。</string>
     <string name="stream_help_delos_pearl">DELOS 团队自己开发的超分：放大低分辨率串流，或对原生分辨率串流超采样。实时生效并保留。</string>
     <string name="stream_help_upscaling">开启或关闭超分（或仅锐化）；之后也会保留。画面可能闪烁。</string>
     <string name="stream_help_supersampling">以更大的尺寸渲染原生分辨率的串流，然后缩小。会占用 GPU 时间；设置会保留。</string>

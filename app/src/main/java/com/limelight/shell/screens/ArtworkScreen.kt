@@ -71,6 +71,7 @@ import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -146,6 +147,7 @@ import com.limelight.shell.ui.FocusTransferTarget
 import com.limelight.shell.ui.Glyph
 import com.limelight.shell.ui.HeroMotion
 import com.limelight.shell.ui.InitialFocus
+import com.limelight.shell.ui.Legibility
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.LocalReducedMotion
@@ -274,6 +276,9 @@ private sealed interface Described {
 }
 
 private val GridItemNone = "none"
+
+/** The plate of the "Animated" badge on an artwork, dark in every theme. */
+private val AnimatedPlate = Color(0xB3050A14)
 
 /**
  * The artwork of one game (the game's options → Artwork), prototype variant B: a tab per kind (cover, wide cover, background,
@@ -484,7 +489,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
     val toolbarY = ArtworkLayout.toolbarY(stage)
     val gridY = ArtworkLayout.gridY(stage)
     val info = !compact || ArtworkLayout.hasInfo(contentWidth, stage)
-    val infoY = stage.stageHeight - bottom - ArtworkLayout.INFO_HEIGHT
+    val infoY = stage.stageHeight - bottom - ArtworkLayout.infoHeight(stage)
     val gridHeight = if (compact) ArtworkLayout.viewport(stage, info) else (infoY - 10f - gridY).coerceAtLeast(0f)
     // The tiles are what the columns leave of the content's width; the room between them is the focus spacing rule's (every shape)
     val art = if (compact) ArtGridLayout.compact(contentWidth, gridHeight, tab.ratio, tab.compactMin, tab.compactMax)
@@ -586,7 +591,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
             Column(Modifier.offset(margin.px, top.px).width(560.px)) {
                 BasicText(
                     stringResource(R.string.artwork_header),
-                    style = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx, letterSpacing = .14.em),
+                    style = TextStyle(color = colors.accent2Text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 20.tpx, letterSpacing = .14.em),
                 )
                 BasicText(
                     "SteamGridDB", maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -690,7 +695,7 @@ fun ArtworkScreen(screen: Screen.Artwork) {
         if (info) {
             InfoStrip(
                 described ?: Described.FirstChoice, tab, chosen,
-                Modifier.offset(margin.px, infoY.px).width(contentWidth.px).height(ArtworkLayout.INFO_HEIGHT.px),
+                Modifier.offset(margin.px, infoY.px).width(contentWidth.px).height(ArtworkLayout.infoHeight(stage).px),
             )
         }
 
@@ -835,7 +840,7 @@ private fun GameChip(match: SgdbGame?, busy: Boolean, appName: String, imageCoun
         })
         Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.px)) {
             Box(Modifier.size(40.px).clip(CircleShape).background(colors.accent2.copy(alpha = .2f)), contentAlignment = Alignment.Center) {
-                Symbol(Symbols.SPORTS_ESPORTS, 24.tpx, colors.accent2, filled = true)
+                Symbol(Symbols.SPORTS_ESPORTS, 24.tpx, colors.accent2Text, filled = true)
             }
             MarqueeText(name, modifier = Modifier.weight(1f), style = nameStyle)
             // The year and the game id are left out on the compact stage: the name and the count of images matter
@@ -901,7 +906,7 @@ private fun FilterStrip(
             BasicText(
                 tab.resultLine(res, ready.images.size, ready.total, all = !filters.active),
                 centred.glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.BADGE, tint.copy(alpha = .14f), CircleShape).border(1.px, tint.copy(alpha = .45f), CircleShape).padding(horizontal = 20.px, vertical = 7.px),
-                style = FilterStripMetrics.countStyle().copy(color = colors.accent3),
+                style = FilterStripMetrics.countStyle().copy(color = colors.accent3Text),
             )
             if (refreshing) Box(centred) { Spinner(26f) }
             if (!filters.active) {
@@ -950,7 +955,7 @@ private fun NoImages(tab: ArtTab, filters: ArtFilters, ready: Choices.Ready, gam
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.px),
     ) {
         if (filters.active) {
-            Symbol(Symbols.SEARCH, 90.tpx, colors.accent, filled = true)
+            Symbol(Symbols.SEARCH, 90.tpx, colors.accentText, filled = true)
             BasicText(stringResource(tab.none), style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 34.tpx, textAlign = TextAlign.Center))
             val summary = ArtFilterRules.chips(filters).joinToString(" · ") { it.label(res) }
             val explanation = ready.total?.let { pluralStringResource(tab.has, it, match?.name?.ifEmpty { null } ?: gameName, it) } ?: stringResource(tab.unknown)
@@ -999,7 +1004,7 @@ private fun InfoStrip(item: Described, tab: ArtTab, chosen: Int?, modifier: Modi
                 inUse = item.image.id == chosen
             }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(4.px)) {
+        Column(verticalArrangement = Arrangement.spacedBy(ArtworkLayout.infoAir(LocalStage.current).first.px)) {
             BasicText(title, maxLines = 1, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx))
             if (item is Described.Image) Row(horizontalArrangement = Arrangement.spacedBy(8.px)) {
                 StripBadge(stringResource(if (animated) R.string.artwork_animated else R.string.artwork_static), if (animated) Symbols.ANIMATED else null, accent = false)
@@ -1032,7 +1037,7 @@ private fun StripBadge(text: String, icon: String?, accent: Boolean) {
     val colors = LocalDelosColors.current
     val content = if (accent) colors.onAccent else colors.text2
     Row(
-        Modifier.clip(CircleShape).background(if (accent) colors.accent else colors.surface2).padding(horizontal = 12.px, vertical = 3.px),
+        Modifier.clip(CircleShape).background(if (accent) colors.accent else colors.surface2).padding(horizontal = 12.px, vertical = ArtworkLayout.infoAir(LocalStage.current).second.px),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.px),
     ) {
         if (icon != null) Symbol(icon, 16.tpx, content, filled = true)
@@ -1107,7 +1112,7 @@ private fun FilterSheetLayer(
                     BasicText(
                         tab.resultLine(res, ready.images.size, ready.total, all = false),
                         Modifier.clip(CircleShape).background(colors.accent.copy(alpha = .16f)).border(1.px, colors.accent.copy(alpha = .45f), CircleShape).padding(horizontal = 22.px, vertical = 8.px),
-                        style = TextStyle(color = colors.accent3, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx),
+                        style = TextStyle(color = colors.accent3Text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx),
                     )
                 }
             }
@@ -1192,7 +1197,7 @@ private fun SheetRow(icon: String, title: String, options: @Composable () -> Uni
     Row(Modifier.fillMaxWidth().padding(vertical = ArtworkLayout.SHEET_ROW_PAD.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((if (compact) 20 else 30).px)) {
         Row(Modifier.width((if (compact) 310 else 270).px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy((if (compact) 14 else 18).px)) {
             Box(Modifier.size((if (compact) 44 else 52).px).clip(CircleShape).background(colors.accent.copy(alpha = .18f)), contentAlignment = Alignment.Center) {
-                Symbol(icon, 28.tpx, colors.accent2, filled = true)
+                Symbol(icon, 28.tpx, colors.accent2Text, filled = true)
             }
             BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx))
         }
@@ -1340,11 +1345,12 @@ private fun Tile(
             // Icon only on the narrow covers, where "In use" takes the room, and on a tile too small for the label (beside "In use")
             val label = tab != ArtTab.COVER && tileWidth >= (if (inUse) ArtworkLayout.BOTH_LABELS_MIN else ArtworkLayout.ANIMATED_LABEL_MIN)
             Row(
-                Modifier.align(Alignment.TopEnd).padding(12.px).glassHalo(CircleShape, art).clip(CircleShape).glass(GlassRole.BADGE, Color(0xB3050A14), CircleShape, art).padding(horizontal = if (label) 12.px else 6.px, vertical = 4.px),
+                Modifier.align(Alignment.TopEnd).padding(12.px).glassHalo(CircleShape, art).clip(CircleShape).glass(GlassRole.BADGE, AnimatedPlate, CircleShape, art).padding(horizontal = if (label) 12.px else 6.px, vertical = 4.px),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.px),
             ) {
-                Symbol(Symbols.ANIMATED, 20.tpx, colors.accent2, filled = true)
+                // The badge is dark in every theme: the light theme's darker accent is lifted on it
+                Symbol(Symbols.ANIMATED, 20.tpx, Legibility.lifted(colors.accent2, AnimatedPlate.luminance(), lighter = true), filled = true)
                 if (label) BasicText(stringResource(R.string.artwork_animated), style = TextStyle(color = Color.White, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx))
             }
         }
@@ -1367,7 +1373,7 @@ private fun NameAsLogo(name: String) {
 private fun GridMessage(icon: String, title: String, text: String?) {
     val colors = LocalDelosColors.current
     Column(Modifier.fillMaxSize().padding(top = 80.px), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.px)) {
-        Symbol(icon, 90.tpx, colors.accent, filled = true)
+        Symbol(icon, 90.tpx, colors.accentText, filled = true)
         BasicText(title, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 34.tpx, textAlign = TextAlign.Center))
         if (text != null) BasicText(text, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 22.tpx, textAlign = TextAlign.Center), modifier = Modifier.width(minOf(820f, LocalStage.current.stageWidth - 160f).px))
     }

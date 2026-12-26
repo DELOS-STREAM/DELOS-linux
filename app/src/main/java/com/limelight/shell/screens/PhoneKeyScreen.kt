@@ -221,7 +221,7 @@ internal fun PhoneStep(number: Int, text: String, url: String? = null) {
             if (url != null) {
                 val shape = RoundedCornerShape(18.px)
                 BasicText(url, Modifier.glassHalo(shape).clip(shape).glass(GlassRole.BADGE, colors.surface2, shape).border(1.px, colors.line, shape).padding(horizontal = 20.px, vertical = 12.px),
-                    style = TextStyle(color = colors.accent2, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx, fontFeatureSettings = "tnum"))
+                    style = TextStyle(color = colors.accent2Text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx, fontFeatureSettings = "tnum"))
             }
         }
     }
