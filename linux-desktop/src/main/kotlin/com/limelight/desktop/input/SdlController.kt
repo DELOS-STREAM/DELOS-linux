@@ -99,6 +99,32 @@ object SdlController {
         return decode(nativePoll(), ::nativeControllerName)
     }
 
+    /** Whether a stream takes the pads now ([setStreamingForwarding]): they are read every millisecond then ([PadSchedule]). */
+    @Volatile var forwarding = false
+        private set
+
+    /**
+     * Between two polls of a forwarded stream: the pads' changes go to the PC now; everything else waits for the next [poll]. Whether
+     * motion samples wait in [pollMotion]. Pad thread.
+     */
+    fun pump(): Boolean = initialized && nativePump()
+
+    /** Measures each change's way to the PC for the log ([InputTimingLog]); off costs nothing. */
+    fun setInputTiming(on: Boolean) {
+        if (initialized) runCatching { nativeSetInputTiming(on) }
+    }
+
+    /**
+     * Two ints for each change sent since the last call, in µs: the time since the read before the one that found it (the longest it can
+     * have waited), and from SDL's stamp of its event to its send. Pad thread.
+     */
+    fun inputTimings(): IntArray = if (initialized) runCatching { nativeInputTimings() }.getOrDefault(IntArray(0)) else IntArray(0)
+
+    /** A made-up controller for the tests: its SDL instance, -1 where SDL has none. */
+    internal fun attachVirtualPad(): Int = if (initialized) nativeAttachVirtualPad() else -1
+    internal fun setVirtualButton(button: Int, down: Boolean) = nativeSetVirtualButton(button, down)
+    internal fun detachVirtualPad() = nativeDetachVirtualPad()
+
     /**
      * What SDL's event queue still holds, for the diagnostic log ([SdlQueueWatch]): how many events (at most the first 1000 are looked
      * at), then up to four of their types with how many of each, the most frequent first; {-1} when SDL's event queue is shut down;
@@ -137,6 +163,7 @@ object SdlController {
     fun close() {
         if (initialized) runCatching { nativeClose() }
         initialized = false
+        forwarding = false
     }
 
     /**
@@ -187,7 +214,9 @@ object SdlController {
      * attached at the start count as present; without it every pad is player 1.
      */
     fun setStreamingForwarding(enabled: Boolean, sessionId: String = "", multiController: Boolean = true) {
-        if (initialized) runCatching { nativeSetStreamingForwarding(enabled, sessionId, multiController) }
+        if (!initialized) return
+        runCatching { nativeSetStreamingForwarding(enabled, sessionId, multiController) }
+        forwarding = enabled
     }
 
     /**
@@ -422,6 +451,12 @@ object SdlController {
 
     private external fun nativeInit(): Boolean
     private external fun nativePoll(): IntArray
+    private external fun nativePump(): Boolean
+    private external fun nativeSetInputTiming(on: Boolean)
+    private external fun nativeInputTimings(): IntArray
+    private external fun nativeAttachVirtualPad(): Int
+    private external fun nativeSetVirtualButton(button: Int, down: Boolean)
+    private external fun nativeDetachVirtualPad()
     private external fun nativeSetMotionEventState(number: Int, type: Int, rateHz: Int)
     private external fun nativeSetPadOptions(motion: Boolean, otherPads: Boolean, touchpadAsMouse: Boolean, deadzonePercent: Int, flipFaceButtons: Boolean, batteryReport: Boolean)
     private external fun nativePollMotion(): FloatArray

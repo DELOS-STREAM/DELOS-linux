@@ -416,45 +416,54 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
         var queueCheckedAt = 0L
         // The failures of a poll the log has heard of: each kind once
         val failuresLogged = HashSet<String>()
+        val schedule = PadSchedule()
+        // Debug builds: the controllers' way to the PC once a second (the Steam Deck's proof of the millisecond reads)
+        val timing = if (com.limelight.BuildConfig.DEBUG && controllers) InputTimingLog { DiagLog.i("Input", it) } else null // l10n-ignore
+        if (timing != null) SdlController.setInputTiming(true)
         try {
             while (running) {
                 val now = SystemClock.uptimeMillis()
                 watchdog.padBeat(now)
+                val whole = schedule.whole(controllers && SdlController.forwarding)
                 try {
-                    SdlThread.drain()
-                    if (controllers) {
-                        // DELOS's pointer from the trackpads: always in Game Mode; on a desktop (desktopMouse) only while one of DELOS's
-                        // windows has the focus, as Steam's own desktop layout makes them the mouse whenever another app has it
-                        val pointer = trackpadScene != null || desktopMouse != null && (focused() || LinuxPsSignIn.focused)
-                        if (pointer != shellPointer) {
-                            shellPointer = pointer
-                            SdlController.setShellPointer(pointer)
+                    if (!whole) {
+                        if (SdlController.pump()) forwardMotion()
+                    } else {
+                        SdlThread.drain()
+                        if (controllers) {
+                            // DELOS's pointer from the trackpads: always in Game Mode; on a desktop (desktopMouse) only while one of DELOS's
+                            // windows has the focus, as Steam's own desktop layout makes them the mouse whenever another app has it
+                            val pointer = trackpadScene != null || desktopMouse != null && (focused() || LinuxPsSignIn.focused)
+                            if (pointer != shellPointer) {
+                                shellPointer = pointer
+                                SdlController.setShellPointer(pointer)
+                            }
+                            // The media viewer pages by the wheel finger: no haptic tick per notch under it (owner, 2026-12-16)
+                            val ticks = !WheelTouch.listening
+                            if (ticks != wheelTicks) {
+                                wheelTicks = ticks
+                                SdlController.setShellWheelTicks(ticks)
+                            }
+                            val events = SdlController.poll()
+                            events.forEach(::logPad)
+                            events.forEach { if (it is PadEvent.Removed) motion.forget(it.instance) }
+                            if (events.any { it is PadEvent.Added || it is PadEvent.Removed }) cuePads.refresh()
+                            if (events.any(::isTrackpadPointer)) {
+                                val pointer = events.filter(::isTrackpadPointer)
+                                EventQueue.invokeLater { onTrackpad(pointer) }
+                            }
+                            forwardMotion()
+                            DeckGravity.poll(now)
+                            val out = events.flatMap { pads.handle(it, now) } + pads.tick(now)
+                            if (out.isNotEmpty()) EventQueue.invokeLater { out.forEach(::onPad) }
                         }
-                        // The media viewer pages by the wheel finger: no haptic tick per notch under it (owner, 2026-12-16)
-                        val ticks = !WheelTouch.listening
-                        if (ticks != wheelTicks) {
-                            wheelTicks = ticks
-                            SdlController.setShellWheelTicks(ticks)
+                        com.limelight.desktop.nativeapi.NativeHdrPresentation.pumpEvents()
+                        // What the poll and the window's pump leave in SDL's queue: a backlog that fills it costs the pads their events
+                        if (controllers && now - queueCheckedAt >= QUEUE_CHECK_MS) {
+                            queueCheckedAt = now
+                            sdlQueue.note(SdlController.queuedEvents())
+                            timing?.add(SdlController.inputTimings())
                         }
-                        val events = SdlController.poll()
-                        events.forEach(::logPad)
-                        events.forEach { if (it is PadEvent.Removed) motion.forget(it.instance) }
-                        if (events.any { it is PadEvent.Added || it is PadEvent.Removed }) cuePads.refresh()
-                        if (events.any(::isTrackpadPointer)) {
-                            val pointer = events.filter(::isTrackpadPointer)
-                            EventQueue.invokeLater { onTrackpad(pointer) }
-                        }
-                        // "Gyro smoothing" is read live, as Android's sensor threads read the volatile preference at every sample
-                        motion.forward(SdlController.pollMotion(), shell.streams.active?.prefConfig?.gyroSmoothing ?: 0)
-                        DeckGravity.poll(now)
-                        val out = events.flatMap { pads.handle(it, now) } + pads.tick(now)
-                        if (out.isNotEmpty()) EventQueue.invokeLater { out.forEach(::onPad) }
-                    }
-                    com.limelight.desktop.nativeapi.NativeHdrPresentation.pumpEvents()
-                    // What the poll and the window's pump leave in SDL's queue: a backlog that fills it costs the pads their events
-                    if (controllers && now - queueCheckedAt >= QUEUE_CHECK_MS) {
-                        queueCheckedAt = now
-                        sdlQueue.note(SdlController.queuedEvents())
                     }
                 } catch (failure: Exception) {
                     if (failure is InterruptedException) throw failure
@@ -464,7 +473,7 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
                         DiagLog.e("Input", "A controller poll failed; the controllers keep running", failure) // l10n-ignore
                     }
                 }
-                Thread.sleep(PAD_POLL_MS)
+                Thread.sleep(schedule.waitMs)
             }
         } catch (_: InterruptedException) {
         } finally {
@@ -472,6 +481,9 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
             if (controllers) SdlController.close()
         }
     }
+
+    /** The motion samples SDL read, to the PC. "Gyro smoothing" is read live, as Android's sensor threads read the volatile preference at every sample. */
+    private fun forwardMotion() = motion.forward(SdlController.pollMotion(), shell.streams.active?.prefConfig?.gyroSmoothing ?: 0)
 
     private fun isTrackpadPointer(event: PadEvent) =
         event is PadEvent.Pointer || event is PadEvent.Wheel || event is PadEvent.MouseButton || event is PadEvent.WheelFinger
@@ -669,9 +681,6 @@ class LinuxInput(private val window: Window, private val shell: LinuxShell) : Au
 
         /** The mouse's back (thumb) button as AWT numbers it on X11: X's button 8, after the four wheel buttons X numbers 4 to 7. */
         const val MOUSE_BACK_BUTTON = 4
-
-        /** How often SDL is asked for controller events (about two polls per 120 Hz frame). */
-        private const val PAD_POLL_MS = 4L
 
         /** How often the diagnostic log's watch looks at what the poll leaves in SDL's event queue ([SdlQueueWatch]). */
         private const val QUEUE_CHECK_MS = 1_000L

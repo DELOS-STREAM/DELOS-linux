@@ -132,6 +132,8 @@ constexpr Uint32 PAD_EVENTS_FIRST = SDL_JOYAXISMOTION;
 constexpr Uint32 PAD_EVENTS_LAST = SDL_JOYAXISMOTION + 0xFF;
 // How many joystick button and hat changes go to Kotlin's diagnostic log after SDL starts.
 constexpr int JOYSTICK_RECORDS = 64;
+// How many ints of inputTimings wait for Kotlin at most: a second of changes on several pads.
+constexpr size_t INPUT_TIMINGS_MAX = 8192;
 // Moonlight's controller numbers: limited by the bits of the active gamepad mask (ControllerHandler.MAX_GAMEPADS).
 constexpr short MAX_GAMEPADS = 16;
 int joystickRecordsLeft = JOYSTICK_RECORDS;
@@ -167,6 +169,16 @@ constexpr int SCROLL_RIGHT = 1;
 constexpr int MOUSE_EMULATION_REPORT_MS = 50;
 std::mutex sdlMutex;
 std::string streamSessionId = "unassigned";
+// The controllers' way to the PC measured for the diagnostic log (SdlController.setInputTiming; debug builds), two ints for each change
+// sent (µs): since the read before it, the longest the change can have waited to be read, and from SDL's stamp of its event to the send.
+// SDL 2 stamps an event when it reads it, so the second one is the way through DELOS alone.
+bool inputTiming = false;
+std::vector<jint> inputTimings;
+std::chrono::steady_clock::time_point padsReadAt{};
+std::chrono::steady_clock::duration padsReadGap{};
+// The oldest unsent event's stamp (SDL's ms); only while [padEventStamped]
+Uint32 padEventStamp = 0;
+bool padEventStamped = false;
 uint64_t capturedControllerEvents = 0;
 uint64_t capturedButtonChanges = 0;
 uint64_t capturedAxisChanges = 0;
@@ -1384,9 +1396,14 @@ void forwardPads() {
         if (pad.previousValid && current == pad.previous) continue;
         recordCapturedState(pad, current);
         sendControllerState(pad.number, current);
+        if (inputTiming && padEventStamped && inputTimings.size() < INPUT_TIMINGS_MAX) {
+            inputTimings.push_back(static_cast<jint>(std::chrono::duration_cast<std::chrono::microseconds>(padsReadGap).count()));
+            inputTimings.push_back(static_cast<jint>((SDL_GetTicks() - padEventStamp) * 1000));
+        }
         pad.previous = current;
         pad.previousValid = true;
     }
+    padEventStamped = false;
 }
 
 // The shell's mouse buttons a pad holds (Pad.shellButtons)
@@ -1667,6 +1684,10 @@ void recordJoystick(const SDL_Event& event, SDL_JoystickID which, int index, int
 void drainPadEvents() {
     SDL_Event event;
     while (SDL_PeepEvents(&event, 1, SDL_GETEVENT, PAD_EVENTS_FIRST, PAD_EVENTS_LAST) > 0) {
+        if (inputTiming && !padEventStamped) {
+            padEventStamp = event.common.timestamp;
+            padEventStamped = true;
+        }
         switch (event.type) {
             case SDL_CONTROLLERDEVICEADDED: openControllers(); break;
             case SDL_CONTROLLERDEVICEREMOVED: closeController(event.cdevice.which); break;
@@ -1697,6 +1718,29 @@ void drainPadEvents() {
             default: break; // axes are read as state every poll; the rest has no use here
         }
     }
+}
+
+// Takes what the controllers did since the last read off SDL.
+void readPads() {
+    SDL_PumpEvents();
+    // DELOS uses its window's own keyboard and mouse events; drop SDL's copies so the queue
+    // never fills up and hides pad events.
+    SDL_FlushEvents(SDL_KEYDOWN, SDL_MOUSEWHEEL);
+    drainPadEvents();
+    if (inputTiming) {
+        const auto now = std::chrono::steady_clock::now();
+        padsReadGap = now - padsReadAt;
+        padsReadAt = now;
+    }
+}
+
+// The trackpads' glides and presses at SDL's time now, then the pads' state to the PC while a stream forwards them.
+void drivePads() {
+    if (streamForwarding || shellPointer) glideTrackpads(SDL_GetTicks());
+    for (Pad& pad : pads) {
+        if (SDL_GameControllerGetAttached(pad.controller)) pressTrackpads(pad, SDL_GetTicks(), streamForwarding || shellPointer);
+    }
+    if (streamForwarding) forwardPads();
 }
 
 // How many queued events nativeQueuedEvents looks at (sdl2-compat hands out at most 1000 at once), and how many types it names
@@ -1747,11 +1791,7 @@ extern "C" JNIEXPORT jintArray JNICALL
 Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     openControllers();
-    SDL_PumpEvents();
-    // DELOS uses its window's own keyboard and mouse events; drop SDL's copies so the queue
-    // never fills up and hides pad events.
-    SDL_FlushEvents(SDL_KEYDOWN, SDL_MOUSEWHEEL);
-    drainPadEvents();
+    readPads();
     // SDL emits axis-motion events only when the value changes. Sample the
     // controller state every poll so a held stick keeps repeating (the
     // repeat itself is timed on the Kotlin side).
@@ -1764,12 +1804,8 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
             SDL_GameControllerGetAxis(input, SDL_CONTROLLER_AXIS_TRIGGERRIGHT));
     }
 
-    if (streamForwarding || shellPointer) glideTrackpads(SDL_GetTicks());
-    for (Pad& pad : pads) {
-        if (SDL_GameControllerGetAttached(pad.controller)) pressTrackpads(pad, SDL_GetTicks(), streamForwarding || shellPointer);
-    }
+    drivePads();
     if (streamForwarding) {
-        forwardPads();
         logControllerDiagnosticsIfDue();
     } else if (shellPointer) {
         shellPointerButtons();
@@ -1778,6 +1814,73 @@ Java_com_limelight_desktop_input_SdlController_nativePoll(JNIEnv* env, jobject) 
     if (result && !pendingEvents.empty()) env->SetIntArrayRegion(result, 0, static_cast<jsize>(pendingEvents.size()), pendingEvents.data());
     pendingEvents.clear();
     return result;
+}
+
+// Between two polls while a stream forwards the pads (PadSchedule): their changes go to the PC now, and SDL's window events reach the HDR
+// stream window's watch. Kotlin's records wait for the next poll; returns whether motion samples wait for nativePollMotion.
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_limelight_desktop_input_SdlController_nativePump(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    if (!streamForwarding) return JNI_FALSE;
+    readPads();
+    drivePads();
+    return pendingMotion.empty() ? JNI_FALSE : JNI_TRUE;
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetInputTiming(JNIEnv*, jobject, jboolean on) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    inputTiming = on == JNI_TRUE;
+    padsReadAt = std::chrono::steady_clock::now();
+    padEventStamped = false;
+    inputTimings.clear();
+}
+
+// inputTimings since the last call
+extern "C" JNIEXPORT jintArray JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeInputTimings(JNIEnv* env, jobject) {
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    jintArray result = toIntArray(env, inputTimings);
+    inputTimings.clear();
+    return result;
+}
+
+// A made-up controller for the tests: attached and opened as a plugged-in one, its SDL instance or -1 where SDL has no virtual ones
+SDL_Joystick* virtualPad = nullptr;
+
+extern "C" JNIEXPORT jint JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeAttachVirtualPad(JNIEnv*, jobject) {
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    const int index = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER, SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);
+    if (index < 0) return -1;
+    virtualPad = SDL_JoystickOpen(index);
+    return virtualPad != nullptr ? static_cast<jint>(SDL_JoystickInstanceID(virtualPad)) : -1;
+#else
+    return -1;
+#endif
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeSetVirtualButton(JNIEnv*, jobject, jint button, jboolean down) {
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    if (virtualPad != nullptr) SDL_JoystickSetVirtualButton(virtualPad, button, down == JNI_TRUE ? 1 : 0);
+#endif
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_input_SdlController_nativeDetachVirtualPad(JNIEnv*, jobject) {
+#if SDL_VERSION_ATLEAST(2, 0, 14)
+    std::lock_guard<std::mutex> guard(sdlMutex);
+    if (virtualPad == nullptr) return;
+    const SDL_JoystickID instance = SDL_JoystickInstanceID(virtualPad);
+    SDL_JoystickClose(virtualPad);
+    virtualPad = nullptr;
+    for (int i = 0; i < SDL_NumJoysticks(); ++i) {
+        if (SDL_JoystickGetDeviceInstanceID(i) == instance) { SDL_JoystickDetachVirtual(i); return; }
+    }
+#endif
 }
 
 // What the poll left in SDL's event queue (queuedEventRecords), for the diagnostic log's watch of it
