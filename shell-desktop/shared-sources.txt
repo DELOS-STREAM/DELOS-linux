@@ -5,6 +5,7 @@ com/limelight/shell/ui/Colors.kt
 com/limelight/shell/ui/Motion.kt
 com/limelight/shell/ui/TvLook.kt
 com/limelight/shell/ui/HoldPace.kt
+com/limelight/shell/ui/EffectPace.kt
 com/limelight/shell/ui/StagedRows.kt
 com/limelight/shell/ui/HeldBlocks.kt
 com/limelight/shell/ui/StagePlanner.kt
@@ -403,6 +404,7 @@ com/limelight/shell/screens/GameSettingsLogic.kt
 com/limelight/shell/screens/GameSettingsScreen.kt
 com/limelight/shell/screens/HdrBadge.kt
 com/limelight/shell/screens/HomeScreen.kt
+com/limelight/shell/screens/RowWrap.kt
 com/limelight/shell/screens/InfoBar.kt
 com/limelight/shell/screens/InfoRow.kt
 com/limelight/shell/screens/LinkGuidanceRows.kt
@@ -425,7 +427,6 @@ com/limelight/shell/screens/OverviewViewer.kt
 com/limelight/shell/screens/PairScreens.kt
 com/limelight/shell/screens/PhoneKeyScreen.kt
 com/limelight/shell/screens/ReportCodeScreen.kt
-com/limelight/shell/screens/RowWrap.kt
 com/limelight/shell/screens/PlaytimeBlock.kt
 com/limelight/shell/screens/ProfileScreen.kt
 com/limelight/shell/screens/SettingsActions.kt
@@ -482,7 +483,6 @@ com/limelight/shell/ui/CoverColors.kt
 com/limelight/shell/ui/DialogLayer.kt
 com/limelight/shell/ui/DpadScroll.kt
 com/limelight/shell/ui/EdgeDissolve.kt
-com/limelight/shell/ui/EffectPace.kt
 com/limelight/shell/ui/Focus.kt
 com/limelight/shell/ui/FocusTransfer.kt
 com/limelight/shell/ui/FocusedListNavigation.kt

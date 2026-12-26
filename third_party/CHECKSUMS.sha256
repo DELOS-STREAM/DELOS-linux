@@ -11,8 +11,8 @@ ed39b86eee0868d911516c4034e8395af31aaa7bfb8ac7e4415846b59ee28d1f  app/src/main/j
 7d8214860fdab5a8bf0d15125a2ae7baf80169dc4e6ee1ffa2633bb2e7de7a8b  app/src/main/jni/moonlight-core/opus/x86_64/libopus.a
 723c2843a782299a5473cbbe9ad44b685fe0994d17a4b7dc75e4644ae695e962  app/src/main/res/font/figtree.ttf
 48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda  app/src/main/res/font/jetbrains_mono.ttf
-51180e72dcf04087084be03317b8d1d01cb508cb273f2f299ede6acdcec4cf53  app/src/main/res/font/phosphor_fill.ttf
-630a863b56e3b61dc02d7d7ce6606b17648d41fc5de98b18f84a36b088dc7c36  app/src/main/res/font/phosphor_regular.ttf
+b2231f27d692ebe107e932d055570c47cc3db9486ce938d42463261379cd79a6  app/src/main/res/font/phosphor_fill.ttf
+07374c2aaa498aeda5912ab99a535d943c76d8df3ae192e43b5528c0021c9738  app/src/main/res/font/phosphor_regular.ttf
 af82d541d5007a370b0fd6e05d573ae7214fb0b5c1ece3327c17ebd971bf19d1  app/src/main/res/font/unbounded.ttf
 b1ba78bd7b0de44cc100fdb7159856c7185951c56ccebe9487e89d9c8fc6371d  app/src/main/res/raw/intro_fx.wav
 7037a95d1a985104d27760ccf135853164597c181a6017d33d20a88156b9a6ce  app/src/main/res/raw/ui_back.wav
