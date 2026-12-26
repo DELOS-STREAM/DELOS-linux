@@ -45,6 +45,11 @@ class NativeMoonlightCoreTest {
             override fun onControllerHaptics(controllerNumber: Int, pcm: ByteArray, frames: Int) {
                 events += "haptics:$controllerNumber:$frames:" + pcm.take(frames * 4).joinToString(",")
             }
+            override fun onAudioSetup(sampleRate: Int, channels: Int) { events += "audio-setup:$sampleRate:$channels" }
+            override fun onAudioPacket(pcm: ShortArray, backlogMs: Float, ranDry: Boolean): ShortArray {
+                events += "audio:$backlogMs:$ranDry:" + pcm.joinToString(",")
+                return if (pcm.size == 6) pcm.copyOfRange(2, 6) else pcm
+            }
         }
         val renderer = object : NativeStreamRenderer {
             override fun setupVideo(format: Int, width: Int, height: Int, frameRate: Int): LongArray {
@@ -63,7 +68,8 @@ class NativeMoonlightCoreTest {
             override fun onGpuFramePresented(slot: Int, generation: Long, width: Int, height: Int, frameNumber: Int, presentationTimeUs: Long) = false
         }
         repeat(5) { assertTrue(NativeMoonlightCore.callbackSmoke(listener, renderer)) }
-        assertTrue(events.containsAll(listOf("starting:4", "complete:4", "connected", "status:1", "rumble:0:1000:2000", "trigger-rumble:0:3000:4000", "haptics:1:2:2,1,4,3,-1,-1,-1,127", "video-start", "video-frame:7", "video-stop", "video-cleanup", "failed:6:-42", "terminated:0")))
+        assertTrue(events.containsAll(listOf("starting:4", "complete:4", "connected", "status:1", "rumble:0:1000:2000", "trigger-rumble:0:3000:4000", "haptics:1:2:2,1,4,3,-1,-1,-1,127",
+            "audio-setup:48000:2", "audio:25.5:false:1,-1,2,-2,3,-3", "audio:-1.0:true:2,-2,3,-3", "video-start", "video-frame:7", "video-stop", "video-cleanup", "failed:6:-42", "terminated:0")))
         assertEquals(5, events.count { it == "video-setup:${NativeMoonlightConnection.VIDEO_FORMAT_H264}:1280:720:60" })
         assertEquals(5, events.count { it == "video-start" })
         assertEquals(5, events.count { it == "video-stop" })

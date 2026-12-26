@@ -786,6 +786,16 @@ internal class NativeStream(
         }
     }
 
+    /** The PC stream's catch-up after a stall; a console's is PsConnection's own. The core's audio thread uses it once the sound opened. */
+    @Volatile private var audioCatchUp: StreamAudioCatchUp? = null
+
+    override fun onAudioSetup(sampleRate: Int, channels: Int) {
+        audioCatchUp = StreamAudioCatchUp(sampleRate, channels)
+    }
+
+    override fun onAudioPacket(pcm: ShortArray, backlogMs: Float, ranDry: Boolean): ShortArray =
+        audioCatchUp?.play(pcm, backlogMs, ranDry) ?: pcm
+
     override fun onRumble(controllerNumber: Int, lowFrequency: Int, highFrequency: Int) {
         if (!prefConfig.enableRumble) return
         rumble.rumble(controllerNumber, lowFrequency, highFrequency)
