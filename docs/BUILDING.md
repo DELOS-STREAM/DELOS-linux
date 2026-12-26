@@ -139,6 +139,17 @@ One test class or one test:
 ./gradlew :app:testDebugUnitTest --tests 'com.limelight.diag.IssueUrlTest.<method name>'
 ```
 
+### Native core in debug builds
+
+Debug builds are the ones measured on devices, so the native streaming core is compiled for speed (`-O2`) and without its own
+checks in every build. The checks (`LC_DEBUG`: assertions, and a test of the error correction for which every frame waits for a
+parity packet and rebuilds a dropped one, which costs latency) are an explicit choice:
+
+| Property | Effect |
+|---|---|
+| `./gradlew :app:assembleDebug -Pdelos.coreChecks` | The core with its checks; never measure latency with it |
+| `./gradlew :app:assembleDebug -Pdelos.enetDefaultThrottle` | ENet drops unreliable input as it does by default, for a comparison ([STREAM_QUALITY.md](STREAM_QUALITY.md#network-input-and-audio-delay)) |
+
 Coverage of the unit tests (JaCoCo) and the check against the recorded floors:
 
 ```sh

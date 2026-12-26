@@ -2307,6 +2307,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     }
 
     public boolean handleMotionEvent(MotionEvent event) {
+        if (inputAge != null) inputAge.add(event.getEventTime(), android.os.SystemClock.uptimeMillis());
         InputDeviceContext context = getContextForEvent(event);
         if (context == null) {
             return true;
@@ -2844,13 +2845,18 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         };
     }
 
+    private final InputAge inputAge = InputAge.create();
+
+    static short motionReportRate(short asked) { return (short) (asked > 0 ? 200 : 0); }
+
     public void handleSetMotionEventState(final short controllerNumber, final byte motionType, short reportRateHz) {
         if (stopped) {
             return;
         }
 
         // Report rate is restricted to <= 200 Hz without the HIGH_SAMPLING_RATE_SENSORS permission
-        reportRateHz = (short) Math.min(200, reportRateHz);
+        // and always that when the PC wants motion at all: Sunshine asks for 100 Hz, whose samples are 5 ms old on average
+        reportRateHz = motionReportRate(reportRateHz);
 
         for (int i = 0; i < inputDeviceContexts.size() + usbDeviceContexts.size(); i++) {
             InputDeviceContext deviceContext;

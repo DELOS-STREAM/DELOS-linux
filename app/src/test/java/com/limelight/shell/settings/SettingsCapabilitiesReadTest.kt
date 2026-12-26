@@ -38,6 +38,18 @@ class SettingsCapabilitiesReadTest {
         assertTrue("checkbox_enable_pip" in caps.hidden)
     }
 
+    @Test @org.robolectric.annotation.Config(sdk = [33]) fun aChipThatAlwaysDecodesAtLowLatencyHasNoRowForIt() {
+        val maker = android.os.Build.SOC_MANUFACTURER
+        try {
+            for ((chip, always) in listOf("QTI" to true, "Mediatek" to false)) {
+                org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build::class.java, "SOC_MANUFACTURER", chip)
+                assertEquals(chip, always, "checkbox_ultra_low_latency" in read().hidden)
+            }
+        } finally {
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build::class.java, "SOC_MANUFACTURER", maker)
+        }
+    }
+
     @Test fun usbHostAndPictureInPictureShowTheirRows() {
         val caps = read(PackageManager.FEATURE_USB_HOST, PackageManager.FEATURE_PICTURE_IN_PICTURE)
         assertFalse("checkbox_usb_driver" in caps.hidden)

@@ -260,6 +260,22 @@ public class PreferenceMigrationTest {
         assertEquals(config.bitrate / 4, config.meteredBitrate);
     }
 
+    // ---- decoding the chip decides ----
+
+    @Test
+    @org.robolectric.annotation.Config(sdk = 33)
+    public void aSnapdragonDecodesAtUltraLowLatencyWhateverAnOlderVersionStored() {
+        String maker = android.os.Build.SOC_MANUFACTURER;
+        try {
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.class, "SOC_MANUFACTURER", "QTI");
+            assertTrue(read().enableUltraLowLatency);
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.class, "SOC_MANUFACTURER", "Mediatek");
+            assertFalse(read().enableUltraLowLatency);
+        } finally {
+            org.robolectric.util.ReflectionHelpers.setStaticField(android.os.Build.class, "SOC_MANUFACTURER", maker);
+        }
+    }
+
     // ---- a fresh install ----
 
     @Test

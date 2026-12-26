@@ -486,4 +486,15 @@ public final class StreamDisplayPlanner {
             return desiredRefreshRate;
         }
     }
+
+    /**
+     * The rate the decoder asks of the surface it draws to: the plan's ([planned], {@link #surfaceFrameRate}, 0 before there is one) as long as the
+     * [shown] frames per second divide it, else [shown] itself (generated frames above it). Asking for the bare stream rate would take the plan's
+     * request back, and Android might show 60 frames a second on a 60 Hz display although it can refresh at 120, which is sooner.
+     */
+    public static float decoderSurfaceRate(float planned, float shown) {
+        if (planned <= shown || shown <= 0f) return shown;
+        float times = planned / shown;
+        return Math.abs(times - Math.round(times)) <= 0.02f * times ? planned : shown;
+    }
 }

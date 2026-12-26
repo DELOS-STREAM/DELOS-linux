@@ -1025,7 +1025,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         }
         if (outputFailed && output != null) { output.close(); output = null; }
         // Stage timestamps cost a few stores per frame: only while the overlay shows them or in debug builds
-        if ((BuildConfig.DEBUG || statsWanted()) && latency == null) latency = new LatencyStages();
+        if ((BuildConfig.DEBUG || statsWanted() || latencyLogged()) && latency == null) latency = new LatencyStages();
         if ((BuildConfig.DEBUG || statsWanted()) && pacingStats == null && isPhaseOrFastVsync()) {
             pacingStats = new PacingStats();
         }
@@ -1841,6 +1841,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     public void setVrrActive(boolean active) {
         vrrActive = active;
     }
+
+    /** The rate the stream's plan asks of the display ({@link StreamDisplayPlanner#surfaceFrameRate}), before the decoder is set up. */
+    public void setPlannedSurfaceRate(float rate) {
+        plannedSurfaceRate = rate;
+    }
+
+    private volatile float plannedSurfaceRate;
 
     /** Delos diagnostics: what the stream was asked for, set by DelosStreamActivity before the connection starts. */
     public void setStreamDiagnostics(int bitrateKbps, boolean metered, boolean chroma444Requested) {
@@ -2689,6 +2696,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         rendererThread.start();
     }
 
+    /** A release build logs the stage times too when asked: {@code adb shell setprop log.tag.DelosLatency DEBUG}. */
+    private static boolean latencyLogged() {
+        return android.util.Log.isLoggable(LatencyStages.TAG, android.util.Log.DEBUG);
+    }
+
     /** The once-a-second DelosPacing line (input thread): the shared figures, plus Phase lock's decision counters. */
     private void logPacingWindow(PacingStats pacing) {
         final boolean phaseLocked = prefs.framePacing == PreferenceConfiguration.FRAME_PACING_PHASE_LOCK;
@@ -3283,7 +3295,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             // The stage timestamps of the window that just ended; the log line is for debug builds only
             LatencyStages stages = latency;
             LatencyStages.Summary latencySummary = stages != null ? stages.summarize() : null;
-            if (latencySummary != null && BuildConfig.DEBUG) android.util.Log.d(LatencyStages.TAG, latencySummary.describe());
+            if (latencySummary != null && (BuildConfig.DEBUG || latencyLogged())) android.util.Log.d(LatencyStages.TAG, latencySummary.describe());
             PacingStats pacing = pacingStats;
             if (pacing != null) logPacingWindow(pacing);
             AbFrames frameAb = abFrames;
@@ -3943,11 +3955,15 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         if (surface == null) return;
         try {
             // API 30+ supports Surface.setFrameRate; for older, attempt View-based call elsewhere.
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                surface.setFrameRate((float) targetFps,
-                        android.view.Surface.FRAME_RATE_COMPATIBILITY_DEFAULT);
-                LimeLog.info("Applied Surface frame rate: " + targetFps + " Hz");
+            float rate = StreamDisplayPlanner.decoderSurfaceRate(plannedSurfaceRate, targetFps);
+            // The same request as StreamSurfaceController's, so the display does not change its mode a second time
+            if (android.os.Build.VERSION.SDK_INT >= 31) {
+                surface.setFrameRate(rate, android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
+                        android.view.Surface.CHANGE_FRAME_RATE_ALWAYS);
+            } else if (android.os.Build.VERSION.SDK_INT >= 30) {
+                surface.setFrameRate(rate, android.view.Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
             }
+            LimeLog.info("Applied Surface frame rate: " + rate + " Hz for " + targetFps + " fps");
         } catch (Throwable t) {
             // best-effort
         }

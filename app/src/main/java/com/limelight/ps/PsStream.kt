@@ -23,6 +23,8 @@ interface PsStreamListener {
     /** A complete Annex-B access unit. */
     fun onVideoFrame(frame: ByteArray, index: Int, receivedUs: Long) {}
     fun onAudio(opus: ByteArray, frameIndex: Int) {}
+    /** A copy of an earlier Opus unit that a later packet carries along (7.4), in case its own packet was lost. */
+    fun onAudioRepeat(opus: ByteArray, frameIndex: Int) {}
     fun onRumble(left: Int, right: Int) {}
     /** DualSense haptics PCM (audio marker 0x02); true when the listener played it on the controller's actuators itself. */
     fun onHaptics(pcm: ByteArray): Boolean = false
@@ -151,7 +153,8 @@ class PsStream(
         streamInfo?.let(::onStreamInfo)
         timers.scheduleWithFixedDelay({ sendMessage(1, 0, PsMsg.simple(PsMsg.HEARTBEAT)) }, 1, 1, TimeUnit.SECONDS)
         timers.scheduleWithFixedDelay(::sendCongestion, 200, 200, TimeUnit.MILLISECONDS)
-        // The state every 200 ms, and the button history with it, so a lost release cannot leave a button held (8.3)
+        // The state every 200 ms, and the button history with it, so a lost release cannot leave a button held (8.3); a new button
+        // event is repeated sooner (PsHistoryRepeats)
         timers.scheduleWithFixedDelay({ sendFeedbackState(); if (synchronized(history) { history.isNotEmpty() }) sendHistory() }, 200, 200, TimeUnit.MILLISECONDS)
         timers.scheduleWithFixedDelay(::stopIdleHaptics, 50, 50, TimeUnit.MILLISECONDS)
         timers.scheduleWithFixedDelay(::logVideo, 10, 10, TimeUnit.SECONDS)
@@ -429,10 +432,12 @@ class PsStream(
             val desc = packet.fecOrAudioDesc
             val size = desc ushr 8
             val sources = desc and 0xF
-            for (i in 0 until sources) {
-                val from = i * size
-                if (size > 0 && from + size <= packet.payload.size) listener.onAudio(packet.payload.copyOfRange(from, from + size), packet.frameIndex + i)
-            }
+            val repeats = (desc shr 4) and 0xF
+            if (repeats != audioRepeats) { audioRepeats = repeats; PsLog.i(TAG, "audio packets: $sources new units, $repeats repeated, $size bytes each") }
+            fun unit(i: Int): ByteArray? = (i * size).let { from -> if (size > 0 && from + size <= packet.payload.size) packet.payload.copyOfRange(from, from + size) else null }
+            // The repeated units are older than the new ones: they go first, before a missing one is concealed
+            for (j in 0 until repeats) unit(sources + j)?.let { listener.onAudioRepeat(it, packet.frameIndex - repeats + j) }
+            for (i in 0 until sources) unit(i)?.let { listener.onAudio(it, packet.frameIndex + i) }
         }
     }
 
@@ -489,6 +494,7 @@ class PsStream(
         if (events.isNotEmpty()) {
             synchronized(history) { for (e in events) { history.addFirst(e); historySeq++ } ; while (history.size > 8) history.removeLast() }
             sendHistory()
+            historyRepeats.sent()
         }
         // Sticks go out at once; motion alone at most every 4 ms (gyro and accelerometer each sample at 200 Hz), the newest values
         val now = System.nanoTime()
@@ -496,7 +502,10 @@ class PsStream(
     }
 
     private var stateSentNs = 0L
+    // Refused once the stream is closed (the timers are shut down): there is nothing left to repeat
+    private val historyRepeats = PsHistoryRepeats({ ms, task -> runCatching { timers.schedule(task, ms, TimeUnit.MILLISECONDS) } }, ::sendHistory)
     // Audio units received, counted into the congestion report with the video units (5.8)
+    private var audioRepeats = -1
     private val audioUnits = java.util.concurrent.atomic.AtomicInteger()
 
     private fun sendFeedbackState() {
@@ -507,8 +516,9 @@ class PsStream(
 
     private fun sendHistory() {
         val gk = gkSend ?: return
-        val (count, body) = synchronized(history) { history.size to history.fold(ByteArray(0)) { acc, e -> acc + e } }
-        sendFeedback(1, historySeq and 0xFFFF, count - 1, body, gk)
+        // The number belongs to these events: read together, or a repeat could carry a newer event's number without the event
+        val (seq, count, body) = synchronized(history) { Triple(historySeq, history.size, history.fold(ByteArray(0)) { acc, e -> acc + e }) }
+        if (count > 0) sendFeedback(1, seq and 0xFFFF, count - 1, body, gk)
     }
 
     private fun sendFeedback(type: Int, seq: Int, countMinusOne: Int, body: ByteArray, gk: PsGkCrypt) {

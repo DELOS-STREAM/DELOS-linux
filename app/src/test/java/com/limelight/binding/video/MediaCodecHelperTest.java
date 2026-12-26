@@ -332,6 +332,15 @@ public class MediaCodecHelperTest {
     }
 
     @Test
+    public void onlySnapdragonFromAndroid13OnAlwaysDecodesAtUltraLowLatency() {
+        assertTrue(MediaCodecHelper.alwaysUltraLowLatency(33, "QTI"));
+        assertTrue(MediaCodecHelper.alwaysUltraLowLatency(36, "Qualcomm"));
+        assertFalse(MediaCodecHelper.alwaysUltraLowLatency(32, "QTI"));
+        assertFalse(MediaCodecHelper.alwaysUltraLowLatency(34, "Mediatek"));
+        assertFalse(MediaCodecHelper.alwaysUltraLowLatency(34, "unknown"));
+    }
+
+    @Test
     public void ultraLowLatencyAddsTheVendorKeysOnTopOfThePlatformFeature() {
         MediaCodecInfo lowLatencyDecoder = decoder(QTI_AVC, "video/avc", true, true, CodecProfileLevel.AVCProfileHigh);
         MediaFormat format = avcFormat();

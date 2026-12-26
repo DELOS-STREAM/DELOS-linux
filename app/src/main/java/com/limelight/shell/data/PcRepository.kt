@@ -19,6 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.StringReader
+import kotlin.concurrent.thread
 
 /** A PC as the UI sees it: an immutable snapshot of the service's (mutable) [ComputerDetails]. */
 @Immutable
@@ -329,11 +330,18 @@ class PcRepository(context: Context, private val settings: () -> SharedPreferenc
         }.toMap()
     }
 
-    /** Asks the service for a fresh state and app list of the active PC (after a game was started or quit). */
+    /**
+     * Asks the service for a fresh state and app list of the active PC (after a game was started or quit). On a thread of its own: the
+     * service waits for a poll in flight, which takes seconds when the PC does not answer, and froze the app on the way back from a stream.
+     */
     fun refresh() {
         val uuid = pollerPc ?: return
-        binder?.invalidateStateForComputer(uuid)
-        poller?.pollNow()
+        val binder = binder ?: return
+        val poller = poller
+        thread(name = "PcRefresh", isDaemon = true) {
+            binder.invalidateStateForComputer(uuid)
+            poller?.pollNow()
+        }
     }
 
     fun lastPlayed(pcUuid: String): Int = prefs.getInt(lastPlayedKey(pcUuid), -1)

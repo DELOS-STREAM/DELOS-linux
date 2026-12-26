@@ -1,5 +1,6 @@
 package com.limelight.utils;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.robolectric.Shadows.shadowOf;
@@ -44,6 +45,19 @@ public class NetworkHelpersTest {
         shadowOf(cm).setDefaultNetworkActive(false);
         shadowOf(cm).setActiveNetworkInfo(null);
         assertFalse(NetHelper.isActiveNetworkVpn(context));
+    }
+
+    @Test @org.robolectric.annotation.Config(sdk = 33) public void wifi7KeepsTheLowLatencyModeOff() {
+        WifiManager wifi = (WifiManager) context.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        for (int[] c : new int[][] {{android.net.wifi.ScanResult.WIFI_STANDARD_11AX, 2}, {android.net.wifi.ScanResult.WIFI_STANDARD_11BE, 1}}) {
+            android.net.wifi.WifiInfo info = org.mockito.Mockito.mock(android.net.wifi.WifiInfo.class);
+            org.mockito.Mockito.when(info.getWifiStandard()).thenReturn(c[0]);
+            shadowOf(wifi).setConnectionInfo(info);
+            WifiLockHolder holder = new WifiLockHolder();
+            holder.acquire(context);
+            assertEquals("standard " + c[0], c[1], shadowOf(wifi).getActiveLockCount());
+            holder.release();
+        }
     }
 
     @Test public void bothWifiLocksAreHeldDuringAStreamAndReleasedAfter() {

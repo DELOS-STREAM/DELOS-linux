@@ -54,6 +54,7 @@ import com.limelight.ui.ExternalControllerView;
 import com.limelight.ui.GameGestures;
 import com.limelight.ui.StreamContainer;
 import com.limelight.ui.StreamWindowController;
+import com.limelight.utils.UnbufferedInput;
 import com.limelight.utils.ExternalDisplayControlActivity;
 import com.limelight.utils.PanZoomHandler;
 import com.limelight.utils.ServerHelper;
@@ -514,26 +515,6 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         // Restore previous zoom & pan if enabled and saved
         pointerHandler.restoreZoomAndPan();
         mouseModeController = new MouseModeController(this, prefConfig, streamContainer, pointerHandler, new MouseModeHost());
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            // Request unbuffered input event dispatching for all input classes we handle here.
-            // Without this, input events are buffered to be delivered in lock-step with VBlank,
-            // artificially increasing input latency while streaming.
-            streamContainer.requestUnbufferedDispatch(
-                    InputDevice.SOURCE_CLASS_BUTTON | // Keyboards
-                            InputDevice.SOURCE_CLASS_JOYSTICK | // Gamepads
-                            InputDevice.SOURCE_CLASS_POINTER | // Touchscreens and mice (w/o pointer capture)
-                            InputDevice.SOURCE_CLASS_POSITION | // Touchpads
-                            InputDevice.SOURCE_CLASS_TRACKBALL // Mice (pointer capture)
-            );
-            backgroundTouchView.requestUnbufferedDispatch(
-                    InputDevice.SOURCE_CLASS_BUTTON | // Keyboards
-                            InputDevice.SOURCE_CLASS_JOYSTICK | // Gamepads
-                            InputDevice.SOURCE_CLASS_POINTER | // Touchscreens and mice (w/o pointer capture)
-                            InputDevice.SOURCE_CLASS_POSITION | // Touchpads
-                            InputDevice.SOURCE_CLASS_TRACKBALL // Mice (pointer capture)
-            );
-        }
 
         notificationOverlayView = findViewById(R.id.notificationOverlay);
 
@@ -1348,6 +1329,12 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     }
 
     @Override
+    public void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        UnbufferedInput.request(streamContainer, findViewById(R.id.backgroundTouchView));
+    }
+
+    @Override
     public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (onExternalDisplay) {
@@ -1449,6 +1436,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         // Set the frame rate that will get passed into setFrameRate() later
         surfaceFrameRate = plan.surfaceFrameRate;
         decoderRenderer.setVrrActive(plan.vrr);
+        decoderRenderer.setPlannedSurfaceRate(plan.surfaceFrameRate);
         LimeLog.info("VRR: setting=" + prefConfig.vrrSetting + ", reported=" + vrrReport.reported +
                 ", active=" + plan.vrr + ", surface frame rate=" + plan.surfaceFrameRate +
                 ", planning rate=" + plan.displayRefreshRate);

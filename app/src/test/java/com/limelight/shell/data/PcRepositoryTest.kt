@@ -59,6 +59,22 @@ class PcRepositoryTest {
         it.runningGameId = running
     }
 
+    @Test(timeout = 10_000)
+    fun aRefreshNeverWaitsForAPcThatDoesNotAnswer() {
+        val answered = java.util.concurrent.CountDownLatch(1)
+        val asked = java.util.concurrent.CountDownLatch(1)
+        val binder = org.mockito.Mockito.mock(com.limelight.computers.ComputerManagerService.ComputerManagerBinder::class.java)
+        org.mockito.Mockito.doAnswer { answered.await(); asked.countDown() }.`when`(binder).invalidateStateForComputer("PC-1")
+        repo.onComputerUpdated(details())
+        PcRepository::class.java.getDeclaredField("binder").apply { isAccessible = true }.set(repo, binder)
+
+        repo.refresh()
+
+        assertEquals("the poll in flight still runs", 1, asked.count)
+        answered.countDown()
+        asked.await()
+    }
+
     private fun ready() = repo.library.value as Library.Ready
 
     @Test
