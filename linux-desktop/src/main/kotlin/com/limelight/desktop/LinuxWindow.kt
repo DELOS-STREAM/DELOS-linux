@@ -122,6 +122,7 @@ fun runLinuxShell(args: Array<String>) {
     val socket = SingleInstance.socketPath()
     val single = options.abStream == null && !options.smokeWindow
     if (single && SingleInstance.forward(socket, options.link)) return
+    GamescopeLimiter.leave()
     check(!java.awt.GraphicsEnvironment.isHeadless()) { "No graphical session is available. Run DELOS from a desktop session." }
     // Read before anything sets the app language as the JVM's default; under Steam, Steam's own language comes first
     val systemLanguages = SteamLanguage.systemLanguages(Locale.getDefault())
