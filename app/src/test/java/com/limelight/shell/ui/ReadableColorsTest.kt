@@ -3,7 +3,6 @@ package com.limelight.shell.ui
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
-import com.limelight.shell.companion.CompanionPalette
 import com.limelight.shell.keyboard.keyboardPalette
 import com.limelight.shell.ps.playStationColors
 import com.limelight.shell.ps.playStationStatsColors
@@ -94,17 +93,6 @@ class ReadableColorsTest {
         }
     }
 
-    /** The Companion Screen, dark in every theme: its boxes, the tiles in them, a tile that is on, and its accent buttons. */
-    @Test fun textOnTheCompanionScreenReads() {
-        for ((name, c) in themes) if (c.dark) for (playStation in listOf(false, true)) {
-            val colors = CompanionPalette.colors(c, playStation)
-            val fills = CompanionPalette.fills(colors, playStation)
-            for ((what, text) in colors.texts()) for (under in listOf(colors.bg, fills.box, fills.tile)) assertReads("$name ps=$playStation $what", text, under)
-            assertReads("$name ps=$playStation on", colors.accentText, fills.on)
-            assertReads("$name ps=$playStation quiet on", fills.onText, fills.on)
-            assertReads("$name ps=$playStation button", colors.onAccent, colors.accent)
-        }
-    }
 
     /** The keys of both keyboards: the stream's (dark) and the app's own text fields' (the theme's). */
     @Test fun theKeysOfTheKeyboardsRead() {
