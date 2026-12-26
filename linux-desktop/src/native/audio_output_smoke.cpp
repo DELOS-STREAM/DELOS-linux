@@ -300,29 +300,29 @@ std::chrono::milliseconds timed(const std::string& what, std::chrono::millisecon
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began);
 }
 
-// A 5 ms Opus packet, as the PC sends them
-std::vector<unsigned char> packet() {
+// An Opus packet of [frames] sample frames: 240 (5 ms) as the PC sends them, 480 at low bitrates
+std::vector<unsigned char> packet(int frames) {
     int error = OPUS_OK;
     OpusEncoder* encoder = opus_encoder_create(48000, 2, OPUS_APPLICATION_AUDIO, &error);
-    std::vector<std::int16_t> tone(240 * 2);
+    std::vector<std::int16_t> tone(static_cast<size_t>(frames) * 2);
     for (size_t i = 0; i < tone.size(); ++i) tone[i] = i % 32 < 16 ? 4000 : -4000;
     std::vector<unsigned char> bytes(1000);
-    bytes.resize(static_cast<size_t>(opus_encode(encoder, tone.data(), 240, bytes.data(), static_cast<opus_int32>(bytes.size()))));
+    bytes.resize(static_cast<size_t>(opus_encode(encoder, tone.data(), frames, bytes.data(), static_cast<opus_int32>(bytes.size()))));
     opus_encoder_destroy(encoder);
     return bytes;
 }
 
-const std::vector<unsigned char> kPacket = packet();
+const std::vector<unsigned char> kPacket = packet(240);
 
 void play(LinuxAudioRenderer& renderer, int packets) {
     for (int i = 0; i < packets; ++i) renderer.submit(kPacket.data(), static_cast<int>(kPacket.size()));
 }
 
-void open(LinuxAudioRenderer& renderer) {
+void open(LinuxAudioRenderer& renderer, int samplesPerFrame = 240) {
     server.accepts = server.consumes = true;
     server.dropsClients = false;
     const unsigned char mapping[]{0, 1};
-    expect(renderer.initialize(48000, 2, 1, 1, mapping, 2) && renderer.start(), "the output opens");
+    expect(renderer.initialize(48000, 2, 1, 1, mapping, 2, samplesPerFrame) && renderer.start(), "the output opens");
     timed("20 packets", 2s, [&] { play(renderer, 20); });
     expect(renderer.takeStats().framesWritten == 20 * 240, "every packet plays");
 }
@@ -399,6 +399,25 @@ void endDuringWait() {
     expect(renderer.takeStats().sampleRate == 0 && renderer.takeStats().packets == 0, "nothing is left of the ended stream");
 }
 
+// A lost packet is concealed with one packet's length of sound, which plays like any other, and so does the packet behind it
+void lostPacket(int samplesPerFrame) {
+    LinuxAudioRenderer renderer;
+    open(renderer, samplesPerFrame);
+    std::this_thread::sleep_for(150ms);
+    const std::string length = std::to_string(samplesPerFrame) + " frames a packet: ";
+    const auto next = packet(samplesPerFrame);
+    const auto before = renderer.takeStats();
+    const auto lost = timed("a lost packet", 2s, [&] { renderer.submit(nullptr, 0); });
+    const auto concealed = renderer.takeStats();
+    expect(concealed.framesWritten == before.framesWritten + static_cast<std::uint64_t>(samplesPerFrame),
+           length + "a lost packet plays one packet's length (" + std::to_string(concealed.framesWritten - before.framesWritten) + ")");
+    expect(concealed.framesDropped == 0 && concealed.decodeFailures == 0, length + "nothing of it is dropped");
+    expect(lost < 60ms, length + "it does not wait for room (" + std::to_string(lost.count()) + " ms)");
+    renderer.submit(next.data(), static_cast<int>(next.size()));
+    expect(renderer.takeStats().framesWritten == concealed.framesWritten + static_cast<std::uint64_t>(samplesPerFrame),
+           length + "the packet behind it plays");
+}
+
 // What shortens a packet after a stall hears how much sound waits and whether it ran out, and the shorter packet is what plays
 void shortenedPackets() {
     LinuxAudioRenderer renderer;
@@ -442,6 +461,8 @@ int main() {
     stalledServer();
     restartedServer();
     endDuringWait();
+    lostPacket(240);
+    lostPacket(480);
     shortenedPackets();
     namedDevice();
     std::printf("[audio output smoke] %s\n", failures == 0 ? "PASSED" : "FAILED");
