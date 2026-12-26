@@ -1,12 +1,8 @@
 package com.limelight.shell.screens
 
-import androidx.compose.animation.core.AnimationState
-import androidx.compose.animation.core.animateTo
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.ui.layout.boundsInWindow
-import com.limelight.shell.ui.EffectPace
 import com.limelight.shell.ui.GlassRole
-import com.limelight.shell.ui.atEffectPace
+import com.limelight.shell.ui.inEffectFrames
 import com.limelight.shell.ui.breathingItem
 import com.limelight.shell.ui.hintLift
 import com.limelight.shell.ui.Breathing
@@ -1276,22 +1272,17 @@ private fun Title(controller: OverviewController, pc: Pc, app: App, hue: Float, 
 internal fun Bob(down: Boolean, active: Boolean, content: @Composable () -> Unit) {
     val reduced = !com.limelight.shell.ui.LocalAmbientMotion.current
     val k = stageUnit()
-    val phase = remember { mutableFloatStateOf(0f) }
+    val phase = remember { Animatable(0f) }
     LaunchedEffect(reduced, active) {
-        phase.floatValue = 0f
+        phase.snapTo(0f)
         if (reduced || !active) return@LaunchedEffect
-        while (true) {
-            var drawn = Long.MIN_VALUE
-            AnimationState(0f).animateTo(1f, tween(2200, easing = LinearEasing)) {
-                if (EffectPace.shared.draws(lastFrameTimeNanos, drawn)) {
-                    drawn = lastFrameTimeNanos
-                    phase.floatValue = value
-                }
-            }
-        }
+        inEffectFrames { while (true) {
+            phase.snapTo(0f)
+            phase.animateTo(1f, tween(2200, easing = LinearEasing))
+        } }
     }
     Box(Modifier.graphicsLayer {
-        val t = phase.floatValue
+        val t = phase.value
         // CSS `ease` keyframes 0 → 50 % → 100 %: there and back, eased each way
         val half = if (t < .5f) Motion.Ease.transform(t / .5f) else 1f - Motion.Ease.transform((t - .5f) / .5f)
         translationY = (if (down) 5f else -6f) * half * k
@@ -1388,12 +1379,11 @@ internal fun BoxScope.PlayEffect(shown: Boolean, running: Boolean, reduced: Bool
                 delay(PLAY_SWEEP_TV_STEP_MS)
             }
         }
-        while (true) {
+        inEffectFrames { while (true) {
             phase.animateTo(1f, tween(PLAY_SWEEP_MS, easing = LinearEasing))
             phase.snapTo(0f)
-        }
+        } }
     }
-    val turn = if (running && looping && !tv) phase.asState().atEffectPace() else phase.asState()
     // The halo: recorded once, faded by its layer's alpha. The alpha modulates the paint (ModulateAlpha): an offscreen layer would be cut
     // to the pill's rectangle, and the halo, which reaches out beyond it, showed square corners until it had faded in
     Box(Modifier.matchParentSize().graphicsLayer { alpha = fade; compositingStrategy = CompositingStrategy.ModulateAlpha }.drawWithCache {
@@ -1427,7 +1417,7 @@ internal fun BoxScope.PlayEffect(shown: Boolean, running: Boolean, reduced: Bool
         val r = size.height / 2f + inset
         onDrawBehind {
             // CSS conic 0° is up, Android's sweep starts at 3 o'clock
-            sweep.draw(this, turn.value * 360f - 90f, -inset, -inset, size.width + inset, size.height + inset, r)
+            sweep.draw(this, phase.value * 360f - 90f, -inset, -inset, size.width + inset, size.height + inset, r)
         }
     })
 }

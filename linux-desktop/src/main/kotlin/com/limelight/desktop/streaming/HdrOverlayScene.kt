@@ -18,7 +18,6 @@ import com.limelight.desktop.nativeapi.NativeHdrPresentation
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.BackdropBlur
 import com.limelight.shell.LocalBackdropBlur
-import com.limelight.shell.ui.EffectPace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.swing.Swing
 import java.awt.EventQueue
@@ -110,9 +109,6 @@ internal class HdrOverlayScene(
         pushAmbient(drawable)
         if (current.hasInvalidations() || !drawn) {
             val frameNanos = System.nanoTime()
-            // This window's frames and the DELOS window's come at two clocks. Sharing EffectPace's frames, as effects at rest do, the
-            // one whose frame comes first after each step would take them all and the other's effects stand still: each keeps its own
-            EffectPace.shared.input(frameNanos / 1_000_000)
             val changed = generateSequence { applied.poll() }.toList()
             val canvas = recorder.beginRecording(org.jetbrains.skia.Rect.makeWH(drawable.width.toFloat(), drawable.height.toFloat()))
             current.render(canvas, frameNanos)

@@ -480,19 +480,11 @@ private fun Modifier.heroTilt(active: Boolean, reducedMotion: Boolean): Modifier
     LaunchedEffect(active, reducedMotion, lifecycle) {
         if (!active || reducedMotion) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            var drawn = Long.MIN_VALUE
-            while (true) {
-                // The phase is a pure function of the frame clock: every Backdrop (the stream-exit cover,
-                // a new game's hero) shows the same pose, and nothing restarts at phase 0.
-                // At most ~60 times a second, as the animated background: each turn draws the whole window and its glass again, and the
-                // tilt is far too slow for more to be seen (issue #329)
-                withFrameNanos { now ->
-                    if (EffectPace.shared.draws(now, drawn)) {
-                        drawn = now
-                        turn = HeroMotion.turnAt(now)
-                    }
-                }
-            }
+            // The phase is a pure function of the frame clock: every Backdrop (the stream-exit cover,
+            // a new game's hero) shows the same pose, and nothing restarts at phase 0.
+            // At most ~60 times a second, as the animated background: each turn draws the whole window and its glass again, and the
+            // tilt is far too slow for more to be seen (issue #329)
+            inEffectFrames { while (true) withFrameNanos { now -> turn = HeroMotion.turnAt(now) } }
         }
     }
     return graphicsLayer {
@@ -507,7 +499,7 @@ private fun Modifier.heroTilt(active: Boolean, reducedMotion: Boolean): Modifier
 }
 
 /**
- * Time and smoothed values of the animated background, advanced every frame. [tick] triggers a redraw at the effects' pace
+ * Time and smoothed values of the animated background, advanced and, with [tick], redrawn at the effects' pace
  * ([EffectPace]): the background moves slowly, so fewer frames halve its cost without a visible difference.
  */
 private class BackgroundClock {
@@ -727,7 +719,7 @@ private fun AnimatedBackground(appearance: Appearance, colors: DelosColors, game
         }
         var last = 0L
         var lastDrawn = 0L
-        while (true) {
+        inEffectFrames { while (true) {
             withFrameNanos { now ->
                 val dt = if (last == 0L) 0f else min((now - last) / 1e9f, .1f)
                 last = now
@@ -743,12 +735,12 @@ private fun AnimatedBackground(appearance: Appearance, colors: DelosColors, game
                     }
                 }
                 clock.baseAlpha = if (clock.baseAlpha.isNaN()) baseTarget else clock.baseAlpha + (baseTarget - clock.baseAlpha) * smoothing(.05f, dt)
-                if (EffectPace.shared.draws(now, lastDrawn) && now - lastDrawn >= redrawNanos) {
+                if (now - lastDrawn >= redrawNanos) {
                     lastDrawn = now
                     clock.tick++
                 }
             }
-        }
+        } }
     }
     val paths = remember { BackgroundPaths() }
     val dark = colors.dark

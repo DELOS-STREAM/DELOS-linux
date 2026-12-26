@@ -10,7 +10,7 @@ import androidx.annotation.StringRes
 import com.limelight.shell.platform.LocalConfiguration
 import com.limelight.shell.platform.stringResource
 import com.limelight.R
-import com.limelight.shell.ui.atEffectPace
+import com.limelight.shell.ui.inEffectFrames
 import com.limelight.shell.ui.textResources
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -1554,12 +1554,11 @@ private fun SwipeUpCue(visible: Boolean, progress: () -> Float) {
     LaunchedEffect(visible, reduced) {
         clock.snapTo(0f)
         if (!visible || reduced) return@LaunchedEffect
-        while (true) {
+        inEffectFrames { while (true) {
             clock.animateTo(SWIPE_CUE_MS.toFloat(), tween(SWIPE_CUE_MS, easing = androidx.compose.animation.core.LinearEasing))
             clock.snapTo(0f)
-        }
+        } }
     }
-    val cue = if (visible && !reduced) clock.asState().atEffectPace() else clock.asState()
     val rise = remember { CubicBezierEasing(.42f, 0f, .58f, 1f) }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy((-4).px)) {
         Spacer(Modifier.size(26.px, 30.px).drawBehind {
@@ -1567,7 +1566,7 @@ private fun SwipeUpCue(visible: Boolean, progress: () -> Float) {
             val lifted = progress()
             for (i in 0..1) {
                 // 45 % of the cycle up, the rest back down (CSS keyframes 0 / 45 / 100 % with ease-in-out per segment)
-                val t = ((cue.value - i * 180f) / SWIPE_CUE_MS).let { it - kotlin.math.floor(it) }
+                val t = ((clock.value - i * 180f) / SWIPE_CUE_MS).let { it - kotlin.math.floor(it) }
                 val p = if (reduced) .5f else if (t < .45f) rise.transform(t / .45f) else 1f - rise.transform((t - .45f) / .55f)
                 val fill = (lifted * 2f - i).coerceIn(0f, 1f)
                 val alpha = Motion.lerp(if (reduced) (if (i == 1) .6f else 1f) else .25f + .75f * p, 1f, fill)

@@ -7,11 +7,9 @@ import com.limelight.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.keyframes
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -23,7 +21,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
-import com.limelight.shell.ui.atEffectPace
+import com.limelight.shell.ui.rememberEffectLoop
 import com.limelight.shell.ui.fixedTpx
 import com.limelight.shell.ui.inPalette
 import com.limelight.shell.ui.smallBaked
@@ -507,7 +505,7 @@ private fun TileRing(target: BarItem, enter: () -> Float, exit: () -> Float) {
         if (rm || enter() < M.tileDelay(target.ordinal) + Motion.ENTER) x.snapTo(goal)
         else x.animateTo(goal, tween(Motion.RING, easing = Motion.Glide))
     }
-    val breathe = if (!com.limelight.shell.ui.LocalAmbientMotion.current) null else rememberInfiniteTransition(label = "breathe").animateFloat(
+    val breathe = if (!com.limelight.shell.ui.LocalAmbientMotion.current) null else rememberEffectLoop(
         0f, 1f,
         infiniteRepeatable(
             keyframes {
@@ -518,8 +516,7 @@ private fun TileRing(target: BarItem, enter: () -> Float, exit: () -> Float) {
             },
             RepeatMode.Restart,
         ),
-        label = "breatheValue",
-    ).atEffectPace()
+    )
     val room = SHADOW_ROOM
     // The glow at rest and at the peak of its breath, each blurred once: breathing cross-fades the two. Blurring the glow again
     // for every frame of the breath (its radius changes) kept the menu from reaching the display's rate.

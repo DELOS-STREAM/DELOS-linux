@@ -15,9 +15,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.Canvas
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -449,9 +447,7 @@ private fun BatteryIndicator(battery: BatteryStatus) {
     // a ring pulses out from the outline, like the one around the focused cover. The phase is read while drawing only, so
     // the animation redraws the icon without recomposing it every frame.
     val phase: State<Float>? = if (battery.charging) {
-        rememberInfiniteTransition(label = "charging").animateFloat(
-            0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)), label = "chargingPhase",
-        ).atEffectPace()
+        rememberEffectLoop(0f, 1f, infiniteRepeatable(tween(1800, easing = LinearEasing)))
     } else null
     val fill = if (battery.low) LowRed else OnlineGreen
     val well = batteryWell(colors.text)

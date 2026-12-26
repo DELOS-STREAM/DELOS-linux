@@ -1,6 +1,5 @@
 package com.limelight.shell.ui
 
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.padding
@@ -112,9 +111,8 @@ enum class StatusTone { OK, WARN, BAD, BUSY }
 @Composable
 fun ToneDot(tone: StatusTone, modifier: Modifier = Modifier) {
     val pulse = if (tone == StatusTone.BUSY && !LocalReducedMotion.current) {
-        androidx.compose.animation.core.rememberInfiniteTransition(label = "toneDot").animateFloat(.3f, 1f,
-            androidx.compose.animation.core.infiniteRepeatable(tween(700, easing = Motion.Ease), androidx.compose.animation.core.RepeatMode.Reverse),
-            label = "toneDotPulse").atEffectPace().value
+        rememberEffectLoop(.3f, 1f,
+            androidx.compose.animation.core.infiniteRepeatable(tween(700, easing = Motion.Ease), androidx.compose.animation.core.RepeatMode.Reverse)).value
     } else 1f
     StatusDot(true, modifier.graphicsLayer { alpha = pulse }, color = tone.color())
 }

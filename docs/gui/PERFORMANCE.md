@@ -103,7 +103,9 @@ the list of every setting (7 ms a move on the Odin).
   background's tilt, the animated background, pulses, bobbing glyphs) goes through `EffectPace`: at most about 60 a second, always whole
   steps of the display's frames (60 of 120 Hz, 72 of 144, 55 of 165, 45 of 90). At rest all effects share their frames, so every second
   frame is free. For a second after an input each keeps its own steps: with everything in every second frame the Thor lost 4 frames a step
-  instead of 1. A new looping effect uses `atEffectPace()`.
+  instead of 1. A new looping effect uses `rememberEffectLoop`, or runs its loop in `inEffectFrames`.
+  Compose for Desktop draws the whole window in every frame anything asked for, so on Linux the effects also sleep between their steps
+  (`EffectScene`): with only effects moving, 30 of 60 frames at 120 Hz are drawn instead of all 60, and all of them while the interface moves.
 - **Nebula and Bokeh are drawn at half the size** (`SMALL_CANVAS`), on every device but a TV, which has its own drawing. GPU work at rest on
   the Odin's PC choice, busy share times clock (MHz): Nebula 187 and Bokeh 212 at full size, 70 and 77 at half; the other eight 51 to 73.
   On Linux a Compose layer is replayed at the screen's pixels, so its size saves nothing there; the desktop's `BackgroundShaders` runs these

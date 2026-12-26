@@ -2,9 +2,7 @@ package com.limelight.shell.screens
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,7 +41,7 @@ import com.limelight.shell.data.Playtime
 import com.limelight.shell.data.PlaytimeStore
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.ui.Figtree
-import com.limelight.shell.ui.atEffectPace
+import com.limelight.shell.ui.rememberEffectLoop
 import com.limelight.shell.ui.dotGlow
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
@@ -217,9 +215,8 @@ private fun SidePcDot(state: SidePcState) {
     val colors = LocalDelosColors.current
     val moving = com.limelight.shell.ui.LocalAmbientMotion.current && (state == SidePcState.STREAMING || state == SidePcState.CONNECTING)
     val beat = if (moving) {
-        val transition = rememberInfiniteTransition(label = "sidePcDot")
         val half = if (state == SidePcState.STREAMING) 800 else 500
-        transition.animateFloat(0f, 1f, infiniteRepeatable(tween(half, easing = EASE_IN_OUT), RepeatMode.Reverse), label = "beat").atEffectPace()
+        androidx.compose.runtime.key(half) { rememberEffectLoop(0f, 1f, infiniteRepeatable(tween(half, easing = EASE_IN_OUT), RepeatMode.Reverse)) }
     } else null
     val ring = 2.px
     Box(

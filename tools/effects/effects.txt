@@ -55,6 +55,7 @@ ui/Bars.kt | endless animation | 1 | absent: the battery icon while charging; a 
 ui/Controls.kt | endless animation | 3 | bounded: Spinner is a small ring while something loads; the pulse and the focus pulse are off (LocalAmbientMotion)
 ui/EdgeDissolveEffects.android.kt | blur | 1 | off: dissolveDeviceBlock ("off: TV"), the plain fade stays
 ui/EdgeDissolveEffects.android.kt | shader | 3 | off: the same gate
+ui/EffectPace.kt | endless animation | 2 | absent: the frame clock every effect runs in and the loop rememberEffectLoop; each effect has a line of its own
 ui/Focus.kt | shadow | 1 | off: glowShadow is null on TvLook.on
 ui/HeroDraw.android.kt | offscreen layer | 2 | bounded: draws the hero's bitmap once per game, on a background thread
 ui/HeroLoop.kt | endless animation | 1 | off: animated heroes are not loaded on a TV (SteamGridDb.kt)
