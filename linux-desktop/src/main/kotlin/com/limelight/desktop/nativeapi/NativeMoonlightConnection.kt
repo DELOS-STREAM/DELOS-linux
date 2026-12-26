@@ -29,6 +29,14 @@ interface NativeConnectionListener {
      * in [pcm], an array the bridge reuses (play it before returning). The control receive thread.
      */
     fun onControllerHaptics(controllerNumber: Int, pcm: ByteArray, frames: Int) = Unit
+    /** The PC stream's sound opened, before its first [onAudioPacket]. */
+    fun onAudioSetup(sampleRate: Int, channels: Int) = Unit
+    /**
+     * A decoded sound packet [pcm] (interleaved, an array the bridge reuses) before it plays: returns what to play, [pcm] itself or a
+     * shorter copy. [backlogMs] is the least sound that waited behind the output since the last packet (negative: unknown), [ranDry]
+     * whether the output ran out of sound since then. The core's audio thread.
+     */
+    fun onAudioPacket(pcm: ShortArray, backlogMs: Float, ranDry: Boolean): ShortArray = pcm
 }
 
 /** Video presentation boundary; FFmpeg decoding and Linux audio playback live in native renderer adapters. */

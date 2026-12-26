@@ -67,6 +67,9 @@ struct pa_stream {
     void* changedData = nullptr;
     pa_stream_request_cb_t writable = nullptr;
     void* writableData = nullptr;
+    pa_stream_notify_cb_t underflow = nullptr;
+    void* underflowData = nullptr;
+    pa_buffer_attr granted{};
     size_t capacity = 0;
     size_t queued = 0;
     bool corked = false;
@@ -99,6 +102,7 @@ void turn(pa_threaded_mainloop& loop) {
     // A millisecond of sound leaves the queue, and the server asks for more; one that stopped asks for nothing
     if (stream != nullptr && stream->state == PA_STREAM_READY && !stream->corked && server.consumes && stream->queued > 0) {
         stream->queued -= std::min(stream->queued, pa_usec_to_bytes(1000, &stream->spec));
+        if (stream->queued == 0 && stream->underflow != nullptr) stream->underflow(stream, stream->underflowData);
         if (stream->writable != nullptr) stream->writable(stream, stream->capacity - stream->queued, stream->writableData);
     }
     const pa_usec_t now = pa_rtclock_now();
@@ -212,6 +216,7 @@ pa_stream* pa_stream_new(pa_context* context, const char*, const pa_sample_spec*
 int pa_stream_connect_playback(pa_stream* stream, const char*, const pa_buffer_attr* attributes, pa_stream_flags_t flags, const pa_cvolume*,
                                pa_stream*) {
     stream->state = PA_STREAM_CREATING;
+    stream->granted = *attributes;
     stream->capacity = attributes->tlength;
     stream->corked = (flags & PA_STREAM_START_CORKED) != 0;
     return 0;
@@ -234,7 +239,11 @@ void pa_stream_set_write_callback(pa_stream* stream, pa_stream_request_cb_t call
     stream->writable = callback;
     stream->writableData = userdata;
 }
-void pa_stream_set_underflow_callback(pa_stream*, pa_stream_notify_cb_t, void*) {}
+void pa_stream_set_underflow_callback(pa_stream* stream, pa_stream_notify_cb_t callback, void* userdata) {
+    stream->underflow = callback;
+    stream->underflowData = userdata;
+}
+const pa_buffer_attr* pa_stream_get_buffer_attr(pa_stream* stream) { return &stream->granted; }
 void pa_stream_set_moved_callback(pa_stream*, pa_stream_notify_cb_t, void*) {}
 pa_operation* pa_stream_cork(pa_stream* stream, int cork, pa_stream_success_cb_t, void*) {
     stream->corked = cork != 0;
@@ -390,6 +399,29 @@ void endDuringWait() {
     expect(renderer.takeStats().sampleRate == 0 && renderer.takeStats().packets == 0, "nothing is left of the ended stream");
 }
 
+// What shortens a packet after a stall hears how much sound waits and whether it ran out, and the shorter packet is what plays
+void shortenedPackets() {
+    LinuxAudioRenderer renderer;
+    open(renderer);
+    const auto asked = std::chrono::steady_clock::now();
+    while (renderer.takeStats().underruns == 0 && std::chrono::steady_clock::now() - asked < 2s) std::this_thread::sleep_for(5ms);
+    server.consumes = false;
+    const auto before = renderer.takeStats().framesWritten;
+    std::vector<float> queued;
+    std::vector<bool> dry;
+    const auto shorten = [&](std::vector<std::int16_t>& pcm, float queuedMs, bool ranDry) {
+        queued.push_back(queuedMs);
+        dry.push_back(ranDry);
+        pcm.resize(144 * 2); // 3 ms of the packet's 5
+    };
+    timed("shortened packets", 2s, [&] {
+        for (int i = 0; i < 3; ++i) renderer.submit(kPacket.data(), static_cast<int>(kPacket.size()), shorten);
+    });
+    expect(queued == std::vector<float>({0, 3, 6}), "the sound waiting in the server's queue is known");
+    expect(dry == std::vector<bool>({true, false, false}), "sound that ran out is told once");
+    expect(renderer.takeStats().framesWritten == before + 3 * 144, "the shortened packets play");
+}
+
 // A DualSense's own output is not opened again: the controller may be gone, and its owner opens the next one
 void namedDevice() {
     server.accepts = server.consumes = true;
@@ -410,6 +442,7 @@ int main() {
     stalledServer();
     restartedServer();
     endDuringWait();
+    shortenedPackets();
     namedDevice();
     std::printf("[audio output smoke] %s\n", failures == 0 ? "PASSED" : "FAILED");
     return failures == 0 ? 0 : 1;

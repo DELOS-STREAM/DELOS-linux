@@ -75,6 +75,11 @@ jmethodID g_adaptive_triggers = nullptr;
 jmethodID g_controller_haptics = nullptr;
 // The one Java array every waveform haptics packet is copied into (cbControllerHaptics: the control receive thread only)
 jbyteArray g_haptics_pcm = nullptr;
+// The sound's catch-up after a stall (NativeConnectionListener.onAudioSetup and onAudioPacket), and the one Java array the decoded
+// packets are copied into (catchUpAudio: the core's audio thread only)
+jmethodID g_audio_setup = nullptr;
+jmethodID g_audio_packet = nullptr;
+jshortArray g_audio_pcm = nullptr;
 jmethodID g_video_setup = nullptr;
 jmethodID g_video_start = nullptr;
 jmethodID g_video_stop = nullptr;
@@ -1092,6 +1097,49 @@ int cbVideoSubmit(PDECODE_UNIT unit) {
     return result;
 }
 
+/** The stream's sound opened: the listener's catch-up starts anew (Android: AndroidAudioRenderer.setup). */
+void setUpCatchUp(int sampleRate, int channels) {
+    if (g_listener == nullptr || g_audio_setup == nullptr) return;
+    JNIEnv* env = callbackEnv();
+    if (env == nullptr) return;
+    env->CallVoidMethod(g_listener, g_audio_setup, sampleRate, channels);
+    finishCallback(env);
+}
+
+/**
+ * A decoded packet [pcm] before it plays, with [backlogMs] of sound waiting in front of it (negative: unknown): after a stall the
+ * listener gives back a shorter one (the shared AudioCatchUp; Android: AndroidAudioRenderer.playDecodedAudio). Any failure leaves it as it is.
+ */
+void catchUpAudio(std::vector<std::int16_t>& pcm, float backlogMs, bool ranDry) {
+    if (g_listener == nullptr || g_audio_packet == nullptr || pcm.empty()) return;
+    JNIEnv* env = callbackEnv();
+    if (env == nullptr) return;
+    const auto size = static_cast<jsize>(pcm.size());
+    if (g_audio_pcm == nullptr || env->GetArrayLength(g_audio_pcm) != size) {
+        if (g_audio_pcm != nullptr) env->DeleteGlobalRef(g_audio_pcm);
+        g_audio_pcm = nullptr;
+        jshortArray local = env->NewShortArray(size);
+        if (local == nullptr) { finishCallback(env); return; }
+        g_audio_pcm = static_cast<jshortArray>(env->NewGlobalRef(local));
+        env->DeleteLocalRef(local);
+        if (g_audio_pcm == nullptr) return;
+    }
+    env->SetShortArrayRegion(g_audio_pcm, 0, size, pcm.data());
+    auto played = static_cast<jshortArray>(env->CallObjectMethod(g_listener, g_audio_packet, g_audio_pcm, backlogMs, ranDry ? JNI_TRUE : JNI_FALSE));
+    if (env->ExceptionCheck()) { finishCallback(env); return; }
+    if (played == nullptr) return;
+    // The packet itself comes back while nothing is to catch up with
+    if (!env->IsSameObject(played, g_audio_pcm)) {
+        const jsize shorter = env->GetArrayLength(played);
+        if (shorter > 0 && shorter <= size) {
+            pcm.resize(static_cast<size_t>(shorter));
+            env->GetShortArrayRegion(played, 0, shorter, pcm.data());
+        }
+    }
+    // This thread never returns to Java, which would free it
+    env->DeleteLocalRef(played);
+}
+
 int cbAudioInit(int audioConfig, const POPUS_MULTISTREAM_CONFIGURATION opus, void*, int) {
     (void)audioConfig;
     if (opus == nullptr || opus->channelCount < 1 || opus->channelCount > AUDIO_CONFIGURATION_MAX_CHANNEL_COUNT) return -1;
@@ -1103,6 +1151,7 @@ int cbAudioInit(int audioConfig, const POPUS_MULTISTREAM_CONFIGURATION opus, voi
     }
     std::fprintf(stderr, "[DELOS stream] Opus audio initialized: rate=%d channels=%d backend=%s\n",
                  opus->sampleRate, opus->channelCount, g_audio_renderer.backendName().c_str());
+    setUpCatchUp(opus->sampleRate, opus->channelCount);
     return 0;
 }
 void cbAudioStart() {
@@ -1119,11 +1168,16 @@ void cbAudioCleanup() { g_audio_renderer.cleanup(); }
 void cbAudioSubmit(char* data, int length) {
     if (length < 0 || (data == nullptr && length != 0) || length > 65536) return;
     // Keep the playout queue bounded like Android's audio renderer.
-    if (LiGetPendingAudioDuration() > 40) {
+    const int pendingMs = LiGetPendingAudioDuration();
+    if (pendingMs > 40) {
         g_audio_queue_drops.fetch_add(1, std::memory_order_relaxed);
         return;
     }
-    g_audio_renderer.submit(reinterpret_cast<const unsigned char*>(data), length);
+    // The write blocks once the server's queue is full, so a backlog waits in that queue and in the core's
+    g_audio_renderer.submit(reinterpret_cast<const unsigned char*>(data), length,
+        [pendingMs](std::vector<std::int16_t>& pcm, float queuedMs, bool ranDry) {
+            catchUpAudio(pcm, queuedMs < 0 ? queuedMs : queuedMs + static_cast<float>(pendingMs), ranDry);
+        });
 }
 
 CONNECTION_LISTENER_CALLBACKS connectionCallbacks = {
@@ -1178,6 +1232,10 @@ bool installRefs(JNIEnv* env, jobject owner, jobject listener, jobject renderer)
     if (g_adaptive_triggers == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_controller_haptics = env->GetMethodID(listenerClass, "onControllerHaptics", "(I[BI)V");
     if (g_controller_haptics == nullptr && env->ExceptionCheck()) env->ExceptionClear();
+    g_audio_setup = env->GetMethodID(listenerClass, "onAudioSetup", "(II)V");
+    if (g_audio_setup == nullptr && env->ExceptionCheck()) env->ExceptionClear();
+    g_audio_packet = env->GetMethodID(listenerClass, "onAudioPacket", "([SFZ)[S");
+    if (g_audio_packet == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_video_received = env->GetMethodID(rendererClass, "onVideoFrameReceived", "(JJII)V");
     if (g_video_received == nullptr && env->ExceptionCheck()) env->ExceptionClear();
     g_video_unit = env->GetMethodID(rendererClass, "onVideoUnit", "([BI)V");
@@ -1319,6 +1377,11 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCallbackSmoke(JNI
     // Two frames of waveform haptics for controller 1: left 0x0102 and right 0x0304, then left -1 and right 0x7fff
     const uint8_t haptics[]{0x02, 0x01, 0x04, 0x03, 0xff, 0xff, 0xff, 0x7f};
     cbControllerHaptics(1, 9, haptics, 2);
+    // A packet the listener may shorten, then what became of it
+    setUpCatchUp(48000, 2);
+    std::vector<std::int16_t> sound{1, -1, 2, -2, 3, -3};
+    catchUpAudio(sound, 25.5f, false);
+    catchUpAudio(sound, -1.0f, true);
     bool ok = cbVideoSetup(VIDEO_FORMAT_H264, 1280, 720, 60, nullptr, 0) == 0;
     cbVideoStart();
     presentVideoFrame(1, 1280, 720, 7, 123456, false, COLORSPACE_REC_709, false);

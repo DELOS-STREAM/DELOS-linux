@@ -71,4 +71,5 @@ is Linux-specific (state of 2026-12-16, release 1.7.0).
 | Streaming over a VPN on Linux | Not run over a real tunnel yet | Unit tests with stand-ins for the kernel's interface facts |
 | Remove letterboxing on Linux | Not run on Linux hardware yet | Not tested |
 | Sound that comes back during a stream after the sound server restarts or its output stops ([DELOS-linux#57](https://github.com/DELOS-STREAM/DELOS-linux/issues/57)) | Not run against PipeWire or on a Steam Deck yet | The recovery against a made-up sound server (`audio_output_smoke.cpp`) on macOS |
+| PC sound that catches up after a network stall on Linux | Not heard in a stream or on a Steam Deck yet | A replayed 80 ms and 40 ms stall and a clean stream on a simulated output (`StreamAudioCatchUpTest`), the output against a made-up sound server (`audio_output_smoke.cpp`), and the backlog the output reports with PipeWire 1.6 on a null sink (256 and 1024 samples a cycle) |
 | Variable refresh rate | Not available on Linux | Not applicable |

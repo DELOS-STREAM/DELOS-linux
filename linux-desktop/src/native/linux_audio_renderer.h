@@ -2,8 +2,10 @@
 #pragma once
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
+#include <vector>
 
 /** Opus multistream decoder and low-latency PulseAudio-protocol playback sink.
  * PipeWire-Pulse is supported through the standard libpulse client protocol.
@@ -21,7 +23,12 @@ public:
     bool start();
     void stop();
     void cleanup();
-    void submit(const unsigned char* packet, int length);
+    /**
+     * What may shorten a decoded packet [pcm] (interleaved, the stream's channels) before it plays: [queuedMs] is the least sound the
+     * sound server held since the last packet (negative: unknown), [ranDry] whether it ran out of sound since then. The playing thread's.
+     */
+    using BeforePlay = std::function<void(std::vector<std::int16_t>& pcm, float queuedMs, bool ranDry)>;
+    void submit(const unsigned char* packet, int length, const BeforePlay& beforePlay = {});
     std::string backendName() const;
     /** The stream's channels as it plays them (before a fold to stereo for a stereo output); 0 while no output is open. Never waits. */
     int streamChannels() const;
