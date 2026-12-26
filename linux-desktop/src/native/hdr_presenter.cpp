@@ -33,7 +33,9 @@ extern "C" {
 
 #include <SDL.h>
 #include <SDL_vulkan.h>
+#include <cerrno>
 #include <dlfcn.h>
+#include <sys/resource.h>
 #include <sys/stat.h>
 #include <strings.h>
 
@@ -2096,6 +2098,8 @@ public:
 private:
     enum class State { STOPPED, STARTING, RUNNING, FAILED };
 
+    /** The present thread's nice value: moonlight-common-c's for the picture's threads. */
+    static constexpr int PRESENT_NICE = -8;
     /** The longest the interface waits for a picture the GPU still uses. */
     static constexpr uint64_t kInterfaceWaitNanos = 1'000'000'000ULL;
     /** The longest a hiding window waits for its clear last picture, and how long that picture is given to reach the screen. */
@@ -2388,6 +2392,10 @@ private:
     }
 
     void run() {
+        // Before the application's other work, as moonlight-common-c raises its receive and decode threads (Platform.c). PRIO_PROCESS with 0
+        // is this thread alone. Best effort: a desktop refuses it without a permission, and the log says which it was
+        const bool raised = setpriority(PRIO_PROCESS, 0, PRESENT_NICE) == 0;
+        logLine("the present thread's priority: %s", raised ? "raised" : std::strerror(errno));
         Device device;
         std::string error;
         if (!device.choose(window.surface, error)) {
