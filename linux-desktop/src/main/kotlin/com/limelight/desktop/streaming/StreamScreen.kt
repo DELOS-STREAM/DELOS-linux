@@ -17,7 +17,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.BlurEffect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TileMode
@@ -30,8 +29,6 @@ import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
@@ -69,7 +66,6 @@ import com.limelight.shell.ui.systemAccentHue
 import kotlinx.coroutines.delay
 import org.jetbrains.skia.Rect
 import java.awt.event.MouseEvent
-import kotlin.math.roundToInt
 
 /**
  * What the shell's window shows while an in-process stream runs (Android: DelosStreamActivity's window): the stream's [StreamLayer].
@@ -214,13 +210,11 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) 
     val alignTop = stream.prefConfig.alignDisplayTopCenter
     val input = stream.input
     var size by remember { mutableStateOf(IntSize.Zero) }
-    var origin by remember { mutableStateOf(Offset.Zero) }
     val hidden = remember { PointerIcon(blankCursor()) }
     // The Delos keyboard's keys need the pointer: it shows while the keyboard is up
     val cursor = if (!input.keyboard.shown && (input.captured || !input.localCursorVisible)) hidden else PointerIcon.Default
     Box(modifier
         .onSizeChanged { size = it }
-        .onGloballyPositioned { origin = it.positionInRoot() }
         .pointerHoverIcon(cursor)
         .pointerInput(stream, mode, alignTop) {
             val warp = PointerWarp()
@@ -267,10 +261,16 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) 
                             if (down) input.pressSeen(touch = false)
                             awt?.let { moonlightButton(it.button) }?.let { input.button(it, down) }
                         }
-                        PointerEventType.Move, PointerEventType.Enter -> when {
-                            current == null -> Unit
-                            input.pointerCaptured && awt != null && !hdr -> warp.moved(change.position, size, origin, density, awt, input)
-                            else -> input.pointerAt(change.position.x, change.position.y, size.width.toFloat(), size.height.toFloat(), current.width, current.height, mode)
+                        PointerEventType.Move, PointerEventType.Enter -> {
+                            val relative = input.pointerCaptured && !hdr
+                            // What the pointer did outside the picture or before the capture is no motion for the PC
+                            if (!relative || event.type == PointerEventType.Enter) warp.restart()
+                            when {
+                                current == null -> Unit
+                                // A move without AWT's event is Compose's own (the layout changed under the pointer): no motion
+                                relative -> awt?.let { warp.moved(it, density, input) }
+                                else -> input.pointerAt(change.position.x, change.position.y, size.width.toFloat(), size.height.toFloat(), current.width, current.height, mode)
+                            }
                         }
                     }
                     change.consume()
@@ -382,24 +382,39 @@ private fun moonlightButton(button: Int): Int? = when (button) {
 }
 
 /**
- * The captured mouse: every move away from the video's middle is relative motion for the PC, and the pointer goes back to the middle
+ * The captured mouse: its moves are relative motion for the PC ([CapturedPointer]), and the pointer is sent back to the window's middle
  * (Robot's warp, which XWayland turns into a locked pointer while the cursor is hidden), so it never leaves the window.
  */
 private class PointerWarp {
     private val robot = runCatching { java.awt.Robot() }.getOrNull()
+    /** The component's top-left corner on the screen (AWT's logical pixels, as all positions here). */
+    private var left = 0
+    private var top = 0
+    private val pointer = CapturedPointer { x, y -> robot?.mouseMove(left + x, top + y) }
+    /** The parts of a pixel not sent yet (a display scale that is no whole number). */
+    private var restX = 0f
+    private var restY = 0f
 
-    fun moved(position: Offset, size: IntSize, origin: Offset, density: Float, awt: MouseEvent, input: StreamInput) {
-        if (size.width <= 0 || size.height <= 0) return
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val dx = (position.x - cx).roundToInt()
-        val dy = (position.y - cy).roundToInt()
+    fun restart() {
+        pointer.restart()
+        restX = 0f
+        restY = 0f
+    }
+
+    fun moved(awt: MouseEvent, density: Float, input: StreamInput) {
+        val width = awt.component.width
+        val height = awt.component.height
+        left = awt.xOnScreen - awt.x
+        top = awt.yOnScreen - awt.y
+        pointer.moved(awt.x, awt.y, width / 2, height / 2, minOf(width, height) / 4, System.nanoTime() / 1_000_000)
+        restX += pointer.dx * density
+        restY += pointer.dy * density
+        val dx = restX.toInt()
+        val dy = restY.toInt()
         if (dx == 0 && dy == 0) return
+        restX -= dx
+        restY -= dy
         input.pointerMoved(dx, dy)
-        // The component's top-left corner on the screen (AWT's logical pixels), then the middle of the video in it
-        val left = awt.xOnScreen - awt.x
-        val top = awt.yOnScreen - awt.y
-        robot?.mouseMove(left + ((origin.x + cx) / density).roundToInt(), top + ((origin.y + cy) / density).roundToInt())
     }
 }
 
