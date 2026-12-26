@@ -407,9 +407,13 @@ internal class StreamInput(
     // (the Steam Deck's, SdlController.trackpadOwner), the window's pointer motion and wheel are Steam's copy of the same finger (its
     // desktop layout makes the trackpads a mouse too) and are dropped, so the PC never gets the finger twice.
 
-    /** The pointer is at ([x], [y]) of a [viewWidth] × [viewHeight] video view showing a [frameWidth] × [frameHeight] picture. */
+    /**
+     * The pointer is at ([x], [y]) of a [viewWidth] × [viewHeight] video view showing a [frameWidth] × [frameHeight] picture. A captured
+     * mouse has no position: what comes here then is Compose's own move under a pointer that stands still, one for each change of the
+     * interface (the statistics: every second). Sent, it took a game's camera back (DELOS-STREAM/DELOS-linux#56).
+     */
     fun pointerAt(x: Float, y: Float, viewWidth: Float, viewHeight: Float, frameWidth: Int, frameHeight: Int, mode: PreferenceConfiguration.ScaleMode) {
-        if (!mouseToHost || SdlController.trackpadOwner() and SdlController.TRACKPAD_MOUSE != 0) return
+        if (pointerCaptured || !mouseToHost || SdlController.trackpadOwner() and SdlController.TRACKPAD_MOUSE != 0) return
         val live = stream.liveConnection ?: return
         val point = VideoPointerMapper.map(x, y, viewWidth, viewHeight, frameWidth, frameHeight, mode, stream.prefConfig.alignDisplayTopCenter) ?: return
         live.sendMousePosition(point.x, point.y, frameWidth, frameHeight)
