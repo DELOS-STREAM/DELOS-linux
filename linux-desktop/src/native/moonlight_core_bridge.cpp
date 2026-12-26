@@ -1144,7 +1144,7 @@ int cbAudioInit(int audioConfig, const POPUS_MULTISTREAM_CONFIGURATION opus, voi
     (void)audioConfig;
     if (opus == nullptr || opus->channelCount < 1 || opus->channelCount > AUDIO_CONFIGURATION_MAX_CHANNEL_COUNT) return -1;
     if (!g_audio_renderer.initialize(opus->sampleRate, opus->channelCount, opus->streams,
-            opus->coupledStreams, opus->mapping, opus->channelCount)) {
+            opus->coupledStreams, opus->mapping, opus->channelCount, opus->samplesPerFrame)) {
         std::fprintf(stderr, "[DELOS stream] Opus/PulseAudio-compatible output initialization failed: rate=%d channels=%d\n",
                      opus->sampleRate, opus->channelCount);
         return -1;

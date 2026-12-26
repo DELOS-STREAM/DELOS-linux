@@ -18,8 +18,9 @@ public:
     LinuxAudioRenderer(const LinuxAudioRenderer&) = delete;
     LinuxAudioRenderer& operator=(const LinuxAudioRenderer&) = delete;
 
+    /** [samplesPerFrame]: the sample frames of one packet (OPUS_MULTISTREAM_CONFIGURATION's), which a lost one is concealed with. */
     bool initialize(int sampleRate, int channels, int streams, int coupledStreams,
-                    const unsigned char* mapping, int mappingLength);
+                    const unsigned char* mapping, int mappingLength, int samplesPerFrame);
     bool start();
     void stop();
     void cleanup();
@@ -28,6 +29,7 @@ public:
      * sound server held since the last packet (negative: unknown), [ranDry] whether it ran out of sound since then. The playing thread's.
      */
     using BeforePlay = std::function<void(std::vector<std::int16_t>& pcm, float queuedMs, bool ranDry)>;
+    /** Decodes and plays a packet; length 0 is a lost one, which Opus conceals. */
     void submit(const unsigned char* packet, int length, const BeforePlay& beforePlay = {});
     std::string backendName() const;
     /** The stream's channels as it plays them (before a fold to stereo for a stereo output); 0 while no output is open. Never waits. */

@@ -38,6 +38,8 @@ struct LinuxAudioRenderer::Impl {
     /** The sound server's channels, and the decoder's: more when a surround stream folds to stereo for a stereo output. */
     std::atomic<int> channels{0};
     std::atomic<int> sourceChannels{0};
+    /** The sample frames of one packet of the stream. */
+    int samplesPerFrame = 0;
     std::vector<std::int16_t> folded;
     std::string backend = "closed";
     std::mutex submitMutex;
@@ -148,11 +150,13 @@ bool waitForStream(LinuxAudioRenderer::Impl* state) {
     }, [&] { return state->ready && !state->streamFailed; });
 }
 
-bool decodeOpus(OpusMSDecoder* decoder, int channels, const unsigned char* packet, int length,
+/** Decodes [packet], or with [length] 0 conceals a lost one: Opus fills all the room it is given then, so that is one packet's. */
+bool decodeOpus(OpusMSDecoder* decoder, int channels, int samplesPerFrame, const unsigned char* packet, int length,
                 std::vector<std::int16_t>& pcm, int& frames) {
     if (decoder == nullptr || channels < 1 || channels > 8 || length < 0 || (length > 0 && packet == nullptr)) return false;
-    pcm.resize(static_cast<size_t>(kMaximumOpusFrames) * static_cast<size_t>(channels));
-    frames = opus_multistream_decode(decoder, packet, length, pcm.data(), kMaximumOpusFrames, 0);
+    const int room = length == 0 ? samplesPerFrame : kMaximumOpusFrames;
+    pcm.resize(static_cast<size_t>(room) * static_cast<size_t>(channels));
+    frames = opus_multistream_decode(decoder, packet, length, pcm.data(), room, 0);
     if (frames < 0) return false;
     pcm.resize(static_cast<size_t>(frames) * static_cast<size_t>(channels));
     return true;
@@ -429,17 +433,18 @@ LinuxAudioRenderer::LinuxAudioRenderer() : impl(std::make_unique<Impl>()) {}
 LinuxAudioRenderer::~LinuxAudioRenderer() { cleanup(); }
 
 bool LinuxAudioRenderer::initialize(int sampleRate, int channels, int streams, int coupledStreams,
-                                    const unsigned char* mapping, int mappingLength) {
+                                    const unsigned char* mapping, int mappingLength, int samplesPerFrame) {
     cleanup();
     std::unique_lock<std::mutex> lifecycle(impl->submitMutex);
     if (sampleRate < 8000 || sampleRate > 192000 || channels < 1 || channels > 8 || mapping == nullptr ||
         mappingLength != channels || streams < 1 || coupledStreams < 0 || coupledStreams > streams ||
-        streams + coupledStreams > channels) return false;
+        streams + coupledStreams > channels || samplesPerFrame < 1 || samplesPerFrame > kMaximumOpusFrames) return false;
 
     int opusError = OPUS_OK;
     impl->decoder = opus_multistream_decoder_create(sampleRate, channels, streams, coupledStreams, mapping, &opusError);
     impl->sampleRate = sampleRate;
     impl->sourceChannels = channels;
+    impl->samplesPerFrame = samplesPerFrame;
     impl->sinkMatch.clear();
     impl->streamName = "DELOS GameStream";
     impl->foldable = true;
@@ -512,7 +517,7 @@ void LinuxAudioRenderer::submit(const unsigned char* packet, int length, const B
     impl->packets.fetch_add(1, std::memory_order_relaxed);
     auto& pcm = impl->pcm;
     int frames = 0;
-    if (!decodeOpus(impl->decoder, impl->sourceChannels, packet, length, pcm, frames)) {
+    if (!decodeOpus(impl->decoder, impl->sourceChannels, impl->samplesPerFrame, packet, length, pcm, frames)) {
         impl->decodeFailures.fetch_add(1, std::memory_order_relaxed);
         return;
     }

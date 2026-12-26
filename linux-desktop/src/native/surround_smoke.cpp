@@ -103,7 +103,7 @@ std::vector<std::int16_t> playAndRecord(int channels, const std::string& sink, i
     setenv("PULSE_SINK", sink.c_str(), 1);
     LinuxAudioRenderer renderer;
     std::vector<std::int16_t> recorded;
-    if (renderer.initialize(kRate, channels, streams, coupled, mapping, channels) && renderer.start()) {
+    if (renderer.initialize(kRate, channels, streams, coupled, mapping, channels, kRate / 100) && renderer.start()) {
         backend = renderer.backendName();
         std::atomic_bool playing{true};
         std::thread player([&] {
