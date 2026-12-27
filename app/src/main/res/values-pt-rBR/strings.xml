@@ -101,9 +101,9 @@
     <string name="summary_seekbar_deadzone">Valores positivos definem uma zona morta normal; valores negativos aplicam compensação de zona morta. Ao usar a compensação, confirme que seu controle permite ajustar zonas mortas, ou o centralizamento pode ficar difícil.</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Driver USB de controles</string>
-    <string name="summary_checkbox_xb1_driver">Ativa um driver USB integrado para dispositivos sem suporte nativo a controles Xbox/Nintendo Pro</string>
+    <string name="summary_checkbox_xb1_driver">Ativa um driver USB integrado para dispositivos sem suporte nativo a controles XBOX/Nintendo Pro</string>
     <string name="title_checkbox_usb_bind_all">Driver USB para todos os controles</string>
-    <string name="summary_checkbox_usb_bind_all">Usa o driver USB do app DELOS para todos os controles compatíveis, mesmo com suporte nativo a controles Xbox/Nintendo Pro</string>
+    <string name="summary_checkbox_usb_bind_all">Usa o driver USB do app DELOS para todos os controles compatíveis, mesmo com suporte nativo a controles XBOX/Nintendo Pro</string>
     <string name="title_checkbox_mouse_emulation">Controle como mouse</string>
     <string name="summary_checkbox_mouse_emulation">Mantenha o botão Start pressionado para alternar entre os modos de controle e de mouse</string>
     <string name="title_checkbox_flip_face_buttons">Trocar A/B e X/Y</string>
@@ -113,7 +113,7 @@
     <string name="title_checkbox_gamepad_motion_sensors">Giroscópio do controle externo</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Permite que o PC leia o giroscópio e o acelerômetro de um controle externo conectado que os tenha. Requer Android 12 ou mais recente. Desative se nenhum app usar movimento, para economizar um pouco de energia e tráfego de rede.</string>
     <string name="title_checkbox_gamepad_motion_other_pads">Giroscópio de outros controles</string>
-    <string name="summary_checkbox_gamepad_motion_other_pads">Também envia o giroscópio de um controle que não é PlayStation, como um controle Xbox ou um Steam Deck. O PC passa a ver esse controle como um controle PlayStation e os jogos mostram os botões do PlayStation.</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">Também envia o giroscópio de um controle que não é PlayStation, como um controle XBOX ou um Steam Deck. O PC passa a ver esse controle como um controle PlayStation e os jogos mostram os botões do PlayStation.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Giroscópio integrado do dispositivo</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Usa o giroscópio e o acelerômetro do próprio dispositivo (os sensores integrados de um portátil) quando o controle conectado não os tem ou sua versão do Android não consegue lê-los.\nObservação: o PC pode passar a ver seu controle como um controle PlayStation.</string>
     <string name="title_checkbox_force_device_motion">Preferir o giroscópio integrado</string>
@@ -249,7 +249,7 @@
     <string name="game_menu_send_keys_win">Win (Meta)</string>
     <string name="game_menu_send_keys_win_d">Win + D</string>
     <string name="game_menu_send_keys_alt_b">Win + Alt + B (HDR)</string>
-    <string name="game_menu_send_keys_win_g">Win + G (Xbox Game Bar)</string>
+    <string name="game_menu_send_keys_win_g">Win + G (XBOX Game Bar)</string>
     <string name="game_menu_send_keys_ctrl_alt_tab">Ctrl + Alt + Tab</string>
     <string name="game_menu_send_keys_shift_tab">Shift + Tab (Steam Overlay)</string>
     <string name="game_menu_send_keys_alt_enter">Alt + Enter</string>

@@ -42,14 +42,14 @@
     <string name="help_checkbox_host_audio">스트리밍 중인 앱의 소리를 이 기기뿐 아니라 PC에서도 들리게 해요. PC 스피커로 재생하지 않고 여기서만 게임 소리를 듣고 싶다면 끄세요.</string>
     <string name="help_seekbar_deadzone">중앙 주변의 작은 스틱 움직임을 무시해서 쏠림이 있는 스틱이 게임을 저절로 움직이지 않게 해요. 값이 클수록 입력이 시작되기까지 더 많이 움직여야 해요. 음수 값은 컨트롤러에 이미 있는 데드존을 보정해요.</string>
     <string name="help_checkbox_multi_controller">게임패드 연결 및 연결 해제를 PC에 알려요. 끄면 실제 컨트롤러가 없어도 가상 게임패드 하나가 계속 연결된 상태로 남아서, 시작할 때만 게임패드를 확인하는 게임에 도움이 될 수 있어요.</string>
-    <string name="help_checkbox_usb_driver">Android가 자체적으로 처리하지 못하는 지원 유선 Xbox 및 Nintendo Switch Pro 컨트롤러에 DELOS USB 드라이버를 사용해요. Android가 USB 기기 접근 권한을 요청할 수 있어요.</string>
+    <string name="help_checkbox_usb_driver">Android가 자체적으로 처리하지 못하는 지원 유선 XBOX 및 Nintendo Switch Pro 컨트롤러에 DELOS USB 드라이버를 사용해요. Android가 USB 기기 접근 권한을 요청할 수 있어요.</string>
     <string name="help_checkbox_usb_bind_all">Android가 이미 처리하는 지원 컨트롤러도 DELOS USB 드라이버가 넘겨받게 해요. USB 게임패드 드라이버가 필요해요. 호환성 해결책으로 사용하고, 일반 Android 입력이 이미 제대로 작동한다면 사용하지 마세요.</string>
     <string name="help_checkbox_mouse_emulation">스트림 중 Start를 길게 눌러 게임패드를 일반 게임 조작과 PC 마우스 조작 사이에서 전환할 수 있어요. 실제 마우스 없이 데스크톱 메뉴를 사용해야 할 때 켜세요.</string>
     <string name="help_analog_scrolling">게임패드를 마우스로 사용할 때 스크롤할 스틱을 선택해요. 다른 스틱의 동작은 바뀌지 않아요. 스틱 스크롤 때문에 페이지가 의도치 않게 움직이면 없음을 선택하세요.</string>
     <string name="help_checkbox_flip_face_buttons">게임 입력과 화면 컨트롤에서 A와 B, X와 Y를 바꿔 Nintendo 버튼 배치에 맞춰요. DELOS 메뉴 탐색은 바뀌지 않아요.</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">컨트롤러 터치패드를 항상 PC 마우스 움직임으로 변환해요. PC와 게임이 지원할 때 기본 터치패드 입력을 보내려면 끄세요.</string>
     <string name="help_checkbox_gamepad_motion_sensors">외부 게임패드의 자이로스코프와 가속도계 값을 PC로 보내요. 시스템이 읽을 수 있는 컨트롤러 센서가 필요해요. 게임에서 모션 입력을 사용하지 않는다면 불필요한 센서 트래픽을 막기 위해 끄세요.</string>
-    <string name="help_checkbox_gamepad_motion_other_pads">기본값은 꺼짐이에요. PlayStation 컨트롤러만 모션 센서를 보내므로 PC는 다른 모든 게임패드를 Xbox 컨트롤러로 유지해요. 다른 게임패드의 자이로스코프를 쓰려면 켜세요. PC가 그 게임패드를 PlayStation 컨트롤러로 인식하고 PlayStation 버튼이 표시돼요.</string>
+    <string name="help_checkbox_gamepad_motion_other_pads">기본값은 꺼짐이에요. PlayStation 컨트롤러만 모션 센서를 보내므로 PC는 다른 모든 게임패드를 XBOX 컨트롤러로 유지해요. 다른 게임패드의 자이로스코프를 쓰려면 켜세요. PC가 그 게임패드를 PlayStation 컨트롤러로 인식하고 PlayStation 버튼이 표시돼요.</string>
     <string name="help_checkbox_gamepad_motion_fallback">연결된 게임패드에 읽을 수 있는 모션 센서가 없으면 이 기기의 자이로스코프와 가속도계를 사용해요. 이 경우 휴대용 기기를 움직여 PC에 모션 입력을 보내며, PC에서는 PlayStation 컨트롤러로 인식될 수 있어요.</string>
     <string name="help_checkbox_force_device_motion">외부 게임패드에 작동하는 센서가 있어도 항상 이 기기에서 모션 입력을 받아요. 기기 내장 자이로스코프도 켜세요. 컨트롤러 대신 휴대용 기기를 움직여 조준하고 싶을 때 사용하세요.</string>
     <string name="help_seekbar_gyro_smoothing">작은 센서 떨림을 걸러 자이로 조준을 안정시켜요. 0으로 설정하면 스무딩이 꺼져요. 값이 높을수록 느린 움직임은 더 안정되지만 약간의 지연이 생기며, 빠른 플릭은 그대로 반응해요. 설정은 다음 스트림부터 적용되고, 스트림 메뉴의 더 보기에서는 바로 변경돼요.</string>

@@ -101,9 +101,9 @@
     <string name="summary_seekbar_deadzone">Los valores positivos fijan una zona muerta normal; los negativos aplican compensación de zona muerta. Asegúrate de que tu mando puede ajustar zonas muertas al usar la compensación, o centrar el stick puede resultar difícil.</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Controlador USB de mandos</string>
-    <string name="summary_checkbox_xb1_driver">Activa un controlador USB integrado para dispositivos sin compatibilidad nativa con mandos Xbox/Nintendo Pro</string>
+    <string name="summary_checkbox_xb1_driver">Activa un controlador USB integrado para dispositivos sin compatibilidad nativa con mandos XBOX/Nintendo Pro</string>
     <string name="title_checkbox_usb_bind_all">Controlador USB para todos los mandos</string>
-    <string name="summary_checkbox_usb_bind_all">Usa el controlador USB de DELOS para todos los mandos compatibles, aunque exista compatibilidad nativa con mandos Xbox/Nintendo Pro</string>
+    <string name="summary_checkbox_usb_bind_all">Usa el controlador USB de DELOS para todos los mandos compatibles, aunque exista compatibilidad nativa con mandos XBOX/Nintendo Pro</string>
     <string name="title_checkbox_mouse_emulation">Mando como ratón</string>
     <string name="summary_checkbox_mouse_emulation">Mantén pulsado el botón Start para alternar entre el modo mando y el modo ratón</string>
     <string name="title_checkbox_flip_face_buttons">Intercambiar A/B y X/Y</string>
@@ -113,7 +113,7 @@
     <string name="title_checkbox_gamepad_motion_sensors">Giroscopio del mando externo</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Permite que el PC lea el giroscopio y el acelerómetro de un mando externo conectado que los tenga. Requiere Android 12 o posterior. Desactívalo si ninguna app usa el movimiento, para ahorrar un poco de batería y tráfico de red.</string>
     <string name="title_checkbox_gamepad_motion_other_pads">Giroscopio de otros mandos</string>
-    <string name="summary_checkbox_gamepad_motion_other_pads">También envía el giroscopio de un mando que no es de PlayStation, como un mando de Xbox o una Steam Deck. El PC verá entonces ese mando como un mando de PlayStation y los juegos mostrarán botones de PlayStation.</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">También envía el giroscopio de un mando que no es de PlayStation, como un mando de XBOX o una Steam Deck. El PC verá entonces ese mando como un mando de PlayStation y los juegos mostrarán botones de PlayStation.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Giroscopio integrado del dispositivo</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Usa el giroscopio y el acelerómetro del propio dispositivo (los sensores integrados de una consola portátil) cuando el mando conectado no los tiene o tu versión de Android no puede leerlos.\nNota: el PC puede entonces ver tu mando como un mando de PlayStation.</string>
     <string name="title_checkbox_force_device_motion">Preferir el giroscopio integrado</string>
@@ -249,7 +249,7 @@
     <string name="game_menu_send_keys_win">Win (Meta)</string>
     <string name="game_menu_send_keys_win_d">Win + D</string>
     <string name="game_menu_send_keys_alt_b">Win + Alt + B (HDR)</string>
-    <string name="game_menu_send_keys_win_g">Win + G (Xbox Game Bar)</string>
+    <string name="game_menu_send_keys_win_g">Win + G (XBOX Game Bar)</string>
     <string name="game_menu_send_keys_ctrl_alt_tab">Ctrl + Alt + Tab</string>
     <string name="game_menu_send_keys_shift_tab">Shift + Tab (Steam Overlay)</string>
     <string name="game_menu_send_keys_alt_enter">Alt + Enter</string>

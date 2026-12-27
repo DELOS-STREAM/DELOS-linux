@@ -110,9 +110,9 @@
     <string name="summary_seekbar_deadzone">Kladné hodnoty nastaví běžnou mrtvou zónu, záporné hodnoty zapnou kompenzaci mrtvé zóny. Při kompenzaci se ujisti, že tvůj gamepad umí mrtvé zóny upravovat, jinak může být centrování obtížné.</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">USB ovladač gamepadů</string>
-    <string name="summary_checkbox_xb1_driver">Zapne vestavěný USB ovladač pro zařízení bez nativní podpory gamepadů Xbox/Nintendo Pro</string>
+    <string name="summary_checkbox_xb1_driver">Zapne vestavěný USB ovladač pro zařízení bez nativní podpory gamepadů XBOX/Nintendo Pro</string>
     <string name="title_checkbox_usb_bind_all">USB ovladač pro všechny gamepady</string>
-    <string name="summary_checkbox_usb_bind_all">Použije USB ovladač aplikace DELOS pro všechny podporované gamepady, i když je nativní podpora gamepadů Xbox/Nintendo Pro dostupná</string>
+    <string name="summary_checkbox_usb_bind_all">Použije USB ovladač aplikace DELOS pro všechny podporované gamepady, i když je nativní podpora gamepadů XBOX/Nintendo Pro dostupná</string>
     <string name="title_checkbox_mouse_emulation">Gamepad jako myš</string>
     <string name="summary_checkbox_mouse_emulation">Dlouhým stiskem tlačítka Start přepneš mezi režimem gamepadu a myši</string>
     <string name="title_checkbox_flip_face_buttons">Prohodit A/B a X/Y</string>
@@ -122,7 +122,7 @@
     <string name="title_checkbox_gamepad_motion_sensors">Gyroskop externího gamepadu</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Umožní PC číst gyroskop a akcelerometr připojeného externího gamepadu, pokud je má. Vyžaduje Android 12 nebo novější. Pokud žádná aplikace pohyb nepoužívá, vypni to – ušetříš trochu energie a síťového provozu.</string>
     <string name="title_checkbox_gamepad_motion_other_pads">Gyroskop ostatních gamepadů</string>
-    <string name="summary_checkbox_gamepad_motion_other_pads">Posílá i gyroskop gamepadu, který není ovladač PlayStation, třeba ovladače Xbox nebo Steam Decku. PC pak ten gamepad vidí jako ovladač PlayStation a hry ukazují tlačítka PlayStation.</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">Posílá i gyroskop gamepadu, který není ovladač PlayStation, třeba ovladače XBOX nebo Steam Decku. PC pak ten gamepad vidí jako ovladač PlayStation a hry ukazují tlačítka PlayStation.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Vestavěný gyroskop zařízení</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Použije vlastní gyroskop a akcelerometr tohoto zařízení (vestavěné senzory handheldu), když připojený gamepad žádné nemá nebo je tvoje verze Androidu neumí číst.\nPoznámka: PC pak může tvůj gamepad vidět jako gamepad PlayStation.</string>
     <string name="title_checkbox_force_device_motion">Upřednostnit vestavěný gyroskop</string>
@@ -263,7 +263,7 @@
     <string name="game_menu_send_keys_win">Win (Meta)</string>
     <string name="game_menu_send_keys_win_d">Win + D</string>
     <string name="game_menu_send_keys_alt_b">Win + Alt + B (HDR)</string>
-    <string name="game_menu_send_keys_win_g">Win + G (Xbox Game Bar)</string>
+    <string name="game_menu_send_keys_win_g">Win + G (XBOX Game Bar)</string>
     <string name="game_menu_send_keys_ctrl_alt_tab">Ctrl + Alt + Tab</string>
     <string name="game_menu_send_keys_shift_tab">Shift + Tab (Steam Overlay)</string>
     <string name="game_menu_send_keys_alt_enter">Alt + Enter</string>

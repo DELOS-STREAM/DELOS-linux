@@ -101,9 +101,9 @@
     <string name="summary_seekbar_deadzone">Додатні значення задають звичайну мертву зону, від’ємні застосовують компенсацію мертвої зони. Для компенсації переконайся, що контролер дозволяє змінювати мертві зони, інакше центрувати стік може бути складно.</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">USB-драйвер контролерів</string>
-    <string name="summary_checkbox_xb1_driver">Вмикає вбудований USB-драйвер для пристроїв без рідної підтримки контролерів Xbox/Nintendo Pro</string>
+    <string name="summary_checkbox_xb1_driver">Вмикає вбудований USB-драйвер для пристроїв без рідної підтримки контролерів XBOX/Nintendo Pro</string>
     <string name="title_checkbox_usb_bind_all">USB-драйвер для всіх контролерів</string>
-    <string name="summary_checkbox_usb_bind_all">Використовувати USB-драйвер DELOS для всіх підтримуваних контролерів, навіть якщо є рідна підтримка контролерів Xbox/Nintendo Pro</string>
+    <string name="summary_checkbox_usb_bind_all">Використовувати USB-драйвер DELOS для всіх підтримуваних контролерів, навіть якщо є рідна підтримка контролерів XBOX/Nintendo Pro</string>
     <string name="title_checkbox_mouse_emulation">Контролер як миша</string>
     <string name="summary_checkbox_mouse_emulation">Утримуй кнопку Start, щоб перемикатися між режимами контролера й миші</string>
     <string name="title_checkbox_flip_face_buttons">Поміняти A/B і X/Y</string>
@@ -113,7 +113,7 @@
     <string name="title_checkbox_gamepad_motion_sensors">Гіроскоп зовнішнього контролера</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Дозволяє ПК читати гіроскоп і акселерометр підключеного зовнішнього контролера, якщо вони є. Потрібен Android 12 або новіший. Вимкни, якщо жоден застосунок не використовує рух, щоб трохи заощадити заряд і трафік.</string>
     <string name="title_checkbox_gamepad_motion_other_pads">Гіроскоп інших контролерів</string>
-    <string name="summary_checkbox_gamepad_motion_other_pads">Надсилає також гіроскоп контролера, який не є контролером PlayStation, наприклад контролера Xbox або Steam Deck. Тоді ПК бачить цей контролер як контролер PlayStation, а ігри показують кнопки PlayStation.</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">Надсилає також гіроскоп контролера, який не є контролером PlayStation, наприклад контролера XBOX або Steam Deck. Тоді ПК бачить цей контролер як контролер PlayStation, а ігри показують кнопки PlayStation.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Вбудований гіроскоп пристрою</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Використовує власний гіроскоп і акселерометр пристрою (вбудовані датчики консолі), коли підключений контролер їх не має або твоя версія Android не може їх читати.\nУвага: тоді ПК може бачити контролер як PlayStation.</string>
     <string name="title_checkbox_force_device_motion">Перевага вбудованому гіроскопу</string>
@@ -249,7 +249,7 @@
     <string name="game_menu_send_keys_win">Win (Meta)</string>
     <string name="game_menu_send_keys_win_d">Win + D</string>
     <string name="game_menu_send_keys_alt_b">Win + Alt + B (HDR)</string>
-    <string name="game_menu_send_keys_win_g">Win + G (Xbox Game Bar)</string>
+    <string name="game_menu_send_keys_win_g">Win + G (XBOX Game Bar)</string>
     <string name="game_menu_send_keys_ctrl_alt_tab">Ctrl + Alt + Tab</string>
     <string name="game_menu_send_keys_shift_tab">Shift + Tab (Steam Overlay)</string>
     <string name="game_menu_send_keys_alt_enter">Alt + Enter</string>

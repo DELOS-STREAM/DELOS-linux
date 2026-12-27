@@ -42,14 +42,14 @@
     <string name="help_checkbox_host_audio">ストリーミング中のアプリの音を、このデバイスだけでなくPCでも鳴らします。PCのスピーカーから音を出さずにここでゲームの音を聞きたい場合はオフにしてください。</string>
     <string name="help_seekbar_deadzone">中心付近の小さなスティックの動きを無視し、ドリフトしたスティックでゲームが勝手に動かないようにします。値を大きくするほど、入力が始まるまでに大きな動きが必要になります。負の値はコントローラーに元からあるデッドゾーンを補正します。</string>
     <string name="help_checkbox_multi_controller">コントローラーの接続と切断をPCに通知します。無効にすると、物理コントローラーがなくても仮想コントローラーが1台接続されたままになり、起動時にしかコントローラーを確認しないゲームで役立つことがあります。</string>
-    <string name="help_checkbox_usb_driver">Android 単体では扱えない対応の有線Xboxコントローラーや Nintendo Switch Pro コントローラーに DELOS のUSBドライバーを使用します。Android がUSBデバイスへのアクセス許可を求めることがあります。</string>
+    <string name="help_checkbox_usb_driver">Android 単体では扱えない対応の有線XBOXコントローラーや Nintendo Switch Pro コントローラーに DELOS のUSBドライバーを使用します。Android がUSBデバイスへのアクセス許可を求めることがあります。</string>
     <string name="help_checkbox_usb_bind_all">Android がすでに扱っている対応コントローラーでも DELOS のUSBドライバーが制御するようにします。USBコントローラードライバーが必要です。互換性のための回避策として使い、通常の Android 入力で正しく動作している場合は使わないでください。</string>
     <string name="help_checkbox_mouse_emulation">ストリーム中にStartを長押しすると、コントローラーを通常のゲーム操作とPCのマウス操作の間で切り替えられるようにします。物理マウスなしでデスクトップのメニューを操作したいときに有効にしてください。</string>
     <string name="help_analog_scrolling">「コントローラーをマウスとして使用」が有効なときにスクロールに使うスティックを選びます。もう一方のスティックの動作は変わりません。スティックのスクロールで誤ってページが動いてしまう場合は「なし」を選んでください。</string>
     <string name="help_checkbox_flip_face_buttons">ゲーム入力と画面上のコントロールでAとB、XとYを入れ替え、Nintendo のボタン配置に合わせます。 DELOS のメニュー操作は変わりません。</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">コントローラーのタッチパッドを常にPCのマウス移動に変換します。オフにすると、PCとゲームが対応している場合はタッチパッドの入力をそのまま送信します。</string>
     <string name="help_checkbox_gamepad_motion_sensors">外部コントローラーのジャイロスコープと加速度センサーの値をPCに送信します。システムが読み取れるコントローラーセンサーが必要です。ゲームがモーション入力を使わない場合は、不要なセンサー通信を避けるため無効にしてください。</string>
-    <string name="help_checkbox_gamepad_motion_other_pads">初期設定はオフです。モーションセンサーを送るのはPlayStationコントローラーだけなので、ほかのコントローラーはPCでXboxコントローラーのままになります。ほかのコントローラーのジャイロを使うにはオンにしてください。PCはそれをPlayStationコントローラーとして認識し、PlayStationのボタンが表示されます。</string>
+    <string name="help_checkbox_gamepad_motion_other_pads">初期設定はオフです。モーションセンサーを送るのはPlayStationコントローラーだけなので、ほかのコントローラーはPCでXBOXコントローラーのままになります。ほかのコントローラーのジャイロを使うにはオンにしてください。PCはそれをPlayStationコントローラーとして認識し、PlayStationのボタンが表示されます。</string>
     <string name="help_checkbox_gamepad_motion_fallback">接続中のコントローラーに読み取り可能なモーションセンサーがない場合、このデバイスのジャイロスコープと加速度センサーを使用します。携帯機を動かすとPCにモーション入力が送られ、PCからはPlayStationコントローラーとして認識されることがあります。</string>
     <string name="help_checkbox_force_device_motion">外部コントローラーのセンサーが動作していても、常にこのデバイスからモーション入力を取得します。「内蔵デバイスのジャイロスコープ」も有効にしてください。コントローラーではなく携帯機を動かして照準を合わせたい場合に使用します。</string>
     <string name="help_seekbar_gyro_smoothing">センサーの小さなぶれを除去し、ジャイロ照準を安定させます。0にするとスムージングは無効になります。値を大きくするとゆっくりした動きが安定しますが、多少遅延が増えます。素早いフリックの反応は保たれます。設定は次のストリームから適用され、ストリームメニューの「その他」ではリアルタイムに変更できます。</string>

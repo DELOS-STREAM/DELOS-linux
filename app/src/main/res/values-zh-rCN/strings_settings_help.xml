@@ -44,14 +44,14 @@
     <string name="help_checkbox_host_audio">让串流应用的声音在电脑和本设备上同时播放。如果只想在这里听到游戏声音，而不通过电脑扬声器播放，请关闭此项。</string>
     <string name="help_seekbar_deadzone">忽略摇杆在中心附近的小幅移动，避免漂移的摇杆自行操控游戏。值越大，需要更大的移动才会开始输入。负值可抵消手柄自带的死区。</string>
     <string name="help_checkbox_multi_controller">向电脑报告手柄的连接和断开。关闭后，即使没有实体手柄，也会保持一个虚拟手柄连接，这对只在启动时检测手柄的游戏有帮助。</string>
-    <string name="help_checkbox_usb_driver">对Android无法自行处理的受支持有线Xbox和Nintendo Switch Pro手柄，使用 DELOS USB驱动。Android可能会请求访问USB设备的权限。</string>
+    <string name="help_checkbox_usb_driver">对Android无法自行处理的受支持有线XBOX和Nintendo Switch Pro手柄，使用 DELOS USB驱动。Android可能会请求访问USB设备的权限。</string>
     <string name="help_checkbox_usb_bind_all">即使Android已能处理，也让 DELOS USB驱动接管受支持的手柄。需要开启USB手柄驱动。仅作为兼容性的变通方法使用，正常的Android输入已能正确工作时不要使用。</string>
     <string name="help_checkbox_mouse_emulation">允许在串流中按住Start键，在常规游戏操作和电脑鼠标操作之间切换手柄。需要在没有实体鼠标的情况下操作桌面菜单时开启。</string>
     <string name="help_analog_scrolling">选择“手柄模拟鼠标”启用时用哪个摇杆滚动。另一个摇杆的行为不变；如果摇杆滚动导致页面误滚动，请选择“无”。</string>
     <string name="help_checkbox_flip_face_buttons">在游戏输入和屏幕按键中交换A与B、X与Y，以符合Nintendo的按键布局。 DELOS 菜单中的导航不受影响。</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">始终将手柄触控板转换为电脑鼠标移动。关闭后，若电脑和游戏支持，将发送原生触控板输入。</string>
     <string name="help_checkbox_gamepad_motion_sensors">将外接手柄的陀螺仪和加速度计数据发送到电脑。需要系统可读取的手柄传感器。如果你的游戏不使用体感输入，请关闭以避免不必要的传感器数据传输。</string>
-    <string name="help_checkbox_gamepad_motion_other_pads">默认关闭：只有 PlayStation 手柄会发送体感传感器数据，因此 PC 会将其他手柄保持为 Xbox 手柄。开启后可使用其他手柄的陀螺仪；PC 会将其识别为 PlayStation 手柄，并显示 PlayStation 按键。</string>
+    <string name="help_checkbox_gamepad_motion_other_pads">默认关闭：只有 PlayStation 手柄会发送体感传感器数据，因此 PC 会将其他手柄保持为 XBOX 手柄。开启后可使用其他手柄的陀螺仪；PC 会将其识别为 PlayStation 手柄，并显示 PlayStation 按键。</string>
     <string name="help_checkbox_gamepad_motion_fallback">当连接的手柄没有可读取的体感传感器时，使用本设备的陀螺仪和加速度计。此时移动掌机即可向电脑提供体感输入，电脑可能会识别为PlayStation手柄。</string>
     <string name="help_checkbox_force_device_motion">即使外接手柄的传感器正常工作，也始终从本设备获取体感输入。请同时开启“设备内置陀螺仪”。适合想通过移动掌机而非手柄来瞄准时使用。</string>
     <string name="help_seekbar_gyro_smoothing">过滤传感器的细小抖动，让陀螺仪瞄准更稳定。值为0时关闭平滑。值越高，慢速移动越稳，但会增加一些延迟；快速甩动仍保持灵敏。设置在下次串流时生效；串流菜单中的“更多”可实时更改。</string>

@@ -123,9 +123,9 @@
     <string name="summary_seekbar_deadzone">Positive values set a normal dead zone, negative values apply dead zone compensation. Ensure your controller can adjust dead zones when using dead zone compensation, or centering may be difficult.</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">USB gamepad driver</string>
-    <string name="summary_checkbox_xb1_driver">Enables a built-in USB driver for devices without native Xbox/Nintendo Pro controller support</string>
+    <string name="summary_checkbox_xb1_driver">Enables a built-in USB driver for devices without native XBOX/Nintendo Pro controller support</string>
     <string name="title_checkbox_usb_bind_all">USB driver for all gamepads</string>
-    <string name="summary_checkbox_usb_bind_all">Use the DELOS USB driver for all supported gamepads, even if native Xbox/Nintendo Pro controller support is present</string>
+    <string name="summary_checkbox_usb_bind_all">Use the DELOS USB driver for all supported gamepads, even if native XBOX/Nintendo Pro controller support is present</string>
     <string name="title_checkbox_mouse_emulation">Gamepad as mouse</string>
     <string name="summary_checkbox_mouse_emulation">Long-press the Start button to toggle between gamepad and mouse mode</string>
     <string name="title_checkbox_flip_face_buttons">Swap A/B and X/Y</string>
@@ -135,7 +135,7 @@
     <string name="title_checkbox_gamepad_motion_sensors">External gamepad gyroscope</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Lets the PC read the gyroscope and accelerometer of a connected external gamepad that has them. Needs Android 12 or newer. Turn it off if no app uses motion to save a little power and network traffic.</string>
     <string name="title_checkbox_gamepad_motion_other_pads">Gyroscope on other gamepads</string>
-    <string name="summary_checkbox_gamepad_motion_other_pads">Also sends the gyroscope of a gamepad that is not a PlayStation controller, such as an Xbox controller or a Steam Deck. The PC then sees that gamepad as a PlayStation controller and games show PlayStation buttons.</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">Also sends the gyroscope of a gamepad that is not a PlayStation controller, such as an XBOX controller or a Steam Deck. The PC then sees that gamepad as a PlayStation controller and games show PlayStation buttons.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Built-in device gyroscope</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Uses this device\'s own gyroscope and accelerometer (a handheld\'s built-in sensors) when the connected gamepad has none or your Android version cannot read them.\nNote: the PC may then see your gamepad as a PlayStation controller.</string>
     <string name="title_checkbox_force_device_motion">Prefer built-in gyroscope</string>
@@ -286,7 +286,7 @@
     <string name="game_menu_send_keys_win">Win (Meta)</string>
     <string name="game_menu_send_keys_win_d">Win + D</string>
     <string name="game_menu_send_keys_alt_b">Win + Alt + B (HDR)</string>
-    <string name="game_menu_send_keys_win_g">Win + G (Xbox Game Bar)</string>
+    <string name="game_menu_send_keys_win_g">Win + G (XBOX Game Bar)</string>
     <string name="game_menu_send_keys_ctrl_alt_tab">Ctrl + Alt + Tab</string>
     <string name="game_menu_send_keys_shift_tab">Shift + Tab (Steam Overlay)</string>
     <string name="game_menu_send_keys_alt_enter">Alt + Enter</string>

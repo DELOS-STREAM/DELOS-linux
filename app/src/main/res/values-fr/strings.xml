@@ -103,9 +103,9 @@
     <string name="summary_seekbar_deadzone">Les valeurs positives définissent une zone morte normale, les valeurs négatives appliquent une compensation de zone morte. Vérifie que ta manette peut régler les zones mortes avant d’utiliser la compensation, sinon le centrage peut être difficile.</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">Pilote USB pour manettes</string>
-    <string name="summary_checkbox_xb1_driver">Active un pilote USB intégré pour les appareils sans prise en charge native des manettes Xbox/Nintendo Pro</string>
+    <string name="summary_checkbox_xb1_driver">Active un pilote USB intégré pour les appareils sans prise en charge native des manettes XBOX/Nintendo Pro</string>
     <string name="title_checkbox_usb_bind_all">Pilote USB pour toutes les manettes</string>
-    <string name="summary_checkbox_usb_bind_all">Utilise le pilote USB de DELOS pour toutes les manettes compatibles, même si la prise en charge native des manettes Xbox/Nintendo Pro est présente</string>
+    <string name="summary_checkbox_usb_bind_all">Utilise le pilote USB de DELOS pour toutes les manettes compatibles, même si la prise en charge native des manettes XBOX/Nintendo Pro est présente</string>
     <string name="title_checkbox_mouse_emulation">Manette comme souris</string>
     <string name="summary_checkbox_mouse_emulation">Appui long sur Start pour basculer entre le mode manette et le mode souris</string>
     <string name="title_checkbox_flip_face_buttons">Échanger A/B et X/Y</string>
@@ -115,7 +115,7 @@
     <string name="title_checkbox_gamepad_motion_sensors">Gyroscope de manette externe</string>
     <string name="summary_checkbox_gamepad_motion_sensors">Permet au PC de lire le gyroscope et l’accéléromètre d’une manette externe connectée qui en possède. Nécessite Android 12 ou plus récent. Désactive si aucune appli n’utilise le mouvement, pour économiser un peu d’énergie et de réseau.</string>
     <string name="title_checkbox_gamepad_motion_other_pads">Gyroscope des autres manettes</string>
-    <string name="summary_checkbox_gamepad_motion_other_pads">Envoie aussi le gyroscope d’une manette qui n’est pas une manette PlayStation, comme une manette Xbox ou un Steam Deck. Le PC voit alors cette manette comme une manette PlayStation et les jeux affichent les boutons PlayStation.</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">Envoie aussi le gyroscope d’une manette qui n’est pas une manette PlayStation, comme une manette XBOX ou un Steam Deck. Le PC voit alors cette manette comme une manette PlayStation et les jeux affichent les boutons PlayStation.</string>
     <string name="title_checkbox_gamepad_motion_fallback">Gyroscope intégré de l’appareil</string>
     <string name="summary_checkbox_gamepad_motion_fallback">Utilise le gyroscope et l’accéléromètre de cet appareil (les capteurs intégrés d’une console portable) quand la manette connectée n’en a pas ou que ta version d’Android ne peut pas les lire.\nNote : le PC peut alors voir ta manette comme une manette PlayStation.</string>
     <string name="title_checkbox_force_device_motion">Préférer le gyroscope intégré</string>
@@ -253,7 +253,7 @@
     <string name="game_menu_send_keys_win">Win (Meta)</string>
     <string name="game_menu_send_keys_win_d">Win + D</string>
     <string name="game_menu_send_keys_alt_b">Win + Alt + B (HDR)</string>
-    <string name="game_menu_send_keys_win_g">Win + G (Xbox Game Bar)</string>
+    <string name="game_menu_send_keys_win_g">Win + G (XBOX Game Bar)</string>
     <string name="game_menu_send_keys_ctrl_alt_tab">Ctrl + Alt + Tab</string>
     <string name="game_menu_send_keys_shift_tab">Shift + Tab (Steam Overlay)</string>
     <string name="game_menu_send_keys_alt_enter">Alt + Enter</string>

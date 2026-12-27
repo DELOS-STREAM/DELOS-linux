@@ -110,9 +110,9 @@
     <string name="summary_seekbar_deadzone">正の値は通常のデッドゾーンを設定し、負の値はデッドゾーン補正を適用します。デッドゾーン補正を使う場合は、コントローラー側でデッドゾーンを調整できることを確認してください。そうでないと中央に合わせにくくなります。</string>
     <string name="suffix_seekbar_deadzone">%</string>
     <string name="title_checkbox_xb1_driver">USBコントローラードライバー</string>
-    <string name="summary_checkbox_xb1_driver">Xbox/Nintendo Proコントローラーにネイティブ対応していない端末向けに、内蔵USBドライバーを有効にします</string>
+    <string name="summary_checkbox_xb1_driver">XBOX/Nintendo Proコントローラーにネイティブ対応していない端末向けに、内蔵USBドライバーを有効にします</string>
     <string name="title_checkbox_usb_bind_all">すべてのコントローラーにUSBドライバー</string>
-    <string name="summary_checkbox_usb_bind_all">Xbox/Nintendo Proコントローラーのネイティブ対応があっても、対応するすべてのコントローラーで DELOSのUSBドライバーを使用します</string>
+    <string name="summary_checkbox_usb_bind_all">XBOX/Nintendo Proコントローラーのネイティブ対応があっても、対応するすべてのコントローラーで DELOSのUSBドライバーを使用します</string>
     <string name="title_checkbox_mouse_emulation">コントローラーをマウスに</string>
     <string name="summary_checkbox_mouse_emulation">Startボタンを長押しすると、コントローラーモードとマウスモードを切り替えます</string>
     <string name="title_checkbox_flip_face_buttons">A/BとX/Yを入れ替え</string>
@@ -122,7 +122,7 @@
     <string name="title_checkbox_gamepad_motion_sensors">外部コントローラーのジャイロ</string>
     <string name="summary_checkbox_gamepad_motion_sensors">接続した外部コントローラーにジャイロスコープと加速度センサーがある場合、PCがそれを読み取れるようにします。Android 12以降が必要です。モーション操作を使うアプリがない場合は、オフにすると消費電力と通信量を少し節約できます。</string>
     <string name="title_checkbox_gamepad_motion_other_pads">ほかのコントローラーのジャイロ</string>
-    <string name="summary_checkbox_gamepad_motion_other_pads">XboxコントローラーやSteam Deckなど、PlayStationコントローラー以外のコントローラーのジャイロも送信します。PCはそのコントローラーをPlayStationコントローラーとして認識し、ゲームにはPlayStationのボタンが表示されます。</string>
+    <string name="summary_checkbox_gamepad_motion_other_pads">XBOXコントローラーやSteam Deckなど、PlayStationコントローラー以外のコントローラーのジャイロも送信します。PCはそのコントローラーをPlayStationコントローラーとして認識し、ゲームにはPlayStationのボタンが表示されます。</string>
     <string name="title_checkbox_gamepad_motion_fallback">端末内蔵のジャイロ</string>
     <string name="summary_checkbox_gamepad_motion_fallback">接続したコントローラーにセンサーがない場合や、お使いのAndroidのバージョンで読み取れない場合に、この端末自身のジャイロスコープと加速度センサー（携帯ゲーム機の内蔵センサー）を使います。\n注意：PCからコントローラーがPlayStationコントローラーとして認識される場合があります。</string>
     <string name="title_checkbox_force_device_motion">内蔵ジャイロを優先</string>
@@ -260,7 +260,7 @@
     <string name="game_menu_send_keys_win">Win (Meta)</string>
     <string name="game_menu_send_keys_win_d">Win + D</string>
     <string name="game_menu_send_keys_alt_b">Win + Alt + B (HDR)</string>
-    <string name="game_menu_send_keys_win_g">Win + G (Xbox Game Bar)</string>
+    <string name="game_menu_send_keys_win_g">Win + G (XBOX Game Bar)</string>
     <string name="game_menu_send_keys_ctrl_alt_tab">Ctrl + Alt + Tab</string>
     <string name="game_menu_send_keys_shift_tab">Shift + Tab（Steamオーバーレイ）</string>
     <string name="game_menu_send_keys_alt_enter">Alt + Enter</string>

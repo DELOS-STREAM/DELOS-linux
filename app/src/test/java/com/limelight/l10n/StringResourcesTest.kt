@@ -118,6 +118,15 @@ class StringResourcesTest {
         assertTrue(problemsOfBase(catalog(string("a", "the status is DELOS\\'s view"))).any { "declined" in it })
     }
 
+    @Test
+    fun xboxIsWrittenInCapitals() {
+        val base = catalog(string("a", "An XBOX controller"))
+        assertEquals(emptyList<String>(), problemsOfBase(base))
+        assertEquals(emptyList<String>(), validate(base, "ja", catalog(string("a", "有線XBOXコントローラー"))))
+        assertTrue(problemsOfBase(catalog(string("a", "An Xbox controller"))).any { "write XBOX" in it })
+        assertTrue(validate(base, "ja", catalog(string("a", "有線Xboxコントローラー"))).any { "write XBOX" in it })
+    }
+
     // ---- implementation ----
 
     private enum class Kind { STRING, PLURALS, ARRAY }
@@ -243,6 +252,7 @@ class StringResourcesTest {
         return listOfNotNull(
             found?.let { "$label: declined or transliterated DELOS ($it); rephrase, e.g. \"the DELOS app\"" },
             "$label: write DELOS, not Delos".takeIf { LOWER_DELOS.containsMatchIn(text) },
+            "$label: write XBOX, not Xbox".takeIf { "Xbox" in text },
         )
     }
 
