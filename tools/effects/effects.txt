@@ -15,10 +15,7 @@ StreamMenuPopover.kt | offscreen layer | 1 | bounded: SwapText, a box one short 
 StreamMenuRoot.kt | blur | 2 | off: blurUnder draws the menu once while hintGlass is null, and a TV gives the hint layer no onGlass
 StreamMenuRoot.kt | glass | 2 | off: streamGlass is null on a TV (rememberStreamGlass)
 StreamMenuShadow.android.kt | shadow | 2 | off: TvLook.on in StreamMenuDraw.kt (drawShadowLayer's callers) and in the glow's own draw
-companion/CompanionFlowPages.kt | endless animation | 1 | absent: the companion screen is a dual-screen handheld's second display
-companion/CompanionTouchSurface.kt | offscreen layer | 1 | absent: the same
 keyboard/FullKeyboard.kt | shadow | 2 | off: fullLook in the bar and in the key popup
-keyboard/TextKeyboardLayer.kt | shadow | 2 | off: fullLook in the bar and in the accents strip
 ps/PsBackground.kt | endless animation | 1 | off: `still` (TvLook.on)
 ps/PsBackground.kt | offscreen layer | 1 | light: one still picture without dust, drawn once
 screens/AmbientPreview.kt | blur | 2 | bounded: the help panel's small preview of a stream picture, still, drawn again only when a setting changes

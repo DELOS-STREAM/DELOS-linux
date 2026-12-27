@@ -120,4 +120,15 @@ class PsConnectionInputTest {
         assertEquals(0, connection.sendControllerTouchEvent(3, MoonBridge.LI_TOUCH_EVENT_DOWN, 1, 0f, 0f, 0f))
         assertTrue(state().touches.isEmpty())
     }
+
+    @Test fun aMovedFingerKeepsItsPlaceAndACancelledOneLeavesTheOthers() {
+        connection.sendControllerTouchEvent(0, MoonBridge.LI_TOUCH_EVENT_DOWN, 1, 0f, 0f, 1f)
+        connection.sendControllerTouchEvent(0, MoonBridge.LI_TOUCH_EVENT_DOWN, 2, 1f, 0f, 1f)
+        connection.sendControllerTouchEvent(0, MoonBridge.LI_TOUCH_EVENT_MOVE, 1, 0.5f, 0f, 1f)
+        assertEquals(listOf(PsTouch(1, 959, 0), PsTouch(2, 1919, 0)), state().touches)
+        connection.sendControllerTouchEvent(0, MoonBridge.LI_TOUCH_EVENT_HOVER, 1, 0f, 0f, 0f)
+        assertEquals("a finger above the pad touches nothing", 959, state().touches.first().x)
+        connection.sendControllerTouchEvent(0, MoonBridge.LI_TOUCH_EVENT_CANCEL, 1, 0f, 0f, 0f)
+        assertEquals(listOf(2), state().touches.map { it.id })
+    }
 }
