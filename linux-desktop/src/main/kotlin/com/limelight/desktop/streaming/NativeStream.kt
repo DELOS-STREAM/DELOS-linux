@@ -55,6 +55,8 @@ import com.limelight.shell.SystemKeyboard
 import com.limelight.shell.VolumeHud
 import com.limelight.shell.platform.SteamClient
 import com.limelight.shell.describeStreamFailure
+import com.limelight.shell.noFrameEndsStream
+import com.limelight.shell.withoutPicture
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
 import com.limelight.shell.platform.StreamBitmap
@@ -97,18 +99,28 @@ internal class NativeStream(
         // take Phase lock back to the default (consolePreferences)
         fun PreferenceConfiguration.ab() = apply { if (abFramePacing >= 0) framePacing = abFramePacing }
         if (psConsoleId != null) consolePreferences(PreferenceConfiguration.readPreferences(this, PsPrefs.forConsole(this, psConsoleId)).ab())
-        else PreferenceConfiguration.readPreferences(this).ab()
+        else PreferenceConfiguration.readPreferences(this).ab().also {
+            if (isInputOnly) {
+                withoutPicture(it)
+                // Android's launch leaves it out of the intent (GameLauncher); here the request reads the setting
+                it.useVirtualDisplay = false
+            }
+        }
     }
 
     /** The decoder's frames; the window draws them ([StreamVideo]). */
     val renderer = FfmpegVideoRenderer(selectedPresentation = PRESENTATION).also {
         // Its pictures go through the DELOS output (DELOS Pearl, Sharpen only, DELOS Tide) as the upscaler settings say, in the DELOS
-        // window and in an HDR stream's window (HdrDelosOutput); the menu changes it live
-        it.useDelosOutput(prefConfig)
+        // window and in an HDR stream's window (HdrDelosOutput); the menu changes it live. An input-only stream has none
+        if (!isInputOnly) it.useDelosOutput(prefConfig)
     }
 
     /** The window's keys, pointer and pads while the stream runs. */
     val input = StreamInput(this)
+
+    /** An input-only stream runs and its loader is gone: its message stands in place of the picture ([InputOnlyLayer]). UI thread state. */
+    var showsInputOnly by mutableStateOf(false)
+        private set
 
     @Volatile private var requestedBitrateKbps: Int? = null
 
@@ -357,10 +369,12 @@ internal class NativeStream(
                 serverCommands = transport.serverCommands(transport.pairedServerInfo())
                 goOn("the app list")
                 val requested = LinuxGameStreamTransport.GameStreamApp(target.appId, 0, target.appName, target.appUuid, false)
-                val app = SelectedApplication.verify(requested, transport.appList(), nameLookup = true)
+                // A PC may list both of its Remote Input entries under one title: their UUID tells them apart
+                val app = SelectedApplication.verify(requested, transport.appList(), nameLookup = !isInputOnly)
                 // The game is launched (and a running one quit, below) only for a stream the player still wants
                 goOn("the game's launch")
-                // The shell asked the player before a game that replaces a running one (GameLauncher): the running game is quit
+                // The shell asked the player before a game that replaces a running one (GameLauncher): the running game is quit, but
+                // never for Remote Input, which starts beside it
                 transport.prepareSession(app, request, NativeMoonlightCore.launchQueryParameters(),
                     LinuxGameStreamTransport.ExistingGameAction.QUIT_AND_LAUNCH)
             }
@@ -386,7 +400,11 @@ internal class NativeStream(
             }
             val started = NativeMoonlightConnection(
                 session, request, supportedVideoFormats(prefConfig, av1Decodable, if (hdrStream) hdr else HdrSupport.NONE, pyroWave), preferHardwareDecoder = true,
-                selectedPresentation = if (hdrStream) HDR_PRESENTATION else PRESENTATION, listener = this, renderer = renderer,
+                selectedPresentation = when {
+                    isInputOnly -> NativeMoonlightConnection.NO_PICTURE
+                    hdrStream -> HDR_PRESENTATION
+                    else -> PRESENTATION
+                }, listener = this, renderer = renderer,
                 remote = remote,
             )
             synchronized(lock) {
@@ -689,7 +707,8 @@ internal class NativeStream(
                 // The pads play the console; the fingers on the stream are its touchpad when the PlayStation settings say so
                 input.connectionStarted("playstation", PsPadSink(ps), if (ps.touchscreenIsTouchpad) TOUCH_MULTI else TOUCH_OFF) // l10n-ignore
             } else {
-                input.connectionStarted(connection?.sessionId.orEmpty())
+                // Without a picture to point at, the touch screen is a trackpad (MouseModeController.forceTrackpad)
+                input.connectionStarted(connection?.sessionId.orEmpty(), touchMode = if (isInputOnly) TOUCH_TRACKPAD else null)
                 // Sync the local clipboard to the PC (DelosStreamActivity.connectionStarted)
                 clipboardSync.handleFocusChange(true)
             }
@@ -707,13 +726,15 @@ internal class NativeStream(
      * The connection runs, but a decoder that rejects every frame would leave the player in front of a black stream: with no
      * decoded frame [noFrameMs] after the connection started, the start fails with Android's result for a video decoder that
      * could not start (a failed video stage, describeStreamFailure's decoder sentence). The connection's own watchdog only covers
-     * the network (ML_ERROR_NO_VIDEO_TRAFFIC, ML_ERROR_NO_VIDEO_FRAME). After Lee's (@waspsoton) NO_VIDEO readiness rule.
+     * the network (ML_ERROR_NO_VIDEO_TRAFFIC, ML_ERROR_NO_VIDEO_FRAME). After Lee's (@waspsoton) NO_VIDEO readiness rule. An
+     * input-only stream has no picture and stays ([noFrameEndsStream]).
      */
     private fun watchFirstFrame() {
         Thread({
             Thread.sleep(noFrameMs)
             runOnUiThread {
-                if (finishing || endedWithResult || renderer.hasDrawnFrame || renderer.renderCounters().delivered > 0) return@runOnUiThread
+                val shown = renderer.hasDrawnFrame || renderer.renderCounters().delivered > 0
+                if (!noFrameEndsStream(isInputOnly, connectedFlag, endedWithResult, finishing, shown)) return@runOnUiThread
                 DiagLog.e("Stream", "No video frame was decoded ${noFrameMs / 1000} s after the connection started") // l10n-ignore
                 failToStart(NativeMoonlightCore.stageName(STAGE_VIDEO_STREAM_START), MoonBridge.ML_ERROR_NO_VIDEO_FRAME, null)
             }
@@ -741,7 +762,8 @@ internal class NativeStream(
     override fun onStatusUpdate(status: Int) {
         DiagLog.i("Stream", "Connection quality: " + if (status == MoonBridge.CONN_STATUS_POOR) "poor" else "okay") // l10n-ignore
         runOnUiThread {
-            if (!finishing) connectionWarning.statusChanged(status, prefConfig.bitrate, prefConfig.disableWarnings)
+            // Without a picture there is no bitrate to lower
+            if (!finishing) connectionWarning.statusChanged(status, prefConfig.bitrate, prefConfig.disableWarnings || isInputOnly)
         }
     }
 
@@ -1110,6 +1132,7 @@ internal class NativeStream(
         // The arrival has handed over to the stream's picture: the statistics overlay appears (DelosStreamActivity.onStreamLoaderGone)
         stats?.onStreamArrived()
         entrance.arrived()
+        showsInputOnly = isInputOnly && connectedFlag
     }
 
     /**
@@ -1276,8 +1299,8 @@ internal class NativeStream(
     override val isLocalMouseCursorVisible: Boolean get() = input.localCursorVisible
     override fun toggleMouseLocalCursor() = input.toggleLocalCursor()
 
-    /** The touchscreen mode is offered where the computer has a touch screen (the one LinuxInput registered). */
-    override val mouseModeAvailable: Boolean get() = com.limelight.shell.ui.hasTouchscreen(this)
+    /** The touchscreen mode is offered where the computer has a touch screen (the one LinuxInput registered); an input-only stream's is fixed. */
+    override val mouseModeAvailable: Boolean get() = !isInputOnly && com.limelight.shell.ui.hasTouchscreen(this)
     override val activeMouseMode: Int get() = input.touchScreen.mouseMode
 
     /** MouseModeController.setStreamMouseMode: applies at once and is kept as this game's own value (the profile without a game). */
@@ -1430,6 +1453,9 @@ internal class NativeStream(
         /** The touchscreen modes a console stream uses (mouse_mode_list): multi-touch, its touchpad's touches, or touch disabled. */
         const val TOUCH_MULTI = 0
         const val TOUCH_OFF = 4
+
+        /** The touchscreen mode of an input-only stream (mouse_mode_list): trackpad natural. */
+        const val TOUCH_TRACKPAD = 2
 
         /** The engine draws into the shell's window (Compose); DELOS_VIDEO_PRESENTATION still overrides it for diagnostics. */
         const val PRESENTATION = "compose"

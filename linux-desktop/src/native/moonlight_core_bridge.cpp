@@ -153,6 +153,8 @@ std::string g_preferred_hardware_api;
 std::string g_session_id = "unassigned";
 std::string g_last_reported_decoder_status;
 std::string g_video_presentation = "compose";
+// An input-only stream (NativeMoonlightConnection.NO_PICTURE; Android: NoPictureRenderer): no decoder, the PC's one black picture is dropped
+bool g_no_picture = false;
 std::atomic<bool> g_egl_direct_active{false};
 std::atomic<bool> g_first_video_frame_logged{false};
 std::atomic<uint64_t> g_video_packets_received{0};
@@ -1320,7 +1322,8 @@ extern "C" int DelosLinuxStartConnection(PSERVER_INFORMATION server, PSTREAM_CON
     if (!g_prepared_start) return -2;
     stream->encryptionFlags = streamEncryptionFlags();
     videoCallbacks.capabilities = videoCapabilities;
-    return LiStartConnection(server, stream, &connectionCallbacks, &videoCallbacks, &audioCallbacks, nullptr, 0, nullptr, 0);
+    // Without video callbacks the core takes every picture with DR_OK, so it asks for no key frame
+    return LiStartConnection(server, stream, &connectionCallbacks, g_no_picture ? nullptr : &videoCallbacks, &audioCallbacks, nullptr, 0, nullptr, 0);
 }
 
 extern "C" JNIEXPORT void JNICALL
@@ -1699,12 +1702,13 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeStart(
         return -3;
     }
     g_session_id = session;
-    const char* presentation = std::getenv("DELOS_VIDEO_PRESENTATION");
+    g_no_picture = rendererChoice != nullptr && std::strcmp(rendererChoice, "none") == 0;
+    const char* presentation = g_no_picture ? nullptr : std::getenv("DELOS_VIDEO_PRESENTATION");
     g_video_presentation = presentation != nullptr ? presentation : (rendererChoice ? rendererChoice : "compose");
     g_egl_direct_active.store(false, std::memory_order_release);
     DelosGlFrames::enable();
-    if (g_video_presentation != "compose" && g_video_presentation != "sdl" && g_video_presentation != "compare" && g_video_presentation != "egl" &&
-        g_video_presentation != "hdr") {
+    if (!g_no_picture && g_video_presentation != "compose" && g_video_presentation != "sdl" && g_video_presentation != "compare" &&
+        g_video_presentation != "egl" && g_video_presentation != "hdr") {
         std::fprintf(stderr, "[DELOS SDL video] unknown DELOS_VIDEO_PRESENTATION='%s'; using Compose\n", g_video_presentation.c_str());
         g_video_presentation = "compose";
     }

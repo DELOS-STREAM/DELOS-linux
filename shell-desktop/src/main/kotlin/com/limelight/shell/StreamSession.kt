@@ -42,6 +42,10 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
         activityStarter = { app.startActivity(it) }
     }
 
+    /** The PC's Remote Input: this stream takes input only and never has a picture (DelosStreamActivity.isInputOnly). */
+    val isInputOnly: Boolean = !intent.hasExtra(com.limelight.ps.PsConnection.EXTRA_CONSOLE) &&
+        com.limelight.nvstream.http.NvApp.isInputOnly(intent.getStringExtra(com.limelight.DelosStreamActivity.EXTRA_APP_UUID))
+
     /** The stream is ending (the host stops it): the overlays stop waiting for it. */
     abstract val isFinishing: Boolean
 

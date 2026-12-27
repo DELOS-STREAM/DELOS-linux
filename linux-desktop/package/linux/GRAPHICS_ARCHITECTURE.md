@@ -34,7 +34,10 @@ First frame: when the connection runs but no frame has come out of the decoder
 Android's result for a video decoder that could not start ("This device couldn't
 start the video decoder."), instead of leaving the player in front of a black
 stream. The connection's own watchdog covers only the network (no video traffic,
-no complete frame). After Lee's (@waspsoton) NO_VIDEO readiness rule.
+no complete frame). After Lee's (@waspsoton) NO_VIDEO readiness rule. A Remote
+Input stream has no picture and stays: the bridge starts it without video
+callbacks (`NativeMoonlightConnection.NO_PICTURE`), so the core drops the PC's
+one black picture, opens no decoder and asks for no key frame.
 
 Measurement: `NativeStreamLinuxTest.decodedFramesAreDrawnAtTheNextRefresh`
 draws a 1280x800 90 fps clip at a 90 Hz refresh into an offscreen GLX context

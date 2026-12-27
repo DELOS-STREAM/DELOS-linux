@@ -6,6 +6,7 @@ import com.limelight.diag.DiagLog
 import com.limelight.diag.QuitLog
 import com.limelight.nvstream.http.HostHttpResponseException
 import com.limelight.nvstream.http.LimelightCryptoProvider
+import com.limelight.nvstream.http.NvApp
 import com.limelight.nvstream.http.PairingManager
 import com.limelight.nvstream.http.PairingTransport
 import com.limelight.desktop.discovery.LinuxDiscoveredHost
@@ -397,7 +398,9 @@ class LinuxGameStreamTransport(
             runningId != 0 && runningId == app.id ||
                 runningUuid.isNotBlank() && app.uuid.isNotBlank() && runningUuid.equals(app.uuid, ignoreCase = true)
             )
-        if (alreadyRunning && !selectedAppAlreadyRunning) {
+        // An input-only app starts beside the running one, which is never quit for it here (NvConnection.launchStep)
+        val besideRunning = alreadyRunning && !selectedAppAlreadyRunning && NvApp.isInputOnly(app.uuid)
+        if (alreadyRunning && !selectedAppAlreadyRunning && !besideRunning) {
             if (existingGameAction == ExistingGameAction.ASK) {
                 streamDiagnostic("another host app is active; waiting for the user's Resume Existing or Quit Game and Launch choice")
                 throw ExistingGameConflictException(runningId, runningUuid, serverState)
@@ -433,7 +436,7 @@ class LinuxGameStreamTransport(
         }
         var effectiveVerb = verb
         val response = try {
-            sessionRequest(alreadyRunning, verb, query)
+            sessionRequest(alreadyRunning && !besideRunning, verb, query)
         } catch (timeout: SocketTimeoutException) {
             if (verb != "launch") throw timeout
             streamDiagnostic("authenticated /launch timed out for appId=${app.id}; checking pinned host state before any retry")

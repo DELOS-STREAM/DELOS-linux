@@ -75,8 +75,11 @@ class StreamMenu(private val game: StreamSession) {
     var isOpen by mutableStateOf(false)
         private set
 
-    /** The stream's first-use hints (how to open this menu, a PlayStation's buttons); B and Esc close them before the game gets them. */
-    private val hints = StreamHints(game, scope).also { hints -> hints.watch { isOpen } }
+    /**
+     * The stream's first-use hints (how to open this menu, a PlayStation's buttons); B and Esc close them before the game gets them.
+     * An input-only stream's message says how to open the menu instead.
+     */
+    private val hints = StreamHints(game, scope).also { hints -> if (!game.isInputOnly) hints.watch { isOpen } }
 
     /** Returns whether the stream (or the open menu) must not see [event] (an open hint's B or Esc, the shortcut's final button). */
     fun onKey(event: KeyEvent): Boolean {
@@ -293,6 +296,7 @@ class StreamMenu(private val game: StreamSession) {
         override val gameName: String = (if (game.playStation != null) game.intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) else null)
             ?: game.intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME) ?: "Stream"
         override val playStation get() = game.playStation != null
+        override val inputOnly get() = game.isInputOnly
         override val sensaPad get() = com.limelight.shell.ps.PsDesktopStreams.sensaPad?.invoke() == true
         override val keyboardAndMouse get() = game.playStation?.supportsKeyboardAndMouse() ?: true
         override fun pressCreateButton() {
@@ -314,7 +318,7 @@ class StreamMenu(private val game: StreamSession) {
          */
         override val touchscreen get() = com.limelight.shell.ui.hasTouchscreen(game)
         override val onscreenControlsAvailable get() = touchscreen && game.onscreenControlsSupported
-        override val zoomAvailable get() = touchscreen && game.zoomAvailable
+        override val zoomAvailable get() = touchscreen && game.zoomAvailable && !inputOnly
 
         /** The screen's brightness where the platform can set it (a built-in panel's backlight). */
         override val screenBrightnessAvailable get() = game.screenBrightness != null
@@ -468,7 +472,7 @@ class StreamMenu(private val game: StreamSession) {
 
         // Ambient mode (More → Visuals): the stream's fill follows at once (StreamSession.ambient); kept in the profile like a menu
         // change of any other setting here (Ambient mode is never a game's own value, MenuSaveRule)
-        override val ambientAvailable get() = com.limelight.shell.settings.DesktopDecoders.ambientFill
+        override val ambientAvailable get() = com.limelight.shell.settings.DesktopDecoders.ambientFill && !inputOnly
         override val ambient get() = game.ambient
         override fun setAmbient(settings: com.limelight.binding.video.AmbientSettings) {
             if (settings == game.ambient) return

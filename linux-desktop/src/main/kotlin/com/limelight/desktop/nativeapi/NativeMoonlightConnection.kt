@@ -82,7 +82,8 @@ interface NativeStreamRenderer {
 /**
  * Owns one native Moonlight connection. Call [startBlocking] on an IO thread: the native call
  * performs DNS and the RTSP/control/audio/video/input handshakes before it returns. The caller
- * must provide real media callbacks; no discard renderer is substituted.
+ * must provide real media callbacks; no discard renderer is substituted, except for an input-only stream, whose
+ * [selectedPresentation] is [NO_PICTURE]: the PC's one black picture is dropped and no decoder is opened.
  */
 class NativeMoonlightConnection(
     private val session: LinuxPendingSession,
@@ -121,7 +122,7 @@ class NativeMoonlightConnection(
                         VideoDecoderBackend.SOFTWARE -> ""
                     }
                 }.orEmpty()
-                require(selectedPresentation in setOf("compose", "egl", "sdl", "compare", "hdr"))
+                require(selectedPresentation in setOf("compose", "egl", "sdl", "compare", "hdr", NO_PICTURE))
                 log("graphics selection decoder=${selectedApi.ifBlank { if (preferHardwareDecoder) "AUTO hardware" else "software" }} renderer=${graphicsSelection?.renderer?.implementation ?: "compose"} presentation=$selectedPresentation conversion=${graphicsSelection?.conversionPath?.joinToString("->") ?: "not-probed"} status=${graphicsSelection?.eligibility ?: "fallback"}; exact presentation passed to native bridge")
                 log("LiStartConnection beginning for appId=${session.app.id} verb=${session.verb} endpoint=$address ${settings.width}x${settings.height}@${settings.framesPerSecond} (stream ${settings.streamFramesPerSecond}) bitrate=${settings.bitrateKbps}kbps formats=0x${supportedVideoFormats.toString(16)} decoder=${if (preferHardwareDecoder) "automatic hardware with software fallback" else "software"}; session URL and input keys omitted")
                 val result = nativeStart(
@@ -300,6 +301,8 @@ class NativeMoonlightConnection(
 
     companion object {
         const val VIDEO_FORMAT_H264 = 0x0001
+        /** The presentation of a stream without a picture (NvApp.isInputOnly; Android: NoPictureRenderer). */
+        const val NO_PICTURE = "none"
         /** Limelight.h's SS_KBE_FLAG_NON_NORMALIZED. */
         const val SS_KBE_FLAG_NON_NORMALIZED = 0x01
         const val VIDEO_FORMAT_H265 = 0x0100

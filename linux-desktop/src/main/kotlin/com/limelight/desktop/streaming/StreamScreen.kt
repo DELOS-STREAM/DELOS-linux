@@ -185,6 +185,8 @@ internal fun StreamLayer(stream: NativeStream, hdr: Boolean) {
             renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Clamp) else null
         }
         StreamVideo(stream, video, hdr)
+        // Under the on-screen controls, which it keeps clear of
+        if (stream.showsInputOnly) InputOnlyLayer(stream)
         // The on-screen controls over the picture, unzoomed and unblurred, in the window that keeps the stream's books
         val controller = stream.virtualController
         if (controller != null && hdr == (stream.hdrStreamWindow != null)) {
@@ -222,8 +224,9 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) 
                 while (true) {
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull() ?: continue
-                    // The picture's size: the frame the window drew, or the HDR stream window's
-                    val current = if (hdr) stream.hdrStreamWindow?.pictureSize() else renderer.frame.value?.let { IntSize(it.width, it.height) }
+                    // The picture's size: the frame the window drew, or the HDR stream window's; without a picture the one the PC was asked for
+                    val current = if (stream.isInputOnly) IntSize(stream.prefConfig.width, stream.prefConfig.height)
+                        else if (hdr) stream.hdrStreamWindow?.pictureSize() else renderer.frame.value?.let { IntSize(it.width, it.height) }
                     val awt = event.nativeEvent as? MouseEvent
                     if (change.type == PointerType.Touch) {
                         if (event.type == PointerEventType.Press) input.pressSeen(touch = true)
@@ -277,7 +280,7 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) 
                 }
             }
         }) {
-        if (!hdr) StreamFrames(renderer, mode, { stream.ambient }, Modifier.fillMaxSize(), alignTop)
+        if (!hdr && !stream.isInputOnly) StreamFrames(renderer, mode, { stream.ambient }, Modifier.fillMaxSize(), alignTop)
     }
 }
 
