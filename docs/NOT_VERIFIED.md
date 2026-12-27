@@ -24,6 +24,7 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | Layouts of dual-screen handhelds | The AYN Thor was used only for the brightness of an HDR stream so far | Emulators and the shape simulator |
 | The View button of a controller on NVIDIA Shield TV | No device | Unit tests with the key codes of a reporter's log |
 | The HDR setting on devices that report HEVC Main 10 without HDR10 | No such device | Unit tests |
+| 1.7.4 as a whole on TVs, and streams on Wi-Fi 7 without the low-latency Wi-Fi mode | The changes were run on handhelds; no Wi-Fi 7 network here | The same changes in the development build on the AYN Odin 2, a stream on the AYN Thor; unit tests |
 | Phase lock frame pacing | Its effect is not measured yet | Not tested |
 | The cellular part of the network warning | No device with a SIM | Not tested |
 | Android TV and Google TV devices other than the TCL TV | No device; low-power TV boxes (Amlogic class) not tested | The TCL TV above |
@@ -58,7 +59,8 @@ is Linux-specific (state of 2026-12-16, release 1.7.0).
 | Feature | Why not | Tested instead |
 |---|---|---|
 | Steam Deck LCD | No device | Not tested |
-| Custom Steam Input layouts on the Steam Deck (#56) and the sound that starts again in long streams (#57) | Not yet run on a Steam Deck | Unit and native tests; the full Linux test run |
+| Custom Steam Input layouts on the Steam Deck in the reporter's game, Petit Planet (#56) | Not played here | Returnal on a Steam Deck in Game Mode with a virtual mouse, every mouse report recorded on the PC |
+| The sound that starts again in long streams (#57) | Not yet run on a Steam Deck | Unit and native tests; the full Linux test run |
 | Arch, CachyOS and other distributions on desktop PCs, the Arch package and the Flatpak outside the Deck | No recorded test run for 1.7.0 | Builds and package checks in the Linux release workflow |
 | NVIDIA graphics cards | No recorded test | Not tested |
 | Balanced frame pacing with the stream's cadence, in the DELOS window and the HDR window | Not yet run in a stream | Unit tests of the rule and of both windows' draw timing on a simulated clock (`RefreshFramePacingTest`, `StreamPacingTest`) |
