@@ -58,6 +58,12 @@ object ScreenInsets {
     /** How far a page's own hint bar stands above the bottom edge (its padding). */
     const val PAGE_HINT_LIFT = 24f
 
+    /**
+     * How far a quiet info pill in the bottom corner (the start screen's version) stands above the hint glyphs: with its height it stays
+     * within [GAP_BOTTOM], so it never meets the content.
+     */
+    const val CORNER_PILL_LIFT = 12f
+
     /** The header's lower edge from the top of the stage: the cutout and the status bar zoomed by [BarZoom]. */
     fun header(header: ScreenHeader, safeTop: Float): Float =
         safeTop + if (header == ScreenHeader.STATUS_BAR) Compact.STATUS_BAR * BarZoom.factor else 0f

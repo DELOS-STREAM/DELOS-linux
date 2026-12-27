@@ -76,10 +76,13 @@ import com.limelight.shell.ui.FocusGlow
 import com.limelight.shell.ui.FocusRing
 import com.limelight.shell.ui.Heading
 import com.limelight.shell.ui.InitialFocus
+import com.limelight.shell.ui.BarZoom
 import com.limelight.shell.ui.Compact
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalStage
 import com.limelight.shell.ui.LocalStatusBarEdges
+import com.limelight.shell.ui.ScreenFooter
+import com.limelight.shell.ui.ScreenInsets
 import com.limelight.shell.ui.StatusBarLayout
 import com.limelight.shell.ui.compact
 import com.limelight.shell.ui.placeBetween
@@ -158,8 +161,9 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
                     .padding(start = (Compact.SIDE + stage.safe.left).px, bottom = ((if (compact) 12f else 22f) + stage.safe.bottom).px), shrink = compact)
             }
             if (com.limelight.shell.ps.PLAYSTATION_SUPPORTED) com.limelight.shell.ps.PsModeSwitch(com.limelight.shell.ps.PsMode.preview, directSwitch,
-                y = stage.safe.top + (Compact.STATUS_BAR * com.limelight.shell.ui.BarZoom.factor - SettingsLayout.TABS_HEIGHT) / 2f,
+                y = stage.safe.top + (Compact.STATUS_BAR * BarZoom.factor - SettingsLayout.TABS_HEIGHT) / 2f,
                 onBar = true)
+            StartVersion(Modifier.align(Alignment.BottomEnd))
         }
     }) { ps ->
         if (ps) {
@@ -555,6 +559,19 @@ private fun startMenu(res: ShellText, pc: Pc, default: Boolean, actions: DeviceA
         MenuItem(Symbols.EDIT, res.getString(R.string.devices_menu_rename)) { actions.rename(pc) },
     ),
 )
+
+/**
+ * The version in the welcome's info pill (owner, 2026-12-27), on both sides of the start screen: over the button hints, flush with their
+ * right end, in the gap the content area keeps free above them ([ScreenInsets.CORNER_PILL_LIFT]). Display only.
+ */
+@Composable
+private fun StartVersion(modifier: Modifier) {
+    val stage = LocalStage.current
+    val bottom = ScreenInsets.footerContent(ScreenFooter.HINT_BAR, stage.safe.bottom) + ScreenInsets.CORNER_PILL_LIFT
+    Box(modifier.padding(end = (Compact.SIDE * BarZoom.factor + stage.safe.right).px, bottom = bottom.px).staggerEntrance()) {
+        Chip(Symbols.VERSION, appVersionLabel(textResources()))
+    }
+}
 
 /** The current profile in the start screen's bottom-left corner; A opens the profiles. [shrink]: a long name is cut to the width the chip gets. */
 @Composable
