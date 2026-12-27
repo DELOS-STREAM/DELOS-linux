@@ -288,10 +288,11 @@ Remote `android` = DELOS-android; its `main` is merged in regularly (`git merge 
 ```sh
 ./gradlew -p shell-desktop test
 cd linux-desktop && ./gradlew test -x buildNativeAdapters -x configureMoonlightCore -x buildMoonlightCore -x sdlVideoSmoke \
+  -x videoPlacementSmoke -x streamLimitsSmoke \
   -Dorg.gradle.java.installations.paths=/opt/homebrew/opt/openjdk@17/libexec/openjdk.jdk/Contents/Home
 ```
 
-About 15 tests fail on macOS because the native library cannot load there; they pass on Linux.
+About 50 tests fail on macOS because the native library cannot load there; they pass on Linux.
 
 ### On Linux (full build)
 
