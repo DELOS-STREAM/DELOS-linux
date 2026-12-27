@@ -12,6 +12,7 @@
     <!-- %1$s: game name. The PC was asked to quit the game and did not -->
     <string name="stream_quit_failed">PC neukončilo hru %1$s</string>
     <string name="stream_quit_success_generic">Aplikace byla úspěšně ukončena</string>
+    <string name="input_only_body">Dívej se na obrazovku svého PC. Tohle zařízení ho ovládá: dotyky, gamepady i klávesnice fungují tam.</string>
     <!-- The controller moves the mouse pointer of the PC (toggled with a button combination) -->
     <string name="stream_mouse_emulation_on">Emulace myši zapnuta</string>
     <string name="stream_mouse_emulation_off">Emulace myši vypnuta</string>

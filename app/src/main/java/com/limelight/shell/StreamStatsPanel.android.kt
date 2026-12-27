@@ -1,6 +1,7 @@
 package com.limelight.shell
 
 import com.limelight.shell.platform.Activity
+import android.graphics.RectF
 import android.view.Choreographer
 import android.view.View
 import android.view.ViewGroup
@@ -25,6 +26,7 @@ import com.limelight.shell.ui.systemAccentHue
 import com.limelight.shell.ui.zoomed
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.derivedStateOf
@@ -33,14 +35,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.snapshotFlow
 import com.limelight.shell.ui.LocalDelosColors
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.unit.IntSize
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.settings.AppearanceStore
 import com.limelight.shell.ui.LocalStage
+import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.StagePlan
 import com.limelight.shell.ui.StagePlanner
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -84,6 +89,17 @@ class StreamStatsPanel internal constructor(
     /** The stream's view has handed the panel over to the menu's copy: it draws nothing (and a Compact capsule's own window is gone). */
     private val streamHidden = mutableStateOf(false)
 
+    /** Where the visible controls of DELOS Geranos stand, pixels of the stream's window; empty without them. */
+    private val controls = mutableStateOf<List<RectF>>(emptyList())
+
+    /** The size of the frame the controls and the statistics lie on, pixels: [plan] may have been made for a window without its system bars. */
+    private val frame = mutableStateOf(IntSize.Zero)
+
+    /** The open menu lies over the controls, until it is about to close: what stays over it has its own place there. */
+    private val menuCovers = mutableStateOf(false)
+    private var placingJob: Job? = null
+    private var placedCompact = compact
+
     /** Counts the menu's openings and closings: a hand-over waiting for frames gives up once the next one started. */
     private var menuStep = 0
 
@@ -106,6 +122,19 @@ class StreamStatsPanel internal constructor(
     private fun present(show: Boolean, replay: Boolean = false) {
         presenceJob?.cancel()
         presenceJob = rollScope.launch { content.presence.to(show, appearance.reducedMotion, replay) }
+    }
+
+    /** The visible controls of DELOS Geranos stand at [places] now (pixels of the stream's window): the statistics keep clear of them. */
+    fun setControls(places: List<RectF>) {
+        controls.value = places
+    }
+
+    /** The panel goes to [place] with its animation; at once where nobody sees it go, and where its form was switched ([present] replays then). */
+    private fun place(place: StatsPlace?, compact: Boolean) {
+        val switched = compact != placedCompact
+        placedCompact = compact
+        placingJob?.cancel()
+        placingJob = rollScope.launch { content.placing.to(place, atOnce = appearance.reducedMotion || switched || !content.presence.visible) }
     }
 
     fun setEnabled(visible: Boolean) {
@@ -163,6 +192,7 @@ class StreamStatsPanel internal constructor(
     fun menuOpening(root: ViewGroup, index: Int) {
         val step = ++menuStep
         menuOpen.value = true
+        menuCovers.value = true
         if (!atTop) {
             roll(false)
             return
@@ -201,6 +231,7 @@ class StreamStatsPanel internal constructor(
      */
     fun menuClosing(close: () -> Unit) {
         ++menuStep
+        menuCovers.value = false
         roll(true)
         if (!streamHidden.value || !container.isShown) {
             close()
@@ -216,6 +247,7 @@ class StreamStatsPanel internal constructor(
     fun menuClosed() {
         ++menuStep
         menuOpen.value = false
+        menuCovers.value = false
         menuCopy = null
         streamHidden.value = false
         view.visibility = View.VISIBLE
@@ -226,7 +258,11 @@ class StreamStatsPanel internal constructor(
         if (rollShown == show) return
         rollShown = show
         rollJob?.cancel()
-        rollJob = rollScope.launch { content.roll.to(show, appearance.reducedMotion) }
+        rollJob = rollScope.launch {
+            // Back from the menu Full first leaves its own place, where the controls of DELOS Geranos show again: it unrolls in the next one
+            if (show && controls.value.isNotEmpty() && !appearance.reducedMotion) delay(PLACE_CHANGE_MS)
+            content.roll.to(show, appearance.reducedMotion)
+        }
     }
 
     /** Runs [action] in the first frame that is at least [frames] frames and [millis] ms after the next one. */
@@ -292,6 +328,14 @@ class StreamStatsPanel internal constructor(
             LocalDelosColors provides colors,
         ) {
             val compact = content.compactState.value
+            if (!inMenu) {
+                val px = density.density * stage.dpPerPx * scale
+                val taken = if (menuCovers.value && staysInMenu(safe)) emptyList() else controls.value
+                val whole = LocalStage.current.copy(stageWidth = frame.value.width / px, stageHeight = frame.value.height / px)
+                val target = rememberStatsPlace(content.stats.value, compact, position,
+                    remember(taken, px) { taken.map { StageBox(it.left / px, it.top / px, it.right / px, it.bottom / px) } }, whole, scale)
+                LaunchedEffect(target, compact) { place(target, compact) }
+            }
             // Composed while it shows and while it goes (StatsPresence)
             val visible by remember { derivedStateOf { content.presence.visible } }
             // Blurring what lies under a window makes the system draw the video itself instead of handing it to the display, and an HDR
@@ -303,14 +347,17 @@ class StreamStatsPanel internal constructor(
                 // Compact as its plain plate: the menu's window has blurred everything under it already
                 inMenu -> if (staysInMenu) Content()
                 streamHidden.value -> Unit
-                compact && !hdr && content.stats.value != null -> CompactStatsGlass({ content.presence.pill.value },
-                    fallback = { Content() }) { content.Content(windowGlass = true) }
+                (content.placing.place?.let { !it.full && !it.none } ?: compact) && !hdr && content.stats.value != null -> CompactStatsGlass(
+                    { content.presence.pill.value }, content.placing.place, content.placing.shown::value, fallback = { Content() }) { content.Content(windowGlass = true) }
                 else -> Content()
             }
         }
     }
 
     companion object {
+        /** A change of place has the panel out of sight by then ([StatsPlacing.to]), the frames until it starts included. */
+        private const val PLACE_CHANGE_MS = Motion.INFO_OUT + 100L
+
         /** The menu's window shows within a few frames of its first one; the stream's view stays until then (an overlap is not seen). */
         private const val OPEN_HANDOVER_FRAMES = 4
         private const val OPEN_HANDOVER_MS = 150L
@@ -337,6 +384,7 @@ class StreamStatsPanel internal constructor(
             val metrics = activity.resources.displayMetrics
             panel.plan = StagePlanner.plan(metrics.widthPixels / metrics.density, metrics.heightPixels / metrics.density,
                 com.limelight.shell.ui.StageSizing(com.limelight.shell.ui.panelMmPerDp(activity), appearance.stageSize))
+            (container.parent as View).addOnLayoutChangeListener { frame, _, _, _, _, _, _, _, _ -> panel.frame.value = IntSize(frame.width, frame.height) }
             view.setContent { panel.Hosted(inMenu = false) }
             container.addView(view, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT))
             return panel

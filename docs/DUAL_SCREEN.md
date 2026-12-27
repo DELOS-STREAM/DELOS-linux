@@ -483,7 +483,8 @@ The commands are `StreamCommands(menu, touch, sendKey)`. `DelosStreamActivity` b
    applies to the stream's window. Every tile calls the handler of its twin.
    The Controls tab (`ControlsPage`) has its own tiles in the order of `ControlTile`: on a PC Overlay, Bitrate, Upscaler,
    Frame generation, Brightness, Screenshot, More, Disconnect, Quit; on a console no Bitrate, Create added and Rest mode for
-   Quit. What the stream cannot do is left out and the rows share the rest. Every row of the stream menu's More is a tile or
+   Quit. What the stream cannot do is left out and the rows share the rest; [Remote Input](gui/START_AND_HOME.md#68-remote-input) has
+   Brightness, More and Disconnect. Every row of the stream menu's More is a tile or
    an item of More here (`MoreItem.of`, `tileOf`; `CompanionControlsTest` fails for a new row without a place).
 2. The menu's getters are not observable: `ControlsState` is read again after every command and once a second; an equal
    reading recomposes nothing.

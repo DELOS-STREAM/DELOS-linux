@@ -160,6 +160,12 @@ class DockGeometryTest {
     }
 
     @Test
+    fun anInputOnlyStreamHasNoPictureTilesAndCannotQuitTheAppOnThePc() {
+        assertEquals(listOf(BarItem.RESUME, BarItem.KEYBOARD, BarItem.TOUCH, BarItem.MORE, BarItem.DISCONNECT),
+            DockGeometry.items(playStation = false, touch = true, inputOnly = true))
+    }
+
+    @Test
     fun theFocusedTileIsWholeWithTheNextOnePeeking() {
         for ((name, s) in panels()) {
             val g = DockGeometry.forStage(s)

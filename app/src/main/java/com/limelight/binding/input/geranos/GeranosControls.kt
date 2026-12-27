@@ -3,6 +3,7 @@ package com.limelight.binding.input.geranos
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
+import android.graphics.RectF
 import android.os.Handler
 import android.os.Looper
 import android.view.Choreographer
@@ -24,6 +25,9 @@ import kotlin.math.hypot
 /** Takes the camera's mouse movement, in counts. */
 fun interface GeranosMouse { fun move(dx: Short, dy: Short) }
 
+/** Learns where the visible controls stand, pixels of the frame they lie on; empty while they are hidden. */
+fun interface GeranosPlaces { fun changed(places: List<RectF>) }
+
 /**
  * DELOS Geranos over a stream (docs/gui/GERANOS.md): one view that owns every finger ([GeranosTouch]) and draws the controls in the
  * on-screen controls' style. [pad] null draws and reacts without sending anything (a preview).
@@ -37,6 +41,13 @@ class GeranosControls(
     private val view = GeranosView(context)
     private var wanted = false
     private var opacity = opacity / 100f
+    private var watcher: GeranosPlaces? = null
+
+    /** Tells [places] where the visible controls stand (the sticks at rest), now and each time that changes: never for a touch alone. */
+    fun watch(places: GeranosPlaces) {
+        watcher = places
+        view.findPlaces(anew = true)
+    }
 
     init { OscStyle.refresh(context) }
 
@@ -57,11 +68,13 @@ class GeranosControls(
         wanted = true
         if (view.parent == null) frame.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         view.visibility = View.VISIBLE
+        view.findPlaces()
     }
 
     override fun hide(temporary: Boolean) {
         view.release()
         view.visibility = View.GONE
+        view.findPlaces()
         if (!temporary) wanted = false
     }
 
@@ -82,6 +95,8 @@ class GeranosControls(
 
     override fun refreshLayout() = view.layOut()
 
+    override fun addBounds(out: MutableList<RectF>) = view.addBounds(out)
+
     @SuppressLint("ViewConstructor")
     private inner class GeranosView(context: Context) : View(context), Choreographer.FrameCallback {
         private val density = resources.displayMetrics.density
@@ -91,6 +106,8 @@ class GeranosControls(
 
         /** How visible each control is, 0 to 1: a hidden button grows out of its place. */
         private var visible = FloatArray(0)
+        /** The controls the [watcher] knows, a bit each; 0 while hidden. */
+        private var placed = 0
         private var ticking = false
         private var lastFrame = 0L
         private val sent = PadState()
@@ -124,15 +141,50 @@ class GeranosControls(
             val next = GeranosTouch(layout) { if (haptics) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
             touch = next
             visible = FloatArray(layout.controls.size) { if (next.shown(layout.controls[it])) 1f else 0f }
+            findPlaces(anew = true)
             invalidate()
         }
 
+        /** [anew]: the controls may have moved; else only another set of visible ones (the drawer, a held button) is told. */
+        fun findPlaces(anew: Boolean = false) {
+            val watcher = watcher ?: return
+            val touch = touch ?: return
+            val controls = touch.layout.controls
+            var now = 0
+            if (visibility == VISIBLE) for (i in controls.indices) if (touch.shown(controls[i])) now = now or (1 shl i)
+            if (now == placed && !anew) return
+            placed = now
+            if (now == 0) return watcher.changed(emptyList())
+            val layout = touch.layout
+            val stick = GeranosLayout.STICK * layout.scale
+            watcher.changed(buildList {
+                controls.forEachIndexed { i, control -> if (now and (1 shl i) != 0) add(box(control.x, control.y, control.radius)) }
+                add(box(layout.stickX, layout.stickY, stick))
+                if (!layout.look) add(box(layout.rightX, layout.rightY, stick))
+            })
+        }
+
         override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) = layOut()
+
+        /** A round control's place in this view, from millimetres. */
+        private fun box(x: Float, y: Float, radius: Float) =
+            RectF(insetLeft + (x - radius) * pxPerMm, (y - radius) * pxPerMm, insetLeft + (x + radius) * pxPerMm, (y + radius) * pxPerMm)
+
+        /** The controls' room, the drawer's included: it opens without anything else moving. */
+        fun addBounds(out: MutableList<RectF>) {
+            val touch = touch?.takeIf { visibility == VISIBLE } ?: return
+            val layout = touch.layout
+            val stick = GeranosLayout.STICK * layout.scale
+            for (control in layout.controls) out += box(control.x, control.y, control.radius)
+            out += box(layout.stickX, layout.stickY, stick)
+            if (touch.right != null) out += box(layout.rightX, layout.rightY, stick)
+        }
 
         /** Lets every finger and button go. */
         fun release() {
             touch?.reset()
             send()
+            findPlaces()
         }
 
         override fun onDetachedFromWindow() {
@@ -164,6 +216,7 @@ class GeranosControls(
             }
             // A press goes out with its touch, not with the next frame
             send()
+            findPlaces()
             wake()
             return true
         }
@@ -186,6 +239,7 @@ class GeranosControls(
             lastFrame = frameTimeNanos
             touch.tick(seconds, android.os.SystemClock.uptimeMillis())
             send()
+            findPlaces()
             var moving = false
             touch.layout.controls.forEachIndexed { i, control ->
                 val goal = if (touch.shown(control)) 1f else 0f
@@ -281,7 +335,7 @@ class GeranosControls(
             val k = if (reach > 1f) 1f / reach else 1f
             val cx = stick.baseX * pxPerMm
             val cy = stick.baseY * pxPerMm
-            OscStyle.drawStick(canvas, cx, cy, 10f * scale * pxPerMm, 0f, cx + stick.x * k * GeranosStick.TRAVEL * pxPerMm, cy + stick.y * k * GeranosStick.TRAVEL * pxPerMm,
+            OscStyle.drawStick(canvas, cx, cy, GeranosLayout.STICK * scale * pxPerMm, 0f, cx + stick.x * k * GeranosStick.TRAVEL * pxPerMm, cy + stick.y * k * GeranosStick.TRAVEL * pxPerMm,
                 5f * scale * pxPerMm, stick.held, false, opacity, density)
         }
 

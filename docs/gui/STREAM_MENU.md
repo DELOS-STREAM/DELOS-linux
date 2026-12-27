@@ -109,6 +109,8 @@ On narrow stages (where the Compact strip's running row would keep less than 200
 
 The overlay appears only once the stream has arrived: when the launch arrival has handed over to the stream's picture (the loader is gone), never in the tunnel. It appears and goes with an animation on one clock for every view that draws it (`StatsPresence`): the Compact notch slides down out of the top edge on the popover spring (`POP_IN`, `EaseSpring`, held at its place instead of overshooting), with no outline along the top, and its readings slide in after it, fading, `ROLL_STEP` later; going, its readings go first and the notch slides back up `ROLL_STEP` later. In its own blurred window that window slides with the notch, so the blur never lies outside it. Full fades in and out on the same clock. This plays on the stream's arrival, when the Overlay tile turns it on or off or turns Full into Compact, and where it hides or comes back with the stream menu; at once with reduced motion.
 
+While DELOS Geranos shows, the overlay keeps clear of its controls: [GERANOS.md](GERANOS.md#layouts-geranoslayout).
+
 Network RTT warns at 60 ms and shows an error at 100 ms; frame loss warns at 1.5% and shows an error at 5%. Drawn FPS warns below 85% of the target and shows an error below 60%; the 1% low warns below 60%. Rate comparisons require a positive target. Only the readings change color.
 
 ### 1.5 Statistics panel, DELOS output rows
@@ -326,6 +328,8 @@ Three delayed actions use explicit main-Looper handlers:
 
 On a device with a touchscreen (`touchControlsAvailable`) the **Touch** tile stands before More on both kinds of stream. It has an On / Off pill and opens
 the page of the touch controls, [GERANOS.md](GERANOS.md).
+
+A [Remote Input](START_AND_HOME.md#68-remote-input) stream has Resume, Keyboard, Touch, More and Disconnect only. An open card covers its name and hints on every stage, so they fade out while it is open.
 
 Keyboard closes the menu and toggles the [Full keyboard](FULL_KEYBOARD.md). Overlay shows its On/Off/Compact state and
 opens the Statistics page (1.4). Brightness, Bitrate, Upscaler, Frame generation and More open pages. Upscaler shows its status; Frame generation shows

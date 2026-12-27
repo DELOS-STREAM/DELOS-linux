@@ -3,7 +3,9 @@ package com.limelight.nvstream.http;
 import com.limelight.LimeLog;
 
 public class NvApp {
-    public static final String REMOTE_INPUT_UUID = "8CB5C136-DA67-4F99-B4A1-F9CD35005CF4";
+    // The hosts' two Remote Input entries (docs/HOST_UTILITIES.md): Apollo's own and Vibepollo's session control
+    private static final String APOLLO_REMOTE_INPUT_UUID = "8CB5C136-DA67-4F99-B4A1-F9CD35005CF4";
+    private static final String VIBEPOLLO_REMOTE_INPUT_UUID = "9a1c5a25-58fe-40e0-b9aa-7d3f00000006";
     private String appName = "";
     private String appUUID = "";
     private int appId;
@@ -78,6 +80,18 @@ public class NvApp {
 
     public int getAppIndex() {
         return this.appIndex;
+    }
+
+    /**
+     * Whether the host's app with this UUID is its Remote Input: this device controls the PC, whose picture stays on its own screen. The
+     * host sends no video, and it starts beside whatever runs on the PC. The hosts write the UUID in either case.
+     */
+    public static boolean isInputOnly(String appUUID) {
+        return APOLLO_REMOTE_INPUT_UUID.equalsIgnoreCase(appUUID) || VIBEPOLLO_REMOTE_INPUT_UUID.equalsIgnoreCase(appUUID);
+    }
+
+    public boolean isInputOnly() {
+        return isInputOnly(appUUID);
     }
 
     public boolean isHdrSupported() {

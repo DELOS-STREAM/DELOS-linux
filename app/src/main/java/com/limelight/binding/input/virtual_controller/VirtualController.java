@@ -231,6 +231,15 @@ public class VirtualController implements OnScreenControls {
         return currentMode == ControllerMode.MoveButtons || currentMode == ControllerMode.ResizeButtons;
     }
 
+    @Override
+    public void addBounds(List<android.graphics.RectF> out) {
+        for (VirtualControllerElement element : elements) {
+            if (element.getVisibility() == View.VISIBLE) {
+                out.add(new android.graphics.RectF(element.getLeft(), element.getTop(), element.getRight(), element.getBottom()));
+            }
+        }
+    }
+
     public void showElements(){
         for(VirtualControllerElement element : elements){
             element.setVisibility(View.VISIBLE);

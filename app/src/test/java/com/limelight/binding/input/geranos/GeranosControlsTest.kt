@@ -3,6 +3,7 @@ package com.limelight.binding.input.geranos
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.RectF
 import android.os.Looper
 import android.os.SystemClock
 import android.view.MotionEvent
@@ -14,6 +15,7 @@ import com.limelight.nvstream.input.ControllerPacket
 import com.limelight.shadows.ShadowMoonBridge
 import com.limelight.shell.ui.panelMmPerDp
 import java.time.Duration
+import kotlin.math.abs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -82,6 +84,21 @@ class GeranosControlsTest {
     }
 
     private val released = Sent(0, 0, 0, 0, 0)
+
+    @Test
+    fun itsRoomIsEveryControlAndStickWhileItShows() {
+        for ((kind, sticks) in listOf(GeranosKind.CLEAN to 1, GeranosKind.GAMEPAD to 2)) {
+            val settings = GeranosSettings(kind = kind)
+            val controls = controls(settings)
+            val bounds = mutableListOf<android.graphics.RectF>().also(controls::addBounds)
+            assertEquals(GeranosLayout(960 / pxPerMm, 540 / pxPerMm, settings).controls.size + sticks, bounds.size)
+            val (x, y) = place(settings, GeranosButton.A)
+            assertTrue("$kind", bounds.any { it.contains(x, y) })
+            controls.hide(true)
+            assertEquals(emptyList<android.graphics.RectF>(), mutableListOf<android.graphics.RectF>().also(controls::addBounds))
+            controls.remove()
+        }
+    }
 
     @Test
     fun aHeldButtonGoesDownAfterTheGuardAndUpWithTheFinger() {
@@ -182,6 +199,39 @@ class GeranosControlsTest {
             assertFalse("$kind at no opacity", painted(place(settings.copy(touchpad = playStation), GeranosButton.A)))
             other.remove()
         }
+    }
+
+    @Test
+    fun whereTheControlsStandIsToldOnlyWhenItChanges() {
+        val told = mutableListOf<List<RectF>>()
+        val clean = GeranosSettings()
+        val controls = controls(clean)
+        controls.watch { told += it }
+        val closed = told.single()
+        assertEquals("A B X Y LT RT, the drawer's button and the stick", 8, closed.size)
+        val (x, y) = place(clean, GeranosButton.A)
+        assertTrue(closed.any { it.contains(x, y) && abs(it.width() - 13f * pxPerMm) < .1f })
+        swipe(560f to 120f, 100f)
+        touch(MotionEvent.ACTION_UP, 660f to 120f)
+        touch(MotionEvent.ACTION_DOWN, place(clean, GeranosButton.A))
+        pass(200)
+        touch(MotionEvent.ACTION_UP, place(clean, GeranosButton.A))
+        pass(200)
+        assertEquals("nothing for a touch", 1, told.size)
+        touch(MotionEvent.ACTION_DOWN, place(clean, GeranosButton.MORE))
+        touch(MotionEvent.ACTION_UP, place(clean, GeranosButton.MORE))
+        assertEquals("the open drawer", 8 + 11, told.last().size)
+        pass(5000)
+        assertEquals(closed, told.last())
+        assertEquals(3, told.size)
+        controls.update(clean.copy(kind = GeranosKind.GAMEPAD), false, 60)
+        assertEquals("both sticks", 17 + 2, told.last().size)
+        controls.hide(true)
+        assertTrue(told.last().isEmpty())
+        controls.show()
+        assertEquals(19, told.last().size)
+        controls.remove()
+        assertTrue(told.last().isEmpty())
     }
 
     private fun painted(at: Pair<Float, Float>): Boolean {

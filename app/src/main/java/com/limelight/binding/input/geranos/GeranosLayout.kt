@@ -130,6 +130,9 @@ class GeranosLayout(val width: Float, val height: Float, val settings: GeranosSe
     }
 
     companion object {
+        /** The radius of a stick at rest. */
+        const val STICK = 10f
+
         /** The radius of a rarely used button. */
         const val RARE = 3.75f
 

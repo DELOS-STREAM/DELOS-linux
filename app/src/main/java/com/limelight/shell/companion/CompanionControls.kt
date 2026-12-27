@@ -26,9 +26,12 @@ internal enum class ControlTile {
     OVERLAY, BITRATE, UPSCALER, FRAME_GEN, BRIGHTNESS, SCREENSHOT, MORE, CREATE, DISCONNECT, QUIT;
 
     companion object {
-        /** The tiles of a stream: a console keeps its bitrate for the session and has the Create button; what the stream cannot do is left out. */
-        fun of(playStation: Boolean, upscaler: Boolean = true, frameGen: Boolean = true, brightness: Boolean = true): List<ControlTile> = entries.filter {
-            when (it) {
+        /**
+         * The tiles of a stream: a console keeps its bitrate for the session and has the Create button; what the stream cannot do is left out.
+         * An [inputOnly] stream has no picture tiles and no Quit ([StreamMenuHost.inputOnly]).
+         */
+        fun of(playStation: Boolean, upscaler: Boolean = true, frameGen: Boolean = true, brightness: Boolean = true, inputOnly: Boolean = false): List<ControlTile> = entries.filter {
+            if (inputOnly && it in PICTURE_AND_QUIT) false else when (it) {
                 BITRATE -> !playStation
                 CREATE -> playStation
                 UPSCALER -> upscaler
@@ -37,6 +40,8 @@ internal enum class ControlTile {
                 else -> true
             }
         }
+
+        private val PICTURE_AND_QUIT = setOf(OVERLAY, BITRATE, UPSCALER, FRAME_GEN, SCREENSHOT, QUIT)
 
         /** How many tiles each row of [count] has, [columns] at most: the rows share them, so the tiles fill the panel and a left out one leaves no hole. */
         fun rows(count: Int, columns: Int = 3): List<Int> {
@@ -224,7 +229,7 @@ internal data class ControlsState(
             val gyroEnabled = menu.gyroSmoothingEnabled
             return ControlsState(
                 playStation = menu.playStation,
-                tiles = ControlTile.of(menu.playStation, menu.upscalerAvailable, menu.frameGenAvailable, menu.screenBrightnessAvailable),
+                tiles = ControlTile.of(menu.playStation, menu.upscalerAvailable, menu.frameGenAvailable, menu.screenBrightnessAvailable, menu.inputOnly),
                 more = MoreItem.visible(rows, menu.keyboardAndMouse, menu.touchControlsAvailable),
                 overlay = OverlayMode.of(menu.overlayOn, menu.overlayCompact),
                 overlaySize = menu.overlaySize,

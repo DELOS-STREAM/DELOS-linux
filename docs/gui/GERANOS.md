@@ -20,6 +20,21 @@ description "Touch controls".
 Sizes are physical, in millimetres along the thumb's arc from the lower right corner (`panelMmPerDp`, else 160 dpi). A screen without room for
 the chosen size gets smaller controls (`GeranosLayout.scale`), never overlapping ones. Display cutouts are left free.
 
+**The layout has priority** (owner, 2026-12-27; rule L19 of [../DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md)): it rests on research, so statistics, hints and buttons adapt to it and
+never the other way round.
+
+The statistics (`StatsPlace.kt · statsPlace`) keep 24 stage px to every control that shows, the sticks at rest and the open drawer included. Where their
+own place is not free:
+
+| Statistics | What they do, in this order |
+|---|---|
+| Compact | The topmost free row in the upper half that holds three or four pinned readings, at the top edge still as the notch, lower down as a plate that is round on every side. The sign and the running row stay where they fit; then the gaps shrink, the labels get short and readings leave (at least one stays) |
+| Full | The nearest free place in its corner's half of the screen, else the compact form with the running row as its second line, on that side where the row has room |
+
+The text and the player's size stay. The change is a fade-through (`StatsPlacing`), so the statistics cross no control. A finger on them belongs to DELOS
+Geranos: the running row cannot be swiped meanwhile. Under the open stream menu, which covers the controls, the statistics have their own place. The
+free layout changes nothing.
+
 | Layout | On the screen | Camera |
 |---|---|---|
 | Clean (default) | Floating stick, A B X Y, RT, LT and the drawer's button; the drawer shows the rest at fixed places and closes 4 s after the last use | Free space on the right |
@@ -54,6 +69,9 @@ The state goes out with the touch that changes it and once per display frame whi
 change it is repeated three times, 25 ms apart, so a lost packet leaves nothing held. The stream menu, a lost window, Picture-in-Picture and a hidden overlay let
 everything go. The stream menu's edge swipe is taken before the overlay sees it.
 
+`GeranosControls.watch` tells where the visible controls stand, only when that changes (another layout or size, the drawer, a held extra button, shown or
+hidden), never for a touch alone.
+
 ### In the stream menu (`MenuPage.TOUCH`)
 
 The **Touch** tile (touchscreens only) opens the same rows as Settings (`GeranosPrefs.rows` and `SettingsCatalog`), applied to the running controls at once and
@@ -72,6 +90,8 @@ game. The controls are hidden while a gamepad is connected; the stream menu show
 |---|---|
 | Touch rules, camera, latches, drawer, layouts on six shapes and three sizes | `GeranosTouchTest` |
 | Which rows show | `GeranosPrefsTest` |
+| The statistics beside the controls: every layout, size and corner on seven screens | `StatsPlaceTest`; `GeranosControlsTest` for what the controls tell |
+| The same on an emulator, with the real overlay | `StatsBenchActivity` with `--es overlay full\|compact --es geranos clean\|action\|gamepad` (its comment lists the rest) |
 | The look | Previews `osc_preview` and `settings` with `--es preview_geranos clean\|action\|gamepad` |
 
 ### Not verified

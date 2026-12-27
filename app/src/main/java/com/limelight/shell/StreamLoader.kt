@@ -71,6 +71,8 @@ class StreamLoader private constructor(
      * longer than [QUIET_MS] (the kept session was lost and a new one opens), the normal scene appears.
      */
     private val quiet: Boolean = false,
+    /** The stream takes input only ([com.limelight.nvstream.http.NvApp.isInputOnly]): the loader ends with the connection, no picture follows. */
+    private val inputOnly: Boolean = false,
 ) : ConnectionProgress {
     private val stages = LaunchStageQueue(LaunchHandoff.line, LaunchHandoff.lineAt, LINE_MS)
     private val changes = Channel<Unit>(Channel.CONFLATED)
@@ -251,7 +253,8 @@ class StreamLoader private constructor(
             val cover = if (!com.limelight.shell.ui.shaderBackgroundsAvailable() && !playStation) pcUuid?.let { loadCover(activity, it, appId) } else null
             val logo = if (playStation) null else LaunchHandoff.logo
             val hue = ((title.hashCode() and 0x7fffffff) % 360).toFloat()
-            val info = parameters(activity.resources, config, 0, config.width, config.height)
+            val inputOnly = !playStation && com.limelight.nvstream.http.NvApp.isInputOnly(intent.getStringExtra(DelosStreamActivity.EXTRA_APP_UUID))
+            val info = if (inputOnly) "" else parameters(activity.resources, config, 0, config.width, config.height)
             val card = LaunchCard(0, title, greeting(activity.resources, pcName),
                 GameArt("$pcUuid/$appId", hue, (hue + 35f) % 360f, Symbols.SPORTS_ESPORTS, cover),
                 if (playStation) null else LaunchHandoff.background, logo, info, playStation = playStation)
@@ -260,8 +263,9 @@ class StreamLoader private constructor(
             // A quiet loader has no opening, so the decoder prepares none (reduced motion's path). A TV takes the same calm path: the
             // hyperspace tunnel (an AGSL shader every frame) and the warped video arrival are beyond its GPU (docs/gui/PERFORMANCE.md)
             val still = appearance.reducedMotion || com.limelight.shell.ui.isTvDevice(activity)
-            val calm = still || quiet
-            val loader = StreamLoader(activity, pcName, info, calm, quiet)
+            // So does an input-only stream: there is no picture to warp
+            val calm = still || quiet || inputOnly
+            val loader = StreamLoader(activity, pcName, info, calm, quiet, inputOnly)
             val colors = if (playStation) com.limelight.shell.ps.playStationColors() else delosColors(appearance, systemAccentHue(activity))
             loader.detach = addStreamOverlay(activity) {
                 CompositionLocalProvider(LocalDelosColors provides colors) {
@@ -305,13 +309,10 @@ class StreamLoader private constructor(
             val streaming = loader.streaming.value
             LaunchedEffect(streaming, drained) {
                 if (!streaming || !drained) return@LaunchedEffect
-                // Bounded: a decoder that never reports a rendered frame must not leave the tunnel up for ever
-                withTimeoutOrNull(FRAME_WAIT_MS) {
-                    while (!loader.activity.isFinishing && !loader.arrival.isLaunchFrameReady) delay(16)
-                }
+                awaitFirstPicture(loader.inputOnly, FRAME_WAIT_MS, { loader.activity.isFinishing }, { loader.arrival.isLaunchFrameReady })
                 if (loader.activity.isFinishing) return@LaunchedEffect
                 if (quiet) { loader.remove(); return@LaunchedEffect }
-                loader.parameters.value = loader.activity.launchStreamParameters
+                if (!loader.inputOnly) loader.parameters.value = loader.activity.launchStreamParameters
                 progress.animateTo(1f, tween(250, easing = EaseOut))
                 var effectAvailable = !reducedMotion
                 val firstLegMs = (HyperspaceConfig.OPENING_MS * LaunchArrival.READY_CHECK_AT).toInt()

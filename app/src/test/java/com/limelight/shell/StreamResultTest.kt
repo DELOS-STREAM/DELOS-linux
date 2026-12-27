@@ -71,6 +71,18 @@ class StreamFailureTextTest {
     }
 
     @Test
+    fun theFrameWatchdogEndsAStreamWithoutAPictureButNeverAnInputOnlyOne() {
+        fun ends(inputOnly: Boolean = false, connected: Boolean = true, ended: Boolean = false, finishing: Boolean = false, shown: Boolean = false) =
+            noFrameEndsStream(inputOnly, connected, ended, finishing, shown)
+        assertTrue(ends())
+        assertFalse(ends(inputOnly = true))
+        assertFalse(ends(shown = true))
+        assertFalse(ends(connected = false))
+        assertFalse(ends(ended = true))
+        assertFalse(ends(finishing = true))
+    }
+
+    @Test
     fun portsAndABlockedNetworkAreHintsInTheDetails() {
         val text = start(-1, ports = "TCP 47984\nUDP 47998", blocked = true)
         assertEquals("This network seems to block DELOS.", text.sentence)

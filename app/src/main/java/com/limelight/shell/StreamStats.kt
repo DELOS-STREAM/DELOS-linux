@@ -253,6 +253,9 @@ internal class StreamStatsContent(
     /** The panel appearing and going (owner, 2026-12-05). */
     val presence = StatsPresence(shown = !hidden)
 
+    /** Where the panel stands beside the controls of DELOS Geranos. */
+    val placing = StatsPlacing()
+
     /** Compact's scrolling row; every view of the capsule shows it at the same place. */
     private var ticker = StatsTicker()
 
@@ -266,7 +269,9 @@ internal class StreamStatsContent(
     internal fun Content(windowGlass: Boolean = false) {
         val snapshot = stats.value ?: return
         CompositionLocalProvider(com.limelight.shell.ui.LocalDelosColors provides colors) {
-            StatsOverlay(snapshot, compactState.value, position, colors, windowGlass, roll, ticker, presence)
+            val place = placing.place
+            StatsOverlay(snapshot, if (place != null) !place.full else compactState.value, position, colors, windowGlass, roll, ticker, presence,
+                place, placing.shown::value)
         }
     }
 }
@@ -356,6 +361,25 @@ internal class StatsPresence(shown: Boolean) {
         }
         launch { pill.animateTo(target, tween(Motion.POP_IN, if (show) 0 else Motion.ROLL_STEP, EaseSpring)) }
         launch { readings.animateTo(target, tween(Motion.FADE, if (show) Motion.ROLL_STEP else 0, Motion.Ease)) }
+    }
+}
+
+/**
+ * The panel's [place] beside the controls of DELOS Geranos (null: its own place) and its change to another one: a fade-through, so it
+ * crosses no control on the way and its readings change while nobody sees them. One clock for every view that draws the panel.
+ */
+internal class StatsPlacing {
+    var place by mutableStateOf<StatsPlace?>(null)
+        private set
+
+    /** How far the panel shows at its [place]. */
+    val shown = Animatable(1f)
+
+    /** To [next], from wherever the last change is; [atOnce] with reduced motion or while the panel is not on the screen. */
+    suspend fun to(next: StatsPlace?, atOnce: Boolean) {
+        if (next != place && !atOnce) shown.animateTo(0f, tween(Motion.INFO_OUT, easing = Motion.Ease))
+        place = next
+        if (atOnce) shown.snapTo(1f) else shown.animateTo(1f, tween(Motion.FADE, easing = Motion.Ease))
     }
 }
 

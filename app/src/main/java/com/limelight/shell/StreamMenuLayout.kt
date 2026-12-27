@@ -613,12 +613,15 @@ internal class DockGeometry(
         /**
          * The tiles of this stream's row: a console's has no Keyboard; a device that cannot run the upscaler (a TV) has no Upscaler tile
          * (the Bitrate slot) and one without frame generation no Frame generation tile (the Upscaler slot). Only a
-         * touchscreen has [touch], the tile of DELOS Geranos.
+         * touchscreen has [touch], the tile of DELOS Geranos. An [inputOnly] stream has no picture tiles and no Quit ([StreamMenuHost.inputOnly]).
          */
-        fun items(playStation: Boolean, upscaler: Boolean = true, frameGen: Boolean = true, touch: Boolean = false): List<BarItem> =
+        fun items(playStation: Boolean, upscaler: Boolean = true, frameGen: Boolean = true, touch: Boolean = false, inputOnly: Boolean = false): List<BarItem> =
             BarItem.entries.filter {
-                !(playStation && it == BarItem.KEYBOARD) && (upscaler || it != BarItem.BITRATE) && (frameGen || it != BarItem.UPSCALER) && (touch || it != BarItem.TOUCH)
+                !(playStation && it == BarItem.KEYBOARD) && (upscaler || it != BarItem.BITRATE) && (frameGen || it != BarItem.UPSCALER) && (touch || it != BarItem.TOUCH) &&
+                    !(inputOnly && it in PICTURE_AND_QUIT)
             }
+
+        private val PICTURE_AND_QUIT = setOf(BarItem.OVERLAY, BarItem.BRIGHTNESS, BarItem.BITRATE, BarItem.UPSCALER, BarItem.QUIT)
 
         /**
          * The dock of this stage for the row's [items]: the prototype's where the stage is the prototype's 1920 across or wider, else the

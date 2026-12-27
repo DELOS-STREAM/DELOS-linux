@@ -154,6 +154,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     public StreamConnection conn;
     // The PlayStation console this stream plays (PsConnection.EXTRA_CONSOLE), or null for a PC stream
     private String psConsoleId;
+    // The PC's Remote Input: the stream takes input only and never has a picture (NvApp.isInputOnly)
+    private boolean inputOnly;
     private StreamLoader spinner;
     // The loader for its whole life: spinner is dropped once connected, but the loader shows through the opening animation
     private StreamLoader loader;
@@ -259,7 +261,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     private final Runnable firstFrameDeadline = new Runnable() {
         @Override
         public void run() {
-            if (!connected || endedWithResult || isFinishing() || surfaceController.isLaunchFrameReady()) return;
+            if (!StreamResultKt.noFrameEndsStream(inputOnly, connected, endedWithResult, isFinishing(), surfaceController.isLaunchFrameReady())) return;
             endedWithResult = true;
             DiagLog.e("Stream", "No video frame was shown " + (com.limelight.shell.StreamResultKt.NO_FRAME_MS / 1000) + " s after the connection started"); // l10n-ignore
             String stage = MoonBridge.getStageName(com.limelight.shell.StreamResultKt.STAGE_VIDEO_STREAM_START);
@@ -360,6 +362,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         if (psConsoleId != null) prefConfig.framePacing = PsPrefs.INSTANCE.framePacing(prefConfig.framePacing);
         // DELOS Pearl or DELOS Tide that Settings shows greyed out for this device's GPU does not run (GpuFitStore)
         new com.limelight.shell.settings.GpuFitStore(this).applyTo(prefConfig);
+        inputOnly = psConsoleId == null && NvApp.isInputOnly(getIntent().getStringExtra(EXTRA_APP_UUID));
+        if (inputOnly) com.limelight.shell.InputOnlyKt.withoutPicture(prefConfig);
         tombstonePrefs = DelosStreamActivity.this.getSharedPreferences("DecoderTombstone", 0);
         windowController = new StreamWindowController(this, prefConfig, new WindowHost());
         surfaceController = new StreamSurfaceController(this::runOnUiThread, prefConfig, new SurfaceHost());
@@ -409,7 +413,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         spinner = loader = StreamLoader.show(this, prefConfig);
         // The second panel of a dual-screen device (docs/DUAL_SCREEN.md); shows nothing when there is none or this stream is on an external display
         companionHost = CompanionHost.forStream(this, getIntent().getStringExtra(EXTRA_PC_NAME), getIntent().getStringExtra(EXTRA_APP_NAME),
-                getIntent().getStringExtra(EXTRA_PC_UUID), StreamLoader.parameters(getResources(), prefConfig, 0, prefConfig.width, prefConfig.height));
+                getIntent().getStringExtra(EXTRA_PC_UUID),
+                inputOnly ? null : StreamLoader.parameters(getResources(), prefConfig, 0, prefConfig.width, prefConfig.height));
 
         Display currentDisplay = null;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -779,7 +784,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         // Initialize trackpad contexts
         pointerHandler.createTrackpadContexts();
 
-        if (Objects.equals(launch.appUUID, NvApp.REMOTE_INPUT_UUID)) {
+        if (inputOnly) {
             // Force trackpad mode since we won't see anything on the screen
             mouseModeController.forceTrackpad();
         } else {
@@ -882,6 +887,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                 ? new GeranosControls(controllerHandler, (FrameLayout)rootView, this,
                         prefConfig.geranosSettings, prefConfig.geranosHaptics, playStation, prefConfig.oscOpacity, conn::sendMouseMove)
                 : new VirtualController(controllerHandler, (FrameLayout)rootView, this, playStation);
+        // The statistics keep clear of the controls, which never move for them
+        if (statsPanel != null && virtualController instanceof GeranosControls) ((GeranosControls) virtualController).watch(statsPanel::setControls);
         virtualController.refreshLayout();
         virtualController.show();
     }
@@ -953,6 +960,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             prefConfig.onscreenController = prefConfig.geranos;
         } else if (virtualController instanceof GeranosControls) {
             ((GeranosControls) virtualController).update(prefConfig.geranosSettings, prefConfig.geranosHaptics, prefConfig.oscOpacity);
+            if (inputOnly && streamMenu != null) streamMenu.onScreenControlsMoved();
         }
     }
 
@@ -1126,7 +1134,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                     psConsoleId != null
                             ? psSettings().getBoolean(com.limelight.ps.PsPrefs.SOUND_ON_DEVICE, true)
                             : prefConfig.soundOnDevice, psConsoleId == null && prefConfig.lowLatencyAudio),
-                    decoderRenderer, DelosStreamActivity.this);
+                    inputOnly ? new com.limelight.binding.video.NoPictureRenderer() : decoderRenderer, DelosStreamActivity.this);
         }
 
         @Override
@@ -1766,6 +1774,19 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     public void onStreamLoaderGone() {
         if (companionHost != null) companionHost.onLoaderDone();
         if (statsPanel != null) statsPanel.onStreamArrived();
+        if (inputOnly && connected && streamMenu != null) streamMenu.showInputOnly();
+    }
+
+    /** The PC's Remote Input: this stream takes input only and never has a picture. */
+    public boolean isInputOnly() {
+        return inputOnly;
+    }
+
+    /** The room the on-screen controls take on the stream, in px of its window: what stands between them keeps clear (rule L19). */
+    public List<android.graphics.RectF> onScreenControlBounds() {
+        List<android.graphics.RectF> bounds = new ArrayList<>();
+        if (virtualController != null) virtualController.addBounds(bounds);
+        return bounds;
     }
 
     /** The loader is on screen and can be cancelled (by B, Back or its Cancel pill). */
@@ -1942,7 +1963,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
-                if (prefConfig.disableWarnings) {
+                // Without a picture there is no bitrate to lower
+                if (prefConfig.disableWarnings || inputOnly) {
                     return;
                 }
 
@@ -1998,7 +2020,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                 connecting = false;
                 timerHandler.postDelayed(firstFrameDeadline, com.limelight.shell.StreamResultKt.NO_FRAME_MS);
                 // Delos: the stream's first-use hints, once the first picture shows
-                if (streamMenu != null && !isOnExternalDisplay()) streamMenu.streamStarted();
+                if (streamMenu != null && !isOnExternalDisplay() && !inputOnly) streamMenu.streamStarted();
                 if (StreamAb.getArmed() && StreamAb.getSeconds() > 0) {
                     timerHandler.postDelayed(abRunOver, StreamAb.getSeconds() * 1000L);
                 }
@@ -2116,6 +2138,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     @Override
     public void setHdrMode(boolean enabled, byte[] hdrMetadata) {
+        if (inputOnly) return;
         hdrActive = enabled;
         surfaceController.setHdrMode(enabled, hdrMetadata);
     }

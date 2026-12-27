@@ -215,6 +215,13 @@ fun describeNoH264Decoder(res: ShellText): ResultText = ResultText(
  */
 const val NO_FRAME_MS = 10_000L
 
+/**
+ * Whether a stream still without a shown frame [NO_FRAME_MS] after it started ends with that result. An input-only stream
+ * ([com.limelight.nvstream.http.NvApp.isInputOnly]) never shows one and stays; a lost connection still ends it on its own path.
+ */
+fun noFrameEndsStream(inputOnly: Boolean, connected: Boolean, ended: Boolean, finishing: Boolean, frameShown: Boolean): Boolean =
+    !inputOnly && connected && !ended && !finishing && !frameShown
+
 /** common-c's STAGE_VIDEO_STREAM_START: the stage a decoder that never shows a frame is reported under. */
 const val STAGE_VIDEO_STREAM_START = 9
 

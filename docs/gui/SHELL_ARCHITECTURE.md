@@ -174,7 +174,7 @@ DELOS for Linux backend.)
 A connection stop that runs longer than `STOP_WARN_MS` (2 s) is logged while it hangs and again with its whole time when it
 ends (`slowStopWarning`); nothing is forced. A connection that runs while no frame was shown `NO_FRAME_MS` (10 s, common-c's
 first-frame budget) after it started fails to start with the video decoder's result (`describeNoVideoFrame`), not a black
-stream. When the stream menu opens it takes the input: every key and mouse button held on the PC is let go
+stream; [Remote Input](START_AND_HOME.md#68-remote-input), which has no picture, is left alone. When the stream menu opens it takes the input: every key and mouse button held on the PC is let go
 (`releaseHeldInput`). (After Lee's (@waspsoton) DELOS for Linux backend.)
 
 ### 4.2 Outcomes

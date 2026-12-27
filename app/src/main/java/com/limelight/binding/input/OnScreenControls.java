@@ -21,6 +21,9 @@ public interface OnScreenControls {
     /** Takes them off the stream for good. */
     void remove();
 
+    /** Adds the room each control takes to {@code out}, in px of the frame they are drawn in; nothing while they are hidden. */
+    void addBounds(java.util.List<android.graphics.RectF> out);
+
     /** The user is moving or resizing them: touches must not reach the stream. */
     boolean isEditing();
 }

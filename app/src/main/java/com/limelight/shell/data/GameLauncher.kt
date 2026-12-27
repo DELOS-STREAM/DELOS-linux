@@ -103,7 +103,8 @@ class GameLauncher(private val activity: Activity, private val repo: PcRepositor
             app: NvApp,
         ): Start {
             val settings = GameSettingsStore(ProfileStore.currentSettings(activity), details.uuid, app.appId)
-            val wantsVirtual = settings.preferences.getBoolean("checkbox_use_virtual_display",
+            // An input-only app shows nothing, so it needs no display of its own
+            val wantsVirtual = !app.isInputOnly && settings.preferences.getBoolean("checkbox_use_virtual_display",
                 PreferenceConfiguration.readPreferences(activity).useVirtualDisplay)
             val virtualReady = details.vDisplaySupported && details.vDisplayDriverReady
             val intent = ServerHelper.createStartIntent(activity, app, details, binder, wantsVirtual && virtualReady)

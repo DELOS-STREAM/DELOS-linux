@@ -73,21 +73,42 @@ private fun pageTag(section: Int): String = when (section) {
 }
 
 /**
+ * Where the statistics stand beside the controls of DELOS Geranos ([controls], pixels of the overlay's stage) for the stream's readings
+ * [s]; null at today's place ([statsPlace]). [scale]: the overlay's size, by which [stage] is zoomed.
+ */
+@Composable
+internal fun rememberStatsPlace(s: StreamStats?, compact: Boolean, position: StatsPosition, controls: List<StageBox>, stage: StageMetrics,
+                                scale: Float): StatsPlace? {
+    if (s == null || controls.isEmpty()) return null
+    val words = StatsWords(stringResource(R.string.stats_overlay_sign), StatsMetric.pins.map { stringResource(labels[it.ordinal]) },
+        compactPinShortLabels(), tide = s.gameFps >= 0f && s.shownFps >= 0f)
+    val encrypted = com.limelight.diag.StreamEncryption.last != null
+    val height = remember(s, encrypted) { fullStatsHeight(StatsMetric.entries.filterTo(HashSet()) { statsApplicable(it, s, encrypted) }) }
+    return remember(compact, position, stage, controls, height, words) {
+        statsPlace(compact, position, stage, STATS_CONTROL_AIR / scale, controls, height, words)
+    }
+}
+
+/**
  * The statistics overlay as approved in `build/stats-proto` (#162): Full is the C panel (660 stage px, flat 72 % plate with an
  * accent wash, frame-time trace, grouped two-column readings), Compact the F capsule (sign, four pins, one cross-fading page of
  * fixed slots spread over the remaining width, page marker). Every reading has a fixed JetBrains Mono slot.
+ * [place]: where it stands beside the controls of DELOS Geranos ([compact] is then the place's form), null at its own place; [placed] is
+ * how far it shows there ([StatsPlacing]).
  */
 @Composable
 internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosition, colors: DelosColors, windowGlass: Boolean,
                           roll: StatsRoll = remember { StatsRoll() }, ticker: StatsTicker = remember { StatsTicker() },
-                          presence: StatsPresence = remember { StatsPresence(shown = true) }) {
+                          presence: StatsPresence = remember { StatsPresence(shown = true) },
+                          place: StatsPlace? = null, placed: () -> Float = { 1f }) {
+    if (place?.none == true) return
     val safe = LocalStage.current.safe
     val tv = rememberTv()
     val margin = StreamMenuLayout.STATS_EDGE_INSET
     val vertical = StreamMenuLayout.STATS_EDGE_INSET
     // The Compact notch hangs from the top edge whatever the corner setting; Full keeps its corner's edge inset
     val atTop = compact || position.top
-    val placement = if (windowGlass) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().absolutePadding(
+    val placement = if (windowGlass) Modifier.fillMaxWidth() else if (place != null) Modifier.standAt(place, position.top) else Modifier.fillMaxWidth().absolutePadding(
         left = margin.px + safe.left.px, right = margin.px + safe.right.px,
         top = if (compact) safe.top.px else if (atTop) vertical.px + safe.top.px else 0.px,
         bottom = if (atTop) 0.px else vertical.px + safe.bottom.px,
@@ -123,22 +144,27 @@ internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosit
 
     Box(placement, contentAlignment = if (compact) Alignment.Center else if (position.start) Alignment.CenterStart else Alignment.CenterEnd) {
         if (compact) {
-            val fit = rememberCompactStatsFit()
-            val shape = compactNotchShape(fit)
+            val fit = place?.fit ?: rememberCompactStatsFit()
+            val shape = compactNotchShape(fit, hangs = place?.hangs != false)
             val wash = Brush.horizontalGradient(0f to colors.accent.copy(alpha = STATS_WASH_ALPHA), .42f to Color.Transparent)
             // Appearing, the notch slides down out of the top edge on the popover spring (no overshoot past its place: it stays on the
             // edge), then its readings slide in after it, fading; going, the reverse. In its own blurred window the window itself
-            // slides (CompactStatsGlass), so the blur never lies outside the notch.
+            // slides (CompactStatsGlass), so the blur never lies outside the notch. Away from the edge it has nothing to slide out of: it fades.
             val plate = Modifier.graphicsLayer {
-                    if (!windowGlass) translationY = -(1f - presence.pill.value.coerceAtMost(1f)) * size.height
+                    if (!windowGlass) {
+                        if (place?.hangs != false) translationY = -(1f - presence.pill.value.coerceAtMost(1f)) * size.height
+                        else alpha = presence.pill.value.coerceIn(0f, 1f)
+                        if (place != null) alpha *= placed()
+                    }
                 }
                 // Over the stream there is nothing for Compose to blur (the picture is another window's): the tint alone, a TV's plate
                 .clip(shape).let { if (windowGlass) it else it.background(colors.bg.copy(alpha = OVER_VIDEO_PLATE).let { c -> if (tv) tvPlate(c) else c }) }
-                .background(wash).notchBorder(shape, colors.line)
-            CompactStrip(plate, fit, s, values, names, shown, colors, locale, ticker) { presence.readings.value }
+                .background(wash)
+                .let { if (place?.hangs == false) it.border(1.px, colors.line, shape) else it.notchBorder(shape, colors.line) }
+            CompactStrip(plate, fit, place, s, values, names, shown, colors, locale, ticker) { presence.readings.value }
         } else {
             val shape = RoundedCornerShape(18.px)
-            val plate = Modifier.graphicsLayer { alpha = presence.pill.value.coerceIn(0f, 1f) }
+            val plate = Modifier.graphicsLayer { alpha = presence.pill.value.coerceIn(0f, 1f) * placed() }
                 .width(StreamMenuLayout.STATS_FULL_WIDTH.px).clip(shape).background(colors.bg.copy(alpha = OVER_VIDEO_PLATE))
                 .background(Brush.verticalGradient(0f to colors.accent.copy(alpha = STATS_WASH_ALPHA), 1f to Color.Transparent, endY = with(density) { 58.px.toPx() }))
                 .border(1.px, colors.line, shape).padding(horizontal = 16.px, vertical = 12.px)
@@ -147,12 +173,32 @@ internal fun StatsOverlay(s: StreamStats, compact: Boolean, position: StatsPosit
     }
 }
 
+/**
+ * Lays the overlay out at [place] on a box as high as the stage, whichever edge its container keeps to. Full in a bottom corner stands on its
+ * box's lower edge: [fullStatsHeight] may be a little more than it needs.
+ */
+@Composable
+private fun Modifier.standAt(place: StatsPlace, top: Boolean): Modifier {
+    val stage = LocalStage.current
+    return layout { measurable, constraints ->
+        val px = stage.dpPerPx * density
+        val width = ((place.box.right - place.box.left) * px).roundToInt()
+        val panel = measurable.measure(Constraints(minWidth = width, maxWidth = width))
+        val y = if (place.full && !top) (place.box.bottom * px).roundToInt() - panel.height else (place.box.top * px).roundToInt()
+        layout(constraints.maxWidth, (place.stageHeight * px).roundToInt()) { panel.place((place.box.left * px).roundToInt(), y) }
+    }
+}
+
 /** The Compact notch: square where it meets the top edge, fully round below (owner, 2026-12-06). */
 internal val CompactNotchShape = RoundedCornerShape(topStartPercent = 0, topEndPercent = 0, bottomEndPercent = 50, bottomStartPercent = 50)
 
-/** The notch's shape for its [fit]: [CompactNotchShape] for one line; two lines keep their bottom corners at [CompactStatsFit.radius]. */
+/**
+ * The notch's shape for its [fit]: [CompactNotchShape] for one line; two lines keep their bottom corners at [CompactStatsFit.radius]. One that
+ * does not hang from the top edge ([hangs]) is round on every side.
+ */
 @Composable
-internal fun compactNotchShape(fit: CompactStatsFit) = if (!fit.twoLines) CompactNotchShape
+internal fun compactNotchShape(fit: CompactStatsFit, hangs: Boolean = true) = if (!hangs) RoundedCornerShape(fit.radius.px)
+    else if (!fit.twoLines) CompactNotchShape
     else RoundedCornerShape(topStart = 0.px, topEnd = 0.px, bottomEnd = fit.radius.px, bottomStart = fit.radius.px)
 
 /**
@@ -349,10 +395,11 @@ private const val STATS_ROW_SLACK_NS = 2_000_000L
  * (owner, 2026-12-10, instead of the five-second pages); a swipe moves it either way, and it runs on [STATS_ROW_HOLD_NS] after.
  * Where the row would keep less than [COMPACT_STATS_MIN_RUN] ([fit]), the notch takes two lines: the sign and the pins (short labels
  * where the long ones do not fit), the running row under them across the full width (audit P1 #24, owner 2026-12-15).
+ * Beside the controls of DELOS Geranos it shows what [place] has room for.
  */
 @Composable
-private fun CompactStrip(modifier: Modifier, fit: CompactStatsFit, s: StreamStats, values: List<String>, names: List<String>,
-                         shown: Set<StatsMetric>, colors: DelosColors, locale: Locale, ticker: StatsTicker, readings: () -> Float) {
+private fun CompactStrip(modifier: Modifier, fit: CompactStatsFit, place: StatsPlace?, s: StreamStats, values: List<String>,
+                         names: List<String>, shown: Set<StatsMetric>, colors: DelosColors, locale: Locale, ticker: StatsTicker, readings: () -> Float) {
     val density = LocalDensity.current
     val stagePx = with(density) { 1.px.toPx() }
     val reduceMotion = LocalReducedMotion.current
@@ -416,13 +463,15 @@ private fun CompactStrip(modifier: Modifier, fit: CompactStatsFit, s: StreamStat
 
     @Composable
     fun SignAndPins() {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px)) {
-            Symbol(Symbols.OVERLAY, 24.fixedTpx, colors.accentText)
-            BasicText(stringResource(R.string.stats_overlay_sign), style = signStyle.copy(color = colors.accentText), maxLines = 1)
+        if (place?.sign != false) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.px)) {
+                Symbol(Symbols.OVERLAY, 24.fixedTpx, colors.accentText)
+                BasicText(stringResource(R.string.stats_overlay_sign), style = signStyle.copy(color = colors.accentText), maxLines = 1)
+            }
+            Divider()
         }
-        Divider()
-        Row(horizontalArrangement = Arrangement.spacedBy(20.px), verticalAlignment = Alignment.CenterVertically) {
-            StatsMetric.pins.forEachIndexed { i, metric -> Datum(metric, pin = true, shortLabel = short?.get(i)) }
+        Row(horizontalArrangement = Arrangement.spacedBy((place?.gap ?: 20f).px), verticalAlignment = Alignment.CenterVertically) {
+            StatsMetric.pins.forEachIndexed { i, metric -> if (place == null || i < place.pins) Datum(metric, pin = true, shortLabel = short?.get(i)) }
         }
     }
 
@@ -466,14 +515,19 @@ private fun CompactStrip(modifier: Modifier, fit: CompactStatsFit, s: StreamStat
         }
     }
 
+    val side = (place?.padding ?: 28f).px
     if (fit.twoLines) {
         // B: 6 above, the sign and the pins on a 52 px line, the running row on the next 52 px line, 4 below (prototype stats-notch)
-        Column(modifier.fillMaxWidth().height(fit.height.px).padding(start = 28.px, end = 28.px, top = 6.px, bottom = 4.px).then(layer)) {
+        Column(modifier.fillMaxWidth().height(fit.height.px).padding(start = side, end = side, top = 6.px, bottom = 4.px).then(layer)) {
             Row(Modifier.height(52.px), horizontalArrangement = Arrangement.spacedBy(20.px), verticalAlignment = Alignment.CenterVertically) {
                 SignAndPins()
             }
             RunningRow(Modifier.fillMaxWidth().height(52.px))
         }
+    } else if (place?.sign == false) {
+        // The pinned readings alone, in the middle of the plate
+        Row(modifier.fillMaxWidth().height(fit.height.px).then(layer), horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically) { SignAndPins() }
     } else {
         Row(modifier.fillMaxWidth().heightIn(min = StreamMenuLayout.STATS_COMPACT_HEIGHT.px).padding(horizontal = 28.px).then(layer),
             horizontalArrangement = Arrangement.spacedBy(20.px), verticalAlignment = Alignment.CenterVertically) {

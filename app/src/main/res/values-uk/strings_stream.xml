@@ -12,6 +12,7 @@
     <!-- %1$s: game name. The PC was asked to quit the game and did not -->
     <string name="stream_quit_failed">ПК не завершив %1$s</string>
     <string name="stream_quit_success_generic">Застосунок успішно завершено</string>
+    <string name="input_only_body">Дивися на екран свого ПК. Цей пристрій керує ним: дотики, геймпади й клавіатури діють там.</string>
     <!-- The controller moves the mouse pointer of the PC (toggled with a button combination) -->
     <string name="stream_mouse_emulation_on">Емуляцію миші ввімкнено</string>
     <string name="stream_mouse_emulation_off">Емуляцію миші вимкнено</string>

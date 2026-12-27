@@ -81,7 +81,7 @@ internal fun TouchPage(state: CompanionState.Stream) {
     }
     val (settings, _) = rememberCompanionTouchSettings()
     val haptics = LocalTouchHaptics.current
-    val line: @Composable BoxScope.() -> Unit = { StreamLine(state.gameName.orEmpty(), state.stats) }
+    val line: @Composable BoxScope.() -> Unit = { StreamLine(state.gameName.orEmpty(), state.stats, figures = !commands.menu.inputOnly) }
     if (commands.menu.playStation) {
         val pad = remember(commands) { ConsolePad(commands.touch) }
         SideEffect { pad.haptics = haptics }
@@ -121,9 +121,12 @@ private fun quieter(color: Color): Color {
     return Color(mix(color.red), mix(color.green), mix(color.blue), color.alpha)
 }
 
-/** Over the surface (`.st`): what plays, its frame rate and the total latency. A figure that is not measured is a dash. */
+/**
+ * Over the surface (`.st`): what plays, its frame rate and the total latency. A figure that is not measured is a dash; Remote Input has
+ * no picture to measure, so no [figures].
+ */
 @Composable
-private fun BoxScope.StreamLine(name: String, stats: StreamStats?) {
+private fun BoxScope.StreamLine(name: String, stats: StreamStats?, figures: Boolean) {
     val fps = stats?.fps?.roundToInt()?.toString() ?: DASH
     val latency = stats?.totalLatencyMs?.roundToInt()?.coerceAtMost(999)?.toString() ?: DASH
     Row(
@@ -131,8 +134,10 @@ private fun BoxScope.StreamLine(name: String, stats: StreamStats?) {
         horizontalArrangement = Arrangement.spacedBy(26.px), verticalAlignment = Alignment.CenterVertically,
     ) {
         CompanionText(name, 30, Modifier.weight(1f), color = LocalDelosColors.current.text3)
-        Figure(stringResource(R.string.settings_value_fps, fps), fps)
-        Figure(stringResource(R.string.companion_touch_latency, latency), latency)
+        if (figures) {
+            Figure(stringResource(R.string.settings_value_fps, fps), fps)
+            Figure(stringResource(R.string.companion_touch_latency, latency), latency)
+        }
     }
 }
 

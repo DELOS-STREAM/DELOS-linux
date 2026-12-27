@@ -12,6 +12,9 @@
     <!-- %1$s: game name. The PC was asked to quit the game and did not -->
     <string name="stream_quit_failed">The PC did not quit %1$s</string>
     <string name="stream_quit_success_generic">Successfully quit the app</string>
+    <!-- The hosts' app "Remote Input", under the name they list it by: the player sits at the PC's own screen, this device is only the controller -->
+    <string name="input_only_title" translatable="false">Remote Input</string>
+    <string name="input_only_body">Watch your PC’s own screen. This device is its controller: touches, controllers and keyboards work there.</string>
     <!-- The controller moves the mouse pointer of the PC (toggled with a button combination) -->
     <string name="stream_mouse_emulation_on">Mouse emulation on</string>
     <string name="stream_mouse_emulation_off">Mouse emulation off</string>

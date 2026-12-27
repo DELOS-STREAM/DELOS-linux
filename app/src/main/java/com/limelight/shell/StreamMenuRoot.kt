@@ -133,7 +133,7 @@ internal fun StreamMenuRoot(
     val upscaler = host.upscalerAvailable
     val frameGen = host.frameGenAvailable
     val touchControls = host.touchControlsAvailable
-    val dockItems = remember(ps, upscaler, frameGen, touchControls) { DockGeometry.items(ps, upscaler, frameGen, touchControls) }
+    val dockItems = remember(ps, upscaler, frameGen, touchControls) { DockGeometry.items(ps, upscaler, frameGen, touchControls, host.inputOnly) }
     // The lines the tiles' labels take (two where neighbours would touch), with either name of the DELOS Pearl tile: switching to
     // Supersampling never moves the caption
     val labelLines = rememberDockLabelLines(dockItems, ps, DockGeometry.pitch(stageMetrics, dockItems.size))
@@ -424,8 +424,8 @@ internal fun StreamMenuRoot(
         }
     }
     val placement = popoverPlacement(shownPage, dock, rowScroll)!!
-    // A compact stage's open card lies over the game's name and the hints: they fade out while it does
-    val headHidden = dock.compact && popOpen && dockHeadCovered(placement.left, placement.left + placement.width, dock.tilesLeft, dock.tilesLeft + headWidth)
+    // A compact stage's open card, and any over an input-only stream's short row, lies over the game's name and the hints: they fade out while it does
+    val headHidden = (dock.compact || host.inputOnly) && popOpen && dockHeadCovered(placement.left, placement.left + placement.width, dock.tilesLeft, dock.tilesLeft + headWidth)
     LaunchedEffect(placement, session) {
         val snap = snapNext || reducedMotion
         geo.place(placement, snap)
@@ -492,7 +492,8 @@ internal fun StreamMenuRoot(
         delay(400)
         val forced = FirstUseHintPreview.kind == tourKind
         // A tour comes back at every opening until it is done (no showings limit: it goes on where it paused)
-        if (!forced && hintStore.done(tourKind) || start.page != MenuPage.MAIN) return@LaunchedEffect
+        // An input-only stream has only some of the tiles: the tour waits for a stream with all of them
+        if (!forced && (host.inputOnly || hintStore.done(tourKind)) || start.page != MenuPage.MAIN) return@LaunchedEffect
         val run = TourRun(StreamMenuTour.steps(circles.map { it.item to it.opensPage }), if (forced) 0 else hintStore.step(tourKind))
         if (run.ended) return@LaunchedEffect
         tour = run
@@ -582,7 +583,7 @@ internal fun StreamMenuRoot(
             }
         }
     }
-    val cameraShows = picker == null && tourContent == null && screenshotButtonShows(cameraRest.shifted(0f, cameraShift), nearCamera)
+    val cameraShows = !host.inputOnly && picker == null && tourContent == null && screenshotButtonShows(cameraRest.shifted(0f, cameraShift), nearCamera)
     // The tour hint's anchor: the tile it explains, lifted above the hint's scrim (TileCell marks it with Modifier.hintLift)
     val hintLifts = remember { com.limelight.shell.ui.HintLifts() }
 

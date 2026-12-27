@@ -1133,7 +1133,8 @@ fun Shell(
             val launchLogo = launch?.let { rememberArtwork(artwork, it.pc, it.app, ArtKind.LOGO).value }
             // Read off the main thread: profile and per-game settings; the card gets them when they are ready
             val launchParameters by produceState("", launch?.id) {
-                value = launch?.let { item -> activity?.let { withContext(Dispatchers.IO) { StreamLoader.parametersFor(it, item.pc.uuid, item.app.id) } } }.orEmpty()
+                value = launch?.takeUnless { it.app.nvApp.isInputOnly }
+                    ?.let { item -> activity?.let { withContext(Dispatchers.IO) { StreamLoader.parametersFor(it, item.pc.uuid, item.app.id) } } }.orEmpty()
             }
             LaunchOverlay(
                 launch?.let { LaunchCard(it.id, it.app.name, launchLine.value ?: StreamLoader.greeting(res, it.pc.name),

@@ -9,8 +9,11 @@ import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import com.limelight.binding.input.geranos.GeranosControls
+import com.limelight.binding.input.geranos.GeranosPrefs
 import com.limelight.binding.video.SharpenCost
 import com.limelight.binding.video.StageSummary
+import com.limelight.shell.data.ProfileStore
 import java.io.File
 import kotlin.math.sin
 
@@ -20,7 +23,9 @@ import kotlin.math.sin
  * the main and render threads' CPU time, SurfaceFlinger's). Push a video to the app's files folder first:
  * `adb push clip.mp4 /sdcard/Android/data/io.github.meitoncz.delos.debug/files/statsbench.mp4`, then
  * `adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.StatsBenchActivity --es overlay <none|full|compact>`.
- * The readings change once a second, as a stream's do.
+ * The readings change once a second, as a stream's do. For the place of the statistics: `--es geranos <clean|action|gamepad>` shows DELOS
+ * Geranos, `--ei geranos_size <80..130>`, `--ez geranos_ps true` (with the touchpad's button), `--ei size <80..120>` (the statistics') and
+ * `--es position <TOP_LEFT|TOP_RIGHT|BOTTOM_LEFT|BOTTOM_RIGHT>` (kept in the profile).
  */
 class StatsBenchActivity : ComponentActivity() {
     private var player: MediaPlayer? = null
@@ -58,13 +63,23 @@ class StatsBenchActivity : ComponentActivity() {
                 player = null
             }
         })
+        intent.getStringExtra("position")?.let { ProfileStore.currentSettings(this).edit().putString(StatsPosition.KEY, it).commit() }
         when (intent.getStringExtra("overlay")) {
             "full", "compact" -> {
                 val compact = intent.getStringExtra("overlay") == "compact"
-                panel = StreamStatsPanel.attach(this, container, compact, enabled = true, size = StatsSize.DEFAULT).also { it.onStreamArrived() }
+                panel = StreamStatsPanel.attach(this, container, compact, enabled = true, size = intent.getIntExtra("size", StatsSize.DEFAULT)).also { it.onStreamArrived() }
                 feed()
             }
         }
+        intent.getStringExtra("geranos")?.let { touchControls(root, it) }
+    }
+
+    /** DELOS Geranos as the stream activity has it, sending nothing. */
+    private fun touchControls(root: FrameLayout, layout: String) {
+        val settings = GeranosPrefs.read(GeranosPrefs.DEFAULTS + mapOf(GeranosPrefs.LAYOUT to layout, GeranosPrefs.SIZE to intent.getIntExtra("geranos_size", 100)))
+        val controls = GeranosControls(null, root, this, settings, false, intent.getBooleanExtra("geranos_ps", false), GeranosPrefs.OPACITY_DEFAULT, null)
+        panel?.let { controls.watch(it::setControls) }
+        controls.show()
     }
 
     /** New readings once a second, as the decoder's statistics. */

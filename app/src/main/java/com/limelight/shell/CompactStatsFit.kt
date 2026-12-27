@@ -29,13 +29,18 @@ private val PIN_VALUE_CHARS = intArrayOf(7, 7, 7, 6)
 private fun monoWidth(text: String, size: Float, spacing: Float = 0f): Float =
     text.sumOf { (if (it.code >= 0x1100) 1.0 else 0.6) + spacing }.toFloat() * size
 
-/** The sign (24 px Overlay icon, 10, its 15 px word) and the four pins (16 px label, 8, the 24 px reading; 20 apart). */
-private fun pinLine(sign: String, labels: List<String>): Float {
-    val signWidth = 24f + 10f + monoWidth(sign, 15f, .07f)
-    val pins = labels.indices.sumOf { (monoWidth(labels[it], 16f) + 8f + PIN_VALUE_CHARS[it] * .6f * 24f).toDouble() }.toFloat() +
-        20f * (labels.size - 1)
-    return 2 * 28f + signWidth + 20f + 1f + 20f + pins
-}
+/** The sign (24 px Overlay icon, 10, its 15 px word) with the divider after it, 20 on both sides. */
+internal fun signWidth(sign: String): Float = 24f + 10f + monoWidth(sign, 15f, .07f) + 20f + 1f + 20f
+
+/** A pin: its 16 px label, 8, its 24 px reading of [chars] characters. */
+internal fun pinWidth(label: String, chars: Int): Float = monoWidth(label, 16f) + 8f + chars * .6f * 24f
+
+/** What the running row adds to one line at least: the divider before it, 20 on both sides, and [COMPACT_STATS_MIN_RUN]. */
+internal const val COMPACT_STATS_RUN = 20f + 1f + 20f + COMPACT_STATS_MIN_RUN
+
+/** The sign and the four pins, 20 apart. */
+private fun pinLine(sign: String, labels: List<String>): Float =
+    2 * 28f + signWidth(sign) + labels.indices.sumOf { pinWidth(labels[it], PIN_VALUE_CHARS[it]).toDouble() }.toFloat() + 20f * (labels.size - 1)
 
 /**
  * The layout of a notch [notchWidth] stage px wide (the stage less [StreamMenuLayout.STATS_EDGE_INSET] and the safe inset on each side)
@@ -43,6 +48,6 @@ private fun pinLine(sign: String, labels: List<String>): Float {
  */
 internal fun compactStatsFit(notchWidth: Float, sign: String, labels: List<String>, short: List<String>): CompactStatsFit {
     val line = pinLine(sign, labels)
-    if (line + 20f + 1f + 20f + COMPACT_STATS_MIN_RUN <= notchWidth) return CompactStatsFit.Strip
+    if (line + COMPACT_STATS_RUN <= notchWidth) return CompactStatsFit.Strip
     return CompactStatsFit(twoLines = true, shortPins = line > notchWidth && pinLine(sign, short) < line)
 }

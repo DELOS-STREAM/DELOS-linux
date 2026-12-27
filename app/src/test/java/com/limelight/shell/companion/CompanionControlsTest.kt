@@ -26,7 +26,7 @@ class CompanionControlsTest {
             method.name == "getPlayStation" || method.name == "getMicrophoneAvailable" || method.name == "getGyroAimAvailable" -> console
             method.name == "getKeyboardAndMouse" -> !console
             method.name == "getGyroAimMode" -> if (console) "aim" else null
-            method.name in setOf("getSensaPad", "getTouchControlsOn") -> false
+            method.name in setOf("getSensaPad", "getTouchControlsOn", "getInputOnly") -> false
             method.returnType == Boolean::class.javaPrimitiveType -> true
             else -> null
         }
@@ -39,6 +39,10 @@ class CompanionControlsTest {
     @Test fun aPcAndAConsoleHaveTheirNineTilesInTheApprovedOrder() {
         assertEquals("OVERLAY BITRATE UPSCALER FRAME_GEN BRIGHTNESS SCREENSHOT MORE DISCONNECT QUIT", ControlTile.of(playStation = false).joinToString(" "))
         assertEquals("OVERLAY UPSCALER FRAME_GEN BRIGHTNESS SCREENSHOT MORE CREATE DISCONNECT QUIT", ControlTile.of(playStation = true).joinToString(" "))
+    }
+
+    @Test fun anInputOnlyStreamHasNoPictureTilesAndNoQuit() {
+        assertEquals("BRIGHTNESS MORE DISCONNECT", ControlTile.of(playStation = false, inputOnly = true).joinToString(" "))
     }
 
     @Test fun whatTheStreamCannotDoIsLeftOutAndTheRowsShareTheRest() {

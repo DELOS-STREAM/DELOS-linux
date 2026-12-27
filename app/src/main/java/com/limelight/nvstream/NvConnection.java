@@ -361,16 +361,14 @@ public class NvConnection implements StreamConnection {
         }
         
         // If there's a game running, resume it
-        if (h.getCurrentGame(serverInfo) != 0 || (h.getCurrentGameUUID(serverInfo) != null && !h.getCurrentGameUUID(serverInfo).isEmpty())) {
+        LaunchStep step = launchStep(h.getCurrentGame(serverInfo), h.getCurrentGameUUID(serverInfo), app);
+        if (step != LaunchStep.LAUNCH) {
             try {
-                if (h.getCurrentGame(serverInfo) == app.getAppId() || Objects.equals(h.getCurrentGameUUID(serverInfo), app.getAppUUID())) {
+                if (step == LaunchStep.RESUME) {
                     if (!h.launchApp(context, "resume", app.getAppUUID(), app.getAppId(), context.negotiatedHdr)) {
                         context.connListener.displayMessage(appContext.getString(R.string.conn_resume_failed));
                         return false;
                     }
-                } else if (Objects.equals(NvApp.REMOTE_INPUT_UUID, app.getAppUUID())) {
-                    // When launching InputOnly, we shouldn't try terminating the current running app
-                    return launchNotRunningApp(h, context);
                 } else {
                     return quitAndLaunch(h, context);
                 }
@@ -395,6 +393,16 @@ public class NvConnection implements StreamConnection {
         else {
             return launchNotRunningApp(h, context);
         }
+    }
+
+    /** How an app starts on a PC: beside nothing or beside the running app, back into it, or after the running one is quit. */
+    enum LaunchStep { LAUNCH, RESUME, QUIT_AND_LAUNCH }
+
+    /** An input-only app starts beside the running one, which is never quit for it here: only the player quits it, in the library's menu. */
+    static LaunchStep launchStep(int currentGame, String currentGameUuid, NvApp app) {
+        if (currentGame == 0 && (currentGameUuid == null || currentGameUuid.isEmpty())) return LaunchStep.LAUNCH;
+        if (currentGame == app.getAppId() || Objects.equals(currentGameUuid, app.getAppUUID())) return LaunchStep.RESUME;
+        return app.isInputOnly() ? LaunchStep.LAUNCH : LaunchStep.QUIT_AND_LAUNCH;
     }
 
     protected boolean quitAndLaunch(NvHTTP h, ConnectionContext context) throws IOException,

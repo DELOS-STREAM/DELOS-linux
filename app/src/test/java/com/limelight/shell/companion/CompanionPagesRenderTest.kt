@@ -2,7 +2,6 @@ package com.limelight.shell.companion
 
 import android.app.Application
 import android.content.Intent
-import android.os.Looper
 import android.view.View
 import android.view.ViewGroup
 import androidx.activity.ComponentActivity
@@ -24,6 +23,7 @@ import androidx.compose.ui.semantics.getOrNull
 import com.limelight.shell.CompanionPreview
 import com.limelight.shell.FocusTracker
 import com.limelight.shell.LocalFocusTracker
+import com.limelight.shell.TestRecomposer
 import com.limelight.shell.ui.Feedback
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalFeedback
@@ -36,7 +36,6 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowChoreographer
@@ -81,7 +80,8 @@ class CompanionPagesRenderTest {
             val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
             val activity = controller.get()
             var shown by mutableStateOf(pages.first())
-            activity.setContent {
+            val time = TestRecomposer()
+            activity.setContent(time.recomposer) {
                 CompositionLocalProvider(
                     LocalReducedMotion provides true, LocalDelosColors provides com.limelight.shell.ps.playStationColors(), LocalFeedback provides Feedback(activity),
                     LocalFocusTracker provides FocusTracker(),
@@ -89,7 +89,7 @@ class CompanionPagesRenderTest {
             }
             for (page in pages) {
                 shown = page
-                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+                time.run(200)
                 wrong += faults(activity, page).map { "${page.first} ${page.second.orEmpty()} $shape: $it" }
             }
             controller.destroy()

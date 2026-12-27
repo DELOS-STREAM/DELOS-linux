@@ -412,6 +412,26 @@ The launch can be cancelled at any moment while its scene is shown, by **B** (Ba
 4. The pure parts are `LoaderCancel` (phases and the cancel plan, `quitGame` is always false) and `LoaderKeys` (the key policy), unit tested in `LoaderCancelTest`.
 5. The second panel's Cancel is unchanged (during the stream window's loader it is the stream menu's Disconnect).
 
+### 6.8 Remote Input
+
+The hosts' Remote Input ([HOST_UTILITIES.md](../HOST_UTILITIES.md)) makes the device a controller of the PC: the player sits at the PC's own
+screen and nothing is streamed. `NvApp.isInputOnly` knows both entries, Apollo's and Vibepollo's, by their UUID, never by the name. The
+host sends one black picture and never another, so such a stream differs from every other:
+
+1. **Start:** DELOS quits no app on the PC by itself for it (`NvConnection.launchStep`). While another app runs, the library's menu and the
+   Companion Screen offer what they offer for a game: Quit and start, or Resume the running one.
+2. **Loader:** it ends when the connection runs, without waiting for a picture (`awaitFirstPicture`), and with the calm opening, which
+   needs none. It names no stream settings.
+3. **No picture work:** `NoPictureRenderer` takes the black picture and drops it. No decoder runs, no key frame is asked for, the frame
+   watchdog (`noFrameEndsStream`) does not end the stream, and HDR, the forced codec, the statistics, DELOS Pearl, DELOS Tide, Ambient mode
+   and the virtual display are off for this stream (`withoutPicture`). A lost connection shows the normal result.
+4. **Message:** `InputOnlyMessage` stands in place of the picture: the name, that the PC's own screen is the one to watch, and how the input
+   in hand opens the stream menu (the first stream's hint, which does not show again beside it). It stands between the on-screen controls
+   (`InputOnlyFit`, rule L19) and goes while they leave no room or while the stream menu is open. It takes no touch and no focus.
+5. **Stream menu and Controls page:** without the picture's tiles, the screenshot, zoom and Ambient mode, and without Quit app. Quit app asks
+   the host to end the app that runs on the PC, whoever started it; Disconnect ends this device's input only. The menu's tour waits for
+   a stream with all tiles.
+
 ## 7. Streaming time
 
 Every app keeps a total of the time its stream was actually connected, summed over all sessions (like playtime in
@@ -692,6 +712,8 @@ automatically"** picker and the switch to skip the start screen.
 |---|---|
 | `tools/avatars/test_import.py` | The color rule, the hint table and that the importer's slugs and hues match `Profiles.kt` |
 | `PlaytimeStoreTest`, `LastStreamedTest` | With the JVM default set to US, the texts still get the language of the resources |
+| `RemoteInputLaunchTest` | Both Remote Input entries are known by their UUID in either case and start without quitting the running app |
+| `InputOnlyTest`, `InputOnlyMessageRenderTest` | Remote Input: the loader's end, the dropped picture, what is off, and the message's place, whole on every panel and out of the way of touches |
 | `MarqueeMotionTest` | `MarqueeMotion.bounceOffset` |
 
 The avatar test is run by hand from the repository root:

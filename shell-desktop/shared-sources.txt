@@ -340,6 +340,7 @@ com/limelight/shell/StreamCamera.kt
 com/limelight/shell/StreamExit.kt
 com/limelight/shell/StreamStops.kt
 com/limelight/shell/StreamLoader.kt
+com/limelight/shell/InputOnly.kt
 com/limelight/shell/StreamMenuBar.kt
 com/limelight/shell/StreamMenuDraw.kt
 com/limelight/shell/StreamMenuHost.kt
@@ -352,6 +353,7 @@ com/limelight/shell/StreamResult.kt
 com/limelight/shell/StreamStats.kt
 com/limelight/shell/StatsMetric.kt
 com/limelight/shell/CompactStatsFit.kt
+com/limelight/shell/StatsPlace.kt
 com/limelight/shell/ps/PinStepFit.kt
 com/limelight/shell/StatsOverlay.kt
 com/limelight/shell/data/ArtworkFilters.kt

@@ -110,6 +110,15 @@ class StreamMenu(private val game: DelosStreamActivity) {
     /** The stream connected: its hints appear once its first picture shows. */
     fun streamStarted() = hints.streamStarted()
 
+    /** What an input-only stream shows in place of its picture; null for every other stream. */
+    private val inputOnly = if (game.isInputOnly) InputOnlyOverlay(game) else null
+
+    /** The input-only stream runs and its loader is gone. */
+    fun showInputOnly() { inputOnly?.show() }
+
+    /** The on-screen controls of an input-only stream were laid out again. */
+    fun onScreenControlsMoved() { inputOnly?.controlsMoved() }
+
     /** The keyboard's Ctrl+Shift+M (StreamMenuKeyboard): opens the menu, or closes it when open, as the buttons' shortcut does. */
     private val keyboardShortcut = com.limelight.shell.settings.StreamMenuKeyboard.Combo()
 
@@ -209,6 +218,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
     fun show() {
         if (isOpen || game.isFinishing) return
         hints.menuOpened()
+        inputOnly?.menuOpen = true
         val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
         val feedback = this.feedback.also { it.hapticsEnabled = appearance.haptics; it.soundsEnabled = appearance.sounds; it.watchKishi(true); it.silenceNextFocus() }
         val stats = game.statsPanel
@@ -272,6 +282,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
             dialog = null
             flushAutoSave()
             hints.menuClosed()
+            inputOnly?.menuOpen = false
         }
         // The menu takes the input: what is held on the PC is let go (DelosStreamActivity.releaseHeldInput)
         game.releaseHeldInput()
@@ -466,8 +477,10 @@ class StreamMenu(private val game: DelosStreamActivity) {
         override val gameName: String = (if (game.conn is com.limelight.ps.PsConnection) game.intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) else null)
             ?: game.intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME) ?: "Stream"
         override val playStation get() = game.conn is com.limelight.ps.PsConnection
+        override val inputOnly get() = game.isInputOnly
         override val sensaPad get() = com.limelight.binding.input.razer.RazerHapticsOutput.sensaConnected(game)
         override val touchscreen = game.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)
+        override val zoomAvailable get() = touchscreen && !inputOnly
         override val screenBrightnessAvailable = !com.limelight.shell.ui.isTvDevice(game)
         override fun pressCreateButton() {
             (game.conn as? com.limelight.ps.PsConnection)?.tapButton(com.limelight.ps.PsButton.SHARE)
@@ -666,7 +679,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
         }
 
         // Ambient mode: the stream's fill follows at once; kept like the upscaler (MenuAutoSave), so a slider drag writes once
-        override val ambientAvailable get() = true
+        override val ambientAvailable get() = !inputOnly
         override val ambient: com.limelight.binding.video.AmbientSettings get() = game.ambient
         override fun setAmbient(settings: com.limelight.binding.video.AmbientSettings) {
             if (settings == game.ambient) return

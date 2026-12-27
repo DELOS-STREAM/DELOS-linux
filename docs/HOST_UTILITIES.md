@@ -23,14 +23,14 @@ Built-in entries that streaming hosts add to the app list. DELOS gives them bund
 | Sunshine before the rename | `Steam BigPicture` [UNVERIFIED] | none | Same | File (old installs keep it) |
 | Apollo, ArtLight | `Desktop (fallback)` | `EAAC6159-089A-46A9-9E24-6436885F6610` | Desktop; shown only when `apps.json` could not be loaded | Runtime |
 | Apollo, Vibepollo, ArtLight (Windows, virtual display driver OK) | `Virtual Display` | `8902CB19-674A-403D-A587-41B092E900BA` | Desktop on a new virtual display of the client's size | Runtime |
-| Apollo, Vibepollo, ArtLight (option "input only mode") | `Remote Input` | `8CB5C136-DA67-4F99-B4A1-F9CD35005CF4` (= `NvApp.REMOTE_INPUT_UUID`) | Controller/keyboard to the host, no video | Runtime |
+| Apollo, Vibepollo, ArtLight (option "input only mode") | `Remote Input` | `8CB5C136-DA67-4F99-B4A1-F9CD35005CF4` (`NvApp.isInputOnly`) | Controller/keyboard to the host, no video | Runtime |
 | Apollo, Vibepollo, ArtLight (same option) | `Terminate` | `E16CBE1B-295D-4632-9A76-EC4180C857D3` | Ends the running app; not a stream | Runtime |
 | Vibepollo, Vibeshine, ArtLight | `Resume` | `9a1c5a25-58fe-40e0-b9aa-7d3f00000001` | Resumes the running session | Runtime (remote session controls) |
 | same | `Disconnect Monitor` | `…7d3f00000002` | Drops this client's monitor session | Runtime |
 | same | `Disconnect Input` | `…7d3f00000003` | Drops this client's input session | Runtime |
 | same | `Terminate` | `…7d3f00000004` | Ends the running app | Runtime |
 | same | `Remote Monitor` | `…7d3f00000005` | Watch the running session (video, no input) | Runtime; Vibeshine/Vibepollo can also restore it into `apps.json` with this UUID |
-| same | `Remote Input` | `…7d3f00000006` | Input into the running session, no video | Runtime; same note |
+| same | `Remote Input` | `…7d3f00000006` (`NvApp.isInputOnly`) | Input into the running session, no video | Runtime; same note |
 | same | the running game's own title | `…7d3f00000007` | A duplicate tile of the running game ("resume here") | Runtime; **a real game: keep its normal art** |
 | Vibepollo, Vibeshine (Playnite option) | `Playnite (Fullscreen)` | none (flag `playnite-fullscreen` in `apps.json`) | Opens Playnite's fullscreen mode | Written into `apps.json` by the host |
 | Sunshine Foundation (Windows) | `Big Screen` | none (`default-id: big-screen`) | The fork's own big-screen launcher | File |

@@ -72,6 +72,12 @@ internal interface StreamMenuHost {
     val playStation: Boolean get() = false
 
     /**
+     * An input-only stream ([com.limelight.nvstream.http.NvApp.isInputOnly]): nothing about a picture is offered, and no Quit, which would
+     * end the app it only joined on the PC.
+     */
+    val inputOnly: Boolean get() = false
+
+    /**
      * A Kishi V3 Pro XL is connected: on a console stream it plays the DualSense haptics as Sensa HD frames, which the rumble
      * feel presets do not shape, so the Rumble feel row is left out (the strength stays).
      */

@@ -12,6 +12,7 @@
     <!-- %1$s: game name. The PC was asked to quit the game and did not -->
     <string name="stream_quit_failed">Le PC n’a pas quitté %1$s</string>
     <string name="stream_quit_success_generic">L’application a bien été fermée</string>
+    <string name="input_only_body">Regarde l’écran de ton PC. Cet appareil le contrôle : l’écran tactile, les manettes et les claviers agissent là-bas.</string>
     <!-- The controller moves the mouse pointer of the PC (toggled with a button combination) -->
     <string name="stream_mouse_emulation_on">Émulation de la souris activée</string>
     <string name="stream_mouse_emulation_off">Émulation de la souris désactivée</string>

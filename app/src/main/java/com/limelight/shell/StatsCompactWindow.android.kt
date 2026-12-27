@@ -36,19 +36,21 @@ import java.util.function.Consumer
 /**
  * Compose's in-window haze cannot sample the video SurfaceView. Blur only the notch's own floating window. [alpha] is the notch's
  * presence (StatsPresence): the window, its blur and tint fade with it, so the blur never lies outside the notch while it grows or shrinks.
+ * Beside the controls of DELOS Geranos the window stands at [place] and shows there as far as [placed] ([StatsPlacing]).
  */
 @Composable
-internal fun CompactStatsGlass(alpha: () -> Float, fallback: @Composable () -> Unit, content: @Composable () -> Unit) {
+internal fun CompactStatsGlass(alpha: () -> Float, place: StatsPlace? = null, placed: () -> Float = { 1f }, fallback: @Composable () -> Unit, content: @Composable () -> Unit) {
     if (Build.VERSION.SDK_INT < 31 || isTvDevice(LocalContext.current)) {
         fallback()
     } else {
-        CompactStatsBlurWindow(alpha, fallback, content)
+        CompactStatsBlurWindow(alpha, place, placed, fallback, content)
     }
 }
 
 @RequiresApi(31)
 @Composable
-private fun CompactStatsBlurWindow(alpha: () -> Float, fallback: @Composable () -> Unit, content: @Composable () -> Unit) {
+private fun CompactStatsBlurWindow(alpha: () -> Float, place: StatsPlace?, placed: () -> Float, fallback: @Composable () -> Unit,
+                                   content: @Composable () -> Unit) {
     val context = LocalContext.current
     val manager = remember(context) { context.getSystemService(WindowManager::class.java) }
     var enabled by remember(manager) { mutableStateOf(manager?.isCrossWindowBlurEnabled == true) }
@@ -59,14 +61,15 @@ private fun CompactStatsBlurWindow(alpha: () -> Float, fallback: @Composable () 
     }
     val stage = LocalStage.current
     val inset = StreamMenuLayout.STATS_EDGE_INSET
-    val left = (inset + stage.safe.left).px
+    val left = (place?.box?.left ?: (inset + stage.safe.left)).px
     val right = (inset + stage.safe.right).px
     // The window blur rounds all four corners alike (the decor reads one corner radius from its background), so the window reaches
     // [overhang] above the notch's top, off the screen: its round top corners are cut by the screen's edge and only the bottom ones show
-    // (the notch's bottom corner radius: half its height for one line, CompactStatsFit.radius for two)
-    val fit = rememberCompactStatsFit()
-    val overhang = fit.radius.px
-    val width = stage.stageWidth.px - left - right
+    // (the notch's bottom corner radius: half its height for one line, CompactStatsFit.radius for two). Away from the edge it shows all four
+    val fit = place?.fit ?: rememberCompactStatsFit()
+    val hangs = place?.hangs != false
+    val overhang = if (hangs) fit.radius.px else 0.px
+    val width = place?.let { (it.box.right - it.box.left).px } ?: (stage.stageWidth.px - left - right)
     if (!enabled || width.value <= 0f) {
         fallback()
         return
@@ -74,12 +77,14 @@ private fun CompactStatsBlurWindow(alpha: () -> Float, fallback: @Composable () 
     val density = LocalDensity.current
     val blur = with(density) { StreamMenuLayout.STATS_COMPACT_BLUR.px.roundToPx() }
     val offsetX = with(density) { left.roundToPx() }
-    val offsetY = with(density) { (stage.safe.top.px - overhang).roundToPx() }
-    val radius = with(density) { overhang.toPx() }
+    val offsetY = with(density) { ((place?.box?.top ?: stage.safe.top).px - overhang).roundToPx() }
+    val radius = with(density) { fit.radius.px.toPx() }
     val widthPx = with(density) { width.roundToPx() }
     val tint = LocalDelosColors.current.bg.copy(alpha = .72f).toArgb()
     val parent = rememberCompositionContext()
     val latest by rememberUpdatedState(content)
+    val latestWidth by rememberUpdatedState(width)
+    val latestOverhang by rememberUpdatedState(overhang)
     // A plain translucent dialog window, like the volume dial's (VolumeHud): the platform blurs what lies under its own
     // rounded rectangle, including the stream's SurfaceView, and nothing else of the stream window
     val dialog = remember(context) {
@@ -87,7 +92,7 @@ private fun CompactStatsBlurWindow(alpha: () -> Float, fallback: @Composable () 
             setContentView(ComposeView(context).apply {
                 isFocusable = false
                 setParentCompositionContext(parent)
-                setContent { Box(Modifier.width(width).padding(top = overhang)) { latest() } }
+                setContent { Box(Modifier.width(latestWidth).padding(top = latestOverhang)) { latest() } }
             })
             val window = requireNotNull(window)
             WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -104,14 +109,13 @@ private fun CompactStatsBlurWindow(alpha: () -> Float, fallback: @Composable () 
         onDispose { dialog.dismiss() }
     }
     // Every frame of the notch's entrance and exit: the window slides down out of the top edge (its height above its place, at most
-    // its place: no overshoot off the edge) and is shown only while any of it is in
+    // its place: no overshoot off the edge) and is shown only while any of it is in; away from the edge it fades
     val slide = with(density) { fit.height.px.toPx() }
-    fun placeY(shown: Float) = offsetY - ((1f - shown.coerceIn(0f, 1f)) * slide).roundToInt()
+    val placeY by rememberUpdatedState { shown: Float -> if (hangs) offsetY - ((1f - shown.coerceIn(0f, 1f)) * slide).roundToInt() else offsetY }
+    val opacity by rememberUpdatedState { shown: Float -> (if (!hangs) shown.coerceIn(0f, 1f) else if (shown > 0f) 1f else 0f) * placed() }
     LaunchedEffect(dialog) {
-        snapshotFlow { alpha() }.collect { shown ->
+        snapshotFlow { placeY(alpha()) to opacity(alpha()) }.collect { (y, visible) ->
             val window = dialog.window ?: return@collect
-            val y = placeY(shown)
-            val visible = if (shown > 0f) 1f else 0f
             if (window.attributes.y != y || window.attributes.alpha != visible) {
                 window.attributes = window.attributes.apply { this.y = y; this.alpha = visible }
             }
@@ -120,6 +124,8 @@ private fun CompactStatsBlurWindow(alpha: () -> Float, fallback: @Composable () 
     SideEffect {
         val window = dialog.window ?: return@SideEffect
         window.setBackgroundDrawable(background)
+        // Beside the controls of DELOS Geranos every finger is theirs: a swipe over the readings turns the camera
+        window.setFlags(if (place != null) WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE else 0, WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         window.attributes = window.attributes.apply {
             gravity = Gravity.LEFT or Gravity.TOP
             x = offsetX
@@ -128,7 +134,7 @@ private fun CompactStatsBlurWindow(alpha: () -> Float, fallback: @Composable () 
             fitInsetsTypes = 0
             layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             windowAnimations = 0
-            this.alpha = if (alpha() > 0f) 1f else 0f
+            this.alpha = opacity(alpha())
         }
         window.setLayout(widthPx, WindowManager.LayoutParams.WRAP_CONTENT)
         window.setBackgroundBlurRadius(blur)
