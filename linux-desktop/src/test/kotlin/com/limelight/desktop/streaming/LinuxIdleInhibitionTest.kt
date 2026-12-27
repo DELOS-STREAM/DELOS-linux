@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.streaming
 
+import com.limelight.desktop.nativeapi.GBusSignal
+import com.limelight.desktop.nativeapi.Gio
 import com.sun.jna.Library
 import com.sun.jna.Native
 import com.sun.jna.Pointer
@@ -16,7 +18,7 @@ class LinuxIdleInhibitionTest {
     }
 
     private class Desktop {
-        val real = Native.load("libgio-2.0.so.0", LinuxIdleInhibition.Gio::class.java)
+        val real = Native.load("libgio-2.0.so.0", Gio::class.java)
         private val errors = Native.load("libglib-2.0.so.0", Errors::class.java)
         val warnings = mutableListOf<String>()
         val calls = mutableListOf<String>()
@@ -27,12 +29,12 @@ class LinuxIdleInhibitionTest {
         var failAt: String? = null
         var screenSaverFailures = 0
         var portalResponse: Int? = 0
-        private var receive: LinuxIdleInhibition.Response? = null
+        private var receive: GBusSignal? = null
         private val connection = Pointer(123)
         private val request = "/org/freedesktop/portal/desktop/request/test"
         private var responseSent = false
 
-        val gio = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(LinuxIdleInhibition.Gio::class.java)) { _, method, raw ->
+        val gio = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Gio::class.java)) { _, method, raw ->
             val args = raw ?: emptyArray()
             if (method.name == failAt || (method.name == "g_dbus_connection_call_sync" &&
                     args[3] == "org.freedesktop.ScreenSaver" && args[4] == "Inhibit" && screenSaverFailures-- > 0)) {
@@ -63,7 +65,7 @@ class LinuxIdleInhibitionTest {
                         else -> variant("()")
                     }
                 }
-                "g_dbus_connection_signal_subscribe" -> { receive = args[7] as LinuxIdleInhibition.Response; 1 }
+                "g_dbus_connection_signal_subscribe" -> { receive = args[7] as GBusSignal; 1 }
                 "g_dbus_connection_signal_unsubscribe" -> { calls.add("unsubscribe"); null }
                 "g_main_context_iteration" -> {
                     if (!responseSent && portalResponse != null) {
@@ -76,7 +78,7 @@ class LinuxIdleInhibitionTest {
                 }
                 else -> method.invoke(real, *args)
             }
-        } as LinuxIdleInhibition.Gio
+        } as Gio
 
         fun backend() = LinuxIdleInhibition.Backend(gio, warnings::add)
         fun variant(text: String): Pointer = real.g_variant_take_ref(real.g_variant_parse(null, text, null, null, PointerByReference())!!)
