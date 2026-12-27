@@ -67,6 +67,7 @@
 
     <!-- Native settings: Appearance -->
     <string name="settings_native_theme_title">Theme</string>
+    <string name="settings_native_theme_auto">Auto</string>
     <string name="settings_native_theme_dark">Dunkel</string>
     <string name="settings_native_theme_light">Hell</string>
     <string name="settings_native_theme_description">Wählt dunkle oder helle Flächen für die DELOS-Menüs. Das ändert den Kontrast der Oberfläche, nicht die Farben oder Helligkeit des gestreamten Spiels.</string>
@@ -180,6 +181,7 @@
     <string name="settings_native_hltb_description">Zeigt die wichtigste Spielzeit-Schätzung von HowLongToBeat. Sieh sie als Orientierung, nicht als Versprechen für deinen Durchlauf. Verwendet einen inoffiziellen Client auf Basis von howlongtobeatpy (MIT, © 2018 Michele).</string>
 
     <!-- Help for the selected choice of a native row, shown under its name in the description panel -->
+    <string name="settings_native_help_theme_auto">Folgt dem dunklen oder hellen Modus des Systems und wechselt mit ihm. Wähle das, wenn dein Gerät den Modus selbst umschaltet, zum Beispiel am Abend. Die Farben des Streams bleiben unverändert.</string>
     <string name="settings_native_help_theme_dark">Verwendet dunkle Oberflächen mit hellem Text. Wähle das für einen dunkleren Raum oder eine weniger helle Oberfläche. Die Farben des Streams bleiben unverändert.</string>
     <string name="settings_native_help_theme_light">Verwendet helle Oberflächen mit dunklem Text. Wähle das für einen hellen Raum oder besser lesbare helle Flächen. Die Farben des Streams bleiben unverändert.</string>
     <string name="settings_native_help_clock_system">Die Uhr in der Statusleiste folgt der 12/24-Stunden-Einstellung des Systems. Wähle das, um dasselbe Zeitformat wie das System zu nutzen.</string>

@@ -51,7 +51,7 @@ The principles hold on every screen. The documents above specify how each screen
 2. The layout is **console-like**, modern and minimalist, with **lots of animations and effects** and
    **polished focus animations** everywhere (menus and anywhere else).
 3. There are **several types of dynamic backgrounds**.
-4. There is a **light / dark mode**, plus an extra **Material You** switch that takes the overall color palette
+4. There is a **light / dark mode**, which can follow the system (Auto; not on a TV), plus an extra **Material You** switch that takes the overall color palette
    from the system. With Material You on, **all dynamic backgrounds use only the system palette** (no other colors
    mixed in); the "System" wallpaper color is the default.
 5. Overlays such as the **portal and the game loader blur the content behind them**, and **every semi-transparent

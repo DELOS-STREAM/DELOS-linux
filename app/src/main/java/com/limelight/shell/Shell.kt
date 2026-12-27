@@ -93,6 +93,7 @@ import com.limelight.shell.screens.appArt
 import com.limelight.shell.screens.step
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.StartupStore
+import com.limelight.shell.settings.ThemeChoice
 import com.limelight.shell.settings.TutorialStore
 import com.limelight.shell.settings.TutorialStart
 import com.limelight.shell.system.rememberBatteryStatus
@@ -1183,10 +1184,9 @@ private fun SideMenuRows(
     haptics: Boolean,
 ) {
     val res = textResources()
-    val themeDark = stringResource(R.string.shell_side_theme_dark)
-    val themeLight = stringResource(R.string.shell_side_theme_light)
-    SettingRow(Symbols.DARK_MODE, stringResource(R.string.shell_side_theme), RowValue.Choice(if (appearance.dark) themeDark else themeLight, { update { it.copy(dark = !it.dark) } },
-        options = listOf(themeDark, themeLight), selected = if (appearance.dark) 0 else 1, onPick = { i -> update { it.copy(dark = i == 0) } }),
+    val themes = ThemeChoice.offered
+    SettingRow(Symbols.DARK_MODE, stringResource(R.string.shell_side_theme), RowValue.Choice(appearance.theme.label(res), { dir -> update { it.withTheme(it.theme.step(dir)) } },
+        options = themes.map { it.label(res) }, selected = themes.indexOf(appearance.theme), onPick = { i -> update { it.withTheme(themes[i]) } }),
         firstModifier.focusedListRow(navigation, "theme"), compact = true)
     if (!tv) SettingRow(Symbols.SYSTEM_COLORS, stringResource(R.string.shell_side_material_you), RowValue.Toggle(appearance.materialYou) { on -> update { it.copy(materialYou = on) } }, Modifier.focusedListRow(navigation, "material-you"), compact = true)
     SettingRow(Symbols.ANIMATION, stringResource(R.string.shell_side_background), RowValue.Choice(appearance.background.label(res), { dir -> update { it.copy(background = it.background.step(dir)) } },

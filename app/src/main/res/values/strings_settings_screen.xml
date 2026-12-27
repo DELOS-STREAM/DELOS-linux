@@ -80,6 +80,7 @@
 
     <!-- Native settings: Appearance -->
     <string name="settings_native_theme_title">Theme</string>
+    <string name="settings_native_theme_auto">Auto</string>
     <string name="settings_native_theme_dark">Dark</string>
     <string name="settings_native_theme_light">Light</string>
     <string name="settings_native_theme_description">Chooses dark or light surfaces for DELOS menus. This changes interface contrast, not the colors or brightness of the streamed game.</string>
@@ -193,6 +194,7 @@
     <string name="settings_native_hltb_description">Shows the headline completion-time estimate from HowLongToBeat. Treat it as a guide, not a promise for your playthrough. Uses an unofficial client adapted from howlongtobeatpy (MIT, © 2018 Michele).</string>
 
     <!-- Help for the selected choice of a native row, shown under its name in the description panel -->
+    <string name="settings_native_help_theme_auto">Follows the system\'s dark or light mode and changes with it. Choose it if your device switches the mode by itself, for example in the evening; stream colors are unchanged.</string>
     <string name="settings_native_help_theme_dark">Uses dark interface surfaces with light text. Choose it for a darker room or a less bright interface; stream colors are unchanged.</string>
     <string name="settings_native_help_theme_light">Uses light interface surfaces with dark text. Choose it for a bright room or easier reading on light surfaces; stream colors are unchanged.</string>
     <string name="settings_native_help_clock_system">The status-bar clock follows the system\'s 12/24-hour setting. Choose it to keep the same time format as the system.</string>

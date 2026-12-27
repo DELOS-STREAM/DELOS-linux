@@ -30,6 +30,8 @@ internal object SearchAliases {
         "seekbar_ambient_blur" to AMBIENT_TERMS,
         // Remove letterboxing: the words a film-like cutscene's bars go by
         "checkbox_ambient_remove_letterbox" to "ambilight letterbox pillarbox black bars crop cinematic cutscene widescreen 21:9 4:3",
+        // Theme: the row's own texts hold only the chosen theme's help
+        "ui_dark" to "auto automatic system dark light night mode",
         // Rows renamed from "game" to "app": the old word stays searchable.
         "ui_match_game_colors" to "game",
         "ui_hero_background" to "game",
@@ -130,6 +132,7 @@ internal object SearchAliases {
         "checkbox_gamepad_motion_fallback" to R.string.settings_search_alias_motion_sensors,
         "checkbox_force_device_motion" to R.string.settings_search_alias_motion_sensors,
         "seekbar_gyro_smoothing" to R.string.settings_search_alias_gyro_smoothing,
+        "ui_dark" to R.string.settings_native_help_theme_auto,
         "ui_match_game_colors" to R.string.settings_search_alias_game,
         "ui_hero_background" to R.string.settings_search_alias_game,
         "ui_hero_blur" to R.string.settings_search_alias_game,

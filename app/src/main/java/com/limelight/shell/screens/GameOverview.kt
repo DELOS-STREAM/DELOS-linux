@@ -1203,6 +1203,9 @@ private fun Title(controller: OverviewController, pc: Pc, app: App, hue: Float, 
         .onGloballyPositioned { coordinates = it }
         .graphicsLayer {
             transformOrigin = TransformOrigin(0f, 0f)
+            // The name's shadow reaches past its lines: an offscreen layer would cut it while it fades. An animated logo's two pictures lie
+            // over each other and fade as one
+            if (!isLogo) compositingStrategy = CompositingStrategy.ModulateAlpha
             val source = controller.title?.takeIf { (it.fontSize == null) == isLogo }
             val moving = controller.opening || controller.closing
             val c = coordinates

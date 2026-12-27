@@ -23,8 +23,6 @@
     <string name="shell_side_hidden_on">%1$d masqués sur %2$s</string>
     <string name="shell_side_hidden_on_this_pc">%1$d masqués sur ce PC</string>
     <string name="shell_side_theme">Thème</string>
-    <string name="shell_side_theme_dark">Sombre</string>
-    <string name="shell_side_theme_light">Clair</string>
     <string name="shell_side_material_you">Material You</string>
     <string name="shell_side_background">Arrière-plan DELOS</string>
     <string name="shell_side_sounds">Sons de l’interface</string>

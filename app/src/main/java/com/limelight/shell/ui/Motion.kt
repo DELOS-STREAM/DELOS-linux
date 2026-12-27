@@ -117,7 +117,7 @@ object Motion {
     /**
      * The leaving half of Home's info change [elapsedMs] after the game changed, for what leaves outside an `AnimatedContent` (the old
      * title, which takes no room): its opacity, fading out over [INFO_OUT] on [Ease], and its offset in stage px, sliding [INFO_SLIDE]
-     * against the move ([travel], [infoTravel]) on [TitleEase] over the same time; `directionalFadeThrough`'s exit in numbers.
+     * against the move ([travel], [infoTravel]) on [TitleEase] over the same time; `FadeThrough`'s exit in numbers.
      */
     fun infoLeave(elapsedMs: Float, travel: Int): InfoLeave {
         val t = (elapsedMs / INFO_OUT).coerceIn(0f, 1f)

@@ -105,7 +105,7 @@ class SettingsHelpChoiceTest {
             "ui_palette" to Palette.entries.map { it.name },
             "ui_background" to BackgroundKind.entries.map { it.name },
             "ui_clock" to ClockFormat.entries.map { it.name },
-            "ui_dark" to listOf("dark", "light"),
+            "ui_dark" to ThemeChoice.entries.map { it.name },
             "ui_reduced_motion" to listOf("full", "reduced"),
             "ui_stats_position" to StatsPosition.entries.map { it.name },
             "ui_default_pc" to listOf("none", "pc"),

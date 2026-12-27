@@ -145,6 +145,8 @@ class ShellActivity : ComponentActivity() {
         // Debug builds only: `--ez preview_tv true` shows the light look of a TV on any device or emulator (docs/gui/PERFORMANCE.md)
         if (com.limelight.BuildConfig.DEBUG) com.limelight.shell.ui.TvLook.preview = intent.getBooleanExtra("preview_tv", false)
         com.limelight.shell.ui.TvLook.on = com.limelight.shell.ui.isTvDevice(this)
+        // The preview's TV has no dark / light mode either
+        if (com.limelight.BuildConfig.DEBUG) com.limelight.shell.platform.SystemTheme.update(this, applicationContext.resources.configuration)
         // After the preview, which makes this device a TV: a remote's keys count on a TV alone
         ControllerGlyphs.start(this)
         placement = ShellPlacement(this)
@@ -263,6 +265,8 @@ class ShellActivity : ComponentActivity() {
     // Diagnostics (owner, 2026-11-27: after a stream on a TV the library came back laid out wrongly): what changed and where
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        // A shell coming back hears of the system's mode here before its first frame; the application may only hear of it later
+        com.limelight.shell.platform.SystemTheme.update(this, newConfig)
         com.limelight.diag.DiagLog.i("Shell", "Configuration changed: display ${com.limelight.display.DualScreen.displayIdOf(this)}, " + // l10n-ignore
             "${newConfig.screenWidthDp}x${newConfig.screenHeightDp} dp, ${newConfig.densityDpi} dpi, colorMode 0x" + // l10n-ignore
             Integer.toHexString(newConfig.colorMode))

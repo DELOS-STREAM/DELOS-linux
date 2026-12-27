@@ -52,6 +52,7 @@
     <string name="settings_native_section_game_data">Données de jeu</string>
     <string name="settings_native_no_browser_toast">Aucun navigateur disponible</string>
     <string name="settings_native_theme_title">Thème</string>
+    <string name="settings_native_theme_auto">Auto</string>
     <string name="settings_native_theme_dark">Sombre</string>
     <string name="settings_native_theme_light">Clair</string>
     <string name="settings_native_theme_description">Choisit des surfaces sombres ou claires pour les menus de l\'app DELOS. Cela modifie le contraste de l\'interface, pas les couleurs ni la luminosité du jeu streamé.</string>
@@ -154,6 +155,7 @@
     <string name="settings_native_steam_description">Utilise les tags publics des utilisateurs Steam pour les genres et thèmes des cartes quand une page Steam existe, via le service de métadonnées DELOS. Ces données sont non officielles et les tags peuvent changer. IGDB est utilisé quand les tags Steam ne sont pas disponibles.</string>
     <string name="settings_native_hltb_title">Durées de jeu · HowLongToBeat</string>
     <string name="settings_native_hltb_description">Affiche l\'estimation principale de durée de jeu de HowLongToBeat. Considère-la comme un repère, pas une promesse pour ta partie. Utilise un client non officiel adapté de howlongtobeatpy (MIT, © 2018 Michele).</string>
+    <string name="settings_native_help_theme_auto">Suit le mode sombre ou clair du système et change avec lui. Choisis-le si ton appareil change de mode tout seul, par exemple le soir ; les couleurs du stream ne changent pas.</string>
     <string name="settings_native_help_theme_dark">Utilise des surfaces d\'interface sombres avec un texte clair. Choisis-le pour une pièce sombre ou une interface moins lumineuse ; les couleurs du stream ne changent pas.</string>
     <string name="settings_native_help_theme_light">Utilise des surfaces d\'interface claires avec un texte sombre. Choisis-le pour une pièce lumineuse ou une lecture plus facile sur fond clair ; les couleurs du stream ne changent pas.</string>
     <string name="settings_native_help_clock_system">L\'horloge de la barre d\'état suit le réglage 12/24 heures du système. Choisis-le pour garder le même format d\'heure que le système.</string>

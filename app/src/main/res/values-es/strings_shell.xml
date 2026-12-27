@@ -25,8 +25,6 @@
     <string name="shell_side_hidden_on">%1$d ocultos en %2$s</string>
     <string name="shell_side_hidden_on_this_pc">%1$d ocultos en este PC</string>
     <string name="shell_side_theme">Tema</string>
-    <string name="shell_side_theme_dark">Oscuro</string>
-    <string name="shell_side_theme_light">Claro</string>
     <string name="shell_side_material_you">Material You</string>
     <string name="shell_side_background">Fondo de DELOS</string>
     <string name="shell_side_sounds">Sonidos de la interfaz</string>

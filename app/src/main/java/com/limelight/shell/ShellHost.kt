@@ -6,10 +6,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.limelight.shell.data.ArtworkStore
 import com.limelight.shell.data.BoxArtCache
@@ -24,6 +28,8 @@ import com.limelight.shell.data.PcRepository
 import com.limelight.shell.data.PcSetup
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.platform.SystemBarIcons
+import com.limelight.shell.platform.SystemTheme
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.AppearanceStore
 import com.limelight.shell.settings.StartupStore
@@ -38,6 +44,7 @@ import com.limelight.shell.ui.isTvDevice
 import com.limelight.shell.ui.rowFirstNavigation
 import com.limelight.shell.ui.systemAccentHue
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 
 /** The shell with its stores and theme: what the Android activity and DELOS for Linux's window both compose. */
 @Composable
@@ -70,10 +77,42 @@ fun ShellRoot(
     }
 }
 
+/** The [Appearance] to draw now: it changes with the settings and, while the theme is Auto, with the system's mode. */
+@Composable
+internal fun AppearanceStore.current(): Appearance {
+    LaunchedEffect(this) { SystemTheme.dark.collect { reload() } }
+    return appearance.collectAsStateWithLifecycle().value
+}
+
+/** Whether a window is coming back after it was out of sight ([rememberReturning]); not a state: nothing is drawn again for it. */
+private class Returning { var now = false }
+
+/**
+ * True from the moment the window stops until its first frames after it starts again. What changed meanwhile (the system's mode under the
+ * Auto theme) is there with the first of them: a cross-fade would show the old theme first, a bright flash in a dark room.
+ */
+@Composable
+private fun rememberReturning(): Returning {
+    val returning = remember { Returning() }
+    val scope = rememberCoroutineScope()
+    LifecycleStartEffect(returning) {
+        val settled = scope.launch {
+            repeat(3) { withFrameNanos {} }
+            returning.now = false
+        }
+        onStopOrDispose {
+            settled.cancel()
+            returning.now = true
+        }
+    }
+    return returning
+}
+
 /** The palette, feedback, reduced motion and the 1920 x 1080 stage every screen of Delos is drawn in. */
 @Composable
 fun ShellTheme(store: AppearanceStore, feedback: Feedback, content: @Composable (Appearance) -> Unit) {
-    val appearance by store.appearance.collectAsStateWithLifecycle()
+    val appearance = store.current()
+    val returning = rememberReturning()
     val context = LocalContext.current
     val tv = remember(context) { com.limelight.shell.ui.isTvDevice(context) }
     val systemHue = remember { systemAccentHue(context) }
@@ -85,11 +124,12 @@ fun ShellTheme(store: AppearanceStore, feedback: Feedback, content: @Composable 
     SideEffect { lastPlayStation = playStation }
     // A TV switches a palette at once (owner, 2026-11-30): the cross-fade recomposed the whole interface every frame and stuttered there
     val target = remember(appearance, systemHue, playStation) { if (playStation) com.limelight.shell.ps.playStationColors() else delosColors(appearance, systemHue) }
-    val colors = animateDelosColors(target, animate = !modeSwitch && !tv)
+    val colors = animateDelosColors(target, animate = !modeSwitch && !tv && !returning.now)
     SideEffect {
         feedback.soundsEnabled = appearance.sounds
         feedback.hapticsEnabled = appearance.haptics
     }
+    SystemBarIcons(target.dark)
     CompositionLocalProvider(LocalDelosColors provides colors, LocalFeedback provides feedback, LocalReducedMotion provides appearance.reducedMotion,
         com.limelight.shell.ui.LocalEdgeBlur provides appearance.edgeBlur.sigma,
         com.limelight.shell.ui.LocalAmbientMotion provides (!appearance.reducedMotion && !tv),

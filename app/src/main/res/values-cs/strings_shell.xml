@@ -29,8 +29,6 @@
     <string name="shell_side_hidden_on">Skryté: %1$d · %2$s</string>
     <string name="shell_side_hidden_on_this_pc">Skryté: %1$d na tomto PC</string>
     <string name="shell_side_theme">Motiv</string>
-    <string name="shell_side_theme_dark">Tmavý</string>
-    <string name="shell_side_theme_light">Světlý</string>
     <string name="shell_side_material_you">Material You</string>
     <string name="shell_side_background">Pozadí DELOS</string>
     <string name="shell_side_sounds">Zvuky rozhraní</string>

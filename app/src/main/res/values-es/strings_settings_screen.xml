@@ -57,6 +57,7 @@
     <string name="settings_native_no_browser_toast">No hay ningún navegador disponible</string>
 
     <string name="settings_native_theme_title">Tema</string>
+    <string name="settings_native_theme_auto">Auto</string>
     <string name="settings_native_theme_dark">Oscuro</string>
     <string name="settings_native_theme_light">Claro</string>
     <string name="settings_native_theme_description">Elige superficies oscuras o claras para los menús de DELOS. Cambia el contraste de la interfaz, no los colores ni el brillo del juego transmitido.</string>
@@ -163,6 +164,7 @@
     <string name="settings_native_hltb_title">Tiempos de juego · HowLongToBeat</string>
     <string name="settings_native_hltb_description">Muestra la estimación principal de tiempo para completar de HowLongToBeat. Tómala como orientación, no como una promesa para tu partida. Usa un cliente no oficial adaptado de howlongtobeatpy (MIT, © 2018 Michele).</string>
 
+    <string name="settings_native_help_theme_auto">Sigue el modo oscuro o claro del sistema y cambia con él. Elígelo si tu dispositivo cambia de modo por sí solo, por ejemplo por la noche; los colores del stream no cambian.</string>
     <string name="settings_native_help_theme_dark">Usa superficies oscuras en la interfaz con texto claro. Elígelo para una habitación oscura o una interfaz menos brillante; los colores del stream no cambian.</string>
     <string name="settings_native_help_theme_light">Usa superficies claras en la interfaz con texto oscuro. Elígelo para una habitación luminosa o para leer mejor sobre superficies claras; los colores del stream no cambian.</string>
     <string name="settings_native_help_clock_system">El reloj de la barra de estado sigue el ajuste de 12/24 horas del sistema. Elígelo para usar el mismo formato de hora que el sistema.</string>

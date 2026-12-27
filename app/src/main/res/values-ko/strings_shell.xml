@@ -25,8 +25,6 @@
     <string name="shell_side_hidden_on">%2$s에서 %1$d개 숨김</string>
     <string name="shell_side_hidden_on_this_pc">이 PC에서 %1$d개 숨김</string>
     <string name="shell_side_theme">테마</string>
-    <string name="shell_side_theme_dark">다크</string>
-    <string name="shell_side_theme_light">라이트</string>
     <string name="shell_side_material_you">Material You</string>
     <string name="shell_side_background">DELOS 배경</string>
     <string name="shell_side_sounds">인터페이스 효과음</string>

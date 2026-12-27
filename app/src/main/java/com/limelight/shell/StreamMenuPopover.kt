@@ -305,7 +305,7 @@ internal fun StreamMenuPopover(
                     // Large glass over the stream (G1): the glass is the card's first child ([PopoverCardGlass]); no drop shadow, the
                     // dark hairline outside the outline, and Apple's 1 px rim over the content
                     val path = caretCardPath(size.width, maxOf(body, 120f * k), geo.cx.value * k, k)
-                    drawHaloLine(path, a, dpPerPx)
+                    drawHaloLine(path, a, dpPerPx, colors.halo)
                     clipPath(path) {
                         this@drawWithContent.drawContent()
                         drawPath(path, Color.White.copy(alpha = POPOVER_RIM * a), style = Stroke(2f * k))

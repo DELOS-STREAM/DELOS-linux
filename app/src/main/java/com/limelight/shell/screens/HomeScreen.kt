@@ -19,9 +19,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.animation.EnterExitState
@@ -44,7 +41,7 @@ import com.limelight.shell.ui.rememberRowAnchor
 import com.limelight.shell.ui.hintLift
 import com.limelight.shell.ui.LocalAnchoredRow
 import com.limelight.shell.ui.anchorRowFade
-import com.limelight.shell.ui.directionalFadeThrough
+import com.limelight.shell.ui.FadeThrough
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
@@ -1055,6 +1052,8 @@ private fun GameInfo(
             val (dy, a) = OverviewMotion.homeInfo(overview.homeAway(0), reducedMotion)
             translationY = dy * k
             alpha = a
+            // Without an offscreen layer, which would cut the capitals and shadows that reach past the row
+            compositingStrategy = CompositingStrategy.ModulateAlpha
         }
     }
     val colors = LocalDelosColors.current
@@ -1232,11 +1231,11 @@ private fun GameInfo(
         if (arrival != null) Box(infoRise.then(infoModifier).staggerEntrance().graphicsLayer {
             alpha = arrival.value
             compositingStrategy = CompositingStrategy.ModulateAlpha
-        }) { infoOf(app, playtime, above, badgesX, true) } else AnimatedContent(
+        }) { infoOf(app, playtime, above, badgesX, true) } else FadeThrough(
             targetState = ShownInfo(app, playtime),
             // Home's entrance (M1): it rises in with the first covers
             modifier = infoRise.then(infoModifier).staggerEntrance(),
-            transitionSpec = { directionalFadeThrough(travel, k) using null },
+            travel = { _, _ -> travel },
             contentKey = { homeKey(pc, it.app) },
             label = "homeInfo",
         ) { shown ->
@@ -1256,9 +1255,7 @@ private fun GameInfo(
         val detailsSize = if (reducedMotion) null else SizeTransform(clip = false) { _, _ ->
             spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS, androidx.compose.ui.unit.IntSize.VisibilityThreshold)
         }
-        val detailsChange: AnimatedContentTransitionScope<TabletDetails>.() -> ContentTransform = {
-            directionalFadeThrough(if (homeKey(pc, initialState.app) == homeKey(pc, targetState.app)) 0 else travel, k) using detailsSize
-        }
+        val detailsTravel: (TabletDetails, TabletDetails) -> Int = { from, to -> if (homeKey(pc, from.app) == homeKey(pc, to.app)) 0 else travel }
         val detailsKey: (TabletDetails) -> Any = { homeKey(pc, it.app) to (it.details != null) }
         val settled = if (tv) rememberSettledDetails(shownDetails, detailsKey) else null
         Row(modifier.padding(end = (HomeStandard.SIDE + stage.frame.right).px).height(tablet.band.px), verticalAlignment = Alignment.CenterVertically) {
@@ -1278,8 +1275,8 @@ private fun GameInfo(
                 // On a TV the description's place is always as high as its lines, so the title and the info row stand still
                 if (settled != null) Box(infoRise.height((HomeStandard.TABLET_GAP + tablet.lines * HomeStandard.ABOUT_LINE).px).fillMaxWidth().staggerEntrance()
                     .heldBlocks(passing, HeldInfo.ABOUT, reducedMotion).graphicsLayer { alpha = settled.alpha(detailsKey(shownDetails)) }) { about(settled.about) }
-                else AnimatedContent(
-                    targetState = shownDetails, modifier = infoRise.staggerEntrance().heldBlocks(passing, HeldInfo.ABOUT, reducedMotion), transitionSpec = detailsChange,
+                else FadeThrough(
+                    targetState = shownDetails, modifier = infoRise.staggerEntrance().heldBlocks(passing, HeldInfo.ABOUT, reducedMotion), travel = detailsTravel, size = detailsSize,
                     contentKey = detailsKey, label = "homeAbout",
                 ) { about(it) }
             }
@@ -1292,8 +1289,8 @@ private fun GameInfo(
             }
             if (settled != null) Box(infoRise.width(tablet.details.px).staggerEntrance().heldBlocks(passing, HeldInfo.DETAILS, reducedMotion)
                 .graphicsLayer { alpha = settled.alpha(detailsKey(shownDetails)) }) { right(settled.right) }
-            else AnimatedContent(
-                targetState = shownDetails, modifier = infoRise.width(tablet.details.px).staggerEntrance().heldBlocks(passing, HeldInfo.DETAILS, reducedMotion), transitionSpec = detailsChange,
+            else FadeThrough(
+                targetState = shownDetails, modifier = infoRise.width(tablet.details.px).staggerEntrance().heldBlocks(passing, HeldInfo.DETAILS, reducedMotion), travel = detailsTravel, size = detailsSize,
                 contentKey = detailsKey, label = "homeDetails",
             ) { right(it) }
         }

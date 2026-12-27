@@ -34,8 +34,9 @@ object ShortcutSplash {
         val pc = pcName?.takeIf { it.isNotEmpty() } ?: activity.getString(com.limelight.R.string.stream_result_default_pc)
         val title = appName?.takeIf { it.isNotEmpty() } ?: pc
         // The colors and scale of the profile that the stream will use
-        val appearance = AppearanceStore { ProfileStore.currentSettings(activity) }.appearance.value
-        val colors = delosColors(appearance, systemAccentHue(activity))
+        val store = AppearanceStore { ProfileStore.currentSettings(activity) }
+        val appearance = store.appearance.value
+        val hues = systemAccentHue(activity)
         val hue = ((title.hashCode() and 0x7fffffff) % 360).toFloat()
         val cover = if (pcUuid != null && appId >= 0) StreamLoader.loadCover(activity, pcUuid, appId) else null
         StreamLoader.resetLines()
@@ -51,7 +52,7 @@ object ShortcutSplash {
         LaunchHandoff.logo = logo
         LaunchHandoff.streamParameters = parameters
         // No white or grey flash before the first frame, and no bars, as in the new UI
-        activity.window.setBackgroundDrawable(ColorDrawable(colors.bg.toArgb()))
+        activity.window.setBackgroundDrawable(ColorDrawable(delosColors(appearance, hues).bg.toArgb()))
         activity.supportActionBar?.hide()
         WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -60,7 +61,7 @@ object ShortcutSplash {
         activity.setContentView(
             ComposeView(activity).apply {
                 setContent {
-                    CompositionLocalProvider(LocalDelosColors provides colors) {
+                    CompositionLocalProvider(LocalDelosColors provides delosColors(store.current(), hues)) {
                         val loadedLogo by StreamLoader.rememberLogo(activity, pcUuid, appId, card.logo)
                         Stage(appearance.stageSize) { LaunchOverlay(card.copy(logo = loadedLogo), appearance.reducedMotion || com.limelight.shell.ui.isTvDevice(activity)) }
                     }

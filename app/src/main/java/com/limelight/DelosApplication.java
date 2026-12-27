@@ -1,6 +1,8 @@
 package com.limelight;
 
 import android.app.Application;
+import android.content.res.Configuration;
+import com.limelight.shell.platform.SystemTheme;
 import com.limelight.shell.settings.AppLanguage;
 import com.limelight.display.DisplayInventory;
 import com.limelight.diag.CrashReporter;
@@ -21,11 +23,19 @@ public class DelosApplication extends Application {
         CrashReporter.INSTANCE.install(this);
         // The app language before anything shows text (Android 10-12: onto the application context; every version: adopts the old Language preference once)
         AppLanguage.initApplication(this);
+        // The system's dark / light mode for the Auto theme, before the first window reads the appearance
+        SystemTheme.update(this, getResources().getConfiguration());
         // PlayStation internet play: a console not found on this network is reached through PSN (ps/remote)
         com.limelight.ps.remote.PsRemoteAndroid.registerInternetPlay();
         ProfilesManager profilesManager = ProfilesManager.getInstance();
         if (!profilesManager.load(this)) {
             DelosToast.show(this, R.string.profile_manager_failed_to_load, DelosToast.LONG, ToastKind.ERROR);
         }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        SystemTheme.update(this, newConfig);
     }
 }

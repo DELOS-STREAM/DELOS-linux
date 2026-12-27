@@ -276,19 +276,20 @@ internal fun lifted(tint: Color, lightness: Float, saturation: Float = GLASS_LIF
 fun Modifier.glassHalo(shape: Shape, source: HazeState? = LocalBackdropHaze.current): Modifier {
     val context = com.limelight.shell.platform.LocalContext.current
     val tv = androidx.compose.runtime.remember(context) { isTvDevice(context) }
-    return if (glassLook(tv, source != null, !tv && liveBlurAllowed(context)) == GlassLook.GLASS) haloLine(shape, LocalStage.current.dpPerPx) else this
+    return if (glassLook(tv, source != null, !tv && liveBlurAllowed(context)) == GlassLook.GLASS) haloLine(shape, LocalStage.current.dpPerPx, LocalDelosColors.current.halo) else this
 }
 
 /**
  * Liquid Glass's dark hairline just outside its edge (G1 "A dark hairline outside the edge"; the iPad's, 2026-12-19): a thin dark line
  * at the left and right of every glass shape, fading out toward the top and bottom, which have none; its width and darkness are the
- * owner's pick on the Odin beside the iPad, in stage px at [dpPerPx] ([glassLinePx]). It lies outside the shape, so it is drawn before the
+ * owner's pick on the Odin beside the iPad, in stage px at [dpPerPx] ([glassLinePx]), in the theme's
+ * [color] ([DelosColors.halo]). It lies outside the shape, so it is drawn before the
  * surface's clip ([glassHalo]); the outline and the brush are built once per size, no blur.
  */
-internal fun Modifier.haloLine(shape: Shape, dpPerPx: Float): Modifier = drawWithCache {
+internal fun Modifier.haloLine(shape: Shape, dpPerPx: Float, color: Color): Modifier = drawWithCache {
     val path = androidx.compose.ui.graphics.Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
     val w = glassLinePx(HALO_WIDTH, dpPerPx)
-    val brush = haloBrush(size.width, w)
+    val brush = haloBrush(size.width, w, color)
     val stroke = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * w)
     onDrawBehind {
         clipPath(path, androidx.compose.ui.graphics.ClipOp.Difference) { drawPath(path, brush, style = stroke) }
@@ -299,27 +300,29 @@ internal fun Modifier.haloLine(shape: Shape, dpPerPx: Float): Modifier = drawWit
  * The [haloLine] of a contour that changes while it is drawn (the stream popover's card, whose caret glides): drawn from [path] each time,
  * at [alpha], outside the path only, in stage px at [dpPerPx] like [haloLine].
  */
-internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHaloLine(path: androidx.compose.ui.graphics.Path, alpha: Float, dpPerPx: Float) {
+internal fun androidx.compose.ui.graphics.drawscope.DrawScope.drawHaloLine(path: androidx.compose.ui.graphics.Path, alpha: Float, dpPerPx: Float, color: Color) {
     val w = glassLinePx(HALO_WIDTH, dpPerPx)
     clipPath(path, androidx.compose.ui.graphics.ClipOp.Difference) {
-        drawPath(path, haloBrush(size.width, w), alpha = alpha, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * w))
+        drawPath(path, haloBrush(size.width, w, color), alpha = alpha, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2f * w))
     }
 }
 
 /** The halo's darkness across a [width] wide shape: full at the left and right ends, nothing across the middle (the top and bottom edges stay clear). */
-private fun haloBrush(width: Float, w: Float): androidx.compose.ui.graphics.Brush {
-    val dark = Color.Black.copy(alpha = HALO_ALPHA)
-    return androidx.compose.ui.graphics.Brush.horizontalGradient(
-        0f to dark, HALO_SPREAD to Color.Transparent, (1f - HALO_SPREAD) to Color.Transparent, 1f to dark, startX = -w, endX = width + w,
+private fun haloBrush(width: Float, w: Float, color: Color): androidx.compose.ui.graphics.Brush =
+    androidx.compose.ui.graphics.Brush.horizontalGradient(
+        0f to color, HALO_SPREAD to Color.Transparent, (1f - HALO_SPREAD) to Color.Transparent, 1f to color, startX = -w, endX = width + w,
     )
-}
 
-/**
- * The halo's width in stage px (the owner's 1 dp on the Odin, 2.3 of its stage px; the iPad's one pixel at 2x), its darkness at the sides,
- * and how far in from each side it fades out (share of the width).
- */
+/** The halo's width in stage px (the owner's 1 dp on the Odin, 2.3 of its stage px; the iPad's one pixel at 2x). */
 private const val HALO_WIDTH = 2.3f
-private const val HALO_ALPHA = .71f
+
+/** The halo at its sides in a dark theme (the owner's pick beside the iPad, whose glass takes 65 % of the background's light there). */
+internal val GLASS_HALO = Color.Black.copy(alpha = .71f)
+
+/** The halo in a light theme, only a hint of a line: Apple's light glass takes 10 % (clear) to 15 % (regular) there. */
+internal val GLASS_HALO_LIGHT = Color.Black.copy(alpha = .1f)
+
+/** How far in from each side the halo fades out (share of the width). */
 private const val HALO_SPREAD = .12f
 
 /**
@@ -485,7 +488,7 @@ fun BoxScope.CaretCardGlass(outline: (androidx.compose.ui.geometry.Size) -> Shap
             val dpPerPx = LocalStage.current.dpPerPx
             val over = glassTint(tint, large = true)
             val style = remember(over, dark, palette, dpPerPx) { glassStyle(GlassRole.PANEL, over, SquareShape, dark, dpPerPx, palette).then(OutlineGlassEdgeless) }
-            if (halo) Box(Modifier.matchParentSize().haloLine(contour, dpPerPx))
+            if (halo) Box(Modifier.matchParentSize().haloLine(contour, dpPerPx, colors.halo))
             Box(clipped.hazeGlass(HazeInput.Sources(source!!), style))
             Box(clipped.then(filled).bezelGlow(contour, large = true, light, dpPerPx))
         }

@@ -1,6 +1,8 @@
 package com.limelight.shell.ui
 
 import com.limelight.shell.platform.SystemClock
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedContentScope
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.EnterExitState
@@ -8,6 +10,7 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
@@ -23,6 +26,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -59,11 +63,13 @@ import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.modifier.modifierLocalConsumer
 import androidx.compose.ui.modifier.modifierLocalOf
 import androidx.compose.ui.modifier.modifierLocalProvider
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.offset
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.coroutineScope
@@ -99,13 +105,38 @@ fun pageSlide(forward: Boolean, reduced: Boolean): ContentTransform =
     }
 
 /**
- * Directional fade-through (docs/DESIGN_SYSTEM.md, Patterns; Home's info row): the old content fades out over [Motion.INFO_OUT] while the
- * new one fades in over [Motion.FADE] from [Motion.INFO_IN_DELAY], both on [Motion.Ease], and, unless [travel] is 0, both slide
- * [Motion.INFO_SLIDE] stage px along the move on [Motion.TitleEase]: the new one in from the side the focus went to ([travel], from
- * [Motion.infoTravel]: +1 right, −1 left) over [Motion.TITLE_IN], the old one out against it over [Motion.INFO_OUT]. [stagePx]: raw px
- * per stage px. Pass `travel = 0` for reduced motion and a TV: the fade alone.
+ * Directional fade-through (docs/DESIGN_SYSTEM.md, Patterns; Home's info row): when [targetState] changes by its [contentKey], the old
+ * content fades out over [Motion.INFO_OUT] while the new one fades in over [Motion.FADE] from [Motion.INFO_IN_DELAY], both on
+ * [Motion.Ease], and, unless [travel] gives 0, both slide [Motion.INFO_SLIDE] stage px along the move on [Motion.TitleEase]: the new one
+ * in from the side the focus went to ([Motion.infoTravel]: +1 right, −1 left) over [Motion.TITLE_IN], the old one out against it over
+ * [Motion.INFO_OUT]. Give 0 for reduced motion and a TV: the fade alone. [size]: how the place follows a content of another size.
+ *
+ * A fading content is drawn into a layer of its own size, which would cut what it draws past its edges (capitals raised over their line, a
+ * text's shadow, a pill's glow) until the fade is over: the layer has [FADE_ROOM] around the content, which the layout does not see.
  */
-fun directionalFadeThrough(travel: Int, stagePx: Float): ContentTransform {
+@Composable
+fun <T> FadeThrough(
+    targetState: T, modifier: Modifier = Modifier, travel: (from: T, to: T) -> Int, contentKey: (T) -> Any?, label: String,
+    size: SizeTransform? = null, content: @Composable AnimatedContentScope.(T) -> Unit,
+) {
+    val k = stageUnit()
+    val margin = FADE_ROOM.px
+    AnimatedContent(
+        targetState,
+        modifier.layout { measurable, constraints ->
+            val room = margin.roundToPx()
+            val placeable = measurable.measure(constraints.offset(2 * room, 2 * room))
+            layout(placeable.width - 2 * room, placeable.height - 2 * room) { placeable.place(-room, -room) }
+        },
+        transitionSpec = { directionalFadeThrough(travel(initialState, targetState), k) using size },
+        contentKey = contentKey, label = label,
+    ) { shown -> Box(Modifier.padding(margin)) { content(shown) } }
+}
+
+/** The room around a fading content, stage px: more than any raised capitals, shadow or glow in it reaches. */
+private const val FADE_ROOM = 32f
+
+private fun directionalFadeThrough(travel: Int, stagePx: Float): ContentTransform {
     val fade = fadeIn(tween(Motion.FADE, Motion.INFO_IN_DELAY, Motion.Ease)) togetherWith fadeOut(tween(Motion.INFO_OUT, easing = Motion.Ease))
     val slide = (Motion.INFO_SLIDE * stagePx).roundToInt() * travel
     if (slide == 0) return fade

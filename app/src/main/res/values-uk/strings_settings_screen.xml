@@ -58,6 +58,7 @@
     <string name="settings_native_no_browser_toast">Немає доступного браузера</string>
 
     <string name="settings_native_theme_title">Тема</string>
+    <string name="settings_native_theme_auto">Авто</string>
     <string name="settings_native_theme_dark">Темна</string>
     <string name="settings_native_theme_light">Світла</string>
     <string name="settings_native_theme_description">Вибирає темні або світлі поверхні для меню застосунку DELOS. Це змінює контраст інтерфейсу, а не кольори чи яскравість гри в стрімі.</string>
@@ -165,6 +166,7 @@
     <string name="settings_native_hltb_title">Час проходження · HowLongToBeat</string>
     <string name="settings_native_hltb_description">Показує основну оцінку часу проходження з HowLongToBeat. Сприймай її як орієнтир, а не обіцянку для твого проходження. Використовує неофіційний клієнт на основі howlongtobeatpy (MIT, © 2018 Michele).</string>
 
+    <string name="settings_native_help_theme_auto">Відповідає темному або світлому режиму системи й змінюється разом із ним. Обери, якщо пристрій сам перемикає режим, наприклад увечері; кольори стріму не змінюються.</string>
     <string name="settings_native_help_theme_dark">Темні поверхні інтерфейсу зі світлим текстом. Обери для темнішої кімнати або менш яскравого інтерфейсу; кольори стріму не змінюються.</string>
     <string name="settings_native_help_theme_light">Світлі поверхні інтерфейсу з темним текстом. Обери для яскравої кімнати або зручнішого читання на світлих поверхнях; кольори стріму не змінюються.</string>
     <string name="settings_native_help_clock_system">Годинник у рядку стану відповідає 12/24-годинному формату системи. Обери, щоб формат часу збігався із системним.</string>

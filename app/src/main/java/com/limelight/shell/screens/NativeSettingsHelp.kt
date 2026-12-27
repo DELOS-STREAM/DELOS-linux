@@ -21,12 +21,16 @@ internal object NativeSettingsHelp {
 
     /**
      * What the choice [id] of the native row [key] does. The ids are the enum names of the choice (`ClockFormat`,
-     * `BackgroundKind`, `StatsPosition`, `Palette`) or, for the two-way rows, `dark` / `light`, `reduced` / `full` and `none` / `pc`
+     * `BackgroundKind`, `StatsPosition`, `Palette`, `ThemeChoice`) or, for the two-way rows, `reduced` / `full` and `none` / `pc`
      * (a default device or no default device).
      */
     fun choice(res: ShellText, key: String, id: String): String {
         val text = when (key) {
-            "ui_dark" -> if (id == "dark") R.string.settings_native_help_theme_dark else R.string.settings_native_help_theme_light
+            "ui_dark" -> when (id) {
+                "AUTO" -> R.string.settings_native_help_theme_auto
+                "LIGHT" -> R.string.settings_native_help_theme_light
+                else -> R.string.settings_native_help_theme_dark
+            }
             "ui_clock" -> when (id) {
                 "SYSTEM" -> R.string.settings_native_help_clock_system
                 "H12" -> R.string.settings_native_help_clock_12

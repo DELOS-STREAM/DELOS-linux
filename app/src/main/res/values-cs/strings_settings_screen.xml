@@ -66,6 +66,7 @@
 
     <!-- Native settings: Appearance -->
     <string name="settings_native_theme_title">Motiv</string>
+    <string name="settings_native_theme_auto">Auto</string>
     <string name="settings_native_theme_dark">Tmavý</string>
     <string name="settings_native_theme_light">Světlý</string>
     <string name="settings_native_theme_description">Vybere tmavé nebo světlé plochy pro nabídky aplikace DELOS. Mění kontrast rozhraní, ne barvy ani jas streamované hry.</string>
@@ -177,6 +178,7 @@
     <string name="settings_native_hltb_description">Zobrazuje hlavní odhad doby dohrání z HowLongToBeat. Ber ho jako vodítko, ne jako slib pro tvé hraní. Používá neoficiálního klienta upraveného z howlongtobeatpy (MIT, © 2018 Michele).</string>
 
     <!-- Help for the selected choice of a native row, shown under its name in the description panel -->
+    <string name="settings_native_help_theme_auto">Řídí se tmavým nebo světlým režimem systému a mění se spolu s ním. Vyber ho, pokud zařízení režim přepíná samo, třeba večer; barvy streamu se nemění.</string>
     <string name="settings_native_help_theme_dark">Používá tmavé plochy rozhraní se světlým textem. Vyber ho pro tmavší místnost nebo méně jasné rozhraní; barvy streamu se nemění.</string>
     <string name="settings_native_help_theme_light">Používá světlé plochy rozhraní s tmavým textem. Vyber ho pro jasnou místnost nebo snazší čtení na světlých plochách; barvy streamu se nemění.</string>
     <string name="settings_native_help_clock_system">Hodiny ve stavovém řádku se řídí nastavením 12/24 hodin v systému. Vyber, pokud chceš stejný formát času jako systém.</string>

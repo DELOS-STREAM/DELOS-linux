@@ -57,6 +57,7 @@
     <string name="settings_native_no_browser_toast">Nenhum navegador disponível</string>
 
     <string name="settings_native_theme_title">Tema</string>
+    <string name="settings_native_theme_auto">Auto</string>
     <string name="settings_native_theme_dark">Escuro</string>
     <string name="settings_native_theme_light">Claro</string>
     <string name="settings_native_theme_description">Escolhe superfícies escuras ou claras para os menus do app DELOS. Isso altera o contraste da interface, não as cores nem o brilho do jogo transmitido.</string>
@@ -163,6 +164,7 @@
     <string name="settings_native_hltb_title">Tempo para zerar · HowLongToBeat</string>
     <string name="settings_native_hltb_description">Mostra a estimativa principal de tempo para zerar do HowLongToBeat. Considere-a uma referência, não uma promessa para a sua jogatina. Usa um cliente não oficial adaptado do howlongtobeatpy (MIT, © 2018 Michele).</string>
 
+    <string name="settings_native_help_theme_auto">Segue o modo escuro ou claro do sistema e muda junto com ele. Escolha se o seu dispositivo alterna o modo sozinho, por exemplo à noite; as cores da transmissão não mudam.</string>
     <string name="settings_native_help_theme_dark">Usa superfícies escuras na interface com texto claro. Escolha para um ambiente mais escuro ou uma interface menos brilhante; as cores da transmissão não mudam.</string>
     <string name="settings_native_help_theme_light">Usa superfícies claras na interface com texto escuro. Escolha para um ambiente claro ou leitura mais fácil em superfícies claras; as cores da transmissão não mudam.</string>
     <string name="settings_native_help_clock_system">O relógio da barra de status segue a configuração de 12/24 horas do sistema. Escolha para manter o mesmo formato de hora do sistema.</string>

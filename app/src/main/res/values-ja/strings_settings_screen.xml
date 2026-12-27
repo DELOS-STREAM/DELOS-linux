@@ -56,6 +56,7 @@
     <string name="settings_native_no_browser_toast">利用できるブラウザがありません</string>
 
     <string name="settings_native_theme_title">テーマ</string>
+    <string name="settings_native_theme_auto">自動</string>
     <string name="settings_native_theme_dark">ダーク</string>
     <string name="settings_native_theme_light">ライト</string>
     <string name="settings_native_theme_description">DELOS のメニューの表示を暗い色または明るい色から選びます。変わるのはインターフェースのコントラストで、ストリーミング中のゲームの色や明るさは変わりません。</string>
@@ -160,6 +161,7 @@
     <string name="settings_native_hltb_title">クリア時間 · HowLongToBeat</string>
     <string name="settings_native_hltb_description">HowLongToBeatの代表的なクリア時間の目安を表示します。あくまで目安であり、実際のプレイ時間を保証するものではありません。howlongtobeatpy（MIT、© 2018 Michele）を基にした非公式クライアントを使用しています。</string>
 
+    <string name="settings_native_help_theme_auto">システムのダークモードまたはライトモードに合わせて切り替わります。夜になるとデバイスのモードが自動で変わる場合などに選んでください。ストリームの色は変わりません。</string>
     <string name="settings_native_help_theme_dark">暗い背景に明るい文字のインターフェースを使用します。暗い部屋や、まぶしさを抑えたいときに選んでください。ストリームの色は変わりません。</string>
     <string name="settings_native_help_theme_light">明るい背景に暗い文字のインターフェースを使用します。明るい部屋や、明るい背景で読みやすくしたいときに選んでください。ストリームの色は変わりません。</string>
     <string name="settings_native_help_clock_system">ステータスバーの時計はシステムの12/24時間表示設定に従います。システムと同じ時刻形式にしたいときに選んでください。</string>

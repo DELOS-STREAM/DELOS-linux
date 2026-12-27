@@ -56,6 +56,7 @@
     <string name="settings_native_no_browser_toast">没有可用的浏览器</string>
 
     <string name="settings_native_theme_title">主题</string>
+    <string name="settings_native_theme_auto">自动</string>
     <string name="settings_native_theme_dark">深色</string>
     <string name="settings_native_theme_light">浅色</string>
     <string name="settings_native_theme_description">为 DELOS 菜单选择深色或浅色界面。这会改变界面对比度，不会改变串流游戏的颜色或亮度。</string>
@@ -160,6 +161,7 @@
     <string name="settings_native_hltb_title">通关时间 · HowLongToBeat</string>
     <string name="settings_native_hltb_description">显示来自 HowLongToBeat 的主要通关时长估计。请将其作为参考，而非对你实际游玩时长的保证。使用改编自 howlongtobeatpy（MIT，© 2018 Michele）的非官方客户端。</string>
 
+    <string name="settings_native_help_theme_auto">跟随系统的深色或浅色模式，并随之切换。适合设备会自动切换模式（例如在晚上）的情况；串流画面颜色不变。</string>
     <string name="settings_native_help_theme_dark">使用深色界面和浅色文字。适合较暗的房间或希望界面不那么亮时；串流画面颜色不变。</string>
     <string name="settings_native_help_theme_light">使用浅色界面和深色文字。适合明亮的房间或在浅色背景上更易阅读；串流画面颜色不变。</string>
     <string name="settings_native_help_clock_system">状态栏时钟跟随系统的 12/24 小时制设置。选择此项可与系统保持相同的时间格式。</string>

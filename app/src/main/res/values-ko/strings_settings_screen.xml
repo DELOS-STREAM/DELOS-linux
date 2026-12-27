@@ -56,6 +56,7 @@
     <string name="settings_native_no_browser_toast">사용할 수 있는 브라우저가 없어요</string>
 
     <string name="settings_native_theme_title">테마</string>
+    <string name="settings_native_theme_auto">자동</string>
     <string name="settings_native_theme_dark">다크</string>
     <string name="settings_native_theme_light">라이트</string>
     <string name="settings_native_theme_description">DELOS 메뉴의 화면을 어둡게 또는 밝게 설정해요. 인터페이스 대비만 바뀌고, 스트리밍되는 게임의 색상이나 밝기는 바뀌지 않아요.</string>
@@ -160,6 +161,7 @@
     <string name="settings_native_hltb_title">클리어 시간 · HowLongToBeat</string>
     <string name="settings_native_hltb_description">HowLongToBeat의 대표 플레이 시간 추정치를 보여 줘요. 실제 플레이 시간을 보장하지 않으니 참고용으로만 보세요. howlongtobeatpy(MIT, © 2018 Michele)를 바탕으로 한 비공식 클라이언트를 사용해요.</string>
 
+    <string name="settings_native_help_theme_auto">시스템의 다크 모드 또는 라이트 모드를 따라 함께 바뀌어요. 저녁처럼 시간에 따라 기기의 모드가 자동으로 바뀐다면 선택하세요. 스트림 색상은 바뀌지 않아요.</string>
     <string name="settings_native_help_theme_dark">어두운 인터페이스 표면에 밝은 텍스트를 사용해요. 어두운 방이나 덜 밝은 인터페이스를 원할 때 선택하세요. 스트림 색상은 바뀌지 않아요.</string>
     <string name="settings_native_help_theme_light">밝은 인터페이스 표면에 어두운 텍스트를 사용해요. 밝은 방에서 쓰거나 밝은 표면에서 더 쉽게 읽고 싶을 때 선택하세요. 스트림 색상은 바뀌지 않아요.</string>
     <string name="settings_native_help_clock_system">상태 표시줄 시계가 시스템의 12/24시간 설정을 따라요. 시스템과 같은 시간 형식을 유지하려면 선택하세요.</string>

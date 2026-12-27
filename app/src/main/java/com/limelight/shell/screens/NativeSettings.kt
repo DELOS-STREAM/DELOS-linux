@@ -48,6 +48,7 @@ import com.limelight.shell.settings.SettingsHelp
 import com.limelight.shell.settings.Startup
 import com.limelight.shell.settings.OscOpacity
 import com.limelight.shell.settings.StreamMenuSettings
+import com.limelight.shell.settings.ThemeChoice
 import com.limelight.shell.settings.rememberBackGameBarValue
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.ui.RowValue
@@ -295,15 +296,15 @@ internal fun nativeSettings(
         val help = if (key == "ui_stream_menu_buttons") description else SettingsHelp.description(res, key, description)
         val group = com.limelight.shell.settings.SettingsLayout.section(key)
         list += SettingsItem(key, group?.tab ?: tab, group?.let { res.getString(it.title) } ?: section, icon, title, help, value, enabled,
-            NativeSettingsHelp.details(help, value, choiceHelp), attached = attached)
+            NativeSettingsHelp.details(help, value, choiceHelp), searchTerms = SearchAliases.terms(res, key), attached = attached)
     }
     // A TV has the same rows as an Apple TV (owner, 2026-12-24): every choice is drawn as one still picture there. Not Material You (a TV
     // has no wallpaper colors) and not the edges' blur, which it never draws (docs/gui/PERFORMANCE.md)
+    val themes = ThemeChoice.offered
     row("ui_dark", Symbols.DARK_MODE, res.getString(R.string.settings_native_theme_title),
-        RowValue.Choice(res.getString(if (a.dark) R.string.settings_native_theme_dark else R.string.settings_native_theme_light), { update { it.copy(dark = !it.dark) } },
-            options = listOf(res.getString(R.string.settings_native_theme_dark), res.getString(R.string.settings_native_theme_light)),
-            selected = if (a.dark) 0 else 1, onPick = { i -> update { it.copy(dark = i == 0) } }),
-        res.getString(R.string.settings_native_theme_description), choiceHelp = NativeSettingsHelp.choice(res, "ui_dark", if (a.dark) "dark" else "light"))
+        RowValue.Choice(a.theme.label(res), { dir -> update { it.withTheme(it.theme.step(dir)) } },
+            options = themes.map { it.label(res) }, selected = themes.indexOf(a.theme), onPick = { i -> update { it.withTheme(themes[i]) } }),
+        res.getString(R.string.settings_native_theme_description), choiceHelp = NativeSettingsHelp.choice(res, "ui_dark", a.theme.name))
     if (!tv) row("ui_material_you", Symbols.SYSTEM_COLORS, res.getString(R.string.settings_native_material_you_title), RowValue.Toggle(a.materialYou) { on -> update { it.copy(materialYou = on) } },
         if (systemHue != null) res.getString(R.string.settings_native_material_you_description)
         else res.getString(R.string.settings_native_material_you_fallback_description, Palette.MINT.label(res)))

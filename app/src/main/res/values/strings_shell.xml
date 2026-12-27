@@ -38,8 +38,6 @@
     <!-- %1$d: number of hidden games; no PC is selected -->
     <string name="shell_side_hidden_on_this_pc">%1$d hidden on this PC</string>
     <string name="shell_side_theme">Theme</string>
-    <string name="shell_side_theme_dark">Dark</string>
-    <string name="shell_side_theme_light">Light</string>
     <string name="shell_side_material_you">Material You</string>
     <string name="shell_side_background">DELOS background</string>
     <string name="shell_side_sounds">Interface sounds</string>

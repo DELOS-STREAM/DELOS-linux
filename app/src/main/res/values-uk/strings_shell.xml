@@ -25,8 +25,6 @@
     <string name="shell_side_hidden_on">Прихованих на %2$s: %1$d</string>
     <string name="shell_side_hidden_on_this_pc">Прихованих на цьому ПК: %1$d</string>
     <string name="shell_side_theme">Тема</string>
-    <string name="shell_side_theme_dark">Темна</string>
-    <string name="shell_side_theme_light">Світла</string>
     <string name="shell_side_material_you">Material You</string>
     <string name="shell_side_background">Тло DELOS</string>
     <string name="shell_side_sounds">Звуки інтерфейсу</string>

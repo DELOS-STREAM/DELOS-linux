@@ -2,6 +2,7 @@ package com.limelight.shell.settings
 
 import com.limelight.shell.platform.SharedPreferences
 import com.limelight.shell.platform.ShellText
+import com.limelight.shell.platform.SystemTheme
 import androidx.annotation.StringRes
 import com.limelight.R
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,6 +68,23 @@ enum class EdgeBlur(@StringRes val labelRes: Int, val sigma: Float) {
     fun label(res: ShellText): String = res.getString(labelRes)
 }
 
+/** Settings → Appearance → Theme, in the row's order (owner, 2026-12-27). [AUTO] follows the system's dark / light mode ([SystemTheme]). */
+enum class ThemeChoice(@StringRes val labelRes: Int) {
+    AUTO(R.string.settings_native_theme_auto),
+    LIGHT(R.string.settings_native_theme_light),
+    DARK(R.string.settings_native_theme_dark);
+
+    fun label(res: ShellText): String = res.getString(labelRes)
+
+    /** The next of the [offered] choices in direction [dir], round the ends. */
+    fun step(dir: Int): ThemeChoice = offered.let { it[Math.floorMod(it.indexOf(this) + dir, it.size)] }
+
+    companion object {
+        /** The choices of this device: [AUTO] only where the system has a mode to follow. */
+        val offered: List<ThemeChoice> get() = if (SystemTheme.available) entries else listOf(LIGHT, DARK)
+    }
+}
+
 /** How the status bar shows the time. */
 enum class ClockFormat(@StringRes val labelRes: Int) {
     SYSTEM(R.string.settings_option_clock_system), H12(R.string.settings_option_clock_12), H24(R.string.settings_option_clock_24);
@@ -79,7 +97,10 @@ enum class ClockFormat(@StringRes val labelRes: Int) {
  * dark theme, Contour background, game colors and game backgrounds on (blur 5, opacity 80 %), interface scale 100 %.
  */
 data class Appearance(
+    /** Whether the dark theme shows: what every reader of the theme takes. With [followSystem] the store sets it ([AppearanceStore]). */
     val dark: Boolean = true,
+    /** The theme is Auto. */
+    val followSystem: Boolean = false,
     /** The system's wallpaper colors; off, [palette] applies. */
     val materialYou: Boolean = false,
     val palette: Palette = Palette.DELOS,
@@ -102,11 +123,23 @@ data class Appearance(
 ) {
     /** The stage's size factor of [interfaceSize] ([com.limelight.shell.ui.StageSizing.size]). */
     val stageSize: Float get() = InterfaceSize.factor(interfaceSize)
+
+    /** The chosen theme among [ThemeChoice.offered]: a stored Auto on a device without a system mode is the theme it shows. */
+    val theme: ThemeChoice get() = when {
+        followSystem && SystemTheme.available -> ThemeChoice.AUTO
+        dark -> ThemeChoice.DARK
+        else -> ThemeChoice.LIGHT
+    }
+
+    fun withTheme(choice: ThemeChoice): Appearance = copy(followSystem = choice == ThemeChoice.AUTO, dark = choice != ThemeChoice.LIGHT)
 }
 
 /**
  * Stores [Appearance] under `ui_*` keys in the current profile's [settings] (ProfileStore.settings), so
  * every profile has its own and the classic UI and the stream are not affected.
+ *
+ * The Auto theme becomes dark or light here and nowhere else ([resolved]): every [Appearance] of a store holds the theme that shows.
+ * [com.limelight.shell.current] keeps a composition's store up with the system.
  */
 class AppearanceStore(private val settings: () -> SharedPreferences) {
     private val prefs: SharedPreferences get() = settings()
@@ -114,23 +147,27 @@ class AppearanceStore(private val settings: () -> SharedPreferences) {
 
     val appearance: StateFlow<Appearance> = state.asStateFlow()
 
-    /** Reads the settings again (after switching profiles). */
+    /** Reads the settings again (after switching profiles or when the system's mode changed). */
     fun reload() {
         state.value = read()
     }
 
     fun update(transform: (Appearance) -> Appearance) {
-        val next = transform(state.value)
+        val next = resolved(transform(state.value))
         if (next != state.value) {
             write(next)
             state.value = next
         }
     }
 
+    /** Auto as the system's mode now; dark, DELOS's own look, where the system has none. */
+    private fun resolved(a: Appearance): Appearance = if (a.followSystem) a.copy(dark = SystemTheme.dark.value ?: true) else a
+
     private fun read(): Appearance {
         val defaults = Appearance()
-        return Appearance(
+        return resolved(Appearance(
             dark = prefs.getBoolean(KEY_DARK, defaults.dark),
+            followSystem = prefs.getString(KEY_THEME, null) == THEME_AUTO,
             materialYou = prefs.getBoolean(KEY_MATERIAL_YOU, defaults.materialYou),
             palette = enumOr(prefs.getString(KEY_PALETTE, null), defaults.palette),
             clock = enumOr(prefs.getString(KEY_CLOCK, null), defaults.clock),
@@ -144,12 +181,13 @@ class AppearanceStore(private val settings: () -> SharedPreferences) {
             edgeBlur = enumOr(prefs.getString(KEY_EDGE_BLUR, null), defaults.edgeBlur),
             sounds = prefs.getBoolean(KEY_SOUNDS, defaults.sounds),
             haptics = prefs.getBoolean(KEY_HAPTICS, defaults.haptics),
-        )
+        ))
     }
 
     private fun write(a: Appearance) {
-        prefs.edit()
-            .putBoolean(KEY_DARK, a.dark)
+        val editor = prefs.edit()
+        if (a.followSystem) editor.putString(KEY_THEME, THEME_AUTO) else editor.remove(KEY_THEME).putBoolean(KEY_DARK, a.dark)
+        editor
             .putBoolean(KEY_MATERIAL_YOU, a.materialYou)
             .putString(KEY_PALETTE, a.palette.name)
             .putString(KEY_CLOCK, a.clock.name)
@@ -178,11 +216,18 @@ class AppearanceStore(private val settings: () -> SharedPreferences) {
          */
         fun dropUnseenTvLook(prefs: SharedPreferences) {
             val editor = prefs.edit()
-            for (key in listOf(KEY_DARK, KEY_MATERIAL_YOU, KEY_MATCH_GAME, KEY_BACKGROUND, KEY_HERO, KEY_HERO_BLUR, KEY_HERO_OPACITY, KEY_REDUCED_MOTION)) editor.remove(key)
+            for (key in listOf(KEY_DARK, KEY_THEME, KEY_MATERIAL_YOU, KEY_MATCH_GAME, KEY_BACKGROUND, KEY_HERO, KEY_HERO_BLUR, KEY_HERO_OPACITY, KEY_REDUCED_MOTION)) editor.remove(key)
             editor.apply()
         }
 
         private const val KEY_DARK = "ui_dark"
+
+        /**
+         * [THEME_AUTO] while the theme is Auto, absent for Dark and Light, which [KEY_DARK] alone tells as it always did. It keeps the last of
+         * the two under Auto: that is what a version without Auto shows, and what a value this version does not know falls back to.
+         */
+        private const val KEY_THEME = "ui_theme"
+        private const val THEME_AUTO = "AUTO"
         private const val KEY_MATERIAL_YOU = "ui_material_you"
         private const val KEY_PALETTE = "ui_palette"
         private const val KEY_CLOCK = "ui_clock"

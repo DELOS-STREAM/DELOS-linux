@@ -258,7 +258,8 @@ class StreamLoader private constructor(
             val card = LaunchCard(0, title, greeting(activity.resources, pcName),
                 GameArt("$pcUuid/$appId", hue, (hue + 35f) % 360f, Symbols.SPORTS_ESPORTS, cover),
                 if (playStation) null else LaunchHandoff.background, logo, info, playStation = playStation)
-            val appearance = AppearanceStore { ProfileStore.currentSettings(activity) }.appearance.value
+            val store = AppearanceStore { ProfileStore.currentSettings(activity) }
+            val appearance = store.appearance.value
             val quiet = intent.getBooleanExtra(DelosStreamActivity.EXTRA_RESUMED, false)
             // A quiet loader has no opening, so the decoder prepares none (reduced motion's path). A TV takes the same calm path: the
             // hyperspace tunnel (an AGSL shader every frame) and the warped video arrival are beyond its GPU (docs/gui/PERFORMANCE.md)
@@ -266,8 +267,9 @@ class StreamLoader private constructor(
             // So does an input-only stream: there is no picture to warp
             val calm = still || quiet || inputOnly
             val loader = StreamLoader(activity, pcName, info, calm, quiet, inputOnly)
-            val colors = if (playStation) com.limelight.shell.ps.playStationColors() else delosColors(appearance, systemAccentHue(activity))
             loader.detach = addStreamOverlay(activity) {
+                val shown = store.current()
+                val colors = remember(shown) { if (playStation) com.limelight.shell.ps.playStationColors() else delosColors(shown, systemAccentHue(activity)) }
                 CompositionLocalProvider(LocalDelosColors provides colors) {
                     // A return that turns into a new connection (the kept session was lost) shows the moving tunnel like any start
                     Stage(appearance.stageSize) { LoaderScene(loader, card, calm, animated = !still) }
