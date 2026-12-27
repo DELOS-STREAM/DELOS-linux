@@ -80,8 +80,11 @@ object WindowChrome {
     }
 
     fun forcedFullscreen(env: Map<String, String> = System.getenv()): Boolean =
-        env["SteamGamepadUI"] == "1" || env["SteamTenfoot"] == "1" ||
-            !env["GAMESCOPE_WAYLAND_DISPLAY"].isNullOrBlank() || env["XDG_CURRENT_DESKTOP"].equals("gamescope", ignoreCase = true)
+        env["SteamGamepadUI"] == "1" || env["SteamTenfoot"] == "1" || gamescope(env)
+
+    /** A gamescope session (the Steam Deck's Game Mode): no desktop at all, unlike Big Picture on one. */
+    internal fun gamescope(env: Map<String, String>): Boolean =
+        !env["GAMESCOPE_WAYLAND_DISPLAY"].isNullOrBlank() || env["XDG_CURRENT_DESKTOP"].equals("gamescope", ignoreCase = true)
 
     @Composable
     fun FrameWindowScope.Frame(

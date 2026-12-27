@@ -122,6 +122,8 @@ fun runLinuxShell(args: Array<String>) {
     val socket = SingleInstance.socketPath()
     val single = options.abStream == null && !options.smokeWindow
     if (single && SingleInstance.forward(socket, options.link)) return
+    // Beside the rest of the start, so the first frame mostly has the Auto theme's mode already
+    val systemTheme = LinuxSystemTheme.start()
     GamescopeLimiter.leave()
     check(!java.awt.GraphicsEnvironment.isHeadless()) { "No graphical session is available. Run DELOS from a desktop session." }
     // Read before anything sets the app language as the JVM's default; under Steam, Steam's own language comes first
@@ -196,6 +198,7 @@ fun runLinuxShell(args: Array<String>) {
     application {
         val shell = remember {
             LinuxShell(dataDir, LinuxDataDirs.cache(), systemLanguages).also { created ->
+                systemTheme?.log()
                 linkTarget = created
                 options.link?.let(created::openLink)
                 waitingLinks.forEach(created::openLink)
@@ -218,6 +221,7 @@ fun runLinuxShell(args: Array<String>) {
             fullscreenRow.close()
             shell.close()
             com.limelight.desktop.nativeapi.SystemVolume.stop()
+            systemTheme?.close()
             exitApplication()
         }
         shell.exitApp = ::exit
