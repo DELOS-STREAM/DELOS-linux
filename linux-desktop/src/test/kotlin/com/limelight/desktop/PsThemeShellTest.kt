@@ -12,6 +12,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.limelight.BuildConfig
 import com.limelight.desktop.streaming.InterfaceScene
+import com.limelight.profiles.ProfilesManager
 import com.limelight.ps.PsRegisteredConsole
 import com.limelight.ps.PsTarget
 import com.limelight.shell.GlobalKeys
@@ -74,6 +75,12 @@ class PsThemeShellTest {
         override val lifecycle: Lifecycle get() = registry
     }
     private lateinit var look: AppearanceStore
+    private val profileStores = ArrayList<ProfileStore>()
+
+    /** The stream profiles of the whole process: a profile this test makes active would give every later test its values. */
+    private val streamProfiles = ProfilesManager.getInstance()
+    private val profilesBefore = streamProfiles.profiles.map { it.uuid }
+    private val activeBefore = streamProfiles.active?.uuid
     private lateinit var shell: ShellState
     private val console = PsRegisteredConsole(PsTarget.PS5_1, ByteArray(16), ByteArray(16), byteArrayOf(2, 0, 0, 0, 0, 1), "PS5", null)
 
@@ -106,6 +113,9 @@ class PsThemeShellTest {
     }
 
     @After fun close() {
+        profileStores.forEach { it.streamProfiles.close() }
+        streamProfiles.profiles.map { it.uuid }.filter { it !in profilesBefore }.forEach(streamProfiles::delete)
+        streamProfiles.setActive(activeBefore)
         PsConsoleStore.get(app).let { store -> store.consoles.value.filter { it.console.nickname == console.nickname }.forEach { store.remove(it.id) } }
         ShellSide.set(PlatformSide.PC)
         SystemTheme.update(null)
@@ -118,7 +128,7 @@ class PsThemeShellTest {
         PsDesktopStreams.launch = { _, _, _ -> }
         return onUi {
             owner.registry.currentState = Lifecycle.State.RESUMED
-            val profiles = ProfileStore(app).apply { create("Player", 0) }
+            val profiles = ProfileStore(app).apply { create("Player", 0) }.also(profileStores::add)
             look = AppearanceStore(profiles::settings).apply { update { it.withTheme(theme).copy(sounds = false, haptics = false) } }
             // Else the shell opens the tutorial (its first page is the welcome film with its sound) or the device benchmark
             TutorialStore(app).markSeen()
