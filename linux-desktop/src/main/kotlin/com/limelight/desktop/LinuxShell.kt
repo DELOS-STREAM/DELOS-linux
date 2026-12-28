@@ -97,6 +97,9 @@ class LinuxShell(
     val profiles: ProfileStore
     private val appearance: AppearanceStore
 
+    /** Whether the player's theme shows dark now (Auto: as the desktop is). */
+    val dark: Boolean get() = appearance.appearance.value.dark
+
     /** The volume dial over the shell (ShellActivity's VolumeHud); a stream has its own ([VolumeHud.attach]). */
     val volumeHud: VolumeHud
     private val repo: PcRepository

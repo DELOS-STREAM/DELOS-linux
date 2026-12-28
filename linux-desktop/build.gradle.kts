@@ -165,6 +165,7 @@ tasks.test {
     maxHeapSize = "768m"
     maxParallelForks = 1
     systemProperty("java.awt.headless", "true")
+    systemProperty("delos.debugBuild", delosDebug.get())
     testLogging { events("failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 

@@ -1,5 +1,17 @@
 # Android/Linux interface comparison
 
+## 2026-12-28 — PlayStation side in the light theme
+
+| Part | Android | Linux |
+|---|---|---|
+| Palette, screens, dust | `PsShell.kt · playStationColors(dark)`, `PsDust.kt` | The same sources |
+| Light background "Veil" | `PsVeil.kt · PROGRAM`, `PsVeilPainter.android.kt` | The same program run by Skia's RuntimeEffect (`shell-desktop · PsVeilPainter.kt`); no drawing without a shader, which only Android 12 and older need |
+| Theme change, Auto | `ShellHost.kt · ShellTheme`, 600 ms | The same; Auto follows the desktop's colour scheme |
+| Launch loader, stream exit, layers over the video | Dark in both themes (`PlatformSide.passageColors`, `videoColors`) | The same, also the launch the DELOS window shows while an HDR window opens (`StreamScreen.kt · LaunchStandIn`) |
+| PSN sign-in | `PsSignInActivity.android.kt`: the window is the light side's background before the page | `LinuxPsSignIn.kt`: the loading screen and the window follow the theme |
+
+`PsThemeShellTest` draws the real shell in both themes at 1920 × 1080 and 1280 × 800; `DELOS_SCENE_DIR=<folder>` keeps its pictures.
+
 ## 2026-12-11 — shared-shell reconciliation for local Preview 35
 
 The current branch runs the shared Android shell and the in-process Linux stream

@@ -95,10 +95,13 @@ internal object LinuxPsSignIn {
     var loading by androidx.compose.runtime.mutableStateOf(false)
         private set
 
-    /** Makes [window] (the DELOS window) the sign-in's owner; [fullscreen] says whether DELOS is full screen now. UI thread. */
-    fun install(window: java.awt.Window, fullscreen: () -> Boolean) {
+    /**
+     * Makes [window] (the DELOS window) the sign-in's owner; [fullscreen] says whether DELOS is full screen now, [dark] whether its theme
+     * is dark. UI thread.
+     */
+    fun install(window: java.awt.Window, dark: () -> Boolean, fullscreen: () -> Boolean) {
         PsDesktopSignIn.open = { url, result ->
-            val request = Request(window, window.bounds, NativeHdrPresentation.gamescope || fullscreen(), url, result)
+            val request = Request(window, window.bounds, NativeHdrPresentation.gamescope || fullscreen(), ground(dark()), url, result)
             loading = true
             // JavaFX starts once, off the window's thread (its first start takes a moment)
             Thread({
@@ -124,21 +127,30 @@ internal object LinuxPsSignIn {
     fun LoadingScreen(store: com.limelight.shell.settings.AppearanceStore, feedback: com.limelight.shell.ui.Feedback) {
         val fade = androidx.compose.animation.core.tween<Float>(com.limelight.shell.ui.Motion.FADE)
         androidx.compose.animation.AnimatedVisibility(loading, enter = androidx.compose.animation.fadeIn(fade), exit = androidx.compose.animation.fadeOut(fade)) {
-            val colors = com.limelight.shell.ps.playStationColors(dark = true)
-            com.limelight.shell.ShellTheme(store, feedback) { look ->
-                androidx.compose.runtime.CompositionLocalProvider(com.limelight.shell.ui.LocalDelosColors provides colors) {
-                    // The orb shows the DELOS mark (brand), never the portal's icon
-                    val portal = com.limelight.shell.Portal(LOADING_PORTAL, "",
-                        stringResource(com.limelight.R.string.ps_sign_in_button), stringResource(com.limelight.R.string.ps_sign_in_opening), cancellable = true)
-                    androidx.compose.foundation.layout.Box(
-                        androidx.compose.ui.Modifier.fillMaxSize().background(colors.bg).pointerInput(Unit) {
-                            awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
-                        },
-                    ) {
-                        com.limelight.shell.ui.Backdrop(look, colors, hero = null)
-                        com.limelight.shell.ui.PortalOverlay(portal, burst = false, haze = null, reducedMotion = look.reducedMotion, veil = false, brand = true, onCancel = ::cancel)
-                    }
-                }
+            com.limelight.shell.ShellTheme(store, feedback) { look -> LoadingContent(look, ::cancel) }
+        }
+    }
+
+    /**
+     * What [LoadingScreen] shows, in ShellTheme's colours: the sign-in starts on the PlayStation side, so they are that side's, dark or
+     * light, and fade when the theme changes.
+     */
+    @androidx.compose.runtime.Composable
+    internal fun LoadingContent(look: com.limelight.shell.settings.Appearance, onCancel: () -> Unit) {
+        val colors = com.limelight.shell.ui.LocalDelosColors.current
+        // The orb shows the DELOS mark (brand), never the portal's icon
+        val portal = com.limelight.shell.Portal(LOADING_PORTAL, "",
+            stringResource(com.limelight.R.string.ps_sign_in_button), stringResource(com.limelight.R.string.ps_sign_in_opening), cancellable = true)
+        androidx.compose.foundation.layout.Box(
+            androidx.compose.ui.Modifier.fillMaxSize().background(colors.bg).pointerInput(Unit) {
+                awaitPointerEventScope { while (true) awaitPointerEvent().changes.forEach { it.consume() } }
+            },
+        ) {
+            com.limelight.shell.ui.Backdrop(look, colors, hero = null)
+            // Over the shell, not in it: the Cancel pill (shown to a finger, a mouse and a keyboard) needs a tracker of its own
+            val tracker = androidx.compose.runtime.remember { com.limelight.shell.FocusTracker() }
+            androidx.compose.runtime.CompositionLocalProvider(com.limelight.shell.LocalFocusTracker provides tracker) {
+                com.limelight.shell.ui.PortalOverlay(portal, burst = false, haze = null, reducedMotion = look.reducedMotion, veil = false, brand = true, onCancel = onCancel)
             }
         }
     }
@@ -186,7 +198,7 @@ internal object LinuxPsSignIn {
     }
 
     private class Request(
-        val owner: java.awt.Window, val bounds: Rectangle, val fullscreen: Boolean, val url: String, val result: (Result<String?>) -> Unit,
+        val owner: java.awt.Window, val bounds: Rectangle, val fullscreen: Boolean, val ground: Color, val url: String, val result: (Result<String?>) -> Unit,
     )
 
     /**
@@ -239,7 +251,6 @@ internal object LinuxPsSignIn {
             private set
         /** The window's X window, null when Glass gave none. */
         private var xid: Long? = null
-        private val colors = com.limelight.shell.ps.playStationColors(dark = true)
         // DELOS's trackpad pointer (TrackpadCursor's arrow) over the page; it hides after the same pause
         private val arrow = Polygon(0.0, 0.0, 0.0, 17.0, 4.5, 13.0, 7.5, 19.5, 10.5, 18.2, 7.6, 11.8, 13.0, 11.8).apply {
             fill = Color.WHITE
@@ -279,9 +290,8 @@ internal object LinuxPsSignIn {
             stage.title = "DELOS" // l10n-ignore
             LinuxPsSignIn::class.java.getResourceAsStream("/delos-icon.png")?.use { stage.icons += Image(it) }
             val pointerLayer = Pane(arrow).apply { isMouseTransparent = true }
-            val background = fx(colors.bg)
-            view.pageFill = background
-            stage.scene = Scene(StackPane(view, pointerLayer), request.bounds.width.toDouble(), request.bounds.height.toDouble(), background)
+            view.pageFill = request.ground
+            stage.scene = Scene(StackPane(view, pointerLayer), request.bounds.width.toDouble(), request.bounds.height.toDouble(), request.ground)
             stage.x = request.bounds.x.toDouble()
             stage.y = request.bounds.y.toDouble()
             if (request.fullscreen) {
@@ -456,6 +466,12 @@ internal object LinuxPsSignIn {
             request.result(Result.success(code))
         }
     }
+
+    /**
+     * The sign-in window's own colour: the background of the PlayStation side it came from. A dark one would blink between DELOS's light
+     * screen and Sony's light page (PsSignInActivity.android.kt:47).
+     */
+    internal fun ground(dark: Boolean): Color = fx(com.limelight.shell.ps.playStationColors(dark).bg)
 
     /** A Compose colour as JavaFX's. */
     private fun fx(color: androidx.compose.ui.graphics.Color): Color =
