@@ -938,6 +938,9 @@ internal object DockLabels {
 
     private fun cjk(c: Char) = c.code >= 0x2E80
 
+    /** Whether a line may end between [before] and [at], one of them a CJK character. */
+    fun breaksCjk(before: Char, at: Char): Boolean = (cjk(before) || cjk(at)) && at !in NO_LINE_START
+
     /** Where [text] can go on to a second line: after a space, after a hyphen, between CJK characters. Each is (first line, second line). */
     fun breaks(text: String): List<Pair<String, String>> = buildList {
         for (i in 1 until text.length) {
@@ -947,7 +950,7 @@ internal object DockLabels {
                 before == ' ' -> add(text.substring(0, i).trimEnd() to text.substring(i))
                 at == ' ' -> Unit
                 before == '-' -> add(text.substring(0, i) to text.substring(i))
-                (cjk(before) || cjk(at)) && at !in NO_LINE_START -> add(text.substring(0, i) to text.substring(i))
+                breaksCjk(before, at) -> add(text.substring(0, i) to text.substring(i))
             }
         }
     }

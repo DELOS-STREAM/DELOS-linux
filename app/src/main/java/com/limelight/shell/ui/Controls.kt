@@ -563,9 +563,9 @@ internal fun CircleItemText(label: String, meta: String?, metaDot: Color?, big: 
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.px)) {
         val style = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, textAlign = align, shadow = shadow)
         BasicText(
-            // Full size: two lines of the item's width broken at spaces and hyphens only (LabelWrap), an ellipsis where even they are too
-            // short; compact: a long PC name keeps its start and its end
-            if (!wrap) label else wrappedLabel(label, style, fixed ?: CircleRowLayout.ITEM_WIDTH),
+            // Two lines of the item's width (a compact stage's: of the widest label) broken between words (LabelWrap), an ellipsis where even
+            // they are too short; one line: a long PC name keeps its start and its end
+            if (!wrap) label else wrappedLabel(label, style, fixed ?: if (compact) CircleRowLayout.LABEL_MAX else CircleRowLayout.ITEM_WIDTH),
             color = ink, style = style,
             maxLines = if (!wrap) 1 else CircleRowLayout.LABEL_LINES,
             softWrap = wrap,

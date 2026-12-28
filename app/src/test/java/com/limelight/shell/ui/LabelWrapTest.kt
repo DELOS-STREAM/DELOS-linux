@@ -31,6 +31,14 @@ class LabelWrapTest {
         assertEquals(listOf("Supercali…", "PC"), lines("Supercalifragilistic PC", 10))
     }
 
+    /** Japanese and Chinese have no spaces: "Pair a new PC" lost its end on the Devices page. */
+    @Test fun aLabelWithoutSpacesBreaksBetweenItsCharacters() {
+        assertEquals(listOf("新しいPCを", "ペアリング"), lines("新しいPCをペアリング", 9))
+        assertEquals(listOf("配对新的", "电脑"), lines("配对新的电脑", 4))
+        // Never before a small kana or a long vowel mark
+        assertEquals(listOf("アドレス", "キーボード"), lines("アドレスキーボード", 5))
+    }
+
     @Test fun everyLineFitsAndNoWordIsCut() {
         val labels = listOf("LIVING-ROOM-PC", "Meiton's Workstation in the Upstairs Home Office", "Spárovat nové PC", "GAMING-PC", "A - B")
         for (label in labels) for (width in 6..30) {

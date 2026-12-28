@@ -1,10 +1,12 @@
 package com.limelight.shell.ui
 
+import com.limelight.shell.DockLabels
+
 /**
  * The two-line labels pattern's line breaking (owner, 2026-12-19: the start screen broke "LIVING-ROOM-PC" inside its last word, as
  * "LIVING-ROOM-P / C", because the system's line breaker gave no break after its hyphens and so broke the word where it overflowed): a
- * label breaks only at a space or after a hyphen, never inside a word. Each line takes as many words as fit [width]; a word wider than
- * [width] on its own ends in an ellipsis on its line, and where the label needs more than [maxLines] lines the last one holds the rest
+ * label breaks only at a space or after a hyphen, never inside a word (Japanese and Chinese, which have no spaces, between characters).
+ * Each line takes as many words as fit [width]; a word wider than [width] on its own ends in an ellipsis on its line, and where the label needs more than [maxLines] lines the last one holds the rest
  * and ends in an ellipsis after its last whole word that fits. [measure] is a text's width as drawn, in the unit of [width]. Every line
  * it returns fits [width].
  */
@@ -24,13 +26,27 @@ internal object LabelWrap {
                 break
             }
             val ends = breaks.filter { it > start }
-            // The furthest break whose line fits; the first one where even a single word does not (it ends in an ellipsis)
-            val end = ends.lastOrNull { measure(label.substring(start, it).trimEnd()) <= width } ?: ends.first()
+            fun fits(from: Int, to: Int) = measure(label.substring(from, to).trimEnd()) <= width
+            // The furthest break whose line fits; where even a single word does not, one between its CJK characters, which have no spaces;
+            // else the first one (it ends in an ellipsis)
+            val end = ends.lastOrNull { fits(start, it) }
+                ?: cjkBreak(label, start + 1 until ends.first(), { fits(start, it) }) { fits(it, ends.first()) }
+                ?: ends.first()
             lines += fit(label.substring(start, end).trimEnd(), width, measure)
             start = end
             while (start < label.length && label[start] == ' ') start++
         }
         return lines
+    }
+
+    /**
+     * Where in [range] a line of [label] without spaces ends: after a Japanese word's hiragana ending (を, の) if the rest then has room in the
+     * next line ([restFits]), else wherever two characters may part.
+     */
+    private fun cjkBreak(label: String, range: IntRange, fits: (Int) -> Boolean, restFits: (Int) -> Boolean): Int? {
+        fun hiragana(c: Char) = c in '\u3041'..'\u309F'
+        val places = range.filter { DockLabels.breaksCjk(label[it - 1], label[it]) && fits(it) }
+        return places.lastOrNull { hiragana(label[it - 1]) && !hiragana(label[it]) && restFits(it) } ?: places.lastOrNull()
     }
 
     /**

@@ -44,7 +44,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import com.limelight.shell.screens.CircleColumn
+import com.limelight.shell.screens.CircleStep
+import com.limelight.shell.screens.PlannedCircle
 import com.limelight.shell.screens.StartFocus
+import com.limelight.shell.screens.StartItem
 import com.limelight.shell.screens.startNotice
 import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.side.ShellSide
@@ -71,6 +75,7 @@ import com.limelight.shell.MenuItem
 import com.limelight.shell.Screen
 import com.limelight.shell.ui.CenterColumn
 import com.limelight.shell.ui.CircleItem
+import com.limelight.shell.ui.CircleRowLayout
 import com.limelight.shell.ui.Circles
 import com.limelight.shell.ui.Compact
 import com.limelight.shell.ui.compact
@@ -313,69 +318,55 @@ private fun FindStep(screen: Screen.PairPs) {
     val pick = { host: PsHost -> shell.navigate(Screen.PairPs(PsPairStep.SignIn(host), back = screen)) }
     var focused by remember { mutableStateOf<PsHost?>(null) }
     com.limelight.shell.companion.PublishCompanionConsoleFind(hosts, focused, onPick = pick, onSearch = { round++ })
-    CenterColumn(gap = 44f) {
-        // Smaller before scrolling (L12): where the column overflows (a phone in landscape) the circles take their normal size and the
-        // step line sits close over the heading instead of a whole gap above it; where even that overflows (a small 3:2 screen) the step
-        // line steps out, the heading says the step
-        val variant = findVariant(com.limelight.shell.ui.LocalCenterShrink.current?.amount ?: 0f, LocalStage.current.compactScale)
-        val big = variant == FindVariant.FULL
-        val steps = variant != FindVariant.NO_STEPS
-        val heading = @Composable {
-            Heading(
-                stringResource(R.string.ps_find_title),
-                stringResource(when { hosts == null -> R.string.ps_find_searching; hosts!!.isEmpty() -> R.string.ps_find_none; else -> R.string.ps_find_found }),
+    val online = LocalDelosColors.current.status.online
+    val items = hosts.orEmpty().map { h ->
+        StartItem(h.name ?: h.address.hostAddress.orEmpty(), stringResource(if (h.awake) R.string.ps_find_on else R.string.ps_find_rest), online.takeIf { h.awake }, sentence = true)
+    }
+    val again = StartItem(stringResource(R.string.ps_search_again), stringResource(R.string.ps_search_meta))
+    val heading = @Composable {
+        Heading(
+            stringResource(R.string.ps_find_title),
+            stringResource(when { hosts == null -> R.string.ps_find_searching; hosts!!.isEmpty() -> R.string.ps_find_none; else -> R.string.ps_find_found }),
+        )
+    }
+    // Smaller before scrolling (L12): where the column is too tall (a phone in landscape) the circles take their normal size and the step
+    // line sits close over the heading instead of a whole gap above it; where even that is too tall (a small 3:2 screen) the step line
+    // steps out, the heading says the step; then the circles get smaller
+    val scale = LocalStage.current.compactScale
+    val steps = listOf(
+        CircleStep { StepsOver(FIND_GAP * scale, heading) },
+        CircleStep(CircleRowLayout.CIRCLE) { StepsOver(FIND_TIGHT_STEPS_GAP, heading) },
+        CircleStep(CircleRowLayout.CIRCLE, heading),
+    )
+    CircleColumn(FIND_GAP, steps, items + again) { plan ->
+        hosts.orEmpty().forEachIndexed { i, h ->
+            PlannedCircle(
+                plan, items[i], if (h.ps5) Symbols.CONSOLE_PS5 else Symbols.CONSOLE_PS4,
+                onClick = { pick(h) },
+                modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                pulse = h.awake, onFocused = { focused = h },
             )
         }
-        if (big) {
-            Steps(1)
-            heading()
-        } else if (steps) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(FIND_TIGHT_STEPS_GAP.px)) {
-                Steps(1)
-                heading()
-            }
-        } else {
-            heading()
-        }
-        Circles {
-            hosts.orEmpty().forEachIndexed { i, h ->
-                CircleItem(
-                    if (h.ps5) Symbols.CONSOLE_PS5 else Symbols.CONSOLE_PS4, h.name ?: h.address.hostAddress.orEmpty(),
-                    onClick = { pick(h) },
-                    modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
-                    meta = stringResource(if (h.awake) R.string.ps_find_on else R.string.ps_find_rest),
-                    metaDot = if (h.awake) LocalDelosColors.current.status.online else null, big = big, pulse = h.awake, sentence = true, onFocused = { focused = h },
-                )
-            }
-            CircleItem(
-                Symbols.REFRESH, stringResource(R.string.ps_search_again), { round++ },
-                modifier = if (hosts.isNullOrEmpty()) Modifier.focusRequester(first) else Modifier,
-                meta = stringResource(R.string.ps_search_meta), big = big, onFocused = { focused = null },
-            )
-        }
+        PlannedCircle(
+            plan, again, Symbols.REFRESH, { round++ },
+            modifier = if (hosts.isNullOrEmpty()) Modifier.focusRequester(first) else Modifier,
+            onFocused = { focused = null },
+        )
     }
 }
 
-/** The find step's step line over its heading in the tight variant (L12), stage pixels. */
+/** The find step's step line [gap] stage px over its [heading]. */
+@Composable
+private fun StepsOver(gap: Float, heading: @Composable () -> Unit) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(gap.px)) {
+        Steps(1)
+        heading()
+    }
+}
+
+/** The find step's column gap, and its step line over its heading in the tight variant (L12), stage pixels. */
+private const val FIND_GAP = 44f
 private const val FIND_TIGHT_STEPS_GAP = 18f
-
-/** The find step's compact layout variants (L12), from the largest down: the scrolling column is used only after the last. */
-internal enum class FindVariant { FULL, TIGHT, NO_STEPS }
-
-/**
- * The find step's variant for a column that overflows its area by [overflow] stage pixels at compact scale [cs]: the full one while it
- * fits; the tight one (normal circles, the step line close over the heading) while the overflow is no more than what it saves; else the
- * one without the step line.
- */
-internal fun findVariant(overflow: Float, cs: Float): FindVariant {
-    val tightSaving = (com.limelight.shell.ui.CircleRowLayout.BIG_CIRCLE - com.limelight.shell.ui.CircleRowLayout.CIRCLE) * cs +
-        maxOf(44f * cs - FIND_TIGHT_STEPS_GAP, 0f)
-    return when {
-        overflow <= 0f -> FindVariant.FULL
-        overflow <= tightSaving -> FindVariant.TIGHT
-        else -> FindVariant.NO_STEPS
-    }
-}
 
 /** Debug screen previews only (`preview_screen pair_ps`): what the Find step's search answers instead of the network (it may never answer). */
 internal object PsPairPreview {

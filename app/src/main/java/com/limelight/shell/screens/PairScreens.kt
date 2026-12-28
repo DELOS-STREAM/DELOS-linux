@@ -44,8 +44,6 @@ import com.limelight.shell.data.Pc
 import com.limelight.shell.data.PcRepository
 import com.limelight.shell.data.PcSetup
 import com.limelight.shell.ui.CenterColumn
-import com.limelight.shell.ui.CircleItem
-import com.limelight.shell.ui.Circles
 import com.limelight.shell.platform.pluralStringResource
 import com.limelight.shell.platform.stringResource
 import com.limelight.R
@@ -90,7 +88,17 @@ fun PairPcScreen(screen: Screen.PairPc, pcs: List<Pc>, defaultPc: String?) {
     PublishCompanionPairList(focus, pcs, screen, defaultPc)
     // Discovered PCs first (online ones before offline), paired ones after them; all of them, the row scrolls
     val shown = pcs.sortedWith(compareBy({ it.paired }, { !it.online }, { it.name.lowercase() }))
-    CenterColumn(gap = 48f) {
+    val online = LocalDelosColors.current.status.online
+    val items = shown.map { pc ->
+        StartItem(pc.name, stringResource(when {
+            pc.paired -> if (pc.online) R.string.pairing_pc_paired_online else R.string.pairing_pc_paired_offline
+            pc.online -> R.string.pairing_pc_ready
+            else -> R.string.pairing_pc_offline
+        }), online.takeIf { pc.online })
+    }
+    val address = StartItem(stringResource(R.string.pairing_pc_address), stringResource(R.string.pairing_pc_address_hint))
+    val again = StartItem(stringResource(R.string.pairing_pc_search_again), stringResource(R.string.pairing_pc_network))
+    val heading = CircleStep {
         Heading(
             stringResource(R.string.pairing_pc_title),
             when {
@@ -99,48 +107,39 @@ fun PairPcScreen(screen: Screen.PairPc, pcs: List<Pc>, defaultPc: String?) {
                 else -> pluralStringResource(R.plurals.pairing_pc_found, pcs.size, pcs.size)
             },
         )
-        Circles {
-            shown.forEachIndexed { i, pc ->
-                CircleItem(
-                    Symbols.DESKTOP_WINDOWS, pc.name,
-                    onClick = { if (pc.paired) actions.connect(pc) else actions.pair(pc, screen) },
-                    modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
-                    meta = when {
-                        pc.paired -> stringResource(if (pc.online) R.string.pairing_pc_paired_online else R.string.pairing_pc_paired_offline)
-                        pc.online -> stringResource(R.string.pairing_pc_ready)
-                        else -> stringResource(R.string.pairing_pc_offline)
-                    },
-                    metaDot = if (pc.online) LocalDelosColors.current.status.online else null,
-                    big = true,
-                    selected = pc.paired,
-                    pulse = pc.online && !pc.paired,
-                    onFocused = { focus = PairFocus.Host(pc.uuid) },
-                    contextMenu = if (pc.paired) null else ContextMenu(
-                        pc.name,
-                        below = true,
-                        items = listOf(
-                            MenuItem(Symbols.DIALPAD, stringResource(R.string.pairing_pc_with_pin)) { actions.pair(pc, screen) },
-                            MenuItem(Symbols.PASSWORD, stringResource(R.string.pairing_pc_with_code)) { actions.pairWithCode(pc, screen) },
-                        ),
+    }
+    CircleColumn(gap = 48f, listOf(heading), items + address + again) { plan ->
+        shown.forEachIndexed { i, pc ->
+            PlannedCircle(
+                plan, items[i], Symbols.DESKTOP_WINDOWS,
+                onClick = { if (pc.paired) actions.connect(pc) else actions.pair(pc, screen) },
+                modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                selected = pc.paired,
+                pulse = pc.online && !pc.paired,
+                onFocused = { focus = PairFocus.Host(pc.uuid) },
+                contextMenu = if (pc.paired) null else ContextMenu(
+                    pc.name,
+                    below = true,
+                    items = listOf(
+                        MenuItem(Symbols.DIALPAD, stringResource(R.string.pairing_pc_with_pin)) { actions.pair(pc, screen) },
+                        MenuItem(Symbols.PASSWORD, stringResource(R.string.pairing_pc_with_code)) { actions.pairWithCode(pc, screen) },
                     ),
-                )
-            }
-            CircleItem(
-                Symbols.ADD_ADDRESS, stringResource(R.string.pairing_pc_address), onClick = { actions.addByAddress(screen) },
-                modifier = if (shown.isEmpty()) Modifier.focusRequester(first) else Modifier,
-                meta = stringResource(R.string.pairing_pc_address_hint), big = true,
-                onFocused = { focus = PairFocus.Address },
-            )
-            CircleItem(
-                Symbols.REFRESH, stringResource(R.string.pairing_pc_search_again),
-                onClick = {
-                    searching = true
-                    actions.rescan()
-                },
-                meta = stringResource(R.string.pairing_pc_network), big = true,
-                onFocused = { focus = PairFocus.Search },
+                ),
             )
         }
+        PlannedCircle(
+            plan, address, Symbols.ADD_ADDRESS, { actions.addByAddress(screen) },
+            modifier = if (shown.isEmpty()) Modifier.focusRequester(first) else Modifier,
+            onFocused = { focus = PairFocus.Address },
+        )
+        PlannedCircle(
+            plan, again, Symbols.REFRESH,
+            onClick = {
+                searching = true
+                actions.rescan()
+            },
+            onFocused = { focus = PairFocus.Search },
+        )
     }
 }
 

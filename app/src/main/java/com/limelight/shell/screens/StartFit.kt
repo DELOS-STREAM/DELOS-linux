@@ -286,4 +286,35 @@ internal object StartFit {
         }
         return fit(Layout.SCROLL, parts, stage)
     }
+
+    /**
+     * A way to stand a page of circles ([row]) that has no pill under them: its [heading]'s height, its circles' own size ([circle], before
+     * the compact scale) and the height of the tallest texts under them ([below]).
+     */
+    data class RowStep(val heading: Float, val circle: Float, val below: Float)
+
+    /** The [step] a page of circles takes, its circle's [side], whether the labels stand beside the circles and whether even that [scrolls]. */
+    data class RowFit(val step: Int, val side: Float, val beside: Boolean, val scrolls: Boolean = false)
+
+    /**
+     * A compact page that is a heading over circles (Devices, Pair a PC, the PlayStation find step), the column's gap [gap] before the
+     * compact scale: the first of [steps] that fits with its circles at their own size; else the last one with the largest whole circle down
+     * to [MIN_CIRCLE] (L12); else its labels, [beside] high at most, beside circles from [SMALL_CIRCLE] down to [MIN_CIRCLE]. What even that
+     * does not fit scrolls.
+     */
+    fun row(steps: List<RowStep>, beside: Float, gap: Float, stage: Stage): RowFit {
+        val room = stage.area - 2f * RING_ROOM + .5f
+        val between = gap * stage.compactScale
+        fun fits(step: RowStep, side: Float) =
+            step.heading + between + side + CircleRowLayout.labelGap(side) + step.below + 2f * CircleRowLayout.RING_AIR <= room
+        steps.forEachIndexed { i, step ->
+            val side = step.circle * stage.compactScale
+            if (fits(step, side)) return RowFit(i, side, beside = false)
+        }
+        val last = steps.last()
+        fun largest(full: Float, fits: (Float) -> Boolean) = generateSequence(full) { ceil(it) - 1f }.takeWhile { it >= MIN_CIRCLE }.firstOrNull(fits)
+        largest(last.circle * stage.compactScale) { fits(last, it) }?.let { return RowFit(steps.lastIndex, it, beside = false) }
+        val side = largest(maxOf(SMALL_CIRCLE * stage.compactScale, MIN_CIRCLE)) { last.heading + between + maxOf(it, beside) <= room }
+        return RowFit(steps.lastIndex, side ?: MIN_CIRCLE, beside = true, scrolls = side == null)
+    }
 }

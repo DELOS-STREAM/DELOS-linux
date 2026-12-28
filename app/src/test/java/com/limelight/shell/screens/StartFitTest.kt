@@ -318,4 +318,40 @@ class StartFitTest {
         assertTrue(heights.toString(), heights[1] < heights[0])
         assertEquals(StartFit.SMALL_CIRCLE * st.compactScale, StartFit.fit(StartFit.Layout.BESIDE_NOTICE, p, st).side, .001f)
     }
+
+    /** Devices, Pair a PC and the PlayStation find step on a compact stage: smaller circles, then the labels beside them, before a scroll (L12). */
+    private val phone = StartFit.Stage(compact = true, compactScale = .67f, area = 520f)
+    private fun page(heading: Float, below: Float = 100f, beside: Float = 70f, stage: StartFit.Stage = phone) =
+        StartFit.row(listOf(StartFit.RowStep(heading, CircleRowLayout.BIG_CIRCLE, below)), beside, gap = 48f, stage)
+
+    @Test fun aPageOfCirclesThatFitsKeepsTheirSize() {
+        assertEquals(StartFit.RowFit(0, 220f * .67f, beside = false), page(heading = 100f))
+    }
+
+    @Test fun aPageOfCirclesGetsSmallerCirclesOnlyAsFarAsItNeeds() {
+        val fit = page(heading = 140f)
+        assertFalse(fit.beside)
+        assertTrue("${fit.side}", fit.side < 220f * .67f && fit.side >= StartFit.MIN_CIRCLE)
+        fun height(side: Float) = 140f + 48f * .67f + side + CircleRowLayout.labelGap(side) + 100f + 2f * CircleRowLayout.RING_AIR + 2f * StartFit.RING_ROOM
+        assertTrue(height(fit.side) <= 520.5f)
+        assertTrue("one more pixel would not fit", height(fit.side + 1f) > 520.5f)
+    }
+
+    @Test fun underTheLeastCircleTheLabelsGoBesideThemAndOnlyThenThePageScrolls() {
+        val beside = page(heading = 220f)
+        assertTrue(beside.beside)
+        assertFalse(beside.scrolls)
+        assertTrue(beside.side in StartFit.MIN_CIRCLE..StartFit.SMALL_CIRCLE)
+        assertEquals(StartFit.RowFit(0, StartFit.MIN_CIRCLE, beside = true, scrolls = true), page(heading = 400f))
+    }
+
+    @Test fun aHeadingGivesWayBeforeTheCirclesGoUnderTheirNormalSize() {
+        val steps = listOf(StartFit.RowStep(200f, 220f, 100f), StartFit.RowStep(170f, 176f, 80f), StartFit.RowStep(110f, 176f, 80f))
+        fun step(area: Float) = StartFit.row(steps, 70f, 44f, phone.copy(area = area))
+        assertEquals(0, step(620f).step)
+        assertEquals(StartFit.RowFit(1, 176f * .67f, beside = false), step(520f))
+        assertEquals(StartFit.RowFit(2, 176f * .67f, beside = false), step(460f))
+        val small = step(440f)
+        assertTrue(small.step == 2 && !small.beside && small.side < 176f * .67f)
+    }
 }

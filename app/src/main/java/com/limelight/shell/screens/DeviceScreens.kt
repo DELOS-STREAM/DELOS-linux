@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -339,7 +340,7 @@ internal fun StartPill(notice: String, plan: StartPlan, follows: Boolean = false
 }
 
 /** One item of a start screen side, as it is measured: its [label] and status line ([meta] with its [metaDot], under the [status] where it has one). */
-internal class StartItem(val label: String, val meta: String?, val metaDot: Color? = null, val status: com.limelight.shell.ui.CircleStatus? = null)
+internal class StartItem(val label: String, val meta: String?, val metaDot: Color? = null, val status: com.limelight.shell.ui.CircleStatus? = null, val sentence: Boolean = false)
 
 /**
  * A start screen side's texts (the PC or the PlayStation side): its heading's [sub], its [items] (the last is "Pair a new PC" / "Add
@@ -438,19 +439,95 @@ internal fun StartColumn(
             when (fit.layout) {
                 StartFit.Layout.TODAY -> CenterColumn(gap = fit.todayGap, startLift(fit)) { heading(plan); circles(plan); pill(plan) }
                 StartFit.Layout.SCROLL -> CenterColumn(gap = 0f, scroll = true) { blocks() }
-                else -> Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
-                    // Its headline and circles enter one after the other (docs/GUI.md, "Motion"); measured at its full height, it never scrolls
-                    EntranceScope {
-                        // A compact stage keeps its 48 px margins, which the circles' row reaches over to the stage's edges
-                        Column(Modifier.wrapContentHeight(unbounded = true).then(if (stage.compact) Modifier.fillMaxWidth().padding(horizontal = Compact.MARGIN.px) else Modifier),
-                            horizontalAlignment = Alignment.CenterHorizontally) { blocks() }
-                    }
-                }
+                else -> WholeColumn { blocks() }
             }
         }.single().measure(Constraints.fixed(constraints.maxWidth, constraints.maxHeight))
         layout(constraints.maxWidth, constraints.maxHeight) { shown.place(0, 0) }
     }
 }
+
+/** A column that fits, centred in the content area: it never scrolls, so no glow in it is cut. */
+@Composable
+private fun WholeColumn(content: @Composable () -> Unit) {
+    val stage = LocalStage.current
+    Box(Modifier.fillMaxSize().contentAreaPadding(), contentAlignment = Alignment.Center) {
+        // Its headline and circles enter one after the other (docs/GUI.md, "Motion"); measured at its full height, it never scrolls
+        EntranceScope {
+            // A compact stage keeps its 48 px margins, which the circles' row reaches over to the stage's edges
+            Column(Modifier.wrapContentHeight(unbounded = true).then(if (stage.compact) Modifier.fillMaxWidth().padding(horizontal = Compact.MARGIN.px) else Modifier),
+                horizontalAlignment = Alignment.CenterHorizontally) { content() }
+        }
+    }
+}
+
+/** A way to stand a [CircleColumn]'s [heading], over circles of [circle] stage px (a compact stage scales them). */
+internal class CircleStep(val circle: Float = com.limelight.shell.ui.CircleRowLayout.BIG_CIRCLE, val heading: @Composable () -> Unit) {
+    val big: Boolean get() = circle == com.limelight.shell.ui.CircleRowLayout.BIG_CIRCLE
+}
+
+/** How a [CircleColumn]'s circles stand under [step]'s heading: [CircleItem]'s `big`, `scale` and `beside`. */
+internal class CirclePlan(val step: CircleStep, val beside: Boolean, val scale: Float?) {
+    val big: Boolean get() = step.big
+}
+
+/**
+ * A page that is a heading over a row of circles (Devices, Pair a PC, the PlayStation find step). A compact stage measures the [steps]'
+ * headings and the texts of [items] as drawn and takes [StartFit.row]'s fit before anything shows, so nothing is cut or scrolls while
+ * smaller circles, or labels beside them, still fit (L12); every other stage shows the first step.
+ */
+@Composable
+internal fun CircleColumn(gap: Float, steps: List<CircleStep>, items: List<StartItem>, circles: @Composable RowScope.(CirclePlan) -> Unit) {
+    val stage = LocalStage.current
+    if (!stage.compact) {
+        val plan = CirclePlan(steps.first(), beside = false, scale = null)
+        CenterColumn(gap) {
+            plan.step.heading()
+            Circles { circles(plan) }
+        }
+        return
+    }
+    val quiet = remember { com.limelight.shell.ui.EntranceStagger(enabled = false) }
+    SubcomposeLayout(Modifier.fillMaxSize()) { constraints ->
+        val k = stage.dpPerPx * density
+        val loose = Constraints(maxWidth = constraints.maxWidth)
+        // As in [StartColumn]: the tallest as drawn, never placed
+        fun height(slot: Any, content: @Composable () -> Unit): Float =
+            (subcompose(slot) { CompositionLocalProvider(com.limelight.shell.ui.LocalEntranceStagger provides quiet, content = content) }
+                .maxOfOrNull { it.measure(loose).height } ?: 0) / k
+        val measured = steps.mapIndexed { i, step ->
+            StartFit.RowStep(
+                heading = height("heading$i") { Box { step.heading() } }, circle = step.circle,
+                below = height("below$i") { items.forEach { CircleItemText(it.label, it.meta, it.metaDot, step.big, fixed = null, beside = false, it.status, wrap = true, sentence = it.sentence) { 1f } } },
+            )
+        }
+        val beside = height(StartSlot.BESIDE) { items.forEach { CircleItemText(it.label, it.meta, it.metaDot, big = true, fixed = null, beside = true, it.status) { 1f } } }
+        val fit = StartFit.row(measured, beside, gap, StartFit.Stage(compact = true, stage.compactScale, SettingsLayout.area(stage).height))
+        val step = steps[fit.step]
+        val plan = CirclePlan(step, fit.beside, fit.side / step.circle)
+        val shown = subcompose(StartSlot.SHOWN) {
+            // The circles are the lowest part beside their labels: a scrolling column would cut the focused one's glow
+            if (fit.beside && !fit.scrolls) WholeColumn {
+                step.heading()
+                Spacer(Modifier.height((gap * stage.compactScale).px))
+                Circles(beside = fit.side) { circles(plan) }
+            } else CenterColumn(gap) {
+                step.heading()
+                Circles(beside = fit.side.takeIf { fit.beside }) { circles(plan) }
+            }
+        }.single().measure(Constraints.fixed(constraints.maxWidth, constraints.maxHeight))
+        layout(constraints.maxWidth, constraints.maxHeight) { shown.place(0, 0) }
+    }
+}
+
+/** A [CircleItem] of a [CircleColumn]: [item]'s texts, standing as [plan] says. */
+@Composable
+internal fun PlannedCircle(
+    plan: CirclePlan, item: StartItem, icon: String, onClick: () -> Unit, modifier: Modifier = Modifier, selected: Boolean = false, pulse: Boolean = false,
+    contextMenu: ContextMenu? = null, onFocused: () -> Unit,
+) = CircleItem(
+    icon, item.label, onClick, modifier, meta = item.meta, metaDot = item.metaDot, big = plan.big, selected = selected, pulse = pulse, scale = plan.scale,
+    contextMenu = contextMenu, onFocused = onFocused, beside = plan.beside, status = item.status, sentence = item.sentence, wrapLabel = true,
+)
 
 /**
  * A tablet start screen's card about the focused PC ([key]: a uuid of [paired]; owner, 2026-12-18, #306; prototype
@@ -658,38 +735,36 @@ fun DevicesScreen(pcs: List<Pc>, activeUuid: String?, defaultPc: String?) {
     InitialFocus(first)
     var focusedUuid by remember { mutableStateOf<String?>(null) }
     PublishCompanionPc(paired.firstOrNull { it.uuid == focusedUuid }, PcContext.DEVICES, defaultPc)
-    CenterColumn(gap = 48f) {
-        Heading(stringResource(R.string.devices_title), stringResource(R.string.devices_note))
-        Circles {
-            paired.forEachIndexed { i, pc ->
-                val active = pc.uuid == activeUuid
-                val menu = deviceMenu(res, pc, active, actions)
-                CircleItem(
-                    Symbols.DESKTOP_WINDOWS, pc.name,
-                    onClick = {
-                        feedback.play(Cue.MENU_OPEN)
-                        shell.openLayer(Layer.Context(menu, tracker.bounds()), tracker)
-                    },
-                    modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
-                    meta = when {
-                        active && pc.online -> stringResource(R.string.devices_status_connected)
-                        pc.online -> stringResource(R.string.devices_status_online)
-                        pc.canWake -> stringResource(R.string.devices_status_asleep)
-                        else -> stringResource(R.string.devices_status_offline)
-                    },
-                    metaDot = if (pc.online) LocalDelosColors.current.status.online else null,
-                    big = true,
-                    selected = active,
-                    onFocused = { focusedUuid = pc.uuid },
-                )
-            }
-            CircleItem(
-                Symbols.ADD_DEVICE, stringResource(R.string.devices_pair_new), { shell.navigate(Screen.PairPc(back = Screen.Devices)) },
-                modifier = if (paired.isEmpty()) Modifier.focusRequester(first) else Modifier,
-                meta = stringResource(R.string.devices_pair_new_meta), big = true,
-                onFocused = { focusedUuid = null },
+    val online = LocalDelosColors.current.status.online
+    val items = paired.map { pc ->
+        StartItem(pc.name, stringResource(when {
+            pc.uuid == activeUuid && pc.online -> R.string.devices_status_connected
+            pc.online -> R.string.devices_status_online
+            pc.canWake -> R.string.devices_status_asleep
+            else -> R.string.devices_status_offline
+        }), online.takeIf { pc.online })
+    } + StartItem(stringResource(R.string.devices_pair_new), stringResource(R.string.devices_pair_new_meta))
+    val heading = CircleStep { Heading(stringResource(R.string.devices_title), stringResource(R.string.devices_note)) }
+    CircleColumn(gap = 48f, listOf(heading), items) { plan ->
+        paired.forEachIndexed { i, pc ->
+            val active = pc.uuid == activeUuid
+            val menu = deviceMenu(res, pc, active, actions)
+            PlannedCircle(
+                plan, items[i], Symbols.DESKTOP_WINDOWS,
+                onClick = {
+                    feedback.play(Cue.MENU_OPEN)
+                    shell.openLayer(Layer.Context(menu, tracker.bounds()), tracker)
+                },
+                modifier = if (i == 0) Modifier.focusRequester(first) else Modifier,
+                selected = active,
+                onFocused = { focusedUuid = pc.uuid },
             )
         }
+        PlannedCircle(
+            plan, items.last(), Symbols.ADD_DEVICE, { shell.navigate(Screen.PairPc(back = Screen.Devices)) },
+            modifier = if (paired.isEmpty()) Modifier.focusRequester(first) else Modifier,
+            onFocused = { focusedUuid = null },
+        )
     }
 }
 

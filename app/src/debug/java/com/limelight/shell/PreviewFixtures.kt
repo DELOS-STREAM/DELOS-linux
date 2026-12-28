@@ -110,8 +110,8 @@ internal object PreviewFixtures {
 
     private val MORE_NAMES = listOf("OFFICE-PC", "Bedroom", "STEAM-MACHINE", "Garage Workstation", "HTPC", "Dad's Laptop", "ROG-ALLY-DOCK", "Server", "Kids-PC")
 
-    /** [HOSTS] and the extra paired PCs of [pairedPcs] (every second one asleep). */
-    fun hosts(): List<Host> = HOSTS + List((pairedPcs - HOSTS.count { it.paired }).coerceAtLeast(0)) { i ->
+    /** [HOSTS] (their first paired ones, where [pairedPcs] is fewer) and the extra paired PCs of [pairedPcs] (every second one asleep). */
+    fun hosts(): List<Host> = HOSTS.filter { host -> pairedPcs == 0 || !host.paired || HOSTS.filter { it.paired }.indexOf(host) < pairedPcs } + List((pairedPcs - HOSTS.count { it.paired }).coerceAtLeast(0)) { i ->
         Host("preview-pc-more-$i", MORE_NAMES[i % MORE_NAMES.size] + if (i >= MORE_NAMES.size) " ${i / MORE_NAMES.size + 1}" else "", online = i % 2 == 0, paired = true,
             mac = "02:00:00:00:01:%02x".format(i), address = "192.0.2.${40 + i}")
     }
