@@ -39,9 +39,12 @@ class DesktopAutoThemeTest {
     }
 
     @Test
-    fun `a light desktop offers Auto first and changes no theme by itself`() {
+    fun `a new profile follows a light desktop and a stored theme does not`() {
         SystemTheme.update(false)
         assertEquals(listOf(ThemeChoice.AUTO) + fixed, ThemeChoice.offered)
+        assertEquals(ThemeChoice.AUTO, read().theme)
+        assertFalse(read().dark)
+        prefs.edit().putBoolean("ui_dark", true).commit()
         assertEquals(ThemeChoice.DARK, read().theme)
         assertTrue(read().dark)
     }

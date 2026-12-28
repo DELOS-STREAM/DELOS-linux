@@ -36,7 +36,7 @@ class ProfileStoresTest {
 
     @Test fun appearanceRoundTripsEveryField() {
         val store = AppearanceStore { prefs }
-        assertEquals(Appearance(), store.appearance.value)
+        assertEquals(Appearance(dark = store.appearance.value.dark, followSystem = true), store.appearance.value)
         val chosen = Appearance(dark = false, materialYou = true, palette = Palette.entries.last(), clock = ClockFormat.H24,
             matchGameColors = false, background = BackgroundKind.STILL, heroBackground = false, heroBlur = 12, heroOpacity = 40,
             interfaceSize = 115, reducedMotion = true, sounds = false, haptics = false)

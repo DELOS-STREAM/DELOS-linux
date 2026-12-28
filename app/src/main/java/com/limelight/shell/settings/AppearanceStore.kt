@@ -94,7 +94,8 @@ enum class ClockFormat(@StringRes val labelRes: Int) {
 
 /**
  * Settings → Appearance of the native UI (docs/GUI.md). The defaults are the first-run look the owner chose on 2026-11-16: Delos palette,
- * dark theme, Contour background, game colors and game backgrounds on (blur 5, opacity 80 %), interface scale 100 %.
+ * Contour background, game colors and game backgrounds on (blur 5, opacity 80 %), interface scale 100 %. The theme of a first run is Auto
+ * (owner, 2026-12-28), which [AppearanceStore] reads where no theme is stored.
  */
 data class Appearance(
     /** Whether the dark theme shows: what every reader of the theme takes. With [followSystem] the store sets it ([AppearanceStore]). */
@@ -167,7 +168,8 @@ class AppearanceStore(private val settings: () -> SharedPreferences) {
         val defaults = Appearance()
         return resolved(Appearance(
             dark = prefs.getBoolean(KEY_DARK, defaults.dark),
-            followSystem = prefs.getString(KEY_THEME, null) == THEME_AUTO,
+            // Auto is the default (owner, 2026-12-28): a profile that holds a fixed theme keeps it
+            followSystem = prefs.getString(KEY_THEME, null) == THEME_AUTO || !prefs.contains(KEY_DARK),
             materialYou = prefs.getBoolean(KEY_MATERIAL_YOU, defaults.materialYou),
             palette = enumOr(prefs.getString(KEY_PALETTE, null), defaults.palette),
             clock = enumOr(prefs.getString(KEY_CLOCK, null), defaults.clock),

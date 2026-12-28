@@ -81,9 +81,10 @@ class AutoThemeTest {
 
     @Test fun anUnknownThemeOfANewerVersionFallsBackToTheFixedOne() {
         prefs.edit().putString("ui_theme", "SEPIA").commit()
-        assertEquals(ThemeChoice.DARK, read().theme)
-        prefs.edit().putBoolean("ui_dark", false).commit()
-        assertEquals(ThemeChoice.LIGHT, read().theme)
+        for (dark in listOf(true, false)) {
+            prefs.edit().putBoolean("ui_dark", dark).commit()
+            assertEquals(if (dark) ThemeChoice.DARK else ThemeChoice.LIGHT, read().theme)
+        }
     }
 
     @Test fun autoShowsTheSystemsModeAndAFixedThemeDoesNot() {
