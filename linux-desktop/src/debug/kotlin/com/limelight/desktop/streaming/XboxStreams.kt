@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop.streaming
 
+import androidx.compose.ui.InternalComposeUiApi
+import androidx.compose.ui.platform.registerSkikoComposeImplementation
 import com.limelight.DelosStreamActivity
 import com.limelight.console.ConsoleConnection
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
@@ -32,11 +34,14 @@ internal object XboxStreams {
      * As a normal start of Android's debug build (ScreenPreviews.from): the XBOX tab is there, with the demo until an account is signed in;
      * the streams start through [app]'s stream requests, as Android's launchXboxStream starts DelosStreamActivity.
      */
+    @OptIn(InternalComposeUiApi::class)
     fun install(app: Context) {
         XboxTransports.factory = NativeXboxTransport.FACTORY
         XboxDesktopStreams.launch = { target, name -> app.startActivity(intent(app, target, name)) }
         XboxDebug.demo = { XboxFakes("ready", walk = true) }
         XboxDebug.on = true
+        // The invented player has a drawn picture, and the shell is made before its window
+        registerSkikoComposeImplementation()
         XboxWorld.preview = XboxDebug.demo?.invoke()
     }
 

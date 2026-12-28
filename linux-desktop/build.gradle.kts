@@ -101,6 +101,7 @@ val syncXboxDebugSources = tasks.register<Sync>("syncXboxDebugSources") {
 }
 if (delosDebug.get()) {
     kotlin.sourceSets.main { kotlin.srcDir("src/debug/kotlin"); kotlin.srcDir(syncXboxDebugSources.map { it.destinationDir }) }
+    kotlin.sourceSets.test { kotlin.srcDir("src/testDebug/kotlin") }
 } else {
     kotlin.sourceSets.main { kotlin.srcDir("src/release/kotlin") }
 }
@@ -200,6 +201,44 @@ tasks.test {
     testLogging { events("failed", "skipped"); exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL }
 }
 
+// The public build has nothing of XBOX (XBOX_SHIPS), as Android's R8 leaves it out there: neither the protocol nor the screens nor their
+// texts. What stays is what every start asks: the switches, the side's colours in PlatformSide, the side menu's question and the type the
+// start screen's pager holds (always null). PublicJarTest runs the shell from this jar.
+if (!delosDebug.get()) tasks.jar {
+    exclude("com/limelight/xbox/**", "com/limelight/shell/companion/CompanionXbox*", "com/limelight/shell/companion/Xbox*")
+    exclude { element ->
+        element.path.startsWith("com/limelight/shell/xbox/") && !element.isDirectory &&
+            listOf("XboxSupportKt", "XboxColorsKt", "XboxSideMenuKt", "XboxStart").none { element.name == "$it.class" }
+    }
+    val texts = file("../app/src/main/res/values/strings_xbox.xml")
+    inputs.file(texts)
+    filesMatching("delos/strings/*.json") {
+        // Its own file's, and the few beside others (the first stream's hint, the menu's tour)
+        val own = Regex("name=\"([a-z0-9_]+)\"").findAll(texts.readText()).map { it.groupValues[1] }.toSet()
+        fun isIts(name: Any?) = name in own || name is String && (name.startsWith("hint_xbox_") || name == "stream_tour_more_xbox")
+        // ids.json keeps its places, since an id is a place; the tables lose the texts
+        filter { line ->
+            val table = groovy.json.JsonSlurper().parseText(line) as Map<*, *>
+            fun without(value: Any?): Any? = when (value) {
+                is Map<*, *> -> value.filterKeys { !isIts(it) }.mapValues { without(it.value) }
+                is List<*> -> value.map { if (isIts(it)) "" else it }
+                else -> value
+            }
+            groovy.json.JsonOutput.toJson(without(table))
+        }
+    }
+}
+val publicJarTest = tasks.register<Test>("publicJarTest") {
+    onlyIf { !delosDebug.get() }
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = files(tasks.jar) + sourceSets.test.get().output + (sourceSets.test.get().runtimeClasspath - sourceSets.main.get().output)
+    filter { includeTestsMatching("com.limelight.desktop.PublicJarTest") }
+    maxHeapSize = "768m"
+    systemProperty("java.awt.headless", "true")
+    systemProperty("delos.publicJar", tasks.jar.get().archiveFile.get().asFile.absolutePath)
+}
+tasks.named("test") { dependsOn(publicJarTest) }
+
 val nativeBuildDirectory = layout.buildDirectory.dir("native-build")
 val nativeLibraryDirectory = layout.buildDirectory.dir("native")
 val moonlightCoreSource = file("../app/src/main/jni/moonlight-core/moonlight-common-c")
@@ -239,6 +278,10 @@ val xboxTransportTest = tasks.register<Exec>("xboxTransportTest") {
     workingDir("..")
     environment("XBOX_BUILD_DIR", xboxTransportDirectory.absolutePath)
     commandLine("sh", "tools/xbox/test-transport.sh")
+    // Run again only when the code, its tests or the libraries change
+    inputs.files(fileTree("../app/src/main/jni/xbox-transport") { include("*.c", "*.cpp", "*.h", "tests/**") }, "../tools/xbox/test-transport.sh",
+        "../tools/xbox/build-transport-libs.sh", "../tools/linux/build-xbox-transport-libs.sh")
+    outputs.dir(xboxTransportDirectory.resolve("tests"))
 }
 if (delosDebug.get()) tasks.named("test") { dependsOn(xboxTransportTest) }
 val configureSdlController = tasks.register<Exec>("configureSdlController") {
