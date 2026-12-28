@@ -45,8 +45,9 @@ class PadMenuButtonsTest {
         timers.filter { it.first <= now }.forEach { timers.remove(it); it.second() }
     }
 
-    private fun key(code: Int, down: Boolean, pad: Int = 0, windowsBack: Boolean = false, canceled: Boolean = false, mouseEmulation: Boolean = true) =
-        buttons.onKey(code, down, 0, canceled, pad, windowsBack, mouseEmulation)
+    private fun key(code: Int, down: Boolean, pad: Int = 0, back: PadMenuButtons.Back = PadMenuButtons.Back.MENU, canceled: Boolean = false,
+                    mouseEmulation: Boolean = true, repeat: Int = 0) =
+        buttons.onKey(code, down, repeat, canceled, pad, back, mouseEmulation)
 
     // The Steam Deck's back buttons: R4 PADDLE1, L4 PADDLE2, R5 PADDLE3, L5 PADDLE4
 
@@ -125,6 +126,31 @@ class PadMenuButtonsTest {
         assertTrue(timers.isEmpty())
     }
 
+    // BackIsGuideTest: on a console Back is its own button, from the press to the release
+
+    @Test fun aConsolesBackIsHeldForAsLongAsTheFingerHoldsIt() {
+        assertTrue(key(ShellKeys.KEYCODE_BACK, true, pad = 4, back = PadMenuButtons.Back.GUIDE))
+        assertTrue(buttons.guideDown, "on the press, not after a hold")
+        assertEquals(4, buttons.guidePad)
+        advance(3_000)
+        key(ShellKeys.KEYCODE_BACK, true, pad = 4, back = PadMenuButtons.Back.GUIDE, repeat = 1)
+        assertTrue(buttons.guideDown)
+        key(ShellKeys.KEYCODE_BACK, false, pad = 4, back = PadMenuButtons.Back.GUIDE)
+        assertFalse(buttons.guideDown)
+        assertEquals(0, menus)
+        assertEquals(0, taskViews)
+    }
+
+    @Test fun aMenuLetsGoOfAConsolesBackAndTheRestOfTheHoldDoesNotPressAgain() {
+        key(ShellKeys.KEYCODE_BACK, true, back = PadMenuButtons.Back.GUIDE)
+        assertTrue(buttons.reset())
+        key(ShellKeys.KEYCODE_BACK, true, back = PadMenuButtons.Back.GUIDE, repeat = 9)
+        assertFalse(buttons.guideDown)
+        key(ShellKeys.KEYCODE_BACK, false, back = PadMenuButtons.Back.GUIDE)
+        assertFalse(buttons.guideDown)
+        assertEquals(0, menus)
+    }
+
     @Test fun theDevicesBackKeyTapsTheMenuAndHoldsGuide() {
         assertTrue(key(ShellKeys.KEYCODE_BACK, true, pad = 4))
         key(ShellKeys.KEYCODE_BACK, false, pad = 4)
@@ -138,16 +164,16 @@ class PadMenuButtonsTest {
     }
 
     @Test fun backGameBarTapsGuideAndHoldsTaskView() {
-        key(ShellKeys.KEYCODE_BACK, true, windowsBack = true)
-        key(ShellKeys.KEYCODE_BACK, false, windowsBack = true)
+        key(ShellKeys.KEYCODE_BACK, true, back = PadMenuButtons.Back.WINDOWS)
+        key(ShellKeys.KEYCODE_BACK, false, back = PadMenuButtons.Back.WINDOWS)
         assertEquals(0, menus)
         assertTrue(buttons.guideDown)
         advance(PadMenuButtons.GUIDE_TAP_PULSE_MS.toLong())
         assertFalse(buttons.guideDown)
-        key(ShellKeys.KEYCODE_BACK, true, windowsBack = true)
+        key(ShellKeys.KEYCODE_BACK, true, back = PadMenuButtons.Back.WINDOWS)
         advance(GuideTapHold.WINDOWS_HOLD_MS.toLong())
         assertEquals(1, taskViews)
-        key(ShellKeys.KEYCODE_BACK, false, windowsBack = true)
+        key(ShellKeys.KEYCODE_BACK, false, back = PadMenuButtons.Back.WINDOWS)
         assertEquals(0, menus)
     }
 

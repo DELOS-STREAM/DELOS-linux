@@ -14,6 +14,7 @@ import com.limelight.desktop.input.VideoPointerMapper
 import com.limelight.desktop.input.WindowsKeyCode
 import com.limelight.binding.input.touch.TouchTimer
 import com.limelight.diag.DiagLog
+import com.limelight.nvstream.input.ControllerPacket
 import com.limelight.nvstream.input.MouseInput
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.PreferenceConfiguration
@@ -113,7 +114,7 @@ internal class StreamInput(
      */
     val touchScreen = StreamTouch(stream.prefConfig, touchMouse,
         sendTouch = { type, id, x, y, pressure ->
-            val console = stream.playStation
+            val console = stream.console
             when {
                 !touchToHost -> 0
                 console != null -> console.sendTouchEvent(type, id, x, y, pressure, 0f, 0f, MoonBridge.LI_ROT_UNKNOWN)
@@ -149,7 +150,8 @@ internal class StreamInput(
      * The connection runs: the pad is forwarded and the mouse mode of the settings applies. A PlayStation stream takes the pads itself
      * ([padSink]) and has no mouse: the touch screen is the touchpad ([touchMode] 0, multi-touch) or off (4), as on Android.
      */
-    fun connectionStarted(sessionId: String, padSink: SdlController.PadSink? = null, touchMode: Int? = null) {
+    fun connectionStarted(sessionId: String, padSink: ConsolePadSink? = null, touchMode: Int? = null) {
+        consolePads = padSink
         val prefs = stream.prefConfig
         localCursorVisible = prefs.enableMouseLocalCursor
         captured = padSink == null && !prefs.absoluteMouseMode
@@ -184,8 +186,8 @@ internal class StreamInput(
         keyboard.release()
         if (forwarding) {
             SdlController.setStreamingForwarding(false)
-            // A PlayStation stream's pads were released to it above; the PC's core takes them again
-            if (stream.playStation != null) SdlController.setPadSink(null)
+            // A console stream's pads were released to it above; the PC's core takes them again
+            if (stream.console != null) SdlController.setPadSink(null)
         }
         forwarding = false
         captured = false
@@ -322,21 +324,33 @@ internal class StreamInput(
         if (menuWasOpen || !stream.streaming) return
         // The Delos keyboard owns the pad while it is up (StreamKeyHandler: before the controller handler)
         if (keyboard.shown && keyboard.onControllerKey(event)) return
-        // ControllerHandler: Back's Windows mode (backGameBar) is captured per press, for PC streams (all of Linux's)
         val prefs = stream.prefConfig
-        // A console has no mouse and no Windows: holding Start never turns mouse emulation on, Back is the console's (ControllerHandler)
-        val console = stream.playStation != null
+        // A console has no mouse and no Windows: holding Start never turns mouse emulation on, Back is the console's own button (ControllerHandler)
+        val console = stream.console != null
         menuButtons.onKey(event.keyCode, event.action == KeyEvent.ACTION_DOWN, event.repeatCount, event.isCanceled,
-            event.deviceId - com.limelight.desktop.input.PadInput.PAD_ID_BASE, prefs.backGameBar && !console, prefs.mouseEmulation && !console)
+            event.deviceId - com.limelight.desktop.input.PadInput.PAD_ID_BASE,
+            if (console) PadMenuButtons.Back.GUIDE else if (prefs.backGameBar) PadMenuButtons.Back.WINDOWS else PadMenuButtons.Back.MENU,
+            prefs.mouseEmulation && !console)
     }
+
+    /** ControllerHandler.tapGuide on a console (the stream menu's XBOX button): its button for a moment, whether a pad is connected or not. */
+    fun tapGuide() {
+        val pads = consolePads ?: return
+        if (blocked || !stream.streaming) return
+        pads.press(ControllerPacket.SPECIAL_BUTTON_FLAG)
+        Timer(PadMenuButtons.GUIDE_TAP_PULSE_MS) { pads.press(0) }.apply { isRepeats = false; start() }
+    }
+
+    /** Where a console stream's pads go; null on a PC stream. */
+    private var consolePads: ConsolePadSink? = null
 
     /** SDL instances of the pads in mouse emulation. */
     private val mouseEmulating = HashSet<Int>()
 
     /** ControllerHandler.toggleMouseEmulation: the pad [pad] becomes a mouse for the PC, or a pad again, with a toast. */
     private fun toggleMouseEmulation(pad: Int) {
-        // A console has no mouse (ControllerHandler: never on a PS stream)
-        if (stream.playStation != null) return
+        // A console has no mouse (ControllerHandler: never on a console's stream)
+        if (stream.console != null) return
         val on = mouseEmulating.add(pad) || !mouseEmulating.remove(pad)
         SdlController.setMouseEmulation(pad, on, stream.prefConfig.analogStickForScrolling.ordinal)
         com.limelight.utils.DelosToast.show(stream, if (on) com.limelight.R.string.stream_mouse_emulation_on

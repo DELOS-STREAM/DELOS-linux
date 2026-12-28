@@ -88,6 +88,22 @@ sourceSets.main { resources.srcDir(generateStrings.map { generatedStrings.get().
 kotlin.sourceSets.main { kotlin.srcDir(syncDelosSources.map { it.destinationDir }) }
 sourceSets.main { java.srcDir(syncDelosSources.map { it.destinationDir }) }
 tasks.named("compileKotlin") { dependsOn(syncDelosSources) }
+// XBOX is in debug builds alone (XBOX_SHIPS): they have its half of the stream window in src/debug, with the transport's binding and the
+// invented consoles of Android's debug sources; every other build has the empty half in src/release.
+val syncXboxDebugSources = tasks.register<Sync>("syncXboxDebugSources") {
+    from("../app/src/debug/java") {
+        include("com/limelight/xbox/NativeXboxTransport.kt", "com/limelight/shell/XboxFakes.kt")
+        // The two places that are Android's own
+        val desktop = mapOf("System.loadLibrary(\"xbox-transport\")" to "loadXboxTransport()", "import android.os." to "import com.limelight.shell.platform.")
+        filter { line -> desktop.entries.fold(line) { text, (android, here) -> text.replace(android, here) } }
+    }
+    into(layout.buildDirectory.dir("generated/xboxDebug"))
+}
+if (delosDebug.get()) {
+    kotlin.sourceSets.main { kotlin.srcDir("src/debug/kotlin"); kotlin.srcDir(syncXboxDebugSources.map { it.destinationDir }) }
+} else {
+    kotlin.sourceSets.main { kotlin.srcDir("src/release/kotlin") }
+}
 
 val syncDelosTests = tasks.register<Sync>("syncDelosTests") {
     from("../app/src/test/java") { include(sharedList("shared-tests.txt")) }
@@ -96,6 +112,21 @@ val syncDelosTests = tasks.register<Sync>("syncDelosTests") {
 kotlin.sourceSets.test { kotlin.srcDir(syncDelosTests.map { it.destinationDir }) }
 sourceSets.test { java.srcDir(syncDelosTests.map { it.destinationDir }) }
 tasks.named("compileTestKotlin") { dependsOn(syncDelosTests) }
+// Android's XBOX tests that need only a context of Robolectric's: here they get the desktop's (AndroidTestPieces.kt), so the same tests
+// check the desktop's sealed token, folders and sound. XboxPrefsTest is not among them: it needs DecoderFallback, which the desktop has not.
+val syncAndroidXboxTests = tasks.register<Sync>("syncAndroidXboxTests") {
+    from("../app/src/test/java") {
+        include(listOf("Account", "Connection", "Consoles", "Library", "Sound", "TokenStore").map { "com/limelight/xbox/Xbox${it}Test.kt" })
+        val androidOnly = Regex("^(import (androidx\\.test|org\\.robolectric|org\\.mockito|org\\.junit\\.runner)\\.|@RunWith|@Config).*")
+        filter { line ->
+            if (androidOnly.matches(line)) "" else line.replace("import android.", "import com.limelight.shell.platform.")
+                .replace("platform.content.", "platform.").replace("platform.os.", "platform.")
+                .replace(Regex("ApplicationProvider\\.getApplicationContext(<[a-z.]*Context>)?\\(\\)"), "newTestContext()")
+        }
+    }
+    into(layout.buildDirectory.dir("generated/androidXboxTests"))
+}
+kotlin.sourceSets.test { kotlin.srcDir(syncAndroidXboxTests.map { it.destinationDir }) }
 // The shared tests' fixtures (StreamQpTest and the others), as class-path resources like on Android and in shell-desktop
 val syncDelosTestResources = tasks.register<Sync>("syncDelosTestResources") {
     from("../app/src/test/resources") { include("streamqp/**", "ps-remote-play-internet-test-vectors.json", "xbox-wave-prototype.txt") }

@@ -137,13 +137,14 @@ internal fun prefetchPsStream(@Suppress("UNUSED_PARAMETER") context: Context, co
     PsDesktopStreams.prefetch?.invoke(consoleId)
 }
 
-internal fun launchPsStream(@Suppress("UNUSED_PARAMETER") context: Context, consoleId: String, name: String, feedback: Feedback?, resumed: Boolean) {
+internal fun launchPsStream(context: Context, consoleId: String, name: String, feedback: Feedback?, resumed: Boolean) {
     val launch = PsDesktopStreams.launch
     if (launch == null) {
         Log.w("PlayStation", "No PlayStation stream host is installed")
         return
     }
     feedback?.play(Cue.STREAM_START)
+    com.limelight.shell.ui.LaunchHandoff.drawTunnel(context)
     launch(consoleId, name, resumed)
 }
 

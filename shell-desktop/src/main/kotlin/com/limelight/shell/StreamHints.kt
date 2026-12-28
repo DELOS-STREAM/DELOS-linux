@@ -31,6 +31,7 @@ import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.ScreenFooter
 import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.Stage
+import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.side.streamSide
 import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
@@ -71,11 +72,14 @@ internal class StreamHints(private val game: StreamSession, private val scope: C
         val input = currentTutorialInput()
         val device = tutorialDevice(game, ProfileStore.currentSettings(game), ControllerGlyphs.family)
         val res = game.resources
-        val playStation = game.playStation != null
         val due = buildList {
-            // On a console Back is the console's own button
-            if (store.shows(HintKind.STREAM)) add(HintKind.STREAM to streamHint(res, input, if (playStation) device.copy(windowsBack = true) else device))
-            if (playStation && store.shows(HintKind.PLAYSTATION)) playStationHint(res, input, device)?.let { add(HintKind.PLAYSTATION to it) }
+            // On a console Back is the console's own button, so the hint does not name it for the menu
+            val side = game.intent.streamSide()
+            val xbox = side == PlatformSide.XBOX
+            val shown = if (side == PlatformSide.PC) device else device.copy(windowsBack = true, deviceBack = device.deviceBack && !xbox)
+            if (store.shows(HintKind.STREAM)) add(HintKind.STREAM to streamHint(res, input, shown))
+            if (game.playStation != null && store.shows(HintKind.PLAYSTATION)) playStationHint(res, input, device)?.let { add(HintKind.PLAYSTATION to it) }
+            if (xbox && store.shows(HintKind.XBOX)) xboxHint(res, input, device)?.let { add(HintKind.XBOX to it) }
         }
         present(due)
     }
@@ -120,10 +124,10 @@ internal class StreamHints(private val game: StreamSession, private val scope: C
     /**
      * The stream menu closed ([menuOpen] says whether it is open again): once its tour is done (owner, 2026-12-22), the game gets the
      * Guide hint, how the input in hand sends Guide to the PC ([guideHint]), a moment later unless the stream is ending (Disconnect, Quit)
-     * or the menu is open again. A PlayStation stream's own buttons hint names the PS button instead (StreamHints.android.kt's twin).
+     * or the menu is open again. A console stream's own buttons hint names its button instead (StreamHints.android.kt's twin).
      */
     fun menuClosed(menuOpen: () -> Boolean) {
-        if (game.playStation != null || !store.done(HintKind.STREAM_MENU) || !store.shows(HintKind.GUIDE)) return
+        if (game.console != null || !store.done(HintKind.STREAM_MENU) || !store.shows(HintKind.GUIDE)) return
         scope.launch {
             delay(GUIDE_DELAY_MS)
             game.runOnUiThread {

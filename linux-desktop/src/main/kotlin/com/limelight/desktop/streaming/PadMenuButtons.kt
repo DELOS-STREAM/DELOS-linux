@@ -8,9 +8,9 @@ import com.limelight.shell.platform.ShellKeys
  * ControllerHandler's pad shortcuts during a stream, 1:1 (issue #102), each button with its own state:
  * - Guide/Home: Guide on the PC from the press, never the stream menu ([GuideTapHold.pressGuide]; owner, 2026-12-20,
  *   DELOS-android#320; the menu opens with its buttons pressed together, StreamMenuSettings).
- * - The device's own Back key (KEYCODE_BACK, never a pad's Select): a tap opens the stream menu and sends nothing to the PC, a hold
- *   of [GuideTapHold.HOLD_MS] is Guide; with "Back opens Game Bar" ([onKey]'s windowsBack,
- *   backGameBar, every PC stream) a tap is a short Guide pulse and a hold Task View.
+ * - The device's own Back key (KEYCODE_BACK, never a pad's Select) is the stream's button ([Back]): on a console its own button from the
+ *   press to the release; on a PC a tap is a short Guide pulse and a hold Task View, or with "Back as Guide and Task View" (backGameBar)
+ *   off a tap opens the stream menu and a hold of [GuideTapHold.HOLD_MS] is Guide.
  * - Start: a quick second Start ([QUICK_MENU_FIRST_STAGE_MS]) held past [START_DOWN_TIME_MOUSE_MODE_MS] opens the menu; a single
  *   Start held that long toggles mouse emulation (when the setting allows it). Start itself reaches the PC as it is.
  * - The Steam Deck's back buttons (built-in controller only): each press is one of the shortcuts above whose buttons the Deck lacks
@@ -72,10 +72,11 @@ internal class PadMenuButtons(
      * A pad key from the pad [pad]; returns whether the stream must not treat it further (Guide and the device's Back are decided
      * here). Start is watched and still reaches the PC. [mouseEmulation] is the setting allowing Start's hold.
      */
-    fun onKey(keyCode: Int, down: Boolean, repeatCount: Int, canceled: Boolean, pad: Int, windowsBack: Boolean, mouseEmulation: Boolean): Boolean {
+    fun onKey(keyCode: Int, down: Boolean, repeatCount: Int, canceled: Boolean, pad: Int, backIs: Back, mouseEmulation: Boolean): Boolean {
         when (keyCode) {
-            ShellKeys.KEYCODE_BUTTON_MODE -> guideEdge(down, canceled, pad)
-            ShellKeys.KEYCODE_BACK -> edge(back, down, repeatCount, canceled, pad, windowsBack)
+            ShellKeys.KEYCODE_BUTTON_MODE -> guideEdge(guide, down, repeatCount, canceled, pad)
+            ShellKeys.KEYCODE_BACK -> if (backIs == Back.GUIDE) guideEdge(back, down, repeatCount, canceled, pad)
+                else edge(back, down, repeatCount, canceled, pad, backIs == Back.WINDOWS)
             ShellKeys.KEYCODE_BUTTON_START, ShellKeys.KEYCODE_MENU -> {
                 start(down, repeatCount, pad, mouseEmulation)
                 return false
@@ -130,16 +131,19 @@ internal class PadMenuButtons(
         }
     }
 
-    /** Guide/Home: down on the PC with the press, up with the release (a repeat changes nothing). */
-    private fun guideEdge(down: Boolean, canceled: Boolean, pad: Int) {
+    /**
+     * Guide/Home, and a console's Back: down on the host with the press, up with the release. Held over the end of a menu or a lost
+     * focus, it repeats: only a new press counts.
+     */
+    private fun guideEdge(button: Button, down: Boolean, repeatCount: Int, canceled: Boolean, pad: Int) {
         if (down) {
-            if (guide.gesture.pressGuide(clock())) {
-                guide.pad = pad
+            if (repeatCount == 0 && button.gesture.pressGuide(clock())) {
+                button.pad = pad
                 changed()
             }
             return
         }
-        if (if (canceled) guide.gesture.reset() else guide.gesture.onUp() == GuideTapHold.Action.GUIDE_UP) changed()
+        if (if (canceled) button.gesture.reset() else button.gesture.onUp() == GuideTapHold.Action.GUIDE_UP) changed()
     }
 
     private fun edge(button: Button, down: Boolean, repeatCount: Int, canceled: Boolean, pad: Int, windowsBack: Boolean) {
@@ -193,6 +197,16 @@ internal class PadMenuButtons(
         deckGuidePad = -1
         starts.values.forEach { it.down = false; it.menuPending = false }
         return wasDown
+    }
+
+    /** What the device's own Back key is on this stream. */
+    enum class Back {
+        /** A PC with the setting off: a tap opens the stream menu, a hold is Guide. */
+        MENU,
+        /** A PC: a tap is Guide, a hold Task View. */
+        WINDOWS,
+        /** A console: its own button (PS, XBOX), held as long as the finger holds it. */
+        GUIDE,
     }
 
     /** The existing shortcut a Deck back button stands in for. */

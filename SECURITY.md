@@ -93,6 +93,10 @@ The paired PC or registered console sends video and audio and receives the user'
   not revoke it at Microsoft. The player's name and Gamerscore are kept sealed the same way and his picture as a file in the app's cache (`XboxProfileCache`); they go with the
   sign-in. Access, user, XSTS, streaming and transfer tokens stay in memory only. Nothing of these, nor codes, names, console ids
   or addresses, is logged (`XboxLog`). DELOS declares itself to the service as Microsoft's web client on Windows; this is not an official XBOX feature.
+  DELOS for Linux has the same in its debug builds (`-PdelosDebug`, `libdelos-xbox-transport.so`), without the test screen. It has no Keystore:
+  the refresh token and the profile are sealed the same way under a random 256-bit key in `xbox_tokens.key` in DELOS's
+  data directory, created readable by the user only (0600; `FileSeal`), which keeps them out of backups and logs as plain text but not from this user's own
+  processes. The uninstaller, which releases carry, does not know them: Sign out before a debug build is removed.
 - DELOS for Linux updates itself only after the user presses **Update** ([docs/UPDATES.md](docs/UPDATES.md#delos-for-linux)):
   the release file comes over HTTPS from the DELOS-STREAM/DELOS-linux release and is installed only when its SHA-256 matches
   the release's `SHA256SUMS`. The standard package runs the archive's own `install-user.sh` as the user; the Arch package

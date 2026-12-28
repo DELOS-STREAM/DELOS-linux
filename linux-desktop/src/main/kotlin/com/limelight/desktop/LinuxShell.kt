@@ -174,6 +174,7 @@ class LinuxShell(
         app.activityStarter = ::startActivity
         // PlayStation Remote Play: the console's stream through the same in-process stream window (shell/ps/PsPlatform.kt)
         com.limelight.desktop.streaming.PsStreams.install(app)
+        com.limelight.desktop.streaming.XboxStreams.install(app)
 
         // ShellActivity.onCreate; the window's devices are listed first, as Android lists them before the activity starts
         LinuxInput.registerDevices()

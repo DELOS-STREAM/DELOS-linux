@@ -5,6 +5,7 @@ import com.limelight.diag.DiagLog
 import com.limelight.shell.platform.Activity
 import com.limelight.shell.platform.Intent
 import com.limelight.shell.side.PlatformSide
+import com.limelight.shell.side.streamConsole
 import com.limelight.shell.side.streamSide
 
 /**
@@ -17,8 +18,9 @@ object StreamOutcome {
     /** The stream (or the shortcut that wanted to start one) failed: Delos shows [kind] with [text]. */
     @JvmStatic
     @JvmOverloads
-    fun failed(activity: Activity, kind: StreamResultKind, text: ResultText, pcUuid: String?, pcName: String?, appId: Int, appName: String?, consoleId: String? = null) {
-        show(activity, StreamResult(kind, text.title, text.sentence, text.details, pcUuid ?: "", pcName ?: activity.getString(defaultHostName(if (consoleId.isNullOrEmpty()) PlatformSide.PC else PlatformSide.PLAYSTATION)), appId, appName ?: "", consoleId ?: ""))
+    fun failed(activity: Activity, kind: StreamResultKind, text: ResultText, pcUuid: String?, pcName: String?, appId: Int, appName: String?, consoleId: String? = null,
+               side: PlatformSide = if (consoleId.isNullOrEmpty()) PlatformSide.PC else PlatformSide.PLAYSTATION, problem: String? = null) {
+        show(activity, StreamResult(kind, text.title, text.sentence, text.details, pcUuid ?: "", pcName ?: activity.getString(defaultHostName(side)), appId, appName ?: "", consoleId ?: "", side, problem))
     }
 
     /** The PC or console ended the session normally. */
@@ -32,19 +34,19 @@ object StreamOutcome {
                 StreamResultKind.HOST_CLOSED, hostClosedToast(game.resources, hostName), "", null,
                 intent.getStringExtra(DelosStreamActivity.EXTRA_PC_UUID) ?: "", hostName,
                 intent.getIntExtra(DelosStreamActivity.EXTRA_APP_ID, -1), intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME) ?: "",
-                intent.getStringExtra(playStationConsoleExtra) ?: "",
+                intent.streamConsole() ?: "", intent.streamSide(),
             ),
         )
     }
 
-    /** The stream failed or was terminated; its own intent says which game on which PC, or which PlayStation console. */
+    /** The stream failed or was terminated; its own intent says which game on which PC, or which console. */
     @JvmStatic
     fun failed(game: StreamSession, kind: StreamResultKind, text: ResultText) {
         val intent = game.intent
         failed(
             game, kind, text, intent.getStringExtra(DelosStreamActivity.EXTRA_PC_UUID), intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME),
             intent.getIntExtra(DelosStreamActivity.EXTRA_APP_ID, -1), intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME),
-            intent.getStringExtra(playStationConsoleExtra),
+            intent.streamConsole(), intent.streamSide(), game.console?.problem,
         )
     }
 

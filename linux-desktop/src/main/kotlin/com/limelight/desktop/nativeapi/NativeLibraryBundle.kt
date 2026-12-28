@@ -17,6 +17,8 @@ object NativeLibraryBundle {
         "libdelos-trailer.so",
         "libdelos-volume.so",
         "libdelos-hdr.so",
+        // Debug builds only (NativeXboxTransport)
+        "libdelos-xbox-transport.so",
     )
 
     fun extract(name: String, cacheHome: Path = defaultCacheHome()): Path? = extract(name, cacheHome, ::bundled)

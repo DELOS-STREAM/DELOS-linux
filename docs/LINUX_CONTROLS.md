@@ -12,13 +12,16 @@ for the native mapping and physical acceptance limits.
 | Input | Tap / short press | Hold |
 | --- | --- | --- |
 | Guide/Home | Guide on the PC from the press, until released; never the stream menu (DELOS-android#320) | |
-| The device's own Back key (`KEYCODE_BACK`, not a pad's Select) | Opens the stream menu | 500 ms: Guide on the PC |
-| Back with "Back opens Game Bar" | A short Guide pulse | 300 ms: Task View (Win+Tab) |
+| Select + Start pressed together, or the player's extra stream menu button | Opens the stream menu, and closes it | |
+| The device's own Back key (`KEYCODE_BACK`, not a pad's Select) on a PC | A short Guide pulse | 300 ms: Task View (Win+Tab) |
+| The same with "Back as Guide and Task View" off | Opens the stream menu | 500 ms: Guide on the PC |
+| The same on a console's stream | The console's own button, from the press until released | |
 | Start, pressed twice quickly (second press within 200 ms of the first release, held 750 ms) | | Opens the stream menu |
 | Start held 750 ms (with "Mouse emulation" on) | | Mouse emulation on or off |
 | Start+Select on a pad without a Guide button | | Guide on the PC while both are held |
 
-Select/View and Start always reach the PC as they are. In mouse emulation the PC sees the pad at rest; A and B are the left and
+Back closes an open stream menu, hint or on-screen keyboard and sends nothing then. Select/View and Start pressed alone always reach the
+PC as they are. In mouse emulation the PC sees the pad at rest; A and B are the left and
 right mouse buttons, the sticks move the mouse or scroll ("Analog stick for scrolling"), the D-pad scrolls a notch, X held moves a
 fixed amount and Y doubles it.
 
@@ -32,10 +35,10 @@ reach the PC. The table is `PadMenuButtons.DECK_BACK_BUTTONS`. Outside a stream 
 
 | Back button | SDL | Stands in for |
 | --- | --- | --- |
-| R4 | PADDLE1 | Stream menu (Guide/Back tap, double Start) |
+| R4 | PADDLE1 | Stream menu (Select + Start, double Start) |
 | L4 | PADDLE2 | Guide on the PC while held (holding Guide, Start+Select) |
 | R5 | PADDLE3 | Mouse emulation on or off (holding Start) |
-| L5 | PADDLE4 | Task View, Win+Tab ("Back opens Game Bar" hold) |
+| L5 | PADDLE4 | Task View, Win+Tab (holding Back) |
 
 ## Text from Steam's on-screen keyboard
 

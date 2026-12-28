@@ -20,6 +20,14 @@ class ConnectionWarningTest {
         assertNull(warning.shown)
     }
 
+    @Test fun aConsolesWarningDoesNotSpeakOfAPc() {
+        val warning = ConnectionWarning()
+        warning.statusChanged(MoonBridge.CONN_STATUS_POOR, 20_000, warningsOff = false, console = true)
+        assertEquals(R.string.slow_connection_console_msg, warning.shown)
+        warning.statusChanged(MoonBridge.CONN_STATUS_POOR, 5_000, warningsOff = false, console = true)
+        assertEquals(R.string.poor_connection_console_msg, warning.shown)
+    }
+
     @Test fun disabledWarningsShowNothing() {
         val warning = ConnectionWarning()
         warning.statusChanged(MoonBridge.CONN_STATUS_POOR, 20_000, warningsOff = true)

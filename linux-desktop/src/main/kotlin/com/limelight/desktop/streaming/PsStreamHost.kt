@@ -8,6 +8,7 @@ import com.limelight.desktop.nativeapi.NativeMoonlightCore
 import com.limelight.desktop.nativeapi.NativePsMedia
 import com.limelight.desktop.nativeapi.NativeStreamRenderer
 import com.limelight.diag.DiagLog
+import com.limelight.nvstream.StreamConnection
 import com.limelight.nvstream.av.audio.AudioRenderer
 import com.limelight.nvstream.av.video.VideoDecoderRenderer
 import com.limelight.nvstream.jni.MoonBridge
@@ -54,7 +55,7 @@ internal object PsStreams {
  * Parameter sets in front of their picture: PsConnection hands each one over as its own decode unit (as moonlight-common-c does to
  * Android's decoder); the engine's decoder takes a keyframe as one unit, its parameter sets first.
  */
-internal class PsDecodeUnits {
+internal class ConsoleDecodeUnits {
     private val parameterSets = ByteArrayOutputStream()
 
     /** A unit of MoonBridge's [bufferType]: a parameter set is held (null), a picture comes back with the held sets in front of it. */
@@ -71,14 +72,17 @@ internal class PsDecodeUnits {
     fun clear() = parameterSets.reset()
 }
 
-/** PsConnection's decoder renderer: the console's frames into the engine's video path ([NativePsMedia]) and [renderer]. */
-internal class PsVideoDecoder(
+/**
+ * A console connection's decoder renderer: the console's frames into the engine's video path ([NativePsMedia]) and [renderer]. An XBOX
+ * changes the picture's size while it streams: the engine's decoder follows the keyframe by itself, so changeSize has nothing to do.
+ */
+internal class ConsoleVideoDecoder(
     private val listener: NativeConnectionListener,
     private val renderer: NativeStreamRenderer,
     /** The presentation a PC stream of this window would use ("compose", or "hdr" with the HDR stream window). */
     private val presentation: () -> String,
 ) : VideoDecoderRenderer() {
-    private val units = PsDecodeUnits()
+    private val units = ConsoleDecodeUnits()
     @Volatile private var open = false
 
     override fun setup(format: Int, width: Int, height: Int, redrawRate: Int): Int {
@@ -111,10 +115,10 @@ internal class PsVideoDecoder(
 }
 
 /**
- * PsConnection's audio renderer: its decoded PCM on the PulseAudio-protocol output. A blocking write, as Android's AudioTrack: the
+ * A console connection's audio renderer: its decoded PCM on the PulseAudio-protocol output. A blocking write, as Android's AudioTrack: the
  * stream's jitter buffer is paced by the device.
  */
-internal class PsAudioOutput : AudioRenderer {
+internal class ConsoleAudioOutput : AudioRenderer {
     @Volatile private var output: NativePsMedia.PcmOutput? = null
     private var channels = 2
 
@@ -142,11 +146,30 @@ internal class PsAudioOutput : AudioRenderer {
 }
 
 /** The forwarded pads ([SdlController.PadSink]) as the console's controller: StreamConnection's controller calls of [console]. */
-internal class PsPadSink(private val console: PsConnection) : SdlController.PadSink {
+internal class ConsolePadSink(private val console: StreamConnection) : SdlController.PadSink {
+    /** Buttons DELOS itself holds on player 1 ([press]). */
+    private var pressed = 0
+    /** Player 1 as its pad last was: the active mask, the buttons, the triggers and the sticks. */
+    private var first = intArrayOf(1, 0, 0, 0, 0, 0, 0, 0)
+
+    /** Holds [buttons] on player 1 beside what its pad holds, until the next call; 0 lets go. */
+    @Synchronized
+    fun press(buttons: Int) {
+        pressed = buttons
+        send(0, first)
+    }
+
+    @Synchronized
     override fun controllerInput(number: Int, activeMask: Int, buttons: Int, leftTrigger: Int, rightTrigger: Int, leftX: Int, leftY: Int,
-                                 rightX: Int, rightY: Int) =
-        console.sendControllerInput(number.toShort(), activeMask.toShort(), buttons, leftTrigger.toByte(), rightTrigger.toByte(),
-            leftX.toShort(), leftY.toShort(), rightX.toShort(), rightY.toShort())
+                                 rightX: Int, rightY: Int) {
+        val state = intArrayOf(activeMask, buttons, leftTrigger, rightTrigger, leftX, leftY, rightX, rightY)
+        if (number == 0) first = state
+        send(number, state)
+    }
+
+    private fun send(number: Int, state: IntArray) =
+        console.sendControllerInput(number.toShort(), state[0].toShort(), if (number == 0) state[1] or pressed else state[1], state[2].toByte(),
+            state[3].toByte(), state[4].toShort(), state[5].toShort(), state[6].toShort(), state[7].toShort())
 
     override fun controllerArrival(number: Int, activeMask: Int, type: Int, buttons: Int, capabilities: Int) {
         console.sendControllerArrivalEvent(number.toByte(), activeMask.toShort(), type.toByte(), buttons, capabilities.toShort())

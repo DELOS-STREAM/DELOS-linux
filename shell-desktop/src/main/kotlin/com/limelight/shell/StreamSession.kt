@@ -17,6 +17,7 @@ import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
 import com.limelight.shell.platform.StreamBitmap
 import com.limelight.shell.platform.StreamRect
+import com.limelight.shell.side.streamConsole
 import java.awt.EventQueue
 
 /**
@@ -43,7 +44,7 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     }
 
     /** The PC's Remote Input: this stream takes input only and never has a picture (DelosStreamActivity.isInputOnly). */
-    val isInputOnly: Boolean = !intent.hasExtra(com.limelight.ps.PsConnection.EXTRA_CONSOLE) &&
+    val isInputOnly: Boolean = intent.streamConsole() == null &&
         com.limelight.nvstream.http.NvApp.isInputOnly(intent.getStringExtra(com.limelight.DelosStreamActivity.EXTRA_APP_UUID))
 
     /** The stream is ending (the host stops it): the overlays stop waiting for it. */
@@ -72,6 +73,12 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
 
     /** Stops sending input to the PC: the stream is being left. */
     abstract fun blockInput()
+
+    /** The player chose to leave; the portal plays before the stream is stopped (DelosStreamActivity.playerLeaves). */
+    open fun playerLeaves() = blockInput()
+
+    /** Presses and releases Guide on the host (the stream menu's XBOX button; DelosStreamActivity.tapGuide). */
+    open fun tapGuide() {}
 
     // The loader
 
@@ -142,13 +149,16 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     /** Applies a controller rumble strength in percent to the running stream. */
     abstract fun setControllerRumbleIntensity(percent: Int)
 
-    // A PlayStation stream
+    // A console's stream
 
-    /** The console stream behind this session (DelosStreamActivity's conn as a PsConnection); null for a PC stream. */
-    open val playStation: com.limelight.ps.PsConnection? get() = null
+    /** The console stream behind this session (DelosStreamActivity's conn as a ConsoleConnection); null for a PC stream. */
+    open val console: com.limelight.console.ConsoleConnection? get() = null
 
-    /** Changes only the console picture's local geometry and keeps it in the PlayStation settings (setPlayStationVideoScaleMode). */
-    open fun setPlayStationVideoScaleMode(mode: PreferenceConfiguration.ScaleMode) {}
+    /** The same as a PlayStation stream; null for every other. */
+    val playStation: com.limelight.ps.PsConnection? get() = console as? com.limelight.ps.PsConnection
+
+    /** Changes only the console picture's local geometry and keeps it in the console's settings (setConsoleVideoScaleMode). */
+    open fun setConsoleVideoScaleMode(mode: PreferenceConfiguration.ScaleMode) {}
 
     // The stream menu's display and touch rows
 

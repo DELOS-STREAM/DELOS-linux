@@ -47,7 +47,7 @@ import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.LocalShellText
 import com.limelight.DelosStreamActivity
 import com.limelight.R
-import com.limelight.ps.PsConnection
+import com.limelight.shell.side.streamConsole
 import com.limelight.shell.StreamLoader
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.settings.AppearanceStore
@@ -100,16 +100,16 @@ private fun LaunchStandIn(stream: NativeStream) {
         return
     }
     val res = stream.resources
-    val playStation = intent.hasExtra(PsConnection.EXTRA_CONSOLE)
+    val console = intent.streamConsole() != null
     val pcName = intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) ?: stream.getString(R.string.stream_result_default_pc)
-    val title = if (playStation) pcName else intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()
+    val title = if (console) pcName else intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()
     val appearance = remember { AppearanceStore { ProfileStore.currentSettings(stream) }.appearance.value }
     val card = remember(stream) {
         val hue = ((title.hashCode() and 0x7fffffff) % 360).toFloat()
         LaunchCard(0, title, StreamLoader.greeting(res, pcName),
             GameArt("${intent.getStringExtra(DelosStreamActivity.EXTRA_PC_UUID)}/${intent.getIntExtra(DelosStreamActivity.EXTRA_APP_ID, 0)}",
                 hue, (hue + 35f) % 360f, Symbols.SPORTS_ESPORTS),
-            if (playStation) null else LaunchHandoff.background, if (playStation) null else LaunchHandoff.logo,
+            if (console) null else LaunchHandoff.background, if (console) null else LaunchHandoff.logo,
             StreamLoader.parameters(res, stream.prefConfig, 0, stream.prefConfig.width, stream.prefConfig.height), side = intent.streamSide())
     }
     val colors = intent.streamSide().passageColors(appearance, systemAccentHue(stream))

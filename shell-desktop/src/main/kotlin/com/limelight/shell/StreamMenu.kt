@@ -26,6 +26,7 @@ import com.limelight.shell.settings.GameSettingsStore
 import com.limelight.shell.settings.MenuSaveRule
 import com.limelight.shell.settings.SettingChoice
 import com.limelight.shell.settings.StreamMenuSettings
+import com.limelight.shell.side.streamSide
 import com.limelight.shell.settings.forLaunch
 import com.limelight.shell.ui.Cue
 import com.limelight.shell.ui.Feedback
@@ -54,7 +55,7 @@ import java.io.FileNotFoundException
  * ([StreamSession.videoBlur]) and the host gives every key and pad motion to [onExternalKey] / [onExternalMotion] (the menu then owns
  * them, as its focused window does on Android). The on-screen controls are not offered (Android views); touch sensitivity, zoom and
  * the screen's brightness are where the platform has them ([StreamSession.screenBrightness], [StreamSession.zoomAvailable]). A PlayStation
- * stream ([StreamSession.playStation]) gets the console's rows as on Android: Create, the microphone, gyro aiming, rest mode on Quit.
+ * or XBOX stream ([StreamSession.console]) gets the console's rows as on Android: its button, the microphone, gyro aiming, rest mode on Quit.
  */
 class StreamMenu(private val game: StreamSession) {
     /**
@@ -202,10 +203,10 @@ class StreamMenu(private val game: StreamSession) {
     private var bitrateBusy by mutableStateOf(false)
     private var bitrateResult by mutableStateOf<BitrateResult?>(null)
 
-    /** Disconnect or Quit game: back into the new UI through the portal. */
-    private fun leave(quit: Boolean) {
-        val end = if (quit) Runnable { game.quitWithoutAsking() } else Runnable { game.disconnect() }
-        game.blockInput()
+    /** Disconnect or Quit game: back into the new UI through the portal. [askHost]: the game has to be quit there, the end of the stream does not. */
+    private fun leave(quit: Boolean, askHost: Boolean = quit) {
+        val end = if (askHost) Runnable { game.quitWithoutAsking() } else Runnable { game.disconnect() }
+        game.playerLeaves()
         StreamExit.play(game, quit, end)
     }
 
@@ -246,7 +247,7 @@ class StreamMenu(private val game: StreamSession) {
      * The game's per-game store, from the launch identity in its intent; null on a console and for a stream started without one,
      * whose menu changes then go to the profile.
      */
-    private val gameStore: GameSettingsStore? by lazy { if (game.playStation != null) null else GameSettingsStore.forLaunch(game) }
+    private val gameStore: GameSettingsStore? by lazy { if (game.console != null) null else GameSettingsStore.forLaunch(game) }
 
     /**
      * Keeps a menu change of a setting: a PlayStation stream has no per-game settings, so it goes to the PlayStation settings and the
@@ -254,16 +255,16 @@ class StreamMenu(private val game: StreamSession) {
      * without a game.
      */
     private fun keepSetting(values: Map<String, Any>) {
-        if (game.playStation != null) savePlayStation(values) else MenuSaveRule.save(ProfileStore.currentSettings(game), gameStore, values)
+        if (game.console != null) saveConsole(values) else MenuSaveRule.save(ProfileStore.currentSettings(game), gameStore, values)
     }
 
     /** The same for a setting a console stream reads from the PlayStation settings and the menu did not keep there: a PC stream only. */
     private fun keepPcSetting(key: String, value: Any) {
-        if (game.playStation == null) keepSetting(mapOf(key to value))
+        if (game.console == null) keepSetting(mapOf(key to value))
     }
 
-    private fun savePlayStation(values: Map<String, Any>) {
-        val editor = game.playStation!!.settings.edit()
+    private fun saveConsole(values: Map<String, Any>) {
+        val editor = game.console!!.settings.edit()
         values.forEach { (key, value) ->
             when (value) {
                 is Boolean -> editor.putBoolean(key, value)
@@ -276,7 +277,7 @@ class StreamMenu(private val game: StreamSession) {
 
     /** The preferences a change of [key] is kept in (MenuSaveRule): this game's store, else the profile; on a console the PlayStation settings. */
     private fun savedIn(key: String) =
-        game.playStation?.settings ?: MenuSaveRule.target(ProfileStore.currentSettings(game), gameStore, key)
+        game.console?.settings ?: MenuSaveRule.target(ProfileStore.currentSettings(game), gameStore, key)
 
     /**
      * The same handlers without a menu overlay, for a companion screen: its tiles call exactly what the tiles of the menu call. There
@@ -293,24 +294,26 @@ class StreamMenu(private val game: StreamSession) {
         /** The blur at full strength, window pixels (set by the overlay from the window's size, as Android's from the display's). */
         var blurRadius = 0f
 
-        // A PlayStation stream is named after its console
-        override val gameName: String = (if (game.playStation != null) game.intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) else null)
+        // A console's stream is named after its console
+        override val gameName: String = (if (game.console != null) game.intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) else null)
             ?: game.intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME) ?: "Stream"
-        override val side get() = if (game.playStation != null) com.limelight.shell.side.PlatformSide.PLAYSTATION else com.limelight.shell.side.PlatformSide.PC
+        override val side = game.intent.streamSide()
         override val inputOnly get() = game.isInputOnly
         override val sensaPad get() = com.limelight.shell.ps.PsDesktopStreams.sensaPad?.invoke() == true
-        override val keyboardAndMouse get() = game.playStation?.supportsKeyboardAndMouse() ?: true
+        override val keyboardAndMouse get() = game.console?.supportsKeyboardAndMouse() ?: true
         override fun pressCreateButton() {
             game.playStation?.tapButton(com.limelight.ps.PsButton.SHARE)
         }
-        override val microphoneAvailable get() = game.playStation?.microphoneAvailable == true
-        override val microphoneMuted get() = game.playStation?.microphoneMuted != false
-        override fun setMicrophoneMuted(muted: Boolean) { game.playStation?.setMicrophoneMuted(muted) }
-        override val gyroAimAvailable get() = game.playStation?.gyroAimAvailable == true
-        override val gyroAimMode get() = game.playStation?.gyroAimMode
-        override fun setGyroAimMode(mode: String) { game.playStation?.setGyroAimMode(mode) }
-        override fun gyroAimSensitivity(horizontal: Boolean) = game.playStation?.gyroAimSensitivity(horizontal) ?: 100
-        override fun setGyroAimSensitivity(horizontal: Boolean, percent: Int) { game.playStation?.setGyroAimSensitivity(horizontal, percent) }
+        override fun pressXboxButton() { game.tapGuide() }
+        override val leavingQuits get() = game.console?.leavingQuits == true
+        override val microphoneAvailable get() = game.console?.microphoneAvailable == true
+        override val microphoneMuted get() = game.console?.microphoneMuted != false
+        override fun setMicrophoneMuted(muted: Boolean) { game.console?.setMicrophoneMuted(muted) }
+        override val gyroAimAvailable get() = game.console?.gyroAimAvailable == true
+        override val gyroAimMode get() = game.console?.gyroAimMode
+        override fun setGyroAimMode(mode: String) { game.console?.setGyroAimMode(mode) }
+        override fun gyroAimSensitivity(horizontal: Boolean) = game.console?.gyroAimSensitivity(horizontal) ?: 100
+        override fun setGyroAimSensitivity(horizontal: Boolean, percent: Int) { game.console?.setGyroAimSensitivity(horizontal, percent) }
 
         /**
          * Touch sensitivity, zoom and the on-screen controls where the computer has a touch screen (zoom only while the platform's
@@ -435,7 +438,7 @@ class StreamMenu(private val game: StreamSession) {
         // The laboratory's preset logic, live, as on Android: a console keeps it in the PlayStation settings, a PC as this game's own
         // value (the profile without a game); the stream reads prefConfig at every rumble event, so the next event uses the new preset
         override val rumblePreset get() = RumblePreferences.activePreset(
-            game.playStation?.settings ?: gameStore?.preferences ?: ProfileStore.currentSettings(game))
+            game.console?.settings ?: gameStore?.preferences ?: ProfileStore.currentSettings(game))
         override fun selectRumblePreset(preset: RumblePresets) {
             if (rumbleUnavailable(preset) != null) return
             RumblePreferences.applyPreset(savedIn(RumblePreferences.FEEL), preset)
@@ -449,7 +452,7 @@ class StreamMenu(private val game: StreamSession) {
         }
         override val videoScaleMode: PreferenceConfiguration.ScaleMode get() = prefs.videoScaleMode
         override fun setVideoScaleMode(mode: PreferenceConfiguration.ScaleMode) {
-            if (playStation) game.setPlayStationVideoScaleMode(mode)
+            if (console) game.setConsoleVideoScaleMode(mode)
         }
 
         // The touchscreen modes (Android: MouseModeController), offered where the computer has a touch screen, all of Android's
@@ -494,11 +497,16 @@ class StreamMenu(private val game: StreamSession) {
 
         // Quit on a console: rest mode as the session ends (no game is quit; the console sleeps)
         override fun leave(quit: Boolean) {
-            val ps = game.playStation
-            if (ps != null) {
-                if (quit) ps.restOnStop = true
-                this@StreamMenu.leave(false)
-            } else this@StreamMenu.leave(quit)
+            val console = game.console
+            if (leavingQuits) return this@StreamMenu.leave(quit, askHost = false)
+            if (console == null || !quit) return this@StreamMenu.leave(quit)
+            console.rest { leave ->
+                game.runOnUiThread {
+                    if (game.isFinishing) return@runOnUiThread
+                    if (leave) this@StreamMenu.leave(false)
+                    else com.limelight.utils.DelosToast.show(game, com.limelight.R.string.xbox_menu_sleep_failed, com.limelight.utils.DelosToast.LONG, com.limelight.utils.ToastKind.ERROR)
+                }
+            }
         }
     }
 

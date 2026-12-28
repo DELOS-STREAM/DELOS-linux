@@ -1,0 +1,80 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+package com.limelight.desktop.streaming
+
+import com.limelight.DelosStreamActivity
+import com.limelight.console.ConsoleConnection
+import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
+import com.limelight.desktop.nativeapi.NativePsMedia
+import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.shell.XboxFakes
+import com.limelight.shell.companion.FlowLoader
+import com.limelight.shell.data.PlaytimeTracker
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.Intent
+import com.limelight.shell.platform.SharedPreferences
+import com.limelight.shell.xbox.XBOX_CONSOLE_EXTRA
+import com.limelight.shell.xbox.XBOX_PRODUCT_EXTRA
+import com.limelight.shell.xbox.XboxDebug
+import com.limelight.shell.xbox.XboxDesktopStreams
+import com.limelight.shell.xbox.XboxWorld
+import com.limelight.xbox.NativeXboxTransport
+import com.limelight.xbox.XboxConnection
+import com.limelight.xbox.XboxPlayed
+import com.limelight.xbox.XboxPrefs
+import com.limelight.xbox.XboxTransports
+
+/**
+ * XBOX in a debug build (`-PdelosDebug`): the shared XboxConnection over the native transport, behind the in-process stream window
+ * ([NativeStream] with an XBOX intent). Every other build has the empty half in src/release instead, and nothing of com.limelight.xbox.
+ */
+internal object XboxStreams {
+    /**
+     * As a normal start of Android's debug build (ScreenPreviews.from): the XBOX tab is there, with the demo until an account is signed in;
+     * the streams start through [app]'s stream requests, as Android's launchXboxStream starts DelosStreamActivity.
+     */
+    fun install(app: Context) {
+        XboxTransports.factory = NativeXboxTransport.FACTORY
+        XboxDesktopStreams.launch = { target, name -> app.startActivity(intent(app, target, name)) }
+        XboxDebug.demo = { XboxFakes("ready", walk = true) }
+        XboxDebug.on = true
+        XboxWorld.preview = XboxDebug.demo?.invoke()
+    }
+
+    /** The stream request of [target] (XboxTarget.text: a console's id on the account), as XboxPlatform.android.kt's launchXboxStream. */
+    fun intent(app: Context, target: String, name: String): Intent = Intent()
+        .setClassName(app, "com.limelight.DelosStreamActivity")
+        .putExtra(XBOX_CONSOLE_EXTRA, target)
+        .putExtra(DelosStreamActivity.EXTRA_PC_NAME, name)
+        .putExtra(DelosStreamActivity.EXTRA_APP_NAME, FlowLoader.XBOX_APP)
+
+    fun settings(context: Context): SharedPreferences = XboxPrefs.prefs(context)
+
+    /** The connection to [target], which reads how its pictures fare from [renderer] and the engine's decoder. */
+    fun connection(context: Context, target: String, prefs: PreferenceConfiguration, renderer: FfmpegVideoRenderer): ConsoleConnection =
+        XboxConnection.open(context.applicationContext, target, prefs,
+            { renderer.renderCounters().let { intArrayOf(it.delivered.toInt(), it.composeDrawCallbacks.toInt()) } }, DecodeTime()::next)
+
+    /** Counts the time played of the game of the cloud that [intent] names ([XboxPlayed]); null where DELOS does not know the game. */
+    fun playtime(context: Context, target: String, intent: Intent): PlaytimeTracker? {
+        val key = XboxPlayed.ofStream(context, target, intent.getStringExtra(XBOX_PRODUCT_EXTRA)) ?: return null
+        val store = XboxPlayed.store(context)
+        return PlaytimeTracker(com.limelight.shell.platform.SystemClock::elapsedRealtime, store::add).apply { begin(key) }
+    }
+
+    /** The decoder's average time per picture since the last question, in ms (MediaCodecDecoderRenderer.getAverageDecoderLatency). */
+    private class DecodeTime {
+        private var nanos = 0L
+        private var units = 0L
+        private var last = 0
+
+        fun next(): Int {
+            val now = NativePsMedia.videoStats()
+            val pictures = now.decodedUnits - units
+            // A new decoder (another picture size) counts from zero
+            if (pictures > 0) last = ((now.decodeNanos - nanos) / pictures / 1_000_000).toInt()
+            nanos = now.decodeNanos
+            units = now.decodedUnits
+            return last
+        }
+    }
+}
