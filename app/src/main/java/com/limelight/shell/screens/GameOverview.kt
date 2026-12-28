@@ -226,7 +226,7 @@ import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.contentArea
 
 /** Room under the page's last line beyond the content area's bottom limit (220 from the bottom edge at interface scale 1). */
-private const val END_ROOM = 80f
+internal const val END_ROOM = 80f
 private const val TITLE_SIZE = 68f
 
 /**
@@ -248,22 +248,22 @@ private fun pictureScale(): Float = if (LocalOverviewLayout.current.compact) Loc
 /** The header's logo box: as tall as two lines of the title, and of the dashboard's logo box proportions (900 × 180), so it flies at one scale. */
 private const val LOGO_H = 140f
 private const val LOGO_W = 700f
-private const val SECTION_GAP = 70f
+internal const val SECTION_GAP = 70f
 
 /** The cue's room under the header: 24 above its 19 px line, the 18 under it and 24 more. */
 private const val CUE_ROOM = 24f + 19f * 1.2f + 18f + 24f
 
 /** Section ids of [OverviewFocus] (the header and the [OverviewModel.Section]s). */
-private const val HEAD = "head"
+internal const val HEAD = "head"
 
 /** Lazy rows of the overview do not scroll by themselves when the focus moves: the overview reveals the focused item itself. */
 @OptIn(ExperimentalFoundationApi::class)
-private object OverviewNoAutoScroll : BringIntoViewSpec {
+internal object OverviewNoAutoScroll : BringIntoViewSpec {
     override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) = 0f
 }
 
 /** What a part does when it takes the focus: [header], its page section and whether it sits in a carousel. */
-private class PartFocus(val section: String, val track: RowAnchor? = null, val index: Int = 0)
+internal class PartFocus(val section: String, val track: RowAnchor? = null, val index: Int = 0)
 
 /**
  * Debug screen previews only (`preview_screen overview`): the [section] whose first part takes the focus once the overview has settled
@@ -575,7 +575,13 @@ internal fun GameOverview(
             },
     ) {
         Box(Modifier.fillMaxSize().then(if (tv) Modifier else Modifier.hazeSource(viewerHaze, zIndex = 1f))) {
-            OverviewBackdrop(controller, shell.hero, scroll::value, reducedMotion || tv, maxOf(DEEP_BLUR, dashboardBlur))
+            OverviewBackdrop({
+                when {
+                    controller.closing -> OverviewMotion.backdrop(controller.clock.value, opening = false, reduced = controller.reduced)
+                    controller.opening -> OverviewMotion.backdrop(controller.clock.value, opening = true, reduced = controller.reduced)
+                    else -> 1f
+                }
+            }, { controller.settled }, shell.hero, scroll::value, reducedMotion || tv, maxOf(DEEP_BLUR, dashboardBlur))
             // The page's glass is tinted, not blurred: its backdrop is blurred already, and a blur of it per pill, chip and card
             // rendered the playing hero again for each of them every frame (#113). The top bar, over the sharp contour lines, keeps
             // its blur (the shell's own source, outside this provider).
@@ -725,14 +731,14 @@ internal fun GameOverview(
 }
 
 /** The media tile [id] on screen (root pixels), or null while it is scrolled away (only a carousel's visible tiles are composed). */
-private fun thumbRect(focus: OverviewFocus, id: String, root: LayoutCoordinates?): Rect? {
+internal fun thumbRect(focus: OverviewFocus, id: String, root: LayoutCoordinates?): Rect? {
     val r = root?.takeIf { it.isAttached } ?: return null
     val c = focus.targets[id]?.coordinates?.takeIf { it.isAttached } ?: return null
     return r.localBoundingBoxOf(c, clipBounds = false)
 }
 
 /** Scrolls the page (and a carousel) to a part that took the focus ([OverviewScroll]). */
-private suspend fun revealPart(
+internal suspend fun revealPart(
     focus: OverviewFocus, id: String, part: PartFocus, scroll: androidx.compose.foundation.ScrollState, k: Float, reduced: Boolean, anchor: Float,
     /** The content area's height ([OverviewScroll.page]). */
     room: Float,
@@ -1178,7 +1184,7 @@ private fun rememberOverviewHeaderFit(
  * at the bottom solid until the content area's bottom, clear at the hint glyphs' top, so nothing runs behind the hint labels on any layout
  * (L1; owner, 2026-12-18: the Steam Deck's hint bar stood over the streaming card's text).
  */
-private fun pageFade(stage: com.limelight.shell.ui.StageMetrics): FadeSpec.Fixed {
+internal fun pageFade(stage: com.limelight.shell.ui.StageMetrics): FadeSpec.Fixed {
     val area = stage.contentArea(ScreenHeader.STATUS_BAR, ScreenFooter.HINT_BAR)
     val clear = com.limelight.shell.ui.ScreenInsets.headerContent(ScreenHeader.STATUS_BAR, stage.safe.top)
     val solid = area.top
@@ -1296,7 +1302,7 @@ internal fun Bob(down: Boolean, active: Boolean, content: @Composable () -> Unit
 
 /** A header button (`.btn`): 86 px pill with 54 px at its sides, Play in the accent. */
 @Composable
-private fun OverviewButton(
+internal fun OverviewButton(
     id: String, icon: String, label: String, primary: Boolean, requester: FocusRequester, onClick: () -> Unit,
     register: (String) -> Unit, onFocused: (String) -> Unit, onHover: () -> Unit, effectActive: Boolean = false, effectRunning: Boolean = true,
     round: Boolean = false,
@@ -1439,7 +1445,7 @@ private const val PLAY_SWEEP_TV_STEP_MS = 33L
  * carousel's anchor scroll), and a part the pointer focuses in place keeps a ring of a half-grown frame.
  */
 @Composable
-private fun Modifier.part(
+internal fun Modifier.part(
     id: String, section: OverviewModel.Section, parts: HashMap<String, PartFocus>, onFocused: (String) -> Unit, onHover: () -> Unit,
     onClick: () -> Unit, ring: RingStyle, corner: Float, focusScale: Float = 1f, group: String? = null, locked: Boolean = false,
     track: RowAnchor? = null, index: Int = 0, onFocusChange: (Boolean) -> Unit = {},
@@ -1611,7 +1617,7 @@ internal fun FactsCard(details: GameDetails, modifier: Modifier) {
 
 /** Rows under each other, [gap] (stage px) apart, down to the last one that fits the given height whole. */
 @Composable
-private fun WholeRows(modifier: Modifier, gap: Float, content: @Composable () -> Unit) {
+internal fun WholeRows(modifier: Modifier, gap: Float, content: @Composable () -> Unit) {
     val space = with(androidx.compose.ui.platform.LocalDensity.current) { gap.px.roundToPx() }
     androidx.compose.ui.layout.Layout(content, modifier) { rows, constraints ->
         val loose = constraints.copy(minHeight = 0, maxHeight = androidx.compose.ui.unit.Constraints.Infinity)
@@ -1636,8 +1642,6 @@ private fun WholeRows(modifier: Modifier, gap: Float, content: @Composable () ->
 
 @Composable
 private fun FactTileView(fact: OverviewModel.Fact, value: String, modifier: Modifier) {
-    val colors = LocalDelosColors.current
-    val shape = RoundedCornerShape(FactTile.RADIUS.px)
     val (icon, label) = when (fact) {
         OverviewModel.Fact.DEVELOPER -> Symbols.FACT_DEVELOPER to R.string.overview_fact_developer
         OverviewModel.Fact.PUBLISHER -> Symbols.FACT_PUBLISHER to R.string.overview_fact_publisher
@@ -1646,6 +1650,13 @@ private fun FactTileView(fact: OverviewModel.Fact, value: String, modifier: Modi
         OverviewModel.Fact.ENGINE -> Symbols.FACT_ENGINE to R.string.overview_fact_engine
         OverviewModel.Fact.SERIES -> Symbols.FACT_SERIES to R.string.overview_fact_series
     }
+    FactTileView(icon, stringResource(label), value, modifier)
+}
+
+@Composable
+internal fun FactTileView(icon: String, label: String, value: String, modifier: Modifier) {
+    val colors = LocalDelosColors.current
+    val shape = RoundedCornerShape(FactTile.RADIUS.px)
     Row(
         modifier.clip(shape).background(Color.White.copy(alpha = .04f)).border(1.px, Color.White.copy(alpha = .06f), shape)
             .padding(horizontal = FactTile.PAD_H.px, vertical = FactTile.PAD_V.px),
@@ -1655,7 +1666,7 @@ private fun FactTileView(fact: OverviewModel.Fact, value: String, modifier: Modi
             Symbol(icon, FactTile.ICON.tpx, colors.accent2Text.copy(alpha = .85f))
         }
         Column(Modifier.weight(1f)) {
-            OverviewEyebrow(stringResource(label), colors.text3, size = FactTile.LABEL, wrap = true)
+            OverviewEyebrow(label, colors.text3, size = FactTile.LABEL, wrap = true)
             BasicText(
                 value, Modifier.padding(top = FactTile.VALUE_TOP.px),
                 style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = FactTile.VALUE.tpx, lineHeight = 1.25.em),
@@ -1666,7 +1677,7 @@ private fun FactTileView(fact: OverviewModel.Fact, value: String, modifier: Modi
 
 /** Screenshots and videos: the carousel, full width, its pictures moving a little against it. */
 @Composable
-private fun MediaSection(
+internal fun MediaSection(
     media: List<OverviewModel.Media>, track: RowAnchor, parts: HashMap<String, PartFocus>,
     onFocused: (String) -> Unit, onHover: () -> Unit, onOpen: (Int, Rect?) -> Unit,
 ) {
@@ -2150,7 +2161,7 @@ private class FrameShape(private val left: Float, private val top: Float, privat
  * slower than the page and zooming a little. Browsing media never changes this source.
  */
 @Composable
-private fun OverviewBackdrop(controller: OverviewController, hero: GameArt?, scroll: () -> Int, reduced: Boolean, deepBlur: Int) {
+internal fun OverviewBackdrop(enter: () -> Float, settled: () -> Boolean, hero: GameArt?, scroll: () -> Int, reduced: Boolean, deepBlur: Int) {
     val colors = LocalDelosColors.current
     val k = stageUnit()
     val stage = LocalStage.current
@@ -2161,13 +2172,6 @@ private fun OverviewBackdrop(controller: OverviewController, hero: GameArt?, scr
     val tv = com.limelight.shell.ui.rememberTv()
     val shadeBottom = remember(bg) { Brush.verticalGradient(0f to Color.Transparent, .42f to Color.Transparent, 1f to bg) }
     val depth = { BackdropDepth.at(scroll() / k, reduced) }
-    val enter = {
-        when {
-            controller.closing -> OverviewMotion.backdrop(controller.clock.value, opening = false, reduced = controller.reduced)
-            controller.opening -> OverviewMotion.backdrop(controller.clock.value, opening = true, reduced = controller.reduced)
-            else -> 1f
-        }
-    }
     Box(
         Modifier
             .fillMaxSize()
@@ -2199,7 +2203,7 @@ private fun OverviewBackdrop(controller: OverviewController, hero: GameArt?, scr
                         if (value != null || tv) return@produceState
                         // Rendered once the opening has landed: the deep layer is clear at the page's top, and blurring the hero
                         // would take the processor from the flight's frames
-                        snapshotFlow { controller.settled }.first { it }
+                        snapshotFlow(settled).first { it }
                         value = withContext(Dispatchers.Default) { runCatching { HeroBitmaps.render(key, bitmap, deepBlur, area) }.getOrNull() }
                     }
                     Box(Modifier.fillMaxSize()) {
@@ -2250,7 +2254,7 @@ private const val SHADE_SOLID = 260f
 private const val STORY_FADE = 72f
 
 /** The deepest blur further down the page: 60 % of the former 40 px maximum, never below the dashboard's own blur. */
-private const val DEEP_BLUR = 24
+internal const val DEEP_BLUR = 24
 private val DeepFilter = ColorFilter.colorMatrix(ColorMatrix().apply {
     setToSaturation(1.35f)
     timesAssign(ColorMatrix(floatArrayOf(.62f, 0f, 0f, 0f, 0f, 0f, .62f, 0f, 0f, 0f, 0f, 0f, .62f, 0f, 0f, 0f, 0f, 0f, 1f, 0f)))
@@ -2258,7 +2262,7 @@ private val DeepFilter = ColorFilter.colorMatrix(ColorMatrix().apply {
 
 /** About's summary and facts card: side by side (the card 560 wide, 56 apart), or [stacked] (the card under it, at most 760 wide). */
 @Composable
-private fun AboutRow(stacked: Boolean, content: @Composable () -> Unit) {
+internal fun AboutRow(stacked: Boolean, content: @Composable () -> Unit) {
     val k = stageUnit()
     Layout(content) { measurables, constraints ->
         val width = constraints.maxWidth

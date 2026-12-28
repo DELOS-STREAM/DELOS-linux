@@ -29,6 +29,9 @@ static void test_bytes(void) {
     const xs_picture_times times = {0x11223344, 10, 12, 20, 21};
     CHECK("picture times", same(out, xs_input_write_times(out, 3, 1000.5, &times),
         "0100" "03000000" "0000000000448f40" "01" "44332211" "0a000000" "0c000000" "14000000" "15000000" "e8030000" "e8030000"));
+    // 50 days without a restart: the time wraps as the others do
+    xs_input_write_times(out, 3, 4294967296.0 + 7, &times);
+    CHECK("after 50 days", out[35] == 7 && out[36] == 0 && out[38] == 0);
     CHECK("four controllers fit", xs_input_write_pads(out, 7, 1.0, pads, 15) == 15 + 4 * 23);
 }
 
@@ -147,7 +150,7 @@ static void test_failures(void) {
     p.refuse = true;
     xs_input_present(&in, 0, true);
     run(&in, &p, &now, now + 350000);
-    CHECK("one try in 100 ms", p.attempts == 4 && p.packets == 0);
+    CHECK("tried again every 4 ms", p.attempts == 88 && p.packets == 0);
     p.refuse = false;
     CHECK("a late start is no restart", run(&in, &p, &now, now + 200000) == 0);
     CHECK("started", p.metadata == 1 && p.pads >= 1);
@@ -172,6 +175,23 @@ static void test_failures(void) {
     CHECK("revived", run(&in, &p, &now, now + 100000) == 1);
     CHECK("metadata and state again", p.metadata == 2 && p.last[0] == 2 && p.last[18] == 0x34 && p.last[19] == 0x12);
     CHECK("only once", run(&in, &p, &now, now + 1000000) == 0);
+
+    // A tap while the channel is stuck: the press goes out as soon as it can, then the release
+    p.refuse = true;
+    pad.buttons = XS_BUTTON_A;
+    xs_input_set(&in, 0, &pad);
+    run(&in, &p, &now, now + 30000);
+    pad.buttons = 0;
+    xs_input_set(&in, 0, &pad);
+    run(&in, &p, &now, now + 30000);
+    p.refuse = false;
+    const int before = p.pads;
+    run(&in, &p, &now, now + 4000);
+    CHECK("the press", p.pads == before + 1 && p.last[16] == XS_BUTTON_A);
+    run(&in, &p, &now, now + 5000);
+    CHECK("the release", p.pads == before + 2 && p.last[16] == 0);
+    run(&in, &p, &now, now + 100000);
+    CHECK("and no more", p.pads == before + 2);
 }
 
 static void test_pairs(void) {

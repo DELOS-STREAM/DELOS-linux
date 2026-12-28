@@ -129,3 +129,5 @@ com/limelight/xbox/XboxHttpTest.kt
 com/limelight/xbox/XboxSignInTest.kt
 com/limelight/xbox/XboxStreamPartsTest.kt
 com/limelight/shell/ui/TunnelScenesTest.kt
+com/limelight/shell/xbox/XboxCloudCatalogTest.kt
+com/limelight/shell/xbox/XboxCloudLayoutTest.kt

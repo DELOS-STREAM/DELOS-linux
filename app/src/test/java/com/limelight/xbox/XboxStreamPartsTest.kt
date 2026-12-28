@@ -20,9 +20,18 @@ class XboxStreamPartsTest {
         var lines = Int.MAX_VALUE
         override fun setup(format: Int, width: Int, height: Int, redrawRate: Int): Int { calls += "setup $width×$height@$redrawRate"; return if (height > lines) -1 else setupResult }
         override fun start() { calls += "start" }
-        override fun stop() { calls += "stop" }
+        /** Whether the thread that stopped it could wait for the decoder's own threads. */
+        var stopCouldWait = true
+        override fun stop() { calls += "stop"; stopCouldWait = !Thread.currentThread().isInterrupted }
+        /** Set: the decoder hangs with the next picture until the stream gives up. */
+        @Volatile var hanging: java.util.concurrent.CountDownLatch? = null
+        /** Set: what the decoder throws from now on. */
+        @Volatile var broken: RuntimeException? = null
+        override fun prepareForStop() { hanging?.countDown() }
         override fun submitDecodeUnit(data: ByteArray, length: Int, type: Int, number: Int, frameType: Int, latency: Char, firstUs: Long, completeUs: Long): Int {
             val kind = when (type) { MoonBridge.BUFFER_TYPE_SPS -> "sps"; MoonBridge.BUFFER_TYPE_PPS -> "pps"; else -> "data" }
+            broken?.let { throw it }
+            hanging?.await()
             calls += "$kind $number ${if (frameType == MoonBridge.FRAME_TYPE_IDR) "key" else "delta"} $length"
             return answer
         }

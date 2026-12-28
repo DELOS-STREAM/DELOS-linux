@@ -70,10 +70,15 @@ internal class XboxVideo(private val renderer: VideoDecoderRenderer, private val
         return false
     }
 
+    /** Lets go of a [picture] that waits for the decoder: whoever ends the stream waits for it. */
+    fun giveUp() { if (running) renderer.prepareForStop() }
+
     /** Once no [picture] comes any more. */
     fun close() {
-        if (!running) return
-        running = false
+        synchronized(this) {
+            if (!running) return
+            running = false
+        }
         renderer.stop()
         renderer.cleanup()
     }

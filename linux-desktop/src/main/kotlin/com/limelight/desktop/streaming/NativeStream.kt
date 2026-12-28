@@ -552,6 +552,8 @@ internal class NativeStream(
             runOnUiThread { entrance.decided(false) }
             configureWindowPacing(hdr = false)
             goOn("the console's session")
+            // An XBOX may wake for minutes and a game of the cloud wait in a queue: a display that went to sleep would end the start
+            idleInhibitor.start()
             val started = XboxStreams.connection(this, target, prefConfig, renderer)
             synchronized(lock) {
                 if (finishing) throw StartLeft("the console's session")

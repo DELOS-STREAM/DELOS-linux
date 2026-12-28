@@ -28,12 +28,6 @@ interface ConsoleConnection : StreamConnection {
     /** The name of the page that explains why the stream ended, for a console that has its own (XboxProblem); null: the general result. */
     val problem: String? get() = null
 
-    /**
-     * Whether the system's Back, which has no release of its own (a phone's gesture, a TV remote), presses the console's own button too instead of
-     * opening the stream menu. The Back key of a controller or a handheld always is that button, for as long as it is held (ControllerHandler).
-     */
-    val systemBackIsGuide: Boolean get() = false
-
     /** Whether leaving the stream quits the game (XBOX's cloud): there is no console that goes on, and none that [rest] could put to sleep. */
     val leavingQuits: Boolean get() = false
 

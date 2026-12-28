@@ -74,6 +74,7 @@
     <string name="xbox_menu_help_quit_game">Zavře hru a ukončí stream. Provede se hned, takže nejdřív ulož.</string>
     <string name="xbox_tour_quit_game">**%1$s** zavře hru a ukončí stream. Nejdřív si ji ulož!</string>
     <string name="xbox_cloud_wait">XBOX počítá s čekáním asi %1$d min</string>
+    <string name="xbox_idle_warning">Ještě hraješ? Stiskni něco, jinak XBOX stream ukončí.</string>
     <string name="xbox_menu_sleep_failed">Konzole se neuspala. Stream běží dál.</string>
     <string name="xbox_side_refresh">Obnovit konzole</string>
     <string name="xbox_account">Účet Microsoft</string>

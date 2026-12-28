@@ -74,6 +74,7 @@
     <string name="xbox_menu_help_quit_game">Закриває гру й зупиняє трансляцію. Виконується одразу, тож спершу збережися.</string>
     <string name="xbox_tour_quit_game">**%1$s** закриває гру і завершує стрім. Спершу збережися!</string>
     <string name="xbox_cloud_wait">За оцінкою XBOX, чекати приблизно %1$d хв</string>
+    <string name="xbox_idle_warning">Ще граєш? Натисни кнопку, інакше XBOX завершить стрім.</string>
     <string name="xbox_menu_sleep_failed">Консоль не заснула. Стрім триває.</string>
     <string name="xbox_side_refresh">Оновити консолі</string>
     <string name="xbox_account">Обліковий запис Microsoft</string>

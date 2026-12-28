@@ -1,6 +1,5 @@
 package com.limelight.xbox
 
-import com.limelight.online.accountHttp
 import okhttp3.Request
 import java.io.IOException
 
@@ -98,5 +97,5 @@ internal class XboxPlayTime(private val tokens: XboxTokens, private val log: Xbo
 
 private object OkBytes : XboxBytes {
     override fun get(url: String, headers: Map<String, String>): Pair<Int, ByteArray> =
-        accountHttp.newCall(Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()).execute().use { it.code to it.body.bytes() }
+        xboxClient.newCall(Request.Builder().url(url).apply { headers.forEach { (k, v) -> header(k, v) } }.build()).execute().use { it.code to it.body.bytes() }
 }

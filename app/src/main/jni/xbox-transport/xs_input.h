@@ -15,7 +15,7 @@ extern "C" {
 #define XS_INPUT_PADS 4
 #define XS_INPUT_SEND_EVERY_US 4000         // changes, at most 250 a second
 #define XS_INPUT_HEARTBEAT_US 250000        // the unchanged state again
-#define XS_INPUT_RETRY_US 100000            // after a send that failed
+#define XS_INPUT_RETRY_US 4000              // after a send that failed, mostly because earlier bytes still wait
 #define XS_INPUT_ALONE_US 8000              // a packet this long after the last one travels alone
 #define XS_INPUT_DEAD_US 3000000            // of failed sends only: input starts again
 #define XS_INPUT_TIMES_EVERY_US 1000000     // the times of one shown picture
@@ -56,6 +56,7 @@ typedef struct {
     bool restarting;
     bool present[XS_INPUT_PADS], changed[XS_INPUT_PADS];
     xs_pad pads[XS_INPUT_PADS];
+    uint16_t pressed[XS_INPUT_PADS]; // since the last packet of the controller, also when let go of again
     int64_t sent_us;     // the last controller packet
     bool pair;           // xs_input_pair
     int64_t any_us;      // the last packet of any kind
@@ -72,7 +73,7 @@ typedef bool (*xs_input_send)(void *user, const uint8_t *data, size_t size);
 void xs_input_init(xs_input *input);
 // A controller came or went; one that comes starts with nothing pressed.
 void xs_input_present(xs_input *input, int index, bool present);
-// The newest state of a controller; replaces one that was not sent yet.
+// The newest state of a controller; replaces one that was not sent yet, but a button pressed in that one still goes out before its release.
 void xs_input_set(xs_input *input, int index, const xs_pad *pad);
 
 // While on, no packet travels alone: the state goes out once more right behind it. A receiver acknowledges every second packet at once

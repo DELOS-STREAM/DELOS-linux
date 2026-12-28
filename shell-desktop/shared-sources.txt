@@ -584,6 +584,16 @@ com/limelight/shell/xbox/XboxSettingsScreen.kt
 com/limelight/shell/xbox/XboxSideMenu.kt
 com/limelight/shell/xbox/XboxStart.kt
 com/limelight/shell/xbox/XboxStartFocus.kt
+com/limelight/shell/xbox/XboxCloudCatalog.kt
+com/limelight/shell/xbox/XboxCloudCovers.kt
+com/limelight/shell/xbox/XboxCloudHead.kt
+com/limelight/shell/xbox/XboxCloudInfo.kt
+com/limelight/shell/xbox/XboxCloudLayout.kt
+com/limelight/shell/xbox/XboxCloudOpening.kt
+com/limelight/shell/xbox/XboxCloudPictures.kt
+com/limelight/shell/xbox/XboxCloudScreen.kt
+com/limelight/shell/xbox/XboxCloudSheets.kt
+com/limelight/shell/xbox/XboxCloudState.kt
 com/limelight/shell/xbox/XboxHalves.kt
 com/limelight/shell/xbox/XboxWorld.kt
 com/limelight/xbox/XboxAccount.kt

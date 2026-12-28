@@ -63,6 +63,5 @@
     <string name="stream_tour_rest">**%1$s** puts the console to sleep and ends the stream. Your game stays paused.</string>
     <!-- The first XBOX stream: Back is the console's XBOX button -->
     <string name="hint_xbox_back">Here, {BACK} is the **XBOX button**, for as long as you hold it.</string>
-    <string name="hint_xbox_back_touch">Here, the **Back gesture** presses the **XBOX button**.</string>
     <string name="stream_tour_more_xbox">**%1$s** holds the rest, like the XBOX button and rumble.</string>
 </resources>

@@ -7,6 +7,9 @@ public abstract class VideoDecoderRenderer {
 
     public abstract void stop();
 
+    /** The stream is ending: a submitDecodeUnit that waits for the decoder gives up. From any thread, before {@link #stop}. */
+    public void prepareForStop() {}
+
     // This is called once for each frame-start NALU. This means it will be called several times
     // for an IDR frame which contains several parameter sets and the I-frame data.
     public abstract int submitDecodeUnit(byte[] decodeUnitData, int decodeUnitLength, int decodeUnitType,

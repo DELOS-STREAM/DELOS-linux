@@ -36,6 +36,9 @@ internal object XboxDebug {
     /** Debug builds: makes invented consoles and a player to look at the side without an account (Settings → About); null where there are none. */
     var demo: (() -> XboxSource)? = null
 
+    /** Its games from the cloud. */
+    var demoLibrary: ((com.limelight.shell.platform.Context) -> com.limelight.xbox.XboxLibrary)? = null
+
     /** Off: the side as a build without the cloud shows it (`--ez preview_cloud false`). */
     var cloud by mutableStateOf(true)
 }

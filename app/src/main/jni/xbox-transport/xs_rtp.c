@@ -305,6 +305,8 @@ void xs_video_restart(xs_video *v) {
     if (v->frame_open) close_frame(v, false);
     v->started = false;
     v->gap = false;
+    v->has_idr = false; // its number is one of the old sequence
+    v->wants_keyframe = true;
 }
 
 // Whether a whole keyframe waits behind the missing packet; [start] is its first one. Only the newest is looked at
@@ -380,6 +382,15 @@ void xs_video_packet(xs_video *v, const xs_rtp_packet *packet, size_t wire_size,
             v->highest = sequence;
         } else if ((int32_t)(sequence - v->next) < 0) {
             // The slot is its own as long as nothing a whole window ahead has come
+            if (v->next - sequence > XS_VIDEO_WINDOW && ++v->far_behind >= XS_VIDEO_FAR_BEHIND) {
+                // More than half of all numbers went by unseen: this is not the past, it is the sequence as it is now
+                xs_video_restart(v);
+                v->far_behind = 0;
+                v->gap = true; // the first picture may have begun before
+                v->totals.bytes -= wire_size;
+                xs_video_packet(v, packet, wire_size, now_ms);
+                return;
+            }
             xs_video_slot *s = slot(v, sequence);
             if (v->highest - sequence < XS_VIDEO_WINDOW && s->state == SLOT_LOST) {
                 v->totals.packets_late++;
@@ -396,6 +407,7 @@ void xs_video_packet(xs_video *v, const xs_rtp_packet *packet, size_t wire_size,
             if (now_ms - slot(v, sequence)->missing_since_ms >= v->patience_ms) v->totals.packets_slow++;
         }
     }
+    v->far_behind = 0;
     v->totals.packets++;
     bool idr = inspect(v, packet->payload, packet->payload_size);
     if (idr && (!v->has_idr || (int32_t)(sequence - v->idr_at) > 0)) {

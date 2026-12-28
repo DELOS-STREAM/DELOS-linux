@@ -3,13 +3,18 @@ package com.limelight.xbox
 import com.google.gson.JsonObject
 import com.limelight.online.HttpsAnswer
 import com.limelight.online.accountHttp
-import com.limelight.online.fetch
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.io.IOException
+import java.io.InterruptedIOException
 import java.net.URLEncoder
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.ExecutionException
 import java.util.concurrent.TimeUnit
 
 /** One HTTPS call. [step] is its name in the log and in failures; everything else may hold a secret and is never shown. */
@@ -36,15 +41,37 @@ internal fun interface XboxHttp {
     fun send(request: XboxRequest): HttpsAnswer
 }
 
-/** [XboxHttp] over the shared account client. */
-internal class OkXboxHttp(private val client: OkHttpClient = accountHttp) : XboxHttp {
+/**
+ * The account client for the services of XBOX. It follows no redirect: a 307 or 308 would send a body with its tokens again, to any host and also
+ * without HTTPS. None of these services redirects.
+ */
+internal val xboxClient: OkHttpClient by lazy { accountHttp.newBuilder().followRedirects(false).followSslRedirects(false).build() }
+
+/** [XboxHttp] over [xboxClient]. An interrupt of the caller ends the call at once: it closes the connection, where a blocked read would go on waiting. */
+internal class OkXboxHttp(private val client: OkHttpClient = xboxClient) : XboxHttp {
     override fun send(request: XboxRequest): HttpsAnswer {
         // The type goes on the raw bytes: a text body would get "; charset=utf-8" added
         val body = request.body?.toByteArray(Charsets.UTF_8)?.toRequestBody(request.contentType.toMediaType())
         val call = Request.Builder().url(request.url).method(request.method, body).apply { request.headers.forEach { (k, v) -> header(k, v) } }.build()
         val limited = if (request.limitMs == client.callTimeoutMillis.toLong()) client
             else client.newBuilder().callTimeout(request.limitMs, TimeUnit.MILLISECONDS).readTimeout(request.limitMs, TimeUnit.MILLISECONDS).build()
-        return limited.fetch(call)
+        val answer = CompletableFuture<HttpsAnswer>()
+        val running = limited.newCall(call)
+        running.enqueue(object : Callback {
+            override fun onResponse(call: Call, response: Response) {
+                try { answer.complete(response.use { HttpsAnswer(it.code, it.body.string()) }) } catch (e: IOException) { answer.completeExceptionally(e) }
+            }
+            override fun onFailure(call: Call, e: IOException) { answer.completeExceptionally(e) }
+        })
+        try {
+            return answer.get()
+        } catch (_: InterruptedException) {
+            running.cancel()
+            Thread.currentThread().interrupt()
+            throw InterruptedIOException("interrupted")
+        } catch (e: ExecutionException) {
+            throw e.cause as? IOException ?: IOException(e)
+        }
     }
 }
 

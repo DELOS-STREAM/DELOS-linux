@@ -144,7 +144,7 @@ internal fun launchPsStream(context: Context, consoleId: String, name: String, f
         return
     }
     feedback?.play(Cue.STREAM_START)
-    com.limelight.shell.ui.LaunchHandoff.drawTunnel(context)
+    com.limelight.shell.ui.LaunchHandoff.startAlone(context)
     launch(consoleId, name, resumed)
 }
 

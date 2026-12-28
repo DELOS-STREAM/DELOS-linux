@@ -179,6 +179,46 @@ class XboxAccountTest {
         assertTrue(held != null && store.refreshToken != null)
     }
 
+    @Test fun leavingAfterTheApprovalLeavesNoHalfSignIn() {
+        val account = account()
+        var asked = 0
+        service.override = { r, _ ->
+            if (r.step == "console list" && asked++ == 0) {
+                assertEquals(XboxSignInState.Finishing, status(account).signIn)
+                account.cancelSignIn()
+                account.signIn()
+            }
+            null
+        }
+        account.signIn()
+        assertEquals("no second code", 1, service.count("sign-in code"))
+        assertEquals(Triple(true, XboxSignInState.Idle, 1), status(account).run { Triple(signedIn, signIn, listed?.size) })
+    }
+
+    @Test fun anotherAccountStartsWithoutTheConsolesOfTheOneBefore() {
+        val account = signedIn()
+        kept.add(status(account).listed!!.single())
+        // The sign-in ends by itself, and another account signs in
+        fun live(xid: String) = FakeService.ok(json("Token" to Secrets.XSTS, "DisplayClaims" to json("xui" to listOf(json("uhs" to Secrets.HASH, "gtg" to Secrets.GAMERTAG, "xid" to xid)))))
+        service.override = { r, _ -> if (r.step in setOf("user token", "web token", "streaming token")) live(Secrets.USER_ID) else null }
+        account.signIn()
+        assertEquals("the same account keeps them", 1, kept.consoles.value.size)
+        service.override = { r, _ -> if (r.step in setOf("user token", "web token", "streaming token")) live("2533274899999999") else null }
+        account.signIn()
+        assertTrue(kept.consoles.value.isEmpty())
+    }
+
+    @Test fun aSignInWithoutARefreshTokenDoesNotGoOnAsTheAccountBefore() {
+        store.refreshToken = "of the account before"
+        val tokens = XboxTokens(service, clock, store, XboxLog {})
+        store.account = "before"
+        tokens.signIn(XboxAccessToken("access", null, clock.now() + 1))
+        assertNull(store.refreshToken)
+        assertNull(store.account)
+        assertFalse(tokens.signedIn)
+        assertEquals(XboxFailure.SIGNED_OUT, org.junit.Assert.assertThrows(XboxException::class.java) { tokens.web() }.failure)
+    }
+
     @Test fun undoDoesNotReplaceANewSignIn() {
         store.refreshToken = "first"
         val account = account()

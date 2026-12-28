@@ -3034,6 +3034,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         frameTimesAreNanoTime = true;
     }
 
+    @Override
     public void prepareForStop() {
         // Let the decoding code know to ignore codec exceptions now
         stopping = true;

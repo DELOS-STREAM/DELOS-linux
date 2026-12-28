@@ -1,6 +1,7 @@
 package com.limelight.shell.xbox
 
 import androidx.compose.ui.graphics.Color
+import com.limelight.shell.ui.GameColors
 import com.limelight.shell.xbox.XboxWave.mix
 import com.limelight.shell.xbox.XboxWave.step01
 import kotlin.math.PI
@@ -57,24 +58,51 @@ internal object XboxWave {
     // A ribbon's width, the filled ribbons, how many ribbons a second pass, the thin lines ahead of them
     private val RIBBON = floatArrayOf(84f, 6f, .05f, 2f)
 
-    private class Greens(base: Long, deep: Long, mid: Long, leaf: Long, lime: Long) {
-        val uniforms = mapOf("cBase" to rgb(base), "cMid" to rgb(mid), "cLeaf" to rgb(leaf), "cLime" to rgb(lime), "cEdge" to floatArrayOf(1f, 1f, 1f))
+    /** The wave's colours in the [dark] or the light theme: its ground and the four the ribbons take. */
+    class Greens(val dark: Boolean, val base: Color, private val deep: Color, private val mid: Color, private val leaf: Color, private val lime: Color) {
+        /** The uniforms by name. */
+        val uniforms = mapOf("cBase" to base.rgb(), "cMid" to mid.rgb(), "cLeaf" to leaf.rgb(), "cLime" to lime.rgb(), "cEdge" to floatArrayOf(1f, 1f, 1f))
 
         /** The fills the ribbons take in turn. */
-        val fills = arrayOf(rgb(mid), rgb(lime), rgb(deep), rgb(leaf))
+        internal val fills = arrayOf(mid.rgb(), lime.rgb(), deep.rgb(), leaf.rgb())
 
-        private fun rgb(color: Long) = Color(color).let { floatArrayOf(it.red, it.green, it.blue) }
+        /**
+         * As the wave lies over a game's picture: on a ground that adds nothing to it ([over] 0…1 of the way there), its ribbons in the
+         * [hues] of the game's cover where it has any, each as bright as the green it stands for.
+         */
+        fun over(over: Float, hues: GameColors?): Greens {
+            val ground = lerp(base, if (dark) Color.Black else Color.White, over)
+            if (hues == null) return Greens(dark, ground, deep, mid, leaf, lime)
+            fun own(green: Color, i: Int) = hued(hues.hues[i], hues.saturations[i], brightness(green) * if (dark) .62f else 1f)
+            return Greens(dark, ground, own(deep, 0), own(mid, 0), own(leaf, 1), own(lime, 2))
+        }
+
+        fun towards(to: Greens, share: Float) = if (share >= 1f) to else
+            Greens(to.dark, lerp(base, to.base, share), lerp(deep, to.deep, share), lerp(mid, to.mid, share), lerp(leaf, to.leaf, share), lerp(lime, to.lime, share))
+
+        private fun hued(hue: Float, saturation: Float, brightness: Float): Color {
+            var lightness = if (dark) .14f else .72f
+            var color: Color
+            do {
+                color = Color.hsl((hue % 360f + 360f) % 360f, (.85f * saturation).coerceAtMost(1f), lightness)
+                lightness += .01f
+            } while (brightness(color) < brightness && lightness < .9f)
+            return color
+        }
+
+        private companion object {
+            fun Color.rgb() = floatArrayOf(red, green, blue)
+            fun lerp(from: Color, to: Color, share: Float) = Color(mix(from.red, to.red, share), mix(from.green, to.green, share), mix(from.blue, to.blue, share))
+            fun brightness(color: Color) = .2126f * color.red.pow(2.2f) + .7152f * color.green.pow(2.2f) + .0722f * color.blue.pow(2.2f)
+        }
     }
 
     // The base is the owner's dark green (2026-12-27), no longer the prototype's near black
-    private val dark = Greens(0xFF0F1B0E, 0xFF0A4F0A, 0xFF107C10, 0xFF4F9A12, 0xFF8CC00A)
-    private val light = Greens(0xFFF3F6F1, 0xFF93C27A, 0xFFABD386, 0xFFC4E39A, 0xFFDBF08A)
+    private val dark = Greens(true, Color(0xFF0F1B0E), Color(0xFF0A4F0A), Color(0xFF107C10), Color(0xFF4F9A12), Color(0xFF8CC00A))
+    private val light = Greens(false, Color(0xFFF3F6F1), Color(0xFF93C27A), Color(0xFFABD386), Color(0xFFC4E39A), Color(0xFFDBF08A))
 
-    /** The colours of the [darkTheme] or the light theme: the uniforms by name. */
-    fun colours(darkTheme: Boolean): Map<String, FloatArray> = (if (darkTheme) dark else light).uniforms
-
-    /** What stands where the wave cannot be drawn, or not yet. */
-    fun base(darkTheme: Boolean): Color = colours(darkTheme).getValue("cBase").let { Color(it[0], it[1], it[2]) }
+    /** The XBOX side's own colours. */
+    fun greens(darkTheme: Boolean): Greens = if (darkTheme) dark else light
 
     /** The ribbons a picture has: the filled ones, the thin lines ahead and the one that comes; the program's arrays have this size. */
     const val RIBBONS = 9
@@ -82,8 +110,8 @@ internal object XboxWave {
     /** How far the whole wave stands across its axis at [time]. */
     fun lift(time: Float) = SHAPE.getValue("uPlace")[3] * (.66f * sin(time * .041f) + .34f * sin(time * .025f + 1.3f))
 
-    /** What ribbon [i] has the same everywhere in the picture at [time] in the dark or the light theme. */
-    class Ribbon(i: Int, time: Float, darkTheme: Boolean) {
+    /** What ribbon [i] has the same everywhere in the picture at [time] in [greens]. */
+    class Ribbon(i: Int, time: Float, greens: Greens) {
         private val turn = time * ribbon[2]
 
         // m counts ribbons: 0 is the wave's front, negative behind it, positive ahead of it (a line only); k keeps its colour as it slides
@@ -101,7 +129,7 @@ internal object XboxWave {
         val on = sin(time * .037f + k * 1.31f).let { .62f + .38f * it * it } * mix(.25f, 1f, far)
         val lineShare = ageB * step01(ribbon[3] + .3f, ribbon[3] - .7f, m) * mix(.35f, 1f, far)
         val tint = FloatArray(3) { c ->
-            val (mid, lime, deep, leaf) = if (darkTheme) dark.fills else light.fills
+            val (mid, lime, deep, leaf) = greens.fills
             val q = (k * .3819f + .21f).let { it - floor(it) } * 4f
             var a = mix(mid[c], lime[c], step01(.6f, 1f, q))
             a = mix(a, deep[c], step01(1.6f, 2f, q))
@@ -127,11 +155,11 @@ internal object XboxWave {
         private val lift = FloatArray(1)
         private val uniforms = mapOf("time" to time, "uLift" to lift, "rEdge" to edge, "rRun" to run, "rInk" to ink, "rOn" to on)
 
-        fun at(seconds: Float, dark: Boolean): Map<String, FloatArray> {
+        fun at(seconds: Float, greens: Greens): Map<String, FloatArray> {
             time[0] = seconds + START
             lift[0] = lift(time[0])
             for (i in 0 until RIBBONS) {
-                val r = Ribbon(i, time[0], dark)
+                val r = Ribbon(i, time[0], greens)
                 edge.four(i, r.s, r.prev, r.age, r.ageF)
                 run.four(i, r.start, r.end, r.glint, r.k)
                 ink.four(i, r.tint[0], r.tint[1], r.tint[2], r.lineShare)
@@ -242,18 +270,22 @@ half4 main(float2 px) {
 
 /**
  * One picture of [XboxWave.PROGRAM] worked out on the CPU, for a device that cannot run it (before Android 13): the same formulas line for
- * line, so a change there is a change here ([render] is compared with the program in `XboxWaveSceneTest`).
+ * line, so a change there is a change here ([render] is compared with the program in `XboxWaveSceneTest`). [finest]: the stage pixels one of
+ * its pixels covers when it is drawn larger; no line or edge gets thinner than that, or it would fall apart into dots.
  */
 internal class XboxWavePicture(
-    private val width: Float, private val height: Float, clock: Float, private val dark: Boolean,
+    private val width: Float, private val height: Float, clock: Float, greens: XboxWave.Greens, finest: Float = 1f,
 ) {
+    private val dark = greens.dark
     private val time = clock + XboxWave.START
+    private val rim = 1.1f * max(finest, 1f)
+    private val thinnest = .8f * max(finest, 1f)
     private val place = XboxWave.SHAPE.getValue("uPlace")
     private val bends = XboxWave.SHAPE.getValue("uBend")
     private val phase = XboxWave.SHAPE.getValue("uPhase")
     private val ends = XboxWave.SHAPE.getValue("uEnds")
     private val edge = XboxWave.SHAPE.getValue("uEdge")[0]
-    private val colours = XboxWave.colours(dark)
+    private val colours = greens.uniforms
     private val base = colours.getValue("cBase")
     private val mid = colours.getValue("cMid")
     private val leaf = colours.getValue("cLeaf")
@@ -264,7 +296,7 @@ internal class XboxWavePicture(
     private val dirX = cos(place[2] * PI.toFloat() / 180f)
     private val dirY = sin(place[2] * PI.toFloat() / 180f)
     private val lift = XboxWave.lift(time)
-    private val ribbons = Array(XboxWave.RIBBONS) { XboxWave.Ribbon(it, time, dark) }
+    private val ribbons = Array(XboxWave.RIBBONS) { XboxWave.Ribbon(it, time, greens) }
 
     /** The picture in [columns] × [rows] pixels (ARGB), worked out on every thread the calling dispatcher has. */
     suspend fun render(columns: Int, rows: Int): IntArray {
@@ -305,7 +337,7 @@ internal class XboxWavePicture(
         for (r in ribbons) {
             val d = (u - r.s) * toPx
             val db = (u - r.prev) * toPx
-            val body = step01(1.1f, -1.1f, d) * step01(-1.1f, 1.1f, db)
+            val body = step01(rim, -rim, d) * step01(-rim, rim, db)
             if (body > 0f) {
                 val shown = body * step01(r.start, r.start + ends[3], a) * step01(r.end, r.end - ends[3], a) * r.age
                 val x = ((u - r.prev) / max(r.s - r.prev, 1f)).coerceIn(0f, 1f)
@@ -323,7 +355,7 @@ internal class XboxWavePicture(
             val on = step01(.1f, .75f, .5f + .5f * sin(a / r.glint - time * .11f + r.k * 2.3f)) * r.on
             val thick = mix(.55f, 2.7f, bend * on) * mix(.8f, 1f, r.ageF)
             val lineA = lw * (.2f + .8f * on)
-            val soft = .8f + .12f * thick * thick
+            val soft = thinnest + .12f * thick * thick
             white += min(1f, (thick + .9f) / (2.507f * sqrt(soft))) * exp(-.5f * d * d / soft) * lineA
             val side = if (d < 0f) mix(16f, 26f, bend) else mix(7f, 13f, bend)
             halo += exp((1.7f - sqrt(d * d + 2.9f)) / side) * lineA * on * mix(.12f, .62f, bend)

@@ -61,6 +61,5 @@
     <string name="stream_tour_rest">**%1$s** versetzt die Konsole in den Ruhemodus und beendet den Stream. Dein Spiel bleibt pausiert.</string>
     <!-- The first XBOX stream: Back is the console's XBOX button -->
     <string name="hint_xbox_back">{BACK} ist hier die **XBOX-Taste**, solange du sie hältst.</string>
-    <string name="hint_xbox_back_touch">Die **Zurück-Geste** drückt hier die **XBOX-Taste**.</string>
     <string name="stream_tour_more_xbox">**%1$s** enthält den Rest, etwa die XBOX-Taste und die Vibration.</string>
 </resources>

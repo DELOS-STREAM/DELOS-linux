@@ -26,12 +26,14 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.StreamActivity
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Makes the tunnel of the next start ready while nothing else happens ([TunnelRenderer.prepare]). */
 internal fun prepareLaunchTunnel(context: Context) {
-    if (supportsHyperspaceTunnel()) TunnelRenderer.prepare(LaunchTunnels.next(context))
+    // Not beside a stream that plays in a small window
+    if (supportsHyperspaceTunnel() && StreamActivity.instance == null) TunnelRenderer.prepare(LaunchTunnels.next(context))
 }
 
 /** The shell left the screen: a tunnel made ready and not used need not stay. */
@@ -41,6 +43,10 @@ internal fun restLaunchTunnel() {
 
 /** A tunnel that comes this long after its scene was not ready: it fades in over the ground instead of appearing. */
 private const val LATE_MS = 120L
+
+/** A start that takes longer than this waits (a console that wakes, the cloud's queue): the tunnel then flies at half the pictures or less, for the battery. */
+private const val WAITING_NS = 60_000_000_000L
+private const val WAITING_FRAME_NS = 30_000_000L
 
 /**
  * [tunnel] over the whole scene, drawn by [TunnelRenderer]. Its first frame is asked for at once, before its view is in the window, so that
@@ -57,15 +63,27 @@ internal fun LaunchTunnelScene(tunnel: LaunchTunnel, progress: () -> Float, open
         TunnelRenderer.open(tunnel, colours, window.width(), window.height()).also { it.draw(run.step(clock(), progress(), opening())) }
     }
     var ready by remember(output) { mutableStateOf(false) }
+    // Its last picture would lie over the stream
+    var failed by remember(output) { mutableStateOf(false) }
     // The view shows a frame that waits for it from its first draw on, before anything here could be told of it. Only a tunnel that is late
     // is taken back, so that it can fade in
     var late by remember(output) { mutableStateOf(false) }
     val fade = remember(output) { Animatable(0f) }
     DisposableEffect(output) {
         output.onReady = { ready = true }
+        output.onFailed = { failed = true }
         onDispose { output.release() }
     }
-    LaunchedEffect(output) { while (true) withFrameNanos { output.draw(run.step(clock(), progress(), opening())) } }
+    LaunchedEffect(output) {
+        var from = 0L
+        var last = 0L
+        while (true) withFrameNanos { now ->
+            if (from == 0L) from = now
+            if (now - from > WAITING_NS && opening() <= 0f && now - last < WAITING_FRAME_NS) return@withFrameNanos
+            last = now
+            output.draw(run.step(clock(), progress(), opening()))
+        }
+    }
     LaunchedEffect(output) {
         withTimeoutOrNull(LATE_MS) { snapshotFlow { ready }.first { it } }
         if (ready) return@LaunchedEffect
@@ -74,7 +92,7 @@ internal fun LaunchTunnelScene(tunnel: LaunchTunnel, progress: () -> Float, open
         fade.animateTo(1f, tween(Motion.FADE))
     }
     Box(modifier.fillMaxSize()) {
-        if (!ready || late && fade.value < 1f) Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - opening().coerceIn(0f, 1f) }) {
+        if (!ready || failed || late && fade.value < 1f) Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = 1f - opening().coerceIn(0f, 1f) }) {
             drawRect(colours.ground)
             drawRect(ground)
         }
@@ -87,7 +105,7 @@ internal fun LaunchTunnelScene(tunnel: LaunchTunnel, progress: () -> Float, open
                         surfaceTextureListener = KeepTexture
                     }
                 },
-                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (late) fade.value else 1f },
+                modifier = Modifier.fillMaxSize().graphicsLayer { alpha = if (failed) 0f else if (late) fade.value else 1f },
             )
         }
     }

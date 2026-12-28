@@ -76,6 +76,12 @@ class TranslucentSurfaceTest {
         val EXEMPT_DIRS = listOf("companion/")
 
         val ALLOWED = listOf(
+            Allowed("ui/Bars.kt", "width(1.5f.px).height(34.px).background(colors.text.copy(alpha = .22f))", "the line between the wordmark and the section's name"),
+            Allowed("xbox/XboxCloudSheets.kt", "background(colors.surface3.compositeOver(colors.bg))", "opaque: the layer panel's tint laid over the background colour"),
+            Allowed("xbox/XboxCloudScreen.kt", "background(colors.surface3.copy(alpha = 1f), shape)", "opaque: the letter shown while a held key runs through the names"),
+            Allowed("xbox/XboxCloudHead.kt", "width(1.5f.px).height(52.px).background(colors.text.copy(alpha = .15f))", "the line between two parts of the strip"),
+            Allowed("xbox/XboxCloudHead.kt", "background(colors.fill.copy(alpha = if (colors.dark) .34f else .14f))", "an icon's disc inside the strip's glass"),
+            Allowed("xbox/XboxCloudCovers.kt", "background(Color(0xD9060A06))", "a mark on a cover, many on the screen at once: a dense plate"),
             Allowed("xbox/XboxPages.kt", "Modifier.background(colors.surface).border(1.5.px, colors.line, CircleShape)", "a number's disc inside the step line"),
             Allowed("xbox/XboxPages.kt", "background(ink.copy(alpha = .13f))", "a glyph's disc inside the facts panel"),
             Allowed("xbox/XboxSideMenu.kt", "background(colors.surface)", "the hours' box inside the side menu's glass"),

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 package com.limelight.desktop
 
+import com.limelight.shell.side.streamSide
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -249,7 +250,9 @@ class LinuxShell(
             return com.limelight.desktop.discord.PresenceState.Off
         }
         active ?: return com.limelight.desktop.discord.PresenceState.Menu(com.limelight.shell.settings.discordPlace(shell.screen))
-        val game = active.intent.getStringExtra(com.limelight.DelosStreamActivity.EXTRA_APP_NAME)?.takeIf { it.isNotBlank() } ?: "DELOS" // l10n-ignore
+        // What only a debug build has is not announced, and Discord shows this to the player's friends
+        val announced = active.intent.streamSide() != com.limelight.shell.side.PlatformSide.XBOX
+        val game = active.intent.getStringExtra(com.limelight.DelosStreamActivity.EXTRA_APP_NAME)?.takeIf { announced && it.isNotBlank() } ?: "DELOS" // l10n-ignore
         val pcUuid = active.intent.getStringExtra(com.limelight.DelosStreamActivity.EXTRA_PC_UUID)
         val library = repo.library.value as? com.limelight.shell.data.Library.Ready
         val steamAppId = library?.takeIf { it.pc.uuid == pcUuid }?.let { ready ->

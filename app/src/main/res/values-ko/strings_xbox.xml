@@ -74,6 +74,7 @@
     <string name="xbox_menu_help_quit_game">게임을 닫고 스트리밍을 끝내요. 바로 실행되니 먼저 저장하세요.</string>
     <string name="xbox_tour_quit_game">**%1$s**: 게임을 닫고 스트림을 끝내요. 먼저 저장하세요!</string>
     <string name="xbox_cloud_wait">XBOX 예상 대기 시간은 약 %1$d분이에요</string>
+    <string name="xbox_idle_warning">아직 플레이 중인가요? 버튼을 누르지 않으면 XBOX가 스트림을 종료해요.</string>
     <string name="xbox_menu_sleep_failed">본체가 절전 모드로 바뀌지 않았어요. 스트림은 계속돼요.</string>
     <string name="xbox_side_refresh">콘솔 새로고침</string>
     <string name="xbox_account">Microsoft 계정</string>

@@ -7,6 +7,7 @@ import com.limelight.shell.ui.Feedback
 import com.limelight.shell.Screen
 import com.limelight.shell.ShellState
 import com.limelight.shell.ui.Symbols
+import com.limelight.xbox.CloudGame
 import com.limelight.xbox.XboxAccountState
 import com.limelight.xbox.XboxEntry
 import com.limelight.xbox.XboxFailure
@@ -14,7 +15,7 @@ import com.limelight.xbox.XboxStatus
 
 /**
  * Where the XBOX side hands over to what is built after it. Everything that starts a console goes through [play], everything that opens the
- * cloud's library through [openLibrary]; nothing else knows that the library leads nowhere yet.
+ * cloud's library through [openLibrary].
  */
 internal object XboxHandOver {
     /** Plays [console]: the stream activity starts here ([launchXboxStream]). What cannot start says why; the demo's invented consoles have no stream. */
@@ -35,9 +36,16 @@ internal object XboxHandOver {
         return true
     }
 
-    /** Opens the Game Pass library. Pressing the account does nothing until the library exists (owner, 2026-12-28): no message, no loader. */
-    @Suppress("UNUSED_PARAMETER")
-    fun openLibrary(shell: ShellState) = Unit
+    /** Opens the Game Pass library. Pressing the account does nothing where there is none (owner, 2026-12-28): no message, no loader. */
+    fun openLibrary(shell: ShellState, context: Context) {
+        if (XboxWorld.library(context) != null) shell.navigate(Screen.XboxCloud)
+    }
+
+    /** Starts [game] from the cloud. */
+    fun start(shell: ShellState, context: Context, feedback: Feedback?, game: CloudGame) {
+        if (XboxWorld.preview != null) shell.showToast("The demo has no games to play: turn it off in Settings, About", Symbols.INFO) // l10n-ignore
+        else launchXboxStream(context, game.target.text, game.name, feedback, product = game.id)
+    }
 
     /** Why a console with this [status] cannot be started at all; null: it can be tried. */
     fun problem(status: XboxStatus, account: XboxAccountState): XboxProblem? = when {

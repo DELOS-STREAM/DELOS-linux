@@ -21,8 +21,8 @@ object StreamOutcome {
     @JvmStatic
     @JvmOverloads
     fun failed(activity: Activity, kind: StreamResultKind, text: ResultText, pcUuid: String?, pcName: String?, appId: Int, appName: String?, consoleId: String? = null,
-               side: PlatformSide = if (consoleId.isNullOrEmpty()) PlatformSide.PC else PlatformSide.PLAYSTATION, problem: String? = null) {
-        show(activity, StreamResult(kind, text.title, text.sentence, text.details, pcUuid ?: "", pcName ?: activity.getString(defaultHostName(side)), appId, appName ?: "", consoleId ?: "", side, problem))
+               side: PlatformSide = if (consoleId.isNullOrEmpty()) PlatformSide.PC else PlatformSide.PLAYSTATION, problem: String? = null, product: String? = null) {
+        show(activity, StreamResult(kind, text.title, text.sentence, text.details, pcUuid ?: "", pcName ?: activity.getString(defaultHostName(side)), appId, appName ?: "", consoleId ?: "", side, problem, product))
     }
 
     /** The PC or console ended the session normally. */
@@ -49,6 +49,7 @@ object StreamOutcome {
             game, kind, text, intent.getStringExtra(DelosStreamActivity.EXTRA_PC_UUID), intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME),
             intent.getIntExtra(DelosStreamActivity.EXTRA_APP_ID, -1), intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME),
             intent.streamConsole(), intent.streamSide(), (game.conn as? ConsoleConnection)?.problem,
+            intent.getStringExtra(com.limelight.shell.xbox.XBOX_PRODUCT_EXTRA),
         )
     }
 
@@ -83,9 +84,13 @@ object StreamOutcome {
             DualScreen.placeOnMain(activity, ActivityOptions.makeScaleUpAnimation(root, 0, 0, root.width, root.height))
         }
 
+    /** For the diagnostic log. The title of an XBOX stream's end may name the console or the game, which the scrubber of the log does not know. */
+    internal fun endedLine(result: StreamResult): String =
+        "Stream ended: ${result.kind}${if (result.side == PlatformSide.XBOX) "" else " \"${result.title}\""}${result.details?.let { " ($it)" }.orEmpty()}" // l10n-ignore
+
     /** Brings the shell to the front with [result] and ends [activity]. */
     private fun show(activity: Activity, result: StreamResult) {
-        val summary = "Stream ended: ${result.kind} \"${result.title}\"${result.details?.let { " ($it)" }.orEmpty()}" // l10n-ignore
+        val summary = endedLine(result)
         if (result.kind == StreamResultKind.HOST_CLOSED) DiagLog.i("Stream", summary) else DiagLog.e("Stream", summary)
         val home = homeIntent(activity)
         result.putInto(home)

@@ -3,7 +3,8 @@
 // pictures, sound as Opus packets; without [xs_media] both are only counted.
 //
 // Order of use: create, offer, answer, remote candidates, then the events tell the rest. The functions may be called from any thread;
-// events come from the transport's threads, one at a time, and must not call xs_destroy. Nothing here logs: descriptions, candidates
+// events come from the transport's threads, one at a time, under a lock that xs_destroy takes as well. An event or a media call must therefore
+// neither call a function here nor wait for a thread that may be in one: hand it on to a queue. Nothing here logs: descriptions, candidates
 // and channel texts hold credentials and addresses.
 #ifndef XS_TRANSPORT_H
 #define XS_TRANSPORT_H
@@ -69,13 +70,13 @@ typedef struct {
     xs_sps format;       // of the newest parameter set
     bool idr;
     uint32_t number;     // from 1; the numbers left out were lost
-    int64_t first_us, complete_us; // CLOCK_MONOTONIC
+    int64_t first_us, complete_us; // std::chrono::steady_clock: on Android the same as System.nanoTime, elsewhere not every clock of the platform is
 } xs_picture;
 
 typedef struct {
     // From a thread of its own, one at a time; false when the decoder needs a keyframe. Nothing that depends on a lost picture comes here.
     bool (*picture)(void *user, const xs_picture *picture);
-    // One Opus packet in the order of arrival, from the network thread: it must not block.
+    // One Opus packet in the order of arrival, from the network thread and under the receiver's lock: it must not block.
     void (*audio)(void *user, const uint8_t *packet, size_t size, uint16_t sequence);
 } xs_media;
 

@@ -14,7 +14,7 @@ internal class ScrubSystemValues(val identifiers: List<String>, val names: List<
 /**
  * Gathers the values [LogScrubber] must remove by value: the PCs in the stored list (their own names, the names
  * given in Delos, their addresses), the profile names, this install's client id, the stored API key, and the
- * PlayStation consoles (names, addresses, MAC, registration key, RP key) and the PSN account id. Called at
+ * PlayStation consoles (names, addresses, MAC, registration key, RP key), the PSN account id and the XBOX consoles. Called at
  * export time, on a worker thread, so a PC added or renamed a minute ago is covered.
  */
 object ScrubContextCollector {
@@ -83,6 +83,15 @@ object ScrubContextCollector {
                     String(raw, Charsets.US_ASCII).trim { it <= ' ' }.takeIf { t -> t.length >= 4 && t.all { it in ' '..'~' } }?.let(secrets::add)
                 }
                 bytes(o.optString("morning"))?.let { raw -> secrets += o.optString("morning"); secrets += hex(raw) }
+            }
+        }
+
+        // The XBOX consoles on the start screen (XboxConsoleStore); a release has none
+        runCatching {
+            val consoles = JSONArray(app.getSharedPreferences("xbox", Context.MODE_PRIVATE).getString("consoles", null) ?: "[]")
+            for (i in 0 until consoles.length()) {
+                pcNames += consoles.getJSONObject(i).optString("name")
+                identifiers += consoles.getJSONObject(i).optString("id")
             }
         }
 

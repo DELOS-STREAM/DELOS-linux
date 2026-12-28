@@ -61,6 +61,5 @@
     <string name="stream_tour_rest">**%1$s**：让主机进入休眠并结束串流。游戏会保持暂停。</string>
     <!-- The first XBOX stream: Back is the console's XBOX button -->
     <string name="hint_xbox_back">在这里，{BACK} 就是 **XBOX 按钮**，按住多久就生效多久。</string>
-    <string name="hint_xbox_back_touch">在这里，**返回手势**会按下 **XBOX 按钮**。</string>
     <string name="stream_tour_more_xbox">**%1$s**：其余功能都在这里，例如 XBOX 按钮和振动。</string>
 </resources>

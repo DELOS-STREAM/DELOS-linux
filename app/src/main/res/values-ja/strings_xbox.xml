@@ -74,6 +74,7 @@
     <string name="xbox_menu_help_quit_game">ゲームを閉じてストリーミングを終了します。すぐに実行されるため、先にセーブしてください。</string>
     <string name="xbox_tour_quit_game">**%1$s**はゲームを閉じて、ストリームを終了します。先にセーブしてください！</string>
     <string name="xbox_cloud_wait">XBOXの予想待ち時間は約%1$d分です</string>
+    <string name="xbox_idle_warning">まだプレイ中ですか？ボタンを押さないと、XBOXがストリームを終了します。</string>
     <string name="xbox_menu_sleep_failed">本体はスリープになりませんでした。ストリームは続きます。</string>
     <string name="xbox_side_refresh">本体を更新</string>
     <string name="xbox_account">Microsoft アカウント</string>

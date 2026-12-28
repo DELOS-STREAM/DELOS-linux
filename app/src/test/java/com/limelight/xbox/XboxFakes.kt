@@ -220,9 +220,14 @@ internal class FakeTransport(private val clock: FakeClock, val request: XboxTran
     override fun selectedPath() = XboxCandidate("candidate:1 1 UDP 1 ${Secrets.OUR_ADDRESS} 50000 typ host") to
         XboxCandidate("candidate:2 1 UDP 1 ${Secrets.ITS_ADDRESS} 40000 typ host")
 
+    /** Whether the handshake is answered. */
+    var acknowledges = true
+    /** So many sends of the authorization fail. */
+    var refusals = 0
     override fun sendText(label: String, text: String): Boolean {
+        if ("authorizationRequest" in text && refusals-- > 0) return false
         texts += label to text
-        if ("\"Handshake\"" in text) clock.after(10) { receive(json("type" to "HandshakeAck", "id" to "x").toString()) }
+        if (acknowledges && "\"Handshake\"" in text) clock.after(10) { receive(json("type" to "HandshakeAck", "id" to "x").toString()) }
         return true
     }
 
@@ -237,7 +242,9 @@ internal class FakeTransport(private val clock: FakeClock, val request: XboxTran
     override fun decodeTime(ms: Int) { decodeTimes += ms }
     override fun keepAwake() { awake++ }
 
-    override fun close() { closed = true }
+    /** The thread that brings the pictures, when it is not the clock's. */
+    var pictures: Thread? = null
+    override fun close() { pictures?.join(); closed = true }
 
     companion object {
         /** Second [n] of a steady 1080p stream: 60 pictures and 2,500,000 bytes. */

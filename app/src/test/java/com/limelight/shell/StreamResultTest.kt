@@ -198,7 +198,7 @@ class StreamFailureTextTest {
 class StreamResultIntentTest {
     private val result = StreamResult(
         StreamResultKind.CONNECTION_LOST, "Connection lost", "The connection to the PC ended unexpectedly.", "Error code: -7",
-        "pc-uuid", "Desk", 1234, "Game",
+        "pc-uuid", "Desk", 1234, "Game", product = "PRODUCT",
     )
 
     @Test

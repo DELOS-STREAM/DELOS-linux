@@ -74,6 +74,7 @@
     <string name="xbox_menu_help_quit_game">关闭游戏并停止串流。会立即执行，请先存档。</string>
     <string name="xbox_tour_quit_game">**%1$s**：关闭游戏并结束串流。请先存档！</string>
     <string name="xbox_cloud_wait">XBOX 预计等待约 %1$d 分钟</string>
+    <string name="xbox_idle_warning">还在吗？请按任意按钮，否则 XBOX 将结束串流。</string>
     <string name="xbox_menu_sleep_failed">主机未进入睡眠。串流继续。</string>
     <string name="xbox_side_refresh">刷新主机</string>
     <string name="xbox_account">Microsoft账户</string>

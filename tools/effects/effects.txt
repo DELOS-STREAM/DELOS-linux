@@ -82,6 +82,9 @@ ui/TvLoader.kt | endless animation | 1 | light: the TV's own loader, one arc
 ui/TvLook.kt | text shadow | 2 | light: textShadow draws it sharp
 ui/WheelScroll.kt | endless animation | 1 | bounded: ends with the glide it draws
 xbox/XboxBackground.kt | endless animation | 1 | off: `moves` is false on TvLook.on (and with reduced motion): one still picture
-xbox/XboxBackground.kt | offscreen layer | 1 | off: only while `moves`, false on TvLook.on
+xbox/XboxBackground.kt | offscreen layer | 1 | bounded: never on a TV's side page; under the cloud's page, where a TV draws the still picture once a game into the backdrop's cached texture
+xbox/XboxCloudCovers.kt | glass | 2 | off: TvLook.on in both sources (the focused cover's and card's); the chip is a plate, there at once
+xbox/XboxCloudInfo.kt | glass | 1 | off: rememberTv in the page's source, as in Game info
+xbox/XboxCloudInfo.kt | offscreen layer | 1 | off: a TV fades the page's two strips alone (pageEdgeFade)
 xbox/XboxStart.kt | endless animation | 1 | off: the same gate; only while the consoles load
 xbox/XboxWaveShader.android.kt | shader | 1 | bounded: a TV draws the program once into the backdrop's cached texture (backdropMirrorSource), a still; before Android 13 the still is a bitmap worked out once

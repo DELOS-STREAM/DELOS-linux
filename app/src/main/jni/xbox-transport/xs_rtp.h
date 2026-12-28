@@ -69,6 +69,7 @@ void xs_source_sender_report(xs_source *source, uint32_t ntp_seconds, uint32_t n
 #define XS_VIDEO_NACK_EVERY_MOST_MS 200
 #define XS_VIDEO_KEYFRAME_EVERY_MS 1000 // between two requests for a keyframe that did not come
 #define XS_VIDEO_KEYFRAME_AGAIN_MS 500  // when the last one came and there is a new loss
+#define XS_VIDEO_FAR_BEHIND 32     // so many of them in a row are the sender's new numbers
 #define XS_VIDEO_PAYLOAD 1500      // the most one packet can hold
 #define XS_VIDEO_FRAME_TICKS 1500  // one frame of 60 a second on the 90 kHz clock
 
@@ -123,6 +124,7 @@ typedef struct {
     bool gap;         // packets were lost since the last consumed one
     bool fresh_start; // ... but the next one is known to start a picture
     bool overdue;     // the packet to consume next is missing for longer than the patience
+    uint32_t far_behind; // packets in a row that are older than the window: after a long outage the 16-bit numbers look like that
     bool has_idr;     // [idr_at] is the newest packet with the start of an IDR slice
     uint32_t idr_at;
     uint32_t frame_timestamp;

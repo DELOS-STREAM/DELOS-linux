@@ -218,6 +218,44 @@ class XboxLibraryTest {
         assertEquals("and so it is after a restart", 4, library().also { special = { null }; it.resume() }.state.value.games.size)
     }
 
+    @Test fun aLoginWithAFaultTakesNoGamesAway() {
+        val library = library()
+        library.shown()
+        special = { r -> when (r.step) {
+            "cloud login" -> HttpsAnswer(503, "")
+            "free cloud login" -> FakeService.ok(json("gsToken" to Secrets.GS_TOKEN, "market" to "CZ", "durationInSeconds" to 14_400, "offeringSettings" to json("regions" to listOf(json("name" to "First", "baseUri" to "https://first.xboxlive.com/", "isDefault" to true)))))
+            "titles" -> FakeService.ok(json("results" to listOf(title(Game("FREE")))))
+            else -> null
+        } }
+        clock.sleep(5 * 60 * 60_000L)
+        later(XboxLiveLibrary.FRESH_MS)
+        library.refresh()
+        assertEquals(XboxFailure.SERVICE_DOWN, library.state.value.failure)
+        assertEquals(4, library.state.value.games.size)
+        assertNotNull(library.kept(library.state.value.games.first().cover!!, CloudPicture.COVER))
+    }
+
+    @Test fun aSignInThatIsOverTakesItsListsAlong() {
+        val library = library()
+        library.shown()
+        clock.sleep(5 * 60 * 60_000L)
+        special = { r -> if (r.step == "token renewal") FakeService.error(400, "invalid_grant") else null }
+        library.refresh()
+        assertEquals(CloudLibrary(failure = XboxFailure.SIGNED_OUT), library.state.value)
+        assertFalse(folder.root.walk().any { it.name.startsWith("lists-") })
+    }
+
+    @Test fun anotherAccountDoesNotSeeTheListsThatWereKept() {
+        library().shown()
+        store.account = "another"
+        streaming = true
+        special = { throw IOException("offline") }
+        val next = library()
+        next.resume()
+        assertTrue(next.state.value.games.isEmpty())
+        assertFalse(folder.root.walk().any { it.name.startsWith("lists-") })
+    }
+
     @Test fun shelvesAndHoursThatDoNotComeStopNothing() {
         special = { r -> if (r.step in setOf("shelf", "recent titles")) HttpsAnswer(404, "") else null }
         val library = library()
@@ -262,12 +300,15 @@ class XboxLibraryTest {
         metered = true
         val library = library()
         library.shown()
-        assertEquals("what the dashboard opens with comes all the same", listOf("GAME1", "GAME3"), covers())
-        assertEquals(CloudAhead(2, 4, CloudPause.METERED), library.state.value.ahead)
+        assertEquals("only what is on the screen comes, when it is asked for", emptyList<String>(), covers())
+        assertNotNull(runBlocking { library.picture(library.state.value.byId.getValue("GAME2").cover!!, CloudPicture.COVER) })
+        assertEquals(CloudAhead(0, 4, CloudPause.METERED), library.state.value.ahead)
         metered = false
         streaming = true
         goOn()
-        assertEquals(CloudAhead(2, 4, CloudPause.STREAM), library.state.value.ahead)
+        assertEquals(CloudAhead(1, 4, CloudPause.STREAM), library.state.value.ahead)
+        goOn()
+        assertEquals("still", CloudPause.STREAM, library.state.value.ahead?.pause)
         streaming = false
         goOn()
         assertEquals(CloudAhead(4, 4), library.state.value.ahead)
@@ -282,7 +323,7 @@ class XboxLibraryTest {
         library.visible(listOf("GAME4", "GAME1"))
         streaming = false
         goOn()
-        assertEquals(listOf("GAME4", "GAME2"), covers().drop(2))
+        assertEquals(listOf("GAME4", "GAME1"), covers().take(2))
     }
 
     @Test fun aLostConnectionWaitsAndAMissingPictureDoesNot() {
@@ -301,6 +342,35 @@ class XboxLibraryTest {
         assertNull(library.kept(library.state.value.byId.getValue("GAME7").cover!!, CloudPicture.COVER))
     }
 
+    /** The host's "there is none" is no lost connection, or the same covers would be asked for as long as the app lives. */
+    @Test fun manyMissingCoversHoldNothingUp() {
+        games = (1..20).map { Game("GAME$it", playable = it < 9) }
+        shelves = shelves.mapValues { emptyList() }
+        recent = emptyList()
+        fetch = { url -> if (Regex("GAME[1-8]\\.").containsMatchIn(url)) throw XboxNoPicture(404) else if ("GAME9." in url) throw XboxNoPicture(503) else JPEG }
+        val library = library()
+        library.shown()
+        assertEquals(CloudAhead(11, 11), library.state.value.ahead)
+        assertEquals("one that had a fault is asked for twice", 2, covers().count { it == "GAME9" })
+        assertEquals("the records came as well", 1, service.count("game details"))
+        assertTrue(library.state.value.games.all { it.released != null })
+    }
+
+    @Test fun aFullDeviceEndsTheFetchingAhead() {
+        java.io.File(folder.root, "details-cs-CZ").writeText("in the way")
+        val library = library()
+        library.shown()
+        assertEquals("not again and again", 1, service.count("game details"))
+        java.io.File(folder.root, "details-cs-CZ").delete()
+        library.shown()
+        assertEquals("not in this run", 1, service.count("game details"))
+        runBlocking { library.deletePictures() }
+        java.io.File(folder.root, "pictures/cover").run { parentFile!!.mkdirs(); writeText("in the way") }
+        fetched.clear()
+        library.shown()
+        assertTrue(covers().toString(), covers().size <= 6)
+    }
+
     @Test fun aRestartGoesOnWhereTheLastRunStopped() {
         streaming = true
         library().shown()
@@ -309,7 +379,7 @@ class XboxLibraryTest {
         streaming = false
         val next = library()
         next.resume()
-        assertEquals("the two that were missing, without a question to the account", listOf("GAME2", "GAME4"), covers())
+        assertEquals("what was missing, without a question to the account", listOf("GAME1", "GAME3", "GAME2", "GAME4"), covers())
         assertEquals(listOf("POST game details"), service.steps())
         assertEquals(CloudAhead(4, 4), next.state.value.ahead)
     }
@@ -357,9 +427,13 @@ class XboxLibraryTest {
         special = { null }
         assertTrue(library.endRunning())
         assertEquals("DELETE session end", service.steps().last())
+        val two = FakeService.ok(json("results" to listOf(json("sessionPath" to "v5/sessions/cloud/tv-1"), json("sessionPath" to "v5/sessions/cloud/tv-2"))))
+        special = { r -> if (r.step == "active sessions" && "xgpuweb." !in r.url) two else null }
+        assertTrue("all of them are told", library.running()!!.sessions >= 2)
         special = { throw IOException("offline") }
         assertNull(library.wait("GAME1"))
         assertNull(library.running())
+        assertFalse("nobody knows whether one runs", library.endRunning())
     }
 
     @Test fun ratingsAndTimeToBeatOfTheOneGameThatIsLookedAt() = runBlocking {

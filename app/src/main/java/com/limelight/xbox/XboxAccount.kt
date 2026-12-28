@@ -26,6 +26,9 @@ internal sealed interface XboxSignInState {
         fun secondsLeft(now: Long): Int = ((code.expiresAt - now + 999) / 1000).coerceAtLeast(0).toInt()
     }
 
+    /** Approved: the account is looked at. It can no longer be cancelled, since the sign-in is there. */
+    data object Finishing : XboxSignInState
+
     /** The code was not used in time. */
     data object Expired : XboxSignInState
 
@@ -106,11 +109,12 @@ internal class XboxAccount(
         val profile = blocking { if (signedIn) profileStore.read()?.let { it to profiles.shown(it) } else { profileStore.write(null); null } }
         keptProfile = profile?.first
         flow.update { it.copy(signedIn = signedIn, profile = profile?.second) }
-        if (signedIn) load()
+        if (signedIn) load() else forgetMore()
     }
 
     /** Asks for a code and waits for the player; also for a new code while one is shown. */
     fun signIn() {
+        if (flow.value.signIn == XboxSignInState.Finishing) return
         flow.update { it.copy(signIn = XboxSignInState.Asking) }
         begin {
             val signIn = XboxSignIn(http, clock, log)
@@ -118,6 +122,7 @@ internal class XboxAccount(
                 val code = blocking { signIn.start() }
                 flow.update { it.copy(signIn = XboxSignInState.Waiting(code)) }
                 val token = blocking { signIn.await(code) }
+                flow.update { it.copy(signIn = XboxSignInState.Finishing) }
                 val back = blocking { tokens.signedIn }
                 forgetProfile()
                 blocking { tokens.signIn(token) }
@@ -144,7 +149,7 @@ internal class XboxAccount(
 
     /** The player left the sign-in; a sign-in that is there already stays. */
     fun cancelSignIn() {
-        if (flow.value.signIn == XboxSignInState.Idle) return
+        if (flow.value.signIn == XboxSignInState.Idle || flow.value.signIn == XboxSignInState.Finishing) return
         flow.update { it.copy(signIn = XboxSignInState.Idle) }
         begin { }
     }
@@ -208,6 +213,9 @@ internal class XboxAccount(
         flow.update { it.copy(loading = true, failure = null) }
         try {
             val listed = blocking { api.consoles() }
+            // Whose consoles these are; when it cannot be learned now, the next list tells
+            try { blocking { tokens.learnAccount() } } catch (e: XboxException) { log.line("account: ${e.message}") }
+            kept.belongTo(store.account)
             kept.update(listed)
             flow.update { it.copy(loading = false, listed = listed, unreachable = emptySet()) }
         } catch (e: XboxException) {
@@ -239,8 +247,10 @@ internal class XboxAccount(
         flow.value = XboxAccountState(signedIn = false)
         var sign: (() -> Unit)? = null
         begin {
-            forgetProfile()
+            // The sign-in first: the app may be closed at any moment, and the rest is worth nothing without it
+            profileJob?.cancel()
             sign = blocking { tokens.signOut() }
+            forgetProfile()
         }
         signingOut = job
         return {

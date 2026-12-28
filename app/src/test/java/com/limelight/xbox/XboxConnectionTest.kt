@@ -36,9 +36,13 @@ class XboxConnectionTest {
     private val renderer = XboxStreamPartsTest.Renderer()
     private var transport: FakeTransport? = null
     private var play: (FakeTransport) -> Unit = {}
+    /** Whether a first picture comes. */
+    private var picture = true
     private val heard = Collections.synchronizedList(ArrayList<String>())
     private val over = CountDownLatch(1)
     private var asked = 0
+    /** The second from which on the decoder gives nothing back. */
+    private var stuckFrom = Int.MAX_VALUE
     private lateinit var streamPrefs: PreferenceConfiguration
     /** The activity's answer to a refusing decoder: lowers the stream's mode, or returns false when nothing is left. */
     private var lower: ((PreferenceConfiguration) -> Boolean)? = null
@@ -57,10 +61,10 @@ class XboxConnectionTest {
         val factory = XboxTransportFactory { request, media, events ->
             FakeTransport(clock, request, media, events).also { t ->
                 transport = t
-                t.onCandidate = { it.connect(); clock.after(1_000) { t.media!!.picture(XboxStreamPartsTest.key(1, 2560, 1440)) }; play(t) }
+                t.onCandidate = { it.connect(); if (picture) clock.after(1_000) { t.media!!.picture(XboxStreamPartsTest.key(1, 2560, 1440)) }; play(t) }
             }
         }
-        return XboxConnection(target, prefs, XboxPrefs.prefs(context), service, { tokens }, store, clock, log, factory.takeIf { hasTransport }, queueNotice = { "wait $it" }, decodedAndShown = { intArrayOf(++asked * 45, asked * 44) }) { 6 }
+        return XboxConnection(target, prefs, XboxPrefs.prefs(context), service, { tokens }, store, clock, log, factory.takeIf { hasTransport }, queueNotice = { "wait $it" }, idleNotice = { "still there?" }, decodedAndShown = { if (++asked < stuckFrom) intArrayOf(asked * 45, asked * 44) else intArrayOf(stuckFrom * 45, stuckFrom * 44) }) { 6 }
     }
 
     /** The stream's thread waits as it does in real time, until something interrupts it. */
@@ -110,6 +114,44 @@ class XboxConnectionTest {
         assertEnded()
         assertFalse(heard.any { it.startsWith("connectionTerminated") || it.startsWith("stageFailed") })
         assertEquals("cleanup", renderer.calls.last())
+        assertTrue("the decoder's threads are waited for", renderer.stopCouldWait)
+    }
+
+    @Test fun leavingWhileAnEarlierStreamStillStopsIsNoCrash() {
+        val waiting = CountDownLatch(1)
+        var crash: Throwable? = null
+        val patient = object : NvConnectionListener by listener {
+            override fun stageStarting(stage: String?) {
+                Thread.currentThread().setUncaughtExceptionHandler { _, e -> crash = e }
+                waiting.countDown()
+                Thread.sleep(60_000)
+            }
+        }
+        val connection = connection()
+        val before = service.steps().size
+        connection.start(mock(AudioRenderer::class.java), renderer, patient)
+        assertTrue(waiting.await(20, TimeUnit.SECONDS))
+        connection.stop()
+        assertNull(crash)
+        assertEquals("nothing was asked for and nothing is told", before to emptyList<String>(), service.steps().size to heard.toList())
+    }
+
+    @Test fun aDecoderThatHangsDoesNotHoldTheEnd() {
+        val hung = CountDownLatch(1)
+        play = { t -> clock.after(2_000) {
+            renderer.hanging = CountDownLatch(1)
+            // The transport waits for its picture thread when it closes
+            t.pictures = kotlin.concurrent.thread { hung.countDown(); t.media!!.picture(XboxStreamPartsTest.key(2, 2560, 1440)) }
+            assertTrue(hung.await(20, TimeUnit.SECONDS))
+            untilInterrupted()
+        } }
+        val connection = connection()
+        connection.start(mock(AudioRenderer::class.java), renderer, listener)
+        assertTrue(hung.await(20, TimeUnit.SECONDS))
+        val from = System.nanoTime()
+        connection.stop()
+        assertTrue("at once", System.nanoTime() - from < 5_000_000_000)
+        assertEnded()
     }
 
     @Test fun theControllersAndTheirStatesReachTheConsoleAndItsRumbleTheListener() {
@@ -200,6 +242,57 @@ class XboxConnectionTest {
     private fun control() = transport!!.texts.filter { it.first == "control" }.mapNotNull { parseObject(it.second)!!.text("resolutionAlias") }
     private fun setups() = renderer.calls.filter { it.startsWith("setup") }
 
+    private fun detailsOf(connection: XboxConnection) = connection.describeEnd(context.resources, -1).details
+
+    @Test fun aDecoderThatGivesUpEndsTheStream() {
+        play = { t -> clock.after(5_000) { renderer.broken = IllegalStateException("codec"); Thread { t.media!!.picture(XboxStreamPartsTest.key(2, 2560, 1440)) }.start(); untilInterrupted() } }
+        val connection = untilItEnds()
+        assertEquals("connectionTerminated -1", heard.last())
+        assertTrue(detailsOf(connection), "DECODER · IllegalStateException" in detailsOf(connection))
+        assertEnded()
+    }
+
+    @Test fun aPictureThatStandsStillWhileTheStreamGoesOnEndsIt() {
+        stuckFrom = 20
+        renderer.hanging = CountDownLatch(1).also { it.countDown() }
+        val connection = untilItEnds()
+        assertTrue(detailsOf(connection), "stands_still" in detailsOf(connection))
+        assertEquals("ten seconds, not the whole stream", 30, asked)
+        assertEnded()
+    }
+
+    @Test fun soundWithoutAPictureIsAFailedStart() {
+        picture = false
+        val connection = untilItEnds()
+        assertEquals("stageFailed XBOX connection 0 -1", heard.last())
+        assertTrue(detailsOf(connection), "first picture · TIMED_OUT" in detailsOf(connection))
+        assertEquals(15, asked)
+        assertEnded()
+    }
+
+    @Test fun theServicesReasonsHaveTheirPagesAndItsWarningIsShown() {
+        fun told(reason: String) = json("type" to "TransactionStart", "id" to "7", "target" to "/streaming/sessionLifetimeManagement/serverInitiatedDisconnect", "content" to json("reason" to reason).toString()).toString()
+        play = { t -> clock.after(5_000) { t.receive(told("WarningForBeingIdle")) }; clock.after(9_000) { t.receive(told("KickForBeingIdle")) } }
+        assertEquals(XboxProblem.IDLE.name, untilItEnds(connection(target = XboxTarget(XboxOffering.CLOUD, Secrets.TITLE))).problem)
+        assertEquals(1, heard.count { it == "displayMessage still there?" })
+        val idle = XboxException(XboxFailure.ENDED_BY_SERVICE, "stream", code = "KickForOutOfStreamingTime")
+        assertEquals(XboxProblem.PLAYTIME, XboxConnection.problemOf(idle, true))
+    }
+
+    @Test fun aStreamThatNothingPressedReachesIsEnded() {
+        play = { t -> t.acknowledges = false }
+        val connection = untilItEnds()
+        assertTrue(detailsOf(connection), "channels · CONNECTION_LOST · not_ready" in detailsOf(connection))
+        assertEnded()
+    }
+
+    @Test fun aChannelThatDidNotTakeTheAuthorizationIsAskedAgain() {
+        play = { t -> t.refusals = 2 }
+        untilItEnds()
+        assertEquals(1, transport!!.texts.count { "authorizationRequest" in it.second })
+        assertTrue(lines.any { "configuration sent" in it })
+    }
+
     @Test fun aRefusingDecoderGetsASmallerPictureInTheSameSession() {
         renderer.lines = 1080
         lower = { it.width = 1920; it.height = 1080; true }
@@ -254,7 +347,7 @@ class XboxConnectionTest {
         renderer.lines = 1080
         lower = { it.width = 1920; it.height = 1080; true }
         play = { t -> clock.after(2_000) { t.media!!.picture(XboxStreamPartsTest.key(2, 2560, 1440, 5_000_000)) }
-            clock.after(20_000) { lower = null; Thread { t.media!!.picture(XboxStreamPartsTest.key(3, 2560, 1440, 23_000_000)) }.start(); untilInterrupted() } }
+            clock.after(13_000) { lower = null; Thread { t.media!!.picture(XboxStreamPartsTest.key(3, 2560, 1440, 23_000_000)) }.start(); untilInterrupted() } }
         val connection = untilItEnds()
         assertEquals("stageFailed video stream 0 -1", heard.last())
         assertTrue("no_smaller_picture" in connection.describeEnd(context.resources, -1).details)
@@ -345,7 +438,7 @@ class XboxConnectionTest {
         assertEquals(XboxProblem.SIGN_IN, of(XboxFailure.SIGNED_OUT))
         assertEquals(XboxProblem.SERVICE, of(XboxFailure.NO_NETWORK))
         assertNull("a lost network during play is a lost connection", of(XboxFailure.NO_NETWORK, started = true))
-        assertNull(of(XboxFailure.ENDED_BY_SERVICE, "KickForBeingIdle"))
+        assertNull(of(XboxFailure.ENDED_BY_SERVICE, "KickForNoClientConnection"))
         assertNull(of(XboxFailure.DECODER))
     }
 

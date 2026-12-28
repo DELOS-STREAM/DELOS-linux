@@ -25,13 +25,13 @@ class CompanionRoutesTest {
         Screen.CreateProfile(false, null), Screen.PairPc(Screen.Start), Screen.DebugInfo, Screen.ReportCode(com.limelight.diag.ReportCode("u", draft = true), Screen.Start), Screen.DeviceDetails, Screen.OscPreview, Screen.GameSettings(pc, app), Screen.Artwork(pc, app),
         Screen.Pin("pc-1", "Gaming PC", null, Screen.Start), Screen.PsSettings(true), Screen.PsSettings(false),
         Screen.PsSettingsSearch(true), Screen.PairPs(PsPairStep.Find, Screen.Start),
-        Screen.Xbox(com.limelight.shell.xbox.XboxStep.Consoles, Screen.Start), Screen.XboxSettings(), Screen.XboxSettingsSearch(),
+        Screen.Xbox(com.limelight.shell.xbox.XboxStep.Consoles, Screen.Start), Screen.XboxSettings(), Screen.XboxSettingsSearch(), Screen.XboxCloud,
     )
 
     @Test fun everyRouteOfTheShellIsListed() {
-        // Screen's direct subclasses listed here: 22 data objects and classes, Boot twice
+        // Screen's direct subclasses listed here: 23 data objects and classes, Boot twice
         val kinds = routes.map { it::class }.toSet()
-        assertEquals(22, kinds.size)
+        assertEquals(23, kinds.size)
     }
 
     @Test fun everyRouteHasAContentKind() {
@@ -54,7 +54,7 @@ class CompanionRoutesTest {
     @Test fun aConsolesScreensWearItsSidesLookAndTheOthersNever() {
         fun sideOf(screen: Screen) = when (screen) {
             is Screen.PairPs, is Screen.PsSettings, is Screen.PsSettingsSearch -> PlatformSide.PLAYSTATION
-            is Screen.Xbox, is Screen.XboxSettings, is Screen.XboxSettingsSearch -> PlatformSide.XBOX
+            is Screen.Xbox, is Screen.XboxSettings, is Screen.XboxSettingsSearch, Screen.XboxCloud -> PlatformSide.XBOX
             else -> PlatformSide.PC
         }
         for (shown in PlatformSide.entries) {

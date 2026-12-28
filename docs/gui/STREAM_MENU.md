@@ -283,8 +283,8 @@ The design is "Console tiles" (prototype B, approved):
     `GuideTapHold` decides, `ControllerHandler` keeps one per button and the hold timer.
   - PlayStation and XBOX (off in releases): the PS or XBOX button itself, down with the press and up with the release.
   - A handheld whose Back is an input device of its own counts too (`ControllerHandler.isHandheldBack`); a TV's internal Back does not.
-  - The Back that Android delivers as a system key (`onBackPressed`: a phone's gesture or navigation bar, a TV remote) opens the menu on PC and
-    PlayStation streams; on an XBOX stream it is one short press (`ConsoleConnection.systemBackIsGuide`).
+  - The Back that Android delivers as a system key (`onBackPressed`: a phone's gesture or navigation bar, a TV remote) opens the menu on every
+    stream: a remote or a phone without a controller has no Select + Start.
   - While the menu, a hint or the Full keyboard is open Back closes it and sends nothing; before the first picture it cancels the launch.
   - Opening the menu, the Full keyboard and losing the focus let go of Guide and of a Back that is not decided yet
     (`ControllerHandler.releaseGuide`; test `BackIsGuideTest`).

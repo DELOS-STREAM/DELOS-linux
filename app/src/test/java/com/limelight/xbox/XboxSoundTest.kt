@@ -66,6 +66,24 @@ class XboxSoundTest {
         assertEquals(listOf("setup 48000 960", "start", "stop", "cleanup"), renderer.calls.toList())
     }
 
+    @Test fun anOutputThatWasNotThereIsTriedAgainAfterAWhile() {
+        var time = 0L
+        val busy = Renderer(result = -1)
+        val sound = XboxSound(busy, prefs, XboxLog { lines += it }, now = { time }) { error("not reached") }
+        fun offered(tries: Int) {
+            repeat(5) { sound.offer(packet, it) }
+            val until = System.nanoTime() + 20_000_000_000
+            while (lines.size < tries && System.nanoTime() < until) Thread.sleep(5)
+            Thread.sleep(20)
+        }
+        offered(1)
+        offered(1)
+        assertEquals("not at every packet", 1, lines.size)
+        time = 3_000
+        offered(2)
+        assertEquals(2, lines.size)
+    }
+
     @Test fun aDeviceWithoutAnOutputOrAnUnreadablePacketOnlyLeavesTheSoundOut() {
         val sound = sound(Renderer(result = -1))
         sound.offer(packet, 1)

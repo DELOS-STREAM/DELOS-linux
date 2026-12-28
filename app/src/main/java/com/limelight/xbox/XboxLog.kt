@@ -6,7 +6,8 @@ package com.limelight.xbox
  * reaches [sink].
  */
 internal class XboxLog(private val sink: (String) -> Unit) {
-    private val hidden = LinkedHashSet<String>()
+    // The longest first: a value that contains another one goes whole
+    private val hidden = java.util.TreeSet(compareByDescending(String::length).thenBy { it })
 
     /** Never lets [values] into a line from now on. */
     fun hide(vararg values: String?) = synchronized(hidden) {
@@ -19,8 +20,7 @@ internal class XboxLog(private val sink: (String) -> Unit) {
     /** [text] without anything secret. */
     fun clean(text: String): String {
         var result = text
-        // The longest first: a value that contains another one goes whole
-        synchronized(hidden) { hidden.sortedByDescending(String::length) }.forEach { result = result.replace(it, REMOVED, ignoreCase = true) }
+        synchronized(hidden) { hidden.forEach { result = result.replace(it, REMOVED, ignoreCase = true) } }
         for (pattern in SECRET_LOOKS) result = pattern.replace(result, REMOVED)
         return result
     }

@@ -39,6 +39,8 @@ data class StreamResult(
     val side: PlatformSide = if (consoleId.isEmpty()) PlatformSide.PC else PlatformSide.PLAYSTATION,
     /** The page of the XBOX side that explains the result ([com.limelight.shell.xbox.XboxProblem]); null: the result overlay. */
     val problem: String? = null,
+    /** The product of a cloud game's stream ([com.limelight.shell.xbox.XBOX_PRODUCT_EXTRA]): Try again counts its time too. */
+    val product: String? = null,
     /** Tells one result from the next (the shell shows each once). */
     val id: Long = System.nanoTime(),
 ) {
@@ -46,7 +48,7 @@ data class StreamResult(
     fun putInto(intent: Intent): Intent = intent
         .putExtra(KIND, kind.name).putExtra(TITLE, title).putExtra(SENTENCE, sentence).putExtra(DETAILS, details)
         .putExtra(PC_UUID, pcUuid).putExtra(PC_NAME, pcName).putExtra(APP_ID, appId).putExtra(APP_NAME, appName)
-        .putExtra(CONSOLE_ID, consoleId).putExtra(SIDE, side.name).putExtra(PROBLEM, problem).putExtra(ORIGIN, origin)
+        .putExtra(CONSOLE_ID, consoleId).putExtra(SIDE, side.name).putExtra(PROBLEM, problem).putExtra(PRODUCT, product).putExtra(ORIGIN, origin)
 
     companion object {
         private const val KIND = "DelosResultKind"
@@ -60,6 +62,7 @@ data class StreamResult(
         private const val CONSOLE_ID = "DelosResultConsoleId"
         private const val SIDE = "DelosResultSide"
         private const val PROBLEM = "DelosResultProblem"
+        private const val PRODUCT = "DelosResultProduct"
         private const val ORIGIN = "DelosResultOrigin"
 
         /**
@@ -89,6 +92,7 @@ data class StreamResult(
                 intent.getStringExtra(CONSOLE_ID) ?: "",
                 PlatformSide.entries.firstOrNull { it.name == intent.getStringExtra(SIDE) } ?: PlatformSide.PC,
                 intent.getStringExtra(PROBLEM),
+                intent.getStringExtra(PRODUCT),
             )
             intent.removeExtra(KIND)
             intent.removeExtra(TITLE)
@@ -101,6 +105,7 @@ data class StreamResult(
             intent.removeExtra(CONSOLE_ID)
             intent.removeExtra(SIDE)
             intent.removeExtra(PROBLEM)
+            intent.removeExtra(PRODUCT)
             intent.removeExtra(ORIGIN)
             return result
         }

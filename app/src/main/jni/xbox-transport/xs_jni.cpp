@@ -53,13 +53,16 @@ std::string toString(JNIEnv *env, jbyteArray array) {
     return text;
 }
 
-// Calls into Kotlin with the local references released afterwards: a library thread never returns to Java, which would free them
-template <typename Call> void upcall(Call call) {
+// Calls into Kotlin with the local references released afterwards: a library thread never returns to Java, which would free them. False
+// when the call threw: what it returned means nothing then
+template <typename Call> bool upcall(Call call) {
     auto env = environment();
-    if (!env || env->PushLocalFrame(8) != 0) return;
+    if (!env || env->PushLocalFrame(8) != 0) return false;
     call(env);
-    if (env->ExceptionCheck()) env->ExceptionClear();
+    const bool threw = env->ExceptionCheck();
+    if (threw) env->ExceptionClear();
     env->PopLocalFrame(nullptr);
+    return !threw;
 }
 
 const xs_events kEvents = {
@@ -122,7 +125,7 @@ const xs_media kMedia = {
     .picture = [](void *user, const xs_picture *p) {
         auto peer = static_cast<Peer *>(user);
         bool taken = false;
-        upcall([&](JNIEnv *env) {
+        const bool returned = upcall([&](JNIEnv *env) {
             if (peer->pictureCapacity < jsize(p->size)) {
                 const jsize capacity = jsize(p->size + p->size / 2);
                 auto grown = env->NewByteArray(capacity);
@@ -138,7 +141,7 @@ const xs_media kMedia = {
                                            p->pps ? toBytes(env, reinterpret_cast<const char *>(p->pps), p->pps_size) : nullptr,
                                            jint(p->format.width), jint(p->format.height), jint(p->number), jlong(p->first_us), jlong(p->complete_us));
         });
-        return taken;
+        return returned && taken;
     },
     .audio = [](void *user, const uint8_t *packet, size_t size, uint16_t sequence) {
         auto peer = static_cast<Peer *>(user);

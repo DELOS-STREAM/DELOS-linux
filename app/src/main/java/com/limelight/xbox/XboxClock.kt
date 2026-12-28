@@ -1,12 +1,13 @@
 package com.limelight.xbox
 
+import com.limelight.shell.platform.SystemClock
 import java.util.concurrent.BlockingQueue
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** Time as the Xbox code sees it, so tests run a minute's session in no time. The waits end with [XboxFailure.CANCELLED] on an interrupt. */
 internal interface XboxClock {
-    /** Milliseconds that only go forward. */
+    /** Milliseconds that only go forward, also while the device sleeps: codes and tokens expire meanwhile. */
     fun now(): Long
 
     /** The next item of [queue], waiting at most [ms]; null when none came. */
@@ -22,7 +23,7 @@ internal interface XboxClock {
 }
 
 internal object SystemXboxClock : XboxClock {
-    override fun now(): Long = System.nanoTime() / 1_000_000
+    override fun now(): Long = SystemClock.elapsedRealtime()
 
     override fun <T : Any> take(queue: BlockingQueue<T>, ms: Long): T? = interruptible { queue.poll(ms, TimeUnit.MILLISECONDS) }
 

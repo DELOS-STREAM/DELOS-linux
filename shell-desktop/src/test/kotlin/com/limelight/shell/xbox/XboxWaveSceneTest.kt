@@ -15,7 +15,7 @@ class XboxWaveSceneTest {
         assertTrue(XboxWaveShader.available)
         for (moment in PrototypeWave.all()) {
             val scene = ImageComposeScene(1920, 1080, Density(1f)) {
-                Canvas(Modifier.fillMaxSize()) { XboxWaveShader.draw(this, 1920f, 1080f, moment.clock, moment.dark) }
+                Canvas(Modifier.fillMaxSize()) { XboxWaveShader.draw(this, 1920f, 1080f, moment.clock, XboxWave.greens(moment.dark)) }
             }
             val image = scene.render(0)
             System.getenv("XBOX_WAVE_DIR")?.let { java.io.File(it, "app-$moment.png").writeBytes(image.encodeToData()!!.bytes) }

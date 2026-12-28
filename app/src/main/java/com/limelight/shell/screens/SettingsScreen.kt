@@ -631,7 +631,11 @@ internal fun Modifier.tabScroll(scroll: ScrollState): Modifier {
 @Composable
 internal fun TabPill(
     icon: String?, label: String, selected: Boolean, modifier: Modifier, badge: Int = 0, collapse: Boolean = false, changeCue: Cue? = Cue.TAB,
-    bringIntoView: Boolean = true, onClick: () -> Unit,
+    bringIntoView: Boolean = true,
+    /** A quiet number after the label: how many the tab holds. */
+    note: String? = null,
+    /** The tab's padding at each end, stage px. */
+    padding: Float = 25f, onClick: () -> Unit,
 ) {
     val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
@@ -680,7 +684,7 @@ internal fun TabPill(
                 this.selected = selected
                 onClick { if (!selected) changeCue?.let(feedback::play); currentClick(); true }
             }
-            .height(targetPx(SettingsLayout.TABS_HEIGHT)).padding(horizontal = (if (collapse && !selected && !focused) 18 else 25).cpx),
+            .height(targetPx(SettingsLayout.TABS_HEIGHT)).padding(horizontal = (if (collapse && !selected && !focused) 18f else padding).cpx),
         verticalAlignment = Alignment.CenterVertically
     ) {
         // Icon, label and count 14 px apart; each gap belongs to what follows it, so the count's gap comes and goes with the count
@@ -692,6 +696,7 @@ internal fun TabPill(
         if (labelShown) BasicText(label, color = { contentColor.value }, style = TextStyle(
             fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = SettingsLayout.TAB_LABEL.tpx),
             modifier = if (icon != null) Modifier.padding(start = gap) else Modifier)
+        if (note != null) BasicText(note, Modifier.padding(start = 10.px), color = { contentColor.value }, style = TextStyle(fontFamily = Figtree, fontSize = 22.tpx, fontFeatureSettings = "tnum"))
         // The count of this tab's custom per-game settings (a quiet accent3 pill; dark on the selected tab's accent pill). It pops in and out
         // (popEnter / popExit, M1) while the tab opens or closes its room on the geometry spring, showing its last count while it leaves
         val shownBadge = remember { intArrayOf(badge) }

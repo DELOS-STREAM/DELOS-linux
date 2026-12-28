@@ -25,6 +25,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,6 +34,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
@@ -272,8 +274,11 @@ private fun CodePage(want: XboxWant) {
         is XboxSignInState.Failed -> MessagePage(Symbols.WIFI_OFF, stringResource(R.string.xbox_sign_in_failed_title), stringResource(R.string.xbox_sign_in_failed),
             stringResource(R.string.stream_result_try_again), Symbols.REFRESH, again, back)
         else -> CodeCards(want, state as? XboxSignInState.Waiting, {
-            again()
-            shell.showToast(res.getString(R.string.xbox_code_new_toast), Symbols.REFRESH)
+            // Approved while the button was pressed: there is nothing to ask for any more
+            if (state != XboxSignInState.Finishing) {
+                again()
+                shell.showToast(res.getString(R.string.xbox_code_new_toast), Symbols.REFRESH)
+            }
         }, back)
     }
 }
@@ -395,7 +400,12 @@ private fun ConsolesPage() {
 private fun ConsoleList(listed: List<XboxConsole>?, onPick: (XboxConsole) -> Unit) {
     val stage = LocalStage.current
     val first = remember { FocusRequester() }
-    if (listed != null) InitialFocus(first)
+    // The focused console can leave the account's list while the page is open: the first one takes the focus then
+    var held by remember { mutableStateOf<String?>(null) }
+    var losses by remember { mutableStateOf(0) }
+    val ids = listed?.map { it.id }
+    LaunchedEffect(ids) { if (ids != null && held.let { it != null && it !in ids }) { held = null; losses++ } }
+    if (listed != null) InitialFocus(first, losses)
     val account by rememberXbox().account.collectAsStateWithLifecycle()
     val low = stage.stageHeight < LOW_STAGE
     val title = stringResource(if (listed == null) R.string.xbox_consoles_searching_title else R.string.xbox_consoles_title)
@@ -411,11 +421,11 @@ private fun ConsoleList(listed: List<XboxConsole>?, onPick: (XboxConsole) -> Uni
         Heading(title, note, small = true)
         Circles(beside = side.takeIf { low }) {
             if (listed == null) repeat(3) { GhostCircle(side, null, low) }
-            else listed.forEachIndexed { i, console ->
+            else listed.forEachIndexed { i, console -> key(console.id) {
                 val entry = XboxEntry(XboxKept(console.id, console.name, console.type), XboxStatus.of(console.power), console.warnings)
-                CircleItem(xboxIcon(console.type), console.name, { onPick(console) }, if (i == 0) Modifier.focusRequester(first) else Modifier, meta = entry.model, big = true,
+                CircleItem(xboxIcon(console.type), console.name, { onPick(console) }, (if (i == 0) Modifier.focusRequester(first) else Modifier).onFocusChanged { if (it.hasFocus) held = console.id }, meta = entry.model, big = true,
                     width = CircleRowLayout.ITEM_WIDTH, scale = scale, beside = low, status = consoleStatus(entry, account), iconAlpha = glyphAlpha(entry.status))
-            }
+            } }
         }
         val colors = LocalDelosColors.current
         if (listed == null) Row(Modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.px)) {

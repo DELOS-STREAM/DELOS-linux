@@ -5,8 +5,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.limelight.R
@@ -43,11 +46,14 @@ import com.limelight.shell.ui.isTvDevice
 import com.limelight.shell.ui.textResources
 import com.limelight.xbox.XboxPrefs
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** The account's rows: no settings of the file. */
 private const val PLAN = "xbox_plan"
 private const val HOURS = "xbox_hours"
+private const val PICTURES = "xbox_pictures"
+private const val MEGABYTE = 1_000_000L
 private const val WHO = "xbox_who"
 private const val SIGN_IN = "xbox_sign_in"
 private const val SIGN_OUT = "xbox_sign_out"
@@ -69,7 +75,7 @@ internal enum class XboxSettingsTab(@StringRes override val label: Int, override
     AUDIO(R.string.settings_tab_audio, Symbols.GRAPHIC_EQ, PsSettingsTab.AUDIO),
     APPEARANCE(R.string.settings_tab_appearance, Symbols.APPEARANCE, PsSettingsTab.APPEARANCE),
     ACCOUNT(R.string.xbox_settings_tab_account, Symbols.ACCOUNT_CIRCLE, null, listOf(
-        ConsoleSection(R.string.xbox_game_pass, listOf(PLAN, HOURS)),
+        ConsoleSection(R.string.xbox_game_pass, listOf(PLAN, HOURS, PICTURES)),
         ConsoleSection(R.string.xbox_account, listOf(WHO, SIGN_IN, SIGN_OUT)),
     ));
 
@@ -174,6 +180,11 @@ private fun accountRows(): List<ConsoleRow> {
     fun row(key: String, icon: String, label: Int, help: Int, value: RowValue) = res.getString(help).let { ConsoleRow(key, icon, res.getString(label), it, it, value) }
     if (account.signedIn != true) return listOf(row(SIGN_IN, Symbols.ACCOUNT_CIRCLE, R.string.xbox_step_sign_in, R.string.xbox_start_setup_note,
         RowValue.Action { shell.navigate(Screen.Xbox(XboxStep.Notice(XboxWant.CONSOLE), back = Screen.XboxSettings(XboxSettingsTab.ACCOUNT.name, SIGN_IN))) }))
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val library = remember(source) { XboxWorld.library(context) }
+    var deleted by remember { mutableIntStateOf(0) }
+    val pictures by produceState(0L, library, deleted) { value = library?.picturesSize() ?: 0L }
     val shown = player
     val facts = XboxAccountFacts(shown, XBOX_CLOUD_SUPPORTED)
     val plan = if (facts.withoutPlan) res.getString(R.string.xbox_plan_none) else facts.plan
@@ -182,6 +193,15 @@ private fun accountRows(): List<ConsoleRow> {
     return listOfNotNull(
         if (plan != null) row(PLAN, Symbols.PLAN, R.string.xbox_settings_plan, R.string.xbox_settings_plan_help, RowValue.Info(plan)) else null,
         if (left != null) row(HOURS, Symbols.TIMER, R.string.xbox_settings_hours, R.string.xbox_settings_hours_help, RowValue.Info(left, time.share)) else null,
+        if (pictures > 0) res.getString(R.string.xbox_settings_covers_help, "${(pictures + MEGABYTE / 2).coerceAtLeast(MEGABYTE) / MEGABYTE} MB").let { help -> // l10n-ignore
+            ConsoleRow(PICTURES, Symbols.IMAGE, res.getString(R.string.xbox_settings_covers), help, help, RowValue.Action {
+                scope.launch {
+                    library?.deletePictures()
+                    deleted++
+                    shell.showToast(res.getString(R.string.xbox_settings_covers_deleted), Symbols.CHECK_CIRCLE)
+                }
+            })
+        } else null,
         row(WHO, Symbols.ACCOUNT_CIRCLE, R.string.xbox_settings_who, R.string.xbox_settings_who_help, RowValue.Info(shown?.gamertag ?: res.getString(R.string.xbox_account))),
         row(SIGN_OUT, Symbols.LOGOUT, R.string.xbox_sign_out, R.string.xbox_settings_sign_out_help, RowValue.Action {
             signOutOfXbox(source, shell, res)

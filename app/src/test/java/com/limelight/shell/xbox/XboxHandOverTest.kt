@@ -70,4 +70,16 @@ class XboxHandOverTest {
         val out = XboxAccountState(signedIn = false, failure = XboxFailure.SIGNED_OUT)
         assertTrue(XboxStatus.entries.all { problem(it, out) == XboxProblem.SIGN_IN })
     }
+
+    @Test fun aGameFromTheCloudTakesItsProductAlongAndNothingOfACancelledStart() {
+        com.limelight.shell.ui.LaunchHandoff.line = "Waking the PC"
+        com.limelight.shell.ui.LaunchHandoff.progress = .4f
+        val game = com.limelight.xbox.CloudGame("PRODUCT", com.limelight.xbox.XboxTarget(com.limelight.xbox.XboxOffering.CLOUD, "TITLE"), "Lantern", true)
+        XboxHandOver.start(shell, Robolectric.buildActivity(Activity::class.java).get(), null, game)
+        val intent = shadowOf(app).nextStartedActivity
+        assertEquals("PRODUCT" to game.target.text, intent.getStringExtra(XBOX_PRODUCT_EXTRA) to intent.getStringExtra(XBOX_CONSOLE_EXTRA))
+        assertEquals("Lantern", intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME))
+        assertNull(com.limelight.shell.ui.LaunchHandoff.line)
+        assertEquals(0f, com.limelight.shell.ui.LaunchHandoff.progress)
+    }
 }

@@ -13,14 +13,17 @@ import kotlin.concurrent.thread
  * set up on a thread of its own, because the packets come on the network's.
  */
 internal class XboxSound(private val renderer: AudioRenderer, private val settings: SharedPreferences, private val log: XboxLog, private val internet: Boolean = false,
-                         private val decoder: () -> ConsoleAudioDecoder = { PsOpus(RATE, CHANNELS) }) : AutoCloseable {
+                         private val now: () -> Long = { System.nanoTime() / 1_000_000 }, private val decoder: () -> ConsoleAudioDecoder = { PsOpus(RATE, CHANNELS) }) : AutoCloseable {
     private var asked = false
+    // An output that cannot be set up now (another app holds it, a device just changed) is tried again
+    private var tries = 0
+    private var againAt = 0L
     private var closed = false
     private var audio: ConsoleAudio? = null
 
     fun offer(packet: ByteArray, sequence: Int) {
         val ready = synchronized(this) {
-            if (!asked && !closed) {
+            if (!asked && !closed && now() >= againAt) {
                 asked = true
                 samples(packet)?.let { samples -> thread(name = "xbox-audio-setup") { open(samples) } } ?: log.line("sound: unreadable packet")
             }
@@ -32,7 +35,11 @@ internal class XboxSound(private val renderer: AudioRenderer, private val settin
     private fun open(samples: Int) {
         val made = runCatching {
             ConsoleAudio(renderer, CHANNELS, RATE, samples, XboxPrefs.audioBuffer(settings, samples * 1000 / RATE, internet), settings.getBoolean(PsPrefs.SWAP_CHANNELS, false), log::line, decoder())
-        }.onFailure { log.line("sound: no output (${it.javaClass.simpleName})") }.getOrNull() ?: return
+        }.onFailure { log.line("sound: no output (${it.javaClass.simpleName})") }.getOrNull()
+        if (made == null) {
+            synchronized(this) { if (++tries < TRIES) { againAt = now() + AGAIN_MS; asked = false } }
+            return
+        }
         log.line("sound: frames of ${samples * 1000 / RATE} ms")
         synchronized(this) {
             if (!closed) {
@@ -61,6 +68,8 @@ internal class XboxSound(private val renderer: AudioRenderer, private val settin
     companion object {
         const val RATE = 48_000
         private const val CHANNELS = 2
+        private const val TRIES = 10
+        private const val AGAIN_MS = 3_000L
 
         /** The samples per channel in an Opus [packet] at 48 kHz (RFC 6716, 3.1); null for an empty or impossible one. */
         fun samples(packet: ByteArray): Int? {

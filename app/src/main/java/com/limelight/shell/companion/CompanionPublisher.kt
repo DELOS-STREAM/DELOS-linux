@@ -174,7 +174,7 @@ internal fun PublishCompanionContext(library: Library, pcs: List<Pc>) {
 /** Whose world [screen] belongs to: a console's own pages and settings are its side's always, the start screen the one it shows ([shown]). */
 internal fun companionSide(screen: Screen, shown: PlatformSide): PlatformSide = when (screen) {
     is Screen.PairPs, is Screen.PsSettings, is Screen.PsSettingsSearch -> PlatformSide.PLAYSTATION
-    is Screen.Xbox, is Screen.XboxSettings, is Screen.XboxSettingsSearch -> PlatformSide.XBOX
+    is Screen.Xbox, Screen.XboxCloud, is Screen.XboxSettings, is Screen.XboxSettingsSearch -> PlatformSide.XBOX
     Screen.Start -> shown
     else -> PlatformSide.PC
 }

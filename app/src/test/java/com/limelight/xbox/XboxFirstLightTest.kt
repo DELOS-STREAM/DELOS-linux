@@ -181,6 +181,19 @@ class XboxFirstLightTest {
         assertEquals(3, service.count("session start"))
     }
 
+    @Test fun aConsoleThatSleptHasItsWholeTimeToWake() {
+        val (light, tokens) = light()
+        val api = XboxApi(service, tokens, XboxIdentity.WINDOWS, log).apply { light.consoles(); consoles() }
+        service.states.clear()
+        service.states += List(16) { FakeService.state("Failed", "WNSError") } + FakeService.state("Provisioned")
+        XboxSession(api, tokens, store, clock, log).use { it.start(XboxTarget.console(Secrets.CONSOLE_ID), "cs-CZ", 60, asleep = true) }
+        assertEquals("80 s of refusals", 17, service.count("session start"))
+        service.states.clear(); service.states += FakeService.state("Failed", "WNSError")
+        val from = clock.now()
+        org.junit.Assert.assertThrows(XboxException::class.java) { XboxSession(api, tokens, store, clock, log).use { it.start(XboxTarget.console(Secrets.CONSOLE_ID), "cs-CZ", 60, asleep = true) } }
+        assertTrue(clock.now() - from in 115_000L..130_000L)
+    }
+
     @Test fun anExpiredServiceTokenIsRenewedAndTheCallRepeatedOnce() {
         service.override = { r, before -> if (r.step == "offer" && before == 0) HttpsAnswer(401, "") else null }
         assertNull(run().failure)

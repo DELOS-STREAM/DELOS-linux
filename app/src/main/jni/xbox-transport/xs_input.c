@@ -30,8 +30,9 @@ size_t xs_input_write_times(uint8_t *out, uint32_t sequence, double now_ms, cons
     p = put32(p, times->submitted_ms);
     p = put32(p, times->decoded_ms);
     p = put32(p, times->shown_ms);
-    p = put32(p, (uint32_t)now_ms);
-    p = put32(p, (uint32_t)now_ms);
+    const uint32_t now = (uint32_t)(uint64_t)now_ms; // wraps after 49.7 days like the times above; straight from a double that is undefined
+    p = put32(p, now);
+    p = put32(p, now);
     return (size_t)(p - out);
 }
 
@@ -93,6 +94,7 @@ void xs_input_present(xs_input *in, int index, bool present) {
     if (index < 0 || index >= XS_INPUT_PADS || in->present[index] == present) return;
     in->present[index] = present;
     in->pads[index] = (xs_pad){0};
+    in->pressed[index] = 0;
     in->changed[index] = present;
 }
 
@@ -101,6 +103,7 @@ void xs_input_set(xs_input *in, int index, const xs_pad *pad) {
     const xs_pad *old = &in->pads[index];
     if (old->buttons == pad->buttons && old->left_trigger == pad->left_trigger && old->right_trigger == pad->right_trigger && old->left_x == pad->left_x &&
         old->left_y == pad->left_y && old->right_x == pad->right_x && old->right_y == pad->right_y) return;
+    in->pressed[index] |= (uint16_t)(pad->buttons & ~old->buttons);
     in->pads[index] = *pad;
     in->changed[index] = true;
 }
@@ -177,15 +180,23 @@ static xs_input_step run(xs_input *in, int64_t now, xs_input_send send, void *us
         step.next_us = due;
         return step;
     }
-    size_t size = xs_input_write_pads(packet, in->sequence, (double)now / 1000.0, in->pads, changed ? changed : present);
+    xs_pad pads[XS_INPUT_PADS];
+    memcpy(pads, in->pads, sizeof(pads));
+    for (int i = 0; i < XS_INPUT_PADS; i++) pads[i].buttons |= in->pressed[i];
+    size_t size = xs_input_write_pads(packet, in->sequence, (double)now / 1000.0, pads, changed ? changed : present);
     if (!deliver(in, now, packet, size, send, user)) {
         step.next_us = in->retry_us;
         return step;
     }
     if (changed) in->totals.reports++; else in->totals.heartbeats++;
-    memset(in->changed, 0, sizeof(in->changed));
+    bool released = false; // a press that is over already: its release is the next report
+    for (int i = 0; i < XS_INPUT_PADS; i++) {
+        in->changed[i] = (in->pressed[i] & ~in->pads[i].buttons) != 0;
+        in->pressed[i] = 0;
+        released |= in->changed[i];
+    }
     in->sent_us = now;
-    step.next_us = now + XS_INPUT_HEARTBEAT_US;
+    step.next_us = now + (released ? XS_INPUT_SEND_EVERY_US : XS_INPUT_HEARTBEAT_US);
     return step;
 }
 

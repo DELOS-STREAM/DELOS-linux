@@ -110,6 +110,12 @@ object LaunchHandoff {
     /** A new start begins: it gets a tunnel of its own. */
     @Synchronized fun drawTunnel(context: com.limelight.shell.platform.Context): LaunchTunnel { tunnel = null; return tunnel(context) }
 
+    /** A console's start begins: the stream window shows its loader alone, so nothing of a launch before it (one cancelled halfway) may be left. */
+    fun startAlone(context: com.limelight.shell.platform.Context) {
+        reset()
+        drawTunnel(context)
+    }
+
     /** Shared scene origin in System.nanoTime units; never restart it during window handoff. */
     @Volatile var startedAt: Long = 0L
 

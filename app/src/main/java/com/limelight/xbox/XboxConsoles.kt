@@ -91,6 +91,14 @@ internal class XboxConsoleStore(private val prefs: SharedPreferences) {
         if (flow.value.none { it.id == console.id }) save(flow.value + console.kept())
     }
 
+    /** The consoles are those of [account] ([XboxStore.account]) from now on: another one's leave the start screen. */
+    fun belongTo(account: String?) {
+        val owner = prefs.getString(OWNER, null)
+        if (account == null || account == owner) return
+        if (owner != null && flow.value.isNotEmpty()) save(emptyList())
+        prefs.edit().putString(OWNER, account).apply()
+    }
+
     /** Takes a console off the start screen; the returned function puts it back where it was. */
     fun remove(id: String): () -> Unit {
         val index = flow.value.indexOfFirst { it.id == id }
@@ -129,5 +137,6 @@ internal class XboxConsoleStore(private val prefs: SharedPreferences) {
 
     private companion object {
         const val KEY = "consoles"
+        const val OWNER = "consoles_account"
     }
 }

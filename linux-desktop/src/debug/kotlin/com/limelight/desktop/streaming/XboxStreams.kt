@@ -21,8 +21,11 @@ import com.limelight.shell.xbox.XboxDesktopStreams
 import com.limelight.shell.xbox.XboxWorld
 import com.limelight.xbox.NativeXboxTransport
 import com.limelight.xbox.XboxConnection
+import com.limelight.xbox.XboxLeftSessions
+import com.limelight.xbox.XboxLibraryFake
 import com.limelight.xbox.XboxPlayed
 import com.limelight.xbox.XboxPrefs
+import com.limelight.xbox.XboxService
 import com.limelight.xbox.XboxTransports
 
 /**
@@ -37,18 +40,23 @@ internal object XboxStreams {
     @OptIn(InternalComposeUiApi::class)
     fun install(app: Context) {
         XboxTransports.factory = NativeXboxTransport.FACTORY
-        XboxDesktopStreams.launch = { target, name -> app.startActivity(intent(app, target, name)) }
+        XboxDesktopStreams.launch = { target, name, product -> app.startActivity(intent(app, target, name, product)) }
         XboxDebug.demo = { XboxFakes("ready", walk = true) }
+        XboxDebug.demoLibrary = { XboxLibraryFake(it, "ready") }
         XboxDebug.on = true
         // The invented player has a drawn picture, and the shell is made before its window
         registerSkikoComposeImplementation()
-        XboxWorld.preview = XboxDebug.demo?.invoke()
+        // A kept sign-in shows the account itself, not the demo (ShellActivity)
+        val service = XboxService.get(app)
+        XboxWorld.preview = if (service.store.signedIn) null else XboxDebug.demo?.invoke()
+        XboxLeftSessions.endAtStart(service)
     }
 
-    /** The stream request of [target] (XboxTarget.text: a console's id on the account), as XboxPlatform.android.kt's launchXboxStream. */
-    fun intent(app: Context, target: String, name: String): Intent = Intent()
+    /** The stream request of [target] (XboxTarget.text: a console's id on the account, or a title of the cloud), as XboxPlatform.android.kt's launchXboxStream. */
+    fun intent(app: Context, target: String, name: String, product: String? = null): Intent = Intent()
         .setClassName(app, "com.limelight.DelosStreamActivity")
         .putExtra(XBOX_CONSOLE_EXTRA, target)
+        .putExtra(XBOX_PRODUCT_EXTRA, product)
         .putExtra(DelosStreamActivity.EXTRA_PC_NAME, name)
         .putExtra(DelosStreamActivity.EXTRA_APP_NAME, FlowLoader.XBOX_APP)
 

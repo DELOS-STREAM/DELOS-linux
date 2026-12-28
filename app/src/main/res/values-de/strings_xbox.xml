@@ -74,6 +74,7 @@
     <string name="xbox_menu_help_quit_game">Schließt das Spiel und beendet das Streaming. Wirkt sofort: vorher speichern.</string>
     <string name="xbox_tour_quit_game">**%1$s** schließt das Spiel und beendet den Stream. Speichere vorher!</string>
     <string name="xbox_cloud_wait">XBOX rechnet mit etwa %1$d Min. Wartezeit</string>
+    <string name="xbox_idle_warning">Noch da? Drück eine Taste, sonst beendet XBOX den Stream.</string>
     <string name="xbox_menu_sleep_failed">Die Konsole ist nicht in den Energiesparmodus gegangen. Der Stream läuft weiter.</string>
     <string name="xbox_side_refresh">Konsolen aktualisieren</string>
     <string name="xbox_account">Microsoft-Konto</string>

@@ -35,6 +35,21 @@ class XboxHttpTest {
         assertTrue(lines.single(), lines.single().startsWith("slow: no answer ("))
     }
 
+    /** A 307 would repeat the body, which may hold a token, wherever the answer points. */
+    @Test fun aRedirectIsAnAnswerAndNotFollowed() = ReportServer { ServerAnswer(if (it.path == "/a") 307 else 200, headers = mapOf("Location" to "/b")) }.use { server ->
+        assertEquals(307, OkXboxHttp().send(XboxRequest.form("step", server.url + "/a", "refresh_token" to "secret")).code)
+        assertEquals(listOf("/a"), server.requests.map { it.path })
+    }
+
+    @Test fun leavingEndsACallThatWaitsForItsAnswer() = served(ServerAnswer(hang = true)) { http, server ->
+        var failure: XboxFailure? = null
+        val caller = kotlin.concurrent.thread { failure = runCatching { http.call(XboxRequest("slow", "GET", server.url), log) }.exceptionOrNull().let { (it as XboxException).failure } }
+        while (server.requests.isEmpty()) Thread.sleep(5)
+        caller.interrupt()
+        caller.join(3_000)
+        assertEquals("long before the call's own limit", XboxFailure.CANCELLED, failure)
+    }
+
     @Test fun aLeavingPlayerIsNoFailureOfTheNetwork() {
         val http = XboxHttp { Thread.currentThread().interrupt(); throw IOException("interrupted") }
         assertEquals(XboxFailure.CANCELLED, assertThrows(XboxException::class.java) { http.call(XboxRequest("s", "GET", "u"), log) }.failure)

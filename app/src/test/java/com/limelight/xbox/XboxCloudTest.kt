@@ -118,14 +118,14 @@ class XboxCloudTest {
             val body = parseObject(service.requests.single { it.step == "session start" }.body!!)!!
             assertEquals(Secrets.TITLE to "", body.text("titleId") to body.text("serverId"))
             assertEquals("windows", body.child("settings")!!.text("osName"))
-            assertEquals("while it plays, a crash can still end it", "xgpuweb https://first.xboxlive.com/v5/sessions/cloud/${Secrets.SESSION}", store.pendingSession)
+            assertTrue("while it plays, a crash can still end it", store.pendingSession!!.startsWith("xgpuweb https://first.xboxlive.com/v5/sessions/cloud/${Secrets.SESSION} "))
         }
         assertEquals("DELETE session end", service.steps().last())
         assertNull(store.pendingSession)
         assertSilent()
     }
 
-    @org.junit.After fun noRegionChosen() { XboxRegions.chosen = null }
+    @org.junit.After fun noRegionChosen() { XboxRegions.chosen = null; XboxLeftSessions(store, log, clock) { error("asks nobody") }.starting() }
 
     @Test fun everyCallOfASessionGoesToTheChosenRegion() {
         states("ReadyToConnect", "Provisioned")
@@ -192,24 +192,87 @@ class XboxCloudTest {
         var lost = false
         service.override = { r, _ -> when {
             r.step == "session start" -> { lost = true; throw IOException("offline") }
-            r.step == "active sessions" && lost -> FakeService.ok(json("x" to json("sessionPath" to "v5/sessions/cloud/lost-1")))
+            r.step == "active sessions" && lost -> FakeService.ok(json("x" to listOf(json("sessionPath" to "v5/sessions/cloud/lost-1", "titleId" to Secrets.TITLE), json("sessionPath" to "v5/sessions/cloud/tv", "titleId" to "ANOTHER"))))
             else -> null
         } }
         assertEquals(XboxFailure.NO_NETWORK, failed {}.failure)
-        assertEquals("https://first.xboxlive.com/v5/sessions/cloud/lost-1", service.requests.last { it.step == "session end" }.url)
+        assertEquals("a game of another title is another device's", listOf("https://first.xboxlive.com/v5/sessions/cloud/lost-1"), service.requests.filter { it.step == "session end" }.map { it.url })
         assertNull(store.pendingSession)
-        // Still offline at the end: the next start asks
+        // Still offline at the end: asked again
         service.override = { r, _ -> if (r.step == "session start" || lost && r.step == "active sessions" && service.count("session start") > 1) throw IOException("offline") else null }
         failed {}
-        assertEquals("xgpuweb ?", store.pendingSession)
+        assertNull("nothing for the next start of the app, when it may play somewhere else", store.pendingSession)
         answer("active sessions" to { if (service.count("session end") > 1) FakeService.ok(json()) else FakeService.ok(json("path" to "v5/sessions/cloud/lost-2")) })
         cloud.endLeft()
         assertEquals("https://first.xboxlive.com/v5/sessions/cloud/lost-2", service.requests.last { it.step == "session end" }.url)
+        val asked = service.count("active sessions")
+        cloud.endLeft()
+        assertEquals("and then it is over", asked, service.count("active sessions"))
+    }
+
+    @Test fun anUnansweredStartIsForgottenAfterMinutesAndByAnotherAccount() {
+        service.override = { r, _ -> if (r.step == "session start") throw IOException("offline") else null }
+        failed {}
+        answer("active sessions" to { FakeService.ok(json("sessionPath" to "v5/sessions/cloud/later", "titleId" to Secrets.TITLE)) })
+        clock.sleep(6 * 60_000)
+        cloud.endLeft()
+        assertEquals("the same game, on the TV by now", 0, service.count("session end"))
+        store.account = "a"
+        service.override = { r, _ -> if (r.step == "session start") throw IOException("offline") else null }
+        failed {}
+        store.account = "b"
+        answer("active sessions" to { FakeService.ok(json("sessionPath" to "v5/sessions/cloud/later", "titleId" to Secrets.TITLE)) })
+        cloud.endLeft()
+        assertEquals(0, service.count("session end"))
+    }
+
+    @Test fun aSessionIsEndedWithItsOwnAccountOnly() {
+        val now = System.currentTimeMillis()
+        fun line(path: String, account: String, at: Long = now) = "xgpuweb https://first.xboxlive.com/v5/sessions/cloud/$path $account $at"
+        store.pendingSession = listOf(line("hers", "b"), line("mine", "a"), line("unknown", "-"), line("old", "a", now - 25 * 60 * 60_000L)).joinToString("\n")
+        store.account = null
+        cloud.endLeft()
+        assertEquals("whose sign-in this is, is not known yet", listOf("unknown"), service.requests.filter { it.step == "session end" }.map { it.url.substringAfterLast('/') })
+        store.account = "a"
+        cloud.endLeft()
+        assertEquals(listOf("unknown", "mine"), service.requests.filter { it.step == "session end" }.map { it.url.substringAfterLast('/') })
         assertNull(store.pendingSession)
     }
 
+    @Test fun anEndThatWasNotConfirmedIsTriedUntilItIs() {
+        var down = 3
+        states("Provisioned")
+        service.override = { r, _ -> if (r.step == "session end" && down-- > 0) throw IOException("offline") else null }
+        var told = 0
+        XboxSession(XboxApi(service, tokens, XboxIdentity.WINDOWS, log, XboxOffering.CLOUD), tokens, store, clock, log, notEnded = { told++ }).use { it.play() }
+        assertEquals(1, told)
+        XboxLeftSessions(store, log, clock) { XboxApi(service, tokens, XboxIdentity.WINDOWS, log, it) }.endInTime()
+        assertNull(store.pendingSession)
+        assertEquals(4, service.count("session end"))
+    }
+
+    @Test fun oneLostAnswerGivesNoPlaceInTheQueueAway() {
+        states(*Array(60) { "WaitingForResources" }, "ReadyToConnect", "Provisioned")
+        // Now and then nothing, once a fault for twenty seconds, and the transfer token that did not get there
+        service.override = { r, before -> when {
+            r.step == "session state" && (before == 5 || before in 30..50) -> if (before % 2 == 0) HttpsAnswer(502, "") else throw IOException("handover")
+            r.step == "session connect" && before == 0 -> throw IOException("handover")
+            else -> null
+        } }
+        states("WaitingForResources", "WaitingForResources", "ReadyToConnect", "ReadyToConnect", "Provisioned")
+        service.states.addAll(0, List(60) { FakeService.state("WaitingForResources") })
+        session().use { it.play() }
+        assertEquals(1 to 2, service.count("session start") to service.count("session connect"))
+        // Nothing for good
+        states("WaitingForResources")
+        service.override = { r, before -> if (r.step == "session state" && before > 0) throw IOException("offline") else null }
+        val from = clock.now()
+        assertEquals(XboxFailure.NO_NETWORK, failed {}.failure)
+        assertTrue(clock.now() - from in 30_000L..40_000L)
+    }
+
     @Test fun aConsoleStartedMeanwhileDoesNotMakeTheCloudsSessionForgotten() {
-        val crashed = "xgpuweb https://first.xboxlive.com/v5/sessions/cloud/c"
+        val crashed = "xgpuweb https://first.xboxlive.com/v5/sessions/cloud/c - ${System.currentTimeMillis()}"
         store.pendingSession = crashed
         service.override = { r, _ -> if (r.step == "session end" && "/cloud/" in r.url) throw IOException("offline") else null }
         states("Provisioned")
@@ -219,8 +282,8 @@ class XboxCloudTest {
     }
 
     @Test fun aLeftSessionStaysWrittenDownUntilTheServiceConfirms() {
-        val crashed = "xgpuweb https://first.xboxlive.com/v5/sessions/cloud/c2"
-        store.pendingSession = "https://first.xboxlive.com/v5/sessions/home/h2\n$crashed\nxgpuwebf2p https://evil.example/x"
+        val crashed = "xgpuweb https://first.xboxlive.com/v5/sessions/cloud/c2 - ${System.currentTimeMillis()}"
+        store.pendingSession = "xhome https://first.xboxlive.com/v5/sessions/home/h2\n$crashed\nxgpuwebf2p https://evil.example/x"
         service.override = { r, _ -> if (r.step == "session end" && "/cloud/" in r.url) throw IOException("offline") else null }
         cloud.endLeft()
         assertEquals("the console's is over, and a foreign address gets no token", crashed, store.pendingSession)

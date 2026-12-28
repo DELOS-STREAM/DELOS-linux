@@ -92,10 +92,21 @@ tasks.named("compileKotlin") { dependsOn(syncDelosSources) }
 // invented consoles of Android's debug sources; every other build has the empty half in src/release.
 val syncXboxDebugSources = tasks.register<Sync>("syncXboxDebugSources") {
     from("../app/src/debug/java") {
-        include("com/limelight/xbox/NativeXboxTransport.kt", "com/limelight/shell/XboxFakes.kt")
-        // The two places that are Android's own
+        include("com/limelight/xbox/NativeXboxTransport.kt", "com/limelight/xbox/XboxLibraryFake.kt", "com/limelight/shell/XboxFakes.kt")
+        // The places that are Android's own; the invented games' pictures are drawn by XboxLibraryPictures.kt
+        var drawing = false
         val desktop = mapOf("System.loadLibrary(\"xbox-transport\")" to "loadXboxTransport()", "import android.os." to "import com.limelight.shell.platform.")
-        filter { line -> desktop.entries.fold(line) { text, (android, here) -> text.replace(android, here) } }
+        filter { line ->
+            val skipped = drawing
+            if (line.startsWith("    private fun draw(")) drawing = true else if (line == "    }") drawing = false
+            when {
+                skipped -> ""
+                drawing -> "    private fun draw(file: File, address: String, kind: CloudPicture) = drawFakePicture(file, address, kind, NAMES)"
+                line.startsWith("import android.content.") -> line.replace("android.content.", "com.limelight.shell.platform.")
+                line.startsWith("import android.graphics.") || line.startsWith("import android.text.") -> ""
+                else -> desktop.entries.fold(line) { text, (android, here) -> text.replace(android, here) }
+            }
+        }
     }
     into(layout.buildDirectory.dir("generated/xboxDebug"))
 }
@@ -117,12 +128,12 @@ tasks.named("compileTestKotlin") { dependsOn(syncDelosTests) }
 // check the desktop's sealed token, folders and sound. XboxPrefsTest is not among them: it needs DecoderFallback, which the desktop has not.
 val syncAndroidXboxTests = tasks.register<Sync>("syncAndroidXboxTests") {
     from("../app/src/test/java") {
-        include(listOf("Account", "Connection", "Consoles", "Library", "Sound", "TokenStore").map { "com/limelight/xbox/Xbox${it}Test.kt" })
+        include(listOf("Account", "Connection", "Consoles", "Library", "Sound", "TokenStore").map { "com/limelight/xbox/Xbox${it}Test.kt" } + "com/limelight/shell/xbox/XboxCloudStateTest.kt")
         val androidOnly = Regex("^(import (androidx\\.test|org\\.robolectric|org\\.mockito|org\\.junit\\.runner)\\.|@RunWith|@Config).*")
         filter { line ->
             if (androidOnly.matches(line)) "" else line.replace("import android.", "import com.limelight.shell.platform.")
                 .replace("platform.content.", "platform.").replace("platform.os.", "platform.")
-                .replace(Regex("ApplicationProvider\\.getApplicationContext(<[a-z.]*Context>)?\\(\\)"), "newTestContext()")
+                .replace(Regex("ApplicationProvider\\.getApplicationContext(<[a-z.]*Context>)?\\(\\)"), "com.limelight.xbox.newTestContext()")
         }
     }
     into(layout.buildDirectory.dir("generated/androidXboxTests"))
@@ -202,26 +213,30 @@ tasks.test {
 }
 
 // The public build has nothing of XBOX (XBOX_SHIPS), as Android's R8 leaves it out there: neither the protocol nor the screens nor their
-// texts. What stays is what every start asks: the switches, the side's colours in PlatformSide, the side menu's question and the type the
-// start screen's pager holds (always null). PublicJarTest runs the shell from this jar.
+// texts. What stays is what every start asks: the switches, the side's colours in PlatformSide, the side menu's question and the
+// empty holders behind the start screen's pager and the hint bar. PublicJarTest runs the shell from this jar.
 if (!delosDebug.get()) tasks.jar {
     exclude("com/limelight/xbox/**", "com/limelight/shell/companion/CompanionXbox*", "com/limelight/shell/companion/Xbox*")
     exclude { element ->
         element.path.startsWith("com/limelight/shell/xbox/") && !element.isDirectory &&
-            listOf("XboxSupportKt", "XboxColorsKt", "XboxSideMenuKt", "XboxStart").none { element.name == "$it.class" }
+            element.name.removeSuffix(".class").substringBefore('$') !in
+            listOf("XboxSupportKt", "XboxColorsKt", "XboxSideMenuKt", "XboxStart", "XboxCloudBar", "XboxCloudSheet", "CloudNote")
     }
-    val texts = file("../app/src/main/res/values/strings_xbox.xml")
-    inputs.file(texts)
+    val texts = listOf("strings_xbox.xml", "strings_xbox_cloud.xml").map { file("../app/src/main/res/values/$it") }
+    // The rule below is no input by itself
+    inputs.files(texts, buildFile)
     filesMatching("delos/strings/*.json") {
         // Its own file's, and the few beside others (the first stream's hint, the menu's tour)
-        val own = Regex("name=\"([a-z0-9_]+)\"").findAll(texts.readText()).map { it.groupValues[1] }.toSet()
+        val own = Regex("name=\"([a-z0-9_]+)\"").findAll(texts.joinToString { it.readText() }).map { it.groupValues[1] }.toSet()
         fun isIts(name: Any?) = name in own || name is String && (name.startsWith("hint_xbox_") || name == "stream_tour_more_xbox")
-        // ids.json keeps its places, since an id is a place; the tables lose the texts
+        // ids.json keeps its places, since an id is a place; the tables lose the texts. One that is asked for all the same (the shell makes its
+        // menus' labels ahead) is empty
         filter { line ->
             val table = groovy.json.JsonSlurper().parseText(line) as Map<*, *>
             fun without(value: Any?): Any? = when (value) {
-                is Map<*, *> -> value.filterKeys { !isIts(it) }.mapValues { without(it.value) }
-                is List<*> -> value.map { if (isIts(it)) "" else it }
+                is Map<*, *> -> value.filterKeys { !isIts(it) }.mapValues { without(it.value) } +
+                    (if (value.any { (name, text) -> isIts(name) && text is String }) mapOf("-" to "") else emptyMap())
+                is List<*> -> value.map { if (isIts(it)) "-" else it }
                 else -> value
             }
             groovy.json.JsonOutput.toJson(without(table))

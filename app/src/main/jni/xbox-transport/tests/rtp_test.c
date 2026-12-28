@@ -234,6 +234,57 @@ static void test_requests(void) {
     CHECK("restart", v.totals.packets_lost == lost && v.totals.frames == 4);
 }
 
+// A stream of one packet per picture, its first a keyframe; shown counts the whole pictures
+static int64_t stream(xs_video *v, uint16_t *number, uint32_t *time, int count, int64_t now) {
+    const uint8_t slice[] = {0x41, 1};
+    for (int i = 0; i < count; i++) {
+        xs_rtp_packet p = packet((*number)++, *time += 1500, true, slice, 2);
+        xs_video_packet(v, &p, 100, now += 16);
+    }
+    return now;
+}
+
+static void test_new_numbers(void) {
+    static xs_video v;
+    const uint8_t key[] = {0x65, 1}, parameters[] = {0x09, 1};
+    // A keyframe of the old sender says nothing of the new one's packets, although its number lies among theirs
+    xs_video_init(&v);
+    uint16_t number = 1000;
+    uint32_t time = 0;
+    int64_t now = stream(&v, &number, &time, 10, 0);
+    xs_rtp_packet p = packet(number++, time += 1500, true, key, 2);
+    xs_video_packet(&v, &p, 100, now);
+    xs_video_restart(&v);
+    CHECK("a restart needs a keyframe", !v.has_idr && v.wants_keyframe);
+    number = 990;
+    now = stream(&v, &number, &time, 5, now);
+    number += 5; // lost
+    const uint64_t frames = v.totals.frames;
+    p = packet(number++, time += 1500, false, parameters, 2);
+    xs_video_packet(&v, &p, 100, now);
+    p = packet(number++, time, true, key, 2);
+    xs_video_packet(&v, &p, 100, now);
+    xs_video_tick(&v, now + 120);
+    CHECK("the new one's keyframe is found behind a hole", v.totals.frames == frames + 1);
+
+    // 45000 packets nobody saw: their successors look 20536 old
+    xs_video_init(&v);
+    number = 0;
+    now = stream(&v, &number, &time, 100, 0);
+    number = (uint16_t)(number + 45000);
+    now = stream(&v, &number, &time, XS_VIDEO_FAR_BEHIND + 20, now + 9000);
+    CHECK("goes on after a long outage", v.totals.frames >= 100 + 20 && v.wants_keyframe);
+    // Old packets now and then are only old
+    const uint32_t next = v.next;
+    for (int i = 0; i < 100; i++) {
+        const uint8_t slice[] = {0x41, 1};
+        p = packet((uint16_t)(number - 9000), 7, true, slice, 2);
+        xs_video_packet(&v, &p, 100, now);
+        now = stream(&v, &number, &time, 1, now);
+    }
+    CHECK("no restart for strays", v.next == next + 100);
+}
+
 static bool same(const uint8_t *data, size_t size, const char *hex) {
     char text[400];
     for (size_t i = 0; i < size; i++) snprintf(text + 2 * i, 3, "%02x", data[i]);
@@ -343,6 +394,7 @@ static void test_round_trip(void) {
 
 int main(void) {
     test_round_trip();
+    test_new_numbers();
     test_long_ways();
     test_header();
     test_sps();

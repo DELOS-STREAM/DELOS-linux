@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -13,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.nativeCanvas
 import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.StreamActivity
 import org.jetbrains.skia.Canvas as SkiaCanvas
 import kotlin.math.roundToInt
 
@@ -44,11 +46,16 @@ internal object TunnelHosts {
 internal val LocalClassicTunnel = staticCompositionLocalOf { false }
 
 internal fun prepareLaunchTunnel(context: Context) {
-    TunnelHosts.host?.prepare(LaunchTunnels.next(context))
+    // Not beside a stream
+    if (StreamActivity.instance == null) TunnelHosts.host?.prepare(LaunchTunnels.next(context))
 }
 
 /** Android gives up its context when the shell leaves the screen; here the tunnels live in the window's own. */
 internal fun restLaunchTunnel() = Unit
+
+/** A start that takes longer than this waits (a console that wakes, the cloud's queue): the tunnel then flies at half the pictures or less, for the battery. */
+private const val WAITING_S = 60f
+private const val WAITING_FRAME_S = .030f
 
 /** [tunnel] over the whole scene, drawn by the host's OpenGL; the classic one as an SkSL shader ([HyperspaceTunnel]) where there is none. */
 @Suppress("UNUSED_PARAMETER")
@@ -62,10 +69,20 @@ internal fun LaunchTunnelScene(tunnel: LaunchTunnel, progress: () -> Float, open
     DisposableEffect(picture) { onDispose { host.release(picture) } }
     // Draw-phase state (not Compose state), as in HyperspaceTunnel
     val run = remember { TunnelRun(LaunchHandoff.travel, LaunchHandoff.speedProgress) }
+    val times = remember { floatArrayOf(-1f, 0f) }
+    // The scene's clock, which stands still between the fewer pictures of a long wait: the canvas is drawn again only when it moves
+    val shown = remember(clock) {
+        derivedStateOf {
+            val now = clock()
+            if (times[0] < 0f) times[0] = now
+            if (now - times[0] <= WAITING_S || opening() > 0f || now - times[1] >= WAITING_FRAME_S) times[1] = now
+            times[1]
+        }
+    }
     Canvas(modifier.fillMaxSize()) {
         val o = opening()
         if (o >= 1f || size.width < 1f || size.height < 1f) return@Canvas
-        val frame = run.step(clock(), progress(), o)
+        val frame = run.step(shown.value, progress(), o)
         if (!host.draw(drawContext.canvas.nativeCanvas, picture, frame, size.width.roundToInt(), size.height.roundToInt())) {
             drawRect(colours.ground)
             refused = true

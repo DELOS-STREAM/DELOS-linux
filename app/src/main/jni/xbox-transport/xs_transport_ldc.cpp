@@ -381,10 +381,13 @@ private:
         const bool isVideo = videoTypes.count(packet.payload_type) != 0;
         const auto original = retransmitted.find(packet.payload_type);
         if (isVideo && packet.ssrc != videoSsrc) {
-            if (videoSsrc != 0) xs_video_restart(&video);
+            if (videoSsrc != 0) {
+                xs_video_restart(&video);
+                missPictures(); // the new sender's first ones may refer to what never came
+            }
             videoSsrc = packet.ssrc;
         }
-        if (auto source = sourceOf(packet.ssrc, audioTypes.count(packet.payload_type) ? 48000 : 90000)) xs_source_packet(source, &packet, now);
+        if (auto source = sourceOf(packet.ssrc, audioTypes.count(packet.payload_type) ? 48000 : 90000, now)) xs_source_packet(source, &packet, now);
         if (isVideo) {
             xs_video_packet(&video, &packet, size, now);
         } else if (original != retransmitted.end()) {
@@ -438,10 +441,16 @@ private:
         }
     }
 
-    xs_source *sourceOf(uint32_t ssrc, uint32_t clockRate) {
-        for (size_t i = 0; i < sourceCount; i++) if (sources[i].ssrc == ssrc) return &sources[i];
-        if (sourceCount == sources.size()) return nullptr;
-        auto source = &sources[sourceCount++];
+    xs_source *sourceOf(uint32_t ssrc, uint32_t clockRate, int64_t now) {
+        for (size_t i = 0; i < sourceCount; i++) {
+            if (sources[i].ssrc != ssrc) continue;
+            heardMs[i] = now;
+            return &sources[i];
+        }
+        // A full table lets the one go that was silent for longest
+        const size_t at = sourceCount < sources.size() ? sourceCount++ : size_t(std::min_element(heardMs.begin(), heardMs.end()) - heardMs.begin());
+        heardMs[at] = now;
+        auto source = &sources[at];
         *source = {};
         source->ssrc = ssrc;
         source->clock_rate = clockRate;
@@ -501,6 +510,7 @@ private:
     xs_video video;
     uint32_t videoSsrc = 0;
     std::array<xs_source, kMaxSources> sources{};
+    std::array<int64_t, kMaxSources> heardMs{};
     size_t sourceCount = 0;
     uint64_t audioPackets = 0, lastAudioPackets = 0, unknownPackets = 0;
     uint32_t keyframeRequests = 0, nacks = 0, seconds = 0;
@@ -650,8 +660,9 @@ struct xs_transport {
                 receiver->tick();
                 xs_picture_times times;
                 if (receiver->takeTimes(times)) input->shown(times);
-                if (std::chrono::steady_clock::now() >= next) {
-                    next += std::chrono::seconds(1);
+                if (const auto now = std::chrono::steady_clock::now(); now >= next) {
+                    // A process that was frozen does not make up for the seconds it missed
+                    next = (now - next > std::chrono::seconds(1) ? now : next) + std::chrono::seconds(1);
                     xs_second second;
                     receiver->second(second);
                     measurePath(second);
@@ -675,8 +686,10 @@ struct xs_transport {
         timerWake.notify_all();
         if (timer.joinable()) timer.join();
         if (input) input->stop();
-        receiver->stop();
-        receiver->setSender(nullptr);
+        if (receiver) {
+            receiver->stop();
+            receiver->setSender(nullptr);
+        }
         for (auto &[label, channel] : channels) channel->resetCallbacks();
         if (video) video->resetCallbacks();
         if (peer) {

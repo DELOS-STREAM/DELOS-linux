@@ -116,6 +116,9 @@ internal class LinuxTunnelRenderer(
     /** Framebuffers of the closed ones, deleted at the next draw in their context. */
     private val left = ArrayList<Pair<Long, Int>>()
 
+    /** What this computer could not make ready: tried again only by a start itself, not whenever the shell comes back. */
+    private val broken = HashSet<LaunchTunnel>()
+
     /** The tunnel to compile while nothing else happens; [Ahead] draws once for it. */
     private var ahead by mutableStateOf<LaunchTunnel?>(null)
 
@@ -128,10 +131,12 @@ internal class LinuxTunnelRenderer(
     fun Ahead() {
         val tunnel = ahead ?: return
         Canvas(Modifier.size(1.dp)) {
+            if (tunnel in broken) return@Canvas
             if (tunnel !in (world?.scenes ?: emptyMap()) || world?.handle != NativeVideoFrames.currentGlContext()) {
                 val context = gpuContext() ?: return@Canvas
                 val start = System.nanoTime()
                 if (guarded(context) { ready(tunnel) }) DiagLog.i(TAG, "${tunnel.name.lowercase()}: ready ahead in ${since(start)} ms") // l10n-ignore
+                else broken += tunnel
             }
         }
     }

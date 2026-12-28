@@ -20,17 +20,18 @@ internal class XboxLiveToken(val token: String, val userHash: String, val gamert
  */
 internal class XboxTokens(private val http: XboxHttp, private val clock: XboxClock, private val store: XboxStore, private val log: XboxLog) {
     // Also here, for a device whose Keystore cannot seal: the sign-in then lasts as long as the app
-    private var refresh: String? = store.refreshToken
+    @Volatile private var refresh: String? = store.refreshToken
     private var access: XboxAccessToken? = null
     private val grants = java.util.EnumMap<XboxOffering, XboxGrant>(XboxOffering::class.java)
 
-    val signedIn: Boolean @Synchronized get() = refresh != null
+    /** Never waits for a call that runs. */
+    val signedIn: Boolean get() = refresh != null
 
     /** Takes the tokens of a finished sign-in. */
     @Synchronized
     fun signIn(token: XboxAccessToken) {
-        grants.clear()
-        store.account = null
+        // Nothing of the account before, also when the answer brought no refresh token to replace its own
+        forget()
         accept(token)
     }
 
@@ -38,11 +39,16 @@ internal class XboxTokens(private val http: XboxHttp, private val clock: XboxClo
     @Synchronized
     fun signOut(): () -> Unit {
         val gone = refresh
+        forget()
+        return { restore(gone) }
+    }
+
+    private fun forget() {
         refresh = null
         access = null
         grants.clear()
         store.refreshToken = null
-        return { restore(gone) }
+        store.account = null
     }
 
     @Synchronized

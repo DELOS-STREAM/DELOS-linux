@@ -8,6 +8,10 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,6 +19,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -55,6 +61,23 @@ internal class XboxLiveLibrary(
         if (e.failure == XboxFailure.CANCELLED) throw CancellationException("stopped") else throw e
     }
 
+    // What is done for one game or picture, beside the three jobs above: it belongs to the account as well and ends with it
+    private var work = newWork()
+    private fun newWork() = CoroutineScope(scope.coroutineContext + SupervisorJob(scope.coroutineContext[Job]))
+
+    private suspend fun endWork() {
+        work.coroutineContext.job.cancelAndJoin()
+        work = newWork()
+    }
+
+    /** Runs [call] so that it outlives who asks and ends with the account; null then. */
+    private suspend fun <T> own(call: suspend () -> T?): T? = try {
+        work.async { call() }.await()
+    } catch (e: CancellationException) {
+        currentCoroutineContext().ensureActive()
+        null
+    }
+
     // ---- Opening and checking ----
 
     override fun shown() = begin(wish = false)
@@ -81,7 +104,13 @@ internal class XboxLiveLibrary(
         if (opened == now) return true
         check?.cancelAndJoin()
         ahead?.cancelAndJoin()
-        val kept = blocking { files.open(); files.read(now) }
+        val kept = blocking {
+            files.open()
+            files.read(now)?.let { kept ->
+                // Another account signed in since
+                if (kept.account != null && store.account.let { it != null && it != kept.account }) { files.forget(); null } else kept
+            }
+        }
         opened = now
         triedAt = null
         namesAt = kept?.namesAt ?: 0
@@ -107,6 +136,9 @@ internal class XboxLiveLibrary(
             val logins = blocking { cloud.logins(anew = false) }
             val grants = logins.mapNotNull { it.grant }
             if (grants.isEmpty()) return refused(logins)
+            // One login that did not work this time must not take its games, covers and records away
+            val before = flow.value.games.mapTo(HashSet()) { it.target.offering }
+            logins.firstNotNullOfOrNull { login -> login.refusal?.takeIf { login.offering in before && !definite(it) } }?.let { throw it }
             market = grants.firstNotNullOfOrNull { it.market } ?: market
             // A game in both lists is the plan's, unless only the other lets this account play it
             val titles = LinkedHashMap<String, XboxTitle>()
@@ -154,11 +186,19 @@ internal class XboxLiveLibrary(
         } catch (e: XboxException) {
             log.line("library: ${e.message}")
             flow.update { it.copy(opening = null, checking = false, failure = e.failure) }
+            // Microsoft no longer accepts the sign-in: its lists are nobody's
+            if (e.failure == XboxFailure.SIGNED_OUT) scope.launch {
+                forget()
+                flow.value = CloudLibrary(failure = XboxFailure.SIGNED_OUT)
+            }
         } catch (e: CancellationException) {
             flow.update { it.copy(opening = null, checking = false) }
             throw e
         }
     }
+
+    /** The account may not use this offer; any other refusal may be gone at the next try. */
+    private fun definite(refusal: XboxException) = refusal.code == "OfferingAccessDenied" || refusal.status == 404
 
     private fun grants(logins: List<XboxCloudLogin>) = logins.filter { it.grant != null }.map { it.offering }
 
@@ -172,6 +212,7 @@ internal class XboxLiveLibrary(
             else -> throw refusals.first()
         }
         ahead?.cancelAndJoin()
+        endWork()
         blocking { files.forget() }
         facts.forget()
         flow.value = CloudLibrary(access, checkedAt = wall())
@@ -222,7 +263,7 @@ internal class XboxLiveLibrary(
         return known to (failure == null)
     }
 
-    /** The covers the dashboard opens with. One that does not come is left to the job that fetches ahead. */
+    /** The covers the dashboard opens with, unless this is no time for that ([pause]). One that does not come is left to the job that fetches ahead. */
     private suspend fun firstCovers(addresses: List<String>, progress: (Int, Int) -> Unit) {
         val waiting = ArrayDeque(addresses)
         var done = 0
@@ -231,9 +272,9 @@ internal class XboxLiveLibrary(
         coroutineScope {
             repeat(WORKERS) {
                 launch {
-                    while (failed < GIVE_UP) {
+                    while (failed < GIVE_UP && pause() == null) {
                         val address = waiting.removeFirstOrNull() ?: break
-                        if (picture(address, CloudPicture.COVER) == null) failed++
+                        if (fetched(address, CloudPicture.COVER) is Fetched.Unreached) failed++
                         progress(++done, addresses.size)
                     }
                 }
@@ -241,10 +282,12 @@ internal class XboxLiveLibrary(
         }
     }
 
-    private suspend fun keep() {
-        val kept = KeptLibrary(flow.value, market, namesAt)
-        val language = opened ?: return
-        blocking { files.write(language, kept) }
+    private val keeping = Mutex()
+
+    /** One at a time, or two would write the same file, and an older state could be the last one. */
+    private suspend fun keep() = keeping.withLock {
+        val kept = KeptLibrary(flow.value, market, namesAt, store.account)
+        opened?.let { language -> blocking { files.write(language, kept) } }
     }
 
     // ---- Ahead ----
@@ -254,12 +297,15 @@ internal class XboxLiveLibrary(
     private val broken = HashMap<String, Int>()
     private val read = HashSet<String>()
     private var offlineUntil = 0L
-    private var failures = 0
+    // The covers that got no answer, one after the other: from [GIVE_UP] on that is the connection, not the pictures
+    private val unreached = ArrayList<String>()
+    /** The device could not keep what came: nothing is fetched ahead any more until the pictures are deleted or the app starts again. */
+    private var full = false
 
     override fun visible(ids: List<String>) { visible = ids }
 
     private fun goAhead() {
-        if (flow.value.games.isEmpty() || ahead?.isActive == true) return
+        if (flow.value.games.isEmpty() || ahead?.isActive == true || full) return
         offlineUntil = 0
         ahead = scope.launch { ahead() }
     }
@@ -275,8 +321,10 @@ internal class XboxLiveLibrary(
         val games = flow.value.games.sortedByDescending { it.playable }
         val covers = games.mapNotNullTo(LinkedHashSet()) { it.cover }
         val language = opened ?: return
-        while (true) {
+        while (!full) {
             val pause = pause()
+            // Nothing changes through a whole stream
+            if (pause == CloudPause.STREAM && flow.value.ahead?.pause == pause) { rest(PAUSE_MS); continue }
             wanted = covers.filterTo(LinkedHashSet()) { files.kept(it, CloudPicture.COVER) == null }
             val kept = covers.size - wanted.size
             // A cover the host does not have is not waited for
@@ -293,16 +341,21 @@ internal class XboxLiveLibrary(
         var told = clock.now()
         repeat(WORKERS) {
             launch {
-                while (pause() == null) {
+                while (!full && pause() == null) {
                     val address = nextCover() ?: break
-                    val got = picture(address, CloudPicture.COVER) != null
-                    if (got) failures = 0 else {
-                        broken[address] = (broken[address] ?: 0) + 1
-                        // One after the other: that is the connection, not the pictures
-                        if (++failures >= GIVE_UP) {
-                            failures = 0
-                            offlineUntil = clock.now() + OFFLINE_MS
-                            broken.clear()
+                    when (val got = fetched(address, CloudPicture.COVER)) {
+                        is Fetched.Kept -> unreached.clear()
+                        // The host answered, which says nothing of the connection
+                        is Fetched.None -> broken[address] = if (got.forGood) TRIES else (broken[address] ?: 0) + 1
+                        Fetched.Full -> full = true
+                        Fetched.Unreached -> {
+                            broken[address] = (broken[address] ?: 0) + 1
+                            unreached += address
+                            if (unreached.size >= GIVE_UP) {
+                                unreached.forEach(broken::remove)
+                                unreached.clear()
+                                offlineUntil = clock.now() + OFFLINE_MS
+                            }
                         }
                     }
                     if (clock.now() - told >= TELL_MS) {
@@ -335,10 +388,10 @@ internal class XboxLiveLibrary(
         coroutineScope {
             repeat(RECORD_WORKERS) {
                 launch {
-                    while (pause() == null) {
+                    while (!full && pause() == null) {
                         val part = parts.removeFirstOrNull() ?: break
                         try {
-                            val found = blocking { catalog.details(part).also { records -> records.values.forEach { files.write(language, it) } } }
+                            val found = blocking { catalog.details(part).also { records -> if (!records.values.all { files.write(language, it) }) full = true } }
                             facts += found
                             // Those without a record are not asked for in every round
                             part.forEach { if (it !in found) broken[it] = TRIES }
@@ -369,28 +422,45 @@ internal class XboxLiveLibrary(
 
     override fun kept(address: String, kind: CloudPicture): File? = files.kept(address, kind)
 
-    private val running = HashMap<Pair<String, CloudPicture>, Deferred<File?>>()
-
-    override suspend fun picture(address: String, kind: CloudPicture): File? = withContext(scope.coroutineContext[kotlin.coroutines.ContinuationInterceptor]!!) {
-        files.kept(address, kind) ?: running.getOrPut(address to kind) {
-            // Of its own: who asked may leave the screen, and another waits for the same one
-            scope.async { try { load(address, kind) } finally { running -= address to kind } }
-        }.await()
+    /** What became of a picture that was asked for. */
+    private sealed interface Fetched {
+        class Kept(val file: File) : Fetched
+        /** The host has none, or what it sent is no picture; not [forGood]: a fault on its side. */
+        class None(val forGood: Boolean) : Fetched
+        data object Unreached : Fetched
+        data object Full : Fetched
     }
 
-    private suspend fun load(address: String, kind: CloudPicture): File? {
-        val url = XboxCatalogPictures.url(address, kind.width) ?: return null
+    private val running = HashMap<Pair<String, CloudPicture>, Deferred<Fetched>>()
+
+    override suspend fun picture(address: String, kind: CloudPicture): File? = withContext(scope.coroutineContext[kotlin.coroutines.ContinuationInterceptor]!!) {
+        (fetched(address, kind) as? Fetched.Kept)?.file
+    }
+
+    private suspend fun fetched(address: String, kind: CloudPicture): Fetched = files.kept(address, kind)?.let { Fetched.Kept(it) } ?: own {
+        running.getOrPut(address to kind) {
+            // Of its own: another may wait for the same one
+            work.async { try { load(address, kind) } finally { running -= address to kind } }
+        }.await()
+    } ?: Fetched.Unreached
+
+    private suspend fun load(address: String, kind: CloudPicture): Fetched {
+        val url = XboxCatalogPictures.url(address, kind.width) ?: return Fetched.None(forGood = true)
         return try {
             blocking {
                 val bytes = pictures.fetch(url, null)!!.bytes
-                if (XboxCatalogPictures.isPicture(bytes)) files.keep(address, kind, bytes) else null
+                if (!XboxCatalogPictures.isPicture(bytes)) Fetched.None(forGood = true) else files.keep(address, kind, bytes)?.let { Fetched.Kept(it) } ?: Fetched.Full
             }
+        } catch (e: XboxNoPicture) {
+            Fetched.None(forGood = e.code < 500)
         } catch (_: IOException) {
-            null
+            Fetched.Unreached
         }
     }
 
-    override suspend fun details(id: String): CloudDetails? {
+    override suspend fun details(id: String): CloudDetails? = own { record(id) }
+
+    private suspend fun record(id: String): CloudDetails? {
         val language = opened ?: return null
         val kept = blocking { files.details(language, id) }
         if (kept != null && wall() - kept.second < RECORD_FRESH_MS) return kept.first
@@ -403,13 +473,15 @@ internal class XboxLiveLibrary(
         }
     }
 
-    override suspend fun facts(id: String): CloudFacts? {
+    override suspend fun facts(id: String): CloudFacts? = own { factsOf(id) }
+
+    private suspend fun factsOf(id: String): CloudFacts? {
         val game = flow.value.byId[id] ?: return null
         // The record names the studio and the year, which tell two games of one name apart
-        val record = details(id) ?: return null
+        val record = record(id) ?: return null
         // Kept facts at once; what is due is asked for behind them and shows the next time
         facts.kept(record)?.let { kept ->
-            scope.launch { facts.of(record) { english(game) } }
+            work.launch { facts.of(record) { english(game) } }
             return kept
         }
         return facts.of(record) { english(game) }
@@ -435,7 +507,8 @@ internal class XboxLiveLibrary(
         return optional("wait", null) { cloud.wait(target)?.let { (it / 60).toInt() } }
     }
 
-    private var others = emptyList<Pair<XboxOffering, String>>()
+    // What [running] found last; null when it could not ask
+    private var others: List<Pair<XboxOffering, String>>? = null
 
     override suspend fun running(): CloudRunning? {
         if (flow.value.access != CloudAccess.ALLOWED) return null
@@ -445,16 +518,16 @@ internal class XboxLiveLibrary(
                 val sessions = try { cloud.activeSessions(offering) } catch (e: XboxException) { if (e.failure == XboxFailure.REFUSED) emptyList() else throw e }
                 sessions.map { offering to it }
             }
-        }.orEmpty()
-        others = open.map { (offering, session) -> offering to session.address }
-        val (offering, session) = open.firstOrNull() ?: return null
-        return CloudRunning(session.title?.let { title -> flow.value.games.firstOrNull { it.target == XboxTarget(offering, title) } })
+        }
+        others = open?.map { (offering, session) -> offering to session.address }
+        val (offering, session) = open?.firstOrNull() ?: return null
+        return CloudRunning(session.title?.let { title -> flow.value.games.firstOrNull { it.target == XboxTarget(offering, title) } }, open.size)
     }
 
     override suspend fun endRunning(): Boolean {
-        val sessions = others
+        val sessions = others ?: return false
         val over = optional("session end", false) { sessions.groupBy({ it.first }, { it.second }).map { (offering, addresses) -> cloud.end(offering, addresses) }.all { it } }
-        if (over) others = emptyList()
+        if (over) others = null
         return over
     }
 
@@ -466,6 +539,7 @@ internal class XboxLiveLibrary(
         withContext(scope.coroutineContext[kotlin.coroutines.ContinuationInterceptor]!!) {
             ahead?.cancelAndJoin()
             blocking { files.deletePictures() }
+            full = false
             flow.update { library -> library.copy(ahead = CloudAhead(0, library.games.mapNotNullTo(HashSet()) { it.cover }.size)) }
         }
     }
@@ -473,12 +547,15 @@ internal class XboxLiveLibrary(
     /** The account signs out, or another one signs in: nothing of its lists stays. */
     suspend fun forget() {
         for (job in listOf(opening, check, ahead)) job?.cancelAndJoin()
+        endWork()
         blocking { files.forget() }
         facts.forget()
         opened = null
         triedAt = null
-        others = emptyList()
+        others = null
         broken.clear()
+        unreached.clear()
+        full = false
         read.clear()
         flow.value = CloudLibrary()
     }

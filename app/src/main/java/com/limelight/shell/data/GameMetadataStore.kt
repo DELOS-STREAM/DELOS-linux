@@ -200,7 +200,7 @@ class GameMetadataStore internal constructor(
             } catch (error: Exception) {
                 // A cancelled call can surface as an I/O error; that is not a provider failure.
                 currentCoroutineContext().ensureActive()
-                DiagLog.w("Metadata", "Game details failed for IGDB ${candidate.id}: ${error.javaClass.simpleName}: ${error.message}")
+                DiagLog.w("Metadata", "Game details failed${if (game.timeOnly) "" else " for IGDB ${candidate.id}"}: ${error.javaClass.simpleName}: ${error.message}")
                 val failed = data.copy(detailsFailedAt = clock())
                 try {
                     withContext(io) { write(game, failed) }

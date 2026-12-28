@@ -54,6 +54,9 @@ internal object TunnelRenderer {
         /** The first frame is there; on the main thread. */
         @Volatile var onReady: (() -> Unit)? = null
 
+        /** No frame comes any more; on the main thread. */
+        @Volatile var onFailed: (() -> Unit)? = null
+
         /** Shows [frame] as soon as the thread gets to it; one it did not get to in time is left out. */
         fun draw(frame: TunnelFrame) {
             if (released.get()) return
@@ -73,6 +76,7 @@ internal object TunnelRenderer {
         fun release() {
             if (!released.compareAndSet(false, true)) return
             onReady = null
+            onFailed = null
             handler.post {
                 close(this)
                 surface.release()
@@ -163,6 +167,8 @@ internal object TunnelRenderer {
     // Only on the thread
     private var world: World? = null
     private val outputs = HashSet<Output>()
+    /** What this device could not make ready: tried again only by a start itself, not whenever the shell comes back. */
+    private val broken = HashSet<LaunchTunnel>()
 
     /** Set by the debug benchmark. */
     @Volatile var probe: TunnelProbe? = null
@@ -170,12 +176,13 @@ internal object TunnelRenderer {
     /** Makes [tunnel] ready ahead of a start. */
     fun prepare(tunnel: LaunchTunnel) {
         handler.post {
+            if (tunnel in broken) return@post
             // The end the last use planned would take this one away again
             handler.removeCallbacks(end)
             // Beside the interface, not against it: compiling keeps a core busy
             Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND)
             val start = System.nanoTime()
-            if (guarded(null) { ready(tunnel) }) Log.i(TAG, "${tunnel.name.lowercase()}: ready ahead in ${since(start)} ms")
+            if (guarded(null) { ready(tunnel) }) Log.i(TAG, "${tunnel.name.lowercase()}: ready ahead in ${since(start)} ms") else broken += tunnel
             Process.setThreadPriority(Process.THREAD_PRIORITY_DISPLAY)
         }
     }
@@ -198,7 +205,10 @@ internal object TunnelRenderer {
         true
     } catch (e: RuntimeException) {
         Log.w(TAG, "no tunnel: ${e.message}")
-        output?.failed = true
+        if (output != null) {
+            output.failed = true
+            main.post { output.onFailed?.invoke() }
+        }
         destroy()
         false
     }
@@ -215,7 +225,12 @@ internal object TunnelRenderer {
         val context = EGL14.eglCreateContext(display, config, EGL14.EGL_NO_CONTEXT, intArrayOf(EGL14.EGL_CONTEXT_CLIENT_VERSION, 3, EGL14.EGL_NONE), 0)
         check(context != EGL14.EGL_NO_CONTEXT) { "no context, EGL ${EGL14.eglGetError()}" }
         val rest = EGL14.eglCreatePbufferSurface(display, config, intArrayOf(EGL14.EGL_WIDTH, 1, EGL14.EGL_HEIGHT, 1, EGL14.EGL_NONE), 0)
-        check(EGL14.eglMakeCurrent(display, rest, rest, context)) { "not current, EGL ${EGL14.eglGetError()}" }
+        if (!EGL14.eglMakeCurrent(display, rest, rest, context)) {
+            val error = EGL14.eglGetError()
+            EGL14.eglDestroySurface(display, rest)
+            EGL14.eglDestroyContext(display, context)
+            error("not current, EGL $error")
+        }
         return World(display, context, config, rest)
     }
 

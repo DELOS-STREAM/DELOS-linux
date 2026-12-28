@@ -4,7 +4,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import com.google.gson.JsonParser
 import com.limelight.online.SealedRecord
 import com.limelight.online.TokenSeal
-import com.limelight.online.accountHttp
 import com.limelight.online.platformSeal
 import com.limelight.shell.data.decodeImageBytes
 import com.limelight.shell.platform.Context
@@ -73,11 +72,15 @@ internal class XboxProfileCache(context: Context, private val log: XboxLog, seal
 /** A picture's file and its [version] at its address (the host's ETag), null when the host names none. */
 internal class XboxPictureFile(val bytes: ByteArray, val version: String?)
 
+/** The host answered with HTTP [code] and has no picture to give. */
+internal class XboxNoPicture(val code: Int) : IOException("HTTP $code")
+
 /**
  * The port to the player's picture: the file at an address, or null when it is still the one of [version] there; IOException without an answer. No token goes
  * there. Blocking.
  */
 internal fun interface XboxPictures {
+    /** [XboxNoPicture] when the host answered without a picture; any other failure is the connection's. */
     @Throws(IOException::class)
     fun fetch(url: String, version: String?): XboxPictureFile?
 }
@@ -85,14 +88,14 @@ internal fun interface XboxPictures {
 /** [XboxPictures] over the shared account client. A redirect is not followed: it could lead away from Microsoft's hosts. */
 internal object OkXboxPictures : XboxPictures {
     private const val LIMIT = 2L * 1024 * 1024
-    private val client by lazy { accountHttp.newBuilder().followRedirects(false).followSslRedirects(false).build() }
+    private val client get() = xboxClient
 
     override fun fetch(url: String, version: String?): XboxPictureFile? = client.newCall(Request.Builder().url(url).build()).execute().use { answer ->
-        if (!answer.isSuccessful) throw IOException("HTTP ${answer.code}")
+        if (!answer.isSuccessful) throw XboxNoPicture(answer.code)
         // The host does not know conditional requests (2026-12-28), but its answer names the version before the file: the rest is not fetched
         if (version != null && answer.header("ETag") == version) return null
         val source = answer.body.source()
-        if (source.request(LIMIT + 1)) throw IOException("too large")
+        if (source.request(LIMIT + 1)) throw XboxNoPicture(answer.code)
         XboxPictureFile(source.readByteArray(), answer.header("ETag"))
     }
 }

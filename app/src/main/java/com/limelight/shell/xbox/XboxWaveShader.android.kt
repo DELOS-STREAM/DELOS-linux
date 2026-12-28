@@ -18,8 +18,8 @@ internal object XboxWaveShader {
     val available: Boolean get() = program != null
 
     /** Draws the wave [seconds] into its clock on a canvas in stage px, [width] × [height] of them. */
-    fun draw(scope: DrawScope, width: Float, height: Float, seconds: Float, dark: Boolean) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) program?.draw(scope, width, height, seconds, dark)
+    fun draw(scope: DrawScope, width: Float, height: Float, seconds: Float, greens: XboxWave.Greens) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) program?.draw(scope, width, height, seconds, greens)
     }
 
     @RequiresApi(Build.VERSION_CODES.TIRAMISU)
@@ -34,21 +34,20 @@ internal object XboxWaveShader {
     private class Program(private val shader: RuntimeShader) {
         private val brush = ShaderBrush(shader)
         private val frame = XboxWave.Frame()
-        private var colours: Map<String, FloatArray>? = null
+        private var colours: XboxWave.Greens? = null
 
         init { set(XboxWave.SHAPE) }
 
         private fun set(uniforms: Map<String, FloatArray>) = uniforms.forEach { (name, value) -> shader.setFloatUniform(name, value) }
 
-        fun draw(scope: DrawScope, width: Float, height: Float, seconds: Float, dark: Boolean) {
-            val theme = XboxWave.colours(dark)
-            if (colours !== theme) {
-                colours = theme
-                set(theme)
-                shader.setFloatUniform("light", if (dark) 0f else 1f)
+        fun draw(scope: DrawScope, width: Float, height: Float, seconds: Float, greens: XboxWave.Greens) {
+            if (colours !== greens) {
+                colours = greens
+                set(greens.uniforms)
+                shader.setFloatUniform("light", if (greens.dark) 0f else 1f)
             }
             shader.setFloatUniform("size", width, height)
-            set(frame.at(seconds, dark))
+            set(frame.at(seconds, greens))
             scope.drawRect(brush, size = Size(width, height))
         }
     }

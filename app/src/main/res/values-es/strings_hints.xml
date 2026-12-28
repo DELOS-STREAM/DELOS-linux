@@ -61,6 +61,5 @@
     <string name="stream_tour_rest">**%1$s** pone la consola en reposo y termina el stream. Tu juego queda en pausa.</string>
     <!-- The first XBOX stream: Back is the console's XBOX button -->
     <string name="hint_xbox_back">Aquí, {BACK} es el **botón XBOX** mientras lo mantienes pulsado.</string>
-    <string name="hint_xbox_back_touch">Aquí, el **gesto Atrás** pulsa el **botón XBOX**.</string>
     <string name="stream_tour_more_xbox">**%1$s** guarda el resto, como el botón XBOX y la vibración.</string>
 </resources>

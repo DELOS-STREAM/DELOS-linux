@@ -103,6 +103,11 @@ sealed interface Screen {
     /** A page of the XBOX side: the sign-in, the account's consoles, a start that failed. */
     data class Xbox(val step: com.limelight.shell.xbox.XboxStep, override val back: Screen?) : Screen
 
+    /** The games of Game Pass from the cloud, opened from the start screen's XBOX side. */
+    data object XboxCloud : Screen {
+        override val back: Screen get() = Start
+    }
+
     /** The XBOX stream settings and the account; [startTab] (an XboxSettingsTab name) and [startRow] open them on a tab and row. */
     data class XboxSettings(val startTab: String? = null, val startRow: String? = null) : Screen {
         override val back: Screen get() = Start
@@ -159,7 +164,7 @@ data class Otp(val pin: String, val passphrase: String)
  * back (shown without a controller) or a desktop window has its buttons; else only the brand.
  */
 fun Screen.barReach(windowControls: Boolean): com.limelight.shell.ui.BarReach = when {
-    main || this == Screen.Start || this is Screen.PsSettings || this is Screen.PsSettingsSearch || this is Screen.XboxSettings || this is Screen.XboxSettingsSearch -> com.limelight.shell.ui.BarReach.PILLS
+    main || this == Screen.Start || this == Screen.XboxCloud || this is Screen.PsSettings || this is Screen.PsSettingsSearch || this is Screen.XboxSettings || this is Screen.XboxSettingsSearch -> com.limelight.shell.ui.BarReach.PILLS
     back != null || windowControls -> com.limelight.shell.ui.BarReach.BACK
     else -> com.limelight.shell.ui.BarReach.BRAND
 }
@@ -213,6 +218,8 @@ sealed interface Layer {
     /** The library filter modal (Y on the home screen). */
     data object Filters : Layer
     data class Dialog(val dialog: DialogSpec) : Layer
+    /** Over the cloud's page: its filter, or the start of a game ([com.limelight.shell.xbox.XboxCloudLayer]). */
+    data class XboxCloud internal constructor(internal val sheet: com.limelight.shell.xbox.XboxCloudSheet) : Layer
     /** "Which console?" before the PlayStation settings (#180). */
     data object PsModel : Layer
 }
@@ -534,11 +541,15 @@ class ShellState(initial: Screen) {
      */
     private var settingsFromStart = false
 
+    /** The profile or the XBOX settings were opened from the cloud's page: back goes there. */
+    private var fromCloud = false
+
     fun navigate(to: Screen) {
         if (to == Screen.Settings) {
             if (screen == Screen.Start) settingsFromStart = true
             else if (screen.main) settingsFromStart = false
         }
+        if (screen == Screen.XboxCloud) fromCloud = true else if (to == Screen.Start || to == Screen.Home) fromCloud = false
         layer = null
         picker = null
         pickerReturn = null
@@ -559,7 +570,11 @@ class ShellState(initial: Screen) {
             else closeLayer()
             return true
         }
-        val to = (if (screen == Screen.Settings && settingsFromStart) Screen.Start else screen.back) ?: return false
+        val to = when {
+            screen == Screen.Settings && settingsFromStart -> Screen.Start
+            fromCloud && (screen == Screen.Profile || screen is Screen.XboxSettings) -> Screen.XboxCloud
+            else -> screen.back
+        } ?: return false
         navigate(to)
         return true
     }

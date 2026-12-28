@@ -78,7 +78,7 @@ class TvGuideHintTest {
     @Test fun onAnXboxOnlyADeviceWithABackOfItsOwnIsToldWhatItDoes() {
         val handheld = TutorialDevice(tv = false, touchscreen = true, pad = PadKind.HANDHELD, deviceBack = true)
         assertEquals(res.getString(R.string.hint_xbox_back), xboxHint(res, TutorialInput.CONTROLLER, handheld)!!.text)
-        assertEquals(res.getString(R.string.hint_xbox_back_touch), xboxHint(res, TutorialInput.TOUCH, handheld)!!.text)
+        assertNull("a phone's gesture opens the menu, as everywhere", xboxHint(res, TutorialInput.TOUCH, handheld))
         assertNull(xboxHint(res, TutorialInput.CONTROLLER, xboxTv))
         // The menu's hint names buttons, never the Back that is the XBOX button now
         val menu = streamHint(res, TutorialInput.CONTROLLER, handheld)

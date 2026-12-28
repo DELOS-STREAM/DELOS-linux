@@ -79,6 +79,7 @@
     <string name="xbox_menu_help_quit_game">Closes the game and stops streaming. Works at once, so save first.</string>
     <string name="xbox_tour_quit_game">**%1$s** closes the game and ends the stream. Save first!</string>
     <string name="xbox_cloud_wait">XBOX expects a wait of about %1$d min</string>
+    <string name="xbox_idle_warning">Still there? Press a button, or XBOX will end the stream.</string>
     <string name="xbox_menu_sleep_failed">The console did not go to sleep. The stream goes on.</string>
     <string name="xbox_side_refresh">Refresh consoles</string>
     <string name="xbox_account">Microsoft account</string>

@@ -37,6 +37,9 @@ internal class XboxChannels(private val port: XboxChannelPort, private val insta
         advance()
     }
 
+    /** Tries again what could not be sent. */
+    fun again() { if (!ready) advance() }
+
     private fun advance() {
         if (!handshakeSent && MESSAGE in open) {
             handshakeSent = port.sendText(MESSAGE, json("type" to "Handshake", "version" to "messageV1", "id" to uuid(), "cv" to "").toString())
@@ -96,16 +99,16 @@ internal class XboxChannels(private val port: XboxChannelPort, private val insta
         controllers.forEach { announce(it, false); announce(it, true) }
     }
 
-    /** A text of the server on [label]; nothing received on `control` means anything (8.2). */
-    fun received(label: String, text: String) {
-        if (label != MESSAGE) return
-        val o = parseObject(text) ?: return
+    /** A text of the server on [label]; nothing received on `control` means anything (8.2). True for the warning that it ends the stream if nobody plays. */
+    fun received(label: String, text: String): Boolean {
+        if (label != MESSAGE) return false
+        val o = parseObject(text) ?: return false
         val type = o.text("type")
         val target = o.text("target").orEmpty()
         when (type) {
             "HandshakeAck" -> {
                 if (!acknowledged) { acknowledged = true; advance() }
-                return
+                return false
             }
             "TransactionStart" -> port.sendText(MESSAGE,
                 json("type" to "TransactionComplete", "id" to o.text("id").orEmpty(), "content" to "", "cv" to "").toString())
@@ -113,8 +116,10 @@ internal class XboxChannels(private val port: XboxChannelPort, private val insta
         if (target.endsWith("/serverInitiatedDisconnect")) {
             val reason = XboxLog.code(o.text("content")?.let(::parseObject)?.text("reason")) ?: "unknown"
             log.line("channels: the server says $reason")
-            if (reason != "WarningForBeingIdle") endReason = reason
+            if (reason == "WarningForBeingIdle") return true
+            endReason = reason
         }
+        return false
     }
 
     /** Asks for a new keyframe as well as RTCP does (6.2). */

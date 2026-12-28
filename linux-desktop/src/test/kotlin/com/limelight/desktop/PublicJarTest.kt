@@ -21,14 +21,14 @@ class PublicJarTest : ShellSceneTest() {
         ZipFile(jar).use { zip ->
             val names = zip.entries().asSequence().filter { !it.isDirectory }.map { it.name }.toList()
             assertTrue("the shell is there", "com/limelight/shell/ShellKt.class" in names)
-            assertEquals(listOf("XboxColorsKt.class", "XboxSideMenuKt.class", "XboxStart.class", "XboxSupportKt.class"),
+            assertEquals(listOf("CloudNote", "XboxCloudBar", "XboxCloudSheet", "XboxColorsKt", "XboxSideMenuKt", "XboxStart", "XboxSupportKt"),
                 names.filter { it.endsWith(".class") && ("/xbox/" in it || it.substringAfterLast('/').startsWith("Xbox") || "CompanionXbox" in it) }
-                    .map { it.substringAfterLast('/') }.filter { it != "XboxStreams.class" }.sorted())
+                    .map { it.substringAfterLast('/').removeSuffix(".class").substringBefore('$') }.filter { it != "XboxStreams" }.distinct().sorted())
             assertFalse(names.any { "libdelos-xbox" in it || "datachannel" in it })
             val texts = names.filter { it.startsWith("delos/strings/") }
             assertEquals(11, texts.size)
             for (name in texts) zip.getInputStream(zip.getEntry(name)).reader().use { it.readText() }.let { text ->
-                assertFalse(name, "Game Pass" in text || "\"xbox_" in text || "hint_xbox" in text)
+                assertFalse(name, "Game Pass" in text || "Cloud Gaming" in text || "\"xbox_" in text || "hint_xbox" in text)
                 assertTrue("the other texts stay in $name", "settings_back_game_bar_title" in text)
             }
         }

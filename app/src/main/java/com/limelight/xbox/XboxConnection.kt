@@ -37,6 +37,10 @@ internal class XboxConnection(
     private val meteredNotice: ((Int) -> String)? = null,
     /** What the player reads about a queue of the cloud that takes that many minutes. */
     private val queueNotice: (Long) -> String,
+    /** What the player reads when the service is about to end the stream because nobody plays. */
+    private val idleNotice: () -> String,
+    /** The service did not confirm the end of the session ([XboxLeftSessions.endLater]). */
+    private val sessionLeft: () -> Unit = {},
     /** How many pictures the decoder gave back and how many were shown since the start. */
     private val decodedAndShown: Supplier<IntArray>,
     /** The decoder's average time per picture, in ms. */
@@ -73,8 +77,9 @@ internal class XboxConnection(
         meteredNotice?.let { listener.displayMessage(it(streamSettings.bitsPerSecond / 1000)) }
         val report = XboxReport(if (target.cloud) "cloud ${target.offering.id}" else "stream", streamSettings)
         stage = if (target.cloud) STAGE_CLOUD_SIGN_IN else STAGE_SESSION
-        listener.stageStarting(stage)
         try {
+            // Waits for the stop of an earlier stream (StreamStops), which the player may not want to
+            listener.stageStarting(stage)
             val factory = transports ?: throw XboxException(XboxFailure.TRANSPORT, "transport")
             val rumbles = XboxRumblePlayer(clock, ::play)
             val pictures = XboxVideo(videoRenderer, ::framesPerSecond, log, ::refused) { _, _ -> pictureStarted() }.also { video = it }
@@ -83,10 +88,12 @@ internal class XboxConnection(
             val media = object : XboxMedia {
                 override fun picture(frame: XboxVideoFrame): Boolean = try {
                     running && pictures.picture(frame)
-                } catch (e: XboxException) {
-                    // The video thread cannot end the stream; its own thread does
-                    failure = e
-                    worker?.interrupt()
+                } catch (e: Throwable) {
+                    // The video thread cannot end the stream; its own thread does. A decoder that gave up throws its own exceptions
+                    if (running) {
+                        failure = e as? XboxException ?: XboxException(XboxFailure.DECODER, XboxVideo.STAGE, code = e.javaClass.simpleName)
+                        interrupt()
+                    }
                     false
                 }
 
@@ -96,9 +103,10 @@ internal class XboxConnection(
                 override fun stage(stage: XboxStage) {}
                 override fun second(second: XboxSecond) = everySecond(second)
                 override fun rumble(rumble: XboxRumble) = rumbles.rumble(rumble)
+                override fun idle() = listener.displayMessage(idleNotice())
             }
             val api = XboxApi(http, tokens(), streamSettings.identity, log, target.offering)
-            XboxSession(api, tokens(), store, clock, log, ::queued).use { session ->
+            XboxSession(api, tokens(), store, clock, log, sessionLeft, ::queued).use { session ->
                 try {
                     // The region that knows the console is the one that starts it. Starting a session wakes a sleeping console, which takes a while
                     val asleep = !target.cloud && api.consoles().any { it.id == target.id && XboxStatus.of(it.power) == XboxStatus.ASLEEP }
@@ -112,6 +120,8 @@ internal class XboxConnection(
                     stream.controllers(controllers)
                     stream.run()
                 } finally {
+                    // From here on nothing cuts a wait short: the decoders may go only once the threads that use them are gone
+                    synchronized(interrupting) { cleaning = true; Thread.interrupted() }
                     report.states = session.states.toList()
                     report.region = api.region
                     report.startMs = session.startMs
@@ -125,6 +135,8 @@ internal class XboxConnection(
             }
         } catch (e: XboxException) {
             ended(failure ?: e, stage)
+        } catch (_: InterruptedException) {
+            ended(failure ?: XboxException(XboxFailure.CANCELLED, "wait"), stage)
         } finally {
             // The player's own end is none, wherever he chose it
             report.failure = failure?.takeUnless { it.quitByPlayer || started && it.failure == XboxFailure.CANCELLED }
@@ -133,6 +145,12 @@ internal class XboxConnection(
             if (target.cloud) XboxCloud.lastRun = lines
         }
     }
+
+    private val interrupting = Any()
+    private var cleaning = false
+
+    /** Ends the stream's waits, unless it is already ending. */
+    private fun interrupt() = synchronized(interrupting) { if (!cleaning) worker?.interrupt() }
 
     /** Where the start is, in the names the loader tells its lines for; on the stream's thread, but for the first picture's. */
     @Volatile private var stage = STAGE_SESSION
@@ -191,6 +209,7 @@ internal class XboxConnection(
         if (width.toLong() * height > most()) return most()
         prefs.width = width
         prefs.height = height
+        waited = 0
         listener.stageFailed(XboxVideo.STAGE, 0, -1)
         if (!listener.lowerVideoMode(null)) {
             refusalTold = true
@@ -212,6 +231,11 @@ internal class XboxConnection(
     private val flow = XboxFlow()
     private var poor = false
     private var quiet = 0
+    /** Seconds since the connection stands without a first picture. */
+    @Volatile private var waited = 0
+    /** Seconds in which whole pictures came and the decoder gave none back. */
+    private var stuck = 0
+    private var decodedBefore = 0
 
     private fun everySecond(second: XboxSecond) {
         val before = last?.let { it.packetsTotal + it.audioPacketsTotal }
@@ -221,6 +245,18 @@ internal class XboxConnection(
         run?.decodeTime(ms)
         val (decoded, shown) = decodedAndShown.get()
         flow.add(second, decoded, shown, ms)?.let(log::line)
+        if (!started) {
+            // Sound alone is no stream, and the cloud's hours run
+            if (++waited >= FIRST_PICTURE_SECONDS) throw XboxException(XboxFailure.TIMED_OUT, "first picture")
+        } else {
+            stuck = if (decoded > decodedBefore) 0 else if (second.frames > 0) stuck + 1 else stuck
+            decodedBefore = decoded
+            if (stuck >= STUCK_SECONDS) {
+                // The picture's thread may still wait for the decoder, and the transport for that thread
+                video?.giveUp()
+                throw XboxException(XboxFailure.DECODER, XboxVideo.STAGE, code = "stands_still")
+            }
+        }
         if (started && quiet >= POOR_SECONDS != poor) {
             poor = !poor
             listener.connectionStatusUpdate(if (poor) MoonBridge.CONN_STATUS_POOR else MoonBridge.CONN_STATUS_OKAY)
@@ -257,17 +293,15 @@ internal class XboxConnection(
 
     override fun stop() {
         running = false
-        val ending = worker
-        ending?.interrupt()
+        interrupt()
+        video?.giveUp()
         // Until the session is ended on the service, which takes XboxLeftSessions.LIMIT_MS at most; it goes on without us after that
-        runCatching { ending?.join(STOP_LIMIT_MS) }
+        runCatching { worker?.join(STOP_LIMIT_MS) }
         video?.close()
     }
 
-    override val systemBackIsGuide: Boolean get() = true
-
     override val problem: String?
-        get() = failure?.let { problemOf(it, started) }?.takeUnless { target.cloud && it == XboxProblem.UNREACHABLE }?.name
+        get() = failure?.let { problemOf(it, started) }?.takeUnless { if (target.cloud) it == XboxProblem.UNREACHABLE else it.cloud }?.name
 
     override fun describeFailure(res: ShellText, stage: String, errorCode: Int, name: String, decoderFailed: Boolean): ResultText =
         withReason(describeConsoleStreamFailure(res, stage, errorCode, decoderFailed))
@@ -362,6 +396,10 @@ internal class XboxConnection(
         const val STAGE_CLOUD_CONNECTION = "XBOX cloud connection"
         /** Seconds without a packet that show the poor-connection notice. */
         private const val POOR_SECONDS = 3
+        /** Protocol, 10. */
+        private const val FIRST_PICTURE_SECONDS = 15
+        /** Longer than any keyframe was waited for on a connection that still plays. */
+        private const val STUCK_SECONDS = 10
         private const val STOP_LIMIT_MS = XboxLeftSessions.LIMIT_MS + 2_000
 
         /** The stream activity's connection to [target] ([XboxTarget.text]) with the signed-in account. */
@@ -372,7 +410,7 @@ internal class XboxConnection(
                 XboxTransports.factory,
                 if (PsRoutes.metered?.invoke(context) == true) { kbps -> context.getString(R.string.ps_metered_notice, kbps / 1000,
                     String.format(Locale.getDefault(), "%.1f", PsPrefs.gigabytesPerHour(kbps))) } else null,
-                { minutes -> context.getString(R.string.xbox_cloud_wait, minutes) }, decodedAndShown, decodeTime)
+                { minutes -> context.getString(R.string.xbox_cloud_wait, minutes) }, { context.getString(R.string.xbox_idle_warning) }, { XboxLeftSessions.endLater(service) }, decodedAndShown, decodeTime)
         }
 
         /** The page of the XBOX side that explains [e]; null: the general one of a stream that failed. */
@@ -380,7 +418,12 @@ internal class XboxConnection(
             XboxFailure.SIGNED_OUT -> XboxProblem.SIGN_IN
             XboxFailure.CONSOLE_OFFLINE, XboxFailure.REMOTE_FEATURES_OFF, XboxFailure.CONSOLE_BUSY -> XboxProblem.UNREACHABLE
             XboxFailure.NO_NETWORK, XboxFailure.SERVICE_DOWN -> if (started) null else XboxProblem.SERVICE
-            XboxFailure.ENDED_BY_SERVICE -> if (e.code == "KickByNewSession") XboxProblem.OTHER_DEVICE else null
+            XboxFailure.ENDED_BY_SERVICE -> when (e.code) {
+                "KickByNewSession" -> XboxProblem.OTHER_DEVICE
+                "KickForBeingIdle" -> XboxProblem.IDLE
+                "KickForOutOfStreamingTime" -> XboxProblem.PLAYTIME
+                else -> null
+            }
             else -> null
         }
     }

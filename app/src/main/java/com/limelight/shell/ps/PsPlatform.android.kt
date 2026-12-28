@@ -42,7 +42,7 @@ internal fun prefetchPsStream(context: Context, consoleId: String) {
 
 internal fun launchPsStream(context: Context, consoleId: String, name: String, feedback: Feedback?, resumed: Boolean) {
     feedback?.play(Cue.STREAM_START)
-    com.limelight.shell.ui.LaunchHandoff.drawTunnel(context)
+    com.limelight.shell.ui.LaunchHandoff.startAlone(context)
     val intent = Intent(context, DelosStreamActivity::class.java)
         .putExtra(PsConnection.EXTRA_CONSOLE, consoleId)
         .putExtra(DelosStreamActivity.EXTRA_PC_NAME, name)

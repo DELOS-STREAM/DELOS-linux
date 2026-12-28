@@ -74,6 +74,7 @@
     <string name="xbox_menu_help_quit_game">Ferme le jeu et arrête le streaming, immédiatement. Sauvegarde avant.</string>
     <string name="xbox_tour_quit_game">**%1$s** ferme le jeu et arrête le stream. Sauvegarde d’abord !</string>
     <string name="xbox_cloud_wait">XBOX prévoit environ %1$d min d’attente</string>
+    <string name="xbox_idle_warning">Toujours là ? Appuie sur un bouton, sinon XBOX mettra fin au stream.</string>
     <string name="xbox_menu_sleep_failed">La console ne s’est pas mise en veille. Le stream continue.</string>
     <string name="xbox_side_refresh">Actualiser les consoles</string>
     <string name="xbox_account">Compte Microsoft</string>

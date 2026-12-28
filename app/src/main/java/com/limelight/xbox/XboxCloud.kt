@@ -79,7 +79,7 @@ internal class XboxTitleCounts(private val titles: List<XboxTitle>) {
  */
 internal class XboxCloud(private val http: XboxHttp, private val tokens: XboxTokens, store: XboxStore, private val clock: XboxClock, private val log: XboxLog) {
     private val apis = CLOUD.associateWith { XboxApi(http, tokens, XboxIdentity.WINDOWS, log, it) }
-    private val left = XboxLeftSessions(store, log) { apis[it] ?: XboxApi(http, tokens, XboxIdentity.WINDOWS, log, it) }
+    private val left = XboxLeftSessions(store, log, clock) { apis[it] ?: XboxApi(http, tokens, XboxIdentity.WINDOWS, log, it) }
 
     /** Tries both logins, [anew] or with what an earlier one gave while it is good; a refusal of one never fails the other. No network and a sign-in that is over are failures of all. */
     fun logins(anew: Boolean = true): List<XboxCloudLogin> = CLOUD.map { offering ->
@@ -146,7 +146,7 @@ internal class XboxCloud(private val http: XboxHttp, private val tokens: XboxTok
     fun activeSessions(offering: XboxOffering): List<XboxLeftSessions.Active> = left.activeSessions(offering)
 
     /** Ends [sessions], which the player agreed to; false when one could not be ended. */
-    fun end(offering: XboxOffering, sessions: List<String>): Boolean = sessions.map { left.end(XboxLeftSessions.Left(offering, it)) }.all { it }
+    fun end(offering: XboxOffering, sessions: List<String>): Boolean = sessions.map { left.end(left.left(offering, it)) }.all { it }
 
     companion object {
         val CLOUD = listOf(XboxOffering.CLOUD, XboxOffering.CLOUD_FREE)

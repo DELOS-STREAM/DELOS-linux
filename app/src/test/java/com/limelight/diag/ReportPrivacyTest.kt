@@ -215,4 +215,13 @@ class ReportPrivacyTest {
         assertTrue("090909" in found.identifiers)
         assertFalse("a value that is not base64 adds nothing", found.secrets.any { it.contains("not base64") })
     }
+
+    @Test fun theNameOfAnXboxIsNeitherWrittenNorSent() {
+        context.getSharedPreferences("xbox", Context.MODE_PRIVATE).edit().putString("consoles", """[{"id":"F4001122334455AA","name":"Attic console","type":"XboxOneS"}]""").commit()
+        val found = ScrubContextCollector.collect(context)
+        assertTrue("Attic console" in found.pcNames && "F4001122334455AA" in found.identifiers)
+        fun result(side: com.limelight.shell.side.PlatformSide) = com.limelight.shell.StreamResult(com.limelight.shell.StreamResultKind.HOST_CLOSED, "Attic console ended", "", "code", "", "Attic console", -1, "", "x", side)
+        assertEquals("Stream ended: HOST_CLOSED (code)", com.limelight.shell.StreamOutcome.endedLine(result(com.limelight.shell.side.PlatformSide.XBOX)))
+        assertTrue("Attic console ended" in com.limelight.shell.StreamOutcome.endedLine(result(com.limelight.shell.side.PlatformSide.PLAYSTATION)))
+    }
 }

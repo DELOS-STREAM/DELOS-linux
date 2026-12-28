@@ -6,7 +6,7 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 
 /** The lists as they are kept: [library] without what only a running check knows, the country they are for, and when all names were asked for last. */
-internal class KeptLibrary(val library: CloudLibrary, val market: String, val namesAt: Long)
+internal class KeptLibrary(val library: CloudLibrary, val market: String, val namesAt: Long, /** Whose it is ([XboxStore.account]); null when that was not known. */ val account: String? = null)
 
 /**
  * The cloud library on the device, under [root] (the app's own files, left out of backups): the lists and full records of the signed-in account per
@@ -20,7 +20,7 @@ internal class XboxLibraryStore(private val root: File, private val log: XboxLog
 
     /** Learns which pictures there are; once, before anything else is asked. */
     fun open() {
-        for (kind in CloudPicture.entries) folder(kind).list()?.filterTo(there.getValue(kind)) { !it.endsWith(PART) }
+        for (kind in CloudPicture.entries) folder(kind).listFiles()?.forEach { if (!it.name.endsWith(PART) && it.length() > 0) there.getValue(kind) += it.name }
     }
 
     // ---- Lists ----
@@ -49,7 +49,8 @@ internal class XboxLibraryStore(private val root: File, private val log: XboxLog
         return runCatching { details(id, parseObject(file.readText())!!) to file.lastModified() }.getOrElse { file.delete(); null }
     }
 
-    fun write(locale: String, details: CloudDetails) { record(locale, details.id)?.let { file -> put(file) { it.writeText(json(details).toString()) } } }
+    /** False when the device has no room for it. */
+    fun write(locale: String, details: CloudDetails): Boolean = record(locale, details.id)?.let { file -> put(file) { it.writeText(json(details).toString()) } } != false
 
     fun dropDetails(locale: String, ids: Collection<String>) = ids.forEach { record(locale, it)?.delete() }
 
@@ -127,7 +128,7 @@ internal class XboxLibraryStore(private val root: File, private val log: XboxLog
             if (value == null || value == "" || value == false || value is List<*> && value.isEmpty()) null else key to value }.toTypedArray())
 
         fun json(kept: KeptLibrary): JsonObject = kept.library.run {
-            slim("version" to VERSION, "market" to kept.market, "namesAt" to kept.namesAt, "checkedAt" to checkedAt, "access" to access.name, "plan" to plan,
+            slim("version" to VERSION, "market" to kept.market, "namesAt" to kept.namesAt, "account" to kept.account, "checkedAt" to checkedAt, "access" to access.name, "plan" to plan,
                 "time" to time?.let { slim("left" to it.leftMinutes, "total" to it.totalMinutes, "unlimited" to it.unlimited, "resets" to it.resets?.name) },
                 "games" to games.map { g ->
                     slim("id" to g.id, "target" to g.target.text, "name" to g.name, "playable" to g.playable, "publisher" to g.publisher, "categories" to g.categories, "cover" to g.cover,
@@ -145,7 +146,7 @@ internal class XboxLibraryStore(private val root: File, private val log: XboxLog
             return KeptLibrary(CloudLibrary(CloudAccess.valueOf(o.text("access")!!), o.text("plan"),
                 o.child("time")?.let { CloudTime(it.long("left")?.toInt() ?: 0, it.long("total")?.toInt(), it.flag("unlimited"), CloudReset.entries.firstOrNull { r -> r.name == it.text("resets") }) }, games,
                 o.children("recent").map { CloudPlayed(it.text("id")!!, it.long("at")) }, o.texts("new"), o.texts("leaving"), o.texts("popular"), checkedAt = o.long("checkedAt")),
-                o.text("market")!!, o.long("namesAt") ?: 0)
+                o.text("market")!!, o.long("namesAt") ?: 0, o.text("account"))
         }
 
         fun json(d: CloudDetails): JsonObject = slim("description" to d.description, "summary" to d.summary, "publisher" to d.publisher, "developer" to d.developer, "released" to d.released.kept(),

@@ -1167,6 +1167,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             // A surface that appears after a cancel must not start a connection
             if (loaderCancelled || isFinishing()) return;
             connecting = true;
+            // An XBOX may wake for minutes and a game of the cloud wait in a queue: a display that went to sleep would end the start
+            if (xboxConsoleId != null) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             conn.start(new AndroidAudioRenderer(DelosStreamActivity.this, prefConfig.enableAudioFx, conn::getPendingAudioDurationMs,
                     soundOnDevice(), !isConsole() && prefConfig.lowLatencyAudio),
                     inputOnly ? new com.limelight.binding.video.NoPictureRenderer() : decoderRenderer, DelosStreamActivity.this);
@@ -2389,11 +2391,6 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         // Delos: Back cancels the loader while it shows, else it opens the stream menu
         if (isLoaderCancellable()) {
             cancelLoader();
-            return;
-        }
-        // On an XBOX it is the XBOX button. This Back (the system's gesture, a remote's) has no release of its own: one short press
-        if (conn instanceof ConsoleConnection && ((ConsoleConnection) conn).getSystemBackIsGuide()) {
-            if (connected) controllerHandler.tapGuide();
             return;
         }
         LimeLog.info("System Back: opens the stream menu");

@@ -235,12 +235,9 @@ internal fun playStationHint(res: ShellText, input: TutorialInput, device: Tutor
     }
 }
 
-/** The first XBOX stream: the device's Back is the XBOX button there; null where nothing has such a Back (a pad's own Guide needs no hint). */
-internal fun xboxHint(res: ShellText, input: TutorialInput, device: TutorialDevice): HintContent? = when {
-    input == TutorialInput.CONTROLLER && device.pad == PadKind.HANDHELD -> HintContent(res.getString(R.string.hint_xbox_back), glyphs = listOf(listOf(PAD_BACK)), icon = Symbols.XBOX_MARK)
-    input == TutorialInput.TOUCH && device.deviceBack -> HintContent(res.getString(R.string.hint_xbox_back_touch), icon = Symbols.XBOX_MARK)
-    else -> null
-}
+/** The first XBOX stream: a handheld's Back is the XBOX button there; null where nothing has such a Back (a pad's own Guide needs no hint). */
+internal fun xboxHint(res: ShellText, input: TutorialInput, device: TutorialDevice): HintContent? =
+    if (input == TutorialInput.CONTROLLER && device.pad == PadKind.HANDHELD) HintContent(res.getString(R.string.hint_xbox_back), glyphs = listOf(listOf(PAD_BACK)), icon = Symbols.XBOX_MARK) else null
 
 /** The profile's settings, for the hints outside the shell (the stream window). */
 internal fun hintPrefs(context: com.limelight.shell.platform.Context) = ProfileStore.currentSettings(context)

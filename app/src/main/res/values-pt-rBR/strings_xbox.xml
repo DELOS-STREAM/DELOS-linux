@@ -74,6 +74,7 @@
     <string name="xbox_menu_help_quit_game">Fecha o jogo e para a transmissão na hora. Salve antes.</string>
     <string name="xbox_tour_quit_game">**%1$s** fecha o jogo e encerra o stream. Salve antes!</string>
     <string name="xbox_cloud_wait">O XBOX prevê uma espera de cerca de %1$d min</string>
+    <string name="xbox_idle_warning">Ainda está aí? Aperte um botão ou o XBOX vai encerrar o stream.</string>
     <string name="xbox_menu_sleep_failed">O console não entrou em suspensão. O stream continua.</string>
     <string name="xbox_side_refresh">Atualizar consoles</string>
     <string name="xbox_account">Conta Microsoft</string>

@@ -242,13 +242,13 @@ fun Heading(title: String, sub: String? = null, small: Boolean = false) {
     }
 }
 
-/** A small spinning ring: something is being downloaded or prepared. */
+/** A small spinning ring: something is being downloaded or prepared. [stroke]: the thickness of its line, for a ring that stands around something. */
 @Composable
-fun Spinner(size: Float, modifier: Modifier = Modifier, color: Color = LocalDelosColors.current.accent) {
+fun Spinner(size: Float, modifier: Modifier = Modifier, color: Color = LocalDelosColors.current.accent, stroke: Float = size * .12f) {
     val turn = rememberInfiniteTransition(label = "spinner")
     val angle by turn.animateFloat(0f, 360f, infiniteRepeatable(tween(900, easing = LinearEasing)), label = "spinnerAngle")
     androidx.compose.foundation.Canvas(modifier.size(size.px)) {
-        val stroke = this.size.minDimension * .12f
+        val stroke = this.size.minDimension * (stroke / size)
         drawArc(color.copy(alpha = .25f), 0f, 360f, false, style = Stroke(stroke), topLeft = Offset(stroke / 2, stroke / 2), size = Size(this.size.width - stroke, this.size.height - stroke))
         drawArc(color, angle, 100f, false, style = Stroke(stroke, cap = StrokeCap.Round), topLeft = Offset(stroke / 2, stroke / 2), size = Size(this.size.width - stroke, this.size.height - stroke))
     }
@@ -864,6 +864,8 @@ fun TextFieldPill(
     breath: FocusBreath? = null,
     /** What is typed, for the DELOS keyboard's field bar (a dialog's title); the [placeholder] without one. */
     label: String? = null,
+    /** A field its screen came for: it takes the focus and opens its keyboard by itself, once. */
+    opened: Boolean = false,
     onDone: () -> Unit = {},
 ) {
     val colors = LocalDelosColors.current
@@ -906,6 +908,14 @@ fun TextFieldPill(
         return true
     }
     if (entry != null) DisposableEffect(entry, state) { onDispose { entry.fieldGone(state) } }
+    if (opened) androidx.compose.runtime.LaunchedEffect(state) {
+        androidx.compose.runtime.withFrameNanos { }
+        runCatching { fieldFocus.requestFocus() }
+        if (!openEntry()) {
+            engaged = true
+            activated = true
+        }
+    }
     BasicTextField(
         state = state,
         modifier = modifier

@@ -25,6 +25,7 @@ class XboxShellTest : ShellSceneTest() {
     override fun close() {
         XboxDebug.on = false
         XboxDebug.demo = null
+        XboxDebug.demoLibrary = null
         XboxWorld.preview = null
         XboxDesktopStreams.launch = null
         XboxTransports.factory = null
@@ -70,6 +71,20 @@ class XboxShellTest : ShellSceneTest() {
             assertTrue("still the code's page: ${shell.screen}", (shell.screen as? Screen.Xbox)?.step is XboxStep.Code)
         } finally {
             window.close()
+        }
+    }
+
+    /** The cloud's library with invented games. */
+    @Test fun theCloudsLibraryFollowsTheTheme() {
+        for (theme in listOf(ThemeChoice.LIGHT, ThemeChoice.DARK)) {
+            val window = shellAt(Screen.XboxCloud, WIDE, theme, PlatformSide.XBOX)
+            try {
+                window.run(60)
+                assertEquals(Screen.XboxCloud, shell.screen)
+                keep("xbox-cloud-${theme.name.lowercase()}", window)
+            } finally {
+                window.close()
+            }
         }
     }
 }

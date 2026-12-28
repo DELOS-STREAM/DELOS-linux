@@ -61,6 +61,5 @@
     <string name="stream_tour_rest">**%1$s** uspí konzoli a ukončí stream. Hra zůstane pozastavená.</string>
     <!-- The first XBOX stream: Back is the console's XBOX button -->
     <string name="hint_xbox_back">{BACK} je tady **tlačítko XBOX**, po celou dobu, co ho držíš.</string>
-    <string name="hint_xbox_back_touch">**Gesto Zpět** tady stiskne **tlačítko XBOX**.</string>
     <string name="stream_tour_more_xbox">**%1$s** skrývá zbytek, třeba tlačítko XBOX a vibrace.</string>
 </resources>

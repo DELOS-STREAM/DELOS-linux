@@ -90,8 +90,9 @@ class PsConnection(context: Context, private val consoleId: String, private val 
 
     private fun connect() {
         val c = console
-        listener.stageStarting(STAGE_WAKE)
         try {
+            // Waits for the stop of an earlier stream (StreamStops), which a stop of this one interrupts
+            listener.stageStarting(STAGE_WAKE)
             if (c == null) throw PsException("console $consoleId is not paired")
             if (resumeParked(c)) return
             // Mobile data: the stream keeps to the metered bitrate, and the player sees what an hour of it uses

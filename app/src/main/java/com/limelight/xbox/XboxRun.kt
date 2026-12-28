@@ -67,8 +67,11 @@ internal class XboxRun(
         fun stage(stage: XboxStage)
         fun second(second: XboxSecond)
         fun rumble(rumble: XboxRumble) {}
+        /** The service will end the stream soon because nobody plays. */
+        fun idle() {}
     }
 
+    // Without a bound, and never put(): that throws in a thread that was interrupted
     private val inbox = LinkedBlockingQueue<XboxEvent>()
     private val local = ArrayList<XboxCandidate>()
     private var localComplete = false
@@ -85,7 +88,7 @@ internal class XboxRun(
     fun run() {
         listener.stage(XboxStage.NEGOTIATING)
         val request = XboxTransportRequest(XboxOffer.audioSection(), XboxOffer.videoSection(settings.offer, settings.bitsPerSecond), settings)
-        val opened = transports.open(request, media) { inbox.put(it) } ?: throw XboxException(XboxFailure.TRANSPORT, "transport")
+        val opened = transports.open(request, media) { inbox.offer(it) } ?: throw XboxException(XboxFailure.TRANSPORT, "transport")
         opened.use {
             channels = XboxChannels(it, store.installId, uuid, log, settings.picture)
             if (settings.withInput) channels.controller(0, true)
@@ -106,7 +109,7 @@ internal class XboxRun(
     }
 
     /** The controllers that are there now, one bit each. The first one always is: the screen and the device's own controls play as it. */
-    fun controllers(mask: Int) { if (settings.withInput) inbox.put(XboxEvent.Controllers(mask or 1)) }
+    fun controllers(mask: Int) { if (settings.withInput) inbox.offer(XboxEvent.Controllers(mask or 1)) }
 
     fun controller(index: Int, pad: XboxPad) {
         if (index !in pads.indices || !settings.withInput) return
@@ -117,7 +120,7 @@ internal class XboxRun(
     }
 
     /** Asks the running stream for another picture (this device's decoder refused the one that came). */
-    fun ask(picture: XboxWantedPicture) { inbox.put(XboxEvent.Wanted(picture)) }
+    fun ask(picture: XboxWantedPicture) { inbox.offer(XboxEvent.Wanted(picture)) }
 
     fun keepAwake() = synchronized(pads) { transport }?.keepAwake()
     fun decodeTime(ms: Int) = synchronized(pads) { transport }?.decodeTime(ms)
@@ -189,7 +192,8 @@ internal class XboxRun(
 
     private fun stream() {
         val until = settings.seconds?.let { clock.now() + it * 1000L + COUNT_GRACE_MS } ?: Long.MAX_VALUE
-        var heard = clock.now()
+        val from = clock.now()
+        var heard = from
         var packets = 0L
         while (report.counted < (settings.seconds ?: Int.MAX_VALUE) && clock.now() < until) {
             next(until)
@@ -201,6 +205,8 @@ internal class XboxRun(
             if (now != packets) { packets = now; heard = clock.now() }
             // A connection the transport still holds for alive although nothing comes over it
             if (settings.seconds == null && clock.now() - heard >= SILENCE_LIMIT_MS) throw XboxException(XboxFailure.CONNECTION_LOST, "stream", code = "silence")
+            // Picture and sound, but nothing the player presses gets there
+            if (settings.seconds == null && !channels.ready && clock.now() - from >= CHANNELS_LIMIT_MS) throw XboxException(XboxFailure.CONNECTION_LOST, "channels", code = "not_ready")
         }
         report.channelsReady = channels.ready
     }
@@ -212,7 +218,7 @@ internal class XboxRun(
             is XboxEvent.LocalCandidate -> { log.hide(event.candidate.address); local += event.candidate }
             XboxEvent.LocalCandidatesComplete -> localComplete = true
             is XboxEvent.ChannelOpen -> { log.line("channel open: ${event.label}"); channels.opened(event.label) }
-            is XboxEvent.ChannelText -> channels.received(event.label, event.text)
+            is XboxEvent.ChannelText -> if (channels.received(event.label, event.text)) listener.idle()
             is XboxEvent.Second -> second(event.second)
             is XboxEvent.Rumble -> rumble(event.rumble)
             XboxEvent.InputRevived -> {
@@ -261,6 +267,7 @@ internal class XboxRun(
 
     private fun second(second: XboxSecond) {
         report.add(second)
+        channels.again()
         if (channels.ready) quality.second(second.picture)
         if (second.keyframeRequestsTotal > keyframeRequests) channels.requestKeyframe()
         keyframeRequests = second.keyframeRequestsTotal
@@ -283,5 +290,7 @@ internal class XboxRun(
         const val SECURE_LIMIT_MS = 12_000L
         /** Longer than the outages of a poor Wi-Fi that the stream survives (3.5 s was seen). */
         const val SILENCE_LIMIT_MS = 15_000L
+        /** For the start order of the channels; it takes less than a second. */
+        const val CHANNELS_LIMIT_MS = 20_000L
     }
 }

@@ -76,7 +76,7 @@ internal enum class CloudReset { DAILY, WEEKLY, MONTHLY }
 internal data class CloudTime(val leftMinutes: Int, val totalMinutes: Int?, val unlimited: Boolean = false, val resets: CloudReset? = null)
 
 /** A cloud session of the account that still runs, on this or another device; [game] is null when the service does not say which one, or it is not in the lists. */
-internal data class CloudRunning(val game: CloudGame?)
+internal data class CloudRunning(val game: CloudGame?, /** How many run; [XboxLibrary.endRunning] ends them all. */ val sessions: Int = 1)
 
 /** What the account may do in the cloud. [UNKNOWN]: not answered yet, or no connection; it never reads as a missing plan. */
 internal enum class CloudAccess { UNKNOWN, ALLOWED, NO_PLAN, NOT_IN_COUNTRY }

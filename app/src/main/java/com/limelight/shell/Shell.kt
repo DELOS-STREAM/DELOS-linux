@@ -482,7 +482,7 @@ fun Shell(
         when (r.side) {
             com.limelight.shell.side.PlatformSide.PLAYSTATION -> activity?.let { com.limelight.shell.ps.startPsStream(it, r.consoleId, r.pcName, feedback) }
             com.limelight.shell.side.PlatformSide.XBOX ->
-                if (com.limelight.shell.xbox.XBOX_BUILT) activity?.let { com.limelight.shell.xbox.launchXboxStream(it, r.consoleId, r.pcName, feedback) }
+                if (com.limelight.shell.xbox.XBOX_BUILT) activity?.let { com.limelight.shell.xbox.launchXboxStream(it, r.consoleId, r.pcName, feedback, r.product) }
             com.limelight.shell.side.PlatformSide.PC -> Unit
         }
         if (r.side != com.limelight.shell.side.PlatformSide.PC) return
@@ -765,9 +765,10 @@ fun Shell(
         // Y: settings search, or the artwork page's filter sheet
         keys.canSearch = {
             shell.layer == null && shell.picker == null && shell.portal == null && shell.launch == null &&
-                (shell.screen == Screen.Settings || (shell.screen is Screen.Artwork && shell.onArtworkFilter != null))
+                (shell.screen == Screen.Settings || (shell.screen is Screen.Artwork && shell.onArtworkFilter != null) || (shell.screen == Screen.XboxCloud && shell.onSettingsSearch != null)) ||
+                shell.layer == Layer.XboxCloud(com.limelight.shell.xbox.XboxCloudSheet.Filter)
         }
-        keys.onSearch = { if (shell.screen is Screen.Artwork) shell.onArtworkFilter?.invoke() else shell.onSettingsSearch?.invoke() }
+        keys.onSearch = { if (shell.layer is Layer.XboxCloud) { feedback.play(Cue.BACK); shell.closeLayer() } else if (shell.screen is Screen.Artwork) shell.onArtworkFilter?.invoke() else shell.onSettingsSearch?.invoke() }
         // Y opens the filters over a library with games (and closes them again); nothing else may react to it
         keys.canFilter = {
             shell.screen == Screen.Home && shell.overviewGame == null && shell.picker == null && shell.portal == null && shell.launch == null && shell.result == null && (
@@ -786,7 +787,8 @@ fun Shell(
                         feedback.play(Cue.SELECT)
                         filterDraft.reset()
                     }
-                } else if (shell.screen is Screen.Artwork && shell.layer == null && shell.onArtworkSearch != null) shell.onArtworkSearch?.invoke()
+                } else if (shell.layer is Layer.XboxCloud) com.limelight.shell.xbox.XboxCloudBar.clearFilter(shell, feedback)
+                else if (shell.screen is Screen.Artwork && shell.layer == null && shell.onArtworkSearch != null) shell.onArtworkSearch?.invoke()
                 else if (shell.screen is Screen.GameSettings && shell.layer == null && shell.onGameReset != null) shell.onGameReset?.invoke()
                 else if (shell.layer == null && shell.onScreenX != null) shell.onScreenX?.invoke()
                 else toggleContext()
@@ -877,6 +879,14 @@ fun Shell(
         )
     }
 
+    val cloudNav = remember(shell, configuration) {
+        listOf(
+            NavButton(Symbols.SETTINGS, res.getString(R.string.xbox_settings_title), false) { shell.navigate(Screen.XboxSettings()) },
+            NavButton(Symbols.ACCOUNT_CIRCLE, res.getString(R.string.shell_nav_profile), false) { shell.navigate(Screen.Profile) },
+            NavButton(Symbols.DEVICES, res.getString(R.string.shell_nav_devices), false) { shell.navigate(Screen.Start) },
+        )
+    }
+
     // The keyboard never covers the text field being edited: the dialog or the page content that holds it moves up (docs/GUI.md, "Text input")
     val imeAvoidance = rememberImeAvoidance()
     // Where the status bar's Wi-Fi, battery and clock start: the start screen's profile chip keeps clear of them on a compact stage
@@ -932,7 +942,7 @@ fun Shell(
                 Box(Modifier.fillMaxSize().then(if (tv) Modifier else Modifier.hazeSource(backdropHaze)).backdropMirrorSource(backdropMirror).then(with(com.limelight.shell.ui.Shockwave) { Modifier.shockwave() })) {
                     // The intro on a TV stands on the still background: the first profile, which brings the TV look, is made after it
                     val backdropLook = if (tv && shell.screen is Screen.Boot) appearance.copy(background = com.limelight.shell.settings.BackgroundKind.STILL) else appearance
-                    ShellBackdrop(shell, backdropLook, colors, heroShown = shell.screen == Screen.Home, animate = shell.launch == null && shell.portal == null)
+                    ShellBackdrop(shell, backdropLook, colors, heroShown = shell.screen == Screen.Home || shell.screen == Screen.XboxCloud, animate = shell.launch == null && shell.portal == null)
                 }
                 val windowControls = LocalWindowControls.current != null
                 AnimatedContent(
@@ -1002,6 +1012,7 @@ fun Shell(
                         is Screen.PsSettings -> com.limelight.shell.ps.PsSettingsScreen(profileStore, appearance, update, screen.ps5, screen.startTab, screen.startRow)
                         is Screen.PsSettingsSearch -> com.limelight.shell.ps.PsSettingsScreen(profileStore, appearance, update, screen.ps5, search = true)
                         is Screen.Xbox -> if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.XboxScreen(screen)
+                        Screen.XboxCloud -> if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.XboxCloudScreen(appearance)
                         is Screen.XboxSettings -> if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.XboxSettingsScreen(profileStore, appearance, update, screen.startTab, screen.startRow)
                         is Screen.XboxSettingsSearch -> if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.XboxSettingsScreen(profileStore, appearance, update, search = true)
                         is Screen.Artwork -> ArtworkScreen(screen)
@@ -1040,7 +1051,7 @@ fun Shell(
                     ) { Box(Modifier.graphicsLayer { alpha = barAlpha }) {
                         StatusBar(
                             // Settings are the profile's, global for every PC (#179): no PC in the bar there, a badge names the settings instead
-                            nav.takeIf { shell.screen.main }, pcName = pc?.name.takeIf { shell.screen.main && shell.screen != Screen.Settings }, pcOnline = pc?.online == true,
+                            if (shell.screen == Screen.XboxCloud) cloudNav.takeIf { !com.limelight.shell.xbox.XboxCloudBar.info } else nav.takeIf { shell.screen.main }, pcName = pc?.name.takeIf { shell.screen.main && shell.screen != Screen.Settings }, pcOnline = pc?.online == true,
                             wifi = wifi, battery = battery, clock = clock,
                             // The game overview goes back with the same button (its own back handler closes it)
                             onBack = goBack.takeIf { shell.screen.back != null || shell.overviewGame != null },
@@ -1052,6 +1063,7 @@ fun Shell(
                                 is Screen.XboxSettings, is Screen.XboxSettingsSearch -> res.getString(R.string.xbox_settings_title)
                                 else -> null
                             },
+                            section = if (shell.screen == Screen.XboxCloud) "XBOX Cloud Gaming" else null, // l10n-ignore
                         )
                         // Under the bar, over the start screen only (its PC and PlayStation tabs; owner, 2026-11-27): it names a
                         // network problem and is gone while there is none
@@ -1129,6 +1141,11 @@ fun Shell(
                         delay(Motion.EXIT.toLong())
                         shell.navigate(Screen.PsSettings(model.ps5))
                     }
+                }
+
+                if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.XboxCloudLayer((shell.layer as? Layer.XboxCloud)?.sheet) {
+                    feedback.play(Cue.BACK)
+                    shell.closeLayer()
                 }
 
                 FilterModalLayer(shell.layer == Layer.Filters, library as? Library.Ready, filterDraft, haze, appearance.reducedMotion) { confirmFilters() }
@@ -1325,7 +1342,9 @@ private fun HintBarLayer(shell: ShellState, entries: List<Hint>, note: String?, 
         )
         Box(Modifier.graphicsLayer { alpha = viewerHintsAlpha }) {
             com.limelight.shell.ui.ZoomedBar {
-                HintBar(entries, note = note, noteLabel = if (note != null) res.getString(R.string.shell_hint_library_label) else null, onTap = onTap)
+                val cloud = com.limelight.shell.xbox.XboxCloudBar.note?.takeIf { shell.screen == Screen.XboxCloud && shell.layer == null && !shell.textEntry.isOpen }
+                if (cloud != null) HintBar(entries, note = cloud.text ?: cloud.strong, noteLabel = cloud.strong.takeIf { cloud.text != null }, onTap = onTap, noteLook = { com.limelight.shell.xbox.CloudNoteLook(cloud, it) })
+                else HintBar(entries, note = note, noteLabel = if (note != null) res.getString(R.string.shell_hint_library_label) else null, onTap = onTap)
             }
         }
     }
@@ -1357,33 +1376,15 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
             Hint(Glyph.Cap(InputCap.SPACE), res.getString(R.string.shell_hint_select)), Hint(Glyph.Cap(InputCap.RETURN), res.getString(R.string.shell_hint_apply)),
             hint(Glyph.B, R.string.shell_hint_close),
         ) else listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.X, R.string.shell_hint_reset), hint(Glyph.Y, R.string.shell_hint_apply), hint(Glyph.B, R.string.shell_hint_close))
+        is Layer.XboxCloud -> if ((shell.layer as Layer.XboxCloud).sheet == com.limelight.shell.xbox.XboxCloudSheet.Filter)
+            listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.X, R.string.shell_hint_reset), hint(Glyph.Y, R.string.shell_hint_done), hint(Glyph.B, R.string.shell_hint_close))
+        else listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
         is Layer.Dialog, Layer.PsModel -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_cancel))
         null -> when (val screen = shell.screen) {
             Screen.Home -> {
                 val viewer = shell.overviewViewer
                 when {
-                    // The game overview (docs/gui/GAME_INFO.md, "Game overview") and its viewer's dock: L1 and R1 browse, on a video
-                    // Left/Right seek on the timeline (or change the volume on its slider), A plays or pauses there and on play (else
-                    // selects the focused button), Y mutes; on a screenshot Left/Right only walk previous, next and close
-                    viewer != null -> {
-                        val browse = Hint(Glyph.L1, res.getString(R.string.overview_hint_browse), pair = Glyph.R1)
-                        val back = hint(Glyph.B, R.string.shell_hint_back)
-                        if (!viewer.video) listOf(hint(Glyph.A, R.string.shell_hint_select), browse, back)
-                        else listOfNotNull(
-                            when (viewer.target) {
-                                ViewerHintTarget.SEEK -> hint(Glyph.DPAD_HORIZONTAL, R.string.overview_hint_seek)
-                                ViewerHintTarget.VOLUME -> hint(Glyph.DPAD_HORIZONTAL, R.string.overview_video_volume)
-                                else -> null
-                            },
-                            when (viewer.target) {
-                                ViewerHintTarget.SEEK, ViewerHintTarget.PLAY -> hint(Glyph.A, if (viewer.playing) R.string.overview_hint_pause else R.string.overview_hint_play)
-                                else -> hint(Glyph.A, R.string.shell_hint_select)
-                            },
-                            hint(Glyph.Y, if (viewer.muted) R.string.overview_hint_unmute else R.string.overview_hint_mute),
-                            browse,
-                            back,
-                        )
-                    }
+                    viewer != null -> viewerHints(res, viewer)
                     shell.overviewGame != null -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
                     else -> listOfNotNull(
                         // "Game info" is not repeated here: the hint under the focused cover (GameInfoHint) already names it. B goes back to
@@ -1401,6 +1402,7 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
             is Screen.DeviceBenchmark -> emptyList() // The page owns its hints and its note
             is Screen.CreateProfile -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
             is Screen.PairPc -> listOfNotNull(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back), optionsHint)
+            Screen.XboxCloud -> shell.overviewViewer?.let { viewerHints(res, it) } ?: com.limelight.shell.xbox.XboxCloudBar.hints
             is Screen.Xbox -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
             is Screen.PairPs -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
             is Screen.PsSettings, is Screen.XboxSettings -> adjust + listOfNotNull(hint(Glyph.L1, R.string.shell_hint_previous_tab), hint(Glyph.R1, R.string.shell_hint_next_tab), hint(Glyph.Y, R.string.shell_hint_search), hint(Glyph.A, R.string.shell_hint_change),
@@ -1420,6 +1422,32 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
             Screen.Profile, Screen.Devices -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back), hint(Glyph.MENU_LEFT, R.string.shell_hint_menu))
         }
     }
+}
+
+/**
+ * The game overview's viewer (docs/gui/GAME_INFO.md, "Game overview") and its dock: L1 and R1 browse, on a video Left/Right seek on the
+ * timeline (or change the volume on its slider), A plays or pauses there and on play (else selects the focused button), Y mutes; on a
+ * screenshot Left/Right only walk previous, next and close.
+ */
+private fun viewerHints(res: ShellText, viewer: OverviewViewerHints): List<Hint> {
+    fun hint(glyph: Glyph, @StringRes label: Int) = Hint(glyph, res.getString(label))
+    val browse = Hint(Glyph.L1, res.getString(R.string.overview_hint_browse), pair = Glyph.R1)
+    val back = hint(Glyph.B, R.string.shell_hint_back)
+    if (!viewer.video) return listOf(hint(Glyph.A, R.string.shell_hint_select), browse, back)
+    return listOfNotNull(
+        when (viewer.target) {
+            ViewerHintTarget.SEEK -> hint(Glyph.DPAD_HORIZONTAL, R.string.overview_hint_seek)
+            ViewerHintTarget.VOLUME -> hint(Glyph.DPAD_HORIZONTAL, R.string.overview_video_volume)
+            else -> null
+        },
+        when (viewer.target) {
+            ViewerHintTarget.SEEK, ViewerHintTarget.PLAY -> hint(Glyph.A, if (viewer.playing) R.string.overview_hint_pause else R.string.overview_hint_play)
+            else -> hint(Glyph.A, R.string.shell_hint_select)
+        },
+        hint(Glyph.Y, if (viewer.muted) R.string.overview_hint_unmute else R.string.overview_hint_mute),
+        browse,
+        back,
+    )
 }
 
 /** The DELOS keyboard's buttons while it types into a field (docs/gui/TEXT_KEYBOARD.md). */

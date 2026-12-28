@@ -234,7 +234,7 @@ internal fun XboxStartContent(title: String, start: XboxStart, sides: List<Start
         },
         circles = { plan ->
             FadeThrough(cloud, travel = { _, to -> if (still) 0 else if (to) 1 else -1 }, contentKey = { it }, label = "xboxHalf", room = CircleRowLayout.GLOW_ROOM) { half ->
-                if (half) XboxAccountCircle(plan, start.shownPlayer, inLine(StartFocus.CARD), { onFocus(StartFocus.CARD) }) { XboxHandOver.openLibrary(shell) }
+                if (half) XboxAccountCircle(plan, start.shownPlayer, inLine(StartFocus.CARD), { onFocus(StartFocus.CARD) }) { XboxHandOver.openLibrary(shell, context) }
                 else XboxConsoles(plan, start.side.items, loading) { wrap, textAlpha ->
                     @Composable fun Item(key: String, i: Int, icon: String, onClick: () -> Unit, console: XboxEntry? = null) {
                         val texts = start.side.items[i]
