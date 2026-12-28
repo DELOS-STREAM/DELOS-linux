@@ -2,8 +2,8 @@
 package com.limelight.desktop.nativeapi
 
 /**
- * The GL calls of the DELOS output's passes (DELOS Pearl, Sharpen only, DELOS Tide; native `delos_gl.cpp`): what Android's
- * Pearl.java, Tide.java and TideCamera.java call on android.opengl.GLES31, with one value or array per call instead of Android's
+ * The GL calls of the DELOS output's passes (DELOS Pearl, Sharpen only, DELOS Tide; native `delos_gl.cpp`) and of the launch tunnels:
+ * what Android's Pearl.java, Tide.java, TideCamera.java and TunnelRenderer call on android.opengl.GLES31, with one value or array per call instead of Android's
  * array-and-offset forms. They run in the GL context current on the calling thread: the DELOS window's, inside its draw (Skiko's
  * GL, so the caller resets Skia's GL state after them), or the tests' offscreen one. An entry point the GL lacks throws
  * IllegalStateException.
@@ -22,6 +22,7 @@ object LinuxGl {
     const val GL_LINEAR = 0x2601
     const val GL_NEAREST = 0x2600
     const val GL_NEAREST_MIPMAP_NEAREST = 0x2700
+    const val GL_LINEAR_MIPMAP_LINEAR = 0x2703
     const val GL_CLAMP_TO_EDGE = 0x812F
     const val GL_RGBA = 0x1908
     const val GL_RED = 0x1903
@@ -40,7 +41,9 @@ object LinuxGl {
     const val GL_FRAMEBUFFER = 0x8D40
     const val GL_COLOR_ATTACHMENT0 = 0x8CE0
     const val GL_FRAMEBUFFER_COMPLETE = 0x8CD5
+    const val GL_TRIANGLES = 0x0004
     const val GL_TRIANGLE_STRIP = 0x0005
+    const val GL_ONE = 1
     const val GL_BLEND = 0x0BE2
     const val GL_SCISSOR_TEST = 0x0C11
     const val GL_STENCIL_TEST = 0x0B90
@@ -85,6 +88,7 @@ object LinuxGl {
     external fun glUniform2i(location: Int, x: Int, y: Int)
     external fun glUniform1f(location: Int, x: Float)
     external fun glUniform2f(location: Int, x: Float, y: Float)
+    external fun glUniform3f(location: Int, x: Float, y: Float, z: Float)
     external fun glUniform4f(location: Int, x: Float, y: Float, z: Float, w: Float)
     external fun glUniform1fv(location: Int, count: Int, values: FloatArray)
     external fun glUniformMatrix3fv(location: Int, values: FloatArray)
@@ -111,6 +115,9 @@ object LinuxGl {
     external fun glBindBuffer(target: Int, buffer: Int)
     external fun glViewport(x: Int, y: Int, width: Int, height: Int)
     external fun glDrawArrays(mode: Int, first: Int, count: Int)
+    external fun glDrawArraysInstanced(mode: Int, first: Int, count: Int, instances: Int)
+    external fun glGenerateMipmap(target: Int)
+    external fun glBlendFunc(source: Int, destination: Int)
     external fun glEnable(capability: Int)
     external fun glDisable(capability: Int)
     external fun glColorMask(red: Boolean, green: Boolean, blue: Boolean, alpha: Boolean)

@@ -160,6 +160,12 @@ class LinuxShell(
 
     private val keyPath = ShellKeyPath(keys, focus::takesKey)
 
+    /** The launch tunnels in this window's OpenGL. A start that may move to an HDR stream's window, which has none, gets the classic one. */
+    private val tunnels = com.limelight.desktop.nativeapi.LinuxTunnelRenderer(hdrMayOpen = {
+        com.limelight.desktop.nativeapi.NativeHdrPresentation.mayOpen &&
+            (listOf(profiles.settings()) + listOf(true, false).map { com.limelight.ps.PsPrefs.prefs(app, it) }).any { it.getBoolean("checkbox_enable_hdr", false) }
+    })
+
     init {
         // DelosApplication.onCreate
         DiagLog.init(app)
@@ -175,6 +181,7 @@ class LinuxShell(
         // PlayStation Remote Play: the console's stream through the same in-process stream window (shell/ps/PsPlatform.kt)
         com.limelight.desktop.streaming.PsStreams.install(app)
         com.limelight.desktop.streaming.XboxStreams.install(app)
+        com.limelight.shell.ui.TunnelHosts.host = tunnels
 
         // ShellActivity.onCreate; the window's devices are listed first, as Android lists them before the activity starts
         LinuxInput.registerDevices()
@@ -607,6 +614,7 @@ class LinuxShell(
                     ) { com.limelight.desktop.streaming.StreamScreen(stream) }
                     // Above everything the shell shows; a stream draws its own as its top overlay
                     if (stream == null) volumeHud.Content()
+                    if (stream == null) tunnels.Ahead()
                 }
             }
         }

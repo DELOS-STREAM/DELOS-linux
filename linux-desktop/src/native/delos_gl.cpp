@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 /*
- * The GL calls of the DELOS output's passes (DELOS Pearl, Sharpen only, DELOS Tide) for the JVM: LinuxGl.kt, the counterpart of
+ * The GL calls of the DELOS output's passes (DELOS Pearl, Sharpen only, DELOS Tide) and of the launch tunnels for the JVM: LinuxGl.kt, the counterpart of
  * the android.opengl.GLES31 calls Android's Pearl.java, Tide.java and TideCamera.java make. Every call runs in the GL context current
  * on the calling thread (the DELOS window's, which Skiko draws with, or the offscreen one of the tests); the entry points beyond
  * GL 1.1 come from the same GL library through glXGetProcAddressARB, resolved once. A missing entry point throws
@@ -37,7 +37,10 @@ struct Functions {
     PFNGLUNIFORM2IPROC uniform2i;
     PFNGLUNIFORM1FPROC uniform1f;
     PFNGLUNIFORM2FPROC uniform2f;
+    PFNGLUNIFORM3FPROC uniform3f;
     PFNGLUNIFORM4FPROC uniform4f;
+    PFNGLGENERATEMIPMAPPROC generateMipmap;
+    PFNGLDRAWARRAYSINSTANCEDPROC drawArraysInstanced;
     PFNGLUNIFORM1FVPROC uniform1fv;
     PFNGLUNIFORMMATRIX3FVPROC uniformMatrix3fv;
     PFNGLACTIVETEXTUREPROC activeTexture;
@@ -92,7 +95,10 @@ const Functions& gl() {
         load(g.uniform2i, "glUniform2i");
         load(g.uniform1f, "glUniform1f");
         load(g.uniform2f, "glUniform2f");
+        load(g.uniform3f, "glUniform3f");
         load(g.uniform4f, "glUniform4f");
+        load(g.generateMipmap, "glGenerateMipmap");
+        load(g.drawArraysInstanced, "glDrawArraysInstanced");
         load(g.uniform1fv, "glUniform1fv");
         load(g.uniformMatrix3fv, "glUniformMatrix3fv");
         load(g.activeTexture, "glActiveTexture");
@@ -274,6 +280,11 @@ GL_JNI(void, glUniform2f)(JNIEnv* env, jobject, jint location, jfloat x, jfloat 
     gl().uniform2f(location, x, y);
 }
 
+GL_JNI(void, glUniform3f)(JNIEnv* env, jobject, jint location, jfloat x, jfloat y, jfloat z) {
+    NEED(uniform3f, "glUniform3f");
+    gl().uniform3f(location, x, y, z);
+}
+
 GL_JNI(void, glUniform4f)(JNIEnv* env, jobject, jint location, jfloat x, jfloat y, jfloat z, jfloat w) {
     NEED(uniform4f, "glUniform4f");
     gl().uniform4f(location, x, y, z, w);
@@ -410,6 +421,20 @@ GL_JNI(void, glViewport)(JNIEnv*, jobject, jint x, jint y, jint width, jint heig
 
 GL_JNI(void, glDrawArrays)(JNIEnv*, jobject, jint mode, jint first, jint count) {
     glDrawArrays(static_cast<GLenum>(mode), first, count);
+}
+
+GL_JNI(void, glDrawArraysInstanced)(JNIEnv* env, jobject, jint mode, jint first, jint count, jint instances) {
+    NEED(drawArraysInstanced, "glDrawArraysInstanced");
+    gl().drawArraysInstanced(static_cast<GLenum>(mode), first, count, instances);
+}
+
+GL_JNI(void, glGenerateMipmap)(JNIEnv* env, jobject, jint target) {
+    NEED(generateMipmap, "glGenerateMipmap");
+    gl().generateMipmap(static_cast<GLenum>(target));
+}
+
+GL_JNI(void, glBlendFunc)(JNIEnv*, jobject, jint source, jint destination) {
+    glBlendFunc(static_cast<GLenum>(source), static_cast<GLenum>(destination));
 }
 
 GL_JNI(void, glEnable)(JNIEnv*, jobject, jint capability) { glEnable(static_cast<GLenum>(capability)); }

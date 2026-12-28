@@ -63,6 +63,11 @@ object NativeHdrPresentation {
     /** DELOS_HDR=off: HDR is off for this process (the settings' switch is hidden and a stream is SDR, with no warning about it). */
     val disabled: Boolean get() = System.getenv("DELOS_HDR") == "off"
 
+    /** Whether an HDR stream's window may open here: until the first [probe] says that it cannot. */
+    val mayOpen: Boolean get() = !disabled && lastProbe?.streamable != false
+
+    @Volatile private var lastProbe: HdrSupport? = null
+
     /** Looks at this session's window system, GPU and video engine; a hidden window, about a tenth of a second. Not on the UI thread. */
     fun probe(): HdrSupport {
         val override = System.getenv("DELOS_HDR")
@@ -71,6 +76,7 @@ object NativeHdrPresentation {
         val support = HdrSupport.parse(line, nativeDecodesMain10(MoonBridge.VIDEO_FORMAT_H265_MAIN10),
             nativeDecodesMain10(MoonBridge.VIDEO_FORMAT_AV1_MAIN10), override)
         System.err.println("[DELOS HDR] probe: hdr10=${support.hdr10} main10Hevc=${support.main10Hevc} main10Av1=${support.main10Av1} ${support.report}")
+        lastProbe = support
         return support
     }
 

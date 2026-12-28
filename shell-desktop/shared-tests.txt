@@ -128,3 +128,4 @@ com/limelight/diag/ReportServer.kt
 com/limelight/xbox/XboxHttpTest.kt
 com/limelight/xbox/XboxSignInTest.kt
 com/limelight/xbox/XboxStreamPartsTest.kt
+com/limelight/shell/ui/TunnelScenesTest.kt

@@ -366,7 +366,8 @@ The specification of the effect is [LAUNCH_TRANSITION.md](../LAUNCH_TRANSITION.m
      of reduced motion until its tunnel is ready and then fades it in; it never waits. The same scene stands in where the tunnel cannot be drawn.
    - The context goes 5 s after its last use, so nothing of it stays during a stream.
 4. Android versions below 13 retain the previous ring/cover renderer as the visual fallback, with the same information
-   block. DELOS for Linux has the classic tunnel as one SkSL shader (`HyperspaceTunnel`).
+   block. DELOS for Linux draws the same six in its window's OpenGL (`LinuxTunnelRenderer`). An HDR stream's window has no OpenGL, so while HDR is on in the
+   PC or PlayStation settings and the display can show it, every start there has the classic tunnel as one SkSL shader (`HyperspaceTunnel`).
 5. Reduced motion uses a static dark gradient, the same information block and a **500 ms** fade. The animation clock is
    not started. A TV has its own calm loader and no tunnel.
 6. The scenes are the approved prototype's, unchanged (`TunnelScenes`). A change of a scene's speed or bends must be made in the particles'
@@ -436,7 +437,7 @@ Launch-parameter inspection is strictly read-only:
 | Wait for a presented video frame | **3 s** bound | `FRAME_WAIT_MS` in `StreamLoader.kt` |
 | Exit duration | **2200 ms** | `HyperspaceConfig.OPENING_MS` |
 | Fade of the information block | The first **34%** of the exit | `HyperspaceConfig.INFO_FADE_END` |
-| Soft central aperture | **66–94%** of the exit, its edge 0.16 of the height wide; Linux **68–88%** | `TunnelScenes`; Linux `HyperspaceConfig.IRIS_START`, `IRIS_END` |
+| Soft central aperture | **66–94%** of the exit, its edge 0.16 of the height wide; Linux's classic SkSL tunnel **68–88%** | `TunnelScenes`; `HyperspaceConfig.IRIS_START`, `IRIS_END` |
 | Reduced-motion fade | **500 ms** | `HyperspaceConfig.REDUCED_OPENING_MS` |
 | Zoom of the arriving stream image | **118%**, settling to exactly **100%** | `HyperspaceConfig.STREAM_INITIAL_ZOOM` |
 | Start of output takeover | **55%** of the exit | `LaunchArrival.ACTIVATE_AT` |
@@ -759,8 +760,8 @@ automatically"** picker and the switch to skip the start screen.
 | `shell/ui/HyperspaceConfig.kt` | Native constants of the hyperspace tunnel |
 | `LaunchTunnel.kt` | The six tunnels and which one comes next |
 | `TunnelRenderer.android.kt`, `TunnelScenes.android.kt` | The tunnels in OpenGL ES 3 and their shaders |
-| `LaunchTunnelScene.android.kt` | A tunnel in a window; the desktop's twin shows the classic one |
-| `HyperspaceTunnel.kt` | The classic tunnel as one AGSL/SkSL shader: Linux, and the benchmark's measure on Android |
+| `LaunchTunnelScene.android.kt` | A tunnel in a window; the desktop's twin draws through its host's OpenGL (`TunnelHost`, DELOS for Linux: `LinuxTunnelRenderer.kt`) |
+| `HyperspaceTunnel.kt` | The classic tunnel as one AGSL/SkSL shader: Linux where a start may be an HDR stream's or OpenGL is missing, and the benchmark's measure on Android |
 | `docs/prototype/delos-gui.html` | Holds an older launch-loader drawing that does not show the tunnel |
 | `DelosStreamActivity` | Calls `PlaytimeTracker` at the stream's state changes |
 | `PlaytimeTracker` | Pure logic of the streaming time, with an injected monotonic clock |

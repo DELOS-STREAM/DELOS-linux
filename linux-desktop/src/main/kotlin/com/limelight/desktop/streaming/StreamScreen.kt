@@ -135,6 +135,8 @@ private fun HdrInterface(stream: NativeStream, window: HdrStreamWindow) {
         LocalViewConfiguration provides LocalViewConfiguration.current,
         LocalLifecycleOwner provides LocalLifecycleOwner.current,
         com.limelight.shell.ui.LocalReducedMotion provides com.limelight.shell.ui.LocalReducedMotion.current,
+        // Recorded here and drawn by Vulkan in that window: OpenGL's tunnels cannot follow
+        com.limelight.shell.ui.LocalClassicTunnel provides true,
     )
     val density = LocalDensity.current
     val reducedMotion = androidx.compose.runtime.rememberUpdatedState(com.limelight.shell.ui.LocalReducedMotion.current)
