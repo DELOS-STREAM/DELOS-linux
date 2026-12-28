@@ -19,9 +19,9 @@ class XboxFirstLightTest {
     private var transport: FakeTransport? = null
     private var prepare: (FakeTransport) -> Unit = {}
     private val stages = ArrayList<XboxStage>()
-    private val factory = XboxTransportFactory { _, _, _, events -> FakeTransport(clock, events).also { transport = it; prepare(it) } }
+    private val factory = XboxTransportFactory { request, media, events -> FakeTransport(clock, request, media, events).also { transport = it; prepare(it) } }
     private var onStage: (XboxStage) -> Unit = {}
-    private val progress = object : XboxFirstLight.Progress {
+    private val progress = object : XboxRun.Listener {
         override fun stage(stage: XboxStage) { stages += stage; onStage(stage) }
         override fun second(second: XboxSecond) {}
     }
@@ -68,10 +68,58 @@ class XboxFirstLightTest {
         assertEquals("Handshake", parseObject(t.texts[0].second)!!.text("type"))
         assertEquals("control", t.texts[1].first)
         assertEquals("authorizationRequest", parseObject(t.texts[1].second)!!.text("message"))
-        assertEquals("input", t.bytes.single().first)
+        assertEquals("a run without input announces nothing", listOf("start"), t.input)
         assertEquals(XboxChannels.configuration(store.installId).map { it.first }, t.texts.drop(2).take(6).map { parseObject(it.second)!!.text("target") })
         assertEquals("the fake asked for one keyframe", 1, t.texts.count { "videoKeyframeRequested" in it.second })
     }
+
+    @Test fun aRunWithInputAnnouncesTheControllerAndOutlivesTheMinute() {
+        lateinit var light: XboxFirstLight
+        val pressed = XboxPad(buttons = XboxButton.A, leftY = 32767)
+        prepare = { clock.after(10_000) { light.controller(pressed) } }
+        light = light().first
+        val report = light.run(light.consoles().single(), XboxTest.WITH_INPUT, "cs-CZ", 60, progress)
+        assertNull(report.failure?.message, report.failure)
+        val t = transport!!
+        assertEquals(listOf("+0", "start"), t.input)
+        assertEquals(listOf(0 to pressed), t.pads)
+        // 7.1: the handshake, the authorization, the controller, only then the input channel
+        assertEquals(3, t.textsBeforeInput)
+        assertEquals("""{"message":"gamepadChanged","gamepadIndex":0,"wasAdded":true}""", t.texts[2].second)
+        assertEquals(180, report.seconds.size)
+        assertTrue(report.lines().any { it == "Outlived 60 s: YES, it ran 180 s of 180 s" })
+        assertTrue(report.lines().any { it == "Input sent: 1 client metadata, 540 changes, 720 heartbeats; 0 failed, 0 restarts" })
+        assertTrue(report.lines().any { it == "Controller: 1 changes of your controller seen" })
+        light.controller(XboxPad())
+        assertEquals("after the run nothing is sent", 1, t.pads.size)
+    }
+
+    @Test fun aKickAfter58SecondsIsReportedAsSuch() {
+        prepare = { t -> t.onCandidate = { it.connect(); clock.after(58_300) { t.receive(disconnect("KickForNoClientConnection")) } } }
+        val report = run(XboxTest.WITH_INPUT)
+        assertEquals("KickForNoClientConnection", report.endReason)
+        assertTrue(report.lines().any { it.startsWith("Outlived 60 s: NO") })
+    }
+
+    @Test fun deadInputThatRunsAgainAnnouncesTheControllerAnew() {
+        prepare = { t -> t.onCandidate = { it.connect(); clock.after(20_000) { t.revive() } } }
+        run(XboxTest.WITH_INPUT)
+        assertEquals(listOf(true, false, true), transport!!.texts.filter { "gamepadChanged" in it.second }.map { parseObject(it.second)!!.flag("wasAdded") })
+    }
+
+    @Test fun everyTransactionOfTheServerIsAnswered() {
+        prepare = { t -> t.onCandidate = { it.connect(); clock.after(5_000) {
+            t.receive(json("type" to "TransactionStart", "id" to "77", "target" to "/streaming/something/new", "content" to "{}").toString())
+            t.receive(json("type" to "Message", "id" to "78", "target" to "/streaming/properties/titleinfo", "content" to "{}").toString())
+            t.receive(disconnect("WarningForBeingIdle"))
+        } } }
+        assertNull("a warning ends nothing", run().failure)
+        val answers = transport!!.texts.mapNotNull { parseObject(it.second) }.filter { it.text("type") == "TransactionComplete" }
+        assertEquals(listOf("77", "7"), answers.map { it.text("id") })
+    }
+
+    private fun disconnect(reason: String) = json("type" to "TransactionStart", "id" to "7",
+        "target" to "/streaming/sessionLifetimeManagement/serverInitiatedDisconnect", "content" to json("reason" to reason).toString()).toString()
 
     @Test fun everyWayOutEndsTheSession() {
         data class Row(val name: String, val failure: XboxFailure, val step: String, val setUp: () -> Unit)
@@ -99,8 +147,7 @@ class XboxFirstLightTest {
             Row("connection lost", XboxFailure.CONNECTION_LOST, "connection") {
                 prepare = { t -> t.onCandidate = { it.connect(); clock.after(5_000) { t.link(XboxLink.DISCONNECTED) } } } },
             Row("kicked", XboxFailure.ENDED_BY_SERVICE, "stream") {
-                prepare = { t -> t.onCandidate = { it.connect(); clock.after(5_000) { t.receive(json("type" to "TransactionStart", "id" to "7",
-                    "target" to "/streaming/sessionLifetimeManagement/serverInitiatedDisconnect", "content" to """{"reason":"KickByNewSession"}""").toString()) } } } },
+                prepare = { t -> t.onCandidate = { it.connect(); clock.after(5_000) { t.receive(disconnect("KickByNewSession")) } } } },
             Row("session gone while streaming", XboxFailure.ENDED_BY_SERVICE, "stream") { answer("keepalive") { HttpsAnswer(410, "") } },
         )) {
             service.requests.clear(); service.override = { _, _ -> null }; prepare = {}; transport = null; store.pendingSession = null
@@ -142,7 +189,7 @@ class XboxFirstLightTest {
     }
 
     @Test fun stoppingEndsTheSessionAndKeepsTheStop() {
-        onStage = { if (it == XboxStage.COUNTING) throw XboxException(XboxFailure.CANCELLED, "wait").also { Thread.currentThread().interrupt() } }
+        onStage = { if (it == XboxStage.STREAMING) throw XboxException(XboxFailure.CANCELLED, "wait").also { Thread.currentThread().interrupt() } }
         val report = run()
         assertTrue("the interrupt is still set for the caller", Thread.interrupted())
         assertEquals(XboxFailure.CANCELLED, report.failure?.failure)
@@ -162,7 +209,7 @@ class XboxFirstLightTest {
     }
 
     @Test fun aDeviceWithoutTheNativeLibrarySaysSo() {
-        assertEquals(XboxFailure.TRANSPORT, run(factory = { _, _, _, _ -> null }).failure?.failure)
+        assertEquals(XboxFailure.TRANSPORT, run(factory = { _, _, _ -> null }).failure?.failure)
         assertEnded()
     }
 

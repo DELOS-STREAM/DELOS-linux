@@ -18,7 +18,7 @@ $(foreach lib,datachannel juice srtp2 usrsctp ssl,$(eval $(call xs_prebuilt,$(li
 include $(CLEAR_VARS)
 LOCAL_MODULE := xbox-transport
 # openssl_armcap.c: this library carries its own copy of the shipped libcrypto, so it needs the same guard
-LOCAL_SRC_FILES := xs_rtp.c xs_transport_ldc.cpp xs_jni.cpp ../moonlight-core/openssl_armcap.c
+LOCAL_SRC_FILES := xs_rtp.c xs_h264.c xs_rate.c xs_input.c xs_transport_ldc.cpp xs_jni.cpp ../moonlight-core/openssl_armcap.c
 LOCAL_C_INCLUDES := $(LOCAL_PATH)/prebuilt/include
 LOCAL_CFLAGS := -O2 -Wall -Wextra -fvisibility=hidden -ffunction-sections -fdata-sections -DRTC_STATIC -DRTC_ENABLE_WEBSOCKET=0 -DRTC_ENABLE_MEDIA=1
 LOCAL_CPPFLAGS := -std=c++17 -fexceptions -frtti

@@ -48,6 +48,55 @@ class ButtonShortcutTest {
         assertEquals(3, opened)
     }
 
+    private val select = KeyEvent.KEYCODE_BUTTON_SELECT
+    private val start = KeyEvent.KEYCODE_BUTTON_START
+
+    /** Presses and lets go of [order] with the player's own buttons [saved] as the profile has them; returns what stays pressed on the host. */
+    private fun press(saved: String?, order: List<Int>, release: List<Int> = order): Set<Int> {
+        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        prefs.edit().apply { if (saved == null) remove(StreamMenuSettings.KEY_BUTTONS) else putString(StreamMenuSettings.KEY_BUTTONS, saved) }.commit()
+        val menu = ButtonShortcuts(StreamMenuSettings.additionalButtons(context)) { opened++ }
+        val onTheHost = HashSet<Int>()
+        for (code in order) if (!menu.onKey(code, KeyEvent.ACTION_DOWN, 0)) onTheHost += code
+        for (code in release) if (!menu.onKey(code, KeyEvent.ACTION_UP, 0)) onTheHost -= code
+        return onTheHost
+    }
+
+    /** The owner's rule (2026-12-28) for every stream and controller: whatever is saved, Select + Start open the menu, once. */
+    @Test fun selectAndStartAlwaysOpenTheMenuOnceAndNothingStaysPressed() {
+        for (saved in listOf(null, "", "101", "$l3,$r3", "$select,$start", "$start", "$select", "$select,$start,$l3", "$select,$l3")) {
+            for (order in listOf(listOf(select, start), listOf(start, select))) for (release in listOf(order, order.reversed())) {
+                opened = 0
+                assertEquals("'$saved' $order $release: nothing stays pressed", emptySet<Int>(), press(saved, order, release))
+                assertEquals("'$saved' $order $release: opens once", 1, opened)
+            }
+        }
+    }
+
+    @Test fun thePlayersOwnButtonsOpenItToo() {
+        for ((saved, own) in listOf("101" to listOf(101), "$l3,$r3" to listOf(l3, r3), "$select,$start,$l3" to listOf(select, l3, start), "$start" to listOf(start))) {
+            opened = 0
+            assertEquals(emptySet<Int>(), press(saved, own))
+            assertEquals(saved, 1, opened)
+        }
+        opened = 0
+        press("", listOf(101)); press("", listOf(l3, r3)); press("101", listOf(l3, r3))
+        assertEquals("nothing else does", 0, opened)
+    }
+
+    /** Several controllers send Select as another key (a Shield TV's is Back): what the key means counts; one's own buttons are the keys. */
+    @Test fun aSelectThatArrivesAsAnotherKeyCounts() {
+        val menu = ButtonShortcuts(setOf(101)) { opened++ }
+        assertFalse(menu.onKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_DOWN, 0, select))
+        assertTrue(menu.onKey(start, KeyEvent.ACTION_DOWN, 0, start))
+        assertTrue(menu.onKey(start, KeyEvent.ACTION_UP, 0, start))
+        assertFalse(menu.onKey(KeyEvent.KEYCODE_BACK, KeyEvent.ACTION_UP, 0, select))
+        assertEquals(1, opened)
+        menu.onKey(101, KeyEvent.ACTION_DOWN, 0, KeyEvent.KEYCODE_BUTTON_X)
+        menu.onKey(101, KeyEvent.ACTION_UP, 0, KeyEvent.KEYCODE_BUTTON_X)
+        assertEquals(2, opened)
+    }
+
     @Test fun opensOnTheLastReleaseNotBefore() {
         val s = shortcut(setOf(l3, r3))
         s.down(l3); s.down(r3)
@@ -128,61 +177,26 @@ class ButtonShortcutTest {
         }
     }
 
-    /** Every device opens the menu with Select + Start by default (Guide is the PC's, DELOS-android#320); L3 + R3 reach the game. */
-    @Test fun selectAndStartAreTheDefaultEverywhere() {
-        val select = KeyEvent.KEYCODE_BUTTON_SELECT
-        val start = KeyEvent.KEYCODE_BUTTON_START
-        assertEquals(setOf(select, start), StreamMenuSettings.buttons(context))
-        val s = shortcut(StreamMenuSettings.buttons(context))
-        assertFalse("L3 + R3 reach the game", s.down(l3))
-        assertFalse(s.down(r3))
-        assertFalse(s.up(l3))
-        assertFalse(s.up(r3))
-        assertEquals(0, opened)
-        s.down(select)
-        s.down(start)
-        assertEquals(0, opened)
-        s.up(start)
-        assertEquals(0, opened)
-        s.up(select)
-        assertEquals(1, opened)
-    }
-
-    /** A combination recorded by an earlier version (L3 + R3 included) is kept; clearing it goes back to none. */
-    @Test fun aRecordedCombinationIsKeptAndCanBeCleared() {
+    /** A combination recorded by an earlier version (L3 + R3 included) is kept; absent, cleared and Select + Start itself are none. */
+    @Test fun whatIsSavedIsReadAsTheButtonsBesideSelectAndStart() {
         val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        prefs.edit().putString(StreamMenuSettings.KEY_BUTTONS, "$l3,$r3").commit()
-        assertEquals(setOf(l3, r3), StreamMenuSettings.buttons(context))
-        StreamMenuSettings.clearButtons(prefs)
-        assertEquals(emptySet<Int>(), StreamMenuSettings.buttons(context))
-        assertEquals("", prefs.getString(StreamMenuSettings.KEY_BUTTONS, null))
-    }
-
-    @Test fun clearingTheShortcutDisablesItInsteadOfRestoringTheDefault() {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
-        StreamMenuSettings.clearButtons(prefs)
-        assertEquals("", prefs.getString(StreamMenuSettings.KEY_BUTTONS, null))
-        assertEquals(emptySet<Int>(), StreamMenuSettings.buttons(prefs))
-    }
-
-    @Test fun theRecordedL3R3ChoiceIsStoredAndReadBackAsTheSameCombination() {
-        val prefs = PreferenceManager.getDefaultSharedPreferences(context)
+        assertEquals(emptySet<Int>(), StreamMenuSettings.additionalButtons(context))
         StreamMenuSettings.setButtons(prefs, setOf(r3, l3))
         assertEquals("$l3,$r3", prefs.getString(StreamMenuSettings.KEY_BUTTONS, null))
-        assertEquals(setOf(l3, r3), StreamMenuSettings.buttons(context))
-
-        val s = shortcut(StreamMenuSettings.buttons(context))
-        s.down(l3); s.down(r3); s.up(l3); s.up(r3)
-        assertEquals(1, opened)
+        assertEquals(setOf(l3, r3), StreamMenuSettings.additionalButtons(context))
+        StreamMenuSettings.setButtons(prefs, setOf(select, start))
+        assertEquals(emptySet<Int>(), StreamMenuSettings.additionalButtons(context))
+        StreamMenuSettings.clearButtons(prefs)
+        assertEquals(emptySet<Int>(), StreamMenuSettings.additionalButtons(context))
     }
 
     @Test fun theChoiceWrittenBySettingsIsTheOneTheStreamReads() {
         val profiles = ProfileStore(context)
         profiles.create("Player", 0)
-        StreamMenuSettings.setButtons(profiles.settings(), setOf(KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT))
-        assertEquals(setOf(KeyEvent.KEYCODE_BUTTON_START, KeyEvent.KEYCODE_BUTTON_SELECT), StreamMenuSettings.buttons(context))
+        StreamMenuSettings.setButtons(profiles.settings(), setOf(101))
+        assertEquals(setOf(101), StreamMenuSettings.additionalButtons(context))
         StreamMenuSettings.setButtons(profiles.settings(), setOf(l3, r3))
-        assertEquals(setOf(l3, r3), StreamMenuSettings.buttons(context))
+        assertEquals(setOf(l3, r3), StreamMenuSettings.additionalButtons(context))
         profiles.streamProfiles.close()
     }
 }

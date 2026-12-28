@@ -2,10 +2,7 @@ package com.limelight.shell.side
 
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.CompositionLocalProvider
 import com.limelight.shell.ui.HeaderStep
-import com.limelight.shell.ui.LocalDelosColors
-import com.limelight.shell.ui.onBackdrop
 import com.limelight.shell.ui.HeaderTabs
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -63,7 +60,7 @@ internal fun SideSwitch(sides: List<PlatformSide>, current: PlatformSide, onPick
     val step = if (edges != null) edges.step else HeaderStep.FULL
     val collapse = step >= HeaderStep.ICONS
     // One call for both cases: the row keeps its state when the bar's edges come in (the bar is laid out after the screen)
-    CompositionLocalProvider(LocalDelosColors provides onBackdrop()) { TabRow(
+    TabRow(
         y, SettingsLayout.TABS_HEIGHT.px,
         left = if (edges != null) edges.leftEndPx / k + gap else 0f,
         right = if (edges != null) edges.rightStartPx / k - gap else stage.stageWidth,
@@ -77,7 +74,7 @@ internal fun SideSwitch(sides: List<PlatformSide>, current: PlatformSide, onPick
                 collapse = collapse, changeCue = null) { onPick(side) }
         }
         if (step < HeaderStep.NO_SHOULDERS) ShoulderLabel(GlyphRole.RIGHT_SHOULDER)
-    } }
+    }
 }
 
 /**

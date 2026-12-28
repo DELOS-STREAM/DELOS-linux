@@ -244,7 +244,7 @@
     <string name="stream_help_rumble_feel">Muda e salva a vibração na hora. Escolha de novo para comparar. %1$s volta.</string>
     <string name="stream_help_format_keys">Envia %1$s uma vez ao PC e volta ao stream.</string>
     <string name="stream_help_format_command">Executa %1$s no PC agora. Comando configurado no Vibepollo ou Apollo.</string>
-    <string name="help_checkbox_back_game_bar">Só no Windows: toque em Voltar para enviar Guide e abrir a Game Bar; segure por 500 ms para a Visão de Tarefas (Win+Tab). Útil para acessar o Windows pelo controle. Guide continua abrindo o menu do stream; PlayStation não muda.</string>
+    <string name="help_checkbox_back_game_bar">Nos streams de PC, um toque curto em Voltar é Guide (overlay do Steam, Game Bar) e segurar abre a Visão de Tarefas no Windows (Win+Tab). Desativado: o toque curto abre o menu do stream e segurar é Guide. Vale para o botão Voltar de um portátil ou controle: o gesto Voltar do celular e o controle remoto da TV sempre abrem o menu do stream. No PlayStation, Voltar é sempre o botão PS.</string>
     <string name="help_checkbox_dualsense_usb">Permite usar gatilhos adaptáveis e a barra de luz do jogo em um DualSense conectado por USB. O Android pede permissão USB uma vez. Desativado, usa a vibração simples do Android. Não oferece resposta háptica por áudio no PC.</string>
     <string name="help_checkbox_sound_on_device">Com um DualSense por USB, mantém o áudio do stream nos alto-falantes ou fones deste dispositivo, em vez de enviá-lo ao controle. Use se quiser ouvir pelo portátil. As teclas de volume ajustam o volume do stream.</string>
     <string name="stream_help_take_screenshot">Salva só o vídeo em Pictures/DELOS.</string>

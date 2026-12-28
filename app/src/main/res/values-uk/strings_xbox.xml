@@ -3,12 +3,9 @@
     <string name="xbox_notice">Неофіційний застосунок спільноти. Не пов’язаний із Microsoft і не схвалений нею. «XBOX» і «Game Pass» є торговельними марками групи компаній Microsoft.</string>
     <string name="xbox_notice_console">Неофіційний застосунок спільноти. Не пов’язаний із Microsoft і не схвалений нею. «XBOX» є торговельною маркою групи компаній Microsoft.</string>
     <string name="xbox_start_setup_note">Потрібні обліковий запис Microsoft та інтернет, навіть якщо граєш удома.</string>
-    <string name="xbox_start_loading">Завантажую твої консолі та ігри…</string>
     <string name="xbox_start_loading_consoles">Завантажую твої консолі…</string>
     <string name="xbox_start_choose">Вибери консоль, на якій хочеш грати.</string>
-    <string name="xbox_start_choose_cloud">Вибери консоль або грай із хмари.</string>
     <string name="xbox_start_add">Додай консоль зі свого облікового запису Microsoft.</string>
-    <string name="xbox_start_add_cloud">Додай консоль або грай із хмари.</string>
     <string name="xbox_entry_console">Грати з моєї консолі</string>
     <string name="xbox_entry_console_text">Зображення йде з твоєї консолі XBOX. Достатньо облікового запису Microsoft, у який на ній виконано вхід.</string>
     <string name="xbox_entry_cloud">Game Pass із хмари</string>
@@ -27,10 +24,11 @@
     <string name="xbox_warning_wifi">Через Wi-Fi</string>
     <string name="xbox_warning_away">Не вдома</string>
     <string name="xbox_settings_title">Налаштування XBOX</string>
-    <string name="xbox_card_open">Відкрити бібліотеку</string>
-    <string name="xbox_card_choose">Вибрати першу гру</string>
-    <string name="xbox_card_no_plan">Немає підписки Game Pass</string>
-    <string name="xbox_card_label">Game Pass, відкрити бібліотеку</string>
+    <string name="xbox_side_consoles">Консолі</string>
+    <string name="xbox_plan_none">Немає активного Game Pass</string>
+    <string name="xbox_plan_none_note">Для Cloud gaming потрібна підписка Game Pass.</string>
+    <string name="xbox_plan_unknown">Підписку ще не перевірено</string>
+    <string name="xbox_plan_unknown_note">Після перевірки тут буде видно, чи можна грати з хмари.</string>
     <string name="xbox_time">%1$d год %2$d хв</string>
     <string name="xbox_sign_in_title">Увійди через обліковий запис Microsoft</string>
     <string name="xbox_sign_in_note_console">За обліковим записом DELOS знаходить твої консолі. Інтернет потрібен, навіть якщо граєш удома.</string>
@@ -70,6 +68,13 @@
     <string name="xbox_refreshed">Список консолей актуальний</string>
     <string name="xbox_menu_refresh">Оновити список</string>
     <string name="xbox_menu_remove">Вилучити з початкового екрана</string>
+    <string name="xbox_menu_sleep">Режим сну</string>
+    <string name="xbox_menu_help_sleep">Присипляє консоль і зупиняє трансляцію. Якщо в її режимі живлення вибрано вимкнення, вона вимкнеться повністю.</string>
+    <string name="xbox_menu_quit_game">Закрити гру</string>
+    <string name="xbox_menu_help_quit_game">Закриває гру й зупиняє трансляцію. Виконується одразу, тож спершу збережися.</string>
+    <string name="xbox_tour_quit_game">**%1$s** закриває гру і завершує стрім. Спершу збережися!</string>
+    <string name="xbox_cloud_wait">За оцінкою XBOX, чекати приблизно %1$d хв</string>
+    <string name="xbox_menu_sleep_failed">Консоль не заснула. Стрім триває.</string>
     <string name="xbox_side_refresh">Оновити консолі</string>
     <string name="xbox_account">Обліковий запис Microsoft</string>
     <string name="xbox_account_none">Немає входу в Microsoft</string>
@@ -98,15 +103,15 @@
     <string name="xbox_problem_playtime_action">Грати з консолі</string>
     <string name="xbox_settings_note">Ці налаштування діють для кожного стріму XBOX. Інші налаштування не змінюються.</string>
     <string name="xbox_settings_tab_account">Обліковий запис</string>
-    <string name="xbox_settings_section_voice">Голос</string>
-    <string name="xbox_settings_resolution_help">DELOS запитує в XBOX зображення 1080p.</string>
-    <string name="xbox_settings_resolution_1440">1440p з консолі</string>
-    <string name="xbox_settings_1440p">1440p, експериментально</string>
-    <string name="xbox_settings_1440p_help">Потрібна XBOX Series X або Series S з виходом, налаштованим на 1440p чи 4K.</string>
-    <string name="xbox_settings_fps_help">Скільки кадрів за секунду надсилає XBOX. 60 FPS плавніше, 30 FPS заощаджує дані.</string>
+    <string name="xbox_settings_resolution_help">Розмір зображення, який DELOS просить у консолі. Автоматично: вирішує консоль. Для 1440p потрібна XBOX Series X або Series S, вихід якої встановлено на 1440p або 4K.</string>
+    <string name="xbox_settings_resolution_auto">Автоматично</string>
+    <string name="xbox_settings_bitrate_help">Скільки даних за секунду консоль може надсилати щонайбільше. Більше значення дає чіткіше зображення, менше підходить для слабкої мережі. Консоль може надсилати менше, ніж дозволено.</string>
+    <string name="xbox_settings_bitrate_note">У хмарі твоя підписка може мати нижчу межу.</string>
+    <string name="xbox_settings_metered_bitrate_help">Скільки щонайбільше використовує стрим з XBOX у лімітованій мережі (мобільні дані, точка доступу). Менші значення витрачають менше даних. 5 Мбіт/с — це близько 2,3 ГБ за годину.</string>
+    <string name="xbox_settings_gyro_aim_help">Поворот пристрою рухає правий стік для прицілювання в будь-якій грі. З LT: лише поки тримаєте LT.</string>
+    <string name="xbox_settings_gyro_aim_lt">З LT</string>
     <string name="xbox_settings_format">Формат відео</string>
     <string name="xbox_settings_format_help">XBOX надсилає зображення в цьому форматі. Змінити його не можна.</string>
-    <string name="xbox_settings_microphone_help">Передає мікрофон цього пристрою в гру для голосового чату. Уперше просить доступ до мікрофона.</string>
     <string name="xbox_settings_plan">Підписка</string>
     <string name="xbox_settings_plan_help">Від підписки залежать ігри в хмарі та кількість годин. Змінити її можна на сторінці Microsoft.</string>
     <string name="xbox_settings_hours">Залишок цього місяця</string>
@@ -115,10 +120,41 @@
     <string name="xbox_settings_who">Поточний обліковий запис</string>
     <string name="xbox_settings_who_help">Вхід зберігається лише на цьому пристрої, у зашифрованому вигляді. DELOS не знає пароля.</string>
     <string name="xbox_settings_sign_out_help">Видаляє вхід із цього пристрою. Консолі зникнуть з початкового екрана, в обліковому записі та на консолях нічого не зміниться.</string>
-    <plurals name="xbox_card_games">
-        <item quantity="one">%d гра</item>
-        <item quantity="few">%d гри</item>
-        <item quantity="many">%d ігор</item>
-        <item quantity="other">%d гри</item>
-    </plurals>
+    <string name="xbox_button">Кнопка XBOX</string>
+    <string name="stream_help_xbox_button">Натискає кнопку XBOX на консолі: відкривається посібник.</string>
+    <string-array name="stream_loader_lines_xbox_session">
+        <item>Відкриваю сеанс XBOX</item>
+        <item>Тисну руку %1$s</item>
+        <item>Прошу в %1$s зображення</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_wake">
+        <item>Пробуджую %1$s</item>
+        <item>Стукаю до %1$s</item>
+        <item>Натискаю кнопку XBOX на %1$s здалеку</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_connection">
+        <item>Шукаю найкоротший шлях до %1$s</item>
+        <item>Домовляюся з %1$s про зображення і звук</item>
+        <item>Передаю контролер на %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_sign_in">
+        <item>Дзвоню до хмари</item>
+        <item>Показую на вході твій квиток</item>
+        <item>Виглядаю в небі потрібну хмару</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_queue">
+        <item>Стою в черзі замість тебе</item>
+        <item>Тримаю тобі місце, сходи по щось попити</item>
+        <item>Без черги не лізу, чесне слово</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_machine">
+        <item>Пробуджую XBOX, якого ти ніколи не бачив</item>
+        <item>Здуваю пил із консолі в дата-центрі</item>
+        <item>Вставляю диск, якого не існує</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_connection">
+        <item>Тягну кабель аж до хмар</item>
+        <item>Прошу хмари розступитися</item>
+        <item>Надсилаю твій контролер авіапоштою</item>
+    </string-array>
 </resources>

@@ -7,19 +7,16 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
-import com.limelight.LimeLog
+import com.limelight.R
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.LocalContext
-import com.limelight.shell.ui.GameArt
-import com.limelight.xbox.OkXboxHttp
 import com.limelight.xbox.SystemXboxClock
 import com.limelight.xbox.XboxAccount
 import com.limelight.xbox.XboxAccountState
 import com.limelight.xbox.XboxConsole
 import com.limelight.xbox.XboxConsoleStore
 import com.limelight.xbox.XboxKept
-import com.limelight.xbox.XboxLog
-import com.limelight.xbox.XboxTokenStore
+import com.limelight.xbox.XboxService
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -35,7 +32,7 @@ internal data class XboxPlaytime(val left: Int, val total: Int) {
 }
 
 /**
- * The player as the Game Pass card, the side menu and the settings show him: each value null or empty where the service gave none, and what is
+ * The player as the start screen's cloud side, the companion window, the side menu and the settings show him: each value null or empty where the service gave none, and what is
  * missing is left out. Personal: shown, never logged.
  */
 @Immutable
@@ -45,15 +42,26 @@ internal data class XboxPlayer(
     val gamerscore: Int? = null,
     /** The subscription's name; with [subscribed] false there is none. */
     val plan: String? = null,
-    /** False: the account has no Game Pass; null: not known. */
+    /** False only after the service answered that the account has no Game Pass; null: not known (still asked, no connection, a failed query). */
     val subscribed: Boolean? = null,
     val playtime: XboxPlaytime? = null,
-    /** How many games the cloud has for him. */
-    val games: Int? = null,
-    /** The covers of the games he played last, else of the library's first ones ([played] false). */
-    val covers: List<GameArt> = emptyList(),
-    val played: Boolean = true,
-)
+) {
+    val pass: XboxPass get() = when (subscribed) {
+        true -> XboxPass.ACTIVE
+        false -> XboxPass.NONE
+        null -> XboxPass.UNKNOWN
+    }
+}
+
+/** What is known of the player's Game Pass, and how a side without readings says it. [UNKNOWN] never reads as a missing one. */
+internal enum class XboxPass(val title: Int, val note: Int) {
+    ACTIVE(R.string.xbox_game_pass, R.string.xbox_game_pass),
+    NONE(R.string.xbox_plan_none, R.string.xbox_plan_none_note),
+    UNKNOWN(R.string.xbox_plan_unknown, R.string.xbox_plan_unknown_note),
+}
+
+/** The account's player; the plan and the hours come with the cloud's calls, until then the subscription is not known. */
+internal fun XboxAccountState.player() = XboxPlayer(profile?.gamertag, profile?.picture, profile?.gamerscore)
 
 /** What the XBOX side shows and does with the account. [LiveXbox] is the real one, the screen previews bring their own. */
 internal interface XboxSource {
@@ -63,7 +71,10 @@ internal interface XboxSource {
     val player: StateFlow<XboxPlayer?>
     fun signIn()
     fun cancelSignIn()
-    fun refresh()
+    /** Asks for the consoles again; [all]: the player wished it, so for his name and picture too. */
+    fun refresh(all: Boolean = true)
+    /** The side is on the screen: the time to ask for what only it shows. */
+    fun shown() = Unit
     /** Signs out; the returned function takes it back. */
     fun signOut(): () -> Unit
     fun add(console: XboxConsole)
@@ -74,20 +85,25 @@ internal interface XboxSource {
 /** The account of this device, read once per run of the app, on the main thread. */
 private class LiveXbox(context: Context) : XboxSource {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val log = XboxLog { LimeLog.info("XBOX: $it") } // l10n-ignore
+    private val service = XboxService.get(context)
     private val store = XboxConsoleStore(context)
-    private val owner = XboxAccount(scope, OkXboxHttp(), SystemXboxClock, XboxTokenStore(context, log), store, log).also { it.open() }
+    private val owner = XboxAccount(scope, service.http, SystemXboxClock, service.store, store, service.profiles, service.profileStore, service.log, forgetMore = { service.library.forget() }, makeTokens = { service.tokens }).also { it.open() }
+
+    init {
+        // What the last run of the app did not finish fetching for the cloud goes on
+        if (XBOX_CLOUD_SUPPORTED) service.library.resume()
+    }
 
     override val account get() = owner.state
     override val kept get() = store.consoles
 
-    // The profile's picture, Gamerscore, plan and hours come with the cloud's calls; until then the card shows the name alone
-    override val player = owner.state.map { state -> if (state.loading && state.gamertag == null) null else XboxPlayer(state.gamertag) }
+    override val player = owner.state.map { state -> if (state.loading && state.profile == null) null else state.player() }
         .stateIn(scope, SharingStarted.Eagerly, null)
 
     override fun signIn() = owner.signIn()
     override fun cancelSignIn() = owner.cancelSignIn()
-    override fun refresh() = owner.refresh()
+    override fun refresh(all: Boolean) = owner.refresh(all)
+    override fun shown() = owner.sideShown()
     override fun signOut() = owner.signOut()
     override fun add(console: XboxConsole) = store.add(console)
     override fun remove(id: String) = store.remove(id)

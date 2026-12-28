@@ -247,7 +247,7 @@
     <string name="stream_help_rumble_feel">호스트 럼블의 느낌을 바로 고르고 저장해요. 열린 상태로 유지되니 다시 골라 비교해 보세요. %1$s로 뒤로 가요.</string>
     <string name="stream_help_format_keys">%1$s을(를) PC로 한 번 보낸 뒤 스트림으로 돌아가요.</string>
     <string name="stream_help_format_command">호스트에 정의된 명령 %1$s을(를) PC에서 바로 실행해요. Vibepollo 또는 Apollo에서 설정해요.</string>
-    <string name="help_checkbox_back_game_bar">Windows 전용이에요. 뒤로를 짧게 누르면 Guide(Game Bar), 500ms 길게 누르면 작업 보기(Win+Tab)를 열어요. Guide는 스트림 메뉴를 열어요. PlayStation은 바뀌지 않아요.</string>
+    <string name="help_checkbox_back_game_bar">PC 스트림에서 뒤로를 짧게 누르면 Guide(Steam 오버레이, Game Bar), 길게 누르면 Windows 작업 보기(Win+Tab)예요. 끄면 짧게 눌러 스트림 메뉴를 열고 길게 눌러 Guide를 보내요. 휴대용 게임기나 컨트롤러의 뒤로 버튼에 적용돼요. 휴대전화의 뒤로 제스처와 TV 리모컨은 항상 스트림 메뉴를 열어요. PlayStation에서 뒤로는 항상 PS 버튼이에요.</string>
     <string name="help_checkbox_dualsense_usb">USB로 연결한 DualSense에서 게임의 적응형 트리거와 라이트 바를 사용해요. Android가 USB 사용 권한을 한 번 요청해요. 끄면 Android가 기본 진동을 제어해요. PC의 오디오 햅틱은 지원하지 않아요.</string>
     <string name="help_checkbox_sound_on_device">USB로 DualSense를 연결하면 스트림 소리를 컨트롤러가 아닌 기기의 스피커나 헤드폰으로 재생해요. 볼륨 키로 스트림 볼륨을 조절할 수 있어요.</string>
     <string name="stream_help_take_screenshot">영상만 Pictures/DELOS 에 저장해요.</string>

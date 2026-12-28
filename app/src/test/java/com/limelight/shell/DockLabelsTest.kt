@@ -1,6 +1,7 @@
 package com.limelight.shell
 
 import com.limelight.R
+import com.limelight.shell.side.PlatformSide
 import java.io.File
 import javax.xml.parsers.DocumentBuilderFactory
 import org.junit.Assert.assertEquals
@@ -20,11 +21,11 @@ class DockLabelsTest {
      * Figtree has no Cyrillic, CJK or Hangul: Cyrillic is taken at 0.6 em (the fallback font, estimated), CJK and Hangul at 1 em.
      */
     private val advances: Map<Char, Float> = run {
-        val chars = " -.ABCDEFGHJKLMOPQRSTUVabcdefghijklmnopqrstuvyzáéíóýčůž’"
+        val chars = " -.ABCDEFGHJKLMOPQRSTUVabcdefghijklmnopqrstuvyzáéíóýčůž’ã"
         val em = floatArrayOf(
             .242f, .412f, .233f, .7f, .612f, .723f, .695f, .59f, .55f, .75f, .75f, .538f, .644f, .53f, .853f, .783f, .594f, .785f, .638f, .609f,
             .572f, .705f, .711f, .524f, .592f, .544f, .592f, .551f, .384f, .595f, .565f, .25f, .282f, .517f, .236f, .863f, .564f, .581f, .597f,
-            .587f, .363f, .466f, .393f, .564f, .542f, .556f, .482f, .521f, .553f, .25f, .581f, .556f, .544f, .564f, .482f, .204f,
+            .587f, .363f, .466f, .393f, .564f, .542f, .556f, .482f, .521f, .553f, .25f, .581f, .556f, .544f, .564f, .482f, .204f, .521f,
         )
         chars.indices.associate { chars[it] to em[it] }
     }
@@ -53,16 +54,16 @@ class DockLabelsTest {
     private val names: Map<Int, String> = R.string::class.java.fields.associate { it.getInt(null) to it.name }
 
     /** Every row the dock shows: a PC's and a console's, without DELOS Pearl and / or DELOS Tide, each with either name of the Pearl tile. */
-    private fun rows(): List<Pair<String, List<Pair<BarItem, Boolean>>>> = buildList {
-        for (ps in listOf(false, true)) for (upscaler in listOf(true, false)) for (frameGen in listOf(true, false)) for (touch in listOf(false, true)) for (supersampling in listOf(false, true)) {
+    private fun rows(): List<Pair<String, List<Pair<BarItem, PlatformSide>>>> = buildList {
+        for (side in PlatformSide.entries) for (upscaler in listOf(true, false)) for (frameGen in listOf(true, false)) for (touch in listOf(false, true)) for (supersampling in listOf(false, true)) {
             if (!upscaler && supersampling) continue
-            val items = DockGeometry.items(ps, upscaler, frameGen, touch)
-            add("${if (ps) "ps" else "pc"} upscaler=$upscaler frameGen=$frameGen touch=$touch supersampling=$supersampling" to items.map { it to ps })
+            val items = DockGeometry.items(side != PlatformSide.PC, upscaler, frameGen, touch)
+            add("$side upscaler=$upscaler frameGen=$frameGen touch=$touch supersampling=$supersampling" to items.map { it to side })
         }
     }
 
-    private fun labels(row: List<Pair<BarItem, Boolean>>, supersampling: Boolean, table: Map<String, String>): List<String> =
-        row.map { (item, ps) -> table.getValue(names.getValue(DockLabels.labelRes(item, ps, supersampling))) }
+    private fun labels(row: List<Pair<BarItem, PlatformSide>>, supersampling: Boolean, table: Map<String, String>): List<String> =
+        row.map { (item, side) -> table.getValue(names.getValue(DockLabels.labelRes(item, side, supersampling))) }
 
     @Test
     fun neighbouringLabelsKeepTheirClearanceInEveryLanguageAndSize() {

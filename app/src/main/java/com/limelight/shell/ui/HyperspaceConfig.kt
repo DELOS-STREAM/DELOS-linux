@@ -53,10 +53,6 @@ internal object HyperspaceConfig {
     const val CLOUD_FLASH_GAIN = .11f
     const val CLOUD_DRIFT = .04f
 
-    // PlayStation streams: the face-button shapes in flight (four kinds in turn) and their brightness
-    const val SYMBOL_COUNT = 16
-    const val SYMBOL_GAIN = .55f
-
     const val CONTRAST = 1.12f
     const val EXPOSURE = 1.55f
     const val EDGE_BLOOM = .16f
@@ -91,6 +87,37 @@ internal object HyperspaceTravel {
 
     /** [travel] advanced by one frame of [dt] seconds at the speed of [smoothed]. */
     fun advance(travel: Float, smoothed: Float, dt: Float): Float = travel + speed(smoothed) * dt.coerceIn(0f, MAX_STEP)
+
+    /**
+     * What the exit adds to the travel up to [opening]: the integral of its own speed, which begins at that of [smoothed], surges and dies
+     * down again. The scenes work it out themselves; the dust, which flies in them, gets it from here.
+     */
+    fun exit(smoothed: Float, opening: Float): Float {
+        val o = opening.coerceIn(0f, 1f)
+        val k = HyperspaceConfig.SPEED_DECAY
+        return HyperspaceConfig.OPENING_MS / 1000f *
+            (speed(smoothed) * o + 3f * HyperspaceConfig.OPENING_ACCELERATION * (1f - (1f + k * o) * kotlin.math.exp(-k * o)) / (k * k))
+    }
+}
+
+/** One moment of a tunnel: the scene's clock and travel, the smoothed progress of its speed and the exit's opening. */
+internal class TunnelFrame(val time: Float, val travel: Float, val progress: Float, val opening: Float)
+
+/** A window's flight: goes on from the [travel] and speed the other window left in [LaunchHandoff], and leaves its own there. */
+internal class TunnelRun(private var travel: Float, private var speedProgress: Float) {
+    private var lastTime = -1f
+
+    /** The next frame, at [now] on the scene's clock. */
+    fun step(now: Float, progress: Float, opening: Float): TunnelFrame {
+        val dt = if (lastTime < 0f) 0f else now - lastTime
+        lastTime = now
+        speedProgress = HyperspaceTravel.follow(speedProgress, progress.coerceIn(0f, 1f), dt)
+        // Frozen once the exit starts: the exit's own integral takes over ([HyperspaceTravel.exit])
+        if (opening <= 0f) travel = HyperspaceTravel.advance(travel, speedProgress, dt)
+        LaunchHandoff.travel = travel
+        LaunchHandoff.speedProgress = speedProgress
+        return TunnelFrame(now, travel, speedProgress, opening.coerceIn(0f, 1f))
+    }
 }
 
 internal object HyperspaceTimeline {

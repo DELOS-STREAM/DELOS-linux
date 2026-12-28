@@ -18,8 +18,10 @@ import com.limelight.shell.xbox.XBOX_SUPPORTED
 import com.limelight.shell.xbox.XboxDebug
 import com.limelight.shell.xbox.xboxColors
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class PlatformSideTest {
@@ -60,12 +62,43 @@ class PlatformSideTest {
         }
     }
 
-    @Test fun playStationFollowsTheThemeButItsWayIntoAStreamIsDark() {
+    @Test fun aConsoleFollowsTheThemeButItsWayIntoAStreamIsDark() {
         val light = Appearance(dark = false)
         assertFalse(PLAYSTATION.colors(light, null).dark)
         assertEquals(playStationColors(dark = true), PLAYSTATION.passageColors(light, null))
-        // The other sides' loader and exit wear the theme
-        for (side in listOf(PC, XBOX)) for (look in listOf(light, Appearance())) assertEquals(side.colors(look, null), side.passageColors(look, null))
+        assertFalse(XBOX.colors(light, null).dark)
+        assertEquals(xboxColors(dark = true), XBOX.passageColors(light, null))
+        // A PC's loader and exit wear the theme, but over a tunnel, which is dark itself, the dark one
+        for (look in listOf(light, Appearance())) {
+            assertEquals(PC.colors(look, null), PC.passageColors(look, null))
+            assertEquals(PC.colors(Appearance(), null), PC.passageColors(look, null, tunnel = true))
+        }
+    }
+
+    /** The tunnel of a PC and of a PlayStation is their theme with the weights it was approved with, whatever another side paints its own with. */
+    @Test fun theTunnelWearsTheThemeWhereASideHasNoColoursOfItsOwn() {
+        fun weighed(c: Color, gain: Float) = floatArrayOf(c.red * gain, c.green * gain, c.blue * gain)
+        for (side in listOf(PC, PLAYSTATION)) for (palette in Palette.entries) for (dark in listOf(true, false)) {
+            val c = side.passageColors(Appearance(dark = dark, palette = palette), null)
+            val tunnel = side.tunnelColours(c)
+            assertEquals(c.bg, tunnel.ground)
+            assertArrayEquals(weighed(c.accent, 1.5f), tunnel.accentLight, 0f)
+            assertArrayEquals(weighed(c.accent2, 1.3f), tunnel.bodyLight, 0f)
+            assertArrayEquals(weighed(c.accent3, .5f), tunnel.deepLight, 0f)
+            // Without a line of its own no streak differs from the others
+            assertArrayEquals(tunnel.bodyLight, tunnel.lineLight, 0f)
+            assertEquals(c.accent3, tunnel.calm)
+        }
+    }
+
+    /** The prototype's colours, which the owner approved: a PC's with DELOS's own palette, a console's always. */
+    @Test fun theShadesOfTheTunnelsAreThePrototypes() {
+        fun shades(side: PlatformSide) = side.tunnelColours(side.passageColors(Appearance(), null, tunnel = true)).shades
+        shades(PC).run { assertEquals(listOf(hsl(222f, 62f, 24f), hsl(190f, 85f, 58f), hsl(40f, 95f, 60f), hsl(335f, 80f, 62f)), listOf(deep, main, accent, third)) }
+        shades(PLAYSTATION).run { assertEquals(listOf(hsl(220f, 90f, 24f), hsl(212f, 100f, 59f), hsl(200f, 100f, 70f), hsl(238f, 90f, 68f)), listOf(deep, main, accent, third)) }
+        shades(XBOX).run { assertEquals(listOf(0xFF0A4F0A, 0xFF1A9A1A, 0xFFA6DC12, 0xFF5DB015).map(::Color), listOf(deep, main, accent, third)) }
+        val seafoam = Palette.entries.first { it != Palette.DELOS }
+        assertNotEquals("a PC's tunnel follows the palette", shades(PC).main, PC.tunnelColours(PC.passageColors(Appearance(palette = seafoam), null, tunnel = true)).shades.main)
     }
 
     /** The approved table (prototype ps-light-proto, NOTES.md): making the theme readable must not have moved a value of it. */

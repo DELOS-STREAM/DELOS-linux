@@ -28,6 +28,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlin.math.roundToInt
 import com.limelight.DelosStreamActivity
 import com.limelight.binding.input.KeyboardTranslator
+import com.limelight.console.ConsoleConnection
 import com.limelight.nvstream.http.HostHttpResponseException
 import com.limelight.nvstream.http.PyroWaveHostInfo
 import com.limelight.preferences.PreferenceConfiguration
@@ -72,7 +73,7 @@ import java.io.FileNotFoundException
  * The Delos stream menu (the prototype's `#quickmenu`, "Console tiles"): over the lower part of the stream the game's
  * name and one row of nine glass tiles (Resume, Keyboard, Overlay, Brightness, Bitrate, Upscaler, More, Disconnect,
  * Quit game) with the complete help of the focused tile under them; the pages behind the tiles open in a popover above the tile that opened them. It opens with
- * a tap of Guide/Home or Back (ControllerHandler, issue #102), the buttons the user set in Delos (none by default), a swipe up from the band above the bottom edge (unless turned off) and every
+ * Select + Start and the player's own buttons (StreamMenuSettings), a phone's Back gesture or a remote's Back, a swipe up from the band above the bottom edge (unless turned off) and every
  * way the classic menu opened. It is its own window, so the controller does not reach the game while it is
  * open. This class is that window and the bridge to the stream ([GameHost]); what is drawn is [StreamMenuRoot].
  * Created by DelosStreamActivity (a small "Delos:" hook).
@@ -89,7 +90,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
      * The shortcut is complete; the menu opens (or, when open, closes) once its buttons are let go (the
      * game sees them released).
      */
-    private val shortcut = ButtonShortcut(StreamMenuSettings.buttons(game)) {
+    private val shortcut = ButtonShortcuts(StreamMenuSettings.additionalButtons(game)) {
         if (!isOpen) show()
         else if (menuReady) requestClose()
     }
@@ -132,7 +133,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
             if (!isOpen) show() else if (menuReady) requestClose()
         }
         if (step != com.limelight.shell.settings.StreamMenuKeyboard.Step.PASS) return true
-        return shortcut.onKey(event.keyCode, event.action, event.repeatCount)
+        return shortcut.onKey(event.keyCode, event.action, event.repeatCount, game.controllerButton(event))
     }
 
     /**
@@ -342,10 +343,10 @@ class StreamMenu(private val game: DelosStreamActivity) {
         }
     }
 
-    /** Disconnect or Quit game: back into the new UI through the portal. */
-    private fun leave(quit: Boolean) {
-        val end = if (quit) Runnable { game.quitWithoutAsking() } else Runnable { game.disconnect() }
-        game.blockInput()
+    /** Disconnect or Quit game: back into the new UI through the portal. [askHost]: the game has to be quit there, the end of the stream does not. */
+    private fun leave(quit: Boolean, askHost: Boolean = quit) {
+        val end = if (askHost) Runnable { game.quitWithoutAsking() } else Runnable { game.disconnect() }
+        game.playerLeaves()
         StreamExit.play(game, quit, end)
     }
 
@@ -397,7 +398,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
      * one (no snapshot, PC or app ID), whose menu changes then go to the profile.
      */
     private val gameStore: GameSettingsStore? by lazy {
-        if (game.conn is com.limelight.ps.PsConnection) null else GameSettingsStore.forLaunch(game)
+        if (game.conn is ConsoleConnection) null else GameSettingsStore.forLaunch(game)
     }
 
     /** Keeps a menu change of a setting as this game's own value (MenuSaveRule); the profile only without a game. */
@@ -405,7 +406,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
 
     /** The same for a setting a console stream reads from the PlayStation settings and the menu did not keep there: a PC stream only. */
     private fun keepPcSetting(key: String, value: Any) {
-        if (game.conn !is com.limelight.ps.PsConnection) keepSetting(mapOf(key to value))
+        if (game.conn !is ConsoleConnection) keepSetting(mapOf(key to value))
     }
 
     /**
@@ -413,11 +414,11 @@ class StreamMenu(private val game: DelosStreamActivity) {
      * PlayStation settings, so the next console stream starts with it (owner, 2026-11-25). A PC stream follows MenuSaveRule.
      */
     private fun saveTarget(values: Map<String, Any>) {
-        if (game.conn is com.limelight.ps.PsConnection) savePlayStation(values) else keepSetting(values)
+        if (game.conn is ConsoleConnection) saveConsole(values) else keepSetting(values)
     }
 
-    private fun savePlayStation(values: Map<String, Any>) {
-        val editor = (game.conn as com.limelight.ps.PsConnection).settings.edit()
+    private fun saveConsole(values: Map<String, Any>) {
+        val editor = (game.conn as ConsoleConnection).settings.edit()
         values.forEach { (key, value) ->
             when (value) {
                 is Boolean -> editor.putBoolean(key, value)
@@ -474,10 +475,10 @@ class StreamMenu(private val game: DelosStreamActivity) {
         private val prefs get() = game.prefConfig
         private val classic get() = game.gameMenuCallbacks
 
-        // A PlayStation stream is named after its console
-        override val gameName: String = (if (game.conn is com.limelight.ps.PsConnection) game.intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) else null)
+        // A console's stream is named after its console
+        override val gameName: String = (if (game.conn is ConsoleConnection) game.intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) else null)
             ?: game.intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME) ?: "Stream"
-        override val playStation get() = game.conn is com.limelight.ps.PsConnection
+        override val side = game.intent.streamSide()
         override val inputOnly get() = game.isInputOnly
         override val sensaPad get() = com.limelight.binding.input.razer.RazerHapticsOutput.sensaConnected(game)
         override val touchscreen = game.packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_TOUCHSCREEN)
@@ -486,14 +487,16 @@ class StreamMenu(private val game: DelosStreamActivity) {
         override fun pressCreateButton() {
             (game.conn as? com.limelight.ps.PsConnection)?.tapButton(com.limelight.ps.PsButton.SHARE)
         }
-        override val microphoneAvailable get() = (game.conn as? com.limelight.ps.PsConnection)?.microphoneAvailable == true
-        override val microphoneMuted get() = (game.conn as? com.limelight.ps.PsConnection)?.microphoneMuted != false
-        override fun setMicrophoneMuted(muted: Boolean) { (game.conn as? com.limelight.ps.PsConnection)?.setMicrophoneMuted(muted) }
-        override val gyroAimAvailable get() = (game.conn as? com.limelight.ps.PsConnection)?.gyroAimAvailable == true
-        override val gyroAimMode get() = (game.conn as? com.limelight.ps.PsConnection)?.gyroAimMode
-        override fun setGyroAimMode(mode: String) { (game.conn as? com.limelight.ps.PsConnection)?.setGyroAimMode(mode) }
-        override fun gyroAimSensitivity(horizontal: Boolean) = (game.conn as? com.limelight.ps.PsConnection)?.gyroAimSensitivity(horizontal) ?: 100
-        override fun setGyroAimSensitivity(horizontal: Boolean, percent: Int) { (game.conn as? com.limelight.ps.PsConnection)?.setGyroAimSensitivity(horizontal, percent) }
+        override fun pressXboxButton() { game.tapGuide() }
+        override val leavingQuits get() = (game.conn as? ConsoleConnection)?.leavingQuits == true
+        override val microphoneAvailable get() = (game.conn as? ConsoleConnection)?.microphoneAvailable == true
+        override val microphoneMuted get() = (game.conn as? ConsoleConnection)?.microphoneMuted != false
+        override fun setMicrophoneMuted(muted: Boolean) { (game.conn as? ConsoleConnection)?.setMicrophoneMuted(muted) }
+        override val gyroAimAvailable get() = (game.conn as? ConsoleConnection)?.gyroAimAvailable == true
+        override val gyroAimMode get() = (game.conn as? ConsoleConnection)?.gyroAimMode
+        override fun setGyroAimMode(mode: String) { (game.conn as? ConsoleConnection)?.setGyroAimMode(mode) }
+        override fun gyroAimSensitivity(horizontal: Boolean) = (game.conn as? ConsoleConnection)?.gyroAimSensitivity(horizontal) ?: 100
+        override fun setGyroAimSensitivity(horizontal: Boolean, percent: Int) { (game.conn as? ConsoleConnection)?.setGyroAimSensitivity(horizontal, percent) }
         override fun dismiss() { menu?.dismiss() }
 
         // The whole stream behind the menu is blurred (the way leaving a stream does it): a window can only blur what lies
@@ -625,7 +628,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
             prefs.geranosValues + (com.limelight.binding.input.geranos.GeranosPrefs.ENABLED to (prefs.geranos && game.isVirtualControllerShown))
         override fun setTouchControl(key: String, value: Any) {
             game.setTouchControl(key, value)
-            if (playStation) savePlayStation(mapOf(key to value)) else keepSetting(mapOf(key to value))
+            if (console) saveConsole(mapOf(key to value)) else keepSetting(mapOf(key to value))
         }
         override val fullKeyboardOn get() = game.isFullKeyboardShown
         override fun toggleFullKeyboard() { game.toggleFullKeyboard() }
@@ -642,14 +645,14 @@ class StreamMenu(private val game: DelosStreamActivity) {
         // stream's ControllerHandler reads prefConfig at every rumble event, so the next event uses the new preset.
         // A console keeps it in the PlayStation settings; a PC as this game's own value (the profile without a game)
         private val rumbleSettings get() =
-            if (playStation) (game.conn as com.limelight.ps.PsConnection).settings else gameStore?.preferences ?: ProfileStore.currentSettings(game)
+            if (console) (game.conn as ConsoleConnection).settings else gameStore?.preferences ?: ProfileStore.currentSettings(game)
         override val rumblePreset get() = RumblePreferences.activePreset(rumbleSettings)
         override fun rumbleUnavailable(preset: RumblePresets) =
             RumbleCapabilities.get(game).unavailableReason(preset.profile.technique)
         override val rumbleRuntimeProblem get() = game.rumbleProblem
         override fun selectRumblePreset(preset: RumblePresets) {
             if (rumbleUnavailable(preset) != null) return
-            RumblePreferences.applyPreset(if (playStation) rumbleSettings else savedIn(RumblePreferences.FEEL), preset)
+            RumblePreferences.applyPreset(if (console) rumbleSettings else savedIn(RumblePreferences.FEEL), preset)
             prefs.rumbleProfile = preset.profile
             prefs.rumblePreset = preset
             prefs.rumbleTranslatorEnabled = preset.enabled
@@ -660,7 +663,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
         }
         override val videoScaleMode get() = prefs.videoScaleMode
         override fun setVideoScaleMode(mode: com.limelight.preferences.PreferenceConfiguration.ScaleMode) {
-            if (playStation) game.setPlayStationVideoScaleMode(mode)
+            if (console) game.setConsoleVideoScaleMode(mode)
         }
 
         // Gyro smoothing: the sensor threads read the volatile prefs.gyroSmoothing at every sample, so the new strength
@@ -709,11 +712,16 @@ class StreamMenu(private val game: DelosStreamActivity) {
 
         // Quit on a console: rest mode as the session ends (no game is quit; the console sleeps)
         override fun leave(quit: Boolean) {
-            val ps = game.conn as? com.limelight.ps.PsConnection
-            if (ps != null) {
-                if (quit) ps.restOnStop = true
-                this@StreamMenu.leave(false)
-            } else this@StreamMenu.leave(quit)
+            val console = game.conn as? ConsoleConnection
+            if (leavingQuits) return this@StreamMenu.leave(quit, askHost = false)
+            if (console == null || !quit) return this@StreamMenu.leave(quit)
+            console.rest { leave ->
+                game.runOnUiThread {
+                    if (game.isFinishing) return@runOnUiThread
+                    if (leave) this@StreamMenu.leave(false)
+                    else com.limelight.utils.DelosToast.show(game, com.limelight.R.string.xbox_menu_sleep_failed, com.limelight.utils.DelosToast.LONG, com.limelight.utils.ToastKind.ERROR)
+                }
+            }
         }
     }
 

@@ -210,7 +210,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private volatile AbFrames abFrames;
     private final StreamReceiveWindow statsReceive = new StreamReceiveWindow();
     private volatile AbRecorder abRecorder;
-    private volatile boolean abPlayStation;
+    private volatile String abSource = "gamestream";
 
     private boolean needsSpsBitstreamFixup, isExynos4;
     // Debug builds: the received bitstream for the DELOS Tide bench (StreamCapture), null unless armed
@@ -221,6 +221,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private byte optimalSlicesPerFrame;
     private boolean refFrameInvalidationActive;
     private int initialWidth, initialHeight;
+    // The output stage stands for a picture size the stream no longer has (changeSize); guarded by codecRecoveryMonitor
+    private boolean outputOutdated;
     private boolean invertResolution;
     private int videoFormat;
     private volatile Surface renderTarget;
@@ -309,6 +311,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     private volatile long lastTimestampUs;
     private long baseTimestampUs;
+    // The frames' times are System.nanoTime's already (setFrameTimesAreNanoTime): nothing to normalize
+    private boolean frameTimesAreNanoTime;
     private int lastFrameNumber;
     private int refreshRate;
     private PreferenceConfiguration prefs;
@@ -480,8 +484,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     /** The A/B's run line names the source: a PlayStation stream or a PC (GameStream) stream. */
-    public void setAbPlayStation(boolean playStation) {
-        this.abPlayStation = playStation;
+    public void setAbSource(String source) {
+        this.abSource = source;
     }
 
     public void setRenderTarget(Surface renderTarget) {
@@ -989,7 +993,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         DelosOutput replaced = outputSwitch.takeRetiring();
         if (replaced != null) replaced.closeAsync();
         boolean stageWanted = upscalerRequested || frameGenStage();
-        if ((!stageWanted || outputFailed || outputMismatch()) && output != null) { output.close(); output = null; }
+        if ((!stageWanted || outputFailed || outputOutdated || outputMismatch()) && output != null) { output.close(); output = null; }
+        outputOutdated = false;
         if (output == null && !outputFailed && stageWanted) {
             output = createOutputStage(false);
             if (output == null) { outputFailed = true; upscalerRequested = false; }
@@ -1442,6 +1447,36 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     /** Whether the last {@link #setup} failed because the decoder started with none of the formats (DecoderFallback). */
     public boolean wasDecoderRefused() {
         return decoderRefused;
+    }
+
+    /**
+     * Delos: the host changed the size of its picture (an XBOX decides it itself). Called on the thread that submits the decode units,
+     * before the keyframe of the new size: when it returns, the decoder and its output stage are set up again for that size.
+     */
+    @Override
+    public void changeSize(int width, int height) {
+        int newWidth = invertResolution ? height : width, newHeight = invertResolution ? width : height;
+        if (stopping || (newWidth == initialWidth && newHeight == initialHeight)) return;
+        synchronized (codecRecoveryMonitor) {
+            initialWidth = newWidth;
+            initialHeight = newHeight;
+            pearlQuality = new PearlQuality(width, height, prefs.bitrate, targetFps, StreamQpParser.codec(videoFormat));
+            if (configuredFormat == null) return;
+            configuredFormat.setInteger(MediaFormat.KEY_WIDTH, initialWidth);
+            configuredFormat.setInteger(MediaFormat.KEY_HEIGHT, initialHeight);
+            if (adaptivePlayback) {
+                configuredFormat.setInteger(MediaFormat.KEY_MAX_WIDTH, initialWidth);
+                configuredFormat.setInteger(MediaFormat.KEY_MAX_HEIGHT, initialHeight);
+            }
+            // The stage was built for the old size
+            outputOutdated = output != null;
+            // Not a failure: it must not use up the attempts of the recovery
+            codecRecoveryAttempts = 0;
+            codecRecoveryReason = "the picture size changed";
+            codecRecoveryType.set(CR_RECOVERY_TYPE_RESET);
+        }
+        DiagLog.i("Stream", StreamEvents.INSTANCE.negotiated(videoFormat, width, height, targetFps, prefs.bitrate));
+        doCodecRecoveryIfRequired(CR_FLAG_INPUT_THREAD);
     }
 
     /**
@@ -2933,7 +2968,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 : (videoFormat & MoonBridge.VIDEO_FORMAT_MASK_H265) != 0 ? "HEVC" : "H.264";
         abLog(AbMetrics.INSTANCE.line(String.format(java.util.Locale.US, // l10n-ignore
                 "run: source=%s framePacing=%s presentation=%s output=%s async=%s lfr=%s %s %dx%d@%d display=%.2fHz", // l10n-ignore
-                abPlayStation ? "ps" : "gamestream", StreamAb.framePacingName(prefs.framePacing), legacyPacing ? "legacy" : "new",
+                abSource, StreamAb.framePacingName(prefs.framePacing), legacyPacing ? "legacy" : "new",
                 output != null ? "delos" : "direct", useAsyncCodec, preferLowerDelays, codec, initialWidth, initialHeight, targetFps,
                 streamDisplay().getRefreshRate())));
     }
@@ -2994,6 +3029,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     // !!! May be called even if setup()/start() fails !!!
+    @Override
+    public void setFrameTimesAreNanoTime() {
+        frameTimesAreNanoTime = true;
+    }
+
     public void prepareForStop() {
         // Let the decoding code know to ignore codec exceptions now
         stopping = true;
@@ -3665,7 +3705,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         // The frame timestamps use an undefined epoch, so normalize them to uptime microseconds (System.nanoTime's clock, so the
         // A/B's decode time is Moonlight's: this enqueue time until the frame leaves the codec)
-        if (baseTimestampUs == 0) {
+        if (baseTimestampUs == 0 && !frameTimesAreNanoTime) {
             baseTimestampUs = (System.nanoTime() / 1000) - enqueueTimeUs;
         }
 
@@ -3765,6 +3805,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             return 0;
         }
         return (int)(globalVideoStats.decoderTimeMs / globalVideoStats.totalFramesReceived);
+    }
+
+    /** Delos: pictures out of the decoder and pictures shown since the start, for the log: read without a lock, so a figure may be one behind. */
+    public int[] getDecodedAndShown() {
+        return new int[] {numFramesOut, globalVideoStats.totalFramesRendered + activeWindowVideoStats.totalFramesRendered};
     }
 
     static class DecoderHungException extends RuntimeException {

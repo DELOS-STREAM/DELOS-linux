@@ -83,6 +83,7 @@ import com.limelight.shell.ui.RowPopup
 import com.limelight.shell.ui.RowPopupRequest
 import com.limelight.shell.ui.RowValue
 import com.limelight.shell.ui.rememberImeAvoidance
+import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.icon
 import com.limelight.shell.ui.px
@@ -129,16 +130,16 @@ internal fun StreamMenuRoot(
     val res = textResources()
     // The dock of this stage: the prototype's, or a compact stage's row that scrolls and nearer margins
     val stageMetrics = LocalStage.current
-    val ps = host.playStation
+    val console = host.console
     val upscaler = host.upscalerAvailable
     val frameGen = host.frameGenAvailable
     val touchControls = host.touchControlsAvailable
-    val dockItems = remember(ps, upscaler, frameGen, touchControls) { DockGeometry.items(ps, upscaler, frameGen, touchControls, host.inputOnly) }
+    val dockItems = remember(console, upscaler, frameGen, touchControls) { DockGeometry.items(console, upscaler, frameGen, touchControls, host.inputOnly, host.leavingQuits) }
     // The lines the tiles' labels take (two where neighbours would touch), with either name of the DELOS Pearl tile: switching to
     // Supersampling never moves the caption
-    val labelLines = rememberDockLabelLines(dockItems, ps, DockGeometry.pitch(stageMetrics, dockItems.size))
-    val dock = remember(stageMetrics, ps, dockItems, labelLines) {
-        DockGeometry.forStage(stageMetrics, ps, dockItems, labelLines)
+    val labelLines = rememberDockLabelLines(dockItems, host.side, host.leavingQuits, DockGeometry.pitch(stageMetrics, dockItems.size))
+    val dock = remember(stageMetrics, console, dockItems, labelLines) {
+        DockGeometry.forStage(stageMetrics, console, dockItems, labelLines)
     }
     val stagePixel = stageScale()
     // The tile the menu opens on: the first one where the row does not have the asked one
@@ -359,45 +360,43 @@ internal fun StreamMenuRoot(
     // Composed already visible-bound, so the dock's first tile exists when the focus is requested
     if (start.page == MenuPage.MAIN) InitialFocus(circleFocus.getValue(startFocus))
 
-    fun label(item: BarItem) = res.getString(DockLabels.labelRes(item, ps, supersamplingMode))
+    fun label(item: BarItem) = res.getString(DockLabels.labelRes(item, host.side, supersamplingMode, host.leavingQuits))
     val circles = listOfNotNull(
-        BarCircleSpec(BarItem.RESUME, BarItem.RESUME.icon(ps), label(BarItem.RESUME)) { close() },
+        BarCircleSpec(BarItem.RESUME, BarItem.RESUME.icon(console), label(BarItem.RESUME)) { close() },
         // The Delos keyboard takes the controller, so the menu closes first. A toggle without a state word: only the accent shows it.
         // A console takes no keyboard: its row has no such tile
-        if (ps) null else BarCircleSpec(BarItem.KEYBOARD, BarItem.KEYBOARD.icon(ps), label(BarItem.KEYBOARD), on = host.fullKeyboardOn, showState = false) {
+        if (console) null else BarCircleSpec(BarItem.KEYBOARD, BarItem.KEYBOARD.icon(console), label(BarItem.KEYBOARD), on = host.fullKeyboardOn, showState = false) {
             close { host.toggleFullKeyboard() }
         },
         // The statistics' own page: on or off, Full or Compact, and their size (owner, 2026-12-19)
-        BarCircleSpec(BarItem.OVERLAY, BarItem.OVERLAY.icon(ps), label(BarItem.OVERLAY), on = host.overlayOn,
+        BarCircleSpec(BarItem.OVERLAY, BarItem.OVERLAY.icon(console), label(BarItem.OVERLAY), on = host.overlayOn,
             state = res.getString(if (!host.overlayOn) R.string.common_off else if (host.overlayCompact) R.string.stream_menu_overlay_compact else R.string.common_on),
             opensPage = true) { openPage(MenuPage.OVERLAY) },
         // The Brightness slot: a console keeps its bitrate for the session, so it stays Brightness there; on a PC it holds the Bitrate
         // and brightness is a More row. The Bitrate slot holds the Upscaler, the Upscaler slot Frame generation (owner, 2026-11-22)
-        if (ps) BarCircleSpec(BarItem.BRIGHTNESS, BarItem.BRIGHTNESS.icon(ps), label(BarItem.BRIGHTNESS), opensPage = true) { openPage(MenuPage.BRIGHTNESS) }
-        else BarCircleSpec(BarItem.BRIGHTNESS, BarItem.BRIGHTNESS.icon(ps), label(BarItem.BRIGHTNESS), opensPage = true) { openPage(MenuPage.BITRATE) },
-        BarCircleSpec(BarItem.BITRATE, BarItem.BITRATE.icon(ps), label(BarItem.BITRATE),
+        if (console) BarCircleSpec(BarItem.BRIGHTNESS, BarItem.BRIGHTNESS.icon(console), label(BarItem.BRIGHTNESS), opensPage = true) { openPage(MenuPage.BRIGHTNESS) }
+        else BarCircleSpec(BarItem.BRIGHTNESS, BarItem.BRIGHTNESS.icon(console), label(BarItem.BRIGHTNESS), opensPage = true) { openPage(MenuPage.BITRATE) },
+        BarCircleSpec(BarItem.BITRATE, BarItem.BITRATE.icon(console), label(BarItem.BITRATE),
             on = host.upscalerRequested, state = upscalerStatus.pillText(res), opensPage = true) { openPage(MenuPage.UPSCALER) },
-        BarCircleSpec(BarItem.UPSCALER, BarItem.UPSCALER.icon(ps), label(BarItem.UPSCALER), on = host.frameGenMultiplier > 1,
+        BarCircleSpec(BarItem.UPSCALER, BarItem.UPSCALER.icon(console), label(BarItem.UPSCALER), on = host.frameGenMultiplier > 1,
             state = if (host.frameGenMultiplier > 1) "${host.frameGenMultiplier}×" else res.getString(R.string.common_off), opensPage = true) { // l10n-ignore
             openPage(MenuPage.FRAME_GEN)
         },
-        BarCircleSpec(BarItem.TOUCH, BarItem.TOUCH.icon(ps), label(BarItem.TOUCH), on = host.touchControlsOn,
+        BarCircleSpec(BarItem.TOUCH, BarItem.TOUCH.icon(console), label(BarItem.TOUCH), on = host.touchControlsOn,
             state = res.getString(if (host.touchControlsOn) R.string.common_on else R.string.common_off), opensPage = true) { openPage(MenuPage.TOUCH) },
-        BarCircleSpec(BarItem.MORE, BarItem.MORE.icon(ps), label(BarItem.MORE), opensPage = true) { openPage(MenuPage.MORE) },
-        BarCircleSpec(BarItem.DISCONNECT, BarItem.DISCONNECT.icon(ps), label(BarItem.DISCONNECT)) { close { host.leave(quit = false) } },
-        BarCircleSpec(BarItem.QUIT, BarItem.QUIT.icon(ps), label(BarItem.QUIT)) { close { host.leave(quit = true) } },
+        BarCircleSpec(BarItem.MORE, BarItem.MORE.icon(console), label(BarItem.MORE), opensPage = true) { openPage(MenuPage.MORE) },
+        BarCircleSpec(BarItem.DISCONNECT, BarItem.DISCONNECT.icon(console), label(BarItem.DISCONNECT)) { close { host.leave(quit = false) } },
+        BarCircleSpec(BarItem.QUIT, BarItem.QUIT.icon(console && !host.leavingQuits), label(BarItem.QUIT)) { close { host.leave(quit = true) } },
     ).filter { it.item in dock.items }
     // A rumble preset the device cannot run, or whose technique failed in the stream, says so in its help line; a console's own tiles
     // say what they do on the console
-    fun helpText(key: String): String = if (key == RECOMMENDED_ROW) {
+    fun helpText(key: String): String = consoleHelp(key, host.side, host.leavingQuits)?.let { helpLineText(res.getString(it)) } ?: if (key == RECOMMENDED_ROW) {
         helpLineText(host.linkGuidance?.streamHelp(res, System.currentTimeMillis()).orEmpty())
     } else if (key == MoreRow.VIDEO_SCALE_MODE) {
         helpLineText(com.limelight.shell.settings.SettingsHelp.description(res, key, "") + "\n" +
             com.limelight.shell.settings.SettingsHelp.choice(res, key, host.videoScaleMode.name.lowercase(java.util.Locale.ROOT)))
     } else if (key in GeranosPrefs.KEYS) {
         helpLineText(touchControlHelp(res, key, host.touchControlValues[key]))
-    } else if (host.playStation && key in PS_HELP) {
-        helpLineText(res.getString(PS_HELP.getValue(key)))
     } else if (key == MenuKey.MORE && !host.touchscreen) {
         // A device without a touchscreen has no zoom, touch or on-screen control rows in More (moreMenuSections)
         helpLineText(res.getString(R.string.stream_help_more_no_touch))
@@ -409,7 +408,7 @@ internal fun StreamMenuRoot(
             (StreamMenuHelp.rumblePreset(key)?.let { host.rumbleProblemText(res, it) }?.let { "\n" + res.getString(R.string.stream_menu_rumble_problem, it) }.orEmpty()) +
             (gpuFitNote(res, key, host)?.let { "\n\n${it.text}" }.orEmpty())
     )
-    val barHelpKey = circleHelpKey(barHelpItem, supersamplingMode, ps)
+    val barHelpKey = circleHelpKey(barHelpItem, supersamplingMode, console)
 
     LaunchedEffect(popOpen) {
         if (popOpen) {
@@ -535,7 +534,7 @@ internal fun StreamMenuRoot(
         }
     }
     val tourContent = tour?.takeIf { tourTick >= 0 && !it.ended && !it.trying }?.let { run ->
-        tourHint(res, run.step, run.index, run.steps.size, circles.firstOrNull { it.item == run.step.item }?.label.orEmpty(), ps, host.gpuVerdict)
+        tourHint(res, run.step, run.index, run.steps.size, circles.firstOrNull { it.item == run.step.item }?.label.orEmpty(), host.side, host.gpuVerdict, host.leavingQuits)
     }
     val tourItem = tour?.takeIf { tourTick >= 0 && !it.ended }?.step?.item
     // The tour's keys while its hint shows, true when the tour took the key: Right and Left move it (and the focus), B ends it and does
@@ -833,7 +832,7 @@ private fun PageRows(
             categories.forEach { group ->
                 val category = group.section
                 key(category) {
-                    KeyedRow(category.icon, category.title, category.key,
+                    KeyedRow(if (category == MoreSection.CONSOLE && host.side == PlatformSide.XBOX) Symbols.CONSOLE_XBOX else category.icon, category.title, category.key,
                         RowValue.Action { openPage(category.page) },
                         if (category.key == initialRow) Modifier.focusRequester(first) else Modifier,
                         help = group.rows.first())
@@ -865,7 +864,7 @@ private fun PageRows(
                                     }, entry(row))
                                 MoreRow.GYRO_AIM -> {
                                     val modes = listOf("off", "aim", "always")
-                                    val labels = listOf(R.string.ps_settings_gyro_aim_off, R.string.ps_settings_gyro_aim_l2, R.string.ps_settings_gyro_aim_always).map { res.getString(it) }
+                                    val labels = listOf(R.string.ps_settings_gyro_aim_off, gyroAimHeldLabel(host.side), R.string.ps_settings_gyro_aim_always).map { res.getString(it) }
                                     val at = modes.indexOf(host.gyroAimMode).coerceAtLeast(0)
                                     KeyedRow(Symbols.GYRO_AIM, R.string.ps_settings_gyro_aim_title, row, RowValue.Choice(labels[at], { direction ->
                                         host.setGyroAimMode(modes[Math.floorMod(at + direction, modes.size)])
@@ -942,6 +941,7 @@ private fun PageRows(
                                         }), entry(row))
                                 }
                                 MoreRow.CREATE -> KeyedRow(Symbols.CONSOLE_CREATE, R.string.ps_menu_create, row, RowValue.Action { close { host.pressCreateButton() } }, entry(row))
+                                MoreRow.XBOX_BUTTON -> KeyedRow(Symbols.XBOX_MARK, R.string.xbox_button, row, RowValue.Action { close { host.pressXboxButton() } }, entry(row))
                                 MoreRow.MICROPHONE -> KeyedRow(Symbols.MICROPHONE, R.string.stream_menu_row_microphone, row, RowValue.Toggle(!host.microphoneMuted) { toggle { host.setMicrophoneMuted(!it) } }, entry(row))
                                 MenuKey.SEND_CLIPBOARD -> KeyedRow(Symbols.SEND, R.string.stream_menu_row_send_clipboard, row, RowValue.Action { close { host.sendClipboard() } }, entry(row))
                                 MenuKey.GET_CLIPBOARD -> KeyedRow(Symbols.RECEIVE, R.string.stream_menu_row_get_clipboard, row, RowValue.Action { close { host.getClipboard() } }, entry(row))

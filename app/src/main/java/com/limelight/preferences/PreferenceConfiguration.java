@@ -85,6 +85,8 @@ public class PreferenceConfiguration {
     private static final String VIBRATE_FALLBACK_STRENGTH_PREF_STRING = "seekbar_vibrate_fallback_strength";
     private static final String FLIP_FACE_BUTTONS_PREF_STRING = "checkbox_flip_face_buttons";
     public static final String BACK_GAME_BAR_PREF_STRING = "checkbox_back_game_bar";
+    /** Back is Guide on a PC stream unless the player chose the menu for it (owner, 2026-12-28; off until 1.8). */
+    public static final boolean DEFAULT_BACK_GAME_BAR = true;
 //    static final String TOUCHSCREEN_TRACKPAD_PREF_STRING = "checkbox_touchscreen_trackpad";
     private static final String FRAME_PACING_PREF_STRING = "frame_pacing";
     private static final String LOW_LATENCY_FRAME_BALANCE_PREF_STRING = "pref_low_latency_frame_balance";
@@ -976,7 +978,7 @@ public class PreferenceConfiguration {
         config.flipFaceButtons = prefs.getBoolean(FLIP_FACE_BUTTONS_PREF_STRING, DEFAULT_FLIP_FACE_BUTTONS);
         // Delos: kept in the user profile's own settings (like the stream menu buttons), not in the projected stream profile
         config.backGameBar = com.limelight.shell.data.ProfileStore.Companion.currentSettings(context)
-                .getBoolean(BACK_GAME_BAR_PREF_STRING, false);
+                .getBoolean(BACK_GAME_BAR_PREF_STRING, DEFAULT_BACK_GAME_BAR);
 //        config.touchscreenTrackpad = prefs.getBoolean(TOUCHSCREEN_TRACKPAD_PREF_STRING, DEFAULT_TOUCHSCREEN_TRACKPAD);
         config.autoOrientation = prefs.getBoolean(CHECKBOX_AUTO_ORIENTATION,false);
         config.autoInvertVideoResolution = prefs.getBoolean(AUTO_INVERT_VIDEO_RESOLUTION_PREF_STRING, DEFAULT_AUTO_INVERT_VIDEO_RESOLUTION);

@@ -36,6 +36,7 @@
     <string name="tutorial_stream_chord_try">Pulsar %1$s a la vez y soltar</string>
     <string name="hint_guide_title">Guide en tu PC</string>
     <string name="hint_guide_handheld">Pulsa Guide o mantén pulsado Atrás medio segundo para enviar Guide al PC: el overlay de Steam o la Game Bar.</string>
+    <string name="hint_guide_back">Pulsa Guide o pulsa brevemente Atrás para enviar Guide al PC: el overlay de Steam o la Game Bar. Mantén Atrás para la Vista de tareas en Windows.</string>
     <string name="tutorial_leave_title">Desconectar o cerrar</string>
     <string name="tutorial_leave_body">Desconectar deja el juego abierto en tu PC para que puedas volver más tarde. Cerrar app cierra el juego en tu PC sin preguntar.</string>
     <string name="tutorial_leave_try">Elige Desconectar</string>
@@ -44,7 +45,6 @@
     <string name="tutorial_leave_quit">Cerrar app cierra el juego en tu PC</string>
     <string name="tutorial_ps_select_tap">Pulsa brevemente Select</string>
     <string name="tutorial_ps_select_hold">Mantén pulsado Select</string>
-    <string name="tutorial_ps_back_hold">Mantén pulsado Atrás</string>
 
     <string name="tutorial_swipe_try">Desliza la fila</string>
     <string name="tutorial_tap_try">Toca el juego seleccionado</string>

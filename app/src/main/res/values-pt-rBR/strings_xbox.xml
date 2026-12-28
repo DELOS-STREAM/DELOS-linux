@@ -3,12 +3,9 @@
     <string name="xbox_notice">App não oficial da comunidade. Sem vínculo com a Microsoft nem aprovação dela. “XBOX” e “Game Pass” são marcas do grupo de empresas Microsoft.</string>
     <string name="xbox_notice_console">App não oficial da comunidade. Sem vínculo com a Microsoft nem aprovação dela. “XBOX” é uma marca do grupo de empresas Microsoft.</string>
     <string name="xbox_start_setup_note">Você precisa de uma conta Microsoft e de internet, mesmo jogando em casa.</string>
-    <string name="xbox_start_loading">Carregando seus consoles e jogos…</string>
     <string name="xbox_start_loading_consoles">Carregando seus consoles…</string>
     <string name="xbox_start_choose">Escolha o console em que você quer jogar.</string>
-    <string name="xbox_start_choose_cloud">Escolha um console ou jogue pela nuvem.</string>
     <string name="xbox_start_add">Adicione um console da sua conta Microsoft.</string>
-    <string name="xbox_start_add_cloud">Adicione um console ou jogue pela nuvem.</string>
     <string name="xbox_entry_console">Jogar pelo meu console</string>
     <string name="xbox_entry_console_text">A imagem vem do seu console XBOX. Basta a conta Microsoft conectada nele.</string>
     <string name="xbox_entry_cloud">Game Pass pela nuvem</string>
@@ -27,10 +24,11 @@
     <string name="xbox_warning_wifi">No Wi-Fi</string>
     <string name="xbox_warning_away">Fora de casa</string>
     <string name="xbox_settings_title">Configurações do XBOX</string>
-    <string name="xbox_card_open">Abrir biblioteca</string>
-    <string name="xbox_card_choose">Escolher o primeiro jogo</string>
-    <string name="xbox_card_no_plan">Sem assinatura do Game Pass</string>
-    <string name="xbox_card_label">Game Pass, abrir biblioteca</string>
+    <string name="xbox_side_consoles">Consoles</string>
+    <string name="xbox_plan_none">Sem Game Pass ativo</string>
+    <string name="xbox_plan_none_note">Para o Cloud gaming, você precisa de uma assinatura do Game Pass.</string>
+    <string name="xbox_plan_unknown">Assinatura ainda não verificada</string>
+    <string name="xbox_plan_unknown_note">Depois da verificação, você verá aqui se pode jogar pela nuvem.</string>
     <string name="xbox_time">%1$d h %2$d min</string>
     <string name="xbox_sign_in_title">Entre com sua conta Microsoft</string>
     <string name="xbox_sign_in_note_console">Pela conta, o app DELOS encontra seus consoles. É preciso internet mesmo jogando em casa.</string>
@@ -70,6 +68,13 @@
     <string name="xbox_refreshed">A lista de consoles está atualizada</string>
     <string name="xbox_menu_refresh">Atualizar a lista</string>
     <string name="xbox_menu_remove">Remover do início</string>
+    <string name="xbox_menu_sleep">Modo de suspensão</string>
+    <string name="xbox_menu_help_sleep">Suspende o console e para a transmissão. Se o modo de energia dele for Desligamento, ele desliga por completo.</string>
+    <string name="xbox_menu_quit_game">Sair do jogo</string>
+    <string name="xbox_menu_help_quit_game">Fecha o jogo e para a transmissão na hora. Salve antes.</string>
+    <string name="xbox_tour_quit_game">**%1$s** fecha o jogo e encerra o stream. Salve antes!</string>
+    <string name="xbox_cloud_wait">O XBOX prevê uma espera de cerca de %1$d min</string>
+    <string name="xbox_menu_sleep_failed">O console não entrou em suspensão. O stream continua.</string>
     <string name="xbox_side_refresh">Atualizar consoles</string>
     <string name="xbox_account">Conta Microsoft</string>
     <string name="xbox_account_none">Nenhuma conta Microsoft conectada</string>
@@ -98,15 +103,15 @@
     <string name="xbox_problem_playtime_action">Jogar pelo console</string>
     <string name="xbox_settings_note">Estas configurações valem para todos os streams do XBOX. Suas outras configurações não mudam.</string>
     <string name="xbox_settings_tab_account">Conta</string>
-    <string name="xbox_settings_section_voice">Voz</string>
-    <string name="xbox_settings_resolution_help">O app DELOS pede ao XBOX uma imagem em 1080p.</string>
-    <string name="xbox_settings_resolution_1440">1440p pelo console</string>
-    <string name="xbox_settings_1440p">1440p, experimental</string>
-    <string name="xbox_settings_1440p_help">Precisa de um XBOX Series X ou Series S com a saída em 1440p ou 4K.</string>
-    <string name="xbox_settings_fps_help">Quantos quadros por segundo o XBOX envia. 60 FPS é mais fluido, 30 FPS economiza dados.</string>
+    <string name="xbox_settings_resolution_help">O tamanho da imagem que o DELOS pede ao console. Automático deixa a escolha com o console. 1440p precisa de um XBOX Series X ou Series S com a saída em 1440p ou 4K.</string>
+    <string name="xbox_settings_resolution_auto">Automático</string>
+    <string name="xbox_settings_bitrate_help">O máximo de dados por segundo que o console pode enviar. Mais alto fica mais nítido; mais baixo combina com uma rede fraca. O console pode enviar menos do que o permitido.</string>
+    <string name="xbox_settings_bitrate_note">Na nuvem, sua assinatura pode ter um limite menor.</string>
+    <string name="xbox_settings_metered_bitrate_help">O máximo que um stream do XBOX usa em uma rede limitada (dados móveis, ponto de acesso). Valores menores gastam menos dados. 5 Mbps são cerca de 2,3 GB por hora.</string>
+    <string name="xbox_settings_gyro_aim_help">Girar o dispositivo move o analógico direito, para mirar em qualquer jogo. Com LT: só enquanto segura LT.</string>
+    <string name="xbox_settings_gyro_aim_lt">Com LT</string>
     <string name="xbox_settings_format">Formato de vídeo</string>
     <string name="xbox_settings_format_help">O XBOX envia a imagem neste formato. Não dá para mudar.</string>
-    <string name="xbox_settings_microphone_help">Envia o microfone deste dispositivo ao jogo para o chat de voz. Na primeira vez, pede acesso ao microfone.</string>
     <string name="xbox_settings_plan">Assinatura</string>
     <string name="xbox_settings_plan_help">A assinatura define os jogos da nuvem e a quantidade de horas. Ela é alterada na página da Microsoft.</string>
     <string name="xbox_settings_hours">Resta neste mês</string>
@@ -115,9 +120,41 @@
     <string name="xbox_settings_who">Conta conectada</string>
     <string name="xbox_settings_who_help">O acesso fica salvo só neste dispositivo, criptografado. O app DELOS não conhece a senha.</string>
     <string name="xbox_settings_sign_out_help">Apaga o acesso deste dispositivo. Os consoles saem da tela inicial; nada muda na conta nem nos consoles.</string>
-    <plurals name="xbox_card_games">
-        <item quantity="one">%d jogo</item>
-        <item quantity="many">%d de jogos</item>
-        <item quantity="other">%d jogos</item>
-    </plurals>
+    <string name="xbox_button">Botão XBOX</string>
+    <string name="stream_help_xbox_button">Aperta o botão XBOX do console: o guia se abre.</string>
+    <string-array name="stream_loader_lines_xbox_session">
+        <item>Abrindo a sessão do XBOX</item>
+        <item>Cumprimentando o %1$s</item>
+        <item>Pedindo a imagem ao %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_wake">
+        <item>Acordando o %1$s</item>
+        <item>Batendo na porta do %1$s</item>
+        <item>Apertando de longe o botão XBOX do %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_connection">
+        <item>Procurando o caminho mais curto até o %1$s</item>
+        <item>Combinando a imagem e o som com o %1$s</item>
+        <item>Passando o controle para o %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_sign_in">
+        <item>Ligando para a nuvem</item>
+        <item>Mostrando seu ingresso na entrada</item>
+        <item>Procurando a nuvem certa no céu</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_queue">
+        <item>Pegando a fila por você</item>
+        <item>Guardando seu lugar, vai lá buscar uma bebida</item>
+        <item>Sem furar a fila, palavra de honra</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_machine">
+        <item>Acordando um XBOX que você nunca viu</item>
+        <item>Tirando o pó de um console no data center</item>
+        <item>Inserindo um disco que não existe</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_connection">
+        <item>Esticando um cabo até as nuvens</item>
+        <item>Pedindo licença às nuvens</item>
+        <item>Mandando seu controle por correio aéreo</item>
+    </string-array>
 </resources>

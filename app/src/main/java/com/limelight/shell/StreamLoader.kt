@@ -193,6 +193,14 @@ class StreamLoader private constructor(
             // PlayStation streams (PsConnection's stage names)
             "playstation wake" to R.array.stream_loader_lines_ps_wake,
             "remote play session" to R.array.stream_loader_lines_ps_session,
+            // XBOX streams (XboxConnection's stage names)
+            "xbox session" to R.array.stream_loader_lines_xbox_session,
+            "xbox wake" to R.array.stream_loader_lines_xbox_wake,
+            "xbox connection" to R.array.stream_loader_lines_xbox_connection,
+            "xbox cloud sign-in" to R.array.stream_loader_lines_xbox_cloud_sign_in,
+            "xbox cloud queue" to R.array.stream_loader_lines_xbox_cloud_queue,
+            "xbox cloud machine" to R.array.stream_loader_lines_xbox_cloud_machine,
+            "xbox cloud connection" to R.array.stream_loader_lines_xbox_cloud_connection,
             // Internet play (PsRemoteStep.stage): one set per step, both holes share theirs
             "ps internet sign-in" to R.array.stream_loader_lines_ps_internet_sign_in,
             "ps internet find" to R.array.stream_loader_lines_ps_internet_find,
@@ -245,21 +253,22 @@ class StreamLoader private constructor(
 
         @JvmStatic fun show(activity: StreamActivity, config: PreferenceConfiguration): StreamLoader {
             val intent = activity.intent
-            // A PlayStation stream: the console's name as the title, the PlayStation theme and the face-button shapes in the tunnel
-            val playStation = intent.hasExtra(playStationConsoleExtra)
-            val pcName = intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) ?: activity.getString(R.string.stream_result_default_pc)
-            val title = if (playStation) pcName else intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()
+            // A console's stream: the console's name as the title and the theme of its side
+            val side = intent.streamSide()
+            val console = side != com.limelight.shell.side.PlatformSide.PC
+            val pcName = intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) ?: activity.getString(defaultHostName(side))
+            val title = if (console) pcName else intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME).orEmpty()
             val pcUuid = intent.getStringExtra(DelosStreamActivity.EXTRA_PC_UUID)
             val appId = intent.getIntExtra(DelosStreamActivity.EXTRA_APP_ID, 0)
             // Only the scene without the hyperspace tunnel (no AGSL shader, below Android 13) shows the cover
-            val cover = if (!com.limelight.shell.ui.shaderBackgroundsAvailable() && !playStation) pcUuid?.let { loadCover(activity, it, appId) } else null
-            val logo = if (playStation) null else LaunchHandoff.logo
+            val cover = if (!com.limelight.shell.ui.shaderBackgroundsAvailable() && !console) pcUuid?.let { loadCover(activity, it, appId) } else null
+            val logo = if (console) null else LaunchHandoff.logo
             val hue = ((title.hashCode() and 0x7fffffff) % 360).toFloat()
-            val inputOnly = !playStation && com.limelight.nvstream.http.NvApp.isInputOnly(intent.getStringExtra(DelosStreamActivity.EXTRA_APP_UUID))
+            val inputOnly = !console && com.limelight.nvstream.http.NvApp.isInputOnly(intent.getStringExtra(DelosStreamActivity.EXTRA_APP_UUID))
             val info = if (inputOnly) "" else parameters(activity.resources, config, 0, config.width, config.height)
             val card = LaunchCard(0, title, greeting(activity.resources, pcName),
                 GameArt("$pcUuid/$appId", hue, (hue + 35f) % 360f, Symbols.SPORTS_ESPORTS, cover),
-                if (playStation) null else LaunchHandoff.background, logo, info, side = intent.streamSide())
+                if (console) null else LaunchHandoff.background, logo, info, side = side)
             val store = AppearanceStore { ProfileStore.currentSettings(activity) }
             val appearance = store.appearance.value
             val quiet = intent.getBooleanExtra(DelosStreamActivity.EXTRA_RESUMED, false)
@@ -271,7 +280,7 @@ class StreamLoader private constructor(
             val loader = StreamLoader(activity, pcName, info, calm, quiet, inputOnly)
             loader.detach = addStreamOverlay(activity) {
                 val shown = store.current()
-                val colors = remember(shown) { intent.streamSide().passageColors(shown, systemAccentHue(activity)) }
+                val colors = remember(shown) { side.passageColors(shown, systemAccentHue(activity), tunnel = !still && com.limelight.shell.ui.supportsHyperspaceTunnel()) }
                 CompositionLocalProvider(LocalDelosColors provides colors) {
                     // A return that turns into a new connection (the kept session was lost) shows the moving tunnel like any start
                     Stage(appearance.stageSize) { LoaderScene(loader, card, calm, animated = !still) }

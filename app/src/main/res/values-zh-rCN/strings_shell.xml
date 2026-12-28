@@ -67,8 +67,8 @@
     <string name="shell_problem_note">不会自动发送任何内容。点击“报告”会在浏览器中打开 GitHub 并附上供你检查的草稿，同时把清理后的日志文件保存到“下载”文件夹，供你附加。</string>
     <string name="shell_problem_report">报告此问题</string>
     <string name="shell_problem_dismiss">忽略</string>
-    <string name="shell_button_capture_title">请按下串流菜单按键</string>
-    <string name="shell_button_capture_note">同时按住它们，然后松开。也可以只用一个按键，例如背键。等待或点按即可取消。</string>
+    <string name="shell_button_capture_title">请按下串流菜单的附加按键</string>
+    <string name="shell_button_capture_note">一个按键即可，例如背键。如需组合，请同时按住这些按键，然后松开。等待或点按即可取消。</string>
     <string name="row_reset_to_profile">重置为个人资料值</string>
     <string name="row_reset">重置</string>
     <string name="row_not_set">未设置</string>

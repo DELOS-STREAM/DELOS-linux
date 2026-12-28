@@ -174,9 +174,10 @@ updates, diagnostic tools and provider credits separate. Every declared row occu
   (`isBetaSetting`, `settingSubtitle`). The default is `"1"` (off); `"2"`, `"3"` and `"4"` select multipliers.
   It also supports per-app overrides. Behavior and limitations: [FRAME_GENERATION.md](FRAME_GENERATION.md).
   `SettingsImpact.impact` has no case for this key, so it shows no impact chips; this is not a measured zero cost.
-- Controls → **Back for Game Bar and Task View** (`checkbox_back_game_bar`, default false) writes the current
-  profile through `rememberBackGameBarValue`, shared with the tutorial. On PC streams, Back tap sends Guide and
-  Back hold sends Win+Tab. PlayStation streams ignore this option. See
+- Controls → **Back as Guide and Task View** (`checkbox_back_game_bar`, default true, `DEFAULT_BACK_GAME_BAR`; a saved value stays)
+  writes the current profile through `rememberBackGameBarValue`. On PC streams, Back tap sends Guide and Back hold sends Win+Tab; off: a tap
+  opens the stream menu and a hold is Guide. Console streams ignore this option.
+- Controls → **Extra stream menu button** (`ui_stream_menu_buttons`): beside Select + Start, which always opens the menu. See
   [Controls](gui/CONTROLS_AND_TEXT.md).
 
 ## Catalog and stores

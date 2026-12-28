@@ -9,6 +9,7 @@ import com.limelight.shell.ui.DelosColors
 import com.limelight.shell.ui.StatusInks
 import com.limelight.shell.ui.hsl
 import com.limelight.shell.ui.legible
+import com.limelight.shell.ui.TunnelColours
 import com.limelight.shell.ui.overVideo
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +35,10 @@ private val DARK = DelosColors(
     scrim = hsl(222f, 80f, 3f, .62f),
 ).legible()
 
+/** The launch tunnel: the theme's blues, and the shades of the scenes (owner, 2026-12-28; prototype `build/loader-proto`). */
+internal val PLAYSTATION_TUNNEL = TunnelColours.of(DARK, TunnelColours.Shades(deep = hsl(220f, 90f, 24f), main = hsl(212f, 100f, 59f), accent = hsl(200f, 100f, 70f),
+    third = hsl(238f, 90f, 68f), white = Color(.90f, .96f, 1f)))
+
 private val LIGHT = DelosColors(
     dark = false, materialYou = false, baseHue = 212f, accentHue = 212f, accent2Hue = 203f, accent3Hue = 192f,
     bg = hsl(212f, 78f, 96f), bg2 = hsl(213f, 70f, 91f),
@@ -44,8 +49,6 @@ private val LIGHT = DelosColors(
     onAccent = Color.White,
     glow = hsl(212f, 100f, 50f, .34f),
     scrim = hsl(213f, 58f, 34f, .3f),
-    // The moving veil under dark letters: a light edge, and the second text in place of the third
-    backdropShadow = Color(0xFFEEF5FD).copy(alpha = .69f), backdropText3 = hsl(216f, 36f, 29f),
     status = StatusInks(
         online = hsl(150f, 78f, 29f), ok = hsl(150f, 78f, 29f), warn = Color(0xFF8A5200), bad = hsl(3f, 80f, 34f),
         high = Color(0xFF8A5200), over = hsl(3f, 80f, 34f),

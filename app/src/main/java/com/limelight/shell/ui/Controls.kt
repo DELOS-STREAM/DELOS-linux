@@ -75,10 +75,6 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorProducer
-import androidx.compose.ui.graphics.Shadow
-import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.util.lerp
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -207,13 +203,13 @@ fun CenterColumn(gap: Float, modifier: Modifier = Modifier, minGap: Float = 0f, 
 data class CircleStatus(val text: String, val icon: String? = null, val filled: Boolean = false, val dot: Color? = null, val color: Color? = null)
 
 @Composable
-private fun CircleStatusLine(status: CircleStatus, shadow: Shadow?, size: Int = 22, modifier: Modifier = Modifier) {
-    val colors = onBackdrop()
+private fun CircleStatusLine(status: CircleStatus, size: Int = 22, modifier: Modifier = Modifier) {
+    val colors = LocalDelosColors.current
     val ink = status.color ?: colors.text3
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
         if (status.dot != null) Box(Modifier.size(12.px).clip(CircleShape).background(status.dot))
         else if (status.icon != null) Symbol(status.icon, (size + 2).tpx, ink, filled = status.filled)
-        BasicText(status.text, style = TextStyle(color = ink, fontFamily = Figtree, fontSize = size.tpx, shadow = shadow), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        BasicText(status.text, style = TextStyle(color = ink, fontFamily = Figtree, fontSize = size.tpx), maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false))
     }
 }
@@ -227,20 +223,19 @@ fun headingSize(small: Boolean, compact: Boolean): Float = if (small) (if (compa
  */
 @Composable
 fun Heading(title: String, sub: String? = null, small: Boolean = false) {
-    val colors = onBackdrop()
-    val shadow = colors.backdropInk()
+    val colors = LocalDelosColors.current
     val stage = LocalStage.current
     Column(Modifier.staggerEntrance(), horizontalAlignment = Alignment.CenterHorizontally) {
         BasicText(
             title,
-            style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = headingSize(small, stage.compact).tpx, letterSpacing = (-.01).em, textAlign = TextAlign.Center, shadow = shadow),
+            style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = headingSize(small, stage.compact).tpx, letterSpacing = (-.01).em, textAlign = TextAlign.Center),
             // A compact stage keeps a long headline 72 px from both edges: it wraps onto a second line instead
             modifier = if (stage.compact) Modifier.widthIn(max = (stage.stageWidth - 2f * Compact.SIDE).px) else Modifier,
         )
         if (sub != null) {
             BasicText(
                 sub,
-                style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center, shadow = shadow),
+                style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 26.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center),
                 modifier = Modifier.padding(top = (if (stage.compact) 10 else 14).px).widthIn(max = (if (stage.compact) minOf(1000f, stage.stageWidth - 2f * Compact.SIDE) else 1000f).px),
             )
         }
@@ -382,6 +377,12 @@ fun CircleItem(
     sentence: Boolean = false,
     /** Whether the label under the circle may take two lines; null: as the stage has it. */
     wrapLabel: Boolean? = null,
+    /** How much of the texts shows, read while drawing: a circle that only peeks in at an edge shows none, so no text is ever cut. */
+    textAlpha: (() -> Float)? = null,
+    /** What fills the circle instead of the [icon] on its glass: a player's picture. */
+    face: (@Composable () -> Unit)? = null,
+    /** The texts instead of [label], [meta] and [status]; they may be wider than the item. */
+    text: (@Composable (lit: () -> Float) -> Unit)? = null,
 ) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
@@ -390,9 +391,6 @@ fun CircleItem(
     val reduced = LocalReducedMotion.current
     var focused by remember { mutableStateOf(false) }
     val lit by animateFloatAsState(if (focused || selected) 1f else 0f, tween(Motion.FOCUS, easing = EaseOut), label = "circleLabel")
-    // On a side that tells the lit label by its colour the labels of a row stand on one line, the selected one too, until one is focused
-    val focusSlide by animateFloatAsState(if (focused) 1f else 0f, tween(Motion.FOCUS, easing = EaseOut), label = "circleSlide")
-    val settled = lerp(lit, focusSlide, colors.backdropStrength)
     // The same scale as focusEffects, for the check badge that is drawn above the focus ring
     val badgeScale by animateFocusScale(focused, false, CircleRowLayout.FOCUS_SCALE, label = "circleBadge", focusMillis = if (rowPlate != null) Motion.ROW_FOCUS else Motion.FOCUS)
     // The badge pops in when the circle becomes the selected one
@@ -439,12 +437,13 @@ fun CircleItem(
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .then(if (avatar != null) Modifier else Modifier.restShadow(CircleShape, focused).glassHalo(CircleShape))
+                        .then(if (avatar != null || face != null) Modifier else Modifier.restShadow(CircleShape, focused).glassHalo(CircleShape))
                         .clip(CircleShape)
-                        .then(if (avatar != null) Modifier.avatarBackground(avatar) else Modifier.glass(GlassRole.CONTROL, colors.surface2, CircleShape).border(1.px, colors.line, CircleShape)),
+                        .then(if (avatar != null) Modifier.avatarBackground(avatar) else if (face != null) Modifier else Modifier.glass(GlassRole.CONTROL, colors.surface2, CircleShape).border(1.px, colors.line, CircleShape)),
                     contentAlignment = Alignment.Center,
                 ) {
                     if (avatar != null) AvatarArt(avatar, side, iconSize)
+                    else if (face != null) face()
                     else Symbol(icon, iconSize.tpx, if (iconAlpha == 1f) colors.text else colors.text.copy(alpha = iconAlpha), filled = focused)
                 }
             }
@@ -483,8 +482,8 @@ fun CircleItem(
     if (beside) {
         Row(Modifier.staggerEntrance(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(labelGap)) {
             circle()
-            Box(Modifier.graphicsLayer { translationX = slide * stage.dpPerPx * density }) {
-                CircleItemText(label, meta, metaDot, big, fixed, beside = true, status, settled = { settled }) { lit }
+            Box(Modifier.graphicsLayer { translationX = slide * stage.dpPerPx * density; textAlpha?.let { alpha = it() } }) {
+                if (text != null) text { lit } else CircleItemText(label, meta, metaDot, big, fixed, beside = true, status) { lit }
             }
         }
     } else {
@@ -493,8 +492,8 @@ fun CircleItem(
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(labelGap),
         ) {
             circle()
-            Box(Modifier.graphicsLayer { translationY = slide * stage.dpPerPx * density }) {
-                CircleItemText(label, meta, metaDot, big, fixed, beside = false, status, wrap = wrapLabel ?: (!compact || width != null && scale != null), sentence = sentence, settled = { settled }) { lit }
+            Box(Modifier.graphicsLayer { translationY = slide * stage.dpPerPx * density; textAlpha?.let { alpha = it() } }.then(if (text != null) Modifier.wrapContentWidth(unbounded = true) else Modifier)) {
+                if (text != null) text { lit } else CircleItemText(label, meta, metaDot, big, fixed, beside = false, status, wrap = wrapLabel ?: (!compact || width != null && scale != null), sentence = sentence) { lit }
             }
         }
     }
@@ -528,45 +527,44 @@ private fun wrappedLabel(label: String, style: TextStyle, width: Float): String 
 internal fun CircleItemText(label: String, meta: String?, metaDot: Color?, big: Boolean, fixed: Float?, beside: Boolean, status: CircleStatus? = null,
                             /** The label takes up to two lines of the item's width; else a compact stage's one line. */
                             wrap: Boolean = !LocalStage.current.compact, sentence: Boolean = false,
-                            /** How far the label has come down to its lit place, 0 to 1 (default: as far as it is [lit]). */
-                            settled: (() -> Float)? = null, lit: () -> Float) {
-    val colors = onBackdrop()
-    val shadow = colors.backdropInk()
-    // On a bright moving background a quiet label keeps its full strength and is told from the lit one by its colour
-    val strength = colors.backdropStrength
-    val ink = remember(colors) { ColorProducer { if (strength > 0f) lerp(colors.text, lerp(colors.text2, colors.text, lit()), strength) else colors.text } }
-    fun shown() = lerp(.55f + .45f * lit(), 1f, strength)
+                            lit: () -> Float) {
+    val colors = LocalDelosColors.current
+    // The label's hierarchy, the same on every side: a quiet name is the lit one at [CircleRowLayout.LABEL_REST] of its strength
+    fun shown() = CircleRowLayout.labelStrength(lit())
     val stage = LocalStage.current
     val compact = stage.compact
     val align = if (beside) TextAlign.Start else TextAlign.Center
     if (beside) {
         Column(Modifier.widthIn(max = CircleRowLayout.BESIDE_TEXT.px), verticalArrangement = Arrangement.spacedBy(8.px)) {
-            val style = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx, textAlign = align, shadow = shadow)
+            val style = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 28.tpx, textAlign = align)
             BasicText(
                 wrappedLabel(label, style, CircleRowLayout.BESIDE_TEXT),
-                color = ink, style = style,
+                color = { colors.text }, style = style,
                 maxLines = CircleRowLayout.LABEL_LINES, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.graphicsLayer {
                     alpha = shown()
-                    translationY = -6f * (1f - (settled ?: lit)()) * stage.dpPerPx * density
+                    translationY = -6f * (1f - lit()) * stage.dpPerPx * density
                 },
             )
-            if (status != null) CircleStatusLine(status, shadow)
-            if (meta != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
+            // The state and the model are one block, as they are under a circle
+            if (status != null) Column {
+                CircleStatusLine(status)
+                if (meta != null) BasicText(meta, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx, textAlign = align), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            } else if (meta != null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
                 if (metaDot != null) Box(Modifier.size(12.px).clip(CircleShape).background(metaDot))
-                BasicText(meta, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx, textAlign = align, shadow = shadow),
+                BasicText(meta, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 22.tpx, textAlign = align),
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
         return
     }
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.px)) {
-        val style = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, textAlign = align, shadow = shadow)
+        val style = TextStyle(fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, textAlign = align)
         BasicText(
             // Two lines of the item's width (a compact stage's: of the widest label) broken between words (LabelWrap), an ellipsis where even
             // they are too short; one line: a long PC name keeps its start and its end
             if (!wrap) label else wrappedLabel(label, style, fixed ?: if (compact) CircleRowLayout.LABEL_MAX else CircleRowLayout.ITEM_WIDTH),
-            color = ink, style = style,
+            color = { colors.text }, style = style,
             maxLines = if (!wrap) 1 else CircleRowLayout.LABEL_LINES,
             softWrap = wrap,
             overflow = if (wrap || fixed != null) TextOverflow.Ellipsis else TextOverflow.MiddleEllipsis,
@@ -580,18 +578,18 @@ internal fun CircleItemText(label: String, meta: String?, metaDot: Color?, big: 
                 )
                 .graphicsLayer {
                     alpha = shown()
-                    translationY = -6f * (1f - (settled ?: lit)()) * stage.dpPerPx * density
+                    translationY = -6f * (1f - lit()) * stage.dpPerPx * density
                 },
         )
         if (meta != null) {
-            val metaStyle = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 20.tpx, textAlign = align, shadow = shadow)
+            val metaStyle = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 20.tpx, textAlign = align)
             // A big circle's meta always takes two lines' height, so rows whose meta wraps and rows whose meta does not stand
             // equally tall: the start screen's PC and PlayStation sides keep their heading, circles and pill level (#179)
             Box(contentAlignment = Alignment.TopCenter) {
                 if (big && status == null) BasicText("", style = metaStyle, minLines = 2)
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // A little into the gap on both sides, as a compact stage's name, before it is cut
-                if (status != null) CircleStatusLine(status, shadow, 20, Modifier.wrapContentWidth(unbounded = true).widthIn(max = ((fixed ?: CircleRowLayout.ITEM_WIDTH) + CircleRowLayout.STATUS_SPILL).px))
+                if (status != null) CircleStatusLine(status, 20, Modifier.wrapContentWidth(unbounded = true).widthIn(max = ((fixed ?: CircleRowLayout.ITEM_WIDTH) + CircleRowLayout.STATUS_SPILL).px))
                 Row(
                     if (compact && fixed == null) Modifier.widthIn(max = CircleRowLayout.META_MAX.px) else Modifier,
                     verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px),
@@ -673,8 +671,8 @@ fun Circles(beside: Float? = null, gap: Float? = null, content: @Composable RowS
 internal fun LogoRow(
     start: Float, end: Float, gap: Float, modifier: Modifier = Modifier, scroll: ScrollState = rememberScrollState(),
     verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
-    /** Whether it scrolls, where the caller has given it a room of its own; null: found out from the stage's width. [endSolid]: where its end fade is over. */
-    scrolls: Boolean? = null, endSolid: Float = AnchorRow.END_SOLID, content: @Composable RowScope.() -> Unit,
+    /** Where its end fade is over. */
+    endSolid: Float = AnchorRow.END_SOLID, content: @Composable RowScope.() -> Unit,
 ) {
     val stage = LocalStage.current
     val c = CircleRowLayout
@@ -682,7 +680,7 @@ internal fun LogoRow(
     // While it fits, the row keeps the start's room at both ends, so it stays centred; scrolling, the end is the clock's edge. Whether it
     // overflows is measured against the centred row's width either way, so the switch never flips back
     var asymmetric by remember { mutableStateOf(false) }
-    val overflow = scrolls ?: (scroll.maxValue != Int.MAX_VALUE && scroll.maxValue + (if (asymmetric) (start - end) * k else 0f) > 1f)
+    val overflow = scroll.maxValue != Int.MAX_VALUE && scroll.maxValue + (if (asymmetric) (start - end) * k else 0f) > 1f
     SideEffect { asymmetric = overflow }
     val reduced = LocalReducedMotion.current
     val scope = rememberCoroutineScope()

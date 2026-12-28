@@ -112,21 +112,21 @@ fun pageSlide(forward: Boolean, reduced: Boolean): ContentTransform =
  * [Motion.INFO_OUT]. Give 0 for reduced motion and a TV: the fade alone. [size]: how the place follows a content of another size.
  *
  * A fading content is drawn into a layer of its own size, which would cut what it draws past its edges (capitals raised over their line, a
- * text's shadow, a pill's glow) until the fade is over: the layer has [FADE_ROOM] around the content, which the layout does not see.
+ * text's shadow, a pill's glow) until the fade is over: the layer has [room] around the content, which the layout does not see.
  */
 @Composable
 fun <T> FadeThrough(
     targetState: T, modifier: Modifier = Modifier, travel: (from: T, to: T) -> Int, contentKey: (T) -> Any?, label: String,
-    size: SizeTransform? = null, content: @Composable AnimatedContentScope.(T) -> Unit,
+    size: SizeTransform? = null, room: Float = FADE_ROOM, content: @Composable AnimatedContentScope.(T) -> Unit,
 ) {
     val k = stageUnit()
-    val margin = FADE_ROOM.px
+    val margin = room.px
     AnimatedContent(
         targetState,
         modifier.layout { measurable, constraints ->
-            val room = margin.roundToPx()
-            val placeable = measurable.measure(constraints.offset(2 * room, 2 * room))
-            layout(placeable.width - 2 * room, placeable.height - 2 * room) { placeable.place(-room, -room) }
+            val out = margin.roundToPx()
+            val placeable = measurable.measure(constraints.offset(2 * out, 2 * out))
+            layout(placeable.width - 2 * out, placeable.height - 2 * out) { placeable.place(-out, -out) }
         },
         transitionSpec = { directionalFadeThrough(travel(initialState, targetState), k) using size },
         contentKey = contentKey, label = label,

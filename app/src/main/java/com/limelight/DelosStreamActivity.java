@@ -37,8 +37,10 @@ import com.limelight.binding.video.StreamSurfaceController;
 import com.limelight.binding.video.VrrMode;
 import com.limelight.nvstream.NvConnection;
 import com.limelight.nvstream.StreamConnection;
+import com.limelight.console.ConsoleConnection;
 import com.limelight.ps.PsConnection;
 import com.limelight.ps.PsPrefs;
+import com.limelight.shell.xbox.XboxSupportKt;
 import com.limelight.nvstream.NvConnectionListener;
 import com.limelight.nvstream.StreamConfiguration;
 import com.limelight.nvstream.http.ComputerDetails;
@@ -154,6 +156,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     public StreamConnection conn;
     // The PlayStation console this stream plays (PsConnection.EXTRA_CONSOLE), or null for a PC stream
     private String psConsoleId;
+    // The XBOX console this stream plays (XboxSupport.XBOX_CONSOLE_EXTRA), or null
+    private String xboxConsoleId;
     // The PC's Remote Input: the stream takes input only and never has a picture (NvApp.isInputOnly)
     private boolean inputOnly;
     private StreamLoader spinner;
@@ -224,11 +228,27 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         return PsPrefs.INSTANCE.forConsole(this, getIntent().getStringExtra(PsConnection.EXTRA_CONSOLE));
     }
 
+    /** Whether a console plays (PlayStation or XBOX): it has its own settings and no PC, game list or host-side options. */
+    private boolean isConsole() {
+        return psConsoleId != null || xboxConsoleId != null;
+    }
+
+    /** The settings of this stream's console. */
+    private android.content.SharedPreferences consoleSettings() {
+        return XboxSupportKt.getXBOX_BUILT() && xboxConsoleId != null ? com.limelight.xbox.XboxPrefs.INSTANCE.prefs(this) : psSettings();
+    }
+
+    /** Whether the sound stays on this device when a controller with a sound card is plugged in. */
+    private boolean soundOnDevice() {
+        if (!isConsole()) return prefConfig == null || prefConfig.soundOnDevice;
+        return consoleSettings().getBoolean(PsPrefs.SOUND_ON_DEVICE, true);
+    }
+
     /** Delos: a wired DualSense is DELOS's when this stream's settings ask for it (PlayStation or PC settings, #125). */
     private boolean claimsDualSense() {
         return psConsoleId != null
                 ? psSettings().getBoolean(com.limelight.ps.PsPrefs.DUALSENSE_USB, true)
-                : prefConfig.dualSenseUsb;
+                : xboxConsoleId == null && prefConfig.dualSenseUsb;
     }
 
     public static final String EXTRA_HOST = "Host";
@@ -271,8 +291,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             String stage = MoonBridge.getStageName(com.limelight.shell.StreamResultKt.STAGE_VIDEO_STREAM_START);
             stopConnection();
             StreamOutcome.failed(DelosStreamActivity.this, StreamResultKind.FAILED_TO_START,
-                    conn instanceof PsConnection
-                            ? StreamResultKt.describePlayStationStreamFailure(getResources(), stage, MoonBridge.ML_ERROR_NO_VIDEO_FRAME, launch.pcName, true)
+                    conn instanceof ConsoleConnection
+                            ? ((ConsoleConnection) conn).describeFailure(getResources(), stage, MoonBridge.ML_ERROR_NO_VIDEO_FRAME, launch.pcName, true)
                             : StreamResultKt.describeNoVideoFrame(getResources(), stage));
         }
     };
@@ -330,9 +350,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         super.onCreate(savedInstanceState);
         ControllerGlyphs.INSTANCE.start(this);
         com.limelight.shell.DelosToastOverlay.attach(this);
-        volumeHud = com.limelight.shell.VolumeHud.attach(this, () -> psConsoleId != null
-                ? psSettings().getBoolean(com.limelight.ps.PsPrefs.SOUND_ON_DEVICE, true)
-                : prefConfig == null || prefConfig.soundOnDevice);
+        volumeHud = com.limelight.shell.VolumeHud.attach(this, this::soundOnDevice);
 
         // External-display DelosStreamActivity runs as a separate task. Android otherwise applies its default
         // side-slide even though the Delos loader is a continuation of the shell's launch scene.
@@ -354,24 +372,27 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         // We don't want a title bar
         requestWindowFeature(Window.FEATURE_NO_TITLE);
 
-        // Read the stream preferences: a PlayStation stream has its own settings, apart from every PC profile
+        // Read the stream preferences: a console's stream has its own settings, apart from every PC profile
         psConsoleId = getIntent().getStringExtra(PsConnection.EXTRA_CONSOLE);
-        prefConfig = psConsoleId != null
-                ? PreferenceConfiguration.readPreferences(this, psSettings())
+        if (XboxSupportKt.getXBOX_BUILT()) xboxConsoleId = getIntent().getStringExtra(XboxSupportKt.XBOX_CONSOLE_EXTRA);
+        prefConfig = isConsole()
+                ? PreferenceConfiguration.readPreferences(this, consoleSettings())
                 : PreferenceConfiguration.readPreferences(this);
         // Debug builds: the A/B measurement may stream with another frame pacing mode, without touching the stored settings
         if (StreamAb.getFramePacing() >= 0) prefConfig.framePacing = StreamAb.getFramePacing();
         // A console has no host-side frame timing for Phase lock: an A/B Phase lock streams with the default (PsPrefs.prefs
         // already reset a stored one)
-        if (psConsoleId != null) prefConfig.framePacing = PsPrefs.INSTANCE.framePacing(prefConfig.framePacing);
+        if (isConsole()) prefConfig.framePacing = PsPrefs.INSTANCE.framePacing(prefConfig.framePacing);
         // DELOS Pearl or DELOS Tide that Settings shows greyed out for this device's GPU does not run (GpuFitStore)
         new com.limelight.shell.settings.GpuFitStore(this).applyTo(prefConfig);
-        inputOnly = psConsoleId == null && NvApp.isInputOnly(getIntent().getStringExtra(EXTRA_APP_UUID));
+        inputOnly = !isConsole() && NvApp.isInputOnly(getIntent().getStringExtra(EXTRA_APP_UUID));
         String loweredVideoMode = null;
         if (inputOnly) com.limelight.shell.InputOnlyKt.withoutPicture(prefConfig);
         else {
             decoderFallback = new com.limelight.binding.video.DecoderFallback(this, prefConfig, psConsoleId != null
                     ? com.limelight.shell.ps.PsSettingsLogic.INSTANCE.codecs(PsPrefs.INSTANCE.isPs5(this, psConsoleId))
+                    // An XBOX sends only H.264
+                    : xboxConsoleId != null ? java.util.Collections.singleton(com.limelight.shell.settings.VideoCodec.H264)
                     : com.limelight.binding.video.DecoderFallback.PC);
             loweredVideoMode = decoderFallback.atStart();
         }
@@ -559,7 +580,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         // Warn the user if they're on a metered connection (a console stream says it itself, with its metered bitrate: PsConnection)
         ConnectivityManager connMgr = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
         boolean isMetered = connMgr.isActiveNetworkMetered();
-        if (isMetered && psConsoleId == null) {
+        if (isMetered && !isConsole()) {
             displayTransientMessage(getResources().getString(R.string.conn_metered));
         }
 
@@ -567,9 +588,15 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         wifiLocks.acquire(this);
 
         launch = StreamIntentParams.fromIntent(getIntent());
-        final PlaytimeStore playtimeStore = new PlaytimeStore(getApplicationContext());
+        final boolean xbox = XboxSupportKt.getXBOX_BUILT() && xboxConsoleId != null;
+        final PlaytimeStore playtimeStore = xbox ? com.limelight.xbox.XboxPlayed.INSTANCE.store(this) : new PlaytimeStore(getApplicationContext());
         playtime = new PlaytimeTracker(SystemClock::elapsedRealtime, playtimeStore::add);
-        if (psConsoleId == null) {
+        if (xbox) {
+            // A game of the cloud counts from its first picture on, as an app of a PC does while it is connected
+            PlaytimeKey played = com.limelight.xbox.XboxPlayed.INSTANCE.ofStream(this, xboxConsoleId, getIntent().getStringExtra(XboxSupportKt.XBOX_PRODUCT_EXTRA));
+            if (played != null) playtime.begin(played);
+        }
+        if (!isConsole()) {
             String playtimePc = getIntent().getStringExtra(EXTRA_PC_UUID);
             if (playtimePc != null && launch.hasValidApp()) {
                 playtime.begin(new PlaytimeKey(ProfileStore.Companion.currentId(this), playtimePc, launch.appId));
@@ -663,7 +690,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                 glPrefs.glRenderer,
                 this);
         surfaceController.setDecoder(decoderRenderer);
-        decoderRenderer.setAbPlayStation(psConsoleId != null);
+        decoderRenderer.setAbSource(psConsoleId != null ? "ps" : xboxConsoleId != null ? "xbox" : "gamestream");
         // Warm arrival resources without taking the video surface away from the decoder yet.
         decoderRenderer.prepareLaunchArrival(spinner == null || spinner.getReducedMotion());
 
@@ -736,6 +763,14 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             }
             decoderRenderer.setStreamDiagnostics(prefConfig.bitrate, isMetered, false);
             conn = new PsConnection(getApplicationContext(), psConsoleId, prefConfig);
+        } else if (XboxSupportKt.getXBOX_BUILT() && xboxConsoleId != null) {
+            // An XBOX sends H.264 in SDR, in the size of its own choice; the decoder follows the stream (XboxVideo)
+            PsConnection.closeParkedSession();
+            prefConfig.enableHdr = false;
+            prefConfig.videoFormat = PreferenceConfiguration.FormatOption.FORCE_H264;
+            decoderRenderer.setStreamDiagnostics(prefConfig.bitrate, isMetered, false);
+            conn = com.limelight.xbox.XboxConnection.open(getApplicationContext(), xboxConsoleId, prefConfig, decoderRenderer::getDecodedAndShown,
+                    decoderRenderer::getAverageDecoderLatency);
         } else {
             // A console session parked in the background would compete with this stream for the network
             PsConnection.closeParkedSession();
@@ -1133,9 +1168,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             if (loaderCancelled || isFinishing()) return;
             connecting = true;
             conn.start(new AndroidAudioRenderer(DelosStreamActivity.this, prefConfig.enableAudioFx, conn::getPendingAudioDurationMs,
-                    psConsoleId != null
-                            ? psSettings().getBoolean(com.limelight.ps.PsPrefs.SOUND_ON_DEVICE, true)
-                            : prefConfig.soundOnDevice, psConsoleId == null && prefConfig.lowLatencyAudio),
+                    soundOnDevice(), !isConsole() && prefConfig.lowLatencyAudio),
                     inputOnly ? new com.limelight.binding.video.NoPictureRenderer() : decoderRenderer, DelosStreamActivity.this);
         }
 
@@ -1264,13 +1297,13 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     }
 
     /** Changes only the local picture geometry, without restarting the console stream or its decoder. */
-    public void setPlayStationVideoScaleMode(PreferenceConfiguration.ScaleMode mode) {
-        if (psConsoleId == null) return;
+    public void setConsoleVideoScaleMode(PreferenceConfiguration.ScaleMode mode) {
+        if (!isConsole()) return;
         prefConfig.videoScaleMode = mode;
         streamContainer.setDesiredAspectRatio(mode == PreferenceConfiguration.ScaleMode.STRETCH
                 ? 0 : (double) displayWidth / displayHeight);
         streamContainer.setFillDisplay(mode == PreferenceConfiguration.ScaleMode.FILL);
-        psSettings().edit()
+        consoleSettings().edit()
                 .putString("list_video_scale_mode", mode.name().toLowerCase(Locale.ROOT)).apply();
     }
 
@@ -1361,6 +1394,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         else {
             // Keys lifted from now on never reach us: release what is down on the host
             keyHandler.releaseHeldKeys();
+            if (controllerHandler != null) controllerHandler.releaseGuide();
         }
 
         // With Android native pointer capture, capture is lost when focus is lost,
@@ -1482,7 +1516,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         super.onResume();
         if (companionHost != null) companionHost.start();
         // Back in front: leaving now (the stream menu, Back) ends the console session again
-        if (conn instanceof PsConnection) ((PsConnection) conn).setParkOnStop(false);
+        if (conn instanceof ConsoleConnection) ((ConsoleConnection) conn).setParkOnStop(false);
     }
 
     @Override
@@ -1550,7 +1584,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         }
 
         // Going to the background without the user leaving the stream: a console session is kept for a while (PsSessionPark, #121)
-        if (conn instanceof PsConnection) ((PsConnection) conn).setParkOnStop(!isFinishing());
+        if (conn instanceof ConsoleConnection) ((ConsoleConnection) conn).setParkOnStop(!isFinishing());
         super.onPause();
     }
 
@@ -1939,8 +1973,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
                     // Delos: the shell shows what happened (docs/GUI.md, "Stream exits")
                     StreamOutcome.failed(DelosStreamActivity.this, StreamResultKind.FAILED_TO_START,
-                            conn instanceof PsConnection
-                                    ? StreamResultKt.describePlayStationStreamFailure(getResources(), stage, errorCode, launch.pcName, decoderFailed)
+                            conn instanceof ConsoleConnection
+                                    ? ((ConsoleConnection) conn).describeFailure(getResources(), stage, errorCode, launch.pcName, decoderFailed)
                                     : StreamResultKt.describeStreamFailure(getResources(), stage, errorCode, ports, portsBlocked, decoderFailed));
                 }
             }
@@ -1976,13 +2010,18 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
                     LimeLog.severe("Connection terminated: " + errorCode);
                     stopConnection();
 
+                    // The player is on his way out: what a console's stream says in that moment is no news
+                    if (playerLeaving && isConsole()) return;
+
                     // Delos: the shell shows what happened (docs/GUI.md, "Stream exits"): an unexpected
                     // termination as the result overlay, the host ending the session normally as a toast.
                     if (errorCode != MoonBridge.ML_ERROR_GRACEFUL_TERMINATION) {
                         String ports = portFlags != 0 ? MoonBridge.stringifyPortFlags(portFlags, "\n") : null;
                         boolean portsBlocked = portTestResult != MoonBridge.ML_TEST_RESULT_INCONCLUSIVE && portTestResult != 0;
                         StreamOutcome.failed(DelosStreamActivity.this, StreamResultKind.CONNECTION_LOST,
-                                StreamResultKt.describeStreamFailure(getResources(), null, errorCode, ports, portsBlocked, false));
+                                conn instanceof ConsoleConnection
+                                        ? ((ConsoleConnection) conn).describeEnd(getResources(), errorCode)
+                                        : StreamResultKt.describeStreamFailure(getResources(), null, errorCode, ports, portsBlocked, false));
                     }
                     else {
                         StreamOutcome.hostClosed(DelosStreamActivity.this);
@@ -2005,10 +2044,10 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
                 if (connectionStatus == MoonBridge.CONN_STATUS_POOR) {
                     if (prefConfig.bitrate > 5000) {
-                        notificationOverlayView.setText(getResources().getString(R.string.slow_connection_msg));
+                        notificationOverlayView.setText(getResources().getString(isConsole() ? R.string.slow_connection_console_msg : R.string.slow_connection_msg));
                     }
                     else {
-                        notificationOverlayView.setText(getResources().getString(R.string.poor_connection_msg));
+                        notificationOverlayView.setText(getResources().getString(isConsole() ? R.string.poor_connection_console_msg : R.string.poor_connection_msg));
                     }
 
                     windowController.requestNotificationOverlayVisibility(View.VISIBLE);
@@ -2100,7 +2139,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         }
 
         // Add the launched game to the Android TV channel (PC streams: a console has no game list here)
-        if (psConsoleId == null && launch.appName != null) {
+        if (!isConsole() && launch.appName != null) {
             // The app name may be null if launched from the "Resume Session" PC context menu item
             ComputerDetails computer = new ComputerDetails();
             computer.name = launch.pcName;
@@ -2295,8 +2334,8 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
 
     @Override
     public void onPerfStats(com.limelight.shell.StreamStats stats) {
-        if (conn instanceof PsConnection) {
-            com.limelight.shell.ConsoleStats console = ((PsConnection) conn).consoleStats();
+        if (conn instanceof ConsoleConnection) {
+            com.limelight.shell.ConsoleStats console = ((ConsoleConnection) conn).consoleStats();
             long nowMs = SystemClock.elapsedRealtime();
             long repaired = console.getRepairedFrames();
             long elapsed = nowMs - statsLastConsoleMs;
@@ -2347,12 +2386,17 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     @Override
     @SuppressLint("MissingSuperCall") // Delos: consume Back; the superclass would finish the stream.
     public void onBackPressed() {
-        LimeLog.info("System Back: opens the stream menu");
         // Delos: Back cancels the loader while it shows, else it opens the stream menu
         if (isLoaderCancellable()) {
             cancelLoader();
             return;
         }
+        // On an XBOX it is the XBOX button. This Back (the system's gesture, a remote's) has no release of its own: one short press
+        if (conn instanceof ConsoleConnection && ((ConsoleConnection) conn).getSystemBackIsGuide()) {
+            if (connected) controllerHandler.tapGuide();
+            return;
+        }
+        LimeLog.info("System Back: opens the stream menu");
         showGameMenu();
     }
 
@@ -2379,6 +2423,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     }
 
     public boolean isLocalMouseCursorVisible() { return cursorVisible; }
+
+    /** Presses and releases Guide on the host (the stream menu's XBOX button). */
+    public void tapGuide() {
+        if (controllerHandler != null) controllerHandler.tapGuide();
+    }
 
     /** Why the running rumble preset could not use its technique, or null. */
     public com.limelight.utils.RumbleProblem getRumbleProblem() { return controllerHandler == null ? null : controllerHandler.getRumbleProblem(); }
@@ -2408,10 +2457,10 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             statsPanel.setEnabled(prefConfig.enablePerfOverlay);
             if (decoderRenderer != null) decoderRenderer.updateLiveStats();
             performanceOverlayView.setVisibility(prefConfig.enablePerfOverlay ? View.VISIBLE : View.GONE);
-            // Kept for the next streams: a console stream in the PlayStation settings, which its next stream reads; a PC
+            // Kept for the next streams: a console stream in its console's settings, which its next stream reads; a PC
             // stream as this game's own value, the profile only without a game (MenuSaveRule)
-            if (psConsoleId != null) {
-                psSettings().edit()
+            if (isConsole()) {
+                consoleSettings().edit()
                         .putBoolean("checkbox_enable_perf_overlay", prefConfig.enablePerfOverlay)
                         .putBoolean("checkbox_enable_perf_overlay_lite", prefConfig.enablePerfOverlayLite)
                         .apply();
@@ -2540,6 +2589,14 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         inputBlocked = true;
     }
 
+    // Delos: the player chose to leave; the portal plays before the stream is stopped
+    private boolean playerLeaving = false;
+
+    public void playerLeaves() {
+        playerLeaving = true;
+        blockInput();
+    }
+
     // Delos: the stream menu shows which of its toggles are on
     public PreferenceConfiguration getPrefConfig() {
         return prefConfig;
@@ -2571,6 +2628,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     public void releaseHeldInput() {
         keyHandler.releaseHeldKeys();
         pointerHandler.releaseHeldMouseButtons();
+        if (controllerHandler != null) controllerHandler.releaseGuide();
     }
 
     public void showStreamMenu() {
@@ -2606,6 +2664,11 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         if (streamMenu != null) {
             streamMenu.show();
         }
+    }
+
+    /** What the key means on the controller it comes from (ControllerHandler.button). */
+    public int controllerButton(KeyEvent event) {
+        return controllerHandler == null ? event.getKeyCode() : controllerHandler.button(event);
     }
 
     @Override

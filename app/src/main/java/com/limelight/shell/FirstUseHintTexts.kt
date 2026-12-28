@@ -6,7 +6,6 @@ import com.limelight.R
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.ShellText
-import com.limelight.shell.screens.BACK_KEY
 import com.limelight.shell.screens.PAD_BACK
 import com.limelight.shell.screens.GUIDE
 import com.limelight.shell.screens.PadKind
@@ -17,6 +16,7 @@ import com.limelight.binding.video.GpuFit
 import com.limelight.shell.settings.GpuVerdict
 import com.limelight.shell.settings.StreamMenuSettings
 import com.limelight.shell.settings.rememberBackGameBarValue
+import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.ui.ControllerGlyphs
 import com.limelight.shell.ui.Glyph
 import com.limelight.shell.ui.HintChip
@@ -54,7 +54,8 @@ internal fun guideInput(): TutorialInput = if (ControllerGlyphs.padConnected && 
 internal fun padKind(family: PadFamily, deck: Boolean, builtIn: Boolean): PadKind = when {
     family == PadFamily.DUALSENSE || family == PadFamily.DUALSHOCK -> PadKind.PLAYSTATION
     deck -> PadKind.DECK
-    builtIn -> PadKind.HANDHELD
+    // An AYN handheld reports its own pad as an external Xbox controller
+    builtIn || family == PadFamily.AYN -> PadKind.HANDHELD
     family == PadFamily.NINTENDO -> PadKind.OTHER
     else -> PadKind.XBOX
 }
@@ -69,8 +70,8 @@ internal fun tutorialDevice(context: com.limelight.shell.platform.Context, prefs
         pad = padKind(family, deck, hasBuiltInPad(context)),
         // A system Back the player can press: a phone's gesture, a handheld's key (not a computer's, not a Deck's)
         deviceBack = !tv && com.limelight.shell.platform.SYSTEM_BACK && !deck,
-        windowsBack = prefs.getBoolean(com.limelight.preferences.PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING, false),
-        menuButtons = StreamMenuSettings.buttons(prefs),
+        windowsBack = prefs.getBoolean(com.limelight.preferences.PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING,
+            com.limelight.preferences.PreferenceConfiguration.DEFAULT_BACK_GAME_BAR),
     )
 }
 
@@ -123,32 +124,38 @@ internal fun gameInfoHint(): HintContent {
     )
 }
 
-/** The first stream (prototype "First stream"): how [input] opens the stream menu on [device]; null where it cannot. */
-internal fun streamHint(res: ShellText, input: TutorialInput, device: TutorialDevice): HintContent? {
-    val control = TutorialPlan.streamControl(input, device) ?: return null
+/** The first stream (prototype "First stream"): how [input] opens the stream menu on [device]. */
+internal fun streamHint(res: ShellText, input: TutorialInput, device: TutorialDevice): HintContent {
+    val control = TutorialPlan.streamControl(input, device)
     return HintContent(res.streamHintText(control), glyphs = control.glyphs, backIsAction = control.backIsAction)
 }
 
 /**
  * One step of the stream menu's tour ([StreamMenuTour]; prototype `build/stream-tour-proto`): what the tile [label] does, in a plain
- * sentence ([PlayStation][ps] streams have their own More, Disconnect and Rest mode), "Press A to try it" where the tile opens a page,
+ * sentence (the consoles' streams, [side], have their own More, Disconnect and Rest mode), "Press A to try it" where the tile opens a page,
  * DELOS Pearl's verdict from the device benchmark ([verdict]) on the Upscaler, where the tour stands ([index] of [count]) and its chips:
  * Next (Done on the last step), Back (not on the first), End tips.
  */
-internal fun tourHint(res: ShellText, step: StreamMenuTour.Step, index: Int, count: Int, label: String, ps: Boolean, verdict: GpuVerdict?): HintContent {
+internal fun tourHint(res: ShellText, step: StreamMenuTour.Step, index: Int, count: Int, label: String, side: PlatformSide, verdict: GpuVerdict?,
+                      leavingQuits: Boolean = false): HintContent {
+    val console = side != PlatformSide.PC
     val text = res.getString(when (step.item) {
         BarItem.RESUME -> R.string.stream_tour_resume
         BarItem.KEYBOARD -> R.string.stream_tour_keyboard
         BarItem.OVERLAY -> R.string.stream_tour_overlay
         // The Brightness slot holds the Bitrate on a PC, the brightness on a console; the Bitrate slot the Upscaler, the Upscaler slot
         // Frame generation (StreamMenuRoot's circles)
-        BarItem.BRIGHTNESS -> if (ps) R.string.stream_tour_brightness else R.string.stream_tour_bitrate
+        BarItem.BRIGHTNESS -> if (console) R.string.stream_tour_brightness else R.string.stream_tour_bitrate
         BarItem.BITRATE -> R.string.stream_tour_upscaler
         BarItem.UPSCALER -> R.string.stream_tour_frame_gen
         BarItem.TOUCH -> R.string.stream_tour_touch
-        BarItem.MORE -> if (ps) R.string.stream_tour_more_ps else R.string.stream_tour_more
-        BarItem.DISCONNECT -> if (ps) R.string.stream_tour_disconnect_ps else R.string.stream_tour_disconnect
-        BarItem.QUIT -> if (ps) R.string.stream_tour_rest else R.string.stream_tour_quit
+        BarItem.MORE -> when (side) {
+            PlatformSide.PC -> R.string.stream_tour_more
+            PlatformSide.PLAYSTATION -> R.string.stream_tour_more_ps
+            PlatformSide.XBOX -> R.string.stream_tour_more_xbox
+        }
+        BarItem.DISCONNECT -> if (console) R.string.stream_tour_disconnect_ps else R.string.stream_tour_disconnect
+        BarItem.QUIT -> if (leavingQuits) R.string.xbox_tour_quit_game else if (console) R.string.stream_tour_rest else R.string.stream_tour_quit
     }, label) + if (step.kind == StreamMenuTour.Kind.TRY) " " + res.getString(R.string.stream_tour_try) else ""
     val pearl = verdict?.takeIf { step.item == UPSCALER_TILE && it.measured }?.let {
         HintRow(if (it.pearl == GpuFit.Fit.TOO_SLOW) res.getString(R.string.hint_pearl_slow) else res.getString(R.string.hint_pearl_fits, it.lines, it.fps),
@@ -164,32 +171,31 @@ internal fun tourHint(res: ShellText, step: StreamMenuTour.Step, index: Int, cou
 
 /**
  * Back in the game after the stream menu's tour (owner, 2026-12-22: the stream menu taught Guide while Guide did nothing in it): how the
- * input in hand sends Guide to the PC (Guide itself, DELOS-android#320; a handheld's held Back too, with the Windows Back line; the Deck's
- * L4; on a TV the line that a few TVs keep Guide, where a held Back sends it); null for any other input.
+ * input in hand sends Guide to the PC (Guide itself, DELOS-android#320; a handheld's Back too, a tap or, with the Windows Back preference
+ * off, a hold; the Deck's L4; on a TV the line that a few TVs keep Guide, where a controller's Back sends it); null for any other input.
  */
 internal fun guideHint(res: ShellText, input: TutorialInput, device: TutorialDevice): HintContent? {
     if (input != TutorialInput.CONTROLLER) return null
     val (glyphs, text) = when (device.pad) {
         PadKind.DECK -> listOf(listOf(GUIDE)) to R.string.hint_guide_deck
-        PadKind.HANDHELD -> if (device.windowsBack) listOf(listOf(GUIDE)) to R.string.hint_guide_pc else listOf(listOf(GUIDE), listOf(PAD_BACK)) to R.string.hint_guide_handheld
+        PadKind.HANDHELD -> listOf(listOf(GUIDE), listOf(PAD_BACK)) to if (device.windowsBack) R.string.hint_guide_back else R.string.hint_guide_handheld
         PadKind.PLAYSTATION, PadKind.OTHER, PadKind.XBOX -> listOf(listOf(GUIDE)) to R.string.hint_guide_pc
     }
     val note = when {
-        device.windowsBack -> null
-        device.pad == PadKind.HANDHELD -> R.string.hint_windows_back
+        device.pad == PadKind.HANDHELD -> R.string.hint_windows_back.takeIf { !device.windowsBack }
         device.tv -> R.string.hint_guide_note_tv
         else -> null
     }
-    // A handheld's held Back is one of the ways it teaches: Back reaches the stream then and ends the hint (FirstUseHints.key)
+    // A handheld's Back is one of the ways it teaches: Back reaches the stream then and ends the hint (FirstUseHints.key)
     return HintContent(res.getString(R.string.hint_guide_title), rows = listOf(HintRow(res.getString(text), glyphs = glyphs)),
-        note = note?.let(res::getString), card = true, backIsAction = device.pad == PadKind.HANDHELD && !device.windowsBack)
+        note = note?.let(res::getString), card = true, backIsAction = device.pad == PadKind.HANDHELD)
 }
 
 /**
  * The first PlayStation stream (prototype "First PlayStation stream"): the PS button, the touchpad and Create on the input in hand
- * (owner's device facts, 2026-12-16): a handheld's Select (tap: touchpad, hold: Create) and held Back (PS); the Deck's View (tap, hold)
+ * (owner's device facts, 2026-12-16): a handheld's Select (tap: touchpad, hold: Create) and Back (PS); the Deck's View (tap, hold)
  * and L4 (PS); another pad's View and held Guide; a DualSense's own buttons, only its held PS named; on a TV the same, with the line that a
- * few TVs keep the PS or Guide button, where a held Back sends PS (DELOS-android#320: most TVs pass it to the app); touch: the screen is
+ * few TVs keep the PS or Guide button, where a controller's Back is PS (DELOS-android#320: most TVs pass it to the app); touch: the screen is
  * the touchpad; a remote: connect a controller. Null for the keyboard (nothing to show).
  */
 internal fun playStationHint(res: ShellText, input: TutorialInput, device: TutorialDevice): HintContent? {
@@ -206,7 +212,7 @@ internal fun playStationHint(res: ShellText, input: TutorialInput, device: Tutor
             val rows = when {
                 device.pad == PadKind.PLAYSTATION -> listOf(HintRow(res.getString(R.string.hint_ps_press_ps), listOf(listOf(GUIDE)), result = ps))
                 device.pad == PadKind.HANDHELD -> listOf(
-                    HintRow(res.getString(R.string.tutorial_ps_back_hold), listOf(listOf(BACK_KEY)), result = ps),
+                    HintRow(res.getString(R.string.hint_ps_press_back), listOf(listOf(PAD_BACK)), result = ps),
                     HintRow(res.getString(R.string.tutorial_ps_select_tap), view, result = touchpad),
                     HintRow(res.getString(R.string.tutorial_ps_select_hold), view, result = create),
                 )
@@ -227,6 +233,13 @@ internal fun playStationHint(res: ShellText, input: TutorialInput, device: Tutor
             HintContent(res.getString(R.string.hint_ps_title), rows = rows, note = note, icon = icon, card = true)
         }
     }
+}
+
+/** The first XBOX stream: the device's Back is the XBOX button there; null where nothing has such a Back (a pad's own Guide needs no hint). */
+internal fun xboxHint(res: ShellText, input: TutorialInput, device: TutorialDevice): HintContent? = when {
+    input == TutorialInput.CONTROLLER && device.pad == PadKind.HANDHELD -> HintContent(res.getString(R.string.hint_xbox_back), glyphs = listOf(listOf(PAD_BACK)), icon = Symbols.XBOX_MARK)
+    input == TutorialInput.TOUCH && device.deviceBack -> HintContent(res.getString(R.string.hint_xbox_back_touch), icon = Symbols.XBOX_MARK)
+    else -> null
 }
 
 /** The profile's settings, for the hints outside the shell (the stream window). */

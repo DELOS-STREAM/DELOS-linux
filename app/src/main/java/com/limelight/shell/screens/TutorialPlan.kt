@@ -3,6 +3,7 @@ package com.limelight.shell.screens
 import com.limelight.R
 import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.settings.StreamMenuKeyboard
+import com.limelight.shell.settings.StreamMenuSettings
 import com.limelight.shell.ui.Glyph
 import com.limelight.shell.ui.GlyphRole
 import com.limelight.shell.ui.InputCap
@@ -30,9 +31,8 @@ enum class TutorialRun { FIRST, RETURNING, REPLAY }
 
 /**
  * The device the tutorial runs on: a TV ([tv]), whether it has a touch screen and a keyboard or mouse, the controller kind ([pad]),
- * whether the player has a system Back to press (a phone's gesture, a handheld's key: [deviceBack]), the Windows Back preference
- * ([windowsBack]: Back is the Game Bar's, the stream menu buttons alone open the menu) and the stream menu buttons ([menuButtons],
- * Select + Start unless the player recorded others or turned them off).
+ * whether the player has a system Back to press (a phone's gesture, a handheld's key: [deviceBack]), what a handheld's Back key
+ * does ([windowsBack]: it is the stream's own button, as from the start; without it a tap opens the stream menu on a PC stream).
  */
 internal data class TutorialDevice(
     val tv: Boolean = false,
@@ -42,8 +42,7 @@ internal data class TutorialDevice(
     val keyboardConnected: Boolean = false,
     val pad: PadKind = PadKind.XBOX,
     val deviceBack: Boolean = true,
-    val windowsBack: Boolean = false,
-    val menuButtons: Set<Int> = setOf(ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_START),
+    val windowsBack: Boolean = true,
 )
 
 /** The five lessons, in their order. */
@@ -119,10 +118,6 @@ internal object TutorialPlan {
     /** The input the tutorial starts with: the kind used last where the device offers it, else the first card. */
     fun startInput(device: TutorialDevice, used: TutorialInput): TutorialInput = inputCards(device).let { if (used in it) used else it.first() }
 
-    /** The lessons [input] gets on [device]: all five, the stream menu only where the input can open it. */
-    fun lessons(input: TutorialInput, device: TutorialDevice): List<LessonId> =
-        LessonId.entries.filter { it != LessonId.STREAM || streamControl(input, device) != null }
-
     /**
      * The pages: the intro on a replay and for a returning player (1.7.0's full experience, owner 2026-12-15; the first run saw it before
      * creating the profile), "How do you play?" where there is a choice, the lessons, the end.
@@ -130,7 +125,7 @@ internal object TutorialPlan {
     fun pages(input: TutorialInput, device: TutorialDevice, run: TutorialRun): List<Page> = buildList {
         if (run != TutorialRun.FIRST) add(Page.Intro)
         if (inputCards(device).size > 1) add(Page.Input)
-        val lessons = lessons(input, device)
+        val lessons = LessonId.entries
         lessons.forEachIndexed { i, lesson -> add(Page.Learn(lesson, i, lessons.size)) }
         add(Page.End)
     }
@@ -160,11 +155,8 @@ internal object TutorialPlan {
     /** The end page's index: where Skip the tutorial goes. */
     fun end(pages: List<Page>): Int = pages.indexOfFirst { it is Page.End }
 
-    /**
-     * How [input] opens the stream menu on [device]: the try's glyphs and texts; null where it cannot (a keyboard on a device whose
-     * system has no Back to fall back on is never without: Ctrl+Shift+M works on every platform).
-     */
-    fun streamControl(input: TutorialInput, device: TutorialDevice): StreamControl? = when (input) {
+    /** How [input] opens the stream menu on [device]: the try's glyphs and texts. */
+    fun streamControl(input: TutorialInput, device: TutorialDevice): StreamControl = when (input) {
         TutorialInput.REMOTE -> StreamControl(listOf(listOf(Glyph.B)), R.string.tutorial_stream_body_remote, R.string.tutorial_stream_try_remote, R.string.hint_stream_remote, backIsAction = true)
         TutorialInput.TOUCH -> StreamControl(listOf(listOf(PULL)) + if (device.deviceBack) listOf(listOf(BACK_KEY)) else emptyList(),
             if (device.deviceBack) R.string.tutorial_stream_touch_body else R.string.hint_stream_touch, R.string.tutorial_stream_touch_try, R.string.hint_stream_touch,
@@ -177,13 +169,12 @@ internal object TutorialPlan {
             !device.tv && device.pad == PadKind.DECK ->
                 StreamControl(emptyList(), R.string.tutorial_stream_body_deck, R.string.tutorial_stream_try_deck, R.string.hint_stream_deck,
                     key = ShellKeys.KEYCODE_DECK_R4)
-            // Every other pad: the stream menu buttons held together (Guide is the PC's, DELOS-android#320), else nothing (no lesson
-            // that asks for a shortcut the player turned off); the device's Back opens it too (not with the Windows Back preference)
-            device.menuButtons.isEmpty() -> null
+            // Every other pad: Select + Start held together, which every player has (one's own buttons beside it need no lesson). Back
+            // too where it still does: a phone's gesture, a handheld's key only without the Windows Back preference
             else -> {
-                val back = !device.tv && (device.pad == PadKind.HANDHELD || device.deviceBack) && !device.windowsBack
+                val back = !device.tv && if (device.pad == PadKind.HANDHELD) !device.windowsBack else device.deviceBack
                 StreamControl(emptyList(), R.string.tutorial_stream_chord_body, R.string.tutorial_stream_chord_try, R.string.hint_stream_chord,
-                    chord = device.menuButtons, extra = if (back) R.string.tutorial_stream_back_gesture else null, backIsAction = back)
+                    chord = StreamMenuSettings.DEFAULT_BUTTONS, extra = if (back) R.string.tutorial_stream_back_gesture else null, backIsAction = back)
             }
         }
     }
@@ -232,7 +223,7 @@ internal object TutorialPlan {
                     }, pick(R.string.tutorial_options_try, R.string.tutorial_options_try_ps, R.string.tutorial_hold_touch_try, R.string.tutorial_options_try_keys, R.string.tutorial_options_try_remote)),
                 ))
             LessonId.STREAM -> {
-                val control = requireNotNull(streamControl(input, device))
+                val control = streamControl(input, device)
                 LessonText(R.string.tutorial_stream_title, control.body,
                     listOf(LessonStep(StepGoal.STREAM_MENU, control.glyphs, control.action, control.arg)), bodyArg = control.arg, extra = control.extra)
             }
@@ -248,7 +239,7 @@ internal object TutorialPlan {
     /** Whether Back is what [id]'s page teaches with [input] (so it does not step back a page): the Back lesson, and the stream lesson where Back opens the menu. */
     fun backIsLesson(id: LessonId?, input: TutorialInput, device: TutorialDevice): Boolean = when (id) {
         LessonId.BACK -> true
-        LessonId.STREAM -> streamControl(input, device)?.backIsAction == true
+        LessonId.STREAM -> streamControl(input, device).backIsAction
         else -> false
     }
 
@@ -272,8 +263,8 @@ internal enum class WayOut {
 
 /**
  * How the input opens the stream menu: the try's [glyphs] (alternatives of chords), the lesson's [body] ([arg] formats it and [action]),
- * the first stream's hint ([hint]), the stream menu buttons ([chord], held together and let go), whether Back is how ([backIsAction]: a remote's
- * Back, a handheld's key, a phone's gesture), a sentence appended to the body ([extra]) and a button of its own that opens it when let
+ * the first stream's hint ([hint]), Select + Start ([chord], held together and let go), whether Back is how ([backIsAction]: a remote's
+ * Back, a phone's gesture, a handheld's key where it does), a sentence appended to the body ([extra]) and a button of its own that opens it when let
  * go ([key]: the Steam Deck's R4).
  */
 internal data class StreamControl(
@@ -283,7 +274,7 @@ internal data class StreamControl(
 )
 
 /**
- * The stream lesson's [buttons] (the stream menu buttons, Select + Start by default), held together in any order and let go: [onKey]
+ * The stream lesson's [buttons] (Select + Start), held together in any order and let go: [onKey]
  * says when a key completes them, and the tutorial's key handling opens the stream with the lesson it is on at that key. One instance
  * lives for the whole tutorial, so it holds no callback: a callback made with the page that created it (the intro) never opened the
  * stream on the stream lesson (owner, 2026-12-21: Select + Start did nothing in the tutorial).

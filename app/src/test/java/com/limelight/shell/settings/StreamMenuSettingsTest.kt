@@ -43,7 +43,7 @@ class StreamMenuSettingsTest {
 
     @Test fun aShortcutIsReadAsTheButtonsJoinedWithPlus() {
         assertEquals("L3 + R3", StreamMenuSettings.label(res, setOf(KeyEvent.KEYCODE_BUTTON_THUMBR, KeyEvent.KEYCODE_BUTTON_THUMBL)))
-        assertEquals("Start + Select", StreamMenuSettings.label(res, setOf(KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START)))
+        assertEquals("Select + Start", StreamMenuSettings.label(res, setOf(KeyEvent.KEYCODE_BUTTON_SELECT, KeyEvent.KEYCODE_BUTTON_START)))
     }
 
     @Test fun systemKeysAndTheDpadCannotBecomeTheShortcut() {

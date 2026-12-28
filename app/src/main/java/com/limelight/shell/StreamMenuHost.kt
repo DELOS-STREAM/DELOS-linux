@@ -4,6 +4,7 @@ import com.limelight.shell.platform.ShellText
 import com.limelight.binding.video.UpscalerStatus
 import com.limelight.shell.link.LinkGuidance
 import com.limelight.shell.settings.SettingChoice
+import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.ui.text
 import com.limelight.utils.RumbleCapabilities
 import com.limelight.utils.RumblePresets
@@ -65,11 +66,20 @@ internal interface StreamMenuHost {
     /** Whether the stream window can set the screen's brightness: a TV's panel ignores a window's brightness. */
     val screenBrightnessAvailable: Boolean get() = true
 
+    /** The side the stream belongs to. */
+    val side: PlatformSide get() = PlatformSide.PC
+
     /**
-     * A PlayStation stream: the dock has no Keyboard tile, the More page presses the console's Create button ([pressCreateButton]),
-     * and Quit puts the console in rest mode instead of quitting a game ([leave] with quit).
+     * A console's stream: the dock has no Keyboard tile and Brightness in the Bitrate's place, and the More page presses the button a handheld
+     * may not have ([pressCreateButton], [pressXboxButton]).
      */
-    val playStation: Boolean get() = false
+    val console: Boolean get() = side != PlatformSide.PC
+
+    /** Whether leaving quits the game, as in XBOX's cloud: the one tile that leaves says so, and there is no Disconnect. */
+    val leavingQuits: Boolean get() = false
+
+    /** A PlayStation stream. */
+    val playStation: Boolean get() = side == PlatformSide.PLAYSTATION
 
     /**
      * An input-only stream ([com.limelight.nvstream.http.NvApp.isInputOnly]): nothing about a picture is offered, and no Quit, which would
@@ -85,6 +95,9 @@ internal interface StreamMenuHost {
 
     /** Presses and releases the Create button on the console. */
     fun pressCreateButton() {}
+
+    /** Presses and releases the XBOX button on the console. */
+    fun pressXboxButton() {}
 
     /** A PlayStation stream with the microphone on (PsPrefs.MICROPHONE): whether it is sending, and muting it live. */
     val microphoneAvailable: Boolean get() = false

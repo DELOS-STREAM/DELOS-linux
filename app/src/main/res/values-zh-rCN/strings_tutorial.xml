@@ -36,6 +36,7 @@
     <string name="tutorial_stream_chord_try">同时按下%1$s，然后松开</string>
     <string name="hint_guide_title">电脑上的 Guide</string>
     <string name="hint_guide_handheld">按下 Guide，或长按返回键半秒，即可向 PC 发送 Guide 按键，打开 Steam 浮层或 Game Bar。</string>
+    <string name="hint_guide_back">按下 Guide 或短按返回键，即可向 PC 发送 Guide 按键，打开 Steam 浮层或 Game Bar。长按返回键可打开 Windows 任务视图。</string>
     <string name="tutorial_leave_title">断开或退出</string>
     <string name="tutorial_leave_body">断开会让游戏继续在 PC 上运行，方便你稍后回来。退出应用会直接关闭 PC 上的游戏，不再询问。</string>
     <string name="tutorial_leave_try">选择断开</string>
@@ -44,7 +45,6 @@
     <string name="tutorial_leave_quit">退出应用会关闭 PC 上的游戏</string>
     <string name="tutorial_ps_select_tap">短按选择键</string>
     <string name="tutorial_ps_select_hold">长按选择键</string>
-    <string name="tutorial_ps_back_hold">长按返回键</string>
 
     <string name="tutorial_swipe_try">滑动游戏行</string>
     <string name="tutorial_tap_try">轻触选中的游戏</string>

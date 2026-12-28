@@ -122,11 +122,18 @@ static void test_frames(void) {
         {"one packet each", "10:1m 11:2m 12:3m", 3, 0, 0, 0},
         {"reordered", "10:1 12:1m 11:1 14:2m 13:2", 2, 0, 0, 2},
         {"repeated", "10:1 10:1 11:1m 11:1m 10:1", 1, 0, 0, 0},
-        {"lost in the middle", "10:1 12:1m +100 13:2m", 1, 1, 1, 0},
+        {"lost in the middle", "10:1 12:1m +1000 13:2m", 1, 1, 1, 0},
         {"repaired in time", "10:1 12:1m +90 11:1 13:2m", 2, 0, 0, 1},
-        {"repaired too late", "10:1 12:1m +100 11:1 13:2m", 1, 1, 1, 0},
-        {"marker lost: both sides of the gap are in doubt", "10:1 11:1 13:2 14:2m +100 15:3m", 1, 2, 1, 0},
-        {"start of a frame lost", "10:1m 12:2 13:2m +100 14:3m", 2, 1, 1, 0},
+        {"repaired late, with nothing better in between", "10:1 12:1m +990 11:1 13:2m", 2, 0, 0, 1},
+        {"repaired too late", "10:1 12:1m +1000 11:1 13:2m", 1, 1, 1, 0},
+        {"a whole keyframe ends the wait", "10:1 12:1m +100 13:2i 14:2m", 1, 1, 1, 0},
+        {"not before the patience is over", "10:1 12:1m +90 13:2i 14:2m", 0, 0, 0, 0},
+        {"nor with a hole", "10:1 12:1m +100 13:2i 15:2m", 0, 0, 0, 0},
+        {"nor without its end", "10:1 12:1m +100 13:2i 14:2", 0, 0, 0, 0},
+        {"nor when its start may be missing", "10:1m 12:2i 13:2m +100", 1, 0, 0, 0},
+        {"a repair completes the keyframe before the older hole", "10:1 12:1m +100 13:2i 15:2m +10 14:2", 1, 1, 1, 1},
+        {"marker lost: both sides of the gap are in doubt", "10:1 11:1 13:2 14:2m +1000 15:3m", 1, 2, 1, 0},
+        {"start of a frame lost", "10:1m 12:2 13:2m +1000 14:3m", 2, 1, 1, 0},
         {"no marker, no gap", "10:1 11:2 12:2m", 1, 1, 0, 0},
         {"padding between frames", "10:1m 11:1e 12:2m", 2, 0, 0, 0},
         {"wrap-around", "65534:1 65535:1m 0:2 1:2m", 2, 0, 0, 0},
@@ -180,9 +187,21 @@ static void test_requests(void) {
     CHECK("nack", xs_video_nacks(&v, asked, 8, 0) == 3 && asked[0] == 101 && asked[2] == 103);
     CHECK("nack once per round trip", xs_video_nacks(&v, asked, 8, 49) == 0);
     CHECK("nack again", xs_video_nacks(&v, asked, 8, 50) == 3);
-    CHECK("no keyframe wanted yet", !v.wants_keyframe);
+    xs_video_tick(&v, 99);
+    CHECK("no keyframe wanted yet", !xs_video_keyframe_due(&v, 99));
     xs_video_tick(&v, 100);
-    CHECK("keyframe wanted after a loss", v.wants_keyframe && xs_video_nacks(&v, asked, 8, 200) == 0);
+    CHECK("keyframe wanted after the patience", xs_video_keyframe_due(&v, 100) && !xs_video_keyframe_due(&v, 1099));
+    CHECK("the packets still are", xs_video_nacks(&v, asked, 8, 100) == 3);
+    CHECK("less and less often", xs_video_nacks(&v, asked, 8, 198) == 0 && xs_video_nacks(&v, asked, 8, 200) == 3 && xs_video_nacks(&v, asked, 8, 398) == 0 && xs_video_nacks(&v, asked, 8, 400) == 3);
+    xs_video_tick(&v, 1000);
+    CHECK("given up in the end", v.wants_keyframe && v.totals.packets_lost == 3 && xs_video_nacks(&v, asked, 8, 2000) == 0);
+    p = packet(102, 1, false, slice, 2);
+    xs_video_packet(&v, &p, 100, 1050);
+    CHECK("a given up packet is late once", v.totals.packets_late == 1 && v.totals.packets_twice == 0);
+    xs_video_packet(&v, &p, 100, 1051);
+    p = packet(104, 1, true, slice, 2);
+    xs_video_packet(&v, &p, 100, 1052);
+    CHECK("then, like one that was there, it came twice", v.totals.packets_late == 1 && v.totals.packets_twice == 2);
     p = packet(105, 2, true, slice, 2);
     xs_video_packet(&v, &p, 100, 200);
     CHECK("a picture that refers to a lost one does not help", v.wants_keyframe);
@@ -191,6 +210,8 @@ static void test_requests(void) {
     p = packet(107, 3, true, fu_end, 3);
     xs_video_packet(&v, &p, 100, 200);
     CHECK("an IDR picture does", !v.wants_keyframe && v.totals.keyframes == 1);
+    v.wants_keyframe = true;
+    CHECK("after one that came the next may be asked for sooner", !xs_video_keyframe_due(&v, 599) && xs_video_keyframe_due(&v, 600));
 
     // SPS alone and inside a STAP-A; the first size stays, the change is counted
     const sps_row big = {"", 77, 42, 0, 1, 0, 120, 68, 1, {0, 0, 0, 4}, 0, 0}, small = {"", 66, 31, 2, 1, 0, 80, 45, 1, {0}, 0, 0};
@@ -248,7 +269,81 @@ static void test_rtcp(void) {
     CHECK("nothing new is no loss", out[12] == 0);
 }
 
+// The patience and the time between two requests, by the round trip and its spread
+static void test_long_ways(void) {
+    const struct { const char *name; int rtt, spread, every, patience; } rows[] = {
+        {"a console next door", 1, 0, 20, 100},
+        {"the owner's console", 8, 1, 20, 100},
+        {"a console over busy Wi-Fi", 20, 5, 30, 100},
+        {"the cloud on a good day", 32, 2, 48, 100},
+        {"the cloud on a bad one", 86, 12, 134, 268},
+        {"the ceilings", 300, 100, 200, 300},
+    };
+    for (size_t i = 0; i < sizeof(rows) / sizeof(rows[0]); i++) {
+        static xs_video v;
+        xs_video_init(&v);
+        xs_video_round_trip(&v, rows[i].rtt, rows[i].spread);
+        CHECK(rows[i].name, v.nack_every_ms == rows[i].every && v.patience_ms == rows[i].patience);
+    }
+    xs_round_trip trip = {0};
+    for (int i = 0; i < 20; i++) xs_round_trip_channels(&trip, 32000, i * 1000000);
+    CHECK("steady", trip.spread_us < 100);
+    xs_round_trip_channels(&trip, 86000, 20000000);
+    CHECK("a jump shows in the spread at once", trip.spread_us > 13000 && xs_round_trip_ms(&trip, 20000000) == 46);
+}
+
+static void test_round_trip(void) {
+    uint8_t out[40];
+    // 70000.5 s: the seconds, then half of 2^32
+    CHECK("reference time", same(out, xs_rtcp_reference_time(out, 40, 70000500000), "80cf000400000001" "04000002" "00011170" "80000000"));
+    CHECK("reference time, no room", xs_rtcp_reference_time(out, 19, 0) == 0);
+
+    // The console kept our time (0x11708000) for 250 ms (0x4000) and its answer is here after 262 ms: 12 ms on the way. Another receiver's line is not ours
+    const uint8_t answer[] = {0x80, 207, 0, 10, 0, 0, 0, 42, 7, 0, 0, 0, 5, 0, 0, 6, 0, 0, 0, 9, 1, 2, 3, 4, 0, 0, 0, 0, 0, 0, 0, 1, 0x11, 0x70, 0x80, 0, 0, 0, 0x40, 0};
+    xs_round_trip trip = {0};
+    CHECK("unknown at first", xs_round_trip_ms(&trip, 0) == -1);
+    CHECK("report", xs_round_trip_report(&trip, answer, sizeof(answer), 70000762000) && trip.source == XS_ROUND_TRIP_REPORT);
+    CHECK("report time", xs_round_trip_ms(&trip, 70000762000) >= 12 && xs_round_trip_ms(&trip, 70000762000) <= 13);
+    xs_round_trip_repair(&trip, 80, 70001000000);
+    CHECK("a repair does not replace a report", xs_round_trip_ms(&trip, 70001000000) <= 13);
+    CHECK("an old one is unknown", xs_round_trip_ms(&trip, 70011000000) == -1);
+    xs_round_trip_channels(&trip, 5000, 70000900000);
+    CHECK("but not before", trip.source == XS_ROUND_TRIP_REPORT);
+    xs_round_trip_repair(&trip, 20, 70011000000);
+    xs_round_trip_repair(&trip, 40, 70012000000);
+    CHECK("repairs when there are no reports", trip.source == XS_ROUND_TRIP_REPAIR && xs_round_trip_ms(&trip, 70012000000) == 25);
+    xs_round_trip_channels(&trip, 5000, 70013000000);
+    xs_round_trip_repair(&trip, 40, 70014000000);
+    CHECK("the data channels in pairs before repairs", trip.source == XS_ROUND_TRIP_CHANNELS && xs_round_trip_ms(&trip, 70014000000) == 5);
+    for (size_t size = 0; size < sizeof(answer); size++) {
+        xs_round_trip none = {0};
+        CHECK("cut off", !xs_round_trip_report(&none, answer, size, 70000762000));
+    }
+
+    // Packet 11 is asked for once, 12 twice
+    static xs_video v;
+    xs_video_init(&v);
+    const uint8_t slice[] = {0x41, 1};
+    uint16_t asked[8];
+    xs_rtp_packet p = packet(10, 1, false, slice, 2);
+    xs_video_packet(&v, &p, 100, 0);
+    p = packet(13, 1, true, slice, 2);
+    xs_video_packet(&v, &p, 100, 0);
+    CHECK("not asked yet", xs_video_repair_ms(&v, 11, 5) == -1);
+    xs_video_nacks(&v, asked, 8, 5);
+    CHECK("asked once", xs_video_repair_ms(&v, 11, 17) == 12 && xs_video_repair_ms(&v, 13, 17) == -1 && xs_video_repair_ms(&v, 9, 17) == -1 && xs_video_repair_ms(&v, 14, 17) == -1);
+    p = packet(11, 1, false, slice, 2);
+    xs_video_packet(&v, &p, 100, 17);
+    CHECK("is there", xs_video_repair_ms(&v, 11, 18) == -1);
+    xs_video_packet(&v, &p, 100, 19);
+    CHECK("out of order and repeated: repaired, not late", v.totals.packets_recovered == 1 && v.totals.packets_twice == 1 && v.totals.packets_late == 0);
+    xs_video_nacks(&v, asked, 8, 60);
+    CHECK("asked twice: which request it answers is not known", xs_video_repair_ms(&v, 12, 70) == -1);
+}
+
 int main(void) {
+    test_round_trip();
+    test_long_ways();
     test_header();
     test_sps();
     test_frames();

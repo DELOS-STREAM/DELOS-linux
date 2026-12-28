@@ -34,11 +34,12 @@ During a stream ([STREAM_MENU.md](STREAM_MENU.md#22-ownership-and-entry-points))
 
 | Input | Action |
 |---|---|
-| **Guide/Home** (where delivered to DELOS) | **Guide** on the PC from the press (Steam overlay, Game Bar), a short press too; never the stream menu (owner, 2026-12-20, #320). Most Android TVs pass it to DELOS; a few keep it for their own home screen (where Android maps the button to `HOME`), and there a hold of Back sends Guide. The first stream menu and the first PlayStation stream hints say so on a TV (`hint_guide_note_tv`, `hint_ps_note_tv`; test `TvGuideHintTest`). |
-| **Tap of Back** (where delivered to DELOS) | Opens the **stream menu**; nothing is sent to the PC. |
-| **Hold of Back** (500 ms) | Sends **Guide** to the PC while held. "Back" is a key Android delivers as `KEYCODE_BACK` from a controller (a handheld's built-in Back; a pad that Android maps with its generic layout). An Xbox pad's View button is Select under Android's Xbox key layouts, so it is no Back here; a TV remote's Back is not a controller and only opens the stream menu. |
-| **Back for Game Bar and Task View** (Settings → Controls, off by default) | On PC streams, Back tap sends an 80 ms Guide pulse; Back hold sends Win+Tab after 300 ms, while still held. Guide/Home keeps its default mapping. PlayStation streams ignore this switch. |
-| **Stream menu buttons** (Settings → Controls → Stream menu) | **Select + Start by default on every device** (until 1.7.1 only on Android TV). Hold the buttons together, then release all to open or close the stream menu. Recorded combinations override the default; Not set explicitly disables it. L3 + R3 is no longer the default. |
+| **Guide/Home** (where delivered to DELOS) | **Guide** on the PC from the press (Steam overlay, Game Bar), a short press too; never the stream menu (owner, 2026-12-20, #320). Most Android TVs pass it to DELOS; a few keep it for their own home screen (where Android maps the button to `HOME`), and there a controller's Back sends Guide (a hold of it with the preference below off). The first stream menu and the first PlayStation stream hints say so on a TV (`hint_guide_note_tv`, `hint_ps_note_tv`; test `TvGuideHintTest`). |
+| **Back key** of a handheld or a controller | The stream's own button (owner, 2026-12-28; [STREAM_MENU.md](STREAM_MENU.md#22-ownership-and-entry-points)). PC: a tap is **Guide** (an 80 ms pulse), a hold of 300 ms **Task View** (Win+Tab). PlayStation: the **PS button**; XBOX (off in releases): the **XBOX button**; both from the press to the release, however long. An Xbox pad's View button is Select, also where a key layout calls it Back (a Shield TV; scan code 314 anywhere). |
+| **Back as Guide and Task View** (Settings → Controls, `checkbox_back_game_bar`, **on by default** since 1.8; a saved value stays) | Off: on PC streams a tap of Back opens the stream menu and a hold of 500 ms is Guide, as before. Console streams ignore the switch. |
+| **Back gesture** of a phone, **Back of a TV remote** | Opens the **stream menu** on PC and PlayStation streams, with either value of the switch: these players have no Select + Start. On an XBOX stream it is one short press of the XBOX button (`hint_xbox_back_touch`). |
+| **Select + Start** together | **Always open the stream menu**, on every stream and every controller, one DELOS drives over USB included (owner, 2026-12-28). Press both, then let go; the same closes it. |
+| **Extra stream menu button** (Settings → Controls → Stream menu) | A button or combination of the player's own, beside Select + Start; Not set: none. |
 
 ### Wired DualSense rumble
 
@@ -461,8 +462,8 @@ On a device, `adb logcat -s DelosIme` shows the keyboard-avoidance values of a d
 
 The checks that apply to every GUI document are in [GUI.md](../GUI.md#not-verified).
 
-- Guide during a stream (Guide on the PC from the press) and Back (tap = stream menu, hold of 500 ms = Guide on the PC): unit
-  tested (`GuideTapHoldTest`, `ControllerMappingTest.guideReachesThePcFromThePress`), not yet checked in a stream on the Odin
+- Guide during a stream (Guide on the PC from the press) and Back (tap = Guide, hold = Task View; on a console its own button): unit
+  tested (`GuideTapHoldTest`, `BackIsGuideTest`, `ControllerMappingTest.guideReachesThePcFromThePress`), not yet checked in a stream on the Odin
   (the built-in Back, a controller's Guide, the Steam overlay or Game Bar opening on the PC).
 - Android TV and Guide: on the Sony Bravia 8 II of #320 (Xbox One pad over Bluetooth) Artemis sends Guide and the report calls DELOS
   1.7.0's Guide "another option for the stream menu", so the TV most likely delivers Guide to apps there (not yet confirmed by a

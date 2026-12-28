@@ -1,0 +1,295 @@
+package com.limelight.xbox
+
+import com.limelight.online.HttpsAnswer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.IOException
+
+/** The cloud against the scripted service: who is let in, what the titles say, and that no session is ever left open. */
+class XboxCloudTest {
+    private val clock = FakeClock()
+    private val service = FakeService(clock)
+    private val lines = ArrayList<String>()
+    private val log = XboxLog { lines += it }
+    private val store = FakeStore()
+    private val tokens by lazy { XboxSignIn(service, clock, log).let { signIn -> XboxTokens(service, clock, store, log).apply { signIn(signIn.await(signIn.start())) } } }
+    private val cloud by lazy { XboxCloud(service, tokens, store, clock, log) }
+
+    private fun answer(vararg answers: Pair<String, (XboxRequest) -> HttpsAnswer>) { service.override = { r, _ -> answers.firstOrNull { it.first == r.step }?.second?.invoke(r) } }
+    private fun assertSilent() { for (secret in Secrets.all) assertFalse("$secret in $lines", lines.any { secret in it }) }
+
+    // ---- Logins ----
+
+    @Test fun aRefusedLoginSaysWhyAndLeavesTheOtherAlone() {
+        answer("cloud login" to { FakeService.error(403, "OfferingAccessDenied") })
+        val (paid, free) = cloud.logins()
+        assertNull(paid.grant)
+        assertEquals("The account has no access to this offer.", paid.meaning)
+        assertEquals(403 to "OfferingAccessDenied", paid.refusal!!.run { status to code })
+        assertEquals("CZ" to listOf("Second", "First"), free.grant!!.run { market to regions.map { it.name } })
+        assertTrue(service.requests.any { it.url == "https://xgpuwebf2p.gssv-play-prod.xboxlive.com/v2/login/user" && "\"offeringId\":\"xgpuwebf2p\"" in it.body!! })
+        answer("cloud login" to { HttpsAnswer(404, "") }, "free cloud login" to { HttpsAnswer(503, "") })
+        assertEquals(listOf("The offer is not available in this country.", XboxFailure.SERVICE_DOWN.sentence), cloud.logins().map { it.meaning })
+        answer("cloud login" to { throw IOException("offline") })
+        assertEquals("no network is no answer about the account", XboxFailure.NO_NETWORK, assertThrows(XboxException::class.java) { cloud.logins() }.failure)
+        assertSilent()
+    }
+
+    @Test fun aTestServerIsANameAndNothingElse() {
+        for ((host, taken) in listOf("a.b.example" to true, "192.168.1.1" to false, "a.example:80" to false, "a.example/x" to false, "localhost" to false)) {
+            val o = json("gsToken" to "t", "offeringSettings" to json("regions" to listOf(json("name" to "R", "baseUri" to "https://r.xboxlive.com", "networkTestHostname" to host))))
+            assertEquals(host, taken, XboxTokens.readGrant(o, 0)!!.regions.single().testHost != null)
+        }
+    }
+
+    // ---- Titles ----
+
+    private fun title(id: String, entitled: Boolean = false, programs: List<String> = emptyList(), plan: List<String> = listOf("GPULTIMATE"), free: Boolean = false) = json("titleId" to id,
+        "details" to json("productId" to "9product$id", "hasEntitlement" to entitled, "isFreeInStore" to free, "programs" to programs, "userSubscriptions" to plan, "supportedInputTypes" to listOf("Controller"),
+            "maxSessionLengthInSeconds" to 3600))
+
+    @Test fun theRightsOfEveryTitleAreCountedWithoutNamingOne() {
+        answer("titles" to { FakeService.ok(json("totalItems" to 5, "results" to listOf(title(Secrets.TITLE, entitled = true, programs = listOf("GPULTIMATE")), title("B", programs = listOf("GPULTIMATE")),
+            title("C", entitled = true, programs = listOf("BYOG")), title("D", programs = listOf("OTHER"), free = true), json("details" to json())))) })
+        val titles = cloud.titles(XboxOffering.CLOUD)
+        assertEquals("an entry without an id cannot be played", listOf(Secrets.TITLE, "B", "C", "D"), titles.map { it.id })
+        assertEquals(listOf(true, true, true, false), titles.map { it.playable })
+        val counts = XboxTitleCounts(titles).lines()
+        assertEquals("4 titles, 3 playable by the rule of the specification", counts[0])
+        assertEquals("hasEntitlement: 2; in the plan: 2; free in the store: 1", counts[1])
+        assertEquals("hasEntitlement and in the plan: 1; only hasEntitlement: 1; only in the plan: 1; neither: 1", counts[2])
+        assertEquals("Only hasEntitlement, by program: BYOG 1", counts[3])
+        assertEquals("Programs: GPULTIMATE 2, BYOG 1, OTHER 1", counts[4])
+        assertEquals("hasEntitlement yes, in the plan no, free in the store no, programs BYOG, subscriptions GPULTIMATE, own programs none, inputs Controller, longest session 60 min", titles[2].rights())
+        assertTrue(lines.any { "5 stated, 5 sent, more to come no" in it })
+        val request = service.requests.last()
+        assertEquals("https://first.xboxlive.com/v2/titles" to "Bearer ${Secrets.GS_TOKEN}xgpuweb", request.url to request.headers["Authorization"])
+        assertEquals(listOf("0 titles, 0 playable by the rule of the specification"), XboxTitleCounts(emptyList()).lines())
+        assertSilent()
+    }
+
+    @Test fun namesComeFromThePublicCatalogueInPartsWithoutTheAccount() {
+        fun titles(n: Int) = (1..n).map { XboxTitle.read(XboxOffering.CLOUD_FREE, title("$it"))!! }
+        answer("title names" to { r ->
+            val ids = parseObject(r.body!!)!!.getAsJsonArray("Products").map { it.asString }
+            // One part as a map, one as a list, and one product without a name
+            if (ids.size == XboxCatalog.AT_ONCE) HttpsAnswer(200, json("Products" to json(*ids.map { it.lowercase() to json("ProductTitle" to "Game $it") }.toTypedArray())).toString())
+            else FakeService.ok(json("Products" to listOf(json("StoreId" to ids[0], "ProductTitle" to Secrets.GAME), json("StoreId" to ids[1]))))
+        })
+        val names = cloud.names(titles(XboxCatalog.AT_ONCE + 2), "CZ", "cs-CZ")
+        assertEquals(XboxCatalog.AT_ONCE + 1, names.size)
+        assertEquals("Game 9PRODUCT7" to Secrets.GAME, names["9PRODUCT7"] to names["9PRODUCT${XboxCatalog.AT_ONCE + 1}"])
+        assertEquals(2, service.count("title names"))
+        assertTrue(service.requests.none { it.step == "title names" && ("Authorization" in it.headers || "market=CZ&language=cs-CZ" !in it.url) })
+        assertSilent()
+    }
+
+    @Test fun aPartOfTheNamesThatDoesNotComeIsAskedForAgainAndThenLeftOut() {
+        fun titles(n: Int) = (1..n).map { XboxTitle.read(XboxOffering.CLOUD, title("$it"))!! }
+        var asked = 0
+        val named = { r: XboxRequest -> HttpsAnswer(200, json("Products" to parseObject(r.body!!)!!.getAsJsonArray("Products").map { json("StoreId" to it.asString, "ProductTitle" to "Game") }).toString()) }
+        // The first part comes at the second try, the second part never
+        answer("title names" to { r -> if (++asked == 2) named(r) else HttpsAnswer(504, "") })
+        assertEquals(XboxCatalog.AT_ONCE, cloud.names(titles(XboxCatalog.AT_ONCE + 2), "CZ", "cs-CZ").size)
+        assertEquals(4, asked)
+        answer("title names" to { _ -> HttpsAnswer(504, "") })
+        assertEquals(XboxFailure.SERVICE_DOWN, assertThrows(XboxException::class.java) { cloud.names(titles(2), "CZ", "cs-CZ") }.failure)
+    }
+
+    // ---- One session ----
+
+    private val waits = ArrayList<Pair<String, Long?>>()
+    private fun session() = XboxSession(XboxApi(service, tokens, XboxIdentity.WINDOWS, log, XboxOffering.CLOUD), tokens, store, clock, log) { waits += it.state to it.waitSeconds }
+    private fun XboxSession.play() = start(XboxTarget(XboxOffering.CLOUD, Secrets.TITLE), "cs-CZ", 60)
+    private fun states(vararg names: String) { service.states.clear(); service.states += names.map { FakeService.state(it) } }
+
+    @Test fun aQueueIsAskedForItsLengthNowAndThenAndTheSessionIsEnded() {
+        states("Provisioning", *Array(40) { "WaitingForResources" }, "ReadyToConnect", "Provisioned")
+        service.override = { r, before -> if (r.step == "waiting time" && before == 1) HttpsAnswer(500, "") else null }
+        session().use { session ->
+            session.play()
+            assertEquals(listOf("play", "Provisioning", "WaitingForResources", "ReadyToConnect", "Provisioned"), session.states)
+            assertEquals(40_000L, session.queueMs)
+            assertEquals("at once and every 15 s, and a failed question changes nothing", listOf("Provisioning" to null, "WaitingForResources" to 400L, "WaitingForResources" to null, "WaitingForResources" to 400L), waits)
+            val body = parseObject(service.requests.single { it.step == "session start" }.body!!)!!
+            assertEquals(Secrets.TITLE to "", body.text("titleId") to body.text("serverId"))
+            assertEquals("windows", body.child("settings")!!.text("osName"))
+            assertEquals("while it plays, a crash can still end it", "xgpuweb https://first.xboxlive.com/v5/sessions/cloud/${Secrets.SESSION}", store.pendingSession)
+        }
+        assertEquals("DELETE session end", service.steps().last())
+        assertNull(store.pendingSession)
+        assertSilent()
+    }
+
+    @org.junit.After fun noRegionChosen() { XboxRegions.chosen = null }
+
+    @Test fun everyCallOfASessionGoesToTheChosenRegion() {
+        states("ReadyToConnect", "Provisioned")
+        XboxRegions.chosen = "Second"
+        session().use { it.play() }
+        val hosts = service.requests.filter { "/v5/sessions/" in it.url }.map { it.url.substringAfter("//").substringBefore('/') }.toSet()
+        assertEquals(setOf("second.xboxlive.com"), hosts)
+        XboxRegions.chosen = "Gone"
+        assertEquals("a region the login no longer lists", "First", tokens.region(XboxOffering.CLOUD).name)
+    }
+
+    @Test fun aRegionThatRefusesGivesWayToTheDefaultForAWhile() {
+        states("ReadyToConnect", "Provisioned")
+        XboxRegions.chosen = "Second"
+        service.override = { r, _ -> if (r.step == "session start" && "second." in r.url) FakeService.error(400, "RegionNotAllowed") else null }
+        fun starts() = service.requests.filter { it.step == "session start" }.map { it.url.substringAfter("//").substringBefore('.') }
+        session().use { it.play() }
+        assertEquals(listOf("second", "first"), starts())
+        assertNull(store.pendingSession)
+        states("ReadyToConnect", "Provisioned")
+        session().use { it.play() }
+        assertEquals("not tried again at once", listOf("second", "first", "first"), starts())
+        clock.sleep(XboxRegions.REFUSED_MS)
+        assertEquals("Second", tokens.region(XboxOffering.CLOUD).name)
+        // The default's own refusal is the start's
+        XboxRegions.chosen = null
+        service.override = { r, _ -> if (r.step == "session start") FakeService.error(400, "NotEntitled") else null }
+        assertEquals("NotEntitled", assertThrows(XboxException::class.java) { session().use { it.play() } }.code)
+        assertEquals(4, starts().size)
+    }
+
+    private fun failed(setUp: () -> Unit): XboxException {
+        setUp()
+        return assertThrows(XboxException::class.java) { session().use { it.play() } }
+    }
+
+    @Test fun aGameOnAnotherDeviceIsNeverEndedWithoutAsking() {
+        val other = json("sessions" to listOf(json("sessionPath" to "/v5/sessions/cloud/other-1/"), json("path" to "/v5/titles/x")))
+        val e = failed { answer("active sessions" to { FakeService.ok(other) }) }
+        assertEquals("other_session", e.code)
+        assertEquals("nothing was started or ended", 0 to 0, service.count("session start") to service.count("session end"))
+        // The player agreed: it goes, and the list that lags behind is no obstacle
+        val open = cloud.active(XboxOffering.CLOUD)
+        assertEquals(listOf("https://first.xboxlive.com/v5/sessions/cloud/other-1"), open)
+        assertTrue(cloud.end(XboxOffering.CLOUD, open))
+        states("Provisioned")
+        session().use { it.play() }
+        assertEquals(2, service.count("session end"))
+    }
+
+    @Test fun aRefusedStartLeavesNothing() {
+        val e = failed { answer("session start" to { FakeService.error(400, "NoPlaytime") }) }
+        assertEquals(Triple(XboxFailure.CANNOT_START, 400, "NoPlaytime"), Triple(e.failure, e.status, e.code))
+        assertNull(store.pendingSession)
+        assertEquals("a refusal has no session to end, and is not repeated", 0 to 1, service.count("session end") to service.count("session start"))
+        states("Failed")
+        service.override = { _, _ -> null }
+        assertEquals(XboxFailure.REFUSED, failed {}.failure)
+        assertEquals("one that failed later is ended", "DELETE session end", service.steps().last())
+        assertNull(store.pendingSession)
+    }
+
+    @Test fun aStartWhoseAnswerWasLostIsFoundInTheListAndEnded() {
+        var lost = false
+        service.override = { r, _ -> when {
+            r.step == "session start" -> { lost = true; throw IOException("offline") }
+            r.step == "active sessions" && lost -> FakeService.ok(json("x" to json("sessionPath" to "v5/sessions/cloud/lost-1")))
+            else -> null
+        } }
+        assertEquals(XboxFailure.NO_NETWORK, failed {}.failure)
+        assertEquals("https://first.xboxlive.com/v5/sessions/cloud/lost-1", service.requests.last { it.step == "session end" }.url)
+        assertNull(store.pendingSession)
+        // Still offline at the end: the next start asks
+        service.override = { r, _ -> if (r.step == "session start" || lost && r.step == "active sessions" && service.count("session start") > 1) throw IOException("offline") else null }
+        failed {}
+        assertEquals("xgpuweb ?", store.pendingSession)
+        answer("active sessions" to { if (service.count("session end") > 1) FakeService.ok(json()) else FakeService.ok(json("path" to "v5/sessions/cloud/lost-2")) })
+        cloud.endLeft()
+        assertEquals("https://first.xboxlive.com/v5/sessions/cloud/lost-2", service.requests.last { it.step == "session end" }.url)
+        assertNull(store.pendingSession)
+    }
+
+    @Test fun aConsoleStartedMeanwhileDoesNotMakeTheCloudsSessionForgotten() {
+        val crashed = "xgpuweb https://first.xboxlive.com/v5/sessions/cloud/c"
+        store.pendingSession = crashed
+        service.override = { r, _ -> if (r.step == "session end" && "/cloud/" in r.url) throw IOException("offline") else null }
+        states("Provisioned")
+        val api = XboxApi(service, tokens, XboxIdentity.WINDOWS, log).apply { consoles() }
+        XboxSession(api, tokens, store, clock, log).use { it.start(XboxTarget.console(Secrets.CONSOLE_ID), "cs-CZ", 60) }
+        assertEquals(crashed, store.pendingSession)
+    }
+
+    @Test fun aLeftSessionStaysWrittenDownUntilTheServiceConfirms() {
+        val crashed = "xgpuweb https://first.xboxlive.com/v5/sessions/cloud/c2"
+        store.pendingSession = "https://first.xboxlive.com/v5/sessions/home/h2\n$crashed\nxgpuwebf2p https://evil.example/x"
+        service.override = { r, _ -> if (r.step == "session end" && "/cloud/" in r.url) throw IOException("offline") else null }
+        cloud.endLeft()
+        assertEquals("the console's is over, and a foreign address gets no token", crashed, store.pendingSession)
+        assertFalse(service.requests.any { "evil" in it.url })
+        service.override = { _, _ -> null }
+        cloud.endLeft()
+        assertNull(store.pendingSession)
+        val request = service.requests.last()
+        assertEquals("Bearer ${Secrets.GS_TOKEN}xgpuweb", request.headers["Authorization"])
+    }
+
+    @Test fun aSessionThatPlaysIsNoLeftOne() {
+        states("Provisioned")
+        session().use {
+            it.play()
+            cloud.endLeft()
+            assertEquals(0, service.count("session end"))
+        }
+        assertEquals(1, service.count("session end"))
+    }
+
+    @Test fun theServiceMayWantItsPulseMoreOften() {
+        states("Provisioned")
+        answer("session configuration" to { FakeService.ok(json("keepAlivePulseInSeconds" to 10, "title" to Secrets.TITLE)) })
+        session().use {
+            it.play()
+            it.configuration()
+            clock.sleep(60_500)
+        }
+        assertEquals(6, service.count("keepalive"))
+        assertSilent()
+    }
+
+    // ---- The way to the cloud ----
+
+    private fun run(vararg candidates: String, configuration: com.google.gson.JsonObject = json()): Pair<FakeTransport, XboxReport> {
+        states("Provisioned")
+        val list = (candidates.map { json("candidate" to it) } + json("candidate" to "a=end-of-candidates"))
+        answer("candidates" to { r -> if (r.method == "POST") HttpsAnswer(202, "") else FakeService.ok(json("exchangeResponse" to json("l" to list).get("l").toString())) },
+            "session configuration" to { FakeService.ok(configuration) })
+        val settings = XboxStreamSettings(seconds = 5)
+        val report = XboxReport("cloud", settings)
+        lateinit var transport: FakeTransport
+        session().use { session ->
+            session.play()
+            XboxRun(session, settings, { request, media, events -> FakeTransport(clock, request, media, events).also { transport = it } }, null, store, clock, log, { "id" }, report, object : XboxRun.Listener {
+                override fun stage(stage: XboxStage) {}
+                override fun second(second: XboxSecond) {}
+            }).run()
+        }
+        return transport to report
+    }
+
+    @Test fun everyAddressOfTheCloudIsTriedAtOnce() {
+        // As the service answered on 2026-12-28: a placeholder and an IPv6 address, which a device without IPv6 cannot reach
+        val (transport, report) = run("a=candidate:1 1 UDP 100 13.105.1.2 1000 typ host", "a=candidate:2 1 UDP 2130706431 2603:1::45 9002 typ host")
+        val tried = transport.candidates.map { it.address }
+        assertTrue(tried.toString(), tried.containsAll(listOf("13.105.1.2", "2603:1::45")))
+        assertTrue(report.remoteCandidates.toString(), report.remoteCandidates.any { it.endsWith("(placeholder)") })
+    }
+
+    @Test fun theServersOwnAddressIsTriedToo() {
+        val (transport, _) = run("a=candidate:1 1 UDP 100 13.105.1.2 1000 typ host", configuration = json("serverDetails" to json("ipV4Address" to "192.0.2.77", "ipV4Port" to 1061)))
+        assertTrue(transport.candidates.any { it.address == "192.0.2.77" && it.port == 1061 })
+    }
+
+    @Test fun aTargetSurvivesTheIntentAndAConsoleIsItsIdAlone() {
+        for (target in listOf(XboxTarget.console("F4001122334455AA"), XboxTarget(XboxOffering.CLOUD_FREE, "A TITLE")))
+            assertEquals(target.offering to target.id, XboxTarget.read(target.text).run { offering to id })
+        assertEquals("F4001122334455AA", XboxTarget.console("F4001122334455AA").text)
+    }
+}

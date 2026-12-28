@@ -57,7 +57,7 @@ internal data class LoaderPage(val data: FlowLoader, val onCancel: (() -> Unit)?
     override val key: String get() = "flow/loader"
     override val priority: Int get() = PagePriority.OVERLAY
     override val keepsAwake: Boolean get() = true
-    override val side: PlatformSide get() = if (data.console) PlatformSide.PLAYSTATION else PlatformSide.PC
+    override val side: PlatformSide get() = data.side
 
     @Composable
     override fun Content() {
@@ -159,7 +159,7 @@ internal data class PortalPage(val icon: String, val label: String, val sub: Str
 internal data class ResultPage(val data: FlowResult, val onReconnect: () -> Unit, val onBack: () -> Unit) : CompanionPage {
     override val key: String get() = "flow/result"
     override val priority: Int get() = PagePriority.OVERLAY
-    override val side: PlatformSide get() = if (data.console) PlatformSide.PLAYSTATION else PlatformSide.PC
+    override val side: PlatformSide get() = data.side
 
     @Composable
     override fun Content() {
@@ -181,7 +181,7 @@ internal data class ResultPage(val data: FlowResult, val onReconnect: () -> Unit
 internal data class ProblemPage(val data: FlowResult, val onTryAgain: () -> Unit, val onBack: () -> Unit) : CompanionPage {
     override val key: String get() = "flow/problem"
     override val priority: Int get() = PagePriority.OVERLAY
-    override val side: PlatformSide get() = if (data.console) PlatformSide.PLAYSTATION else PlatformSide.PC
+    override val side: PlatformSide get() = data.side
 
     @Composable
     override fun Content() = FailurePage(

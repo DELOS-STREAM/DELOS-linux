@@ -74,8 +74,8 @@
     <string name="shell_problem_report">この問題を報告</string>
     <string name="shell_problem_dismiss">閉じる</string>
 
-    <string name="shell_button_capture_title">ストリームメニューのボタンを押してください</string>
-    <string name="shell_button_capture_note">同時に押し、そのまま離してください。背面ボタンなど、1つのボタンでも設定できます。キャンセルするには、待つかタップしてください。</string>
+    <string name="shell_button_capture_title">ストリームメニューの追加ボタンを押してください</string>
+    <string name="shell_button_capture_note">背面ボタンなど、1つのボタンで設定できます。組み合わせにするには、同時に押してから離してください。キャンセルするには、待つかタップしてください。</string>
 
     <string name="row_reset_to_profile">プロフィールの値に戻す</string>
     <string name="row_reset">リセット</string>

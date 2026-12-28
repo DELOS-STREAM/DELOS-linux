@@ -53,6 +53,8 @@
     <string name="help">Help</string>
     <string name="slow_connection_msg">Slow connection to PC\nReduce your bitrate</string>
     <string name="poor_connection_msg">Poor connection to PC</string>
+    <string name="slow_connection_console_msg">Slow connection to the console\nReduce your bitrate</string>
+    <string name="poor_connection_console_msg">Poor connection to the console</string>
     <string name="perf_overlay_streamdetails">Video stream: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Decoder: %1$s</string>
     <string name="perf_overlay_incomingfps">Incoming frame rate from network: %1$.2f FPS</string>

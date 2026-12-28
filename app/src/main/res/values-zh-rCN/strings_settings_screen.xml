@@ -96,8 +96,8 @@
     <string name="settings_native_sounds_title">界面音效</string>
     <string name="settings_native_sounds_description">在 DELOS 菜单中导航时播放轻微的点击提示音。关闭后导航无声；串流游戏音频不受影响。</string>
 
-    <string name="settings_native_menu_buttons_title">串流菜单按键</string>
-    <string name="settings_native_menu_buttons_description">同时按下这些按键再松开即可打开串流菜单；短按返回键也可打开。Guide 会发送到电脑，长按返回键也会发送。可录制自己的组合，或选择未设置关闭此快捷键。</string>
+    <string name="settings_native_menu_buttons_title">串流菜单附加按键</string>
+    <string name="settings_native_menu_buttons_description">在任何手柄上，同时按下选择 + 开始总能打开串流菜单；短按返回键也可打开。可在此添加自己的按键或组合，不需要则选择未设置。Guide 会发送到电脑，长按返回键也会发送。</string>
     <string name="settings_native_menu_buttons_record">录制按键</string>
     <string name="settings_native_menu_swipe_title">上滑打开菜单</string>
     <string name="settings_native_menu_swipe_description">从底部边缘向上滑动时打开串流菜单。从该边缘区域开始的触摸会保留给手势，不会传给游戏。如果影响触控操作，请禁用此项。</string>
@@ -234,9 +234,9 @@
     <string name="settings_native_main_screen_swapped">对调</string>
     <string name="settings_native_help_main_screen_automatic">使用较大的内置面板显示应用库和串流，另一块面板作为副屏。适用于常规的双屏布局。</string>
     <string name="settings_native_help_main_screen_swapped">使用较小的内置面板显示应用库和串流，较大的面板作为副屏。选择此项可反转常规的双屏布局。</string>
-    <string name="settings_back_game_bar_title">返回键打开 Game Bar 和任务视图</string>
-    <string name="settings_back_game_bar_description">短按返回发送 Guide，长按打开 Windows 任务视图。串流菜单通过串流菜单按键打开。</string>
-    <string name="settings_menu_buttons_windows_back_description">同时按下这些按键再松开即可打开串流菜单。返回键使用 Windows 快捷键，Guide 会发送到电脑。可录制自己的组合，或选择未设置关闭此快捷键。</string>
+    <string name="settings_back_game_bar_title">返回键用作 Guide 和任务视图</string>
+    <string name="settings_back_game_bar_description">在电脑串流中，短按返回键为 Guide（Steam 浮层、Game Bar），长按打开 Windows 任务视图。关闭后：短按打开串流菜单，长按为 Guide。在 PlayStation 上，返回键始终是 PS 键。</string>
+    <string name="settings_menu_buttons_windows_back_description">在任何手柄上，同时按下选择 + 开始总能打开串流菜单。可在此添加自己的按键或组合，不需要则选择未设置。</string>
     <string name="settings_section_video">视频质量</string>
     <string name="settings_section_timing">时序与解码</string>
     <string name="settings_section_network">网络</string>

@@ -77,7 +77,7 @@ class TutorialRemasterFitTest {
         TutorialInput.CONTROLLER to TutorialDevice(pad = PadKind.HANDHELD), TutorialInput.CONTROLLER to TutorialDevice(pad = PadKind.DECK, deviceBack = false),
         TutorialInput.TOUCH to TutorialDevice(), TutorialInput.KEYBOARD to TutorialDevice(keyboard = true, deviceBack = false),
         TutorialInput.REMOTE to TutorialDevice(tv = true, touchscreen = false),
-        TutorialInput.CONTROLLER to TutorialDevice(tv = true, touchscreen = false, menuButtons = setOf(108, 109)),
+        TutorialInput.CONTROLLER to TutorialDevice(tv = true, touchscreen = false),
     )
 
     @Test

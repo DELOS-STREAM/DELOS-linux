@@ -31,7 +31,7 @@ class StreamMenuScaleModeTest {
         StreamMenuHost::class.java.classLoader, arrayOf(StreamMenuHost::class.java),
     ) { _, method, _ ->
         when (method.name) {
-            "getPlayStation" -> console
+            "getPlayStation", "getConsole" -> console
             "getKeyboardAndMouse" -> !console
             "getTouchscreen", "getOnscreenControlsAvailable", "getZoomAvailable", "getScreenBrightnessAvailable" -> true
             else -> if (method.returnType == Boolean::class.javaPrimitiveType) false else null
@@ -76,7 +76,7 @@ class StreamMenuScaleModeTest {
                 ScaleMode.FILL to (1777 to 1000),
                 ScaleMode.FIT to (1000 to 562),
             )) {
-                activity.setPlayStationVideoScaleMode(mode)
+                activity.setConsoleVideoScaleMode(mode)
                 container.measure(size, size)
                 assertEquals(mode, config.videoScaleMode)
                 assertEquals(expected.first, container.measuredWidth)
@@ -96,7 +96,7 @@ class StreamMenuScaleModeTest {
         val prefs = PsPrefs.prefs(activity)
         prefs.edit().putString("list_video_scale_mode", "fill").apply()
         try {
-            activity.setPlayStationVideoScaleMode(ScaleMode.STRETCH)
+            activity.setConsoleVideoScaleMode(ScaleMode.STRETCH)
             assertEquals(ScaleMode.FIT, config.videoScaleMode)
             assertEquals("fill", prefs.getString("list_video_scale_mode", null))
         } finally {

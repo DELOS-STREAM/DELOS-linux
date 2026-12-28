@@ -73,7 +73,8 @@ internal class StreamHints(private val game: StreamSession, private val scope: C
         val res = game.resources
         val playStation = game.playStation != null
         val due = buildList {
-            if (store.shows(HintKind.STREAM)) streamHint(res, input, device)?.let { add(HintKind.STREAM to it) }
+            // On a console Back is the console's own button
+            if (store.shows(HintKind.STREAM)) add(HintKind.STREAM to streamHint(res, input, if (playStation) device.copy(windowsBack = true) else device))
             if (playStation && store.shows(HintKind.PLAYSTATION)) playStationHint(res, input, device)?.let { add(HintKind.PLAYSTATION to it) }
         }
         present(due)

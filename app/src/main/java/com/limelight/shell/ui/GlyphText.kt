@@ -52,7 +52,7 @@ object GlyphText {
     val TOKENS: Map<String, Glyph> = mapOf(
         "A" to Glyph.A, "B" to Glyph.B, "X" to Glyph.X, "Y" to Glyph.Y,
         "MENU_L" to Glyph.MENU_LEFT, "MENU_R" to Glyph.MENU_RIGHT, "DOWN" to Glyph.DPAD_DOWN, "MOVE" to Glyph.DPAD_HORIZONTAL,
-        "GUIDE" to Glyph.Pad(GlyphRole.GUIDE), "BACK" to Glyph.Icon(Symbols.ARROW_BACK),
+        "GUIDE" to Glyph.Pad(GlyphRole.GUIDE), "BACK" to Glyph.Pad(GlyphRole.BACK),
     )
 
     private val PATTERN = Regex("""\{([A-Z_]+)\}|\*\*(.+?)\*\*""")

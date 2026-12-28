@@ -1,6 +1,7 @@
 package com.limelight.ps
 
 import androidx.test.core.app.ApplicationProvider
+import com.limelight.console.ConsoleAudioOrder
 import com.limelight.nvstream.av.video.VideoDecoderRenderer
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.PreferenceConfiguration
@@ -47,20 +48,20 @@ class PsMediaBehaviorTest {
 
     @Test fun reorderedAudioPlaysAcrossWrapWithExactlyOneConcealedUnit() {
         val queue = linkedMapOf(1 to 4, 65535 to 2, 65534 to 1, 2 to 5)
-        var next = PsAudioOrder.oldest(queue.keys)
+        var next = ConsoleAudioOrder.oldest(queue.keys)
         val played = ArrayList<Int?>()
         repeat(5) {
-            if (!queue.containsKey(next)) next = PsAudioOrder.afterGap(next, queue.keys)
+            if (!queue.containsKey(next)) next = ConsoleAudioOrder.afterGap(next, queue.keys)
             played += queue.remove(next)
             next = (next + 1) and 0xFFFF
         }
         assertEquals(listOf(1, 2, null, 4, 5), played)
         assertTrue(queue.isEmpty())
-        assertEquals("long gaps skip rather than conceal indefinitely", 20, PsAudioOrder.afterGap(10, setOf(21, 20)))
+        assertEquals("long gaps skip rather than conceal indefinitely", 20, ConsoleAudioOrder.afterGap(10, setOf(21, 20)))
     }
 
     @Test fun aRepeatedUnitFillsOnlyAHoleThatIsStillToBePlayed() {
-        fun wants(next: Int, index: Int, vararg queued: Int) = PsAudioOrder.wantsRepeat(next, index and 0xFFFF, queued.toSet(), 6)
+        fun wants(next: Int, index: Int, vararg queued: Int) = ConsoleAudioOrder.wantsRepeat(next, index and 0xFFFF, queued.toSet(), 6)
         assertTrue("lost and next to play", wants(10, 10))
         assertTrue("lost behind a queued one, across the wrap", wants(65535, 0, 65535))
         assertFalse("already played", wants(10, 9))

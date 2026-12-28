@@ -122,8 +122,8 @@
     <string name="settings_native_sounds_description">Plays quiet feedback clicks while navigating DELOS menus. Turn it off for silent navigation; streamed game audio is unaffected.</string>
 
     <!-- Native settings: Controls, Display, Devices -->
-    <string name="settings_native_menu_buttons_title">Stream menu buttons</string>
-    <string name="settings_native_menu_buttons_description">Press these buttons together, then release them, to open the stream menu; a tap of Back opens it too. Guide goes to the PC, and holding Back sends it as well. Record your own combination, or choose Not set to turn the shortcut off.</string>
+    <string name="settings_native_menu_buttons_title">Extra stream menu button</string>
+    <string name="settings_native_menu_buttons_description">Select + Start pressed together always open the stream menu, on every controller; a tap of Back opens it too. Add a button or a combination of your own here, or choose Not set for none. Guide goes to the PC, and holding Back sends it as well.</string>
     <string name="settings_native_menu_buttons_record">Record buttons</string>
     <string name="settings_native_menu_swipe_title">Swipe up to open the menu</string>
     <string name="settings_native_menu_swipe_description">Opens the stream menu when you swipe up from the bottom edge. Touches that begin in this edge area are reserved for the gesture and do not reach the game. Disable it if that interferes with touch controls.</string>
@@ -279,9 +279,9 @@
     <string name="settings_native_main_screen_swapped">Swapped</string>
     <string name="settings_native_help_main_screen_automatic">Uses the larger built-in panel for the app library and stream. The other panel is the companion screen. Choose it for the normal dual-screen arrangement.</string>
     <string name="settings_native_help_main_screen_swapped">Uses the smaller built-in panel for the app library and stream. The larger panel becomes the companion screen. Choose it to reverse the normal dual-screen arrangement.</string>
-    <string name="settings_back_game_bar_title">Back for Game Bar and Task View</string>
-    <string name="settings_back_game_bar_description">Tap Back for Guide; hold for Task View on Windows. The stream menu opens with the stream menu buttons.</string>
-    <string name="settings_menu_buttons_windows_back_description">Press these buttons together, then release them, to open the stream menu. Back uses the Windows mapping and Guide goes to the PC. Record your own combination, or choose Not set to turn the shortcut off.</string>
+    <string name="settings_back_game_bar_title">Back as Guide and Task View</string>
+    <string name="settings_back_game_bar_description">On PC streams, tap Back for Guide (Steam overlay, Game Bar) and hold it for Task View on Windows. Off: a tap opens the stream menu and a hold is Guide. On a PlayStation, Back is always the PS button.</string>
+    <string name="settings_menu_buttons_windows_back_description">Select + Start pressed together always open the stream menu, on every controller. Add a button or a combination of your own here, or choose Not set for none.</string>
     <string name="settings_section_video">Video quality</string>
     <string name="settings_section_timing">Timing and decoding</string>
     <string name="settings_section_network">Network</string>

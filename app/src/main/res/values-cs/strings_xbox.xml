@@ -3,12 +3,9 @@
     <string name="xbox_notice">Neoficiální komunitní aplikace. Není spojena se společností Microsoft ani jí není schválena. „XBOX“ a „Game Pass“ jsou ochranné známky skupiny společností Microsoft.</string>
     <string name="xbox_notice_console">Neoficiální komunitní aplikace. Není spojena se společností Microsoft ani jí není schválena. „XBOX“ je ochranná známka skupiny společností Microsoft.</string>
     <string name="xbox_start_setup_note">Potřebuješ účet Microsoft a internet, i když hraješ doma.</string>
-    <string name="xbox_start_loading">Načítám tvoje konzole a hry…</string>
     <string name="xbox_start_loading_consoles">Načítám tvoje konzole…</string>
     <string name="xbox_start_choose">Vyber konzoli, na které chceš hrát.</string>
-    <string name="xbox_start_choose_cloud">Vyber konzoli, nebo hraj z cloudu.</string>
     <string name="xbox_start_add">Přidej konzoli z účtu Microsoft.</string>
-    <string name="xbox_start_add_cloud">Přidej konzoli, nebo hraj z cloudu.</string>
     <string name="xbox_entry_console">Hrát z mé konzole</string>
     <string name="xbox_entry_console_text">Obraz jde z tvé konzole XBOX. Stačí účet Microsoft, na kterém je přihlášená.</string>
     <string name="xbox_entry_cloud">Game Pass z cloudu</string>
@@ -27,10 +24,11 @@
     <string name="xbox_warning_wifi">Na Wi-Fi</string>
     <string name="xbox_warning_away">Mimo domov</string>
     <string name="xbox_settings_title">Nastavení XBOX</string>
-    <string name="xbox_card_open">Otevřít knihovnu</string>
-    <string name="xbox_card_choose">Vybrat první hru</string>
-    <string name="xbox_card_no_plan">Bez předplatného Game Pass</string>
-    <string name="xbox_card_label">Game Pass, otevřít knihovnu</string>
+    <string name="xbox_side_consoles">Konzole</string>
+    <string name="xbox_plan_none">Bez aktivního Game Passu</string>
+    <string name="xbox_plan_none_note">Pro Cloud gaming potřebuješ předplatné Game Pass.</string>
+    <string name="xbox_plan_unknown">Předplatné zatím není ověřené</string>
+    <string name="xbox_plan_unknown_note">Po ověření tu uvidíš, jestli můžeš hrát z cloudu.</string>
     <string name="xbox_time">%1$d h %2$d min</string>
     <string name="xbox_sign_in_title">Přihlas se účtem Microsoft</string>
     <string name="xbox_sign_in_note_console">Podle účtu najde DELOS tvoje konzole. Internet je potřeba, i když hraješ doma.</string>
@@ -70,6 +68,13 @@
     <string name="xbox_refreshed">Seznam konzolí je aktuální</string>
     <string name="xbox_menu_refresh">Obnovit seznam</string>
     <string name="xbox_menu_remove">Odebrat z úvodu</string>
+    <string name="xbox_menu_sleep">Režim spánku</string>
+    <string name="xbox_menu_help_sleep">Uspí konzoli a ukončí stream. Když má v nastavení napájení vypnutí, vypne se úplně.</string>
+    <string name="xbox_menu_quit_game">Ukončit hru</string>
+    <string name="xbox_menu_help_quit_game">Zavře hru a ukončí stream. Provede se hned, takže nejdřív ulož.</string>
+    <string name="xbox_tour_quit_game">**%1$s** zavře hru a ukončí stream. Nejdřív si ji ulož!</string>
+    <string name="xbox_cloud_wait">XBOX počítá s čekáním asi %1$d min</string>
+    <string name="xbox_menu_sleep_failed">Konzole se neuspala. Stream běží dál.</string>
     <string name="xbox_side_refresh">Obnovit konzole</string>
     <string name="xbox_account">Účet Microsoft</string>
     <string name="xbox_account_none">Nepřihlášený účet Microsoft</string>
@@ -98,15 +103,15 @@
     <string name="xbox_problem_playtime_action">Hrát z konzole</string>
     <string name="xbox_settings_note">Tato nastavení platí pro každý stream z XBOX. Ostatní nastavení se nemění.</string>
     <string name="xbox_settings_tab_account">Účet</string>
-    <string name="xbox_settings_section_voice">Hlas</string>
-    <string name="xbox_settings_resolution_help">DELOS si z XBOX říká o obraz 1080p.</string>
-    <string name="xbox_settings_resolution_1440">1440p z konzole</string>
-    <string name="xbox_settings_1440p">1440p, experimentální</string>
-    <string name="xbox_settings_1440p_help">Potřebuje konzoli XBOX Series X nebo Series S s výstupem nastaveným na 1440p nebo 4K.</string>
-    <string name="xbox_settings_fps_help">Kolik snímků za sekundu XBOX posílá. 60 FPS je plynulejší, 30 FPS šetří data.</string>
+    <string name="xbox_settings_resolution_help">Velikost obrazu, o který DELOS konzoli žádá. Automaticky ji nechá na konzoli. 1440p potřebuje XBOX Series X nebo Series S s výstupem nastaveným na 1440p nebo 4K.</string>
+    <string name="xbox_settings_resolution_auto">Automaticky</string>
+    <string name="xbox_settings_bitrate_help">Kolik dat za sekundu smí konzole nejvýš posílat. Vyšší hodnota znamená ostřejší obraz, nižší se hodí pro slabou síť. Konzole může posílat i méně, než povolíš.</string>
+    <string name="xbox_settings_bitrate_note">V cloudu může mít tvoje předplatné nižší strop.</string>
+    <string name="xbox_settings_metered_bitrate_help">Nejvyšší datový tok streamu z XBOX na síti označené jako měřená (mobilní data, hotspot). Nižší hodnoty spotřebují méně dat. 5 Mb/s je asi 2,3 GB za hodinu.</string>
+    <string name="xbox_settings_gyro_aim_help">Natáčení zařízení pohybuje pravou páčkou, pro míření v každé hře. Při LT: jen když držíš LT.</string>
+    <string name="xbox_settings_gyro_aim_lt">Při LT</string>
     <string name="xbox_settings_format">Formát obrazu</string>
     <string name="xbox_settings_format_help">V tomto formátu posílá XBOX obraz. Nedá se změnit.</string>
-    <string name="xbox_settings_microphone_help">Posílá mikrofon zařízení do hry pro hlasový chat. Poprvé požádá o přístup k mikrofonu.</string>
     <string name="xbox_settings_plan">Předplatné</string>
     <string name="xbox_settings_plan_help">Podle předplatného se řídí hry v cloudu i počet hodin. Mění se na stránce Microsoftu.</string>
     <string name="xbox_settings_hours">Zbývá tento měsíc</string>
@@ -115,10 +120,41 @@
     <string name="xbox_settings_who">Přihlášený účet</string>
     <string name="xbox_settings_who_help">Přihlášení je uložené jen v tomto zařízení, šifrovaně. Heslo DELOS nezná.</string>
     <string name="xbox_settings_sign_out_help">Smaže přihlášení z tohoto zařízení. Z úvodní obrazovky zmizí konzole, na účtu a na konzolích se nezmění nic.</string>
-    <plurals name="xbox_card_games">
-        <item quantity="one">%d hra</item>
-        <item quantity="few">%d hry</item>
-        <item quantity="many">%d hry</item>
-        <item quantity="other">%d her</item>
-    </plurals>
+    <string name="xbox_button">Tlačítko XBOX</string>
+    <string name="stream_help_xbox_button">Stiskne na konzoli tlačítko XBOX: otevře se průvodce.</string>
+    <string-array name="stream_loader_lines_xbox_session">
+        <item>Otevírám relaci XBOX</item>
+        <item>Podávám si ruku s %1$s</item>
+        <item>Prosím %1$s o obraz</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_wake">
+        <item>Budím %1$s</item>
+        <item>Klepu na %1$s</item>
+        <item>Mačkám tlačítko XBOX na %1$s na dálku</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_connection">
+        <item>Hledám nejkratší cestu k %1$s</item>
+        <item>Domlouvám se s %1$s na obrazu a zvuku</item>
+        <item>Předávám ovladač do %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_sign_in">
+        <item>Volám do cloudu</item>
+        <item>Ukazuju u vchodu tvoji vstupenku</item>
+        <item>Vyhlížím ten správný mrak</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_queue">
+        <item>Stojím frontu za tebe</item>
+        <item>Držím ti místo, skoč si pro pití</item>
+        <item>Nepředbíhám, čestné slovo</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_machine">
+        <item>Budím XBOX, který jsi nikdy neviděl</item>
+        <item>Ofukuju prach z konzole v datacentru</item>
+        <item>Vkládám disk, který neexistuje</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_connection">
+        <item>Natahuju kabel až do mraků</item>
+        <item>Prosím mraky, ať se rozestoupí</item>
+        <item>Posílám tvůj ovladač leteckou poštou</item>
+    </string-array>
 </resources>

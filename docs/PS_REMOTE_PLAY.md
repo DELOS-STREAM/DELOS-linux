@@ -177,8 +177,10 @@ carry no controller index; multiple-controller support is outside this specifica
 18. Microphone (spec 8.5): the PlayStation setting (Audio tab) asks for the record-audio permission; during a stream the
     voice source at 48 kHz mono goes out as 40-byte Opus frames (constant 32 kbit/s, restricted low delay), each datagram
     with the two frames before it. The PS stream menu's More page mutes it (MIC_TOGGLE).
-19. Handheld controls: with a pad that is not a PlayStation pad, Select is the touchpad click and Guide (on the Odin, Back
-    held; a tap opens the stream menu) is Create. Fingers on the screen are the touchpad's touches (gestures, no click).
+19. Handheld controls: with a pad that is not a PlayStation pad, Select is the touchpad click and,
+    held, Create. Guide is the PS button, and so is the Back key of a handheld or a controller (the Odin's), from the press to the
+    release (owner, 2026-12-28); Select + Start opens the stream menu, as do a phone's Back gesture and a TV remote's Back. Fingers
+    on the screen are the touchpad's touches (gestures, no click).
     The Odin's Home button never reaches apps. Rumble on a pad without a vibrator goes to the device (the PS settings default
     `checkbox_vibrate_fallback` on).
 20. Gyro aiming (PS settings, Controls): the device's turn added to the right stick, always or while L2 is held. Each axis

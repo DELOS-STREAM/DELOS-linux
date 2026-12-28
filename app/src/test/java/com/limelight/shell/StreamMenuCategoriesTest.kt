@@ -35,7 +35,7 @@ class StreamMenuCategoriesTest {
         StreamMenuHost::class.java.classLoader, arrayOf(StreamMenuHost::class.java),
     ) { _, method, _ ->
         when (method.name) {
-            "getPlayStation" -> console
+            "getPlayStation", "getConsole" -> console
             "getKeyboardAndMouse" -> keyboard
             "getAllowChangeMouseMode" -> mouse
             "getMicrophoneAvailable" -> microphone

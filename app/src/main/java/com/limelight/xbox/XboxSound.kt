@@ -1,0 +1,82 @@
+package com.limelight.xbox
+
+import com.limelight.console.ConsoleAudio
+import com.limelight.console.ConsoleAudioDecoder
+import com.limelight.nvstream.av.audio.AudioRenderer
+import com.limelight.ps.PsOpus
+import com.limelight.ps.PsPrefs
+import com.limelight.shell.platform.SharedPreferences
+import kotlin.concurrent.thread
+
+/**
+ * The stream's Opus packets into [renderer] through the consoles' jitter buffer. The first packet says how long a frame is; the output is
+ * set up on a thread of its own, because the packets come on the network's.
+ */
+internal class XboxSound(private val renderer: AudioRenderer, private val settings: SharedPreferences, private val log: XboxLog, private val internet: Boolean = false,
+                         private val decoder: () -> ConsoleAudioDecoder = { PsOpus(RATE, CHANNELS) }) : AutoCloseable {
+    private var asked = false
+    private var closed = false
+    private var audio: ConsoleAudio? = null
+
+    fun offer(packet: ByteArray, sequence: Int) {
+        val ready = synchronized(this) {
+            if (!asked && !closed) {
+                asked = true
+                samples(packet)?.let { samples -> thread(name = "xbox-audio-setup") { open(samples) } } ?: log.line("sound: unreadable packet")
+            }
+            audio
+        }
+        ready?.offer(packet, sequence)
+    }
+
+    private fun open(samples: Int) {
+        val made = runCatching {
+            ConsoleAudio(renderer, CHANNELS, RATE, samples, XboxPrefs.audioBuffer(settings, samples * 1000 / RATE, internet), settings.getBoolean(PsPrefs.SWAP_CHANNELS, false), log::line, decoder())
+        }.onFailure { log.line("sound: no output (${it.javaClass.simpleName})") }.getOrNull() ?: return
+        log.line("sound: frames of ${samples * 1000 / RATE} ms")
+        synchronized(this) {
+            if (!closed) {
+                made.start()
+                audio = made
+                return
+            }
+        }
+        end(made)
+    }
+
+    override fun close() {
+        val open = synchronized(this) {
+            closed = true
+            audio.also { audio = null }
+        }
+        open?.let(::end)
+    }
+
+    private fun end(audio: ConsoleAudio) {
+        audio.close()
+        renderer.stop()
+        renderer.cleanup()
+    }
+
+    companion object {
+        const val RATE = 48_000
+        private const val CHANNELS = 2
+
+        /** The samples per channel in an Opus [packet] at 48 kHz (RFC 6716, 3.1); null for an empty or impossible one. */
+        fun samples(packet: ByteArray): Int? {
+            val head = packet.firstOrNull()?.toInt()?.and(0xFF) ?: return null
+            val config = head shr 3
+            val frame = when {
+                config < 12 -> intArrayOf(480, 960, 1920, 2880)[config and 3]
+                config < 16 -> intArrayOf(480, 960)[config and 1]
+                else -> intArrayOf(120, 240, 480, 960)[config and 3]
+            }
+            val frames = when (head and 3) {
+                0 -> 1
+                1, 2 -> 2
+                else -> packet.getOrNull(1)?.toInt()?.and(0x3F) ?: return null
+            }
+            return (frame * frames).takeIf { it in 1..5760 }
+        }
+    }
+}

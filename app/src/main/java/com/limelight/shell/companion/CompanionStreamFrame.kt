@@ -30,6 +30,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import com.limelight.R
 import com.limelight.shell.platform.stringResource
+import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.Symbol
@@ -44,8 +45,12 @@ internal enum class StreamTab(val icon: String, val label: Int) {
     KEYBOARD(Symbols.KEYBOARD, R.string.companion_tab_keyboard);
 
     companion object {
-        /** A console takes no keyboard. */
-        fun of(playStation: Boolean): List<StreamTab> = if (playStation) listOf(TOUCHPAD, CONTROLS) else entries
+        /** A console takes no keyboard, and an XBOX has no touchpad either. */
+        fun of(side: PlatformSide): List<StreamTab> = when (side) {
+            PlatformSide.PC -> entries
+            PlatformSide.PLAYSTATION -> listOf(TOUCHPAD, CONTROLS)
+            PlatformSide.XBOX -> listOf(CONTROLS)
+        }
     }
 }
 
@@ -55,7 +60,7 @@ internal val LocalStreamPageOpen = androidx.compose.runtime.compositionLocalOf {
 /** The running stream: one page over the tabs, which switch it with [CompanionPageTurn] toward the side the tab lies on. */
 @Composable
 internal fun StreamFrame(state: CompanionState.Stream, startTab: StreamTab = StreamTab.TOUCHPAD, startSheet: String? = null) {
-    val tabs = StreamTab.of(state.commands?.menu?.playStation == true)
+    val tabs = StreamTab.of(state.commands?.menu?.side ?: PlatformSide.PC)
     var chosen by remember { mutableStateOf(startTab) }
     val tab = chosen.takeIf { it in tabs } ?: tabs.first()
     // Counts the taps on the tab that is open: Controls then goes back from a sheet to its tiles
@@ -70,7 +75,7 @@ internal fun StreamFrame(state: CompanionState.Stream, startTab: StreamTab = Str
                 }
             }
         }
-        StreamTabs(tabs, tab) { if (it == tab) again++ else chosen = it }
+        if (tabs.size > 1) StreamTabs(tabs, tab) { if (it == tab) again++ else chosen = it }
     }
 }
 

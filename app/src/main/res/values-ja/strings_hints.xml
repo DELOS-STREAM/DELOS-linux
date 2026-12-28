@@ -27,6 +27,7 @@
     <string name="hint_ps_ps">PSボタン</string>
     <string name="hint_ps_touchpad">タッチパッド</string>
     <string name="hint_ps_create">クリエイト</string>
+    <string name="hint_ps_press_back">戻るを押す</string>
     <string name="hint_ps_press_ps">PSを押す</string>
     <string name="hint_ps_press_guide">Guideを押す</string>
     <string name="hint_ps_press_l4">L4を押す</string>
@@ -36,8 +37,8 @@
     <string name="hint_ps_note_handheld">携帯ゲーム機にはタッチパッドやクリエイトボタンがないため、これらで代用します。</string>
     <string name="hint_ps_note_deck">Steam DeckにはPSボタン、タッチパッド、クリエイトボタンがないため、これらで代用します。</string>
     <string name="hint_ps_note_ps">タッチパッドとクリエイトはPlayStationと同じように使えます。</string>
-    <string name="hint_ps_note_tv">一部のテレビはPSボタンやGuideボタンを自分で使います。その場合は、代わりに戻るを0.5秒長押ししてください。</string>
-    <string name="hint_guide_note_tv">一部のテレビはこのボタンを自分で使います。その場合は、代わりに戻るを0.5秒長押ししてください。</string>
+    <string name="hint_ps_note_tv">一部のテレビはPSボタンやGuideボタンを自分で使います。その場合は、代わりにコントローラーの戻るを使ってください。</string>
+    <string name="hint_guide_note_tv">一部のテレビはこのボタンを自分で使います。その場合は、代わりにコントローラーの戻るを使ってください。</string>
     <string name="hint_ps_remote">PlayStationで遊ぶには、コントローラーを接続してください。</string>
     <string name="stream_tour_next">次へ</string>
     <string name="stream_tour_back">戻る</string>
@@ -58,4 +59,8 @@
     <string name="stream_tour_disconnect_ps">**%1$s**はストリームを終了します。ゲームはコンソールで動き続けます。</string>
     <string name="stream_tour_quit">**%1$s**はPCのゲームを閉じて、ストリームを終了します。先にセーブしてください！</string>
     <string name="stream_tour_rest">**%1$s**はコンソールをスリープにして、ストリームを終了します。ゲームは一時停止のままです。</string>
+    <!-- The first XBOX stream: Back is the console's XBOX button -->
+    <string name="hint_xbox_back">ここでは {BACK} が **XBOX ボタン**になります。押している間ずっと有効です。</string>
+    <string name="hint_xbox_back_touch">ここでは**戻るジェスチャー**で **XBOX ボタン**を押します。</string>
+    <string name="stream_tour_more_xbox">**%1$s**にはその他の機能があります。XBOX ボタン、振動など。</string>
 </resources>

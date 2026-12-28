@@ -28,6 +28,17 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 
+/**
+ * A game the store looks up: [scope] and [id] name it, [folder] is where its record lies under the store's root. [match] picks the
+ * provider's entry for [name], which is only asked for when a search is due, off the main thread. [timeOnly]: neither HDR facts nor Steam's tags are asked for.
+ */
+internal class MetadataSubject(
+    val scope: String, val id: String, val name: () -> String, val folder: () -> String, val timeOnly: Boolean = false,
+    val match: (List<MetadataCandidate>) -> MetadataCandidate?,
+) {
+    val key: String get() = "$scope/$id"
+}
+
 /** Provider data and matches are device-local; filters follow the active Delos profile. */
 class GameMetadataStore internal constructor(
     private val root: File,
@@ -82,6 +93,11 @@ class GameMetadataStore internal constructor(
     fun entry(pc: Pc, app: App): GameMetadataState =
         if (BundledArtwork.kind(app) != null) resolvedEmptyState else states[key(pc, app)] ?: emptyState
 
+    private fun entry(game: MetadataSubject): GameMetadataState = states[game.key] ?: emptyState
+
+    private fun subject(pc: Pc, app: App) =
+        MetadataSubject(pc.uuid, "${app.id}", { app.name }, { "pc-${Uri.encode(pc.uuid)}" }) { chooseMatch(app.name, it) }
+
     /** Every genre any of [apps] has in the records published so far, by name. */
     fun genres(pc: Pc, apps: List<App>): List<GameGenre> = apps.asSequence()
         .flatMap { entry(pc, it).data?.candidate?.genres.orEmpty().asSequence() }
@@ -100,7 +116,7 @@ class GameMetadataStore internal constructor(
         val games = apps.filter { BundledArtwork.kind(it) == null }
         for (app in games) {
             currentCoroutineContext().ensureActive()
-            lock(pc, app).withLock { loadLocked(pc, app) }
+            subject(pc, app).let { lock(it).withLock { loadLocked(it) } }
         }
         val now = clock()
         val pending = games.filter { refreshDue(entry(pc, it).data, now) }
@@ -113,7 +129,7 @@ class GameMetadataStore internal constructor(
             coroutineScope {
                 for (app in pending) launch {
                     gate.withPermit {
-                        val fetched = ensure(pc, app, force = false, batch = batch)
+                        val fetched = ensure(subject(pc, app), force = false, batch = batch)
                         finishProgressGame(batch, fetched)
                     }
                 }
@@ -129,7 +145,24 @@ class GameMetadataStore internal constructor(
     }
 
     suspend fun ensure(pc: Pc, app: App, force: Boolean = false) {
-        ensure(pc, app, force, batch = null)
+        if (BundledArtwork.kind(app) == null) ensure(subject(pc, app), force, batch = null)
+    }
+
+    /** The record of [game]: from the device, looked up or refreshed when that is due, and with the matched entry's details. */
+    internal suspend fun record(game: MetadataSubject): GameMetadata? {
+        ensure(game, force = false, batch = null)
+        ensureDetails(game)
+        return entry(game).data
+    }
+
+    /** What the device has of [game], however old. */
+    internal suspend fun kept(game: MetadataSubject): GameMetadata? = lock(game).withLock { loadLocked(game) }.data
+
+    /** Nothing of any game stays, in memory or on the device. */
+    internal suspend fun forget() {
+        withContext(io) { root.deleteRecursively() }
+        initialized.clear()
+        withContext(NonCancellable + main) { states.clear() }
     }
 
     /**
@@ -138,12 +171,15 @@ class GameMetadataStore internal constructor(
      * keeps the earlier details and is remembered in [GameMetadata.detailsFailedAt].
      */
     suspend fun ensureDetails(pc: Pc, app: App, force: Boolean = false) {
-        if (BundledArtwork.kind(app) != null) return
-        val loaded = lock(pc, app).withLock { loadLocked(pc, app) }
-        if (loaded.data?.candidate == null) ensure(pc, app)
-        lock(pc, app).withLock {
-            val key = key(pc, app)
-            val previous = loadLocked(pc, app)
+        if (BundledArtwork.kind(app) == null) ensureDetails(subject(pc, app), force)
+    }
+
+    private suspend fun ensureDetails(game: MetadataSubject, force: Boolean = false) {
+        val loaded = lock(game).withLock { loadLocked(game) }
+        if (loaded.data?.candidate == null) ensure(game, force = false, batch = null)
+        lock(game).withLock {
+            val key = game.key
+            val previous = loadLocked(game)
             val data = previous.data ?: return
             val candidate = data.candidate ?: return
             val now = clock()
@@ -157,7 +193,7 @@ class GameMetadataStore internal constructor(
                 if (details != null && details.id != candidate.id) throw IgdbMetadataException("IGDB returned another game's details")
                 currentCoroutineContext().ensureActive()
                 val answered = data.copy(detailsJson = json, details = details, detailsUpdatedAt = clock(), detailsFailedAt = 0)
-                withContext(io) { write(pc, app, answered) }
+                withContext(io) { write(game, answered) }
                 publish(key, previous.copy(data = answered))
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -167,7 +203,7 @@ class GameMetadataStore internal constructor(
                 DiagLog.w("Metadata", "Game details failed for IGDB ${candidate.id}: ${error.javaClass.simpleName}: ${error.message}")
                 val failed = data.copy(detailsFailedAt = clock())
                 try {
-                    withContext(io) { write(pc, app, failed) }
+                    withContext(io) { write(game, failed) }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (_: Exception) {
@@ -180,11 +216,10 @@ class GameMetadataStore internal constructor(
         }
     }
 
-    private suspend fun ensure(pc: Pc, app: App, force: Boolean, batch: ProgressBatch?): Boolean {
-        if (BundledArtwork.kind(app) != null) return false
-        lock(pc, app).withLock {
-            val key = key(pc, app)
-            val previous = loadLocked(pc, app)
+    private suspend fun ensure(game: MetadataSubject, force: Boolean, batch: ProgressBatch?): Boolean {
+        lock(game).withLock {
+            val key = game.key
+            val previous = loadLocked(game)
             if (!force && !refreshDue(previous.data, clock())) return false
             if (!providers.proxyAvailable) {
                 publish(key, previous.copy(resolved = true, error = MetadataProblem.UNAVAILABLE))
@@ -192,27 +227,27 @@ class GameMetadataStore internal constructor(
             }
             if (batch == null) {
                 withProgressBatch(1) { single ->
-                    refreshLocked(pc, app, key, previous, force)
+                    refreshLocked(game, key, previous, force)
                     finishProgressGame(single, fetched = true)
                 }
             } else {
-                refreshLocked(pc, app, key, previous, force)
+                refreshLocked(game, key, previous, force)
             }
             return true
         }
     }
 
-    private suspend fun refreshLocked(pc: Pc, app: App, key: String, previous: GameMetadataState, force: Boolean) {
+    private suspend fun refreshLocked(game: MetadataSubject, key: String, previous: GameMetadataState, force: Boolean) {
         publish(key, previous.copy(loading = true, error = null))
         try {
-            network.withPermit { refresh(pc, app, previous.data, force) }
+            network.withPermit { refresh(game, previous.data, force) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             // A cancelled call can surface as an I/O error; that is not a provider failure.
             currentCoroutineContext().ensureActive()
             // Provider payloads and failures must never leak details to the UI/log.
-            recordLookupFailure(pc, app, previous.data)
+            recordLookupFailure(game, previous.data)
         } finally {
             clearLoading(key)
         }
@@ -226,17 +261,18 @@ class GameMetadataStore internal constructor(
 
     suspend fun select(pc: Pc, app: App, candidate: MetadataCandidate) {
         if (BundledArtwork.kind(app) != null) return
-        lock(pc, app).withLock {
-            val key = key(pc, app)
+        val game = subject(pc, app)
+        lock(game).withLock {
+            val key = game.key
             withProgressBatch(1) { batch ->
                 network.withPermit {
                     // Commit the explicit identity before slower secondary lookups. Never reuse another game's evidence.
                     val selected = GameMetadata(candidate = candidate, manual = true)
-                    withContext(io) { write(pc, app, selected) }
+                    withContext(io) { write(game, selected) }
                     initialized.add(key)
                     publish(key, GameMetadataState(data = selected, loading = true, resolved = true))
                     try {
-                        resolve(pc, app, candidate, manual = true, previous = null, force = true)
+                        resolve(game, candidate, manual = true, previous = null, force = true)
                         finishProgressGame(batch, fetched = true)
                     } finally {
                         clearLoading(key)
@@ -248,39 +284,40 @@ class GameMetadataStore internal constructor(
 
     suspend fun reset(pc: Pc, app: App) {
         if (BundledArtwork.kind(app) != null) return
-        lock(pc, app).withLock {
-            withContext(io) { AtomicFile(file(pc, app)).delete() }
-            initialized.add(key(pc, app))
-            publish(key(pc, app), emptyState)
+        val game = subject(pc, app)
+        lock(game).withLock {
+            withContext(io) { AtomicFile(file(game)).delete() }
+            initialized.add(game.key)
+            publish(game.key, emptyState)
         }
-        ensure(pc, app, force = true)
+        ensure(game, force = true, batch = null)
     }
 
     /** Reads the record from disk once per process; the caller holds the game's lock. */
-    private suspend fun loadLocked(pc: Pc, app: App): GameMetadataState {
-        val key = key(pc, app)
+    private suspend fun loadLocked(game: MetadataSubject): GameMetadataState {
+        val key = game.key
         if (!initialized.contains(key)) {
-            val disk = withContext(io) { read(pc, app) }
+            val disk = withContext(io) { read(game) }
             initialized.add(key)
             if (disk != null) publish(key, GameMetadataState(data = disk, resolved = true, error = errorFor(disk)))
         }
-        return entry(pc, app)
+        return entry(game)
     }
 
-    private suspend fun refresh(pc: Pc, app: App, previous: GameMetadata?, force: Boolean) {
+    private suspend fun refresh(game: MetadataSubject, previous: GameMetadata?, force: Boolean) {
         val manualCandidate = previous?.takeIf { it.manual }?.candidate
         val candidate = if (manualCandidate != null) {
             blocking { providers.game(manualCandidate.id) } ?: throw IgdbMetadataException("IGDB match unavailable")
         } else {
-            chooseMatch(app.name, blocking { providers.search(app.name) })
+            game.match(blocking { providers.search(game.name()) })
         }
         currentCoroutineContext().ensureActive()
         if (candidate == null) {
             val absent = GameMetadata(updatedAt = clock())
-            withContext(io) { write(pc, app, absent) }
-            publish(key(pc, app), GameMetadataState(data = absent, resolved = true))
+            withContext(io) { write(game, absent) }
+            publish(game.key, GameMetadataState(data = absent, resolved = true))
         } else {
-            resolve(pc, app, candidate, manualCandidate != null, previous, force)
+            resolve(game, candidate, manualCandidate != null, previous, force)
         }
     }
 
@@ -288,12 +325,12 @@ class GameMetadataStore internal constructor(
      * Asks PCGamingWiki, HowLongToBeat and (for a game with a Steam id) the Steam store about a matched game. A provider whose last failure is still inside its
      * backoff is skipped (unless [force]) and keeps its previous answer; the failure time is persisted per provider.
      */
-    private suspend fun resolve(pc: Pc, app: App, candidate: MetadataCandidate, manual: Boolean, previous: GameMetadata?, force: Boolean) {
+    private suspend fun resolve(game: MetadataSubject, candidate: MetadataCandidate, manual: Boolean, previous: GameMetadata?, force: Boolean) {
         val carried = previous?.takeIf { it.candidate?.id == candidate.id }
         val started = clock()
         var hdr = carried?.hdr ?: HdrEvidence(NativeHdr.UNKNOWN)
         var hdrFailedAt = carried?.pcgwFailedAt ?: 0L
-        if (force || !isBackedOff(hdrFailedAt, started)) {
+        if (!game.timeOnly && (force || !isBackedOff(hdrFailedAt, started))) {
             try {
                 hdr = blocking { providers.hdr(candidate) }
                 hdrFailedAt = 0
@@ -323,7 +360,7 @@ class GameMetadataStore internal constructor(
         // fetch keeps the earlier tags and, like the other providers, is remembered so it is not retried on every focus.
         var steamTags = carried?.steamTags.orEmpty()
         var steamFailedAt = carried?.steamFailedAt ?: 0L
-        if (candidate.steamAppIds.isEmpty()) {
+        if (game.timeOnly || candidate.steamAppIds.isEmpty()) {
             steamTags = emptyList()
             steamFailedAt = 0
         } else if (force || !isBackedOff(steamFailedAt, started)) {
@@ -347,21 +384,21 @@ class GameMetadataStore internal constructor(
             detailsJson = carried?.detailsJson, detailsUpdatedAt = carried?.detailsUpdatedAt ?: 0,
             detailsFailedAt = carried?.detailsFailedAt ?: 0, details = carried?.details,
         )
-        withContext(io) { write(pc, app, data) }
-        publish(key(pc, app), GameMetadataState(data = data, resolved = true, error = errorFor(data)))
+        withContext(io) { write(game, data) }
+        publish(game.key, GameMetadataState(data = data, resolved = true, error = errorFor(data)))
     }
 
     /** IGDB (or the cache) failed: remember when, so focusing the game again does not retry before the backoff. */
-    private suspend fun recordLookupFailure(pc: Pc, app: App, previous: GameMetadata?) {
+    private suspend fun recordLookupFailure(game: MetadataSubject, previous: GameMetadata?) {
         val failed = (previous ?: GameMetadata()).copy(updatedAt = 0, igdbFailedAt = clock())
         try {
-            withContext(io) { write(pc, app, failed) }
+            withContext(io) { write(game, failed) }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
             // The in-memory state below still suppresses retries for this session.
         }
-        publish(key(pc, app), GameMetadataState(data = failed, resolved = true, error = errorFor(failed)))
+        publish(game.key, GameMetadataState(data = failed, resolved = true, error = errorFor(failed)))
     }
 
     private fun errorFor(data: GameMetadata): MetadataProblem? = when {
@@ -420,16 +457,16 @@ class GameMetadataStore internal constructor(
     private suspend fun publish(key: String, state: GameMetadataState) =
         withContext(NonCancellable + main) { states[key] = state }
 
-    private fun read(pc: Pc, app: App): GameMetadata? = runCatching {
-        val atomic = AtomicFile(file(pc, app))
+    private fun read(game: MetadataSubject): GameMetadata? = runCatching {
+        val atomic = AtomicFile(file(game))
         if (!atomic.baseFile.exists()) return@runCatching null
         atomic.openRead().bufferedReader().use { reader ->
             gson.fromJson(reader, CachedMetadata::class.java)?.takeIf { it.schema == CACHE_SCHEMA }?.data?.validated()
         }
     }.getOrNull()
 
-    private fun write(pc: Pc, app: App, data: GameMetadata) {
-        val target = file(pc, app)
+    private fun write(game: MetadataSubject, data: GameMetadata) {
+        val target = file(game)
         target.parentFile!!.mkdirs()
         val atomic = AtomicFile(target)
         val output = atomic.startWrite()
@@ -442,11 +479,11 @@ class GameMetadataStore internal constructor(
         }
     }
 
-    private fun file(pc: Pc, app: App) = File(File(root, "pc-${Uri.encode(pc.uuid)}"), "${app.id}.json")
+    private fun file(game: MetadataSubject) = File(File(root, game.folder()), "${game.id}.json")
     private fun key(pc: Pc, app: App) = "${pc.uuid}/${app.id}"
 
     @Synchronized
-    private fun lock(pc: Pc, app: App) = locks.getOrPut(key(pc, app)) { Mutex() }
+    private fun lock(game: MetadataSubject) = locks.getOrPut(game.key) { Mutex() }
 
     private fun readFilters(): MetadataFilters {
         val prefs = settings()

@@ -40,6 +40,8 @@
     <string name="help">Aide</string>
     <string name="slow_connection_msg">Connexion lente vers le PC\nRéduis ton débit</string>
     <string name="poor_connection_msg">Mauvaise connexion vers le PC</string>
+    <string name="slow_connection_console_msg">Connexion lente vers la console\nRéduis ton débit</string>
+    <string name="poor_connection_console_msg">Mauvaise connexion vers la console</string>
     <string name="perf_overlay_streamdetails">Flux vidéo : %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Décodeur : %1$s</string>
     <string name="perf_overlay_incomingfps">Fréquence d’images reçue du réseau : %1$.2f FPS</string>

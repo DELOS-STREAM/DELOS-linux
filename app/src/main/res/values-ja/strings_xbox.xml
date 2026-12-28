@@ -3,12 +3,9 @@
     <string name="xbox_notice">非公式のコミュニティアプリです。Microsoft とは提携しておらず、承認も受けていません。「XBOX」と「Game Pass」は Microsoft グループの商標です。</string>
     <string name="xbox_notice_console">非公式のコミュニティアプリです。Microsoft とは提携しておらず、承認も受けていません。「XBOX」は Microsoft グループの商標です。</string>
     <string name="xbox_start_setup_note">自宅で遊ぶ場合も、Microsoft アカウントとインターネットが必要です。</string>
-    <string name="xbox_start_loading">本体とゲームを読み込んでいます…</string>
     <string name="xbox_start_loading_consoles">本体を読み込んでいます…</string>
     <string name="xbox_start_choose">遊びたい本体を選んでください。</string>
-    <string name="xbox_start_choose_cloud">本体を選ぶか、クラウドから遊んでください。</string>
     <string name="xbox_start_add">Microsoft アカウントの本体を追加してください。</string>
-    <string name="xbox_start_add_cloud">本体を追加するか、クラウドから遊んでください。</string>
     <string name="xbox_entry_console">自分の本体から遊ぶ</string>
     <string name="xbox_entry_console_text">映像は自分の XBOX 本体から届きます。本体でサインインしている Microsoft アカウントだけで遊べます。</string>
     <string name="xbox_entry_cloud">クラウドから Game Pass</string>
@@ -27,10 +24,11 @@
     <string name="xbox_warning_wifi">Wi-Fi 接続</string>
     <string name="xbox_warning_away">自宅の外</string>
     <string name="xbox_settings_title">XBOX の設定</string>
-    <string name="xbox_card_open">ライブラリを開く</string>
-    <string name="xbox_card_choose">最初のゲームを選ぶ</string>
-    <string name="xbox_card_no_plan">Game Pass 未加入</string>
-    <string name="xbox_card_label">Game Pass、ライブラリを開く</string>
+    <string name="xbox_side_consoles">本体</string>
+    <string name="xbox_plan_none">有効な Game Pass なし</string>
+    <string name="xbox_plan_none_note">Cloud gaming には Game Pass のサブスクリプションが必要です。</string>
+    <string name="xbox_plan_unknown">サブスクリプション未確認</string>
+    <string name="xbox_plan_unknown_note">確認が済むと、クラウドで遊べるかどうかがここに表示されます。</string>
     <string name="xbox_time">%1$d 時間 %2$d 分</string>
     <string name="xbox_sign_in_title">Microsoft アカウントでサインイン</string>
     <string name="xbox_sign_in_note_console">DELOS はアカウントから本体を見つけます。自宅で遊ぶ場合もインターネットが必要です。</string>
@@ -70,6 +68,13 @@
     <string name="xbox_refreshed">本体の一覧は最新です</string>
     <string name="xbox_menu_refresh">一覧を更新</string>
     <string name="xbox_menu_remove">スタート画面から削除</string>
+    <string name="xbox_menu_sleep">スリープモード</string>
+    <string name="xbox_menu_help_sleep">本体をスリープにしてストリーミングを終了します。電源モードがシャットダウンの場合は、完全に電源が切れます。</string>
+    <string name="xbox_menu_quit_game">ゲーム終了</string>
+    <string name="xbox_menu_help_quit_game">ゲームを閉じてストリーミングを終了します。すぐに実行されるため、先にセーブしてください。</string>
+    <string name="xbox_tour_quit_game">**%1$s**はゲームを閉じて、ストリームを終了します。先にセーブしてください！</string>
+    <string name="xbox_cloud_wait">XBOXの予想待ち時間は約%1$d分です</string>
+    <string name="xbox_menu_sleep_failed">本体はスリープになりませんでした。ストリームは続きます。</string>
     <string name="xbox_side_refresh">本体を更新</string>
     <string name="xbox_account">Microsoft アカウント</string>
     <string name="xbox_account_none">Microsoft アカウント未サインイン</string>
@@ -98,15 +103,15 @@
     <string name="xbox_problem_playtime_action">本体から遊ぶ</string>
     <string name="xbox_settings_note">この設定はすべての XBOX ストリームに適用されます。ほかの設定は変わりません。</string>
     <string name="xbox_settings_tab_account">アカウント</string>
-    <string name="xbox_settings_section_voice">ボイス</string>
-    <string name="xbox_settings_resolution_help">DELOS は XBOX に 1080p の映像を要求します。</string>
-    <string name="xbox_settings_resolution_1440">本体から 1440p</string>
-    <string name="xbox_settings_1440p">1440p、試験的</string>
-    <string name="xbox_settings_1440p_help">出力を 1440p または 4K に設定した XBOX Series X か Series S が必要です。</string>
-    <string name="xbox_settings_fps_help">XBOX が 1 秒間に送るフレーム数です。60 FPS は滑らかで、30 FPS はデータを節約します。</string>
+    <string name="xbox_settings_resolution_help">DELOS が本体に求める映像のサイズです。自動では本体が決めます。1440p には、出力を 1440p または 4K に設定した XBOX Series X または Series S が必要です。</string>
+    <string name="xbox_settings_resolution_auto">自動</string>
+    <string name="xbox_settings_bitrate_help">本体が1秒間に送れるデータの上限です。高いほど鮮明になり、低いほど弱いネットワークに向きます。本体が上限より少なく送ることもあります。</string>
+    <string name="xbox_settings_bitrate_note">クラウドでは、サブスクリプションによって上限がさらに低くなることがあります。</string>
+    <string name="xbox_settings_metered_bitrate_help">従量制のネットワーク（モバイルデータ、テザリング）で XBOX のストリームが使う上限です。低いほどデータ量が減ります。5 Mbps は1時間に約 2.3 GB です。</string>
+    <string name="xbox_settings_gyro_aim_help">端末を回すと右スティックが動き、どのゲームでもエイムできます。LT 時：LT を押している間だけ。</string>
+    <string name="xbox_settings_gyro_aim_lt">LT 時</string>
     <string name="xbox_settings_format">映像フォーマット</string>
     <string name="xbox_settings_format_help">XBOX はこの形式で映像を送ります。変更はできません。</string>
-    <string name="xbox_settings_microphone_help">ボイスチャット用に、このデバイスのマイクの音声をゲームに送ります。初回はマイクへのアクセス許可を求めます。</string>
     <string name="xbox_settings_plan">サブスクリプション</string>
     <string name="xbox_settings_plan_help">クラウドで遊べるゲームと時間はサブスクリプションで決まります。変更は Microsoft のページで行います。</string>
     <string name="xbox_settings_hours">今月の残り</string>
@@ -115,7 +120,41 @@
     <string name="xbox_settings_who">サインイン中のアカウント</string>
     <string name="xbox_settings_who_help">サインイン情報はこのデバイスだけに暗号化して保存されます。DELOS はパスワードを知りません。</string>
     <string name="xbox_settings_sign_out_help">このデバイスからサインイン情報を削除します。本体はスタート画面から消えますが、アカウントや本体には変更がありません。</string>
-    <plurals name="xbox_card_games">
-        <item quantity="other">%d 本</item>
-    </plurals>
+    <string name="xbox_button">XBOX ボタン</string>
+    <string name="stream_help_xbox_button">本体の XBOX ボタンを押します：ガイドが開きます。</string>
+    <string-array name="stream_loader_lines_xbox_session">
+        <item>XBOX のセッションを開始中</item>
+        <item>%1$s と握手中</item>
+        <item>%1$s に映像をお願いしています</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_wake">
+        <item>%1$s を起動中</item>
+        <item>%1$s をノック中</item>
+        <item>%1$s の XBOX ボタンを遠くから押しています</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_connection">
+        <item>%1$s への最短ルートを探しています</item>
+        <item>%1$s と映像と音声を打ち合わせ中</item>
+        <item>%1$s にコントローラーを渡しています</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_sign_in">
+        <item>クラウドに電話中</item>
+        <item>入口でチケットを見せています</item>
+        <item>空に正しい雲を探しています</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_queue">
+        <item>代わりに列に並んでいます</item>
+        <item>場所は取っておくので、飲み物をどうぞ</item>
+        <item>割り込みはしていません、本当です</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_machine">
+        <item>見たこともない XBOX を起こしています</item>
+        <item>データセンターのコンソールのほこりを払っています</item>
+        <item>存在しないディスクを入れています</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_connection">
+        <item>雲の上までケーブルを引いています</item>
+        <item>雲に道を空けてもらっています</item>
+        <item>コントローラーを航空便で送っています</item>
+    </string-array>
 </resources>

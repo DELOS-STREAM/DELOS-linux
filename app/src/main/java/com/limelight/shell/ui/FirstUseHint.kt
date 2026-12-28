@@ -77,6 +77,8 @@ enum class HintKind(val key: String) {
     GUIDE("guide"),
     /** The first PlayStation stream: the PS, touchpad and Create buttons of the input in hand. */
     PLAYSTATION("playstation"),
+    /** The first XBOX stream: Back is the XBOX button. */
+    XBOX("xbox"),
 }
 
 /** What a key does while a hint shows ([FirstUseHints.key]): close the hint (and nothing else), do what it teaches, or nothing to the hint. */

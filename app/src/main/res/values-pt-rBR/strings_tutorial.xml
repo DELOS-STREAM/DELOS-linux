@@ -36,6 +36,7 @@
     <string name="tutorial_stream_chord_try">Pressionar %1$s juntos e soltar</string>
     <string name="hint_guide_title">Guide no seu PC</string>
     <string name="hint_guide_handheld">Pressione Guide ou segure Voltar por meio segundo para enviar o botão Guide ao PC: o overlay do Steam ou a Game Bar.</string>
+    <string name="hint_guide_back">Pressione Guide ou toque em Voltar para enviar o botão Guide ao PC: o overlay do Steam ou a Game Bar. Segure Voltar para a Visão de Tarefas no Windows.</string>
     <string name="tutorial_leave_title">Desconectar ou sair</string>
     <string name="tutorial_leave_body">Desconectar deixa o jogo rodando no PC para você voltar depois. Sair do app fecha o jogo no PC sem perguntar.</string>
     <string name="tutorial_leave_try">Escolha Desconectar</string>
@@ -44,7 +45,6 @@
     <string name="tutorial_leave_quit">Sair do app fecha o jogo no PC</string>
     <string name="tutorial_ps_select_tap">Pressione brevemente Select</string>
     <string name="tutorial_ps_select_hold">Segure Select</string>
-    <string name="tutorial_ps_back_hold">Segure Voltar</string>
 
     <string name="tutorial_swipe_try">Deslize a fileira</string>
     <string name="tutorial_tap_try">Toque no jogo selecionado</string>

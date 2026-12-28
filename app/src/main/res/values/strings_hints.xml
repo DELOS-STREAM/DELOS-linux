@@ -27,6 +27,7 @@
     <string name="hint_ps_ps">PS button</string>
     <string name="hint_ps_touchpad">Touchpad</string>
     <string name="hint_ps_create">Create</string>
+    <string name="hint_ps_press_back">Press Back</string>
     <string name="hint_ps_press_ps">Press PS</string>
     <string name="hint_ps_press_guide">Press Guide</string>
     <string name="hint_ps_press_l4">Press L4</string>
@@ -36,8 +37,8 @@
     <string name="hint_ps_note_handheld">A handheld has no touchpad or Create button, so these stand in for them.</string>
     <string name="hint_ps_note_deck">The Steam Deck has no PS, touchpad or Create button, so these stand in for them.</string>
     <string name="hint_ps_note_ps">The touchpad and Create work as on your PlayStation.</string>
-    <string name="hint_ps_note_tv">A few TVs keep the PS or Guide button for themselves. There, hold Back for half a second instead.</string>
-    <string name="hint_guide_note_tv">A few TVs keep this button for themselves. There, hold Back for half a second instead.</string>
+    <string name="hint_ps_note_tv">A few TVs keep the PS or Guide button for themselves. There, use Back on the controller instead.</string>
+    <string name="hint_guide_note_tv">A few TVs keep this button for themselves. There, use Back on the controller instead.</string>
     <string name="hint_ps_remote">To play on your PlayStation, connect a controller.</string>
     <!-- The stream menu's tour (StreamMenuTour): %1$s is the tile's own label -->
     <string name="stream_tour_step" translatable="false">%1$d / %2$d</string>
@@ -60,4 +61,8 @@
     <string name="stream_tour_disconnect_ps">**%1$s** ends the stream. Your game keeps running on the console.</string>
     <string name="stream_tour_quit">**%1$s** closes the game on your PC and ends the stream. Save first!</string>
     <string name="stream_tour_rest">**%1$s** puts the console to sleep and ends the stream. Your game stays paused.</string>
+    <!-- The first XBOX stream: Back is the console's XBOX button -->
+    <string name="hint_xbox_back">Here, {BACK} is the **XBOX button**, for as long as you hold it.</string>
+    <string name="hint_xbox_back_touch">Here, the **Back gesture** presses the **XBOX button**.</string>
+    <string name="stream_tour_more_xbox">**%1$s** holds the rest, like the XBOX button and rumble.</string>
 </resources>

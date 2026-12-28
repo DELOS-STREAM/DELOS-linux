@@ -42,8 +42,8 @@ internal fun XboxSideHeader() {
     val player by source.player.collectAsStateWithLifecycle()
     val signedIn = account.signedIn == true
     val name = player?.gamertag?.takeIf { signedIn } ?: stringResource(if (signedIn) R.string.xbox_account else R.string.xbox_name)
-    val plan = player?.plan?.takeIf { signedIn && XBOX_CLOUD_SUPPORTED }
-    val line = if (!signedIn) stringResource(R.string.xbox_account_none) else listOfNotNull(stringResource(R.string.xbox_account), plan).joinToString(" · ")
+    val facts = XboxAccountFacts(player.takeIf { signedIn }, XBOX_CLOUD_SUPPORTED)
+    val line = if (!signedIn) stringResource(R.string.xbox_account_none) else listOfNotNull(stringResource(R.string.xbox_account), facts.plan).joinToString(" · ")
     Column(Modifier.staggerEntrance().fillMaxWidth()) {
         Row(Modifier.padding(start = 12.px, end = 12.px, bottom = 22.px), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.px)) {
             PlayerPicture(player.takeIf { signedIn }, 72f)
@@ -52,7 +52,7 @@ internal fun XboxSideHeader() {
                 BasicText(line, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 22.tpx), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
-        val time = player?.playtime?.takeIf { signedIn && XBOX_CLOUD_SUPPORTED && player?.subscribed != false }
+        val time = facts.playtime
         if (time != null) {
             val shape = RoundedCornerShape(24.px)
             Column(

@@ -137,10 +137,11 @@ class StreamStats @JvmOverloads constructor(
     /**
      * The total latency (#191), measured Moonlight's way and the same on every platform and codec: half the network round trip,
      * the PC's processing when it reports it, and the client time ([StreamMeasurements.completeToPresentMs]). Null while the
-     * client time is not measured.
+     * client time is not measured, or while a console whose round trip is not always known ([ConsoleStats.roundTripNeeded]) has none.
      */
     val totalLatencyMs: Float?
         get() {
+            if (networkMs < 0 && console?.roundTripNeeded == true) return null
             val client = measurements?.completeToPresentMs?.takeIf { it >= 0f } ?: return null
             return client + maxOf(networkMs, 0) / 2f + maxOf(hostMs, 0f)
         }
@@ -186,7 +187,7 @@ data class StreamMeasurements @JvmOverloads constructor(
  * A console stream's figures since it started: the bitrate the console aims at (CONNECTIONQUALITY, -1 before the first),
  * frames FEC repaired and frames lost, and how often the picture waited for a keyframe.
  */
-class ConsoleStats(val targetKbps: Int, val repairedFrames: Long, val lostFrames: Long, val keyframeWaits: Int)
+class ConsoleStats(val targetKbps: Int, val repairedFrames: Long, val lostFrames: Long, val keyframeWaits: Int, val roundTripNeeded: Boolean = false)
 
 /**
  * The Link block's receive row: the app's received rate against the bitrate asked for ("212 of 225 Mb/s"). The rate is

@@ -151,7 +151,7 @@ Neither bundled console silhouette contains a logo or wordmark. U+F153 is `PLAYS
 U+F154 is `FRAME_GENERATION`, U+F155 is `DELOS_TIDE`, U+F158 is `DELOS_PEARL` (`pearl/`, concept 3 "Pixel to polish" by Codex, chosen by the owner 2026-12-07) and U+F159 is
 `NEURAL_MODEL` (`neural/`, "Direct feed": three traces feeding a sparkle, the middle one joining it, chosen by the owner
 2026-12-13; `neural-model-source.svg` is the stroked original, the Regular and Fill files its outlines: the strokes 16 units
-wide with round caps and joins, the Fill with the sparkle filled), as assigned by `custom.json`. U+F16A is `XBOX_MARK`; U+F16B is `CONSOLE_XBOX` (`console/xbox-console.svg` and its Fill: an upright console of two faces with a button and a slot, drawn for DELOS, no logo); U+F16C is `CONSOLE_XBOX_S` (`console/xbox-series-s.svg` and its Fill: the Series S in the same manner, with its round vent); U+F169 is `DELOS_GERANOS`
+wide with round caps and joins, the Fill with the sparkle filled), as assigned by `custom.json`. U+F16A is `XBOX_MARK`; U+F16B is `CONSOLE_XBOX` (`console/xbox-console.svg` and its Fill: an upright console of two faces with a button and a slot, drawn for DELOS, no logo); U+F16C is `CONSOLE_XBOX_S` (`console/xbox-series-s.svg` and its Fill: the Series S in the same two faces, with a button, a slot and its round vent on the front); U+F169 is `DELOS_GERANOS`
 (`geranos/`, "Two cranes, one print" by Codex, variant 25B chosen by the owner 2026-12-23: the Regular is the Fill's contours
 inset by 7 units, because a 16-unit stroke would close the narrow ridges). The stream menu tiles of the upscaler and frame generation use the two product glyphs.
 

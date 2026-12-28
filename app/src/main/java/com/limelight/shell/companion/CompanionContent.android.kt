@@ -56,7 +56,7 @@ internal fun CompanionContent(state: CompanionState, startTyping: Boolean = fals
         is CompanionState.Shell -> state.page
         is CompanionState.Stream -> state.loaderPage()
     }
-    val side = page?.side ?: if ((state as? CompanionState.Stream)?.commands?.menu?.playStation == true) PlatformSide.PLAYSTATION else PlatformSide.PC
+    val side = page?.side ?: (state as? CompanionState.Stream)?.commands?.menu?.side ?: PlatformSide.PC
     val policy = rememberDimPolicy()
     var lastTouch by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var dimmed by remember { mutableStateOf(false) }

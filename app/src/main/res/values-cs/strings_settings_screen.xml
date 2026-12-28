@@ -107,8 +107,8 @@
     <string name="settings_native_sounds_description">Při procházení nabídek aplikace DELOS přehrává tiché kliknutí. Vypni to pro tiché ovládání; zvuk streamované hry se nemění.</string>
 
     <!-- Native settings: Controls, Display, Devices -->
-    <string name="settings_native_menu_buttons_title">Tlačítka menu streamu</string>
-    <string name="settings_native_menu_buttons_description">Stiskni tato tlačítka současně a pak je pusť, otevře se menu streamu; otevře ho i krátký stisk Zpět. Guide jde do PC, pošle ho tam i podržení Zpět. Nahraj vlastní kombinaci, nebo zkratku vypni volbou Nenastaveno.</string>
+    <string name="settings_native_menu_buttons_title">Další tlačítko pro menu streamu</string>
+    <string name="settings_native_menu_buttons_description">Menu streamu vždy otevře současný stisk Select + Start, na každém gamepadu; otevře ho i krátký stisk Zpět. Tady si můžeš přidat vlastní tlačítko nebo kombinaci, nebo zvol Nenastaveno. Guide jde do PC, pošle ho tam i podržení Zpět.</string>
     <string name="settings_native_menu_buttons_record">Nahrát tlačítka</string>
     <string name="settings_native_menu_swipe_title">Přejetí nahoru otevře menu</string>
     <string name="settings_native_menu_swipe_description">Otevře menu streamu přejetím nahoru od spodního okraje. Dotyky začínající v této oblasti okraje jsou vyhrazeny pro gesto a do hry se nedostanou. Vypni to, pokud to ruší dotykové ovládání.</string>
@@ -255,9 +255,9 @@
     <string name="settings_native_main_screen_swapped">Prohozeno</string>
     <string name="settings_native_help_main_screen_automatic">Použije větší vestavěný panel pro knihovnu aplikací a stream. Druhý panel slouží jako doprovodná obrazovka. Vyber pro běžné uspořádání dvou obrazovek.</string>
     <string name="settings_native_help_main_screen_swapped">Použije menší vestavěný panel pro knihovnu aplikací a stream. Větší panel se stane doprovodnou obrazovkou. Vyber pro obrácení běžného uspořádání dvou obrazovek.</string>
-    <string name="settings_back_game_bar_title">Zpět pro Game Bar a Task View</string>
-    <string name="settings_back_game_bar_description">Klepnutím na Zpět pošli Guide, podržením otevři Task View ve Windows. Menu streamu otevřou tlačítka menu streamu.</string>
-    <string name="settings_menu_buttons_windows_back_description">Stiskni tato tlačítka současně a pak je pusť, otevře se menu streamu. Zpět používá zkratky Windows a Guide jde do PC. Nahraj vlastní kombinaci, nebo zkratku vypni volbou Nenastaveno.</string>
+    <string name="settings_back_game_bar_title">Zpět jako Guide a Task View</string>
+    <string name="settings_back_game_bar_description">Při streamu z PC je krátký stisk Zpět Guide (Overlay služby Steam, Game Bar) a podržení otevře Task View ve Windows. Vypnuto: krátký stisk otevře menu streamu a podržení je Guide. Na PlayStation je Zpět vždy tlačítko PS.</string>
+    <string name="settings_menu_buttons_windows_back_description">Menu streamu vždy otevře současný stisk Select + Start, na každém gamepadu. Tady si můžeš přidat vlastní tlačítko nebo kombinaci, nebo zvol Nenastaveno.</string>
     <string name="settings_section_video">Kvalita videa</string>
     <string name="settings_section_timing">Časování a dekódování</string>
     <string name="settings_section_network">Síť</string>

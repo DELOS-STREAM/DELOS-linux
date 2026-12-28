@@ -24,7 +24,7 @@ internal class XboxRequest(
         const val FORM = "application/x-www-form-urlencoded"
 
         fun form(step: String, url: String, vararg fields: Pair<String, String>) = XboxRequest(step, "POST", url,
-            body = fields.joinToString("&") { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }, contentType = FORM)
+            body = fields.map { (key, value) -> "$key=${URLEncoder.encode(value, "UTF-8")}" }.joinToString("&"), contentType = FORM)
 
         fun json(step: String, url: String, headers: Map<String, String>, body: JsonObject) = XboxRequest(step, "POST", url, headers, body.toString())
     }
@@ -43,7 +43,7 @@ internal class OkXboxHttp(private val client: OkHttpClient = accountHttp) : Xbox
         val body = request.body?.toByteArray(Charsets.UTF_8)?.toRequestBody(request.contentType.toMediaType())
         val call = Request.Builder().url(request.url).method(request.method, body).apply { request.headers.forEach { (k, v) -> header(k, v) } }.build()
         val limited = if (request.limitMs == client.callTimeoutMillis.toLong()) client
-            else client.newBuilder().callTimeout(request.limitMs, TimeUnit.MILLISECONDS).build()
+            else client.newBuilder().callTimeout(request.limitMs, TimeUnit.MILLISECONDS).readTimeout(request.limitMs, TimeUnit.MILLISECONDS).build()
         return limited.fetch(call)
     }
 }

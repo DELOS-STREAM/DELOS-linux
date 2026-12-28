@@ -27,6 +27,7 @@
     <string name="hint_ps_ps">Botão PS</string>
     <string name="hint_ps_touchpad">Touchpad</string>
     <string name="hint_ps_create">Criar</string>
+    <string name="hint_ps_press_back">Pressione Voltar</string>
     <string name="hint_ps_press_ps">Pressione PS</string>
     <string name="hint_ps_press_guide">Pressione Guide</string>
     <string name="hint_ps_press_l4">Pressione L4</string>
@@ -36,8 +37,8 @@
     <string name="hint_ps_note_handheld">Um portátil não tem touchpad nem botão Criar, então estes fazem esse papel.</string>
     <string name="hint_ps_note_deck">O Steam Deck não tem botão PS, touchpad nem botão Criar, então estes fazem esse papel.</string>
     <string name="hint_ps_note_ps">O touchpad e Criar funcionam como no seu PlayStation.</string>
-    <string name="hint_ps_note_tv">Algumas TVs reservam o botão PS ou Guide para si. Nelas, segure Voltar por meio segundo.</string>
-    <string name="hint_guide_note_tv">Algumas TVs reservam este botão para si. Nelas, segure Voltar por meio segundo.</string>
+    <string name="hint_ps_note_tv">Algumas TVs reservam o botão PS ou Guide para si. Nelas, use Voltar no controle do jogo.</string>
+    <string name="hint_guide_note_tv">Algumas TVs reservam este botão para si. Nelas, use Voltar no controle do jogo.</string>
     <string name="hint_ps_remote">Para jogar no seu PlayStation, conecte um controle.</string>
     <string name="stream_tour_next">Próximo</string>
     <string name="stream_tour_back">Voltar</string>
@@ -58,4 +59,8 @@
     <string name="stream_tour_disconnect_ps">**%1$s** encerra o stream. O jogo continua rodando no console.</string>
     <string name="stream_tour_quit">**%1$s** fecha o jogo no seu PC e encerra o stream. Salve antes!</string>
     <string name="stream_tour_rest">**%1$s** coloca o console em repouso e encerra o stream. O jogo fica pausado.</string>
+    <!-- The first XBOX stream: Back is the console's XBOX button -->
+    <string name="hint_xbox_back">Aqui, {BACK} é o **botão XBOX** enquanto você segura.</string>
+    <string name="hint_xbox_back_touch">Aqui, o **gesto Voltar** aperta o **botão XBOX**.</string>
+    <string name="stream_tour_more_xbox">**%1$s** reúne o resto, como o botão XBOX e a vibração.</string>
 </resources>

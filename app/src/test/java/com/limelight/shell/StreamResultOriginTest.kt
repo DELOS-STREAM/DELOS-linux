@@ -1,6 +1,7 @@
 package com.limelight.shell
 
 import android.content.Intent
+import com.limelight.shell.side.PlatformSide
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -30,5 +31,16 @@ class StreamResultOriginTest {
         copy.removeExtra("DelosResultOrigin")
         assertNull(StreamResult.take(copy))
         assertEquals("Title", StreamResult.take(own)?.title)
+    }
+
+    @Test
+    fun theSideAndItsProblemPageComeBackWithTheResult() {
+        val xbox = result.copy(consoleId = "X1", side = PlatformSide.XBOX, problem = "UNREACHABLE")
+        val intent = xbox.putInto(Intent())
+        val taken = StreamResult.take(intent)!!
+        assertEquals(listOf("X1", PlatformSide.XBOX, "UNREACHABLE"), listOf(taken.consoleId, taken.side, taken.problem))
+        assertNull("it is shown once", StreamResult.take(intent))
+        assertEquals("a console named without a side is a PlayStation", PlatformSide.PLAYSTATION, result.copy(consoleId = "0A").let { StreamResult(it.kind, it.title, it.sentence, it.details, "", "", 0, "", "0A").side })
+        assertEquals(PlatformSide.PC, result.side)
     }
 }

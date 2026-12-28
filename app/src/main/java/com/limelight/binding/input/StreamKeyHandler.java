@@ -343,13 +343,13 @@ public final class StreamKeyHandler {
 
         // Delos: while the Full keyboard is up it owns the controller (docs/GUI.md, "Full keyboard")
         KeyBoardLayoutController fullKeyboard = host.visibleFullKeyboard();
-        if (fullKeyboard != null && fullKeyboard.ownsInputFrom(event)) {
+        if (fullKeyboard != null && (fullKeyboard.ownsInputFrom(event) || host.controllerHandler().isHandheldBack(event))) {
             return fullKeyboard.onControllerKey(event);
         }
 
         boolean handled = false;
 
-        if (ControllerHandler.isGameControllerDevice(event.getDevice())) {
+        if (ControllerHandler.isGameControllerDevice(event.getDevice()) || host.controllerHandler().isHandheldBack(event)) {
             // Always try the controller handler first, unless it's an alphanumeric keyboard device.
             // Otherwise, controller handler will eat keyboard d-pad events.
             handled = host.controllerHandler().handleButtonDown(event);
@@ -435,12 +435,12 @@ public final class StreamKeyHandler {
 
         // Delos: see handleKeyDown()
         KeyBoardLayoutController fullKeyboard = host.visibleFullKeyboard();
-        if (fullKeyboard != null && fullKeyboard.ownsInputFrom(event)) {
+        if (fullKeyboard != null && (fullKeyboard.ownsInputFrom(event) || host.controllerHandler().isHandheldBack(event))) {
             return fullKeyboard.onControllerKey(event);
         }
 
         boolean handled = false;
-        if (ControllerHandler.isGameControllerDevice(event.getDevice())) {
+        if (ControllerHandler.isGameControllerDevice(event.getDevice()) || host.controllerHandler().isHandheldBack(event)) {
             // Always try the controller handler first, unless it's an alphanumeric keyboard device.
             // Otherwise, controller handler will eat keyboard d-pad events.
             handled = host.controllerHandler().handleButtonUp(event);

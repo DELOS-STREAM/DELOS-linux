@@ -117,6 +117,10 @@ import com.limelight.shell.ui.HeroMotion
 import com.limelight.shell.ui.HANDOFF_PROGRESS
 import com.limelight.shell.ui.LaunchCard
 import com.limelight.shell.ui.LaunchHandoff
+import com.limelight.shell.ui.prepareLaunchTunnel
+import com.limelight.shell.ui.restLaunchTunnel
+import com.limelight.shell.ui.supportsHyperspaceTunnel
+import com.limelight.shell.ui.systemAccentHue
 import com.limelight.shell.ui.LaunchOverlay
 import com.limelight.shell.ui.LocalBackdropHaze
 import com.limelight.shell.ui.LocalBackdropMirror
@@ -336,15 +340,15 @@ fun Shell(
     }
 
     // A stream that ended on its own (it never started, the connection broke, the PC closed it): Home of
-    // that PC first (a PlayStation stream: the start screen's PlayStation tab), then a toast or the result overlay.
+    // that PC first (a console's stream: the start screen's tab of that console), then a toast or the result overlay.
     // Shown once; the activity only held it until here.
     val streamResult by results.collectAsStateWithLifecycle()
     LaunchedEffect(streamResult) {
         val r = streamResult ?: return@LaunchedEffect
         // Cleared only once it has been taken over below (the change restarts this effect)
-        val playStation = r.consoleId.isNotEmpty()
-        if (playStation) com.limelight.shell.side.ShellSide.set(com.limelight.shell.side.PlatformSide.PLAYSTATION) else if (r.pcUuid.isNotEmpty()) repo.selectPc(r.pcUuid)
-        if (profiles.all.isNotEmpty() && shell.screen !is Screen.Boot && shell.screen !is Screen.CreateProfile) shell.navigate(if (playStation) Screen.Start else Screen.Home)
+        val console = r.side != com.limelight.shell.side.PlatformSide.PC
+        if (console) com.limelight.shell.side.ShellSide.set(r.side) else if (r.pcUuid.isNotEmpty()) repo.selectPc(r.pcUuid)
+        if (profiles.all.isNotEmpty() && shell.screen !is Screen.Boot && shell.screen !is Screen.CreateProfile) shell.navigate(if (console) Screen.Start else Screen.Home)
         if (r.kind == StreamResultKind.HOST_CLOSED) {
             results.value = null
             shell.showToast(r.title, Symbols.INFO)
@@ -352,6 +356,11 @@ fun Shell(
         }
         // The launch scene that was waiting for the stream goes away when the shell resumes; the overlay follows it
         withTimeoutOrNull(3_000) { snapshotFlow { shell.launch == null }.first { it } }
+        // What an XBOX stream ended with may have a page of its own, with what to do about it
+        if (com.limelight.shell.xbox.XBOX_BUILT && com.limelight.shell.xbox.XboxHandOver.showProblem(shell, r)) {
+            results.value = null
+            return@LaunchedEffect
+        }
         feedback.play(Cue.OPEN)
         results.value = null
         shell.result = r
@@ -466,14 +475,17 @@ fun Shell(
         }
     }
     // Try again: the same game on the same PC, started the way Home starts it (the per-game settings are read again);
-    // a PlayStation stream starts the same console again
+    // a console's stream starts the same console again
     fun retryStream() {
         val r = shell.result ?: return
         shell.result = null
-        if (r.consoleId.isNotEmpty()) {
-            activity?.let { com.limelight.shell.ps.startPsStream(it, r.consoleId, r.pcName, feedback) }
-            return
+        when (r.side) {
+            com.limelight.shell.side.PlatformSide.PLAYSTATION -> activity?.let { com.limelight.shell.ps.startPsStream(it, r.consoleId, r.pcName, feedback) }
+            com.limelight.shell.side.PlatformSide.XBOX ->
+                if (com.limelight.shell.xbox.XBOX_BUILT) activity?.let { com.limelight.shell.xbox.launchXboxStream(it, r.consoleId, r.pcName, feedback) }
+            com.limelight.shell.side.PlatformSide.PC -> Unit
         }
+        if (r.side != com.limelight.shell.side.PlatformSide.PC) return
         scope.launch {
             val target = if (r.pcUuid.isEmpty()) null else repo.awaitPc(r.pcUuid, 4_000) { it.paired && it.online }
             if (target == null) {
@@ -547,7 +559,15 @@ fun Shell(
             handOverToStream()
         }
     }
-    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { handOverToStream() }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { handOverToStream(); restLaunchTunnel() }
+    // The next start's tunnel compiles while the player looks around, never when he starts something
+    val tunnels = !tv && !appearance.reducedMotion && supportsHyperspaceTunnel()
+    if (tunnels) LaunchedEffect(lifecycle, shell.launch == null) {
+        if (shell.launch == null) lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(TUNNEL_AHEAD_MS)
+            withContext(Dispatchers.IO) { prepareLaunchTunnel(activityContext) }
+        }
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
         val arrival = StreamExit.take()
         if (arrival != null || returningFromStream.value) feedback.play(Cue.STREAM_END)
@@ -982,8 +1002,8 @@ fun Shell(
                         is Screen.PsSettings -> com.limelight.shell.ps.PsSettingsScreen(profileStore, appearance, update, screen.ps5, screen.startTab, screen.startRow)
                         is Screen.PsSettingsSearch -> com.limelight.shell.ps.PsSettingsScreen(profileStore, appearance, update, screen.ps5, search = true)
                         is Screen.Xbox -> if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.XboxScreen(screen)
-                        is Screen.XboxSettings -> if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.XboxSettingsScreen(profileStore, screen.startTab, screen.startRow)
-                        is Screen.XboxSettingsSearch -> if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.XboxSettingsScreen(profileStore, search = true)
+                        is Screen.XboxSettings -> if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.XboxSettingsScreen(profileStore, appearance, update, screen.startTab, screen.startRow)
+                        is Screen.XboxSettingsSearch -> if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.XboxSettingsScreen(profileStore, appearance, update, search = true)
                         is Screen.Artwork -> ArtworkScreen(screen)
                         is Screen.GameSettings -> GameSettingsScreen(screen, profileStore, appearance)
                         Screen.DebugInfo -> DebugInfoScreen()
@@ -1154,14 +1174,16 @@ fun Shell(
                 value = launch?.takeUnless { it.app.nvApp.isInputOnly }
                     ?.let { item -> activity?.let { withContext(Dispatchers.IO) { StreamLoader.parametersFor(it, item.pc.uuid, item.app.id) } } }.orEmpty()
             }
-            LaunchOverlay(
+            // The tunnel's own light is dark in the light theme too, and so are the texts over it
+            val passage = remember(appearance, tunnels) { com.limelight.shell.side.PlatformSide.PC.passageColors(appearance, systemAccentHue(activityContext), tunnel = tunnels) }
+            CompositionLocalProvider(LocalDelosColors provides passage) { LaunchOverlay(
                 launch?.let { LaunchCard(it.id, it.app.name, launchLine.value ?: StreamLoader.greeting(res, it.pc.name),
                     appArt(it.pc, it.app, it.image), it.background, launchLogo, launchParameters) },
                 // A TV shows the calm launch scene in place of the hyperspace tunnel (as StreamLoader does)
                 appearance.reducedMotion || tv,
                 instantExit = launchExitInstant.value,
                 onCancel = ::cancelLaunch,
-            )
+            ) }
             ProblemOfferCard(if (shell.offerShown) shell.problem else null, haze, appearance.reducedMotion, onReport = { reportProblem(ReportMode.UPLOAD) }, onSaveToDownloads = { reportProblem(ReportMode.DOWNLOADS) }, onDismiss = ::dismissProblem)
             UpdateOfferCard(
                 if (updateShown) updateState else null, haze, appearance.reducedMotion,
@@ -1303,7 +1325,7 @@ private fun HintBarLayer(shell: ShellState, entries: List<Hint>, note: String?, 
         )
         Box(Modifier.graphicsLayer { alpha = viewerHintsAlpha }) {
             com.limelight.shell.ui.ZoomedBar {
-                CompositionLocalProvider(LocalDelosColors provides com.limelight.shell.ui.onBackdrop()) { HintBar(entries, note = note, noteLabel = if (note != null) res.getString(R.string.shell_hint_library_label) else null, onTap = onTap) }
+                HintBar(entries, note = note, noteLabel = if (note != null) res.getString(R.string.shell_hint_library_label) else null, onTap = onTap)
             }
         }
     }
@@ -1317,7 +1339,10 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
     val adjust = if (adjustable) listOf(hint(Glyph.ADJUST, R.string.shell_hint_adjust)) else emptyList()
     if (shell.textEntry.isOpen) return textKeyboardHints(res, shell.textEntry)
     shell.portal?.let { return if (it.cancellable) listOf(hint(Glyph.B, R.string.shell_hint_cancel)) else emptyList() }
-    if (shell.result != null) return listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back_to_library, R.string.shell_hint_back))
+    shell.result?.let { result ->
+        val back = if (result.side == com.limelight.shell.side.PlatformSide.PC) R.string.shell_hint_back_to_library else R.string.ps_back_to_start
+        return listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, back, R.string.shell_hint_back))
+    }
     shell.picker?.let { request ->
         return when (request.popup) {
             is RowPopup.Options -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_close))
@@ -1370,7 +1395,7 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
             }
             Screen.Settings -> adjust + listOfNotNull(hint(Glyph.L1, R.string.shell_hint_previous_tab), hint(Glyph.R1, R.string.shell_hint_next_tab), hint(Glyph.Y, R.string.shell_hint_search), hint(Glyph.A, R.string.shell_hint_change), optionsHint, hint(Glyph.B, R.string.shell_hint_back))
             Screen.SettingsSearch, is Screen.PsSettingsSearch, is Screen.XboxSettingsSearch -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
-            Screen.Start -> listOfNotNull(hint(Glyph.A, com.limelight.shell.screens.StartFocus.aHint(shell.startFocus)), hint(Glyph.MENU_LEFT, R.string.shell_hint_menu), optionsHint)
+            Screen.Start -> listOfNotNull(com.limelight.shell.screens.StartFocus.aHint(shell.startFocus)?.let { hint(Glyph.A, it) }, hint(Glyph.MENU_LEFT, R.string.shell_hint_menu), optionsHint)
             is Screen.Boot -> emptyList() // The intro says what to press itself
             is Screen.Tutorial -> emptyList() // Each page owns its input-aware hints
             is Screen.DeviceBenchmark -> emptyList() // The page owns its hints and its note
@@ -1421,6 +1446,9 @@ private fun textKeyboardHints(res: ShellText, entry: com.limelight.shell.keyboar
 
 /** How long after the stream window took over the launch overlay is swapped for the exit background (before the system snapshots the stopped window). */
 private const val HAND_OVER_DELAY_MS = 200L
+
+/** How long the shell is up before the next tunnel is made ready: after its own first frames and loading. */
+private const val TUNNEL_AHEAD_MS = 2_000L
 
 /**
  * Whether the side menu shows "Show hidden apps": only over the library it changes (a PC's home screen and the main

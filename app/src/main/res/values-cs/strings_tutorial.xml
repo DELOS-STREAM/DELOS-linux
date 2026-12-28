@@ -36,6 +36,7 @@
     <string name="tutorial_stream_chord_try">Stiskni současně %1$s a pak pusť</string>
     <string name="hint_guide_title">Guide v PC</string>
     <string name="hint_guide_handheld">Stiskni Guide nebo podrž Zpět půl sekundy a do PC se pošle tlačítko Guide: otevře Overlay služby Steam nebo Game Bar.</string>
+    <string name="hint_guide_back">Stiskni Guide nebo krátce Zpět a do PC se pošle tlačítko Guide: otevře Overlay služby Steam nebo Game Bar. Podržením Zpět otevřeš Task View ve Windows.</string>
     <string name="tutorial_leave_title">Odpojit, nebo ukončit</string>
     <string name="tutorial_leave_body">Volba Odpojit nechá hru běžet na PC, takže se můžeš později vrátit. Volba Ukončit aplikaci hru na PC bez ptaní zavře.</string>
     <string name="tutorial_leave_try">Vyber Odpojit</string>
@@ -44,7 +45,6 @@
     <string name="tutorial_leave_quit">Volba Ukončit aplikaci zavře hru na PC</string>
     <string name="tutorial_ps_select_tap">Krátce stiskni Select</string>
     <string name="tutorial_ps_select_hold">Podrž Select</string>
-    <string name="tutorial_ps_back_hold">Podrž Zpět</string>
 
     <string name="tutorial_swipe_try">Přejeď po řádku</string>
     <string name="tutorial_tap_try">Klepni na vybranou hru</string>

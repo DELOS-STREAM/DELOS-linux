@@ -27,6 +27,7 @@
     <string name="hint_ps_ps">PS 버튼</string>
     <string name="hint_ps_touchpad">터치패드</string>
     <string name="hint_ps_create">만들기</string>
+    <string name="hint_ps_press_back">뒤로 누르기</string>
     <string name="hint_ps_press_ps">PS 누르기</string>
     <string name="hint_ps_press_guide">Guide 누르기</string>
     <string name="hint_ps_press_l4">L4 누르기</string>
@@ -36,8 +37,8 @@
     <string name="hint_ps_note_handheld">휴대용 게임기에는 터치패드나 만들기 버튼이 없어서 이 버튼들이 대신해요.</string>
     <string name="hint_ps_note_deck">Steam Deck에는 PS 버튼, 터치패드, 만들기 버튼이 없어서 이 버튼들이 대신해요.</string>
     <string name="hint_ps_note_ps">터치패드와 만들기는 PlayStation에서처럼 작동해요.</string>
-    <string name="hint_ps_note_tv">일부 TV는 PS 또는 Guide 버튼을 직접 사용해요. 그럴 땐 대신 뒤로를 0.5초간 누르세요.</string>
-    <string name="hint_guide_note_tv">일부 TV는 이 버튼을 직접 사용해요. 그럴 땐 대신 뒤로를 0.5초간 누르세요.</string>
+    <string name="hint_ps_note_tv">일부 TV는 PS 또는 Guide 버튼을 직접 사용해요. 그럴 땐 대신 컨트롤러의 뒤로를 사용하세요.</string>
+    <string name="hint_guide_note_tv">일부 TV는 이 버튼을 직접 사용해요. 그럴 땐 대신 컨트롤러의 뒤로를 사용하세요.</string>
     <string name="hint_ps_remote">PlayStation에서 플레이하려면 컨트롤러를 연결하세요.</string>
     <string name="stream_tour_next">다음</string>
     <string name="stream_tour_back">이전</string>
@@ -58,4 +59,8 @@
     <string name="stream_tour_disconnect_ps">**%1$s**: 스트림을 끝내요. 게임은 콘솔에서 계속 실행돼요.</string>
     <string name="stream_tour_quit">**%1$s**: PC에서 게임을 닫고 스트림을 끝내요. 먼저 저장하세요!</string>
     <string name="stream_tour_rest">**%1$s**: 콘솔을 휴식 모드로 바꾸고 스트림을 끝내요. 게임은 일시 정지된 채로 남아요.</string>
+    <!-- The first XBOX stream: Back is the console's XBOX button -->
+    <string name="hint_xbox_back">여기서는 {BACK}가 누르고 있는 동안 **XBOX 버튼**이에요.</string>
+    <string name="hint_xbox_back_touch">여기서는 **뒤로 제스처**가 **XBOX 버튼**을 눌러요.</string>
+    <string name="stream_tour_more_xbox">**%1$s**: XBOX 버튼, 진동 같은 나머지 기능이 있어요.</string>
 </resources>

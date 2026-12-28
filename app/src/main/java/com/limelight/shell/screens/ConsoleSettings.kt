@@ -202,7 +202,7 @@ internal fun <T : ConsoleTab> ConsoleSettings(
     }
     val list: @Composable (Modifier) -> Unit = { listModifier ->
         // The rows stand on the side's background itself
-        CompositionLocalProvider(LocalDelosColors provides onBackdrop(), LocalBringIntoViewSpec provides bringIntoView, LocalEntranceStagger provides rememberEntranceStagger(tab)) {
+        CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalEntranceStagger provides rememberEntranceStagger(tab)) {
             key(tab) {
                 // One ring glides between the rows; the host carries the list's viewport, so the ring fades with the rows
                 SettingRowList(listModifier.settingListViewport(stage, scroll, SettingsLayout.listFade(compact))) {
@@ -233,10 +233,10 @@ internal fun <T : ConsoleTab> ConsoleSettings(
     Box(Modifier.fillMaxSize()) {
         FocusTransferTarget(transfer, holds = { turn.leaving })
         // "Settings", as on PC (#179): the status bar's badge says which ones
-        CompositionLocalProvider(LocalDelosColors provides onBackdrop()) { SettingsHeader(SettingsLayout.top(stage), headerTabs, tabIndex.coerceIn(0, tabs.lastIndex), ::changeTab,
+        SettingsHeader(SettingsLayout.top(stage), headerTabs, tabIndex.coerceIn(0, tabs.lastIndex), ::changeTab,
             title = { HeaderTitle(stringResource(R.string.settings_screen_title)) }, buttonBreath = searchBreath, list = navigation) {
             SearchCircle(searchBreath, navigation, { focusedKey }) { shell.onSettingsSearch?.invoke() }
-        } }
+        }
         if (compact) {
             // The list at full width and the description as a dock under it; where the dock leaves fewer than three whole rows the description
             // stands beside the list instead, the rows on two lines (SettingsFit)

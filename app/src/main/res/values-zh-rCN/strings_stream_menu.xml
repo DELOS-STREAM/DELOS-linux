@@ -140,6 +140,7 @@
     <string name="stream_exit_quitting_game">正在退出应用</string>
 
     <string name="stream_result_default_pc">电脑</string>
+    <string name="stream_result_default_console">主机</string>
     <string name="stream_result_try_again">重试</string>
     <string name="stream_result_back_to_library">返回应用库</string>
     <string name="stream_result_details">详情</string>
@@ -160,6 +161,7 @@
     <string name="stream_result_decoder">此设备无法启动视频解码器。</string>
     <string name="stream_result_decoder_details">视频解码器初始化失败。你的设备可能不支持所选的分辨率或帧率。</string>
     <string name="stream_result_connecting">连接电脑时出了点问题。</string>
+    <string name="stream_result_connecting_console">连接主机时出了点问题。</string>
     <string name="stream_result_no_video">没有收到来自电脑的视频。</string>
     <string name="stream_result_no_video_details">未收到来自电脑的视频。</string>
     <string name="stream_result_slow">网络连接跟不上。</string>
@@ -169,6 +171,7 @@
     <string name="stream_result_encoding">电脑报告了视频编码错误。</string>
     <string name="stream_result_encoding_details">电脑报告了致命的视频编码错误。\n\n请尝试关闭 HDR 模式、更改串流分辨率，或更改电脑的显示分辨率。</string>
     <string name="stream_result_ended">与电脑的连接意外结束。</string>
+    <string name="stream_result_ended_console">与主机的连接意外结束。</string>
     <string name="stream_result_terminated_details">连接已终止。\n\n错误代码：%1$s</string>
     <string name="stream_result_no_h264">此设备无法播放串流。</string>
     <string name="stream_result_no_h264_details">此设备或 ROM 不支持硬件加速的 H.264 播放。</string>

@@ -97,8 +97,8 @@
     <string name="settings_native_sounds_title">Sons da interface</string>
     <string name="settings_native_sounds_description">Reproduz cliques suaves ao navegar pelos menus do app DELOS. Desative para navegar em silêncio; o áudio do jogo transmitido não é afetado.</string>
 
-    <string name="settings_native_menu_buttons_title">Botões do menu do stream</string>
-    <string name="settings_native_menu_buttons_description">Pressione estes botões juntos e solte-os para abrir o menu do stream; um toque curto em Voltar também o abre. Guide vai para o PC, e segurar Voltar também o envia. Grave sua própria combinação ou escolha Não definido para desativar o atalho.</string>
+    <string name="settings_native_menu_buttons_title">Botão extra do menu do stream</string>
+    <string name="settings_native_menu_buttons_description">Select + Start pressionados juntos sempre abrem o menu do stream, em qualquer controle; um toque curto em Voltar também o abre. Adicione aqui um botão ou uma combinação sua, ou escolha Não definido para nenhum. Guide vai para o PC, e segurar Voltar também o envia.</string>
     <string name="settings_native_menu_buttons_record">Gravar botões</string>
     <string name="settings_native_menu_swipe_title">Deslizar para cima abre o menu</string>
     <string name="settings_native_menu_swipe_description">Abre o menu do stream quando você desliza de baixo para cima a partir da borda inferior. Toques que começam nessa área da borda ficam reservados para o gesto e não chegam ao jogo. Desative se isso atrapalhar os controles de toque.</string>
@@ -239,9 +239,9 @@
     <string name="settings_native_main_screen_swapped">Trocado</string>
     <string name="settings_native_help_main_screen_automatic">Usa o painel integrado maior para a biblioteca de apps e a transmissão. O outro painel é a tela auxiliar. Escolha para a disposição normal de duas telas.</string>
     <string name="settings_native_help_main_screen_swapped">Usa o painel integrado menor para a biblioteca de apps e a transmissão. O painel maior se torna a tela auxiliar. Escolha para inverter a disposição normal de duas telas.</string>
-    <string name="settings_back_game_bar_title">Voltar para Game Bar e Visão de Tarefas</string>
-    <string name="settings_back_game_bar_description">Toque em Voltar para Guide; segure para a Visão de Tarefas no Windows. O menu do stream abre com os botões do menu do stream.</string>
-    <string name="settings_menu_buttons_windows_back_description">Pressione estes botões juntos e solte-os para abrir o menu do stream. Voltar usa os atalhos do Windows e Guide vai para o PC. Grave sua própria combinação ou escolha Não definido para desativar o atalho.</string>
+    <string name="settings_back_game_bar_title">Voltar como Guide e Visão de Tarefas</string>
+    <string name="settings_back_game_bar_description">Nos streams de PC, um toque curto em Voltar é Guide (overlay do Steam, Game Bar) e segurar abre a Visão de Tarefas no Windows. Desativado: o toque curto abre o menu do stream e segurar é Guide. No PlayStation, Voltar é sempre o botão PS.</string>
+    <string name="settings_menu_buttons_windows_back_description">Select + Start pressionados juntos sempre abrem o menu do stream, em qualquer controle. Adicione aqui um botão ou uma combinação sua, ou escolha Não definido para nenhum.</string>
     <string name="settings_section_video">Qualidade do vídeo</string>
     <string name="settings_section_timing">Sincronização e decodificação</string>
     <string name="settings_section_network">Rede</string>

@@ -80,8 +80,8 @@
     <string name="shell_problem_report">Повідомити про проблему</string>
     <string name="shell_problem_dismiss">Закрити</string>
 
-    <string name="shell_button_capture_title">Натисни кнопки меню стріму</string>
-    <string name="shell_button_capture_note">Утримуй їх разом, потім відпусти. Підійде й одна кнопка, наприклад задня. Зачекай або торкнись, щоб скасувати.</string>
+    <string name="shell_button_capture_title">Натисни додаткову кнопку меню стріму</string>
+    <string name="shell_button_capture_note">Досить однієї кнопки, наприклад задньої. Для комбінації утримуй кнопки разом, потім відпусти. Зачекай або торкнись, щоб скасувати.</string>
 
     <string name="row_reset_to_profile">Значення профілю</string>
     <string name="row_reset">Скинути</string>

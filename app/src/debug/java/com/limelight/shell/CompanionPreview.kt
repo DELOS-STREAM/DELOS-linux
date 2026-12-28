@@ -48,6 +48,8 @@ import kotlinx.coroutines.flow.StateFlow
  * Nothing reaches a PC, a game or a stream: the keys go to a list in the log (`adb logcat -s CompanionPreview`).
  */
 internal object CompanionPreview {
+    private val streamSides = mapOf("stream_ps" to com.limelight.shell.side.PlatformSide.PLAYSTATION, "stream_xbox" to com.limelight.shell.side.PlatformSide.XBOX)
+
     fun from(intent: Intent): (@Composable () -> Unit)? {
         if (intent.getStringExtra("preview_screen") != "companion") return null
         val state = intent.getStringExtra("preview_state") ?: "shell"
@@ -177,13 +179,13 @@ internal object CompanionPreview {
         "shell_art" -> shell(GamePage(game(false, null).copy(logo = CompanionFakesContent.portal(900, 300))))
         "shell_square" -> shell(GamePage(game(false, null).copy(logo = CompanionFakesContent.portal(600, 600), completionSeconds = null)))
         "shell_long" -> shell(GamePage(game(false, null, WORST_GENRES).copy(name = "The Remarkably Extended Chronicles of an Improbable Journey: Collector's Edition")))
-        "stream", "stream_ps", "typing" -> CompanionState.Stream(
+        "stream", "stream_ps", "stream_xbox", "typing" -> CompanionState.Stream(
             "GAMING-PC", "Asterfall",
             StreamStats(1920, 1080, 119.9f, 120f, 119.9f, "HEVC", true, "c2.qti.hevc.decoder", null, 0f, 5, 1, 2.1f, 0f, -1f, -1f, -1f, 4400f).also {
                 it.measurements = StreamMeasurements(120f, 2.1f, 1f, .5f, completeToPresentMs = 22.5f, presentedOnePercentLowFps = 118f, receiveMbps = 48f, jitterMs = 1f, refreshHz = 120f)
             },
             // Long lists on purpose (30 special keys, 12 commands): the sheets page them with Previous / Next instead of scrolling
-            StreamCommands(FakeStreamMenuHost(initialUpscalerMode = 0, longLists = true).also { it.console = name == "stream_ps"; it.touch = true; it.everything = true }, LoggedTouch) { code, down ->
+            StreamCommands(FakeStreamMenuHost(initialUpscalerMode = 0, longLists = true).also { it.side = streamSides[name] ?: com.limelight.shell.side.PlatformSide.PC; it.touch = true; it.everything = true }, LoggedTouch) { code, down ->
                 android.util.Log.i("CompanionPreview", (if (down) "down " else "up   ") + KeyEvent.keyCodeToString(code))
             },
         )

@@ -27,6 +27,7 @@
     <string name="hint_ps_ps">Botón PS</string>
     <string name="hint_ps_touchpad">Panel táctil</string>
     <string name="hint_ps_create">Crear</string>
+    <string name="hint_ps_press_back">Pulsa Atrás</string>
     <string name="hint_ps_press_ps">Pulsa PS</string>
     <string name="hint_ps_press_guide">Pulsa Guide</string>
     <string name="hint_ps_press_l4">Pulsa L4</string>
@@ -36,8 +37,8 @@
     <string name="hint_ps_note_handheld">Una consola portátil no tiene panel táctil ni botón Crear, así que estos los sustituyen.</string>
     <string name="hint_ps_note_deck">El Steam Deck no tiene botón PS, panel táctil ni botón Crear, así que estos los sustituyen.</string>
     <string name="hint_ps_note_ps">El panel táctil y Crear funcionan como en tu PlayStation.</string>
-    <string name="hint_ps_note_tv">Algunas TV se reservan el botón PS o Guide. En ellas, mantén pulsado Atrás medio segundo.</string>
-    <string name="hint_guide_note_tv">Algunas TV se reservan este botón. En ellas, mantén pulsado Atrás medio segundo.</string>
+    <string name="hint_ps_note_tv">Algunas TV se reservan el botón PS o Guide. En ellas, usa Atrás en el mando de juego.</string>
+    <string name="hint_guide_note_tv">Algunas TV se reservan este botón. En ellas, usa Atrás en el mando de juego.</string>
     <string name="hint_ps_remote">Para jugar en tu PlayStation, conecta un mando.</string>
     <string name="stream_tour_next">Siguiente</string>
     <string name="stream_tour_back">Atrás</string>
@@ -58,4 +59,8 @@
     <string name="stream_tour_disconnect_ps">**%1$s** termina el stream. Tu juego sigue en la consola.</string>
     <string name="stream_tour_quit">**%1$s** cierra el juego en tu PC y termina el stream. ¡Guarda antes!</string>
     <string name="stream_tour_rest">**%1$s** pone la consola en reposo y termina el stream. Tu juego queda en pausa.</string>
+    <!-- The first XBOX stream: Back is the console's XBOX button -->
+    <string name="hint_xbox_back">Aquí, {BACK} es el **botón XBOX** mientras lo mantienes pulsado.</string>
+    <string name="hint_xbox_back_touch">Aquí, el **gesto Atrás** pulsa el **botón XBOX**.</string>
+    <string name="stream_tour_more_xbox">**%1$s** guarda el resto, como el botón XBOX y la vibración.</string>
 </resources>

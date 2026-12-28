@@ -1,27 +1,34 @@
 package com.limelight.xbox
 
 import java.util.Locale
-import java.util.concurrent.LinkedBlockingQueue
 
 /** What the run does now, in one short sentence. */
 internal enum class XboxStage(val sentence: String) {
     STARTING("Asking the console to start."),
     NEGOTIATING("Agreeing on the video with the console."),
     CONNECTING("Looking for the way to the console."),
-    COUNTING("Connected. Counting the video for one minute."),
+    STREAMING("Connected. Counting the video."),
     ENDING("Ending the session."),
 }
 
-/** One variant of the run; [label] is its button. */
-internal enum class XboxTest(val label: String, val identity: XboxIdentity, val offer: XboxOfferProfile) {
-    STANDARD("Test 1 (start here)", XboxIdentity.WINDOWS, XboxOfferProfile.BROWSER),
+/** One variant of the run; [label] is its button, [seconds] its length. Only one [withInput] tells the console of a controller. */
+internal enum class XboxTest(val label: String, val identity: XboxIdentity, val offer: XboxOfferProfile, val seconds: Int = 60, val withInput: Boolean = false) {
+    WITH_INPUT("Test with controller, 3 minutes (start here)", XboxIdentity.WINDOWS, XboxOfferProfile.BROWSER, seconds = 180, withInput = true),
+    STANDARD("Test 1", XboxIdentity.WINDOWS, XboxOfferProfile.BROWSER),
     SIZED_OFFER("Test 2", XboxIdentity.WINDOWS, XboxOfferProfile.SIZED),
-    ANDROID_IDENTITY("Test 3", XboxIdentity.ANDROID, XboxOfferProfile.BROWSER),
+    ANDROID_IDENTITY("Test 3", XboxIdentity.ANDROID, XboxOfferProfile.BROWSER);
+
+    val settings: XboxStreamSettings get() = XboxQuality.tried(XboxStreamSettings(identity, offer, seconds = seconds, withInput = withInput))
 }
 
-/** Everything a run found out. Holds nothing secret, so all of it may be shown and logged ([lines]). */
-internal class XboxReport(val test: XboxTest) {
+/** Everything a stream found out, under its [name]. Holds nothing secret, so all of it may be shown and logged ([lines]). */
+internal class XboxReport(val name: String, val settings: XboxStreamSettings) {
     var states: List<String> = emptyList()
+    /** The cloud's region that played. */
+    var region: XboxRegion? = null
+    /** How long the service took until the session was ready, with the time in its queue. */
+    var startMs: Long? = null
+    var queueMs = 0L
     val links = ArrayList<XboxLink>()
     var answer: List<String> = emptyList()
     var channelVersions: String? = null
@@ -30,14 +37,40 @@ internal class XboxReport(val test: XboxTest) {
     val triedCandidates = ArrayList<String>()
     var path: String? = null
     var channelsReady = false
-    val seconds = ArrayList<XboxSecond>()
+    /** The newest seconds, at most [KEPT]. */
+    val seconds = ArrayDeque<XboxSecond>()
+    var counted = 0
+        private set
+    val last: XboxSecond? get() = seconds.lastOrNull()
+    /** The pictures asked for, in their order; empty: whatever the console sends. */
+    val asked = ArrayList<XboxWantedPicture>().apply { settings.picture?.let(::add) }
+    private var milliseconds = 0L
+    /** How many seconds had a rate of so many tenths of a Mbit. */
+    private val rates = IntArray(1000)
+    private var most = 0.0
     var endReason: String? = null
     var failure: XboxException? = null
+
+    fun add(second: XboxSecond) {
+        counted++
+        milliseconds += second.durationMs
+        most = maxOf(most, second.megabits)
+        rates[(second.megabits * 10).toInt().coerceIn(rates.indices)]++
+        if (seconds.size == KEPT) seconds.removeFirst()
+        seconds += second
+    }
+
+    /** Changes of the controller's state that reached the run. */
+    var controllerChanges = 0
+    var firstRumble: XboxRumble? = null
+
+    /** Whether the session lived longer than a client without input is allowed to (KickForNoClientConnection after 55 to 60 s). */
+    val outlivedAMinute: Boolean get() = length() > MINUTE_LIMIT_MS
 
     /** Whether video came, and how well, in one sentence. */
     fun verdict(): String {
         failure?.let { return it.failure.sentence }
-        val last = seconds.lastOrNull()
+        val last = last
         return when {
             last == null || last.packetsTotal == 0L -> "The console connected, but no video came."
             last.framesTotal == 0L -> "Video packets came, but not one whole picture."
@@ -45,15 +78,23 @@ internal class XboxReport(val test: XboxTest) {
         }
     }
 
-    private fun length() = seconds.sumOf { it.durationMs }.coerceAtLeast(1)
-    fun framesPerSecond() = seconds.sumOf { it.frames } * 1000.0 / length()
-    fun megabits() = seconds.sumOf { it.videoBytes } * 8 / 1000.0 / length()
+    private fun length() = milliseconds.coerceAtLeast(1)
+    fun framesPerSecond() = (last?.framesTotal ?: 0) * 1000.0 / length()
+    fun megabits() = (last?.bytesTotal ?: 0) * 8 / 1000.0 / length()
+
+    /** The rate that 95 of 100 seconds do not exceed, to a tenth of a Mbit: a single burst does not lift it. */
+    fun mostlyUpTo(): Double {
+        var left = (counted * 95 + 99) / 100
+        return ((rates.indices.firstOrNull { left -= rates[it]; left <= 0 } ?: 0) + 1) / 10.0
+    }
 
     fun lines(): List<String> = buildList {
         add(verdict())
         failure?.let { add("Failed step: ${it.step}, HTTP ${it.status ?: "none"}, code ${it.code ?: "none"} (${it.failure})") }
-        add("Test: ${test.name}, identity ${test.identity.os}, offer ${test.offer.name}")
+        add("Test: $name, identity ${settings.identity.os}, offer ${settings.offer.name}")
         add("Session: ${counted(states, " → ")}")
+        region?.let { add("Region: ${XboxLog.code(it.name) ?: "?"}${if (it.default) ", the service's default" else ", chosen"}${XboxRegions.chosen?.takeIf { name -> name != it.name }?.let { ", because the chosen one refused" }.orEmpty()}") }
+        startMs?.let { add("Start: ready after ${it / 1000} s, ${queueMs / 1000} s of it in the queue") }
         if (links.isNotEmpty()) add("Connection: ${links.joinToString(" → ")}")
         answer.forEach { add("Answer: $it") }
         channelVersions?.let { add("Channel versions: $it") }
@@ -62,17 +103,32 @@ internal class XboxReport(val test: XboxTest) {
         if (triedCandidates.isNotEmpty()) add("Tried: ${counted(triedCandidates, ", ")}")
         path?.let { add("Path in use: $it") }
         if (XboxLink.SECURED in links) add("Data channels: ${if (channelsReady) "started" else "not started"}")
-        endReason?.let { add("Ended by the service: $it") }
-        val last = seconds.lastOrNull() ?: return@buildList
+        endReason?.let { add(if (it == "KickForStopCommand") "Ended: the game was quit in XBOX's own menu" else "Ended by the service: $it") }
+        val last = last ?: return@buildList
         add("Size: first ${last.firstPicture ?: "none"}, last ${last.picture ?: "none"}, ${last.pictureChanges} changes, H.264 profile ${last.profile} level ${last.level}")
-        add("Pictures: ${last.framesTotal} whole, ${last.framesDamagedTotal} damaged, ${rounded(framesPerSecond())} per second over ${seconds.size} s, ${last.keyframesTotal} keyframes")
-        add("Mbit/s: ${rounded(megabits())} on average, ${rounded(seconds.maxOf { it.megabits })} at most, ${test.identity.bitsPerSecond / 1_000_000} asked for")
-        add("Packets: ${last.packetsTotal} received, ${last.packetsLostTotal} lost, ${last.packetsRecoveredTotal} repaired, ${last.nacksTotal} asked again, ${last.keyframeRequestsTotal} keyframe requests")
+        add("Pictures: ${last.framesTotal} whole, ${last.framesDamagedTotal} damaged, ${rounded(framesPerSecond())} per second over $counted s, ${last.keyframesTotal} keyframes")
+        add("Quality: " + (asked.lastOrNull()?.let { XboxQuality.outcome(it, last.picture) } ?: "nothing asked for, ${last.picture ?: "no picture"} came") +
+            (if (asked.size > 1) " (before that ${asked.dropLast(1).joinToString(", ") { it.alias }})" else "") +
+            if (XboxQuality.trial != null) ", chosen on the test screen" else "")
+        add("Mbit/s: ${rounded(megabits())} on average, ${rounded(most)} in the highest second, ${rounded(mostlyUpTo())} or less in 95 % of them, ${settings.bitsPerSecond / 1_000_000} asked for")
+        add("Packets: ${last.packetsTotal} received, ${last.packetsLostTotal} lost, ${last.packetsRecoveredTotal} repaired, ${last.nacksTotal} asked again, ${last.packetsSlowTotal} of them late, ${last.packetsLateTotal} came too late, ${last.packetsTwiceTotal} twice, ${last.keyframeRequestsTotal} keyframe requests")
+        val trips = seconds.map { it.rttMs }.filter { it >= 0 }
+        if (trips.isNotEmpty()) add("Round trip: ${trips.min()} to ${trips.max()} ms, ${trips.average().toInt()} on average, by ${last.rttSource}")
         add("Sound packets: ${last.audioPacketsTotal}; unknown packets: ${last.unknownPacketsTotal}")
+        val input = last.input
+        add("Outlived 60 s: ${if (outlivedAMinute) "YES" else "NO"}, it ran ${length() / 1000} s${settings.seconds?.let { " of $it s" }.orEmpty()}")
+        add("Input sent: ${input.metadata} client metadata, ${input.reports} changes, ${input.heartbeats} heartbeats; ${input.failures} failed, ${input.restarts} restarts")
+        if (settings.withInput) add("Controller: $controllerChanges changes of your controller seen")
+        add("Rumble received: ${input.rumbles}${firstRumble?.let { ", first $it" }.orEmpty()}")
         add("Per second (pictures/Mbit): " + seconds.joinToString(" ") { "${it.frames}/${rounded(it.megabits)}" })
     }
 
     companion object {
+        /** The service ended sessions without input 58 s after the connection (first live test). */
+        const val MINUTE_LIMIT_MS = 62_000L
+
+        const val KEPT = 180
+
         fun rounded(value: Double): String = String.format(Locale.ROOT, "%.1f", value)
 
         /** Neighbouring equal items as one with their number. */
@@ -88,190 +144,52 @@ internal class XboxReport(val test: XboxTest) {
 }
 
 /**
- * The first light on a console: starts a session, connects, counts the incoming video for a minute and ends the session, whatever happens
+ * The first light on a console: starts a session, connects, counts the incoming video for the test's length and ends the session, whatever happens
  * on the way. Blocking; an interrupt of the thread stops it (the session is still ended).
  */
 internal class XboxFirstLight(
     private val http: XboxHttp, private val tokens: XboxTokens, private val store: XboxStore, private val transports: XboxTransportFactory,
     private val clock: XboxClock, private val log: XboxLog, private val uuid: () -> String,
 ) {
-    interface Progress {
-        fun stage(stage: XboxStage)
-        fun second(second: XboxSecond)
+    /** The newest state of the player's controller; from any thread. Runs without input ignore it. */
+    fun controller(pad: XboxPad) {
+        val (run, report) = running ?: return
+        report.controllerChanges++
+        run.controller(0, pad)
     }
+
+    @Volatile private var running: Pair<XboxRun, XboxReport>? = null
 
     fun consoles(): List<XboxConsole> = XboxApi(http, tokens, XboxIdentity.WINDOWS, log).consoles()
 
-    fun run(console: XboxConsole, test: XboxTest, locale: String, timezoneOffsetMinutes: Int, progress: Progress): XboxReport {
-        val report = XboxReport(test)
-        log.line("run: test ${test.name}, identity ${test.identity.os}, offer ${test.offer.name}")
-        val api = XboxApi(http, tokens, test.identity, log)
+    fun run(console: XboxConsole, test: XboxTest, locale: String, timezoneOffsetMinutes: Int, progress: XboxRun.Listener): XboxReport =
+        run(console, test.name, test.settings, locale, timezoneOffsetMinutes, progress)
+
+    fun run(console: XboxConsole, name: String, settings: XboxStreamSettings, locale: String, timezoneOffsetMinutes: Int, progress: XboxRun.Listener): XboxReport {
+        val report = XboxReport(name, settings)
+        log.line("run: test $name, identity ${settings.identity.os}, offer ${settings.offer.name}")
+        val api = XboxApi(http, tokens, settings.identity, log)
         val session = XboxSession(api, tokens, store, clock, log)
         try {
             progress.stage(XboxStage.STARTING)
             // The region that knows the console is the one that starts it
             api.consoles()
             try {
-                session.start(console, locale, timezoneOffsetMinutes)
+                session.start(XboxTarget.console(console.id), locale, timezoneOffsetMinutes)
             } finally {
                 report.states = session.states.toList()
             }
-            Run(session, report, progress).stream()
+            val run = XboxRun(session, settings, transports, null, store, clock, log, uuid, report, progress)
+            running = run to report
+            run.run()
         } catch (e: XboxException) {
             report.failure = e
         } finally {
+            running = null
             progress.stage(XboxStage.ENDING)
             session.close()
         }
         report.lines().forEach { log.line("result: $it") }
         return report
-    }
-
-    /** The part of a run that has a transport. */
-    private inner class Run(private val session: XboxSession, private val report: XboxReport, private val progress: Progress) {
-        private val inbox = LinkedBlockingQueue<XboxEvent>()
-        private val local = ArrayList<XboxCandidate>()
-        private var localComplete = false
-        private val tried = HashSet<String>()
-        private var pathFoundAt: Long? = null
-        private var keyframeRequests = 0
-        private lateinit var transport: XboxTransport
-        private lateinit var channels: XboxChannels
-
-        fun stream() {
-            progress.stage(XboxStage.NEGOTIATING)
-            val bitrate = report.test.identity.bitsPerSecond
-            val opened = transports.open(XboxOffer.audioSection(), XboxOffer.videoSection(report.test.offer, bitrate), bitrate) { inbox.put(it) }
-                ?: throw XboxException(XboxFailure.TRANSPORT, "transport")
-            opened.use {
-                transport = it
-                channels = XboxChannels(it, store.installId, uuid, clock::now, log)
-                negotiate(bitrate)
-                progress.stage(XboxStage.CONNECTING)
-                connect()
-                progress.stage(XboxStage.COUNTING)
-                count()
-            }
-        }
-
-        private fun negotiate(bitrate: Int) {
-            val own = transport.offer()?.let(XboxDescription::read) ?: throw XboxException(XboxFailure.TRANSPORT, "offer")
-            val peer = XboxLocalPeer(own.usernameFragment ?: throw XboxException(XboxFailure.TRANSPORT, "offer"), own.password.orEmpty(),
-                own.fingerprint.orEmpty().substringAfter(' '), own.sessionId ?: "1")
-            log.hide(peer.usernameFragment, peer.password, peer.fingerprint, peer.sessionId)
-            val offer = XboxOffer.build(report.test.offer, bitrate, peer)
-            XboxDescription.read(offer).redacted().forEach { log.line("offer: $it") }
-
-            val exchange = session.exchangeOffer(offer)
-            val sdp = exchange.text("sdp")!!
-            val answer = XboxDescription.read(sdp)
-            log.hide(answer.usernameFragment, answer.password, answer.fingerprint?.substringAfter(' '), answer.sessionId)
-            answer.redacted().forEach { log.line("answer: $it") }
-            report.answer = answer.media.map { it.summary() }
-            report.channelVersions = XboxExchange.channelVersions(exchange)
-            answer.problem()?.let { throw XboxException(XboxFailure.REFUSED, "answer", 200, it) }
-            if (!transport.setAnswer(sdp)) throw XboxException(XboxFailure.UNREADABLE, "answer", 200, "not_accepted_by_transport")
-
-            val until = clock.now() + GATHER_LIMIT_MS
-            while (!localComplete && clock.now() < until) next(until)
-            report.localCandidates = local.map { it.kind }
-            session.sendCandidates(local, peer.usernameFragment)
-        }
-
-        private fun connect() {
-            val ipv6 = local.any { XboxAddress.routedIpv6(it.address) }
-            session.configuration()?.child("serverDetails")?.let { offerCandidates(XboxCandidates.fromConfiguration(it), ipv6) }
-            val startedAt = clock.now()
-            var nextPoll = startedAt
-            var complete = false
-            while (XboxLink.SECURED !in report.links) {
-                val now = clock.now()
-                pathFoundAt.let { found ->
-                    if (found != null && now - found >= SECURE_LIMIT_MS) throw XboxException(XboxFailure.NOT_SECURED, "secured connection")
-                    if (found == null && now - startedAt >= PATH_LIMIT_MS) throw XboxException(XboxFailure.NO_PATH, "network path")
-                }
-                if (!complete && now >= nextPoll) {
-                    session.candidates()?.let { batch ->
-                        batch.candidates.filter { it.text !in tried }.forEach { report.remoteCandidates += it.kind }
-                        offerCandidates(batch.candidates, ipv6)
-                        complete = batch.complete
-                    }
-                    nextPoll = now + CANDIDATES_EVERY_MS
-                }
-                next(now + CANDIDATES_EVERY_MS)
-            }
-            report.path = transport.selectedPath()?.let { (ours, theirs) -> "${ours.kind} → ${theirs.kind}" }
-            log.line("connected: ${report.path ?: "path unknown"}")
-        }
-
-        private fun offerCandidates(remote: List<XboxCandidate>, ipv6: Boolean) {
-            remote.forEach { tried += it.text }
-            for (candidate in XboxCandidates.expand(remote, ipv6)) {
-                if (!tried.add("${candidate.address} ${candidate.port}")) continue
-                val taken = transport.addCandidate(candidate)
-                if (taken) report.triedCandidates += candidate.kind
-                log.line("candidate: ${candidate.kind}${if (taken) "" else ", not accepted"}")
-            }
-        }
-
-        private fun count() {
-            val until = clock.now() + COUNT_SECONDS * 1000L + COUNT_GRACE_MS
-            while (report.seconds.size < COUNT_SECONDS && clock.now() < until) {
-                next(until)
-                (channels.endReason ?: session.ended)?.let { reason ->
-                    report.endReason = reason
-                    throw XboxException(XboxFailure.ENDED_BY_SERVICE, "stream", code = reason)
-                }
-            }
-            report.channelsReady = channels.ready
-        }
-
-        /** Handles the next event, waiting for it at most until [until] and never longer than half a second, so that limits are checked. */
-        private fun next(until: Long) {
-            when (val event = clock.take(inbox, (until - clock.now()).coerceIn(1, 500)) ?: return) {
-                is XboxEvent.Link -> link(event.link)
-                is XboxEvent.LocalCandidate -> { log.hide(event.candidate.address); local += event.candidate }
-                XboxEvent.LocalCandidatesComplete -> localComplete = true
-                is XboxEvent.ChannelOpen -> { log.line("channel open: ${event.label}"); channels.opened(event.label) }
-                is XboxEvent.ChannelText -> channels.received(event.label, event.text)
-                is XboxEvent.Second -> second(event.second)
-            }
-            report.channelsReady = channels.ready
-        }
-
-        private fun link(link: XboxLink) {
-            log.line("connection: $link")
-            if (report.links.lastOrNull() != link) report.links += link
-            when (link) {
-                XboxLink.PATH_FOUND -> if (pathFoundAt == null) pathFoundAt = clock.now()
-                XboxLink.FAILED -> throw XboxException(when {
-                    XboxLink.SECURED in report.links -> XboxFailure.CONNECTION_LOST
-                    pathFoundAt != null -> XboxFailure.NOT_SECURED
-                    else -> XboxFailure.NO_PATH
-                }, "connection")
-                XboxLink.DISCONNECTED, XboxLink.CLOSED -> throw XboxException(XboxFailure.CONNECTION_LOST, "connection")
-                else -> {}
-            }
-        }
-
-        private fun second(second: XboxSecond) {
-            report.seconds += second
-            if (second.keyframeRequestsTotal > keyframeRequests) channels.requestKeyframe()
-            keyframeRequests = second.keyframeRequestsTotal
-            if (second.number == 1 || second.number % 10 == 0) {
-                log.line("second ${second.number}: ${second.picture ?: "no picture yet"}, ${second.frames} pictures, " +
-                    "${XboxReport.rounded(second.megabits)} Mbit, ${second.packetsLost} lost")
-            }
-            progress.second(second)
-        }
-    }
-
-    companion object {
-        const val COUNT_SECONDS = 60
-        const val COUNT_GRACE_MS = 10_000L
-        const val GATHER_LIMIT_MS = 2_000L
-        const val CANDIDATES_EVERY_MS = 500L
-        const val PATH_LIMIT_MS = 30_000L
-        const val SECURE_LIMIT_MS = 12_000L
     }
 }

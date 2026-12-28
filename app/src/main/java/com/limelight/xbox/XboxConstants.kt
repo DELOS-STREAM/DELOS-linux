@@ -12,19 +12,33 @@ internal object XboxConstants {
     const val TRANSFER_SCOPE = "service::http://Passport.NET/purpose::PURPOSE_XBOX_CLOUD_CONSOLE_TRANSFER_TOKEN"
     const val STREAMING_CLIENT = "XboxComBrowser"
 
-    // Addresses (2.2, 4.1)
+    // Addresses (2.2, 4.1, 4.4)
     const val DEVICE_CODE_URL = "https://login.microsoftonline.com/consumers/oauth2/v2.0/devicecode"
     const val TOKEN_URL = "https://login.microsoftonline.com/consumers/oauth2/v2.0/token"
     const val USER_TOKEN_URL = "https://user.auth.xboxlive.com/user/authenticate"
     const val XSTS_URL = "https://xsts.auth.xboxlive.com/xsts/authorize"
     const val TRANSFER_TOKEN_URL = "https://login.live.com/oauth20_token.srf"
-    const val HOME_OFFERING = "xhome"
-    const val HOME_LOGIN_URL = "https://$HOME_OFFERING.gssv-play-prod.xboxlive.com/v2/login/user"
     const val DEVICE_LIST_URL = "https://xccs.xboxlive.com/lists/devices?queryCurrentDevice=false&includeStorageDevices=true"
+
+    // The public catalogue (4.3), without an account: names, publisher and two pictures. The full set (RemoteHighSapphire0) takes 10 to 20 s
+    // for 100 products or is given up, this one about 1 s (measured 2026-12-28)
+    fun catalogUrl(market: String, locale: String, hydration: String) = "https://catalog.gamepass.com/v3/products?market=$market&language=$locale&hydration=$hydration"
+    val CATALOG_HEADERS: Map<String, String> get() = mapOf("ms-cv" to "${java.util.UUID.randomUUID().toString().replace("-", "").take(22)}.0",
+        "calling-app-name" to "Xbox Cloud Gaming Web", "calling-app-version" to "26.1.97")
+
+    // Commands to a console (4.2)
+    const val COMMANDS_URL = "https://xccs.xboxlive.com/commands"
+    val COMMAND_HEADERS = mapOf("x-xbl-contract-version" to "4", "skillplatform" to "RemoteManagement", "x-xbl-client-name" to "XboxApp",
+        "x-xbl-client-type" to "UWA", "x-xbl-client-version" to "39.39.22001.0")
+
+    /** The signed-in player's own profile (4.4). */
+    const val PROFILE_URL = "https://profile.xboxlive.com/users/me/profile/settings?settings=GameDisplayPicRaw,Gamerscore,Gamertag"
 
     // Relying parties (2.2): the slash is part of the first, and missing from the second
     const val STREAMING_PARTY = "http://gssv.xboxlive.com/"
     const val WEB_PARTY = "http://xboxlive.com"
+    /** The Store's, for the plan's play time (4.3). */
+    const val STORE_PARTY = "http://mp.microsoft.com/"
 
     /** The key of the first message on the control channel (8.2). */
     const val CONTROL_ACCESS_KEY = "4BDB3609-C1F1-4195-9B37-FEFF45DA8B8E"

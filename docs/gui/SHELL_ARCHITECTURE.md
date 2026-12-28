@@ -65,7 +65,7 @@ The library performance constraints are kept:
 ### 1.5 Launch scene and stream overlays
 
 1. LaunchOverlay and StreamLoader form one scene.
-2. AGSL dive effects use the older-device ring fallback.
+2. The launch tunnels are OpenGL ES 3 in a TextureView, on one renderer both windows share ([START_AND_HOME.md](START_AND_HOME.md#61-the-tunnel)); older devices keep the ring.
 3. `StreamMenu` provides the configured button combo/edge gesture and the On/Compact/Off overlay cycle (the Statistics
    page's rows switch through it, `setOverlay`). The menu is
    specified in [STREAM_MENU.md](STREAM_MENU.md).
@@ -201,13 +201,13 @@ There are three outcomes.
 | Title | Short, Unbounded: "Couldn't start the stream", "Connection lost", "The PC closed the stream". |
 | Sentence | One calm Figtree sentence. |
 | Pill **Try again** | Primary, focused first. It starts the same game on the same PC through `GameActions.start` → `GameLauncher`, so the per-app settings are read again. An offline PC or a game that is gone gets a toast. |
-| Pill **Back to library** | The second of the two pills. |
+| Pill **Back to library** | The second of the two pills. After a console's stream it is **Back to start** (`resultBack`), in the hint bar too: a console has no library. |
 | **Details** | Never open by default. It expands the technical text: stage, error code and the former dialogs' hints (permission, timeout, firewall ports, blocked network, DRM, HDR). |
 
 | Input | Action |
 |---|---|
 | A / Enter | Activate. |
-| B | **B = Back to library**. |
+| B | **B = the second pill**. |
 | D-pad left/right | Moves between the pills. |
 | D-pad **down** | Reaches **Details**. |
 | Menu buttons | Do nothing. |
@@ -218,6 +218,11 @@ The focus stays inside the overlay. The overlay asks for no confirmation.
 
 `describeStreamFailure` (pure, `StreamResult.kt`) maps stage / MoonBridge error code / ports / blocked network to
 title, sentence and details. `StreamResultTest` covers each case.
+
+A console (PlayStation, XBOX) has its own words, shared by both and without a brand: `describeConsoleStreamFailure`, with the three Remote
+Play refusals of `describePlayStationStreamFailure` and the service's reason of an XBOX in the details. Nothing a console's stream ends with
+speaks of a PC, a host or a library, and no advice for a PC appears; that holds for the notice of a poor connection and the companion window
+too. `ConsoleResultTest` walks these texts in all ten languages.
 
 ### 4.5 Loader on every start
 

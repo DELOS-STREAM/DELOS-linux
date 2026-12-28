@@ -10,29 +10,36 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.limelight.R
+import com.limelight.binding.video.AmbientSettings
+import com.limelight.ps.PsPrefs
 import com.limelight.shell.LocalShell
 import com.limelight.shell.Screen
 import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.platform.LocalActivity
 import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.platform.SharedPreferences
 import com.limelight.shell.platform.stringResource
-import com.limelight.shell.ps.rememberPsMicrophone
+import com.limelight.shell.ps.ConsoleBitrate
+import com.limelight.shell.ps.ConsoleSettingsKind
+import com.limelight.shell.ps.EDGE_BLUR_KEY
+import com.limelight.shell.ps.PsSettingsLogic
+import com.limelight.shell.ps.PsSettingsTab
+import com.limelight.shell.ps.consoleRows
+import com.limelight.shell.ps.edgeBlurRow
+import com.limelight.shell.screens.AmbientPreview
 import com.limelight.shell.screens.ConsoleRow
 import com.limelight.shell.screens.ConsoleSection
 import com.limelight.shell.screens.ConsoleSettings
 import com.limelight.shell.screens.ConsoleTab
 import com.limelight.shell.screens.settingSearchTerms
-import com.limelight.shell.settings.SettingKind
-import com.limelight.shell.settings.SettingSpec
+import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.SettingsCapabilities
-import com.limelight.shell.settings.SettingsHelp
 import com.limelight.shell.settings.StreamSettingsStore
-import com.limelight.shell.settings.choiceLabel
-import com.limelight.shell.settings.nextSettingChoice
 import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.side.ShellSide
 import com.limelight.shell.ui.RowValue
 import com.limelight.shell.ui.Symbols
+import com.limelight.shell.ui.isTvDevice
 import com.limelight.shell.ui.textResources
 import com.limelight.xbox.XboxPrefs
 import kotlinx.coroutines.Dispatchers
@@ -45,97 +52,114 @@ private const val WHO = "xbox_who"
 private const val SIGN_IN = "xbox_sign_in"
 private const val SIGN_OUT = "xbox_sign_out"
 private const val FORMAT = "xbox_format"
-private const val SIZE = "xbox_size"
 
-/** The tabs of the XBOX settings; a key without `xbox_` is one of the app's own settings, kept in the console's file ([XboxPrefs]). */
-internal enum class XboxSettingsTab(@StringRes override val label: Int, override val icon: String, override val sections: List<ConsoleSection>) : ConsoleTab {
-    STREAM(R.string.settings_tab_stream, Symbols.CAST, listOf(
-        ConsoleSection(R.string.settings_section_video, listOf(SIZE, XboxPrefs.EXPERIMENTAL_1440P, "list_fps", FORMAT)),
+/**
+ * The tabs of the XBOX settings, nearly the PlayStation's (owner, 2026-12-28): a tab [like] one of those has its rows ([consoleRows]), without
+ * what an XBOX cannot do ([XboxSettingsTab.KIND]) and with the console's own `xbox_` rows. The values are the console's own ([XboxPrefs]).
+ */
+internal enum class XboxSettingsTab(@StringRes override val label: Int, override val icon: String, val like: PsSettingsTab?, own: List<ConsoleSection>? = null) : ConsoleTab {
+    STREAM(R.string.settings_tab_stream, Symbols.CAST, PsSettingsTab.STREAM, listOf(
+        ConsoleSection(R.string.settings_section_video, listOf(XboxPrefs.SIZE, XboxPrefs.FPS, XboxPrefs.BITRATE, PsPrefs.AUTO_BITRATE, FORMAT,
+            PsPrefs.METERED_BITRATE, PsPrefs.METERED_AUTO_BITRATE)),
         ConsoleSection(R.string.settings_section_timing, listOf(XboxPrefs.FRAME_PACING)),
     )),
-    PICTURE(R.string.ps_settings_tab_picture, Symbols.MONITOR, listOf(
-        ConsoleSection(R.string.settings_section_picture, listOf("list_video_scale_mode")),
-        ConsoleSection(R.string.settings_native_section_statistics, listOf("checkbox_enable_perf_overlay")),
-    )),
-    CONTROLS(R.string.settings_tab_controls, Symbols.SPORTS_ESPORTS, listOf(
-        ConsoleSection(R.string.settings_section_controllers, listOf("checkbox_enable_rumble", "checkbox_flip_face_buttons", "seekbar_deadzone")),
-    )),
-    AUDIO(R.string.settings_tab_audio, Symbols.GRAPHIC_EQ, listOf(ConsoleSection(R.string.xbox_settings_section_voice, listOf(XboxPrefs.MICROPHONE)))),
-    ACCOUNT(R.string.xbox_settings_tab_account, Symbols.ACCOUNT_CIRCLE, listOf(
+    PICTURE(R.string.ps_settings_tab_picture, Symbols.MONITOR, PsSettingsTab.PICTURE),
+    NETWORK(R.string.ps_settings_tab_network, Symbols.NETWORK_CHECK, PsSettingsTab.NETWORK),
+    CONTROLS(R.string.settings_tab_controls, Symbols.SPORTS_ESPORTS, PsSettingsTab.CONTROLLER),
+    AUDIO(R.string.settings_tab_audio, Symbols.GRAPHIC_EQ, PsSettingsTab.AUDIO),
+    APPEARANCE(R.string.settings_tab_appearance, Symbols.APPEARANCE, PsSettingsTab.APPEARANCE),
+    ACCOUNT(R.string.xbox_settings_tab_account, Symbols.ACCOUNT_CIRCLE, null, listOf(
         ConsoleSection(R.string.xbox_game_pass, listOf(PLAN, HOURS)),
         ConsoleSection(R.string.xbox_account, listOf(WHO, SIGN_IN, SIGN_OUT)),
     ));
 
+    override val sections: List<ConsoleSection> = own ?: like!!.sections
+        .map { it.copy(keys = it.keys.filter { key -> key !in LEFT_OUT }) }.filter { it.keys.isNotEmpty() }
     override val saves: Boolean get() = this != ACCOUNT
 
     companion object {
-        /** What a console can stream of the app's own choices. */
-        val ALLOWED = mapOf("list_fps" to setOf("30", "60"), XboxPrefs.FRAME_PACING to setOf("balanced", "latency", "smoothness"),
-            "list_video_scale_mode" to setOf("fit", "fill"))
+        /** An XBOX: 30 or 60 pictures of H.264 without HDR, whose bitrate ends where its quality tier does. */
+        val KIND = ConsoleSettingsKind(
+            hidden = LEFT_OUT, codecs = setOf(com.limelight.shell.settings.VideoCodec.H264),
+            allowed = mapOf(XboxPrefs.FPS to setOf("30", "60"), XboxPrefs.FRAME_PACING to XboxPrefs.PACING_MODES),
+            help = mapOf(XboxPrefs.FPS to R.string.ps_help_list_fps, XboxPrefs.BITRATE to R.string.xbox_settings_bitrate_help),
+            texts = mapOf(PsPrefs.METERED_BITRATE to R.string.xbox_settings_metered_bitrate_help, PsPrefs.GYRO_AIM to R.string.xbox_settings_gyro_aim_help),
+            bitrate = ConsoleBitrate({ XboxPrefs.MAX_BITRATE_KBPS }, XboxPrefs::sureKbps, XboxPrefs::reportedKbps, R.string.xbox_settings_bitrate_note),
+            gyroAimHeld = R.string.xbox_settings_gyro_aim_lt, internetPlay = false,
+            settings = { tab, row -> Screen.XboxSettings(entries.firstOrNull { it.like?.name == tab }?.name, row) },
+        )
+
+        /** The tabs with a row this device shows. */
+        fun visible(hidden: Set<String>): List<XboxSettingsTab> = entries.filter { tab ->
+            tab.sections.any { section -> section.keys.any { it.startsWith("ps_") || it.startsWith("xbox_") || it !in hidden } }
+        }
     }
 }
 
-/** The XBOX settings on the console settings' screen ([ConsoleSettings]): the stream's rows from the app's catalog and the account. */
+/**
+ * The PlayStation's rows an XBOX does not have: its picture has one format (the FORMAT row says which), its size row is its own, the bitrate
+ * has no lock (nothing comes above the slider's end), a DualSense's motors and touchpad have nothing to play on it, and internet play is PSN's. The microphone waits for the
+ * second offer the service wants for it.
+ */
+private val LEFT_OUT = setOf(XboxPrefs.RESOLUTION, "video_format", "checkbox_enable_hdr", PsPrefs.UNLOCK_BITRATE, PsPrefs.DUALSENSE_USB,
+    PsPrefs.TOUCHSCREEN_TOUCHPAD, PsPrefs.MICROPHONE, "ps_internet_play", PsPrefs.INTERNET_HANDOVER, "ps_psn_sign_out")
+
+/** The XBOX settings on the console settings' screen ([ConsoleSettings]): the stream's rows and the account. */
 @Composable
-internal fun XboxSettingsScreen(profiles: ProfileStore, startTab: String? = null, startRow: String? = null, search: Boolean = false) {
+internal fun XboxSettingsScreen(
+    profiles: ProfileStore, appearance: Appearance, updateAppearance: ((Appearance) -> Appearance) -> Unit,
+    startTab: String? = null, startRow: String? = null, search: Boolean = false,
+) {
     LaunchedEffect(Unit) { ShellSide.set(PlatformSide.XBOX) }
     val context = LocalContext.current
     val res = textResources()
     profiles.catalog.refresh(res)
     val prefs = remember { XboxPrefs.prefs(context) }
     val stream = remember(prefs) { StreamSettingsStore(profiles.catalog) { prefs } }
-    DisposableEffect(stream) { onDispose { stream.close() } }
-    val values by stream.values.collectAsStateWithLifecycle()
+    // The rumble's strength is the profile's one value, as on the PC and PlayStation sides
+    val controller = remember { StreamSettingsStore(profiles.catalog) { ProfileStore.currentSettings(context) } }
+    DisposableEffect(stream, controller) { onDispose { stream.close(); controller.close() } }
+    val own by stream.values.collectAsStateWithLifecycle()
+    val shared by controller.values.collectAsStateWithLifecycle()
+    val values = own + (RUMBLE_INTENSITY to (shared[RUMBLE_INTENSITY] ?: 100))
     val activity = LocalActivity.current
     var caps by remember(activity) { mutableStateOf(SettingsCapabilities.last) }
     LaunchedEffect(activity) { if (activity != null) caps = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) } }
+    val tv = remember(context) { isTvDevice(context) }
+    val tabs = remember(caps, tv) { XboxSettingsTab.visible(caps?.hidden.orEmpty() + if (tv) setOf(EDGE_BLUR_KEY) else emptySet()) }
     ConsoleSettings(
-        XboxSettingsTab.entries, startTab, startRow, ready = caps != null, side = PlatformSide.XBOX, note = stringResource(R.string.xbox_settings_note),
+        tabs, startTab, startRow, ready = caps != null, side = PlatformSide.XBOX, note = stringResource(R.string.xbox_settings_note),
         rowsOf = { tab ->
-            val own = if (tab == XboxSettingsTab.ACCOUNT) accountRows() else ownRows(values, prefs)
-            tab.sections.flatMap { it.keys }.mapNotNull { key ->
-                own.firstOrNull { it.key == key } ?: profiles.catalog.all.firstOrNull { it.key == key }?.let { catalogRow(it, values, stream) }
+            val rows = when (tab.like) {
+                null -> accountRows()
+                PsSettingsTab.STREAM -> streamRows(values, prefs) + consoleRows(tab.like, XboxSettingsTab.KIND, profiles.catalog, stream, controller, values, caps, prefs)
+                PsSettingsTab.APPEARANCE -> consoleRows(tab.like, XboxSettingsTab.KIND, profiles.catalog, stream, controller, values, caps, prefs) +
+                    if (tv) emptyList() else listOf(edgeBlurRow(res, appearance, updateAppearance))
+                else -> consoleRows(tab.like, XboxSettingsTab.KIND, profiles.catalog, stream, controller, values, caps, prefs)
             }
+            tab.sections.flatMap { it.keys }.mapNotNull { key -> rows.firstOrNull { it.key == key } }
         },
         search = search, terms = { key -> profiles.catalog.all.firstOrNull { it.key == key }?.let { settingSearchTerms(res, it) } },
         open = { tab, row -> Screen.XboxSettings(tab, row) }, openSearch = { tab, row -> Screen.XboxSettingsSearch(tab, row) },
+        extra = { row -> if (row?.key in AmbientSettings.KEYS) AmbientPreview(AmbientSettings.read(values), appearance.reducedMotion) },
     )
 }
 
-/** A row of the app's catalog, narrowed to what a console can do. */
-@Composable
-private fun catalogRow(spec: SettingSpec, values: Map<String, *>, stream: StreamSettingsStore): ConsoleRow? {
-    val res = textResources()
-    val current = values[spec.key] ?: spec.default
-    val choices = XboxSettingsTab.ALLOWED[spec.key]?.let { allowed -> spec.choices.filter { it.value in allowed } } ?: spec.choices
-    val value = when (spec.kind) {
-        SettingKind.TOGGLE -> RowValue.Toggle(current as? Boolean ?: false) { stream.write(spec, it) }
-        SettingKind.CHOICE -> RowValue.Choice(spec.choiceLabel(res, current, choices), { dir -> nextSettingChoice(current, choices, dir)?.let { stream.write(spec, it.value) } },
-            options = choices.map { it.label }, selected = choices.indexOfFirst { it.value == current }, onPick = { i -> choices.getOrNull(i)?.let { stream.write(spec, it.value) } })
-        SettingKind.SLIDER -> RowValue.Slider((current as? Number)?.toInt() ?: spec.min, spec.min, spec.max, spec.step, spec.unit, spec.divisor) { stream.write(spec, it) }
-        else -> return null
-    }
-    // The catalog's help for the frame rate speaks of the PC
-    val help = if (spec.key == "list_fps") res.getString(R.string.xbox_settings_fps_help) else SettingsHelp.details(res, spec, values, choices)
-    return ConsoleRow(spec.key, spec.icon, spec.label, spec.description, help, value)
-}
+private const val RUMBLE_INTENSITY = "controller_rumble_intensity"
 
-/** The rows only a console has: what it sends, and the microphone. */
+/** What only an XBOX has: the size it is asked for, and the one format it sends. */
 @Composable
-private fun ownRows(values: Map<String, *>, prefs: com.limelight.shell.platform.SharedPreferences): List<ConsoleRow> {
+private fun streamRows(values: Map<String, *>, prefs: SharedPreferences): List<ConsoleRow> {
     val res = textResources()
-    val large = values[XboxPrefs.EXPERIMENTAL_1440P] as? Boolean ?: false
-    val microphone = rememberPsMicrophone { prefs.edit().putBoolean(XboxPrefs.MICROPHONE, true).apply() }
-    fun row(key: String, icon: String, label: String, help: Int, value: RowValue) = res.getString(help).let { ConsoleRow(key, icon, label, it, it, value) }
+    val names = XboxPrefs.SIZES.map { if (it == XboxPrefs.AUTO) res.getString(R.string.xbox_settings_resolution_auto) else "${it}p" } // l10n-ignore
+    val size = PsSettingsLogic.choiceIndex(XboxPrefs.SIZES, values[XboxPrefs.SIZE] as? String ?: XboxPrefs.AUTO)
+    fun pick(index: Int) = XboxPrefs.setSize(prefs, XboxPrefs.SIZES[index])
+    val help = res.getString(R.string.xbox_settings_resolution_help)
+    val format = res.getString(R.string.xbox_settings_format_help)
     return listOf(
-        row(SIZE, Symbols.RESOLUTION, res.getString(R.string.title_resolution_list), R.string.xbox_settings_resolution_help,
-            RowValue.Info(if (large) res.getString(R.string.xbox_settings_resolution_1440) else "1080p")), // l10n-ignore
-        row(XboxPrefs.EXPERIMENTAL_1440P, Symbols.GPU, res.getString(R.string.xbox_settings_1440p), R.string.xbox_settings_1440p_help, RowValue.Toggle(large) { XboxPrefs.set1440p(prefs, it) }),
-        row(FORMAT, Symbols.MONITOR, res.getString(R.string.xbox_settings_format), R.string.xbox_settings_format_help, RowValue.Info("H.264 · SDR")), // l10n-ignore
-        row(XboxPrefs.MICROPHONE, Symbols.MICROPHONE, res.getString(R.string.ps_settings_microphone_title), R.string.xbox_settings_microphone_help,
-            RowValue.Toggle(values[XboxPrefs.MICROPHONE] as? Boolean ?: false) { want ->
-                if (want) microphone() else prefs.edit().putBoolean(XboxPrefs.MICROPHONE, false).apply()
-            }),
+        ConsoleRow(XboxPrefs.SIZE, Symbols.RESOLUTION, res.getString(R.string.title_resolution_list), help, "${names[size]}\n\n$help",
+            RowValue.Choice(names[size], { step -> pick(PsSettingsLogic.nextChoice(size, step, names.size)) }, options = names, selected = size, onPick = ::pick)),
+        ConsoleRow(FORMAT, Symbols.MONITOR, res.getString(R.string.xbox_settings_format), format, format, RowValue.Info("H.264 · SDR")), // l10n-ignore
     )
 }
 
@@ -151,12 +175,13 @@ private fun accountRows(): List<ConsoleRow> {
     if (account.signedIn != true) return listOf(row(SIGN_IN, Symbols.ACCOUNT_CIRCLE, R.string.xbox_step_sign_in, R.string.xbox_start_setup_note,
         RowValue.Action { shell.navigate(Screen.Xbox(XboxStep.Notice(XboxWant.CONSOLE), back = Screen.XboxSettings(XboxSettingsTab.ACCOUNT.name, SIGN_IN))) }))
     val shown = player
-    val plan = if (shown?.subscribed == false) res.getString(R.string.xbox_card_no_plan) else shown?.plan
-    val time = shown?.playtime?.takeIf { shown.subscribed != false }
+    val facts = XboxAccountFacts(shown, XBOX_CLOUD_SUPPORTED)
+    val plan = if (facts.withoutPlan) res.getString(R.string.xbox_plan_none) else facts.plan
+    val time = facts.playtime
     val left = time?.let { res.getString(R.string.xbox_settings_hours_value, xboxTime(it.left), it.total / 60) }
     return listOfNotNull(
-        if (XBOX_CLOUD_SUPPORTED && plan != null) row(PLAN, Symbols.PLAN, R.string.xbox_settings_plan, R.string.xbox_settings_plan_help, RowValue.Info(plan)) else null,
-        if (XBOX_CLOUD_SUPPORTED && left != null) row(HOURS, Symbols.TIMER, R.string.xbox_settings_hours, R.string.xbox_settings_hours_help, RowValue.Info(left, time.share)) else null,
+        if (plan != null) row(PLAN, Symbols.PLAN, R.string.xbox_settings_plan, R.string.xbox_settings_plan_help, RowValue.Info(plan)) else null,
+        if (left != null) row(HOURS, Symbols.TIMER, R.string.xbox_settings_hours, R.string.xbox_settings_hours_help, RowValue.Info(left, time.share)) else null,
         row(WHO, Symbols.ACCOUNT_CIRCLE, R.string.xbox_settings_who, R.string.xbox_settings_who_help, RowValue.Info(shown?.gamertag ?: res.getString(R.string.xbox_account))),
         row(SIGN_OUT, Symbols.LOGOUT, R.string.xbox_sign_out, R.string.xbox_settings_sign_out_help, RowValue.Action {
             signOutOfXbox(source, shell, res)

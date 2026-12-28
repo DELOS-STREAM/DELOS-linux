@@ -10,6 +10,9 @@ internal class XboxCandidate(val text: String, val mid: String = "0") {
     val type: String get() = parts.getOrNull(7)?.takeIf { parts[6] == "typ" }.orEmpty()
     val valid: Boolean get() = text.startsWith("candidate:") && address.isNotEmpty() && port in 1..65535 && type.isNotEmpty()
 
+    /** The cloud's first candidate may be one that carries no media (5.4, step 3): then another one follows. */
+    val placeholder: Boolean get() = priority <= 1000 && XboxAddress.ipv4(address)?.let { (a, b) -> a == 13 && b in 104..107 } == true
+
     /** What may be logged: the type and the kind of address, without the address. */
     val kind: String get() = "${XboxLog.code(type) ?: "unknown"} ${if (transport == "tcp") "TCP " else ""}${XboxAddress.kind(address)}"
 }
@@ -22,10 +25,11 @@ internal object XboxAddress {
         if (':' !in bare) return null
         val halves = bare.split("::")
         if (halves.size > 2) return null
-        fun read(half: String): List<Int>? {
+        // An IPv4 address may only be the end of the whole
+        fun read(half: String, last: Boolean): List<Int>? {
             if (half.isEmpty()) return emptyList()
             return half.split(':').flatMapIndexed { i, group ->
-                val v4 = if ('.' in group && i == half.count { it == ':' }) ipv4(group) else null
+                val v4 = if (last && '.' in group && i == half.count { it == ':' }) ipv4(group) else null
                 when {
                     v4 != null -> listOf(v4[0] shl 8 or v4[1], v4[2] shl 8 or v4[3])
                     group.length in 1..4 && group.all { it.isDigit() || it in 'a'..'f' } -> listOf(group.toInt(16))
@@ -33,9 +37,9 @@ internal object XboxAddress {
                 }
             }
         }
-        val head = read(halves[0]) ?: return null
+        val head = read(halves[0], last = halves.size == 1) ?: return null
         if (halves.size == 1) return head.takeIf { it.size == 8 }
-        val tail = read(halves[1]) ?: return null
+        val tail = read(halves[1], last = true) ?: return null
         val gap = 8 - head.size - tail.size
         return if (gap < 1) null else head + List(gap) { 0 } + tail
     }

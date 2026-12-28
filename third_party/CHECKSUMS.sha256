@@ -16,8 +16,8 @@ ef66cf4580a24e700ddebbef2b22094b9fd23144017074e1a7c2d258e02ad158  app/src/main/j
 9318d9e47d359cb99ba1c1cbd0bc9c613c8ae8604590b32ccc3b29e630b7bbc3  app/src/main/jni/xbox-transport/prebuilt/arm64-v8a/libusrsctp.a
 723c2843a782299a5473cbbe9ad44b685fe0994d17a4b7dc75e4644ae695e962  app/src/main/res/font/figtree.ttf
 48715a42ec242c21e9f02692891e147d022299a52e48d5e413e1a942193ffeda  app/src/main/res/font/jetbrains_mono.ttf
-9218cfaefefcfad914d0b64296ebd4526f4f38ff4a1e72bd9e8b93bda12bc786  app/src/main/res/font/phosphor_fill.ttf
-11b9b46e2976a8ab6c46d1165d87e1e1aa1c6851ad97be558191ac694b8eceda  app/src/main/res/font/phosphor_regular.ttf
+b651cdad4ff48abef1ceb93303570c7da4963afd61efda87594a590ebb659135  app/src/main/res/font/phosphor_fill.ttf
+a8c83d272d086ff89d873bfe4fb79cee2977e0c65df12abc58bf5b51eb9972ba  app/src/main/res/font/phosphor_regular.ttf
 af82d541d5007a370b0fd6e05d573ae7214fb0b5c1ece3327c17ebd971bf19d1  app/src/main/res/font/unbounded.ttf
 b1ba78bd7b0de44cc100fdb7159856c7185951c56ccebe9487e89d9c8fc6371d  app/src/main/res/raw/intro_fx.wav
 7037a95d1a985104d27760ccf135853164597c181a6017d33d20a88156b9a6ce  app/src/main/res/raw/ui_back.wav

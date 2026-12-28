@@ -107,6 +107,10 @@ object CircleRowLayout {
      */
     val LABEL_SLIDE = Breathing.labelSlide(LABEL_AIR)
 
+    /** How strong the name of a circle without the focus is, and its strength when it is [lit] (focused or selected) by 0 to 1: the same on every side. */
+    const val LABEL_REST = .55f
+    fun labelStrength(lit: Float): Float = LABEL_REST + (1f - LABEL_REST) * lit
+
     /** The gap between two rows of a grid of circles (the avatar picker) on a compact stage: the reach of a focused circle and [FOCUS_AIR] above it. */
     fun rowGap(side: Float): Float = LOOK.reach(side) + FOCUS_AIR
 

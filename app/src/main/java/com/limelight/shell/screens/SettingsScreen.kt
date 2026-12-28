@@ -1,7 +1,6 @@
 package com.limelight.shell.screens
 
 import androidx.compose.ui.unit.IntOffset
-import com.limelight.shell.ui.backdropInk
 import com.limelight.shell.ui.GlassRole
 import com.limelight.shell.ui.BreathingPair
 import com.limelight.shell.ui.FocusColumn
@@ -691,7 +690,7 @@ internal fun TabPill(
         // A collapsed tab shows its icon alone until it is the selected or focused one
         val labelShown = !collapse || selected || focused
         if (labelShown) BasicText(label, color = { contentColor.value }, style = TextStyle(
-            fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = SettingsLayout.TAB_LABEL.tpx, shadow = if (selected) null else colors.backdropInk()),
+            fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = SettingsLayout.TAB_LABEL.tpx),
             modifier = if (icon != null) Modifier.padding(start = gap) else Modifier)
         // The count of this tab's custom per-game settings (a quiet accent3 pill; dark on the selected tab's accent pill). It pops in and out
         // (popEnter / popExit, M1) while the tab opens or closes its room on the geometry spring, showing its last count while it leaves

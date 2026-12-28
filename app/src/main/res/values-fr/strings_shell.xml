@@ -71,8 +71,8 @@
     <string name="shell_problem_note">Rien n’est envoyé automatiquement. « Signaler » ouvre GitHub dans ton navigateur avec un brouillon à vérifier, et enregistre dans Téléchargements un journal nettoyé à joindre.</string>
     <string name="shell_problem_report">Signaler ce problème</string>
     <string name="shell_problem_dismiss">Ignorer</string>
-    <string name="shell_button_capture_title">Appuie sur les boutons du menu du stream</string>
-    <string name="shell_button_capture_note">Maintiens-les ensemble, puis relâche. Un seul bouton marche aussi, par ex. une palette arrière. Attends ou touche l’écran pour annuler.</string>
+    <string name="shell_button_capture_title">Appuie sur ton bouton supplémentaire du menu du stream</string>
+    <string name="shell_button_capture_note">Un seul bouton suffit, par ex. une palette arrière. Pour une combinaison, maintiens les boutons ensemble, puis relâche. Attends ou touche l’écran pour annuler.</string>
     <string name="row_reset_to_profile">Valeur du profil</string>
     <string name="row_reset">Réinitialiser</string>
     <string name="row_not_set">Non défini</string>

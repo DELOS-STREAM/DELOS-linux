@@ -27,6 +27,7 @@
     <string name="hint_ps_ps">Кнопка PS</string>
     <string name="hint_ps_touchpad">Сенсорна панель</string>
     <string name="hint_ps_create">Створити</string>
+    <string name="hint_ps_press_back">Натисни Назад</string>
     <string name="hint_ps_press_ps">Натисни PS</string>
     <string name="hint_ps_press_guide">Натисни Guide</string>
     <string name="hint_ps_press_l4">Натисни L4</string>
@@ -36,8 +37,8 @@
     <string name="hint_ps_note_handheld">Портативна консоль не має сенсорної панелі чи кнопки Створити, тож їх замінюють ці кнопки.</string>
     <string name="hint_ps_note_deck">Steam Deck не має кнопки PS, сенсорної панелі чи кнопки Створити, тож їх замінюють ці кнопки.</string>
     <string name="hint_ps_note_ps">Сенсорна панель і Створити працюють як на PlayStation.</string>
-    <string name="hint_ps_note_tv">Деякі телевізори залишають кнопку PS або Guide собі. Тоді утримуй Назад пів секунди.</string>
-    <string name="hint_guide_note_tv">Деякі телевізори залишають цю кнопку собі. Тоді утримуй Назад пів секунди.</string>
+    <string name="hint_ps_note_tv">Деякі телевізори залишають кнопку PS або Guide собі. Тоді використовуй Назад на геймпаді.</string>
+    <string name="hint_guide_note_tv">Деякі телевізори залишають цю кнопку собі. Тоді використовуй Назад на геймпаді.</string>
     <string name="hint_ps_remote">Щоб грати на PlayStation, підключи геймпад.</string>
     <string name="stream_tour_next">Далі</string>
     <string name="stream_tour_back">Назад</string>
@@ -58,4 +59,8 @@
     <string name="stream_tour_disconnect_ps">**%1$s** завершує стрім. Гра на консолі працює далі.</string>
     <string name="stream_tour_quit">**%1$s** закриває гру на ПК і завершує стрім. Спершу збережися!</string>
     <string name="stream_tour_rest">**%1$s** переводить консоль у режим спокою й завершує стрім. Гра залишається на паузі.</string>
+    <!-- The first XBOX stream: Back is the console's XBOX button -->
+    <string name="hint_xbox_back">Тут {BACK} — це **кнопка XBOX**, доки ви її тримаєте.</string>
+    <string name="hint_xbox_back_touch">Тут **жест «Назад»** натискає **кнопку XBOX**.</string>
+    <string name="stream_tour_more_xbox">**%1$s** містить решту, як-от кнопку XBOX і вібрацію.</string>
 </resources>

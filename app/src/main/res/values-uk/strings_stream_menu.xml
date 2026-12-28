@@ -140,6 +140,7 @@
     <string name="stream_exit_quitting_game">Закриваємо застосунок</string>
 
     <string name="stream_result_default_pc">ПК</string>
+    <string name="stream_result_default_console">консоль</string>
     <string name="stream_result_try_again">Спробувати ще раз</string>
     <string name="stream_result_back_to_library">До бібліотеки</string>
     <string name="stream_result_details">Подробиці</string>
@@ -160,6 +161,7 @@
     <string name="stream_result_decoder">Цей пристрій не зміг запустити відеодекодер.</string>
     <string name="stream_result_decoder_details">Не вдалося ініціалізувати відеодекодер. Можливо, пристрій не підтримує вибрану роздільну здатність або частоту кадрів.</string>
     <string name="stream_result_connecting">Щось пішло не так під час підключення до ПК.</string>
+    <string name="stream_result_connecting_console">Щось пішло не так під час підключення до консолі.</string>
     <string name="stream_result_no_video">Від ПК не надійшло відео.</string>
     <string name="stream_result_no_video_details">Від хоста не отримано відео.</string>
     <string name="stream_result_slow">Мережеве з’єднання не встигає.</string>
@@ -169,6 +171,7 @@
     <string name="stream_result_encoding">ПК повідомив про помилку кодування відео.</string>
     <string name="stream_result_encoding_details">ПК-хост повідомив про критичну помилку кодування відео.\n\nСпробуй вимкнути режим HDR, змінити роздільну здатність стріму або роздільну здатність екрана ПК-хоста.</string>
     <string name="stream_result_ended">З’єднання з ПК несподівано обірвалося.</string>
+    <string name="stream_result_ended_console">З’єднання з консоллю несподівано обірвалося.</string>
     <string name="stream_result_terminated_details">З’єднання розірвано.\n\nКод помилки: %1$s</string>
     <string name="stream_result_no_h264">Цей пристрій не може відтворити стрім.</string>
     <string name="stream_result_no_h264_details">Цей пристрій або ROM не підтримує апаратно прискорене відтворення H.264.</string>

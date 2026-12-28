@@ -1,3 +1,4 @@
+@file:JvmName("TvDevice")
 package com.limelight.shell.ui
 
 /**

@@ -102,8 +102,6 @@ import com.limelight.shell.ui.glass
 import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.tpx
-import com.limelight.shell.ui.backdropInk
-import com.limelight.shell.ui.onBackdrop
 import com.limelight.shell.ui.pillLine
 import com.limelight.shell.ui.restShadow
 
@@ -296,23 +294,23 @@ internal fun StartHeading(title: String, sub: String, status: (@Composable () ->
 /** The start screen's notice: quiet 18 px text, centred under the pill or start-aligned beside it. */
 @Composable
 private fun startNoticeStyle(align: TextAlign): TextStyle =
-    onBackdrop().let { TextStyle(color = it.text3, fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.4.em, textAlign = align, shadow = it.backdropInk()) }
+    LocalDelosColors.current.let { TextStyle(color = it.text3, fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.4.em, textAlign = align) }
 
 /**
  * A start screen side's settings [pill] with its quiet [notice] (two lines at most under it). The pill pops in after the circles, the
  * notice rises in on its own after it (owner, 2026-12-06). Today's layout: on a standard stage the notice hangs below the pill without
  * taking part in the column's centring; a compact stage's scrolling column holds it. A variant ([StartPlan]) keeps the taller side's
  * notice room under the pill, or stands the notice beside it ([StartFit.Fit.noticeBeside]), so both sides stay level (#179). [follows]: the
- * notice is not one of those the plan was made for, so its own height never counts.
+ * notice of the side this one stands level with (the PC side's, for the XBOX side); its height counts, never the own one's.
  */
 @Composable
-internal fun StartPill(notice: String, plan: StartPlan, follows: Boolean = false, pill: @Composable () -> Unit) {
+internal fun StartPill(notice: String, plan: StartPlan, follows: String? = null, pill: @Composable () -> Unit) {
     val fit = plan.fit
     if (fit.noticeBeside) {
         // The pill and the notice's lines on one line, the pill on their middle; in a column that scrolls at their top, where it shows
         // without scrolling
         val line = maxOf(com.limelight.shell.ui.PILL_HEIGHT, plan.noticeBeside).px
-        Row(if (follows) Modifier.height(line).wrapContentHeight(unbounded = true).heightIn(min = line) else Modifier.heightIn(min = line),
+        Row(if (follows != null) Modifier.height(line).wrapContentHeight(unbounded = true).heightIn(min = line) else Modifier.heightIn(min = line),
             verticalAlignment = if (fit.layout == StartFit.Layout.SCROLL) Alignment.Top else Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(StartFit.NOTICE_BESIDE_GAP.px)) {
             pill()
@@ -327,11 +325,15 @@ internal fun StartPill(notice: String, plan: StartPlan, follows: Boolean = false
     androidx.compose.ui.layout.Layout(content = {
         pill()
         BasicText(notice, style = startNoticeStyle(TextAlign.Center), modifier = Modifier.staggerEntrance().widthIn(max = StartBlock.NOTICE_WIDTH.px))
-    }) { (button, text), constraints ->
+        // Measured only
+        if (follows != null) BasicText(follows, style = startNoticeStyle(TextAlign.Center), modifier = Modifier.widthIn(max = StartBlock.NOTICE_WIDTH.px))
+    }) { parts, constraints ->
+        val (button, text) = parts
         val b = button.measure(constraints.copy(minWidth = 0, minHeight = 0))
         val n = text.measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val counted = parts.getOrNull(2)?.measure(constraints.copy(minWidth = 0, minHeight = 0))?.height ?: n.height
         val g = gap.roundToPx()
-        val height = if (today) StartBlock.pillExtent(b.height, if (follows) room.roundToPx() else n.height, g, compact) else b.height + g + room.roundToPx()
+        val height = if (today) StartBlock.pillExtent(b.height, counted, g, compact) else b.height + g + room.roundToPx()
         layout(b.width, height) {
             b.place(0, 0)
             n.place((b.width - n.width) / 2, b.height + g)
@@ -628,8 +630,10 @@ internal object StartFocus {
     const val SETTINGS = "settings"
     /** The profile chip in the bottom-left corner (only for [aHint]; the focus never returns there). */
     const val PROFILE = "profile"
-    /** On the XBOX side the Game Pass tile and, without an account, the two ways to begin. */
+    /** On the XBOX side the account of its cloud half, the halves' switch (a TV focuses it) and, without an account, the two ways to begin. */
     const val CARD = "game_pass"
+    const val HALF_CONSOLES = "half_consoles"
+    const val HALF_CLOUD = "half_cloud"
     const val ENTRY = "entry"
     const val ENTRY_CLOUD = "entry_cloud"
     /** "Add console" of the XBOX side (only for [aHint]: there it adds, on the others it pairs). */
@@ -640,13 +644,15 @@ internal object StartFocus {
 
     /**
      * What A does on the focused element [key] of either side ([ShellState.startFocus]), for the hint bar: connect to a PC or console,
-     * pair a new one, open the settings or the profiles (Steam Deck, 2026-12-19: "Connect" showed on PC settings).
+     * pair a new one, open the settings or the profiles (Steam Deck, 2026-12-19: "Connect" showed on PC settings). Null: nothing yet, so
+     * no hint promises it (the XBOX account until its library exists).
      */
-    fun aHint(key: String?): Int = when (key) {
+    fun aHint(key: String?): Int? = when (key) {
+        CARD -> null
         ADD -> R.string.shell_hint_pair
         XBOX_ADD -> R.string.xbox_hint_add
-        ENTRY, ENTRY_CLOUD -> R.string.shell_hint_select
-        SETTINGS, PROFILE, CARD -> R.string.shell_hint_open
+        ENTRY, ENTRY_CLOUD, HALF_CONSOLES, HALF_CLOUD -> R.string.shell_hint_select
+        SETTINGS, PROFILE -> R.string.shell_hint_open
         else -> R.string.shell_hint_connect
     }
 }

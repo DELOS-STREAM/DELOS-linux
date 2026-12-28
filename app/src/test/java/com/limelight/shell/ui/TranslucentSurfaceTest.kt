@@ -79,8 +79,8 @@ class TranslucentSurfaceTest {
             Allowed("xbox/XboxPages.kt", "Modifier.background(colors.surface).border(1.5.px, colors.line, CircleShape)", "a number's disc inside the step line"),
             Allowed("xbox/XboxPages.kt", "background(ink.copy(alpha = .13f))", "a glyph's disc inside the facts panel"),
             Allowed("xbox/XboxSideMenu.kt", "background(colors.surface)", "the hours' box inside the side menu's glass"),
-            Allowed("xbox/GamePassCard.kt", "background(colors.text.copy(alpha = .16f))", "the hours bar's track"),
-            Allowed("xbox/GamePassCard.kt", "background(colors.fill.copy(alpha = .4f))", "the picture's place inside the tile's glass"),
+            Allowed("xbox/XboxAccountCircle.kt", "background(colors.text.copy(alpha = .16f))", "the hours bar's track"),
+            Allowed("xbox/XboxAccountCircle.kt", "background(colors.fill.copy(alpha = .4f))", "the picture's place, where the account has none"),
             // Over the stream's video (a SurfaceView): nothing can blur it, the documented fallback is the darker tint
             Allowed("StatsOverlay.kt", ".clip(shape).background(colors.bg.copy(alpha = OVER_VIDEO_PLATE))", "Full statistics deliberately leave the stream unblurred"),
             Allowed("StatsOverlay.kt", "it.background(colors.bg.copy(alpha = OVER_VIDEO_PLATE)", "the Compact notch over the stream: its own window blurs, or nothing can"),

@@ -20,6 +20,23 @@ public class ShieldGamepadSelectTest {
         assertFalse(ControllerHandler.isShieldGamepadSelect(KeyEvent.KEYCODE_BACK, "SHIELD Android TV", false));
     }
 
+    /** Android's generic layout: the scan code says Select, so Select + Start works there too; a real Back key has another. */
+    @Test
+    public void aSelectThatALayoutCallsBackIsSelectEverywhere() {
+        assertTrue(ControllerHandler.isBackFromSelect(KeyEvent.KEYCODE_BACK, 314, true));
+        assertFalse(ControllerHandler.isBackFromSelect(KeyEvent.KEYCODE_BACK, 158, true));
+        assertFalse(ControllerHandler.isBackFromSelect(KeyEvent.KEYCODE_BACK, 314, false));
+    }
+
+    /** A handheld's own Back is the stream's button; a phone's and a TV's (its remote) opens the stream menu. */
+    @Test
+    public void onlyAHandheldsInternalBackIsTheStreams() {
+        assertFalse(ControllerHandler.internalBackIsSystems(true, true, false));
+        assertFalse(ControllerHandler.internalBackIsSystems(true, false, false));
+        assertTrue(ControllerHandler.internalBackIsSystems(false, false, false));
+        assertTrue(ControllerHandler.internalBackIsSystems(true, true, true));
+    }
+
     @Test
     public void otherDevicesAndOtherKeysAreLeftAlone() {
         assertFalse(ControllerHandler.isShieldGamepadSelect(KeyEvent.KEYCODE_BACK, "AYN Odin2 Portal", true));

@@ -9,22 +9,21 @@ import com.limelight.R
 import com.limelight.shell.data.ProfileStore
 
 /**
- * How a controller opens the DELOS stream menu: the buttons pressed together (Select + Start by default on every device; until
- * 1.7.1 only on TV, where a tap of Guide/Home opened it elsewhere, and until 1.1.0 L3 + R3; recorded combinations are kept), and a
- * tap of Back (issue #102). Guide/Home is Guide on the PC (owner, 2026-12-20, DELOS-android#320). The shortcut and the bottom-edge
- * touchscreen swipe are kept with the profile.
+ * How a controller opens the DELOS stream menu: Select + Start pressed together, always, on every stream and every controller (owner,
+ * 2026-12-28), and beside it a button or a combination of the player's own ([additionalButtons]; none until one is recorded). Back is the
+ * stream's own button then (checkbox_back_game_bar, ConsoleConnection), Guide/Home always is (DELOS-android#320). The player's own buttons
+ * and the bottom-edge touchscreen swipe are kept with the profile.
  */
 object StreamMenuSettings {
     const val KEY_BUTTONS = "ui_stream_menu_buttons"
     const val KEY_SWIPE = "ui_stream_menu_swipe"
 
-    private val DEFAULT_BUTTONS = setOf(ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_START)
+    /** What opens the menu for every player. */
+    val DEFAULT_BUTTONS = setOf(ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_START)
 
-    /** An absent choice is Select + Start; an explicitly empty choice disables the shortcut. */
-    fun buttons(prefs: SharedPreferences): Set<Int> {
-        val saved = prefs.getString(KEY_BUTTONS, null) ?: return DEFAULT_BUTTONS
-        return saved.split(',').mapNotNull { it.trim().toIntOrNull() }.toSet()
-    }
+    /** The player's own buttons beside [DEFAULT_BUTTONS]: none when nothing was recorded, when they were cleared, or when they are the same. */
+    fun additionalButtons(prefs: SharedPreferences): Set<Int> =
+        prefs.getString(KEY_BUTTONS, null).orEmpty().split(',').mapNotNull { it.trim().toIntOrNull() }.toSet().takeIf { it != DEFAULT_BUTTONS }.orEmpty()
 
     fun swipe(prefs: SharedPreferences): Boolean = prefs.getBoolean(KEY_SWIPE, true)
 
@@ -32,13 +31,13 @@ object StreamMenuSettings {
         prefs.edit().putString(KEY_BUTTONS, buttons.sorted().joinToString(",")).apply()
     }
 
-    /** No buttons open the stream menu any more. */
+    /** No buttons of the player's own any more. */
     fun clearButtons(prefs: SharedPreferences) {
         prefs.edit().putString(KEY_BUTTONS, "").apply()
     }
 
     /** For the stream window: the current profile's choice. */
-    @JvmStatic fun buttons(context: Context): Set<Int> = buttons(ProfileStore.currentSettings(context))
+    @JvmStatic fun additionalButtons(context: Context): Set<Int> = additionalButtons(ProfileStore.currentSettings(context))
 
     @JvmStatic fun swipe(context: Context): Boolean = swipe(ProfileStore.currentSettings(context))
 
@@ -49,8 +48,10 @@ object StreamMenuSettings {
     fun keyboardShortcutSentence(res: ShellText, label: String = StreamMenuKeyboard.label()): String =
         " " + res.getString(R.string.stream_menu_keyboard_shortcut, label)
 
-    /** "L3 + R3", "Start + Select", … (a pad's own legends: the letters, L1/R1/L3/R3 stay as printed, Start/Select/Home are words). */
-    fun label(res: ShellText, buttons: Set<Int>): String = buttons.sorted().joinToString(" + ") { buttonName(res, it) }
+    /** "L3 + R3", "Select + Start", … (a pad's own legends: the letters, L1/R1/L3/R3 stay as printed, Start/Select/Home are words). */
+    fun label(res: ShellText, buttons: Set<Int>): String =
+        // By key code, but Select before Start, as every text names them
+        buttons.sortedBy { if (it == ShellKeys.KEYCODE_BUTTON_SELECT) 2 * ShellKeys.KEYCODE_BUTTON_START - 1 else 2 * it }.joinToString(" + ") { buttonName(res, it) }
 
     fun buttonName(res: ShellText, code: Int): String = when (code) {
         ShellKeys.KEYCODE_BUTTON_THUMBL -> "L3"

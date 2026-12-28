@@ -89,8 +89,8 @@
     <string name="shell_problem_dismiss">Zavřít</string>
 
     <!-- Capturing the buttons that open the stream menu -->
-    <string name="shell_button_capture_title">Stiskni tlačítka menu streamu</string>
-    <string name="shell_button_capture_note">Podrž je společně a pak pusť. Funguje i jedno tlačítko, třeba zadní. Počkáním nebo klepnutím zrušíš.</string>
+    <string name="shell_button_capture_title">Stiskni další tlačítko pro menu streamu</string>
+    <string name="shell_button_capture_note">Stačí jedno tlačítko, třeba zadní. Pro kombinaci drž tlačítka společně a pak je pusť. Počkáním nebo klepnutím zrušíš.</string>
 
     <!-- Settings rows: the reset pill and an empty value -->
     <string name="row_reset_to_profile">Vrátit hodnotu z profilu</string>

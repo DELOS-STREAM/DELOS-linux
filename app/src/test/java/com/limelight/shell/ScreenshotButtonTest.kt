@@ -52,7 +52,7 @@ class ScreenshotButtonTest {
     @Test
     fun itSitsJustAboveTheTileRowWithItsRightEdgeOnTheLastTiles() {
         for (size in sizes) for ((name, s) in allShapes(size)) for (ps in listOf(false, true)) {
-            val g = DockGeometry.forStage(s, playStation = ps)
+            val g = DockGeometry.forStage(s, console = ps)
             val b = screenshotButtonBox(g, s.stageHeight, width)
             val last = g.items.last()
             // A scrolling row is at its end when its last tile is in view; the round end reaches 6 px past the tile's straight edge

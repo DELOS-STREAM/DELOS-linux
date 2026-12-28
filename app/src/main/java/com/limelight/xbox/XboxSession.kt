@@ -25,11 +25,14 @@ internal sealed interface XboxStep {
 }
 
 /** The decisions of one session's start (5.2): pure, fed with every state answer and the time. */
-internal class XboxStateMachine(private val startedAt: Long) {
+internal class XboxStateMachine(private val startedAt: Long, private val limitMs: Long = START_LIMIT_MS) {
     private val seen = ArrayList<String>()
     private var connected = false
     private var queued = 0L
     private var queuedSince: Long? = null
+
+    /** How long it waited in the queue, up to [now]. */
+    fun queuedMs(now: Long): Long = queued + (queuedSince?.let { now - it } ?: 0)
 
     /** The states in the order they came, each once per visit. */
     val sequence: List<String> get() = seen
@@ -45,7 +48,7 @@ internal class XboxStateMachine(private val startedAt: Long) {
         return when {
             state == "Provisioned" -> XboxStep.Negotiate
             state == "Failed" || state == "Error" || answer.code != null -> XboxStep.Fail(failureOf(answer.code, answer.message), XboxLog.code(answer.code))
-            now - startedAt - queued >= START_LIMIT_MS -> XboxStep.Fail(XboxFailure.TIMED_OUT, state)
+            now - startedAt - queued >= limitMs -> XboxStep.Fail(XboxFailure.TIMED_OUT, state)
             state == "ReadyToConnect" && !connected -> XboxStep.Connect.also { connected = true }
             else -> XboxStep.Wait
         }
@@ -53,6 +56,10 @@ internal class XboxStateMachine(private val startedAt: Long) {
 
     companion object {
         const val START_LIMIT_MS = 60_000L
+        /** A console that sleeps wakes first. */
+        const val WAKE_LIMIT_MS = 120_000L
+        /** A machine of the cloud has to be made ready first [INFERENCE: one native client waits 300 s]. */
+        const val CLOUD_LIMIT_MS = 300_000L
         const val QUEUE_LIMIT_MS = 30 * 60_000L
 
         /** The table of session errors (5.5). */
@@ -69,12 +76,20 @@ internal class XboxStateMachine(private val startedAt: Long) {
     }
 }
 
+/** Where the start of a cloud session is: its [state], and in a queue the whole wait the service expects, in seconds, when it says one. */
+internal class XboxQueue(val state: String, val waitSeconds: Long?)
+
 /**
- * One session on a console (5): play, state, connect, the offer and candidate exchange, keepalive and delete. [close] must run on every
+ * One session on a console or in the cloud (5): play, state, connect, the offer and candidate exchange, keepalive and delete. [close] must run on every
  * way out. Blocking, from one thread; only the keepalive has its own.
  */
 internal class XboxSession(private val api: XboxApi, private val tokens: XboxTokens, private val store: XboxStore, private val clock: XboxClock,
-                           private val log: XboxLog) : AutoCloseable {
+                           private val log: XboxLog, private val waiting: (XboxQueue) -> Unit = {}) : AutoCloseable {
+    private val left = XboxLeftSessions(store, log, api::at)
+    private var kept: XboxLeftSessions.Left? = null
+    private var title = ""
+    val cloud: Boolean get() = api.offering.cloud
+
     /** Region host and session path; the keepalive reads it from its own thread. */
     @Volatile private var address: String? = null
     private var keepalive: AutoCloseable? = null
@@ -82,33 +97,61 @@ internal class XboxSession(private val api: XboxApi, private val tokens: XboxTok
     /** Every state seen, over all tries; a new try starts with "play". */
     val states = ArrayList<String>()
 
+    /** How long the start took until the service wanted the offer, and how much of it the queue; null before that. */
+    var startMs: Long? = null
+        private set
+    var queueMs = 0L
+        private set
+
     /** Set by the keepalive when the service no longer has the session, or says why it ended it. */
     @Volatile var ended: String? = null
         private set
 
-    /** Starts a session on [console] and returns when the service wants the offer. A console that is still waking is asked again (4.2, 5.5). */
-    fun start(console: XboxConsole, locale: String, timezoneOffsetMinutes: Int) {
-        endPending()
+    /**
+     * Starts a session with the console or the cloud title [target] and returns when the service wants the offer. A console that is still
+     * waking is asked again (4.2, 5.5): one that slept ([asleep]) also when the service did not find it yet, for [XboxStateMachine.WAKE_LIMIT_MS] together.
+     */
+    fun start(target: XboxTarget, locale: String, timezoneOffsetMinutes: Int, asleep: Boolean = false) {
+        left.endAll()
+        if (cloud) {
+            title = target.id
+            log.hide(title)
+            // A second one would end what plays on another device of the account: the player decides that before (XboxCloud)
+            if (left.active(api.offering).isNotEmpty()) throw XboxException(XboxFailure.REFUSED, ACTIVE, 200, "other_session")
+        }
+        val startedAt = clock.now()
+        val limit = if (cloud) XboxStateMachine.CLOUD_LIMIT_MS else if (asleep) XboxStateMachine.WAKE_LIMIT_MS else XboxStateMachine.START_LIMIT_MS
         for (attempt in 1..START_TRIES) {
             try {
-                play(console, locale, timezoneOffsetMinutes)
-                provision()
+                play(target, locale, timezoneOffsetMinutes)
+                provision(limit)
                 break
             } catch (e: XboxException) {
-                if (e.failure != XboxFailure.CONSOLE_BUSY || attempt == START_TRIES) throw e
+                if (cloud && e.failure in REGION_REFUSALS && api.refuseRegion()) {
+                    log.line("start: the chosen region refused (${e.message}), now the service's default")
+                    delete()
+                    continue
+                }
+                val waking = e.failure == XboxFailure.CONSOLE_BUSY || asleep && e.failure == XboxFailure.CONSOLE_OFFLINE && clock.now() - startedAt < limit
+                if (cloud || !waking || attempt == START_TRIES) throw e
                 log.line("start: try $attempt refused by the console, again in ${RETRY_MS / 1000} s")
                 delete()
                 clock.sleep(RETRY_MS)
             }
         }
-        startKeepalive()
+        startMs = clock.now() - startedAt
+        startKeepalive(KEEPALIVE_MS)
     }
 
-    private fun play(console: XboxConsole, locale: String, timezoneOffsetMinutes: Int) {
+    private fun play(target: XboxTarget, locale: String, timezoneOffsetMinutes: Int) {
         states += "play"
         val base = api.base ?: throw XboxException(XboxFailure.UNREADABLE, PLAY)
-        val answer = api.send(PLAY, "POST", "$base/v5/sessions/home/play", playBody(console.id, api.identity, locale, timezoneOffsetMinutes))
+        if (cloud) keep(XboxLeftSessions.UNKNOWN)
+        val answer = api.send(PLAY, "POST", "$base/v5/sessions/${api.offering.sessions}/play", playBody(target, api.identity, locale, timezoneOffsetMinutes))
         if (!answer.ok) {
+            // A plain refusal: there is no session
+            kept?.let(left::drop)
+            kept = null
             val code = errorCode(answer.body)
             log.line("$PLAY: HTTP ${answer.code} ${code.orEmpty()}")
             val failure = if (code == "AgentCommandError") XboxFailure.CONSOLE_BUSY else if (answer.code == 400) XboxFailure.CANNOT_START else XboxFailure.REFUSED
@@ -117,18 +160,34 @@ internal class XboxSession(private val api: XboxApi, private val tokens: XboxTok
         val o = answer.objectOrFail(PLAY, log)
         log.hide(o.text("sessionId"))
         val path = o.text("sessionPath")?.trim('/')?.ifEmpty { null } ?: throw XboxException(XboxFailure.UNREADABLE, PLAY, answer.code, "no_session_path")
-        address = "$base/$path"
-        store.pendingSession = address
+        address = "$base/$path".also(::keep)
     }
 
-    private fun provision() {
-        val machine = XboxStateMachine(clock.now())
+    private fun keep(address: String) {
+        val now = XboxLeftSessions.Left(api.offering, address)
+        left.keep(now, before = kept)
+        kept = now
+    }
+
+    private fun provision(limitMs: Long) {
+        val machine = XboxStateMachine(clock.now(), limitMs)
         var logged = 0
+        var askedAt: Long? = null
         while (true) {
-            val answer = XboxStateAnswer.read(own(STATE, "GET", "state").objectOrGone(STATE))
+            val o = own(STATE, "GET", "state").objectOrGone(STATE)
+            val answer = XboxStateAnswer.read(o)
             val step = machine.next(answer, clock.now())
-            machine.sequence.drop(logged).forEach { states += it; log.line("state: $it") }
+            val news = machine.sequence.drop(logged)
+            news.forEach { states += it; log.line("state: $it${if (cloud) " ${XboxLog.fields(o, codes = false)}" else ""}") }
             logged = machine.sequence.size
+            queueMs = machine.queuedMs(clock.now())
+            if (cloud && step == XboxStep.Wait) {
+                val queued = answer.state == QUEUE
+                if (queued && askedAt.let { it == null || clock.now() - it >= WAIT_EVERY_MS } || news.isNotEmpty()) {
+                    askedAt = clock.now()
+                    waiting(XboxQueue(XboxLog.code(answer.state).orEmpty(), if (queued) waitSeconds() else null))
+                }
+            }
             // The rest of the start happens on another host when the service says so; the token goes nowhere but to the service
             answer.transfer?.let(::moveTo)
             when (step) {
@@ -136,7 +195,7 @@ internal class XboxSession(private val api: XboxApi, private val tokens: XboxTok
                 XboxStep.Connect -> connect()
                 XboxStep.Negotiate -> return
                 is XboxStep.Fail -> {
-                    log.line("state: failed with ${step.code ?: "no code"}${answer.message?.let { ": ${log.clean(it).take(200)}" }.orEmpty()}")
+                    log.line("state: failed with ${step.code ?: "no code"}${answer.message?.takeUnless { cloud }?.let { ": ${log.clean(it).take(200)}" }.orEmpty()}")
                     throw XboxException(step.failure, STATE, 200, step.code)
                 }
             }
@@ -144,12 +203,19 @@ internal class XboxSession(private val api: XboxApi, private val tokens: XboxTok
         }
     }
 
+    /** The service's estimate of the whole wait for the title (4.3), null without one: it is only told, nothing depends on it. */
+    private fun waitSeconds(): Long? = try {
+        XboxCloud.wait(api, title, log)
+    } catch (e: XboxException) {
+        if (e.failure == XboxFailure.CANCELLED) throw e
+        null
+    }
+
     private fun moveTo(host: String) {
         val moved = runCatching { java.net.URI(host) }.getOrNull()?.takeIf { XboxTokens.isServiceHost(host) } ?: return
         val now = java.net.URI(address!!)
         if (moved.rawAuthority == now.rawAuthority) return
-        address = "https://${moved.rawAuthority}${now.rawPath}"
-        store.pendingSession = address
+        address = "https://${moved.rawAuthority}${now.rawPath}".also(::keep)
         log.line("state: the service moved the session to another host")
     }
 
@@ -175,7 +241,7 @@ internal class XboxSession(private val api: XboxApi, private val tokens: XboxTok
             val exchange = parseObject(response) ?: throw XboxException(XboxFailure.UNREADABLE, ANSWER, 200)
             if (exchange.text("sdp").isNullOrBlank()) {
                 val code = errorCode(response)
-                log.line("$ANSWER: no description ${code.orEmpty()}")
+                log.line("$ANSWER: no description ${code.orEmpty()} ${XboxLog.fields(exchange)}")
                 throw XboxException(XboxFailure.REFUSED, ANSWER, 200, code ?: "no_sdp")
             }
             return exchange
@@ -198,7 +264,11 @@ internal class XboxSession(private val api: XboxApi, private val tokens: XboxTok
     fun configuration(): JsonObject? = try {
         val answer = own(CONFIGURATION, "GET", "configuration")
         log.line("$CONFIGURATION: HTTP ${answer.code}")
-        if (answer.ok) parseObject(answer.body) else null
+        val o = if (answer.ok) parseObject(answer.body) else null
+        if (cloud && o != null) log.line("$CONFIGURATION: ${XboxLog.fields(o, codes = false)}")
+        // The service may want its pulse more often
+        o?.long("keepAlivePulseInSeconds")?.takeIf { it * 1000 < KEEPALIVE_MS }?.let { startKeepalive(it.coerceAtLeast(5) * 1000) }
+        o
     } catch (e: XboxException) {
         if (e.failure == XboxFailure.CANCELLED) throw e
         null
@@ -228,9 +298,10 @@ internal class XboxSession(private val api: XboxApi, private val tokens: XboxTok
         return parseObject(body) ?: throw XboxException(XboxFailure.UNREADABLE, step, code)
     }
 
-    private fun startKeepalive() {
+    private fun startKeepalive(everyMs: Long) {
         var misses = 0
-        keepalive = clock.every(KEEPALIVE_MS) {
+        keepalive?.close()
+        keepalive = clock.every(everyMs) {
             try {
                 val answer = own(KEEPALIVE, "POST", "keepalive", json())
                 val reason = parseObject(answer.body)?.text("reason")
@@ -255,36 +326,16 @@ internal class XboxSession(private val api: XboxApi, private val tokens: XboxTok
     }
 
     private fun delete() {
-        val target = address ?: return
         address = null
-        end(target)
-    }
-
-    private fun endPending() {
-        val left = store.pendingSession ?: return
-        if (XboxTokens.isServiceHost(left)) {
-            log.line("a session from before was not ended: ending it")
-            end(left)
-        } else {
-            store.pendingSession = null
-        }
-    }
-
-    private fun end(target: String) {
-        // A stop interrupts this thread; the session must be ended all the same
-        val interrupted = Thread.interrupted()
-        try {
-            val answer = api.send(DELETE, "DELETE", target, limitMs = DELETE_LIMIT_MS)
-            log.line("$DELETE: HTTP ${answer.code}")
-            if (answer.ok || gone(answer) != null) store.pendingSession = null
-        } catch (e: XboxException) {
-            log.line("$DELETE: not confirmed (${e.failure}), kept for the next start")
-        } finally {
-            if (interrupted) Thread.currentThread().interrupt()
-        }
+        val mine = kept ?: return
+        kept = null
+        left.end(mine)
+        left.release(mine)
     }
 
     companion object {
+        /** What may only be true of a region that was chosen: the service's default gets a try. */
+        private val REGION_REFUSALS = setOf(XboxFailure.REFUSED, XboxFailure.CANNOT_START, XboxFailure.SERVICE_DOWN, XboxFailure.UNREADABLE)
         private const val PLAY = "session start"
         private const val STATE = "session state"
         private const val CONNECT = "session connect"
@@ -293,19 +344,23 @@ internal class XboxSession(private val api: XboxApi, private val tokens: XboxTok
         private const val CANDIDATES = "candidates"
         private const val CONFIGURATION = "session configuration"
         private const val KEEPALIVE = "keepalive"
-        private const val DELETE = "session end"
+        private const val ACTIVE = "active sessions"
+        /** Waiting for a machine of the cloud, and one that is being made ready. */
+        const val QUEUE = "WaitingForResources"
+        const val MACHINE = "Provisioning"
 
+        /** How often the expected wait is asked for (5.2). */
+        const val WAIT_EVERY_MS = 15_000L
         const val STATE_EVERY_MS = 1_000L
         const val ANSWER_EVERY_MS = 500L
         const val ANSWER_LIMIT_MS = 60_000L
         const val KEEPALIVE_MS = 20_000L
-        const val DELETE_LIMIT_MS = 5_000L
         const val START_TRIES = 6
         const val RETRY_MS = 5_000L
 
-        /** The body of a console's play request (5.1). */
-        fun playBody(consoleId: String, identity: XboxIdentity, locale: String, timezoneOffsetMinutes: Int): JsonObject = json(
-            "titleId" to "", "serverId" to consoleId, "clientSessionId" to "", "systemUpdateGroup" to "", "fallbackRegionNames" to emptyList<String>(),
+        /** The body of a play request (5.1). */
+        fun playBody(target: XboxTarget, identity: XboxIdentity, locale: String, timezoneOffsetMinutes: Int): JsonObject = json(
+            "titleId" to if (target.cloud) target.id else "", "serverId" to if (target.cloud) "" else target.id, "clientSessionId" to "", "systemUpdateGroup" to "", "fallbackRegionNames" to emptyList<String>(),
             "settings" to json(
                 "nanoVersion" to "V3;WebrtcTransport.dll", "enableOptionalDataCollection" to false, "enableTextToSpeech" to false, "highContrast" to 0,
                 "locale" to locale, "useIceConnection" to false, "timezoneOffsetMinutes" to timezoneOffsetMinutes, "sdkType" to "web", "osName" to identity.os))

@@ -24,7 +24,6 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
-import com.limelight.shell.ui.backdropInk
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.rememberScrollAnchor
 import com.limelight.shell.ui.rememberTv
@@ -147,7 +146,7 @@ internal fun TabStrip(tabs: List<HeaderTab>, selected: Int, collapse: Boolean, s
 internal fun HeaderTitle(text: String) {
     val colors = LocalDelosColors.current
     BasicText(text, Modifier, maxLines = 1, overflow = TextOverflow.Ellipsis, style = TextStyle(color = colors.text, fontFamily = Unbounded,
-        fontWeight = FontWeight.SemiBold, fontSize = SettingsHeaderLayout.TITLE_SIZE.tpx, shadow = colors.backdropInk()))
+        fontWeight = FontWeight.SemiBold, fontSize = SettingsHeaderLayout.TITLE_SIZE.tpx))
 }
 
 /**

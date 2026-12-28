@@ -80,8 +80,8 @@ Not yet run on a TV ([NOT_VERIFIED.md](../NOT_VERIFIED.md)).
 2. The user creates a profile with circular avatar choices.
 3. **How do you play?**: two large cards, **Controller** and **Touch**, preselected from the last input (a connected pad is marked). "Skip the tutorial" (Y, or a tap on the hint) goes to the end page. The page stays inside its content area ([Design system](../DESIGN_SYSTEM.md#content-area-and-responsive-layout)): centred 48 px clear of the top edge and of the hint bar; on a short stage the cards and their icons shrink first (text and gaps keep their size), and only when a card's title would come within 24 px of its icon does the whole block scale (`TutorialInputFit`).
 4. The **tutorial** (`TutorialScreen`) has chapters, each opened by a title card: **Getting around**, **Playing** and **PlayStation**. One lesson per page: kicker, title, two sentences, a "try" pill with the button glyphs (or a ghost finger showing the gesture), and the app's real element on a lit stage (covers with the focus ring, the context menu, the side menu, the PC / PlayStation tabs, the top bar, the stream menu's dock, its rows). The real input completes a lesson: the element reacts, the pill turns into a green "Nice!" with sparks, and the next page slides in. Y (or a tap on Skip) skips a lesson; B goes back a page, past a chapter card (it would move on again by itself), so Back from a chapter's first lesson lands on the previous chapter's last one. Lessons keep their changes local except the explicitly labeled Windows Back choice, which saves the Controls preference to the current profile.
-   - Controller: move, A, B, Down = game info, right menu button = options, left menu button = side menu, R1 / L1 = PC and PlayStation, the stream menu buttons = stream menu (Guide goes to the PC, DELOS-android#320), then the real **Back for Game Bar and Task View** toggle. Changing it or choosing Continue completes that lesson. When enabled, Back tap sends a short Guide pulse and Back hold sends Win+Tab on PC streams, never on PlayStation. The remaining lessons cover Disconnect or Quit app and the handheld's Select and Back on a PlayStation stream: tap Select = touchpad, hold Select = Create, hold Back or Guide = PS, timed as the stream times them (500 ms; a hold counts while still held), each row lighting when tried and all three completing the lesson; a finger on a row presses its button, and a tap of Back still goes back a page. A DualSense or DualShock 4 player does not get this lesson (the pad has those buttons). B's Back (Android's fallback key for an unused B) is always the page's Back, never the device's Back button a lesson teaches. The shell window opts out of Android 13+'s OnBackInvokedCallback, which would take a device Back button before the window and drop its press.
-     The stream-menu lesson names the saved stream menu buttons (Select + Start by default, on every device; on the Steam Deck R4, as in a stream: DELOS for Linux hands R4 to the shell outside a stream as `ShellKeys.KEYCODE_DECK_R4` and the lesson opens the stream when it is let go, while L4 is Guide and the Steam button stays Steam's, so the first stream hint and the lesson name R4 in text, no glyph draws a back button) and completes once all of them were held together, in any order, and released (`TutorialChord`, test `TutorialChordTest`). The tutorial keeps one `TutorialChord` from its first page on; the lesson it is on is read at each key, so the chord opens the stream only on the stream lesson (until 1.7.2 the chord's callback kept the first page's lesson and Select + Start never completed the lesson). A handheld's or phone's Back opens it too (not with Back for Game Bar and Task View). If the shortcut was explicitly disabled, its lesson is omitted.
+   - Controller: move, A, B, Down = game info, right menu button = options, left menu button = side menu, R1 / L1 = PC and PlayStation, Select + Start = stream menu (Guide goes to the PC, DELOS-android#320). The remaining lessons cover Disconnect or Quit app and the handheld's Select and Back on a PlayStation stream: tap Select = touchpad, hold Select = Create, Back or Guide = PS, timed as the stream times them (500 ms; a hold counts while still held), each row lighting when tried and all three completing the lesson; a finger on a row presses its button, and a tap of Back still goes back a page. A DualSense or DualShock 4 player does not get this lesson (the pad has those buttons). B's Back (Android's fallback key for an unused B) is always the page's Back, never the device's Back button a lesson teaches. The shell window opts out of Android 13+'s OnBackInvokedCallback, which would take a device Back button before the window and drop its press.
+     The stream-menu lesson names Select + Start, which every player has (a button of one's own beside it is not named), and Back only where it opens the menu: a phone's gesture, a TV remote, a handheld with **Back as Guide and Task View** off (on the Steam Deck R4, as in a stream: DELOS for Linux hands R4 to the shell outside a stream as `ShellKeys.KEYCODE_DECK_R4` and the lesson opens the stream when it is let go, while L4 is Guide and the Steam button stays Steam's, so the first stream hint and the lesson name R4 in text, no glyph draws a back button) and completes once all of them were held together, in any order, and released (`TutorialChord`, test `TutorialChordTest`). The tutorial keeps one `TutorialChord` from its first page on; the lesson it is on is read at each key, so the chord opens the stream only on the stream lesson (until 1.7.2 the chord's callback kept the first page's lesson and Select + Start never completed the lesson). A handheld's or phone's Back opens it too (not with Back for Game Bar and Task View). If the shortcut was explicitly disabled, its lesson is omitted.
    - Touch: swipe the row, tap a selected game, pull a game up = game info, touch and hold = options, swipe in from the left edge = side menu, the top bar, swipe up from the bottom or the Back gesture = stream menu, Touchscreen mode Trackpad, On-screen controls, Disconnect or Quit app, the screen as the DualSense touchpad.
 5. The end page draws a check in a ring and offers one button: **Let's start** opens the start screen (after the device benchmark where it is due), whose PC and PlayStation tabs each offer pairing ("Pair your first device"; owner, 2026-12-18: no PC-only pair screen in between). **Settings › About › Replay the welcome** plays the intro and the tutorial again and ends with **Done**, back to Settings.
    **Compact stages** (`TutorialLessonFit.kt`, prototype `build/audit-protos/tutorial`, owner 2026-12-15): a lesson keeps today's stacked page wherever its element gets its own size on the lit stage. Else (C) the try pill goes (the hint bar names the lesson's button and action; "Nice!" shows as a chip on the stage) and the element scales to the stage within its focus reach (24 px): covers down to 0.5 of Home's, the touchpad to half, the game frame to 220 px high (the hold lesson's ring stands alone under that), the PlayStation rows narrow to the stage or stand in two columns (each at least 380). Where that is still too small (the Pocket Micro, the Retroid Mini at 130 %), the text stands left (46–70 % of the width, the narrowest that keeps the kicker on one line and the title's longest word whole) and the stage right (A2). The PlayStation rows on the Pocket Micro at 130 % fit no arrangement and are clipped in the stage. Lessons whose element is the shell's own (side menu, tabs, top bar, menus) keep today's page. The end page is centred in the content area: its check and gaps scale with the stage's height (177 px on Thor at 100 %), the note no wider than the area; where the block is still too tall the check shrinks to 100 px, then (C) a 64 px check stands in the kicker's row.
@@ -287,24 +287,33 @@ The start screen is shown on every launch.
 ### 4.1 The XBOX side
 
 Behind `XBOX_SUPPORTED` (no release has it; every normal start of a debug build shows it with invented consoles and a player; Settings → About
-turns off "XBOX demo data", for the real account, and "XBOX", for the whole tab). Prototype `build/xbox-proto`, approved 2026-12-27.
-The start side itself follows the owner's later layout: level with PC and PlayStation, the consoles and the Game Pass tile on one line.
-Layouts and components: [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), "Start screen layouts, XBOX side" and "Game Pass tile".
+turns off "XBOX demo data", for the real account, and "XBOX", for the whole tab). Prototype `build/xbox-row-proto`, variant B (owner, 2026-12-28).
+Layouts and components: [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), "Start screen layouts, XBOX side", "Account circle", "Segmented switch".
 
 | State | What it shows |
 |---|---|
-| No account | Two circles: "Add console" and, with the cloud, "Game Pass"; both go through the notice (password only at Microsoft, own risk) and the code page |
-| Loading | The places of two circles; the focus waits on the settings pill |
-| Consoles | The consoles put here (the first is the default), "Add console", and the Game Pass tile on the same line at the right |
-| Without the cloud (`XBOX_CLOUD_SUPPORTED`) or a subscription | The same without the tile |
-| Microsoft ended the sign-in | The consoles stay, each saying "Sign in again" |
+| No account | Two circles: "Add console" and, with the cloud, "Cloud gaming"; both go through the notice (password only at Microsoft, own risk) and the code page. No switch; the note under the greeting says that an account and internet are needed |
+| Signed in, consoles' half | The consoles put here (the first is the default) and "Add console"; while the list loads the places of two circles, the focus waiting on the settings pill |
+| Signed in, cloud's half | The player: picture, name, plan, Gamerscore, hours left this month; only what the service gave |
+| Cloud's half without a Game Pass | "No active Game Pass" and what it takes, only after the service said so |
+| Cloud's half, subscription not known (loading, no connection, a failed query) | "Subscription not checked yet"; never that there is none |
+| Without the cloud (`XBOX_CLOUD_SUPPORTED`) | The consoles alone, the note under the greeting instead of the switch |
+| Microsoft ended the sign-in | The consoles stay with "Sign in again"; no switch until then |
 
-1. A console's line says what the service warned about (over Wi-Fi, not at home), else its state: on, asleep, off, unreachable.
-2. Pressing a console calls `XboxHandOver.play`, the one place where the connection will begin. A console that cannot start opens its
-   problem page. The tile calls `XboxHandOver.openLibrary`, which does nothing yet (owner).
-3. Options of a console: a new list; take it off the start screen (with Undo).
-4. Right from the last circle goes to the tile, Left from it to the circle left last. Down goes to the pill from both; Up returns to where it came from.
-5. The side menu over this side has the player, the hours left and three rows: refresh, XBOX settings, sign out (with Undo).
+1. **L2 / R2** turn the halves, one step per pull, on release (`shell.onTrigger`). A pad may send its triggers as keys, as axes or as
+   both: `TriggerPulls` counts one step per pull. L1 / R1 turn the tabs. A tap on a side of the switch or a swipe along it turns it too;
+   any other sideways swipe turns the tabs, except on a row of consoles that scrolls.
+2. A TV's remote has no L2 / R2: Up from the row focuses the switch, Left / Right choose, Down goes back.
+3. Only the row changes, with the directional fade-through (reduced motion and a TV: the fade alone). A focus in the row goes to the
+   account, or back to the console left last; on the settings pill or the switch it stays. The switch has the tab's cue, and the focus
+   that goes along is silent; every move of the player's own is announced.
+4. Down goes to the settings pill, Up comes back to where it came from.
+5. The half and the last console are kept while the app runs (`XboxHalves`); signing out forgets them.
+6. Pressing the account does nothing until the library exists, and no hint promises it.
+7. A console's line says what the service warned about (over Wi-Fi, not at home), else its state: on, asleep, off, unreachable.
+8. Pressing a console calls `XboxHandOver.play`, which starts the stream; the demo's invented consoles have none and say so. A console that cannot start opens its problem page (`XboxProblem`).
+9. Options of a console: a new list; take it off the start screen (with Undo).
+10. The side menu over this side has the player, the hours left and three rows: refresh, XBOX settings, sign out (with Undo).
 
 ## 5. Home
 
@@ -335,18 +344,40 @@ The specification of the effect is [LAUNCH_TRANSITION.md](../LAUNCH_TRANSITION.m
 
 ### 6.1 The tunnel
 
-1. Android 13+ launch uses the approved **hyperspace tunnel**: fixed-center symmetric lens curvature, traveling
-   ribs/bands, **24 streaks + 24 independently distributed dark clouds**, moving peripheral bloom and a high-contrast
-   palette-aware gradient.
-2. `HyperspaceConfig.RENDER_SCALE` is **0.6** (1152×648 at 1920×1080).
-3. The shader and brush belong only to the active overlay and animate in drawing, not composition.
+1. On Android 13 and newer a stream starts through one of **six tunnels** (owner, 2026-12-28): the classic one, brighter; divided gates of
+   light; a honeycomb; a roller coaster; an equalizer; a neon spiral. All of them fly at the same pace through the same timeline, have one
+   vignette, a black far end and 3250 to 4250 particles that are fixed points of the tunnel: they move, bend and streak with it, are
+   hidden by what stands in front and take the light around them.
+2. The tunnel is **drawn at random for every start**, on every side alike, never the same twice in a row, also not after a restart of the
+   app (`LaunchTunnels`). There is no setting. The choice is made once, where the start begins, and handed to the stream's window
+   (`LaunchHandoff.tunnel`), with the clock, the travel and the progress: it never changes or jumps on the way.
+3. They are drawn with **OpenGL ES 3** (`TunnelRenderer`) on a thread and in a context of their own, which the shell's window and the
+   stream's share; each window shows its frames in a TextureView. The scene is drawn at `HyperspaceConfig.RENDER_SCALE` **0.6** of the
+   resolution into a picture and a depth, then that picture and the particles over it at the full one.
+   - **Why not AGSL**, as before: the particles read the tunnel's picture and depth, and AGSL has neither a second target nor textures in
+     the vertex stage. Working their light out on the CPU, as the PlayStation background's dust does, would mean the scenes' maths a
+     second time in Kotlin for thousands of points in every frame.
+   - **The opening** stays transparent: the frames are premultiplied, and the particles add light without covering anything, so the video
+     under the window shows through the aperture as before.
+   - **The hand-over**: what the shell's window compiled is ready for the stream's, and that window asks for its first frame before its
+     view is on the screen.
+   - **Compiling** never happens in a window's frame. The next tunnel is known ahead, so it is made ready two seconds after the shell is
+     up or back (`prepareLaunchTunnel`), on the renderer's thread at background priority. A start that comes earlier shows the calm scene
+     of reduced motion until its tunnel is ready and then fades it in; it never waits. The same scene stands in where the tunnel cannot be drawn.
+   - The context goes 5 s after its last use, so nothing of it stays during a stream.
 4. Android versions below 13 retain the previous ring/cover renderer as the visual fallback, with the same information
-   block.
+   block. DELOS for Linux has the classic tunnel as one SkSL shader (`HyperspaceTunnel`).
 5. Reduced motion uses a static dark gradient, the same information block and a **500 ms** fade. The animation clock is
-   not started.
-6. The effect was designed as a separate HTML prototype that is not part of this repository. The launch-loader drawing
-   in `docs/prototype/delos-gui.html` is older and does not show it.
-7. The native constants and shader are in `shell/ui/HyperspaceConfig.kt` and `HyperspaceTunnel.kt`.
+   not started. A TV has its own calm loader and no tunnel.
+6. The scenes are the approved prototype's, unchanged (`TunnelScenes`). A change of a scene's speed or bends must be made in the particles'
+   `place()` too.
+7. The colours are given by role (`TunnelColours`). A PC's come from the player's palette, a console's are its own: PlayStation blues, and for
+   XBOX the greens of its wave with the wave's white. The calm scene and the renderer below Android 13 take the same colours; the progress
+   line and the texts stay the theme's.
+8. The tunnels are dark in the light theme too, and so are the texts over them (`PlatformSide.passageColors`); a console's loader is dark
+   without a tunnel as well.
+9. Debug builds: `--es preview_screen tunnel` holds a tunnel at one moment or flies a whole start, `tunnel_benchmark` measures all of them
+   on every side beside the one-shader tunnel (`TunnelPreview.kt`).
 
 ### 6.2 The information block
 
@@ -397,14 +428,15 @@ Launch-parameter inspection is strictly read-only:
 | Element | Value | Constant |
 |---|---|---|
 | Tunnel render scale | **0.6** (1152×648 at 1920×1080) | `HyperspaceConfig.RENDER_SCALE` |
-| Streaks | 24 | `HyperspaceConfig.STREAK_COUNT` |
-| Dark clouds | 24 | `HyperspaceConfig.CLOUD_COUNT` |
-| Weight of the palette accents in the tunnel | `accent` **×1.5**, `accent2` **×1.3**, `accent3` **×0.5** | `HyperspaceConfig.ACCENT_GAIN`, `ACCENT2_GAIN`, `ACCENT3_GAIN` |
+| The next tunnel is made ready | **2 s** after the shell is up or back | `TUNNEL_AHEAD_MS` in `Shell.kt` |
+| The renderer goes | **5 s** after its last use | `TunnelRenderer` |
+| Particles | 3250 to 4250 | `TunnelRenderer.dust` |
+| Weight of the accents in the classic tunnel | `accent` **×1.5**, `accent2` **×1.3**, `accent3` **×0.5** | `HyperspaceConfig.ACCENT_GAIN`, `ACCENT2_GAIN`, `ACCENT3_GAIN` |
 | Visible dwell of a connection line | **1200 ms** | `HyperspaceConfig.LINE_MS` |
 | Wait for a presented video frame | **3 s** bound | `FRAME_WAIT_MS` in `StreamLoader.kt` |
 | Exit duration | **2200 ms** | `HyperspaceConfig.OPENING_MS` |
 | Fade of the information block | The first **34%** of the exit | `HyperspaceConfig.INFO_FADE_END` |
-| Soft central aperture | **68–88%** of the exit | `HyperspaceConfig.IRIS_START`, `IRIS_END` |
+| Soft central aperture | **66–94%** of the exit, its edge 0.16 of the height wide; Linux **68–88%** | `TunnelScenes`; Linux `HyperspaceConfig.IRIS_START`, `IRIS_END` |
 | Reduced-motion fade | **500 ms** | `HyperspaceConfig.REDUCED_OPENING_MS` |
 | Zoom of the arriving stream image | **118%**, settling to exactly **100%** | `HyperspaceConfig.STREAM_INITIAL_ZOOM` |
 | Start of output takeover | **55%** of the exit | `LaunchArrival.ACTIVATE_AT` |
@@ -703,8 +735,16 @@ automatically"** picker and the switch to skip the start screen.
 
 | Path or class | Role |
 |---|---|
+| `xbox/XboxProfile.kt` | The player's name, Gamerscore and picture: asked for when the side shows (also back from a stream or another app) once the kept one is five minutes old, and at once on the player's own Refresh; the picture's file only comes again when its host names another version; kept until the sign-in ends |
+| `xbox/XboxLibrary.kt` | What the cloud's dashboard reads of the library: games, shelves, plan and hours, the first opening's steps, pictures and full records. Null or empty is "not known" |
+| `xbox/XboxLiveLibrary.kt` | The real one. Checks when the dashboard shows and the last check is ten minutes old (a failed one: one minute), names and covers of all games once a day. Fetches ahead: covers on the screen, of playable games, the rest, then the full records; rests during a stream, on a metered network and without a connection |
+| `xbox/XboxCatalog.kt`, `XboxPlayTime.kt`, `XboxLibraryStore.kt` | Microsoft's public catalogue; the hours of the plan; the library's files on the device, per language |
+| `xbox/XboxGameFacts.kt` | Ratings and time to beat of a cloud game, through the PC side's `GameMetadataStore` with records of its own. An entry counts only with the same name and a studio or year that agrees; asked by the English name, for one game at a time |
+| `xbox/XboxGameFacts.kt · XboxPlayed` | The time played from the cloud: the PC side's `PlaytimeTracker` and `PlaytimeStore` in the file `xbox_playtime`, per account and product id, from the first picture until the stream ends. It is not part of the profile's streaming time |
 | `shell/xbox/XboxWorld.kt` | What the XBOX side reads: the account, the consoles, the player (`XboxSource`) |
-| `shell/xbox/XboxStart.kt`, `XboxLineFit.kt`, `GamePassCard.kt`, `GamePassCardFit.kt` | The XBOX side, its Game Pass tile and their layouts |
+| `shell/xbox/XboxStart.kt`, `XboxHalves.kt`, `XboxAccountCircle.kt` | The XBOX side, the switch between its halves, the consoles' row and the account |
+| `shell/xbox/XboxStartFocus.kt`, `XboxLines.kt` | Where the focus goes on that side; what a console's line, the list of consoles and the account say |
+| `shell/TriggerPulls.kt` | One step per pull of a trigger, sent as a key, an axis or both |
 | `shell/xbox/XboxPages.kt`, `XboxHandOver.kt` | Sign-in, consoles, problems; where play and the library begin |
 | `LogoMark` | The Delos ring and orbiting moon that the launcher icon repeats |
 | `tools/icon/generate_launcher.py` | Rebuilds the launcher vectors, the legacy PNGs and the previews |
@@ -717,7 +757,10 @@ automatically"** picker and the switch to skip the start screen.
 | `HeroBitmap.dominantHues` | Dominant-hue detection shared with the cover colors of the game tiles |
 | `LogoRow` | A row of the avatar picker, lined up with the status bar |
 | `shell/ui/HyperspaceConfig.kt` | Native constants of the hyperspace tunnel |
-| `HyperspaceTunnel.kt` | The tunnel and its shader |
+| `LaunchTunnel.kt` | The six tunnels and which one comes next |
+| `TunnelRenderer.android.kt`, `TunnelScenes.android.kt` | The tunnels in OpenGL ES 3 and their shaders |
+| `LaunchTunnelScene.android.kt` | A tunnel in a window; the desktop's twin shows the classic one |
+| `HyperspaceTunnel.kt` | The classic tunnel as one AGSL/SkSL shader: Linux, and the benchmark's measure on Android |
 | `docs/prototype/delos-gui.html` | Holds an older launch-loader drawing that does not show the tunnel |
 | `DelosStreamActivity` | Calls `PlaytimeTracker` at the stream's state changes |
 | `PlaytimeTracker` | Pure logic of the streaming time, with an injected monotonic clock |

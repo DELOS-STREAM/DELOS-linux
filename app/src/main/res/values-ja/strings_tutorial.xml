@@ -36,6 +36,7 @@
     <string name="tutorial_stream_chord_try">%1$sを同時に押してから離す</string>
     <string name="hint_guide_title">PCのGuide</string>
     <string name="hint_guide_handheld">Guideを押すか、戻るを0.5秒長押しすると、PCにGuideボタンが送信され、SteamオーバーレイやGame Barを開けます。</string>
+    <string name="hint_guide_back">Guideを押すか、戻るを短く押すと、PCにGuideボタンが送信され、SteamオーバーレイやGame Barを開けます。戻るの長押しでWindowsのタスクビューが開きます。</string>
     <string name="tutorial_leave_title">切断と終了</string>
     <string name="tutorial_leave_body">切断ではPC上のゲームは動いたままなので、後で再開できます。アプリ終了では、確認なしでPC上のゲームを閉じます。</string>
     <string name="tutorial_leave_try">切断を選ぶ</string>
@@ -44,7 +45,6 @@
     <string name="tutorial_leave_quit">アプリ終了でPC上のゲームを閉じます</string>
     <string name="tutorial_ps_select_tap">セレクトを短く押す</string>
     <string name="tutorial_ps_select_hold">セレクトを長押し</string>
-    <string name="tutorial_ps_back_hold">戻るを長押し</string>
 
     <string name="tutorial_swipe_try">列をスワイプ</string>
     <string name="tutorial_tap_try">選択中のゲームをタップ</string>

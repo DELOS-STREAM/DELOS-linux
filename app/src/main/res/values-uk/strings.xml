@@ -38,6 +38,8 @@
     <string name="help">Довідка</string>
     <string name="slow_connection_msg">Повільне з’єднання з ПК\nЗнизь бітрейт</string>
     <string name="poor_connection_msg">Погане з’єднання з ПК</string>
+    <string name="slow_connection_console_msg">Повільне з’єднання з консоллю\nЗнизь бітрейт</string>
+    <string name="poor_connection_console_msg">Погане з’єднання з консоллю</string>
     <string name="perf_overlay_streamdetails">Відеострім: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Декодер: %1$s</string>
     <string name="perf_overlay_incomingfps">Вхідна частота кадрів з мережі: %1$.2f FPS</string>

@@ -40,6 +40,8 @@
     <string name="help">帮助</string>
     <string name="slow_connection_msg">与 PC 的连接较慢\n请降低码率</string>
     <string name="poor_connection_msg">与 PC 的连接较差</string>
+    <string name="slow_connection_console_msg">与主机的连接较慢\n请降低码率</string>
+    <string name="poor_connection_console_msg">与主机的连接较差</string>
     <string name="perf_overlay_streamdetails">视频串流：%1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">解码器：%1$s</string>
     <string name="perf_overlay_incomingfps">从网络接收的帧率：%1$.2f FPS</string>

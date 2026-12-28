@@ -1,8 +1,12 @@
 package com.limelight.xbox
 
 import android.content.Context
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.ImageBitmapConfig
+import androidx.compose.ui.graphics.colorspace.ColorSpaces
 import androidx.test.core.app.ApplicationProvider
 import com.limelight.online.HttpsAnswer
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.asCoroutineDispatcher
@@ -11,6 +15,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -28,14 +33,38 @@ class XboxAccountTest {
     private val store = FakeStore()
     private val kept = XboxConsoleStore(ApplicationProvider.getApplicationContext<Context>().getSharedPreferences("xbox", Context.MODE_PRIVATE).also { it.edit().clear().commit() })
     private val lines = ArrayList<String>()
-    private val scope = CoroutineScope(Dispatchers.Unconfined)
+    private var thrown: Throwable? = null
+    private val scope = CoroutineScope(Dispatchers.Unconfined + CoroutineExceptionHandler { _, e -> thrown = e })
+    private val profileStore = FakeProfiles()
+    private val pictures = ArrayList<String>()
+    private var picture: () -> ByteArray = { byteArrayOf(1, 2, 3) }
+    private var pictureVersion: String? = null
+    private var wall = 1_800_000_000_000L
+
+    private class FakeProfiles(var kept: XboxKeptProfile? = null) : XboxProfileStore {
+        override fun read() = kept
+        override fun write(profile: XboxKeptProfile?) { kept = profile }
+    }
+
+    /** A picture as wide as its file is long. */
+    private class FakeImage(override val width: Int) : ImageBitmap {
+        override val height = 1
+        override val colorSpace = ColorSpaces.Srgb
+        override val hasAlpha = false
+        override val config = ImageBitmapConfig.Argb8888
+        override fun readPixels(buffer: IntArray, startX: Int, startY: Int, width: Int, height: Int, bufferOffset: Int, stride: Int) = Unit
+        override fun prepareToDraw() = Unit
+    }
+
+    private fun profiles(http: XboxHttp = service) = XboxProfiles(http, { url, version -> pictures += url; if (version != null && version == pictureVersion) null else XboxPictureFile(picture(), pictureVersion) }, XboxLog { lines += it }) { if (it.isEmpty()) null else FakeImage(it.size) }
 
     /** Calls run where they are made, so each function of the account has finished when it returns. */
     private fun account(io: kotlinx.coroutines.CoroutineDispatcher = Dispatchers.Unconfined, http: XboxHttp = service) =
-        XboxAccount(scope, http, clock, store, kept, XboxLog { lines += it }, io)
+        XboxAccount(scope, http, clock, store, kept, profiles(http), profileStore, XboxLog { lines += it }, io, { wall })
 
     @After fun nothingSecretWasLogged() {
         scope.cancel()
+        thrown?.let { throw it }
         for (secret in Secrets.all) assertFalse(secret, lines.any { it.contains(secret, ignoreCase = true) })
     }
 
@@ -56,9 +85,10 @@ class XboxAccountTest {
         assertEquals(listOf(Secrets.CONSOLE_ID), status(account).listed?.map { it.id })
         assertEquals(Secrets.REFRESH, store.refreshToken)
         assertTrue("nothing is chosen for the player", kept.consoles.value.isEmpty())
-        assertEquals(Secrets.GAMERTAG, status(account).gamertag)
+        assertEquals(Secrets.GAMERTAG, status(account).profile?.gamertag)
         account.signOut()
-        assertNull("the name goes with the sign-in", status(account).gamertag)
+        assertNull("the name goes with the sign-in", status(account).profile)
+        assertNull(profileStore.kept)
     }
 
     @Test fun theTimeLeftCountsDownToZero() {
@@ -161,6 +191,184 @@ class XboxAccountTest {
         assertEquals(Secrets.REFRESH, now)
     }
 
+    private fun signedIn(): XboxAccount {
+        store.refreshToken = Secrets.REFRESH
+        return account().also { it.open() }
+    }
+
+    @Test fun theProfileIsAskedForWhenTheSideShowsAndNotTwiceInFiveMinutes() {
+        val account = signedIn()
+        assertEquals("not before the side shows", 0, service.count("profile"))
+        account.sideShown()
+        val profile = status(account).profile!!
+        assertEquals(48250, profile.gamerscore)
+        assertEquals(3, profile.picture?.width)
+        assertEquals("over HTTPS, in the circle's size", listOf("https://images-eds-ssl.xboxlive.com/image?url=pictureOfTheOwner..&format=png&w=424&h=424"), pictures)
+        val request = service.requests.single { it.step == "profile" }
+        assertEquals("2", request.headers["x-xbl-contract-version"])
+        wall += 4 * 60_000L
+        account.sideShown()
+        account.refresh(all = false)
+        assertEquals("fresh for some minutes", 1, service.count("profile"))
+        // The next run of the app has it at once, without the network
+        val next = account()
+        next.open()
+        assertEquals(profile.gamertag, status(next).profile?.gamertag)
+        assertEquals(3, status(next).profile?.picture?.width)
+        next.sideShown()
+        assertEquals(1, service.count("profile"))
+        val shown = status(next).profile?.picture
+        wall += 2 * 60_000L
+        service.override = { r, _ -> if (r.step == "profile") FakeService.profile(score = "48300") else null }
+        next.sideShown()
+        assertEquals(2, service.count("profile"))
+        assertEquals(48300, status(next).profile?.gamerscore)
+        assertSame("the same picture is not drawn anew", shown, status(next).profile?.picture)
+    }
+
+    @Test fun aChangedPictureIsThereAfterFiveMinutesAndOnThePlayersOwnRefreshAtOnce() {
+        val account = signedIn()
+        account.sideShown()
+        // The address may stay the same for a new picture
+        picture = { ByteArray(5) }
+        account.sideShown()
+        assertEquals(3, status(account).profile?.picture?.width)
+        wall += 6 * 60_000L
+        clock.sleep(6 * 60_000L)
+        account.sideShown()
+        assertEquals(5, status(account).profile?.picture?.width)
+        picture = { ByteArray(7) }
+        account.refresh()
+        assertEquals(7, status(account).profile?.picture?.width)
+        assertEquals(7, profileStore.kept?.picture?.size)
+        assertEquals(3, service.count("profile"))
+        // A failed try does not hold up the player's wish
+        service.override = { r, _ -> if (r.step == "profile") throw IOException("offline") else null }
+        account.refresh()
+        assertEquals("the old one stays", 7, status(account).profile?.picture?.width)
+        service.override = { _, _ -> null }
+        account.refresh()
+        assertEquals(5, service.count("profile"))
+    }
+
+    @Test fun aPictureOfTheSameVersionIsNotFetchedAgain() {
+        pictureVersion = "v1"
+        val account = signedIn()
+        account.sideShown()
+        val shown = status(account).profile?.picture
+        picture = { error("fetched again") }
+        account.refresh()
+        assertSame(shown, status(account).profile?.picture)
+        assertEquals(3, profileStore.kept?.picture?.size)
+        assertEquals(wall, profileStore.kept?.at)
+        // The version belongs to its address
+        picture = { ByteArray(4) }
+        service.override = { r, _ -> if (r.step == "profile") FakeService.profile(picture = "https://images-eds-ssl.xboxlive.com/image?url=pictureOfTheOwner2") else null }
+        account.refresh()
+        assertEquals(4, status(account).profile?.picture?.width)
+    }
+
+    @Test fun aSignOutDuringTheRequestLeavesNothingBehind() {
+        val pool = Executors.newFixedThreadPool(2)
+        try {
+            val asked = CountDownLatch(1)
+            val answer = CountDownLatch(1)
+            val slow = XboxHttp { request ->
+                if (request.step == "profile") { asked.countDown(); try { answer.await() } catch (e: InterruptedException) { Thread.currentThread().interrupt(); throw IOException(e) } }
+                service.send(request)
+            }
+            store.refreshToken = Secrets.REFRESH
+            val account = account(pool.asCoroutineDispatcher(), slow)
+            account.open()
+            val until = System.nanoTime() + 5_000_000_000
+            while (status(account).listed == null && System.nanoTime() < until) Thread.sleep(5)
+            account.sideShown()
+            assertTrue(asked.await(5, TimeUnit.SECONDS))
+            account.signOut()
+            while (store.refreshToken != null && System.nanoTime() < until) Thread.sleep(5)
+            answer.countDown()
+            assertNull(store.refreshToken)
+            assertNull(profileStore.kept)
+            assertNull(status(account).profile)
+        } finally {
+            pool.shutdownNow()
+        }
+    }
+
+    @Test fun anAccountWithoutAPictureLosesTheOldOne() {
+        profileStore.kept = XboxKeptProfile("old", 1, 0, byteArrayOf(9))
+        val account = signedIn()
+        assertEquals("the old one is there at once", 1, status(account).profile?.picture?.width)
+        service.override = { r, _ -> if (r.step == "profile") FakeService.profile(picture = "") else null }
+        account.sideShown()
+        assertNull(status(account).profile?.picture)
+        assertNull(profileStore.kept?.picture)
+        assertEquals(48250, status(account).profile?.gamerscore)
+        assertTrue(pictures.isEmpty())
+    }
+
+    @Test fun withoutAnAnswerTheOldProfileStaysAndIsAskedForAgain() {
+        for (answer in listOf<() -> HttpsAnswer>({ throw IOException("offline") }, { HttpsAnswer(403, "") }, { HttpsAnswer(200, """{"profileUsers":[]}""") })) {
+            profileStore.kept = XboxKeptProfile("old", 1, 0, byteArrayOf(9))
+            val account = signedIn()
+            service.requests.clear()
+            service.override = { r, _ -> if (r.step == "profile") answer() else null }
+            account.sideShown()
+            assertEquals("old", status(account).profile?.gamertag)
+            assertEquals(1, status(account).profile?.picture?.width)
+            assertEquals("a refused profile is no end of the sign-in", true, status(account).signedIn)
+            account.sideShown()
+            assertEquals("not on every showing", 1, service.count("profile"))
+            service.override = { _, _ -> null }
+            clock.sleep(6 * 60_000L)
+            account.sideShown()
+            assertEquals(3, status(account).profile?.picture?.width)
+        }
+    }
+
+    @Test fun aPictureThatDoesNotLoadLeavesTheOldOneAndIsAskedForAgain() {
+        for (broken in listOf<() -> ByteArray>({ throw IOException("HTTP 500") }, { ByteArray(0) })) {
+            profileStore.kept = XboxKeptProfile("old", 1, 0, byteArrayOf(9))
+            picture = broken
+            val account = signedIn()
+            account.sideShown()
+            assertEquals(48250, status(account).profile?.gamerscore)
+            assertEquals(1, status(account).profile?.picture?.width)
+            picture = { byteArrayOf(1, 2, 3) }
+            account.refresh()
+            assertEquals(3, status(account).profile?.picture?.width)
+        }
+    }
+
+    @Test fun theProfileGoesWithTheSignIn() {
+        val account = signedIn()
+        account.sideShown()
+        val undo = account.signOut()
+        assertNull(status(account).profile)
+        assertNull(profileStore.kept)
+        undo()
+        assertEquals(3, status(account).profile?.picture?.width)
+        assertEquals(48250, profileStore.kept?.gamerscore)
+        // Microsoft ends the sign-in
+        wall += 25 * 60 * 60_000L
+        clock.sleep(2 * 60 * 60_000L)
+        service.override = { r, _ -> if (r.step == "token renewal") FakeService.error(400, "invalid_grant") else null }
+        account.sideShown()
+        assertEquals(false, status(account).signedIn)
+        assertNull(status(account).profile)
+        assertNull(profileStore.kept)
+        // A rest of an account that is gone
+        profileStore.kept = XboxKeptProfile("old", 1, wall, null)
+        account().open()
+        assertNull(profileStore.kept)
+    }
+
+    @Test fun onlyMicrosoftsPictureHostsOverHttps() {
+        assertEquals("https://images-eds-ssl.xboxlive.com/image?url=a..b&format=png&w=424&h=424", XboxProfiles.pictureAddress("https://images-eds-ssl.xboxlive.com/image?url=a..b"))
+        for (other in listOf("https://example.com/a.png", "https://xboxlive.com.example.com/a", "https://evilxboxlive.com/a", "ftp://images-eds.xboxlive.com/a", "https://user@images-eds.xboxlive.com/a",
+            "https://images-eds.xboxlive.com:8443/a", "not an address", "/a")) assertNull(other, XboxProfiles.pictureAddress(other))
+    }
+
     /** With real threads: a wait for the player is ended by leaving, and a sign-out by nothing. */
     @Test fun leavingEndsTheWaitAndASignOutAlwaysFinishes() {
         val pool = Executors.newFixedThreadPool(4)
@@ -177,7 +385,7 @@ class XboxAccountTest {
             }
             store.refreshToken = Secrets.REFRESH
             val own = CoroutineScope(main)
-            val account = XboxAccount(own, blocking, clock, store, kept, XboxLog { synchronized(lines) { lines += it } }, pool.asCoroutineDispatcher())
+            val account = XboxAccount(own, blocking, clock, store, kept, profiles(), profileStore, XboxLog { synchronized(lines) { lines += it } }, pool.asCoroutineDispatcher())
             account.signIn()
             assertTrue(waiting.await(5, TimeUnit.SECONDS))
             account.cancelSignIn()

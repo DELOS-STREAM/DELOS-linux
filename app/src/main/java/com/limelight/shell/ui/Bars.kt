@@ -158,7 +158,6 @@ private fun StatusCluster(
     cell: CellStatus? = null,
 ) {
     val colors = LocalDelosColors.current
-    val ink = colors.backdropInk()
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap.px)) {
         // The cellular signal (a device with a modem), Wi-Fi, battery and clock in the same color
         if (cell != null) CellIndicator(cell)
@@ -169,11 +168,11 @@ private fun StatusCluster(
                 // Equal-width digits: from 10 to 99 % the bar does not shift when the level changes
                 if (percent) BasicText(
                     "${(battery.level * 100).roundToInt()}%",
-                    style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx, fontFeatureSettings = "tnum", shadow = ink),
+                    style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx, fontFeatureSettings = "tnum"),
                 )
             }
         }
-        BasicText(clock, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx, fontFeatureSettings = "tnum", shadow = ink))
+        BasicText(clock, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx, fontFeatureSettings = "tnum"))
         // The desktop window's buttons follow the clock when the system puts them on the right (LocalWindowControls; none on Android)
         LocalWindowControls.current?.takeUnless { it.atStart }?.Buttons()
     }
@@ -198,7 +197,6 @@ private fun FittedStatusBar(
     val safe = stage.safe
     val wordmark = !compact || stage.stageWidth >= Compact.NARROW_STAGE
     val edges = LocalStatusBarEdges.current
-    val ink = colors.backdropInk()
     val c = StatusBarLayout
     // On the side of the desktop window's buttons the bar reaches closer to the edge (WindowControls.EDGE)
     val controls = LocalWindowControls.current
@@ -221,7 +219,7 @@ private fun FittedStatusBar(
                 StatusBarBack(onBack)
                 Row(Modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.px)) {
                     LogoMark()
-                    if (word) BasicText("DELOS", style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .14.em, shadow = ink))
+                    if (word) BasicText("DELOS", style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .14.em))
                     if (pcName != null) if (compact) PcDot(pcName, pcOnline) else PcPill(pcName, pcOnline)
                     if (badge != null) BadgePill(badge)
                 }
@@ -887,7 +885,7 @@ private fun HintCell(hint: Hint, detail: HintDetail, onTap: ((Hint) -> Unit)?) {
                     hint.pair?.let { GlyphButton(it) }
                 }
                 if (detail != HintDetail.BARE) BasicText(
-                    label, Modifier, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 21.tpx, shadow = colors.backdropInk()), maxLines = 1,
+                    label, Modifier, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 21.tpx), maxLines = 1,
                 )
             }
         }

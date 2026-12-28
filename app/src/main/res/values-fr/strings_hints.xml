@@ -27,6 +27,7 @@
     <string name="hint_ps_ps">Bouton PS</string>
     <string name="hint_ps_touchpad">Pavé tactile</string>
     <string name="hint_ps_create">Créer</string>
+    <string name="hint_ps_press_back">Appuie sur Retour</string>
     <string name="hint_ps_press_ps">Appuie sur PS</string>
     <string name="hint_ps_press_guide">Appuie sur Guide</string>
     <string name="hint_ps_press_l4">Appuie sur L4</string>
@@ -36,8 +37,8 @@
     <string name="hint_ps_note_handheld">Une console portable n’a ni pavé tactile ni bouton Créer : ces boutons les remplacent.</string>
     <string name="hint_ps_note_deck">Le Steam Deck n’a ni bouton PS, ni pavé tactile, ni bouton Créer : ces boutons les remplacent.</string>
     <string name="hint_ps_note_ps">Le pavé tactile et Créer fonctionnent comme sur ta PlayStation.</string>
-    <string name="hint_ps_note_tv">Quelques TV gardent le bouton PS ou Guide pour elles. Dans ce cas, maintiens Retour une demi-seconde.</string>
-    <string name="hint_guide_note_tv">Quelques TV gardent ce bouton pour elles. Dans ce cas, maintiens Retour une demi-seconde.</string>
+    <string name="hint_ps_note_tv">Quelques TV gardent le bouton PS ou Guide pour elles. Dans ce cas, utilise Retour sur la manette.</string>
+    <string name="hint_guide_note_tv">Quelques TV gardent ce bouton pour elles. Dans ce cas, utilise Retour sur la manette.</string>
     <string name="hint_ps_remote">Pour jouer sur ta PlayStation, connecte une manette.</string>
     <string name="stream_tour_next">Suivant</string>
     <string name="stream_tour_back">Retour</string>
@@ -58,4 +59,8 @@
     <string name="stream_tour_disconnect_ps">**%1$s** arrête le stream. Ton jeu continue sur la console.</string>
     <string name="stream_tour_quit">**%1$s** ferme le jeu sur ton PC et arrête le stream. Sauvegarde d’abord !</string>
     <string name="stream_tour_rest">**%1$s** met la console en veille et arrête le stream. Ton jeu reste en pause.</string>
+    <!-- The first XBOX stream: Back is the console's XBOX button -->
+    <string name="hint_xbox_back">Ici, {BACK} est le **bouton XBOX**, tant que tu le maintiens.</string>
+    <string name="hint_xbox_back_touch">Ici, le **geste Retour** appuie sur le **bouton XBOX**.</string>
+    <string name="stream_tour_more_xbox">**%1$s** regroupe le reste, comme le bouton XBOX et les vibrations.</string>
 </resources>

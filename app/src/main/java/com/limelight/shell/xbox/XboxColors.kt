@@ -2,8 +2,15 @@ package com.limelight.shell.xbox
 
 import androidx.compose.ui.graphics.Color
 import com.limelight.shell.ui.DelosColors
+import com.limelight.shell.ui.TunnelColours
 import com.limelight.shell.ui.hsl
 import com.limelight.shell.ui.legible
+
+/** The launch tunnel in the greens of the side's wave ([XboxWave]) and its white lines (owner, 2026-12-28; prototype `build/loader-proto`). */
+internal val XBOX_TUNNEL = TunnelColours(
+    ground = Color(0xFF050805), deep = Color(0xFF4F9A12), body = Color(0xFF1C9A1C), accent = Color(0xFF8CC00A), line = Color.White, deepGain = .9f, lineGain = 1.5f,
+    shades = TunnelColours.Shades(deep = Color(0xFF0A4F0A), main = Color(0xFF1A9A1A), accent = Color(0xFFA6DC12), third = Color(0xFF5DB015), white = Color(.95f, 1f, .88f)),
+)
 
 /**
  * The XBOX theme (owner, 2026-12-27; prototype `xbox-proto`), in the player's [dark] or light theme: XBOX green #107C10 fills with
@@ -21,7 +28,6 @@ private val DARK = DelosColors(
     accent = Color(0xFF9BF00B), accent2 = Color(0xFF5DC21E), accent3 = Color(0xFF9BF00B), onAccent = Color(0xFF0A1604),
     glow = Color(0xFF5DC21E).copy(alpha = .42f), scrim = Color(0xFF020402).copy(alpha = .68f),
     fill = GREEN, onFill = Color.White, progress = Color(0xFF9BF00B),
-    backdropText = Color(0xFFDFE5DC), backdropShadow = Color(0xFF020602).copy(alpha = .85f),
 ).legible()
 
 private val LIGHT = DelosColors(
@@ -32,6 +38,4 @@ private val LIGHT = DelosColors(
     accent = GREEN, accent2 = Color(0xFF0E700E), accent3 = Color(0xFF0A4F0A), onAccent = Color.White,
     glow = GREEN.copy(alpha = .28f), scrim = hsl(110f, 14f, 18f, .4f),
     fill = GREEN, onFill = Color.White, progress = GREEN,
-    // The light wave under dark letters: a light edge, as text 2 is dark enough
-    backdropShadow = Color(0xFFF3F6F1).copy(alpha = .69f),
 ).legible()

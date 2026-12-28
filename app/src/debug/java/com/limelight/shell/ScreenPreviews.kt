@@ -85,11 +85,15 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * - `pair_ps --es preview_state searching|none|found|sign_in|internet|pin|pin_typed|done`: the PlayStation pairing's steps with fake consoles
  *   (Find while it searches, with none and with three found; Sign in; internet play's sign-in; the PIN, empty or with five digits typed; Done).
  * - `ps_settings --es preview_tab stream|picture|network|controller|audio|appearance` (`--ez preview_ps4 true` for a PS4): the PlayStation settings.
- * - `start --ez preview_xbox true --es preview_state ready|one|four|many|no_console|trouble|expired_account|loading|setup|no_picture|no_recent|no_hours|no_plan|bare|menu`:
- *   the start screen's XBOX side with invented consoles and player ([XboxFakes]); `--ez preview_cloud false`: without the cloud; `--es preview_focus game_pass`.
+ * - `start --ez preview_xbox true --es preview_state ready|one|four|many|no_console|trouble|expired_account|loading|setup|no_picture|no_score|no_hours|no_plan|plan_unknown|bare|late_profile|menu`:
+ *   the start screen's XBOX side with invented consoles and player ([XboxFakes]); `--ez preview_cloud false`: without the cloud; `--ez preview_cloud_half true`: its cloud half.
  * - `xbox_sign_in --es preview_state code|asking|expired|refused|no_network` (none: the notice before it), `xbox_consoles --es preview_state searching|found|none`,
- *   `xbox_problem --es preview_state off|unreachable|service|sign_in|other_device|cloud|idle|playtime`, `xbox_settings --es preview_tab stream|picture|controls|audio|account`,
+ *   `xbox_problem --es preview_state off|unreachable|service|sign_in|other_device|cloud|idle|playtime`, `xbox_settings --es preview_tab stream|picture|network|controls|audio|appearance|account`,
  *   `xbox_settings_search`, `loader_xbox`: its other screens.
+ * - `tunnel --es preview_state classic|gates|honeycomb|coaster|equalizer|spiral [--es preview_side pc|playstation|xbox] [--ef preview_time <s>] [--ef preview_progress <0-1>]
+ *   [--ef preview_opening <0-1>]`: a launch tunnel standing at one moment, over a grey ground ([TunnelPreview]); `--ez preview_run true`: a whole start from it to the opening,
+ *   with `--ez preview_handover true` going on in a second window after two seconds, as the stream's does.
+ * - `tunnel_benchmark [--ei preview_seconds <n>]`: every tunnel at full speed on every side, one line each in the log (`adb logcat -s TunnelBenchmark`).
  * - `phone_key`: the SteamGridDB key from a phone (its QR code, a local page on this device). `osc_preview`: the on-screen controls preview.
  * - `filter`: the filter modal open over Home, with the genres and themes of the fake library.
  * - `dialog`: a dialog layer (title, message, Pair and Cancel) over Home; `--es preview_state field|password|alternative|search`: the rename
@@ -142,9 +146,10 @@ internal object ScreenPreviews {
         PreviewFixtures.geranos = intent.getStringExtra("preview_geranos")
         // The demo of Settings → About, on every start of a debug build
         com.limelight.shell.xbox.XboxDebug.demo = { XboxFakes("ready", walk = true) }
+        com.limelight.xbox.XboxTransports.factory = com.limelight.xbox.NativeXboxTransport.FACTORY
         val name = intent.getStringExtra("preview_screen")
         if (name == null) {
-            // A normal start of a debug build has the XBOX tab, with the demo until console play works (owner, 2026-12-27)
+            // A normal start of a debug build has the XBOX tab, with the demo until an account is signed in (owner, 2026-12-27; ShellActivity)
             com.limelight.shell.xbox.XboxDebug.on = true
             com.limelight.shell.xbox.XboxWorld.preview = com.limelight.shell.xbox.XboxDebug.demo?.invoke()
             return null
@@ -258,6 +263,8 @@ internal object ScreenPreviews {
             "pair_pc" -> shellPreview(ShellRoute { Screen.PairPc(back = Screen.Start) })
             "loader" -> loaderPreview
             "loader_ps" -> { { ConsoleLoaderPreview(com.limelight.shell.side.PlatformSide.PLAYSTATION) } }
+            "tunnel" -> { { TunnelPreview(intent) } }
+            "tunnel_benchmark" -> { { TunnelBenchmark(intent.getIntExtra("preview_seconds", 10)) } }
             "loader_xbox" -> { { ConsoleLoaderPreview(com.limelight.shell.side.PlatformSide.XBOX) } }
             "result" -> {
                 val lost = state == "lost"
@@ -371,6 +378,7 @@ internal object ScreenPreviews {
 
     /**
      * The XBOX side with the fixtures of [state] ([XboxFakes]); `--ez preview_cloud false`: as a build without the cloud shows it;
+     * `--ez preview_cloud_half true`: its cloud half;
      * `--es preview_focus <key>` (a console's id, `add`, `game_pass`, `settings`) puts the focus there.
      */
     private fun xbox(state: String?, intent: Intent): (PreviewWorld) -> Unit = {
@@ -378,6 +386,8 @@ internal object ScreenPreviews {
         com.limelight.shell.xbox.XboxDebug.cloud = intent.getBooleanExtra("preview_cloud", true)
         com.limelight.shell.xbox.XboxWorld.preview = XboxFakes(state)
         com.limelight.shell.screens.StartFocus.xbox = intent.getStringExtra("preview_focus")
+        com.limelight.shell.xbox.XboxHalves.reset()
+        com.limelight.shell.xbox.XboxHalves.cloud = intent.getBooleanExtra("preview_cloud_half", false)
         com.limelight.shell.side.ShellSide.set(com.limelight.shell.side.PlatformSide.XBOX)
     }
 
@@ -578,9 +588,10 @@ internal object ScreenPreviews {
             com.limelight.shell.screens.TutorialGameScreen(Modifier.fillMaxSize(), "")
             val shown = remember(res, input, device, kind, both) {
                 buildList {
-                    if (kind == com.limelight.shell.ui.HintKind.STREAM || both) streamHint(res, input, device)?.let { add(com.limelight.shell.ui.HintKind.STREAM to it) }
+                    if (kind == com.limelight.shell.ui.HintKind.STREAM || both) add(com.limelight.shell.ui.HintKind.STREAM to streamHint(res, input, device))
                     if (kind == com.limelight.shell.ui.HintKind.GUIDE) guideHint(res, input, device)?.let { add(com.limelight.shell.ui.HintKind.GUIDE to it) }
                     if (kind == com.limelight.shell.ui.HintKind.PLAYSTATION) playStationHint(res, input, device)?.let { add(com.limelight.shell.ui.HintKind.PLAYSTATION to it) }
+                    if (kind == com.limelight.shell.ui.HintKind.XBOX) xboxHint(res, input, device)?.let { add(com.limelight.shell.ui.HintKind.XBOX to it) }
                 }.toMutableStateList()
             }
             val playStation = kind == com.limelight.shell.ui.HintKind.PLAYSTATION

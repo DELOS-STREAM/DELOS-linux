@@ -9,9 +9,9 @@ import org.xmlpull.v1.XmlPullParserException;
 import java.io.IOException;
 
 /**
- * One stream to a host, whatever its protocol: a PC through moonlight-common-c ({@link NvConnection}) or a PlayStation through
- * DELOS's Remote Play client ({@code com.limelight.ps.PsConnection}). The stream activity, the renderers and the input handlers use
- * only this interface, so a PlayStation stream gets the same decoder, upscalers, pacing, overlay, stream menu and controller handling.
+ * One stream to a host, whatever its protocol: a PC through moonlight-common-c ({@link NvConnection}), a PlayStation through
+ * DELOS's Remote Play client ({@code com.limelight.ps.PsConnection}) or, in debug builds, an XBOX ({@code com.limelight.xbox.XboxConnection}). The stream activity, the renderers and the input handlers use
+ * only this interface, so a console's stream gets the same decoder, upscalers, pacing, overlay, stream menu and controller handling.
  * Input a host does not take returns {@link com.limelight.nvstream.jni.MoonBridge#LI_ERR_UNSUPPORTED} (or does nothing).
  */
 public interface StreamConnection extends MouseInput {

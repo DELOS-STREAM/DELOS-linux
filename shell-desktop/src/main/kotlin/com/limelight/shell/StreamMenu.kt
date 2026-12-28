@@ -61,7 +61,7 @@ class StreamMenu(private val game: StreamSession) {
      * The shortcut is complete; the menu opens (or, when open, closes) once its buttons are let go (the
      * game sees them released).
      */
-    private val shortcut = ButtonShortcut(StreamMenuSettings.buttons(game)) { toggle() }
+    private val shortcut = ButtonShortcuts(StreamMenuSettings.additionalButtons(game)) { toggle() }
     private var remove: (() -> Unit)? = null
     private var menuReady = false
     private val externalActions = MutableSharedFlow<ExternalMenuAction>(
@@ -296,7 +296,7 @@ class StreamMenu(private val game: StreamSession) {
         // A PlayStation stream is named after its console
         override val gameName: String = (if (game.playStation != null) game.intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) else null)
             ?: game.intent.getStringExtra(DelosStreamActivity.EXTRA_APP_NAME) ?: "Stream"
-        override val playStation get() = game.playStation != null
+        override val side get() = if (game.playStation != null) com.limelight.shell.side.PlatformSide.PLAYSTATION else com.limelight.shell.side.PlatformSide.PC
         override val inputOnly get() = game.isInputOnly
         override val sensaPad get() = com.limelight.shell.ps.PsDesktopStreams.sensaPad?.invoke() == true
         override val keyboardAndMouse get() = game.playStation?.supportsKeyboardAndMouse() ?: true

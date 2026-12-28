@@ -1,38 +1,49 @@
 package com.limelight.xbox
 
 import android.app.Activity
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.BitmapDrawable
 import android.os.Bundle
-import android.util.Log
 import android.view.Gravity
+import android.view.InputDevice
+import android.view.KeyEvent
+import android.view.MotionEvent
 import android.view.ViewGroup
 import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import com.limelight.DelosStreamActivity
 import com.limelight.shell.data.qrCode
+import com.limelight.shell.xbox.XBOX_CONSOLE_EXTRA
+import com.limelight.shell.xbox.XBOX_PRODUCT_EXTRA
+import com.limelight.diag.DiagLog
 import java.util.Locale
 import java.util.TimeZone
 import java.util.UUID
 import kotlin.concurrent.thread
 
 /**
- * Debug-build screen for the first contact with the owner's Xbox: sign in with a code, choose a console, count its video for a minute.
- * No picture, sound or input. Not in release builds, and nothing in the app opens it; only the adb shell may (the manifest asks for the
- * DUMP permission, which apps do not have):
+ * Debug-build screen for the first contact with the owner's Xbox and its cloud: sign in with a code, choose a console, count its video while the
+ * controller's state goes to it (a button of the controller does not press anything on this screen then); or see what the account may play from the
+ * cloud and start one title, with picture and sound, in the stream activity. Not in release builds. Settings → About opens it, and the adb shell
+ * (the manifest asks for the DUMP permission, which other apps do not have):
  * `adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.xbox.XboxFirstLightActivity`.
- * Everything it logs is under the tag [TAG], without tokens, codes, names, ids and addresses ([XboxLog]).
+ * Everything it logs is under the tag [XboxService.TAG], without tokens, codes, names, titles, ids and addresses ([XboxLog]).
  */
 class XboxFirstLightActivity : Activity() {
-    private val log = XboxLog { Log.i(TAG, it) }
-    private val http = OkXboxHttp()
-    private lateinit var store: XboxTokenStore
+    // The app's own: a second owner of the tokens would renew them against the first
+    private val service by lazy { XboxService.get(this) }
+    private val log get() = service.log
+    private val http get() = service.http
+    private val store get() = service.store
     private lateinit var tokens: XboxTokens
     private lateinit var column: LinearLayout
     private var consoles: List<XboxConsole> = emptyList()
@@ -40,6 +51,10 @@ class XboxFirstLightActivity : Activity() {
     /** The work under way; what an older one still reports is ignored. */
     private var work: Thread? = null
     private var streaming = false
+
+    /** The run that gets the controller's state, and that state; main thread. */
+    private var light: XboxFirstLight? = null
+    private var pad = XboxPad()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,10 +76,9 @@ class XboxFirstLightActivity : Activity() {
                 insets
             }
         })
-        store = XboxTokenStore(this, log)
         show("One moment.")
         start {
-            tokens = XboxTokens(http, SystemXboxClock, store, log)
+            tokens = service.tokens
             if (tokens.signedIn) loadConsoles() else ui { notice() }
         }
     }
@@ -118,6 +132,7 @@ class XboxFirstLightActivity : Activity() {
             XboxFailure.SIGNED_OUT, XboxFailure.DECLINED -> button("Sign in again") { signIn() }
             else -> {
                 button("Try again") { startOver() }
+                if (tokens.signedIn) button("Cloud gaming") { cloud() }
                 if (tokens.signedIn) button("Sign out") { signOut() }
             }
         }
@@ -168,9 +183,23 @@ class XboxFirstLightActivity : Activity() {
     private fun showConsoles() {
         streaming = false
         show(if (consoles.isEmpty()) "No console found. Turn it on and allow remote features in its settings." else "Turn the console on, then tap it.")
-        for (console in consoles) button("${console.name}\n${power(console.power)}") { run(console, XboxTest.STANDARD) }
+        for (console in consoles) button("${console.name}\n${power(console.power)}") { run(console, XboxTest.WITH_INPUT) }
+        button(qualityLabel()) { quality(::showConsoles) }
+        button("Cloud gaming") { cloud() }
         button("Look again") { startOver() }
         button("Sign out") { signOut() }
+    }
+
+    private fun qualityLabel() = "Picture quality asked for (now: ${XboxQuality.trial ?: "normal"})"
+
+    /** For this run of the app, and for every stream: the console test here, the console from the start screen, and the cloud. */
+    private fun quality(back: () -> Unit) {
+        show("Which picture quality should be asked for?")
+        text("Holds until DELOS is closed, for every XBOX stream, also one started outside this screen. 30 Mbit are then asked for, so only the quality sets the limit. " +
+            "Compare the same busy scene for a minute each; the line \"Mbit/s\" of the report tells the difference.", 16f)
+        button("Normal: what the settings say") { XboxQuality.trial = null; back() }
+        for ((tier, _) in XboxQuality.TIERS) button(tier) { XboxQuality.trial = tier; back() }
+        button("Back") { back() }
     }
 
     private fun power(state: String) = when (state) {
@@ -188,9 +217,12 @@ class XboxFirstLightActivity : Activity() {
     private fun run(console: XboxConsole, test: XboxTest) {
         show(XboxStage.STARTING.sentence)
         streaming = true
+        val light = XboxFirstLight(http, tokens, store, NativeXboxTransport.FACTORY, SystemXboxClock, log) { UUID.randomUUID().toString() }
+        this.light = light.takeIf { test.withInput }
+        pad = XboxPad()
         start {
             var numbers: TextView? = null
-            val progress = object : XboxFirstLight.Progress {
+            val progress = object : XboxRun.Listener {
                 override fun stage(stage: XboxStage) = ui {
                     val sentence = show(stage.sentence)
                     numbers = text("", 24f, bold = true)
@@ -198,22 +230,247 @@ class XboxFirstLightActivity : Activity() {
                 }
 
                 override fun second(second: XboxSecond) = ui {
-                    numbers?.text = "${XboxFirstLight.COUNT_SECONDS - second.number} s left\n${second.picture ?: "No picture yet"}\n" +
-                        "${second.frames} pictures per second\n${XboxReport.rounded(second.megabits)} Mbit per second\n${second.packetsLostTotal} packets lost"
+                    numbers?.text = "${test.seconds - second.number} s left\n${second.picture ?: "No picture yet"}\n" +
+                        "${second.frames} pictures per second\n${XboxReport.rounded(second.megabits)} Mbit per second\n${second.packetsLostTotal} packets lost\n${second.input.reports} controller changes sent"
                 }
             }
-            val report = XboxFirstLight(http, tokens, store, NativeXboxTransport.FACTORY, SystemXboxClock, log, { UUID.randomUUID().toString() })
-                .run(console, test, Locale.getDefault().toLanguageTag(), TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000, progress)
-            ui { showReport(console, report) }
+            val report = light.run(console, test, Locale.getDefault().toLanguageTag(), TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000, progress)
+            ui { showReport(console, test, report) }
         }
     }
 
-    private fun showReport(console: XboxConsole, report: XboxReport) {
+    private fun showReport(console: XboxConsole, shown: XboxTest, report: XboxReport) {
         streaming = false
+        light = null
         show(report.verdict())
+        if (report.seconds.isNotEmpty()) text(if (report.outlivedAMinute) "The session outlived a minute." else "The session did not outlive a minute.", 20f, bold = true)
         text(report.lines().drop(1).joinToString("\n\n"), 15f).gravity = Gravity.START
-        for (test in XboxTest.entries) button(if (test == report.test) "${test.label}: again" else test.label) { run(console, test) }
+        for (test in XboxTest.entries) button(if (test == shown) "${test.label}: again" else test.label) { run(console, test) }
         button("Back to the consoles") { startOver() }
+    }
+
+    // ---- Cloud gaming, first light: nothing here starts a title but the button that says so ----
+
+    private var logins: List<XboxCloudLogin> = emptyList()
+    private var titles: List<XboxTitle> = emptyList()
+    private var recent: List<XboxTitle> = emptyList()
+    private var names: Map<String, String> = emptyMap()
+
+    private fun newCloud() = XboxCloud(http, tokens, store, SystemXboxClock, log)
+    private val market get() = logins.firstNotNullOfOrNull { it.grant?.market } ?: "US"
+
+    private fun cloud() {
+        streaming = false
+        show("Asking the cloud what your account may do.")
+        start {
+            val cloud = newCloud()
+            cloud.endLeft()
+            val found = cloud.logins()
+            ui { logins = found; cloudPage() }
+        }
+    }
+
+    private fun cloudPage() {
+        val allowed = logins.filter { it.grant != null }
+        show(if (allowed.isEmpty()) "The cloud lets this account in nowhere." else "Cloud gaming")
+        for (login in logins) {
+            text(if (login.offering == XboxOffering.CLOUD) "Game Pass and own games" else "Free games with advertisements", 20f, bold = true)
+            val grant = login.grant
+            text(login.meaning + if (grant == null) "\nHTTP ${login.refusal?.status ?: "none"}, code ${login.refusal?.code ?: "none"}"
+                else "\nCountry: ${grant.market ?: "not stated"}\nRegions: ${grant.regions.joinToString(", ") { it.name + if (it.default) " (default)" else "" }}\n" +
+                    "A region may be chosen: ${XboxTitle.yes(grant.mayChooseRegion)}", 16f)
+        }
+        if (allowed.isNotEmpty()) {
+            button("1. Load the titles") { loadTitles() }
+            button("2. Measure the way to the regions") { measure() }
+            button("3. Choose the region (now: ${XboxRegions.chosen ?: "the service's default"})") { regions() }
+        }
+        if (allowed.isNotEmpty()) button("4. The play time that is left") { playTime() }
+        if (allowed.isNotEmpty()) button("5. ${qualityLabel()}") { quality(::cloudPage) }
+        if (XboxCloud.lastRun.isNotEmpty()) button("The last cloud stream") { report("The last cloud stream", XboxCloud.lastRun) { cloudPage() } }
+        button("Ask again") { cloud() }
+        button("Back to the consoles") { startOver() }
+    }
+
+    private fun report(title: String, lines: List<String>, back: () -> Unit) {
+        show(title)
+        button("Back") { back() }
+        text(lines.joinToString("\n\n"), 15f).gravity = Gravity.START
+    }
+
+    private fun playTime() {
+        show("Asking for the play time.")
+        start {
+            val lines = XboxPlayTimeProbe(XboxPlayTime(tokens, log), log).lines(market)
+            ui { report("The play time that is left", lines) { cloudPage() } }
+        }
+    }
+
+    /** The regions of both logins, each name once. */
+    private fun allRegions() = logins.mapNotNull { it.grant }.flatMap { it.regions }.distinctBy { it.name }
+
+    private fun measure() {
+        show("Measuring the way to every region. This takes up to a minute.")
+        start {
+            val found = XboxRegionProbe.all(allRegions())
+            // Past XboxLog, which takes a long name for a token: the names are the service's, and only this says them
+            for (result in found) DiagLog.i("XBOX", "region ${result.region.name} test server: ${result.region.testHost ?: "none"}")
+            found.forEach { log.line("region $it") }
+            ui { report("The regions, the nearest first", found.map { "$it\n${it.region.testHost.orEmpty()}" }) { cloudPage() } }
+        }
+    }
+
+    /** For this run of the app: whether the service lets another region than its default play shows only a real start. */
+    private fun regions() {
+        show("Where should the games run?")
+        text("Your login does not say that a region may be chosen, so this is a test. If the region refuses, the service's default plays. The last cloud stream tells which one it was.", 16f)
+        button("The service's default") { XboxRegions.chosen = null; cloudPage() }
+        for (region in allRegions().sortedBy { it.name }) button(region.name + if (region.default) " (default)" else "") { XboxRegions.chosen = region.name; cloudPage() }
+        button("Back") { cloudPage() }
+    }
+
+    private fun loadTitles() {
+        show("Loading the titles. This can take a minute.")
+        start {
+            val cloud = newCloud()
+            val offers = logins.filter { it.grant != null }.map { it.offering }
+            // One list that fails does not take the other away
+            val lines = ArrayList<String>()
+            fun <T> tried(what: String, call: () -> List<T>): List<T> = try { call() } catch (e: XboxException) {
+                if (e.failure == XboxFailure.CANCELLED) throw e
+                lines += "$what: failed, ${e.message}"
+                emptyList()
+            }
+            val all = offers.flatMap { offer ->
+                tried("${offer.id} titles") { cloud.titles(offer) }.also { found -> lines += "${offer.id}, all titles"; lines += XboxTitleCounts(found).lines() }
+            }
+            val last = offers.flatMap { offer ->
+                tried("${offer.id} recently played") { cloud.recent(offer) }.also { found -> lines += "${offer.id}, recently played"; lines += XboxTitleCounts(found).lines() }
+            }
+            ui { titles = all; recent = last; titlesPage(lines) }
+        }
+    }
+
+    private fun titlesPage(lines: List<String>) {
+        show("${titles.size} titles, ${recent.size} played recently")
+        if (recent.isNotEmpty()) button("Recently played") { named(recent) { list("Recently played", recent) { titlesPage(lines) } } }
+        // Only what the account may play: the names of the whole catalogue take minutes
+        val mine = titles.filter { it.playable }
+        if (mine.isNotEmpty()) {
+            button("Games you can play (${mine.size})") { named(mine) { list("Games you can play", mine.sortedBy { name(it).lowercase() }) { titlesPage(lines) } } }
+            button("Find a game you can play") { named(mine) { search(mine) { titlesPage(lines) } } }
+        }
+        button("Back") { cloudPage() }
+        text(lines.joinToString("\n\n"), 15f).gravity = Gravity.START
+    }
+
+    /** Gets the names of [wanted] that are not known yet, then goes on. */
+    private fun named(wanted: List<XboxTitle>, then: () -> Unit) {
+        val missing = wanted.filter { it.productId !in names }
+        if (missing.isEmpty()) return then()
+        show("Getting the names.")
+        start {
+            val found = newCloud().names(missing, market, Locale.getDefault().toLanguageTag()) { done, of -> ui { show("Getting the names: $done of $of.") } }
+            // One without a name is not asked for again
+            ui { names = names + missing.associate { it.productId to "" } + found; then() }
+        }
+    }
+
+    private fun name(title: XboxTitle) = names[title.productId]?.ifEmpty { null } ?: title.id
+
+    private fun list(heading: String, found: List<XboxTitle>, back: () -> Unit) {
+        show(heading)
+        for (title in found.take(MOST_ROWS)) button("${name(title)}${if (title.offering == XboxOffering.CLOUD_FREE) " (free, advertisements)" else ""}") { titlePage(title) { list(heading, found, back) } }
+        if (found.size > MOST_ROWS) text("${found.size - MOST_ROWS} more: write more of the name.", 16f)
+        button("Back") { back() }
+    }
+
+    private fun search(among: List<XboxTitle>, back: () -> Unit) {
+        show("Write a part of the name.")
+        val field = EditText(this).apply {
+            setTextColor(Color.WHITE)
+            isSingleLine = true
+        }
+        column.addView(field, LinearLayout.LayoutParams(minOf(dp(480), resources.displayMetrics.widthPixels - dp(48)), ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(16) })
+        field.requestFocus()
+        button("Find") {
+            val part = field.text.toString().trim()
+            list("Found for \"$part\"", among.filter { part.isNotEmpty() && name(it).contains(part, ignoreCase = true) }) { search(among, back) }
+        }
+        button("Back") { back() }
+    }
+
+    private fun titlePage(title: XboxTitle, back: () -> Unit) {
+        show(name(title))
+        text(title.rights().replace(", ", "\n"), 18f)
+        text("Do you own this game yourself (bought it)? The answer is logged as yes or no beside the lines above, without the name.", 16f)
+        for (own in listOf(true, false)) button(if (own) "Yes, I bought it" else "No, it is only in Game Pass") {
+            log.line("entitlement check: bought ${XboxTitle.yes(own)}; ${title.rights()}")
+            text("Noted.", 18f, bold = true)
+        }
+        button("Start it from the cloud") { ready(title, back) }
+        button("Back") { back() }
+    }
+
+    /** What the start would mean: the wait, and what else plays. Starts nothing. */
+    private fun ready(title: XboxTitle, back: () -> Unit) {
+        show("Asking about the queue.")
+        start {
+            val cloud = newCloud()
+            val others = cloud.active(title.offering)
+            val wait = cloud.wait(title)
+            ui {
+                show(name(title))
+                text("Expected wait: ${wait?.let { "${(it + 59) / 60} min" } ?: "not stated"}. It uses the hours of your account.", 18f)
+                if (others.isNotEmpty()) {
+                    text("${others.size} cloud game already runs on this account, maybe on another device. Starting ends it, and what was not saved there is lost.", 20f, bold = true)
+                    button("End it and start") { endAndStart(title, others) }
+                } else button("Start now") { play(title) }
+                button("Back") { titlePage(title, back) }
+            }
+        }
+    }
+
+    private fun endAndStart(title: XboxTitle, others: List<String>) {
+        show("Ending the other game.")
+        start {
+            val over = newCloud().end(title.offering, others)
+            ui { if (over) play(title) else { show("The other game could not be ended."); button("Back") { cloudPage() } } }
+        }
+    }
+
+    private fun play(title: XboxTitle) {
+        cloudPage()
+        startActivity(Intent(this, DelosStreamActivity::class.java).putExtra(XBOX_CONSOLE_EXTRA, XboxTarget(title.offering, title.id).text).putExtra(XBOX_PRODUCT_EXTRA, title.productId)
+            .putExtra(DelosStreamActivity.EXTRA_PC_NAME, "Cloud gaming").putExtra(DelosStreamActivity.EXTRA_APP_NAME, "XBOX"))
+    }
+
+    // ---- The controller, for a run with input ----
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val button = BUTTONS[event.keyCode]
+        if (light == null || button == null || !event.isFromSource(InputDevice.SOURCE_GAMEPAD) && !event.isFromSource(InputDevice.SOURCE_DPAD)) return super.dispatchKeyEvent(event)
+        change(pad.copy(buttons = if (event.action == KeyEvent.ACTION_DOWN) pad.buttons or button else pad.buttons and button.inv()))
+        return true
+    }
+
+    override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
+        if (light == null || !event.isFromSource(InputDevice.SOURCE_JOYSTICK)) return super.dispatchGenericMotionEvent(event)
+        fun stick(axis: Int, sign: Int = 1) = (event.getAxisValue(axis) * sign * 32767).toInt().coerceIn(-32767, 32767)
+        fun trigger(vararg axes: Int) = (axes.maxOf(event::getAxisValue) * 65535).toInt().coerceIn(0, 65535)
+        val hatX = event.getAxisValue(MotionEvent.AXIS_HAT_X)
+        val hatY = event.getAxisValue(MotionEvent.AXIS_HAT_Y)
+        val hat = (if (hatX < -.5f) XboxButton.LEFT else 0) or (if (hatX > .5f) XboxButton.RIGHT else 0) or
+            (if (hatY < -.5f) XboxButton.UP else 0) or (if (hatY > .5f) XboxButton.DOWN else 0)
+        change(XboxPad(pad.buttons and HAT.inv() or hat, trigger(MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_BRAKE), trigger(MotionEvent.AXIS_RTRIGGER, MotionEvent.AXIS_GAS),
+            stick(MotionEvent.AXIS_X), stick(MotionEvent.AXIS_Y, -1), stick(MotionEvent.AXIS_Z), stick(MotionEvent.AXIS_RZ, -1)))
+        return true
+    }
+
+    private fun change(next: XboxPad) {
+        if (next == pad) return
+        pad = next
+        light?.controller(next)
     }
 
     // ---- Views ----
@@ -252,6 +509,14 @@ class XboxFirstLightActivity : Activity() {
     }
 
     private companion object {
-        const val TAG = "XboxFirstLight"
+        /** Rows of a list of titles. */
+        const val MOST_ROWS = 100
+        const val HAT = XboxButton.UP or XboxButton.DOWN or XboxButton.LEFT or XboxButton.RIGHT
+        val BUTTONS = mapOf(
+            KeyEvent.KEYCODE_BUTTON_A to XboxButton.A, KeyEvent.KEYCODE_BUTTON_B to XboxButton.B, KeyEvent.KEYCODE_BUTTON_X to XboxButton.X,
+            KeyEvent.KEYCODE_BUTTON_Y to XboxButton.Y, KeyEvent.KEYCODE_BUTTON_L1 to XboxButton.LB, KeyEvent.KEYCODE_BUTTON_R1 to XboxButton.RB,
+            KeyEvent.KEYCODE_BUTTON_THUMBL to XboxButton.LS, KeyEvent.KEYCODE_BUTTON_THUMBR to XboxButton.RS, KeyEvent.KEYCODE_BUTTON_START to XboxButton.MENU,
+            KeyEvent.KEYCODE_BUTTON_SELECT to XboxButton.VIEW, KeyEvent.KEYCODE_BUTTON_MODE to XboxButton.XBOX, KeyEvent.KEYCODE_DPAD_UP to XboxButton.UP,
+            KeyEvent.KEYCODE_DPAD_DOWN to XboxButton.DOWN, KeyEvent.KEYCODE_DPAD_LEFT to XboxButton.LEFT, KeyEvent.KEYCODE_DPAD_RIGHT to XboxButton.RIGHT)
     }
 }

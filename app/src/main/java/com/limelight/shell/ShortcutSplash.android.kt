@@ -19,7 +19,6 @@ import com.limelight.shell.ui.LaunchOverlay
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.Stage
 import com.limelight.shell.ui.Symbols
-import com.limelight.shell.ui.delosColors
 import com.limelight.shell.ui.systemAccentHue
 
 /**
@@ -37,6 +36,8 @@ object ShortcutSplash {
         val store = AppearanceStore { ProfileStore.currentSettings(activity) }
         val appearance = store.appearance.value
         val hues = systemAccentHue(activity)
+        val still = appearance.reducedMotion || com.limelight.shell.ui.isTvDevice(activity)
+        fun colors(look: com.limelight.shell.settings.Appearance) = com.limelight.shell.side.PlatformSide.PC.passageColors(look, hues, tunnel = !still && com.limelight.shell.ui.supportsHyperspaceTunnel())
         val hue = ((title.hashCode() and 0x7fffffff) % 360).toFloat()
         val cover = if (pcUuid != null && appId >= 0) StreamLoader.loadCover(activity, pcUuid, appId) else null
         StreamLoader.resetLines()
@@ -52,7 +53,7 @@ object ShortcutSplash {
         LaunchHandoff.logo = logo
         LaunchHandoff.streamParameters = parameters
         // No white or grey flash before the first frame, and no bars, as in the new UI
-        activity.window.setBackgroundDrawable(ColorDrawable(delosColors(appearance, hues).bg.toArgb()))
+        activity.window.setBackgroundDrawable(ColorDrawable(colors(appearance).bg.toArgb()))
         activity.supportActionBar?.hide()
         WindowCompat.getInsetsController(activity.window, activity.window.decorView).apply {
             systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
@@ -61,9 +62,9 @@ object ShortcutSplash {
         activity.setContentView(
             ComposeView(activity).apply {
                 setContent {
-                    CompositionLocalProvider(LocalDelosColors provides delosColors(store.current(), hues)) {
+                    CompositionLocalProvider(LocalDelosColors provides colors(store.current())) {
                         val loadedLogo by StreamLoader.rememberLogo(activity, pcUuid, appId, card.logo)
-                        Stage(appearance.stageSize) { LaunchOverlay(card.copy(logo = loadedLogo), appearance.reducedMotion || com.limelight.shell.ui.isTvDevice(activity)) }
+                        Stage(appearance.stageSize) { LaunchOverlay(card.copy(logo = loadedLogo), still) }
                     }
                 }
             }

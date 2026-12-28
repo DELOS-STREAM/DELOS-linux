@@ -98,8 +98,8 @@
     <string name="shell_problem_dismiss">Dismiss</string>
 
     <!-- Capturing the buttons that open the stream menu -->
-    <string name="shell_button_capture_title">Press the stream menu buttons</string>
-    <string name="shell_button_capture_note">Hold them together, then let go. One button works too, e.g. a rear button. Wait or tap to cancel.</string>
+    <string name="shell_button_capture_title">Press your extra stream menu button</string>
+    <string name="shell_button_capture_note">One button is enough, e.g. a rear button. For a combination, hold the buttons together, then let go. Wait or tap to cancel.</string>
 
     <!-- Settings rows: the reset pill and an empty value -->
     <string name="row_reset_to_profile">Reset to profile value</string>

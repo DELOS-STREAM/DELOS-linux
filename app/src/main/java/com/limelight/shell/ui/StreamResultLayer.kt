@@ -52,6 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.em
 import androidx.compose.runtime.Immutable
 import com.limelight.shell.StreamResult
+import com.limelight.shell.side.PlatformSide
 import dev.chrisbanes.haze.HazeState
 
 /**
@@ -86,13 +87,20 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
             contentAlignment = Alignment.Center,
         ) {
             ResultColumn(
-                r.id, ResultPage(r.title, r.sentence, r.details, retry = stringResource(R.string.stream_result_try_again), back = stringResource(R.string.stream_result_back_to_library)),
+                r.id, resultPage(r, retry = stringResource(R.string.stream_result_try_again), back = stringResource(resultBack(r.side))),
                 reducedMotion, retry, onRetry, onBack, detailsOpen,
             )
         }
         }
     }
 }
+
+/** Where the second button goes: a PC's stream back to its library, a console's to the start screen, which has none. */
+@androidx.annotation.StringRes
+internal fun resultBack(side: PlatformSide): Int = if (side == PlatformSide.PC) R.string.stream_result_back_to_library else R.string.ps_back_to_start
+
+private fun resultPage(r: StreamResult, retry: String, back: String) =
+    ResultPage(r.title, r.sentence, r.details, retry, back, backIcon = if (r.side == PlatformSide.PC) Symbols.LIBRARY else Symbols.CHEVRON_LEFT)
 
 /** What a result page says and offers ([ResultColumn]): the [face]'s glyph [faceSize] px across at full size, the texts, the technical [details] and the two actions. */
 @Immutable
@@ -131,7 +139,7 @@ internal fun ResultColumn(
             if (face > 0f) FaceBadge(id, page.face, reducedMotion, face)
             BasicText(
                 page.title,
-                style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (if (compact) 42 else 52).tpx, textAlign = TextAlign.Center, shadow = colors.backdropInk()),
+                style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (if (compact) 42 else 52).tpx, textAlign = TextAlign.Center),
                 modifier = Modifier.padding(top = 8.px),
             )
             BasicText(

@@ -109,8 +109,8 @@
     <string name="settings_native_sounds_description">Spielt leise Klickgeräusche beim Navigieren in den DELOS-Menüs ab. Schalte es aus für lautlose Navigation; der Ton des gestreamten Spiels ist nicht betroffen.</string>
 
     <!-- Native settings: Controls, Display, Devices -->
-    <string name="settings_native_menu_buttons_title">Tasten fürs Stream-Menü</string>
-    <string name="settings_native_menu_buttons_description">Drücke diese Tasten gleichzeitig und lasse sie los, um das Stream-Menü zu öffnen; auch ein kurzer Druck auf Zurück öffnet es. Guide geht an den PC, ebenso langes Drücken von Zurück. Nimm deine eigene Kombination auf oder wähle Nicht gesetzt, um die Tastenkombination auszuschalten.</string>
+    <string name="settings_native_menu_buttons_title">Zusätzliche Taste fürs Stream-Menü</string>
+    <string name="settings_native_menu_buttons_description">Select + Start gleichzeitig gedrückt öffnet immer das Stream-Menü, auf jedem Controller; auch ein kurzer Druck auf Zurück öffnet es. Füge hier eine eigene Taste oder Kombination hinzu oder wähle Nicht gesetzt für keine. Guide geht an den PC, ebenso langes Drücken von Zurück.</string>
     <string name="settings_native_menu_buttons_record">Tasten aufzeichnen</string>
     <string name="settings_native_menu_swipe_title">Nach oben wischen öffnet das Menü</string>
     <string name="settings_native_menu_swipe_description">Öffnet das Stream-Menü, wenn du vom unteren Rand nach oben wischst. Berührungen, die in diesem Randbereich beginnen, sind für die Geste reserviert und erreichen das Spiel nicht. Deaktiviere es, falls es die Touch-Steuerung stört.</string>
@@ -264,9 +264,9 @@
     <string name="settings_native_main_screen_swapped">Getauscht</string>
     <string name="settings_native_help_main_screen_automatic">Nutzt das größere eingebaute Display für die App-Bibliothek und den Stream. Das andere Display ist der Begleitbildschirm. Wähle dies für die normale Dual-Screen-Anordnung.</string>
     <string name="settings_native_help_main_screen_swapped">Nutzt das kleinere eingebaute Display für die App-Bibliothek und den Stream. Das größere Display wird zum Begleitbildschirm. Wähle dies, um die normale Dual-Screen-Anordnung umzukehren.</string>
-    <string name="settings_back_game_bar_title">Zurück für Game Bar und Task View</string>
-    <string name="settings_back_game_bar_description">Tippe Zurück für Guide; halte es für Task View unter Windows. Das Stream-Menü öffnen die Stream-Menü-Tasten.</string>
-    <string name="settings_menu_buttons_windows_back_description">Drücke diese Tasten gleichzeitig und lasse sie los, um das Stream-Menü zu öffnen. Zurück nutzt Windows-Kürzel und Guide geht an den PC. Nimm deine eigene Kombination auf oder wähle Nicht gesetzt, um die Tastenkombination auszuschalten.</string>
+    <string name="settings_back_game_bar_title">Zurück als Guide und Task View</string>
+    <string name="settings_back_game_bar_description">Bei PC-Streams ist ein kurzer Druck auf Zurück Guide (Steam-Overlay, Game Bar), langes Drücken öffnet unter Windows Task View. Aus: Ein kurzer Druck öffnet das Stream-Menü, langes Drücken ist Guide. Auf einer PlayStation ist Zurück immer die PS-Taste.</string>
+    <string name="settings_menu_buttons_windows_back_description">Select + Start gleichzeitig gedrückt öffnet immer das Stream-Menü, auf jedem Controller. Füge hier eine eigene Taste oder Kombination hinzu oder wähle Nicht gesetzt für keine.</string>
     <string name="settings_section_video">Videoqualität</string>
     <string name="settings_section_timing">Timing und Dekodierung</string>
     <string name="settings_section_network">Netzwerk</string>

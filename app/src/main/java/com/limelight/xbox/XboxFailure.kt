@@ -20,10 +20,14 @@ internal enum class XboxFailure(val sentence: String) {
     NOT_SECURED("The console was found, but the secured connection was not finished."),
     CONNECTION_LOST("The connection to the console broke."),
     ENDED_BY_SERVICE("The service ended the stream."),
+    DECODER("This device's video decoder could not be started."),
     TRANSPORT("The connection part of DELOS could not be started on this device."),
     CANCELLED("Stopped."),
 }
 
 /** The step [step] failed: with the HTTP [status] and the service's error [code] when it gave them. The message holds nothing else. */
 internal class XboxException(val failure: XboxFailure, val step: String, val status: Int? = null, val code: String? = null) :
-    Exception(listOfNotNull(step, failure.name, status?.let { "HTTP $it" }, code).joinToString(" · "))
+    Exception(listOfNotNull(step, failure.name, status?.let { "HTTP $it" }, code).joinToString(" · ")) {
+    /** The player quit the game in XBOX's own menu (seen 2026-12-28): the stream's normal end, not a failure. */
+    val quitByPlayer: Boolean get() = failure == XboxFailure.ENDED_BY_SERVICE && code == "KickForStopCommand"
+}

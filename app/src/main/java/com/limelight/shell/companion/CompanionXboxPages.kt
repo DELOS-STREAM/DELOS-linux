@@ -35,7 +35,7 @@ internal data class XboxConsolePage(val id: String, val name: String, val icon: 
     }
 }
 
-/** The Game Pass card in words: the player, his plan and what the service gave of his readings. */
+/** The start screen's cloud side in words: the player, his plan and what the service gave of his readings. */
 internal data class XboxCardPage(val player: XboxPlayer) : CompanionPage {
     override val key: String get() = "xbox/game_pass"
     override val side: PlatformSide get() = PlatformSide.XBOX
@@ -43,7 +43,7 @@ internal data class XboxCardPage(val player: XboxPlayer) : CompanionPage {
     @Composable
     override fun Content() = CompanionFullPage {
         val unsubscribed = player.subscribed == false
-        val plan = if (unsubscribed) stringResource(R.string.xbox_card_no_plan) else player.plan ?: stringResource(R.string.xbox_game_pass)
+        val plan = player.plan ?: stringResource(player.pass.title)
         DeviceHead(Symbols.PERSON, player.gamertag ?: stringResource(R.string.xbox_account), stringResource(R.string.xbox_account), plan, online = null)
         val facts = listOfNotNull(
             player.gamerscore?.let { CompanionFact("Gamerscore", com.limelight.shell.xbox.groupedNumber(it)) }, // l10n-ignore
@@ -65,21 +65,23 @@ internal data class XboxStepPage(val title: String, val text: String, val icon: 
     }
 }
 
-/** What the XBOX side of the start screen shows on the companion window for the [focused] element (null: another side is shown): a console, the card or a way to begin. */
+/** What the XBOX side of the start screen shows on the companion window for the [focused] element (null: another side is shown): a console, the account or a way to begin. */
 @Composable
 internal fun PublishCompanionXbox(start: XboxStart, focused: String?) {
     val shell = LocalShell.current
     val res = textResources()
+    val context = com.limelight.shell.platform.LocalContext.current
+    val feedback = com.limelight.shell.ui.LocalFeedback.current
     val current by rememberUpdatedState(start)
     val console = start.content.consoles.firstOrNull { it.id == focused }
     val status = console?.let { com.limelight.shell.xbox.consoleStatus(it, start.account).text }
-    val page = remember(focused, status, console?.name, start.player, res, shell) {
+    val page = remember(focused, status, console?.name, start.player, res, shell, context, feedback) {
         when {
             console != null -> XboxConsolePage(console.id, console.name, xboxIcon(console.console.type), console.model, status.orEmpty(), console.status == com.limelight.xbox.XboxStatus.ON, listOf(
-                CompanionAction(res.getString(R.string.ps_play_now), Symbols.PLAY_ARROW, { XboxHandOver.play(shell, console, current.account) }, primary = true),
+                CompanionAction(res.getString(R.string.ps_play_now), Symbols.PLAY_ARROW, { XboxHandOver.play(shell, context, feedback, console, current.account) }, primary = true),
                 CompanionAction(res.getString(R.string.companion_screen_settings), Symbols.SETTINGS, { shell.navigate(Screen.XboxSettings()) }),
             ))
-            focused == StartFocus.CARD -> start.player?.let { XboxCardPage(it) }
+            focused == StartFocus.CARD -> XboxCardPage(start.shownPlayer)
             focused == StartFocus.ADD -> XboxStepPage(res.getString(R.string.xbox_add_console), res.getString(R.string.xbox_consoles_missing), Symbols.CONSOLE_XBOX,
                 listOf(CompanionAction(res.getString(R.string.xbox_step_console), Symbols.SEARCH, { shell.navigate(Screen.Xbox(XboxStep.Consoles, back = Screen.Start)) }, primary = true)))
             focused == StartFocus.ENTRY || focused == StartFocus.ENTRY_CLOUD -> {

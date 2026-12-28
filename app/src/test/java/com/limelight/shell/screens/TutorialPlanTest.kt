@@ -13,8 +13,7 @@ class TutorialPlanTest {
     private val odin = TutorialDevice(pad = PadKind.HANDHELD)
     private val phoneXbox = TutorialDevice(pad = PadKind.XBOX)
     private val phoneDualSense = TutorialDevice(pad = PadKind.PLAYSTATION)
-    private val tv = TutorialDevice(tv = true, touchscreen = false, menuButtons = setOf(ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_START))
-    private val tvNoChord = tv.copy(menuButtons = emptySet())
+    private val tv = TutorialDevice(tv = true, touchscreen = false)
     private val desktop = TutorialDevice(touchscreen = false, keyboard = true, deviceBack = false)
     private val deck = TutorialDevice(touchscreen = true, keyboard = true, pad = PadKind.DECK, deviceBack = false)
 
@@ -50,13 +49,6 @@ class TutorialPlanTest {
     }
 
     @Test
-    fun `a pad on a TV without stream menu buttons gets no stream lesson`() {
-        assertEquals(LessonId.entries - LessonId.STREAM, lessons(TutorialInput.CONTROLLER, tvNoChord))
-        // The remote's Back still opens the menu
-        assertEquals(LessonId.entries, lessons(TutorialInput.REMOTE, tvNoChord))
-    }
-
-    @Test
     fun `a replay and a returning player start on the intro, the first run on the inputs`() {
         assertTrue(TutorialPlan.pages(TutorialInput.CONTROLLER, odin, TutorialRun.REPLAY).first() is Page.Intro)
         assertTrue(TutorialPlan.pages(TutorialInput.CONTROLLER, odin, TutorialRun.FIRST).first() is Page.Input)
@@ -78,37 +70,36 @@ class TutorialPlanTest {
     fun `the stream lesson asks for the control the device has`() {
         // A pad: the stream menu buttons together (Guide is the PC's, DELOS-android#320), and a handheld's Back
         val selectStart = setOf(ShellKeys.KEYCODE_BUTTON_SELECT, ShellKeys.KEYCODE_BUTTON_START)
-        val handheld = TutorialPlan.streamControl(TutorialInput.CONTROLLER, odin)!!
+        val handheld = TutorialPlan.streamControl(TutorialInput.CONTROLLER, odin)
         assertEquals(selectStart, handheld.chord)
         assertTrue(handheld.glyphs.none { GUIDE in it })
-        assertTrue(handheld.backIsAction)
-        // The Windows Back preference keeps Back for the Game Bar: the buttons alone
-        val windows = TutorialPlan.streamControl(TutorialInput.CONTROLLER, odin.copy(windowsBack = true))!!
-        assertEquals(selectStart, windows.chord)
-        assertFalse(windows.backIsAction)
-        // Buttons the player turned off: no lesson that asks for them
-        assertNull(TutorialPlan.streamControl(TutorialInput.CONTROLLER, odin.copy(menuButtons = emptySet())))
+        // Its Back is the stream's own button, unless the player has turned that off
+        assertFalse(handheld.backIsAction)
+        assertNull(handheld.extra)
+        val older = TutorialPlan.streamControl(TutorialInput.CONTROLLER, odin.copy(windowsBack = false))
+        assertEquals(selectStart, older.chord)
+        assertTrue(older.backIsAction)
         // A Steam Deck: R4, its own button let go, as in a stream (L4 is Guide, the Steam button Steam's); no glyph draws it, no chord,
         // no system Back
-        val deckControl = TutorialPlan.streamControl(TutorialInput.CONTROLLER, deck)!!
+        val deckControl = TutorialPlan.streamControl(TutorialInput.CONTROLLER, deck)
         assertEquals(ShellKeys.KEYCODE_DECK_R4, deckControl.key)
         assertTrue(deckControl.glyphs.isEmpty())
         assertTrue(deckControl.chord.isEmpty())
         assertFalse(deckControl.backIsAction)
         // No other control has a button of its own
         assertNull(handheld.key)
-        // A TV: the stored chord, no Guide
-        assertEquals(tv.menuButtons, TutorialPlan.streamControl(TutorialInput.CONTROLLER, tv)!!.chord)
+        // A TV: the same
+        assertEquals(selectStart, TutorialPlan.streamControl(TutorialInput.CONTROLLER, tv).chord)
         // A remote: its Back
-        val remote = TutorialPlan.streamControl(TutorialInput.REMOTE, tv)!!
+        val remote = TutorialPlan.streamControl(TutorialInput.REMOTE, tv)
         assertEquals(listOf(listOf(Glyph.B)), remote.glyphs)
         assertTrue(remote.backIsAction)
         // A keyboard: Ctrl+Shift+M (three caps in one chord)
-        assertEquals(3, TutorialPlan.streamControl(TutorialInput.KEYBOARD, desktop)!!.glyphs.single().size)
+        assertEquals(3, TutorialPlan.streamControl(TutorialInput.KEYBOARD, desktop).glyphs.single().size)
         // A pad on a phone: the buttons, or the phone's Back gesture (one sentence more); on a computer the buttons alone
-        assertTrue(TutorialPlan.streamControl(TutorialInput.CONTROLLER, phoneXbox)!!.backIsAction)
-        assertFalse(TutorialPlan.streamControl(TutorialInput.CONTROLLER, desktop)!!.backIsAction)
-        assertEquals(selectStart, TutorialPlan.streamControl(TutorialInput.CONTROLLER, desktop)!!.chord)
+        assertTrue(TutorialPlan.streamControl(TutorialInput.CONTROLLER, phoneXbox).backIsAction)
+        assertFalse(TutorialPlan.streamControl(TutorialInput.CONTROLLER, desktop).backIsAction)
+        assertEquals(selectStart, TutorialPlan.streamControl(TutorialInput.CONTROLLER, desktop).chord)
     }
 
     @Test
@@ -130,8 +121,9 @@ class TutorialPlanTest {
     @Test
     fun `Back is the lesson only where it teaches it`() {
         assertTrue(TutorialPlan.backIsLesson(LessonId.BACK, TutorialInput.CONTROLLER, odin))
-        assertTrue(TutorialPlan.backIsLesson(LessonId.STREAM, TutorialInput.CONTROLLER, odin))
-        assertFalse(TutorialPlan.backIsLesson(LessonId.STREAM, TutorialInput.CONTROLLER, odin.copy(windowsBack = true)))
+        assertFalse(TutorialPlan.backIsLesson(LessonId.STREAM, TutorialInput.CONTROLLER, odin))
+        assertTrue(TutorialPlan.backIsLesson(LessonId.STREAM, TutorialInput.CONTROLLER, odin.copy(windowsBack = false)))
+        assertTrue("a phone's gesture", TutorialPlan.backIsLesson(LessonId.STREAM, TutorialInput.CONTROLLER, phoneXbox))
         assertFalse(TutorialPlan.backIsLesson(LessonId.MOVE, TutorialInput.CONTROLLER, odin))
         assertFalse(TutorialPlan.backIsLesson(LessonId.INFO, TutorialInput.REMOTE, tv))
     }
@@ -165,6 +157,8 @@ class TutorialPlanTest {
         assertEquals(PadKind.PLAYSTATION, com.limelight.shell.padKind(com.limelight.shell.ui.PadFamily.DUALSENSE, deck = false, builtIn = true))
         assertEquals(PadKind.HANDHELD, com.limelight.shell.padKind(com.limelight.shell.ui.PadFamily.XBOX, deck = false, builtIn = true))
         assertEquals(PadKind.DECK, com.limelight.shell.padKind(com.limelight.shell.ui.PadFamily.GENERIC, deck = true, builtIn = true))
+        // The Odin reports its own pad as an external Xbox controller
+        assertEquals(PadKind.HANDHELD, com.limelight.shell.padKind(com.limelight.shell.ui.PadFamily.AYN, deck = false, builtIn = false))
         assertEquals(PadKind.OTHER, com.limelight.shell.padKind(com.limelight.shell.ui.PadFamily.NINTENDO, deck = false, builtIn = false))
         assertEquals(PadKind.XBOX, com.limelight.shell.padKind(com.limelight.shell.ui.PadFamily.GENERIC, deck = false, builtIn = false))
     }

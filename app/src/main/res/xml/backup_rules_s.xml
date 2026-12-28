@@ -12,6 +12,8 @@
     <exclude domain="database" path="."/>
     <!-- The raw diagnostic log and crash files and renderer captures -->
     <exclude domain="file" path="diagnostics"/>
+    <!-- The cloud library of an XBOX account and its pictures, which come again from the service -->
+    <exclude domain="file" path="xbox-cloud"/>
   </cloud-backup>
   <!-- A transferred installation pairs again as well: the key does not leave this device -->
   <device-transfer>
@@ -21,5 +23,7 @@
     <exclude domain="file" path="uniqueid"/>
     <exclude domain="database" path="."/>
     <exclude domain="file" path="diagnostics"/>
+    <!-- The cloud library of an XBOX account and its pictures, which come again from the service -->
+    <exclude domain="file" path="xbox-cloud"/>
   </device-transfer>
 </data-extraction-rules>

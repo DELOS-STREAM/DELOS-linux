@@ -382,7 +382,7 @@ console is on until it asks, so there is no status dot. `ConsoleStepPage` is a s
 console, sign-in, code, paired. The digits of the code stay on the main display.
 
 `CompanionXboxPages.kt`. `XboxConsolePage` shows the focused console's model and state (with a status dot: the service says whether it is
-on); Play now, Settings. `XboxCardPage` puts the Game Pass card in words. `XboxStepPage` is a step of the sign-in or a problem with that
+on); Play now, Settings. `XboxCardPage` puts the cloud half's account in words, a subscription that is not known included. `XboxStepPage` is a step of the sign-in or a problem with that
 step's own button; the code itself stays on the main display.
 
 ### The game page
@@ -487,8 +487,8 @@ The commands are `StreamCommands(menu, touch, sendKey)`. `DelosStreamActivity` b
    `StreamMenu.companionMenu()` is `GameHost` without a menu window: dismiss and blur do nothing, brightness
    applies to the stream's window. Every tile calls the handler of its twin.
    The Controls tab (`ControlsPage`) has its own tiles in the order of `ControlTile`: on a PC Overlay, Bitrate, Upscaler,
-   Frame generation, Brightness, Screenshot, More, Disconnect, Quit; on a console no Bitrate, Create added and Rest mode for
-   Quit. What the stream cannot do is left out and the rows share the rest; [Remote Input](gui/START_AND_HOME.md#68-remote-input) has
+   Frame generation, Brightness, Screenshot, More, Disconnect, Quit; on a console no Bitrate, Create (on an XBOX the XBOX button) added and Rest mode or
+   Sleep mode for Quit; in a cloud stream Quit game is the only way out. What the stream cannot do is left out and the rows share the rest; [Remote Input](gui/START_AND_HOME.md#68-remote-input) has
    Brightness, More and Disconnect. Every row of the stream menu's More is a tile or
    an item of More here (`MoreItem.of`, `tileOf`; `CompanionControlsTest` fails for a new row without a place).
 2. The menu's getters are not observable: `ControlsState` is read again after every command and once a second; an equal

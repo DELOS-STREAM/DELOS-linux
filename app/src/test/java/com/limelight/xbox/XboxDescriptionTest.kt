@@ -1,6 +1,5 @@
 package com.limelight.xbox
 
-import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -99,14 +98,48 @@ class XboxDescriptionTest {
         assertTrue(XboxCandidates.fromConfiguration(json("ipV4Address" to "not an address", "ipV4Port" to 5)).isEmpty())
     }
 
-    @Test fun theFirstInputPacketIsTheClientMetadata() {
-        // Flag 8, sequence 0, 1.0 as a little-endian double, one touch point
-        assertArrayEquals(byteArrayOf(8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0xF0.toByte(), 0x3F, 1), XboxChannels.clientMetadata(1))
+    @Test fun addressesAreNamedByTheirReachAndNeverShown() {
+        for ((kind, addresses) in mapOf(
+            "IPv4 local network" to listOf("10.1.2.3", "192.168.0.1", "172.16.0.1", "172.31.255.1"),
+            "IPv4 internet" to listOf("172.15.0.1", "172.32.0.1", "192.0.2.1", "169.1.1.1", "100.63.0.1", "100.128.0.1", "11.0.0.1"),
+            "IPv4 link-local" to listOf("169.254.3.4"), "IPv4 loopback" to listOf("127.0.0.1"), "IPv4 carrier network" to listOf("100.64.0.1", "100.127.9.9"),
+            "IPv6 Teredo" to listOf("2001:0:4136:e378:8000:63bf:3fff:fdd2"), "IPv6 link-local" to listOf("fe80::1%wlan0", "FEBF::1"),
+            "IPv6 local network" to listOf("fd00::1", "fc12::"), "IPv6 internet" to listOf("2a00:1028::1", "::ffff:192.0.2.1"),
+            "name" to listOf("a1b2.local", "1.2.3", "1.2.3.256", "1.2.3.1000", "1..2.3", "1:2:3", "12345::1", "::1::", "1:2:3:4:5:6:7:8:9", "1:2:3:4:5:6:7::8:9", "g::1", "1.2.3.4::1", ""),
+        )) for (address in addresses) {
+            assertEquals(address, kind, XboxAddress.kind(address))
+            if (address.isNotEmpty()) assertEquals(address, "host $kind", candidate(address).kind)
+        }
+        assertEquals("srflx TCP IPv4 loopback", XboxCandidate("candidate:1 1 tcp 1 127.0.0.1 9 typ srflx").kind)
+        for ((address, reaches) in mapOf("2a00:1028::1" to true, "fd00::1" to true, "fe80::1" to false, "::" to false, "::1" to true, "192.0.2.1" to false)) assertEquals(address, reaches, XboxAddress.routedIpv6(address))
+        assertEquals("the IPv4 address written into an IPv6 one", listOf(0, 0, 0, 0, 0, 0xFFFF, 0xC000, 0x0201), XboxAddress.groups("::ffff:192.0.2.1"))
+    }
+
+    @Test fun aCandidateNeedsEveryPart() {
+        val whole = "candidate:1 1 UDP 100 192.0.2.1 9002 typ host"
+        assertTrue(XboxCandidate(whole).valid)
+        for (broken in listOf("", "candidate:1", "1 1 UDP 100 192.0.2.1 9002 typ host", "candidate:1 1 UDP 100", "candidate:1 1 UDP 100 192.0.2.1", "candidate:1 1 UDP 100 192.0.2.1 0 typ host",
+            "candidate:1 1 UDP 100 192.0.2.1 70000 typ host", "candidate:1 1 UDP 100 192.0.2.1 x typ host", "candidate:1 1 UDP 100 192.0.2.1 9002 typ", "candidate:1 1 UDP 100 192.0.2.1 9002 raddr host"))
+            assertFalse(broken, XboxCandidate(broken).valid)
+        assertEquals("a priority that is no number", 0L, XboxCandidate(whole.replace("100", "many")).priority)
+        val read = XboxCandidates.read(gson(listOf(json("candidate" to "a=$whole", "sdpMid" to "0").toString(), json("sdpMid" to "0"), 5, listOf(1), json("candidate" to whole))))!!
+        assertEquals("a text, no candidate, a number, a list, no section", listOf("0", "0"), read.candidates.map { it.mid })
+        assertFalse(read.complete)
+    }
+
+    private fun gson(values: List<Any>) = json("list" to values).getAsJsonArray("list").toString()
+
+    @Test fun aConfigurationWithoutPortsStillGivesTheConsolesOwn() {
+        fun found(vararg fields: Pair<String, Any>) = XboxCandidates.fromConfiguration(json(*fields)).map { "${it.address} ${it.port}" }
+        assertEquals(listOf("192.0.2.1 9002"), found("ipV4Address" to "192.0.2.1"))
+        assertEquals(listOf("192.0.2.1 9002"), found("ipV4Address" to "192.0.2.1", "ipV4Port" to 0, "ipV6Address" to "2a00::1", "ipV6Port" to 70_000))
+        assertEquals(emptyList<String>(), found("ipV6Address" to "console.local", "ipV6Port" to 5))
+        assertEquals(emptyList<String>(), found())
     }
 
     @Test fun thePlayBodyAndTheDeviceInfoDeclareTheSameSystem() {
         for (identity in XboxIdentity.entries) {
-            val settings = XboxSession.playBody("id", identity, "cs-CZ", 60).child("settings")!!
+            val settings = XboxSession.playBody(XboxTarget.console("id"), identity, "cs-CZ", 60).child("settings")!!
             assertEquals(identity.os, settings.text("osName"))
             assertEquals(identity.os, parseObject(identity.deviceInfo)!!.child("dev")!!.child("os")!!.text("name"))
             assertFalse(settings.flag("useIceConnection"))

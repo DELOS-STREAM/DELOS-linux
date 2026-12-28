@@ -151,6 +151,7 @@
 
     <!-- Stream result overlay (a stream that ended on its own) -->
     <string name="stream_result_default_pc">PC</string>
+    <string name="stream_result_default_console">konzole</string>
     <string name="stream_result_try_again">Zkusit znovu</string>
     <string name="stream_result_back_to_library">Zpět do knihovny</string>
     <string name="stream_result_details">Podrobnosti</string>
@@ -171,6 +172,7 @@
     <string name="stream_result_decoder">Toto zařízení nedokázalo spustit video dekodér.</string>
     <string name="stream_result_decoder_details">Inicializace video dekodéru selhala. Tvoje zařízení nemusí podporovat zvolené rozlišení nebo snímkovou frekvenci.</string>
     <string name="stream_result_connecting">Při připojování k PC se něco pokazilo.</string>
+    <string name="stream_result_connecting_console">Při připojování ke konzoli se něco pokazilo.</string>
     <string name="stream_result_no_video">Z PC nepřišlo žádné video.</string>
     <string name="stream_result_no_video_details">Z PC nebylo přijato žádné video.</string>
     <string name="stream_result_slow">Síťové připojení nestačí.</string>
@@ -180,6 +182,7 @@
     <string name="stream_result_encoding">PC ohlásilo chybu kódování videa.</string>
     <string name="stream_result_encoding_details">PC ohlásilo fatální chybu kódování videa.\n\nZkus vypnout režim HDR, změnit rozlišení streamu nebo změnit rozlišení displeje v PC.</string>
     <string name="stream_result_ended">Spojení s PC neočekávaně skončilo.</string>
+    <string name="stream_result_ended_console">Spojení s konzolí neočekávaně skončilo.</string>
     <string name="stream_result_terminated_details">Spojení bylo ukončeno.\n\nKód chyby: %1$s</string>
     <string name="stream_result_no_h264">Toto zařízení stream nepřehraje.</string>
     <string name="stream_result_no_h264_details">Toto zařízení nebo ROM nepodporuje hardwarově akcelerované přehrávání H.264.</string>

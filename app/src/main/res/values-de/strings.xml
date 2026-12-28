@@ -51,6 +51,8 @@
     <string name="help">Hilfe</string>
     <string name="slow_connection_msg">Langsame Verbindung zum PC\nSenke deine Bitrate</string>
     <string name="poor_connection_msg">Schlechte Verbindung zum PC</string>
+    <string name="slow_connection_console_msg">Langsame Verbindung zur Konsole\nSenke deine Bitrate</string>
+    <string name="poor_connection_console_msg">Schlechte Verbindung zur Konsole</string>
     <string name="perf_overlay_streamdetails">Videostream: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Decoder: %1$s</string>
     <string name="perf_overlay_incomingfps">Eingehende Bildrate aus dem Netzwerk: %1$.2f FPS</string>

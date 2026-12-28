@@ -50,4 +50,12 @@ class StreamLoaderLinesTest {
         val first = options.indexOf(told[0])
         assertEquals(listOf(0, 1, 2).map { options[(first + it) % options.size] }, told)
     }
+
+    @Test fun anXboxStreamTellsTheLinesOfItsOwnStages() {
+        for ((stage, set) in mapOf(com.limelight.xbox.XboxConnection.STAGE_SESSION to R.array.stream_loader_lines_xbox_session,
+            com.limelight.xbox.XboxConnection.STAGE_WAKE to R.array.stream_loader_lines_xbox_wake,
+            com.limelight.xbox.XboxConnection.STAGE_CONNECTION to R.array.stream_loader_lines_xbox_connection)) {
+            assertTrue(stage, StreamLoader.lineFor(res, "Starting $stage", "XB") in res.getStringArray(set).map { String.format(it, "XB") })
+        }
+    }
 }

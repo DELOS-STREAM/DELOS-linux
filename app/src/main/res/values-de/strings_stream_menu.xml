@@ -164,6 +164,7 @@
     <!-- Stream result overlay (a stream that ended on its own) -->
     <!-- Used when the PC's name is not known -->
     <string name="stream_result_default_pc">der PC</string>
+    <string name="stream_result_default_console">die Konsole</string>
     <string name="stream_result_try_again">Erneut versuchen</string>
     <string name="stream_result_back_to_library">Zurück zur Bibliothek</string>
     <string name="stream_result_details">Details</string>
@@ -185,6 +186,7 @@
     <string name="stream_result_decoder">Dieses Gerät konnte den Videodecoder nicht starten.</string>
     <string name="stream_result_decoder_details">Der Videodecoder konnte nicht initialisiert werden. Dein Gerät unterstützt die gewählte Auflösung oder Bildrate möglicherweise nicht.</string>
     <string name="stream_result_connecting">Beim Verbinden mit dem PC ist etwas schiefgelaufen.</string>
+    <string name="stream_result_connecting_console">Beim Verbinden mit der Konsole ist etwas schiefgelaufen.</string>
     <string name="stream_result_no_video">Vom PC ist kein Video angekommen.</string>
     <string name="stream_result_no_video_details">Kein Video vom Host empfangen.</string>
     <string name="stream_result_slow">Die Netzwerkverbindung kommt nicht mit.</string>
@@ -194,6 +196,7 @@
     <string name="stream_result_encoding">Der PC hat einen Fehler bei der Videokodierung gemeldet.</string>
     <string name="stream_result_encoding_details">Der Host-PC hat einen schwerwiegenden Fehler bei der Videokodierung gemeldet.\n\nVersuche, den HDR-Modus zu deaktivieren, die Stream-Auflösung zu ändern oder die Bildschirmauflösung des Host-PCs zu ändern.</string>
     <string name="stream_result_ended">Die Verbindung zum PC wurde unerwartet beendet.</string>
+    <string name="stream_result_ended_console">Die Verbindung zur Konsole wurde unerwartet beendet.</string>
     <!-- %1$s: the error code (decimal, or hexadecimal for large codes) -->
     <string name="stream_result_terminated_details">Die Verbindung wurde beendet.\n\nFehlercode: %1$s</string>
     <string name="stream_result_no_h264">Dieses Gerät kann den Stream nicht abspielen.</string>

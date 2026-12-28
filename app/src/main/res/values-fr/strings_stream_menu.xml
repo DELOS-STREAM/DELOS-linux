@@ -129,6 +129,7 @@
     <string name="stream_exit_quitting">Fermeture de %1$s</string>
     <string name="stream_exit_quitting_game">Fermeture de l’appli</string>
     <string name="stream_result_default_pc">le PC</string>
+    <string name="stream_result_default_console">la console</string>
     <string name="stream_result_try_again">Réessayer</string>
     <string name="stream_result_back_to_library">Retour à la bibliothèque</string>
     <string name="stream_result_details">Détails</string>
@@ -149,6 +150,7 @@
     <string name="stream_result_decoder">Cet appareil n’a pas pu démarrer le décodeur vidéo.</string>
     <string name="stream_result_decoder_details">Échec de l’initialisation du décodeur vidéo. Ton appareil ne gère peut-être pas la résolution ou la fréquence d’images choisie.</string>
     <string name="stream_result_connecting">Un problème est survenu pendant la connexion au PC.</string>
+    <string name="stream_result_connecting_console">Un problème est survenu pendant la connexion à la console.</string>
     <string name="stream_result_no_video">Aucune vidéo reçue du PC.</string>
     <string name="stream_result_no_video_details">Aucune vidéo reçue de l’hôte.</string>
     <string name="stream_result_slow">La connexion réseau ne suit pas.</string>
@@ -158,6 +160,7 @@
     <string name="stream_result_encoding">Le PC a signalé une erreur d’encodage vidéo.</string>
     <string name="stream_result_encoding_details">Le PC hôte a signalé une erreur fatale d’encodage vidéo.\n\nEssaie de désactiver le HDR, de changer la résolution du stream, ou de changer la résolution d’affichage de ton PC.</string>
     <string name="stream_result_ended">La connexion au PC s’est interrompue de façon inattendue.</string>
+    <string name="stream_result_ended_console">La connexion à la console s’est interrompue de façon inattendue.</string>
     <string name="stream_result_terminated_details">La connexion a été interrompue.\n\nCode d’erreur : %1$s</string>
     <string name="stream_result_no_h264">Cet appareil ne peut pas lire le stream.</string>
     <string name="stream_result_no_h264_details">Cet appareil ou sa ROM ne gère pas la lecture H.264 accélérée par le matériel.</string>

@@ -264,7 +264,7 @@
     <string name="stream_help_format_keys">Sends %1$s to the PC once, then returns to the stream.</string>
     <!-- %1$s: the command name, cut to 35 characters -->
     <string name="stream_help_format_command">Runs the host-defined command %1$s on the PC at once. Set in Vibepollo or Apollo.</string>
-    <string name="help_checkbox_back_game_bar">Windows only. Tap Back for Guide (Game Bar); hold 500 ms for Task View (Win+Tab). Guide still opens the stream menu. PlayStation is unchanged.</string>
+    <string name="help_checkbox_back_game_bar">On PC streams, tap Back for Guide (Steam overlay, Game Bar) and hold it for Task View on Windows (Win+Tab). Off: a tap opens the stream menu and a hold is Guide. This is the Back button of a handheld or a controller: a phone’s Back gesture and a TV remote always open the stream menu. On a PlayStation, Back is always the PS button.</string>
     <string name="help_checkbox_dualsense_usb">A USB DualSense uses the game’s adaptive triggers and light bar. Android asks once for USB permission. Off: Android handles simple rumble. No audio haptics on PC.</string>
     <string name="help_checkbox_sound_on_device">With a DualSense connected by USB, stream audio plays on the device’s speaker or headphones, not the controller. Volume keys adjust the stream volume.</string>
     <string name="stream_help_take_screenshot">Saves only the video to Pictures/DELOS.</string>

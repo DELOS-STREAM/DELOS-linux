@@ -65,7 +65,7 @@ class ReadableColorsTest {
     @Test fun theLightPlayStationSidesStatesRead() {
         val c = playStationColors(dark = false)
         for (under in listOf(c.bg, c.bg2, c.surface.compositeOver(c.bg), c.surface3.compositeOver(c.bg))) {
-            for (text in listOf(c.status.warn, c.status.bad, c.status.high, c.status.over, c.backdropText3)) assertReads("state", text, under)
+            for (text in listOf(c.status.warn, c.status.bad, c.status.high, c.status.over, c.text3)) assertReads("state", text, under)
             for (mark in listOf(c.status.online, c.offEdge, c.accent)) assertTrue("mark ${ratio(mark, under)}", ratio(mark, under) >= Legibility.MIN_MARK)
         }
     }

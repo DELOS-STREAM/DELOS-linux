@@ -140,6 +140,7 @@
     <string name="stream_exit_quitting_game">Saindo do app</string>
 
     <string name="stream_result_default_pc">o PC</string>
+    <string name="stream_result_default_console">o console</string>
     <string name="stream_result_try_again">Tentar novamente</string>
     <string name="stream_result_back_to_library">Voltar à biblioteca</string>
     <string name="stream_result_details">Detalhes</string>
@@ -160,6 +161,7 @@
     <string name="stream_result_decoder">Este dispositivo não conseguiu iniciar o decodificador de vídeo.</string>
     <string name="stream_result_decoder_details">Falha ao inicializar o decodificador de vídeo. Seu dispositivo pode não suportar a resolução ou a taxa de quadros selecionada.</string>
     <string name="stream_result_connecting">Algo deu errado ao conectar ao PC.</string>
+    <string name="stream_result_connecting_console">Algo deu errado ao conectar ao console.</string>
     <string name="stream_result_no_video">Nenhum vídeo chegou do PC.</string>
     <string name="stream_result_no_video_details">Nenhum vídeo recebido do PC.</string>
     <string name="stream_result_slow">A conexão de rede não está dando conta.</string>
@@ -169,6 +171,7 @@
     <string name="stream_result_encoding">O PC relatou um erro de codificação de vídeo.</string>
     <string name="stream_result_encoding_details">O PC relatou um erro fatal de codificação de vídeo.\n\nTente desativar o modo HDR, mudar a resolução da transmissão ou mudar a resolução da tela do PC.</string>
     <string name="stream_result_ended">A conexão com o PC terminou inesperadamente.</string>
+    <string name="stream_result_ended_console">A conexão com o console terminou inesperadamente.</string>
     <string name="stream_result_terminated_details">A conexão foi encerrada.\n\nCódigo do erro: %1$s</string>
     <string name="stream_result_no_h264">Este dispositivo não consegue reproduzir o stream.</string>
     <string name="stream_result_no_h264_details">Este dispositivo ou ROM não suporta reprodução H.264 com aceleração de hardware.</string>

@@ -227,6 +227,9 @@ class ShellActivity : ComponentActivity() {
         val setup = PcSetup(this, repo, profiles)
         // Debug builds only: the stream menu, the Full keyboard, a toast or a screen with fake state instead of the shell (docs/GUI.md, "Stream menu preview", "Full keyboard", "Toasts", "Screen shapes")
         val preview = StreamMenuPreview.from(intent) ?: FullKeyboardPreview.from(intent) ?: ToastPreview.from(intent, shell) ?: SettingsTabsPreview.from(intent) ?: SettingsListPreview.from(intent) ?: GameSettingsPreview.from(intent) ?: TopMenuPreview.from(intent) ?: ContextMenuPreview.from(intent) ?: CompanionPreview.from(intent) ?: ScreenPreviews.from(intent, shell)
+        // Debug builds only: a kept XBOX sign-in shows the account itself, not the demo
+        if (com.limelight.BuildConfig.DEBUG && preview == null && com.limelight.xbox.XboxService.get(this).store.signedIn) com.limelight.shell.xbox.XboxWorld.preview = null
+        if (com.limelight.BuildConfig.DEBUG && preview == null) com.limelight.xbox.XboxLeftSessions.endAtStart(com.limelight.xbox.XboxService.get(this))
         // Debug builds only: draws all of it in a box of another panel's size and density (Debug info menu, or `preview_shape`)
         val simulator = ShapeSimulator.from(this, intent)
         // Debug builds only: `--ef preview_bar_zoom <f>` tries another zoom of the status and hint bars for this launch (BarZoom)
@@ -417,7 +420,11 @@ class ShellActivity : ComponentActivity() {
     override fun dispatchGenericMotionEvent(event: MotionEvent): Boolean {
         ControllerGlyphs.motion(event)
         shellState?.overviewViewerInput?.invoke()
-        return moveInField(event) || super.dispatchGenericMotionEvent(event)
+        if (moveInField(event)) return true
+        if (event.isFromSource(android.view.InputDevice.SOURCE_JOYSTICK) && event.action == MotionEvent.ACTION_MOVE) keys.triggers(event.deviceId,
+            maxOf(event.getAxisValue(MotionEvent.AXIS_LTRIGGER), event.getAxisValue(MotionEvent.AXIS_BRAKE)),
+            maxOf(event.getAxisValue(MotionEvent.AXIS_RTRIGGER), event.getAxisValue(MotionEvent.AXIS_GAS)))
+        return super.dispatchGenericMotionEvent(event)
     }
 
     /** Follows the current profile's settings for the Language row: it shows the app language, and choosing there sets it. */

@@ -140,6 +140,7 @@
     <string name="stream_exit_quitting_game">앱을 종료하는 중</string>
 
     <string name="stream_result_default_pc">PC</string>
+    <string name="stream_result_default_console">콘솔</string>
     <string name="stream_result_try_again">다시 시도</string>
     <string name="stream_result_back_to_library">라이브러리로</string>
     <string name="stream_result_details">자세히</string>
@@ -160,6 +161,7 @@
     <string name="stream_result_decoder">이 기기에서 비디오 디코더를 시작하지 못했어요.</string>
     <string name="stream_result_decoder_details">비디오 디코더를 초기화하지 못했어요. 기기가 선택한 해상도나 프레임 레이트를 지원하지 않을 수 있어요.</string>
     <string name="stream_result_connecting">PC에 연결하는 중 문제가 생겼어요.</string>
+    <string name="stream_result_connecting_console">콘솔에 연결하는 중 문제가 생겼어요.</string>
     <string name="stream_result_no_video">PC에서 영상이 오지 않았어요.</string>
     <string name="stream_result_no_video_details">호스트에서 비디오를 받지 못했어요.</string>
     <string name="stream_result_slow">네트워크 연결이 따라가지 못하고 있어요.</string>
@@ -169,6 +171,7 @@
     <string name="stream_result_encoding">PC에서 비디오 인코딩 오류가 보고되었어요.</string>
     <string name="stream_result_encoding_details">호스트 PC에서 치명적인 비디오 인코딩 오류가 보고되었어요.\n\nHDR 모드를 끄거나, 스트리밍 해상도를 바꾸거나, 호스트 PC의 디스플레이 해상도를 바꿔 보세요.</string>
     <string name="stream_result_ended">PC와의 연결이 예기치 않게 끊어졌어요.</string>
+    <string name="stream_result_ended_console">콘솔과의 연결이 예기치 않게 끊어졌어요.</string>
     <string name="stream_result_terminated_details">연결이 종료되었어요.\n\n오류 코드: %1$s</string>
     <string name="stream_result_no_h264">이 기기에서는 스트림을 재생할 수 없어요.</string>
     <string name="stream_result_no_h264_details">이 기기 또는 ROM은 하드웨어 가속 H.264 재생을 지원하지 않아요.</string>

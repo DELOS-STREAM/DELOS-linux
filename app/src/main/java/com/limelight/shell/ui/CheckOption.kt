@@ -108,7 +108,7 @@ fun CheckOption(
             horizontalArrangement = Arrangement.spacedBy(18.px),
         ) {
             CheckBox(checked, focused)
-            BasicText(label, style = TextStyle(color = lerp(colors.text2, colors.text, strong), fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 25.tpx, shadow = colors.backdropInk()))
+            BasicText(label, style = TextStyle(color = lerp(colors.text2, colors.text, strong), fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 25.tpx))
             if (tag != null) {
                 BasicText(
                     tag, style = TextStyle(color = colors.text3, fontFamily = Figtree, fontWeight = FontWeight.Medium, fontSize = 18.tpx),
@@ -126,8 +126,7 @@ fun CheckOption(
  */
 @Composable
 private fun CheckNote(checked: Boolean, note: String) {
-    val colors = onBackdrop()
-    val ink = colors.backdropInk()
+    val colors = LocalDelosColors.current
     val reduced = LocalReducedMotion.current
     val unit = stageUnit()
     // The note of each state, remembered as it was last shown, so the outgoing one can fade with its own text
@@ -141,7 +140,7 @@ private fun CheckNote(checked: Boolean, note: String) {
             if (shown <= 0f) return@forEach
             BasicText(
                 text,
-                style = TextStyle(color = if (state == 1) colors.text2 else colors.text3, fontFamily = Figtree, fontSize = 22.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center, shadow = ink),
+                style = TextStyle(color = if (state == 1) colors.text2 else colors.text3, fontFamily = Figtree, fontSize = 22.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center),
                 modifier = Modifier.widthIn(max = 980.px).graphicsLayer {
                     alpha = shown
                     translationY = (if (state == 1) 1f else -1f) * (1f - shown) * Motion.RISE * unit

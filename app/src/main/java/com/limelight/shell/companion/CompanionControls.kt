@@ -11,6 +11,7 @@ import com.limelight.shell.gyroSmoothingHelpKey
 import com.limelight.shell.moreMenuSections
 import com.limelight.shell.platform.ShellText
 import com.limelight.shell.settings.StreamMenuHelp
+import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.text
 import com.limelight.utils.RumblePresets
@@ -23,17 +24,19 @@ import com.limelight.R
 
 /** A tile of the Controls page, in its order. */
 internal enum class ControlTile {
-    OVERLAY, BITRATE, UPSCALER, FRAME_GEN, BRIGHTNESS, SCREENSHOT, MORE, CREATE, DISCONNECT, QUIT;
+    OVERLAY, BITRATE, UPSCALER, FRAME_GEN, BRIGHTNESS, SCREENSHOT, MORE, CREATE, XBOX_BUTTON, DISCONNECT, QUIT;
 
     companion object {
         /**
-         * The tiles of a stream: a console keeps its bitrate for the session and has the Create button; what the stream cannot do is left out.
-         * An [inputOnly] stream has no picture tiles and no Quit ([StreamMenuHost.inputOnly]).
+         * The tiles of a stream: a console keeps its bitrate for the session and has the button a handheld may not have; what the stream cannot do is left out.
+         * An [inputOnly] stream has no picture tiles and no Quit ([StreamMenuHost.inputOnly]), one with [leavingQuits] no Disconnect.
          */
-        fun of(playStation: Boolean, upscaler: Boolean = true, frameGen: Boolean = true, brightness: Boolean = true, inputOnly: Boolean = false): List<ControlTile> = entries.filter {
+        fun of(side: PlatformSide, upscaler: Boolean = true, frameGen: Boolean = true, brightness: Boolean = true, inputOnly: Boolean = false, leavingQuits: Boolean = false): List<ControlTile> = entries.filter {
             if (inputOnly && it in PICTURE_AND_QUIT) false else when (it) {
-                BITRATE -> !playStation
-                CREATE -> playStation
+                BITRATE -> side == PlatformSide.PC
+                CREATE -> side == PlatformSide.PLAYSTATION
+                XBOX_BUTTON -> side == PlatformSide.XBOX
+                DISCONNECT -> !leavingQuits
                 UPSCALER -> upscaler
                 FRAME_GEN -> frameGen
                 BRIGHTNESS -> brightness
@@ -116,6 +119,7 @@ internal enum class MoreItem(val label: Int, val icon: String, val sheet: Contro
         fun tileOf(row: String): ControlTile? = when (row) {
             MenuKey.SCREEN_BRIGHTNESS -> ControlTile.BRIGHTNESS
             MoreRow.CREATE -> ControlTile.CREATE
+            MoreRow.XBOX_BUTTON -> ControlTile.XBOX_BUTTON
             else -> null
         }
 
@@ -229,7 +233,7 @@ internal data class ControlsState(
             val gyroEnabled = menu.gyroSmoothingEnabled
             return ControlsState(
                 playStation = menu.playStation,
-                tiles = ControlTile.of(menu.playStation, menu.upscalerAvailable, menu.frameGenAvailable, menu.screenBrightnessAvailable, menu.inputOnly),
+                tiles = ControlTile.of(menu.side, menu.upscalerAvailable, menu.frameGenAvailable, menu.screenBrightnessAvailable, menu.inputOnly, menu.leavingQuits),
                 more = MoreItem.visible(rows, menu.keyboardAndMouse, menu.touchControlsAvailable),
                 overlay = OverlayMode.of(menu.overlayOn, menu.overlayCompact),
                 overlaySize = menu.overlaySize,

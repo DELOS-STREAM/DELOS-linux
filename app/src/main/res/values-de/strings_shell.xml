@@ -96,8 +96,8 @@
     <string name="shell_problem_dismiss">Schließen</string>
 
     <!-- Capturing the buttons that open the stream menu -->
-    <string name="shell_button_capture_title">Drücke die Tasten für das Stream-Menü</string>
-    <string name="shell_button_capture_note">Halte sie gleichzeitig gedrückt und lass dann los. Eine einzelne Taste geht auch, z. B. eine Rückseitentaste. Warte oder tippe zum Abbrechen.</string>
+    <string name="shell_button_capture_title">Drücke deine zusätzliche Taste fürs Stream-Menü</string>
+    <string name="shell_button_capture_note">Eine Taste genügt, z. B. eine Rückseitentaste. Halte für eine Kombination die Tasten gleichzeitig gedrückt und lass dann los. Warte oder tippe zum Abbrechen.</string>
 
     <!-- Settings rows: the reset pill and an empty value -->
     <string name="row_reset_to_profile">Auf Profilwert zurücksetzen</string>

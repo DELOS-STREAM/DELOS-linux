@@ -12,4 +12,6 @@
     <exclude domain="database" path="."/>
     <!-- The raw diagnostic log and crash files (addresses and PC names, not yet scrubbed) and renderer captures -->
     <exclude domain="file" path="diagnostics"/>
+    <!-- The cloud library of an XBOX account and its pictures, which come again from the service -->
+    <exclude domain="file" path="xbox-cloud"/>
 </full-backup-content>

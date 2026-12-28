@@ -1,6 +1,6 @@
 // The secured transport of an Xbox stream (WebRTC: ICE, DTLS, SRTP, SCTP data channels), behind one header, so that the library under it
-// (libdatachannel, xs_transport_ldc.cpp, the only file that includes it) can be replaced. This build only counts what arrives: there is
-// no decoder, no audio output and no controller input.
+// (libdatachannel, xs_transport_ldc.cpp, the only file that includes it) can be replaced. Video leaves it as whole H.264
+// pictures, sound as Opus packets; without [xs_media] both are only counted.
 //
 // Order of use: create, offer, answer, remote candidates, then the events tell the rest. The functions may be called from any thread;
 // events come from the transport's threads, one at a time, and must not call xs_destroy. Nothing here logs: descriptions, candidates
@@ -12,6 +12,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "xs_input.h"
+#include "xs_rate.h"
 #include "xs_rtp.h"
 
 #ifdef __cplusplus
@@ -43,7 +45,39 @@ typedef struct {
     uint32_t keyframe_requests_total;
     uint32_t nacks_total;    // packets asked for again
     xs_video_totals video;
+    xs_input_totals input;
+    uint32_t rumbles_total;
+    int32_t rtt_ms;          // to the console and back; -1 while unknown
+    uint32_t rtt_source;     // xs_round_trip_source
+    uint32_t bits_asked;     // the bitrate asked for in this second
+    uint32_t waits_total;    // how often pictures were left out until the next keyframe
+    uint64_t pictures_total; // the decoder took
+    // Where pictures can wait or go missing on our side, and the pace of the sender's own clock
+    uint32_t behind_total;   // how often the queue was thrown away because the decoder was behind
+    uint32_t refused_total;  // how often the decoder asked for a keyframe
+    uint32_t queue_most;     // pictures waiting at once, in this second
+    uint32_t submit_most_ms; // the longest the decoder held a picture's submission, in this second
+    uint32_t gap_most_ms;    // the longest time between two pictures by the sender's clock, in this second
 } xs_second;
+
+// One whole picture; valid during the call.
+typedef struct {
+    const uint8_t *data; // Annex B, without the parameter sets
+    size_t size;
+    const uint8_t *sps, *pps; // an IDR picture's, each with its start code; otherwise NULL
+    size_t sps_size, pps_size;
+    xs_sps format;       // of the newest parameter set
+    bool idr;
+    uint32_t number;     // from 1; the numbers left out were lost
+    int64_t first_us, complete_us; // CLOCK_MONOTONIC
+} xs_picture;
+
+typedef struct {
+    // From a thread of its own, one at a time; false when the decoder needs a keyframe. Nothing that depends on a lost picture comes here.
+    bool (*picture)(void *user, const xs_picture *picture);
+    // One Opus packet in the order of arrival, from the network thread: it must not block.
+    void (*audio)(void *user, const uint8_t *packet, size_t size, uint16_t sequence);
+} xs_media;
 
 typedef struct {
     void (*state)(void *user, xs_state state);
@@ -52,6 +86,9 @@ typedef struct {
     void (*channel_open)(void *user, const char *label);
     void (*channel_text)(void *user, const char *label, const char *text, size_t size);
     void (*second)(void *user, const xs_second *second);
+    void (*rumble)(void *user, const xs_input_feedback *rumble);
+    // The input had been dead and runs again: take the controllers away on `control` and announce them anew.
+    void (*input_revived)(void *user);
 } xs_events;
 
 typedef struct {
@@ -60,6 +97,11 @@ typedef struct {
     const char *video_section;
     uint32_t bits_per_second; // asked for with REMB every second
     const char *bind_address; // NULL: every interface; the loop test binds to 127.0.0.1
+    const xs_media *media;    // NULL: count only
+    bool automatic_bitrate;   // [bits_per_second] is the most, loss lowers it (xs_rate.h)
+    bool visible_loss_only;
+    bool keyframe_at_gap;     // ask for a keyframe as soon as a packet is missing, not only when it is given up
+    uint32_t video_queue;     // pictures the decoder may be behind, in 1/60 s; more wait only for a moment, after a repair. 0: 2
 } xs_config;
 
 // Creates the peer and its four data channels: message, control, input and chat, in that order. NULL when that fails.
@@ -73,6 +115,19 @@ bool xs_add_remote_candidate(xs_transport *transport, const char *candidate, con
 
 // Sends on an open data channel; false when it is not open or the send failed.
 bool xs_send(xs_transport *transport, const char *label, const void *data, size_t size, bool text);
+
+// Starts the input: client metadata, then the controllers' states from a thread of its own (xs_input.h). Call it once `input` is open and
+// the authorization is sent; false when the channel is not open. The controllers and their states may be set before.
+bool xs_start_input(xs_transport *transport);
+void xs_set_controller_present(xs_transport *transport, int index, bool present);
+// The newest state of a controller; sent at once, or 4 ms after the last packet.
+void xs_set_controller(xs_transport *transport, int index, const xs_pad *pad);
+
+// How long the decoder takes on average, for the times the service watches (xs_input.h).
+void xs_set_decode_time(xs_transport *transport, uint32_t ms);
+
+// One small packet to the console: called often, it keeps a sleepy Wi-Fi radio awake.
+void xs_keep_awake(xs_transport *transport);
 
 // The candidates of the path in use, as candidate texts; false before there is one.
 bool xs_selected_path(xs_transport *transport, char *local, size_t local_size, char *remote, size_t remote_size);

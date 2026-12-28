@@ -38,6 +38,7 @@ import com.limelight.binding.input.driver.AbstractController;
 import com.limelight.binding.input.driver.DualSenseController;
 import com.limelight.binding.input.driver.UsbDriverListener;
 import com.limelight.binding.input.driver.UsbDriverService;
+import com.limelight.console.ConsoleConnection;
 import com.limelight.nvstream.StreamConnection;
 import com.limelight.nvstream.input.ControllerPacket;
 import com.limelight.nvstream.input.MouseButtonPacket;
@@ -674,6 +675,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         if (inputSuspended == suspended) {
             return;
         }
+        releaseGuide();
         inputSuspended = false;
         for (int i = 0; i < inputDeviceContexts.size(); i++) {
             clearControllerState(inputDeviceContexts.valueAt(i));
@@ -1007,18 +1009,27 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 }
             }
 
-            // Allow the back button to function for navigation if we either:
-            // a) have no internal gamepad (most phones)
-            // b) have an internal gamepad but also have an internal select button (GPD XD)
-            // but not:
-            // c) have an internal gamepad but no internal select button (NVIDIA SHIELD Portable)
-            return !foundInternalGamepad || foundInternalSelect;
+            return internalBackIsSystems(foundInternalGamepad, foundInternalSelect, com.limelight.shell.ui.TvDevice.isTvDevice(activityContext));
         }
         else {
             // For external devices, we want to pass through the back button if the device
             // has no gamepad axes or gamepad buttons.
             return !hasJoystickAxes(dev) && !hasGamepadButtons(dev);
         }
+    }
+
+    /**
+     * Whether the Back key of the device itself is left to the system, which opens the stream menu with it: on a phone, and on a TV, whose
+     * remote it is. Delos: a handheld's own Back is the stream's button (owner, 2026-12-28), with an internal Select or without one.
+     */
+    static boolean internalBackIsSystems(boolean internalGamepad, boolean internalSelect, boolean tv) {
+        return !internalGamepad || internalSelect && tv;
+    }
+
+    /** Delos: a handheld's Back key from an input device of its own, which has no other button of a controller (gpio-keys). */
+    public boolean isHandheldBack(KeyEvent event) {
+        InputDevice device = event.getDevice();
+        return event.getKeyCode() == KeyEvent.KEYCODE_BACK && event.getDeviceId() > 0 && device != null && !isExternal(device) && !shouldIgnoreBack(device);
     }
 
     private InputDeviceContext createInputDeviceContextForDevice(InputDevice dev) {
@@ -1410,6 +1421,14 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         return keyCode == KeyEvent.KEYCODE_BACK && fromGamepad && isShieldTv(model);
     }
 
+    /** Linux' BTN_SELECT. */
+    private static final int SCAN_BTN_SELECT = 314;
+
+    /** Whether a key layout made Back of a gamepad's Select: it must stay Select, or Select + Start could not open the stream menu. */
+    static boolean isBackFromSelect(int keyCode, int scanCode, boolean fromGamepad) {
+        return keyCode == KeyEvent.KEYCODE_BACK && scanCode == SCAN_BTN_SELECT && fromGamepad;
+    }
+
     /** Whether [model] (`Build.MODEL`) is an NVIDIA Shield TV. */
     public static boolean isShieldTv(String model) {
         return "SHIELD Android TV".equalsIgnoreCase(model);
@@ -1742,6 +1761,16 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     private final int REMAP_IGNORE = -1;
     private final int REMAP_CONSUME = -2;
 
+    /**
+     * Delos: the button the key means on the controller it comes from, as the stream gets it (a Shield TV's Select is Back, some controllers
+     * without Select or Start send another key for it); the key itself for everything that is no controller.
+     */
+    public int button(KeyEvent event) {
+        InputDeviceContext context = isGameControllerDevice(event.getDevice()) ? getContextForEvent(event) : null;
+        int button = context == null ? REMAP_IGNORE : handleRemapping(context, event);
+        return button < 0 ? event.getKeyCode() : button;
+    }
+
     // Return a valid keycode, -2 to consume, or -1 to not consume the event
     // Device MAY BE NULL
     private int handleRemapping(InputDeviceContext context, KeyEvent event) {
@@ -2031,7 +2060,9 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
         // Shield TV can report gamepad Select as Back. Normalize both edges before
         // tap/hold handling, after remote filtering and controller-specific overrides.
-        if (isShieldGamepadSelect(keyCode, Build.MODEL, context.hasJoystickAxes || event.isFromSource(InputDevice.SOURCE_GAMEPAD))) {
+        // So can a gamepad on Android's generic layout elsewhere: its scan code tells that it is no Back key.
+        boolean gamepad = context.hasJoystickAxes || event.isFromSource(InputDevice.SOURCE_GAMEPAD);
+        if (isShieldGamepadSelect(keyCode, Build.MODEL, gamepad) || isBackFromSelect(keyCode, event.getScanCode(), gamepad)) {
             return KeyEvent.KEYCODE_BUTTON_SELECT;
         }
 
@@ -2633,7 +2664,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             if (stopped) return false;
             boolean eligible = com.limelight.binding.audio.RumbleVoiceCoils.shouldSynthesize(
                     context.device instanceof DualSenseController,
-                    !(conn instanceof com.limelight.ps.PsConnection),
+                    !(conn instanceof ConsoleConnection),
                     prefConfig.rumbleTranslatorEnabled
                             && prefConfig.rumblePreset == com.limelight.utils.RumblePresets.HAPTIC,
                     prefConfig.dualSenseUsb, nativeHapticsReceived, true);
@@ -2966,7 +2997,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             keyCode = handleFlipFaceButtons(keyCode);
         }
 
-        // Delos: Guide/Home comes up on the PC with the button; Back is a tap (the stream menu) or a hold (Guide on the PC), issue #102
+        // Delos: Guide/Home comes up on the host with the button, and so does a console's Back; on a PC stream Back is a tap or a hold (handleButtonDown)
         TapHoldButton tapHold = context.tapHold(keyCode);
         if (tapHold != null) {
             tapHold.cancelTimer();
@@ -3026,8 +3057,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 if (context.backMenuPending){
                     context.backMenuPending = false;
                     gestures.showGameMenu();
-                } else if (prefConfig.mouseEmulation && !(conn instanceof com.limelight.ps.PsConnection)) {
-                    // A console has no mouse: holding Start never turns mouse emulation on on a PS stream
+                } else if (prefConfig.mouseEmulation && !(conn instanceof ConsoleConnection)) {
+                    // A console has no mouse: holding Start never turns mouse emulation on in its stream
                     context.toggleMouseEmulation();
                 }
             }
@@ -3237,17 +3268,21 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             keyCode = handleFlipFaceButtons(keyCode);
         }
 
-        // Delos: Guide/Home is Guide on the PC from the press (DELOS-android#320); Back is decided on release (a tap: the stream menu)
-        // or after the hold time (Guide), issue #102
+        // Delos: Guide/Home is Guide on the PC from the press (DELOS-android#320). Back is the console's own button from the press as well;
+        // on a PC stream it is decided on release (a tap: Guide) or after the hold time (Task View), or with the preference off as in
+        // issue #102 (a tap: the stream menu, a hold: Guide)
         TapHoldButton tapHold = context.tapHold(keyCode);
         if (tapHold != null) {
             if (keyCode == KeyEvent.KEYCODE_BUTTON_MODE) {
                 context.hasMode = true;
+            }
+            // Held over the end of a menu or a lost focus, it repeats: only a new press counts
+            if (event.getRepeatCount() > 0) return true;
+            if (keyCode == KeyEvent.KEYCODE_BUTTON_MODE || conn instanceof ConsoleConnection) {
                 if (tapHold.gesture.pressGuide(event.getEventTime())) refreshGuideState(context);
                 return true;
             }
-            if (tapHold.gesture.onDown(event.getEventTime(), keyCode == KeyEvent.KEYCODE_BACK
-                    && prefConfig.backGameBar && !(conn instanceof com.limelight.ps.PsConnection))) {
+            if (tapHold.gesture.onDown(event.getEventTime(), prefConfig.backGameBar)) {
                 final InputDeviceContext ctx = context;
                 tapHold.timer = () -> {
                     tapHold.timer = null;
@@ -3502,14 +3537,20 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                                       float leftStickX, float leftStickY,
                                       float rightStickX, float rightStickY,
                                       float leftTrigger, float rightTrigger) {
-        // Delos: the Full keyboard owns the physical controllers
-        if (inputSuspended) {
+        UsbDeviceContext context = usbDeviceContexts.get(controllerId);
+        if (context == null) {
             return;
         }
 
-        GenericControllerContext context = usbDeviceContexts.get(controllerId);
-        if (context == null) {
-            return;
+        // Delos: Android sees none of this controller's input. The open stream menu gets it as keys (below), the closed one its buttons, which
+        // open it on every stream, over the Full keyboard too
+        final boolean menuOpen = gestures.isStreamMenuOpen();
+        if (!menuOpen) {
+            buttonFlags = menuShortcut(context, buttonFlags);
+            // Delos: the Full keyboard owns the physical controllers
+            if (inputSuspended) {
+                return;
+            }
         }
 
         Vector2d leftStickVector = populateCachedVector(leftStickX, leftStickY);
@@ -3538,43 +3579,54 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
         // Delos: the Guide/PS button of a controller DELOS drives over USB (a wired DualSense) is a tap (the stream menu) or a hold
         // (Guide on the host), like a controller Android drives (issue #102); its flag reaches the host only through that decision
-        if (context instanceof InputDeviceContext) {
-            InputDeviceContext dev = (InputDeviceContext) context;
-            boolean guide = (buttonFlags & ControllerPacket.SPECIAL_BUTTON_FLAG) != 0;
-            if (guide != dev.usbGuideDown) {
-                dev.usbGuideDown = guide;
-                mainThreadHandler.post(() -> usbGuideEdge(dev, guide));
-            }
-            buttonFlags &= ~ControllerPacket.SPECIAL_BUTTON_FLAG;
-            if (dev.guideTapHold.gesture.isGuideDown()) buttonFlags |= ControllerPacket.SPECIAL_BUTTON_FLAG;
-            // While the stream menu is open, this controller drives it (Android sees none of its input) and the host sees it let go
-            if (gestures.isStreamMenuOpen()) {
-                int menuFlags = buttonFlags & ~ControllerPacket.SPECIAL_BUTTON_FLAG;
-                if (leftStickY > MENU_STICK) menuFlags |= ControllerPacket.DOWN_FLAG;
-                if (leftStickY < -MENU_STICK) menuFlags |= ControllerPacket.UP_FLAG;
-                if (leftStickX > MENU_STICK) menuFlags |= ControllerPacket.RIGHT_FLAG;
-                if (leftStickX < -MENU_STICK) menuFlags |= ControllerPacket.LEFT_FLAG;
-                int changed = menuFlags ^ dev.menuFlags;
-                dev.menuFlags = menuFlags;
-                if (changed != 0) {
-                    final int now = menuFlags;
-                    mainThreadHandler.post(() -> sendMenuKeys(changed, now));
-                }
-                if (context.inputMap != 0 || context.leftStickX != 0 || context.leftStickY != 0 || context.rightStickX != 0 || context.rightStickY != 0) {
-                    context.inputMap = 0; context.leftStickX = 0; context.leftStickY = 0; context.rightStickX = 0; context.rightStickY = 0;
-                    context.leftTrigger = 0; context.rightTrigger = 0;
-                    sendControllerInputPacket(context);
-                }
-                return;
-            }
-            dev.menuFlags = 0;
+        boolean guide = !inputSuspended && (buttonFlags & ControllerPacket.SPECIAL_BUTTON_FLAG) != 0;
+        if (guide != context.usbGuideDown) {
+            context.usbGuideDown = guide;
+            mainThreadHandler.post(() -> usbGuideEdge(context, guide));
         }
+        buttonFlags &= ~ControllerPacket.SPECIAL_BUTTON_FLAG;
+        // While the stream menu is open, this controller drives it and the host sees it let go
+        if (menuOpen) {
+            context.menuKept = 0;
+            int menuFlags = buttonFlags;
+            if (leftStickY > MENU_STICK) menuFlags |= ControllerPacket.DOWN_FLAG;
+            if (leftStickY < -MENU_STICK) menuFlags |= ControllerPacket.UP_FLAG;
+            if (leftStickX > MENU_STICK) menuFlags |= ControllerPacket.RIGHT_FLAG;
+            if (leftStickX < -MENU_STICK) menuFlags |= ControllerPacket.LEFT_FLAG;
+            menuKeys(context, menuFlags);
+            if (context.inputMap != 0 || context.leftStickX != 0 || context.leftStickY != 0 || context.rightStickX != 0 || context.rightStickY != 0) {
+                context.inputMap = 0; context.leftStickX = 0; context.leftStickY = 0; context.rightStickX = 0; context.rightStickY = 0;
+                context.leftTrigger = 0; context.rightTrigger = 0;
+                sendControllerInputPacket(context);
+            }
+            return;
+        }
+        if (context.guideTapHold.gesture.isGuideDown()) buttonFlags |= ControllerPacket.SPECIAL_BUTTON_FLAG;
         context.inputMap = buttonFlags;
 
         sendControllerInputPacket(context);
     }
 
-    /** Delos: the open stream menu's keys of a USB controller, from the buttons that changed and those down now. */
+    /** Delos: the stream menu hears which of a USB controller's buttons changed. */
+    private void menuKeys(UsbDeviceContext context, int flags) {
+        final int changed = flags ^ context.menuFlags;
+        context.menuFlags = flags;
+        if (changed != 0) mainThreadHandler.post(() -> sendMenuKeys(changed, flags));
+    }
+
+    /**
+     * Delos: a USB controller's buttons for the closed stream menu, which opens with Select + Start. Returns those the host gets: as with a
+     * controller Android drives, the one that completes the two is kept back until it is let go (ButtonShortcut), so the game opens no menu of its own.
+     */
+    private int menuShortcut(UsbDeviceContext context, int flags) {
+        final int buttons = flags & ~ControllerPacket.SPECIAL_BUTTON_FLAG, both = ControllerPacket.PLAY_FLAG | ControllerPacket.BACK_FLAG;
+        if ((buttons & both) == both) context.menuKept |= both & ~context.menuFlags;
+        context.menuKept &= buttons;
+        menuKeys(context, buttons);
+        return flags & ~context.menuKept;
+    }
+
+    /** Delos: the stream menu's keys of a USB controller, from the buttons that changed and those down now. */
     private void sendMenuKeys(int changed, int down) {
         long now = SystemClock.uptimeMillis();
         for (int[] pair : MENU_KEYS) {
@@ -3591,6 +3643,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             {ControllerPacket.A_FLAG, KeyEvent.KEYCODE_BUTTON_A}, {ControllerPacket.B_FLAG, KeyEvent.KEYCODE_BUTTON_B},
             {ControllerPacket.X_FLAG, KeyEvent.KEYCODE_BUTTON_X}, {ControllerPacket.Y_FLAG, KeyEvent.KEYCODE_BUTTON_Y},
             {ControllerPacket.LB_FLAG, KeyEvent.KEYCODE_BUTTON_L1}, {ControllerPacket.RB_FLAG, KeyEvent.KEYCODE_BUTTON_R1},
+            {ControllerPacket.LS_CLK_FLAG, KeyEvent.KEYCODE_BUTTON_THUMBL}, {ControllerPacket.RS_CLK_FLAG, KeyEvent.KEYCODE_BUTTON_THUMBR},
             {ControllerPacket.PLAY_FLAG, KeyEvent.KEYCODE_BUTTON_START}, {ControllerPacket.BACK_FLAG, KeyEvent.KEYCODE_BUTTON_SELECT},
     };
     /** How far a stick moves (of 1) to be a menu direction. */
@@ -3736,6 +3789,27 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
     }
 
+    /** Delos: one short press of Guide, for a Back without a release of its own (the system's gesture) and for the menus. Main thread. */
+    public void tapGuide() {
+        defaultContext.backTapHold.pulseGuide(defaultContext);
+    }
+
+    /**
+     * Delos: the input goes elsewhere (the stream menu, the Full keyboard, a lost focus): a Guide that Guide or Back holds down on the host is
+     * let go, and a Back that is not decided yet does nothing any more. A tap's short pulse ends by itself.
+     */
+    public void releaseGuide() {
+        releaseGuide(defaultContext);
+        for (int i = 0; i < inputDeviceContexts.size(); i++) releaseGuide(inputDeviceContexts.valueAt(i));
+        for (int i = 0; i < usbDeviceContexts.size(); i++) releaseGuide(usbDeviceContexts.valueAt(i));
+    }
+
+    private void releaseGuide(InputDeviceContext context) {
+        context.backTapHold.cancelTimer();
+        boolean back = context.backTapHold.gesture.reset(), guide = context.guideTapHold.gesture.reset();
+        if (back || guide) refreshGuideState(context);
+    }
+
     /** Preserve Guide while either physical button or the short Back pulse still owns it. */
     private void refreshGuideState(InputDeviceContext context) {
         boolean guide = context.guideTapHold.gesture.isGuideDown()
@@ -3861,8 +3935,8 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         public boolean hasMode;
         /** Delos: the Guide/PS button of a USB controller (reportControllerState) is down. */
         public boolean usbGuideDown;
-        /** Delos: a USB controller's buttons as the open stream menu last saw them (sendMenuKeys). */
-        public int menuFlags;
+        /** Delos: a USB controller's buttons as the stream menu last heard them (menuKeys), and those kept from the host for it (menuShortcut). */
+        public int menuFlags, menuKept;
         public boolean hasPaddles;
         public boolean hasShare;
         public boolean needsClickpadEmulation;
@@ -4042,7 +4116,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
                 // A Kishi V3 Pro or V3 Pro XL plays a game's DualSense haptics as Sensa HD frames: a Vibepollo PC that emulates a
                 // DualSense for it sends the waveform (0x5601) instead of reducing it to rumble
                 if (com.limelight.binding.input.razer.RazerHaptics.hasSensa(vendorId, productId)
-                        && !(conn instanceof com.limelight.ps.PsConnection)) {
+                        && !(conn instanceof ConsoleConnection)) {
                     capabilities |= MoonBridge.LI_CCAP_HAPTICS_PCM;
                 }
             }
@@ -4217,13 +4291,13 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             byte type = device.getType();
             short capabilities = device.getCapabilities();
             // Vibepollo waveform haptics: only a DualSense whose voice coils DELOS can reach (its four-channel USB audio)
-            if (device instanceof DualSenseController && !(conn instanceof com.limelight.ps.PsConnection)
+            if (device instanceof DualSenseController && !(conn instanceof ConsoleConnection)
                     && com.limelight.binding.audio.DualSenseHaptics.Companion.device(activityContext) != null) {
                 capabilities |= MoonBridge.LI_CCAP_HAPTICS_PCM;
             }
             // A Kishi V3 Pro or V3 Pro XL the USB driver claims plays it as Sensa HD frames through its haptics interface
             if (razerHaptics != null && com.limelight.binding.input.razer.RazerHaptics.hasSensa(vendorId, productId)
-                    && !(conn instanceof com.limelight.ps.PsConnection)) {
+                    && !(conn instanceof ConsoleConnection)) {
                 capabilities |= MoonBridge.LI_CCAP_HAPTICS_PCM;
             }
 

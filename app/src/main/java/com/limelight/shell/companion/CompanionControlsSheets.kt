@@ -539,7 +539,7 @@ private fun GyroAimSheet(model: ControlsModel, onBack: () -> Unit) {
     val menu = model.menu
     Sheet(R.string.ps_settings_gyro_aim_title, Symbols.GYRO_AIM, onBack) {
         ChoiceRow(listOf(
-            Triple("off", R.string.ps_settings_gyro_aim_off, Symbols.CLOSE), Triple("aim", R.string.ps_settings_gyro_aim_l2, Symbols.PAD_DUALSENSE_L2),
+            Triple("off", R.string.ps_settings_gyro_aim_off, Symbols.CLOSE), Triple("aim", com.limelight.shell.gyroAimHeldLabel(menu.side), Symbols.PAD_DUALSENSE_L2),
             Triple("always", R.string.ps_settings_gyro_aim_always, Symbols.GYRO_AIM),
         ).map { (mode, label, icon) -> Choice(stringResource(label), icon, s.gyroAim == mode) { model.run { menu.setGyroAimMode(mode) } } }, Modifier.weight(1f))
         PageSlider(stringResource(R.string.companion_controls_gyro_sideways), s.gyroAimH, PsPrefs.GYRO_AIM_MIN, PsPrefs.GYRO_AIM_MAX, PsPrefs.GYRO_AIM_STEP, percent, model.run,

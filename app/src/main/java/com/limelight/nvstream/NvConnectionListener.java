@@ -7,7 +7,7 @@ public interface NvConnectionListener {
     
     /**
      * After a failed start, on the connection's thread: whether the same stream shall start once more in a lower video mode, because
-     * this device's decoder refused the one asked for. [config] (null for a PlayStation) then asks for the new mode.
+     * this device's decoder refused the one asked for. [config] (null for a console) then asks for the new mode.
      */
     default boolean lowerVideoMode(StreamConfiguration config) {
         return false;

@@ -1,25 +1,28 @@
 package com.limelight.xbox
 
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
-
-/** Sends on a data channel; false when it could not. */
+/** The data channels as [XboxChannels] uses them; the sending functions return false when they could not. */
 internal interface XboxChannelPort {
     fun sendText(label: String, text: String): Boolean
-    fun sendBytes(label: String, bytes: ByteArray): Boolean
+
+    /** Starts the binary `input` channel: the client metadata, then the states of the controllers that are there (9). */
+    fun startInput(): Boolean
+
+    /** A controller came ([present]) or went; its reports start or stop. */
+    fun setController(index: Int, present: Boolean)
 }
 
 /**
- * The JSON channels `message` and `control` and the first packet of `input` (7, 8): the start order, the configuration, and the answers
- * the server needs. Called from one thread. No controller is announced: there is no input in this slice.
+ * The JSON channels `message` and `control` and the start of `input` (7, 8): the start order, the controllers, the configuration, and the
+ * answers the server needs. Called from one thread.
  */
 internal class XboxChannels(private val port: XboxChannelPort, private val installId: String, private val uuid: () -> String,
-                            private val now: () -> Long, private val log: XboxLog) {
+                            private val log: XboxLog, private var picture: XboxWantedPicture? = null) {
     private val open = HashSet<String>()
     private var handshakeSent = false
     private var acknowledged = false
     private var authorized = false
     private var inputStarted = false
+    private val controllers = sortedSetOf<Int>()
 
     /** Whether the whole start order went through. */
     var ready = false
@@ -45,17 +48,52 @@ internal class XboxChannels(private val port: XboxChannelPort, private val insta
             if (CONTROL !in open) return
             authorized = port.sendText(CONTROL, json("message" to "authorizationRequest", "accessKey" to XboxConstants.CONTROL_ACCESS_KEY).toString())
             if (!authorized) return
+            controllers.forEach { announce(it, true) }
+            picture?.let(::ask)
         }
         if (!inputStarted) {
             if (INPUT !in open) return
-            inputStarted = port.sendBytes(INPUT, clientMetadata(now()))
+            inputStarted = port.startInput()
             if (!inputStarted) return
         }
-        configuration(installId).forEach { (target, content) ->
-            port.sendText(MESSAGE, json("type" to "Message", "id" to uuid(), "target" to target, "content" to content, "cv" to "").toString())
-        }
+        configuration(installId, picture).forEach { (target, content) -> configure(target, content) }
         ready = true
-        log.line("channels: handshake acknowledged, authorization, client data and configuration sent")
+        log.line("channels: handshake acknowledged, authorization, ${controllers.size} controllers, input and configuration sent")
+    }
+
+    /** Controller [index] (0..3) came or went: the console and the reports learn it, now or as soon as the channels run (8.2). */
+    fun controller(index: Int, present: Boolean) {
+        if (index !in 0 until MAX_CONTROLLERS || !(if (present) controllers.add(index) else controllers.remove(index))) return
+        port.setController(index, present)
+        if (authorized) announce(index, present)
+    }
+
+    private fun configure(target: String, content: String) =
+        port.sendText(MESSAGE, json("type" to "Message", "id" to uuid(), "target" to target, "content" to content, "cv" to "").toString())
+
+    /** Another [picture] than the one asked for at the start: the console learns it now, or in the start order that still runs. */
+    fun want(picture: XboxWantedPicture) {
+        this.picture = picture
+        if (authorized) ask(picture)
+        if (ready) configuration(installId, picture).filter { it.first == DIMENSIONS }.forEach { (target, content) -> configure(target, content) }
+    }
+
+    /** The size and the rate wanted (8.2). */
+    private fun ask(picture: XboxWantedPicture) {
+        val size = json("width" to picture.width, "height" to picture.height)
+        port.sendText(CONTROL, json("message" to "VideoPreference", "type" to "VideoPreference", "resolution" to size, "dimensions" to size,
+            "maxFPS" to picture.framesPerSecond).toString())
+        port.sendText(CONTROL, json("message" to "userRequestedResolutionUpdate", "resolutionAlias" to picture.alias).toString())
+        log.line("channels: asked for ${picture.alias}, ${picture.width} × ${picture.height} at ${picture.framesPerSecond}")
+    }
+
+    private fun announce(index: Int, added: Boolean) =
+        port.sendText(CONTROL, json("message" to "gamepadChanged", "gamepadIndex" to index, "wasAdded" to added).toString())
+
+    /** The input was dead and started again: the console gets every controller anew (9.7). */
+    fun inputRevived() {
+        log.line("channels: input started again")
+        controllers.forEach { announce(it, false); announce(it, true) }
     }
 
     /** A text of the server on [label]; nothing received on `control` means anything (8.2). */
@@ -88,21 +126,23 @@ internal class XboxChannels(private val port: XboxChannelPort, private val insta
         const val MESSAGE = "message"
         const val CONTROL = "control"
         const val INPUT = "input"
-
-        /** The first input packet (9.1, 9.2): flag 8, sequence 0, the time, one touch point at most. */
-        fun clientMetadata(nowMs: Long): ByteArray =
-            ByteBuffer.allocate(15).order(ByteOrder.LITTLE_ENDIAN).putShort(8).putInt(0).putDouble(nowMs.toDouble()).put(1).array()
+        const val MAX_CONTROLLERS = 4
+        private const val DIMENSIONS = "/streaming/characteristics/dimensionschanged"
 
         /** The configuration messages in their order: target and content (8.1). */
-        fun configuration(installId: String): List<Pair<String, String>> = listOf(
+        fun configuration(installId: String, picture: XboxWantedPicture? = null): List<Pair<String, String>> {
+            val width = picture?.width ?: 1920
+            val height = picture?.height ?: 1080
+            return listOf(
             "/streaming/systemUi/configuration" to json("version" to listOf(0, 2, 0), "systemUis" to emptyList<Int>()),
             "/streaming/properties/clientappinstallidchanged" to json("clientAppInstallId" to installId),
             "/streaming/characteristics/orientationchanged" to json("orientation" to 0),
             "/streaming/characteristics/touchinputenabledchanged" to json("touchInputEnabled" to false),
             "/streaming/characteristics/clientdevicecapabilities" to json(),
-            "/streaming/characteristics/dimensionschanged" to json("horizontal" to 1920, "vertical" to 1080, "preferredWidth" to 1920,
-                "preferredHeight" to 1080, "safeAreaLeft" to 0, "safeAreaTop" to 0, "safeAreaRight" to 1920, "safeAreaBottom" to 1080,
+            DIMENSIONS to json("horizontal" to width, "vertical" to height, "preferredWidth" to width,
+                "preferredHeight" to height, "safeAreaLeft" to 0, "safeAreaTop" to 0, "safeAreaRight" to width, "safeAreaBottom" to height,
                 "supportsCustomResolution" to true),
         ).map { (target, content) -> target to content.toString() }
+        }
     }
 }

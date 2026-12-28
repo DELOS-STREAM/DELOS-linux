@@ -1,7 +1,9 @@
 package com.limelight.shell.xbox
 
 import com.limelight.R
-import com.limelight.BuildConfig
+import com.limelight.shell.StreamResult
+import com.limelight.shell.platform.Context
+import com.limelight.shell.ui.Feedback
 import com.limelight.shell.Screen
 import com.limelight.shell.ShellState
 import com.limelight.shell.ui.Symbols
@@ -12,17 +14,28 @@ import com.limelight.xbox.XboxStatus
 
 /**
  * Where the XBOX side hands over to what is built after it. Everything that starts a console goes through [play], everything that opens the
- * cloud's library through [openLibrary]; nothing else knows that they lead nowhere yet.
+ * cloud's library through [openLibrary]; nothing else knows that the library leads nowhere yet.
  */
 internal object XboxHandOver {
-    /** Plays [console]: the connection (`StreamConnection`) begins here. What cannot start says why; until the connection exists a debug build says so. */
-    fun play(shell: ShellState, console: XboxEntry, account: XboxAccountState) {
+    /** Plays [console]: the stream activity starts here ([launchXboxStream]). What cannot start says why; the demo's invented consoles have no stream. */
+    fun play(shell: ShellState, context: Context, feedback: Feedback?, console: XboxEntry, account: XboxAccountState) {
         val problem = problem(console.status, account)
-        if (problem != null) shell.navigate(Screen.Xbox(XboxStep.Problem(problem, console.name), back = Screen.Start))
-        else if (BuildConfig.DEBUG) shell.showToast("Playing from ${console.name} comes with the XBOX connection", Symbols.INFO) // l10n-ignore
+        when {
+            problem != null -> shell.navigate(Screen.Xbox(XboxStep.Problem(problem, console.name), back = Screen.Start))
+            XboxWorld.preview != null -> shell.showToast("The demo has no consoles to play from: turn it off in Settings, About", Symbols.INFO) // l10n-ignore
+            launchXboxStream(context, console.id, console.name, feedback) -> Unit
+            else -> shell.showToast("This app does not play from an XBOX yet", Symbols.INFO) // l10n-ignore
+        }
     }
 
-    /** Opens the Game Pass library. Pressing the card does nothing until the library exists (owner, 2026-12-27): no message, no loader. */
+    /** Shows [result] on the XBOX side's own page when it has one; false: the result overlay shows it. */
+    fun showProblem(shell: ShellState, result: StreamResult): Boolean {
+        val problem = XboxProblem.entries.firstOrNull { it.name == result.problem } ?: return false
+        shell.navigate(Screen.Xbox(XboxStep.Problem(problem, result.pcName, result.details), back = Screen.Start))
+        return true
+    }
+
+    /** Opens the Game Pass library. Pressing the account does nothing until the library exists (owner, 2026-12-28): no message, no loader. */
     @Suppress("UNUSED_PARAMETER")
     fun openLibrary(shell: ShellState) = Unit
 

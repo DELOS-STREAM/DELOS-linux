@@ -1,18 +1,23 @@
 package com.limelight.ps
 
 import com.limelight.R
+import com.limelight.console.ConsoleAudio
+import com.limelight.console.ConsoleConnection
+import com.limelight.console.GyroAim
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Handler
 import com.limelight.shell.platform.Looper
 import com.limelight.shell.platform.Process
 import com.limelight.shell.platform.SystemClock
 import com.limelight.nvstream.NvConnectionListener
-import com.limelight.nvstream.StreamConnection
 import com.limelight.nvstream.av.audio.AudioRenderer
 import com.limelight.nvstream.av.video.VideoDecoderRenderer
 import com.limelight.nvstream.input.ControllerPacket
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.shell.ResultText
+import com.limelight.shell.describePlayStationStreamFailure
+import com.limelight.shell.platform.ShellText
 import com.limelight.shell.ps.PsConsoleStore
 import java.net.InetAddress
 import java.nio.ByteBuffer
@@ -31,10 +36,10 @@ import kotlin.math.sqrt
  * frames, audio and feedback into the renderers' and listener's calls; the controller calls of [StreamConnection] become the
  * console's controller state. Keyboard, mouse and text do not exist on a console.
  */
-class PsConnection(context: Context, private val consoleId: String, private val prefs: PreferenceConfiguration) : StreamConnection {
+class PsConnection(context: Context, private val consoleId: String, private val prefs: PreferenceConfiguration) : ConsoleConnection {
     private val appContext = context.applicationContext
     /** This console model's PlayStation settings (#180): the stream menu keeps its changes there. */
-    val settings = PsPrefs.forConsole(appContext, consoleId)
+    override val settings = PsPrefs.forConsole(appContext, consoleId)
     private val psPrefs get() = settings
     /** Whether fingers on the screen are the DualSense touchpad's touches (PS settings, Controls; read at the stream's start). */
     val touchscreenIsTouchpad = psPrefs.getBoolean(PsPrefs.TOUCHSCREEN_TOUCHPAD, true)
@@ -46,7 +51,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     private var audio: AudioRenderer? = null
     private lateinit var listener: NvConnectionListener
     private var feeder: VideoFeeder? = null
-    private var audioSource: AudioSource? = null
+    private var audioSource: ConsoleAudio? = null
     @Volatile private var started = false
     @Volatile private var lastPacketMs = 0L
     private val rttInfo = AtomicLong(0)
@@ -61,7 +66,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
      * Set by the stream activity when it goes to the background without the user leaving the stream: [stop] parks the session
      * (PsSessionPark) instead of closing it, so starting this console again resumes it (#121).
      */
-    @Volatile var parkOnStop = false
+    @Volatile override var parkOnStop = false
 
     /** The console this stream plays, for the activity's title and the loader. */
     val console: com.limelight.shell.ps.PsConsole? = PsConsoleStore.get(appContext).consoles.value.firstOrNull { it.id == consoleId }
@@ -70,7 +75,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     @Volatile private var keyframeWaits = 0
 
     /** The figures the statistics panel shows for a console stream (F9); counted over this stream's sessions. */
-    fun consoleStats(): com.limelight.shell.ConsoleStats {
+    override fun consoleStats(): com.limelight.shell.ConsoleStats {
         val s = stream
         return com.limelight.shell.ConsoleStats(consoleTargetKbps, s?.repairedTotal?.get() ?: 0, s?.lostTotal?.get() ?: 0, keyframeWaits)
     }
@@ -398,11 +403,11 @@ class PsConnection(context: Context, private val consoleId: String, private val 
             v.start()
             feeder = VideoFeeder(v, request.codec != PsCodec.H264, videoHeader, PsPrefs.videoQueue(psPrefs, internet)).also { it.start() }
             if (audioHeader != null) {
-                runCatching { AudioSource(audioHeader, internet).also { it.start(); audioSource = it } }.onFailure { PsLog.w(TAG, "audio: ${it.message}") }
+                runCatching { audioSource(audioHeader, internet).also { it.start(); audioSource = it } }.onFailure { PsLog.w(TAG, "audio: ${it.message}") }
             }
             if (request.codec.hdr) listener.setHdrMode(true, null)
-            listener.setMotionEventState(activePad.toShort(), MoonBridge.LI_MOTION_TYPE_GYRO, MOTION_RATE_HZ)
-            listener.setMotionEventState(activePad.toShort(), MoonBridge.LI_MOTION_TYPE_ACCEL, MOTION_RATE_HZ)
+            listener.setMotionEventState(activePad.toShort(), MoonBridge.LI_MOTION_TYPE_GYRO, GyroAim.RATE_HZ)
+            listener.setMotionEventState(activePad.toShort(), MoonBridge.LI_MOTION_TYPE_ACCEL, GyroAim.RATE_HZ)
             started = true
             lastPacketMs = SystemClock.uptimeMillis()
             thread(name = "ps-watchdog", isDaemon = true) { watchdog() }
@@ -487,6 +492,11 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     /** Set by the stream menu's rest-mode tile: [stop] puts the console in rest mode (ctrl GOTO_BED, 4.5) before it disconnects. */
     @Volatile var restOnStop = false
 
+    override fun rest(answer: (leave: Boolean) -> Unit) {
+        restOnStop = true
+        answer(true)
+    }
+
     // The DualSense's voice coils (#125): opened on the first haptics unit, looked for again at most every [HAPTICS_RETRY_MS]
     // while none is plugged in, closed with the stream
     private val hapticsLock = Any()
@@ -509,7 +519,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         // A start still on its way (internet play: PSN, STUN, holes) ends now, not after its own time-outs
         route?.let { r -> thread(name = "ps-route-close", isDaemon = true) { runCatching { r.close() } } }
         feeder?.stop(); feeder = null
-        // The audio renderer is set up only when the console sent an audio header (AudioSource)
+        // The audio renderer is set up only when the console sent an audio header
         val hadAudio = audioSource != null
         audioSource?.close(); audioSource = null
         synchronized(hapticsLock) { haptics?.close(); haptics = null; hapticsTriedAt = 0L }
@@ -534,28 +544,8 @@ class PsConnection(context: Context, private val consoleId: String, private val 
 
     override fun getEstimatedRttInfo(): Long = rttInfo.get()
 
-    /** The jitter buffer is the point of the audio queue, not a backlog: the renderer must play every frame it hands over. */
-    override fun getPendingAudioDurationMs(): Int = 0
-
     override fun sendKeepAlive() { stream?.ping() }
 
-    override fun getServerAppVersion(): String? = null
-    override fun reportsMoonlightPortFailures() = false
-    override fun supportsRuntimeBitrate() = false
-    override fun setRuntimeBitrate(bitrateKbps: Int): Int = throw java.io.FileNotFoundException("PlayStation streams keep their bitrate")
-    override fun supportsKeyboardAndMouse() = false
-
-    override fun sendExecServerCmd(cmdId: Int) {}
-    override fun sendMouseMove(deltaX: Short, deltaY: Short) {}
-    override fun sendMousePosition(x: Short, y: Short, referenceWidth: Short, referenceHeight: Short) {}
-    override fun sendMouseMoveAsMousePosition(deltaX: Short, deltaY: Short, referenceWidth: Short, referenceHeight: Short) {}
-    override fun sendMouseButtonDown(mouseButton: Byte) {}
-    override fun sendMouseButtonUp(mouseButton: Byte) {}
-    override fun sendKeyboardInput(keyMap: Short, keyDirection: Byte, modifier: Byte, flags: Byte) {}
-    override fun sendMouseScroll(scrollClicks: Byte) {}
-    override fun sendMouseHScroll(scrollClicks: Byte) {}
-    override fun sendMouseHighResScroll(scrollAmount: Short) {}
-    override fun sendMouseHighResHScroll(scrollAmount: Short) {}
     /**
      * The screen as the DualSense touchpad (F4, owner 2026-11-23: gestures, not a click): fingers on the stream move as touches on
      * the console's touchpad, so swipes reach the game; pressing the pad is the touchpad button (Select on the Odin).
@@ -564,8 +554,6 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         if (eventType == MoonBridge.LI_TOUCH_EVENT_HOVER || eventType == MoonBridge.LI_TOUCH_EVENT_HOVER_LEAVE) return 0
         return sendControllerTouchEvent(activePad.toByte(), eventType, pointerId, x.coerceIn(0f, 1f), y.coerceIn(0f, 1f), pressureOrDistance)
     }
-    override fun sendPenEvent(eventType: Byte, toolType: Byte, penButtons: Byte, x: Float, y: Float, pressureOrDistance: Float, contactAreaMajor: Float, contactAreaMinor: Float, rotation: Short, tilt: Byte) = MoonBridge.LI_ERR_UNSUPPORTED
-    override fun sendUtf8Text(text: String) {}
     override fun sendControllerArrivalEvent(controllerNumber: Byte, activeGamepadMask: Short, type: Byte, supportedButtonFlags: Int, capabilities: Short): Int {
         padIsPlayStation[controllerNumber.toInt()] = type == MoonBridge.LI_CTYPE_PS
         if (controllerNumber.toInt() == activePad) usePad(controllerNumber.toInt())
@@ -584,14 +572,13 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         activePad = number
         firstPadIsPlayStation = padIsPlayStation[number] ?: false
         if (started) Handler(Looper.getMainLooper()).post {
-            listener.setMotionEventState(number.toShort(), MoonBridge.LI_MOTION_TYPE_GYRO, MOTION_RATE_HZ)
-            listener.setMotionEventState(number.toShort(), MoonBridge.LI_MOTION_TYPE_ACCEL, MOTION_RATE_HZ)
+            listener.setMotionEventState(number.toShort(), MoonBridge.LI_MOTION_TYPE_GYRO, GyroAim.RATE_HZ)
+            listener.setMotionEventState(number.toShort(), MoonBridge.LI_MOTION_TYPE_ACCEL, GyroAim.RATE_HZ)
         }
     }
 
     // Whether the controller that plays is a PlayStation pad (it has its own Create button and touchpad)
     @Volatile private var firstPadIsPlayStation = false
-    override fun sendControllerBatteryEvent(controllerNumber: Byte, batteryState: Byte, batteryPercentage: Byte) {}
 
     // --- Controller --------------------------------------------------------------------------------------------------------------
 
@@ -626,9 +613,9 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         var buttons = 0
         for ((flag, button) in table) if (buttonFlags and flag != 0) buttons = buttons or button.mask
         if (handheld) buttons = handheldSelect(buttonFlags and ControllerPacket.BACK_FLAG != 0, buttons)
-        baseRx = rightStickX; baseRy = flip(rightStickY); aimHeld = (leftTrigger.toInt() and 0xFF) > AIM_TRIGGER
+        aim.pad(rightStickX, flip(rightStickY), leftTrigger.toInt() and 0xFF)
         update { it.copy(buttons = buttons or selectExtra, l2 = leftTrigger.toInt() and 0xFF, r2 = rightTrigger.toInt() and 0xFF,
-            lx = leftStickX, ly = flip(leftStickY), rx = aimedX(), ry = aimedY()) }
+            lx = leftStickX, ly = flip(leftStickY), rx = aim.x, ry = aim.y) }
     }
 
     // The handheld's Select (owner, 2026-11-23): a tap is a touchpad click, held for [SELECT_HOLD_MS] it is Create until let go.
@@ -662,53 +649,19 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         return buttons
     }
 
-    // Gyro aiming (F5, owner 2026-11-23): the device's turn added to the right stick, always or while L2 is held, for any game.
-    // The right stick as the pad has it, whether L2 aims, and the current offset from the gyro (console stick units)
-    @Volatile private var baseRx: Short = 0
-    @Volatile private var baseRy: Short = 0
-    @Volatile private var aimHeld = false
-    @Volatile private var aimX = 0f
-    @Volatile private var aimY = 0f
-    @Volatile private var gyroAim = psPrefs.getString(PsPrefs.GYRO_AIM, "off") ?: "off"
-    // Stick units per deg/s past the game's dead zone at 100 %: full deflection at 40 deg/s (owner, 2026-11-23: 120 deg/s was
-    // too slow). Each axis has its own factor (PsPrefs.gyroAim), and the stream menu changes them live
-    @Volatile private var aimH = 1f
-    @Volatile private var aimV = 1f
-
-    init {
-        val (h, v) = PsPrefs.gyroAim(psPrefs)
-        aimH = h / 100f
-        aimV = v / 100f
-    }
+    private val aim = GyroAim(psPrefs)
 
     /** Whether gyro aiming is on for this stream (the stream menu then offers its two sensitivities). */
-    val gyroAimAvailable: Boolean get() = gyroAim != "off"
+    override val gyroAimAvailable: Boolean get() = aim.on
+    override val gyroAimMode: String get() = aim.mode
 
-    /** Gyro aiming as the PlayStation setting has it: "off", "aim" (while L2 is held) or "always". */
-    val gyroAimMode: String get() = gyroAim
-
-    /** Changes gyro aiming at once and stores it (the stream menu): the same value as the PlayStation settings' row. */
-    fun setGyroAimMode(mode: String) {
-        if (mode != "off" && mode != "aim" && mode != "always") return
-        gyroAim = mode
-        psPrefs.edit().putString(PsPrefs.GYRO_AIM, mode).apply()
+    override fun setGyroAimMode(mode: String) {
         // What the gyro added to the right stick goes away when aiming no longer applies
-        if (!aiming()) update { it.copy(rx = aimedX(), ry = aimedY()) }
+        if (aim.change(mode) && !aim.aiming) update { it.copy(rx = aim.x, ry = aim.y) }
     }
 
-    /** The sensitivity in use (percent), sideways ([horizontal]) or up and down. */
-    fun gyroAimSensitivity(horizontal: Boolean): Int = Math.round((if (horizontal) aimH else aimV) * 100f)
-
-    /** Changes one axis' sensitivity at once and stores it: the same value as the PlayStation settings' row. */
-    fun setGyroAimSensitivity(horizontal: Boolean, percent: Int) {
-        val value = percent.coerceIn(PsPrefs.GYRO_AIM_MIN, PsPrefs.GYRO_AIM_MAX)
-        if (horizontal) aimH = value / 100f else aimV = value / 100f
-        PsPrefs.setGyroAim(psPrefs, horizontal, value)
-    }
-
-    private fun aiming() = gyroAim == "always" || (gyroAim == "aim" && aimHeld)
-    private fun aimedX(): Short = (baseRx + (if (aiming()) aimX else 0f)).coerceIn(-32768f, 32767f).toInt().toShort()
-    private fun aimedY(): Short = (baseRy + (if (aiming()) aimY else 0f)).coerceIn(-32768f, 32767f).toInt().toShort()
+    override fun gyroAimSensitivity(horizontal: Boolean): Int = aim.sensitivity(horizontal)
+    override fun setGyroAimSensitivity(horizontal: Boolean, percent: Int) = aim.setSensitivity(horizontal, percent)
 
     /** Gyro in deg/s and accel in m/s² from the controller handler, as rad/s and g with an orientation integrated from the gyro. */
     override fun sendControllerMotionEvent(controllerNumber: Byte, motionType: Byte, x: Float, y: Float, z: Float): Int {
@@ -723,24 +676,9 @@ class PsConnection(context: Context, private val consoleId: String, private val 
                     integrate(gx, gy, gz, dt)
                     it.copy(gyroX = gx, gyroY = gy, gyroZ = gz, orientX = orientation[0], orientY = orientation[1], orientZ = orientation[2], orientW = orientation[3])
                 }
-                if (gyroAim != "off") {
-                    // Axes as the controller handler sends a handheld's sensor: x is up tilt, z is negative turning left (yaw
-                    // about the device's own vertical axis), y is positive rolling left; turning and rolling both aim sideways.
-                    // The stick's x is right, its y (console) down. Below 1.5 deg/s (sensor noise) nothing moves; past it the
-                    // stick starts at the games' usual dead zone, so a slow turn already aims.
-                    val turn = z - y
-                    val tilt = -x
-                    if (kotlin.math.hypot(turn, tilt) < AIM_NOISE) { aimX = 0f; aimY = 0f } else {
-                        // Each axis by its own sensitivity (the vertical default is higher: tilting up and down is a smaller
-                        // wrist movement than turning, and sideways also takes the roll; owner, 2026-11-23)
-                        val vx = turn * aimH
-                        val vy = tilt * aimV
-                        val speed = kotlin.math.hypot(vx, vy).coerceAtLeast(1e-3f)
-                        val stick = (AIM_DEAD_ZONE + (speed - AIM_NOISE).coerceAtLeast(0f) * AIM_SCALE).coerceAtMost(32767f)
-                        aimX = vx / speed * stick
-                        aimY = vy / speed * stick
-                    }
-                    if (aiming()) update { it.copy(rx = aimedX(), ry = aimedY()) }
+                if (aim.on) {
+                    aim.turn(x, y, z)
+                    if (aim.aiming) update { it.copy(rx = aim.x, ry = aim.y) }
                 }
             }
             MoonBridge.LI_MOTION_TYPE_ACCEL -> update { it.copy(accelX = x / G, accelY = y / G, accelZ = z / G) }
@@ -799,8 +737,8 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     @Volatile private var microphone: PsMicrophone? = null
 
     /** Whether the microphone is on for this stream (the setting and the permission). */
-    val microphoneAvailable: Boolean get() = microphone != null
-    val microphoneMuted: Boolean get() = microphone?.muted != false
+    override val microphoneAvailable: Boolean get() = microphone != null
+    override val microphoneMuted: Boolean get() = microphone?.muted != false
 
     /** The setting and the record-audio permission allow it: the console is told (MIC_CONNECT) and capture starts, unmuted. */
     private fun startMicrophone() {
@@ -814,11 +752,14 @@ class PsConnection(context: Context, private val consoleId: String, private val 
     }
 
     /** Mutes or unmutes the microphone: capture stops sending and the console shows the state (MIC_TOGGLE, 4.5). */
-    fun setMicrophoneMuted(muted: Boolean) {
+    override fun setMicrophoneMuted(muted: Boolean) {
         val mic = microphone ?: return
         mic.muted = muted
         runCatching { ctrl?.send(PsCtrl.MIC_TOGGLE, byteArrayOf(0, 1, (if (muted) 0 else 1).toByte(), 0x59)) }
     }
+
+    override fun describeFailure(res: ShellText, stage: String, errorCode: Int, name: String, decoderFailed: Boolean): ResultText =
+        describePlayStationStreamFailure(res, stage, errorCode, name, decoderFailed)
 
     /** A press of [button] from the stream menu (PS or Create, which a handheld's controls may not have): down, then up 120 ms later. */
     fun tapButton(button: PsButton) {
@@ -1035,147 +976,12 @@ class PsConnection(context: Context, private val consoleId: String, private val 
 
     // --- Audio -------------------------------------------------------------------------------------------------------------------
 
-    /**
-     * The console's Opus units (7.4) into the audio renderer: a jitter buffer keyed by the 16-bit frame index (PsPrefs.AUDIO_BUFFER),
-     * filled to its start depth once and then played continuously, one frame per unit on its own thread (the renderer's blocking
-     * write paces it). A unit that is late by more than a frame is concealed by Opus when later units are there; only after
-     * [AUDIO_GAP_MS] without any unit does the buffer start over. Mono becomes stereo, and the channels can be swapped.
-     */
-    private inner class AudioSource(header: ByteArray, internet: Boolean) : AutoCloseable {
-        private val channels = u(header[0])
-        private val rate = ByteBuffer.wrap(header, 2, 4).order(ByteOrder.BIG_ENDIAN).int
-        private val frameSamples = ByteBuffer.wrap(header, 6, 4).order(ByteOrder.BIG_ENDIAN).int.takeIf { it > 0 } ?: 480
-        private val frameMs = (frameSamples * 1000L / rate).coerceAtLeast(1)
-        private val opus = PsOpus(rate, channels)
-        // Keyed by the index modulo 2^16 (the console's counter wraps): order is the distance from [next], not the key
-        private val queue = HashMap<Int, ByteArray>()
-        private val startFrames: Int
-        private val maxFrames: Int
-        private val swap = psPrefs.getBoolean(PsPrefs.SWAP_CHANNELS, false)
-        private var next = -1
-        private var lastUnitMs = 0L
-        // For the log, per 10 s: concealed frames and restarts of the buffer
-        private var concealed = 0
-        private var restarts = 0
-        // Missing units jumped over to reach the first one the buffer holds
-        private var skipped = 0
-        // Lost units that a later packet's copy replaced in time
-        private var repaired = 0
-        private var statsAtMs = 0L
-        // After a stall the queue stays deeper than chosen: brought back to the chosen start depth
-        private val catchUp: com.limelight.binding.audio.AudioCatchUp
-        @Volatile private var active = true
-        private val worker = Thread(::run, "ps-audio")
-
-        init {
-            PsPrefs.audioBuffer(psPrefs, internet).let { (start, max) -> startFrames = start; maxFrames = max }
-            catchUp = com.limelight.binding.audio.AudioCatchUp((startFrames * frameMs).toFloat(), rate, 2)
-            val renderer = audio ?: throw IllegalStateException("no audio renderer")
-            if (renderer.setup(MoonBridge.AUDIO_CONFIGURATION_STEREO, rate, frameSamples) != 0) throw IllegalStateException("audio renderer setup")
-            renderer.start()
-        }
-
-        fun start() {
-            worker.priority = Thread.MAX_PRIORITY
-            worker.start()
-        }
-
-        private fun distance(index: Int) = (index - next) and 0xFFFF
-
-        fun offer(packet: ByteArray, frameIndex: Int) {
-            val index = frameIndex and 0xFFFF
-            synchronized(queue) {
-                lastUnitMs = SystemClock.uptimeMillis()
-                // Behind the frame being played: too late
-                if (next >= 0 && distance(index) > 0x8000) return
-                queue.putIfAbsent(index, packet)
-                // Too deep (the console's clock runs ahead): the oldest units go
-                while (queue.size > maxFrames) {
-                    val oldest = if (next >= 0) queue.keys.minByOrNull(::distance)!! else queue.keys.first()
-                    queue.remove(oldest)
-                    if (next >= 0 && oldest == next) next = (next + 1) and 0xFFFF
-                }
-                (queue as Object).notifyAll()
-            }
-        }
-
-        /** A copy of an earlier unit (7.4): taken only for a unit that is missing and still to be played (PsAudioOrder.wantsRepeat). */
-        fun offerRepeat(packet: ByteArray, frameIndex: Int) {
-            val index = frameIndex and 0xFFFF
-            synchronized(queue) {
-                if (!PsAudioOrder.wantsRepeat(next, index, queue.keys, maxFrames)) return
-                queue[index] = packet
-                repaired++
-                (queue as Object).notifyAll()
-            }
-        }
-
-        private fun run() {
-            val decoded = ShortArray(frameSamples * channels)
-            val stereo = ShortArray(frameSamples * 2)
-            var ranDry = false
-            while (active) {
-                val packet: ByteArray?
-                val waitingMs: Long
-                synchronized(queue) {
-                    if (next < 0) {
-                        while (active && queue.size < startFrames) (queue as Object).wait(50)
-                        if (!active) return
-                        // The oldest unit: the one the others are furthest ahead of
-                        next = PsAudioOrder.oldest(queue.keys)
-                    }
-                    // The next unit may be a little late: wait up to one frame
-                    if (!queue.containsKey(next)) (queue as Object).wait(frameMs)
-                    if (!queue.containsKey(next) && queue.isEmpty()) {
-                        ranDry = true
-                        // Nothing at all: a short hiccup is waited out frame by frame, a real gap starts the buffer over
-                        if (SystemClock.uptimeMillis() - lastUnitMs > AUDIO_GAP_MS) { next = -1; restarts++ }
-                        continue
-                    }
-                    // More than one unit missing in front of the buffer: play on from the first unit there is. Concealing the
-                    // gap frame by frame never caught up: the console sends as fast as this plays, and the full buffer dropped its
-                    // oldest units before [next] reached them, so a stall (a busy audio device, a burst of loss) left the stream
-                    // silent for many seconds after a burst of Opus noise (owner, 2026-11-23: 1000 frames concealed in 10 s)
-                    if (!queue.containsKey(next)) {
-                        val first = PsAudioOrder.afterGap(next, queue.keys)
-                        if (first != next) { skipped += distance(first); next = first }
-                    }
-                    packet = queue.remove(next)
-                    if (packet == null) concealed++
-                    next = (next + 1) and 0xFFFF
-                    waitingMs = queue.size * frameMs
-                }
-                val samples = opus.decode(packet, decoded, frameSamples)
-                if (samples > 0) {
-                    for (i in 0 until samples) {
-                        val l = decoded[i * channels]
-                        val r = if (channels > 1) decoded[i * channels + 1] else l
-                        stereo[i * 2] = if (swap) r else l
-                        stereo[i * 2 + 1] = if (swap) l else r
-                    }
-                    val whole = if (samples == frameSamples) stereo else stereo.copyOf(samples * 2)
-                    audio?.playDecodedAudio(catchUp.play(whole, waitingMs.toFloat(), ranDry, SystemClock.uptimeMillis()))
-                    ranDry = false
-                    catchUp.takeFinishedMs().let { if (it > 0) PsLog.i(TAG, "audio: caught up $it ms that a stall had left waiting") }
-                }
-                logStats()
-            }
-        }
-
-        private fun logStats() {
-            val now = SystemClock.uptimeMillis()
-            if (statsAtMs == 0L) statsAtMs = now
-            if (now - statsAtMs < 10_000) return
-            if (concealed > 0 || restarts > 0 || skipped > 0 || repaired > 0) PsLog.i(TAG, "audio 10 s: $concealed frames concealed, $repaired repaired from copies, $skipped skipped, $restarts restarts, depth ${synchronized(queue) { queue.size }}")
-            concealed = 0; repaired = 0; restarts = 0; skipped = 0; statsAtMs = now
-        }
-
-        override fun close() {
-            active = false
-            synchronized(queue) { (queue as Object).notifyAll() }
-            runCatching { worker.join(300) }
-            opus.close()
-        }
+    /** The console's Opus units (7.4) into the audio renderer: header, channels first, then the rate and the samples of a frame. */
+    private fun audioSource(header: ByteArray, internet: Boolean): ConsoleAudio {
+        val numbers = ByteBuffer.wrap(header).order(ByteOrder.BIG_ENDIAN)
+        return ConsoleAudio(audio ?: throw IllegalStateException("no audio renderer"), channels = u(header[0]), rate = numbers.getInt(2),
+            frameSamples = numbers.getInt(6).takeIf { it > 0 } ?: 480, buffer = PsPrefs.audioBuffer(psPrefs, internet),
+            swap = psPrefs.getBoolean(PsPrefs.SWAP_CHANNELS, false), { PsLog.i(TAG, it) })
     }
 
     companion object {
@@ -1212,11 +1018,8 @@ class PsConnection(context: Context, private val consoleId: String, private val 
          * park and only with the screen on and unlocked (PsSessionPark.offerResume).
          */
         fun resumableConsole(interactive: Boolean, locked: Boolean): String? = PsSessionPark.offerResume(PARK_QUIET_MS, interactive, locked)
-        /** Audio: this long without any unit is a real gap, after which the jitter buffer fills to its start depth again. */
-        private const val AUDIO_GAP_MS = 200L
         /** Senkusha's result per console id, for this process. */
         private val NETWORK = HashMap<String, PsNetwork>()
-        private const val MOTION_RATE_HZ: Short = 200
 
         /** Consoles the start screen found ([prefetch]): the address and when (uptime ms). */
         private val FOUND = HashMap<String, Pair<InetAddress, Long>>()
@@ -1256,15 +1059,9 @@ class PsConnection(context: Context, private val consoleId: String, private val 
             }
             return found.address
         }
-        /** L2 past this (of 255) is aiming, for gyro aiming while L2 is held. */
-        private const val AIM_TRIGGER = 64
         /** How far another controller's trigger or stick must move to take over from the one that plays. */
         private const val TAKE_OVER_TRIGGER = 32
         private const val TAKE_OVER_STICK = 9_000
-        /** Gyro aiming: turn rates below this (deg/s) are sensor noise; past it the stick starts at this dead zone (of 32767). */
-        private const val AIM_NOISE = 1.5f
-        private const val AIM_DEAD_ZONE = 6000f
-        private const val AIM_SCALE = 32767f / 40f
         private const val G = 9.80665f
         private const val TOUCH_WIDTH = 1920
         private const val TOUCH_HEIGHT_DUALSENSE = 1079
@@ -1317,25 +1114,6 @@ class PsConnection(context: Context, private val consoleId: String, private val 
 
 /** A complete frame waiting for the decoder: its index, its first unit's arrival and when it was complete (µs, monotonic). */
 private class Queued(val frame: ByteArray, val index: Int, val receivedUs: Long, val completeUs: Long)
-
-/** Pure jitter-buffer decisions on the console's wrapping 16-bit audio counter. */
-internal object PsAudioOrder {
-    fun oldest(indices: Set<Int>): Int =
-        indices.minByOrNull { k -> indices.maxOf { (it - k) and 0xFFFF } }!!
-
-    /** One missing unit uses PLC; a longer gap skips forward instead of building playback latency. */
-    fun afterGap(next: Int, indices: Set<Int>): Int {
-        val first = indices.minByOrNull { (it - next) and 0xFFFF }!!
-        return if (((first - next) and 0xFFFF) > 1) first else next
-    }
-
-    /**
-     * Whether a repeated unit [index] fills a hole: playback runs ([next] is 0 or more), it is not played yet and not [queued], and
-     * the buffer has room. Before playback starts a copy would fill the start depth with older sound and keep the stream late.
-     */
-    fun wantsRepeat(next: Int, index: Int, queued: Set<Int>, maxFrames: Int): Boolean =
-        next >= 0 && ((index - next) and 0xFFFF) < 0x8000 && index !in queued && queued.size < maxFrames
-}
 
 /** Annex-B NAL units: split on start codes, each unit keeping its own start code (as the decoder renderer expects). */
 internal object Nal {

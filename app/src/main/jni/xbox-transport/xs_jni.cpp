@@ -1,4 +1,5 @@
-// JNI glue of com.limelight.xbox.NativeXboxTransport (src/debug): texts cross as UTF-8 byte arrays, a second as a long array.
+// JNI glue of com.limelight.xbox.NativeXboxTransport (src/debug): texts cross as UTF-8 byte arrays, a second as a long array, a picture in
+// one Java array that is kept and grows.
 #include "xs_transport.h"
 
 #include <jni.h>
@@ -27,7 +28,9 @@ JNIEnv *environment() {
 
 struct Peer {
     jobject owner = nullptr;
-    jmethodID onState, onCandidate, onChannelOpen, onChannelText, onSecond;
+    jmethodID onState, onCandidate, onChannelOpen, onChannelText, onSecond, onRumble, onInputRevived, onPicture, onAudio;
+    jbyteArray picture = nullptr; // of the video thread
+    jsize pictureCapacity = 0;
     xs_transport *transport = nullptr;
 };
 
@@ -82,6 +85,10 @@ const xs_events kEvents = {
             jlong(s->video.packets_lost), jlong(s->video.packets_recovered), jlong(s->video.keyframes),
             s->video.first_sps.width, s->video.first_sps.height, s->video.sps.width, s->video.sps.height,
             s->video.sps.profile_idc, s->video.sps.level_idc, s->video.sps_changes,
+            s->input.metadata, s->input.reports, s->input.heartbeats, s->input.failures, s->input.restarts, s->input.times, s->rumbles_total,
+            s->rtt_ms, s->bits_asked, s->waits_total, jlong(s->pictures_total),
+            s->rtt_source, s->behind_total, s->refused_total, s->queue_most, s->submit_most_ms, s->gap_most_ms,
+            jlong(s->video.packets_late), jlong(s->video.packets_twice), jlong(s->video.packets_slow),
         };
         upcall([&](JNIEnv *env) {
             const jsize count = sizeof(values) / sizeof(values[0]);
@@ -91,12 +98,54 @@ const xs_events kEvents = {
             env->CallVoidMethod(peer->owner, peer->onSecond, array);
         });
     },
+    .rumble = [](void *user, const xs_input_feedback *r) {
+        auto peer = static_cast<Peer *>(user);
+        upcall([&](JNIEnv *env) {
+            env->CallVoidMethod(peer->owner, peer->onRumble, jint(r->pad), jint(r->left), jint(r->right), jint(r->left_trigger), jint(r->right_trigger),
+                                jint(r->duration_ms), jint(r->delay_ms), jint(r->repeat));
+        });
+    },
+    .input_revived = [](void *user) {
+        auto peer = static_cast<Peer *>(user);
+        upcall([&](JNIEnv *env) { env->CallVoidMethod(peer->owner, peer->onInputRevived); });
+    },
+};
+
+const xs_media kMedia = {
+    .picture = [](void *user, const xs_picture *p) {
+        auto peer = static_cast<Peer *>(user);
+        bool taken = false;
+        upcall([&](JNIEnv *env) {
+            if (peer->pictureCapacity < jsize(p->size)) {
+                const jsize capacity = jsize(p->size + p->size / 2);
+                auto grown = env->NewByteArray(capacity);
+                if (!grown) return;
+                if (peer->picture) env->DeleteGlobalRef(peer->picture);
+                peer->picture = static_cast<jbyteArray>(env->NewGlobalRef(grown));
+                peer->pictureCapacity = peer->picture ? capacity : 0;
+                if (!peer->picture) return;
+            }
+            env->SetByteArrayRegion(peer->picture, 0, jsize(p->size), reinterpret_cast<const jbyte *>(p->data));
+            taken = env->CallBooleanMethod(peer->owner, peer->onPicture, peer->picture, jint(p->size),
+                                           p->sps ? toBytes(env, reinterpret_cast<const char *>(p->sps), p->sps_size) : nullptr,
+                                           p->pps ? toBytes(env, reinterpret_cast<const char *>(p->pps), p->pps_size) : nullptr,
+                                           jint(p->format.width), jint(p->format.height), jint(p->number), jlong(p->first_us), jlong(p->complete_us));
+        });
+        return taken;
+    },
+    .audio = [](void *user, const uint8_t *packet, size_t size, uint16_t sequence) {
+        auto peer = static_cast<Peer *>(user);
+        upcall([&](JNIEnv *env) {
+            env->CallVoidMethod(peer->owner, peer->onAudio, toBytes(env, reinterpret_cast<const char *>(packet), size), jint(sequence));
+        });
+    },
 };
 
 Peer *from(jlong handle) { return reinterpret_cast<Peer *>(handle); }
 
 void release(JNIEnv *env, Peer *peer) {
     env->DeleteGlobalRef(peer->owner);
+    if (peer->picture) env->DeleteGlobalRef(peer->picture);
     delete peer;
 }
 
@@ -110,7 +159,8 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM *javaVm, void *) {
 }
 
 JNIEXPORT jlong JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeCreate(JNIEnv *env, jobject self, jbyteArray audio, jbyteArray video,
-                                                                                jint bitsPerSecond) {
+                                                                                jint bitsPerSecond, jboolean automatic, jboolean visibleOnly,
+                                                                                jboolean keyframeAtGap, jint videoQueue, jboolean media) {
     auto type = env->GetObjectClass(self);
     auto peer = std::make_unique<Peer>();
     peer->onState = env->GetMethodID(type, "onState", "(I)V");
@@ -118,10 +168,15 @@ JNIEXPORT jlong JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeCreate
     peer->onChannelOpen = env->GetMethodID(type, "onChannelOpen", "(Ljava/lang/String;)V");
     peer->onChannelText = env->GetMethodID(type, "onChannelText", "(Ljava/lang/String;[B)V");
     peer->onSecond = env->GetMethodID(type, "onSecond", "([J)V");
+    peer->onRumble = env->GetMethodID(type, "onRumble", "(IIIIIIII)V");
+    peer->onInputRevived = env->GetMethodID(type, "onInputRevived", "()V");
+    peer->onPicture = env->GetMethodID(type, "onPicture", "([BI[B[BIIIJJ)Z");
+    peer->onAudio = env->GetMethodID(type, "onAudio", "([BI)V");
     if (env->ExceptionCheck()) return 0;
     peer->owner = env->NewGlobalRef(self);
     const std::string audioSection = toString(env, audio), videoSection = toString(env, video);
-    const xs_config config = {audioSection.c_str(), videoSection.c_str(), uint32_t(bitsPerSecond), nullptr};
+    const xs_config config = {audioSection.c_str(), videoSection.c_str(), uint32_t(bitsPerSecond), nullptr, media ? &kMedia : nullptr,
+                              bool(automatic), bool(visibleOnly), bool(keyframeAtGap), uint32_t(videoQueue)};
     peer->transport = xs_create(&config, &kEvents, peer.get());
     if (!peer->transport) {
         release(env, peer.release());
@@ -145,10 +200,33 @@ JNIEXPORT jboolean JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeAdd
     return xs_add_remote_candidate(from(handle)->transport, toString(env, candidate).c_str(), toString(env, mid).c_str());
 }
 
-JNIEXPORT jboolean JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeSend(JNIEnv *env, jobject, jlong handle, jbyteArray label, jbyteArray data,
-                                                                                 jboolean text) {
-    const std::string bytes = toString(env, data);
-    return xs_send(from(handle)->transport, toString(env, label).c_str(), bytes.data(), bytes.size(), text);
+JNIEXPORT jboolean JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeSend(JNIEnv *env, jobject, jlong handle, jbyteArray label, jbyteArray text) {
+    const std::string bytes = toString(env, text);
+    return xs_send(from(handle)->transport, toString(env, label).c_str(), bytes.data(), bytes.size(), true);
+}
+
+JNIEXPORT jboolean JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeStartInput(JNIEnv *, jobject, jlong handle) {
+    return xs_start_input(from(handle)->transport);
+}
+
+JNIEXPORT void JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeControllerPresent(JNIEnv *, jobject, jlong handle, jint index,
+                                                                                          jboolean present) {
+    xs_set_controller_present(from(handle)->transport, index, present);
+}
+
+JNIEXPORT void JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeController(JNIEnv *, jobject, jlong handle, jint index, jint buttons,
+                                                                                   jint leftTrigger, jint rightTrigger, jint leftX, jint leftY,
+                                                                                   jint rightX, jint rightY) {
+    const xs_pad pad = {uint16_t(buttons), uint16_t(leftTrigger), uint16_t(rightTrigger), int16_t(leftX), int16_t(leftY), int16_t(rightX), int16_t(rightY)};
+    xs_set_controller(from(handle)->transport, index, &pad);
+}
+
+JNIEXPORT void JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeDecodeTime(JNIEnv *, jobject, jlong handle, jint ms) {
+    xs_set_decode_time(from(handle)->transport, uint32_t(ms));
+}
+
+JNIEXPORT void JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeKeepAwake(JNIEnv *, jobject, jlong handle) {
+    xs_keep_awake(from(handle)->transport);
 }
 
 JNIEXPORT jobjectArray JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeSelectedPath(JNIEnv *env, jobject, jlong handle) {

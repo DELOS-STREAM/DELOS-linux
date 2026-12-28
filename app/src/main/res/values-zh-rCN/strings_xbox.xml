@@ -3,12 +3,9 @@
     <string name="xbox_notice">非官方社区应用，与Microsoft没有关联，也未获其认可。“XBOX”和“Game Pass”是Microsoft集团公司的商标。</string>
     <string name="xbox_notice_console">非官方社区应用，与Microsoft没有关联，也未获其认可。“XBOX”是Microsoft集团公司的商标。</string>
     <string name="xbox_start_setup_note">即使在家玩，也需要Microsoft账户和互联网。</string>
-    <string name="xbox_start_loading">正在加载你的主机和游戏…</string>
     <string name="xbox_start_loading_consoles">正在加载你的主机…</string>
     <string name="xbox_start_choose">选择要使用的主机。</string>
-    <string name="xbox_start_choose_cloud">选择主机，或从云端玩。</string>
     <string name="xbox_start_add">从你的Microsoft账户添加主机。</string>
-    <string name="xbox_start_add_cloud">添加主机，或从云端玩。</string>
     <string name="xbox_entry_console">从我的主机玩</string>
     <string name="xbox_entry_console_text">画面来自你的XBOX主机，只需要主机上登录的Microsoft账户。</string>
     <string name="xbox_entry_cloud">云端Game Pass</string>
@@ -27,10 +24,11 @@
     <string name="xbox_warning_wifi">使用Wi-Fi</string>
     <string name="xbox_warning_away">不在家中</string>
     <string name="xbox_settings_title">XBOX设置</string>
-    <string name="xbox_card_open">打开游戏库</string>
-    <string name="xbox_card_choose">选择第一款游戏</string>
-    <string name="xbox_card_no_plan">没有Game Pass订阅</string>
-    <string name="xbox_card_label">Game Pass，打开游戏库</string>
+    <string name="xbox_side_consoles">主机</string>
+    <string name="xbox_plan_none">没有有效的Game Pass</string>
+    <string name="xbox_plan_none_note">Cloud gaming需要Game Pass订阅。</string>
+    <string name="xbox_plan_unknown">订阅尚未确认</string>
+    <string name="xbox_plan_unknown_note">确认后，这里会显示你能否从云端游玩。</string>
     <string name="xbox_time">%1$d小时%2$d分钟</string>
     <string name="xbox_sign_in_title">使用Microsoft账户登录</string>
     <string name="xbox_sign_in_note_console">DELOS通过账户查找你的主机。即使在家玩也需要互联网。</string>
@@ -70,6 +68,13 @@
     <string name="xbox_refreshed">主机列表已是最新</string>
     <string name="xbox_menu_refresh">刷新列表</string>
     <string name="xbox_menu_remove">从开始屏幕移除</string>
+    <string name="xbox_menu_sleep">睡眠模式</string>
+    <string name="xbox_menu_help_sleep">让主机进入睡眠并停止串流。如果主机的电源模式设为关机，主机会完全关闭。</string>
+    <string name="xbox_menu_quit_game">退出游戏</string>
+    <string name="xbox_menu_help_quit_game">关闭游戏并停止串流。会立即执行，请先存档。</string>
+    <string name="xbox_tour_quit_game">**%1$s**：关闭游戏并结束串流。请先存档！</string>
+    <string name="xbox_cloud_wait">XBOX 预计等待约 %1$d 分钟</string>
+    <string name="xbox_menu_sleep_failed">主机未进入睡眠。串流继续。</string>
     <string name="xbox_side_refresh">刷新主机</string>
     <string name="xbox_account">Microsoft账户</string>
     <string name="xbox_account_none">未登录Microsoft账户</string>
@@ -98,15 +103,15 @@
     <string name="xbox_problem_playtime_action">从主机玩</string>
     <string name="xbox_settings_note">这些设置适用于所有XBOX串流，其他设置保持不变。</string>
     <string name="xbox_settings_tab_account">账户</string>
-    <string name="xbox_settings_section_voice">语音</string>
-    <string name="xbox_settings_resolution_help">DELOS向XBOX请求1080p画面。</string>
-    <string name="xbox_settings_resolution_1440">主机1440p</string>
-    <string name="xbox_settings_1440p">1440p，实验性</string>
-    <string name="xbox_settings_1440p_help">需要输出设为1440p或4K的XBOX Series X或Series S。</string>
-    <string name="xbox_settings_fps_help">XBOX每秒发送的帧数。60 FPS更流畅，30 FPS节省流量。</string>
+    <string name="xbox_settings_resolution_help">DELOS 向主机请求的画面尺寸。自动则由主机决定。1440p 需要输出设为 1440p 或 4K 的 XBOX Series X 或 Series S。</string>
+    <string name="xbox_settings_resolution_auto">自动</string>
+    <string name="xbox_settings_bitrate_help">主机每秒最多可发送的数据量。越高画面越清晰，越低越适合较弱的网络。主机发送的可能少于允许的量。</string>
+    <string name="xbox_settings_bitrate_note">云游戏的上限可能因订阅而更低。</string>
+    <string name="xbox_settings_metered_bitrate_help">在按流量计费的网络（移动数据、热点）上，XBOX 串流最多使用的码率。数值越低，流量越少。5 Mbps 约为每小时 2.3 GB。</string>
+    <string name="xbox_settings_gyro_aim_help">转动设备会移动右摇杆，可在任何游戏中瞄准。按住 LT：仅在按住 LT 时。</string>
+    <string name="xbox_settings_gyro_aim_lt">按住 LT</string>
     <string name="xbox_settings_format">视频格式</string>
     <string name="xbox_settings_format_help">XBOX以此格式发送画面，无法更改。</string>
-    <string name="xbox_settings_microphone_help">将本设备的麦克风声音发送到游戏用于语音聊天。首次使用时会请求麦克风权限。</string>
     <string name="xbox_settings_plan">订阅</string>
     <string name="xbox_settings_plan_help">订阅决定云端可玩的游戏和时长，可在Microsoft页面更改。</string>
     <string name="xbox_settings_hours">本月剩余</string>
@@ -115,7 +120,41 @@
     <string name="xbox_settings_who">已登录账户</string>
     <string name="xbox_settings_who_help">登录信息仅加密保存在本设备上。DELOS不知道密码。</string>
     <string name="xbox_settings_sign_out_help">从本设备删除登录信息。主机会从开始屏幕消失，账户和主机不会有任何更改。</string>
-    <plurals name="xbox_card_games">
-        <item quantity="other">%d款</item>
-    </plurals>
+    <string name="xbox_button">XBOX 按钮</string>
+    <string name="stream_help_xbox_button">按下主机的 XBOX 按钮：打开指南。</string>
+    <string-array name="stream_loader_lines_xbox_session">
+        <item>正在打开 XBOX 会话</item>
+        <item>正在和 %1$s 握手</item>
+        <item>正在向 %1$s 要画面</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_wake">
+        <item>正在唤醒 %1$s</item>
+        <item>正在敲 %1$s 的门</item>
+        <item>正在远程按下 %1$s 的 XBOX 按钮</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_connection">
+        <item>正在寻找通往 %1$s 的最短路径</item>
+        <item>正在与 %1$s 商定画面和声音</item>
+        <item>正在把手柄交给 %1$s</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_sign_in">
+        <item>正在给云端打电话</item>
+        <item>正在门口出示你的门票</item>
+        <item>正在天上找对的那朵云</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_queue">
+        <item>正在替你排队</item>
+        <item>位置给你留着，去拿杯喝的吧</item>
+        <item>绝不插队，说话算话</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_machine">
+        <item>正在叫醒一台你从没见过的 XBOX</item>
+        <item>正在给数据中心里的主机吹灰</item>
+        <item>正在放入一张不存在的光盘</item>
+    </string-array>
+    <string-array name="stream_loader_lines_xbox_cloud_connection">
+        <item>正在把线一直拉到云上</item>
+        <item>正在请云朵让一让</item>
+        <item>正在用航空邮件寄出你的手柄</item>
+    </string-array>
 </resources>

@@ -12,8 +12,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.CanvasDrawScope
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
-import com.limelight.shell.ui.GameArt
-import com.limelight.shell.ui.Symbols
 import com.limelight.shell.xbox.XboxPlayer
 import com.limelight.shell.xbox.XboxPlaytime
 import com.limelight.shell.xbox.XboxSource
@@ -29,7 +27,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  * Debug builds only: the XBOX side with invented people, consoles, codes and games, one fixed [state] per preview; nothing asks the network and
  * nothing is kept. Adding, removing and signing out work on the fixtures, so the flow can be walked through; with [walk] a new sign-in shows a code and is approved by itself after a few seconds.
  */
-internal class XboxFakes(state: String?, private val walk: Boolean = false) : XboxSource {
+internal class XboxFakes(private val state: String?, private val walk: Boolean = false) : XboxSource {
     override val account = MutableStateFlow(accountOf(state))
     override val kept = MutableStateFlow(when (state) {
         "setup", "sign_in", "code", "expired", "refused", "no_network", "searching", "found", "none", "no_console" -> emptyList()
@@ -55,7 +53,9 @@ internal class XboxFakes(state: String?, private val walk: Boolean = false) : Xb
         approve.removeCallbacksAndMessages(null)
         if (account.value.signedIn == false) account.value = accountOf("setup")
     }
-    override fun refresh() = Unit
+    override fun refresh(all: Boolean) = Unit
+    /** "late_profile": the name stands alone first, picture and Gamerscore come after a while. */
+    override fun shown() { if (state == "late_profile") approve.postDelayed({ player.value = playerOf("plan_unknown") }, 5_000) }
     override fun signOut(): () -> Unit {
         val before = Triple(account.value, kept.value, player.value)
         account.value = XboxAccountState(signedIn = false)
@@ -97,17 +97,15 @@ internal class XboxFakes(state: String?, private val walk: Boolean = false) : Xb
             else -> XboxAccountState(signedIn = true, listed = CONSOLES + MORE)
         }
 
-        private fun art(id: String, hue: Float, hue2: Float, icon: String) = GameArt(id, hue, hue2, icon)
-        private val COVERS = listOf(art("demo-1", 210f, 172f, Symbols.IMAGE), art("demo-2", 22f, 45f, Symbols.SPORTS_ESPORTS), art("demo-3", 200f, 255f, Symbols.PUBLIC))
-
         private fun playerOf(state: String?): XboxPlayer {
-            val player = XboxPlayer("NocniMeiton", picture(), 48_250, "Game Pass Premium", subscribed = true, playtime = XboxPlaytime(680, 900), games = 10, covers = COVERS)
+            val player = XboxPlayer("NocniMeiton", picture(), 48_250, "Game Pass Premium", subscribed = true, playtime = XboxPlaytime(680, 900))
             return when (state) {
                 "no_picture" -> player.copy(picture = null)
-                "no_recent" -> player.copy(covers = COVERS.reversed(), played = false)
                 "no_hours" -> player.copy(playtime = null)
-                "no_plan" -> player.copy(subscribed = false, plan = null)
-                "bare" -> XboxPlayer("NocniMeiton")
+                "no_plan" -> player.copy(subscribed = false, plan = null, playtime = null)
+                "plan_unknown" -> player.copy(subscribed = null, plan = null, playtime = null)
+                "no_score" -> player.copy(gamerscore = null)
+                "bare", "late_profile" -> XboxPlayer("NocniMeiton")
                 else -> player
             }
         }

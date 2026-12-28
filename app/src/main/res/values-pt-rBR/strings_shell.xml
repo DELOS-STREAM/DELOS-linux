@@ -78,8 +78,8 @@
     <string name="shell_problem_report">Relatar este problema</string>
     <string name="shell_problem_dismiss">Dispensar</string>
 
-    <string name="shell_button_capture_title">Pressione os botões do menu do stream</string>
-    <string name="shell_button_capture_note">Segure-os juntos e solte. Um único botão também funciona, por exemplo um botão traseiro. Aguarde ou toque para cancelar.</string>
+    <string name="shell_button_capture_title">Pressione seu botão extra do menu do stream</string>
+    <string name="shell_button_capture_note">Basta um botão, por exemplo um botão traseiro. Para uma combinação, segure os botões juntos e solte. Aguarde ou toque para cancelar.</string>
 
     <string name="row_reset_to_profile">Redefinir para o valor do perfil</string>
     <string name="row_reset">Redefinir</string>

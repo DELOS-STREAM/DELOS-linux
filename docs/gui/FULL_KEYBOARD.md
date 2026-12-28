@@ -232,7 +232,7 @@ nothing of the controller reaches the game.
 5. They flash the Back, Space, ← and → keys.
 6. Closing the keyboard lets go of all of them.
 7. The stream menu's open/close buttons keep working: they are handled first. Start closes the keyboard only when it is
-   pressed alone: a Start that another button joins (Select + Start, the menu's default shortcut) does not.
+   pressed alone: a Start that another button joins (Select + Start, the menu's shortcut) does not.
 8. Rumble keeps running.
 
 ### Repeat timing

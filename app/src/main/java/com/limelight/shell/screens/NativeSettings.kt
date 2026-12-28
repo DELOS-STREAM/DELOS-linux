@@ -188,14 +188,15 @@ internal fun rememberDecodable(caps: com.limelight.shell.settings.SettingsCapabi
 }
 
 /**
- * At start, in the background: the video modes of the current profile and of both consoles' settings are tried where nobody knows
+ * At start, in the background: the video modes of the current profile and of the consoles' settings are tried where nobody knows
  * them yet, so the first stream already starts in a mode that works. The other rows wait for Settings ([rememberDecodable]).
  */
 internal suspend fun prewarmDecoderLimits(context: com.limelight.shell.platform.Context) {
     val hdr = com.limelight.shell.platform.platformShowsHdr(context)
     fun console(ps5: Boolean) = com.limelight.shell.ps.PsSettingsLogic.decoded(context.getSharedPreferences(
         if (ps5) com.limelight.ps.PsPrefs.FILE else com.limelight.ps.PsPrefs.FILE_PS4, com.limelight.shell.platform.Context.MODE_PRIVATE).all, ps5)
-    for (values in listOf(com.limelight.shell.data.ProfileStore.currentSettings(context).all, console(true), console(false))) {
+    val xbox = if (com.limelight.shell.xbox.XBOX_SUPPORTED) com.limelight.xbox.XboxPrefs.prefs(context).all else emptyMap()
+    for (values in listOf(com.limelight.shell.data.ProfileStore.currentSettings(context).all, console(true), console(false), xbox)) {
         if (values["list_resolution"] == null) continue
         val request = com.limelight.shell.settings.VideoRequest.of(values, hdr) ?: continue
         DecoderTrials.run({ DecoderLimitsStore(context) }, request)
@@ -402,8 +403,8 @@ internal fun nativeSettings(
     row(PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING, Symbols.DESKTOP_WINDOWS,
         res.getString(R.string.settings_back_game_bar_title), backGameBar,
         res.getString(R.string.settings_back_game_bar_description), tab = SettingsTab.CONTROLS, section = streamMenuSection)
-    // Select + Start by default; an explicit Not set choice disables the shortcut.
-    val menuButtons = StreamMenuSettings.buttons(settings)
+    // Beside Select + Start, which always opens the menu
+    val menuButtons = StreamMenuSettings.additionalButtons(settings)
     val recordMenuButtons = { shell.buttonCapture = { buttons -> StreamMenuSettings.setButtons(settings, buttons) } }
     row("ui_stream_menu_buttons", Symbols.STREAM_MENU_BUTTONS, res.getString(R.string.settings_native_menu_buttons_title),
         RowValue.Choice(if (menuButtons.isEmpty()) res.getString(R.string.row_not_set) else StreamMenuSettings.label(res, menuButtons), { recordMenuButtons() },
@@ -619,12 +620,18 @@ internal fun nativeSettings(
                     com.limelight.shell.side.ShellSide.set(com.limelight.shell.side.PlatformSide.PC)
             }, "Debug builds only: the XBOX tab of the start screen. On at every start.", // l10n-ignore: debug build only
             tab = SettingsTab.ABOUT, section = updateSection)
+        // The test screen of the XBOX sign-in, consoles and cloud; its activity exists only in debug builds, so it is opened by name
+        if (com.limelight.shell.xbox.XBOX_SUPPORTED) row("about_xbox_test_debug", Symbols.DEBUG, "XBOX test: console and cloud", // l10n-ignore: debug build only
+            RowValue.Text("Open") { // l10n-ignore: debug build only
+                context.startActivity(com.limelight.shell.platform.Intent().setClassName(context, "com.limelight.xbox.XboxFirstLightActivity"))
+            }, "Debug builds only: what the account may play from the cloud, its titles, and one started title.", // l10n-ignore: debug build only
+            tab = SettingsTab.ABOUT, section = updateSection)
         com.limelight.shell.xbox.XboxDebug.demo?.let { demo ->
             row("about_xbox_demo_debug", Symbols.DEBUG, "XBOX demo data", // l10n-ignore: debug build only
                 RowValue.Toggle(com.limelight.shell.xbox.XboxWorld.preview != null) { on ->
                     com.limelight.shell.xbox.XboxWorld.preview = if (on) demo() else null
                     if (on) com.limelight.shell.xbox.XboxDebug.on = true
-                }, "Debug builds only: invented consoles and a player in the XBOX tab, without an account. Off: the real sign-in. On at every start.", // l10n-ignore: debug build only
+                }, "Debug builds only: invented consoles and a player in the XBOX tab, without an account. Off: the real sign-in. On at every start until an account is signed in.", // l10n-ignore: debug build only
                 tab = SettingsTab.ABOUT, section = updateSection)
         }
         // The cellular indicator and the network problem pill on a device without a modem (the AYN Odin): simulated, in memory only

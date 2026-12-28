@@ -38,6 +38,8 @@
     <string name="help">Ayuda</string>
     <string name="slow_connection_msg">Conexión lenta con el PC\nReduce tu bitrate</string>
     <string name="poor_connection_msg">Mala conexión con el PC</string>
+    <string name="slow_connection_console_msg">Conexión lenta con la consola\nReduce tu bitrate</string>
+    <string name="poor_connection_console_msg">Mala conexión con la consola</string>
     <string name="perf_overlay_streamdetails">Stream de vídeo: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Decodificador: %1$s</string>
     <string name="perf_overlay_incomingfps">Tasa de fotogramas recibida de la red: %1$.2f FPS</string>

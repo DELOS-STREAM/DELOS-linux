@@ -50,8 +50,24 @@ class GlobalKeys {
         }
         if (event.keyCode !in KEYS) return false
         val l = listener ?: return false
+        if (event.keyCode == ShellKeys.KEYCODE_BUTTON_L2 || event.keyCode == ShellKeys.KEYCODE_BUTTON_R2) {
+            if (pulls.key(event.deviceId, event.keyCode, event.action == KeyEvent.ACTION_DOWN)) l(event.keyCode)
+            return true
+        }
         if (event.action == KeyEvent.ACTION_UP && event.repeatCount == 0) l(event.keyCode)
         return true
+    }
+
+    private val pulls = TriggerPulls()
+
+    /** How far the triggers of the pad [device] are pulled (0 to 1): many pads send them as axes alone, others as axes and keys ([TriggerPulls]). */
+    fun triggers(device: Int, left: Float, right: Float) {
+        val l = pulls.axis(device, ShellKeys.KEYCODE_BUTTON_L2, left)
+        val r = pulls.axis(device, ShellKeys.KEYCODE_BUTTON_R2, right)
+        // What takes the keys itself (a recording, the tutorial) takes the triggers' keys too
+        if (capture != null) return
+        if (l) listener?.invoke(ShellKeys.KEYCODE_BUTTON_L2)
+        if (r) listener?.invoke(ShellKeys.KEYCODE_BUTTON_R2)
     }
 
     companion object {

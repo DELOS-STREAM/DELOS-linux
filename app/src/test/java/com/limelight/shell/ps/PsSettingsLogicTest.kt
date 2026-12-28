@@ -25,12 +25,12 @@ class PsSettingsLogicTest {
     }
 
     @Test fun `bitrate defaults and bounds follow the unlock switch`() {
-        assertEquals(2000, PsSettingsLogic.bitrate(null, false))
-        assertEquals(2000, PsSettingsLogic.bitrate("bad", true))
-        assertEquals(2000, PsSettingsLogic.bitrate(-1, false))
-        assertEquals(50000, PsSettingsLogic.bitrate(200000, false))
-        assertEquals(100000, PsSettingsLogic.bitrate(Int.MAX_VALUE, true))
-        assertEquals(30000, PsSettingsLogic.bitrate(30000L, false))
+        assertEquals(2000, PsSettingsLogic.bitrate(null, PsSettingsLogic.maxBitrate(false)))
+        assertEquals(2000, PsSettingsLogic.bitrate("bad", PsSettingsLogic.maxBitrate(true)))
+        assertEquals(2000, PsSettingsLogic.bitrate(-1, PsSettingsLogic.maxBitrate(false)))
+        assertEquals(50000, PsSettingsLogic.bitrate(200000, PsSettingsLogic.maxBitrate(false)))
+        assertEquals(100000, PsSettingsLogic.bitrate(Int.MAX_VALUE, PsSettingsLogic.maxBitrate(true)))
+        assertEquals(30000, PsSettingsLogic.bitrate(30000L, PsSettingsLogic.maxBitrate(false)))
         assertEquals(50000, PsSettingsLogic.maxBitrate(false))
         assertEquals(100000, PsSettingsLogic.maxBitrate(true))
         assertEquals(50000, PsSettingsLogic.relockedBitrate(200000, false))

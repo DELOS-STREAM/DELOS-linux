@@ -85,7 +85,7 @@ internal fun DrawScope.dotGlow(color: Color, r: Float, spread: Float) {
  */
 @Composable
 fun StatusLine(on: Boolean, label: String, note: String?, modifier: Modifier = Modifier) {
-    val colors = onBackdrop()
+    val colors = LocalDelosColors.current
     val stage = LocalStage.current
     val text = buildAnnotatedString {
         withStyle(SpanStyle(color = if (on) colors.text else colors.text2)) { append(label) }
@@ -100,7 +100,7 @@ fun StatusLine(on: Boolean, label: String, note: String?, modifier: Modifier = M
     ) {
         StatusDot(on)
         BasicText(text, Modifier.widthIn(max = (stage.stageWidth - 2f * Compact.SIDE - 26f).px),
-            style = TextStyle(fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center, shadow = colors.backdropInk()))
+            style = TextStyle(fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center))
     }
 }
 

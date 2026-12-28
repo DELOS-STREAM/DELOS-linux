@@ -36,6 +36,7 @@
     <string name="tutorial_stream_chord_try">%1$s gleichzeitig drücken, dann loslassen</string>
     <string name="hint_guide_title">Guide am PC</string>
     <string name="hint_guide_handheld">Drücke Guide oder halte Zurück eine halbe Sekunde gedrückt, um Guide an deinen PC zu senden: für das Steam-Overlay oder die Game Bar.</string>
+    <string name="hint_guide_back">Drücke Guide oder kurz Zurück, um Guide an deinen PC zu senden: für das Steam-Overlay oder die Game Bar. Halte Zurück unter Windows für Task View gedrückt.</string>
     <string name="tutorial_leave_title">Trennen oder beenden</string>
     <string name="tutorial_leave_body">Trennen lässt das Spiel auf deinem PC weiterlaufen, damit du später weiterspielen kannst. App beenden schließt das Spiel auf deinem PC ohne Nachfrage.</string>
     <string name="tutorial_leave_try">Wähle Trennen</string>
@@ -44,7 +45,6 @@
     <string name="tutorial_leave_quit">App beenden schließt das Spiel auf deinem PC</string>
     <string name="tutorial_ps_select_tap">Drücke kurz Select</string>
     <string name="tutorial_ps_select_hold">Halte Select gedrückt</string>
-    <string name="tutorial_ps_back_hold">Halte Zurück gedrückt</string>
 
     <string name="tutorial_swipe_try">Wische über die Reihe</string>
     <string name="tutorial_tap_try">Tippe auf das ausgewählte Spiel</string>

@@ -31,6 +31,8 @@
     <string name="help">도움말</string>
     <string name="slow_connection_msg">PC와의 연결이 느려요\n비트레이트를 낮춰 주세요</string>
     <string name="poor_connection_msg">PC와의 연결 상태가 나빠요</string>
+    <string name="slow_connection_console_msg">콘솔과의 연결이 느려요\n비트레이트를 낮춰 주세요</string>
+    <string name="poor_connection_console_msg">콘솔과의 연결 상태가 나빠요</string>
     <string name="perf_overlay_streamdetails">비디오 스트림: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">디코더: %1$s</string>
     <string name="perf_overlay_incomingfps">네트워크 수신 프레임 레이트: %1$.2f FPS</string>

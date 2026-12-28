@@ -266,7 +266,7 @@
     <string name="stream_help_format_keys">Sendet %1$s einmal zum PC; zurück zum Stream.</string>
     <!-- %1$s: the command name, cut to 35 characters -->
     <string name="stream_help_format_command">Führt %1$s sofort am PC aus; in Vibepollo oder Apollo eingerichtet.</string>
-    <string name="help_checkbox_back_game_bar">Verwendet Zurück unter Windows für PC-Kürzel: kurzes Drücken sendet Guide für die Game Bar, 500 ms Halten öffnet Task View mit Win+Tab. Guide selbst öffnet weiter das Stream-Menü. PlayStation bleibt unverändert.</string>
+    <string name="help_checkbox_back_game_bar">Bei PC-Streams ist ein kurzer Druck auf Zurück Guide (Steam-Overlay, Game Bar), langes Drücken öffnet unter Windows Task View (Win+Tab). Aus: Ein kurzer Druck öffnet das Stream-Menü, langes Drücken ist Guide. Das gilt für die Zurück-Taste eines Handhelds oder Controllers: Die Zurück-Geste eines Smartphones und eine TV-Fernbedienung öffnen immer das Stream-Menü. Auf einer PlayStation ist Zurück immer die PS-Taste.</string>
     <string name="help_checkbox_dualsense_usb">Steuert einen per USB verbundenen DualSense direkt für adaptive Trigger und die Lichtleiste des Spiels. Android fragt einmal nach USB-Zugriff. Aus übernimmt Android einfache Vibrationen. Audio-Haptik am PC wird nicht unterstützt.</string>
     <string name="help_checkbox_sound_on_device">Leitet bei einem USB-DualSense den Stream-Ton an Lautsprecher oder Kopfhörer dieses Geräts statt an den Controller. So hörst du am Handheld; die Lautstärketasten regeln die Stream-Lautstärke.</string>
     <string name="stream_help_take_screenshot">Nur Video in Pictures/DELOS speichern.</string>

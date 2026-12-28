@@ -106,6 +106,7 @@ import com.limelight.shell.ui.px
 import com.limelight.shell.ui.smoothWheelScrolling
 import com.limelight.shell.ui.tpx
 import kotlin.math.roundToInt
+import com.limelight.shell.side.PlatformSide
 
 /** Called with the help key of the popover row that gets the focus; the popover's help text shows its text. */
 internal val LocalStreamHelp = staticCompositionLocalOf<(String) -> Unit> { {} }
@@ -138,17 +139,17 @@ internal class BarCircleSpec(
 }
 
 /** The tile's picture; the stream menu and the tutorial's dock both take it from here, so a new tile cannot miss one. */
-internal fun BarItem.icon(playStation: Boolean): String = when (this) {
+internal fun BarItem.icon(console: Boolean): String = when (this) {
     BarItem.RESUME -> Symbols.RESUME
     BarItem.KEYBOARD -> Symbols.KEYBOARD
     BarItem.OVERLAY -> Symbols.OVERLAY
-    BarItem.BRIGHTNESS -> if (playStation) Symbols.BRIGHTNESS_MEDIUM else Symbols.NETWORK_CHECK
+    BarItem.BRIGHTNESS -> if (console) Symbols.BRIGHTNESS_MEDIUM else Symbols.NETWORK_CHECK
     BarItem.BITRATE -> Symbols.DELOS_PEARL
     BarItem.UPSCALER -> Symbols.DELOS_TIDE
     BarItem.TOUCH -> Symbols.DELOS_GERANOS
     BarItem.MORE -> Symbols.MORE_HORIZ
     BarItem.DISCONNECT -> Symbols.LOGOUT
-    BarItem.QUIT -> if (playStation) Symbols.DARK_MODE else Symbols.POWER_SETTINGS_NEW
+    BarItem.QUIT -> if (console) Symbols.DARK_MODE else Symbols.POWER_SETTINGS_NEW
 }
 
 /** The shadow of a tile at rest and of the focused tile (its deeper shadow and its glow), each blurred once and shared by all tiles. */
@@ -172,10 +173,10 @@ internal fun rememberDockLabelFits(labels: List<String>, pitch: Float = DockLabe
 
 /** The lines the labels of a row of [items] take with either name of the DELOS Pearl tile (Upscaler or Supersampling). */
 @Composable
-internal fun rememberDockLabelLines(items: List<BarItem>, playStation: Boolean, pitch: Float): Int {
+internal fun rememberDockLabelLines(items: List<BarItem>, side: PlatformSide, leavingQuits: Boolean, pitch: Float): Int {
     val res = com.limelight.shell.ui.textResources()
-    val upscaler = rememberDockLabelFits(items.map { res.getString(DockLabels.labelRes(it, playStation, supersampling = false)) }, pitch)
-    val supersampling = rememberDockLabelFits(items.map { res.getString(DockLabels.labelRes(it, playStation, supersampling = true)) }, pitch)
+    val upscaler = rememberDockLabelFits(items.map { res.getString(DockLabels.labelRes(it, side, supersampling = false, leavingQuits)) }, pitch)
+    val supersampling = rememberDockLabelFits(items.map { res.getString(DockLabels.labelRes(it, side, supersampling = true, leavingQuits)) }, pitch)
     return maxOf(DockLabels.lines(upscaler), DockLabels.lines(supersampling))
 }
 

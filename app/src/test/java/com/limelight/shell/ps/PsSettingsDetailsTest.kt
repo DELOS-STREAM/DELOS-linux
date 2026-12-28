@@ -58,7 +58,7 @@ class PsSettingsDetailsTest {
         assertEquals("Why not.\n60 FPS\n" + res.getString(R.string.ps_help_list_fps_60), text)
         // A PS4 streams H.264 without HDR whatever its file holds
         val stored = mapOf("video_format" to "forceh265", "checkbox_enable_hdr" to true, "list_fps" to "60")
-        assertEquals(stored + mapOf("video_format" to "neverh265", "checkbox_enable_hdr" to false), PsSettingsLogic.decoded(stored, ps5 = false))
-        assertEquals(stored, PsSettingsLogic.decoded(stored, ps5 = true))
+        assertEquals(stored + mapOf("video_format" to "neverh265", "checkbox_enable_hdr" to false), PsSettingsLogic.decoded(stored, hevc = false))
+        assertEquals(stored, PsSettingsLogic.decoded(stored, hevc = true))
     }
 }

@@ -5,6 +5,7 @@ import com.limelight.R
 import com.limelight.shell.platform.Intent
 import androidx.compose.runtime.Immutable
 import com.limelight.nvstream.jni.MoonBridge
+import com.limelight.shell.side.PlatformSide
 
 /** How a stream that was not ended by the player ended (see docs/GUI.md, "Stream exits"). */
 enum class StreamResultKind {
@@ -33,8 +34,11 @@ data class StreamResult(
     val pcName: String,
     val appId: Int,
     val appName: String,
-    /** The PlayStation console of a PlayStation stream ([com.limelight.ps.PsConnection.EXTRA_CONSOLE]); empty for a PC. */
+    /** The console of a console's stream ([side]); empty for a PC. */
     val consoleId: String = "",
+    val side: PlatformSide = if (consoleId.isEmpty()) PlatformSide.PC else PlatformSide.PLAYSTATION,
+    /** The page of the XBOX side that explains the result ([com.limelight.shell.xbox.XboxProblem]); null: the result overlay. */
+    val problem: String? = null,
     /** Tells one result from the next (the shell shows each once). */
     val id: Long = System.nanoTime(),
 ) {
@@ -42,7 +46,7 @@ data class StreamResult(
     fun putInto(intent: Intent): Intent = intent
         .putExtra(KIND, kind.name).putExtra(TITLE, title).putExtra(SENTENCE, sentence).putExtra(DETAILS, details)
         .putExtra(PC_UUID, pcUuid).putExtra(PC_NAME, pcName).putExtra(APP_ID, appId).putExtra(APP_NAME, appName)
-        .putExtra(CONSOLE_ID, consoleId).putExtra(ORIGIN, origin)
+        .putExtra(CONSOLE_ID, consoleId).putExtra(SIDE, side.name).putExtra(PROBLEM, problem).putExtra(ORIGIN, origin)
 
     companion object {
         private const val KIND = "DelosResultKind"
@@ -54,6 +58,8 @@ data class StreamResult(
         private const val APP_ID = "DelosResultAppId"
         private const val APP_NAME = "DelosResultAppName"
         private const val CONSOLE_ID = "DelosResultConsoleId"
+        private const val SIDE = "DelosResultSide"
+        private const val PROBLEM = "DelosResultProblem"
         private const val ORIGIN = "DelosResultOrigin"
 
         /**
@@ -81,6 +87,8 @@ data class StreamResult(
                 intent.getIntExtra(APP_ID, -1),
                 intent.getStringExtra(APP_NAME) ?: "",
                 intent.getStringExtra(CONSOLE_ID) ?: "",
+                PlatformSide.entries.firstOrNull { it.name == intent.getStringExtra(SIDE) } ?: PlatformSide.PC,
+                intent.getStringExtra(PROBLEM),
             )
             intent.removeExtra(KIND)
             intent.removeExtra(TITLE)
@@ -91,6 +99,8 @@ data class StreamResult(
             intent.removeExtra(APP_ID)
             intent.removeExtra(APP_NAME)
             intent.removeExtra(CONSOLE_ID)
+            intent.removeExtra(SIDE)
+            intent.removeExtra(PROBLEM)
             intent.removeExtra(ORIGIN)
             return result
         }
@@ -168,9 +178,7 @@ fun describeStreamFailure(res: ShellText, stage: String?, errorCode: Int, ports:
             else -> {
                 title = res.getString(R.string.stream_result_lost_title)
                 sentence = res.getString(R.string.stream_result_ended)
-                // Large codes are hex values
-                val code = if (Math.abs(errorCode) > 1000) Integer.toHexString(errorCode) else errorCode.toString()
-                details = res.getString(R.string.stream_result_terminated_details, code)
+                details = res.getString(R.string.stream_result_terminated_details, errorCodeText(errorCode))
             }
         }
     }
@@ -178,6 +186,22 @@ fun describeStreamFailure(res: ShellText, stage: String?, errorCode: Int, ports:
     if (!ports.isNullOrEmpty()) details += "\n\n" + res.getString(R.string.stream_result_ports_hint) + "\n" + ports
     return ResultText(title, sentence, details)
 }
+
+/**
+ * [describeStreamFailure] for a console (PlayStation or XBOX): the same titles and technical details, nothing about a PC. A console has no
+ * MoonBridge codes of its own: a start fails at a [stage], by the decoder or not, and a running stream ([stage] null) is lost.
+ */
+fun describeConsoleStreamFailure(res: ShellText, stage: String?, errorCode: Int, decoderFailed: Boolean = false): ResultText = when {
+    stage == null -> ResultText(res.getString(R.string.stream_result_lost_title), res.getString(R.string.stream_result_ended_console),
+        res.getString(R.string.stream_result_terminated_details, errorCodeText(errorCode)))
+    decoderFailed -> ResultText(res.getString(R.string.stream_result_start_title), res.getString(R.string.stream_result_decoder),
+        res.getString(R.string.stream_result_failed_stage, stage, errorCode) + "\n\n" + res.getString(R.string.stream_result_decoder_details))
+    else -> ResultText(res.getString(R.string.stream_result_start_title), res.getString(R.string.stream_result_connecting_console),
+        res.getString(R.string.stream_result_failed_stage, stage, errorCode))
+}
+
+/** Large codes are hex values. */
+private fun errorCodeText(code: Int) = if (Math.abs(code) > 1000) Integer.toHexString(code) else code.toString()
 
 /** Console refusal reasons are protocol codes, not MoonBridge errors; keep them in Details, not in the instructions. */
 fun describePlayStationStreamFailure(res: ShellText, stage: String, errorCode: Int, consoleName: String, decoderFailed: Boolean = false): ResultText {
@@ -187,7 +211,7 @@ fun describePlayStationStreamFailure(res: ShellText, stage: String, errorCode: I
         com.limelight.ps.PsRegistError.CRASHED -> R.string.ps_error_crashed
         com.limelight.ps.PsRegistError.RP_VERSION -> R.string.ps_error_rp_version
         else -> {
-            val generic = describeStreamFailure(res, stage, errorCode, null, false, decoderFailed)
+            val generic = describeConsoleStreamFailure(res, stage, errorCode, decoderFailed)
             return if (errorCode == -1) generic else generic.copy(
                 details = generic.details + "\n" + res.getString(R.string.stream_result_rp_reason, Integer.toHexString(errorCode)),
             )
@@ -236,6 +260,10 @@ fun describeShortcutFailure(res: ShellText, pcName: String, failure: ShortcutFai
     ShortcutFailure.OFFLINE -> ResultText(res.getString(R.string.stream_result_start_title), res.getString(R.string.stream_result_offline, pcName), res.getString(R.string.stream_result_offline_details))
     ShortcutFailure.NOT_PAIRED -> ResultText(res.getString(R.string.stream_result_start_title), res.getString(R.string.stream_result_unpaired, pcName), res.getString(R.string.stream_result_unpaired_details))
 }
+
+/** What a PC or console of [side] is called when its name is not known. */
+@androidx.annotation.StringRes
+internal fun defaultHostName(side: PlatformSide): Int = if (side == PlatformSide.PC) R.string.stream_result_default_pc else R.string.stream_result_default_console
 
 /** The shown text of the PC or console named [hostName] (the name the user gave it in DELOS) ending the stream normally. */
 fun hostClosedToast(res: ShellText, hostName: String): String = res.getString(R.string.stream_result_host_closed, hostName)

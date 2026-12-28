@@ -78,8 +78,8 @@
     <string name="shell_problem_report">Informar de este problema</string>
     <string name="shell_problem_dismiss">Descartar</string>
 
-    <string name="shell_button_capture_title">Pulsa los botones del menú del stream</string>
-    <string name="shell_button_capture_note">Mantenlos pulsados a la vez y suéltalos. También vale un solo botón, p. ej. uno trasero. Espera o toca para cancelar.</string>
+    <string name="shell_button_capture_title">Pulsa tu botón adicional del menú del stream</string>
+    <string name="shell_button_capture_note">Basta con un botón, p. ej. uno trasero. Para una combinación, mantén los botones a la vez y suéltalos. Espera o toca para cancelar.</string>
 
     <string name="row_reset_to_profile">Restablecer al valor del perfil</string>
     <string name="row_reset">Restablecer</string>

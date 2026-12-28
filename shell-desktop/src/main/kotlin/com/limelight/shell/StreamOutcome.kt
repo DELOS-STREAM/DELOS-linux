@@ -1,10 +1,11 @@
 package com.limelight.shell
 
 import com.limelight.DelosStreamActivity
-import com.limelight.R
 import com.limelight.diag.DiagLog
 import com.limelight.shell.platform.Activity
 import com.limelight.shell.platform.Intent
+import com.limelight.shell.side.PlatformSide
+import com.limelight.shell.side.streamSide
 
 /**
  * Where a stream that ended on its own goes: the shell (Home of the PC) with the [StreamResult], where a failure shows the result
@@ -17,14 +18,14 @@ object StreamOutcome {
     @JvmStatic
     @JvmOverloads
     fun failed(activity: Activity, kind: StreamResultKind, text: ResultText, pcUuid: String?, pcName: String?, appId: Int, appName: String?, consoleId: String? = null) {
-        show(activity, StreamResult(kind, text.title, text.sentence, text.details, pcUuid ?: "", pcName ?: activity.getString(R.string.stream_result_default_pc), appId, appName ?: "", consoleId ?: ""))
+        show(activity, StreamResult(kind, text.title, text.sentence, text.details, pcUuid ?: "", pcName ?: activity.getString(defaultHostName(if (consoleId.isNullOrEmpty()) PlatformSide.PC else PlatformSide.PLAYSTATION)), appId, appName ?: "", consoleId ?: ""))
     }
 
     /** The PC or console ended the session normally. */
     @JvmStatic
     fun hostClosed(game: StreamSession) {
         val intent = game.intent
-        val hostName = intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) ?: game.getString(R.string.stream_result_default_pc)
+        val hostName = intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) ?: game.getString(defaultHostName(intent.streamSide()))
         show(
             game,
             StreamResult(

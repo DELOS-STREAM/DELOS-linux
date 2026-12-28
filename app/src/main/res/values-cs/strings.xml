@@ -45,6 +45,8 @@
     <string name="help">Nápověda</string>
     <string name="slow_connection_msg">Pomalé připojení k PC\nSniž bitrate</string>
     <string name="poor_connection_msg">Špatné připojení k PC</string>
+    <string name="slow_connection_console_msg">Pomalé připojení ke konzoli\nSniž bitrate</string>
+    <string name="poor_connection_console_msg">Špatné připojení ke konzoli</string>
     <string name="perf_overlay_streamdetails">Video stream: %1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">Dekodér: %1$s</string>
     <string name="perf_overlay_incomingfps">Příchozí snímková frekvence ze sítě: %1$.2f FPS</string>

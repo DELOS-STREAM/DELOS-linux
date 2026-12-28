@@ -12,7 +12,8 @@ import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 
 /**
- * Tunnel only: the soft aperture exposes the real surface below, without sampling or deforming it.
+ * The classic tunnel as one shader for the window's own renderer: DELOS for Linux shows it, Android measures its six against it
+ * ([LaunchTunnelScene]). Tunnel only: the soft aperture exposes the real surface below, without sampling or deforming it.
  * The caller owns the shared clock (seconds), first-frame gating and reduced-motion/API fallback.
  */
 @Composable
@@ -20,11 +21,9 @@ internal fun HyperspaceTunnel(
     progress: () -> Float,
     opening: () -> Float,
     clock: () -> Float,
+    colours: TunnelColours,
     modifier: Modifier = Modifier,
-    /** A PlayStation stream: the four face-button shapes fly through the tunnel with the streaks. */
-    symbols: Boolean = false,
 ) {
-    val colors = LocalDelosColors.current
     // Composition-scoped ownership: no global shader/brush cache survives overlay disposal.
     // Deliberately let AGSL compilation errors surface instead of hiding a broken port.
     val shader = remember { TunnelShader(HYPERSPACE_SHADER) }
@@ -47,41 +46,27 @@ internal fun HyperspaceTunnel(
             if (o >= 1f || size.width <= 0f || size.height <= 0f) return@Canvas
             // State reads and every uniform mutation belong to drawing, not composition/layout.
             shader.setFloatUniform("uResolution", size.width, size.height)
-            val now = clock()
-            val dt = if (run.lastTime < 0f) 0f else now - run.lastTime
-            run.lastTime = now
-            run.speedProgress = HyperspaceTravel.follow(run.speedProgress, progress().coerceIn(0f, 1f), dt)
-            // Frozen once the exit starts: the exit's own integral takes over in the shader
-            if (o <= 0f) run.travel = HyperspaceTravel.advance(run.travel, run.speedProgress, dt)
-            LaunchHandoff.travel = run.travel
-            LaunchHandoff.speedProgress = run.speedProgress
-            shader.setFloatUniform("uTime", now)
-            shader.setFloatUniform("uTravel", run.travel)
-            shader.setFloatUniform("uProgress", run.speedProgress)
+            val frame = run.step(clock(), progress(), o)
+            shader.setFloatUniform("uTime", frame.time)
+            shader.setFloatUniform("uTravel", frame.travel)
+            shader.setFloatUniform("uProgress", frame.progress)
             shader.setFloatUniform("uOpening", o)
-            shader.setFloatUniform("uSymbols", if (symbols) 1f else 0f)
-            shader.setFloatUniform("uBg", colors.bg.red, colors.bg.green, colors.bg.blue)
-            val g1 = HyperspaceConfig.ACCENT_GAIN
-            val g2 = HyperspaceConfig.ACCENT2_GAIN
-            val g3 = HyperspaceConfig.ACCENT3_GAIN
-            shader.setFloatUniform("uGold", colors.accent.red * g1, colors.accent.green * g1, colors.accent.blue * g1)
-            shader.setFloatUniform("uCyan", colors.accent2.red * g2, colors.accent2.green * g2, colors.accent2.blue * g2)
-            shader.setFloatUniform("uIndigo", colors.accent3.red * g3, colors.accent3.green * g3, colors.accent3.blue * g3)
+            shader.setFloatUniform("uGround", colours.ground.red, colours.ground.green, colours.ground.blue)
+            shader.setFloatUniform("uDeep", *colours.deepLight)
+            shader.setFloatUniform("uBody", *colours.bodyLight)
+            shader.setFloatUniform("uAccent", *colours.accentLight)
+            shader.setFloatUniform("uLine", *colours.lineLight)
             drawRect(shader.brush())
         }
     }
-}
-
-private class TunnelRun(var travel: Float, var speedProgress: Float) {
-    var lastTime = -1f
 }
 
 // The approved GLSL math, with top-left Canvas coordinates and premultiplied AGSL output.
 // Immutable CONFIG values become shader constants, not redundant per-frame uniform updates.
 private val HYPERSPACE_SHADER = """
 uniform float2 uResolution;
-uniform float uTime, uProgress, uOpening, uTravel, uSymbols;
-uniform float3 uBg, uGold, uCyan, uIndigo;
+uniform float uTime, uProgress, uOpening, uTravel;
+uniform float3 uGround, uDeep, uBody, uAccent, uLine;
 
 const float2 uCenter = float2(${HyperspaceConfig.CENTER_X}, ${HyperspaceConfig.CENTER_Y});
 const float uDepth = ${HyperspaceConfig.DEPTH};
@@ -101,32 +86,6 @@ float hash(float n) { return fract(sin(n * 127.1 + 311.7) * 43758.5453); }
 float segment(float2 p, float2 a, float2 b) {
     float2 ab = b - a;
     return length(p - a - ab * clamp(dot(p - a, ab) / max(dot(ab, ab), .000001), 0., 1.));
-}
-// Distances to the centre lines of the four PlayStation shapes (owner-approved A2 set, issue #128; geometry in
-// tools/fonts/ps-alt/round3 NOTES of the icon work): the 256-unit source grid around (128, 128) divided by 96, y down
-float shapeTriangle(float2 p) {
-    p.x = abs(p.x);
-    float d = min(segment(p, float2(0., -.8333), float2(.2646, -.375)), segment(p, float2(0., -.8333), float2(0., .8333)));
-    return min(d, min(segment(p, float2(.4775, -.0063), float2(.9623, .8333)), segment(p, float2(.9623, .8333), float2(.25, .8333))));
-}
-float shapeCircle(float2 p) {
-    float2 q = abs(p);
-    float r = .8333;
-    // An arc from 15° to 75° in each quarter: the ring inside it, the nearer end outside it
-    float a = atan(q.y, q.x);
-    float arc = (a > .2618 && a < 1.309) ? abs(length(q) - r)
-        : min(length(q - r * float2(.9659, .2588)), length(q - r * float2(.2588, .9659)));
-    float chevron = min(segment(q, float2(.5833, .1042), float2(.4792, 0.)), segment(q, float2(.1042, .5833), float2(0., .4792)));
-    return min(arc, chevron);
-}
-float shapeCross(float2 p) {
-    float2 q = abs(p);
-    return min(segment(q, float2(0.), float2(.75)), min(segment(q, float2(.5143, .75), float2(.75)), segment(q, float2(.75, .5143), float2(.75))));
-}
-float shapeSquare(float2 p) {
-    float2 q = abs(p);
-    float d = min(segment(q, float2(.8333, .1667), float2(.8333)), segment(q, float2(.8333), float2(.1667, .8333)));
-    return min(d, segment(q, float2(.5417), float2(.8333)));
 }
 
 half4 main(float2 fragCoord) {
@@ -170,11 +129,11 @@ half4 main(float2 fragCoord) {
     float wave = .5 + .5 * cos(depth * uBandFrequency + travel * 3.4);
     float bands = pow(max(wave, 0.), 12.);
     float glow = .035 + .14 * groove + .28 * bands;
-    float3 tint = mix(uIndigo, uCyan, .5 + .5 * cos(theta * 2.));
-    float3 color = uBg * .16 + tint * wall * glow * uWallGain;
-    color += uCyan * wall * ribs * (.065 + .19 * uProgress);
-    color += uGold * wall * pow(max(.5 + .5 * cos(depth * uBandFrequency + travel * 3.4 + .24), 0.), 28.) * .12;
-    color += uIndigo * exp(-r * 4.) * .08;
+    float3 tint = mix(uDeep, uBody, .5 + .5 * cos(theta * 2.));
+    float3 color = uGround * .16 + tint * wall * glow * uWallGain;
+    color += uBody * wall * ribs * (.065 + .19 * uProgress);
+    color += uAccent * wall * pow(max(.5 + .5 * cos(depth * uBandFrequency + travel * 3.4 + .24), 0.), 28.) * .12;
+    color += uDeep * exp(-r * 4.) * .08;
 
     float2 mirrored = float2(abs(q.x), q.y);
     for (int i = 0; i < ${HyperspaceConfig.STREAK_COUNT}; i++) {
@@ -191,37 +150,10 @@ half4 main(float2 fragCoord) {
         float bloom = exp(-d * 125.) * .07;
         // The prototype's fine streak accent, not RGB separation of the stream.
         float split = exp(-pow(segment(mirrored + float2(uAberration * radius, 0.), a, b) / (width * .8), 2.));
-        float3 streak = mod(fi, 6.) < 1. ? uGold : (mod(fi, 6.) > 4. ? uIndigo : uCyan);
+        float kind = mod(fi, 6.);
+        float3 streak = kind < 1. ? uAccent : (kind > 4. ? uDeep : (kind > .5 && mod(kind, 2.) < .5 ? uLine : uBody));
         float gain = smoothstep(.04, .16, radius) * (1. - smoothstep(1.8, 4., radius)) * (.45 + .8 * uProgress);
         color += (streak * (core + bloom) + float3(.08, .015, .16) * split) * gain;
-    }
-
-    // PlayStation: the four face-button shapes fly out of the throat like the streaks, flat outlines facing the viewer that grow
-    // with their depth (the same perspective as the streaks), turn slowly and fade in and out with it. They sit in the zoomed
-    // screen space without the lens pinch, so a circle stays round.
-    if (uSymbols > 0.) {
-        for (int s = 0; s < ${HyperspaceConfig.SYMBOL_COUNT}; s++) {
-            float fs = float(s);
-            float z = fract(hash(fs + 401.) + travel * (.075 + hash(fs + 433.) * .05));
-            float angle = (fs + hash(fs + 467.) * .8) * 6.2831853 / ${HyperspaceConfig.SYMBOL_COUNT.toFloat()};
-            float radius = .06 + pow(z, 2.6) * 1.9;
-            float size = .012 + pow(z, 2.2) * .2;
-            float2 p = screen - float2(cos(angle), sin(angle)) * radius;
-            if (dot(p, p) > size * size * 4.) continue;
-            float spin = hash(fs + 499.) * 6.2831853 + t * (hash(fs + 521.) - .5) * .9;
-            float cs = cos(spin), sn = sin(spin);
-            p = float2(cs * p.x - sn * p.y, sn * p.x + cs * p.y) / size;
-            float kind = mod(fs, 4.);
-            float d = kind < 1. ? shapeTriangle(p)
-                : kind < 2. ? shapeCircle(p)
-                : kind < 3. ? shapeCross(p)
-                : shapeSquare(p);
-            float line = exp(-d * d / .0049);
-            float halo = exp(-d * 6.) * .22;
-            float envelope = smoothstep(.02, .2, z) * (1. - smoothstep(.72, 1., z));
-            float3 ink = kind < 1. ? uCyan : (kind < 2. ? uGold : (kind < 3. ? uIndigo : uCyan));
-            color += ink * (line + halo) * envelope * (.6 + .7 * uProgress) * ${HyperspaceConfig.SYMBOL_GAIN};
-        }
     }
 
     // Unzoomed viewport-periphery light, before cloud occlusion.
@@ -230,7 +162,7 @@ half4 main(float2 fragCoord) {
     float edgeAngle = atan(framePoint.y, framePoint.x);
     float sweep = pow(.5 + .5 * sin(edgeAngle * 2. - t * .72), 6.);
     float counter = pow(.5 + .5 * cos(edgeAngle * 3. + t * .43 + 1.2), 8.);
-    color += (uCyan * sweep + uIndigo * counter + uGold * counter * .18) * edge * ${HyperspaceConfig.EDGE_BLOOM};
+    color += (uBody * sweep + uDeep * counter + uAccent * counter * .18) * edge * ${HyperspaceConfig.EDGE_BLOOM};
 
     for (int j = 0; j < ${HyperspaceConfig.CLOUD_COUNT}; j++) {
         // Independent seeds, one jittered angular stratum per puff; deliberately not mirrored.
@@ -253,11 +185,11 @@ half4 main(float2 fragCoord) {
         float pulse = pow(max(0., sin(t * (1.35 + seed * .55) + seed * 31.)), 5.);
         float envelope = pow(max(0., sin(z * 3.14159265)), 1.5);
         float density = body * billow * envelope;
-        float3 shadow = mix(uBg * .075, uIndigo * .012, seed);
+        float3 shadow = mix(uGround * .075, uDeep * .012, seed);
         float veil = clamp(density * uCloudDensity * (1.35 + pulse * ${HyperspaceConfig.CLOUD_FLASH_GAIN}), 0., .91);
         color = mix(color, shadow, veil);
         float rim = exp(-pow((body - .32) * 7., 2.)) * billow * envelope;
-        color += mix(uIndigo, uCyan, seed) * rim * ${HyperspaceConfig.CLOUD_RIM} * (.5 + .5 * pulse);
+        color += mix(uDeep, uBody, seed) * rim * ${HyperspaceConfig.CLOUD_RIM} * (.5 + .5 * pulse);
     }
 
     float throat = 1. - smoothstep(.015, .075, r);

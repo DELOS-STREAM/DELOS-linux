@@ -45,6 +45,8 @@
     <string name="help">ヘルプ</string>
     <string name="slow_connection_msg">PCとの接続が低速です\nビットレートを下げてください</string>
     <string name="poor_connection_msg">PCとの接続状態が悪いです</string>
+    <string name="slow_connection_console_msg">本体との接続が低速です\nビットレートを下げてください</string>
+    <string name="poor_connection_console_msg">本体との接続状態が悪いです</string>
     <string name="perf_overlay_streamdetails">ビデオストリーム：%1$s %2$.2f FPS</string>
     <string name="perf_overlay_decoder">デコーダー：%1$s</string>
     <string name="perf_overlay_incomingfps">ネットワークからの受信フレームレート：%1$.2f FPS</string>

@@ -36,6 +36,7 @@
     <string name="tutorial_stream_chord_try">Натисни %1$s разом і відпусти</string>
     <string name="hint_guide_title">Guide на ПК</string>
     <string name="hint_guide_handheld">Натисни Guide або утримуй Назад пів секунди, щоб надіслати на ПК кнопку Guide: для оверлею Steam або Game Bar.</string>
+    <string name="hint_guide_back">Натисни Guide або коротко Назад, щоб надіслати на ПК кнопку Guide: для оверлею Steam або Game Bar. Утримуй Назад, щоб відкрити подання завдань Windows.</string>
     <string name="tutorial_leave_title">Відключитись чи закрити</string>
     <string name="tutorial_leave_body">Відключитись залишає гру запущеною на ПК, тож ти зможеш повернутися пізніше. Закрити застосунок закриває гру на ПК без запитання.</string>
     <string name="tutorial_leave_try">Вибери Відключитись</string>
@@ -44,7 +45,6 @@
     <string name="tutorial_leave_quit">Закрити застосунок закриває гру на ПК</string>
     <string name="tutorial_ps_select_tap">Коротко натисни Select</string>
     <string name="tutorial_ps_select_hold">Утримуй Select</string>
-    <string name="tutorial_ps_back_hold">Утримуй Назад</string>
 
     <string name="tutorial_swipe_try">Проведи по ряду</string>
     <string name="tutorial_tap_try">Торкнися вибраної гри</string>

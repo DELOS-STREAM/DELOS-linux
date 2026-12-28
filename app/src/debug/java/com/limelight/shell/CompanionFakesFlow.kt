@@ -43,7 +43,7 @@ internal object CompanionFakesFlow {
             ResultPage(result(StreamResultKind.HOST_CLOSED, "The PC ended the stream", "", null), log("reconnect"), log("back to library")),
         )
         "result_ps" -> shell(
-            ResultPage(result(StreamResultKind.CONNECTION_LOST, "Connection lost", "No video arrived from the console.", "The connection was terminated.\n\nError code: -100").copy(console = true), log("reconnect"), log("back to start")),
+            ResultPage(result(StreamResultKind.CONNECTION_LOST, "Connection lost", "No video arrived from the console.", "The connection was terminated.\n\nError code: -100").copy(side = com.limelight.shell.side.PlatformSide.PLAYSTATION), log("reconnect"), log("back to start")),
         )
         "problem" -> shell(
             ProblemPage(

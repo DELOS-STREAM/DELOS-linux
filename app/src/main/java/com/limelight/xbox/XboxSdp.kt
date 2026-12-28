@@ -1,6 +1,6 @@
 package com.limelight.xbox
 
-/** One H.264 format of the video offer; [retransmission] is the payload type of its repeated packets (RFC 4588), when offered. */
+/** One format of the video offer; [retransmission] is the payload type of its repeated packets (RFC 4588), when offered. */
 internal class XboxVideoFormat(val payload: Int, val parameters: String, val retransmission: Int? = null)
 
 /** What the offer asks for (6.1): one row per variant, so that a test on the console is a change of row, not of code. */
@@ -14,7 +14,7 @@ internal enum class XboxOfferProfile(val formats: List<XboxVideoFormat>) {
     /** One format that names the largest picture and rate: 1920 × 1080 (8160 macroblocks) at 60 pictures a second. */
     SIZED(listOf(
         XboxVideoFormat(102, "level-asymmetry-allowed=0;packetization-mode=1;profile-level-id=42e01f;max-fs=8160;max-mbps=489600"),
-    )),
+    ));
 }
 
 /** What the transport library made for the connection and the offer needs: credentials, never logged. */
@@ -106,7 +106,7 @@ internal class XboxDescription private constructor(private val session: List<Str
         // We offered the active side
         role == "active" -> "wrong_dtls_role"
         media.none { it.kind == "video" } -> "no_video"
-        media.first { it.kind == "video" }.let { v -> v.refused || v.formats.values.none { it.startsWith("H264/", ignoreCase = true) } } -> "video_refused"
+        media.first { it.kind == "video" }.let { v -> v.refused || v.formats.values.all { it.substringBefore('/').uppercase() != "H264" } } -> "video_refused"
         media.none { it.kind == "application" && !it.refused } -> "no_data_channels"
         else -> null
     }

@@ -96,8 +96,8 @@
     <string name="settings_native_sounds_title">インターフェース音</string>
     <string name="settings_native_sounds_description">DELOS のメニュー操作中に小さなクリック音を鳴らします。無音で操作したい場合はオフにしてください。ストリーミング中のゲーム音声には影響しません。</string>
 
-    <string name="settings_native_menu_buttons_title">ストリームメニューのボタン</string>
-    <string name="settings_native_menu_buttons_description">これらのボタンを同時に押してから離すとストリームメニューが開きます。戻るを短く押しても開きます。GuideはPCに送られ、戻るの長押しでも送信されます。独自の組み合わせを登録するか、未設定を選ぶとショートカットをオフにできます。</string>
+    <string name="settings_native_menu_buttons_title">ストリームメニューの追加ボタン</string>
+    <string name="settings_native_menu_buttons_description">どのコントローラーでも、セレクト + スタートを同時に押すと必ずストリームメニューが開きます。戻るを短く押しても開きます。ここで自分用のボタンや組み合わせを追加できます。不要なら未設定を選んでください。GuideはPCに送られ、戻るの長押しでも送信されます。</string>
     <string name="settings_native_menu_buttons_record">ボタンを記録</string>
     <string name="settings_native_menu_swipe_title">上スワイプでメニューを開く</string>
     <string name="settings_native_menu_swipe_description">画面下端から上にスワイプするとストリームメニューが開きます。この端の領域から始まるタッチはジェスチャー用に予約され、ゲームには届きません。タッチ操作の妨げになる場合は無効にしてください。</string>
@@ -234,9 +234,9 @@
     <string name="settings_native_main_screen_swapped">入れ替え</string>
     <string name="settings_native_help_main_screen_automatic">大きい方の内蔵パネルをアプリライブラリとストリームに使用します。もう一方のパネルはコンパニオン画面になります。通常のデュアルスクリーン配置にする場合に選択してください。</string>
     <string name="settings_native_help_main_screen_swapped">小さい方の内蔵パネルをアプリライブラリとストリームに使用します。大きい方のパネルはコンパニオン画面になります。通常のデュアルスクリーン配置を入れ替える場合に選択してください。</string>
-    <string name="settings_back_game_bar_title">戻るでGame Barとタスクビュー</string>
-    <string name="settings_back_game_bar_description">戻るを短く押すとGuide、長押しでWindowsのタスクビューを開きます。ストリームメニューはストリームメニューボタンで開きます。</string>
-    <string name="settings_menu_buttons_windows_back_description">これらのボタンを同時に押してから離すとストリームメニューが開きます。戻るはWindowsのショートカットに使い、GuideはPCに送られます。独自の組み合わせを登録するか、未設定を選ぶとショートカットをオフにできます。</string>
+    <string name="settings_back_game_bar_title">戻るをGuideとタスクビューに使う</string>
+    <string name="settings_back_game_bar_description">PCのストリームでは、戻るを短く押すとGuide（Steamオーバーレイ、Game Bar）、長押しでWindowsのタスクビューになります。オフの場合、短く押すとストリームメニューが開き、長押しがGuideになります。PlayStationでは、戻るは常にPSボタンです。</string>
+    <string name="settings_menu_buttons_windows_back_description">どのコントローラーでも、セレクト + スタートを同時に押すと必ずストリームメニューが開きます。ここで自分用のボタンや組み合わせを追加できます。不要なら未設定を選んでください。</string>
     <string name="settings_section_video">映像品質</string>
     <string name="settings_section_timing">タイミングとデコード</string>
     <string name="settings_section_network">ネットワーク</string>

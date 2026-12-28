@@ -1,0 +1,387 @@
+package com.limelight.xbox
+
+import com.limelight.R
+import com.limelight.console.ConsoleConnection
+import com.limelight.console.GyroAim
+import com.limelight.nvstream.NvConnectionListener
+import com.limelight.nvstream.av.audio.AudioRenderer
+import com.limelight.nvstream.av.video.VideoDecoderRenderer
+import com.limelight.nvstream.jni.MoonBridge
+import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.ps.PsPrefs
+import com.limelight.ps.PsRoutes
+import com.limelight.shell.ConsoleStats
+import com.limelight.shell.ResultText
+import com.limelight.shell.describeConsoleStreamFailure
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.SharedPreferences
+import com.limelight.shell.platform.ShellText
+import com.limelight.shell.xbox.XboxProblem
+import java.util.Locale
+import java.util.TimeZone
+import java.util.UUID
+import java.util.function.IntSupplier
+import java.util.function.Supplier
+import kotlin.concurrent.thread
+
+/**
+ * A stream from an XBOX console, or of a title of XBOX's cloud, behind DELOS's stream activity: the same decoder, upscalers, pacing, overlay, stream menu and controller
+ * handling as a PC or PlayStation stream. It starts a session of the account ([XboxSession]), connects ([XboxRun]) and turns the
+ * transport's pictures, sound and rumble into the renderers' and the listener's calls. The session ends with [stop], whatever happened.
+ */
+internal class XboxConnection(
+    private val target: XboxTarget, private val prefs: PreferenceConfiguration, override val settings: SharedPreferences,
+    private val http: XboxHttp, private val tokens: () -> XboxTokens, private val store: XboxStore, private val clock: XboxClock,
+    private val log: XboxLog, private val transports: XboxTransportFactory?,
+    /** What the player reads about a stream of that many kbit/s at most; null on a network that is not metered. */
+    private val meteredNotice: ((Int) -> String)? = null,
+    /** What the player reads about a queue of the cloud that takes that many minutes. */
+    private val queueNotice: (Long) -> String,
+    /** How many pictures the decoder gave back and how many were shown since the start. */
+    private val decodedAndShown: Supplier<IntArray>,
+    /** The decoder's average time per picture, in ms. */
+    private val decodeTime: IntSupplier,
+) : ConsoleConnection {
+    @Volatile private var running = false
+    @Volatile private var run: XboxRun? = null
+    private var worker: Thread? = null
+    private var video: XboxVideo? = null
+    @Volatile private var sound: XboxSound? = null
+    private lateinit var listener: NvConnectionListener
+    @Volatile private var started = false
+    @Volatile private var last: XboxSecond? = null
+    @Volatile private var failure: XboxException? = null
+    @Volatile private var controllers = 1
+
+    override fun start(audioRenderer: AudioRenderer, videoDecoderRenderer: VideoDecoderRenderer, connectionListener: NvConnectionListener) {
+        listener = connectionListener
+        running = true
+        worker = thread(name = "xbox-stream") { stream(audioRenderer, videoDecoderRenderer) }
+    }
+
+    private fun stream(audioRenderer: AudioRenderer, videoRenderer: VideoDecoderRenderer) {
+        XboxQuality.trialLines?.let {
+            prefs.width = it * 16 / 9
+            prefs.height = it
+        }
+        // [prefs] may ask for less than the player's settings: what this device's decoder runs (DecoderFallback)
+        val size = XboxPrefs.sizeWithin(settings, prefs.height)
+        val lowered = XboxQuality.trial == null && size != XboxPrefs.size(settings)
+        val metered = meteredNotice != null
+        val streamSettings = XboxQuality.tried(XboxStreamSettings.of(settings, metered, size, framesPerSecond()), metered)
+        wanted = streamSettings.picture
+        meteredNotice?.let { listener.displayMessage(it(streamSettings.bitsPerSecond / 1000)) }
+        val report = XboxReport(if (target.cloud) "cloud ${target.offering.id}" else "stream", streamSettings)
+        stage = if (target.cloud) STAGE_CLOUD_SIGN_IN else STAGE_SESSION
+        listener.stageStarting(stage)
+        try {
+            val factory = transports ?: throw XboxException(XboxFailure.TRANSPORT, "transport")
+            val rumbles = XboxRumblePlayer(clock, ::play)
+            val pictures = XboxVideo(videoRenderer, ::framesPerSecond, log, ::refused) { _, _ -> pictureStarted() }.also { video = it }
+            if (lowered) pictures.most = most()
+            val sounds = XboxSound(audioRenderer, settings, log, internet = target.cloud).also { sound = it }
+            val media = object : XboxMedia {
+                override fun picture(frame: XboxVideoFrame): Boolean = try {
+                    running && pictures.picture(frame)
+                } catch (e: XboxException) {
+                    // The video thread cannot end the stream; its own thread does
+                    failure = e
+                    worker?.interrupt()
+                    false
+                }
+
+                override fun audio(packet: ByteArray, sequence: Int) = sounds.offer(packet, sequence)
+            }
+            val progress = object : XboxRun.Listener {
+                override fun stage(stage: XboxStage) {}
+                override fun second(second: XboxSecond) = everySecond(second)
+                override fun rumble(rumble: XboxRumble) = rumbles.rumble(rumble)
+            }
+            val api = XboxApi(http, tokens(), streamSettings.identity, log, target.offering)
+            XboxSession(api, tokens(), store, clock, log, ::queued).use { session ->
+                try {
+                    // The region that knows the console is the one that starts it. Starting a session wakes a sleeping console, which takes a while
+                    val asleep = !target.cloud && api.consoles().any { it.id == target.id && XboxStatus.of(it.power) == XboxStatus.ASLEEP }
+                    if (asleep) {
+                        next(STAGE_WAKE)
+                    }
+                    session.start(target, Locale.getDefault().toLanguageTag(), TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 60_000, asleep)
+                    next(if (target.cloud) STAGE_CLOUD_CONNECTION else STAGE_CONNECTION)
+                    val stream = XboxRun(session, streamSettings, factory, media, store, clock, log, { UUID.randomUUID().toString() }, report, progress)
+                    run = stream
+                    stream.controllers(controllers)
+                    stream.run()
+                } finally {
+                    report.states = session.states.toList()
+                    report.region = api.region
+                    report.startMs = session.startMs
+                    report.queueMs = session.queueMs
+                    run = null
+                    // The player's stop takes the surface away; the decoder goes before the service is told, which can take seconds
+                    if (!running) pictures.close()
+                    rumbles.close()
+                    sounds.close()
+                }
+            }
+        } catch (e: XboxException) {
+            ended(failure ?: e, stage)
+        } finally {
+            // The player's own end is none, wherever he chose it
+            report.failure = failure?.takeUnless { it.quitByPlayer || started && it.failure == XboxFailure.CANCELLED }
+            val lines = report.lines() + flow.lines()
+            lines.forEach { log.line("result: $it") }
+            if (target.cloud) XboxCloud.lastRun = lines
+        }
+    }
+
+    /** Where the start is, in the names the loader tells its lines for; on the stream's thread, but for the first picture's. */
+    @Volatile private var stage = STAGE_SESSION
+
+    private fun next(stage: String) {
+        listener.stageComplete(this.stage)
+        this.stage = stage
+        listener.stageStarting(stage)
+    }
+
+    private var toldMinutes = -1L
+
+    /** The cloud's start: a place in the queue, then a machine. A long queue says so again now and then, and the loader has another line. */
+    private fun queued(queue: XboxQueue) {
+        val now = when (queue.state) {
+            XboxSession.QUEUE -> STAGE_CLOUD_QUEUE
+            XboxSession.MACHINE -> STAGE_CLOUD_MACHINE
+            else -> return
+        }
+        if (now != stage) next(now) else if (now == STAGE_CLOUD_QUEUE) listener.stageStarting(now)
+        val minutes = queue.waitSeconds?.let { (it + 59) / 60 } ?: return
+        if (minutes == toldMinutes) return
+        toldMinutes = minutes
+        listener.displayMessage(queueNotice(minutes))
+    }
+
+    private fun ended(e: XboxException, stage: String) {
+        // Clears the interrupt that brought the decoder's failure here
+        Thread.interrupted()
+        failure = e
+        if (!running || e.failure == XboxFailure.CANCELLED) return
+        log.line(if (e.quitByPlayer) "ended: the game was quit in XBOX's own menu" else "ended: ${e.message}")
+        when {
+            // The decoder's refusal was told when it happened
+            !started && refusalTold -> {}
+            !started -> listener.stageFailed(if (e.failure == XboxFailure.DECODER) XboxVideo.STAGE else stage, 0, -1)
+            resting -> listener.connectionTerminated(MoonBridge.ML_ERROR_GRACEFUL_TERMINATION)
+            e.quitByPlayer -> listener.connectionTerminated(MoonBridge.ML_ERROR_GRACEFUL_TERMINATION)
+            else -> listener.connectionTerminated(-1)
+        }
+    }
+
+    // The picture asked for, null for the console's own choice
+    @Volatile private var wanted: XboxWantedPicture? = null
+    @Volatile private var refusalTold = false
+
+    private fun framesPerSecond() = Math.round(prefs.fps)
+    private fun most() = prefs.width.toLong() * prefs.height
+
+    /**
+     * The decoder refused a picture of this size, on the thread of the pictures. The console changes its size while it streams, so the same
+     * session goes on: it is asked for less, and the decoder waits for that picture. Returns the most pixels it is to get; null at the end.
+     */
+    private fun refused(width: Int, height: Int): Long? {
+        // The console starts larger than what was asked: that says nothing of the size that will come
+        if (width.toLong() * height > most()) return most()
+        prefs.width = width
+        prefs.height = height
+        listener.stageFailed(XboxVideo.STAGE, 0, -1)
+        if (!listener.lowerVideoMode(null)) {
+            refusalTold = true
+            return null
+        }
+        val picture = XboxWantedPicture.of(XboxPrefs.sizeWithin(settings, prefs.height), framesPerSecond())
+        if (picture != null && picture != wanted) run?.ask(picture)
+        wanted = picture
+        return most()
+    }
+
+    private fun pictureStarted() {
+        started = true
+        listener.stageComplete(stage)
+        listener.connectionStarted()
+        if (aim.on) askForMotion()
+    }
+
+    private val flow = XboxFlow()
+    private var poor = false
+    private var quiet = 0
+
+    private fun everySecond(second: XboxSecond) {
+        val before = last?.let { it.packetsTotal + it.audioPacketsTotal }
+        quiet = if (before == second.packetsTotal + second.audioPacketsTotal) quiet + 1 else 0
+        last = second
+        val ms = decodeTime.asInt
+        run?.decodeTime(ms)
+        val (decoded, shown) = decodedAndShown.get()
+        flow.add(second, decoded, shown, ms)?.let(log::line)
+        if (started && quiet >= POOR_SECONDS != poor) {
+            poor = !poor
+            listener.connectionStatusUpdate(if (poor) MoonBridge.CONN_STATUS_POOR else MoonBridge.CONN_STATUS_OKAY)
+        }
+    }
+
+    private fun play(pad: Int, left: Int, right: Int, leftTrigger: Int, rightTrigger: Int) {
+        listener.rumble(pad.toShort(), left.toShort(), right.toShort())
+        listener.rumbleTriggers(pad.toShort(), leftTrigger.toShort(), rightTrigger.toShort())
+    }
+
+    /** Set from the command to sleep until its refusal: a stream that ends meanwhile ends because of it. */
+    @Volatile private var resting = false
+
+    /** The cloud has no console that goes on, nor one to put to sleep. */
+    override val leavingQuits: Boolean get() = target.cloud
+
+    override fun rest(answer: (leave: Boolean) -> Unit) {
+        if (resting || target.cloud) return
+        resting = true
+        // The command goes out while the session is still there; a console that will not sleep keeps playing
+        thread(name = "xbox-rest", isDaemon = true) {
+            val accepted = try {
+                XboxCommands(http, tokens(), log) { UUID.randomUUID().toString() }.turnOff(target.id)
+                true
+            } catch (e: XboxException) {
+                log.line("the console stays on: ${e.message}")
+                false
+            }
+            resting = accepted
+            answer(accepted)
+        }
+    }
+
+    override fun stop() {
+        running = false
+        val ending = worker
+        ending?.interrupt()
+        // Until the session is ended on the service, which takes XboxLeftSessions.LIMIT_MS at most; it goes on without us after that
+        runCatching { ending?.join(STOP_LIMIT_MS) }
+        video?.close()
+    }
+
+    override val systemBackIsGuide: Boolean get() = true
+
+    override val problem: String?
+        get() = failure?.let { problemOf(it, started) }?.takeUnless { target.cloud && it == XboxProblem.UNREACHABLE }?.name
+
+    override fun describeFailure(res: ShellText, stage: String, errorCode: Int, name: String, decoderFailed: Boolean): ResultText =
+        withReason(describeConsoleStreamFailure(res, stage, errorCode, decoderFailed))
+
+    override fun describeEnd(res: ShellText, errorCode: Int): ResultText = withReason(describeConsoleStreamFailure(res, null, errorCode))
+
+    private fun withReason(text: ResultText) = failure?.let { text.copy(details = "${text.details}\n${it.message}") } ?: text
+
+    override fun consoleStats(): ConsoleStats {
+        val s = last
+        return ConsoleStats(((s?.bitsAsked ?: 0) / 1000).toInt(), s?.packetsRecoveredTotal ?: 0, s?.framesDamagedTotal ?: 0, s?.waitsTotal ?: 0, roundTripNeeded = true)
+    }
+
+    override fun getEstimatedRttInfo(): Long = last?.rttMs?.takeIf { it >= 0 }?.let { it.toLong() shl 32 } ?: -1
+
+    override fun sendKeepAlive() { run?.keepAwake() }
+
+    // ---- Controllers ----
+
+    override fun sendControllerInput(controllerNumber: Short, activeGamepadMask: Short, buttonFlags: Int, leftTrigger: Byte, rightTrigger: Byte,
+                                     leftStickX: Short, leftStickY: Short, rightStickX: Short, rightStickY: Short) {
+        known(activeGamepadMask.toInt())
+        if (controllerNumber.toInt() != 0) {
+            run?.controller(controllerNumber.toInt(), XboxPads.of(buttonFlags, leftTrigger, rightTrigger, leftStickX, leftStickY, rightStickX, rightStickY))
+            return
+        }
+        synchronized(aim) {
+            aim.pad(rightStickX, flip(rightStickY), leftTrigger.toInt() and 0xFF)
+            first = XboxPads.of(buttonFlags, leftTrigger, rightTrigger, leftStickX, leftStickY, 0, 0)
+            sendFirst()
+        }
+    }
+
+    // Gyro aiming plays on the first controller, whose sensor (or the device's) it asks for. Guarded by [aim]
+    private val aim = GyroAim(settings)
+    private var first = XboxPad()
+
+    private fun sendFirst() {
+        run?.controller(0, first.copy(rightX = XboxPads.stick(aim.x), rightY = XboxPads.stick(flip(aim.y))))
+    }
+
+    /** Up is positive on an XBOX and in the app, down in [GyroAim]. */
+    private fun flip(value: Short): Short = (-value.toInt()).coerceIn(-32768, 32767).toShort()
+
+    private fun askForMotion() = listener.setMotionEventState(0, MoonBridge.LI_MOTION_TYPE_GYRO, GyroAim.RATE_HZ)
+
+    override val gyroAimAvailable: Boolean get() = aim.on
+    override val gyroAimMode: String get() = aim.mode
+
+    override fun setGyroAimMode(mode: String) = synchronized(aim) {
+        if (!aim.change(mode)) return
+        if (aim.on) askForMotion()
+        if (!aim.aiming) sendFirst()
+    }
+
+    override fun gyroAimSensitivity(horizontal: Boolean): Int = aim.sensitivity(horizontal)
+    override fun setGyroAimSensitivity(horizontal: Boolean, percent: Int) = aim.setSensitivity(horizontal, percent)
+
+    override fun sendControllerMotionEvent(controllerNumber: Byte, motionType: Byte, x: Float, y: Float, z: Float): Int {
+        if (motionType != MoonBridge.LI_MOTION_TYPE_GYRO || !aim.on) return MoonBridge.LI_ERR_UNSUPPORTED
+        if (controllerNumber.toInt() == 0) synchronized(aim) {
+            aim.turn(x, y, z)
+            if (aim.aiming) sendFirst()
+        }
+        return 0
+    }
+
+    override fun sendControllerArrivalEvent(controllerNumber: Byte, activeGamepadMask: Short, type: Byte, supportedButtonFlags: Int, capabilities: Short): Int {
+        known(activeGamepadMask.toInt() or (1 shl controllerNumber.toInt()))
+        return 0
+    }
+
+    private fun known(mask: Int) {
+        val now = mask or 1
+        if (now == controllers) return
+        controllers = now
+        run?.controllers(now)
+    }
+
+    override fun sendTouchEvent(eventType: Byte, pointerId: Int, x: Float, y: Float, pressureOrDistance: Float, contactAreaMajor: Float, contactAreaMinor: Float,
+                                rotation: Short) = MoonBridge.LI_ERR_UNSUPPORTED
+    override fun sendControllerTouchEvent(controllerNumber: Byte, eventType: Byte, pointerId: Int, x: Float, y: Float, pressure: Float) = MoonBridge.LI_ERR_UNSUPPORTED
+
+    companion object {
+        // The stage names the loader tells a line for (StreamLoader.STAGE_LINES)
+        const val STAGE_SESSION = "XBOX session"
+        const val STAGE_WAKE = "XBOX wake"
+        const val STAGE_CONNECTION = "XBOX connection"
+        const val STAGE_CLOUD_SIGN_IN = "XBOX cloud sign-in"
+        const val STAGE_CLOUD_QUEUE = "XBOX cloud queue"
+        const val STAGE_CLOUD_MACHINE = "XBOX cloud machine"
+        const val STAGE_CLOUD_CONNECTION = "XBOX cloud connection"
+        /** Seconds without a packet that show the poor-connection notice. */
+        private const val POOR_SECONDS = 3
+        private const val STOP_LIMIT_MS = XboxLeftSessions.LIMIT_MS + 2_000
+
+        /** The stream activity's connection to [target] ([XboxTarget.text]) with the signed-in account. */
+        @JvmStatic
+        fun open(context: Context, target: String, prefs: PreferenceConfiguration, decodedAndShown: Supplier<IntArray>, decodeTime: IntSupplier): XboxConnection {
+            val service = XboxService.get(context)
+            return XboxConnection(XboxTarget.read(target), prefs, XboxPrefs.prefs(context), service.http, { service.tokens }, service.store, SystemXboxClock, service.log,
+                XboxTransports.factory,
+                if (PsRoutes.metered?.invoke(context) == true) { kbps -> context.getString(R.string.ps_metered_notice, kbps / 1000,
+                    String.format(Locale.getDefault(), "%.1f", PsPrefs.gigabytesPerHour(kbps))) } else null,
+                { minutes -> context.getString(R.string.xbox_cloud_wait, minutes) }, decodedAndShown, decodeTime)
+        }
+
+        /** The page of the XBOX side that explains [e]; null: the general one of a stream that failed. */
+        internal fun problemOf(e: XboxException, started: Boolean): XboxProblem? = when (e.failure) {
+            XboxFailure.SIGNED_OUT -> XboxProblem.SIGN_IN
+            XboxFailure.CONSOLE_OFFLINE, XboxFailure.REMOTE_FEATURES_OFF, XboxFailure.CONSOLE_BUSY -> XboxProblem.UNREACHABLE
+            XboxFailure.NO_NETWORK, XboxFailure.SERVICE_DOWN -> if (started) null else XboxProblem.SERVICE
+            XboxFailure.ENDED_BY_SERVICE -> if (e.code == "KickByNewSession") XboxProblem.OTHER_DEVICE else null
+            else -> null
+        }
+    }
+}

@@ -177,11 +177,11 @@ class StreamFailureTextTest {
     @Test
     fun unknownPlayStationFailuresKeepTheGenericPath() {
         assertEquals(
-            describeStreamFailure(res, "Remote Play session", -1, null, false),
+            ResultText("Couldn't start the stream", "Something went wrong while connecting to the console.", "Failed to start Remote Play session (error -1)"),
             describePlayStationStreamFailure(res, "Remote Play session", -1, "PS5"),
         )
         val unknownCode = 0x80108b99L.toInt()
-        val generic = describeStreamFailure(res, "Remote Play session", unknownCode, null, false)
+        val generic = describeConsoleStreamFailure(res, "Remote Play session", unknownCode)
         val unknown = describePlayStationStreamFailure(res, "Remote Play session", unknownCode, "PS5")
         assertEquals(generic.title, unknown.title)
         assertEquals(generic.sentence, unknown.sentence)

@@ -1,7 +1,6 @@
 package com.limelight.shell.ui
 
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -9,7 +8,6 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.Palette
@@ -64,14 +62,6 @@ data class DelosColors(
     val onFill: Color = onAccent,
     /** The far end of a slider's fill, which begins in [fill]. */
     val progress: Color = accent2,
-    /** A second text that stands on the background itself, where a moving picture needs more than [text2] ([OnBackdrop]); unspecified: [text2], [text3]. */
-    val backdropText: Color = Color.Unspecified,
-    /** The fine shadow of the letters there; transparent: none. */
-    val backdropShadow: Color = Color.Transparent,
-    /** The third text there; unspecified: [text3]. */
-    val backdropText3: Color = backdropText,
-    /** How far the texts there have the look of [backdropShadow]: 0 or 1, between them only while the theme changes. */
-    val backdropStrength: Float = if (backdropShadow.alpha > 0f) 1f else 0f,
     /** The colours of states (online, fine, a warning, a problem) on this theme's own surfaces. */
     val status: StatusInks = StatusInks(),
     /** The edge of a control that is off, where its track is as light as the row under it; transparent: none. */
@@ -125,7 +115,6 @@ internal fun DelosColors.readableOn(surfaces: List<Color>): DelosColors {
     return copy(
         text2 = text2.lifted(), text3 = text3.lifted(),
         accentText = accentText.lifted(), accent2Text = accent2Text.lifted(), accent3Text = accent3Text.lifted(),
-        backdropText3 = if (backdropText3.isSpecified) backdropText3.lifted() else backdropText3,
     )
 }
 
@@ -169,6 +158,13 @@ val DelosColors.accent3Line: Color get() = accent3.copy(alpha = .34f)
 
 /** The faint fill of a group inside a card ([InsetGroup]): white at 4.5 % on the dark theme, the text colour at 4.5 % on the light one. */
 val DelosColors.insetFill: Color get() = (if (dark) Color.White else text).copy(alpha = .045f)
+
+/** The disc behind a page's face or warning and its edge: a tint of the accent, or on a side with its own fill colour that fill's. */
+val DelosColors.faceFill: Color get() = if (fill == accent) accent.copy(alpha = .16f) else fill.copy(alpha = .34f)
+val DelosColors.faceLine: Color get() = if (fill == accent) accent.copy(alpha = .42f) else accent2.copy(alpha = .5f)
+
+/** The edge of a glass pill at rest: the theme's [DelosColors.line], and on a TV, which draws no [restShadow], a stronger one in the shadow's place. */
+val DelosColors.pillLine: Color get() = if (TvLook.on && restShadow.alpha > 0f) text.copy(alpha = .26f) else line
 
 /** The accent3 for small icons on a dark overlay (a cover's badge), whatever the theme: always the dark theme's light shade. */
 val DelosColors.accent3OnDark: Color get() = hsl(accent3Hue, 85f, 68f)
@@ -289,22 +285,15 @@ fun animateDelosColors(target: DelosColors, animate: Boolean = true): DelosColor
         val shown = animateColorAsState(c, if (animate) tween(THEME_FADE) else snap(), label = "theme")
         return if (animate) shown.value else c
     }
-    val strength = animateFloatAsState(target.backdropStrength, if (animate) tween(THEME_FADE) else snap(), label = "backdropStrength")
-    val text3 = anim(target.text3)
-    // A side whose light theme alone has a third text of its own on the background gets there from the plain one and back
-    val backdropText3 = anim(if (target.backdropText3.isSpecified) target.backdropText3 else target.text3)
     return target.copy(
         bg = anim(target.bg), bg2 = anim(target.bg2), surface = anim(target.surface), surface2 = anim(target.surface2),
         surface3 = anim(target.surface3), line = anim(target.line), text = anim(target.text), text2 = anim(target.text2),
-        text3 = text3, accent = anim(target.accent), accent2 = anim(target.accent2), accent3 = anim(target.accent3),
+        text3 = anim(target.text3), accent = anim(target.accent), accent2 = anim(target.accent2), accent3 = anim(target.accent3),
         onAccent = anim(target.onAccent), glow = anim(target.glow), scrim = anim(target.scrim),
         accentText = anim(target.accentText), accent2Text = anim(target.accent2Text), accent3Text = anim(target.accent3Text),
         onAccent2 = anim(target.onAccent2), onAccent3 = anim(target.onAccent3),
         fill = anim(target.fill), onFill = anim(target.onFill), progress = anim(target.progress), halo = anim(target.halo),
-        // [backdropText] belongs to a side and changes with it at once
-        backdropShadow = anim(target.backdropShadow), offEdge = anim(target.offEdge), track = anim(target.track), restShadow = anim(target.restShadow),
-        backdropText3 = if (target.backdropText3.isSpecified || backdropText3 != text3) backdropText3 else Color.Unspecified,
-        backdropStrength = if (animate) strength.value else target.backdropStrength,
+        offEdge = anim(target.offEdge), track = anim(target.track), restShadow = anim(target.restShadow),
         status = StatusInks(
             anim(target.status.online), anim(target.status.ok), anim(target.status.warn), anim(target.status.bad), anim(target.status.high), anim(target.status.over),
         ),

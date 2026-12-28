@@ -3,6 +3,7 @@ package com.limelight.shell.companion
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import com.limelight.shell.StreamResultKind
+import com.limelight.shell.side.PlatformSide
 import java.lang.ref.WeakReference
 
 /*
@@ -88,14 +89,20 @@ internal data class FlowLoader(
     /** The game's logo; the stream activity knows none and takes the one the shell showed ([LoaderArt]). */
     val art: LoaderArt? = null,
 ) {
-    /** A console's stream: it is started without a PC, under the name of the platform (`launchPsStream`). */
-    val console: Boolean get() = pcId.isEmpty() && game == CONSOLE_APP
+    /** A console's stream is started without a PC, under the name of the platform (`launchPsStream`, `launchXboxStream`). */
+    val side: PlatformSide get() = if (pcId.isNotEmpty()) PlatformSide.PC else when (game) {
+        CONSOLE_APP -> PlatformSide.PLAYSTATION
+        XBOX_APP -> PlatformSide.XBOX
+        else -> PlatformSide.PC
+    }
+    val console: Boolean get() = side != PlatformSide.PC
 
     /** What starts, as its title: the game, else (a console's stream has none) the device. */
     val title: String? get() = (if (console) pc else game)?.takeIf { it.isNotBlank() }
 
     companion object {
         const val CONSOLE_APP = "PlayStation"
+        const val XBOX_APP = "XBOX"
     }
 }
 
@@ -121,9 +128,11 @@ internal data class FlowResult(
     val sentence: String,
     /** The technical text behind Details on the main display, null when there is none. */
     val details: String?,
-    /** A console's stream: its pages wear the PlayStation look and say console. */
-    val console: Boolean = false,
-)
+    /** The side of the stream: its pages wear that look, and a console's say console. */
+    val side: PlatformSide = PlatformSide.PC,
+) {
+    val console: Boolean get() = side != PlatformSide.PC
+}
 
 internal object FlowText {
     /** What a wide chip of technical text may hold: longer, it stays on the main display. */

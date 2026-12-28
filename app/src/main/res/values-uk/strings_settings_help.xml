@@ -246,7 +246,7 @@
     <string name="stream_help_rumble_feel">Вибирає, яка вібрація від хоста відчувається, одразу й зі збереженням. Лишається відкритим: вибери ще раз, щоб порівняти. %1$s — назад.</string>
     <string name="stream_help_format_keys">Один раз надсилає %1$s на ПК, потім повертає до стріму.</string>
     <string name="stream_help_format_command">Одразу виконує на ПК команду хоста %1$s. Задається у Vibepollo або Apollo.</string>
-    <string name="help_checkbox_back_game_bar">Лише Windows. Натискання Назад надсилає Guide (Game Bar), утримання 500 мс відкриває подання завдань (Win+Tab). Guide відкриває меню стриму. PlayStation без змін.</string>
+    <string name="help_checkbox_back_game_bar">У стрімі з ПК коротке натискання Назад — це Guide (оверлей Steam, Game Bar), а утримання відкриває подання завдань Windows (Win+Tab). Вимкнено: коротке натискання відкриває меню стріму, а утримання — це Guide. Це стосується кнопки Назад портативної консолі або геймпада: жест Назад на телефоні та пульт телевізора завжди відкривають меню стріму. На PlayStation Назад завжди є кнопкою PS.</string>
     <string name="help_checkbox_dualsense_usb">DualSense через USB використовує адаптивні тригери та світлову панель гри. Android один раз запитує дозвіл на USB. Вимкнено: Android керує простою вібрацією. На ПК немає звукової гаптики.</string>
     <string name="help_checkbox_sound_on_device">З DualSense через USB звук стріму відтворюється через динамік або навушники пристрою, а не контролер. Клавіші гучності тоді регулюють гучність стріму.</string>
     <string name="stream_help_take_screenshot">Зберігає лише відео в Pictures/DELOS.</string>

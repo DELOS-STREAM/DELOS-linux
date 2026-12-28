@@ -74,8 +74,8 @@
     <string name="shell_problem_report">이 문제 신고</string>
     <string name="shell_problem_dismiss">닫기</string>
 
-    <string name="shell_button_capture_title">스트림 메뉴 버튼을 누르세요</string>
-    <string name="shell_button_capture_note">버튼을 함께 누르고 있다가 놓으세요. 뒷면 버튼처럼 버튼 하나만 써도 돼요. 취소하려면 기다리거나 탭하세요.</string>
+    <string name="shell_button_capture_title">스트림 메뉴 추가 버튼을 누르세요</string>
+    <string name="shell_button_capture_note">뒷면 버튼처럼 버튼 하나면 돼요. 조합을 쓰려면 버튼을 함께 누르고 있다가 놓으세요. 취소하려면 기다리거나 탭하세요.</string>
 
     <string name="row_reset_to_profile">프로필 값으로 초기화</string>
     <string name="row_reset">초기화</string>

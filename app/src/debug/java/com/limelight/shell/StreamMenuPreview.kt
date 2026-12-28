@@ -1,5 +1,6 @@
 package com.limelight.shell
 
+import com.limelight.shell.side.PlatformSide
 import android.content.Intent
 import android.os.Handler
 import android.os.Looper
@@ -36,7 +37,7 @@ import kotlin.math.sin
  * Debug builds only: the real stream menu on a drawn game scene with fake state, started with
  * `adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellActivity --es preview_screen stream_menu`
  * and optionally `--es preview_page <main|upscaler|bitrate|brightness|more|keys|commands|mouse|rumble|frame_gen>` or a More category
- * `<input|controller|display|visuals|pc|console>` (`console` with `--ez preview_ps true`),
+ * `<input|controller|display|visuals|pc|console>` (`console` with `--ez preview_ps true` or `--ez preview_xbox true`),
  * `--ei preview_focus <tile 0..8>`, `--ei preview_row <row of the page to focus>`, `--ei preview_upscaler_mode <0..4, the Mode
  * row's position; 4 = Sharpen only>`, `--ez preview_ps true` (a PlayStation stream's menu) and `--ez preview_animate true` (plays
  * the entrance; without it the menu is already open), `--es preview_input controller` (as if a pad was used last). Handled by `ShellActivity`
@@ -71,23 +72,27 @@ internal object StreamMenuPreview {
         val focus = BarItem.entries.getOrElse(intent.getIntExtra("preview_focus", 0)) { BarItem.RESUME }
         val start = StreamMenuStart(page, focus, intent.getIntExtra("preview_row", 0), intent.getBooleanExtra("preview_animate", false))
         val upscalerMode = intent.getIntExtra("preview_upscaler_mode", 2)
-        val console = intent.getBooleanExtra("preview_ps", false)
+        val side = when {
+            intent.getBooleanExtra("preview_ps", false) -> PlatformSide.PLAYSTATION
+            intent.getBooleanExtra("preview_xbox", false) -> PlatformSide.XBOX
+            else -> PlatformSide.PC
+        }
         // `--es preview_overlay <full|compact|off>` and `--ei preview_stats_size <80..120>`: the Overlay page's state
         val overlay = intent.getStringExtra("preview_overlay") ?: "full"
         val statsSize = intent.getIntExtra("preview_stats_size", StatsSize.DEFAULT)
         val geranos = intent.getStringExtra("preview_geranos")
         val touch = geranos != null || intent.getBooleanExtra("preview_touch", false)
-        return { ScreenPreviews.OverVideo { StreamMenuPreviewScreen(start, upscalerMode, console, overlay, statsSize, touch, geranos) } }
+        return { ScreenPreviews.OverVideo { StreamMenuPreviewScreen(start, upscalerMode, side, overlay, statsSize, touch, geranos) } }
     }
 }
 
 /** The menu over the scene; closing it (Resume, B) leaves the scene alone, a tap on it opens the menu again. */
 @Composable
-private fun StreamMenuPreviewScreen(start: StreamMenuStart, upscalerMode: Int, console: Boolean, overlay: String, statsSize: Int, touch: Boolean, geranos: String?) {
+private fun StreamMenuPreviewScreen(start: StreamMenuStart, upscalerMode: Int, side: PlatformSide, overlay: String, statsSize: Int, touch: Boolean, geranos: String?) {
     val scene = remember { SceneBackdrop() }
     val host = remember {
         FakeStreamMenuHost(upscalerMode).also {
-            it.console = console
+            it.side = side
             it.touch = touch
             geranos?.let { layout -> it.setTouchControl("checkbox_geranos", true); it.setTouchControl("list_geranos_layout", layout) }
             it.liveBackdrop = scene
@@ -255,11 +260,10 @@ internal class FakeStreamMenuHost(initialUpscalerMode: Int = 2, private val long
         if (multiplier > 1) choice = multiplier
         this.multiplier = multiplier
     }
-    override val playStation get() = console
-    var console = false
+    override var side = PlatformSide.PC
     // A console takes no keyboard or mouse and has the microphone row, as PsConnection
     override val keyboardAndMouse get() = !console
-    override val microphoneAvailable get() = console
+    override val microphoneAvailable get() = playStation
     private var muted = false
     override val microphoneMuted get() = muted
     override fun setMicrophoneMuted(muted: Boolean) { this.muted = muted }
