@@ -2,8 +2,7 @@
 package com.limelight.desktop.streaming
 
 import java.io.File
-import java.net.InetAddress
-import java.net.NetworkInterface
+import com.limelight.nvstream.StreamConfiguration
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -24,7 +23,7 @@ class LinuxRemoteRouteTest {
             // The names are the user's to choose: what the kernel says decides
             device("home", "65534", "DEVTYPE=wireguard\nINTERFACE=home\n")
             device("tailscale0", "65534", tun = true)
-            device("ztabc", "1", tun = true)
+            device("ztabc", "1")
             device("ppp0", "512")
             device("wwan0", "65534", "DEVTYPE=wwan\nINTERFACE=wwan0\n")
             val remote = net.list().orEmpty().filter { LinuxRemoteRoute.isRemote(it, net) }.toSet()
@@ -35,9 +34,8 @@ class LinuxRemoteRouteTest {
         }
     }
 
-    @Test fun theRouteToAnAddressNamesItsInterface() {
-        val loopback = NetworkInterface.getByInetAddress(InetAddress.getByName("127.0.0.1")).name
-        assertEquals(loopback, LinuxRemoteRoute.interfaceTo("127.0.0.1", 47989))
-        assertEquals(null, LinuxRemoteRoute.interfaceTo("no such host.invalid", 47989))
+    @Test fun aLocalRouteDoesNotFallBackToAutomatic() {
+        assertEquals(StreamConfiguration.STREAM_CFG_LOCAL, LinuxRemoteRoute.location("127.0.0.1", 47989))
+        assertEquals(StreamConfiguration.STREAM_CFG_AUTO, LinuxRemoteRoute.location("no such host.invalid", 47989))
     }
 }

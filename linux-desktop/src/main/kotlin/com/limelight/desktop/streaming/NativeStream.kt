@@ -388,8 +388,7 @@ internal class NativeStream(
                 }
             }
             val address = host.addresses.first()
-            val remote = LinuxRemoteRoute.isRemote(address, host.port)
-            if (remote) DiagLog.i("Stream", "The PC is reached through a VPN or a mobile connection: streaming as a remote connection") // l10n-ignore
+            val streamingLocation = LinuxRemoteRoute.location(address, host.port)
             DiagLog.i("Stream", "Starting ${session.app.name} on ${host.displayName}, engine: native (DELOS window): " + // l10n-ignore
                 "${request.width}x${request.height} ${request.framesPerSecond} FPS (stream ${request.streamFramesPerSecond}) " + // l10n-ignore
                 "${request.bitrateKbps} kbps") // l10n-ignore
@@ -405,7 +404,7 @@ internal class NativeStream(
                     hdrStream -> HDR_PRESENTATION
                     else -> PRESENTATION
                 }, listener = this, renderer = renderer,
-                remote = remote,
+                streamingLocation = streamingLocation,
             )
             synchronized(lock) {
                 if (finishing) {

@@ -250,6 +250,7 @@ com/limelight/binding/video/WorkHintMath.java
 com/limelight/diag/StreamEncryption.kt
 com/limelight/diag/StreamEvents.kt
 com/limelight/nvstream/ConnectionGate.java
+com/limelight/nvstream/HostRoute.java
 com/limelight/nvstream/NvConnectionListener.java
 com/limelight/nvstream/StreamConfiguration.java
 com/limelight/nvstream/StreamConnection.java

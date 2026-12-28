@@ -1,4 +1,5 @@
 # Android JVM tests that run on the desktop too, relative to app/src/test/java.
+com/limelight/nvstream/HostRouteTest.java
 com/limelight/binding/video/PhaseLockDriverTest.java
 com/limelight/binding/video/PhaseLockPacerTest.java
 com/limelight/binding/video/PearlQualityTest.java

@@ -3,6 +3,7 @@ package com.limelight.desktop.nativeapi
 
 import com.limelight.desktop.protocol.LinuxPendingSession
 import com.limelight.desktop.protocol.LinuxStreamRequest
+import com.limelight.nvstream.HostRoute
 import com.limelight.nvstream.StreamConfiguration
 import java.util.concurrent.atomic.AtomicReference
 import java.time.Instant
@@ -92,8 +93,7 @@ class NativeMoonlightConnection(
     private val preferHardwareDecoder: Boolean = true,
     private val graphicsSelection: GraphicsBackendPair? = null,
     private val selectedPresentation: String = NativeGraphicsProbe.presentationFor(graphicsSelection),
-    /** The PC is reached through a VPN or a mobile connection; otherwise the core decides from the PC's address (NvConnection.java:334-337). */
-    private val remote: Boolean = false,
+    private val streamingLocation: Int = StreamConfiguration.STREAM_CFG_AUTO,
     val sessionId: String = UUID.randomUUID().toString(),
     private val listener: NativeConnectionListener,
     private val renderer: NativeStreamRenderer,
@@ -128,7 +128,7 @@ class NativeMoonlightConnection(
                 val result = nativeStart(
                     sessionId, address, session.serverAppVersion, session.serverGfeVersion, session.sessionUrl,
                     session.serverCodecModeSupport, settings.width, settings.height,
-                    settings.streamFramesPerSecond, settings.bitrateKbps, packetSize(remote), streamingRemotely(remote),
+                    settings.streamFramesPerSecond, settings.bitrateKbps, HostRoute.packetSize(streamingLocation, 1392), streamingLocation,
                     audioConfiguration(settings.audioChannels, settings.audioChannelMask),
                     supportedVideoFormats, settings.framesPerSecond * 100,
                     selectedApi, selectedPresentation, graphicsSelection?.renderer?.implementation.orEmpty(),
@@ -306,10 +306,6 @@ class NativeMoonlightConnection(
         /** Limelight.h's SS_KBE_FLAG_NON_NORMALIZED. */
         const val SS_KBE_FLAG_NON_NORMALIZED = 0x01
         const val VIDEO_FORMAT_H265 = 0x0100
-        /** A remote connection's packets leave room for the tunnel's own headers. */
-        internal fun packetSize(remote: Boolean): Int = if (remote) 1024 else 1392
-        internal fun streamingRemotely(remote: Boolean): Int =
-            if (remote) StreamConfiguration.STREAM_CFG_REMOTE else StreamConfiguration.STREAM_CFG_AUTO
         private fun audioConfiguration(channels: Int, mask: Int): Int = (mask shl 16) or (channels shl 8) or 0xCA
     }
 }

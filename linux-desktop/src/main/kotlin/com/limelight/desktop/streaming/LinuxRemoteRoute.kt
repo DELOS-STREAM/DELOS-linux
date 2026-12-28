@@ -2,25 +2,24 @@
 package com.limelight.desktop.streaming
 
 import java.io.File
-import java.net.DatagramSocket
-import java.net.InetSocketAddress
-import java.net.NetworkInterface
+import java.io.IOException
+import java.net.InetAddress
+import com.limelight.nvstream.HostRoute
+import com.limelight.nvstream.StreamConfiguration
 
-/**
- * Whether the PC is reached through a VPN or a mobile connection, which Android always streams over as a remote connection
- * (NvConnection.java:183-193, detectServerConnectionType). Android asks for the active network's transport; Linux has the interface
- * its route to the PC leaves by, which also tells a VPN that carries only some addresses.
- */
 internal object LinuxRemoteRoute {
-    fun isRemote(address: String, port: Int): Boolean = interfaceTo(address, port)?.let { isRemote(it) } == true
-
-    /** The interface the system routes [address] through; connecting a datagram socket looks the route up and sends nothing. */
-    fun interfaceTo(address: String, port: Int): String? = runCatching {
-        DatagramSocket().use { socket ->
-            socket.connect(InetSocketAddress(address, port))
-            NetworkInterface.getByInetAddress(socket.localAddress)?.name
+    fun location(address: String, port: Int): Int = try {
+        val host = InetAddress.getByName(address)
+        val route = HostRoute.to(host, port)
+        if (route == null) HostRoute.location(host, false, 0, false, false) else {
+            val device = route.device
+            HostRoute.location(host, true, device.mtu, device.isPointToPoint || isRemote(device.name), route.isOnLink(host))
         }
-    }.getOrNull()
+    } catch (e: IOException) {
+        StreamConfiguration.STREAM_CFG_AUTO
+    } catch (e: SecurityException) {
+        StreamConfiguration.STREAM_CFG_AUTO
+    }
 
     /**
      * What the kernel says about interface [name] under [net]: a tun or tap device (OpenVPN, Tailscale, ZeroTier) has tun_flags,
@@ -28,7 +27,7 @@ internal object LinuxRemoteRoute {
      */
     fun isRemote(name: String, net: File = File("/sys/class/net")): Boolean {
         val device = File(net, name)
-        if (File(device, "tun_flags").exists()) return true
+        if (HostRoute.isTunnelName(name) || name.startsWith("wwan") || File(device, "tun_flags").exists()) return true
         val type = runCatching { File(device, "uevent").readLines() }.getOrDefault(emptyList())
             .firstOrNull { it.startsWith("DEVTYPE=") }?.substringAfter('=')
         if (type == "wireguard" || type == "wwan") return true
