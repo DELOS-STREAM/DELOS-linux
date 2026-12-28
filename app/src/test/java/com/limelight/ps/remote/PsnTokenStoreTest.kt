@@ -2,6 +2,7 @@ package com.limelight.ps.remote
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.limelight.online.TokenSeal
 import com.limelight.ps.PsAccountId
 import com.limelight.ps.PsRegisteredConsole
 import com.limelight.ps.PsTarget
@@ -42,7 +43,7 @@ class PsnTokenStoreTest {
     private val now = System.currentTimeMillis()
 
     /** A reversible stand-in for the Keystore (Robolectric has none): not plain text, and it can be made to fail. */
-    private class FakeSeal : PsnSeal {
+    private class FakeSeal : TokenSeal {
         var broken = false
         override fun seal(plain: ByteArray): ByteArray { if (broken) throw IllegalStateException("no key"); return plain.map { (it.toInt() xor 0x5A).toByte() }.toByteArray() }
         override fun open(sealed: ByteArray): ByteArray { if (broken) throw IllegalStateException("no key"); return sealed.map { (it.toInt() xor 0x5A).toByte() }.toByteArray() }

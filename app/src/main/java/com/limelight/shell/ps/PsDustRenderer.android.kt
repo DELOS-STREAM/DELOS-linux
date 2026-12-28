@@ -21,13 +21,14 @@ internal class PsDustSprite(size: Int, coverage: ByteArray) {
 
 internal fun psDustSprite(size: Int, bytes: ByteArray): PsDustSprite = PsDustSprite(size, bytes)
 
-/** Batches additive, textured particle quads by texture, as on the desktop. */
+/** Batches textured particle quads by texture, as on the desktop: they add up, or (the light theme) lie over each other. */
 internal class PsDustRenderer(private val glintWidth: Float, private val scale: Float) {
     /** The point discs by diameter, the glint bars by length (both in 1/16 device px), for [scale]. */
     private val discs = HashMap<Int, Quads>()
     private val bars = HashMap<Int, Quads>()
     private val used = ArrayList<Quads>()
-    private val paint = Paint(Paint.FILTER_BITMAP_FLAG).apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD) }
+    private val adding = PorterDuffXfermode(PorterDuff.Mode.ADD)
+    private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
 
     fun points(canvas: Canvas, data: FloatArray, offset: Int, count: Int, width: Float, color: Int) {
         val quads = disc(width)
@@ -74,9 +75,10 @@ internal class PsDustRenderer(private val glintWidth: Float, private val scale: 
         quads.add(x - half, y - half, x + half, y - half, x + half, y + half, x - half, y + half, color)
     }
 
-    /** Draws the frame's quads. */
-    fun finish(canvas: Canvas) {
+    /** Draws the frame's quads: [add]ed to what is there, or laid over it. */
+    fun finish(canvas: Canvas, add: Boolean) {
         val native = canvas.nativeCanvas
+        paint.xfermode = if (add) adding else null
         for (quads in used) quads.draw(native, paint)
         used.clear()
     }

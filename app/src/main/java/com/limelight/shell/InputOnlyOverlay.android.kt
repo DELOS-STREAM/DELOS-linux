@@ -36,7 +36,7 @@ internal class InputOnlyOverlay(private val game: DelosStreamActivity) {
         added = true
         val prefs = ProfileStore.currentSettings(game)
         val appearance = AppearanceStore { prefs }.appearance.value
-        val colors = overVideoColors(appearance, systemAccentHue(game), playStation = false)
+        val colors = overVideoColors(appearance, systemAccentHue(game))
         controlsMoved()
         val view = ComposeView(game).apply {
             isFocusable = false

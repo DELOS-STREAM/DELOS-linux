@@ -83,7 +83,7 @@ class CompanionPagesRenderTest {
             val time = TestRecomposer()
             activity.setContent(time.recomposer) {
                 CompositionLocalProvider(
-                    LocalReducedMotion provides true, LocalDelosColors provides com.limelight.shell.ps.playStationColors(), LocalFeedback provides Feedback(activity),
+                    LocalReducedMotion provides true, LocalDelosColors provides com.limelight.shell.ps.playStationColors(dark = true), LocalFeedback provides Feedback(activity),
                     LocalFocusTracker provides FocusTracker(),
                 ) { key(shown) { remember { content(shown) }() } }
             }

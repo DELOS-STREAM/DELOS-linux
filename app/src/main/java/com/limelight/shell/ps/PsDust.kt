@@ -1,6 +1,9 @@
 package com.limelight.shell.ps
 
 import androidx.compose.ui.graphics.Canvas
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import com.limelight.shell.ui.hsl
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.exp
@@ -37,6 +40,9 @@ import kotlin.random.Random
  * Differences from the prototype: its streams are tied to the drifting frame and leave the picture after about two minutes;
  * here they stay on the stream curves (the look at the prototype's start). The cloud fields repeat with the grid, which moves
  * their two finest scales by under 5 %. Random values come from another generator, so single motes and lights sit elsewhere.
+ *
+ * **Light theme** (prototype `ps-light-proto`, background B): the same motes and lights in the same places, laid over the pale veil
+ * ([PsVeil]) instead of added to it: white for the sharp and the violet ones, blue and cyan as deep inks, each as opaque as it is bright.
  *
  * One thread draws ([draw]); the constructor may run on another.
  */
@@ -107,14 +113,20 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
     private val lightExtent = FloatArray(LIGHTS)
     private val lightColour = IntArray(LIGHTS)
     private val lightGlow = IntArray(LIGHTS)
+    private val lightInk = IntArray(LIGHTS)
+    private val lightGlowInk = IntArray(LIGHTS)
     private val lightGlowSigma = FloatArray(LIGHTS)
     private val giantRadius = FloatArray(GIANTS)
     private val giantSpeed = FloatArray(GIANTS)
     private val giantOffset = FloatArray(GIANTS)
     private val giantLane = FloatArray(GIANTS)
     private val giantColour = IntArray(GIANTS)
+    private val giantInk = IntArray(GIANTS)
 
     private var frame = 0
+
+    /** This frame is the light theme's. */
+    private var light = false
 
     /** What the last [draw] drew: points, sprites and glint lines. */
     var drawnPoints = 0
@@ -216,8 +228,12 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
             lightOffset[i] = random.nextFloat()
             lightExtent[i] = r + edge
             lightBitmap[i] = lightSprite(r, edge, pxPerPicture)
-            lightColour[i] = lit(1 + tint, bright * mix(1f, .45f, blur) * (r0 * r0 / (r * r)).coerceIn(.22f, 1f))
-            lightGlow[i] = lit(1 + tint, bright * .35f * mix(1f, .5f, blur))
+            val body = bright * mix(1f, .45f, blur) * (r0 * r0 / (r * r)).coerceIn(.22f, 1f)
+            val halo = bright * .35f * mix(1f, .5f, blur)
+            lightColour[i] = lit(1 + tint, body)
+            lightGlow[i] = lit(1 + tint, halo)
+            lightInk[i] = ink(1 + tint, tone(body) * INK_LIGHTS)
+            lightGlowInk[i] = ink(1 + tint, tone(halo) * INK_LIGHTS)
             lightGlowSigma[i] = r * 2.4f + 6f
         }
         for (i in 0 until GIANTS) {
@@ -225,7 +241,10 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
             giantSpeed[i] = 6f + 6f * random.nextFloat()
             giantOffset[i] = random.nextFloat()
             giantLane[i] = random.nextFloat()
-            giantColour[i] = lit(1 + tintIndex(random.nextFloat()), GIANT_PEAK * (.6f + .4f * random.nextFloat()))
+            val tint = tintIndex(random.nextFloat())
+            val peak = GIANT_PEAK * (.6f + .4f * random.nextFloat())
+            giantColour[i] = lit(1 + tint, peak)
+            giantInk[i] = ink(1 + tint, tone(peak) * INK_GIANTS)
         }
         giant = giantSprite(pxPerPicture)
     }
@@ -291,8 +310,9 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         return v - STREAM_CENTRE * viewHeight - STREAM_SWING - MARGIN
     }
 
-    /** Draws the lights and the dust at time [t] (seconds) into [canvas], whose units are picture px. */
-    fun draw(canvas: Canvas, t: Double) {
+    /** Draws the lights and the dust at time [t] (seconds) into [canvas], whose units are picture px; [light]: over the light theme's veil. */
+    fun draw(canvas: Canvas, t: Double, light: Boolean = false) {
+        this.light = light
         points = 0
         drawnSprites = 0
         glintCount.fill(0)
@@ -342,7 +362,7 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         }
         drawPoints(canvas)
         drawGlints(canvas)
-        renderer.finish(canvas)
+        renderer.finish(canvas, add = !light)
     }
 
     /** The large out-of-focus lights (a disc with a brighter rim and a wide glow) and the giant soft ones behind them. */
@@ -353,15 +373,15 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
             val x = ((lightOffset[i] * spanX + t * lightSpeed[i]) % spanX - 340.0).toFloat()
             val y = lightLane[i] * (viewHeight + 220f) - 110f + wave(x * .004f / z + i - QUARTER) * 70f / z + wave(t * .4 + i * 1.7 - QUARTER) * 18f / z
             val glow = lightGlowSigma[i] * SOFT_REACH
-            renderer.sprite(canvas, soft, x, y, glow, lightGlow[i])
-            renderer.sprite(canvas, lightBitmap[i]!!, x, y, lightExtent[i], lightColour[i])
+            renderer.sprite(canvas, soft, x, y, glow, (if (light) lightGlowInk else lightGlow)[i])
+            renderer.sprite(canvas, lightBitmap[i]!!, x, y, lightExtent[i], (if (light) lightInk else lightColour)[i])
         }
         val spanGiant = viewWidth + 980.0
         for (i in 0 until GIANTS) {
             val r = giantRadius[i]
             val x = ((giantOffset[i] * spanGiant + t * giantSpeed[i]) % spanGiant - 480.0).toFloat()
             val y = (140f + 800f * giantLane[i]) / 1080f * viewHeight + wave(t * .07 + i + 40.0 - QUARTER) * 60f
-            renderer.sprite(canvas, giant, x, y, r, giantColour[i])
+            renderer.sprite(canvas, giant, x, y, r, (if (light) giantInk else giantColour)[i])
         }
         drawnSprites += LIGHTS * 2 + GIANTS
     }
@@ -398,7 +418,7 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
             val count = batchCount[b]
             if (count == 0) continue
             renderer.points(canvas, sorted, from * 2, count * 2, SIZES[b / LEVELS % SIZES.size],
-                BATCH_COLOUR[b / (LEVELS * SIZES.size) * LEVELS + b % LEVELS])
+                (if (light) BATCH_INK else BATCH_COLOUR)[b / (LEVELS * SIZES.size) * LEVELS + b % LEVELS])
             from += count
         }
         drawnPoints = points
@@ -421,17 +441,20 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         for (level in 0 until GLINT_LEVELS) {
             val count = glintCount[level]
             if (count == 0) continue
-            renderer.lines(canvas, glints, level * GLINT_CAPACITY, count, grey(0, 1f - (level + .5f) / GLINT_LEVELS))
+            renderer.lines(canvas, glints, level * GLINT_CAPACITY, count, colour(0, 1f - (level + .5f) / GLINT_LEVELS))
             lines += count / 4
         }
         drawnGlints = lines
     }
 
-    private fun sprite(canvas: Canvas, bitmap: PsDustSprite, x: Float, y: Float, half: Float, c: Int, light: Float) {
-        if (light < LEAST) return
-        renderer.sprite(canvas, bitmap, x, y, half, grey(c, light))
+    private fun sprite(canvas: Canvas, bitmap: PsDustSprite, x: Float, y: Float, half: Float, c: Int, bright: Float) {
+        if (bright < LEAST) return
+        renderer.sprite(canvas, bitmap, x, y, half, colour(c, bright))
         drawnSprites++
     }
+
+    /** Colour class [c] at brightness [bright] (after the tone curve) in this frame's theme. */
+    private fun colour(c: Int, bright: Float): Int = if (light) ink(c, bright * INK) else grey(c, bright)
 
     private companion object {
         const val COARSE_LAYERS = 6
@@ -497,6 +520,13 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
         val BLUE = floatArrayOf(1f, 1f, .981f, .978f)
         val BATCH_COLOUR = IntArray(COLOURS * LEVELS) { grey(it / LEVELS, LEVEL_STEP.pow(it % LEVELS)) }
 
+        /** The light theme's inks of the same classes, and how opaque a mote, a large light and a giant one of full brightness are. */
+        val INKS = arrayOf(Color.White, hsl(212f, 100f, 52f), hsl(198f, 100f, 46f), Color.White).let { inks -> IntArray(COLOURS) { inks[it].toArgb() and 0xFFFFFF } }
+        const val INK = .9f
+        const val INK_LIGHTS = .34f
+        const val INK_GIANTS = INK_LIGHTS * 1.6f
+        val BATCH_INK = IntArray(COLOURS * LEVELS) { ink(it / LEVELS, LEVEL_STEP.pow(it % LEVELS) * INK) }
+
         // A sine table: the per-mote waves need no more
         const val TABLE = 4096
         val TURN = (TABLE / (2 * Math.PI)).toFloat()
@@ -535,6 +565,9 @@ internal class PsDust(private val viewWidth: Float, private val viewHeight: Floa
             val l = light.coerceIn(0f, 1f) * 255f
             return (0xFF shl 24) or ((RED[c] * l).toInt() shl 16) or ((GREEN[c] * l).toInt() shl 8) or (BLUE[c] * l).toInt()
         }
+
+        /** The light theme's ink of class [c], [opaque] from 0 to 1. */
+        fun ink(c: Int, opaque: Float): Int = ((opaque.coerceIn(0f, 1f) * 255f).roundToInt() shl 24) or INKS[c]
 
         /** Colour class [c] with light [amp] through the tone curve, per channel. */
         fun lit(c: Int, amp: Float): Int =

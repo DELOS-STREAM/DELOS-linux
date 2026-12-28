@@ -44,6 +44,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
+import com.limelight.shell.side.PlatformSide
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
@@ -151,8 +152,8 @@ data class LaunchCard(
     val background: ImageBitmap?,
     val logo: ImageBitmap?,
     val streamParameters: String,
-    /** A PlayStation stream: the face-button shapes fly through the tunnel. */
-    val playStation: Boolean = false,
+    /** Whose stream it is: its mark on a TV's loader and what flies through the tunnel. */
+    val side: PlatformSide = PlatformSide.PC,
 )
 
 /** One information layout above either the native tunnel, reduced-motion scene, or legacy renderer. */
@@ -166,7 +167,7 @@ fun LaunchScene(
     // ring and the percentage (owner, 2026-11-30; docs/gui/PERFORMANCE.md). It fades out as the stream arrives
     if (rememberTv()) {
         TvLoader(
-            if (card.playStation) Symbols.PLAYSTATION_MARK else Symbols.SPORTS_ESPORTS, card.title, stage ?: card.subtitle, card.streamParameters,
+            card.side.loaderIcon, card.title, stage ?: card.subtitle, card.streamParameters,
             reducedMotion = LocalReducedMotion.current, modifier = modifier.graphicsLayer { alpha = 1f - opening().coerceIn(0f, 1f) }, onCancel = onCancel,
         )
         return
@@ -184,7 +185,7 @@ fun LaunchScene(
                     drawRect(calm)
                 }
                 supportsHyperspaceTunnel() ->
-                    HyperspaceTunnel(progress, opening, clock, Modifier.fillMaxSize(), symbols = card.playStation)
+                    HyperspaceTunnel(progress, opening, clock, Modifier.fillMaxSize(), symbols = card.side.tunnelShapes)
                 else -> LegacyLaunchScene(card, stage, progress, opening, clock)
             }
         }

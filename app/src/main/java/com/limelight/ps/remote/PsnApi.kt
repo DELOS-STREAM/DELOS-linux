@@ -4,13 +4,14 @@ import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.limelight.online.accountHttp
+import com.limelight.online.fetch
 import com.limelight.ps.PsException
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import java.util.Base64
-import java.util.concurrent.TimeUnit
 
 /** A console of the PSN account (9.3). */
 data class PsnConsole(val duid: String, val name: String, val remotePlay: Boolean)
@@ -19,15 +20,13 @@ data class PsnConsole(val duid: String, val name: String, val remotePlay: Boolea
  * The PSN calls of internet play (9.3, 9.5, 9.6, 9.12). Every call asks [token] for the access token, so a call long after the start
  * (leaving the session after an hour's stream) uses a refreshed one, not the one the session began with. Blocking.
  */
-class PsnApi(val token: () -> String, private val client: OkHttpClient = DEFAULT_CLIENT, private val base: String = BASE) {
+class PsnApi(val token: () -> String, private val client: OkHttpClient = accountHttp, private val base: String = BASE) {
 
     private fun call(request: Request.Builder, what: String): JsonElement? {
-        client.newCall(request.header("Authorization", "Bearer ${token()}").build()).execute().use { r ->
-            val body = r.body.string()
-            if (r.code == 401) throw PsnSignInNeeded("$what: HTTP 401")
-            if (!r.isSuccessful) throw PsException("$what: HTTP ${r.code}", httpStatus = r.code)
-            return if (body.isBlank()) null else runCatching { JsonParser.parseString(body) }.getOrNull()
-        }
+        val r = client.fetch(request.header("Authorization", "Bearer ${token()}").build())
+        if (r.code == 401) throw PsnSignInNeeded("$what: HTTP 401")
+        if (!r.ok) throw PsException("$what: HTTP ${r.code}", httpStatus = r.code)
+        return if (r.body.isBlank()) null else runCatching { JsonParser.parseString(r.body) }.getOrNull()
     }
 
     private fun post(url: String, json: String, what: String, userAgent: String? = null): JsonElement? =
@@ -72,7 +71,6 @@ class PsnApi(val token: () -> String, private val client: OkHttpClient = DEFAULT
         const val BASE = "https://web.np.playstation.com"
         const val PUSH_SERVER_URL = "https://mobile-pushcl.np.communication.playstation.net/np/serveraddr?version=2.1&fields=keepAliveStatus&keepAliveStatusType=3"
         private val JSON = "application/json; charset=utf-8".toMediaType()
-        val DEFAULT_CLIENT: OkHttpClient by lazy { OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build() }
 
         fun parseConsoles(o: JsonElement?): List<PsnConsole> {
             val clients = (o as? JsonObject)?.get("clients")?.takeIf { it.isJsonArray }?.asJsonArray ?: return emptyList()

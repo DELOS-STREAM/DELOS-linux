@@ -54,8 +54,8 @@ internal object CompanionFakesPc {
         serverName = "DESKTOP-9KQ2L7M",
     )
 
-    private fun shell(page: CompanionPage, playStation: Boolean = false): CompanionState =
-        CompanionState.Shell("GAMING-PC", listOf(page), ShellContext(CompanionHostLine("GAMING-PC", "Online", "Asterfall"), welcome = false, playStation = playStation))
+    private fun shell(page: CompanionPage, side: com.limelight.shell.side.PlatformSide = com.limelight.shell.side.PlatformSide.PC): CompanionState =
+        CompanionState.Shell("GAMING-PC", listOf(page), ShellContext(CompanionHostLine("GAMING-PC", "Online", "Asterfall"), welcome = false, side = side))
 
     private fun pc(data: PcCardData, context: PcContext = PcContext.START) = shell(PcPage(data, context, calls))
 
@@ -80,8 +80,14 @@ internal object CompanionFakesPc {
         "home_empty" -> shell(LibraryNoticePage(LibraryNotice.EMPTY, log("connect (Reconnect PC)"), log("navigate(Devices) (PC details)")))
         "home_loading" -> shell(LibraryNoticePage(LibraryNotice.LOADING, {}, log("navigate(Start) (Back to PCs)")))
         "home_no_pc" -> shell(LibraryNoticePage(LibraryNotice.NO_PC, {}, log("navigate(Start) (Back to PCs)")))
-        "ps_console" -> shell(ConsolePage(console, consoleCalls), playStation = true)
-        "ps4_console" -> shell(ConsolePage(ConsoleCardData("02000001", "PS4-Pro", ps5 = false, resolution = "720p", fps = "60 FPS", codec = "H.264", hdr = false, internet = null), consoleCalls), playStation = true)
+        "ps_console" -> shell(ConsolePage(console, consoleCalls), side = com.limelight.shell.side.PlatformSide.PLAYSTATION)
+        "xbox_console" -> shell(com.limelight.shell.companion.XboxConsolePage("demo-living", "Obývák", com.limelight.shell.ui.Symbols.CONSOLE_XBOX, "XBOX Series X", "Zapnutá", online = true, listOf(
+            com.limelight.shell.companion.CompanionAction("Hrát", com.limelight.shell.ui.Symbols.PLAY_ARROW, {}, primary = true),
+            com.limelight.shell.companion.CompanionAction("Nastavení", com.limelight.shell.ui.Symbols.SETTINGS, {}))), side = com.limelight.shell.side.PlatformSide.XBOX)
+        "xbox_card" -> shell(com.limelight.shell.companion.XboxCardPage(XboxFakes("ready").player.value!!), side = com.limelight.shell.side.PlatformSide.XBOX)
+        "xbox_step" -> shell(com.limelight.shell.companion.XboxStepPage("Konzole neodpovídá", "Ložnice není připojená ke službám XBOX, nebo má vypnuté vzdálené funkce.", com.limelight.shell.ui.Symbols.SENTIMENT_DISSATISFIED,
+            listOf(com.limelight.shell.companion.CompanionAction("Zkusit znovu", com.limelight.shell.ui.Symbols.REFRESH, {}, primary = true))), side = com.limelight.shell.side.PlatformSide.XBOX)
+        "ps4_console" -> shell(ConsolePage(ConsoleCardData("02000001", "PS4-Pro", ps5 = false, resolution = "720p", fps = "60 FPS", codec = "H.264", hdr = false, internet = null), consoleCalls), side = com.limelight.shell.side.PlatformSide.PLAYSTATION)
         else -> null
     }
 }

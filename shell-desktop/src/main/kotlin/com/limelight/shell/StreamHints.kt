@@ -31,6 +31,7 @@ import com.limelight.shell.ui.Motion
 import com.limelight.shell.ui.ScreenFooter
 import com.limelight.shell.ui.ScreenHeader
 import com.limelight.shell.ui.Stage
+import com.limelight.shell.side.streamSide
 import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
 import kotlinx.coroutines.CoroutineScope
@@ -85,7 +86,7 @@ internal class StreamHints(private val game: StreamSession, private val scope: C
         shown.addAll(due)
         if (detach != null) return
         val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
-        val colors = overVideoColors(appearance, systemAccentHue(game), playStation = game.playStation != null)
+        val colors = overVideoColors(appearance, systemAccentHue(game), game.intent.streamSide())
         // Under the stream menu's overlay, as Android's plates lie in the stream's window under the menu's
         detach = game.addOverlay(StreamSession.Z_MENU) {
             CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides appearance.reducedMotion) {

@@ -89,11 +89,11 @@ internal fun PhoneKeyScreen(onBack: () -> Unit) {
     }
     val liveCode = receiver != null && (state == null || state == PhoneKeyReceiver.State.REJECTED)
     val (message, glyph, tint) = when {
-        receiver == null -> Triple(R.string.phone_key_no_network, Symbols.WARNING, StatusColors.warn)
+        receiver == null -> Triple(R.string.phone_key_no_network, Symbols.WARNING, colors.status.warn)
         state == PhoneKeyReceiver.State.CHECKING -> Triple(R.string.phone_key_checking, null, colors.text2)
-        state == PhoneKeyReceiver.State.SAVED -> Triple(R.string.phone_key_saved, Symbols.CHECK_CIRCLE, StatusColors.ok)
-        state == PhoneKeyReceiver.State.REJECTED -> Triple(R.string.phone_key_rejected, Symbols.WARNING, StatusColors.warn)
-        state == PhoneKeyReceiver.State.EXPIRED -> Triple(R.string.phone_key_expired, Symbols.TIMER, StatusColors.warn)
+        state == PhoneKeyReceiver.State.SAVED -> Triple(R.string.phone_key_saved, Symbols.CHECK_CIRCLE, colors.status.ok)
+        state == PhoneKeyReceiver.State.REJECTED -> Triple(R.string.phone_key_rejected, Symbols.WARNING, colors.status.warn)
+        state == PhoneKeyReceiver.State.EXPIRED -> Triple(R.string.phone_key_expired, Symbols.TIMER, colors.status.warn)
         else -> Triple(R.string.phone_key_waiting, null, colors.text2)
     }
     // A saved key ends the screen like the tutorial ends: the green tick, then back to Settings on its own
@@ -227,11 +227,12 @@ internal fun PhoneStep(number: Int, text: String, url: String? = null) {
     }
 }
 
+/** The QR code on its light card, [side] across; [pad]: the card's margin round the code, which carries its own quiet zone. */
 @Composable
-private fun QrCard(url: String?, active: Boolean, side: Float) {
+internal fun QrCard(url: String?, active: Boolean, side: Float, pad: Float = 26f) {
     val code = remember(url) { url?.let(::qrCode) }
     val shape = RoundedCornerShape(32.px)
-    Canvas(Modifier.size(side.px).alpha(if (active) 1f else .25f).clip(shape).background(Color(0xFFF4F1EA)).padding(26.px)) {
+    Canvas(Modifier.size(side.px).alpha(if (active) 1f else .25f).clip(shape).background(Color(0xFFF4F1EA)).padding(pad.px)) {
         if (code != null) {
             val cell = floor(size.minDimension / code.width).coerceAtLeast(1f)
             val inset = floor((size.minDimension - code.width * cell) / 2f)

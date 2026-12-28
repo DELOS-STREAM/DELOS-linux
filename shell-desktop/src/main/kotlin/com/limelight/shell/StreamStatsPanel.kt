@@ -30,7 +30,7 @@ import com.limelight.shell.ui.StageInsets
 import com.limelight.shell.ui.StagePlan
 import com.limelight.shell.ui.StagePlanner
 import com.limelight.shell.ui.delosColors
-import com.limelight.shell.ui.overVideoColors
+import com.limelight.shell.side.streamSide
 import com.limelight.shell.ui.zoomed
 
 /**
@@ -210,8 +210,7 @@ class StreamStatsPanel internal constructor(
             val settings = ProfileStore.currentSettings(activity)
             val appearance = AppearanceStore { settings }.appearance.value
             // The corner is a per-game setting: this game's launch values over the profile
-            val colors = if (activity.playStation != null) com.limelight.shell.ps.playStationStatsColors()
-                else overVideoColors(appearance, com.limelight.shell.ui.systemAccentHue(activity))
+            val colors = activity.intent.streamSide().statsColors(appearance, com.limelight.shell.ui.systemAccentHue(activity))
             // The size as the stream read it: this game's value over the profile, on a console the PlayStation settings
             val panel = StreamStatsPanel(StatsPosition.read(com.limelight.shell.settings.GameSettingsStore.overlay(activity, settings)),
                 compact, colors, enabled, appearance, arrivedAtStart = false, size = activity.prefConfig.statsSize)

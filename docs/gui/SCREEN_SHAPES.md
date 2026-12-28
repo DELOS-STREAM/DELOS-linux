@@ -259,7 +259,8 @@ The geometry is in pure functions with unit tests over the stages 1099 × 957, 1
    shorter.
 6. Off a compact stage the start screen's **PC | PlayStation** switch sits on the bar's line between the clusters
    (`LocalStatusBarEdges`, `TabRowLayout.between`), 24 bar px from each: centred on the stage while that leaves the
-   gap, else in the middle of the room; a switch wider than the room scrolls in it.
+   gap, else in the middle of the room. Where it does not fit, on every stage: the unselected tabs lose their labels, then the wordmark
+   goes, then the battery's percentage, then the L1 / R1 badges (`headerStep`, owner, 2026-12-27); the selected label is never cut.
 
 ### 6.3 Hint bar
 
@@ -766,7 +767,11 @@ extra is:
 | `home` | `--es preview_state <loading\|no_pc\|offline>`: Home's messages |
 | `overview` | Home with the game overview (D-pad Down 3 s after the start). `--es preview_section <about\|media\|details\|streaming\|links\|similar>` focuses a section, `--ez preview_story true` opens the story |
 | `artwork`, `artwork_filter` | The Artwork screen; `artwork_filter` opens its filter sheet (Y) |
-| `devices`, `start`, `pair_pc` | `start --ez preview_ps true` is the PlayStation side with three consoles (`--es preview_state empty`: none) |
+| `devices`, `start`, `pair_pc` | `start --ez preview_ps true` is the PlayStation side with three consoles (`--es preview_state empty`: none); `--ez preview_xbox true` is the XBOX side: `--es preview_state <ready\|one\|four\|six\|many\|no_console\|trouble\|expired_account\|loading\|setup\|no_picture\|no_recent\|no_hours\|no_plan\|bare\|menu>`, `--ez preview_cloud false`, `--es preview_focus <game_pass\|settings\|add>`; `--ez preview_xbox_tab true` shows its tab beside the PC or PlayStation side |
+| `xbox_sign_in` | The notice; `--es preview_state <code\|asking\|expired\|refused\|no_network>` |
+| `xbox_consoles` | `--es preview_state <searching\|found\|none>` |
+| `xbox_problem` | `--es preview_state <off\|unreachable\|service\|sign_in\|other_device\|cloud\|idle\|playtime>` |
+| `xbox_settings`, `xbox_settings_search` | `--es preview_tab <stream\|picture\|controls\|audio\|account>` |
 | `ps_model` | "Which console?" over the PlayStation side |
 | `pair` | `--es preview_state otp`: a one-time code |
 | `pair_ps` | `--es preview_state <searching\|none\|found\|sign_in\|internet\|pin\|pin_typed\|done>` |
@@ -784,7 +789,8 @@ extra is:
 | `boot`, `create_profile` | `create_profile --ez preview_editing true`: another avatar for the current profile |
 | `tutorial` | Replays the tutorial with Settings as its return screen. `--es preview_page <input\|chapter_…\|lesson_…\|end>` opens a page, `--ez preview_touch`, `--ez preview_first true` (the first launch's end page) |
 | `benchmark` | `--es preview_state <result\|device\|running\|cannot>` |
-| `loader`, `loader_ps` | The launch scene, the PlayStation loader |
+| `loader`, `loader_ps`, `loader_xbox` | The launch scene, the PlayStation and the XBOX loader |
+| any | `--es preview_input <controller\|keyboard\|pointer\|touch>`: the input the hints are written for |
 | `launch` | The launch overlay with its cancel; `--ez preview_reduced true` is the calm scene |
 | `result` | `--es preview_state lost --ez preview_details true`: a lost connection with its details open |
 | `update` | `--es preview_state <offer\|offer_page\|permission\|downloading\|downloading_unknown\|verified\|installing\|failed_…>` |

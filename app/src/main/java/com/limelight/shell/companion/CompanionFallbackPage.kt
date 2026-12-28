@@ -1,5 +1,6 @@
 package com.limelight.shell.companion
 
+import com.limelight.shell.side.PlatformSide
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,7 +31,7 @@ import kotlin.math.roundToInt
  */
 internal data class FallbackPage(val context: ShellContext) : CompanionPage {
     override val key: String get() = "fallback"
-    override val playStation: Boolean get() = context.playStation
+    override val side: PlatformSide get() = context.side
 
     @Composable
     override fun Content() = CompanionFullPage {
@@ -73,17 +74,26 @@ internal data class FallbackPage(val context: ShellContext) : CompanionPage {
 /** Nothing is paired yet: a short welcome and the one thing to do (docs/DUAL_SCREEN.md). */
 internal data class WelcomePage(val context: ShellContext) : CompanionPage {
     override val key: String get() = "welcome"
-    override val playStation: Boolean get() = context.playStation
+    override val side: PlatformSide get() = context.side
 
     @Composable
     override fun Content() = CompanionFullPage {
-        val console = context.playStation
+        val note = when (context.side) {
+            PlatformSide.PC -> R.string.companion_welcome_text
+            PlatformSide.PLAYSTATION -> R.string.ps_start_pair_note
+            PlatformSide.XBOX -> R.string.xbox_start_setup_note
+        }
+        val action = when (context.side) {
+            PlatformSide.PC -> R.string.companion_shell_find_pc
+            PlatformSide.PLAYSTATION -> R.string.ps_step_find
+            PlatformSide.XBOX -> R.string.xbox_step_sign_in
+        }
         MessageBox(
-            stringResource(R.string.companion_screen_boot), stringResource(if (console) R.string.ps_start_pair_note else R.string.companion_welcome_text),
-            if (console) Symbols.CONSOLE_PS5 else Symbols.DESKTOP_WINDOWS, short = if (console) "" else stringResource(R.string.companion_welcome_short),
+            stringResource(R.string.companion_screen_boot), stringResource(note), context.side.deviceIcon,
+            short = if (context.side == PlatformSide.PC) stringResource(R.string.companion_welcome_short) else "",
         )
         context.onFind?.let {
-            CompanionActions(listOf(CompanionAction(stringResource(if (console) R.string.ps_step_find else R.string.companion_shell_find_pc), Symbols.SEARCH, it, primary = true)))
+            CompanionActions(listOf(CompanionAction(stringResource(action), if (context.side == PlatformSide.XBOX) Symbols.ACCOUNT_CIRCLE else Symbols.SEARCH, it, primary = true)))
         }
     }
 }

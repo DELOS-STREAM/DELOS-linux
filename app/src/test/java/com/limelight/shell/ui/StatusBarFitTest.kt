@@ -165,4 +165,16 @@ class StatusBarFitTest {
         assertEquals(listOf(0f..100f, 350f..900f), dragSpans(1000f, listOf(900f..1100f, 100f..300f, 250f..350f)))
         assertEquals(listOf(0f..1000f), dragSpans(1000f, emptyList()))
     }
+
+    @Test
+    fun aHeaderWithTabsGivesUpInTheOwnersOrder() {
+        val tabs = HeaderTabs(full = 700f, icons = 500f, bare = 380f, gap = 24f)
+        // Each step frees more of the bar's clusters
+        fun step(room: Float) = headerStep(tabs) { room + when (it) { HeaderStep.FULL, HeaderStep.ICONS -> 0f; HeaderStep.NO_WORDMARK -> 60f; else -> 110f } }
+        val steps = (900 downTo 200).map { step(it.toFloat()) }
+        assertEquals(HeaderStep.entries, steps.distinct())
+        assertEquals("the last one where nothing fits", HeaderStep.NO_SHOULDERS, step(0f))
+        // Two tabs only lose their labels, as before there was a third
+        assertEquals(listOf(HeaderStep.FULL, HeaderStep.ICONS), (900 downTo 0).map { r -> headerStep(tabs.copy(last = HeaderStep.ICONS)) { r.toFloat() } }.distinct())
+    }
 }

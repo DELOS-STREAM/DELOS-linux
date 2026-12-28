@@ -142,6 +142,7 @@ import com.limelight.shell.screens.rememberProfilePlaytime
 import com.limelight.shell.screens.sideMenuHeaderNeed
 import com.limelight.shell.ui.SideMenuLayer
 import com.limelight.shell.ui.SideMenuScroll
+import com.limelight.shell.xbox.XboxSideRows
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.StatusBar
 import com.limelight.shell.ui.Symbols
@@ -342,7 +343,7 @@ fun Shell(
         val r = streamResult ?: return@LaunchedEffect
         // Cleared only once it has been taken over below (the change restarts this effect)
         val playStation = r.consoleId.isNotEmpty()
-        if (playStation) com.limelight.shell.ps.PsMode.set(true) else if (r.pcUuid.isNotEmpty()) repo.selectPc(r.pcUuid)
+        if (playStation) com.limelight.shell.side.ShellSide.set(com.limelight.shell.side.PlatformSide.PLAYSTATION) else if (r.pcUuid.isNotEmpty()) repo.selectPc(r.pcUuid)
         if (profiles.all.isNotEmpty() && shell.screen !is Screen.Boot && shell.screen !is Screen.CreateProfile) shell.navigate(if (playStation) Screen.Start else Screen.Home)
         if (r.kind == StreamResultKind.HOST_CLOSED) {
             results.value = null
@@ -973,6 +974,9 @@ fun Shell(
                         is Screen.PairPs -> com.limelight.shell.ps.PsPairScreen(screen)
                         is Screen.PsSettings -> com.limelight.shell.ps.PsSettingsScreen(profileStore, appearance, update, screen.ps5, screen.startTab, screen.startRow)
                         is Screen.PsSettingsSearch -> com.limelight.shell.ps.PsSettingsScreen(profileStore, appearance, update, screen.ps5, search = true)
+                        is Screen.Xbox -> if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.XboxScreen(screen)
+                        is Screen.XboxSettings -> if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.XboxSettingsScreen(profileStore, screen.startTab, screen.startRow)
+                        is Screen.XboxSettingsSearch -> if (com.limelight.shell.xbox.XBOX_BUILT) com.limelight.shell.xbox.XboxSettingsScreen(profileStore, search = true)
                         is Screen.Artwork -> ArtworkScreen(screen)
                         is Screen.GameSettings -> GameSettingsScreen(screen, profileStore, appearance)
                         Screen.DebugInfo -> DebugInfoScreen()
@@ -1018,6 +1022,7 @@ fun Shell(
                                 Screen.Settings -> res.getString(R.string.devices_pc_settings)
                                 is Screen.PsSettings -> res.getString(R.string.ps_settings_model, com.limelight.shell.ps.PsModel.of(s.ps5).fullName)
                                 is Screen.PsSettingsSearch -> res.getString(R.string.ps_settings_model, com.limelight.shell.ps.PsModel.of(s.ps5).fullName)
+                                is Screen.XboxSettings, is Screen.XboxSettingsSearch -> res.getString(R.string.xbox_settings_title)
                                 else -> null
                             },
                         )
@@ -1045,7 +1050,8 @@ fun Shell(
                     backdrop = backdropHaze.takeUnless { tv },
                     drag = if (sideDrag.engaged) ({ sideDrag.progress }) else null,
                     header = {
-                        SideMenuHeader(
+                        if (com.limelight.shell.xbox.xboxSideMenu(shell)) com.limelight.shell.xbox.XboxSideHeader()
+                        else SideMenuHeader(
                             avatar = { profile?.let { AvatarBadge(it.look, 72f, 40f) } },
                             name = profile?.name ?: "Delos", // l10n-ignore
                             pc = pc?.let { SidePc(it.name, SidePcState.of(it, connecting = shell.launch?.pc?.uuid == it.uuid)) },
@@ -1053,6 +1059,10 @@ fun Shell(
                         )
                     },
                 ) { first ->
+                    if (com.limelight.shell.xbox.xboxSideMenu(shell)) {
+                        XboxSideRows(first)
+                        return@SideMenuLayer
+                    }
                     val hiddenCount = (library as? Library.Ready)?.hiddenCount ?: 0
                     val hiddenRow = showsHiddenRow(shell.screen, library, showHidden)
                     val hapticsRow = com.limelight.shell.ui.uiHapticsAvailable()
@@ -1260,6 +1270,8 @@ private fun ShellBackdrop(shell: ShellState, appearance: Appearance, colors: Del
 private fun ShellHints(shell: ShellState, library: Library, pcs: List<Pc>, tracker: FocusTracker, keys: GlobalKeys) {
     val res = textResources()
     val metadata = LocalGameMetadata.current
+    // While the account's consoles are looked for there is nothing to choose
+    val searching = com.limelight.shell.xbox.XBOX_BUILT && shell.layer == null && (shell.screen as? Screen.Xbox)?.step == com.limelight.shell.xbox.XboxStep.Consoles && com.limelight.shell.xbox.rememberXbox().account.collectAsStateWithLifecycle().value.let { it.listed == null && it.loading }
     val note = (library as? Library.Ready)?.takeIf { shell.screen == Screen.Home && shell.layer == null && shell.overviewGame == null }?.let { ready ->
         val shown = if (metadata.filters.active) ready.apps.count { metadata.filters.matches(it, metadata.entry(ready.pc, it).data) } else ready.apps.size
         if (shown == ready.apps.size) res.getQuantityString(R.plurals.shell_home_apps_on_pc, shown, shown, ready.pc.name)
@@ -1267,7 +1279,7 @@ private fun ShellHints(shell: ShellState, library: Library, pcs: List<Pc>, track
     }
     val filterHint = (library as? Library.Ready)?.takeIf { it.apps.isNotEmpty() }?.let { filterHintLabel(res, metadata.filters) }
     // Written for a controller, shown for the input in use (a finger, a mouse, a keyboard: ui/HintKinds.kt)
-    val hintEntries = hints(res, shell, tracker.adjustable, tracker.hasContextMenu, filterHint).adaptedTo(ControllerGlyphs.kind)
+    val hintEntries = hints(res, shell, tracker.adjustable, tracker.hasContextMenu, filterHint).filterNot { searching && it.glyph == Glyph.A }.adaptedTo(ControllerGlyphs.kind)
     com.limelight.shell.companion.PublishCompanionContext(library, pcs)
     // A tap on the Filter pill (no controller in use) does what Y does: opens the library's filters
     HintBarLayer(shell, hintEntries, note) { if (keys.canFilter()) keys.onFilter?.invoke() }
@@ -1284,7 +1296,7 @@ private fun HintBarLayer(shell: ShellState, entries: List<Hint>, note: String?, 
         )
         Box(Modifier.graphicsLayer { alpha = viewerHintsAlpha }) {
             com.limelight.shell.ui.ZoomedBar {
-                HintBar(entries, note = note, noteLabel = if (note != null) res.getString(R.string.shell_hint_library_label) else null, onTap = onTap)
+                CompositionLocalProvider(LocalDelosColors provides com.limelight.shell.ui.onBackdrop()) { HintBar(entries, note = note, noteLabel = if (note != null) res.getString(R.string.shell_hint_library_label) else null, onTap = onTap) }
             }
         }
     }
@@ -1307,7 +1319,7 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
     }
     return when (shell.layer) {
         is Layer.Context -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, if (shell.menuPath.isEmpty()) R.string.shell_hint_close else R.string.shell_hint_back))
-        Layer.Side -> adjust + listOf(hint(Glyph.A, R.string.shell_hint_change), hint(Glyph.B, R.string.shell_hint_close))
+        Layer.Side -> adjust + listOf(hint(Glyph.A, if (com.limelight.shell.xbox.xboxSideMenu(shell)) R.string.shell_hint_select else R.string.shell_hint_change), hint(Glyph.B, R.string.shell_hint_close))
         // Space toggles a chip and Return applies the choices (FilterChip), so the keyboard's hints name those keys
         Layer.Filters -> if (ControllerGlyphs.kind == InputKind.KEYBOARD) listOf(
             Hint(Glyph.Cap(InputCap.SPACE), res.getString(R.string.shell_hint_select)), Hint(Glyph.Cap(InputCap.RETURN), res.getString(R.string.shell_hint_apply)),
@@ -1350,15 +1362,16 @@ private fun hints(res: ShellText, shell: ShellState, adjustable: Boolean, option
                 }
             }
             Screen.Settings -> adjust + listOfNotNull(hint(Glyph.L1, R.string.shell_hint_previous_tab), hint(Glyph.R1, R.string.shell_hint_next_tab), hint(Glyph.Y, R.string.shell_hint_search), hint(Glyph.A, R.string.shell_hint_change), optionsHint, hint(Glyph.B, R.string.shell_hint_back))
-            Screen.SettingsSearch, is Screen.PsSettingsSearch -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
+            Screen.SettingsSearch, is Screen.PsSettingsSearch, is Screen.XboxSettingsSearch -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
             Screen.Start -> listOfNotNull(hint(Glyph.A, com.limelight.shell.screens.StartFocus.aHint(shell.startFocus)), hint(Glyph.MENU_LEFT, R.string.shell_hint_menu), optionsHint)
             is Screen.Boot -> emptyList() // The intro says what to press itself
             is Screen.Tutorial -> emptyList() // Each page owns its input-aware hints
             is Screen.DeviceBenchmark -> emptyList() // The page owns its hints and its note
             is Screen.CreateProfile -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
             is Screen.PairPc -> listOfNotNull(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back), optionsHint)
+            is Screen.Xbox -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
             is Screen.PairPs -> listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))
-            is Screen.PsSettings -> adjust + listOfNotNull(hint(Glyph.L1, R.string.shell_hint_previous_tab), hint(Glyph.R1, R.string.shell_hint_next_tab), hint(Glyph.Y, R.string.shell_hint_search), hint(Glyph.A, R.string.shell_hint_change),
+            is Screen.PsSettings, is Screen.XboxSettings -> adjust + listOfNotNull(hint(Glyph.L1, R.string.shell_hint_previous_tab), hint(Glyph.R1, R.string.shell_hint_next_tab), hint(Glyph.Y, R.string.shell_hint_search), hint(Glyph.A, R.string.shell_hint_change),
                 optionsHint, hint(Glyph.B, R.string.shell_hint_back))
             is Screen.Pin -> listOf(hint(Glyph.B, R.string.shell_hint_cancel))
             Screen.DebugInfo -> adjust + listOf(hint(Glyph.A, R.string.shell_hint_select), hint(Glyph.B, R.string.shell_hint_back))

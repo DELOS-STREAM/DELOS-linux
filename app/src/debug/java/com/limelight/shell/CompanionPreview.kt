@@ -40,7 +40,7 @@ import kotlinx.coroutines.flow.StateFlow
  * `adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellActivity --es preview_screen companion --es preview_state <state>`
  * where `<state>` is `shell` (a game focused, nothing runs; the default), `shell_running` (it runs), `shell_other` (another game runs),
  * `worst_genres` (ten genres), `shell_art` (a picture), `shell_long` (a long name), the settings help `help`, `help_long`, `help_short`, `help_game`, `help_unavailable` (with a value), `help_debug` (eight
- * lines of details), `help_palette`, `help_background` and `worst_help` (the six-sentence help), `idle` (no page: the clock), `fallback_ps`, `welcome`, `welcome_ps`, `help_ps` (a PlayStation setting), `stream` (statistics and
+ * lines of details), `help_palette`, `help_background` and `worst_help` (the six-sentence help), `idle` (no page: the clock), `fallback_ps`, `welcome`, `welcome_ps`, `help_ps` (a PlayStation setting), `xbox_console`, `xbox_card` and `xbox_step` (the XBOX side's pages), `stream` (statistics and
  * the tiles; its fake menu has 30 special keys and 12 commands, so the sheets page), `stream_ps` (a PlayStation stream's tiles), `typing` (the keyboard); add
  * `--es preview_sheet <name>` (a `ControlSheet`: overlay, bitrate, upscaler, frame_gen, brightness, more, keys, commands, mouse, main_touch, onscreen,
  * touch_controls, picture_fit, rumble, gyro_aim, gyro_smoothing, ambient) to open a page of the Controls. Combine with
@@ -170,10 +170,10 @@ internal object CompanionPreview {
         "shell_other" -> shell(GamePage(game(false, "Hades")))
         "worst_genres" -> shell(GamePage(game(false, null, WORST_GENRES)))
         "idle", "fallback" -> shell()
-        "fallback_ps" -> CompanionState.Shell(null, emptyList(), ShellContext(CompanionHostLine("PS5-Obyvak", "Paired \u00b7 PlayStation 5", null), welcome = false, playStation = true))
+        "fallback_ps" -> CompanionState.Shell(null, emptyList(), ShellContext(CompanionHostLine("PS5-Obyvak", "Paired \u00b7 PlayStation 5", null), welcome = false, side = com.limelight.shell.side.PlatformSide.PLAYSTATION))
         "welcome" -> CompanionState.Shell(null, emptyList(), context.copy(welcome = true, onFind = { android.util.Log.i("CompanionPreview", "find a PC") }))
-        "welcome_ps" -> CompanionState.Shell(null, emptyList(), ShellContext(null, welcome = true, playStation = true, onFind = { android.util.Log.i("CompanionPreview", "find a console") }))
-        "help_ps" -> shell(SettingsHelpPage(help("help").copy(identity = "preview/ps", playStation = true)))
+        "welcome_ps" -> CompanionState.Shell(null, emptyList(), ShellContext(null, welcome = true, side = com.limelight.shell.side.PlatformSide.PLAYSTATION, onFind = { android.util.Log.i("CompanionPreview", "find a console") }))
+        "help_ps" -> shell(SettingsHelpPage(help("help").copy(identity = "preview/ps", side = com.limelight.shell.side.PlatformSide.PLAYSTATION)))
         "shell_art" -> shell(GamePage(game(false, null).copy(logo = CompanionFakesContent.portal(900, 300))))
         "shell_square" -> shell(GamePage(game(false, null).copy(logo = CompanionFakesContent.portal(600, 600), completionSeconds = null)))
         "shell_long" -> shell(GamePage(game(false, null, WORST_GENRES).copy(name = "The Remarkably Extended Chronicles of an Improbable Journey: Collector's Edition")))

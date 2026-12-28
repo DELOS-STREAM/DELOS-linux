@@ -2,7 +2,9 @@ package com.limelight.shell.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -116,6 +118,31 @@ fun fitStatusBar(width: Float, sideLeft: Float, sideRight: Float, minGap: Float,
 }
 
 /**
+ * What a header with a screen's own tabs on its line gives up, in this order, so that the selected tab's label is never cut (owner,
+ * 2026-12-27; docs/DESIGN_SYSTEM.md, Tabs): the labels of the other tabs, the logo's wordmark, the battery's percentage, the tabs'
+ * L1 / R1 badges. The same steps for every side of the start screen.
+ */
+enum class HeaderStep { FULL, ICONS, NO_WORDMARK, NO_PERCENT, NO_SHOULDERS }
+
+/**
+ * The widths of a tab row on the bar's line, raw pixels: with every label ([full]), with the longest one as the selected tab's ([icons], so
+ * the step does not change with the selection) and that without the badges ([bare]); [gap]: its air to the bar's clusters; [last]: the
+ * furthest the header goes for them (two tabs only lose their labels and then scroll, as before there was a third).
+ */
+@Immutable
+data class HeaderTabs(val full: Float, val icons: Float, val bare: Float, val gap: Float, val last: HeaderStep = HeaderStep.entries.last())
+
+/** The first [HeaderStep] in which [tabs] fit between the bar's clusters: [room] is what they leave in a step (less nothing); the last one where none does. */
+fun headerStep(tabs: HeaderTabs, room: (HeaderStep) -> Float): HeaderStep = HeaderStep.entries.filter { it <= tabs.last }.firstOrNull { step ->
+    val width = when (step) {
+        HeaderStep.FULL -> tabs.full
+        HeaderStep.NO_SHOULDERS -> tabs.bare
+        else -> tabs.icons
+    }
+    width <= room(step) - 2f * tabs.gap
+} ?: tabs.last
+
+/**
  * What the status bar tells the screen under it, raw pixels from the stage's left edge (-1 until it is laid out): where its left cluster
  * (a desktop window's buttons on that side, the back button, the brand) ends and where its right cluster (Wi-Fi, battery, clock, a desktop
  * window's buttons on that side) starts. The start screen's mode switch on the bar's line stays between them.
@@ -124,6 +151,10 @@ fun fitStatusBar(width: Float, sideLeft: Float, sideRight: Float, minGap: Float,
 class StatusBarEdges {
     var leftEndPx by mutableIntStateOf(-1)
     var rightStartPx by mutableIntStateOf(-1)
+
+    /** The tabs a screen has on the bar's line now, and what the header gave up for them ([headerStep]). */
+    var tabs by mutableStateOf<HeaderTabs?>(null)
+    var step by mutableStateOf(HeaderStep.FULL)
 
     /**
      * What a screen draws on the bar's line that takes clicks (the start screen's mode switch), by element: its bounds in the window's

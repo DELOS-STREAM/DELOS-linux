@@ -65,6 +65,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.BackgroundKind
+import com.limelight.shell.side.PlatformSide
+import com.limelight.shell.side.ShellSide
+import com.limelight.shell.side.SideFades
+import com.limelight.shell.side.rememberSideFades
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -136,16 +140,34 @@ fun Backdrop(appearance: Appearance, colors: DelosColors, hero: GameArt?, modifi
         // The game's colors come from its cover (the game background's while the cover's are unknown)
         val known = matching && (HeroBitmaps.coverKnown(hero.id) || HeroBitmaps.huesKnown(hero.id))
         val gameHues = if (matching) HeroBitmaps.gameColors(hero.id) else null
-        // The PlayStation mode has its own background in place of the user's kind. It fades in over the user's (kept at full
-        // opacity underneath) and out again: two half-transparent layers over each other would show the dark base between them.
-        // A TV switches it at once, as it switches screens: the fade re-rendered the backdrop's cached texture in every frame of the
-        // 700 ms (docs/gui/PERFORMANCE.md)
-        val playStation by com.limelight.shell.ps.PsMode.active.collectAsState()
-        val swiping = com.limelight.shell.ps.PsMode.swiping
-        val swipeTransition = com.limelight.shell.ps.PsMode.swipeTransition
-        val psAlpha by animateFloatAsState(if (playStation) 1f else 0f, tween(if (appearance.reducedMotion || swipeTransition || tv) 0 else 700), label = "psBackground")
-        val backgroundOn = if (swipeTransition) playStation else psAlpha > 0f
-        if (swiping || if (swipeTransition) !playStation else psAlpha < 1f) {
+        // A console's side has its own background in place of the user's kind. It fades in over the user's (kept at full opacity
+        // underneath) and out again (SideFades). A TV switches it at once, as it switches screens: the fade re-rendered the backdrop's
+        // cached texture in every frame of the 700 ms (docs/gui/PERFORMANCE.md)
+        val side by ShellSide.active.collectAsState()
+        val swiping = ShellSide.swiping
+        // After a swipe, which moved the backgrounds itself, the side that was chosen shows at once
+        val settled = ShellSide.swipeTransition
+        val fades = rememberSideFades(side, millis = if (appearance.reducedMotion || settled || tv) 0 else 700)
+        val shownSides = PlatformSide.shown
+        val ownShows by remember(side, swiping, settled) {
+            derivedStateOf { swiping || if (settled) side == PlatformSide.PC else !fades.covered(PlatformSide.PC) }
+        }
+        val sideBackgrounds: @Composable (Boolean) -> Unit = { overVignette ->
+            shownSides.forEachIndexed { page, it ->
+                val background = it.background
+                if (background != null && it.overVignette == overVignette) key(it) {
+                    val shows by remember(side, swiping, settled) { derivedStateOf { swiping || if (settled) side == it else fades.alpha(it) > 0f } }
+                    if (shows) background(appearance, Modifier.graphicsLayer {
+                        alpha = when {
+                            ShellSide.swiping -> SideFades.swiped(page, ShellSide.swipePosition, shownSides.size)
+                            settled -> if (side == it) 1f else 0f
+                            else -> fades.alpha(it)
+                        }
+                    })
+                }
+            }
+        }
+        if (ownShows) {
             if (appearance.background == BackgroundKind.STILL) {
                 StillBackground(colors, heroActive = heroOn)
             } else if (tv && tvPattern(appearance.background, colors)) {
@@ -160,13 +182,7 @@ fun Backdrop(appearance: Appearance, colors: DelosColors, hero: GameArt?, modifi
                 )
             }
         }
-        if (swiping || backgroundOn) com.limelight.shell.ps.PlayStationBackground(appearance.reducedMotion, Modifier.graphicsLayer {
-            alpha = when {
-                com.limelight.shell.ps.PsMode.swiping -> com.limelight.shell.ps.PsMode.swipePosition.coerceIn(0f, 1f)
-                swipeTransition -> if (playStation) 1f else 0f
-                else -> psAlpha
-            }
-        })
+        sideBackgrounds(false)
         // The PlayStation background's dust is made ahead, off the main thread, so switching to it does not jerk
         var backdropSize by remember { mutableStateOf(androidx.compose.ui.unit.IntSize.Zero) }
         LaunchedEffect(backdropSize) { if (!tv) com.limelight.shell.ps.PsDustCache.prewarm(backdropSize) }
@@ -175,6 +191,7 @@ fun Backdrop(appearance: Appearance, colors: DelosColors, hero: GameArt?, modifi
             if (tv) Modifier.smallBaked({ 1f }) { drawVignette(scrim) } else Modifier.drawBehind { drawVignette(scrim) }
         }
         Box(Modifier.fillMaxSize().onSizeChanged { backdropSize = it }.then(vignette))
+        sideBackgrounds(true)
     }
 }
 

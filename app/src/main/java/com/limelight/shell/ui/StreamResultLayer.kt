@@ -50,6 +50,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.em
+import androidx.compose.runtime.Immutable
 import com.limelight.shell.StreamResult
 import dev.chrisbanes.haze.HazeState
 
@@ -67,7 +68,6 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
     val open by rememberUpdatedState(result != null)
     AnimatedVisibility(result != null, enter = fadeIn(tween(350)), exit = fadeOut(tween(350))) {
         val r = shown ?: return@AnimatedVisibility
-        var expanded by remember(r.id) { mutableStateOf(detailsOpen) }
         val retry = remember { FocusRequester() }
         InitialFocus(retry, r.id)
         androidx.compose.runtime.CompositionLocalProvider(LocalDelosColors provides remember(theme) { theme.onScrim() }) {
@@ -85,64 +85,85 @@ fun StreamResultLayer(result: StreamResult?, haze: HazeState, reducedMotion: Boo
                 .contentAreaPadding(reach = FocusSpacing.PILL.reach(PILL_HEIGHT)),
             contentAlignment = Alignment.Center,
         ) {
-            // A compact stage keeps the card 48 px from the edges and sets the face and the headline smaller
-            val stage = LocalStage.current
-            val compact = stage.compact
-            // Smaller before overflowing (L12, inventory G-01): what the block is too tall for its area comes off the face first (down to
-            // FACE_MIN, then it goes), then off the details box (down to DETAILS_MIN); measured, so it holds at every size and language
-            val k = stage.dpPerPx * androidx.compose.ui.platform.LocalDensity.current.density
-            var overflow by remember(r.id, expanded, stage.stageWidth, stage.stageHeight) { androidx.compose.runtime.mutableFloatStateOf(0f) }
-            val faceFull = 220f * stage.compactScale
-            val faceSide = faceFull - overflow
-            val face = if (faceSide >= FACE_MIN) faceSide else 0f
-            val faceTaken = if (face > 0f) faceFull - face else faceFull + RESULT_GAP
-            val detailsMax = ((if (compact) 200f else 280f) - (overflow - faceTaken).coerceAtLeast(0f)).coerceAtLeast(DETAILS_MIN)
-            androidx.compose.foundation.layout.BoxWithConstraints {
-                val room = constraints.maxHeight / k
-            // The actions and Details breathe apart around the focused one (docs/DESIGN_SYSTEM.md, "Breathing row")
-            FocusColumn(RESULT_GAP, Modifier
-                .then(if (compact) Modifier.padding(horizontal = Compact.MARGIN.px) else Modifier)
-                .wrapContentHeight(unbounded = true)
-                .onSizeChanged { val extra = it.height / k - room; if (extra > 0.5f) overflow += extra }) {
-                if (face > 0f) FaceBadge(r.id, reducedMotion, face)
-                BasicText(
-                    r.title,
-                    style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (if (compact) 42 else 52).tpx, textAlign = TextAlign.Center),
-                    modifier = Modifier.padding(top = 8.px),
-                )
-                BasicText(
-                    r.sentence,
-                    style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 28.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center),
-                    modifier = Modifier.widthIn(max = 1000.px),
-                )
-                FocusRow(FocusSpacing.PILL, gap = if (compact) Compact.BUTTON_GAP else 24f, Modifier.gapBefore(RESULT_GAP + 12f)) {
-                    PillButton(stringResource(R.string.stream_result_try_again), Symbols.REFRESH, onRetry, Modifier.focusRequester(retry), primary = true)
-                    PillButton(stringResource(R.string.stream_result_back_to_library), Symbols.LIBRARY, onBack, clickCue = Cue.BACK)
-                }
-                r.details?.takeIf { it.isNotBlank() }?.let { details ->
-                    DetailsToggle(expanded, Modifier.gapBefore(RESULT_DETAILS.gap)) { expanded = !expanded }
-                    AnimatedVisibility(expanded, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) {
-                        val shape = RoundedCornerShape(28.px)
-                        val detailsScroll = rememberScrollState()
-                        BasicText(
-                            details,
-                            style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 22.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Start),
-                            modifier = Modifier
-                                .widthIn(max = (if (compact) minOf(1100f, stage.stageWidth - 2f * Compact.MARGIN) else 1100f).px)
-                                .heightIn(max = detailsMax.px)
-                                .clip(shape)
-                                .background(colors.surface)
-                                .border(1.px, colors.line, shape)
-                                .smoothWheelScrolling(detailsScroll)
-                                .verticalScroll(detailsScroll)
-                                .padding(horizontal = 32.px, vertical = 22.px),
-                        )
-                    }
-                }
-            }
-            }
+            ResultColumn(
+                r.id, ResultPage(r.title, r.sentence, r.details, retry = stringResource(R.string.stream_result_try_again), back = stringResource(R.string.stream_result_back_to_library)),
+                reducedMotion, retry, onRetry, onBack, detailsOpen,
+            )
         }
         }
+    }
+}
+
+/** What a result page says and offers ([ResultColumn]): the [face]'s glyph [faceSize] px across at full size, the texts, the technical [details] and the two actions. */
+@Immutable
+internal class ResultPage(
+    val title: String, val sentence: String, val details: String?, val retry: String, val back: String,
+    val retryIcon: String = Symbols.REFRESH, val backIcon: String = Symbols.LIBRARY,
+    val face: String = Symbols.SENTIMENT_DISSATISFIED, val faceSize: Float = 220f,
+)
+
+/** The column of a result page, over the stream's result layer or on a screen of its own (an XBOX start that failed); [first] takes the focus. */
+@Composable
+internal fun ResultColumn(
+    id: Any, page: ResultPage, reducedMotion: Boolean, first: FocusRequester, onRetry: () -> Unit, onBack: () -> Unit, detailsOpen: Boolean = false,
+) {
+    val colors = LocalDelosColors.current
+    var expanded by remember(id) { mutableStateOf(detailsOpen) }
+    // A compact stage keeps the card 48 px from the edges and sets the face and the headline smaller
+    val stage = LocalStage.current
+    val compact = stage.compact
+    // Smaller before overflowing (L12, inventory G-01): what the block is too tall for its area comes off the face first (down to
+    // FACE_MIN, then it goes), then off the details box (down to DETAILS_MIN); measured, so it holds at every size and language
+    val k = stage.dpPerPx * androidx.compose.ui.platform.LocalDensity.current.density
+    var overflow by remember(id, expanded, stage.stageWidth, stage.stageHeight) { androidx.compose.runtime.mutableFloatStateOf(0f) }
+    val faceFull = page.faceSize * stage.compactScale
+    val faceSide = faceFull - overflow
+    val face = if (faceSide >= FACE_MIN) faceSide else 0f
+    val faceTaken = if (face > 0f) faceFull - face else faceFull + RESULT_GAP
+    val detailsMax = ((if (compact) 200f else 280f) - (overflow - faceTaken).coerceAtLeast(0f)).coerceAtLeast(DETAILS_MIN)
+    androidx.compose.foundation.layout.BoxWithConstraints {
+            val room = constraints.maxHeight / k
+        // The actions and Details breathe apart around the focused one (docs/DESIGN_SYSTEM.md, "Breathing row")
+        FocusColumn(RESULT_GAP, Modifier
+            .then(if (compact) Modifier.padding(horizontal = Compact.MARGIN.px) else Modifier)
+            .wrapContentHeight(unbounded = true)
+            .onSizeChanged { val extra = it.height / k - room; if (extra > 0.5f) overflow += extra }) {
+            if (face > 0f) FaceBadge(id, page.face, reducedMotion, face)
+            BasicText(
+                page.title,
+                style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (if (compact) 42 else 52).tpx, textAlign = TextAlign.Center, shadow = colors.backdropInk()),
+                modifier = Modifier.padding(top = 8.px),
+            )
+            BasicText(
+                page.sentence,
+                style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 28.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center),
+                modifier = Modifier.widthIn(max = 1000.px),
+            )
+            FocusRow(FocusSpacing.PILL, gap = if (compact) Compact.BUTTON_GAP else 24f, Modifier.gapBefore(RESULT_GAP + 12f)) {
+                PillButton(page.retry, page.retryIcon, onRetry, Modifier.focusRequester(first), primary = true)
+                PillButton(page.back, page.backIcon, onBack, clickCue = Cue.BACK)
+            }
+            page.details?.takeIf { it.isNotBlank() }?.let { details ->
+                DetailsToggle(expanded, Modifier.gapBefore(RESULT_DETAILS.gap)) { expanded = !expanded }
+                AnimatedVisibility(expanded, enter = fadeIn(tween(250)), exit = fadeOut(tween(200))) {
+                    val shape = RoundedCornerShape(28.px)
+                    val detailsScroll = rememberScrollState()
+                    BasicText(
+                        details,
+                        style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 22.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Start),
+                        modifier = Modifier
+                            .widthIn(max = (if (compact) minOf(1100f, stage.stageWidth - 2f * Compact.MARGIN) else 1100f).px)
+                            .heightIn(max = detailsMax.px)
+                            .clip(shape)
+                            .background(colors.surface)
+                            .border(1.px, colors.line, shape)
+                            .smoothWheelScrolling(detailsScroll)
+                            .verticalScroll(detailsScroll)
+                            .padding(horizontal = 32.px, vertical = 22.px),
+                    )
+                }
+            }
+    }
     }
 }
 
@@ -152,7 +173,7 @@ private const val DETAILS_MIN = 140f
 
 /** The sad face in an accent-tinted circle [side] px across: it settles in gently and then floats a little (not on a TV; fade only with reduced motion). */
 @Composable
-private fun FaceBadge(id: Long, reducedMotion: Boolean, side: Float) {
+private fun FaceBadge(id: Any, icon: String, reducedMotion: Boolean, side: Float) {
     val colors = LocalDelosColors.current
     val enter = remember(id) { Animatable(0f) }
     LaunchedEffect(id) { enter.animateTo(1f, tween(if (reducedMotion) 300 else 800, easing = EaseOut)) }
@@ -175,11 +196,11 @@ private fun FaceBadge(id: Long, reducedMotion: Boolean, side: Float) {
                 }
             }
             .clip(shape)
-            .background(colors.accent.copy(alpha = .16f))
-            .border(2.px, colors.accent.copy(alpha = .42f), shape),
+            .background(colors.faceFill)
+            .border(2.px, colors.faceLine, shape),
         contentAlignment = Alignment.Center,
     ) {
-        Symbol(Symbols.SENTIMENT_DISSATISFIED, (side * 128f / 220f).tpx, colors.accentText, filled = true)
+        Symbol(icon, (side * 128f / 220f).tpx, colors.accentText, filled = true)
     }
 }
 

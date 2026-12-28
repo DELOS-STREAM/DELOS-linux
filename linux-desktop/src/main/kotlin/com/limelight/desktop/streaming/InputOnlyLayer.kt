@@ -27,7 +27,7 @@ import com.limelight.shell.ui.systemAccentHue
 internal fun InputOnlyLayer(stream: NativeStream) {
     val prefs = remember(stream) { ProfileStore.currentSettings(stream) }
     val appearance = remember(prefs) { AppearanceStore { prefs }.appearance.value }
-    val colors = remember(appearance) { overVideoColors(appearance, systemAccentHue(stream), playStation = false) }
+    val colors = remember(appearance) { overVideoColors(appearance, systemAccentHue(stream)) }
     CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides appearance.reducedMotion) {
         Stage(appearance.stageSize) {
             val k = LocalStage.current.dpPerPx * LocalDensity.current.density

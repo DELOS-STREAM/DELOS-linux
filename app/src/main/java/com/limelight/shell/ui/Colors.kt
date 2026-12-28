@@ -1,6 +1,7 @@
 package com.limelight.shell.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
@@ -8,9 +9,11 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.Palette
+import com.limelight.shell.side.PlatformSide
 
 /**
  * Color tokens of the new UI. Same formulas as applyTheme() in the prototype: everything is derived
@@ -48,12 +51,51 @@ data class DelosColors(
     val accentText: Color = accent,
     val accent2Text: Color = accent2,
     val accent3Text: Color = accent3,
-    /** A mark (a tick, a switch's knob) on an [accent2] fill or on the gradient from [accent] to it ([Legibility.markOn]). */
+    /** A mark (a tick, a switch's knob) on an [accent2] fill or on the gradient from [fill] to it ([Legibility.markOn]). */
     val onAccent2: Color = onAccent,
     /** What sits on an [accent3] fill ([Legibility.inkOn]). */
     val onAccent3: Color = onAccent,
+    /**
+     * The solid fill of what is selected, on or the main action (the selected tab, a primary button, a switch): [accent], except where the
+     * theme rings and fills in two colours (XBOX).
+     */
+    val fill: Color = accent,
+    /** What sits on a [fill] ([Legibility.inkOn]). */
+    val onFill: Color = onAccent,
+    /** The far end of a slider's fill, which begins in [fill]. */
+    val progress: Color = accent2,
+    /** A second text that stands on the background itself, where a moving picture needs more than [text2] ([OnBackdrop]); unspecified: [text2], [text3]. */
+    val backdropText: Color = Color.Unspecified,
+    /** The fine shadow of the letters there; transparent: none. */
+    val backdropShadow: Color = Color.Transparent,
+    /** The third text there; unspecified: [text3]. */
+    val backdropText3: Color = backdropText,
+    /** How far the texts there have the look of [backdropShadow]: 0 or 1, between them only while the theme changes. */
+    val backdropStrength: Float = if (backdropShadow.alpha > 0f) 1f else 0f,
+    /** The colours of states (online, fine, a warning, a problem) on this theme's own surfaces. */
+    val status: StatusInks = StatusInks(),
+    /** The edge of a control that is off, where its track is as light as the row under it; transparent: none. */
+    val offEdge: Color = Color.Transparent,
+    /** The rest of a slider's track. */
+    val track: Color = surface3,
+    /** The soft shadow under a small glass element at rest ([restShadow]), where the ground is as light as the glass; transparent: none. */
+    val restShadow: Color = Color.Transparent,
     /** The hairline just outside live glass, at its left and right ([glassHalo]). */
     val halo: Color = if (dark) GLASS_HALO else GLASS_HALO_LIGHT,
+)
+
+/**
+ * The state colours a theme draws on its own surfaces: a device that is [online], a check's result ([ok], [warn], [bad]) and the ranges of a
+ * slider past the safe one ([high], [over]). The defaults are every theme's but the PlayStation side's light one, whose ground is too pale for them.
+ */
+@Immutable
+data class StatusInks(
+    val online: Color = OnlineGreen,
+    val ok: Color = StatusColors.ok,
+    val warn: Color = StatusColors.warn,
+    val bad: Color = StatusColors.bad,
+    val high: Color = WarnOrange,
+    val over: Color = LowRed,
 )
 
 /**
@@ -63,8 +105,8 @@ data class DelosColors(
  */
 fun DelosColors.legible(): DelosColors =
     copy(
-        onAccent = Legibility.inkOn(accent, onAccent, accentHue), onAccent2 = Legibility.markOn(listOf(accent, accent2), onAccent2, accentHue),
-        onAccent3 = Legibility.inkOn(accent3, onAccent3, accentHue),
+        onAccent = Legibility.inkOn(accent, onAccent, accentHue), onAccent2 = Legibility.markOn(listOf(fill, accent2), onAccent2, accentHue),
+        onAccent3 = Legibility.inkOn(accent3, onAccent3, accentHue), onFill = Legibility.inkOn(fill, onFill, accentHue),
     ).readableOn(listOf(bg, bg2, surface.compositeOver(bg), surface2.compositeOver(bg), surface3.compositeOver(bg)))
 
 /** These colours for text that stands on nothing but the [scrim] over the app's background (the stream result), readable there too ([legible]). */
@@ -83,6 +125,7 @@ internal fun DelosColors.readableOn(surfaces: List<Color>): DelosColors {
     return copy(
         text2 = text2.lifted(), text3 = text3.lifted(),
         accentText = accentText.lifted(), accent2Text = accent2Text.lifted(), accent3Text = accent3Text.lifted(),
+        backdropText3 = if (backdropText3.isSpecified) backdropText3.lifted() else backdropText3,
     )
 }
 
@@ -131,14 +174,17 @@ val DelosColors.insetFill: Color get() = (if (dark) Color.White else text).copy(
 val DelosColors.accent3OnDark: Color get() = hsl(accent3Hue, 85f, 68f)
 
 /**
- * The three state colours of status text and glyphs: fine, a warning, a problem. Fixed in every palette and theme (the approved
- * trio A of the prototypes' status-colors.css); they stay readable on dark glass over any picture. Everything that colours a
- * state uses these, so no second warning colour appears.
+ * The three state colours of status text and glyphs: fine, a warning, a problem (the approved trio A of the prototypes'
+ * status-colors.css); they stay readable on dark glass over any picture. The app's own screens take them from the theme
+ * ([DelosColors.status]), what lies over the video from here, so no second warning colour appears.
  */
 object StatusColors {
     val ok = Color(0xFF9FEBBD)
     val warn = Color(0xFFFFD08A)
     val bad = Color(0xFFFFCDD4)
+
+    /** [warn] as a text on a theme's own background: a dark amber in a light theme. */
+    fun warnText(dark: Boolean): Color = if (dark) warn else Color(0xFF8A5200)
 
     /**
      * A setting that is risky to turn on ("Ignore benchmark limits"): the strong red-orange of its row's tint and ring (owner,
@@ -215,10 +261,10 @@ fun delosColors(appearance: Appearance, systemHue: SystemHues?): DelosColors {
  * The colours of everything drawn over the stream's video (the stream menu, the statistics, toasts, hints, the volume dial, the on-screen
  * keyboard and controls): always the dark variant of the player's palette, whatever the theme. The video is a picture, not a surface of
  * the app, so what lies on it cannot follow the app's light theme: dark text on it was lost over any picture (a player, 2026-12-24).
- * A [playStation] stream wears the PlayStation theme, which is always dark. The one place that decides it: every host of such a layer takes its colours here.
+ * A console's stream wears its [side]'s theme. The one place that decides it: every host of such a layer takes its colours here.
  */
-fun overVideoColors(appearance: Appearance, systemHue: SystemHues?, playStation: Boolean = false): DelosColors =
-    (if (playStation) com.limelight.shell.ps.playStationColors() else delosColors(appearance.copy(dark = true), systemHue)).overVideo()
+fun overVideoColors(appearance: Appearance, systemHue: SystemHues?, side: PlatformSide = PlatformSide.PC): DelosColors =
+    side.videoColors(appearance, systemHue)
 
 /** These dark colours with text that also reads on [OVER_VIDEO_PLATE] of the background over a white picture ([legible]). */
 fun DelosColors.overVideo(): DelosColors = readableOn(listOf(bg.copy(alpha = OVER_VIDEO_PLATE).compositeOver(Color.White)))
@@ -240,15 +286,30 @@ val LocalDelosColors = staticCompositionLocalOf<DelosColors> { error("DelosColor
 fun animateDelosColors(target: DelosColors, animate: Boolean = true): DelosColors {
     @Composable
     fun anim(c: Color): Color {
-        val shown = animateColorAsState(c, if (animate) tween(600) else snap(), label = "theme")
+        val shown = animateColorAsState(c, if (animate) tween(THEME_FADE) else snap(), label = "theme")
         return if (animate) shown.value else c
     }
+    val strength = animateFloatAsState(target.backdropStrength, if (animate) tween(THEME_FADE) else snap(), label = "backdropStrength")
+    val text3 = anim(target.text3)
+    // A side whose light theme alone has a third text of its own on the background gets there from the plain one and back
+    val backdropText3 = anim(if (target.backdropText3.isSpecified) target.backdropText3 else target.text3)
     return target.copy(
         bg = anim(target.bg), bg2 = anim(target.bg2), surface = anim(target.surface), surface2 = anim(target.surface2),
         surface3 = anim(target.surface3), line = anim(target.line), text = anim(target.text), text2 = anim(target.text2),
-        text3 = anim(target.text3), accent = anim(target.accent), accent2 = anim(target.accent2), accent3 = anim(target.accent3),
+        text3 = text3, accent = anim(target.accent), accent2 = anim(target.accent2), accent3 = anim(target.accent3),
         onAccent = anim(target.onAccent), glow = anim(target.glow), scrim = anim(target.scrim),
         accentText = anim(target.accentText), accent2Text = anim(target.accent2Text), accent3Text = anim(target.accent3Text),
-        onAccent2 = anim(target.onAccent2), onAccent3 = anim(target.onAccent3), halo = anim(target.halo),
+        onAccent2 = anim(target.onAccent2), onAccent3 = anim(target.onAccent3),
+        fill = anim(target.fill), onFill = anim(target.onFill), progress = anim(target.progress), halo = anim(target.halo),
+        // [backdropText] belongs to a side and changes with it at once
+        backdropShadow = anim(target.backdropShadow), offEdge = anim(target.offEdge), track = anim(target.track), restShadow = anim(target.restShadow),
+        backdropText3 = if (target.backdropText3.isSpecified || backdropText3 != text3) backdropText3 else Color.Unspecified,
+        backdropStrength = if (animate) strength.value else target.backdropStrength,
+        status = StatusInks(
+            anim(target.status.online), anim(target.status.ok), anim(target.status.warn), anim(target.status.bad), anim(target.status.high), anim(target.status.over),
+        ),
     )
 }
+
+/** How long the colours (and a side's own background) take from one theme to the other, milliseconds. */
+internal const val THEME_FADE = 600

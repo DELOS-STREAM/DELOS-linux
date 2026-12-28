@@ -1,5 +1,7 @@
 package com.limelight.shell.ps
 
+import com.limelight.shell.screens.ConsoleRow
+import com.limelight.shell.screens.consoleSearchEntries
 import com.limelight.R
 import com.limelight.shell.ui.RowValue
 import org.junit.Assert.assertEquals
@@ -9,7 +11,7 @@ import org.junit.Test
 
 class PsSearchEntriesTest {
     private fun row(key: String, summary: String = "", detail: String = "") =
-        PsRow(key, "", key, summary, detail, RowValue.Info(""))
+        ConsoleRow(key, "", key, summary, detail, RowValue.Info(""))
 
     private val text: (Int) -> String = { id ->
         when (id) {
@@ -23,7 +25,7 @@ class PsSearchEntriesTest {
 
     @Test fun `a result opens its own tab with its row`() {
         val opened = mutableListOf<Pair<PsSettingsTab, String>>()
-        val entries = psSearchEntries(
+        val entries = consoleSearchEntries(
             mapOf(PsSettingsTab.STREAM to listOf(row("list_fps")), PsSettingsTab.NETWORK to listOf(row("ps_video_queue"))),
             text, { null }) { tab, key -> opened += tab to key }
         entries.single { it.key == "ps_video_queue" }.open()
@@ -32,13 +34,13 @@ class PsSearchEntriesTest {
     }
 
     @Test fun `an entry names its tab and section`() {
-        val entry = psSearchEntries(mapOf(PsSettingsTab.STREAM to listOf(row("list_fps"))), text, { null }) { _, _ -> }.single()
+        val entry = consoleSearchEntries(mapOf(PsSettingsTab.STREAM to listOf(row("list_fps"))), text, { null }) { _, _ -> }.single()
         assertEquals("Stream", entry.place)
         assertEquals("Video quality", entry.section)
     }
 
     @Test fun `a row is found by its help and the catalog's terms, a PlayStation-only row by its help alone`() {
-        val entries = psSearchEntries(
+        val entries = consoleSearchEntries(
             mapOf(PsSettingsTab.STREAM to listOf(row("list_fps", "Frames each second", "Smoother motion"), row("ps_auto_bitrate", "Adapts"))),
             text, { key -> if (key == "list_fps") "fps refresh" else null }) { _, _ -> }
         val fps = entries.single { it.key == "list_fps" }.text

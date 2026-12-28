@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,21 +34,23 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.em
 
 /**
- * The dot of an on / off state (the internet play indicator; the side menu's PC dot draws the same glow): on, [color] ([OnlineGreen]
- * unless a state colour of [StatusColors] says otherwise) with its soft glow; off, the muted text colour sunk into the background
- * with a shadow under it and no glow. A change crossfades in [Motion.FADE]. A TV ([TvLook]) draws neither the glow's gradient nor
- * the soft shadow: a sharp halo and a sharp offset instead.
+ * The dot of an on / off state (the internet play indicator; the side menu's PC dot draws the same glow): on, [color] (the theme's online
+ * green unless a state colour of [StatusInks] says otherwise) with its soft glow; off, the muted text colour sunk into the background
+ * with a shadow under it and no glow, or, where a theme's off controls have an edge ([DelosColors.offEdge]), that colour, flat. A change
+ * crossfades in [Motion.FADE]. A TV ([TvLook]) draws neither the glow's gradient nor the soft shadow: a sharp halo and a sharp offset instead.
  */
 @Composable
-fun StatusDot(on: Boolean, modifier: Modifier = Modifier, diameter: Float = STATUS_DOT, color: Color = OnlineGreen) {
+fun StatusDot(on: Boolean, modifier: Modifier = Modifier, diameter: Float = STATUS_DOT, color: Color = LocalDelosColors.current.status.online) {
     val colors = LocalDelosColors.current
     val lit by animateFloatAsState(if (on) 1f else 0f, tween(Motion.FADE, easing = Motion.Ease), label = "statusDot")
     val tv = TvLook.on
     Box(
         modifier.size(diameter.px).drawBehind {
             val r = size.minDimension / 2
-            val dim = lerp(colors.text3, colors.bg, .55f)
-            val shade = 1f - lit
+            val flat = colors.offEdge.alpha
+            val sunk = lerp(colors.text3, colors.bg, .55f)
+            val dim = if (flat > 0f) lerp(sunk, colors.offEdge.copy(alpha = 1f), flat) else sunk
+            val shade = (1f - lit) * (1f - flat)
             if (shade > 0f) {
                 // The shadow falls a little below the dot
                 val drop = Offset(0f, r * .3f)
@@ -82,7 +85,7 @@ internal fun DrawScope.dotGlow(color: Color, r: Float, spread: Float) {
  */
 @Composable
 fun StatusLine(on: Boolean, label: String, note: String?, modifier: Modifier = Modifier) {
-    val colors = LocalDelosColors.current
+    val colors = onBackdrop()
     val stage = LocalStage.current
     val text = buildAnnotatedString {
         withStyle(SpanStyle(color = if (on) colors.text else colors.text2)) { append(label) }
@@ -97,11 +100,11 @@ fun StatusLine(on: Boolean, label: String, note: String?, modifier: Modifier = M
     ) {
         StatusDot(on)
         BasicText(text, Modifier.widthIn(max = (stage.stageWidth - 2f * Compact.SIDE - 26f).px),
-            style = TextStyle(fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center))
+            style = TextStyle(fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.4.em, textAlign = TextAlign.Center, shadow = colors.backdropInk()))
     }
 }
 
-/** The state a check shows: fine, on the edge, a problem, or still being checked ([StatusColors] ok / warn / bad / warn pulsing). */
+/** The state a check shows: fine, on the edge, a problem, or still being checked ([StatusInks] ok / warn / bad / warn pulsing). */
 enum class StatusTone { OK, WARN, BAD, BUSY }
 
 /**
@@ -136,9 +139,12 @@ fun StatusPill(tone: StatusTone, label: String, modifier: Modifier = Modifier) {
     }
 }
 
-/** [tone]'s text colour (a result sentence beside its [ToneDot]). */
-fun StatusTone.color(): Color = when (this) {
-    StatusTone.OK -> StatusColors.ok
-    StatusTone.WARN, StatusTone.BUSY -> StatusColors.warn
-    StatusTone.BAD -> StatusColors.bad
+/** [tone]'s text colour on the theme's surfaces (a result sentence beside its [ToneDot]). */
+@Composable @ReadOnlyComposable
+fun StatusTone.color(): Color = LocalDelosColors.current.status.let {
+    when (this) {
+        StatusTone.OK -> it.ok
+        StatusTone.WARN, StatusTone.BUSY -> it.warn
+        StatusTone.BAD -> it.bad
+    }
 }

@@ -26,6 +26,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.limelight.R
+import com.limelight.shell.screens.ConsoleRow
+import com.limelight.shell.side.PlatformSide
 import com.limelight.binding.video.AmbientSettings
 import com.limelight.ps.PsPrefs
 import com.limelight.ps.PsRoutes
@@ -62,44 +64,6 @@ import kotlinx.coroutines.withContext
 
 
 /**
- * The PlayStation settings search's entries: every row of every shown tab in [rowsByTab], found by its summary, help details and the
- * catalog's search [terms] (a PlayStation-only row has none); a result calls [open] with its own tab and row.
- */
-internal fun psSearchEntries(
-    rowsByTab: Map<PsSettingsTab, List<PsRow>>, text: (Int) -> String, terms: (String) -> String?, open: (PsSettingsTab, String) -> Unit,
-): List<SettingsSearchEntry> = rowsByTab.flatMap { (tab, rows) ->
-    rows.map { row ->
-        SettingsSearchEntry(row.key, row.icon, row.label, text(tab.label), text(tab.section(row.key)),
-            "${row.summary} ${row.detail} ${terms(row.key).orEmpty()}") { open(tab, row.key) }
-    }
-}
-
-/** The help a row shows ([note], the console's, where it has none of its own; null: nothing focused). */
-internal fun psHelpDetail(row: PsRow?, note: String): String = row?.detail?.takeIf { it.isNotBlank() } ?: note
-
-/**
- * What the compact help dock shows of [row] (null: nothing focused, the tab's icon and [tabTitle] over [note]): its icon, its name, what
- * restarts its help's scroll and whether the chips' legend shows. The dock measures every row's for its one height ([HelpDock]).
- */
-internal fun psHelpDockEntry(row: PsRow?, tabIcon: String, tabTitle: String, note: String): com.limelight.shell.screens.DockEntry =
-    if (row == null) com.limelight.shell.screens.DockEntry(tabIcon, tabTitle, null to note, false)
-    else com.limelight.shell.screens.DockEntry(row.icon, row.label, row.key to psHelpDetail(row, note), row.impact != null)
-
-/** One row of the screen: a classic setting from the catalog or a PlayStation-only one. */
-internal class PsRow(
-    val key: String,
-    val icon: String,
-    val label: String,
-    val summary: String,
-    val detail: String,
-    val value: RowValue,
-    val enabled: Boolean = true,
-    val impact: SettingImpact? = null,
-    /** DELOS Pearl's and DELOS Tide's rows: the background benchmark's result (the row's dot and its help's badge). */
-    val gpuFit: com.limelight.shell.settings.GpuFitNote? = null,
-)
-
-/**
  * The PlayStation settings (issue #25) of a PS5 ([ps5]) or a PS4 (#180): every setting of a PlayStation stream, apart from the PC
  * settings, in the model's own file ([PsPrefs.FILE], [PsPrefs.FILE_PS4]); a PS4's do not show what it cannot stream ([PsPrefs.PS5_ONLY]). The layout is the settings screen's: the title, the L1 / R1 tab row, the list with the gliding plate and the
  * description panel (a dock on a compact stage; the companion window shows it on a dual-screen device). Every change is saved at once.
@@ -130,166 +94,27 @@ fun PsSettingsScreen(
     LaunchedEffect(activity) {
         if (activity != null) caps = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }
     }
-    var tabIndex by rememberSaveable { mutableIntStateOf(PsSettingsTab.visible(emptySet()).indexOfFirst { it.name == startTab }.coerceAtLeast(0)) }
     // A device that hides every row of a tab (Ambient mode on DELOS for Linux and Edge blur on a TV) does not show the tab
     val tv = remember(context) { com.limelight.shell.ui.isTvDevice(context) }
     val shownTabs = remember(caps, tv) { PsSettingsTab.visible(caps?.hidden.orEmpty() + if (tv) setOf(EDGE_BLUR_KEY) else emptySet()) }
-    // The header, L1 / R1 and taps follow the selected tab at once; the content, its focus and its help the one it shows, which turns
-    // to the selected one (TabTurn)
-    val selected = shownTabs[tabIndex.coerceIn(0, shownTabs.lastIndex)]
-    val turn = rememberTabTurn(selected, { shownTabs.indexOf(it) }, shownTabs.size)
-    val tab = turn.shown
-    val rowsOf: @Composable (PsSettingsTab) -> List<PsRow> = { shown ->
+    val rowsOf: @Composable (PsSettingsTab) -> List<ConsoleRow> = { shown ->
         val consoleRows = psRows(shown, profiles.catalog, stream, controllerSettings, values, caps, prefs, ps5)
         // Edge blur: the profile's one value, the same as the PC settings' Appearance row (a TV always draws the plain fade: no row)
         if (shown != PsSettingsTab.APPEARANCE || tv) consoleRows else {
             val description = res.getString(R.string.settings_native_edge_blur_description)
             val value = com.limelight.shell.screens.edgeBlurValue(res, appearance, updateAppearance)
-            (consoleRows + PsRow(EDGE_BLUR_KEY, com.limelight.shell.ui.Symbols.BLUR_ON, res.getString(R.string.settings_native_edge_blur_title),
+            (consoleRows + ConsoleRow(EDGE_BLUR_KEY, com.limelight.shell.ui.Symbols.BLUR_ON, res.getString(R.string.settings_native_edge_blur_title),
                 description, com.limelight.shell.screens.NativeSettingsHelp.details(description, value, ""), value)).sortedBy { shown.order(it.key) }
         }
     }
-    if (search) {
-        val rowsByTab = shownTabs.associateWith { shown -> key(shown) { rowsOf(shown) } }
-        var found by remember { mutableStateOf<String?>(null) }
-        rowsByTab.values.firstNotNullOfOrNull { rows -> rows.firstOrNull { it.key == found } }?.let { row ->
-            PublishCompanionHelp(CompanionHelp(row.key, row.icon, row.label, row.detail, short = helpShort(row.summary, row.detail, row.label), playStation = true,
-                unavailable = !row.enabled, value = settingValue(res, row.value), impact = row.impact))
-        }
-        SettingsSearch(psSearchEntries(rowsByTab, { res.getString(it) },
-            { key -> profiles.catalog.all.firstOrNull { it.key == key }?.let { settingSearchTerms(res, it) } }) { shown, row ->
-            shell.navigate(Screen.PsSettings(ps5, startTab = shown.name, startRow = row))
-        }, onFocused = { found = it })
-        return
-    }
-    val rows = rowsOf(tab)
     // Back from a screen opened here (internet play's sign-in): its tab and row again
-    var landing by remember { mutableStateOf(startRow) }
-    var focusedKey by remember(tab) { mutableStateOf<String?>(null) }
-    val focused = rows.firstOrNull { it.key == focusedKey }
-    val transfer = rememberFocusTransfer()
-    val window = LocalWindowInfo.current
-    val scroll = remember(tab) { ScrollState(0) }
-    val navigation = key(tab) { rememberFocusedListNavigation(rows.map { it.key }) }
-    val stage = LocalStage.current
-    val k = stage.dpPerPx * LocalDensity.current.density
-    val compact = stage.shape == StageShape.COMPACT
-    val room = SettingsLayout.listRoom(compact) * k
-    val bringIntoView = rememberMarginBringIntoView(scroll, before = room, after = room, stagePx = k, toEnds = true)
-    fun changeTab(next: Int) {
-        if (next == tabIndex) return
-        transfer.request()
-        tabIndex = next
-    }
-    DisposableEffect(shell, tabIndex, shownTabs) {
-        val handler: (Int) -> Unit = { dir ->
-            changeTab(Math.floorMod(tabIndex + dir, shownTabs.size))
-            feedback.play(Cue.TAB)
-        }
-        shell.onShoulder = handler
-        onDispose { if (shell.onShoulder === handler) shell.onShoulder = null }
-    }
-    LaunchedEffect(tab, navigation, caps) {
-        if (caps == null) return@LaunchedEffect
-        val first = landing?.takeIf { key -> rows.any { it.key == key } } ?: rows.firstOrNull()?.key ?: return@LaunchedEffect
-        landing = null
-        snapshotFlow { window.isWindowFocused }.first { it }
-        withFrameNanos { }
-        withFrameNanos { }
-        feedback.silenceNextFocus()
-        navigation.requester(first).requestFocus()
-    }
-    val helpTitle = focused?.label ?: res.getString(tab.label)
-    val helpBody = focused?.detail?.takeIf { it.isNotBlank() } ?: res.getString(R.string.ps_settings_note)
-    val help = CompanionHelp(
-        identity = focused?.key ?: "ps:${tab.name}",
-        icon = focused?.icon ?: tab.icon,
-        title = helpTitle,
-        body = helpBody,
-        short = helpShort(focused?.summary, helpBody, helpTitle),
-        playStation = true,
-        unavailable = focused?.enabled == false,
-        value = settingValue(res, focused?.value),
-        impact = focused?.impact,
-        savedNote = true,
+    com.limelight.shell.screens.ConsoleSettings(
+        shownTabs, startTab, startRow, ready = caps != null, side = PlatformSide.PLAYSTATION, note = stringResource(R.string.ps_settings_note), rowsOf = rowsOf, search = search,
+        terms = { key -> profiles.catalog.all.firstOrNull { it.key == key }?.let { settingSearchTerms(res, it) } },
+        open = { tab, row -> Screen.PsSettings(ps5, startTab = tab, startRow = row) }, openSearch = { tab, row -> Screen.PsSettingsSearch(ps5, tab, row) },
+        // The game on this screen's shape with the console's ambient look, for the Ambient mode rows
+        extra = { row -> if (row?.key in AmbientSettings.KEYS) com.limelight.shell.screens.AmbientPreview(AmbientSettings.read(values), appearance.reducedMotion) },
     )
-    PublishCompanionHelp(help)
-    val hideDescription = hidesDescription(companionShowsHelp(), help)
-    val margin = SettingsLayout.margin(stage)
-    val bottom = SettingsLayout.bottom(stage)
-    val listTop = SettingsLayout.listTop(stage)
-    val tabs = shownTabs.map { HeaderTab(it.icon, res.getString(it.label)) }
-    // Search, as in the PC settings: X or the circle opens it on this console's rows; a result opens its tab and row here
-    val focusedForSearch by rememberUpdatedState(focusedKey)
-    DisposableEffect(shell, selected) {
-        val handler: () -> Unit = {
-            feedback.play(Cue.OPEN)
-            shell.navigate(com.limelight.shell.Screen.PsSettingsSearch(ps5, selected.name, focusedForSearch))
-        }
-        shell.onSettingsSearch = handler
-        onDispose { if (shell.onSettingsSearch === handler) shell.onSettingsSearch = null }
-    }
-    val list: @Composable (Modifier) -> Unit = { listModifier ->
-        CompositionLocalProvider(LocalBringIntoViewSpec provides bringIntoView, LocalEntranceStagger provides rememberEntranceStagger(tab)) {
-            key(tab) {
-                // One ring glides between the rows; the host carries the list's viewport, so the ring fades with the rows
-                SettingRowList(listModifier.settingListViewport(stage, scroll, SettingsLayout.listFade(compact))) {
-                    Column(Modifier.fillMaxSize().focusedListBoundary(navigation).smoothWheelScrolling(scroll).verticalScroll(scroll)
-                        .padding(start = (18f + SETTING_LIST_ROOM).px, end = (18f + SETTING_LIST_ROOM).px, top = 14.px, bottom = 140.px),
-                        verticalArrangement = Arrangement.spacedBy(SETTING_ROWS.gap.px)) {
-                        var previousSection: Int? = null
-                        val laidOut = com.limelight.shell.ui.stagedRows(tab, rows.size, rows.indexOfFirst { it.key == landing })
-                        rows.take(laidOut).forEach { row ->
-                            val section = tab.section(row.key)
-                            if (section != previousSection) {
-                                key("section-$section") { SectionHeading(res.getString(section)) }
-                                previousSection = section
-                            }
-                            key(row.key) {
-                                SettingRow(row.icon, row.label, row.value, Modifier.focusedListRow(navigation, row.key),
-                                    enabled = row.enabled, impact = row.impact, beta = isBetaSetting(row.key),
-                                    danger = row.key == com.limelight.shell.settings.IGNORE_LIMITS_KEY,
-                                    subtitle = settingSubtitle(res, row.key), status = row.gpuFit?.takeIf { SettingsHelp.showsGpuFitDot(row.key) }?.state?.tone(), onFocused = { focusedKey = row.key })
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-    val searchBreath = remember { com.limelight.shell.ui.FocusBreath() }
-    Box(Modifier.fillMaxSize()) {
-        FocusTransferTarget(transfer, holds = { turn.leaving })
-        // "Settings", as on PC (#179): the status bar's badge says which ones
-        SettingsHeader(SettingsLayout.top(stage), tabs, tabIndex.coerceIn(0, shownTabs.lastIndex), ::changeTab,
-            title = { HeaderTitle(stringResource(R.string.settings_screen_title)) }, buttonBreath = searchBreath, list = navigation) {
-            SearchCircle(searchBreath, navigation, { focusedKey }) { shell.onSettingsSearch?.invoke() }
-        }
-        if (compact) {
-            // The list at full width and the description as a dock under it; where the dock leaves fewer than three whole rows the description
-            // stands beside the list instead, the rows on two lines (SettingsFit)
-            if (!hideDescription && SettingsFit.variant(stage, listTop + 14f) == SettingsFit.Variant.BESIDE) {
-                Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
-                    horizontalArrangement = Arrangement.spacedBy(SettingsFit.PANEL_GAP.px)) {
-                    CompositionLocalProvider(LocalRowValueUnder provides true) { list(Modifier.weight(1f)) }
-                    PsSettingsPanel(tab, focused, Modifier.width(SettingsFit.panelWidth(stage).px).fillMaxHeight(), AmbientSettings.read(values), appearance.reducedMotion, dock = false)
-                }
-            } else Column(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
-                verticalArrangement = Arrangement.spacedBy(HelpDockLayout.LIST_GAP.px)) {
-                list(Modifier.weight(1f).fillMaxWidth())
-                if (!hideDescription) {
-                    val dockHeight = HelpDockLayout.height(stage.stageHeight, listTop + 14f, bottom, SettingsLayout.tallRow(stage))
-                    PsSettingsPanel(tab, focused, Modifier.fillMaxWidth().heightIn(max = dockHeight.px), AmbientSettings.read(values), appearance.reducedMotion, dock = true, rows = rows)
-                }
-            }
-        } else {
-            Row(Modifier.fillMaxSize().padding(start = margin.px, end = margin.px, top = listTop.px, bottom = bottom.px).tabSwipe(turn),
-                horizontalArrangement = Arrangement.spacedBy(56.px)) {
-                list(Modifier.weight(1f))
-                if (!hideDescription) PsSettingsPanel(tab, focused, Modifier.width(com.limelight.shell.screens.SettingsFit.widePanel(stage).px).fillMaxHeight(), AmbientSettings.read(values), appearance.reducedMotion, dock = false)
-            }
-        }
-    }
 }
 
 /** The rows of [tab]: its classic settings (choices narrowed to what the console streams), then its own; device-hidden ones left out. */
@@ -299,8 +124,9 @@ private fun psRows(
     values: Map<String, *>, caps: SettingsCapabilities?,
     prefs: SharedPreferences,
     ps5: Boolean,
-): List<PsRow> {
+): List<ConsoleRow> {
     val res = textResources()
+    val ranges = com.limelight.shell.ui.LocalDelosColors.current.status
     val auto = values[PsPrefs.AUTO_BITRATE] as? Boolean ?: true
     val unlocked = values[PsPrefs.UNLOCK_BITRATE] as? Boolean ?: false
     val maxBitrate = PsSettingsLogic.maxBitrate(unlocked)
@@ -335,15 +161,15 @@ private fun psRows(
                 SettingKind.SLIDER -> if (bitrate) RowValue.Slider(PsSettingsLogic.bitrate(current, unlocked),
                     PsPrefs.MIN_BITRATE_KBPS, maxBitrate,
                     spec.step, spec.unit, spec.divisor, zones = listOf(
-                        SliderZone(PsPrefs.idealBitrateKbps(height), OnlineGreen),
-                        SliderZone(PsPrefs.autoCeilingKbps(height), WarnOrange),
-                        SliderZone(PsPrefs.UNLOCKED_MAX_BITRATE_KBPS, LowRed),
+                        SliderZone(PsPrefs.idealBitrateKbps(height), ranges.online),
+                        SliderZone(PsPrefs.autoCeilingKbps(height), ranges.high),
+                        SliderZone(PsPrefs.UNLOCKED_MAX_BITRATE_KBPS, ranges.over),
                     )) { stream.write(spec, it) }
                     else RowValue.Slider((current as? Number)?.toInt() ?: spec.min, spec.min, spec.max, spec.step, spec.unit, spec.divisor) { writer.write(spec, it) }
                 else -> RowValue.Info(current?.toString().orEmpty())
             }
             // The bitrate's help is its zones (the PC text points at the stream menu's bitrate, which a console stream lacks)
-            val row = PsRow(spec.key, spec.icon, spec.label, spec.description,
+            val row = ConsoleRow(spec.key, spec.icon, spec.label, spec.description,
                 if (bitrate) res.getString(R.string.ps_settings_bitrate_zones) else PsSettingsLogic.details(res, spec, values, choices, budget), value,
                 enabled = caps != null && stream.enabled(spec, caps, gpu) && !(bitrate && auto), impact = impact(spec.key, values),
                 gpuFit = SettingsHelp.gpuFit(res, spec.key, values, gpu))
@@ -360,19 +186,19 @@ private fun psRows(
  * The most a stream asks for on a metered network (PsPrefs.METERED_BITRATE), as the PC streams' bitrate on metered networks; in the
  * bitrate's units ([spec]).
  */
-private fun meteredBitrateRow(res: com.limelight.shell.platform.ShellText, spec: SettingSpec, values: Map<String, *>, prefs: SharedPreferences): PsRow {
+private fun meteredBitrateRow(res: com.limelight.shell.platform.ShellText, spec: SettingSpec, values: Map<String, *>, prefs: SharedPreferences): ConsoleRow {
     val text = res.getString(R.string.ps_settings_metered_bitrate_description)
     val value = PsSettingsLogic.meteredBitrate(values[PsPrefs.METERED_BITRATE])
-    return PsRow(PsPrefs.METERED_BITRATE, Symbols.METERED_NETWORK, res.getString(R.string.title_seekbar_metered_bitrate), text, text,
+    return ConsoleRow(PsPrefs.METERED_BITRATE, Symbols.METERED_NETWORK, res.getString(R.string.title_seekbar_metered_bitrate), text, text,
         RowValue.Slider(value, PsPrefs.MIN_BITRATE_KBPS, PsPrefs.MAX_BITRATE_KBPS, PsPrefs.METERED_BITRATE_STEP_KBPS, spec.unit, spec.divisor) {
             prefs.edit().putInt(PsPrefs.METERED_BITRATE, it).apply()
         })
 }
 
 /** Automatic bitrate on a metered network (PsPrefs.METERED_AUTO_BITRATE), apart from the home choice; capped by the row above. */
-private fun meteredAutoBitrateRow(res: com.limelight.shell.platform.ShellText, values: Map<String, *>, prefs: SharedPreferences): PsRow {
+private fun meteredAutoBitrateRow(res: com.limelight.shell.platform.ShellText, values: Map<String, *>, prefs: SharedPreferences): ConsoleRow {
     val text = res.getString(R.string.ps_settings_metered_auto_bitrate_description)
-    return PsRow(PsPrefs.METERED_AUTO_BITRATE, Symbols.METERED_NETWORK, res.getString(R.string.ps_settings_metered_auto_bitrate_title), text, text,
+    return ConsoleRow(PsPrefs.METERED_AUTO_BITRATE, Symbols.METERED_NETWORK, res.getString(R.string.ps_settings_metered_auto_bitrate_title), text, text,
         RowValue.Toggle(values[PsPrefs.METERED_AUTO_BITRATE] as? Boolean ?: true) {
             prefs.edit().putBoolean(PsPrefs.METERED_AUTO_BITRATE, it).apply()
         })
@@ -381,16 +207,16 @@ private fun meteredAutoBitrateRow(res: com.limelight.shell.platform.ShellText, v
 private const val BITRATE_KEY = "seekbar_bitrate_kbps"
 
 /** The console picks its bitrate from the loss DELOS reports (PsPrefs.AUTO_BITRATE); the fixed bitrate row is off while it does. */
-private fun autoBitrateRow(res: com.limelight.shell.platform.ShellText, on: Boolean, prefs: SharedPreferences): PsRow {
+private fun autoBitrateRow(res: com.limelight.shell.platform.ShellText, on: Boolean, prefs: SharedPreferences): ConsoleRow {
     val text = res.getString(R.string.ps_settings_auto_bitrate_description)
-    return PsRow(PsPrefs.AUTO_BITRATE, Symbols.NETWORK_CHECK, res.getString(R.string.ps_settings_auto_bitrate_title), text, text,
+    return ConsoleRow(PsPrefs.AUTO_BITRATE, Symbols.NETWORK_CHECK, res.getString(R.string.ps_settings_auto_bitrate_title), text, text,
         RowValue.Toggle(on) { prefs.edit().putBoolean(PsPrefs.AUTO_BITRATE, it).apply() })
 }
 
 /** A fixed bitrate past what a PS5 is reported to send (PsPrefs.UNLOCK_BITRATE); locking it again brings a higher bitrate back down. */
-private fun unlockBitrateRow(res: com.limelight.shell.platform.ShellText, on: Boolean, enabled: Boolean, prefs: SharedPreferences): PsRow {
+private fun unlockBitrateRow(res: com.limelight.shell.platform.ShellText, on: Boolean, enabled: Boolean, prefs: SharedPreferences): ConsoleRow {
     val text = res.getString(R.string.ps_settings_unlock_bitrate_description)
-    return PsRow(PsPrefs.UNLOCK_BITRATE, Symbols.MANUAL_BITRATE, res.getString(R.string.ps_settings_unlock_bitrate_title), text, text,
+    return ConsoleRow(PsPrefs.UNLOCK_BITRATE, Symbols.MANUAL_BITRATE, res.getString(R.string.ps_settings_unlock_bitrate_title), text, text,
         RowValue.Toggle(on) { unlock ->
             val edit = prefs.edit().putBoolean(PsPrefs.UNLOCK_BITRATE, unlock)
             val current = prefs.getInt(BITRATE_KEY, 0)
@@ -402,29 +228,29 @@ private fun unlockBitrateRow(res: com.limelight.shell.platform.ShellText, on: Bo
 
 /** The PlayStation-only rows of [tab], written straight to the [PsPrefs] keys; [values] makes them follow every change of the file. */
 @Composable
-private fun psOnlyRows(tab: PsSettingsTab, values: Map<String, *>, prefs: SharedPreferences, ps5: Boolean): List<PsRow> {
+private fun psOnlyRows(tab: PsSettingsTab, values: Map<String, *>, prefs: SharedPreferences, ps5: Boolean): List<ConsoleRow> {
     val res = textResources()
     val askMicrophone = rememberPsMicrophone { prefs.edit().putBoolean(PsPrefs.MICROPHONE, true).apply() }
-    fun toggle(key: String, icon: String, @StringRes label: Int, @StringRes description: Int, default: Boolean): PsRow {
+    fun toggle(key: String, icon: String, @StringRes label: Int, @StringRes description: Int, default: Boolean): ConsoleRow {
         val on = values[key] as? Boolean ?: default
-        return PsRow(key, icon, res.getString(label), res.getString(description), res.getString(description),
+        return ConsoleRow(key, icon, res.getString(label), res.getString(description), res.getString(description),
             RowValue.Toggle(on) { prefs.edit().putBoolean(key, it).apply() })
     }
     fun <T> choice(
         key: String, icon: String, @StringRes label: Int, @StringRes description: Int, options: List<T>, current: T, names: List<String>,
         write: (com.limelight.shell.platform.SharedPreferencesEditor, T) -> Unit,
-    ): PsRow {
+    ): ConsoleRow {
         val index = PsSettingsLogic.choiceIndex(options, current)
         fun pick(i: Int) = prefs.edit().also { write(it, options[i]) }.apply()
         val text = res.getString(description)
-        return PsRow(key, icon, res.getString(label), text, "${names[index]}\n\n$text",
+        return ConsoleRow(key, icon, res.getString(label), text, "${names[index]}\n\n$text",
             RowValue.Choice(names[index], { dir -> pick(PsSettingsLogic.nextChoice(index, dir, options.size)) }, options = names, selected = index, onPick = ::pick))
     }
     // One axis of the gyro aiming sensitivity, in percent: the default for games without their own value (PsPrefs.gyroAim)
-    fun slider(key: String, @StringRes label: Int, @StringRes description: Int, default: Int): PsRow {
+    fun slider(key: String, @StringRes label: Int, @StringRes description: Int, default: Int): ConsoleRow {
         val text = res.getString(description)
         val value = PsSettingsLogic.gyro(values[key], default)
-        return PsRow(key, Symbols.GYRO_AIM_SENSITIVITY, res.getString(label), text, text,
+        return ConsoleRow(key, Symbols.GYRO_AIM_SENSITIVITY, res.getString(label), text, text,
             RowValue.Slider(value, PsPrefs.GYRO_AIM_MIN, PsPrefs.GYRO_AIM_MAX, PsPrefs.GYRO_AIM_STEP, " %") { prefs.edit().putInt(key, it).apply() })
     }
     // Internet play only where the platform has it (Android) and for a PS5 (a PS4 keeps the LAN path)
@@ -444,7 +270,7 @@ private fun psOnlyRows(tab: PsSettingsTab, values: Map<String, *>, prefs: Shared
         PsSettingsTab.PICTURE -> if (com.limelight.shell.ui.isTvDevice(LocalContext.current)) emptyList() else listOf(run {
             val shell = LocalShell.current
             val text = res.getString(R.string.settings_device_benchmark_description)
-            PsRow("gpu_benchmark_run", Symbols.SPEED, res.getString(R.string.settings_device_benchmark_title), text, text,
+            ConsoleRow("gpu_benchmark_run", Symbols.SPEED, res.getString(R.string.settings_device_benchmark_title), text, text,
                 RowValue.Action { shell.navigate(com.limelight.shell.Screen.DeviceBenchmark(back = com.limelight.shell.Screen.PsSettings(ps5, startTab = PsSettingsTab.PICTURE.name, startRow = "gpu_benchmark_run"))) })
         })
         PsSettingsTab.AUDIO -> listOf(
@@ -459,7 +285,7 @@ private fun psOnlyRows(tab: PsSettingsTab, values: Map<String, *>, prefs: Shared
             run {
                 val on = values[PsPrefs.MICROPHONE] as? Boolean ?: false
                 val text = res.getString(R.string.ps_settings_microphone_description)
-                PsRow(PsPrefs.MICROPHONE, Symbols.MICROPHONE, res.getString(R.string.ps_settings_microphone_title), text, text, RowValue.Toggle(on) { want ->
+                ConsoleRow(PsPrefs.MICROPHONE, Symbols.MICROPHONE, res.getString(R.string.ps_settings_microphone_title), text, text, RowValue.Toggle(on) { want ->
                     if (want) askMicrophone()
                     else prefs.edit().putBoolean(PsPrefs.MICROPHONE, false).apply()
                 })
@@ -489,7 +315,7 @@ private fun psOnlyRows(tab: PsSettingsTab, values: Map<String, *>, prefs: Shared
  * sign-in is kept, Sign out of PSN deletes it after a confirmation, with every console's PSN id.
  */
 @Composable
-private fun internetPlayRows(values: Map<String, *>, prefs: SharedPreferences, ps5: Boolean): List<PsRow> {
+private fun internetPlayRows(values: Map<String, *>, prefs: SharedPreferences, ps5: Boolean): List<ConsoleRow> {
     val play = PsRoutes.internet ?: return emptyList()
     val res = textResources()
     val shell = LocalShell.current
@@ -516,7 +342,7 @@ private fun internetPlayRows(values: Map<String, *>, prefs: SharedPreferences, p
         }), tracker)
     }
     return listOfNotNull(
-        PsRow(INTERNET_PLAY, Symbols.PUBLIC, res.getString(R.string.ps_settings_internet_play_title), playText, playText,
+        ConsoleRow(INTERNET_PLAY, Symbols.PUBLIC, res.getString(R.string.ps_settings_internet_play_title), playText, playText,
             RowValue.Toggle(on) { want ->
                 if (switching) return@Toggle
                 switching = true
@@ -533,10 +359,10 @@ private fun internetPlayRows(values: Map<String, *>, prefs: SharedPreferences, p
                     }
                 }
             }),
-        PsRow(PsPrefs.INTERNET_HANDOVER, Symbols.WIFI_OFF, res.getString(R.string.ps_settings_internet_handover_title), handoverText, handoverText,
+        ConsoleRow(PsPrefs.INTERNET_HANDOVER, Symbols.WIFI_OFF, res.getString(R.string.ps_settings_internet_handover_title), handoverText, handoverText,
             RowValue.Toggle(values[PsPrefs.INTERNET_HANDOVER] as? Boolean ?: false) { prefs.edit().putBoolean(PsPrefs.INTERNET_HANDOVER, it).apply() },
             enabled = on),
-        if (signedIn) PsRow(PSN_SIGN_OUT, Symbols.LOGOUT, res.getString(R.string.ps_settings_psn_sign_out_title), signOutText, signOutText,
+        if (signedIn) ConsoleRow(PSN_SIGN_OUT, Symbols.LOGOUT, res.getString(R.string.ps_settings_psn_sign_out_title), signOutText, signOutText,
             RowValue.Action(::signOut)) else null,
     )
 }
@@ -547,59 +373,6 @@ private const val PSN_SIGN_OUT = "ps_psn_sign_out"
 /** Where the internet play switch goes: pairing's sign-in screen, back to the switch in the settings of this model ([ps5]). */
 internal fun internetSignInScreen(ps5: Boolean) =
     Screen.PairPs(PsPairStep.InternetSignIn, back = Screen.PsSettings(ps5, startTab = PsSettingsTab.NETWORK.name, startRow = INTERNET_PLAY))
-
-/**
- * The description panel (a dock on a compact stage): the focused row's icon, name and help, or the tab and what this screen is for when
- * nothing is focused; the impact legend while the row has chips, and the autosave note.
- */
-@Composable
-private fun PsSettingsPanel(
-    tab: PsSettingsTab, focused: PsRow?, modifier: Modifier, ambient: AmbientSettings, reducedMotion: Boolean,
-    /** The compact dock under the list; otherwise the panel beside it (16:9, or a compact stage's [SettingsFit.Variant.BESIDE]). */
-    dock: Boolean,
-    /** The rows of the list: the dock takes the height of the longest help among them (HelpDock). */
-    rows: List<PsRow> = emptyList(),
-) {
-    val colors = LocalDelosColors.current
-    val res = textResources()
-    val compact = LocalStage.current.shape == StageShape.COMPACT
-    val icon = focused?.icon ?: tab.icon
-    val title = focused?.label ?: res.getString(tab.label)
-    val note = stringResource(R.string.ps_settings_note)
-    val detail = psHelpDetail(focused, note)
-    // The help of [row] (null: the tab's); the dock measures it for every row of the list (HelpDock)
-    val body: @Composable ColumnScope.(PsRow?) -> Unit = { row ->
-        // The compact dock has no room between its icon and name: the benchmark's result opens its body
-        if (dock) row?.gpuFit?.let { com.limelight.shell.screens.GpuFitHelp(it) }
-        BasicText(psHelpDetail(row, note), style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = (if (dock) 21 else 22).tpx, lineHeight = 1.45.em))
-        if (row?.enabled == false) BasicText(stringResource(R.string.settings_screen_unavailable),
-            style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 18.tpx))
-        // The game on this screen's shape with the console's ambient look, for the Ambient mode rows
-        if (row?.key in AmbientSettings.KEYS) com.limelight.shell.screens.AmbientPreview(ambient, reducedMotion)
-    }
-    val savedNote: @Composable ColumnScope.() -> Unit = {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.px)) {
-            Symbol(Symbols.CHECK_CIRCLE, 20.tpx, colors.text3)
-            BasicText(stringResource(R.string.settings_game_saved_note), style = TextStyle(color = colors.text3, fontFamily = Figtree, fontSize = 17.tpx))
-        }
-    }
-    if (dock) {
-        val tabTitle = res.getString(tab.label)
-        HelpDock(modifier, rows, focused, { row -> psHelpDockEntry(row, tab.icon, tabTitle, note) }, footer = savedNote, body = body)
-        return
-    }
-    com.limelight.shell.screens.SettingsHelpPanel(modifier, icon, focused?.key to detail, title, focused?.gpuFit,
-        body = {
-            body(focused)
-            // A compact stage's narrow panel keeps the chips' legend right under the help
-            if (compact && focused?.impact != null) ImpactLegend(wrap = true)
-        },
-        foot = {
-            if (!compact && focused?.impact != null) ImpactLegend()
-            savedNote()
-        },
-    )
-}
 
 /** Console-independent row values used by the screen for both PS4 and PS5. */
 internal object PsSettingsLogic {

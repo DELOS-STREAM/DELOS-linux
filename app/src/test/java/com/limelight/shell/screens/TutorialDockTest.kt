@@ -51,7 +51,7 @@ class TutorialDockTest {
         var size = IntSize.Zero
         activity.setContent {
             CompositionLocalProvider(LocalStage provides StageMetrics(dpPerPx = .2f), LocalReducedMotion provides true,
-                LocalDelosColors provides com.limelight.shell.ps.playStationColors(), LocalFeedback provides Feedback(activity), LocalFocusTracker provides FocusTracker()) {
+                LocalDelosColors provides com.limelight.shell.ps.playStationColors(dark = true), LocalFeedback provides Feedback(activity), LocalFocusTracker provides FocusTracker()) {
                 Box(Modifier.fillMaxSize()) { LeaveDock(Modifier.onSizeChanged { size = it }) {} }
             }
         }

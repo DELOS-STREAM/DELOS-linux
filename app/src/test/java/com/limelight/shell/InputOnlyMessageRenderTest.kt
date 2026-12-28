@@ -53,7 +53,7 @@ class InputOnlyMessageRenderTest {
         time = TestRecomposer()
         view.setParentCompositionContext(time.recomposer)
         view.setContent {
-            CompositionLocalProvider(LocalDelosColors provides overVideoColors(Appearance(), null, false), LocalReducedMotion provides false) {
+            CompositionLocalProvider(LocalDelosColors provides overVideoColors(Appearance(), null), LocalReducedMotion provides false) {
                 Stage(1f) { InputOnlyMessage(shown, controls, HintContent(activity.getString(com.limelight.R.string.hint_stream_touch))) }
             }
         }

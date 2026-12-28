@@ -338,6 +338,7 @@ Approved by the owner on 2026-12-23. The code is `CompanionLook.kt`, `CompanionP
 | **Stream result**, **problem**, **report card** | `ResultPage`, `ProblemPage`, `ReportPage` | [Launch and connect](#launch-and-connect) |
 | **Settings**, **PlayStation settings**, their search (focused result), **a game's settings**, **Debug info** (focused row) | `SettingsHelpPage` | [Settings help](#9-settings-help) |
 | **Start**, PlayStation side; **pairing a console** | `ConsolePage`, `ConsoleStepPage` | [Console pages](#console-pages) |
+| **Start**, XBOX side; its sign-in, consoles and problems | `XboxConsolePage`, `XboxCardPage`, `XboxStepPage` | [Console pages](#console-pages) |
 | **Any other screen** (the on-screen controls preview, and every route added later) | `FallbackPage` | [The clock](#the-clock) |
 | **Nothing paired yet** | `WelcomePage` | [The clock](#the-clock) |
 | **Stream** | `StreamFrame`: `TouchPage`, `ControlsPage`, `KeyboardPage` | [State in, commands out](#10-state-in-commands-out) |
@@ -379,6 +380,10 @@ Unpair and Remove are only in the main screen's menus: they act at once, and a t
 HDR and internet play, from the settings its model uses; Play now, Settings, Rename. The app does not know whether a
 console is on until it asks, so there is no status dot. `ConsoleStepPage` is a step of adding one: search, found
 console, sign-in, code, paired. The digits of the code stay on the main display.
+
+`CompanionXboxPages.kt`. `XboxConsolePage` shows the focused console's model and state (with a status dot: the service says whether it is
+on); Play now, Settings. `XboxCardPage` puts the Game Pass card in words. `XboxStepPage` is a step of the sign-in or a problem with that
+step's own button; the code itself stays on the main display.
 
 ### The game page
 
@@ -609,7 +614,7 @@ with made-up data (`CompanionPreview` and `CompanionFakes*` in `src/debug`).
 
 | Area | `preview_state` / `companion_fake` names |
 |---|---|
-| PCs and consoles | `start_online` `start_plain` `start_asleep` `start_offline` `devices` `worst_pc` `pair_list` `pair_offline` `pair_address` `pair_search` `pair_pin` `pair_code` `pair_result` `home_offline` `home_empty` `home_loading` `home_no_pc` `ps_console` `ps4_console` |
+| PCs and consoles | `start_online` `start_plain` `start_asleep` `start_offline` `devices` `worst_pc` `pair_list` `pair_offline` `pair_address` `pair_search` `pair_pin` `pair_code` `pair_result` `home_offline` `home_empty` `home_loading` `home_no_pc` `ps_console` `ps4_console` `xbox_console` `xbox_card` `xbox_step` |
 | Content | `artwork` `artwork_wide` `artwork_first` `artwork_filter` `library_filter` `library_filter_many` `library_filter_none` `profile` `create_profile` `boot` |
 | Launch and results | `loader` `loader_short` `loader_started` `loader_launching` `loader_ps` `portal` `portal_closing` `result` `result_ps` `result_disconnected` `problem` `worst_error` `report` |
 | Home, help, stream | `shell` `shell_running` `shell_other` `worst_genres` `shell_art` `shell_long` `help` `help_ps` `help_long` `help_short` `help_game` `help_unavailable` `help_debug` `help_palette` `help_background` `worst_help` `stream` `stream_ps` `typing` |

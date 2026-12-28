@@ -29,7 +29,7 @@ internal fun psDustSprite(size: Int, bytes: ByteArray): PsDustSprite = PsDustSpr
  * The dust's drawing on the desktop. Skia on the GPU turns each round point into its own circle draw and each glint stroke into
  * its own stroked path: about 6 500 draws a frame took 7.5 ms of a Steam Deck's frame, and the shell repaints the recorded dust
  * at every frame. Here every point, stroke and sprite is a textured quad, collected over the frame and drawn by [finish] in one
- * vertex draw per texture. Everything adds up, so the order does not matter and the picture stays the same:
+ * vertex draw per texture. In the dark theme everything adds up, so the order does not matter and the picture stays the same:
  * - a point is a texture of its disc as Skia anti-aliases it, a stroke one of its round-capped bar, made once per size at the
  *   canvas's scale, one texel to a device px; filtered, it moves smoothly between pixels as the anti-aliased shape does;
  * - a sprite is its bitmap with the sampling drawImageRect used.
@@ -42,7 +42,7 @@ internal class PsDustRenderer(private val glintWidth: Float, @Suppress("UNUSED_P
     private var scale = 0f
     private var framed = false
     private val used = ArrayList<Quads>()
-    private val paint = Paint().apply { blendMode = BlendMode.PLUS }
+    private val paint = Paint()
 
     fun points(canvas: Canvas, data: FloatArray, offset: Int, count: Int, width: Float, color: Int) {
         frame(canvas)
@@ -91,9 +91,10 @@ internal class PsDustRenderer(private val glintWidth: Float, @Suppress("UNUSED_P
         quads.add(x - half, y - half, x + half, y - half, x + half, y + half, x - half, y + half, color)
     }
 
-    /** Draws the frame's quads. */
-    fun finish(canvas: Canvas) {
+    /** Draws the frame's quads: [add]ed to what is there, or laid over it (the light theme). */
+    fun finish(canvas: Canvas, add: Boolean) {
         val native = canvas.nativeCanvas
+        paint.blendMode = if (add) BlendMode.PLUS else BlendMode.SRC_OVER
         for (quads in used) quads.draw(native, paint)
         used.clear()
         framed = false

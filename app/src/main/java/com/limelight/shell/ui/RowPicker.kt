@@ -582,7 +582,7 @@ private fun PopupTrack(slider: RowValue.Slider, shown: Int, modifier: Modifier, 
                 val top = (size.height - trackHeight) / 2f
                 drawRoundRect(colors.surface3, Offset(inset, top), Size(span, trackHeight), androidx.compose.ui.geometry.CornerRadius(trackHeight / 2f))
                 if (fraction > 0f) drawRoundRect(
-                    Brush.horizontalGradient(listOf(colors.accent, colors.accent2), startX = inset, endX = inset + span),
+                    Brush.horizontalGradient(listOf(colors.fill, colors.progress), startX = inset, endX = inset + span),
                     Offset(inset, top), Size(span * fraction, trackHeight), androidx.compose.ui.geometry.CornerRadius(trackHeight / 2f),
                 )
                 val center = Offset(inset + span * fraction, size.height / 2f)

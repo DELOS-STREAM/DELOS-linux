@@ -76,6 +76,11 @@ class TranslucentSurfaceTest {
         val EXEMPT_DIRS = listOf("companion/")
 
         val ALLOWED = listOf(
+            Allowed("xbox/XboxPages.kt", "Modifier.background(colors.surface).border(1.5.px, colors.line, CircleShape)", "a number's disc inside the step line"),
+            Allowed("xbox/XboxPages.kt", "background(ink.copy(alpha = .13f))", "a glyph's disc inside the facts panel"),
+            Allowed("xbox/XboxSideMenu.kt", "background(colors.surface)", "the hours' box inside the side menu's glass"),
+            Allowed("xbox/GamePassCard.kt", "background(colors.text.copy(alpha = .16f))", "the hours bar's track"),
+            Allowed("xbox/GamePassCard.kt", "background(colors.fill.copy(alpha = .4f))", "the picture's place inside the tile's glass"),
             // Over the stream's video (a SurfaceView): nothing can blur it, the documented fallback is the darker tint
             Allowed("StatsOverlay.kt", ".clip(shape).background(colors.bg.copy(alpha = OVER_VIDEO_PLATE))", "Full statistics deliberately leave the stream unblurred"),
             Allowed("StatsOverlay.kt", "it.background(colors.bg.copy(alpha = OVER_VIDEO_PLATE)", "the Compact notch over the stream: its own window blurs, or nothing can"),
@@ -111,14 +116,12 @@ class TranslucentSurfaceTest {
             Allowed("screens/GameOverview.kt", "width(2.px).height(38.px)", "divider"),
             Allowed("screens/GameOverview.kt", ".background(Color.White.copy(alpha = .04f)).border(1.px, Color.White.copy(alpha = .06f), shape)", "a facts tile's quiet plate inside the card's glass"),
             Allowed("screens/GameOverview.kt", ".background(colors.accent2.copy(alpha = .12f))", "a facts tile's icon disc inside the card's glass"),
-            Allowed("ui/Rows.kt", "width = trackWidth.px", "slider track"),
             Allowed("ui/ArtworkProgressBar.kt", "height(8.px).clip(CircleShape).background(colors.surface2)", "progress track"),
             Allowed("ui/ImpactChips.kt", "colors.text3.copy(alpha = .3f)", "bar segment"),
             Allowed("screens/ArtworkScreen.kt", "Color(0x99050A14))) {", "download track"),
             Allowed("screens/GameOverview.kt", "height(10.px).clip(RoundedCornerShape(5.px))", "playtime track"),
             // Nested in glass: the panel around them blurs already (no blur inside a blur)
             Allowed("ui/StreamResultLayer.kt", ".background(colors.surface)", "details box in the result layer's glass"),
-            Allowed("ui/StreamResultLayer.kt", "colors.accent.copy(alpha = .16f)", "chip in the result layer's glass"),
             Allowed("ui/ContextMenuLayer.kt", "clip(CircleShape).background(Color.White.copy(alpha = .10f))", "back disc in the menu's glass"),
             Allowed("ui/RowPicker.kt", ".background(colors.surface2)", "value field in the popup's glass"),
             Allowed("screens/OverviewDock.kt", "Color(10, 16, 32).copy(alpha = .8f)", "seek time label in the dock's glass"),

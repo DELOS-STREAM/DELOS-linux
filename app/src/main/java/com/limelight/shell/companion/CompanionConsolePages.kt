@@ -1,5 +1,6 @@
 package com.limelight.shell.companion
 
+import com.limelight.shell.side.PlatformSide
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
@@ -56,7 +57,7 @@ internal class ConsoleCallbacks(val play: () -> Unit, val settings: () -> Unit, 
 /** A paired console focused on the start screen. */
 internal data class ConsolePage(val data: ConsoleCardData, val calls: ConsoleCallbacks) : CompanionPage {
     override val key: String get() = "console/${data.id}"
-    override val playStation: Boolean get() = true
+    override val side: PlatformSide get() = PlatformSide.PLAYSTATION
 
     @Composable
     override fun Content() = CompanionFullPage {
@@ -87,7 +88,7 @@ private fun consoleIcon(ps5: Boolean): String = if (ps5) Symbols.CONSOLE_PS5 els
 /** One step of adding a console: what to do in one title and one or two sentences, the step's own buttons, and the [host] it is about once one is chosen. */
 internal data class ConsoleStepPage(val step: String, val icon: String, val title: String, val text: String, val actions: List<CompanionAction>, val host: PsHost? = null) : CompanionPage {
     override val key: String get() = "console/step/$step"
-    override val playStation: Boolean get() = true
+    override val side: PlatformSide get() = PlatformSide.PLAYSTATION
 
     @Composable
     override fun Content() = CompanionFullPage {

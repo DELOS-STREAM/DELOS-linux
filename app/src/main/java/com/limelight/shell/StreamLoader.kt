@@ -43,7 +43,7 @@ import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.Stage
 import com.limelight.shell.ui.consumeAllTouches
 import com.limelight.shell.ui.Symbols
-import com.limelight.shell.ui.delosColors
+import com.limelight.shell.side.streamSide
 import com.limelight.shell.ui.formatLaunchStreamParameters
 import com.limelight.shell.ui.rememberLaunchClock
 import com.limelight.shell.ui.systemAccentHue
@@ -257,7 +257,7 @@ class StreamLoader private constructor(
             val info = if (inputOnly) "" else parameters(activity.resources, config, 0, config.width, config.height)
             val card = LaunchCard(0, title, greeting(activity.resources, pcName),
                 GameArt("$pcUuid/$appId", hue, (hue + 35f) % 360f, Symbols.SPORTS_ESPORTS, cover),
-                if (playStation) null else LaunchHandoff.background, logo, info, playStation = playStation)
+                if (playStation) null else LaunchHandoff.background, logo, info, side = intent.streamSide())
             val store = AppearanceStore { ProfileStore.currentSettings(activity) }
             val appearance = store.appearance.value
             val quiet = intent.getBooleanExtra(DelosStreamActivity.EXTRA_RESUMED, false)
@@ -269,7 +269,7 @@ class StreamLoader private constructor(
             val loader = StreamLoader(activity, pcName, info, calm, quiet, inputOnly)
             loader.detach = addStreamOverlay(activity) {
                 val shown = store.current()
-                val colors = remember(shown) { if (playStation) com.limelight.shell.ps.playStationColors() else delosColors(shown, systemAccentHue(activity)) }
+                val colors = remember(shown) { intent.streamSide().passageColors(shown, systemAccentHue(activity)) }
                 CompositionLocalProvider(LocalDelosColors provides colors) {
                     // A return that turns into a new connection (the kept session was lost) shows the moving tunnel like any start
                     Stage(appearance.stageSize) { LoaderScene(loader, card, calm, animated = !still) }

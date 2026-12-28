@@ -54,6 +54,7 @@ import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.Stage
+import com.limelight.shell.side.streamSide
 import com.limelight.shell.ui.overVideoColors
 import com.limelight.shell.ui.systemAccentHue
 import com.limelight.utils.ExternalDisplayControlActivity
@@ -241,7 +242,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
             WindowCompat.setDecorFitsSystemWindows(this, false)
         }
         // A PlayStation stream wears the PlayStation theme, as its loader and the shell's PlayStation mode do
-        val colors = overVideoColors(appearance, systemAccentHue(game), playStation = game.conn is com.limelight.ps.PsConnection)
+        val colors = overVideoColors(appearance, systemAccentHue(game), game.intent.streamSide())
         val host = GameHost(d)
         menuReady = false
         val composeView = ComposeView(d.context).apply {

@@ -1,6 +1,8 @@
 package com.limelight.shell.ps
 
 import com.limelight.shell.platform.Log
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
@@ -14,11 +16,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -29,6 +33,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import com.limelight.BuildConfig
+import com.limelight.shell.ui.THEME_FADE
 import com.limelight.shell.ui.hsl
 import kotlin.math.cos
 import kotlin.math.exp
@@ -50,14 +55,24 @@ import kotlinx.coroutines.withContext
  *
  * A TV draws it still and without the dust (owner, 2026-11-30): the gradient, the glows and the two lines, rendered once
  * (docs/gui/PERFORMANCE.md).
+ *
+ * In the light theme ([dark] false) the same places and motion are drawn as [PsVeil] with its own colours of the dust; there reduced
+ * motion shows the TV's still picture too. When the theme changes, the old picture fades out over the new one in the time of the colours.
  */
 @Composable
-fun PlayStationBackground(reducedMotion: Boolean, modifier: Modifier = Modifier) {
+fun PlayStationBackground(dark: Boolean, reducedMotion: Boolean, modifier: Modifier = Modifier) {
     val still = com.limelight.shell.ui.TvLook.on
+    // How much of the dark picture shows: between 0 and 1 only while the theme changes
+    val darkness = remember { Animatable(if (dark) 1f else 0f) }
+    LaunchedEffect(dark) {
+        val target = if (dark) 1f else 0f
+        if (still) darkness.snapTo(target) else if (darkness.value != target) darkness.animateTo(target, tween(THEME_FADE))
+    }
     val clock = remember { DoubleArray(1) }
     var tick by remember { mutableIntStateOf(0) }
     val speed by rememberUpdatedState(if (reducedMotion) .15 else 1.0)
-    if (!still) LaunchedEffect(Unit) {
+    val moves = !still && (dark || !reducedMotion)
+    if (moves) LaunchedEffect(Unit) {
         var last = 0L
         var drawn = 0L
         while (true) {
@@ -77,6 +92,7 @@ fun PlayStationBackground(reducedMotion: Boolean, modifier: Modifier = Modifier)
         dust = PsDustCache.get(viewSize)
     }
     val path = remember { Path() }
+    val fading = remember { Paint() }
     val cost = remember { LongArray(4) }
     // Its own layer: the lights add up inside it, and the whole (opaque) picture covers what is under it at the layer's opacity
     Canvas(modifier.fillMaxSize().onSizeChanged { viewSize = it }.graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }) {
@@ -87,19 +103,34 @@ fun PlayStationBackground(reducedMotion: Boolean, modifier: Modifier = Modifier)
         val unit = min(size.width / W, size.height / H)
         val w = size.width / unit
         val h = size.height / unit
-        scale(unit, unit, pivot = Offset.Zero) {
-            drawRect(Brush.verticalGradient(0f to NAVY_TOP, 1f to NAVY_BOTTOM, endY = h), size = Size(w, h))
-            drawGlow(w, h, t)
-            drawRibbons(w, h, t, path)
-            val motes = (if (still) null else dust) ?: return@scale
+        fun DrawScope.picture(dark: Boolean) {
+            if (dark) {
+                drawRect(Brush.verticalGradient(0f to NAVY_TOP, 1f to NAVY_BOTTOM, endY = h), size = Size(w, h))
+                drawGlow(w, h, t)
+                drawRibbons(w, h, t, path)
+            } else PsVeilPainter.draw(this, w, h, unit, t)
+            val motes = (if (still || !dark && reducedMotion) null else dust) ?: return
             val began = System.nanoTime()
             drawIntoCanvas { canvas ->
                 canvas.save()
                 canvas.scale(1f / PICTURE, 1f / PICTURE)
-                motes.draw(canvas, seconds)
+                motes.draw(canvas, seconds, light = !dark)
                 canvas.restore()
             }
             if (BuildConfig.DEBUG) logCost(cost, motes, began, System.nanoTime())
+        }
+        scale(unit, unit, pivot = Offset.Zero) {
+            // A TV switches with the colours, in the same frame
+            val share = if (still) (if (dark) 1f else 0f) else darkness.value
+            if (share == 0f || share == 1f) return@scale picture(dark = share == 1f)
+            // The new picture under the old one, which goes
+            picture(dark)
+            fading.alpha = if (dark) 1f - share else share
+            drawIntoCanvas { canvas ->
+                canvas.saveLayer(Rect(0f, 0f, w, h), fading)
+                picture(!dark)
+                canvas.restore()
+            }
         }
     }
 }

@@ -268,14 +268,14 @@ The start screen is shown on every launch.
    `Alignment.BottomStart` in `screens/DeviceScreens.kt`), with profile switching and creation.
 3. The settings hold a **"Default device to connect to automatically"** picker and a switch to **skip the start
    screen**. With the switch on, Delos connects straight to the default device.
-4. The top-center **PC | PlayStation** tab row switches modes by touch or L1/R1 (`shell.onShoulder`). On the status
+4. The top-center **PC | PlayStation** tab row (`SideSwitch`, one tab per `PlatformSide.shown`; the third side: [4.1](#41-the-xbox-side)) switches modes by touch or L1/R1 (`shell.onShoulder`), one side at a time. On the status
    bar's line it keeps the navigation's air to the bar's clusters, a desktop window's buttons included
    ([SCREEN_SHAPES.md](SCREEN_SHAPES.md) 6.2).
    Pairing, console screens and mode-specific behavior: [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md).
 5. A horizontal touch drag slides the PC page (left) and PlayStation page (right) with the finger. Vertical gestures,
    taps and long presses retain their actions; only horizontal travel past touch slop claims the swipe. Beyond either
-   end, travel is reduced to a quarter. Pairing screens do not have this gesture.
-6. PlayStation background opacity follows page position during dragging and settling. The palette and selected tab
+   end, travel is reduced to a quarter. One swipe turns one page at most. Pairing screens do not have this gesture.
+6. A side's background opacity follows page position during dragging and settling. The palette and selected tab
    switch immediately at halfway, without interpolating colors. Release selects the nearest page (halfway selects
    PlayStation), or the direction of a fling: a finger still fast enough to cover half a page in the half second the
    motion would coast (a speed above one page width per second).
@@ -283,6 +283,28 @@ The start screen is shown on every launch.
    motion still follows the finger and settles in 100 ms without overshoot. Mode and TAB feedback commit once at
    settlement, then focus returns to the world's initial circle. Only the active world remains composed at rest.
    Tab taps and L1/R1 retain their instant palette switch and 700 ms background fade.
+
+### 4.1 The XBOX side
+
+Behind `XBOX_SUPPORTED` (no release has it; every normal start of a debug build shows it with invented consoles and a player; Settings → About
+turns off "XBOX demo data", for the real account, and "XBOX", for the whole tab). Prototype `build/xbox-proto`, approved 2026-12-27.
+The start side itself follows the owner's later layout: level with PC and PlayStation, the consoles and the Game Pass tile on one line.
+Layouts and components: [DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), "Start screen layouts, XBOX side" and "Game Pass tile".
+
+| State | What it shows |
+|---|---|
+| No account | Two circles: "Add console" and, with the cloud, "Game Pass"; both go through the notice (password only at Microsoft, own risk) and the code page |
+| Loading | The places of two circles; the focus waits on the settings pill |
+| Consoles | The consoles put here (the first is the default), "Add console", and the Game Pass tile on the same line at the right |
+| Without the cloud (`XBOX_CLOUD_SUPPORTED`) or a subscription | The same without the tile |
+| Microsoft ended the sign-in | The consoles stay, each saying "Sign in again" |
+
+1. A console's line says what the service warned about (over Wi-Fi, not at home), else its state: on, asleep, off, unreachable.
+2. Pressing a console calls `XboxHandOver.play`, the one place where the connection will begin. A console that cannot start opens its
+   problem page. The tile calls `XboxHandOver.openLibrary`, which does nothing yet (owner).
+3. Options of a console: a new list; take it off the start screen (with Undo).
+4. Right from the last circle goes to the tile, Left from it to the circle left last. Down goes to the pill from both; Up returns to where it came from.
+5. The side menu over this side has the player, the hours left and three rows: refresh, XBOX settings, sign out (with Undo).
 
 ## 5. Home
 
@@ -681,6 +703,9 @@ automatically"** picker and the switch to skip the start screen.
 
 | Path or class | Role |
 |---|---|
+| `shell/xbox/XboxWorld.kt` | What the XBOX side reads: the account, the consoles, the player (`XboxSource`) |
+| `shell/xbox/XboxStart.kt`, `XboxLineFit.kt`, `GamePassCard.kt`, `GamePassCardFit.kt` | The XBOX side, its Game Pass tile and their layouts |
+| `shell/xbox/XboxPages.kt`, `XboxHandOver.kt` | Sign-in, consoles, problems; where play and the library begin |
 | `LogoMark` | The Delos ring and orbiting moon that the launcher icon repeats |
 | `tools/icon/generate_launcher.py` | Rebuilds the launcher vectors, the legacy PNGs and the previews |
 | `Profiles.kt` | The avatars' slugs and hues (`Avatar.hue`) that the importer must match |

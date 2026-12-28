@@ -54,7 +54,7 @@ object PsDesktopSignIn {
  * listener can receive it. While the step waits, the clipboard is read every [CLIPBOARD_POLL_MS]; text that was there when the
  * sign-in began, or is not the redirect, is ignored ([PsRedirectWatch]). The code becomes the account id as on Android
  * (PsSignInActivity); without [internet] nothing of it is stored but the account id. With [internet] (Play over the internet turned
- * on) the page is asked for a client duid and the PSN tokens are kept sealed (PsnTokenStore.signIn, ps/remote/PsRemotePlatform.kt),
+ * on) the page is asked for a client duid and the PSN tokens are kept sealed (PsnTokenStore.signIn, online/FileSeal.kt),
  * as chiaki-ng does on desktops; Sony's code lasts only a few minutes, so it is exchanged as soon as it is there.
  */
 @Composable

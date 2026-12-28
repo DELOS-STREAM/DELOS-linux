@@ -1,5 +1,7 @@
 package com.limelight.shell.companion
 
+import com.limelight.shell.side.PlatformSide
+import com.limelight.shell.xbox.xboxColors
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.animation.core.CubicBezierEasing
@@ -125,10 +127,17 @@ internal data class CompanionFills(
 internal val LocalCompanionFills = staticCompositionLocalOf<CompanionFills> { error("CompanionLook is missing") }
 
 internal object CompanionPalette {
-    fun fills(colors: DelosColors, playStation: Boolean): CompanionFills {
+    fun fills(colors: DelosColors, side: PlatformSide): CompanionFills {
+        val playStation = side == PlatformSide.PLAYSTATION
         val h = if (playStation) PS_HUE else colors.baseHue
         // The palette's own saturation at most: the muted palettes stay muted
         fun s(value: Float) = value
+        // XBOX's grey is almost neutral, its green belongs to what is on
+        if (side == PlatformSide.XBOX) return CompanionFills(
+            box = hsl(h, 9f, 11.5f), tile = hsl(h, 8f, 17f), on = hsl(XBOX_HUE, 70f, 18f), onText = hsl(100f, 30f, 84f),
+            plateTop = hsl(h, 10f, 13f), plateBottom = hsl(h, 11f, 9.5f), key = hsl(h, 9f, 20f), quietKey = hsl(h, 9f, 14.5f),
+            dot = hsl(h, 12f, 72f, .17f), muted = hsl(352f, 58f, 33f),
+        )
         return CompanionFills(
             box = if (playStation) hsl(h, 45f, 12f) else hsl(h, s(28f), 11.5f),
             tile = if (playStation) hsl(h, 40f, 18f) else hsl(h, s(26f), 17f),
@@ -141,31 +150,34 @@ internal object CompanionPalette {
     }
 
     /**
-     * The colours of text and accents: the dark theme's in every theme (the panel is black), a console's blue ones. The texts read on the boxes and the
-     * tiles in them, the accent as text also on a tile that is on, and what sits on an accent is the ink that reads there (docs/DESIGN_SYSTEM.md, C1, C2).
+     * The colours of text and accents: the dark theme's in every theme (the panel is black), PlayStation's blue ones and XBOX's own palette. The
+     * texts read on the boxes and the tiles in them, the accent as text also on a tile that is on, and what sits on an accent is the ink that
+     * reads there (docs/DESIGN_SYSTEM.md, C1, C2).
      */
-    fun colors(dark: DelosColors, playStation: Boolean): DelosColors {
-        val black = dark.copy(bg = Color.Black)
-        val fills = fills(black, playStation)
-        val own = if (!playStation) black else hsl(212f, 100f, 62f).let { accent ->
+    fun colors(dark: DelosColors, side: PlatformSide): DelosColors {
+        val black = (if (side == PlatformSide.XBOX) xboxColors(dark = true) else dark).copy(bg = Color.Black)
+        val fills = fills(black, side)
+        val own = if (side != PlatformSide.PLAYSTATION) black else hsl(212f, 100f, 62f).let { accent ->
             val accent2 = hsl(205f, 100f, 72f)
             black.copy(
                 accent = accent, accent2 = accent2, accentText = accent, accent2Text = accent2, onAccent = Legibility.inkOn(accent, Color.White, PS_HUE),
                 onAccent2 = Legibility.markOn(listOf(accent, accent2), Color.White, PS_HUE),
+                fill = accent, onFill = Legibility.inkOn(accent, Color.White, PS_HUE), progress = accent2,
             )
         }
         return own.readableOn(listOf(fills.box, fills.tile)).let { it.copy(accentText = Legibility.lifted(it.accentText, fills.on.luminance(), lighter = true)) }
     }
 
     private const val PS_HUE = 222f
+    private const val XBOX_HUE = 120f
 }
 
-/** The companion's colours for what follows; [playStation]: a console's stream or a console's page. [LocalDelosColors] must be the dark theme's. */
+/** The companion's colours for what follows; [side]: whose stream or page it is. [LocalDelosColors] must be the dark theme's. */
 @Composable
-internal fun CompanionLook(playStation: Boolean, content: @Composable () -> Unit) {
+internal fun CompanionLook(side: PlatformSide, content: @Composable () -> Unit) {
     val dark = LocalDelosColors.current
-    val colors = remember(dark, playStation) { CompanionPalette.colors(dark, playStation) }
-    val fills = remember(dark, playStation) { CompanionPalette.fills(dark, playStation) }
+    val colors = remember(dark, side) { CompanionPalette.colors(dark, side) }
+    val fills = remember(dark, side) { CompanionPalette.fills(if (side == PlatformSide.XBOX) colors else dark, side) }
     CompositionLocalProvider(LocalDelosColors provides colors, LocalCompanionFills provides fills, content = content)
 }
 

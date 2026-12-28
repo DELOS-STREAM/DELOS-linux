@@ -1,4 +1,4 @@
-OpenSSL 4.0.2 (libcrypto, prebuilt static library): https://github.com/openssl/openssl/blob/openssl-4.0.2/LICENSE.txt
+OpenSSL 4.0.4 (libcrypto, prebuilt static library): https://github.com/openssl/openssl/blob/openssl-4.0.4/LICENSE.txt
 
 
                                  Apache License

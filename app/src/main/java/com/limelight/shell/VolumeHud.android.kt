@@ -25,6 +25,9 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import com.limelight.binding.audio.VolumeController
+import com.limelight.shell.side.PlatformSide
+import com.limelight.shell.side.ShellSide
+import com.limelight.shell.side.streamSide
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.AppearanceStore
 import com.limelight.shell.data.ProfileStore
@@ -40,8 +43,8 @@ class VolumeHud(
     private val activity: ComponentActivity,
     private val appearance: Supplier<Appearance>,
     private val keepOnDevice: BooleanSupplier,
-    /** The PlayStation palette: the shell's PlayStation tab or a PlayStation stream. */
-    private val playStation: BooleanSupplier = BooleanSupplier { com.limelight.shell.ps.PsMode.active.value },
+    /** Whose palette the dial wears: the start screen's side or the stream's. */
+    private val platform: Supplier<PlatformSide> = Supplier { ShellSide.active.value },
 ) : DefaultLifecycleObserver {
     private val volume = VolumeController.get(activity)
     private val main = Handler(Looper.getMainLooper())
@@ -103,11 +106,11 @@ class VolumeHud(
             val glass = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(0, 0)).apply { shape = GradientDrawable.OVAL }
             view.setContent {
                 val state by volume.state.collectAsState()
-                // Recomposes on the shell's PC <-> PS switch while the dial shows; the supplier says which palette applies
-                com.limelight.shell.ps.PsMode.active.collectAsState().value
+                // Recomposes on a switch of the shell's side while the dial shows; the supplier says which palette applies
+                ShellSide.active.collectAsState().value
                 CompositionLocalProvider(LocalStage provides metrics,
                     LocalReducedMotion provides look.reducedMotion, com.limelight.shell.ui.LocalEdgeBlur provides look.edgeBlur.sigma) {
-                    VolumeDial(state.level, initial, state.route, playStation.asBoolean, palette) { top, bottom -> glass.colors = intArrayOf(top, bottom) }
+                    VolumeDial(state.level, initial, state.route, platform.get(), palette) { top, bottom -> glass.colors = intArrayOf(top, bottom) }
                 }
             }
             d.setContentView(view)
@@ -186,9 +189,9 @@ class VolumeHud(
         private val hosts = WeakHashMap<Activity, VolumeHud>()
 
         @JvmStatic
-        fun attach(activity: ComponentActivity, keepOnDevice: BooleanSupplier, playStation: BooleanSupplier): VolumeHud {
+        fun attach(activity: ComponentActivity, keepOnDevice: BooleanSupplier): VolumeHud {
             val store = AppearanceStore { ProfileStore.currentSettings(activity) }
-            return VolumeHud(activity, Supplier { store.appearance.value }, keepOnDevice, playStation)
+            return VolumeHud(activity, Supplier { store.appearance.value }, keepOnDevice) { activity.intent.streamSide() }
         }
 
         /** Dialogs that own input forward only their hardware volume keys to the same host. */

@@ -1,5 +1,6 @@
 package com.limelight.shell.companion
 
+import com.limelight.shell.side.PlatformSide
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import com.limelight.shell.Screen
@@ -39,8 +40,8 @@ internal interface CompanionPage {
     /** Stays bright however long nobody touches it (a launch that is still going): the page that is waited at. */
     val keepsAwake: Boolean get() = false
 
-    /** A page about a console: it wears the PlayStation colours ([CompanionLook]). */
-    val playStation: Boolean get() = false
+    /** Whose page it is: a console's wears its side's colours ([CompanionLook]). */
+    val side: PlatformSide get() = PlatformSide.PC
 
     @Composable
     fun Content()
@@ -54,10 +55,10 @@ internal data class CompanionHostLine(val name: String, val status: String, val 
 @Immutable
 internal data class ShellContext(
     val host: CompanionHostLine?,
-    /** No PC (no console in the PlayStation world) is paired: the welcome instead of the clock. */
+    /** No PC (no console on a console's side) is paired: the welcome instead of the clock. */
     val welcome: Boolean,
-    /** A screen of the PlayStation world: its pages wear its look. */
-    val playStation: Boolean = false,
+    /** Whose screen it is: its pages wear that side's look. */
+    val side: PlatformSide = PlatformSide.PC,
     /** Opens the screen that finds and pairs a device; null where the main screen must not be left. */
     val onFind: (() -> Unit)? = null,
 )
@@ -80,8 +81,8 @@ internal fun contentKind(screen: Screen): ContentKind = when (screen) {
     Screen.Start, Screen.Devices -> ContentKind.PC
     is Screen.PairPc -> ContentKind.PAIR_HOST
     is Screen.Pin -> ContentKind.PIN
-    is Screen.PairPs -> ContentKind.CONSOLE
-    Screen.Settings, is Screen.GameSettings, Screen.DebugInfo, is Screen.PsSettings, Screen.SettingsSearch, is Screen.PsSettingsSearch -> ContentKind.HELP
+    is Screen.PairPs, is Screen.Xbox -> ContentKind.CONSOLE
+    Screen.Settings, is Screen.GameSettings, Screen.DebugInfo, is Screen.PsSettings, Screen.SettingsSearch, is Screen.PsSettingsSearch, is Screen.XboxSettings, is Screen.XboxSettingsSearch -> ContentKind.HELP
     Screen.PhoneKey, is Screen.ReportCode, Screen.DeviceDetails -> ContentKind.FALLBACK
     is Screen.Artwork -> ContentKind.ARTWORK
     Screen.Profile -> ContentKind.PROFILE

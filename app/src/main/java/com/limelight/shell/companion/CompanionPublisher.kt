@@ -24,7 +24,8 @@ import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.ShellText
 import com.limelight.shell.ps.PsConsoleStore
-import com.limelight.shell.ps.PsMode
+import com.limelight.shell.side.PlatformSide
+import com.limelight.shell.side.ShellSide
 import com.limelight.shell.ps.PsPairStep
 import com.limelight.shell.screens.hdrBadgeKind
 import com.limelight.shell.ui.genreName
@@ -132,7 +133,9 @@ internal fun PublishCompanionContext(library: Library, pcs: List<Pc>) {
     val shell = LocalShell.current
     val res = textResources()
     val screen = shell.screen
-    val playStation = isPlayStation(screen, PsMode.active.collectAsStateWithLifecycle().value)
+    val side = companionSide(screen, ShellSide.active.collectAsStateWithLifecycle().value)
+    val playStation = side == PlatformSide.PLAYSTATION
+    val xbox = if (com.limelight.shell.xbox.XBOX_BUILT && side == PlatformSide.XBOX) com.limelight.shell.xbox.rememberXboxStart() else null
     val app = LocalContext.current
     val consoles by remember(app) { PsConsoleStore.get(app) }.consoles.collectAsStateWithLifecycle()
     val pc = when (library) {
@@ -142,16 +145,25 @@ internal fun PublishCompanionContext(library: Library, pcs: List<Pc>) {
     }
     val running = (library as? Library.Ready)?.apps?.firstOrNull { it.running }?.name
     val console = consoles.firstOrNull { it.id == shell.startFocus } ?: consoles.firstOrNull()
-    val welcome = if (playStation) consoles.isEmpty() else pcs.none { it.paired }
+    val welcome = when (side) {
+        PlatformSide.PC -> pcs.none { it.paired }
+        PlatformSide.PLAYSTATION -> consoles.isEmpty()
+        PlatformSide.XBOX -> xbox?.account?.signedIn == false
+    }
     // Only from the screens one goes to pair from: never out of a guide or a benchmark that is running
     val canFind = screen == Screen.Start || screen == Screen.Home || screen == Screen.Devices
-    val context = remember(res, playStation, canFind, screen, pc?.name, pc?.uuid, pc?.online, pc?.canWake, running, welcome, console?.name, console?.console?.target) {
-        val find = if (playStation) Screen.PairPs(PsPairStep.Find, back = Screen.Start) else Screen.PairPc(back = screen)
+    val context = remember(res, side, xbox?.content?.consoles?.firstOrNull()?.name, canFind, screen, pc?.name, pc?.uuid, pc?.online, pc?.canWake, running, welcome, console?.name, console?.console?.target) {
+        val find = when (side) {
+            PlatformSide.PC -> Screen.PairPc(back = screen)
+            PlatformSide.PLAYSTATION -> Screen.PairPs(PsPairStep.Find, back = Screen.Start)
+            PlatformSide.XBOX -> Screen.Xbox(com.limelight.shell.xbox.XboxStep.Notice(com.limelight.shell.xbox.XboxWant.CONSOLE), back = Screen.Start)
+        }
         ShellContext(
             host = if (playStation) console?.let { CompanionHostLine(it.name, res.getString(R.string.ps_console_meta, if (it.console.target.ps5) "PS5" else "PS4"), null) } // l10n-ignore
+            else if (xbox != null) xbox.content.consoles.firstOrNull()?.let { CompanionHostLine(it.name, it.model, null) }
             else pc?.let { CompanionHostLine(it.name, pcStatusText(res, it), running, CompanionFit.alias(res.getString(R.string.pc_alias_prefix), it.uuid)) },
             welcome = welcome,
-            playStation = playStation,
+            side = side,
             onFind = if (canFind) ({ shell.navigate(find) }) else null,
         )
     }
@@ -159,11 +171,12 @@ internal fun PublishCompanionContext(library: Library, pcs: List<Pc>) {
     DisposableEffect(shell) { onDispose { shell.companionContext = null } }
 }
 
-/** Whether [screen] belongs to the PlayStation world: its pairing and settings always, the start screen on its PlayStation side ([mode]). */
-internal fun isPlayStation(screen: Screen, mode: Boolean): Boolean = when (screen) {
-    is Screen.PairPs, is Screen.PsSettings, is Screen.PsSettingsSearch -> true
-    Screen.Start -> mode
-    else -> false
+/** Whose world [screen] belongs to: a console's own pages and settings are its side's always, the start screen the one it shows ([shown]). */
+internal fun companionSide(screen: Screen, shown: PlatformSide): PlatformSide = when (screen) {
+    is Screen.PairPs, is Screen.PsSettings, is Screen.PsSettingsSearch -> PlatformSide.PLAYSTATION
+    is Screen.Xbox, is Screen.XboxSettings, is Screen.XboxSettingsSearch -> PlatformSide.XBOX
+    Screen.Start -> shown
+    else -> PlatformSide.PC
 }
 
 /** The status of a PC as a word, as the PC screens say it: online, asleep and waking up, or offline. */

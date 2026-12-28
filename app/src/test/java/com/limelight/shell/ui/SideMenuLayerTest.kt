@@ -35,7 +35,7 @@ class SideMenuLayerTest {
         val activity = controller.get()
         var at: Offset? = null
         activity.setContent {
-            CompositionLocalProvider(LocalStage provides stage, LocalReducedMotion provides true, LocalDelosColors provides com.limelight.shell.ps.playStationColors(), LocalFeedback provides Feedback(activity)) {
+            CompositionLocalProvider(LocalStage provides stage, LocalReducedMotion provides true, LocalDelosColors provides com.limelight.shell.ps.playStationColors(dark = true), LocalFeedback provides Feedback(activity)) {
                 Box(Modifier.fillMaxSize()) {
                     SideMenuLayer(visible = true, haze = HazeState(), need = 0f, backdrop = HazeState(), drag = drag,
                         header = { Box(Modifier.size(10.dp).onGloballyPositioned { at = it.positionInRoot() }) }) { }

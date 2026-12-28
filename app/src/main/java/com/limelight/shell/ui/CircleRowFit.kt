@@ -8,6 +8,9 @@ import kotlin.math.ceil
  * not; what still does not fit scrolls sideways with a fade at the cut edges. Pure, covered by `CircleRowFitTest`.
  */
 object CircleRowLayout {
+    /** How far a status line under a circle may reach into the gaps beside its item, both sides together. */
+    const val STATUS_SPILL = 28f
+
     /** A circle and a big one (Devices, Pair a PC) at the prototype's size; a compact stage scales both by its compactScale. */
     const val CIRCLE = 176f
     const val BIG_CIRCLE = 220f

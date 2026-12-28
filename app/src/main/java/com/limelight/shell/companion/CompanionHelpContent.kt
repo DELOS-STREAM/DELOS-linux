@@ -1,5 +1,6 @@
 package com.limelight.shell.companion
 
+import com.limelight.shell.side.PlatformSide
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -59,7 +60,7 @@ import com.limelight.shell.ui.tpx
  */
 internal data class SettingsHelpPage(val help: CompanionHelp) : CompanionPage {
     override val key: String get() = "help/${help.identity}"
-    override val playStation: Boolean get() = help.playStation
+    override val side: PlatformSide get() = help.side
 
     @Composable
     override fun Content() = CompanionFullPage {

@@ -2,19 +2,15 @@ package com.limelight.ps.remote
 
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import com.limelight.online.SealedRecord
+import com.limelight.online.TokenSeal
+import com.limelight.online.platformSeal
 import com.limelight.ps.PsAccountId
 import com.limelight.ps.PsLog
 import com.limelight.ps.PsOAuth
 import com.limelight.shell.platform.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import java.util.Base64
-
-/** Seals the token record at rest: [seal] gives bytes only [open] can read back; both throw when the key is not usable. */
-interface PsnSeal {
-    fun seal(plain: ByteArray): ByteArray
-    fun open(sealed: ByteArray): ByteArray
-}
 
 /** Where a PSN session id waits until its leave is confirmed: a crash or a failed leave leaves it for the next start (9.12). */
 interface PsnSessionRecord {
@@ -31,7 +27,8 @@ interface PsnSessionRecord {
 class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
     private val app = context.applicationContext
     private val prefs = context.applicationContext.getSharedPreferences("ps_psn", Context.MODE_PRIVATE)
-    private val signedIn = MutableStateFlow(prefs.contains(SEALED))
+    private val record = SealedRecord(prefs, SEALED) { seal ?: platformSeal(app, SEAL_NAME) }
+    private val signedIn = MutableStateFlow(record.kept)
     private val on = MutableStateFlow(isOn())
 
     init {
@@ -46,10 +43,10 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
     val onFlow: StateFlow<Boolean> get() = on
 
     // A sign-in kept by a build before the switch was its own counts as on: that build had it on while it was kept
-    private fun isOn() = prefs.contains(SEALED) && prefs.getBoolean(ENABLED, true)
+    private fun isOn() = record.kept && prefs.getBoolean(ENABLED, true)
 
     private fun publish() {
-        signedIn.value = prefs.contains(SEALED)
+        signedIn.value = record.kept
         on.value = isOn()
     }
 
@@ -71,8 +68,8 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
 
     /** Under [lock]: the kept record, forgotten when it cannot be read. */
     private fun read(): PsnTokens? {
-        val sealed = prefs.getString(SEALED, null) ?: return null
-        return runCatching { decode(String(sealer().open(Base64.getDecoder().decode(sealed)), Charsets.UTF_8)) }
+        if (!record.kept) return null
+        return runCatching { record.open()?.let(::decode) }
             .onFailure { PsLog.w(TAG, "the kept PSN sign-in cannot be read: signed out (${it.javaClass.simpleName})") }
             .getOrNull() ?: run { forget(); null }
     }
@@ -80,21 +77,22 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
     /** Under [lock]: keeps [value] sealed, or forgets the record for null. */
     private fun write(value: PsnTokens?) {
         if (value == null) { forget(); return }
-        val sealed = runCatching { Base64.getEncoder().encodeToString(sealer().seal(encode(value).toByteArray(Charsets.UTF_8))) }
-            .onFailure { PsLog.w(TAG, "the PSN sign-in cannot be sealed: not kept (${it.javaClass.simpleName})") }
-            .getOrNull() ?: run { forget(); return }
-        val edit = prefs.edit().putString(SEALED, sealed).putString(ACCOUNT, value.account)
+        val edit = prefs.edit()
+        runCatching { record.put(edit, encode(value)) }.onFailure {
+            PsLog.w(TAG, "the PSN sign-in cannot be sealed: not kept (${it.javaClass.simpleName})")
+            forget()
+            return
+        }
+        edit.putString(ACCOUNT, value.account)
         // Another PSN account has other consoles: the matches of the old one go (they would never work again)
         if (prefs.getString(ACCOUNT, null)?.let { it != value.account } == true) consoleKeys().forEach { edit.remove(it) }
         edit.apply()
         generation++
     }
 
-    private fun sealer(): PsnSeal = seal ?: platformSeal(app)
-
     /** Under [lock]: forgets the tokens only (PSN refused them); the console matches stay for a sign-in with the same account. */
     private fun forget() {
-        prefs.edit().remove(SEALED).apply()
+        prefs.edit().also(record::remove).apply()
         generation++
     }
 
@@ -200,6 +198,8 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
     companion object {
         private const val TAG = "PsRemote"
         private const val SEALED = "sealed"
+        /** The seal's key: Android's Keystore alias `delos_psn_tokens`, the desktop's file `psn_tokens.key`. */
+        private const val SEAL_NAME = "psn_tokens"
         private const val ACCOUNT = "account"
         private const val ENABLED = "enabled"
         private const val PENDING = "pending_session"
@@ -208,7 +208,7 @@ class PsnTokenStore private constructor(context: Context) : PsnSessionRecord {
         private val LEGACY = listOf("access", "refresh", "expires", "duid")
 
         /** How the record is sealed when not the platform's (platformSeal); tests replace the Keystore, which Robolectric does not have. */
-        @Volatile internal var seal: PsnSeal? = null
+        @Volatile internal var seal: TokenSeal? = null
 
         @Volatile private var instance: PsnTokenStore? = null
         fun get(context: Context): PsnTokenStore = instance ?: synchronized(this) { instance ?: PsnTokenStore(context).also { instance = it } }

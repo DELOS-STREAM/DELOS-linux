@@ -1,12 +1,13 @@
 # Prebuilt native libraries
 
-`openssl/<abi>/libcrypto.a` (OpenSSL 4.0.2) and `opus/<abi>/libopus.a` (opus 1.6.1) are prebuilt static
-libraries. They were not built in this repository.
+`openssl/<abi>/libcrypto.a` (OpenSSL 4.0.4) and `opus/<abi>/libopus.a` (opus 1.6.1) are prebuilt static
+libraries.
 
-- Built by GitHub Actions in [cgutman/moonlight-mobile-deps](https://github.com/cgutman/moonlight-mobile-deps)
+- OpenSSL is built by `sh tools/openssl/build-openssl.sh` from the release archive.
+- Opus was built by GitHub Actions in [cgutman/moonlight-mobile-deps](https://github.com/cgutman/moonlight-mobile-deps)
   at commit `419349aa689e8749a9fb91a22dc45531ddd3df45` (run `33597171234`), with the recipes
-  `openssl-android.sh`, `opus-android.sh` and `archive-android.sh` of that commit.
-- Byte-identical to the files in `moonlight-stream/moonlight-android` `master`.
+  `opus-android.sh` and `archive-android.sh` of that commit. It is byte-identical to the files in
+  `moonlight-stream/moonlight-android` `master`.
 - Provenance, build flags, what is proven and what is not: [docs/THIRD_PARTY.md](../../../../../docs/THIRD_PARTY.md).
 - Checksums: `third_party/CHECKSUMS.sha256`, verified by `sh tools/verify-binaries.sh`.
 

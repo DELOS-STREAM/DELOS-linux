@@ -31,7 +31,9 @@ import com.limelight.shell.platform.Handler
 import com.limelight.shell.platform.KeyEvent
 import com.limelight.shell.platform.Looper
 import com.limelight.shell.platform.ShellKeys
-import com.limelight.shell.ps.PsMode
+import com.limelight.shell.side.PlatformSide
+import com.limelight.shell.side.ShellSide
+import com.limelight.shell.side.streamSide
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.AppearanceStore
 import com.limelight.shell.ui.LocalReducedMotion
@@ -60,8 +62,8 @@ import kotlin.math.roundToInt
  */
 class VolumeHud(
     private val appearance: () -> Appearance,
-    /** The PlayStation palette: the shell's PlayStation tab or a PlayStation stream. */
-    private val playStation: () -> Boolean = { PsMode.active.value },
+    /** Whose palette the dial wears: the start screen's side or the stream's. */
+    private val side: () -> PlatformSide = { ShellSide.active.value },
 ) {
     private val volume = VolumeController.get()
     private val main = Handler(Looper.getMainLooper())
@@ -126,8 +128,8 @@ class VolumeHud(
             }
         }
         val state by volume.state.collectAsState()
-        // Recomposes on the shell's PC <-> PS switch while the dial shows; the supplier says which palette applies
-        PsMode.active.collectAsState().value
+        // Recomposes on a switch of the shell's side while the dial shows; the supplier says which palette applies
+        ShellSide.active.collectAsState().value
         // The chosen palette's dark theme (VolumeHud.android.kt:102)
         val palette = remember(look) { overVideoColors(look, null) }
         // The window's glass: VolumeDial's gradient, top-left to bottom-right (Android: the dialog window's GradientDrawable)
@@ -144,7 +146,7 @@ class VolumeHud(
                     .graphicsLayer { this.alpha = alpha.value }
                     .shadow(50.px, CircleShape, clip = false, ambientColor = SHADOW, spotColor = SHADOW)
                     .drawBehind { drawCircle(Brush.linearGradient(listOf(Color(glass.first), Color(glass.second)))) }) {
-                    VolumeDial(state.level, dial.initial, state.route, playStation(), palette) { top, bottom -> glass = top to bottom }
+                    VolumeDial(state.level, dial.initial, state.route, side(), palette) { top, bottom -> glass = top to bottom }
                 }
             }
         }
@@ -181,7 +183,7 @@ class VolumeHud(
         @JvmStatic
         fun attach(game: StreamSession): VolumeHud {
             val store = AppearanceStore { ProfileStore.currentSettings(game) }
-            val hud = VolumeHud({ store.appearance.value }, { game.intent.hasExtra(playStationConsoleExtra) })
+            val hud = VolumeHud({ store.appearance.value }, { game.intent.streamSide() })
             hud.remove = game.addOverlay(StreamSession.Z_VOLUME) { hud.Content() }
             hosts[game] = hud
             return hud

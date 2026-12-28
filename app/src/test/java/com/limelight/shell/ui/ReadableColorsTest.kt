@@ -9,12 +9,14 @@ import com.limelight.shell.ps.playStationColors
 import com.limelight.shell.ps.playStationStatsColors
 import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.Palette
+import com.limelight.shell.side.PlatformSide
+import com.limelight.shell.xbox.xboxColors
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The contrast of every text token in every palette, both themes, Material You's hues and the PlayStation theme (WCAG 2: 4.5:1 for
+ * The contrast of every text token in every palette, both themes, Material You's hues and the consoles' themes (WCAG 2: 4.5:1 for
  * text): on the theme's surfaces, on the accent fills, on the scrim and over the stream's video. A new palette or formula that breaks one of them fails here.
  */
 class ReadableColorsTest {
@@ -27,7 +29,10 @@ class ReadableColorsTest {
                 delosColors(Appearance(dark = dark, materialYou = true), SystemHues(hue.toFloat(), ((hue + tertiary) % 360).toFloat())),
             )
         }
-        put("PlayStation", playStationColors())
+        for (dark in listOf(true, false)) {
+            put("PlayStation dark=$dark", playStationColors(dark))
+            put("XBOX dark=$dark", xboxColors(dark))
+        }
     }
 
     private fun ratio(text: Color, under: Color) = Legibility.contrast(text.luminance(), under.luminance())
@@ -49,9 +54,19 @@ class ReadableColorsTest {
     @Test fun whatSitsOnAnAccentFillReads() {
         for ((name, c) in themes) {
             assertReads("$name onAccent", c.onAccent, c.accent)
+            assertReads("$name onFill", c.onFill, c.fill)
             assertReads("$name onAccent3", c.onAccent3, c.accent3)
-            // The mark of a tick box and the knob of a switch lie on the gradient from the accent to the second one: 3:1 for a shape
-            for (fill in listOf(c.accent, c.accent2)) assertTrue("$name onAccent2: ${ratio(c.onAccent2, fill)}", ratio(c.onAccent2, fill) >= Legibility.MIN_MARK)
+            // The mark of a tick box and the knob of a switch lie on the gradient from the fill to the second accent: 3:1 for a shape
+            for (fill in listOf(c.fill, c.accent2)) assertTrue("$name onAccent2: ${ratio(c.onAccent2, fill)}", ratio(c.onAccent2, fill) >= Legibility.MIN_MARK)
+        }
+    }
+
+    /** The light PlayStation side's states: text reads, the online dot and the edge of a control that is off hold what a mark needs. */
+    @Test fun theLightPlayStationSidesStatesRead() {
+        val c = playStationColors(dark = false)
+        for (under in listOf(c.bg, c.bg2, c.surface.compositeOver(c.bg), c.surface3.compositeOver(c.bg))) {
+            for (text in listOf(c.status.warn, c.status.bad, c.status.high, c.status.over, c.backdropText3)) assertReads("state", text, under)
+            for (mark in listOf(c.status.online, c.offEdge, c.accent)) assertTrue("mark ${ratio(mark, under)}", ratio(mark, under) >= Legibility.MIN_MARK)
         }
     }
 
@@ -80,14 +95,14 @@ class ReadableColorsTest {
             assertEquals("$p", dark, overVideoColors(Appearance(dark = false, palette = p, materialYou = my), hues))
             assertTrue("$p", dark.dark && dark.accent == delosColors(Appearance(dark = true, palette = p, materialYou = my), hues).accent)
         }
-        assertEquals(overVideoColors(Appearance(), null, playStation = true), overVideoColors(Appearance(dark = false, palette = Palette.IRIS), hues, playStation = true))
+        assertEquals(overVideoColors(Appearance(), null, PlatformSide.PLAYSTATION), overVideoColors(Appearance(dark = false, palette = Palette.IRIS), hues, PlatformSide.PLAYSTATION))
     }
 
     /** The brightest and the darkest picture under the statistics' plate and the stream menu's gradient. */
     @Test fun textOverTheVideoReadsOnAnyPicture() {
         val overVideo = Palette.entries.associate { it.name to overVideoColors(Appearance(dark = false, palette = it), null) } +
             (0 until 360 step 5).associate { "Material You $it" to overVideoColors(Appearance(dark = false, materialYou = true), SystemHues(it.toFloat(), 30f)) } +
-            mapOf("PlayStation" to overVideoColors(Appearance(), null, playStation = true), "PlayStation statistics" to playStationStatsColors())
+            mapOf("PlayStation" to overVideoColors(Appearance(), null, PlatformSide.PLAYSTATION), "PlayStation statistics" to playStationStatsColors(), "XBOX" to PlatformSide.XBOX.statsColors(Appearance(dark = false), null))
         for ((name, c) in overVideo) for (picture in listOf(Color.White, Color.Black)) {
             val under = c.bg.copy(alpha = OVER_VIDEO_PLATE).compositeOver(picture)
             for ((what, text) in c.texts()) assertReads("$name $what", text, under)
@@ -96,13 +111,13 @@ class ReadableColorsTest {
 
     /** The Companion Screen, dark in every theme: its boxes, the tiles in them, a tile that is on, and its accent buttons. */
     @Test fun textOnTheCompanionScreenReads() {
-        for ((name, c) in themes) if (c.dark) for (playStation in listOf(false, true)) {
-            val colors = CompanionPalette.colors(c, playStation)
-            val fills = CompanionPalette.fills(colors, playStation)
-            for ((what, text) in colors.texts()) for (under in listOf(colors.bg, fills.box, fills.tile)) assertReads("$name ps=$playStation $what", text, under)
-            assertReads("$name ps=$playStation on", colors.accentText, fills.on)
-            assertReads("$name ps=$playStation quiet on", fills.onText, fills.on)
-            assertReads("$name ps=$playStation button", colors.onAccent, colors.accent)
+        for ((name, c) in themes) if (c.dark) for (side in com.limelight.shell.side.PlatformSide.entries) {
+            val colors = CompanionPalette.colors(c, side)
+            val fills = CompanionPalette.fills(colors, side)
+            for ((what, text) in colors.texts()) for (under in listOf(colors.bg, fills.box, fills.tile)) assertReads("$name $side $what", text, under)
+            assertReads("$name $side on", colors.accentText, fills.on)
+            assertReads("$name $side quiet on", fills.onText, fills.on)
+            assertReads("$name $side button", colors.onAccent, colors.accent)
         }
     }
 

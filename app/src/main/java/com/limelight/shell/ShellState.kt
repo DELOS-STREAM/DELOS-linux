@@ -100,6 +100,19 @@ sealed interface Screen {
         override val back: Screen get() = PsSettings(ps5, fromTab, fromRow)
     }
 
+    /** A page of the XBOX side: the sign-in, the account's consoles, a start that failed. */
+    data class Xbox(val step: com.limelight.shell.xbox.XboxStep, override val back: Screen?) : Screen
+
+    /** The XBOX stream settings and the account; [startTab] (an XboxSettingsTab name) and [startRow] open them on a tab and row. */
+    data class XboxSettings(val startTab: String? = null, val startRow: String? = null) : Screen {
+        override val back: Screen get() = Start
+    }
+
+    /** The settings search on the XBOX settings, opened from [fromTab]'s [fromRow]: B returns there. */
+    data class XboxSettingsSearch(val fromTab: String? = null, val fromRow: String? = null) : Screen {
+        override val back: Screen get() = XboxSettings(fromTab, fromRow)
+    }
+
     /** One-time local SteamGridDB key entry (Settings → Covers). */
     data object PhoneKey : Screen {
         override val back: Screen get() = Settings
@@ -146,7 +159,7 @@ data class Otp(val pin: String, val passphrase: String)
  * back (shown without a controller) or a desktop window has its buttons; else only the brand.
  */
 fun Screen.barReach(windowControls: Boolean): com.limelight.shell.ui.BarReach = when {
-    main || this == Screen.Start || this is Screen.PsSettings || this is Screen.PsSettingsSearch -> com.limelight.shell.ui.BarReach.PILLS
+    main || this == Screen.Start || this is Screen.PsSettings || this is Screen.PsSettingsSearch || this is Screen.XboxSettings || this is Screen.XboxSettingsSearch -> com.limelight.shell.ui.BarReach.PILLS
     back != null || windowControls -> com.limelight.shell.ui.BarReach.BACK
     else -> com.limelight.shell.ui.BarReach.BRAND
 }

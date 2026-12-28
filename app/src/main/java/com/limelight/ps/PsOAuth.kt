@@ -1,12 +1,12 @@
 package com.limelight.ps
 
 import com.google.gson.JsonParser
+import com.limelight.online.accountHttp
+import com.limelight.online.fetch
 import okhttp3.FormBody
-import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.net.URLEncoder
 import java.util.Base64
-import java.util.concurrent.TimeUnit
 
 /**
  * The PSN sign-in that yields the account id (spec 3.1): Sony's sign-in page in a browser, the authorization code from the
@@ -19,8 +19,6 @@ object PsOAuth {
     const val REDIRECT = "https://remoteplay.dl.playstation.net/remoteplay/redirect"
     internal const val SCOPE = "psn:clientapp referenceDataService:countryConfig.read pushNotification:webSocket.desktop.connect sessionManager:remotePlaySession.system.update"
     internal const val BASE = "https://auth.api.sonyentertainmentnetwork.com/2.0/oauth"
-
-    private val client = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build()
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
 
@@ -45,15 +43,13 @@ object PsOAuth {
     /** Code → access token → user id → 8-byte account id. Blocking network calls. */
     fun accountId(code: String): ByteArray {
         val form = FormBody.Builder().add("grant_type", "authorization_code").add("code", code).add("scope", SCOPE).add("redirect_uri", REDIRECT).build()
-        val token = client.newCall(Request.Builder().url("$BASE/token").header("Authorization", basic).post(form).build()).execute().use { r ->
-            val body = r.body.string()
-            if (!r.isSuccessful) throw PsException("PSN token: HTTP ${r.code}")
-            JsonParser.parseString(body).asJsonObject.get("access_token")?.asString ?: throw PsException("PSN token: no access token")
+        val token = accountHttp.fetch(Request.Builder().url("$BASE/token").header("Authorization", basic).post(form).build()).let { r ->
+            if (!r.ok) throw PsException("PSN token: HTTP ${r.code}")
+            JsonParser.parseString(r.body).asJsonObject.get("access_token")?.asString ?: throw PsException("PSN token: no access token")
         }
-        val userId = client.newCall(Request.Builder().url("$BASE/token/$token").header("Authorization", basic).build()).execute().use { r ->
-            val body = r.body.string()
-            if (!r.isSuccessful) throw PsException("PSN user: HTTP ${r.code}")
-            JsonParser.parseString(body).asJsonObject.get("user_id")?.asString ?: throw PsException("PSN user: no user id")
+        val userId = accountHttp.fetch(Request.Builder().url("$BASE/token/$token").header("Authorization", basic).build()).let { r ->
+            if (!r.ok) throw PsException("PSN user: HTTP ${r.code}")
+            JsonParser.parseString(r.body).asJsonObject.get("user_id")?.asString ?: throw PsException("PSN user: no user id")
         }
         return PsAccountId.fromUserId(userId)
     }

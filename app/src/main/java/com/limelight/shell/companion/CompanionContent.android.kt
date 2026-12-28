@@ -1,5 +1,6 @@
 package com.limelight.shell.companion
 
+import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.platform.SystemClock
 import com.limelight.shell.platform.LocalActivity
 import androidx.compose.animation.core.animateFloatAsState
@@ -55,7 +56,7 @@ internal fun CompanionContent(state: CompanionState, startTyping: Boolean = fals
         is CompanionState.Shell -> state.page
         is CompanionState.Stream -> state.loaderPage()
     }
-    val playStation = page?.playStation ?: ((state as? CompanionState.Stream)?.commands?.menu?.playStation == true)
+    val side = page?.side ?: if ((state as? CompanionState.Stream)?.commands?.menu?.playStation == true) PlatformSide.PLAYSTATION else PlatformSide.PC
     val policy = rememberDimPolicy()
     var lastTouch by remember { mutableLongStateOf(SystemClock.elapsedRealtime()) }
     var dimmed by remember { mutableStateOf(false) }
@@ -97,7 +98,7 @@ internal fun CompanionContent(state: CompanionState, startTyping: Boolean = fals
                 },
             ) {
                 CompanionStage {
-                    CompanionLook(playStation) {
+                    CompanionLook(side) {
                         if (page != null) PageHost(page) else if (state is CompanionState.Stream) StreamFrame(state, if (startTyping) StreamTab.KEYBOARD else if (startSheet != null) StreamTab.CONTROLS else startTab, startSheet)
                     }
                 }

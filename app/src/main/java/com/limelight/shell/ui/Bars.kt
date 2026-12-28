@@ -158,6 +158,7 @@ private fun StatusCluster(
     cell: CellStatus? = null,
 ) {
     val colors = LocalDelosColors.current
+    val ink = colors.backdropInk()
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(gap.px)) {
         // The cellular signal (a device with a modem), Wi-Fi, battery and clock in the same color
         if (cell != null) CellIndicator(cell)
@@ -168,11 +169,11 @@ private fun StatusCluster(
                 // Equal-width digits: from 10 to 99 % the bar does not shift when the level changes
                 if (percent) BasicText(
                     "${(battery.level * 100).roundToInt()}%",
-                    style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx, fontFeatureSettings = "tnum"),
+                    style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 22.tpx, fontFeatureSettings = "tnum", shadow = ink),
                 )
             }
         }
-        BasicText(clock, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx, fontFeatureSettings = "tnum"))
+        BasicText(clock, style = TextStyle(color = colors.text, fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = 24.tpx, fontFeatureSettings = "tnum", shadow = ink))
         // The desktop window's buttons follow the clock when the system puts them on the right (LocalWindowControls; none on Android)
         LocalWindowControls.current?.takeUnless { it.atStart }?.Buttons()
     }
@@ -197,6 +198,7 @@ private fun FittedStatusBar(
     val safe = stage.safe
     val wordmark = !compact || stage.stageWidth >= Compact.NARROW_STAGE
     val edges = LocalStatusBarEdges.current
+    val ink = colors.backdropInk()
     val c = StatusBarLayout
     // On the side of the desktop window's buttons the bar reaches closer to the edge (WindowControls.EDGE)
     val controls = LocalWindowControls.current
@@ -212,18 +214,19 @@ private fun FittedStatusBar(
         val open = Constraints(maxHeight = constraints.maxHeight)
         val width = constraints.maxWidth
         // The back button and the brand: the whole left cluster, measured as it is (the navigation's place follows it as the button comes and goes)
-        val left = subcompose("left") {
+        val lefts = arrayOfNulls<Placeable>(2)
+        fun left(word: Boolean): Placeable? = lefts[if (word) 1 else 0] ?: subcompose(if (word) "left" else "leftMark") {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 WindowControlsAtStart()
                 StatusBarBack(onBack)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.px)) {
+                Row(Modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(18.px)) {
                     LogoMark()
-                    if (wordmark) BasicText("DELOS", style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .14.em))
+                    if (word) BasicText("DELOS", style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = 26.tpx, letterSpacing = .14.em, shadow = ink))
                     if (pcName != null) if (compact) PcDot(pcName, pcOnline) else PcPill(pcName, pcOnline)
                     if (badge != null) BadgePill(badge)
                 }
             }
-        }.firstOrNull()?.measure(open)
+        }.firstOrNull()?.measure(open).also { lefts[if (word) 1 else 0] = it }
         // Only the steps that are tried are composed: the full cluster first
         val rights = arrayOfNulls<Placeable>(StatusBarStep.entries.size)
         fun right(step: StatusBarStep): Placeable = rights[step.ordinal] ?: subcompose(step) {
@@ -233,12 +236,22 @@ private fun FittedStatusBar(
                 cell = cell,
             )
         }.first().measure(open).also { rights[step.ordinal] = it }
+        // A screen's own tabs on this line: what gives way for them, step by step ([HeaderStep])
+        val whole = left(wordmark)
+        val between = width - sideLeft.toPx() - sideRight.toPx()
+        val step = edges?.tabs?.takeIf { buttons == 0 }?.let { tabs ->
+            headerStep(tabs) { s ->
+                val start = if (s < HeaderStep.NO_WORDMARK) whole else left(false)
+                between - (start?.width ?: 0) - right(if (s < HeaderStep.NO_PERCENT) StatusBarStep.FULL else StatusBarStep.NO_PERCENT).width
+            }
+        } ?: HeaderStep.FULL
+        val left = if (step < HeaderStep.NO_WORDMARK) whole else left(false)
         val fit = fitStatusBar(width.toFloat(), sideLeft.toPx(), sideRight.toPx(), minGap.toPx()) { step ->
             StatusBarWidths(
                 (left?.width ?: 0).toFloat(), if (buttons == 0) 0f else navWidth.toPx(), right(step).width.toFloat(),
             )
         }
-        val status = right(fit.step)
+        val status = right(if (step < HeaderStep.NO_PERCENT) fit.step else StatusBarStep.NO_PERCENT)
         val bar = if (nav != null) subcompose("nav") {
             TopNav(nav, Modifier, buttonSize = navButton)
         }.first().measure(open) else null
@@ -250,6 +263,7 @@ private fun FittedStatusBar(
             status.placeRelative(statusX, y(status))
             edges?.leftEndPx = sideLeft.roundToPx() + (left?.width ?: 0)
             edges?.rightStartPx = statusX
+            edges?.step = step
         }
     }
     }
@@ -298,7 +312,7 @@ private fun PcDot(name: String, online: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(9.px),
     ) {
-        Box(Modifier.size(10.px).clip(CircleShape).background(if (online) ONLINE else colors.text3))
+        Box(Modifier.size(10.px).clip(CircleShape).background(if (online) colors.status.online else colors.text3))
         Symbol(Symbols.DESKTOP_WINDOWS, 24.tpx, colors.text2)
     }
 }
@@ -314,15 +328,15 @@ private fun wifiIcon(wifi: WifiStatus) = when (wifi.level) {
 /**
  * The cellular signal left of Wi-Fi: four rounded bars (30 x 24 px: 4.5 px wide, 4 px apart, 7 / 12 / 18 / 24 px high, as high as
  * the Wi-Fi glyph) and the network's name 10 px after them. Fine, both are the status icons' own colour; a weak signal turns them
- * the warning colour and no service the error colour ([StatusColors]). Never focusable; a screen reader gets one sentence.
+ * the warning colour and no service the error colour ([StatusInks]). Never focusable; a screen reader gets one sentence.
  */
 @Composable
 private fun CellIndicator(cell: CellStatus) {
     val colors = LocalDelosColors.current
     val color = when (cell.severity) {
         SignalSeverity.OK -> colors.text
-        SignalSeverity.WARN -> StatusColors.warn
-        SignalSeverity.BAD -> StatusColors.bad
+        SignalSeverity.WARN -> colors.status.warn
+        SignalSeverity.BAD -> colors.status.bad
     }
     val network = cell.network.ifEmpty { stringResource(R.string.signal_mobile) }
     val spoken = stringResource(R.string.signal_cell_description, network, cell.bars)
@@ -376,7 +390,7 @@ fun SignalPill(signal: NetworkSignal, modifier: Modifier = Modifier) {
     // What the pill says stays while it leaves
     var shown by remember { mutableStateOf<Triple<String, String, Color>?>(null) }
     val visible = network != null && message != null
-    if (visible) shown = Triple(network!!, message!!, if (signal.problem == SignalProblem.NO_SERVICE) StatusColors.bad else StatusColors.warn)
+    if (visible) shown = Triple(network!!, message!!, if (signal.problem == SignalProblem.NO_SERVICE) colors.status.bad else colors.status.warn)
     val alpha = remember { Animatable(0f) }
     val shift = remember { Animatable(8f) }
     val scale = remember { Animatable(.98f) }
@@ -512,7 +526,7 @@ private fun PcPill(name: String, online: Boolean) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.px),
     ) {
-        Box(Modifier.size(10.px).clip(CircleShape).background(if (online) ONLINE else colors.text3))
+        Box(Modifier.size(10.px).clip(CircleShape).background(if (online) colors.status.online else colors.text3))
         BasicText(name, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx))
     }
 }
@@ -524,8 +538,6 @@ private fun BadgePill(text: String) {
     BasicText(text, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 20.tpx), maxLines = 1,
         modifier = Modifier.glassHalo(CircleShape).clip(CircleShape).glass(GlassRole.BADGE, colors.surface, CircleShape).border(1.px, colors.line, CircleShape).padding(horizontal = 18.px, vertical = 8.px))
 }
-
-private val ONLINE = androidx.compose.ui.graphics.Color(0xFF3DDC84)
 
 /**
  * The top navigation: round buttons [buttonSize] wide (a compact stage's are smaller, see [StatusBarLayout]) a fixed
@@ -585,7 +597,7 @@ private fun NavButtonView(button: NavButton, requester: FocusRequester, wrapLeft
     // The icon's colour follows the pill under it (dark while the accent pill is there) instead of switching at once
     val iconColor = animateColorAsState(
         when {
-            focused -> colors.onAccent
+            focused -> colors.onFill
             button.current -> colors.accentText
             else -> colors.text
         },
@@ -613,7 +625,7 @@ private fun NavButtonView(button: NavButton, requester: FocusRequester, wrapLeft
                 .size(size.px)
                 .clip(CircleShape)
                 // The focused button's accent fill; while the transient pill is the focus, the pill is what shows, the fill fades in over it at the hand-over
-                .drawBehind { if (focused) drawRect(colors.accent, alpha = pill?.handover() ?: 1f) },
+                .drawBehind { if (focused) drawRect(colors.fill, alpha = pill?.handover() ?: 1f) },
             contentAlignment = Alignment.Center,
         ) {
             Symbol(button.icon, 34.tpx, { iconColor.value }, filled = focused)
@@ -875,7 +887,7 @@ private fun HintCell(hint: Hint, detail: HintDetail, onTap: ((Hint) -> Unit)?) {
                     hint.pair?.let { GlyphButton(it) }
                 }
                 if (detail != HintDetail.BARE) BasicText(
-                    label, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 21.tpx), maxLines = 1,
+                    label, Modifier, style = TextStyle(color = colors.text2, fontFamily = Figtree, fontSize = 21.tpx, shadow = colors.backdropInk()), maxLines = 1,
                 )
             }
         }

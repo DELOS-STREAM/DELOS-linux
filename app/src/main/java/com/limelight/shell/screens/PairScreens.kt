@@ -58,7 +58,6 @@ import com.limelight.shell.ui.InitialFocus
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.LocalStage
-import com.limelight.shell.ui.OnlineGreen
 import com.limelight.shell.ui.PillButton
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.Unbounded
@@ -111,7 +110,7 @@ fun PairPcScreen(screen: Screen.PairPc, pcs: List<Pc>, defaultPc: String?) {
                         pc.online -> stringResource(R.string.pairing_pc_ready)
                         else -> stringResource(R.string.pairing_pc_offline)
                     },
-                    metaDot = if (pc.online) OnlineGreen else null,
+                    metaDot = if (pc.online) LocalDelosColors.current.status.online else null,
                     big = true,
                     selected = pc.paired,
                     pulse = pc.online && !pc.paired,
@@ -190,7 +189,7 @@ fun PinScreen(screen: Screen.Pin, repo: PcRepository, setup: PcSetup, onFailed: 
             if (!accepted) Spinner()
             BasicText(
                 stringResource(if (accepted) (if (screen.otp == null) R.string.pairing_pin_accepted else R.string.pairing_code_accepted) else R.string.pairing_pin_waiting),
-                style = TextStyle(color = if (accepted) OnlineGreen else colors.text2, fontFamily = Figtree, fontSize = 26.tpx),
+                style = TextStyle(color = if (accepted) colors.status.online else colors.text2, fontFamily = Figtree, fontSize = 26.tpx),
             )
         }
         PillButton(stringResource(R.string.pairing_cancel), Symbols.CLOSE, onCancel, Modifier.focusRequester(cancel), clickCue = Cue.BACK)

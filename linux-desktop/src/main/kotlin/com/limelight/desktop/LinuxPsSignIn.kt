@@ -124,7 +124,7 @@ internal object LinuxPsSignIn {
     fun LoadingScreen(store: com.limelight.shell.settings.AppearanceStore, feedback: com.limelight.shell.ui.Feedback) {
         val fade = androidx.compose.animation.core.tween<Float>(com.limelight.shell.ui.Motion.FADE)
         androidx.compose.animation.AnimatedVisibility(loading, enter = androidx.compose.animation.fadeIn(fade), exit = androidx.compose.animation.fadeOut(fade)) {
-            val colors = com.limelight.shell.ps.playStationColors()
+            val colors = com.limelight.shell.ps.playStationColors(dark = true)
             com.limelight.shell.ShellTheme(store, feedback) { look ->
                 androidx.compose.runtime.CompositionLocalProvider(com.limelight.shell.ui.LocalDelosColors provides colors) {
                     // The orb shows the DELOS mark (brand), never the portal's icon
@@ -239,7 +239,7 @@ internal object LinuxPsSignIn {
             private set
         /** The window's X window, null when Glass gave none. */
         private var xid: Long? = null
-        private val colors = com.limelight.shell.ps.playStationColors()
+        private val colors = com.limelight.shell.ps.playStationColors(dark = true)
         // DELOS's trackpad pointer (TrackpadCursor's arrow) over the page; it hides after the same pause
         private val arrow = Polygon(0.0, 0.0, 0.0, 17.0, 4.5, 13.0, 7.5, 19.5, 10.5, 18.2, 7.6, 11.8, 13.0, 11.8).apply {
             fill = Color.WHITE

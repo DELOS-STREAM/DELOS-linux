@@ -7,7 +7,7 @@ The app
 Delos, with the Moonlight and Artemis code it is built on | this build | GPL-3.0 | Delos-GPL-3.0.txt
 
 Native code
-OpenSSL (libcrypto) | 4.0.2 | Apache-2.0 | OpenSSL-Apache-2.0.txt
+OpenSSL (libcrypto) | 4.0.4 | Apache-2.0 | OpenSSL-Apache-2.0.txt
 Opus (libopus) | 1.6.1 | BSD-3-Clause | opus-BSD-3-Clause.txt
 ENet | cgutman/enet 98dbb897 | MIT | ENet-MIT.txt
 nanors | sleepybishop/nanors a9b1636f | MIT | nanors-MIT.txt

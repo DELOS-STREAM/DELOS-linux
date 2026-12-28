@@ -5,18 +5,22 @@ import com.limelight.shell.platform.Activity
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.ui.graphics.toArgb
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.limelight.ps.PsOAuth
 import com.limelight.ps.remote.PsnAuth
 import com.limelight.ps.remote.PsnTokenStore
+import com.limelight.shell.data.ProfileStore
+import com.limelight.shell.settings.AppearanceStore
 import kotlin.concurrent.thread
 
 /**
@@ -40,8 +44,12 @@ class PsSignInActivity : Activity() {
         CookieManager.getInstance().removeAllCookies(null)
         val internet = intent.getBooleanExtra(EXTRA_INTERNET, false)
         val duid = if (internet) PsnAuth.newDuid() else null
+        // Until Sony's page is there the window is the screen's it came from: a dark one would blink between two light ones
+        val look = AppearanceStore { ProfileStore.currentSettings(this) }.appearance.value
+        val ground = if (look.dark) Color.BLACK else playStationColors(dark = false).bg.toArgb()
+        if (!look.dark) window.setBackgroundDrawable(ColorDrawable(ground))
         val view = WebView(this).apply {
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(ground)
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             webViewClient = object : WebViewClient() {

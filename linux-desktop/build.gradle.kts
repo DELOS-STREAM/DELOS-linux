@@ -96,9 +96,9 @@ val syncDelosTests = tasks.register<Sync>("syncDelosTests") {
 kotlin.sourceSets.test { kotlin.srcDir(syncDelosTests.map { it.destinationDir }) }
 sourceSets.test { java.srcDir(syncDelosTests.map { it.destinationDir }) }
 tasks.named("compileTestKotlin") { dependsOn(syncDelosTests) }
-// The shared tests' bitstream fixtures (StreamQpTest), as class-path resources like on Android and in shell-desktop
+// The shared tests' fixtures (StreamQpTest and the others), as class-path resources like on Android and in shell-desktop
 val syncDelosTestResources = tasks.register<Sync>("syncDelosTestResources") {
-    from("../app/src/test/resources") { include("streamqp/**", "ps-remote-play-internet-test-vectors.json") }
+    from("../app/src/test/resources") { include("streamqp/**", "ps-remote-play-internet-test-vectors.json", "xbox-wave-prototype.txt") }
     into(layout.buildDirectory.dir("generated/delosTestResources"))
 }
 sourceSets.test { resources.srcDir(syncDelosTestResources.map { it.destinationDir }) }

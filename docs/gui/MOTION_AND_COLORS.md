@@ -357,10 +357,16 @@ the accents about **60 / 25 / 15** by visual weight.
 - Material You derives the same three from the wallpaper and follows the same roles.
 - Light themes use darker shades; `accent3` is dark there.
 
-PlayStation mode uses `playStationColors()` in `shell/ps/PsShell.kt`, not the selected PC palette or Material You.
-It is always dark: navy backgrounds (HSL 220°/85%/7% and 218°/80%/12%) with blue accents at 212°, 205° and 190°.
-`PlayStationBackground` in `shell/ps/PsBackground.kt` supplies its animated background; reduced motion is passed through.
-The loader, stream menu and exit window also select the PlayStation palette.
+The start screen's sides take their palette and background from `PlatformSide` (docs/DESIGN_SYSTEM.md, "Platform sides").
+PlayStation mode uses `playStationColors(dark)` in `shell/ps/PsShell.kt`, not the selected PC palette or Material You.
+It follows the player's theme. Dark: navy backgrounds (HSL 220°/85%/7% and 218°/80%/12%) with blue accents at 212°, 205° and 190°.
+Light: pale blue backgrounds (212°/78%/96% and 213°/70%/91%) with the accents at 212°, 203° and 192°, deep enough to carry white,
+and state colours of its own (`DelosColors.status`).
+`PlayStationBackground` in `shell/ps/PsBackground.kt` supplies its animated background: lines of light and dust on the navy, or the
+same picture as a pale veil (`PsVeil`). Reduced motion slows the dark one and holds the light one still; a TV shows either still and
+without the dust. A change of the theme cross-fades the two in the 600 ms of the colours.
+The loader and the exit window wear the PlayStation palette's dark variant in both themes (`PlatformSide.passageColors`), and so do the
+stream menu and everything else over the video.
 Everything over the stream's video is dark in every theme (`overVideoColors`; docs/DESIGN_SYSTEM.md, "Readable colours").
 See [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md) for the mode and console screens.
 
@@ -370,6 +376,7 @@ The derived colors are all in `ui/Colors.kt`:
 |---|---|
 | `accentText`, `accent2Text`, `accent3Text` | A text or an icon in an accent's colour: the accent, lifted until it reads on every surface. |
 | `onAccent`, `onAccent2`, `onAccent3` | Content on an accent, accent2 (or the gradient to it) or accent3 fill: the design's ink, or the one that reads there. |
+| `fill`, `onFill`, `progress` | A solid fill (selected tab, primary button, switch), its ink, and the far end of a slider's fill: the accent, its ink and accent2, except in the XBOX theme. |
 | `accent3OnDark` | A cover badge. |
 | `accent3Line` | The faint hairline of the palette's third color. |
 

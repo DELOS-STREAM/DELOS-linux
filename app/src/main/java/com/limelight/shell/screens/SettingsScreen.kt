@@ -1,6 +1,7 @@
 package com.limelight.shell.screens
 
 import androidx.compose.ui.unit.IntOffset
+import com.limelight.shell.ui.backdropInk
 import com.limelight.shell.ui.GlassRole
 import com.limelight.shell.ui.BreathingPair
 import com.limelight.shell.ui.FocusColumn
@@ -622,7 +623,7 @@ internal fun Modifier.tabScroll(scroll: ScrollState): Modifier {
  * A tab of a row switched with L1 / R1 (the settings categories, the artwork kinds). Tabs are touch only: they are never
  * focusable, so the D-pad and the stick pass over them (except on an Android TV, where they take the focus with a ring and a focused
  * tab shows its label), and the selected one is shown by the accent pill of the surrounding
- * [com.limelight.shell.ui.SelectionPillHost] with dark ([DelosColors.onAccent]) icon and label, fading to the quiet
+ * [com.limelight.shell.ui.SelectionPillHost] with its ink's ([DelosColors.onFill]) icon and label, fading to the quiet
  * [DelosColors.text2] when another tab is selected. A tap squeezes the tab for a moment and plays the select cue. No tab row is an
  * exception, the start screen's `PC | PlayStation` switch neither (docs/DESIGN_SYSTEM.md, Tabs).
  */
@@ -640,7 +641,7 @@ internal fun TabPill(
     // Inside a SelectionPillHost the selected tab's accent pill is the host's, gliding between the tabs
     val hosted = LocalSelectionPill.current != null
     val fade = if (reduced) snap<Color>() else tween(Motion.FADE, easing = Motion.Ease)
-    val contentColor = animateColorAsState(if (selected) colors.onAccent else if (focused) colors.text else colors.text2, fade, label = "tabContent")
+    val contentColor = animateColorAsState(if (selected) colors.onFill else if (focused) colors.text else colors.text2, fade, label = "tabContent")
     val currentClick by rememberUpdatedState(onClick)
     // In a row that scrolls (TabRow) the selected tab is brought into view with 56 px to spare, out of the fade at the cut edges
     val requester = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
@@ -672,7 +673,7 @@ internal fun TabPill(
                 ) else Modifier.pointerTap(999f, cue = if (selected) null else changeCue) { currentClick() }
             )
             .clip(CircleShape)
-            .then(if (selected && !hosted) Modifier.background(colors.accent) else Modifier)
+            .then(if (selected && !hosted) Modifier.background(colors.fill) else Modifier)
             .semantics {
                 role = Role.Tab
                 this.selected = selected
@@ -688,7 +689,7 @@ internal fun TabPill(
         // A collapsed tab shows its icon alone until it is the selected or focused one
         val labelShown = !collapse || selected || focused
         if (labelShown) BasicText(label, color = { contentColor.value }, style = TextStyle(
-            fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = SettingsLayout.TAB_LABEL.tpx),
+            fontFamily = Figtree, fontWeight = FontWeight.SemiBold, fontSize = SettingsLayout.TAB_LABEL.tpx, shadow = if (selected) null else colors.backdropInk()),
             modifier = if (icon != null) Modifier.padding(start = gap) else Modifier)
         // The count of this tab's custom per-game settings (a quiet accent3 pill; dark on the selected tab's accent pill). It pops in and out
         // (popEnter / popExit, M1) while the tab opens or closes its room on the geometry spring, showing its last count while it leaves
@@ -701,8 +702,8 @@ internal fun TabPill(
             enter = popEnter(TransformOrigin.Center, reduced) + expandHorizontally(room, Alignment.Start, clip = false),
             exit = popExit(TransformOrigin.Center, reduced) + shrinkHorizontally(room, Alignment.Start, clip = false),
         ) {
-            val badgeFill by animateColorAsState(if (selected) colors.onAccent.copy(alpha = .16f) else colors.accent3.copy(alpha = .22f), fade, label = "tabBadgeFill")
-            val badgeText by animateColorAsState(if (selected) colors.onAccent else colors.accent3Text, fade, label = "tabBadgeText")
+            val badgeFill by animateColorAsState(if (selected) colors.onFill.copy(alpha = .16f) else colors.accent3.copy(alpha = .22f), fade, label = "tabBadgeFill")
+            val badgeText by animateColorAsState(if (selected) colors.onFill else colors.accent3Text, fade, label = "tabBadgeText")
             BasicText("${if (badge > 0) badge else shownBadge[0]}", style = TextStyle(color = badgeText, fontFamily = Figtree, fontWeight = FontWeight.Bold, fontSize = 16.tpx),
                 modifier = Modifier.padding(start = if (icon != null || labelShown) gap else 0.px)
                     .clip(CircleShape).background(badgeFill).padding(horizontal = 9.px, vertical = 2.px))
@@ -883,8 +884,8 @@ internal fun <T> HelpDock(
                 .border(1.px, colors.line, shape).padding(horizontal = HelpDockLayout.PAD_X.px, vertical = HelpDockLayout.PAD_Y.px),
                 verticalArrangement = Arrangement.spacedBy(HelpDockLayout.BODY_GAP.px)) {
                 Row(Modifier.height(HelpDockLayout.DISC.px), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(HelpDockLayout.DISC.px).clip(CircleShape).background(colors.accent), contentAlignment = Alignment.Center) {
-                        Symbol(e.icon, 28.tpx, colors.onAccent, filled = true)
+                    Box(Modifier.size(HelpDockLayout.DISC.px).clip(CircleShape).background(colors.fill), contentAlignment = Alignment.Center) {
+                        Symbol(e.icon, 28.tpx, colors.onFill, filled = true)
                     }
                     BasicText(e.title, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = HelpDockLayout.TITLE_GAP.px), style = titleStyle)
                     if (inHeader) ImpactLegend(Modifier.padding(start = HelpDockLayout.LEGEND_GAP.px), sentence = false)
@@ -950,10 +951,10 @@ internal fun SettingsPanelDisc(icon: String, size: (() -> Float)? = null) {
             val side = (size() * k).roundToInt()
             val placeable = measurable.measure(Constraints.fixed(side, side))
             layout(side, side) { placeable.place(0, 0) }
-        }).clip(CircleShape).background(colors.accent),
+        }).clip(CircleShape).background(colors.fill),
         contentAlignment = Alignment.Center,
     ) {
-        Symbol(icon, (if (compact) 52 else 64).tpx, colors.onAccent, filled = true,
+        Symbol(icon, (if (compact) 52 else 64).tpx, colors.onFill, filled = true,
             modifier = if (size == null) Modifier else Modifier.graphicsLayer { val s = size() / full; scaleX = s; scaleY = s })
     }
 }

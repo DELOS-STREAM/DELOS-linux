@@ -514,7 +514,14 @@ fun MotionSwitch(on: Boolean, width: Float, height: Float, offTrack: Color, modi
             .drawBehind {
                 // Off: a light veil. On: the accent fading into the second accent, like the slider's fill
                 drawRoundRect(offTrack.fade(1f - lit), cornerRadius = CornerRadius(size.height / 2f))
-                if (lit > 0f) drawRoundRect(Brush.horizontalGradient(listOf(colors.accent.copy(alpha = lit), colors.accent2.copy(alpha = lit))), cornerRadius = CornerRadius(size.height / 2f))
+                if (lit > 0f) drawRoundRect(Brush.horizontalGradient(listOf(colors.fill.copy(alpha = lit), colors.accent2.copy(alpha = lit))), cornerRadius = CornerRadius(size.height / 2f))
+                if (lit < 1f && colors.offEdge.alpha > 0f) {
+                    val edge = 2f * k
+                    drawRoundRect(
+                        colors.offEdge.fade(1f - lit), topLeft = Offset(edge / 2f, edge / 2f), size = Size(size.width - edge, size.height - edge),
+                        cornerRadius = CornerRadius((size.height - edge) / 2f), style = Stroke(edge),
+                    )
+                }
                 if (border != null) {
                     val stroke = k
                     drawRoundRect(

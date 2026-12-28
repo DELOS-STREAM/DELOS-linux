@@ -207,7 +207,8 @@ internal class PreviewWorld(base: Context, activity: Activity, route: ShellRoute
         psInstance.set(null, psConsoles)
         // The shell offers a report for a crash of an earlier run, once per process: that was this call, so no card covers a preview
         runCatching { ProblemMonitor.detectAtStart(context) }
-        appearanceStore.update { it.copy(dark = PreviewFixtures.look.dark, palette = PreviewFixtures.look.palette, interfaceSize = interfaceSize) }
+        appearanceStore.update { it.copy(dark = PreviewFixtures.look.dark, palette = PreviewFixtures.look.palette,
+            reducedMotion = PreviewFixtures.look.reducedMotion, interfaceSize = interfaceSize) }
         startupStore.update { it.copy(defaultPc = PreviewFixtures.ACTIVE_PC) }
         PreviewFixtures.seed(repo, profiles.settings())
         checkNotNull(repo.library.value as? Library.Ready) { "The preview library did not load" } // l10n-ignore
@@ -233,6 +234,6 @@ internal class PreviewWorld(base: Context, activity: Activity, route: ShellRoute
     fun close() {
         profiles.streamProfiles.close()
         if (psInstance.get(null) === psConsoles) psInstance.set(null, appPsConsoles)
-        com.limelight.shell.ps.PsMode.set(false)
+        com.limelight.shell.side.ShellSide.set(com.limelight.shell.side.PlatformSide.PC)
     }
 }

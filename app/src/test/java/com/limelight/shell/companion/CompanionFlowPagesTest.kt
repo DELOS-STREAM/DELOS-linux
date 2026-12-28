@@ -101,11 +101,11 @@ class CompanionFlowPagesTest {
     @Test fun aConsolesStreamIsNamedAfterTheConsole() {
         // As `launchPsStream` starts it: the platform as the app's name and no PC
         val console = FlowLoader("PlayStation", "PS5-Living room", "", null, StartStage.LAUNCHING)
-        assertTrue(LoaderPage(console, null).playStation)
+        assertEquals(com.limelight.shell.side.PlatformSide.PLAYSTATION, LoaderPage(console, null).side)
         assertEquals("PS5-Living room", console.title)
         // An app of that name on a PC is still an app of a PC
         val app = FlowLoader("PlayStation", "Gaming PC", "uuid", null, StartStage.LAUNCHING)
-        assertFalse(LoaderPage(app, null).playStation)
+        assertEquals(com.limelight.shell.side.PlatformSide.PC, LoaderPage(app, null).side)
         assertEquals("PlayStation", app.title)
         assertNull(FlowLoader(" ", "Gaming PC", "uuid", null, StartStage.LAUNCHING).title)
     }

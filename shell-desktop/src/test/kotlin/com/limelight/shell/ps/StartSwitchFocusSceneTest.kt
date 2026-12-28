@@ -25,6 +25,8 @@ import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.LocalContext
 import com.limelight.shell.platform.ShellText
 import com.limelight.shell.settings.Appearance
+import com.limelight.shell.side.PlatformSide
+import com.limelight.shell.side.SideSwitch
 import com.limelight.shell.ui.Feedback
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalFeedback
@@ -46,7 +48,7 @@ import kotlin.test.assertTrue
  * ring), so Up, Left and Right from the circle keep the focus on it; a click still switches and still presses a window button.
  */
 class StartSwitchFocusSceneTest {
-    private val picks = ArrayList<Boolean>()
+    private val picks = ArrayList<PlatformSide>()
     private var windowClicks = 0
     private var circleFocused = false
     private var switchFocused = false
@@ -68,7 +70,7 @@ class StartSwitchFocusSceneTest {
                     WindowControls(atStart = false) { Row { Box(Modifier.size(60.dp).clickable { windowClicks++ }) } }.Buttons()
                 }
                 Box(Modifier.onFocusChanged { switchFocused = it.hasFocus }) {
-                    PsModeSwitch(playStation = false, onPick = { picks += it }, y = 22f)
+                    SideSwitch(PlatformSide.shown(playStation = true, xbox = false), PlatformSide.PC, onPick = { picks += it }, y = 22f)
                 }
                 Box(Modifier.offset(860.dp, 400.dp).size(200.dp).focusRequester(circle).onFocusChanged { circleFocused = it.isFocused }.focusable())
             }
@@ -119,7 +121,7 @@ class StartSwitchFocusSceneTest {
         assertEquals(2, tabs.size)
         click(tabs[1].center)
         click(tabs[0].center)
-        assertEquals(listOf(true, false), picks)
+        assertEquals(listOf(PlatformSide.PLAYSTATION, PlatformSide.PC), picks)
         click(Offset(1890f, 30f))
         assertEquals(1, windowClicks)
         assertFalse(switchFocused)

@@ -16,7 +16,7 @@ import com.limelight.shell.ui.Cue
 import com.limelight.shell.ui.Feedback
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.Stage
-import com.limelight.shell.ui.delosColors
+import com.limelight.shell.side.streamSide
 import com.limelight.shell.ui.systemAccentHue
 
 /**
@@ -30,9 +30,8 @@ fun StreamExit.play(game: StreamSession, quit: Boolean, end: Runnable) {
     val pcName = game.intent.getStringExtra(DelosStreamActivity.EXTRA_PC_NAME) ?: ""
     val label = label(game.resources, quit, title)
     val appearance = AppearanceStore { ProfileStore.currentSettings(game) }.appearance.value
-    // A console stream leaves in the PlayStation theme the shell returns to, as it arrived (StreamLoader)
-    val colors = if (game.intent.hasExtra(playStationConsoleExtra)) com.limelight.shell.ps.playStationColors()
-        else delosColors(appearance, systemAccentHue(game))
+    // A console stream leaves in its side's theme, which the shell returns to, as it arrived (StreamLoader)
+    val colors = game.intent.streamSide().passageColors(appearance, systemAccentHue(game))
     val portal = portal(quit, label, pcName)
     val shown = mutableStateOf<Portal?>(null)
     val feedback = Feedback().also { it.hapticsEnabled = appearance.haptics }

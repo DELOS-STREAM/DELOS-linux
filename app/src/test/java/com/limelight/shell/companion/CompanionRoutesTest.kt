@@ -6,8 +6,8 @@ import com.limelight.shell.Screen
 import com.limelight.shell.data.App
 import com.limelight.shell.data.Pc
 import com.limelight.shell.ps.PsPairStep
+import com.limelight.shell.side.PlatformSide
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -25,12 +25,13 @@ class CompanionRoutesTest {
         Screen.CreateProfile(false, null), Screen.PairPc(Screen.Start), Screen.DebugInfo, Screen.ReportCode(com.limelight.diag.ReportCode("u", draft = true), Screen.Start), Screen.DeviceDetails, Screen.OscPreview, Screen.GameSettings(pc, app), Screen.Artwork(pc, app),
         Screen.Pin("pc-1", "Gaming PC", null, Screen.Start), Screen.PsSettings(true), Screen.PsSettings(false),
         Screen.PsSettingsSearch(true), Screen.PairPs(PsPairStep.Find, Screen.Start),
+        Screen.Xbox(com.limelight.shell.xbox.XboxStep.Consoles, Screen.Start), Screen.XboxSettings(), Screen.XboxSettingsSearch(),
     )
 
     @Test fun everyRouteOfTheShellIsListed() {
-        // Screen's direct subclasses listed here: 19 data objects and classes, Boot twice
+        // Screen's direct subclasses listed here: 22 data objects and classes, Boot twice
         val kinds = routes.map { it::class }.toSet()
-        assertEquals(19, kinds.size)
+        assertEquals(22, kinds.size)
     }
 
     @Test fun everyRouteHasAContentKind() {
@@ -50,16 +51,18 @@ class CompanionRoutesTest {
         assertTrue(CompanionState.Shell(null, emptyList(), ShellContext(null, welcome = true)).page is WelcomePage)
     }
 
-    @Test fun thePlayStationScreensWearItsLookAndTheOthersNever() {
-        val ps = listOf(Screen.PsSettings(true), Screen.PsSettingsSearch(false), Screen.PairPs(PsPairStep.Find, null))
-        for (mode in listOf(true, false)) {
-            ps.forEach { assertTrue("$it", isPlayStation(it, mode)) }
-            // A PC's screens stay a PC's even while the start screen is left on its PlayStation side
-            routes.filter { it !is Screen.PairPs && it !is Screen.PsSettings && it !is Screen.PsSettingsSearch && it != Screen.Start }.forEach { assertFalse("$it", isPlayStation(it, mode)) }
-            assertEquals(mode, isPlayStation(Screen.Start, mode))
+    @Test fun aConsolesScreensWearItsSidesLookAndTheOthersNever() {
+        fun sideOf(screen: Screen) = when (screen) {
+            is Screen.PairPs, is Screen.PsSettings, is Screen.PsSettingsSearch -> PlatformSide.PLAYSTATION
+            is Screen.Xbox, is Screen.XboxSettings, is Screen.XboxSettingsSearch -> PlatformSide.XBOX
+            else -> PlatformSide.PC
         }
-        assertTrue(FallbackPage(ShellContext(null, welcome = false, playStation = true)).playStation)
-        assertFalse(FallbackPage(ShellContext(null, welcome = false)).playStation)
+        for (shown in PlatformSide.entries) {
+            // A PC's screens stay a PC's even while the start screen is left on a console's side
+            routes.filter { it != Screen.Start }.forEach { assertEquals("$it", sideOf(it), companionSide(it, shown)) }
+            assertEquals(shown, companionSide(Screen.Start, shown))
+            assertEquals(shown, FallbackPage(ShellContext(null, welcome = false, side = shown)).side)
+        }
     }
 
     @Test fun theBiggestPriorityOfThePublishedPagesWins() {

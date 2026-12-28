@@ -1,5 +1,6 @@
 package com.limelight.shell.companion
 
+import com.limelight.shell.side.PlatformSide
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -32,8 +33,8 @@ internal data class CompanionHelp(
      * not even the first sentence of [body] fits its line budget (docs/DUAL_SCREEN.md, "No scrolling, ever").
      */
     val short: String? = null,
-    /** A setting of the PlayStation streams: the page wears their look. */
-    val playStation: Boolean = false,
+    /** Whose streams it is a setting of: the page wears that side's look. */
+    val side: PlatformSide = PlatformSide.PC,
     /** The body warns about a risk (a setting whose Off state has a cost): it is set in the warm notice color. */
     val notice: Boolean = false,
     /** Per-game settings: where the focused value comes from. */

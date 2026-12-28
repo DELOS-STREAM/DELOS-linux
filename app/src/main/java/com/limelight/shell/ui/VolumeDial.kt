@@ -24,30 +24,32 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.em
 import com.limelight.binding.audio.VolumeRoute
+import com.limelight.shell.settings.Appearance
+import com.limelight.shell.side.PlatformSide
 import kotlin.math.roundToInt
 
 /** The approved volume-C-final.html: 248 stage pixels, no route caption or focus/input target.
  * Its circular glass background is the compositor-backed host window's, painted through [onGlass] (top-left and bottom-right
- * colours of the gradient). [playStation]: the PlayStation tab or a PlayStation stream, in the PlayStation palette; switching
+ * colours of the gradient). [side]: the start screen's side or the stream's; a console's has its own palette, and switching
  * the tab while the dial shows cross-fades it as the shell's backgrounds do.
  */
 @Composable
-internal fun VolumeDial(level: Int, initialLevel: Float, route: VolumeRoute, playStation: Boolean, palette: DelosColors, modifier: Modifier = Modifier,
+internal fun VolumeDial(level: Int, initialLevel: Float, route: VolumeRoute, side: PlatformSide, palette: DelosColors, modifier: Modifier = Modifier,
                         onGlass: (Int, Int) -> Unit) {
     // This overlay stays dark over either video or shell; use the approved prototype's foregrounds in light mode too;
     // [palette] is the dark theme's of the chosen palette
-    val ps = if (playStation) com.limelight.shell.ps.playStationColors() else null
+    val own = if (side == PlatformSide.PC) null else side.colors(Appearance(dark = true), null)
     val reduced = LocalReducedMotion.current
     @Composable
     fun fade(c: Color) = animateColorAsState(c, if (reduced) snap() else tween(600), label = "volume").value
-    val text = fade(ps?.text ?: Color(0xFFEEF3FB))
-    val text2 = fade(ps?.text2 ?: Color(0xFFB9C5D8))
-    val accent = fade(ps?.accent ?: palette.accent)
-    val accentText = fade(ps?.accentText ?: palette.accentText)
-    val badge = fade(ps?.surface?.copy(alpha = 1f) ?: palette.inPalette(Color(0xFF172335)))
-    // 72 % opaque gradient of the prototype; the PlayStation palette's blues
-    val glassTop = fade(ps?.bg2?.copy(alpha = .72f) ?: palette.inPalette(Color(0xB81E2A3F)))
-    val glassBottom = fade(ps?.bg?.copy(alpha = .72f) ?: palette.inPalette(Color(0xB80A111D)))
+    val text = fade(own?.text ?: Color(0xFFEEF3FB))
+    val text2 = fade(own?.text2 ?: Color(0xFFB9C5D8))
+    val accent = fade(own?.accent ?: palette.accent)
+    val accentText = fade(own?.accentText ?: palette.accentText)
+    val badge = fade(own?.surface?.copy(alpha = 1f) ?: palette.inPalette(Color(0xFF172335)))
+    // 72 % opaque gradient of the prototype; a console's own colours
+    val glassTop = fade(own?.bg2?.copy(alpha = .72f) ?: palette.inPalette(Color(0xB81E2A3F)))
+    val glassBottom = fade(own?.bg?.copy(alpha = .72f) ?: palette.inPalette(Color(0xB80A111D)))
     SideEffect { onGlass(glassTop.toArgb(), glassBottom.toArgb()) }
     val stage = LocalStage.current
     val target = level.coerceIn(0, 15) / 15f

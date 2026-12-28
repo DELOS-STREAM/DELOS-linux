@@ -50,8 +50,8 @@ import com.limelight.R
 import com.limelight.ps.PsConnection
 import com.limelight.shell.StreamLoader
 import com.limelight.shell.data.ProfileStore
-import com.limelight.shell.ps.playStationColors
 import com.limelight.shell.settings.AppearanceStore
+import com.limelight.shell.side.streamSide
 import com.limelight.shell.ui.GameArt
 import com.limelight.shell.ui.LaunchCard
 import com.limelight.shell.ui.LaunchHandoff
@@ -60,7 +60,6 @@ import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.Stage
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.consumeAllTouches
-import com.limelight.shell.ui.delosColors
 import com.limelight.shell.ui.rememberLaunchClock
 import com.limelight.shell.ui.systemAccentHue
 import kotlinx.coroutines.delay
@@ -111,9 +110,9 @@ private fun LaunchStandIn(stream: NativeStream) {
             GameArt("${intent.getStringExtra(DelosStreamActivity.EXTRA_PC_UUID)}/${intent.getIntExtra(DelosStreamActivity.EXTRA_APP_ID, 0)}",
                 hue, (hue + 35f) % 360f, Symbols.SPORTS_ESPORTS),
             if (playStation) null else LaunchHandoff.background, if (playStation) null else LaunchHandoff.logo,
-            StreamLoader.parameters(res, stream.prefConfig, 0, stream.prefConfig.width, stream.prefConfig.height), playStation = playStation)
+            StreamLoader.parameters(res, stream.prefConfig, 0, stream.prefConfig.width, stream.prefConfig.height), side = intent.streamSide())
     }
-    val colors = if (playStation) playStationColors() else delosColors(appearance, systemAccentHue(stream))
+    val colors = intent.streamSide().passageColors(appearance, systemAccentHue(stream))
     val clock = if (appearance.reducedMotion) null else rememberLaunchClock(LaunchHandoff.startedAt)
     CompositionLocalProvider(LocalDelosColors provides colors) {
         Stage(appearance.stageSize) {

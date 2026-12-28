@@ -46,7 +46,6 @@ import com.limelight.shell.ui.dotGlow
 import com.limelight.shell.ui.LocalDelosColors
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.LocalStage
-import com.limelight.shell.ui.OnlineGreen
 import com.limelight.shell.ui.SIDE_MENU_PADDING
 import com.limelight.shell.ui.Unbounded
 import com.limelight.shell.ui.px
@@ -225,8 +224,8 @@ private fun SidePcDot(state: SidePcState) {
             val r = size.minDimension / 2
             when (state) {
                 SidePcState.ONLINE -> {
-                    dotGlow(OnlineGreen, r, r * 5f / 6f)
-                    drawCircle(OnlineGreen, r)
+                    dotGlow(colors.status.online, r, r * 5f / 6f)
+                    drawCircle(colors.status.online, r)
                 }
                 SidePcState.STREAMING -> {
                     // 1 → 0.8 in size, the glow 6 → 1 px

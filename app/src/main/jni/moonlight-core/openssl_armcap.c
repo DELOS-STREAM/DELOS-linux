@@ -1,8 +1,9 @@
 // Keeps OpenSSL's CPU feature setup from executing SVE instructions on a CPU without SVE.
 //
-// The prebuilt libcrypto (OpenSSL 4.0.2, crypto/armcap.c) runs OPENSSL_cpuid_setup() as a library
-// constructor. It takes HWCAP2_SVE2 at its word and then executes the SVE instruction `cntb` to size its
-// SVE2 Poly1305 code, without checking HWCAP_SVE. Some kernels report SVE2 without SVE (the Android
+// The prebuilt libcrypto (crypto/armcap.c) runs OPENSSL_cpuid_setup() as a library constructor. Up to OpenSSL
+// 4.0.2 it took HWCAP2_SVE2 at its word and then executed the SVE instruction `cntb` to size its SVE2 Poly1305
+// code, without checking HWCAP_SVE. OpenSSL 4.0.4 checks both; this guard stays until the app has started on the
+// emulator without it. Some kernels report SVE2 without SVE (the Android
 // emulator on Apple M-series hosts does: those CPUs have SME, not SVE), and `cntb` then raises SIGILL while
 // libmoonlight-core.so loads, before any of our code can react.
 //
@@ -20,7 +21,7 @@
 #include <stdlib.h>
 #include <sys/auxv.h>
 
-// OpenSSL 4.0.2 crypto/arm_arch.h capability bits (internal header, not shipped in include/)
+// OpenSSL 4.0.4 crypto/arm_arch.h capability bits (internal header, not shipped in include/)
 #define OSSL_ARMV7_NEON (1u << 0)
 #define OSSL_ARMV8_AES (1u << 2)
 #define OSSL_ARMV8_SHA1 (1u << 3)

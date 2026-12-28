@@ -1,6 +1,8 @@
 package com.limelight.ps.remote
 
 import com.google.gson.JsonParser
+import com.limelight.online.accountHttp
+import com.limelight.online.fetch
 import com.limelight.ps.PsAccountId
 import com.limelight.ps.PsException
 import com.limelight.ps.PsOAuth
@@ -8,7 +10,6 @@ import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.security.SecureRandom
-import java.util.concurrent.TimeUnit
 
 /**
  * The PSN tokens of internet play (9.2), bound to the client [duid] they were signed in with, for the PSN user [account]. Credentials:
@@ -28,7 +29,6 @@ data class PsnTokens(val access: String, val refresh: String, val expiresAtMs: L
 object PsnAuth {
     private const val DUID_PREFIX = "0000000700410080"
     private val rng = SecureRandom()
-    private val client = OkHttpClient.Builder().callTimeout(15, TimeUnit.SECONDS).build()
 
     /** A client duid: the fixed prefix, then 16 random bytes as 32 lower-case hex digits (48 characters). */
     fun newDuid(random: ByteArray = ByteArray(16).also { rng.nextBytes(it) }): String =
@@ -44,29 +44,26 @@ object PsnAuth {
     }
 
     /** The token endpoint's answer to [form], and when it was asked; [PsnSignInNeeded] when PSN refuses it. */
-    private fun token(form: FormBody, http: OkHttpClient = client, base: String = PsOAuth.BASE): Pair<String, Long> {
+    private fun token(form: FormBody, http: OkHttpClient = accountHttp, base: String = PsOAuth.BASE): Pair<String, Long> {
         val at = System.currentTimeMillis()
-        http.newCall(Request.Builder().url("$base/token").header("Authorization", PsOAuth.basic).post(form).build()).execute().use { r ->
-            val body = r.body.string()
-            if (r.code == 400 || r.code == 401) throw PsnSignInNeeded("PSN token: HTTP ${r.code}")
-            if (!r.isSuccessful) throw PsException("PSN token: HTTP ${r.code}", httpStatus = r.code)
-            return body to at
-        }
+        val r = http.fetch(Request.Builder().url("$base/token").header("Authorization", PsOAuth.basic).post(form).build())
+        if (r.code == 400 || r.code == 401) throw PsnSignInNeeded("PSN token: HTTP ${r.code}")
+        if (!r.ok) throw PsException("PSN token: HTTP ${r.code}", httpStatus = r.code)
+        return r.body to at
     }
 
     /**
      * The sign-in's code (from an authorize URL made with [duid]) → the tokens of internet play and the 8-byte account id. The tokens
      * are null when PSN's answer cannot keep a sign-in (no refresh token): the account id, which pairing needs, still comes back.
      */
-    fun exchange(code: String, duid: String, http: OkHttpClient = client, base: String = PsOAuth.BASE): Pair<PsnTokens?, ByteArray> {
+    fun exchange(code: String, duid: String, http: OkHttpClient = accountHttp, base: String = PsOAuth.BASE): Pair<PsnTokens?, ByteArray> {
         val (body, at) = token(FormBody.Builder().add("grant_type", "authorization_code").add("code", code).add("scope", PsOAuth.SCOPE)
             .add("redirect_uri", PsOAuth.REDIRECT).build(), http, base)
         val access = runCatching { JsonParser.parseString(body).asJsonObject.get("access_token")?.asString }.getOrNull()
             ?: throw PsException("PSN token: no access token")
-        val userId = http.newCall(Request.Builder().url("$base/token/$access").header("Authorization", PsOAuth.basic).build()).execute().use { r ->
-            val answer = r.body.string()
-            if (!r.isSuccessful) throw PsException("PSN user: HTTP ${r.code}")
-            JsonParser.parseString(answer).asJsonObject.get("user_id")?.asString ?: throw PsException("PSN user: no user id")
+        val userId = http.fetch(Request.Builder().url("$base/token/$access").header("Authorization", PsOAuth.basic).build()).let { r ->
+            if (!r.ok) throw PsException("PSN user: HTTP ${r.code}")
+            JsonParser.parseString(r.body).asJsonObject.get("user_id")?.asString ?: throw PsException("PSN user: no user id")
         }
         val tokens = runCatching { parse(body, duid, at).copy(account = userId) }.getOrNull()
         return tokens to PsAccountId.fromUserId(userId)

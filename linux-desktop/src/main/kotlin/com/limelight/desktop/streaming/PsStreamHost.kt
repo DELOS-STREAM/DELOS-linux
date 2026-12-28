@@ -32,7 +32,7 @@ internal object PsStreams {
         PsDesktopStreams.prefetch = { consoleId -> PsConnection.prefetch(app, consoleId) }
         // The metered bitrate of a console stream follows NetworkManager, as the PC stream's does (NativeStream.meteredNetwork)
         PsRoutes.metered = { LinuxMeteredNetwork.read().metered }
-        // Internet play as on Android (registerInternetPlay): opt-in, on while a PSN sign-in for it is kept (PsnFileSeal)
+        // Internet play as on Android (registerInternetPlay): opt-in, on while a PSN sign-in for it is kept (FileSeal)
         PsRoutes.internet = com.limelight.ps.remote.PsRemotePlay
         PsDesktopStreams.launch = { consoleId, name, resumed -> app.startActivity(intent(app, consoleId, name, resumed)) }
         // A Kishi V3 Pro or V3 Pro XL plays the console's DualSense haptics as Sensa HD frames: the Rumble feel row is left out

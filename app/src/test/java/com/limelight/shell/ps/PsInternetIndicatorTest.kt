@@ -53,7 +53,7 @@ class PsInternetIndicatorTest {
         val play = FakeInternetPlay(on = true)
         val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup()
         controller.get().setContent {
-            CompositionLocalProvider(LocalDelosColors provides playStationColors()) { PsInternetLine(play) }
+            CompositionLocalProvider(LocalDelosColors provides playStationColors(dark = true)) { PsInternetLine(play) }
         }
         ShadowLooper.idleMainLooper()
         assertEquals(listOf("Internet play on"), descriptions(controller.get()))

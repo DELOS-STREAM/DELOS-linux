@@ -474,13 +474,25 @@ small, the keys keep their size and scroll up and down in their box (owner, 2026
 
 ### PlayStation settings tabs
 
-`shell/ps/PsSettingsScreen.kt` reuses `TabPill`, the shared gliding plate and the help panel.
+`screens/ConsoleSettings.kt` is the settings screen of every console platform; `shell/ps/PsSettingsScreen.kt` gives it the PlayStation's rows.
 Its tabs are Stream, Picture, Network, Controls, Audio and Appearance (Ambient mode, and Edge blur: the profile's one value, the
 same row as in Settings → Appearance); L1/R1 switch them.
 Its rows use the same localized, non-focusable section heading as global Settings; the ordered sections are in
 [Settings](../SETTINGS.md#playstation-settings). `PsSettingsLayout.kt` gives every classic, automatic-bitrate and
 console-only row exactly one section. Hidden and unavailable rows keep their existing rules.
 Storage and console-specific rows: [PS_REMOTE_PLAY.md](../PS_REMOTE_PLAY.md).
+
+### XBOX settings tabs
+
+`shell/xbox/XboxSettingsScreen.kt`, on the same screen; the status bar's badge says "XBOX settings". Values are kept in the console's own file (`XboxPrefs`).
+
+| Tab | Rows |
+|---|---|
+| Stream | Resolution (information), 1440p experimental, frame rate (30, 60), format (information), frame pacing (balanced, latency, smoothness) |
+| Picture | Video scaling (fit, fill), performance statistics |
+| Controls | Rumble, swapped face buttons, stick dead zone |
+| Audio | Microphone |
+| Account | With the cloud: plan and hours left; the signed-in account; sign in or out |
 
 ### 9.1 Tabs are touch only
 

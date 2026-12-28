@@ -1419,14 +1419,14 @@ internal fun Modifier.benchSlideSwipe(position: Animatable<Float, AnimationVecto
                 }
                 if (claimed) {
                     change.consume()
-                    val to = StartWorldSwipe.rubberBand(start - travel / width)
+                    val to = StartWorldSwipe.rubberBand(start - travel / width, last = 1)
                     scope.launch { position.snapTo(to) }
                 }
                 if (!change.pressed) break
             }
             if (!claimed) return@awaitEachGesture
             val now = slide()
-            val target = if (StartWorldSwipe.target(now == 1, position.value, tracker.calculateVelocity().x, width)) 1 else 0
+            val target = StartWorldSwipe.target(now, position.value, tracker.calculateVelocity().x, width, last = 1)
             scope.launch {
                 val spec: AnimationSpec<Float> = when {
                     reduced -> tween(100, easing = EaseOut)

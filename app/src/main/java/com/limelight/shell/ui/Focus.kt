@@ -33,7 +33,11 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.TransformOrigin
@@ -477,6 +481,27 @@ internal object GlowMasks {
             translate(radius + spread, radius + spread) { with(painter) { draw(element) } }
         }
         return mask.finished()
+    }
+}
+
+/**
+ * The soft shadow a small glass element (a circle, a pill) stands on at rest where the theme has one ([DelosColors.restShadow]): white glass
+ * on a pale ground would be lost without it. CSS box-shadow 0 10 26 −18; it gives way to the ring and the glow while [focused], lies outside
+ * [shape] only (glass is clear) and is blurred once per size ([GlowMasks]). None on a TV ([pillLine] instead).
+ */
+@Composable
+internal fun Modifier.restShadow(shape: Shape, focused: Boolean = false): Modifier {
+    val color = LocalDelosColors.current.restShadow
+    if (color.alpha == 0f || TvLook.on) return this
+    val share = animateFloatAsState(if (focused) 0f else 1f, tween(Motion.FOCUS, easing = EaseOut), label = "restShadow")
+    val shadow = Shadow(radius = 26.px, color = Color.Black, spread = (-18).px, offset = DpOffset(0.dp, 10.px))
+    val tint = remember(color) { ColorFilter.tint(color.copy(alpha = 1f)) }
+    return drawWithCache {
+        val path = Path().apply { addOutline(shape.createOutline(size, layoutDirection, this@drawWithCache)) }
+        onDrawBehind {
+            val alpha = share.value * color.alpha
+            if (alpha > 0f) clipPath(path, ClipOp.Difference) { GlowMasks.draw(this, shape, shadow, tint, alpha) }
+        }
     }
 }
 

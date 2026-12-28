@@ -1,0 +1,46 @@
+package com.limelight.xbox
+
+/**
+ * The only way the Xbox code writes to a log. Callers write steps, states, HTTP statuses and error codes; as a second safety net every
+ * value handed to [hide] (tokens, codes, names, ids, connection credentials) and everything that looks like one is replaced before a line
+ * reaches [sink].
+ */
+internal class XboxLog(private val sink: (String) -> Unit) {
+    private val hidden = LinkedHashSet<String>()
+
+    /** Never lets [values] into a line from now on. */
+    fun hide(vararg values: String?) = synchronized(hidden) {
+        // A one or two character name would only punch holes into every line; it is never written anyway
+        for (value in values) if (value != null && value.length > 2) hidden += value
+    }
+
+    fun line(text: String) = sink(clean(text))
+
+    /** [text] without anything secret. */
+    fun clean(text: String): String {
+        var result = text
+        // The longest first: a value that contains another one goes whole
+        synchronized(hidden) { hidden.sortedByDescending(String::length) }.forEach { result = result.replace(it, REMOVED, ignoreCase = true) }
+        for (pattern in SECRET_LOOKS) result = pattern.replace(result, REMOVED)
+        return result
+    }
+
+    companion object {
+        const val REMOVED = "(removed)"
+
+        private val SECRET_LOOKS = listOf(
+            Regex("""(?i)\b(bearer|XBL3\.0)\s+\S+"""),
+            // Ids of consoles, users and sessions
+            Regex("""(?i)\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b"""),
+            Regex("""(?i)\b[0-9A-F]{16}\b"""),
+            // Tokens: long runs of Base64 or JWT characters
+            Regex("""[A-Za-z0-9_\-+=.!*]{40,}"""),
+            // Addresses
+            Regex("""\b\d{1,3}(\.\d{1,3}){3}\b"""),
+            Regex("""(?i)(?<![0-9a-z:])[0-9a-f]{0,4}(:[0-9a-f]{0,4}){3,7}(?![0-9a-z:])"""),
+        )
+
+        /** An error code as a service gives it, when it looks like one; never free text. */
+        fun code(value: String?): String? = value?.takeIf { it.length <= 64 && it.isNotEmpty() && it.all { c -> c.isLetterOrDigit() || c == '_' || c == '.' || c == '-' } }
+    }
+}

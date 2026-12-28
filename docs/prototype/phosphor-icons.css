@@ -178,6 +178,7 @@
 .ms[data-icon="analog_scroll"] { --phosphor-glyph: "\e332"; }
 .ms[data-icon="gamepad_buttons"] { --phosphor-glyph: "\e190"; }
 .ms[data-icon="touchpad"] { --phosphor-glyph: "\e29a"; }
+.ms[data-icon="grid_view"] { --phosphor-glyph: "\e464"; }
 .ms[data-icon="touch_gestures"] { --phosphor-glyph: "\ec94"; }
 .ms[data-icon="motion_sensors"] { --phosphor-glyph: "\e1c8"; }
 .ms[data-icon="motion_fallback"] { --phosphor-glyph: "\eade"; }
@@ -762,6 +763,12 @@
 .ms[data-icon="console_ps4"] { --phosphor-glyph: "\f156"; }
 .ms[data-icon="remote_tv"] { --phosphor-glyph: "\f157"; }
 .ms[data-icon="playstation_mark"] { --phosphor-glyph: "\f153"; }
+.ms[data-icon="xbox_mark"] { --phosphor-glyph: "\f16a"; }
+.ms[data-icon="console_xbox"] { --phosphor-glyph: "\f16b"; }
+.ms[data-icon="console_xbox_s"] { --phosphor-glyph: "\f16c"; }
+.ms[data-icon="cloud"] { --phosphor-glyph: "\e1aa"; }
+.ms[data-icon="person"] { --phosphor-glyph: "\e4c2"; }
+.ms[data-icon="plan"] { --phosphor-glyph: "\e614"; }
 .ms[data-icon="pad_ayn_a"] { --phosphor-glyph: "\f15a"; }
 .ms[data-icon="pad_ayn_b"] { --phosphor-glyph: "\f15b"; }
 .ms[data-icon="pad_ayn_back"] { --phosphor-glyph: "\f15c"; }

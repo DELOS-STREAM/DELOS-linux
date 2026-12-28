@@ -55,7 +55,7 @@ class CompanionTouchSurfaceTest {
         val activity = controller.get()
         var unit = 0f
         activity.setContent {
-            androidx.compose.runtime.CompositionLocalProvider(LocalCompanionFills provides CompanionPalette.fills(com.limelight.shell.ps.playStationColors(), true)) { CompanionStage {
+            androidx.compose.runtime.CompositionLocalProvider(LocalCompanionFills provides CompanionPalette.fills(com.limelight.shell.ps.playStationColors(dark = true), com.limelight.shell.side.PlatformSide.PLAYSTATION)) { CompanionStage {
                 unit = LocalStage.current.dpPerPx * activity.resources.displayMetrics.density
                 TouchSurface(Still, SolidColor(Color.Black), Color.Blue, Modifier.fillMaxSize())
             } }

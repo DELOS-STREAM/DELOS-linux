@@ -39,7 +39,6 @@ import com.limelight.shell.ui.LocalFeedback
 import com.limelight.shell.ui.LocalReducedMotion
 import com.limelight.shell.ui.Stage
 import com.limelight.shell.ui.animateDelosColors
-import com.limelight.shell.ui.delosColors
 import com.limelight.shell.ui.isTvDevice
 import com.limelight.shell.ui.rowFirstNavigation
 import com.limelight.shell.ui.systemAccentHue
@@ -116,15 +115,15 @@ fun ShellTheme(store: AppearanceStore, feedback: Feedback, content: @Composable 
     val context = LocalContext.current
     val tv = remember(context) { com.limelight.shell.ui.isTvDevice(context) }
     val systemHue = remember { systemAccentHue(context) }
-    // The PlayStation mode turns DELOS blue. That switch happens at once: a cross-fade of the palette recomposed the whole
+    // A console's side has a palette of its own. That switch happens at once: a cross-fade of the palette recomposed the whole
     // interface every frame for 0.6 s and jerked the PC <-> PS switch (owner, 2026-11-24); the backgrounds still cross-fade
-    val playStation = com.limelight.shell.ps.PsMode.preview
-    var lastPlayStation by remember { mutableStateOf(playStation) }
-    val modeSwitch = playStation != lastPlayStation
-    SideEffect { lastPlayStation = playStation }
+    val side = com.limelight.shell.side.ShellSide.preview
+    var lastSide by remember { mutableStateOf(side) }
+    val sideSwitch = side != lastSide
+    SideEffect { lastSide = side }
     // A TV switches a palette at once (owner, 2026-11-30): the cross-fade recomposed the whole interface every frame and stuttered there
-    val target = remember(appearance, systemHue, playStation) { if (playStation) com.limelight.shell.ps.playStationColors() else delosColors(appearance, systemHue) }
-    val colors = animateDelosColors(target, animate = !modeSwitch && !tv && !returning.now)
+    val target = remember(appearance, systemHue, side) { side.colors(appearance, systemHue) }
+    val colors = animateDelosColors(target, animate = !sideSwitch && !tv && !returning.now)
     SideEffect {
         feedback.soundsEnabled = appearance.sounds
         feedback.hapticsEnabled = appearance.haptics

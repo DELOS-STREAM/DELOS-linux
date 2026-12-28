@@ -134,9 +134,33 @@ benchmark-device | --es preview_screen benchmark --es preview_state device | 4
 benchmark-running | --es preview_screen benchmark --es preview_state running | 4
 benchmark-cannot | --es preview_screen benchmark --es preview_state cannot | 4
 
+# The XBOX side (made-up consoles, no account, no network)
+xbox-start     | --es preview_screen start --ez preview_xbox true --es preview_state ready | 5
+xbox-start-many | --es preview_screen start --ez preview_xbox true --es preview_state many | 5
+xbox-start-one | --es preview_screen start --ez preview_xbox true --es preview_state one --es preview_focus game_pass | 5
+xbox-start-trouble | --es preview_screen start --ez preview_xbox true --es preview_state trouble | 5
+xbox-start-loading | --es preview_screen start --ez preview_xbox true --es preview_state loading | 5
+xbox-start-setup | --es preview_screen start --ez preview_xbox true --es preview_state setup | 5
+xbox-start-no-cloud | --es preview_screen start --ez preview_xbox true --es preview_state ready --ez preview_cloud false | 5
+xbox-setup-no-cloud | --es preview_screen start --ez preview_xbox true --es preview_state setup --ez preview_cloud false | 5
+xbox-menu      | --es preview_screen start --ez preview_xbox true --es preview_state menu | 5
+xbox-sign-in   | --es preview_screen xbox_sign_in                   | 4
+xbox-code      | --es preview_screen xbox_sign_in --es preview_state code | 4
+xbox-refused   | --es preview_screen xbox_sign_in --es preview_state refused | 4
+xbox-consoles  | --es preview_screen xbox_consoles                  | 4
+xbox-searching | --es preview_screen xbox_consoles --es preview_state searching | 4
+xbox-no-console | --es preview_screen xbox_consoles --es preview_state none | 4
+xbox-problem   | --es preview_screen xbox_problem --es preview_state unreachable | 4
+xbox-problem-playtime | --es preview_screen xbox_problem --es preview_state playtime | 4
+xbox-settings  | --es preview_screen xbox_settings                  | 5
+xbox-settings-controls | --es preview_screen xbox_settings --es preview_tab controls | 5
+xbox-settings-account | --es preview_screen xbox_settings --es preview_tab account | 5
+xbox-search    | --es preview_screen xbox_settings_search           | 5
+
 # Launch, stream result, update
 loader         | --es preview_screen loader                         | 4
 loader-ps      | --es preview_screen loader_ps                      | 4
+loader-xbox    | --es preview_screen loader_xbox                    | 4
 launch         | --es preview_screen launch                         | 4
 launch-calm    | --es preview_screen launch --ez preview_reduced true | 4
 result         | --es preview_screen result                         | 4

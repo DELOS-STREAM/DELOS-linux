@@ -1,0 +1,72 @@
+package com.limelight.xbox
+
+import com.google.gson.JsonObject
+import com.limelight.online.HttpsAnswer
+
+/** A console of the account (4.1). [id] and [name] are personal: shown, never logged. */
+internal class XboxConsole(val id: String, val name: String, val type: String, val power: String, val awayWarning: Boolean, val wirelessWarning: Boolean) {
+    /** Everything about it that may be logged. */
+    override fun toString() = "$type, power $power, outOfHomeWarning $awayWarning, wirelessWarning $wirelessWarning"
+}
+
+/** The calls to a region host (3.1) and the console lists (4.1). Blocking. */
+internal class XboxApi(private val http: XboxHttp, private val tokens: XboxTokens, val identity: XboxIdentity, private val log: XboxLog) {
+    /** The region host in use; set by [consoles]. */
+    var base: String? = null
+        private set
+
+    private fun request(step: String, method: String, url: String, body: JsonObject?, token: String, limitMs: Long) = XboxRequest(step, method, url, mapOf(
+        "Authorization" to "Bearer $token", "Accept" to XboxRequest.JSON, "Content-Type" to XboxRequest.JSON,
+        "X-Gssv-Client" to XboxConstants.STREAMING_CLIENT, "X-MS-Device-Info" to identity.deviceInfo), body?.toString(), limitMs = limitMs)
+
+    /** One call to a region host; a refused token (401, 403) is renewed and the call repeated once. */
+    fun send(step: String, method: String, url: String, body: JsonObject? = null, limitMs: Long = 15_000): HttpsAnswer {
+        val answer = http.call(request(step, method, url, body, tokens.streaming().token, limitMs), log)
+        if (answer.code != 401 && answer.code != 403) return answer
+        log.line("$step: HTTP ${answer.code}, renewing the token once")
+        return http.call(request(step, method, url, body, tokens.streaming(anyway = true).token, limitMs), log)
+    }
+
+    /**
+     * The account's consoles: from the default region, else from the first other region that has some (that region is kept), else from
+     * Xbox's device list.
+     */
+    fun consoles(): List<XboxConsole> {
+        val regions = tokens.streaming().regions.sortedByDescending { it.default }
+        base = regions.first().base
+        for ((index, region) in regions.withIndex()) {
+            val step = "console list"
+            val found = try {
+                read(send(step, "GET", "${region.base}/v6/servers/home?mr=50").objectOrFail(step, log), "results", "serverId")
+            } catch (e: XboxException) {
+                // The default region's failure is the list's; another region is only a further try
+                if (index == 0) throw e
+                continue
+            }
+            if (found.isNotEmpty()) {
+                base = region.base
+                log.line("console list: ${found.size} from ${if (region.default) "the default region" else "another region"}")
+                return found.also(::note)
+            }
+        }
+        val step = "device list"
+        val answer = http.call(XboxRequest(step, "GET", XboxConstants.DEVICE_LIST_URL,
+            mapOf("Authorization" to tokens.webAuthorization(), "x-xbl-contract-version" to "2", "Accept" to XboxRequest.JSON)), log)
+        return read(answer.objectOrFail(step, log), "result", "id").also { log.line("device list: ${it.size}") }.also(::note)
+    }
+
+    private fun note(consoles: List<XboxConsole>) = consoles.forEachIndexed { i, console -> log.line("console ${i + 1}: $console") }
+
+    private fun read(o: JsonObject, list: String, id: String): List<XboxConsole> = o.children(list).mapNotNull { c ->
+        log.hide(c.text(id), c.text("deviceName"), c.text("serverName"), c.text("name"))
+        val nameKey = NAME_KEYS.firstOrNull { !c.text(it).isNullOrBlank() }
+        log.line("a console's name is in ${nameKey ?: "no known field"}")
+        XboxConsole(c.text(id) ?: return@mapNotNull null, nameKey?.let(c::text) ?: "XBOX",
+            XboxLog.code(c.text("consoleType")) ?: "unknown", XboxLog.code(c.text("powerState")) ?: "unknown",
+            c.flag("outOfHomeWarning"), c.flag("wirelessWarning"))
+    }
+
+    private companion object {
+        val NAME_KEYS = listOf("deviceName", "serverName", "name")
+    }
+}

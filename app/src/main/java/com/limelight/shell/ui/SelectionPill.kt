@@ -82,7 +82,7 @@ class SelectionPill {
 val LocalSelectionPill = staticCompositionLocalOf<SelectionPill?> { null }
 
 /**
- * A row of tabs with one accent pill (`colors.accent`) behind the selected tab that glides to the next selected one instead of switching
+ * A row of tabs with one pill (`colors.fill`) behind the selected tab that glides to the next selected one instead of switching
  * statically. The pill's two edges are two springs ([Motion.GEO_STIFFNESS], [Motion.GEO_DAMPING], the geometry spring of
  * the rest of the app); the edge in the direction of travel is quicker, so the pill stretches over the gap between the old and
  * the new tab and squashes into the new one: it follows the new tab's width as well as its position. The first tab is
@@ -117,7 +117,7 @@ fun SelectionPillHost(
     }
     Layout(
         content = {
-            Box(Modifier.pillBody(geometry, colors.accent))
+            Box(Modifier.pillBody(geometry, colors.fill))
             CompositionLocalProvider(LocalSelectionPill provides state) { content() }
         },
         modifier = modifier.onGloballyPositioned { state.attach(it) },
@@ -315,7 +315,7 @@ fun TransientPillHost(
     pill.reduced = LocalReducedMotion.current
     Box(modifier.onGloballyPositioned { host.attach(it) }) {
         background()
-        Box(Modifier.pillBody(geometry, colors.accent))
+        Box(Modifier.pillBody(geometry, colors.fill))
         CompositionLocalProvider(LocalTransientPill provides pill) { content() }
     }
 }

@@ -64,6 +64,10 @@ import com.limelight.shell.data.ProfileStore
 import com.limelight.shell.data.Profiles
 import com.limelight.shell.settings.Startup
 import com.limelight.shell.settings.storedLabel
+import com.limelight.shell.side.PlatformSide
+import com.limelight.shell.xbox.XBOX_SUPPORTED
+import com.limelight.shell.side.ShellSide
+import com.limelight.shell.side.SideSwitch
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.size
 import com.limelight.shell.ui.AvatarBadge
@@ -87,7 +91,6 @@ import com.limelight.shell.ui.StatusBarLayout
 import com.limelight.shell.ui.compact
 import com.limelight.shell.ui.placeBetween
 import com.limelight.shell.ui.LocalFeedback
-import com.limelight.shell.ui.OnlineGreen
 import com.limelight.shell.ui.Symbol
 import com.limelight.shell.ui.Symbols
 import com.limelight.shell.ui.popEntrance
@@ -98,6 +101,10 @@ import com.limelight.shell.ui.glass
 import com.limelight.shell.ui.glassHalo
 import com.limelight.shell.ui.px
 import com.limelight.shell.ui.tpx
+import com.limelight.shell.ui.backdropInk
+import com.limelight.shell.ui.onBackdrop
+import com.limelight.shell.ui.pillLine
+import com.limelight.shell.ui.restShadow
 
 /**
  * The start screen on every launch (GUI.md): the paired PCs in circles, the default one marked, and
@@ -114,44 +121,50 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
     val focusKey = StartFocus.pc?.takeIf { key -> key == StartFocus.ADD || key == StartFocus.SETTINGS || paired.any { it.uuid == key } }
         ?: paired.firstOrNull()?.uuid ?: StartFocus.ADD
     val first = remember { FocusRequester() }
-    val playStation by com.limelight.shell.ps.PsMode.active.collectAsStateWithLifecycle()
-    // Coming back from the PlayStation tab the PC circles are new: the focus goes to the remembered element again, not the profile chip
-    if (!com.limelight.shell.ps.PsMode.swiping && !playStation) {
+    val active by ShellSide.active.collectAsStateWithLifecycle()
+    // Coming back from another tab the PC circles are new: the focus goes to the remembered element again, not the profile chip
+    if (!ShellSide.swiping && active == PlatformSide.PC) {
         InitialFocus(first, focusKey)
         com.limelight.shell.ui.RestoresScreenFocus(first)
     }
     // The PC the focus is on, for the companion screen's card of it (null on the "Pair a new PC" circle: the welcome or fallback card shows)
     var focusedUuid by remember { mutableStateOf<String?>(null) }
-    PublishCompanionPc(paired.firstOrNull { it.uuid == focusedUuid && !playStation }, PcContext.START, startup.defaultPc)
+    PublishCompanionPc(paired.firstOrNull { it.uuid == focusedUuid && active == PlatformSide.PC }, PcContext.START, startup.defaultPc)
     // A tablet's card follows the circle the focus is on (a PC's uuid or StartFocus.ADD); the pill keeps the last one
     var cardKey by remember { mutableStateOf(focusKey.takeIf { it != StartFocus.SETTINGS } ?: paired.firstOrNull()?.uuid ?: StartFocus.ADD) }
-    // PC | PlayStation: L1 / R1 (through the shell's shoulder hook, prototype F) or a tap on a tab; a change sounds like a Settings tab
+    // The sides: L1 / R1 (through the shell's shoulder hook, prototype F) or a tap on a tab; a change sounds like a Settings tab
     val feedback = LocalFeedback.current
-    val switchMode: (Boolean) -> Unit = { on ->
-        if (on != com.limelight.shell.ps.PsMode.active.value) {
+    val switchSide: (PlatformSide) -> Unit = { side ->
+        if (side != ShellSide.active.value) {
             feedback.play(Cue.TAB)
-            com.limelight.shell.ps.PsMode.set(on)
+            ShellSide.set(side)
         }
     }
-    val directSwitch: (Boolean) -> Unit = { on ->
-        com.limelight.shell.ps.PsMode.endSwipe()
-        switchMode(on)
+    val directSwitch: (PlatformSide) -> Unit = { side ->
+        ShellSide.endSwipe()
+        switchSide(side)
         // Even selecting the current tab cancels an unfinished swipe.
-        com.limelight.shell.ps.PsMode.set(on)
+        ShellSide.set(side)
     }
-    // Without PlayStation support on this platform (DELOS for Linux) there is no PlayStation side to switch to
-    if (com.limelight.shell.ps.PLAYSTATION_SUPPORTED) androidx.compose.runtime.DisposableEffect(shell) {
-        val handler: (Int) -> Unit = { dir -> directSwitch(dir > 0) }
+    // A platform with the PC side alone (DELOS for Linux without a console host) has nothing to switch to
+    val shownSides = PlatformSide.shown
+    if (shownSides.size > 1) androidx.compose.runtime.DisposableEffect(shell, shownSides) {
+        // The sides go round: past the last one comes the first (owner, 2026-12-27)
+        val handler: (Int) -> Unit = { dir -> directSwitch(shownSides[Math.floorMod(shownSides.indexOf(ShellSide.active.value) + dir, shownSides.size)]) }
         shell.onShoulder = handler
         onDispose { if (shell.onShoulder === handler) shell.onShoulder = null }
     }
     val stage = LocalStage.current
-    // Both sides' texts, measured together so both take the same layout and stand level (#179)
+    // The sides' texts, measured together so all take the same layout and stand level (#179)
     val name = profiles.current?.name
     val title = if (name != null) stringResource(R.string.devices_start_greeting, name) else stringResource(R.string.devices_start_welcome)
     val pcSide = pcStartSide(paired, startup)
-    val sides = listOfNotNull(pcSide, if (com.limelight.shell.ps.PLAYSTATION_SUPPORTED) com.limelight.shell.ps.psStartSide() else null)
-    StartWorldPager(switchMode, overlay = {
+    val psSide = if (PlatformSide.PLAYSTATION in shownSides) com.limelight.shell.ps.psStartSide() else null
+    // Read only while the app offers XBOX (a release without it holds nothing of the account)
+    val xbox = if (XBOX_SUPPORTED) com.limelight.shell.xbox.rememberXboxStart() else null
+    // The PC and PlayStation sides alone decide the column: the XBOX side takes their heights and never moves them (owner, 2026-12-27)
+    val sides = listOfNotNull(pcSide, psSide)
+    StartWorldPager(switchSide, overlay = {
         Box(Modifier.fillMaxSize()) {
             val compact = stage.compact
             // The profile stays on the hint bar's line; the mode switch always stays on the status bar's line, the header (owner,
@@ -160,15 +173,17 @@ fun StartScreen(profiles: Profiles, store: ProfileStore, pcs: List<Pc>, startup:
                 ProfileChip(profiles, store, Modifier.align(Alignment.BottomStart)
                     .padding(start = (Compact.SIDE + stage.safe.left).px, bottom = ((if (compact) 12f else 22f) + stage.safe.bottom).px), shrink = compact)
             }
-            if (com.limelight.shell.ps.PLAYSTATION_SUPPORTED) com.limelight.shell.ps.PsModeSwitch(com.limelight.shell.ps.PsMode.preview, directSwitch,
+            if (shownSides.size > 1) SideSwitch(shownSides, ShellSide.preview, directSwitch,
                 y = stage.safe.top + (Compact.STATUS_BAR * BarZoom.factor - SettingsLayout.TABS_HEIGHT) / 2f,
                 onBar = true)
             StartVersion(Modifier.align(Alignment.BottomEnd))
         }
-    }) { ps ->
-        if (ps) {
-            com.limelight.shell.ps.PsStartContent(title, sides, requestFocus = !com.limelight.shell.ps.PsMode.swiping)
-        } else {
+    }) { shown ->
+        if (shown == PlatformSide.XBOX) {
+            if (XBOX_SUPPORTED && xbox != null) com.limelight.shell.xbox.XboxStartContent(title, xbox, sides, requestFocus = !ShellSide.swiping)
+        } else if (shown == PlatformSide.PLAYSTATION) {
+            if (psSide != null) com.limelight.shell.ps.PsStartContent(title, psSide, sides, requestFocus = !ShellSide.swiping)
+        } else if (shown == PlatformSide.PC) {
             // Kept when the PC side goes (another screen, the PlayStation tab), not while it loads: the first focus may land on
             // "Pair a new PC" before the PCs are there
             val lastFocus = remember { mutableStateOf<String?>(null) }
@@ -280,21 +295,23 @@ internal fun StartHeading(title: String, sub: String, status: (@Composable () ->
 /** The start screen's notice: quiet 18 px text, centred under the pill or start-aligned beside it. */
 @Composable
 private fun startNoticeStyle(align: TextAlign): TextStyle =
-    TextStyle(color = LocalDelosColors.current.text3, fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.4.em, textAlign = align)
+    onBackdrop().let { TextStyle(color = it.text3, fontFamily = Figtree, fontSize = 20.tpx, lineHeight = 1.4.em, textAlign = align, shadow = it.backdropInk()) }
 
 /**
  * A start screen side's settings [pill] with its quiet [notice] (two lines at most under it). The pill pops in after the circles, the
  * notice rises in on its own after it (owner, 2026-12-06). Today's layout: on a standard stage the notice hangs below the pill without
  * taking part in the column's centring; a compact stage's scrolling column holds it. A variant ([StartPlan]) keeps the taller side's
- * notice room under the pill, or stands the notice beside it ([StartFit.Fit.noticeBeside]), so both sides stay level (#179).
+ * notice room under the pill, or stands the notice beside it ([StartFit.Fit.noticeBeside]), so both sides stay level (#179). [follows]: the
+ * notice is not one of those the plan was made for, so its own height never counts.
  */
 @Composable
-internal fun StartPill(notice: String, plan: StartPlan, pill: @Composable () -> Unit) {
+internal fun StartPill(notice: String, plan: StartPlan, follows: Boolean = false, pill: @Composable () -> Unit) {
     val fit = plan.fit
     if (fit.noticeBeside) {
         // The pill and the notice's lines on one line, the pill on their middle; in a column that scrolls at their top, where it shows
         // without scrolling
-        Row(Modifier.heightIn(min = maxOf(com.limelight.shell.ui.PILL_HEIGHT, plan.noticeBeside).px),
+        val line = maxOf(com.limelight.shell.ui.PILL_HEIGHT, plan.noticeBeside).px
+        Row(if (follows) Modifier.height(line).wrapContentHeight(unbounded = true).heightIn(min = line) else Modifier.heightIn(min = line),
             verticalAlignment = if (fit.layout == StartFit.Layout.SCROLL) Alignment.Top else Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(StartFit.NOTICE_BESIDE_GAP.px)) {
             pill()
@@ -313,7 +330,7 @@ internal fun StartPill(notice: String, plan: StartPlan, pill: @Composable () -> 
         val b = button.measure(constraints.copy(minWidth = 0, minHeight = 0))
         val n = text.measure(constraints.copy(minWidth = 0, minHeight = 0))
         val g = gap.roundToPx()
-        val height = if (today) StartBlock.pillExtent(b.height, n.height, g, compact) else b.height + g + room.roundToPx()
+        val height = if (today) StartBlock.pillExtent(b.height, if (follows) room.roundToPx() else n.height, g, compact) else b.height + g + room.roundToPx()
         layout(b.width, height) {
             b.place(0, 0)
             n.place((b.width - n.width) / 2, b.height + g)
@@ -321,8 +338,8 @@ internal fun StartPill(notice: String, plan: StartPlan, pill: @Composable () -> 
     }
 }
 
-/** One item of a start screen side, as it is measured: its [label] and status line ([meta] with its [metaDot]). */
-internal class StartItem(val label: String, val meta: String?, val metaDot: Color? = null)
+/** One item of a start screen side, as it is measured: its [label] and status line ([meta] with its [metaDot], under the [status] where it has one). */
+internal class StartItem(val label: String, val meta: String?, val metaDot: Color? = null, val status: com.limelight.shell.ui.CircleStatus? = null)
 
 /**
  * A start screen side's texts (the PC or the PlayStation side): its heading's [sub], its [items] (the last is "Pair a new PC" / "Add
@@ -331,10 +348,12 @@ internal class StartItem(val label: String, val meta: String?, val metaDot: Colo
 internal class StartSide(val sub: String, val items: List<StartItem>, val pill: String, val notice: String, val status: (@Composable () -> Unit)? = null)
 
 /**
- * The layout [StartColumn] chose ([fit]) and what its parts need: the circles' [scale] (null: today's, the stage's own), the notice's
+ * The layout [StartColumn] chose ([fit]), the measured [parts] of the sides that decided it, which a side that only follows them stands on (the
+ * XBOX side), and what its parts need: the circles' [scale] (null: today's, the stage's own), the notice's
  * room under the pill ([notice]) and beside it ([noticeBeside], [noticeWidth] wide), the taller side's each.
  */
-internal class StartPlan(val fit: StartFit.Fit, val notice: Float, val noticeBeside: Float, val noticeWidth: Float) {
+internal class StartPlan(val fit: StartFit.Fit, val notice: Float, val noticeBeside: Float, val noticeWidth: Float, val parts: StartFit.Parts) {
+
     /** A tablet's column ([StartFit.Layout.TABLET]): the circles grown, the card of the focused PC under them. */
     val tablet: Boolean get() = fit.layout == StartFit.Layout.TABLET
     val scale: Float? get() = if (fit.beside || tablet) fit.side / com.limelight.shell.ui.CircleRowLayout.BIG_CIRCLE else null
@@ -343,14 +362,18 @@ internal class StartPlan(val fit: StartFit.Fit, val notice: Float, val noticeBes
     val item: Float? get() = if (tablet) StartFit.tabletItem(fit.side) else null
 }
 
+/** The [side]'s notice under the settings pill. */
+@Composable
+internal fun startNotice(side: PlatformSide): String = stringResource(side.notice)
+
 /** The PC side's texts: the paired PCs (online first) and "Pair a new PC". */
 @Composable
 internal fun pcStartSide(paired: List<Pc>, startup: Startup): StartSide = StartSide(
     sub = stringResource(if (paired.isEmpty()) R.string.devices_start_pair_note else R.string.devices_start_choose_note),
-    items = paired.map { pc -> StartItem(pc.name, pcStatus(pc, pc.uuid == startup.defaultPc), if (pc.online) OnlineGreen else null) } +
+    items = paired.map { pc -> StartItem(pc.name, pcStatus(pc, pc.uuid == startup.defaultPc), if (pc.online) LocalDelosColors.current.status.online else null) } +
         StartItem(stringResource(R.string.devices_pair_new), stringResource(R.string.devices_pair_new_meta)),
     pill = stringResource(R.string.devices_pc_settings),
-    notice = stringResource(R.string.devices_start_notice),
+    notice = startNotice(PlatformSide.PC),
 )
 
 /** [StartColumn]'s subcomposition slots. */
@@ -389,8 +412,8 @@ internal fun StartColumn(
         val parts = StartFit.Parts(
             heading = probe(StartSlot.HEADING) { sides.forEach { Heading(title, it.sub, small = true) } },
             status = probe(StartSlot.STATUS) { sides.forEach { it.status?.invoke() } },
-            below = probe(StartSlot.BELOW, below) { items.forEach { CircleItemText(it.label, it.meta, it.metaDot, big = true, fixed = if (stage.compact) null else com.limelight.shell.ui.CircleRowLayout.ITEM_WIDTH, beside = false) { 1f } } },
-            beside = probe(StartSlot.BESIDE) { items.forEach { CircleItemText(it.label, it.meta, it.metaDot, big = true, fixed = null, beside = true) { 1f } } },
+            below = probe(StartSlot.BELOW, below) { items.forEach { CircleItemText(it.label, it.meta, it.metaDot, big = true, fixed = if (stage.compact) null else com.limelight.shell.ui.CircleRowLayout.ITEM_WIDTH, beside = false, it.status) { 1f } } },
+            beside = probe(StartSlot.BESIDE) { items.forEach { CircleItemText(it.label, it.meta, it.metaDot, big = true, fixed = null, beside = true, it.status) { 1f } } },
             notice = probe(StartSlot.NOTICE, Constraints(maxWidth = (width * k).toInt())) {
                 sides.forEach { BasicText(it.notice, style = startNoticeStyle(TextAlign.Center), modifier = Modifier.widthIn(max = StartBlock.NOTICE_WIDTH.px)) }
             },
@@ -398,7 +421,7 @@ internal fun StartColumn(
         )
         val area = SettingsLayout.area(stage).height
         val fit = StartFit.choose(parts, StartFit.Stage(stage.compact, stage.compactScale, area, stage.stageWidth))
-        val plan = StartPlan(fit, parts.notice, parts.noticeBeside, noticeWidth)
+        val plan = StartPlan(fit, parts.notice, parts.noticeBeside, noticeWidth, parts)
         val shown = subcompose(StartSlot.SHOWN) {
             val blocks: @Composable () -> Unit = {
                 heading(plan)
@@ -443,7 +466,7 @@ private fun StartPcCard(key: String, paired: List<Pc>, cover: Float, store: Prof
     // The covers play their animated artwork as on Home: only while the start screen is shown and nothing covers it, never with reduced
     // motion or the system's animations off (rememberArtworkMotion), never on a TV (ArtworkStore.animatedFile), not while the PlayStation
     // world is shown; one ticker for the card
-    val artMotion = rememberArtworkMotion { it == com.limelight.shell.Screen.Start && !com.limelight.shell.ps.PsMode.preview }
+    val artMotion = rememberArtworkMotion { it == com.limelight.shell.Screen.Start && ShellSide.preview == PlatformSide.PC }
     val ticker = com.limelight.shell.ui.rememberAnimationTicker(artMotion.value)
     val art = remember(ticker, artMotion) { DashboardArt(ticker, artMotion, androidx.compose.runtime.mutableStateOf(emptySet())) }
     androidx.compose.animation.Crossfade(key, label = "startPcCard",
@@ -528,8 +551,15 @@ internal object StartFocus {
     const val SETTINGS = "settings"
     /** The profile chip in the bottom-left corner (only for [aHint]; the focus never returns there). */
     const val PROFILE = "profile"
+    /** On the XBOX side the Game Pass tile and, without an account, the two ways to begin. */
+    const val CARD = "game_pass"
+    const val ENTRY = "entry"
+    const val ENTRY_CLOUD = "entry_cloud"
+    /** "Add console" of the XBOX side (only for [aHint]: there it adds, on the others it pairs). */
+    const val XBOX_ADD = "xbox_add"
     var pc: String? = null
     var console: String? = null
+    var xbox: String? = null
 
     /**
      * What A does on the focused element [key] of either side ([ShellState.startFocus]), for the hint bar: connect to a PC or console,
@@ -537,7 +567,9 @@ internal object StartFocus {
      */
     fun aHint(key: String?): Int = when (key) {
         ADD -> R.string.shell_hint_pair
-        SETTINGS, PROFILE -> R.string.shell_hint_open
+        XBOX_ADD -> R.string.xbox_hint_add
+        ENTRY, ENTRY_CLOUD -> R.string.shell_hint_select
+        SETTINGS, PROFILE, CARD -> R.string.shell_hint_open
         else -> R.string.shell_hint_connect
     }
 }
@@ -590,10 +622,11 @@ private fun ProfileChip(profiles: Profiles, store: ProfileStore, modifier: Modif
                 corner = 999f, focusScale = 1.06f, ring = FocusRing(4f, 4f), glow = FocusGlow(14f, 40f, -12f),
                 clickCue = null, onLookChange = { focused = it; if (it) shell.startFocus = StartFocus.PROFILE },
             )
+            .restShadow(CircleShape, focused)
             .glassHalo(CircleShape)
             .clip(CircleShape)
             .glass(GlassRole.CONTROL, colors.surface, CircleShape)
-            .border(1.px, colors.line, CircleShape)
+            .border(1.px, colors.pillLine, CircleShape)
             .height(68.px)
             .padding(start = 6.px, end = 26.px),
         verticalAlignment = Alignment.CenterVertically,
@@ -644,7 +677,7 @@ fun DevicesScreen(pcs: List<Pc>, activeUuid: String?, defaultPc: String?) {
                         pc.canWake -> stringResource(R.string.devices_status_asleep)
                         else -> stringResource(R.string.devices_status_offline)
                     },
-                    metaDot = if (pc.online) OnlineGreen else null,
+                    metaDot = if (pc.online) LocalDelosColors.current.status.online else null,
                     big = true,
                     selected = active,
                     onFocused = { focusedUuid = pc.uuid },

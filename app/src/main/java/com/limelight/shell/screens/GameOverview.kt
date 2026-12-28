@@ -1361,9 +1361,10 @@ private fun OverviewButton(
  * (`box-shadow: 0 0 26px 3px #f6b73c44, 0 0 56px 4px #f6b73c1c` at -12 px) and, outside the shared focus ring, a 4 px band
  * at -11..-7 px whose conic highlight turns once every [PLAY_SWEEP_MS]. Only the band's own layer redraws per frame
  * (a cached shader whose matrix turns); the pill, its text and the ring never rotate. Reduced motion keeps only the halo.
+ * [corner]: around a card with these corners (stage px) instead of a capsule; there reduced motion keeps only the ring.
  */
 @Composable
-internal fun BoxScope.PlayEffect(shown: Boolean, running: Boolean, reduced: Boolean) {
+internal fun BoxScope.PlayEffect(shown: Boolean, running: Boolean, reduced: Boolean, corner: Float? = null) {
     val k = stageUnit()
     val accent = LocalDelosColors.current.accent
     val fade by animateFloatAsState(if (shown) 1f else 0f, if (reduced) snap() else tween(280, easing = Motion.Ease), label = "playFx")
@@ -1395,10 +1396,10 @@ internal fun BoxScope.PlayEffect(shown: Boolean, running: Boolean, reduced: Bool
         val layers = listOf(halo((12f + 3f) * k, 13f * k, .27f), halo((12f + 4f) * k, 28f * k, .11f))
         onDrawBehind {
             // A TV draws no blurred halo (docs/gui/PERFORMANCE.md)
-            if (com.limelight.shell.ui.TvLook.on) return@onDrawBehind
+            if (com.limelight.shell.ui.TvLook.on || reduced && corner != null) return@onDrawBehind
             for (layer in layers) {
                 val spread = layer.spread
-                val r = size.height / 2f + spread
+                val r = (corner?.times(k) ?: (size.height / 2f)) + spread
                 layer.shape.draw(this, -spread, -spread, size.width + spread, size.height + spread, r, layer.color, layer.blur)
             }
         }
@@ -1417,7 +1418,7 @@ internal fun BoxScope.PlayEffect(shown: Boolean, running: Boolean, reduced: Bool
             floatArrayOf(0f, 120f / 360f, 190f / 360f, 235f / 360f, 257f / 360f, 290f / 360f, 1f),
             band,
         )
-        val r = size.height / 2f + inset
+        val r = (corner?.times(k) ?: (size.height / 2f)) + inset
         onDrawBehind {
             // CSS conic 0° is up, Android's sweep starts at 3 o'clock
             sweep.draw(this, phase.value * 360f - 90f, -inset, -inset, size.width + inset, size.height + inset, r)
