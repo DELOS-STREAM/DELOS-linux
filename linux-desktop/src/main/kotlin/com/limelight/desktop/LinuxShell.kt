@@ -100,6 +100,9 @@ class LinuxShell(
     /** Whether the player's theme shows dark now (Auto: as the desktop is). */
     val dark: Boolean get() = appearance.appearance.value.dark
 
+    /** Before the first frame: Auto has the desktop's mode where it is known in time ([settle]). Window thread. */
+    internal fun settleTheme(theme: LinuxSystemTheme?) = appearance.settle(theme)
+
     /** The volume dial over the shell (ShellActivity's VolumeHud); a stream has its own ([VolumeHud.attach]). */
     val volumeHud: VolumeHud
     private val repo: PcRepository

@@ -4,6 +4,7 @@ package com.limelight.desktop
 import com.limelight.desktop.nativeapi.GioSettingsPortal
 import com.limelight.diag.DiagLog
 import com.limelight.shell.platform.SystemTheme
+import com.limelight.shell.settings.AppearanceStore
 import java.io.File
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -34,7 +35,9 @@ internal interface SettingsPortal : AutoCloseable {
 /**
  * The desktop's dark / light mode for the Auto theme ([SystemTheme]): `color-scheme` of the
  * [XDG Desktop Portal's settings](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Settings.html), read at the
- * start and followed by its signal, all on a daemon thread: nothing waits for it, and without an answer there is no mode ([start]).
+ * start and followed by its signal, all on a daemon thread. Only the first frame of the Auto theme waits for the first answer, and never past
+ * [firstAnswerMs] from the start ([settle]), so a light desktop does not see DELOS dark first. Without an answer there is no mode ([start]);
+ * one that comes later fades in as any change does.
  *
  * The values are 1 (dark), 2 (light) and 0 (no preference), which is light: GNOME's Settings store `default` for their Light style and the
  * portals of GNOME and GTK report that as 0, so taking it for "no mode" would leave GNOME without Auto in its light style. KDE Plasma
@@ -45,12 +48,17 @@ internal interface SettingsPortal : AutoCloseable {
  */
 internal class LinuxSystemTheme(
     private val restartPauseMs: Long = RESTART_PAUSE_MS,
+    private val firstAnswerMs: Long = FIRST_ANSWER_MS,
     private val update: (Boolean?) -> Unit = SystemTheme::update,
     private val open: () -> SettingsPortal,
 ) : AutoCloseable {
     private val closed = CountDownLatch(1)
     private val lock = Any()
     private var portal: SettingsPortal? = null
+    private val startedAt = System.nanoTime()
+
+    /** The first question is over: with a mode, without one, or failed. */
+    private val answered = CountDownLatch(1)
 
     /** What is known now, for the diagnostic log. */
     @Volatile private var status = "asking the desktop"
@@ -65,6 +73,11 @@ internal class LinuxSystemTheme(
     /** Writes what is known to the diagnostic log, which opens later than this starts. */
     fun log() = DiagLog.i("Theme", "System theme: $status") // l10n-ignore
 
+    /** Waits until the first question is over, at most for what is left of [firstAnswerMs] since the start; the rest of the start has run meanwhile. */
+    fun awaitFirstAnswer() {
+        answered.await(startedAt + TimeUnit.MILLISECONDS.toNanos(firstAnswerMs) - System.nanoTime(), TimeUnit.NANOSECONDS)
+    }
+
     private fun run() {
         try {
             val opened = open()
@@ -78,6 +91,8 @@ internal class LinuxSystemTheme(
         } catch (failure: Throwable) {
             // Also a system without GIO (UnsatisfiedLinkError): the interface goes on with what is known
             status = "not followed: $failure"
+        } finally {
+            answered.countDown()
         }
     }
 
@@ -87,6 +102,7 @@ internal class LinuxSystemTheme(
             return
         }
         read(portal)
+        answered.countDown()
         var pause = restartPauseMs
         var lostAt: Long? = null
         while (closed.count > 0) {
@@ -146,6 +162,9 @@ internal class LinuxSystemTheme(
         private const val MAX_RESTART_PAUSE_MS = 60_000L
         private const val CLOSE_MS = 1_000L
 
+        /** How long after the start the first frame may still wait for the desktop's answer. */
+        private const val FIRST_ANSWER_MS = 300L
+
         // Read wraps the value in two variants, ReadOne and the signal in one
         private val REPLY = Regex("""\(<+uint32 (\d+)>+,\)""")
         private val CHANGED = Regex("""\('$NAMESPACE', '$KEY', <+uint32 (\d+)>+\)""")
@@ -177,4 +196,15 @@ internal class LinuxSystemTheme(
             env["DBUS_SESSION_BUS_ADDRESS"]?.takeIf { it.isNotBlank() }
                 ?: env["XDG_RUNTIME_DIR"]?.let { File(it, "bus") }?.takeIf { it.exists() }?.let { "unix:path=$it" }
     }
+}
+
+/**
+ * Before the first frame, on the window's thread: a profile on Auto takes the desktop's mode [theme] has found, waiting for it no longer than
+ * [LinuxSystemTheme.awaitFirstAnswer] does. A fixed theme waits for nothing, nor does Auto where nothing is followed (null).
+ */
+internal fun AppearanceStore.settle(theme: LinuxSystemTheme?) {
+    if (theme == null || !appearance.value.followSystem) return
+    theme.awaitFirstAnswer()
+    // The composition reads the store before it follows the system: without this its first frame would hold the mode of the store's making
+    reload()
 }

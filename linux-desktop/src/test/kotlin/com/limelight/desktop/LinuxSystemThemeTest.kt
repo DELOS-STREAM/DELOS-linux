@@ -3,6 +3,25 @@ package com.limelight.desktop
 
 import com.limelight.desktop.SettingsPortal.Reply
 import com.limelight.desktop.SettingsPortal.Signal
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.ImageComposeScene
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.limelight.shell.ShellTheme
+import com.limelight.shell.platform.Context
+import com.limelight.shell.platform.LocalContext
+import com.limelight.shell.platform.ShellText
+import com.limelight.shell.platform.SystemTheme
+import com.limelight.shell.settings.AppearanceStore
+import com.limelight.shell.settings.ThemeChoice
+import com.limelight.shell.ui.Feedback
+import com.limelight.shell.ui.LocalDelosColors
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -42,7 +61,10 @@ class LinuxSystemThemeTest {
     private val modes = LinkedBlockingQueue<Any>()
     private var theme: LinuxSystemTheme? = null
 
-    @After fun close() { theme?.close() }
+    @After fun close() {
+        theme?.close()
+        SystemTheme.update(null)
+    }
 
     private fun follow(portal: SettingsPortal) = LinuxSystemTheme(restartPauseMs = 1, update = { modes.put(it ?: NONE) }) { portal }.also { theme = it }
     private fun mode(): Any? = modes.poll(5, TimeUnit.SECONDS)
@@ -156,6 +178,106 @@ class LinuxSystemThemeTest {
             assertEquals("unix:abstract=x", LinuxSystemTheme.busAddress(mapOf("XDG_RUNTIME_DIR" to dir.path, "DBUS_SESSION_BUS_ADDRESS" to "unix:abstract=x")))
         } finally {
             dir.deleteRecursively()
+        }
+    }
+
+    /** What DELOS shows from its first frame on, with [stored] as the profile's theme (null: none) and [portal] behind it: dark or not, by frame. */
+    private fun firstFrames(portal: SettingsPortal?, stored: ThemeChoice?, capMs: Long, late: () -> Unit = {}): List<Boolean> {
+        val home = Files.createTempDirectory("first-frame").toFile()
+        val app = Context(home, home, ShellText("en"))
+        val prefs = app.getSharedPreferences("profile", Context.MODE_PRIVATE)
+        if (stored != null) AppearanceStore { prefs }.update { it.withTheme(stored) }
+        val store = AppearanceStore { prefs }
+        portal?.let { theme = LinuxSystemTheme(firstAnswerMs = capMs) { it } }
+        store.settle(theme)
+        val owner = object : LifecycleOwner {
+            val registry = LifecycleRegistry.createUnsafe(this).apply { currentState = Lifecycle.State.RESUMED }
+            override val lifecycle: Lifecycle get() = registry
+        }
+        val feedback = Feedback().apply { soundsEnabled = false; hapticsEnabled = false }
+        val shown = ArrayList<Boolean>()
+        val scene = ImageComposeScene(160, 90, Density(1f)) {
+            CompositionLocalProvider(LocalContext provides app, LocalLifecycleOwner provides owner) {
+                ShellTheme(store, feedback) {
+                    val background = LocalDelosColors.current.bg
+                    Canvas(Modifier.fillMaxSize()) { drawRect(background) }
+                }
+            }
+        }
+        try {
+            for (frame in 0L until 60L) {
+                if (frame == 5L) late()
+                val pixel = scene.render(frame * 16_000_000).peekPixels()!!.getColor(80, 45)
+                shown += (pixel shr 8 and 0xFF) < 128
+            }
+        } finally {
+            scene.close()
+            feedback.release()
+            home.deleteRecursively()
+        }
+        return shown
+    }
+
+    private val never = Reply(null, "GDBus.Error:org.freedesktop.DBus.Error.ServiceUnknown: The name is not activatable")
+
+    /** A cap no test reaches: one that waits although it must not hangs until its timeout. */
+    private val forever = 600_000L
+
+    @Test(timeout = 60_000) fun aLightDesktopNeverSeesDelosDarkFirst() {
+        val portal = object : SettingsPortal by Portal(value(2)) {
+            override fun read(): Reply { Thread.sleep(150); return value(2) }
+        }
+        for (stored in listOf(null, ThemeChoice.AUTO)) {
+            SystemTheme.update(null)
+            assertEquals("$stored", List(60) { false }, firstFrames(portal, stored, forever))
+            theme?.close()
+        }
+    }
+
+    @Test(timeout = 60_000) fun aDesktopWithoutAnAnswerIsWaitedForUntilTheCapAndFadesInLater() {
+        val answer = CountDownLatch(1)
+        val portal = object : SettingsPortal by Portal(value(2)) {
+            override fun read(): Reply { answer.await(); return value(2) }
+            override fun cancel() = answer.countDown()
+        }
+        val began = System.nanoTime()
+        var waited = 0L
+        val shown = firstFrames(portal, null, 300) {
+            waited = System.nanoTime() - began
+            answer.countDown()
+            while (SystemTheme.dark.value == null) Thread.sleep(1)
+        }
+        assertTrue("it goes on before the cap", waited >= TimeUnit.MILLISECONDS.toNanos(300))
+        assertTrue("dark until the answer", shown.take(6).all { it })
+        assertFalse("light in the end", shown.last())
+        assertTrue("a fade, not a jump: $shown", shown.indexOf(false) > 8)
+    }
+
+    @Test(timeout = 60_000) fun theCapCountsFromTheStartOfTheQuestion() {
+        val silent = Portal(value(2)).apply { silent = true }
+        val following = LinuxSystemTheme(firstAnswerMs = 100, update = {}) { silent }.also { theme = it }
+        Thread.sleep(150)
+        val began = System.nanoTime()
+        repeat(100) { following.awaitFirstAnswer() }
+        assertTrue("the start waits after the cap", System.nanoTime() - began < TimeUnit.SECONDS.toNanos(5))
+    }
+
+    @Test(timeout = 60_000) fun nothingIsWaitedForWhereNoModeCanCome() {
+        val noSetting = Reply(null, "GDBus.Error:org.freedesktop.portal.Error.NotFound: no")
+        val noBus = object : SettingsPortal by Portal(value(2)) { override fun connect(): String = "Could not connect" }
+        val broken = object : SettingsPortal by Portal(value(2)) { override fun connect(): String = throw UnsatisfiedLinkError("libgio-2.0.so.0") }
+        // No portal, no setting, no bus, no GIO; null: Game Mode or a session without a bus (LinuxSystemTheme.start)
+        for (portal in listOf(Portal(never), Portal(noSetting), noBus, broken, null)) {
+            assertEquals(List(60) { true }, firstFrames(portal, null, forever))
+            theme?.close()
+            theme = null
+        }
+    }
+
+    @Test(timeout = 60_000) fun aFixedThemeWaitsForNothing() {
+        for (choice in listOf(ThemeChoice.LIGHT, ThemeChoice.DARK)) {
+            assertEquals(List(60) { choice == ThemeChoice.DARK }, firstFrames(Portal(value(1)).apply { silent = true }, choice, forever))
+            theme?.close()
         }
     }
 

@@ -122,7 +122,7 @@ fun runLinuxShell(args: Array<String>) {
     val socket = SingleInstance.socketPath()
     val single = options.abStream == null && !options.smokeWindow
     if (single && SingleInstance.forward(socket, options.link)) return
-    // Beside the rest of the start, so the first frame mostly has the Auto theme's mode already
+    // Beside the rest of the start, so the first frame has the Auto theme's mode mostly without waiting for it (settleTheme)
     val systemTheme = LinuxSystemTheme.start()
     GamescopeLimiter.leave()
     check(!java.awt.GraphicsEnvironment.isHeadless()) { "No graphical session is available. Run DELOS from a desktop session." }
@@ -199,6 +199,7 @@ fun runLinuxShell(args: Array<String>) {
         val shell = remember {
             LinuxShell(dataDir, LinuxDataDirs.cache(), systemLanguages).also { created ->
                 systemTheme?.log()
+                created.settleTheme(systemTheme)
                 linkTarget = created
                 options.link?.let(created::openLink)
                 waitingLinks.forEach(created::openLink)
