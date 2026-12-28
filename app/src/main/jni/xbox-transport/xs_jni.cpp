@@ -11,6 +11,13 @@ namespace {
 
 JavaVM *vm = nullptr;
 
+// What AttachCurrentThread takes: Android's jni.h declares it otherwise than the JDK's
+#ifdef __ANDROID__
+using AttachedEnvironment = JNIEnv **;
+#else
+using AttachedEnvironment = void **;
+#endif
+
 // The calling thread's environment; a thread of the library is attached on its first event and detached when it ends
 JNIEnv *environment() {
     struct Attachment {
@@ -20,7 +27,7 @@ JNIEnv *environment() {
     };
     thread_local Attachment attachment;
     if (!attachment.env && vm->GetEnv(reinterpret_cast<void **>(&attachment.env), JNI_VERSION_1_6) != JNI_OK) {
-        attachment.ours = vm->AttachCurrentThread(&attachment.env, nullptr) == JNI_OK;
+        attachment.ours = vm->AttachCurrentThread(reinterpret_cast<AttachedEnvironment>(&attachment.env), nullptr) == JNI_OK;
         if (!attachment.ours) attachment.env = nullptr;
     }
     return attachment.env;

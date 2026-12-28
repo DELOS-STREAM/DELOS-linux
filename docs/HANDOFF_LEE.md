@@ -310,7 +310,7 @@ bash package/linux/install-user.sh build/compose/binaries/main/app/delos-linux-p
 
 `-PdelosDebug` makes a debug build (Android's debug build type): `BuildConfig.DEBUG` is true and `BUILD_TYPE` is `debug`, so the
 shared debug paths run as in Android's debug build (the debug log level, verbose host logging, Debug info's **Trigger test crash**),
-and it adds Android's debug assets and any debug-only rows of the stream menu (none today: the Pearl net comparison was
+it builds the XBOX transport and runs its C tests (`xboxTransportTest`; needs git, Ninja and the network the first time), and it adds Android's debug assets and any debug-only rows of the stream menu (none today: the Pearl net comparison was
 removed). Use it for test builds that need them; release packages and the release workflow never pass it.
 
 ### On the Steam Deck

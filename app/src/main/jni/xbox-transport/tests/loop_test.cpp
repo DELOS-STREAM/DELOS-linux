@@ -347,7 +347,8 @@ int main() {
         std::this_thread::sleep_for(250ms);
     }
     printf("loop_test: round trip %d ms, by the data channels %d ms\n", newest().rtt_ms, int(console->rtt().value_or(-1ms).count()));
-    CHECK(feedback->references >= 3 && newest().rtt_ms >= 0 && newest().rtt_ms <= 20 && console->rtt().value_or(0ms) >= 100ms);
+    // The association's own figure is far from the way, by how much depends on the system's timers (50 to 180 ms on Linux)
+    CHECK(feedback->references >= 3 && newest().rtt_ms >= 0 && newest().rtt_ms <= 20 && console->rtt().value_or(0ms) > 20ms);
 
     // A console that does not answer the reports: our packets travel in pairs then, and the data channels measure the way
     feedback->silent = true;

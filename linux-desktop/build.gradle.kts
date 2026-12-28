@@ -193,11 +193,29 @@ val buildMoonlightCore = tasks.register<Exec>("buildMoonlightCore") {
     inputs.property("nativeBuildType", "Release")
     outputs.file(moonlightCoreLibrary)
 }
+// The XBOX transport, in a debug build alone (Android: DELOS_XBOX_TRANSPORT=1): its libraries from the pinned sources, then the tests of
+// its C code. Any other build neither fetches nor compiles anything of it.
+val xboxTransportDirectory = file("../build/xbox-transport")
+val buildXboxTransportLibraries = tasks.register<Exec>("buildXboxTransportLibraries") {
+    onlyIf { delosDebug.get() }
+    workingDir("..")
+    environment("XBOX_BUILD_DIR", xboxTransportDirectory.absolutePath)
+    commandLine("sh", "tools/linux/build-xbox-transport-libs.sh")
+}
+val xboxTransportTest = tasks.register<Exec>("xboxTransportTest") {
+    onlyIf { delosDebug.get() }
+    dependsOn(buildXboxTransportLibraries)
+    workingDir("..")
+    environment("XBOX_BUILD_DIR", xboxTransportDirectory.absolutePath)
+    commandLine("sh", "tools/xbox/test-transport.sh")
+}
+if (delosDebug.get()) tasks.named("test") { dependsOn(xboxTransportTest) }
 val configureSdlController = tasks.register<Exec>("configureSdlController") {
-    dependsOn(buildMoonlightCore)
+    dependsOn(buildMoonlightCore, buildXboxTransportLibraries)
     workingDir(projectDir)
     commandLine("cmake", "-S", "src/native", "-B", nativeBuildDirectory.get().asFile.absolutePath,
-        "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${nativeLibraryDirectory.get().asFile.absolutePath}")
+        "-DCMAKE_LIBRARY_OUTPUT_DIRECTORY=${nativeLibraryDirectory.get().asFile.absolutePath}",
+        "-DDELOS_XBOX_LIBS=${if (delosDebug.get()) xboxTransportDirectory.absolutePath else ""}")
 }
 val buildNativeAdapters = tasks.register<Exec>("buildNativeAdapters") {
     dependsOn(configureSdlController)
@@ -211,6 +229,11 @@ val buildNativeAdapters = tasks.register<Exec>("buildNativeAdapters") {
     inputs.files(fileTree("../app/src/main/jni/pyrowave"), fileTree("../app/src/main/jni/pyrowave-renderer") {
         include("pyrowaveframing.*", "shaders_spv.h")
     })
+    inputs.property("delosDebug", delosDebug)
+    if (delosDebug.get()) {
+        inputs.files(fileTree("../app/src/main/jni/xbox-transport") { include("*.c", "*.cpp", "*.h") })
+        outputs.file(nativeLibraryDirectory.map { it.file("libdelos-xbox-transport.so") })
+    }
     outputs.files(
         nativeLibraryDirectory.map { it.file("libdelos-sdl-controller.so") },
         nativeLibraryDirectory.map { it.file("libdelos-core-bridge.so") },
@@ -283,6 +306,8 @@ val bundledNativeResources = tasks.register<Sync>("bundleLinuxNativeLibraries") 
     from(nativeLibraryDirectory) {
         include("libdelos-core-bridge.so", "libdelos-core-fallback.so", "libdelos-sdl-controller.so", "libdelos-trailer.so",
             "libdelos-volume.so", "libdelos-hdr.so")
+        // A debug build before this one may have left it in the folder
+        if (delosDebug.get()) include("libdelos-xbox-transport.so")
     }
     linuxNativeBundle?.let { bundle -> from(bundle.resolve("lib")) }
     into(layout.buildDirectory.dir("generated/nativeResources/native/linux-x86_64"))

@@ -448,6 +448,13 @@ Upstream artifact `9833932661` (`moonlight-android-deps.zip`) is downloaded agai
 Comparison with `cmp` finds all eight `.a` files byte-identical to the libraries tracked then (OpenSSL 4.0.2 and opus 1.6.1). The owner keeps copies
 outside the repository. This preserves the upstream artifact comparison, not a source rebuild or build attestation.
 
+## The XBOX transport on Linux (debug builds)
+
+A debug build of DELOS for Linux (`-PdelosDebug`) builds `libdelos-xbox-transport.so` from `app/src/main/jni/xbox-transport` and
+libdatachannel with its bundled libjuice, libsrtp2 and usrsctp. `tools/linux/build-xbox-transport-libs.sh` takes the tag, the commits and
+the archive's SHA-256 from Android's `tools/xbox/build-transport-libs.sh` and refuses anything else; OpenSSL is the system's. No binary of it
+is tracked, and no other build fetches, compiles or packs any of it. The licences are the ones of Android's debug build (`app/src/debug/assets/licenses`).
+
 ## Local Linux SteamOS test bundle dependencies
 
 The Flatpak packager records generated native dependencies by SONAME, installed
