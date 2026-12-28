@@ -9,6 +9,7 @@
     <string name="stream_warn_no_av1_decoder">Kein AV1-Decoder gefunden</string>
     <string name="stream_warn_pyrowave_unavailable">Dieses Gerät kann PyroWave nicht decodieren</string>
     <string name="stream_warn_pyrowave_444_hdr">PyroWave 4:4:4 wird mit HDR nicht angeboten · 4:2:0 wird verwendet</string>
+    <string name="stream_decoder_lowered">Dieses Gerät kann den gewählten Videomodus nicht decodieren · gestreamt wird %1$s</string>
     <!-- %1$s: game name. The PC was asked to quit the game and did not -->
     <string name="stream_quit_failed">Der PC hat %1$s nicht beendet</string>
     <string name="stream_quit_success_generic">Die App wurde erfolgreich beendet</string>

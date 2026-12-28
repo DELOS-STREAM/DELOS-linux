@@ -1,5 +1,8 @@
 package com.limelight.shell.ui
 
+import kotlin.math.roundToInt
+import com.limelight.shell.data.rememberSmallPicture
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
@@ -117,7 +120,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import com.limelight.shell.ContextMenu
 import com.limelight.shell.data.Avatar
 import androidx.compose.foundation.Image
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.layout
 import com.limelight.shell.data.rememberAvatarGradient
@@ -305,7 +307,7 @@ fun PillButton(
 @Composable
 fun AvatarBadge(avatar: Avatar, size: Float, iconSize: Float, modifier: Modifier = Modifier) {
     Box(modifier.size(size.px).clip(CircleShape).avatarBackground(avatar), contentAlignment = Alignment.Center) {
-        AvatarArt(avatar, iconSize)
+        AvatarArt(avatar, size, iconSize)
     }
 }
 
@@ -326,17 +328,18 @@ private fun Modifier.avatarBackground(avatar: Avatar): Modifier {
  * image that is cached already is there in the first frame. The badge keeps its size throughout.
  */
 @Composable
-private fun AvatarArt(avatar: Avatar, iconSize: Float) {
+private fun AvatarArt(avatar: Avatar, size: Float, iconSize: Float) {
     val image by rememberAvatarImage(avatar.asset)
-    val bitmap = image
+    // The 384 px artwork is drawn far smaller on a badge
+    val side = (size * LocalStage.current.dpPerPx * LocalDensity.current.density).roundToInt()
+    val bitmap = rememberSmallPicture(image, IntSize(side, side))
     val shown by animateFloatAsState(if (bitmap != null) 1f else 0f, tween(180), label = "avatarArt")
     if (shown < 1f) {
         Box(Modifier.graphicsLayer { alpha = 1f - shown }) { Symbol(avatar.icon, iconSize.tpx, Color.White, filled = true) }
     }
     if (bitmap != null) {
-        // Medium keeps the 384 px artwork smooth (mipmaps) at the small badge sizes
         Image(
-            bitmap, contentDescription = null, contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium,
+            bitmap, contentDescription = null, contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize().graphicsLayer { alpha = shown },
         )
     }
@@ -441,7 +444,7 @@ fun CircleItem(
                         .then(if (avatar != null) Modifier.avatarBackground(avatar) else Modifier.glass(GlassRole.CONTROL, colors.surface2, CircleShape).border(1.px, colors.line, CircleShape)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (avatar != null) AvatarArt(avatar, iconSize)
+                    if (avatar != null) AvatarArt(avatar, side, iconSize)
                     else Symbol(icon, iconSize.tpx, if (iconAlpha == 1f) colors.text else colors.text.copy(alpha = iconAlpha), filled = focused)
                 }
             }

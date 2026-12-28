@@ -1,5 +1,6 @@
 package com.limelight.shell.screens
 
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.boundsInWindow
 import com.limelight.shell.ui.GlassRole
 import com.limelight.shell.ui.inEffectFrames
@@ -894,7 +895,8 @@ private fun Header(
                     })
                     .background(colors.surface2),
             ) {
-                if (cover != null) Image(cover, app.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                val box = IntSize((fit.cover * k).roundToInt(), (fit.coverHeight * k).roundToInt())
+                if (cover != null) Image(rememberCardImage(pc, app, box) ?: cover, app.name, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
                 else coverArt(app, Modifier.fillMaxSize())
                 // The chosen animated cover plays over its still first frame, as on the card (and stops with the overview)
                 val artwork = LocalArtwork.current

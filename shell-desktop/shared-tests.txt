@@ -14,6 +14,7 @@ com/limelight/binding/video/GpuFitTest.java
 com/limelight/shell/settings/DeviceBenchmarkTest.kt
 com/limelight/shell/settings/DeviceDetailsTest.kt
 com/limelight/shell/settings/GpuBenchmarkGateTest.kt
+com/limelight/shell/settings/DecoderLimitsTest.kt
 com/limelight/shell/ui/StagePlannerTest.kt
 com/limelight/shell/ui/StatusBarWindowButtonsTest.kt
 com/limelight/shell/ui/TestPanels.kt
@@ -58,6 +59,7 @@ com/limelight/diag/ProblemIssueTest.kt
 com/limelight/diag/DiagLogWriterTest.kt
 com/limelight/shell/data/PhoneKeyReceiverTest.kt
 com/limelight/shell/data/TrailerStillsTest.kt
+com/limelight/shell/data/SmallPicturesTest.kt
 com/limelight/shell/settings/AppLanguageTest.kt
 com/limelight/shell/screens/HomeCompactLayoutTest.kt
 com/limelight/shell/screens/HomeStandardInfoTest.kt

@@ -177,6 +177,9 @@ first-frame budget) after it started fails to start with the video decoder's res
 stream; [Remote Input](START_AND_HOME.md#68-remote-input), which has no picture, is left alone. When the stream menu opens it takes the input: every key and mouse button held on the PC is let go
 (`releaseHeldInput`). (After Lee's (@waspsoton) DELOS for Linux backend.)
 
+A video mode the decoder refuses does not fail the start: the same loader goes on in a lower mode, with a toast that names it
+([DECODER_ERRATA.md](../DECODER_ERRATA.md#the-start-of-a-stream)).
+
 ### 4.2 Outcomes
 
 There are three outcomes.

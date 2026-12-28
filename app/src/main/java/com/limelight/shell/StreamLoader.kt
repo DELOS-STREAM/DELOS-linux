@@ -23,7 +23,9 @@ import kotlinx.coroutines.withContext
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.ImageBitmap
 import com.limelight.DelosStreamActivity
+import com.limelight.shell.data.SmallPictures
 import com.limelight.shell.data.decodeImageFile
+import com.limelight.shell.data.logoSize
 import com.limelight.shell.data.imageBounds
 import com.limelight.shell.platform.StreamActivity
 import com.limelight.binding.video.LaunchArrival
@@ -376,10 +378,10 @@ class StreamLoader private constructor(
         fun loadLogo(context: Context, pcUuid: String, appId: Int): ImageBitmap? = runCatching {
             val file = File(artworkDir(context, pcUuid, appId), "logo")
             if (!file.isFile || file.length() == 0L) return@runCatching null
-            val width = imageBounds(file.path).width
-            var sample = 1
-            while (width / (sample * 2) >= 1000) sample *= 2
-            decodeImageFile(file.path, sample)
+            val (width, height) = imageBounds(file.path)
+            val image = decodeImageFile(file.path) ?: return@runCatching null
+            // Halved, not subsampled: a PNG's subsampling leaves pixels out
+            logoSize(width, height, 1000f, 1000f)?.let { (w, h) -> SmallPictures.halved(image, androidx.compose.ui.unit.IntSize(w, h)) } ?: image
         }.getOrNull()
 
         fun loadCover(context: Context, pcUuid: String, appId: Int): ImageBitmap? = runCatching {

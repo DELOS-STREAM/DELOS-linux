@@ -39,6 +39,9 @@ import com.limelight.shell.settings.Appearance
 import com.limelight.shell.settings.BackgroundKind
 import com.limelight.shell.settings.ClockFormat
 import com.limelight.shell.settings.InterfaceSize
+import com.limelight.shell.settings.DecoderLimits
+import com.limelight.shell.settings.DecoderLimitsStore
+import com.limelight.shell.settings.DecoderTrials
 import com.limelight.shell.settings.EdgeBlur
 import com.limelight.shell.settings.Palette
 import com.limelight.shell.settings.SettingImpact
@@ -150,6 +153,52 @@ internal suspend fun prewarmGpuFit(context: com.limelight.shell.platform.Context
     for (prefs in sources) {
         val stream = com.limelight.shell.settings.GpuStream.of(prefs.all) ?: continue
         measureGpuFit(context, store, stream.size(display))
+    }
+}
+
+/** How long the settings rest before the decoder trials run, as [GPU_BENCHMARK_SETTLE_MS]. */
+private const val DECODER_TRIAL_SETTLE_MS = 400L
+
+/**
+ * [caps] with what the video decoders run ([com.limelight.shell.settings.DecoderLimits]) for the settings [values]: the frame rates the
+ * row offers at the chosen resolution and the resolutions of the chosen ratio are tried in the background ([DecoderTrials]) where
+ * nobody knows them yet; until then they stay offered. [allowed]: the choices a console's settings narrow the rows to.
+ */
+@Composable
+internal fun rememberDecodable(caps: com.limelight.shell.settings.SettingsCapabilities?, values: Map<String, *>,
+                               catalog: com.limelight.shell.settings.SettingsCatalog, allowed: Map<String, Set<String>> = emptyMap(),
+): com.limelight.shell.settings.SettingsCapabilities? {
+    val context = LocalContext.current
+    val res = textResources()
+    val request = caps?.videoRequest(values)
+    var known by remember(caps) { mutableStateOf(caps?.decoding) }
+    val aspect = values[com.limelight.shell.settings.AspectRatios.KEY]
+    androidx.compose.runtime.LaunchedEffect(caps, request, aspect, values["checkbox_unlock_fps"], values["custom_refresh_rate"], values["edit_diy_w_h"]) {
+        if (caps == null || request == null) return@LaunchedEffect
+        kotlinx.coroutines.delay(DECODER_TRIAL_SETTLE_MS)
+        // The rows' choices before the decoders narrow them, so a refusal that is old enough is tried again
+        val device = caps.copy(decoding = DecoderLimits.NONE)
+        fun offered(key: String): List<String> = catalog.all.first { it.key == key }.let { spec ->
+            allowed[key]?.toList() ?: device.choices(res, spec, values).map { it.value }
+        }
+        known = DecoderTrials.run({ DecoderLimitsStore(context) }, request, offered("list_fps").mapNotNull { it.toFloatOrNull() },
+            offered("list_resolution").mapNotNull { com.limelight.shell.settings.VideoRequest.size(it) })
+    }
+    return remember(caps, known) { known?.let { caps?.copy(decoding = it) } ?: caps }
+}
+
+/**
+ * At start, in the background: the video modes of the current profile and of both consoles' settings are tried where nobody knows
+ * them yet, so the first stream already starts in a mode that works. The other rows wait for Settings ([rememberDecodable]).
+ */
+internal suspend fun prewarmDecoderLimits(context: com.limelight.shell.platform.Context) {
+    val hdr = com.limelight.shell.platform.platformShowsHdr(context)
+    fun console(ps5: Boolean) = com.limelight.shell.ps.PsSettingsLogic.decoded(context.getSharedPreferences(
+        if (ps5) com.limelight.ps.PsPrefs.FILE else com.limelight.ps.PsPrefs.FILE_PS4, com.limelight.shell.platform.Context.MODE_PRIVATE).all, ps5)
+    for (values in listOf(com.limelight.shell.data.ProfileStore.currentSettings(context).all, console(true), console(false))) {
+        if (values["list_resolution"] == null) continue
+        val request = com.limelight.shell.settings.VideoRequest.of(values, hdr) ?: continue
+        DecoderTrials.run({ DecoderLimitsStore(context) }, request)
     }
 }
 

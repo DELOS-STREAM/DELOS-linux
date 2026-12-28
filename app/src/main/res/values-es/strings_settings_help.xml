@@ -182,6 +182,7 @@
     <string name="help_dynamic_keyboard_layout">Activa la ranura de distribución de teclas especiales seleccionada en este perfil. Importar reemplaza esta ranura, exportar la guarda en un archivo y restablecer recupera sus valores predeterminados; las otras cuatro ranuras no cambian.</string>
 
     <string name="help_note_unavailable">La opción guardada no se puede usar actualmente con estos ajustes o en este dispositivo.</string>
+    <string name="help_note_decoder">El decodificador de vídeo de este dispositivo no puede con %1$s. El stream empieza en %2$s; el ajuste no cambia.</string>
     <string name="help_note_pyrowave_recommends">Para esta configuración, PyroWave recomienda al menos %1$d Mbps; la red debe mantener esa tasa.</string>
     <string name="help_note_lfr_balanced">El equilibrio de fotogramas de baja latencia está activado, así que se usa la sincronización Equilibrada.</string>
     <string name="help_note_fast_vsync_lfr">Fast V-Sync tiene prioridad sobre el equilibrio de fotogramas de baja latencia.</string>

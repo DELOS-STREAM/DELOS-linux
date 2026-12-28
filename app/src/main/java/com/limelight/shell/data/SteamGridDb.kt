@@ -14,6 +14,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.unit.IntSize
+import com.limelight.shell.ui.CoverTitle
 import com.limelight.shell.platform.PreferenceManager
 import com.google.gson.Gson
 import com.google.gson.JsonArray
@@ -340,14 +342,17 @@ open class ArtworkStore(context: Context) {
 
     fun cached(pc: Pc, app: App, kind: ArtKind): ImageBitmap? = cachedResult(pc, app, kind)?.image
 
-    internal fun cachedResult(pc: Pc, app: App, kind: ArtKind): ArtworkResult? {
+    /** What is in memory of [loadResult]'s answer: the whole image alone stands in until the one for [box] is made. */
+    internal fun cachedResult(pc: Pc, app: App, kind: ArtKind, box: IntSize? = null, whole: Boolean = true, titled: Boolean = true): ArtworkResult? {
         val builtin = BundledArtwork.kind(app)
-        if (builtin != null) {
-            val asset = builtin.assetPath(kind) ?: return null
-            return memory.get("bundled:$asset")
-        }
-        return memory.get(memoryKey(pc, app, kind))
+        val key = if (builtin != null) "bundled:" + (builtin.assetPath(kind, titled) ?: return null) else memoryKey(pc, app, kind)
+        val image = memory.get(key)
+        val drawn = box?.let { memory.get(drawnKey(key, it)) } ?: return image
+        return if (whole && image == null) null else (image ?: drawn).copy(drawn = drawn.image)
     }
+
+    /** The picture of [key] made for [box] ([SmallPictures]): of this [version], so a new image never shows the old one's. */
+    private fun drawnKey(key: String, box: IntSize) = "$key/${box.width}x${box.height}@${version.intValue}"
 
     /**
      * The chosen image of [kind] as a file when it is an animated WebP the dashboard may play (the hero, a cover, a wide cover,
@@ -382,24 +387,36 @@ open class ArtworkStore(context: Context) {
     /** Built-ins ignore old local choices; ordinary apps retain their existing local-image precedence. */
     suspend fun load(pc: Pc, app: App, kind: ArtKind): ImageBitmap? = loadResult(pc, app, kind).image
 
-    internal suspend fun loadResult(pc: Pc, app: App, kind: ArtKind): ArtworkResult = withContext(if (kind == ArtKind.HERO) ArtDecode.hero else ArtDecode.dispatcher) {
+    /**
+     * The image of [kind] for [app]. With the [box] it is drawn in (pixels, cropped to fill it) and an image over twice that size,
+     * [ArtworkResult.drawn] is the one to draw ([SmallPictures]), made in the same decode; without [whole] that one alone is made and kept,
+     * the large image never is. [titled]: false for a built-in cover too small for its title ([CoverTitle.shown]).
+     */
+    internal suspend fun loadResult(
+        pc: Pc, app: App, kind: ArtKind, box: IntSize? = null, whole: Boolean = true, titled: Boolean = true,
+    ): ArtworkResult = withContext(if (kind == ArtKind.HERO) ArtDecode.hero else ArtDecode.dispatcher) {
         val builtin = BundledArtwork.kind(app)
-        if (builtin != null) {
-            val asset = builtin.assetPath(kind) ?: return@withContext ArtworkResult(null, true)
-            val key = "bundled:$asset"
-            memory.get(key)?.let { return@withContext it }
-            val image = openAsset(appContext, asset).use { input ->
+        val asset = if (builtin == null) null else builtin.assetPath(kind, titled) ?: return@withContext ArtworkResult(null, true)
+        val key = if (asset != null) "bundled:$asset" else memoryKey(pc, app, kind)
+        cachedResult(pc, app, kind, box, whole, titled)?.let { known ->
+            val image = known.image
+            if (known.drawn != null || box == null || image == null || SmallPictures.target(image.width, image.height, box) == null) return@withContext known
+        }
+        val file = if (asset == null) file(pc, app, kind).takeIf { it.exists() && it.length() > 0L } ?: return@withContext ArtworkResult(null, true) else null
+        val small = box != null && (file == null || imageBounds(file.path).let { SmallPictures.target(it.width, it.height, box) } != null)
+        val decoded = when {
+            asset != null -> openAsset(appContext, asset).use { input ->
                 checkNotNull(decodeImageStream(input)) { "Invalid bundled artwork: $asset" } // l10n-ignore
             }
-            return@withContext ArtworkResult(image, resolved = true, bundledAsset = asset).also { memory.put(key, it) }
-        }
-        val key = memoryKey(pc, app, kind)
-        memory.get(key)?.let { return@withContext it }
-        val file = file(pc, app, kind)
-        val image = if (file.exists() && file.length() > 0L) decode(file, kind) else null
-        val result = ArtworkResult(image, resolved = true)
-        if (image != null) memory.put(key, result)
-        result
+            small -> decodeReadable(file!!, kind)
+            else -> decode(file!!, kind)
+        } ?: return@withContext ArtworkResult(null, true)
+        val result = ArtworkResult(decoded, resolved = true, bundledAsset = asset)
+        if (!small) return@withContext result.also { memory.put(key, it) }
+        val made = SmallPictures.split(decoded, box, whole && memory.get(key) == null)
+        val image = memory.get(key)?.image ?: made.whole?.also { memory.put(key, result.copy(image = it)) }
+        made.drawn?.let { memory.put(drawnKey(key, box), result.copy(image = it)) }
+        result.copy(image = image ?: made.drawn, drawn = made.drawn)
     }
 
     /** [app]'s still logo decoded for a box of [boxWidth] x [boxHeight] pixels, larger than the title's ([decodeLogo]); null when there is none. */
@@ -551,15 +568,22 @@ open class ArtworkStore(context: Context) {
     }
 
     private fun decode(file: File, kind: ArtKind) = runCatching {
-        // The game background is blurred and small anyway; covers keep about their size, logos only their display box
         if (kind == ArtKind.LOGO) return@runCatching decodeTitleLogo(file)
-        val bounds = imageBounds(file.path)
+        // Uploaded to the GPU here (off the main thread) rather than on the tile's first draw
+        decodeImageFile(file.path, sampleOf(file, kind), upload = true)
+    }.getOrNull()
+
+    /** [decode]'s image with pixels that can be read, for [SmallPictures]. */
+    private fun decodeReadable(file: File, kind: ArtKind) = runCatching { decodeImageFile(file.path, sampleOf(file, kind)) }.getOrNull()
+
+    /** The game background is blurred and small anyway; covers keep about their size, logos only their display box ([decodeTitleLogo]). */
+    private fun sampleOf(file: File, kind: ArtKind): Int {
+        val width = imageBounds(file.path).width
         val limit = if (kind == ArtKind.HERO) 1280 else 1000
         var sample = 1
-        while (bounds.width / (sample * 2) >= limit) sample *= 2
-        // Uploaded to the GPU here (off the main thread) rather than on the tile's first draw
-        decodeImageFile(file.path, sample, upload = true)
-    }.getOrNull()
+        while (width / (sample * 2) >= limit) sample *= 2
+        return sample
+    }
 
     /**
      * A logo is drawn at most [LOGO_BOX_WIDTH] x [LOGO_BOX_HEIGHT] stage pixels (the home screen's title box; the launch card's is smaller), so it
@@ -580,10 +604,8 @@ open class ArtworkStore(context: Context) {
         val target = logoSize(width, height, boxWidth, boxHeight)
         var sample = 1
         while (maxOf(width, height) / sample > LOGO_WHOLE) sample *= 2
-        var image = decodeImageFile(file.path, sample) ?: return null
-        if (target == null) return image
-        for ((w, h) in halvings(image.width, image.height, target.first, target.second)) image = scaledImage(image, w, h)
-        return image
+        val image = decodeImageFile(file.path, sample) ?: return null
+        return if (target == null) image else SmallPictures.halved(image, IntSize(target.first, target.second))
     }
 
     /** The PC id comes from the host: [HostIds.appDir] keeps the directory below [root]. */
@@ -704,17 +726,33 @@ fun rememberLookupResolved(store: ArtworkStore, pc: Pc, app: App): State<Boolean
 
 private const val LOOKUP_GIVE_UP_MS = 20_000L
 
-/** An unresolved lookup must not be treated as a confirmed missing image. */
-data class ArtworkResult(val image: ImageBitmap?, val resolved: Boolean, val bundledAsset: String? = null)
+/**
+ * An unresolved lookup must not be treated as a confirmed missing image. [drawn]: the picture to draw instead of [image] in the box it was
+ * asked for, where that is under half its size ([SmallPictures]); null where [image] itself is drawn.
+ */
+data class ArtworkResult(val image: ImageBitmap?, val resolved: Boolean, val bundledAsset: String? = null, val drawn: ImageBitmap? = null)
 
-
+/**
+ * [rememberArtwork] for a picture drawn in [box] (pixels, cropped to fill it) and nowhere larger: filtered to that size when it is under
+ * half the image's ([SmallPictures]). [titled]: [ArtworkStore.loadResult].
+ */
 @Composable
-fun rememberArtworkResult(store: ArtworkStore, pc: Pc, app: App, kind: ArtKind): State<ArtworkResult> {
+internal fun rememberArtwork(store: ArtworkStore, pc: Pc, app: App, kind: ArtKind, box: IntSize, titled: Boolean = true): State<ImageBitmap?> {
+    val result = rememberArtworkResult(store, pc, app, kind, box, whole = false, titled = titled)
+    return remember(result) { derivedStateOf { result.value.run { drawn ?: image } } }
+}
+
+
+/** [box], [whole] and [titled]: [ArtworkStore.loadResult]. */
+@Composable
+fun rememberArtworkResult(
+    store: ArtworkStore, pc: Pc, app: App, kind: ArtKind, box: IntSize? = null, whole: Boolean = true, titled: Boolean = true,
+): State<ArtworkResult> {
     val version = store.version.intValue
-    val state = remember(store, pc.uuid, app.id, app.name, BundledArtwork.kind(app), kind) {
-        mutableStateOf(store.cachedResult(pc, app, kind) ?: ArtworkResult(null, false))
+    val state = remember(store, pc.uuid, app.id, app.name, BundledArtwork.kind(app), kind, box, whole, titled) {
+        mutableStateOf(store.cachedResult(pc, app, kind, box, whole, titled) ?: ArtworkResult(null, false))
     }
-    LaunchedEffect(state, version) { state.value = store.loadResult(pc, app, kind) }
+    LaunchedEffect(state, version) { state.value = store.loadResult(pc, app, kind, box, whole, titled) }
     return state
 }
 

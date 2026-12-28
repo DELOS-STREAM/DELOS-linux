@@ -1,5 +1,7 @@
 package com.limelight.shell.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import com.limelight.shell.data.rememberSmallPicture
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -256,7 +258,9 @@ private fun LaunchInformation(card: LaunchCard, stage: String?, progress: () -> 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         if (card.logo != null) {
-            Image(card.logo, contentDescription = card.title, contentScale = ContentScale.Fit,
+            val k = metrics.dpPerPx * LocalDensity.current.density
+            val logo = rememberSmallPicture(card.logo, IntSize((440f * k).roundToInt(), (124f * k).roundToInt()), fit = true)
+            Image(logo ?: card.logo, contentDescription = card.title, contentScale = ContentScale.Fit,
                 modifier = Modifier.width(440.px).height(124.px))
         } else {
             BasicText(card.title, style = TextStyle(color = colors.text, fontFamily = Unbounded,
@@ -306,6 +310,8 @@ private fun LegacyLaunchScene(card: LaunchCard, stage: String?, progress: () -> 
     val colors = LocalDelosColors.current
     val metrics = LocalStage.current
     val heroLayer = rememberGraphicsLayer()
+    val coverSide = (2f * COVER_RADIUS * metrics.dpPerPx * LocalDensity.current.density).roundToInt()
+    val cover = rememberSmallPicture(card.art.image, IntSize(coverSide, coverSide))
     Box(
         modifier
             .fillMaxSize()
@@ -327,7 +333,7 @@ private fun LegacyLaunchScene(card: LaunchCard, stage: String?, progress: () -> 
                 }
                 // The cover on top of the opening: it fades out into the stream instead of being cut away with it
                 val k = metrics.dpPerPx * density
-                drawCover(card, Offset(size.width / 2f, size.height / 2f), COVER_RADIUS * k, alpha = (1f - opening() / .35f).coerceIn(0f, 1f))
+                drawCover(card, cover, Offset(size.width / 2f, size.height / 2f), COVER_RADIUS * k, alpha = (1f - opening() / .35f).coerceIn(0f, 1f))
             },
     ) {
         Canvas(Modifier.fillMaxSize()) {
@@ -437,12 +443,11 @@ private fun DrawScope.drawMoon(center: Offset, orbit: Float, k: Float, fade: Flo
     drawCircle(colors.accent2, radius = 12f * k, center = moon, alpha = fade)
 }
 
-/** The game's cover in the ring (center-cropped), or its placeholder colors. */
-private fun DrawScope.drawCover(card: LaunchCard, center: Offset, radius: Float, alpha: Float) {
+/** The game's cover [image] in the ring (center-cropped), or its placeholder colors. */
+private fun DrawScope.drawCover(card: LaunchCard, image: ImageBitmap?, center: Offset, radius: Float, alpha: Float) {
     if (alpha <= 0f) return
     val circle = Path().apply { addOval(androidx.compose.ui.geometry.Rect(center, radius)) }
     clipPath(circle) {
-        val image = card.art.image
         if (image != null) {
             val side = minOf(image.width, image.height)
             drawImage(

@@ -95,6 +95,9 @@ the list of every setting (7 ms a move on the Odin).
   bitmap in the heap is copied there for drawing and counts to the renderer's texture budget. Two game backgrounds fading into each other
   filled it, so the covers on the screen were copied again on every frame after each single step (#329). Code that reads pixels copies the
   bitmap back first (`HeroDraw`, `scaledPixels`).
+- **A picture drawn at less than half its size is halved first** ([Small picture](../DESIGN_SYSTEM.md#small-picture)). A
+  library tile's two pictures (the whole cover for the menu, the overview and the launch, and the one the row draws) come from one decode and
+  show together, so the row waits no longer and draws fewer pixels.
 - **An animation on the second display costs the first one's frames.** One main thread and one render thread draw both windows. A game that
   follows a game therefore does not turn the companion's page: its texts arrive in the page that stands, at the effects' pace
   (`CompanionArrive`). A delay is no answer: it moves the same frames to the background's fade, and the lower display feels slow.

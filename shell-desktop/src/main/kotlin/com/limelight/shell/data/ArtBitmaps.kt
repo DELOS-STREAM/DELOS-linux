@@ -56,8 +56,8 @@ internal fun forDrawing(image: ImageBitmap): ImageBitmap = image
 /** The image read from [input] at full size; null when it cannot be decoded. */
 internal fun decodeImageStream(input: InputStream): ImageBitmap? = decodeImageBytes(input.readBytes())
 
-/** [image] scaled with filtering to [width] x [height]. */
-internal fun scaledImage(image: ImageBitmap, width: Int, height: Int): ImageBitmap {
+/** [image] scaled with filtering to [width] x [height]; it always stays as it is ([keep] is Android's). */
+internal fun scaledImage(image: ImageBitmap, width: Int, height: Int, @Suppress("UNUSED_PARAMETER") keep: Boolean = false): ImageBitmap {
     if (image.width == width && image.height == height) return image
     val out = ImageBitmap(width, height)
     Canvas(out).drawImageRect(

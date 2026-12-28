@@ -295,6 +295,9 @@ internal class PreviewArtworkStore(private val sandbox: Context) : ArtworkStore(
     init {
         apiKey = "preview"
         automatic = false
+        // Pictures to judge the drawing with, put into the debug app by hand: files/preview-artwork/<PC id>/<app id>/<ArtKind.file>
+        val own = File((sandbox as android.content.ContextWrapper).baseContext.filesDir, "preview-artwork")
+        if (own.isDirectory) own.copyRecursively(File(sandbox.filesDir, "artwork"), overwrite = true)
     }
 
     override fun matched(pc: Pc, app: App): SgdbGame = SgdbGame(MATCH_ID, app.name, PreviewFixtures.GAMES.firstOrNull { it.id == app.id }?.year)

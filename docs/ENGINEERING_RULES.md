@@ -242,4 +242,4 @@ The headings appear in this order. A part that has nothing to say is left out, e
 
 - `README.md` is the project's front page and keeps its own layout.
 - The shared `CHANGELOG.md` (DELOS-STREAM/.github) follows Keep a Changelog, with one section per platform in every version.
-- [DECODER_ERRATA.md](DECODER_ERRATA.md) and the vendored third-party documents are upstream text and stay as they are.
+- The numbered notes of [DECODER_ERRATA.md](DECODER_ERRATA.md) and the vendored third-party documents are upstream text and stay as they are.

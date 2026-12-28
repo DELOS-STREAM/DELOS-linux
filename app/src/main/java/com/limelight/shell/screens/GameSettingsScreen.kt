@@ -113,10 +113,11 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     // The same recommendation as the settings, for this game's PC; testing the link is done in Settings
     val guidance = rememberLinkGuidance(screen.pc, values)
     val bitrateHint = guidance?.line(res) ?: pyroWaveRecommendedBitrateKbps(values)?.let { res.getString(R.string.link_recommended_plain, it / 1000) }
-    var caps by remember(activity) { mutableStateOf(SettingsCapabilities.last) }
+    var device by remember(activity) { mutableStateOf(SettingsCapabilities.last) }
     LaunchedEffect(activity) {
-        if (activity != null) caps = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }.also { stream.capabilities = it }
+        if (activity != null) device = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }.also { stream.capabilities = it }
     }
+    val caps = rememberDecodable(device, values, profiles.catalog)
     // The header, L1 / R1 and taps follow the selected tab at once; the content, its focus and its help the one it shows, which turns
     // to the selected one (TabTurn)
     var selected by rememberSaveable { mutableIntStateOf(0) }
@@ -219,7 +220,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
         val choices = caps?.choices(res, spec, values) ?: spec.choices
         return GameRowHelp(spec, spec.key in custom, profileValueLabel(res, spec, values[spec.key] ?: spec.default, choices),
             profileValueLabel(res, spec, profileValues[spec.key] ?: spec.default, choices),
-            gameSettingDetails(res, spec, values, choices, budget) + if (spec.key == "seekbar_bitrate_kbps" && linkNote != null) "\n\n$linkNote" else "",
+            gameSettingDetails(res, spec, values, choices, budget, caps?.decoderNote(res, spec.key, values)) + if (spec.key == "seekbar_bitrate_kbps" && linkNote != null) "\n\n$linkNote" else "",
             SettingsHelp.gpuFit(res, spec.key, values, gpu), impact(spec.key, values) != null)
     }
     val focusedHelp = focused?.let(::rowHelp)

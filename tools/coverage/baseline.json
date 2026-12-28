@@ -1,7 +1,7 @@
 {
   "overall": {
-    "line": 37,
-    "branch": 27
+    "line": 42,
+    "branch": 30
   },
   "packages": {
     "com.limelight": {
@@ -13,8 +13,8 @@
       "branch": null
     },
     "com.limelight.binding.audio": {
-      "line": 33,
-      "branch": 27
+      "line": 39,
+      "branch": 32
     },
     "com.limelight.binding.crypto": {
       "line": 86,
@@ -38,7 +38,7 @@
     },
     "com.limelight.binding.input.geranos": {
       "line": 97,
-      "branch": 81
+      "branch": 83
     },
     "com.limelight.binding.input.razer": {
       "line": 74,
@@ -57,7 +57,7 @@
       "branch": 0
     },
     "com.limelight.binding.video": {
-      "line": 41,
+      "line": 42,
       "branch": 40
     },
     "com.limelight.computers": {
@@ -77,15 +77,15 @@
       "branch": 68
     },
     "com.limelight.nvstream": {
-      "line": 25,
-      "branch": 5
+      "line": 26,
+      "branch": 11
     },
     "com.limelight.nvstream.av.audio": {
       "line": null,
       "branch": null
     },
     "com.limelight.nvstream.av.video": {
-      "line": 0,
+      "line": 100,
       "branch": null
     },
     "com.limelight.nvstream.http": {
@@ -108,6 +108,10 @@
       "line": 26,
       "branch": 33
     },
+    "com.limelight.online": {
+      "line": 42,
+      "branch": 50
+    },
     "com.limelight.preferences": {
       "line": 89,
       "branch": 86
@@ -121,23 +125,23 @@
       "branch": 54
     },
     "com.limelight.ps.remote": {
-      "line": 75,
+      "line": 76,
       "branch": 57
     },
     "com.limelight.shell": {
-      "line": 17,
-      "branch": 11
+      "line": 25,
+      "branch": 16
     },
     "com.limelight.shell.companion": {
-      "line": 65,
-      "branch": 41
+      "line": 77,
+      "branch": 51
     },
     "com.limelight.shell.data": {
-      "line": 80,
+      "line": 81,
       "branch": 69
     },
     "com.limelight.shell.keyboard": {
-      "line": 53,
+      "line": 56,
       "branch": 36
     },
     "com.limelight.shell.link": {
@@ -145,28 +149,36 @@
       "branch": 65
     },
     "com.limelight.shell.platform": {
-      "line": 80,
-      "branch": 66
+      "line": 94,
+      "branch": 70
     },
     "com.limelight.shell.ps": {
-      "line": 43,
-      "branch": 22
+      "line": 44,
+      "branch": 23
     },
     "com.limelight.shell.screens": {
       "line": 13,
       "branch": 8
     },
     "com.limelight.shell.settings": {
-      "line": 95,
-      "branch": 78
+      "line": 96,
+      "branch": 80
+    },
+    "com.limelight.shell.side": {
+      "line": 62,
+      "branch": 39
     },
     "com.limelight.shell.system": {
-      "line": 30,
-      "branch": 44
+      "line": 41,
+      "branch": 45
     },
     "com.limelight.shell.ui": {
-      "line": 25,
-      "branch": 16
+      "line": 30,
+      "branch": 18
+    },
+    "com.limelight.shell.xbox": {
+      "line": 20,
+      "branch": 8
     },
     "com.limelight.ui": {
       "line": 40,
@@ -179,6 +191,10 @@
     "com.limelight.utils": {
       "line": 71,
       "branch": 58
+    },
+    "com.limelight.xbox": {
+      "line": 95,
+      "branch": 73
     }
   }
 }

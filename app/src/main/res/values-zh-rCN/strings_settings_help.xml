@@ -186,6 +186,7 @@
     <string name="help_dynamic_keyboard_layout">启用此个人资料所选的特殊按键布局槽位。导入会替换此槽位，导出会将其保存为文件，重置会恢复默认值；其他四个槽位不变。</string>
     <!-- %1$d: megabits per second -->
     <string name="help_note_unavailable">已保存的选项目前无法在这些设置或此设备上使用。</string>
+    <string name="help_note_decoder">此设备的视频解码器无法运行 %1$s。串流将改用 %2$s 开始，设置保持不变。</string>
     <string name="help_note_pyrowave_recommends">对于此配置，PyroWave建议至少%1$d Mbps；网络必须能持续达到该速率。</string>
     <!-- %1$d: megabits per second -->
     <!-- LFR: the Low-latency Frame Balance setting; Balanced: a frame pacing choice -->

@@ -21,7 +21,8 @@ import java.util.concurrent.ConcurrentHashMap
  * The avatar illustrations bundled under `assets/avatars` (from `tools/avatars/import.py`, or the fallback `tools/avatars/generate.py`), decoded
  * at their full 384 px off the main thread and kept in memory: all sixteen fit, so a picker or a badge
  * never decodes the same one twice. An asset that is missing is looked for once only, so a bundle that
- * lacks an image costs no repeated reads and log lines: its badge keeps the font icon. Compose scales them to every badge size.
+ * lacks an image costs no repeated reads and log lines: its badge keeps the font icon. A small badge draws its own size of them
+ * ([rememberSmallPicture]).
  */
 internal object AvatarImages {
     private const val DIRECTORY = "avatars"

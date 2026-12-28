@@ -25,6 +25,7 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | The View button of a controller on NVIDIA Shield TV | No device | Unit tests with the key codes of a reporter's log |
 | The HDR setting on devices that report HEVC Main 10 without HDR10 | No such device | Unit tests |
 | 1.7.4 as a whole on TVs, and streams on Wi-Fi 7 without the low-latency Wi-Fi mode | The changes were run on handhelds; no Wi-Fi 7 network here | The same changes in the development build on the AYN Odin 2, a stream on the AYN Thor; unit tests |
+| Leaving out video modes the decoder cannot run, and stepping down in a refused start | Not yet run on the TV whose decoder refuses 4K at 120 fps | Unit tests with that TV's reported limits (`DecoderLimitsTest`, `DecoderLimitsStoreTest`) |
 | Phase lock frame pacing | Its effect is not measured yet | Not tested |
 | The cellular part of the network warning | No device with a SIM | Not tested |
 | Android TV and Google TV devices other than the TCL TV | No device; low-power TV boxes (Amlogic class) not tested | The TCL TV above |

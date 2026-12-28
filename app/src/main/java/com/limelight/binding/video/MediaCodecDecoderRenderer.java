@@ -328,7 +328,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     private int targetFps = 0;
 
-    private MediaCodecInfo findAvcDecoder() {
+    private static final int ERROR_DECODER_REFUSED = -5;
+    private volatile boolean decoderRefused;
+
+    static MediaCodecInfo findAvcDecoder() {
         MediaCodecInfo decoder = MediaCodecHelper.findProbableSafeDecoder("video/avc", MediaCodecInfo.CodecProfileLevel.AVCProfileHigh);
         if (decoder == null) {
             decoder = MediaCodecHelper.findFirstDecoder("video/avc");
@@ -513,6 +516,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         this.lastWindowVideoStats = new VideoStats();
         this.globalVideoStats = new VideoStats();
 
+        chooseDecoders(meteredData, requestedHdr);
+    }
+
+    /** The decoders this stream offers the host, for the codec and HDR its configuration asks for now; again when a start steps down. */
+    public void chooseDecoders(boolean meteredData, boolean requestedHdr) {
         avcDecoder = findAvcDecoder();
         if (avcDecoder != null) {
             LimeLog.info("Selected AVC decoder: "+avcDecoder.getName());
@@ -932,45 +940,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     private MediaFormat createBaseMediaFormat(String mimeType) {
-        MediaFormat videoFormat = MediaFormat.createVideoFormat(mimeType, initialWidth, initialHeight);
-
-        // Avoid setting KEY_FRAME_RATE on Lollipop and earlier to reduce compatibility risk
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            videoFormat.setInteger(MediaFormat.KEY_FRAME_RATE, refreshRate);
-        }
-
-        // Populate keys for adaptive playback
-        if (adaptivePlayback) {
-            videoFormat.setInteger(MediaFormat.KEY_MAX_WIDTH, initialWidth);
-            videoFormat.setInteger(MediaFormat.KEY_MAX_HEIGHT, initialHeight);
-        }
-
-        // Android 7.0 adds color options to the MediaFormat
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            videoFormat.setInteger(MediaFormat.KEY_COLOR_RANGE,
-                    getPreferredColorRange() == MoonBridge.COLOR_RANGE_FULL ?
-                            MediaFormat.COLOR_RANGE_FULL : MediaFormat.COLOR_RANGE_LIMITED);
-
-            // If the stream is HDR-capable, the decoder will detect transitions in color standards
-            // rather than us hardcoding them into the MediaFormat.
-            if ((getActiveVideoFormat() & MoonBridge.VIDEO_FORMAT_MASK_10BIT) == 0) {
-                // Set color format keys when not in HDR mode, since we know they won't change
-                videoFormat.setInteger(MediaFormat.KEY_COLOR_TRANSFER, MediaFormat.COLOR_TRANSFER_SDR_VIDEO);
-                switch (getPreferredColorSpace()) {
-                    case MoonBridge.COLORSPACE_REC_601:
-                        videoFormat.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT601_NTSC);
-                        break;
-                    case MoonBridge.COLORSPACE_REC_709:
-                        videoFormat.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT709);
-                        break;
-                    case MoonBridge.COLORSPACE_REC_2020:
-                        videoFormat.setInteger(MediaFormat.KEY_COLOR_STANDARD, MediaFormat.COLOR_STANDARD_BT2020);
-                        break;
-                }
-            }
-        }
-
-        return videoFormat;
+        return StreamMediaFormat.create(mimeType, initialWidth, initialHeight, refreshRate, adaptivePlayback, prefs.fullRange,
+                (getActiveVideoFormat() & MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0, getPreferredColorSpace());
     }
 
     private void configureAndStartDecoder(MediaFormat format) {
@@ -1432,7 +1403,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
             if (!newFormat) {
                 // We couldn't even configure a decoder without any low latency options
-                return -5;
+                return ERROR_DECODER_REFUSED;
             }
         }
 
@@ -1451,6 +1422,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         if (streamCapture != null) streamCapture.close();
         streamCapture = StreamCapture.start(context, format);
         this.refreshRate = redrawRate;
+        decoderRefused = false;
         DiagLog.i("Stream", StreamEvents.INSTANCE.negotiated(format, width, height, targetFps, prefs.bitrate));
 
         // Delos: DELOS output on SDR output draws into window-sized buffers; the surface was sized for the
@@ -1462,7 +1434,14 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
         if ((format & MoonBridge.VIDEO_FORMAT_MASK_PYROWAVE) != 0) return setupPyroWave(format, width, height);
 
-        return initializeDecoder(false);
+        int result = initializeDecoder(false);
+        decoderRefused = result == ERROR_DECODER_REFUSED;
+        return result;
+    }
+
+    /** Whether the last {@link #setup} failed because the decoder started with none of the formats (DecoderFallback). */
+    public boolean wasDecoderRefused() {
+        return decoderRefused;
     }
 
     /**

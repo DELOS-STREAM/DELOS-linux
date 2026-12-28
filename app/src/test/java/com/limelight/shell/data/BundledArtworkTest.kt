@@ -43,10 +43,19 @@ class BundledArtworkTest {
         )) {
             val builtin = app(name)
             assertEquals("$directory/cover.jpg", BundledArtwork.assetPath(builtin, ArtKind.COVER))
+            assertEquals("$directory/cover-untitled.jpg", BundledArtwork.kind(builtin)!!.assetPath(ArtKind.COVER, titled = false))
+            assertEquals("$directory/wide.jpg", BundledArtwork.kind(builtin)!!.assetPath(ArtKind.WIDE, titled = false))
             assertEquals("$directory/wide.jpg", BundledArtwork.assetPath(builtin, ArtKind.WIDE))
             assertEquals("$directory/hero.jpg", BundledArtwork.assetPath(builtin, ArtKind.HERO))
             assertNull(BundledArtwork.assetPath(builtin, ArtKind.LOGO))
         }
         for (artKind in ArtKind.entries) assertNull(BundledArtwork.assetPath(app("Ordinary game"), artKind))
+    }
+
+    @Test fun everyBuiltInCoverHasOneWithoutItsTitle() {
+        for (kind in BundledArtwork.Kind.entries) for (titled in listOf(true, false)) {
+            val file = java.io.File("src/main/assets", kind.assetPath(ArtKind.COVER, titled)!!)
+            org.junit.Assert.assertTrue("$file is missing", file.isFile)
+        }
     }
 }

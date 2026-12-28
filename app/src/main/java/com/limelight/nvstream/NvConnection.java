@@ -50,6 +50,7 @@ public class NvConnection implements StreamConnection {
     private String uniqueId;
     private ConnectionContext context;
     private static Semaphore connectionAllowed = new Semaphore(1);
+    private static final long RESTART_DELAY_MS = 1000;
     // Lets stop() be called at any moment of start(), see ConnectionGate
     private final ConnectionGate gate = new ConnectionGate();
     private final boolean isMonkey;
@@ -180,6 +181,30 @@ public class NvConnection implements StreamConnection {
     private int detectServerConnectionType() {
         ConnectivityManager connMgr = (ConnectivityManager) appContext.getSystemService(Context.CONNECTIVITY_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            try {
+                InetAddress host = InetAddress.getByName(context.serverAddress.address);
+                HostRoute.Path path = HostRoute.to(host, context.serverAddress.port);
+                if (path != null) {
+                    int mtu = path.device.getMTU();
+                    boolean remote = HostRoute.isTunnelName(path.device.getName()) || path.device.isPointToPoint();
+                    for (Network network : connMgr.getAllNetworks()) {
+                        LinkProperties link = connMgr.getLinkProperties(network);
+                        if (link == null || !path.device.getName().equals(link.getInterfaceName())) continue;
+                        NetworkCapabilities caps = connMgr.getNetworkCapabilities(network);
+                        remote |= caps != null && (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
+                                caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                                !caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN));
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                            IpPrefix nat64 = link.getNat64Prefix();
+                            remote |= nat64 != null && nat64.contains(host);
+                        }
+                        break;
+                    }
+                    return HostRoute.location(host, true, mtu, remote, path.isOnLink(host));
+                }
+            } catch (IOException | SecurityException ignored) {
+                // Keep the existing active-network decision when route lookup is unavailable.
+            }
             Network activeNetwork = connMgr.getActiveNetwork();
             if (activeNetwork != null) {
                 NetworkCapabilities netCaps = connMgr.getNetworkCapabilities(activeNetwork);
@@ -335,9 +360,7 @@ public class NvConnection implements StreamConnection {
         // We will perform some connection type detection if the caller asked for it
         if (context.streamConfig.getRemote() == StreamConfiguration.STREAM_CFG_AUTO) {
             context.negotiatedRemoteStreaming = detectServerConnectionType();
-            context.negotiatedPacketSize =
-                    context.negotiatedRemoteStreaming == StreamConfiguration.STREAM_CFG_REMOTE ?
-                            1024 : context.streamConfig.getMaxPacketSize();
+            context.negotiatedPacketSize = HostRoute.packetSize(context.negotiatedRemoteStreaming, context.streamConfig.getMaxPacketSize());
         }
         else {
             context.negotiatedRemoteStreaming = context.streamConfig.getRemote();
@@ -440,108 +463,130 @@ public class NvConnection implements StreamConnection {
 
     public void start(final AudioRenderer audioRenderer, final VideoDecoderRenderer videoDecoderRenderer, final NvConnectionListener connectionListener)
     {
-        new Thread(new Runnable() {
-            public void run() {
-                context.connListener = connectionListener;
-                context.videoCapabilities = videoDecoderRenderer.getCapabilities();
-
-                String appName = context.streamConfig.getApp().getAppName();
-
-                context.connListener.stageStarting(appName);
-
-                int tryCount = 0;
-
-                do {
-                    if (gate.isStopRequested()) {
-                        // The stream was left before the app was launched
-                        return;
-                    }
-                    boolean retry = false;
-                    try {
-                        if (!startApp()) {
-                            retry = context.connListener.stageFailed(appName, 0, 0);
-                            if (!retry) {
-                                return;
-                            }
-                        }
-                        context.connListener.stageComplete(appName);
-                    } catch (HostHttpResponseException e) {
-                        e.printStackTrace();
-                        context.connListener.displayMessage(e.getMessage());
-                        retry = context.connListener.stageFailed(appName, 0, e.getErrorCode());
-                        if (!retry) {
-                            return;
-                        }
-                    } catch (XmlPullParserException | IOException e) {
-                        e.printStackTrace();
-                        context.connListener.displayMessage(e.getMessage());
-                        retry = context.connListener.stageFailed(appName, MoonBridge.ML_PORT_FLAG_TCP_47984 | MoonBridge.ML_PORT_FLAG_TCP_47989, tryCount < 2 ? 0 : -408);
-                        if (!retry) {
-                            return;
-                        }
-                    }
-
-                    if (!retry) break;
-                    tryCount += 1;
-
-                    try {
-                        sleep(2000);
-                    } catch (InterruptedException e) {
-                        throw new RuntimeException(e);
-                    }
-                } while (tryCount < 5);
-
-                if (tryCount >= 5) {
-                    context.connListener.stageFailed(appName, 0, -408);
-                    return;
-                }
-
-                ByteBuffer ib = ByteBuffer.allocate(16);
-                ib.putInt(context.riKeyId);
-
-                // Acquire the connection semaphore to ensure we only have one
-                // connection going at once.
-                try {
-                    connectionAllowed.acquire();
-                } catch (InterruptedException e) {
-                    context.connListener.displayMessage(e.getMessage());
-                    context.connListener.stageFailed(appName, 0, 0);
-                    return;
-                }
-
-                // Moonlight-core is not thread-safe with respect to connection start and stop, so
-                // we must not invoke that functionality in parallel.
-                synchronized (MoonBridge.class) {
-                    if (!gate.mayStart()) {
-                        // The stream was left while it was being set up: nothing native starts
-                        connectionAllowed.release();
-                        return;
-                    }
-                    MoonBridge.setupBridge(videoDecoderRenderer, audioRenderer, connectionListener);
-                    int ret = MoonBridge.startConnection(context.serverAddress.address,
-                            context.serverAppVersion, context.serverGfeVersion, context.rtspSessionUrl,
-                            context.serverCodecModeSupport,
-                            context.negotiatedWidth, context.negotiatedHeight,
-                            context.streamConfig.getRefreshRate(), context.streamConfig.getBitrate(),
-                            context.negotiatedPacketSize, context.negotiatedRemoteStreaming,
-                            context.streamConfig.getAudioConfiguration().toInt(),
-                            context.streamConfig.getSupportedVideoFormats(),
-                            context.streamConfig.getClientRefreshRateX100(),
-                            context.riKey.getEncoded(), ib.array(),
-                            context.videoCapabilities,
-                            context.streamConfig.getColorSpace(),
-                            context.streamConfig.getColorRange());
-                    gate.onStartResult(ret == 0);
-                    if (ret != 0) {
-                        // LiStartConnection() failed, so the caller is not expected
-                        // to stop the connection themselves. We need to release their
-                        // semaphore count for them.
-                        connectionAllowed.release();
-                        return;
-                    }
-                }
+        new Thread(() -> {
+            while (startOnce(audioRenderer, videoDecoderRenderer, connectionListener)) {
+                LimeLog.info("Starting the stream again in a lower video mode");
             }
         }).start();
+    }
+
+    /** One start, from the launch on the host to the running stream; true when it failed and is to be made again in a lower video mode. */
+    private boolean startOnce(AudioRenderer audioRenderer, VideoDecoderRenderer videoDecoderRenderer, NvConnectionListener connectionListener)
+    {
+        context.connListener = connectionListener;
+        context.videoCapabilities = videoDecoderRenderer.getCapabilities();
+
+        String appName = context.streamConfig.getApp().getAppName();
+
+        context.connListener.stageStarting(appName);
+
+        int tryCount = 0;
+
+        do {
+            if (gate.isStopRequested()) {
+                // The stream was left before the app was launched
+                return false;
+            }
+            boolean retry = false;
+            try {
+                if (!startApp()) {
+                    retry = context.connListener.stageFailed(appName, 0, 0);
+                    if (!retry) {
+                        return false;
+                    }
+                }
+                context.connListener.stageComplete(appName);
+            } catch (HostHttpResponseException e) {
+                e.printStackTrace();
+                context.connListener.displayMessage(e.getMessage());
+                retry = context.connListener.stageFailed(appName, 0, e.getErrorCode());
+                if (!retry) {
+                    return false;
+                }
+            } catch (XmlPullParserException | IOException e) {
+                e.printStackTrace();
+                context.connListener.displayMessage(e.getMessage());
+                retry = context.connListener.stageFailed(appName, MoonBridge.ML_PORT_FLAG_TCP_47984 | MoonBridge.ML_PORT_FLAG_TCP_47989, tryCount < 2 ? 0 : -408);
+                if (!retry) {
+                    return false;
+                }
+            }
+
+            if (!retry) break;
+            tryCount += 1;
+
+            try {
+                sleep(2000);
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+        } while (tryCount < 5);
+
+        if (tryCount >= 5) {
+            context.connListener.stageFailed(appName, 0, -408);
+            return false;
+        }
+
+        ByteBuffer ib = ByteBuffer.allocate(16);
+        ib.putInt(context.riKeyId);
+
+        // Acquire the connection semaphore to ensure we only have one
+        // connection going at once.
+        try {
+            connectionAllowed.acquire();
+        } catch (InterruptedException e) {
+            context.connListener.displayMessage(e.getMessage());
+            context.connListener.stageFailed(appName, 0, 0);
+            return false;
+        }
+
+        // Moonlight-core is not thread-safe with respect to connection start and stop, so
+        // we must not invoke that functionality in parallel.
+        boolean refused = false;
+        synchronized (MoonBridge.class) {
+            if (!gate.mayStart()) {
+                // The stream was left while it was being set up: nothing native starts
+                connectionAllowed.release();
+                return false;
+            }
+            MoonBridge.setupBridge(videoDecoderRenderer, audioRenderer, connectionListener);
+            int ret = MoonBridge.startConnection(context.serverAddress.address,
+                    context.serverAppVersion, context.serverGfeVersion, context.rtspSessionUrl,
+                    context.serverCodecModeSupport,
+                    context.negotiatedWidth, context.negotiatedHeight,
+                    context.streamConfig.getRefreshRate(), context.streamConfig.getBitrate(),
+                    context.negotiatedPacketSize, context.negotiatedRemoteStreaming,
+                    context.streamConfig.getAudioConfiguration().toInt(),
+                    context.streamConfig.getSupportedVideoFormats(),
+                    context.streamConfig.getClientRefreshRateX100(),
+                    context.riKey.getEncoded(), ib.array(),
+                    context.videoCapabilities,
+                    context.streamConfig.getColorSpace(),
+                    context.streamConfig.getColorRange());
+            gate.onStartResult(ret == 0);
+            if (ret != 0) {
+                // LiStartConnection() failed, so the caller is not expected
+                // to stop the connection themselves. We need to release their
+                // semaphore count for them.
+                connectionAllowed.release();
+                refused = true;
+            }
+        }
+        return refused && !gate.isStopRequested() && context.connListener.lowerVideoMode(context.streamConfig) && prepareRestart();
+    }
+
+    /** The host resumes the app with the new mode in a session of its own, under a new key: the old one has already encrypted packets. */
+    private boolean prepareRestart()
+    {
+        context.riKey = generateRiAesKey();
+        context.riKeyId = generateRiKeyId();
+        try {
+            // The host sets its display for a new mode only while no session runs: let it end the refused one first
+            sleep(RESTART_DELAY_MS);
+        } catch (InterruptedException e) {
+            return false;
+        }
+        return true;
     }
 
     /** Delos: no control-stream extension is needed for Vibepollo's authenticated bitrate endpoint. */

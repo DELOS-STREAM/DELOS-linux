@@ -9,6 +9,7 @@
     <string name="stream_warn_no_av1_decoder">AV1 디코더를 찾을 수 없어요</string>
     <string name="stream_warn_pyrowave_unavailable">이 기기는 PyroWave를 디코딩할 수 없어요</string>
     <string name="stream_warn_pyrowave_444_hdr">PyroWave 4:4:4는 HDR과 함께 제공되지 않아요 · 4:2:0 사용</string>
+    <string name="stream_decoder_lowered">이 기기는 선택한 영상 모드를 디코딩할 수 없어요 · %1$s로 스트리밍해요</string>
     <!-- %1$s: game name. The PC was asked to quit the game and did not -->
     <string name="stream_quit_failed">PC가 %1$s을(를) 종료하지 않았어요</string>
     <string name="stream_quit_success_generic">앱을 종료했어요</string>

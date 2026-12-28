@@ -180,6 +180,7 @@
     <string name="help_dynamic_language">Utilise la langue choisie pour les menus, l\'aide et les messages de stream de l\'app DELOS, indépendamment de la langue système. Les textes non traduits s\'affichent en anglais. Ce choix s\'applique à tous les profils.</string>
     <string name="help_dynamic_keyboard_layout">Active l\'emplacement de disposition des touches spéciales choisi pour ce profil. Importer remplace cet emplacement, exporter l\'enregistre dans un fichier et réinitialiser rétablit ses valeurs par défaut ; les quatre autres emplacements ne changent pas.</string>
     <string name="help_note_unavailable">Le choix enregistré ne peut pas être utilisé actuellement avec ces réglages ou sur cet appareil.</string>
+    <string name="help_note_decoder">Le décodeur vidéo de cet appareil ne prend pas en charge %1$s. Le stream démarre en %2$s ; le réglage reste inchangé.</string>
     <string name="help_note_pyrowave_recommends">Pour cette configuration, PyroWave recommande au moins %1$d Mbit/s ; le réseau doit tenir ce débit.</string>
     <string name="help_note_lfr_balanced">L\'équilibrage d\'images à faible latence est activé, le timing Équilibré est donc utilisé.</string>
     <string name="help_note_fast_vsync_lfr">Le V-Sync rapide a priorité sur l\'équilibrage d\'images à faible latence.</string>

@@ -155,6 +155,8 @@ carry no controller index; multiple-controller support is outside this specifica
     logged every 10 s. `PsLog` sends the information, warning and error lines to logcat and the diagnostic log (DiagLog).
 14. Audio buffer: filled to its start depth once, then played continuously; a late unit is waited for one frame and
     concealed, only 200 ms without any unit restarts it. Units are keyed by the 16-bit index, ordered by distance.
+    A decoder that refuses the console's video gets a new session in a lower mode, HEVC or H.264 only
+    ([DECODER_ERRATA.md](DECODER_ERRATA.md#the-start-of-a-stream)).
 15. Silence: 2.5 s without a packet shows the poor-connection notice; at 10 s a new session is opened (find, wake, ctrl,
     stream) for up to 20 s while the stream screen, decoder and audio stay; only then does the stream end.
 16. Background: leaving the stream activity without leaving the stream (Home, another app) parks the session

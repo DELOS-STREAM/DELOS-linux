@@ -88,6 +88,7 @@ internal class NativeVideoPlayer(val stream: String) : OverviewVideoPlayer() {
             .build()
             .also { player ->
                 exo = player
+                com.limelight.shell.settings.TrailerDecoders.hold()
                 player.addListener(listener)
                 // Until the tracks are known: the best variant, not the one that suits the screen or the bandwidth estimate
                 player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
@@ -187,6 +188,7 @@ internal class NativeVideoPlayer(val stream: String) : OverviewVideoPlayer() {
         exo?.let { player ->
             player.removeListener(listener)
             player.release()
+            com.limelight.shell.settings.TrailerDecoders.release()
         }
         exo = null
     }

@@ -363,6 +363,7 @@ Command: `python tools/artwork/generate.py --preview` (Pillow 11.3.0, fonttools 
 | Phosphor Fill sources | Pinned and checksum-verified; cached in ignored `build/phosphor-icons` |
 | Steam emblem | The checksum-verified canonical Valve geometry in `tools/artwork/steam-emblem.svg` |
 | Covers | 600×900 |
+| Covers without a title | `cover-untitled.jpg`, for a cover too small for it (`CoverTitle.shown`): `python3 tools/artwork/untitled.py` makes them from the covers; run it after every change of a cover |
 | Wide covers | 920×430 |
 | Heroes | 1920×1080, text-free |
 | Previews | Stay in `build/artwork-preview` |
@@ -400,6 +401,8 @@ Command: `python tools/artwork/generate.py --preview` (Pillow 11.3.0, fonttools 
 | `SgdbImage.parse` | Parsing of SteamGridDB answers |
 | `BundledArtwork.kind(App)` | The shared identity policy of the built-in entries |
 | `tools/artwork/generate.py` | Rebuilds the bundled assets |
+| `tools/artwork/untitled.py` | Makes the bundled covers without a title |
+| `data/SmallPictures.kt` | A picture drawn at less than half its size ([Small picture](../DESIGN_SYSTEM.md#small-picture)) |
 | `tools/artwork/steam-emblem.svg` | The canonical Valve geometry of the Steam emblem |
 
 ## Verification

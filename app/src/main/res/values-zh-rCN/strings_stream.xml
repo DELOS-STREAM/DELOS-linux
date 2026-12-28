@@ -9,6 +9,7 @@
     <string name="stream_warn_no_av1_decoder">未找到 AV1 解码器</string>
     <string name="stream_warn_pyrowave_unavailable">此设备无法解码 PyroWave</string>
     <string name="stream_warn_pyrowave_444_hdr">PyroWave 4:4:4 不支持 HDR · 改用 4:2:0</string>
+    <string name="stream_decoder_lowered">此设备无法解码所选的视频模式 · 改用 %1$s 串流</string>
     <!-- %1$s: game name. The PC was asked to quit the game and did not -->
     <string name="stream_quit_failed">PC 未退出 %1$s</string>
     <string name="stream_quit_success_generic">已成功退出应用</string>

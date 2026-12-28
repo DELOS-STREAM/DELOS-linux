@@ -249,11 +249,12 @@ fun SettingsScreen(
     val guidance = rememberLinkGuidance(pc, values)
     // The PC's own line when the link is known (tested or not), else PyroWave's guide alone
     val bitrateHint = guidance?.line(res) ?: pyroWaveRecommendedBitrateKbps(values)?.let { res.getString(R.string.link_recommended_plain, it / 1000) }
-    var capabilities by remember(activity) { mutableStateOf(SettingsCapabilities.last) }
+    var device by remember(activity) { mutableStateOf(SettingsCapabilities.last) }
     LaunchedEffect(activity) {
-        if (activity != null) capabilities = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }.also { stream.capabilities = it }
+        if (activity != null) device = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }.also { stream.capabilities = it }
     }
-    LaunchedEffect(capabilities, profile.currentId, values["checkbox_unlock_fps"]) { capabilities?.let { stream.normalize(res, it) } }
+    LaunchedEffect(device, profile.currentId, values["checkbox_unlock_fps"]) { device?.let { stream.normalize(res, it) } }
+    val capabilities = rememberDecodable(device, values, profiles.catalog)
     val act = settingsActions(profiles, stream)
     val autoAudio = com.limelight.shell.settings.rememberAutoAudio()
     // A row's search terms depend on its setting and the language only; the list is rebuilt on every focus move
@@ -289,7 +290,8 @@ fun SettingsScreen(
             res.getString(R.string.settings_screen_hdr_firmware) else spec.description
         SettingsItem(spec.key, spec.tab, spec.section, spec.icon, spec.label,
             description, row, stream.enabled(spec, capabilities, gpu),
-            detail = SettingsHelp.details(res, spec.copy(description = description), values, capabilities?.choices(res, spec, values) ?: spec.choices, budget),
+            detail = SettingsHelp.details(res, spec.copy(description = description), values, capabilities?.choices(res, spec, values) ?: spec.choices, budget,
+                capabilities?.decoderNote(res, spec.key, values)),
             searchTerms = searchTerms.getOrPut(spec.key) { settingSearchTerms(res, spec) }, impact = impact(spec.key, values),
             gpuFit = SettingsHelp.gpuFit(res, spec.key, values, gpu))
     }

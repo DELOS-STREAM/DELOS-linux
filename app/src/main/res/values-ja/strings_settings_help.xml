@@ -183,6 +183,7 @@
     <string name="help_dynamic_keyboard_layout">このプロフィールで選択した特殊キーレイアウトのスロットを有効にします。インポートはこのスロットを置き換え、エクスポートはファイルに保存し、リセットは初期値に戻します。他の4つのスロットは変更されません。</string>
 
     <string name="help_note_unavailable">保存された選択は、現在の設定またはこのデバイスでは使用できません。</string>
+    <string name="help_note_decoder">この端末のビデオデコーダーは %1$s に対応できません。ストリームは代わりに %2$s で開始します。設定は変わりません。</string>
     <string name="help_note_pyrowave_recommends">この構成では、PyroWaveは %1$d Mbps 以上を推奨しています。ネットワークがその速度を維持できる必要があります。</string>
     <string name="help_note_lfr_balanced">低遅延フレームバランスが有効なため、「バランス」タイミングが使われます。</string>
     <string name="help_note_fast_vsync_lfr">高速V-Syncは低遅延フレームバランスより優先されます。</string>

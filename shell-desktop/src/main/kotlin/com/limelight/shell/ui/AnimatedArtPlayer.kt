@@ -2,6 +2,7 @@ package com.limelight.shell.ui
 
 import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.asComposeImageBitmap
@@ -110,6 +111,8 @@ private class SkiaAnimation(private val codec: Codec, override val intrinsicWidt
     override fun draw(canvas: Canvas, left: Int, top: Int, right: Int, bottom: Int, colorFilter: ColorFilter?) {
         paint.colorFilter = colorFilter
         val image = frame
+        // The codec decodes whole frames, so a small tile needs Skia's mipmaps (Android decodes at the tile's size)
+        paint.filterQuality = if ((right - left) * 2 < image.width) FilterQuality.Medium else FilterQuality.Low
         canvas.drawImageRect(
             image, srcSize = androidx.compose.ui.unit.IntSize(image.width, image.height),
             dstOffset = androidx.compose.ui.unit.IntOffset(left, top), dstSize = androidx.compose.ui.unit.IntSize(right - left, bottom - top),

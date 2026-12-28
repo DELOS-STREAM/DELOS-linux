@@ -119,6 +119,16 @@ class PsConnection(context: Context, private val consoleId: String, private val 
         }
     }
 
+    /** The decoder refused the console's video: a new session asks for the mode [prefs] hold now, after the first one is closed. */
+    private fun startAgain() {
+        val first = connectThread
+        connectThread = thread(name = "ps-connect") {
+            try { first?.join() } catch (_: InterruptedException) { return@thread }
+            abandonSession()
+            if (running) connect()
+        }
+    }
+
     /** Closes what an unfinished or failed start opened (ctrl, stream): no console session may outlive [stop] or a failure. */
     private fun abandonSession() {
         runCatching { stream?.close() }; stream = null
@@ -380,7 +390,11 @@ class PsConnection(context: Context, private val consoleId: String, private val 
                 PsCodec.HEVC_HDR -> MoonBridge.VIDEO_FORMAT_H265_MAIN10
             }
             val v = video ?: return
-            if (v.setup(format, width, height, request.fps) != 0) { listener.stageFailed(STAGE_STREAM, 0, -1); return }
+            if (v.setup(format, width, height, request.fps) != 0) {
+                listener.stageFailed(STAGE_STREAM, 0, -1)
+                if (listener.lowerVideoMode(null)) startAgain()
+                return
+            }
             v.start()
             feeder = VideoFeeder(v, request.codec != PsCodec.H264, videoHeader, PsPrefs.videoQueue(psPrefs, internet)).also { it.start() }
             if (audioHeader != null) {

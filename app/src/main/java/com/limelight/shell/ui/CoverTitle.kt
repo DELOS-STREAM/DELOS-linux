@@ -10,6 +10,12 @@ data class CoverTitle(val size: Float, val inset: Float, val bottom: Float, val 
         /** The fit's floor: a word never shrinks below 0.4 of the title's size. */
         const val MIN_FIT = .4f
 
+        /** The narrowest cover that carries its title, stage pixels: on a smaller one no word fits at a size that can be read (L18). */
+        const val MIN_COVER = 140f
+
+        /** Whether a cover [width] stage pixels wide shows its title; what is around a smaller one names the game. */
+        fun shown(width: Float): Boolean = width >= MIN_COVER
+
         /**
          * The title of a cover at [scale] of Home's full-size cover ([wide]: the wide first cover): a smaller cover sets it smaller
          * (the wide one at most 40 %, so its name stays on one line clear of the badge, the others at most 20 %) and fits it to its

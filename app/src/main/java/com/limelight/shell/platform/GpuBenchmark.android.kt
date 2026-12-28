@@ -21,7 +21,11 @@ internal fun platformDeviceBenchmark(context: Context, sizes: List<GpuFit.Size>,
 internal fun platformGpuDisplay(context: Context): GpuDisplay? {
     val display = context.getSystemService(DisplayManager::class.java).getDisplay(Display.DEFAULT_DISPLAY) ?: return null
     val mode = display.mode
-    val hz = display.supportedModes.filter { it.physicalWidth == mode.physicalWidth && it.physicalHeight == mode.physicalHeight }
-        .maxOf { it.refreshRate }
-    return GpuDisplay(maxOf(mode.physicalWidth, mode.physicalHeight), minOf(mode.physicalWidth, mode.physicalHeight), hz, display.isHdr)
+    val w = maxOf(mode.physicalWidth, mode.physicalHeight)
+    val h = minOf(mode.physicalWidth, mode.physicalHeight)
+    val hz = display.supportedModes
+        .filter { maxOf(it.physicalWidth, it.physicalHeight) == w && minOf(it.physicalWidth, it.physicalHeight) == h }
+        .maxOfOrNull { it.refreshRate }
+        ?: mode.refreshRate
+    return GpuDisplay(w, h, hz, display.isHdr)
 }

@@ -58,8 +58,8 @@ internal fun gameSettingRows(res: ShellText, catalog: SettingsCatalog, tab: Sett
 
 /** The focused row's help: the global settings' details; the statistics corner explains its choice like its native row (its own text alone). */
 internal fun gameSettingDetails(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice>,
-                                budget: FrameBudgetHistory = FrameBudgetHistory.NONE): String {
-    if (spec.key != StatsPosition.KEY) return SettingsHelp.details(res, spec, values, choices, budget)
+                                budget: FrameBudgetHistory = FrameBudgetHistory.NONE, decoderNote: String? = null): String {
+    if (spec.key != StatsPosition.KEY) return SettingsHelp.details(res, spec, values, choices, budget, decoderNote)
     val value = values[spec.key] as? String ?: StatsPosition.TOP_LEFT.name
     val help = NativeSettingsHelp.choice(res, spec.key, value)
     return if (help.isBlank()) spec.description else "${spec.choiceLabel(res, value, choices)}\n$help"

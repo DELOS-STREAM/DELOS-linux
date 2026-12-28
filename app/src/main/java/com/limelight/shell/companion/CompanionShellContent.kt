@@ -7,7 +7,6 @@ import com.limelight.shell.ui.Symbol
 import com.limelight.shell.data.PlaytimeFormat
 import com.limelight.shell.data.LastStreamed
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.clip
@@ -125,7 +124,7 @@ private fun GameText(game: CompanionGame, modifier: Modifier) {
 @Composable
 internal fun GameTitle(name: String, logo: ImageBitmap?, size: Int, lines: Int, modifier: Modifier) {
     Box(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        if (logo != null) Image(logo, name, Modifier.fillMaxWidth(GameFit.TITLE_WIDTH).fillMaxHeight(GameFit.LOGO_HEIGHT), contentScale = ContentScale.Fit, filterQuality = FilterQuality.Medium)
+        if (logo != null) Image(logo, name, Modifier.fillMaxWidth(GameFit.TITLE_WIDTH).fillMaxHeight(GameFit.LOGO_HEIGHT), contentScale = ContentScale.Fit)
         else CompanionText(name, size, weight = FontWeight.Bold, maxLines = lines, align = TextAlign.Center, lineHeight = GameFit.TITLE_LINE, display = true)
     }
 }

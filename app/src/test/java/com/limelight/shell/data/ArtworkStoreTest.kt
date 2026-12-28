@@ -14,6 +14,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.unit.IntSize
 import androidx.test.core.app.ApplicationProvider
 import com.limelight.nvstream.http.ComputerDetails
 import com.limelight.nvstream.http.NvApp
@@ -40,6 +42,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -85,6 +88,45 @@ class ArtworkStoreTest {
             driver.until { result.resolved && consumerImage != null }
             assertNotNull(result.image)
             assertImage(consumerImage, 1920, 620, Color.RED)
+        }
+    }
+
+    /** What a card, a tile and an avatar draw: the halved picture, and the large one until there is one or where it is drawn large. */
+    @Test fun aSmallPictureReachesWhoeverDrawsIt() {
+        val card = IntSize(55, 81)
+        imageFile(app, ArtKind.COVER).writeBytes(jpeg(600, 900, Color.RED))
+        val boxArt = BoxArtCache(ApplicationProvider.getApplicationContext()) { null }
+        File(context.cacheDir, "boxart/${pc.uuid}/${app.id}.png").apply { parentFile!!.mkdirs() }.writeBytes(jpeg(600, 800, Color.BLUE))
+        val memory = Bitmap.createBitmap(384, 384, Bitmap.Config.ARGB_8888).asImageBitmap()
+        val desktop = App(9, "Desktop", false, false, NvApp())
+        val box = mutableStateOf(card)
+        val loadBoxArt = mutableStateOf(false)
+        var cover: ImageBitmap? = null
+        var fromPc: ArtworkResult? = null
+        var builtIn: ArtworkResult? = null
+        var avatar: ImageBitmap? = null
+        var none: ImageBitmap? = memory
+        CompositionDriver().use { driver ->
+            driver.setContent {
+                val size = box.value
+                val drawn = rememberArtwork(store, pc, app, ArtKind.COVER, size).value
+                val pcs = rememberBoxArtResult(boxArt, pc, app, size, whole = true, load = loadBoxArt.value).value
+                val own = rememberBoxArtResult(boxArt, pc, desktop, size, whole = false).value
+                val small = rememberSmallPicture(memory, size, fit = true)
+                val empty = rememberSmallPicture(null, size)
+                SideEffect { cover = drawn; fromPc = pcs; builtIn = own; avatar = small; none = empty }
+            }
+            assertSame("the picture itself until the small one is made", memory, avatar)
+            driver.until { cover?.width == 75 && avatar?.width == 96 }
+            assertNull("not asked for yet", fromPc)
+            loadBoxArt.value = true
+            driver.until { fromPc != null }
+            assertEquals(600, fromPc!!.image!!.width)
+            assertEquals(75, fromPc!!.drawn!!.width)
+            assertNull("a built-in entry never takes the PC's", builtIn)
+            assertNull(none)
+            box.value = IntSize(400, 600)
+            driver.until { cover?.width == 600 && avatar === memory && fromPc?.drawn == null }
         }
     }
 

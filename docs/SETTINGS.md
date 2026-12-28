@@ -52,6 +52,13 @@ TV, else a smallest width of 600 dp or more, else a diagonal of 9 inches or more
 else large; Apple: iPad, Apple TV and Mac. A tall screen's Device native list offers its 1080-line size too. A saved size the ratio does not offer
 shows by its exact size with "(unavailable)". Global and per-app settings; not PlayStation (fixed 16:9 sizes).
 
+**What the video decoder runs** (`DecoderLimits.kt`, DELOS-android#340; the rule: [DECODER_ERRATA.md](DECODER_ERRATA.md#what-delos-offers)):
+Video frame rate leaves out the rates the decoder refuses at the chosen resolution, codec and HDR; Video resolution leaves out the sizes it
+refuses at every rate, so a high frame rate never hides a large picture. With Automatic a mode counts when any codec runs it. The codec
+and HDR rows keep all their choices. A mode nobody tried stays offered, PyroWave is not affected, and a row never ends up
+empty. A saved value that is left out stays saved: `normalize` ignores these limits, the row shows it with "(unavailable)", and the
+help of the four rows begins with why and what a stream starts with instead (`help_note_decoder`). Global, per-app and PlayStation settings.
+
 **Camera cutout** (`list_display_cutout`, `CameraCutout.kt`, #166, a Discord request): **Whole screen** (`whole`, default)
 or **Beside the cutout** (`beside`). Display → Picture, under Picture fit, in the global, per-app and PlayStation settings;
 shown only on a screen that reports a display cutout (punch hole, notch). The stream window always lays out under the
@@ -186,7 +193,8 @@ updates, diagnostic tools and provider credits separate. Every declared row occu
   catalog rows in the same presentation order before search and section grouping.
 - `SettingsCapabilities.kt` contains the display, codec, HDR, sensors, USB, vibration, PiP and
   touchscreen rules ported from `StreamSettings`. Native and custom resolutions/frame rates are
-  added to the original choices. Explicitly unavailable codec choices are omitted.
+  added to the original choices. Explicitly unavailable codec choices are omitted, and frame rates and resolutions the
+  video decoders refuse (`decodable`).
 - `StreamSettingsStore.kt` writes typed preferences. Each selected codec (Automatic, H.264, HEVC, AV1
   and PyroWave) remembers its own bitrate when the user switches away, and restores it on return.
   Hand edits change the current bitrate immediately; the codec's saved value updates only on exit.
@@ -348,6 +356,7 @@ page. Search includes choice descriptions. Preference keys and stored values are
 | `settings/SettingsCatalog.kt` | Reads rows, defaults, dependencies and choices from `preferences.xml` |
 | `settings/SettingsLayout.kt` | Android reference for tab, section and row presentation order (including native and link rows) |
 | `settings/SettingsCapabilities.kt` | Which rows and choices the device offers |
+| `settings/DecoderLimits.kt`, `settings/DecoderLimitsStore.kt` | The video modes the decoders run, their trials and stored results |
 | `settings/StreamSettingsStore.kt` | Writes typed preferences; codec bitrate slots |
 | `settings/SettingsImpact.kt`, `ui/ImpactChips.kt` | The impact levels and their chips |
 | `settings/SettingsHelp.kt` | Help texts and their notes |

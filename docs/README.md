@@ -79,7 +79,7 @@ Each records what was researched or measured on one day. It is not edited afterw
 
 | Document | Origin |
 |---|---|
-| [DECODER_ERRATA.md](DECODER_ERRATA.md) | Moonlight Android: notes on hardware decoders of older devices, unchanged |
+| [DECODER_ERRATA.md](DECODER_ERRATA.md) | Moonlight Android's notes on hardware decoders of older devices, unchanged, and how DELOS decides which video modes a device decodes |
 
 ## Tools
 

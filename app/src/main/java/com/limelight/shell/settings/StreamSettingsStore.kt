@@ -186,9 +186,11 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
 
     /**
      * Match the classic screen's fallback when device rules remove the selected resolution or FPS. [res] only labels the
-     * choices that are compared; the stored values do not depend on the language.
+     * choices that are compared; the stored values do not depend on the language. The video decoders' limits change nothing that is
+     * stored: they may lift again, the row says so and a stream starts in the closest mode that works ([DecoderLimits.closest]).
      */
-    fun normalize(res: ShellText, caps: SettingsCapabilities) {
+    fun normalize(res: ShellText, device: SettingsCapabilities) {
+        val caps = device.copy(decoding = DecoderLimits.NONE)
         normalizeResolution(res, caps)
         listOf("list_fps", "video_format").forEach { key ->
             val spec = catalog.all.first { it.key == key }

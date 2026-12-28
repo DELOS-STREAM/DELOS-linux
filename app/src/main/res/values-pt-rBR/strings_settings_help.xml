@@ -181,6 +181,7 @@
     <string name="help_dynamic_keyboard_layout">Ativa o slot de layout de teclas especiais selecionado neste perfil. Importar substitui este slot, exportar o salva em um arquivo e redefinir restaura os padrões; os outros quatro slots não são alterados.</string>
 
     <string name="help_note_unavailable">A opção salva não pode ser usada no momento com estas configurações ou neste dispositivo.</string>
+    <string name="help_note_decoder">O decodificador de vídeo deste dispositivo não consegue usar %1$s. O stream começa em %2$s; a configuração não muda.</string>
     <string name="help_note_pyrowave_recommends">Para esta configuração, o PyroWave recomenda pelo menos %1$d Mbps; a rede precisa sustentar essa taxa.</string>
     <string name="help_note_lfr_balanced">O equilíbrio de quadros de baixa latência está ativado, então o timing Equilibrado é usado.</string>
     <string name="help_note_fast_vsync_lfr">O V-Sync rápido tem prioridade sobre o equilíbrio de quadros de baixa latência.</string>

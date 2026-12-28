@@ -9,6 +9,7 @@
     <string name="stream_warn_no_av1_decoder">Декодер AV1 не знайдено</string>
     <string name="stream_warn_pyrowave_unavailable">Цей пристрій не може декодувати PyroWave</string>
     <string name="stream_warn_pyrowave_444_hdr">PyroWave 4:4:4 не пропонується з HDR · використовується 4:2:0</string>
+    <string name="stream_decoder_lowered">Цей пристрій не може декодувати вибраний режим відео · стрім у %1$s</string>
     <!-- %1$s: game name. The PC was asked to quit the game and did not -->
     <string name="stream_quit_failed">ПК не завершив %1$s</string>
     <string name="stream_quit_success_generic">Застосунок успішно завершено</string>

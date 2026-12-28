@@ -1,5 +1,9 @@
 package com.limelight.shell.screens
 
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.runtime.mutableStateOf
+import com.limelight.shell.data.rememberSmallPicture
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -112,8 +116,9 @@ internal fun AmbientPreview(settings: AmbientSettings, reducedMotion: Boolean) {
 /** The game art (or its placeholder), cropped to fill [modifier]'s box. */
 @Composable
 private fun PictureArt(hero: GameArt?, modifier: Modifier, colorFilter: ColorFilter? = null) {
-    val image = hero?.image
-    if (image != null) Image(image, null, modifier, contentScale = ContentScale.Crop, colorFilter = colorFilter)
+    var box by remember { mutableStateOf(IntSize.Zero) }
+    val image = rememberSmallPicture(hero?.image, box)
+    if (image != null) Image(image, null, modifier.onSizeChanged { box = it }, contentScale = ContentScale.Crop, colorFilter = colorFilter)
     else PlaceholderArt(hero?.hue ?: 210f, hero?.hue2 ?: 245f, hero?.icon ?: com.limelight.shell.ui.Symbols.SPORTS_ESPORTS, modifier, glyphSize = 100f)
 }
 

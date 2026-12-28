@@ -66,10 +66,17 @@ internal fun forDrawing(image: ImageBitmap): ImageBitmap {
 /** The image read from [input] at full size; null when it cannot be decoded. */
 internal fun decodeImageStream(input: InputStream): ImageBitmap? = BitmapFactory.decodeStream(input)?.asImageBitmap()
 
-/** [image] scaled with filtering to [width] x [height]; [image] is not used afterwards (its pixels are freed when it was copied). */
-internal fun scaledImage(image: ImageBitmap, width: Int, height: Int): ImageBitmap {
+/**
+ * [image] scaled with filtering to [width] x [height]. Without [keep], [image] is not used afterwards (its pixels are freed when it was
+ * copied). One step reads the nearest pixels only: to less than half the size go through [SmallPictures.shrink].
+ */
+internal fun scaledImage(image: ImageBitmap, width: Int, height: Int, keep: Boolean = false): ImageBitmap {
     val bitmap = image.asAndroidBitmap()
-    return Bitmap.createScaledBitmap(bitmap, width, height, true).also { if (it !== bitmap) bitmap.recycle() }.asImageBitmap()
+    val readable = if (bitmap.config == Bitmap.Config.HARDWARE) bitmap.copy(Bitmap.Config.ARGB_8888, false) else bitmap
+    val scaled = Bitmap.createScaledBitmap(readable, width, height, true)
+    if (readable !== bitmap && scaled !== readable) readable.recycle()
+    if (!keep && scaled !== bitmap) bitmap.recycle()
+    return scaled.asImageBitmap()
 }
 
 /** The ARGB pixels of [image] scaled with filtering to [width] x [height], row by row. */

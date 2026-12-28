@@ -110,4 +110,20 @@ public class StreamConfigurationTest {
         assertEquals(0b0101,
                 new StreamConfiguration.Builder().setAttachedGamepadMask(0b0101).build().getAttachedGamepadMask());
     }
+
+    @Test
+    public void aLowerVideoModeIsWhatTheHostIsAskedFor() {
+        StreamConfiguration config = new StreamConfiguration.Builder().setResolution(3840, 2160)
+                .setRefreshRate(119).setLaunchRefreshRate(120).setSupportedVideoFormats(3).build();
+        config.setVideoMode(2560, 1440, 60, 1);
+
+        assertEquals("2560x1440 at 60/60, 1", config.getWidth() + "x" + config.getHeight() + " at " + config.getLaunchRefreshRate()
+                + "/" + config.getRefreshRate() + ", " + config.getSupportedVideoFormats());
+
+        // The same rate keeps what the frame pacing capped it to
+        StreamConfiguration capped = new StreamConfiguration.Builder().setRefreshRate(119).setLaunchRefreshRate(120).build();
+        capped.setVideoMode(1920, 1080, 120, 1);
+        assertEquals(119, capped.getRefreshRate());
+        assertEquals(120, capped.getLaunchRefreshRate());
+    }
 }

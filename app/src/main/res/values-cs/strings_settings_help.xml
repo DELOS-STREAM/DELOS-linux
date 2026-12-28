@@ -187,6 +187,7 @@
 
     <!-- Notes added to the help of the selected value -->
     <string name="help_note_unavailable">Uloženou volbu teď nelze s tímto nastavením nebo na tomto zařízení použít.</string>
+    <string name="help_note_decoder">Videodekodér tohoto zařízení nezvládne %1$s. Stream místo toho začne v %2$s; nastavení se nezmění.</string>
     <string name="help_note_pyrowave_recommends">Pro tuto konfiguraci PyroWave doporučuje aspoň %1$d Mb/s; síť musí tuto rychlost udržet.</string>
     <string name="help_note_lfr_balanced">Je zapnuté „Vyvážení snímků s nízkou latencí“, proto se použije vyvážené časování.</string>
     <string name="help_note_fast_vsync_lfr">Rychlá V-Sync má přednost před „Vyvážením snímků s nízkou latencí“.</string>

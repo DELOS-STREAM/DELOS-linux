@@ -194,6 +194,7 @@
     <string name="help_dynamic_keyboard_layout">Activates this profile\'s selected special-key layout slot. Import replaces this slot, export saves it to a file and reset restores its defaults; the other four slots are unchanged.</string>
     <!-- Status notes shown when a setting cannot currently use its saved value. -->
     <string name="help_note_unavailable">The saved choice cannot currently be used with these settings or on this device.</string>
+    <string name="help_note_decoder">This device\'s video decoder can\'t run %1$s. A stream starts in %2$s instead; the setting stays as it is.</string>
     <!-- %1$d: megabits per second -->
     <string name="help_note_pyrowave_recommends">For this configuration, PyroWave recommends at least %1$d Mbps; the network must sustain that rate.</string>
     <!-- balance: the Low-latency frame balance setting; Balanced: a frame pacing choice -->

@@ -171,6 +171,16 @@ public class StreamConfiguration {
         this.enableUltraLowLatency = false;
     }
     
+    /** Another video mode for the same stream (the decoder refused the first one). */
+    public void setVideoMode(int width, int height, float refreshRate, int supportedVideoFormats) {
+        // A rate the frame pacing capped below the stream's stays when it fits the new one
+        this.refreshRate = Math.min(this.refreshRate, refreshRate);
+        this.launchRefreshRate = refreshRate;
+        this.width = width;
+        this.height = height;
+        this.supportedVideoFormats = supportedVideoFormats;
+    }
+
     public int getWidth() {
         return width;
     }

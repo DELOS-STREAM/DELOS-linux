@@ -1,2 +1,4 @@
 # PairingManager.java is upstream CRLF; treat its line-ending CR as EOL whitespace.
 /app/src/main/java/com/limelight/nvstream/http/PairingManager.java whitespace=cr-at-eol
+# The Windows wrapper needs CRLF line ends in every checkout
+/gradlew.bat text eol=crlf

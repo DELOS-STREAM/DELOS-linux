@@ -134,6 +134,7 @@ fun PlaceholderArt(
     glyphRight: Float = -36f,
     glyphTop: Float = .24f,
     glyphAlpha: Float = .16f,
+    /** Left out on a cover too small to read it ([CoverTitle.shown]). */
     title: String? = null,
     titleSize: Float = 34f,
     titleInset: Float = 26f,
@@ -156,7 +157,7 @@ fun PlaceholderArt(
             filled = true,
             modifier = Modifier.align(Alignment.TopEnd).offset(x = (-glyphRight).px, y = maxHeight * glyphTop),
         )
-        if (title != null) {
+        if (title != null && CoverTitle.shown(constraints.maxWidth / (LocalStage.current.dpPerPx * LocalDensity.current.density))) {
             // CSS text-shadow 0 4px 24px: blur 24 = 2 sigma; Android's shadow radius ≈ (sigma - 0.5) / 0.577
             val k = LocalStage.current.dpPerPx * LocalDensity.current.density
             val titleShadow = textShadow(.45f, 4f, 20f, k)

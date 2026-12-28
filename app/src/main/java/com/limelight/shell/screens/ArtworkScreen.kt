@@ -1,5 +1,7 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.data.rememberSmallPicture
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.IntOffset
 import com.limelight.shell.ui.SquareShape
 import com.limelight.shell.ui.GlassRole
@@ -1196,11 +1198,12 @@ private fun SheetDivider() {
 @Composable
 private fun NoneTile(pc: Pc, app: App, tab: ArtTab, tileWidth: Float, inUse: Boolean, loading: Boolean, modifier: Modifier, onFocused: () -> Unit, onClick: () -> Unit) {
     val boxArt by rememberBoxArt(LocalBoxArt.current, pc, app)
+    var box by remember { mutableStateOf(IntSize.Zero) }
     Tile(tab, tileWidth, inUse, loading, if (tab == ArtTab.LOGO) stringResource(R.string.artwork_first_name_only) else stringResource(R.string.artwork_first_from_pc), animated = false, modifier, onFocused, onClick) {
-        val img = boxArt
+        val img = rememberSmallPicture(boxArt, box)
         when {
             tab == ArtTab.LOGO -> NameAsLogo(app.name)
-            img != null -> Image(img, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            img != null -> Image(img, null, Modifier.fillMaxSize().onSizeChanged { box = it }, contentScale = ContentScale.Crop)
             else -> {
                 val art = appArt(pc, app)
                 // The glyph of the 1920 stage's tile; in proportion on the smaller tiles of the compact grid
@@ -1220,9 +1223,10 @@ private fun ChoiceTile(
     Tile(tab, tileWidth, inUse, loading, null, image.animated, modifier, onFocused, onClick) {
         Crossfade(thumb, animationSpec = tween(300), label = "thumb") { img ->
             if (img != null) {
+                var box by remember { mutableStateOf(IntSize.Zero) }
                 Image(
-                    img, null,
-                    if (tab == ArtTab.LOGO) Modifier.fillMaxSize().padding(18.px) else Modifier.fillMaxSize(),
+                    rememberSmallPicture(img, box, fit = tab == ArtTab.LOGO) ?: img, null,
+                    (if (tab == ArtTab.LOGO) Modifier.fillMaxSize().padding(18.px) else Modifier.fillMaxSize()).onSizeChanged { box = it },
                     contentScale = if (tab == ArtTab.LOGO) ContentScale.Fit else ContentScale.Crop,
                 )
             } else Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Spinner(36f, color = LocalDelosColors.current.text3) }

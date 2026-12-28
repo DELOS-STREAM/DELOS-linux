@@ -191,6 +191,10 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     private com.limelight.shell.StreamStatsPanel statsPanel;
 
     private MediaCodecDecoderRenderer decoderRenderer;
+    // A video mode this device's decoder cannot run is lowered for this stream; null for a stream without a picture
+    private com.limelight.binding.video.DecoderFallback decoderFallback;
+    private boolean streamHdr;
+    private int offeredVideoFormats;
     private boolean reportedCrash;
 
     private final WifiLockHolder wifiLocks = new WifiLockHolder();
@@ -363,7 +367,14 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         // DELOS Pearl or DELOS Tide that Settings shows greyed out for this device's GPU does not run (GpuFitStore)
         new com.limelight.shell.settings.GpuFitStore(this).applyTo(prefConfig);
         inputOnly = psConsoleId == null && NvApp.isInputOnly(getIntent().getStringExtra(EXTRA_APP_UUID));
+        String loweredVideoMode = null;
         if (inputOnly) com.limelight.shell.InputOnlyKt.withoutPicture(prefConfig);
+        else {
+            decoderFallback = new com.limelight.binding.video.DecoderFallback(this, prefConfig, psConsoleId != null
+                    ? com.limelight.shell.ps.PsSettingsLogic.INSTANCE.codecs(PsPrefs.INSTANCE.isPs5(this, psConsoleId))
+                    : com.limelight.binding.video.DecoderFallback.PC);
+            loweredVideoMode = decoderFallback.atStart();
+        }
         tombstonePrefs = DelosStreamActivity.this.getSharedPreferences("DecoderTombstone", 0);
         windowController = new StreamWindowController(this, prefConfig, new WindowHost());
         surfaceController = new StreamSurfaceController(this::runOnUiThread, prefConfig, new SurfaceHost());
@@ -687,26 +698,17 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             DelosToast.show(this, getString(R.string.stream_warn_no_av1_decoder), DelosToast.LONG, ToastKind.WARNING);
         }
 
-        // H.264 is always supported
-        int supportedVideoFormats = MoonBridge.VIDEO_FORMAT_H264;
-        if (decoderRenderer.isHevcSupported()) {
-            supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_H265;
-            if (willStreamHdr && decoderRenderer.isHevcMain10Hdr10Supported()) {
-                supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_H265_MAIN10;
-            }
-        }
-        if (decoderRenderer.isAv1Supported()) {
-            supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_AV1_MAIN8;
-            if (willStreamHdr && decoderRenderer.isAv1Main10Supported()) {
-                supportedVideoFormats |= MoonBridge.VIDEO_FORMAT_AV1_MAIN10;
-            }
-        }
+        showLoweredVideoMode(loweredVideoMode);
+        streamHdr = willStreamHdr;
+        int supportedVideoFormats = com.limelight.binding.video.DecoderFallback.formats(decoderRenderer, willStreamHdr);
         if (offerPyroWave) {
             supportedVideoFormats |= PyroWaveFormats.offered(willStreamHdr, prefConfig.pyroWaveChroma444);
             if (willStreamHdr && prefConfig.pyroWaveChroma444) {
                 DelosToast.show(this, getString(R.string.stream_warn_pyrowave_444_hdr), DelosToast.LONG, ToastKind.WARNING);
             }
         }
+
+        offeredVideoFormats = supportedVideoFormats;
 
         int gamepadMask = ControllerHandler.getAttachedControllerMask(this);
         if (!prefConfig.multiController) {
@@ -1876,8 +1878,41 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         }
     }
 
+    private void showLoweredVideoMode(String text) {
+        if (text != null) DelosToast.show(this, text, DelosToast.LONG, ToastKind.WARNING);
+    }
+
+    /** The decoder refused this start's video mode: takes the next lower one, or returns false when there is none (DecoderFallback). */
+    private boolean stepVideoModeDown() {
+        Surface surface = streamContainer.getSurface();
+        if (decoderFallback == null || !decoderRenderer.wasDecoderRefused() || surface == null || !surface.isValid()) return false;
+        String lowered = decoderFallback.afterRefusal(decoderRenderer.getActiveVideoFormat(), offeredVideoFormats, streamHdr);
+        if (lowered == null) return false;
+        streamHdr = prefConfig.enableHdr;
+        decoderRenderer.chooseDecoders(false, streamHdr);
+        offeredVideoFormats = com.limelight.binding.video.DecoderFallback.formats(decoderRenderer, streamHdr);
+        runOnUiThread(() -> showLoweredVideoMode(lowered));
+        return true;
+    }
+
+    // The display keeps the mode it was set to: another switch in the middle of the start would take the surface away
+    @Override
+    public boolean lowerVideoMode(StreamConfiguration config) {
+        if (decoderFallback == null || !decoderFallback.takeRestart() || loaderCancelled || isFinishing()) return false;
+        boolean inverted = displayWidth > displayHeight != prefConfig.width > prefConfig.height;
+        displayWidth = inverted ? prefConfig.height : prefConfig.width;
+        displayHeight = inverted ? prefConfig.width : prefConfig.height;
+        // The refused start may have been switched to HDR already
+        if (!streamHdr) setHdrMode(false, null);
+        if (config != null) config.setVideoMode(displayWidth, displayHeight, prefConfig.fps, offeredVideoFormats);
+        return true;
+    }
+
     @Override
     public boolean stageFailed(final String stage, final int portFlags, final int errorCode) {
+        // The same start goes on in a lower video mode (lowerVideoMode), so nothing failed for the player
+        if (stepVideoModeDown()) return false;
+
         // Perform a connection test if the failure could be due to a blocked port
         // This does network I/O, so don't do it on the main thread.
         final int portTestResult = conn.reportsMoonlightPortFailures()
@@ -1995,6 +2030,9 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
             return;
         }
         DiagLog.i("Stream", "Stream started");
+        if (decoderFallback != null) {
+            decoderFallback.onStarted(decoderRenderer.getActiveVideoFormat(), decoderRenderer.getStreamWidth(), decoderRenderer.getStreamHeight());
+        }
         // A failed stream's report offer still pending in the shell is out of date now
         com.limelight.diag.ProblemMonitor.streamStarted();
         if (conn.getServerAppVersion() != null) {

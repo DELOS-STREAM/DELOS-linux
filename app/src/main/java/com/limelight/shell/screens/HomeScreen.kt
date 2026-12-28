@@ -1,5 +1,7 @@
 package com.limelight.shell.screens
 
+import com.limelight.shell.data.rememberBoxArtResult
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.animation.core.spring
 import com.limelight.shell.ui.GlassRole
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1253,7 +1255,7 @@ private fun GameInfo(
         val shownDetails = TabletDetails(app, details)
         // The columns' heights glide to the new content on the geometry spring, so the band's centring never jumps (not with reduced motion)
         val detailsSize = if (reducedMotion) null else SizeTransform(clip = false) { _, _ ->
-            spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS, androidx.compose.ui.unit.IntSize.VisibilityThreshold)
+            spring(Motion.GEO_DAMPING, Motion.GEO_STIFFNESS, IntSize.VisibilityThreshold)
         }
         val detailsTravel: (TabletDetails, TabletDetails) -> Int = { from, to -> if (homeKey(pc, from.app) == homeKey(pc, to.app)) 0 else travel }
         val detailsKey: (TabletDetails) -> Any = { homeKey(pc, it.app) to (it.details != null) }
@@ -1441,8 +1443,20 @@ internal fun LayoutCoordinates.rootRect(): Rect {
 
 /**
  * The library card's image of [app], exactly as its cover in the row shows it: the user's SteamGridDB choice, else the default card art
- * (the automatic match, else the PC's box art); null while there is none (the placeholder art stands in).
+ * (the automatic match, else the PC's box art); null while there is none (the placeholder art stands in). It is made for the [box] it is
+ * drawn in, pixels ([com.limelight.shell.data.SmallPictures]); [titled]: a built-in cover with its title.
  */
+@Composable
+internal fun rememberCardImage(pc: Pc, app: App, box: IntSize, titled: Boolean = true): ImageBitmap? {
+    val artwork = LocalArtwork.current
+    val cover by rememberArtwork(artwork, pc, app, ArtKind.COVER, box, titled)
+    val lookupResolved by rememberLookupResolved(artwork, pc, app)
+    val source = tileArtSource(artwork.lookupExpected(app), lookupResolved, cover != null)
+    val art by rememberBoxArtResult(LocalBoxArt.current, pc, app, box, whole = false, load = source == TileArtSource.BOX_ART)
+    return cover ?: art.takeIf { source == TileArtSource.BOX_ART }?.run { drawn ?: image }
+}
+
+/** The same image whole, for what is drawn large or handed on. */
 @Composable
 internal fun rememberCardImage(pc: Pc, app: App): ImageBitmap? {
     val artwork = LocalArtwork.current
@@ -1460,21 +1474,22 @@ internal fun rememberCardImage(pc: Pc, app: App): ImageBitmap? {
  */
 @Composable
 internal fun CardArt(pc: Pc, app: App, modifier: Modifier, animated: DashboardArt? = null) {
-    val image = rememberCardImage(pc, app)
-    if (image != null && animated != null) {
-        androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+    androidx.compose.foundation.layout.BoxWithConstraints(modifier) {
+        val k = LocalStage.current.dpPerPx * LocalDensity.current.density
+        val image = rememberCardImage(pc, app, IntSize(constraints.maxWidth, constraints.maxHeight), CoverTitle.shown(constraints.maxWidth / k))
+        if (image != null) {
             CoverImage(image, app.name, Modifier.fillMaxSize()) { null }
+            if (animated == null) return@BoxWithConstraints
             val artwork = LocalArtwork.current
             val animation by rememberAnimatedArtwork(artwork, pc, app, ArtKind.COVER)
             if (animation != null) {
                 AnimatedArtLayer(animation, animated.motionOn, animated.ticker, constraints.maxWidth, constraints.maxHeight, Modifier.fillMaxSize(),
                     stamp = artwork.version.intValue)
             }
+        } else {
+            val art = appArt(pc, app)
+            PlaceholderArt(art.hue, art.hue2, art.icon, Modifier.fillMaxSize(), glyphSize = 220f, title = app.name, titleSize = 22f, titleInset = 16f, titleBottom = 16f, titleFit = true)
         }
-    } else if (image != null) CoverImage(image, app.name, modifier) { null }
-    else {
-        val art = appArt(pc, app)
-        PlaceholderArt(art.hue, art.hue2, art.icon, modifier, glyphSize = 220f, title = app.name, titleSize = 22f, titleInset = 16f, titleBottom = 16f, titleFit = true)
     }
 }
 
@@ -1755,20 +1770,28 @@ private fun GameTile(
     val tracker = LocalFocusTracker.current
     val feedback = LocalFeedback.current
     val artwork = LocalArtwork.current
-    val cover by rememberArtwork(artwork, pc, app, ArtKind.COVER)
-    val wideCover by rememberArtwork(artwork, pc, app, ArtKind.WIDE)
     val art = appArt(pc, app)
     val wide = index == 0
+    // The tile at its focused size: what its animation is decoded at and, on a TV or a small phone (under half the image), its picture
+    // (SmallPictures). The whole portrait cover comes from the same decode: the menu, the overview and the launch take it
+    val tilePx = LocalStage.current.dpPerPx * LocalDensity.current.density * TILE_FOCUS_SCALE
+    val tileBox = IntSize(((if (wide) geometry.wide else geometry.tile) * tilePx).roundToInt(), (geometry.height * tilePx).roundToInt())
+    val coverArt by rememberArtworkResult(artwork, pc, app, ArtKind.COVER, tileBox.takeIf { !wide })
+    val wideArt by rememberArtworkResult(artwork, pc, app, ArtKind.WIDE, tileBox.takeIf { wide })
+    val cover = coverArt.image
+    val wideCover = wideArt.image
     // While SteamGridDB's lookup of the game is pending the tile shows its placeholder, not the host's box art (which would be
     // replaced by the cover a moment later); box art is loaded only when no cover exists or no lookup is expected
     val lookupResolved by rememberLookupResolved(artwork, pc, app)
     val source = tileArtSource(artwork.lookupExpected(app), lookupResolved, (if (wide) wideCover else cover) != null)
-    val boxImage by rememberBoxArt(boxArt, pc, app, load = source == TileArtSource.BOX_ART)
-    val box = boxImage.takeIf { source == TileArtSource.BOX_ART }
+    val boxResult by rememberBoxArtResult(boxArt, pc, app, tileBox, whole = true, load = source == TileArtSource.BOX_ART)
+    val boxFound = boxResult.takeIf { source == TileArtSource.BOX_ART }
+    val box = boxFound?.image
     val pending = source == TileArtSource.PLACEHOLDER
     // The launch scene shows the portrait cover; the wide first tile its own wide cover
     val image = cover ?: box
     val shown = if (wide) wideCover ?: box else image
+    val shownSmall = (if (wide) wideArt else coverArt).run { if (this.image != null) drawn else boxFound?.drawn }
     DisposableEffect(app.id, image) {
         if (image != null) pictures[app.id] = image else pictures.remove(app.id)
         onDispose { if (pictures[app.id] === image) pictures.remove(app.id) }
@@ -1846,7 +1869,7 @@ private fun GameTile(
         ) {
             Crossfade(shown, animationSpec = tween(400), label = "cover") { img ->
                 if (img != null) {
-                    CoverImage(img, app.name, Modifier.fillMaxSize(), coverFilter)
+                    CoverImage(shownSmall.takeIf { img === shown } ?: img, app.name, Modifier.fillMaxSize(), coverFilter)
                 } else {
                     // A compact stage's small covers set the placeholder's title smaller and fit it to its longest word (CoverTitle)
                     val coverTitle = CoverTitle.of(geometry.scale, wide)
@@ -1870,9 +1893,8 @@ private fun GameTile(
             val animation by rememberAnimatedArtwork(artwork, pc, app, if (wide) ArtKind.WIDE else ArtKind.COVER)
             val playing by remember(animatedArt, app.id) { derivedStateOf { animatedArt?.plays(app.id) == true } }
             if (animatedArt != null && animation != null && (if (wide) wideCover else cover) != null) {
-                val k = LocalStage.current.dpPerPx * LocalDensity.current.density * TILE_FOCUS_SCALE
                 AnimatedArtLayer(
-                    animation, playing, animatedArt.ticker, ((if (wide) geometry.wide else geometry.tile) * k).roundToInt(), (geometry.height * k).roundToInt(),
+                    animation, playing, animatedArt.ticker, tileBox.width, tileBox.height,
                     Modifier.fillMaxSize(), colorFilter = coverFilter, stamp = artwork.version.intValue,
                 )
             }

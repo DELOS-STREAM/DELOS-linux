@@ -180,11 +180,12 @@ object PsPrefs {
     private const val BITRATE = "seekbar_bitrate_kbps"
 
     /** The settings of the console [consoleId] is (its model's, #180); a console no longer paired gets the PS5's. */
-    fun forConsole(context: Context, consoleId: String?): SharedPreferences {
-        val ps5 = consoleId?.let { id -> com.limelight.shell.ps.PsConsoleStore.get(context).consoles.value.firstOrNull { it.id == id } }
+    fun forConsole(context: Context, consoleId: String?): SharedPreferences = prefs(context, isPs5(context, consoleId))
+
+    /** Whether the paired console [consoleId] is a PS5; an unknown one counts as one. */
+    fun isPs5(context: Context, consoleId: String?): Boolean =
+        consoleId?.let { id -> com.limelight.shell.ps.PsConsoleStore.get(context).consoles.value.firstOrNull { it.id == id } }
             ?.console?.target?.ps5 ?: true
-        return prefs(context, ps5)
-    }
 
     /**
      * The settings file of a PS5 ([ps5]) or a PS4, with the PlayStation defaults written the first time: 1080p, 60 fps, HEVC and the

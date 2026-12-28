@@ -2,6 +2,7 @@ package com.limelight.shell.settings
 
 import com.limelight.shell.platform.Activity
 import com.limelight.shell.platform.ShellText
+import com.limelight.shell.ui.formatLaunchStreamParameters
 import com.limelight.R
 import com.limelight.binding.video.VrrMode
 import com.limelight.preferences.PreferenceConfiguration
@@ -42,6 +43,8 @@ data class SettingsCapabilities(
     val cutoutHeight: Int = 0,
     // A tablet, TV or desktop screen: its default resolution is its shape at 1080 lines (AspectRatios.defaultResolution)
     val largeScreen: Boolean = false,
+    // What the video decoders run: the resolution and frame rate rows leave out what they cannot
+    val decoding: DecoderLimits = DecoderLimits.NONE,
 ) {
     /** Whether [values] keep the picture beside a cutout this screen has (Camera cutout, [CameraCutout.BESIDE]). */
     private fun besideCutout(values: Map<String, *>): Boolean = cutoutWidth > 0 && cutoutHeight > 0 && CameraCutout.beside(values)
@@ -65,7 +68,39 @@ data class SettingsCapabilities(
         return AspectRatios.resolutions(aspect, width, height).filter { AspectRatios.pixels(it) <= limit }
     }
 
-    fun choices(res: ShellText, spec: SettingSpec, values: Map<String, *>): List<SettingChoice> = when (spec.key) {
+    fun choices(res: ShellText, spec: SettingSpec, values: Map<String, *>): List<SettingChoice> =
+        decodable(spec.key, deviceChoices(res, spec, values), values)
+
+    /** What the stream of the settings [values] asks the decoder for; null where no decoder of the device is asked (PyroWave). */
+    fun videoRequest(values: Map<String, *>): VideoRequest? = VideoRequest.of(values, hdr)
+
+    /**
+     * Of [choices] of the row [key], those the decoders run with the codec and HDR of [values] ([DecoderLimits]): a frame rate at the
+     * chosen resolution, a resolution at any frame rate, so a high rate never hides a large picture. A row never ends up empty.
+     */
+    fun decodable(key: String, choices: List<SettingChoice>, values: Map<String, *>): List<SettingChoice> {
+        if (key != "list_resolution" && key != "list_fps") return choices
+        val request = videoRequest(values) ?: return choices
+        return choices.filter { choice ->
+            if (key == "list_fps") choice.value.toFloatOrNull()?.let { decoding.runs(request.copy(fps = it)) } != Decoding.CANNOT
+            else VideoRequest.size(choice.value)?.let { (w, h) -> decoding.runsAtAnyRate(request, w, h) } != Decoding.CANNOT
+        }.ifEmpty { choices }
+    }
+
+    /**
+     * On the rows that make up the video mode, why the mode of [values] does not run here and what a stream starts with instead
+     * ([DecoderLimits.closest], from the codecs [allowed] by the host); null for every mode that may run.
+     */
+    fun decoderNote(res: ShellText, key: String, values: Map<String, *>, allowed: Set<VideoCodec> = VideoCodec.entries.toSet()): String? {
+        if (key !in VIDEO_MODE_ROWS) return null
+        val request = videoRequest(values)?.copy(allowed = allowed) ?: return null
+        if (decoding.runs(request) != Decoding.CANNOT) return null
+        val used = decoding.closest(request) ?: return null
+        return res.getString(R.string.help_note_decoder, formatLaunchStreamParameters(request.width, request.height,
+            request.codec?.label ?: res.getString(R.string.stream_loader_codec_auto), request.fps, request.hdr), used.label())
+    }
+
+    private fun deviceChoices(res: ShellText, spec: SettingSpec, values: Map<String, *>): List<SettingChoice> = when (spec.key) {
         "list_resolution" -> {
             val aspect = values[AspectRatios.KEY] as? String ?: AspectRatios.NATIVE
             val custom = (values["edit_diy_w_h"] as? String)?.takeIf { it.matches(Regex("[1-9][0-9]*x[1-9][0-9]*")) }?.let(AspectRatios::even)
@@ -168,8 +203,11 @@ data class SettingsCapabilities(
                 hdr10 && main10, device.brokenHdr, device.hevc, device.av1, hidden,
                 pyroWave, delosOutput,
                 largest?.let { max(it.width, it.height) } ?: 0, largest?.let { min(it.width, it.height) } ?: 0,
-                device.cutoutFree?.first ?: 0, device.cutoutFree?.second ?: 0, device.largeScreen)
+                device.cutoutFree?.first ?: 0, device.cutoutFree?.second ?: 0, device.largeScreen,
+                DecoderLimitsStore(activity).limits())
         }
+
+        private val VIDEO_MODE_ROWS = setOf("list_resolution", "list_fps", "video_format", "checkbox_enable_hdr")
 
         /** Variable refresh rate drives {@code Surface.setFrameRate()}, which Android 11 introduced: no row below it. */
         internal fun vrrHiddenKeys(sdk: Int): Set<String> = if (sdk < VrrMode.MIN_SDK) setOf("list_vrr") else emptySet()
@@ -201,3 +239,6 @@ data class SettingsCapabilities(
         }
     }
 }
+
+/** A mode as the launch and the notes name it: "3840 × 2160 · HEVC · 60 FPS · HDR". */
+internal fun VideoChoice.label(): String = formatLaunchStreamParameters(width, height, codec.label, fps, hdr)

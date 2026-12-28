@@ -1,8 +1,9 @@
 # MediaCodec decoder errata
 
-Inherited from [Moonlight Android](https://github.com/moonlight-stream/moonlight-android) and kept unchanged: notes
+The numbered notes are inherited from [Moonlight Android](https://github.com/moonlight-stream/moonlight-android) and kept unchanged: notes
 of the Moonlight authors on hardware decoders of older devices, which explain the workarounds in
-`MediaCodecHelper.java` and `MediaCodecDecoderRenderer.java`. Delos has not re-tested any of them.
+`MediaCodecHelper.java` and `MediaCodecDecoderRenderer.java`. DELOS has not re-tested any of them. What DELOS itself found and does about
+it is under [What DELOS offers](#what-delos-offers).
 
 This file serves to document some of the decoder errata when using MediaCodec hardware decoders on certain devices.
 
@@ -56,3 +57,53 @@ This file serves to document some of the decoder errata when using MediaCodec ha
 
 17. Fire TV 3's Amlogic HEVC decoder doesn't produce any output frames without setting the magic "vdec-lowlatency" MediaFormat option
     - Affected devices: Fire TV 3
+
+## What DELOS offers
+
+`DecoderLimits` (`shell/settings/DecoderLimits.kt`) is the one source for the video modes Settings offers and a stream starts in
+(DELOS-android#340). A mode is a codec, 8 or 10 bits, a size and a frame rate.
+
+### The case behind it
+
+MediaTek MT9689 (TCL Smart TV Pro, Google TV, Android 14, 32-bit): `c2.mtk.av1.decoder` takes 3840 × 2160 at 120 fps with HDR in
+`configure()` and refuses it in `start()` with `NO_MEMORY`; the driver logs "resolution/framerate exceeds capability" and "Device or
+resource busy". Every low-latency format fails the same way. Its performance point at 3840 × 2160 is 60 fps.
+
+### The rule
+
+| Outcome | When | Settings | Start of a stream |
+|---|---|---|---|
+| Works | A performance point holds the mode, or a trial or a stream started it (or a larger one) and the maker's measured frame rate is not below it | Offered | As asked |
+| Cannot | A trial or a stream start was refused (this mode or a smaller one), the device has no such decoder or HDR10 profile, or it is H.264 above 4096 pixels | Left out | The closest mode that works |
+| Unknown | Anything else: not tried yet, or it started but the maker measured less | Offered | As asked; the start steps down if the decoder refuses |
+
+- **A decoder's own figures only prove that a mode works.** Makers report less than their chips do, so a missing performance point never
+  hides a mode; it makes the mode worth a trial.
+- **A start is no proof of speed.** No frame is decoded in a trial. `getAchievableFrameRatesFor` (what the maker measured) can only keep a
+  mode Unknown. The device benchmark (`GpuFit`) measures the graphics chip for DELOS Pearl and DELOS Tide, not the decoder, and never runs on a TV,
+  so it has no result to use here.
+- **A refusal may be a shortage**, for example while a TV's HDMI input holds a decoder. The same error is reported for both. After a refused
+  trial the same decoder has to take 1280 × 720 at 60 fps, else nothing is kept. A refusal in a stream is kept only once a lower mode
+  ran. Where the mode started before or is reported, one refusal is not enough; two are.
+- **No refusal is for ever:** it is tried again after 10 minutes, then after a day, then every 7 days. One successful start clears it.
+
+### Trials
+
+`DecoderTrials` creates, configures (`StreamMediaFormat` and the low-latency options, in the stream's order), starts and releases the decoder, on a
+background thread and one at a time, never while a stream (`GpuBenchmarkGate`) or a trailer (`TrailerDecoders`) runs. Tried are only modes
+the decoder does not report; without any performance points only those above 1080p at 60 fps. The shell tries the current
+profile's and the consoles' mode 4 seconds after its start; Settings, a game's settings and the PlayStation settings try the frame
+rates at the chosen resolution and the resolutions at 30 fps, 24 trials at most.
+
+Results are kept in `delos_decoder_limits` per decoder name and mode. Another system build (`Build.FINGERPRINT`) or `DecoderLimits.REVISION` forgets
+them all; raise the revision when the configured format changes. A trial that takes the app down counts as refused at the next start.
+
+### The start of a stream
+
+`DecoderFallback` changes the stream's own configuration, never the saved profile. The order is: another codec, a lower frame rate (120, 60),
+a lower resolution of the same shape (2160, 1440, 1080, 720 lines). HDR is kept as long as any mode with it is left. 30 fps comes after all of
+these. A toast names the mode used. Automatic uses HEVC, then H.264 (not with HDR), and AV1 only when neither works.
+
+If the decoder refuses all the same, the start goes on once more in a lower mode, preferring a proven one of the same size: a PC resumes the app
+with the new mode in a new session (`NvConnection.startOnce`), a PlayStation gets a new session (`PsConnection.startAgain`). After three
+such steps the start fails as before.

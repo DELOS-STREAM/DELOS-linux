@@ -16,8 +16,12 @@ internal object BundledArtwork {
         VIRTUAL_DISPLAY("virtual-display"), TERMINATE("terminate"), RESUME("resume"), DISCONNECT("disconnect"),
         PLAYNITE("playnite"), XBOX("xbox");
 
-        fun assetPath(artKind: ArtKind): String? =
-            if (artKind == ArtKind.LOGO) null else "artwork/$slug/${artKind.file}.jpg"
+        /** [titled] false: the cover without its title, for one too small to read it ([com.limelight.shell.ui.CoverTitle.shown]). */
+        fun assetPath(artKind: ArtKind, titled: Boolean = true): String? = when {
+            artKind == ArtKind.LOGO -> null
+            artKind == ArtKind.COVER && !titled -> "artwork/$slug/cover-untitled.jpg"
+            else -> "artwork/$slug/${artKind.file}.jpg"
+        }
     }
 
     private val BY_UUID = mapOf(

@@ -183,6 +183,7 @@
     <string name="help_dynamic_keyboard_layout">이 프로필에서 선택한 특수 키 레이아웃 슬롯을 활성화해요. 가져오기는 이 슬롯을 대체하고, 내보내기는 파일로 저장하며, 초기화는 기본값으로 되돌려요. 나머지 네 슬롯은 바뀌지 않아요.</string>
 
     <string name="help_note_unavailable">저장된 선택은 현재 이 설정이나 이 기기에서 사용할 수 없어요.</string>
+    <string name="help_note_decoder">이 기기의 비디오 디코더는 %1$s를 처리할 수 없어요. 스트림은 대신 %2$s로 시작되고 설정은 그대로 유지돼요.</string>
     <string name="help_note_pyrowave_recommends">이 구성에서 PyroWave는 최소 %1$d Mbps를 권장해요. 네트워크가 이 속도를 유지할 수 있어야 해요.</string>
     <string name="help_note_lfr_balanced">저지연 프레임 밸런스가 켜져 있어 균형 타이밍이 사용돼요.</string>
     <string name="help_note_fast_vsync_lfr">Fast V-Sync가 저지연 프레임 밸런스보다 우선해요.</string>

@@ -25,6 +25,13 @@ DELOS Tide frame generation, Ambient mode, variable refresh rate, gyro smoothing
 What was checked on a device, and when, is in the "Evidence" sections at the end. Ideas taken from other projects
 are credited in [CREDITS.md](CREDITS.md).
 
+## Video packet size
+
+`NvConnection` checks the interface selected by the route to the PC, not just the active network.
+A tunnel, mobile connection, or known MTU below 1492 uses 1024-byte video packets. A PC on the
+selected LAN subnet still uses 1392-byte packets when a VPN carries other traffic. If route lookup
+fails, the existing network and address checks decide.
+
 ## Runtime bitrate
 
 Runtime bitrate is PC-only. PlayStation keeps its session bitrate and shows a Brightness tile instead;

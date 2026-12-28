@@ -466,6 +466,10 @@ when their last applicable row is absent. Search uses the same section titles an
 Chinese letter pickers include readings for the localized headings. Grouping never changes dependency or visibility
 rules; a dependent row stays after its parent. Apple must port this grouping 1:1, not infer groups from legacy XML categories.
 
+A stored value the device no longer offers keeps its row: the pill shows it with "(unavailable)", no choice is selected in the options
+list, and left and right go to the first or last choice. The help says why. For a video mode the decoder cannot run it also
+names the mode a stream starts with ([Settings](../SETTINGS.md#tabs), "What the video decoder runs").
+
 On a full-size stage the search's letter picker keeps four rows of keys and the Space / Delete / Clear pills under them.
 An alphabet with more rows (Czech, Korean, Japanese, Ukrainian) moves Delete and Clear into circles beside the field and
 Space to the end of the keys, the keys as large as the room allows down to the 64 px target; where even that is too

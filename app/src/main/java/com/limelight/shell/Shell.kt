@@ -379,6 +379,13 @@ fun Shell(
         delay(GPU_PREWARM_DELAY_MS)
         com.limelight.shell.screens.prewarmGpuFit(appContext)
     }
+    // The video modes of the profile's and the consoles' settings that no decoder reports are tried once the start has settled, on a TV
+    // too, so a stream starts in a mode the device can decode (DecoderLimits)
+    LaunchedEffect(Unit) {
+        if (previewProfiles != null) return@LaunchedEffect
+        delay(GPU_PREWARM_DELAY_MS)
+        com.limelight.shell.screens.prewarmDecoderLimits(appContext)
+    }
     // A failed stream the user got past ("Try again" streamed) is not offered when the shell shows again
     val offerShown = shell.offerShown
     LaunchedEffect(offerShown) {
@@ -1424,7 +1431,7 @@ private const val HAND_OVER_DELAY_MS = 200L
 internal fun showsHiddenRow(screen: Screen, library: Library, showHidden: Boolean): Boolean =
     screen.main && library is Library.Ready && (library.hiddenCount > 0 || showHidden)
 
-/** How long after start the background GPU benchmark waits, so it never competes with the start's own animation. */
+/** How long after start the background GPU benchmark and the decoder trials wait, so they never compete with the start's own animation. */
 private const val GPU_PREWARM_DELAY_MS = 4000L
 
 /** Whether this device should be offered the device benchmark: it has not run or skipped this revision, and it is not a TV (no DELOS Pearl or DELOS Tide there). */

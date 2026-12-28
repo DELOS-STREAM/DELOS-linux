@@ -90,10 +90,11 @@ fun PsSettingsScreen(
     DisposableEffect(stream) { onDispose { stream.close() } }
     val consoleValues by stream.values.collectAsStateWithLifecycle()
     val values = consoleValues + ("controller_rumble_intensity" to (controllerValues["controller_rumble_intensity"] ?: 100))
-    var caps by remember(activity) { mutableStateOf(SettingsCapabilities.last) }
+    var device by remember(activity) { mutableStateOf(SettingsCapabilities.last) }
     LaunchedEffect(activity) {
-        if (activity != null) caps = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }
+        if (activity != null) device = withContext(Dispatchers.Default) { SettingsCapabilities.read(activity) }
     }
+    val caps = com.limelight.shell.screens.rememberDecodable(device, PsSettingsLogic.decoded(values, ps5), profiles.catalog, PsSettingsLogic.allowed)
     // A device that hides every row of a tab (Ambient mode on DELOS for Linux and Edge blur on a TV) does not show the tab
     val tv = remember(context) { com.limelight.shell.ui.isTvDevice(context) }
     val shownTabs = remember(caps, tv) { PsSettingsTab.visible(caps?.hidden.orEmpty() + if (tv) setOf(EDGE_BLUR_KEY) else emptySet()) }
@@ -149,7 +150,9 @@ private fun psRows(
             // A console streams its own 16:9 sizes whatever this screen's shape: the resolution row does not take the device's sizes
             // (on a 16:10 Steam Deck they hold no 1920 x 1080, which then showed as unavailable)
             val device = if (spec.kind == SettingKind.CHOICE && spec.key != "list_resolution") caps?.choices(res, spec, values) ?: spec.choices else spec.choices
-            val choices = PsSettingsLogic.allowed[spec.key]?.let { allowed -> device.filter { it.value in allowed } } ?: device
+            val decoded = PsSettingsLogic.decoded(values, ps5)
+            val choices = (PsSettingsLogic.allowed[spec.key]?.let { allowed -> device.filter { it.value in allowed } } ?: device)
+                .let { caps?.decodable(spec.key, it, decoded) ?: it }
             val bitrate = spec.key == BITRATE_KEY
             val value = when (spec.kind) {
                 SettingKind.TOGGLE -> RowValue.Toggle(current as? Boolean ?: false) { stream.write(spec, it) }
@@ -170,7 +173,8 @@ private fun psRows(
             }
             // The bitrate's help is its zones (the PC text points at the stream menu's bitrate, which a console stream lacks)
             val row = ConsoleRow(spec.key, spec.icon, spec.label, spec.description,
-                if (bitrate) res.getString(R.string.ps_settings_bitrate_zones) else PsSettingsLogic.details(res, spec, values, choices, budget), value,
+                if (bitrate) res.getString(R.string.ps_settings_bitrate_zones) else PsSettingsLogic.details(res, spec, values, choices, budget,
+                    caps?.decoderNote(res, spec.key, decoded, PsSettingsLogic.codecs(ps5))), value,
                 enabled = caps != null && stream.enabled(spec, caps, gpu) && !(bitrate && auto), impact = impact(spec.key, values),
                 gpuFit = SettingsHelp.gpuFit(res, spec.key, values, gpu))
             // Automatic bitrate sits right above the bitrate it replaces, the unlock and the metered bitrate below it
@@ -389,6 +393,13 @@ internal object PsSettingsLogic {
         "checkbox_enable_hdr" to R.string.ps_help_checkbox_enable_hdr,
     )
 
+    /** The codecs a PS5 ([ps5]) or a PS4 sends. */
+    fun codecs(ps5: Boolean): Set<VideoCodec> = if (ps5) setOf(VideoCodec.HEVC, VideoCodec.H264) else setOf(VideoCodec.H264)
+
+    /** The settings [values] as the console streams them: a PS4 sends H.264 without HDR whatever its file holds. */
+    fun decoded(values: Map<String, *>, ps5: Boolean): Map<String, *> =
+        if (ps5) values else values + mapOf("video_format" to "neverh265", "checkbox_enable_hdr" to false)
+
     /** What setting the internet play switch did: off, on with the kept sign-in, or a sign-in is needed first. */
     enum class InternetSwitch { OFF, ON, SIGN_IN }
 
@@ -408,12 +419,13 @@ internal object PsSettingsLogic {
      * [help] has one, owner 2026-12-01), else the setting's console description; rows without console wording use the PC help.
      */
     fun details(res: ShellText, spec: SettingSpec, values: Map<String, *>, choices: List<SettingChoice>,
-                budget: com.limelight.shell.settings.FrameBudgetHistory = com.limelight.shell.settings.FrameBudgetHistory.NONE): String {
-        if (spec.key !in help) return SettingsHelp.details(res, spec, values, choices, budget)
+                budget: com.limelight.shell.settings.FrameBudgetHistory = com.limelight.shell.settings.FrameBudgetHistory.NONE,
+                decoderNote: String? = null): String {
+        if (spec.key !in help) return SettingsHelp.details(res, spec, values, choices, budget, decoderNote)
         val value = (values[spec.key] ?: spec.default)?.toString()
         val selected = choices.firstOrNull { it.value == value }
         val own = selected?.let { com.limelight.shell.settings.lookup(res, "ps_help_${spec.key}_${com.limelight.shell.settings.slug(it.value)}") }
-        return if (selected != null && own != null) "${selected.label}\n$own" else spec.description
+        return listOfNotNull(decoderNote, if (selected != null && own != null) "${selected.label}\n$own" else spec.description).joinToString("\n")
     }
 
     fun maxBitrate(unlocked: Boolean) = if (unlocked) PsPrefs.UNLOCKED_MAX_BITRATE_KBPS else PsPrefs.MAX_BITRATE_KBPS
