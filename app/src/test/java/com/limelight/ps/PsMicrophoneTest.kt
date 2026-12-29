@@ -122,4 +122,41 @@ class PsMicrophoneTest {
         assertEquals("not for a moment", 0 to 0, input.started.get() to input.reads.get())
         assertFalse(failures.get() > 0)
     }
+
+    @Test fun aStreamsMicrophoneIsOpenOnlyInFrontAndKeepsTheMute() {
+        val inputs = Collections.synchronizedList(ArrayList<Input>())
+        val microphone = PsStreamMicrophone(inFront = false) { failed ->
+            PsMicrophone(open = { _, _ -> object : Input() { override fun read(pcm: ShortArray, offset: Int, count: Int): Int { Thread.sleep(1); return count } }.also { inputs += it } },
+                encoder = { encoder }, failed = failed) { packets += it.size; sent.countDown() }
+        }
+        assertTrue("it is there for the menu", microphone.available)
+        assertEquals("but not open", 0, inputs.size)
+        microphone.inFront = true
+        assertTrue(soon(sent))
+        microphone.muted = true
+        microphone.inFront = false
+        assertTrue("given back", soon(inputs.single().closed))
+        packets.clear()
+        microphone.inFront = true
+        val until = System.nanoTime() + 5_000_000_000
+        while ((inputs.size < 2 || inputs[1].started.get() == 0) && System.nanoTime() < until) Thread.sleep(1)
+        Thread.sleep(50)
+        assertEquals("still muted", 0, packets.size)
+        microphone.close()
+        assertTrue(soon(inputs[1].closed))
+        microphone.inFront = false
+        microphone.inFront = true
+        assertEquals("closed for good", 2, inputs.size)
+    }
+
+    @Test fun aStreamsMicrophoneThatDiedIsNoneAnyMore() {
+        val opened = AtomicInteger()
+        val microphone = PsStreamMicrophone(inFront = true) { failed -> PsMicrophone(open = { _, _ -> opened.incrementAndGet(); null }, encoder = { encoder }, failed = failed) {} }
+        val until = System.nanoTime() + 5_000_000_000
+        while (microphone.available && System.nanoTime() < until) Thread.sleep(1)
+        assertFalse(microphone.available)
+        microphone.inFront = false
+        microphone.inFront = true
+        assertEquals("not tried again", 1, opened.get())
+    }
 }

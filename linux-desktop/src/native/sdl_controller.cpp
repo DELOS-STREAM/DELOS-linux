@@ -140,6 +140,8 @@ int joystickRecordsLeft = JOYSTICK_RECORDS;
 bool streamForwarding = false;
 // DELOS's stream menu owns the pads: the PC sees them at rest until the menu closes.
 bool streamHeld = false;
+// The on-screen controls rest too: under the DELOS keyboard, which holds the pads, they go on
+bool oscHeld = false;
 // The shell's pointer (SdlController.setShellPointer: gamescope's Game Mode, a desktop while DELOS has the focus): while no stream runs, the Steam Deck's trackpads move
 // DELOS's own pointer, scroll and click (EVENT_POINTER, EVENT_WHEEL, EVENT_MOUSE_BUTTON) as they drive the PC's mouse in a stream
 bool shellPointer = false;
@@ -394,10 +396,10 @@ template <typename T> T maxByMagnitude(T a, T b) { return std::abs(int(a)) >= st
 
 /**
  * [state] of controller [number] as the PC gets it: player 1's fused with the on-screen controls' (sendControllerInputPacket), its
- * buttons together and of each axis and trigger the one further from rest. Nothing of them while the stream menu holds the pads.
+ * buttons together and of each axis and trigger the one further from rest. Nothing of them while the stream menu or another window has the input.
  */
 ControllerState withOnScreenControls(short number, const ControllerState& state) {
-    if (!oscOn || number != 0 || streamHeld) return state;
+    if (!oscOn || number != 0 || oscHeld) return state;
     ControllerState fused = state;
     fused.buttons |= oscState.buttons;
     fused.leftTrigger = std::max(state.leftTrigger, oscState.leftTrigger);
@@ -2053,6 +2055,7 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     firstRumbleLogged = false;
     streamForwarding = shouldForward;
     streamHeld = false;
+    oscHeld = false;
     guideDown = false;
     guideInstance = -1;
     for (Pad& pad : pads) {
@@ -2096,12 +2099,14 @@ Java_com_limelight_desktop_input_SdlController_nativeSetStreamingForwarding(JNIE
     }
 }
 
-// The pads' part of a DELOS stream: [held] while the stream menu owns them (the PC sees them at rest), [guide] while the pad
+// The pads' part of a DELOS stream: [held] while the stream menu or the DELOS keyboard owns them (the PC sees them at rest),
+// [controlsHeld] while the on-screen controls rest too, [guide] while the pad
 // [instance] has Guide down on the PC. Takes effect at the next poll.
 extern "C" JNIEXPORT void JNICALL
-Java_com_limelight_desktop_input_SdlController_nativeSetStreamInput(JNIEnv*, jobject, jboolean held, jboolean guide, jint instance) {
+Java_com_limelight_desktop_input_SdlController_nativeSetStreamInput(JNIEnv*, jobject, jboolean held, jboolean controlsHeld, jboolean guide, jint instance) {
     std::lock_guard<std::mutex> guard(sdlMutex);
     streamHeld = held == JNI_TRUE;
+    oscHeld = controlsHeld == JNI_TRUE;
     guideDown = guide == JNI_TRUE;
     guideInstance = static_cast<SDL_JoystickID>(instance);
 }
@@ -2478,6 +2483,24 @@ Java_com_limelight_desktop_input_SdlController_nativePadRulesSmoke(JNIEnv* env, 
     packTriggerEffects(effects, DS_EFFECT_RIGHT_TRIGGER, 0x26, 0x21, payload, payload);
     for (int at : {DS5_ENABLE_BITS1, DS5_RIGHT_TRIGGER, DS5_RIGHT_TRIGGER + 1, DS5_RIGHT_TRIGGER + DS_EFFECT_PAYLOAD_SIZE, DS5_LEFT_TRIGGER})
         values.push_back(effects[at]);
+    // The on-screen controls hold A, the pad B: together; under the DELOS keyboard the controls alone; under the stream menu nothing
+    {
+        const bool savedOn = oscOn;
+        const bool savedOscHeld = oscHeld;
+        const ControllerState savedOsc = oscState;
+        oscOn = true;
+        oscState = ControllerState{};
+        oscState.buttons = A_FLAG;
+        state.buttons = B_FLAG;
+        for (const auto& [pads, controls] : {std::pair{false, false}, std::pair{true, false}, std::pair{true, true}}) {
+            streamHeld = pads;
+            oscHeld = controls;
+            values.push_back(withOnScreenControls(0, forwardedState(state, other)).buttons);
+        }
+        oscOn = savedOn;
+        oscHeld = savedOscHeld;
+        oscState = savedOsc;
+    }
     values.push_back(shouldReportBattery() ? 1 : 0);
     streamHeld = savedHeld;
     guideDown = savedGuide;

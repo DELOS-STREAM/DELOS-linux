@@ -211,6 +211,8 @@ internal class StreamInput(
     /** Every key and button the PC holds is let go (the window lost the focus, or the HDR stream window took it). */
     fun focusLost() {
         releaseAll()
+        // Else a latched button would stay down in the game for as long as the player is away
+        stream.touchControls?.release()
         combos.reset()
     }
 
@@ -235,12 +237,15 @@ internal class StreamInput(
      * The pads are at rest for the PC: the menu or the Delos keyboard owns them (ControllerHandler.setInputSuspended), input is blocked
      * or the window is in the background (m4).
      */
-    internal val padsHeld: Boolean get() = blocked || !windowFocused || stream.menu?.isOpen == true || keyboard.shown
+    internal val padsHeld: Boolean get() = inputAway || keyboard.shown
+
+    /** The whole input belongs to something else: the touch controls rest too, which stay the stream's under the DELOS keyboard. */
+    internal val inputAway: Boolean get() = blocked || !windowFocused || stream.menu?.isOpen == true
 
     /** The pad's state for SDL's forwarding: at rest while [padsHeld], Guide as PadMenuButtons decided. */
     fun syncPad() {
         if (!forwarding) return
-        SdlController.setStreamInput(held = padsHeld, guide = menuButtons.guideDown, guideInstance = menuButtons.guidePad)
+        SdlController.setStreamInput(held = padsHeld, controlsHeld = inputAway, guide = menuButtons.guideDown, guideInstance = menuButtons.guidePad)
     }
 
     /** Whether the PC gets the mouse now (not while the loader, the menu or an exit is on screen). */

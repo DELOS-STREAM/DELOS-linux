@@ -223,8 +223,8 @@ object SdlController {
      * The pads' part of a forwarded stream: [held] while DELOS's stream menu owns them (the PC sees them at rest), [guide] while the
      * pad [guideInstance] (SDL's instance id) has Guide down on the PC (PadMenuButtons: a tap opens the menu and never reaches the PC).
      */
-    fun setStreamInput(held: Boolean, guide: Boolean, guideInstance: Int) {
-        if (initialized) runCatching { nativeSetStreamInput(held, guide, guideInstance) }
+    fun setStreamInput(held: Boolean, controlsHeld: Boolean, guide: Boolean, guideInstance: Int) {
+        if (initialized) runCatching { nativeSetStreamInput(held, controlsHeld, guide, guideInstance) }
     }
 
     /** ControllerHandler's mouse emulation of the pad [instance] [on] or off; [scrollStick] is the AnalogStickForScrolling ordinal. */
@@ -478,7 +478,7 @@ object SdlController {
     private external fun nativeCueRumble(low: Int, high: Int, milliseconds: Int): Boolean
     private external fun nativeControllerCount(): Int
     private external fun nativeSetStreamingForwarding(enabled: Boolean, sessionId: String, multiController: Boolean)
-    private external fun nativeSetStreamInput(held: Boolean, guide: Boolean, guideInstance: Int)
+    private external fun nativeSetStreamInput(held: Boolean, controlsHeld: Boolean, guide: Boolean, guideInstance: Int)
     private external fun nativeSetPadSink(sink: PadSink?): Boolean
     private external fun nativeSetOscState(on: Boolean, buttons: Int, leftTrigger: Int, rightTrigger: Int, leftX: Int, leftY: Int, rightX: Int,
                                            rightY: Int)

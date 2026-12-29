@@ -327,7 +327,7 @@ class PsConnection(context: Context, private val consoleId: String, private val 
                     lastPacketMs = SystemClock.uptimeMillis()
                     feeder?.lost()
                     // The new ctrl session has no microphone until it is told again (8.5 step 1)
-                    microphone?.let { mic ->
+                    microphone?.takeIf { it.available }?.let { mic ->
                         runCatching { ctrl?.send(PsCtrl.MIC_CONNECT, byteArrayOf(0, 0)) }
                         setMicrophoneMuted(mic.muted)
                     }
@@ -737,10 +737,18 @@ class PsConnection(context: Context, private val consoleId: String, private val 
 
     // --- Microphone (8.5, #124) ------------------------------------------------------------------------------------------------
 
-    @Volatile private var microphone: PsMicrophone? = null
+    @Volatile private var microphone: PsStreamMicrophone? = null
+
+    @Volatile private var microphoneInFront = true
+
+    /** The console hears the player only while [inFront]. Not [setInFront], which Android tells every console: only DELOS for Linux asks for it. */
+    fun setMicrophoneInFront(inFront: Boolean) {
+        microphoneInFront = inFront
+        microphone?.inFront = inFront
+    }
 
     /** Whether the microphone is on for this stream (the setting and the permission). */
-    override val microphoneAvailable: Boolean get() = microphone != null
+    override val microphoneAvailable: Boolean get() = microphone?.available == true
     override val microphoneMuted: Boolean get() = microphone?.muted != false
 
     /** The setting and the record-audio permission allow it: the console is told (MIC_CONNECT) and capture starts, unmuted. */
@@ -751,8 +759,9 @@ class PsConnection(context: Context, private val consoleId: String, private val 
             return
         }
         runCatching { ctrl?.send(PsCtrl.MIC_CONNECT, byteArrayOf(0, 0)) }
-        // One that died is none in the stream menu either
-        PsMicrophone(failed = { microphone = null }) { frame -> stream?.sendMicrophone(frame) }.also { microphone = it }.start()
+        microphone = PsStreamMicrophone(microphoneInFront) { failed -> PsMicrophone(failed = failed) { frame -> stream?.sendMicrophone(frame) } }
+        // What changed meanwhile
+        microphone?.inFront = microphoneInFront
     }
 
     /** Mutes or unmutes the microphone: capture stops sending and the console shows the state (MIC_TOGGLE, 4.5). */

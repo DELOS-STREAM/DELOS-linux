@@ -65,6 +65,7 @@ import com.limelight.shell.defaultHostName
 import com.limelight.shell.describeStreamFailure
 import com.limelight.shell.side.streamSide
 import com.limelight.shell.noFrameEndsStream
+import com.limelight.desktop.isMinimised
 import com.limelight.shell.withoutPicture
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.Intent
@@ -134,6 +135,7 @@ internal class NativeStream(
 
     /** The decoder's frames; the window draws them ([StreamVideo]). */
     val renderer = FfmpegVideoRenderer(selectedPresentation = PRESENTATION).also {
+        it.requestKeyframe = { liveConnection?.requestKeyframe() }
         // Its pictures go through the DELOS output (DELOS Pearl, Sharpen only, DELOS Tide) as the upscaler settings say, in the DELOS
         // window and in an HDR stream's window (HdrDelosOutput); the menu changes it live. An input-only stream has none
         if (!isInputOnly) it.useDelosOutput(prefConfig)
@@ -534,6 +536,7 @@ internal class NativeStream(
                 if (finishing) throw StartLeft("the console's session")
                 console = started
             }
+            front.take(started)
             DiagLog.i("Stream", "Starting a PlayStation stream, engine: native (DELOS window)" + if (hdrStream) ", HDR" else "") // l10n-ignore
             val presentation = if (hdrStream) HDR_PRESENTATION else PRESENTATION
             val audio = ConsoleAudioOutput().also { consoleAudio = it }
@@ -562,6 +565,7 @@ internal class NativeStream(
                 playtime = XboxStreams.playtime(this, target, intent)
                 cloudHours = playtime?.let { XboxStreams.hours(this, it) }
             }
+            front.take(started)
             DiagLog.i("Stream", "Starting an XBOX stream, engine: native (DELOS window)") // l10n-ignore
             val audio = ConsoleAudioOutput().also { consoleAudio = it }
             started.start(audio, consoleDecoder(PRESENTATION), consoleListener)
@@ -572,6 +576,8 @@ internal class NativeStream(
 
     @Volatile internal override var cloudHours: com.limelight.xbox.XboxHours? = null
         private set
+
+    private val front = ConsoleFront()
 
     /** The console's decoder; null for a PC stream. */
     @Volatile private var consoleVideo: ConsoleVideoDecoder? = null
@@ -793,8 +799,8 @@ internal class NativeStream(
     }
 
     /**
-     * The connection runs, but a decoder that rejects every frame would leave the player in front of a black stream: with no
-     * decoded frame [noFrameMs] after the connection started, the start fails with Android's result for a video decoder that
+     * The connection runs, but a decoder that rejects every frame, or a window that cannot draw them, would leave the player in front of a black stream: with no
+     * frame on screen [noFrameMs] after the connection started, the start fails with Android's result for a video decoder that
      * could not start (a failed video stage, describeStreamFailure's decoder sentence). The connection's own watchdog only covers
      * the network (ML_ERROR_NO_VIDEO_TRAFFIC, ML_ERROR_NO_VIDEO_FRAME). After Lee's (@waspsoton) NO_VIDEO readiness rule. An
      * input-only stream has no picture and stays ([noFrameEndsStream]).
@@ -803,9 +809,10 @@ internal class NativeStream(
         Thread({
             Thread.sleep(noFrameMs)
             runOnUiThread {
-                val shown = renderer.hasDrawnFrame || renderer.renderCounters().delivered > 0
-                if (!noFrameEndsStream(isInputOnly, connectedFlag, loaderShowing, endedWithResult, finishing, shown)) return@runOnUiThread
-                DiagLog.e("Stream", "No video frame was decoded ${noFrameMs / 1000} s after the connection started") // l10n-ignore
+                if (!noFrameEndsStream(isInputOnly, connectedFlag, loaderShowing, endedWithResult, finishing, renderer.hasDrawnFrame)) return@runOnUiThread
+                // Pictures come, but a minimised window draws none: it is asked again
+                if (renderer.renderCounters().delivered > 0 && host?.window?.isMinimised == true) return@runOnUiThread watchFirstFrame()
+                DiagLog.e("Stream", "No video frame was shown ${noFrameMs / 1000} s after the connection started (${renderer.renderCounters().delivered} decoded)") // l10n-ignore
                 failToStart(NativeMoonlightCore.stageName(STAGE_VIDEO_STREAM_START), MoonBridge.ML_ERROR_NO_VIDEO_FRAME, null)
             }
         }, "DELOS first frame").apply { isDaemon = true }.start()
@@ -1067,7 +1074,7 @@ internal class NativeStream(
      * stream: the HDR stream window has the focus while it shows, and the focus moving between it and the DELOS window is no leaving
      * of the stream. The stream has the focus while either window has it ([hdrFocusChanged]): smart clipboard sync follows that, a
      * moment after the last change, so a focus handed from one window to the other changes nothing. A console hears the microphone only
-     * while the stream has it (ConsoleConnection.setInFront, DelosStreamActivity.onPause). UI thread.
+     * while the stream has it ([ConsoleFront]). UI thread.
      */
     fun handleFocusChange(hasFocus: Boolean): Boolean {
         if (hdrWindow != null) {
@@ -1075,7 +1082,7 @@ internal class NativeStream(
             return false
         }
         input.focusChanged(hasFocus)
-        console?.setInFront(hasFocus)
+        front.changed(hasFocus)
         return clipboardSync.handleFocusChange(hasFocus)
     }
 
@@ -1097,7 +1104,7 @@ internal class NativeStream(
             hdrStreamFocused = focused
             DiagLog.i("Window", if (focused) "HDR stream: focus back in DELOS" else "HDR stream: focus left DELOS") // l10n-ignore
             input.focusChanged(focused)
-            console?.setInFront(focused)
+            front.changed(focused)
             clipboardSync.handleFocusChange(focused)
         }.apply { isRepeats = false }
     }
@@ -1488,7 +1495,7 @@ internal class NativeStream(
             it.measurements = StreamMeasurements(
                 window.incomingFps, window.decodeMs ?: -1f, -1f, window.handOffMs ?: -1f, presents?.completeToSwapMs ?: -1f, presents?.lowFps ?: -1f,
                 window.receiveMbps ?: -1f, window.jitterMs ?: -1f, refreshHz, presents?.intervalsMs,
-                LinuxPresentTimes.judderPerSecond(presents?.intervalsMs, frameGenRates?.get(0)?.takeIf { r -> r > 0f }?.let { r -> Math.round(r) } ?: Math.round(prefConfig.fps)), latency?.avgMs,
+                LinuxPresentTimes.judderPerSecond(presents?.intervalsMs, frameGenRates?.get(0)?.takeIf { r -> r > 0f }?.let { r -> Math.round(r) } ?: consoleVideo?.arrivalFps ?: Math.round(prefConfig.fps)), latency?.avgMs,
                 presents?.renderMs?.takeIf { r -> r >= 0f }, null, null, requestedBitrateKbps ?: prefConfig.bitrate, null,
             )
         })

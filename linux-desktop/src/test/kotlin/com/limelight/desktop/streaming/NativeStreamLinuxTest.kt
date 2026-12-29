@@ -118,6 +118,64 @@ class NativeStreamLinuxTest {
         }
     }
 
+    /** Whatever takes the input away, the touch controls let go: a latched button would stay down in the game. */
+    @Test fun aLostWindowAndTheMenuLetGoOfTheTouchControls() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-controls").toFile()
+        try {
+            val app = Context(root, root, ShellText("en"))
+            val stream = NativeStream(app, Intent().setClassName(app, DelosStreamActivity::class.java.name)) {}
+            var stick = 0
+            EventQueue.invokeAndWait {
+                val controls = com.limelight.binding.input.geranos.GeranosControls({ _, _, leftY, _, _, _, _ -> stick = leftY }, app,
+                    com.limelight.binding.input.geranos.GeranosSettings(), com.limelight.shell.side.PlatformSide.PC, 75, null)
+                controls.layOut(1280, 800, 8.4f)
+                controls.show()
+                @Suppress("UNCHECKED_CAST")
+                (NativeStream::class.java.getDeclaredField("touchControls\$delegate").apply { isAccessible = true }.get(stream) as
+                    androidx.compose.runtime.MutableState<com.limelight.binding.input.geranos.GeranosControls?>).value = controls
+                val input = StreamInput(stream) {}
+                for ((away, back) in listOf<Pair<() -> Unit, () -> Unit>>({ input.focusChanged(false) } to { input.focusChanged(true) }, { input.menuChanged(true) } to { input.menuChanged(false) })) {
+                    controls.down(1, 170f, 630f)
+                    controls.move(1, 170f, 560f)
+                    assertTrue(stick > 0, "the stick is up")
+                    away()
+                    assertEquals(0, stick, "and at rest")
+                    controls.up(1)
+                    back()
+                }
+                controls.remove()
+            }
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    /** A picture that was decoded but never drawn is none: a still desktop sends no other, and the tunnel would fly without end. */
+    @Test fun aPictureThatCannotBeDrawnFailsToStart() {
+        linux()
+        val root = Files.createTempDirectory("delos-native-not-drawn").toFile()
+        try {
+            val app = Context(root, root, ShellText("en"))
+            val started = CopyOnWriteArrayList<Intent>()
+            app.activityStarter = { started += it }
+            val stream = NativeStream(app, Intent().setClassName(app, DelosStreamActivity::class.java.name), noFrameMs = 200) {}
+            stream.renderer.setupVideo(NativeMoonlightConnection.VIDEO_FORMAT_H264, 64, 36, 60)
+            stream.renderer.startVideo()
+            stream.onConnectionStarted()
+            assertTrue(stream.renderer.onGpuFramePresented(0, 1L, 64, 36, 1, 0L))
+            assertEquals(1L, stream.renderer.renderCounters().delivered)
+            val deadline = System.nanoTime() + 5_000_000_000L
+            while (started.isEmpty() && System.nanoTime() < deadline) {
+                Thread.sleep(20)
+                EventQueue.invokeAndWait {}
+            }
+            assertEquals(StreamResultKind.FAILED_TO_START, StreamResult.take(started.single())?.kind)
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
     /**
      * The stream menu in the HDR stream window's interface (DELOS-STREAM/DELOS-linux#7): the stream's overlays composed off screen as
      * [HdrOverlayScene] composes them show nothing until the menu opens, then the menu, drawn over most of the picture.

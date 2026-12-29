@@ -223,6 +223,8 @@ class StreamStatsPanel internal constructor(
             LaunchedEffect(unroll) {
                 // The menu's first frame (its whole composition) is done on the next one: the roll-up starts there
                 if (!unroll) withFrameNanos { }
+                // Back from the menu Full first leaves its own place, where the controls of DELOS Geranos show again: it unrolls in the next one
+                else if (content.roll.box.value < 1f && controls.value.isNotEmpty() && !appearance.reducedMotion) kotlinx.coroutines.delay(PLACE_CHANGE_MS)
                 content.roll.to(unroll, appearance.reducedMotion)
             }
             // Beside the controls of DELOS Geranos; under the open menu they are covered, and what stays has its own place there
@@ -259,6 +261,8 @@ class StreamStatsPanel internal constructor(
     }
 
     companion object {
+        private const val PLACE_CHANGE_MS = com.limelight.shell.ui.Motion.INFO_OUT + 100L
+
         /** The panel over [activity]'s stream, until the stream ends; it appears once the stream has arrived ([onStreamArrived]). */
         @JvmStatic
         fun attach(activity: StreamSession, compact: Boolean, enabled: Boolean): StreamStatsPanel {

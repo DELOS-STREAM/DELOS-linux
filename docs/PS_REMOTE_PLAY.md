@@ -176,7 +176,8 @@ carry no controller index; multiple-controller support is outside this specifica
     The PlayStation preference is `ps_dualsense_usb`, not the general "bind all USB" option.
 18. Microphone (spec 8.5): the PlayStation setting (Audio tab) asks for the record-audio permission; during a stream the
     voice source at 48 kHz mono goes out as 40-byte Opus frames (constant 32 kbit/s, restricted low delay), each datagram
-    with the two frames before it. The PS stream menu's More page mutes it (MIC_TOGGLE).
+    with the two frames before it. The PS stream menu's More page mutes it (MIC_TOGGLE). On Linux
+    the microphone is open only while the stream is in front; the player's own mute stays over that.
 19. Handheld controls: with a pad that is not a PlayStation pad, Select is the touchpad click and,
     held, Create. Guide is the PS button, and so is the Back key of a handheld or a controller (the Odin's), from the press to the
     release (owner, 2026-12-28); Select + Start opens the stream menu, as do a phone's Back gesture and a TV remote's Back. Fingers

@@ -113,3 +113,52 @@ internal class PsMicrophone(
         const val PACKET = 40
     }
 }
+
+/**
+ * The microphone of a running stream: captured only while the stream is in front, with the player's own mute over that. [capture] makes the
+ * capture, not started yet, and hears when nothing comes from it any more: then it stays off for this stream. Any thread may call.
+ */
+internal class PsStreamMicrophone(inFront: Boolean, private val capture: (failed: () -> Unit) -> PsMicrophone) : AutoCloseable {
+    private var running: PsMicrophone? = null
+    private var captures = 0
+
+    /** Whether there is one to mute. */
+    @Volatile var available = true
+        private set
+
+    @Volatile var muted = false
+        set(value) = synchronized(this) {
+            field = value
+            running?.muted = value
+        }
+
+    var inFront = inFront
+        set(value) = synchronized(this) {
+            field = value
+            follow()
+        }
+
+    init { synchronized(this) { follow() } }
+
+    private fun follow() {
+        val wanted = available && inFront
+        if (wanted == (running != null)) return
+        if (!wanted) {
+            running?.close()
+            running = null
+            return
+        }
+        val number = ++captures
+        running = capture { died(number) }.also {
+            it.muted = muted
+            it.start()
+        }
+    }
+
+    private fun died(number: Int) = synchronized(this) { if (number == captures) close() }
+
+    override fun close() = synchronized(this) {
+        available = false
+        follow()
+    }
+}

@@ -161,7 +161,6 @@ internal fun StreamLayer(stream: NativeStream, hdr: Boolean) {
         // The pad is at rest for the PC exactly while the menu is open, and held keys and buttons are let go as it opens, however it opened
         LaunchedEffect(stream) { snapshotFlow { stream.menu?.isOpen == true }.collect {
             stream.input.menuChanged(it)
-            if (it) stream.touchControls?.release()
         } }
         LaunchedEffect(stream) {
             while (true) {
