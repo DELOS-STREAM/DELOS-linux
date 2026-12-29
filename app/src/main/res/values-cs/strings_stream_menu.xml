@@ -41,7 +41,6 @@
     <string name="stream_menu_row_task_manager">Správce úloh</string>
     <string name="stream_menu_row_zoom">Přiblížení</string>
     <string name="stream_menu_row_mouse_mode">Režim myši</string>
-    <string name="stream_menu_row_onscreen_controls">Ovládání na obrazovce</string>
     <string name="stream_menu_row_android_keyboard">Otevřít klávesnici Androidu</string>
     <string name="stream_menu_row_steam_keyboard">Otevřít klávesnici Steamu</string>
     <string name="stream_menu_row_onscreen_keyboard">Otevřít klávesnici na obrazovce</string>

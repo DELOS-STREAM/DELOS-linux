@@ -296,21 +296,19 @@ sensor threads) for this stream and keeps it automatically (`MenuAutoSave`, like
 
 ## Hidden key-layout settings
 
-The touch-mouse and on-screen gamepad settings that issue #65 hid are visible again (handhelds have touchscreens):
+The touch-mouse settings that issue #65 hid are visible again (handhelds have touchscreens):
 Controls → Mouse and touch lists the touchscreen mode, absolute mouse mode, trackpad and touch sensitivity, drag and drop,
-axis swap and remembered zoom and pan; Controls → On-screen controls lists show, opacity, hide with a gamepad, vibration,
-L3/R3 only, Guide button, free stick and reset; with DELOS Geranos on, its own rows instead ([gui/GERANOS.md](gui/GERANOS.md)). A touchscreen mode chosen in the stream menu applies at once and becomes the
+axis swap and remembered zoom and pan; Controls → Touch controls, the first section, lists DELOS Geranos ([gui/GERANOS.md](gui/GERANOS.md)). A touchscreen mode chosen in the stream menu applies at once and becomes the
 saved touchscreen mode (there is no separate "Remember mouse mode" switch any more).
 
 On a device without a touchscreen (Android TV; `PackageManager.FEATURE_TOUCHSCREEN`) the touch-only rows are hidden in
 Settings, its search and App settings: the touchscreen mode, trackpad and touch sensitivity, axis swap, drag and drop,
-multi-touch gestures, remembered zoom and pan, and every on-screen controls row (`shell/settings/TouchOnlySettings.kt`, one
+multi-touch gestures, remembered zoom and pan, and every row of the touch controls (`shell/settings/TouchOnlySettings.kt`, one
 key set for both screens). Absolute mouse mode also steers a physical mouse and stays.
 
 Still hidden: the settings that exist only for the key-layout overlay (`KeyBoardController`, no longer offered in the
-stream menu): show at start (`checkbox_enable_keyboard`), the layout list, square buttons, reset, import and export of that
-layout, and the catalog copy of the on-screen controls opacity, which Controls shows as its own row (`OscOpacity`). Only
-the UI is affected: the XML entries, defaults and stored values stay. `shell/settings/PhoneOnlySettings.kt` is the single
+stream menu): show at start (`checkbox_enable_keyboard`), the layout list, square buttons, opacity (`seekbar_key_grid_opacity`), floating sticks
+(`checkbox_key_grid_free_stick`), reset, import and export of that layout. Only the UI is affected: the XML entries, defaults and stored values stay. `shell/settings/PhoneOnlySettings.kt` is the single
 switch. `SettingsCatalog.all` still lists every key; the screens use `SettingsCatalog.visible`, and section headings
 disappear with their last item.
 

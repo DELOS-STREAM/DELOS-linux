@@ -133,7 +133,7 @@
     <string name="debug_reset_description">将原始参数恢复为自定义。启用开关保持不变。</string>
 
     <string name="debug_osc_label">预览屏幕按键</string>
-    <string name="debug_osc_description">不串流也能使用你的屏幕按键：试试每个按键、方向键和摇杆，不会发送任何内容。角落的齿轮可编辑布局，与串流中一致。</string>
+    <string name="debug_osc_description">不串流也能使用你的屏幕按键：试试每个按键、方向键和摇杆，不会发送任何内容。</string>
 
     <string name="debug_no_pads_label">未连接手柄</string>
     <string name="debug_no_pads_description">连接手柄后会立即显示在这里。掌机的内置按键算作一个手柄。</string>

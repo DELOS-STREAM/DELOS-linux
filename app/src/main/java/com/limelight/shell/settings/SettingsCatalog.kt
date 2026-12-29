@@ -1,6 +1,7 @@
 package com.limelight.shell.settings
 
 import com.limelight.binding.input.geranos.GeranosPrefs
+import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.ShellText
 import com.limelight.shell.platform.LocaleList
@@ -66,6 +67,8 @@ data class SettingSpec(
     val unit: String = "",
     val dependency: String? = null,
     val url: String? = null,
+    /** The name of the row that lists it: its key, or the id of a second place ([GeranosPrefs.PLACES]). */
+    val row: String = key,
 ) {
     val icon: String get() = settingIcon(key) ?: tab.icon
 }
@@ -146,7 +149,6 @@ fun settingIcon(key: String): String? = when (key) {
     "list_rumble_feel" -> Symbols.PRESET
     "controller_rumble_intensity" -> Symbols.EQUALIZER
     "checkbox_vibrate_fallback" -> Symbols.DEVICE_VIBRATION
-    "checkbox_vibrate_osc" -> Symbols.OSC_HAPTICS
     GeranosPrefs.ENABLED -> Symbols.DELOS_GERANOS
     GeranosPrefs.LAYOUT -> Symbols.GERANOS_LAYOUT
     GeranosPrefs.MAIN -> Symbols.GERANOS_MAIN
@@ -158,6 +160,7 @@ fun settingIcon(key: String): String? = when (key) {
     GeranosPrefs.SIZE -> Symbols.GERANOS_SIZE
     GeranosPrefs.TOGGLES -> Symbols.GERANOS_TOGGLES
     GeranosPrefs.HAPTICS -> Symbols.GERANOS_HAPTICS
+    GeranosPrefs.RUMBLE -> Symbols.DEVICE_VIBRATION
     "checkbox_vibrate_keyboard" -> Symbols.KEYBOARD_HAPTICS
     "checkbox_enable_device_rumble" -> Symbols.DEVICE_FORCE
     "seekbar_vibrate_fallback_strength" -> Symbols.STRENGTH
@@ -184,7 +187,7 @@ fun settingIcon(key: String): String? = when (key) {
     "checkbox_smart_clipboard_sync" -> Symbols.CLIPBOARD_SYNC
     "checkbox_smart_clipboard_sync_toast" -> Symbols.NOTIFICATIONS
     "checkbox_hide_clipboard_content" -> Symbols.CLIPBOARD_PRIVACY
-    "seekbar_keyboard_axi_opacity", "seekbar_osc_opacity", "seekbar_osc_free_analog_stick_opacity", GeranosPrefs.OPACITY -> Symbols.OPACITY
+    "seekbar_keyboard_axi_opacity", PreferenceConfiguration.KEY_GRID_OPACITY, GeranosPrefs.OPACITY -> Symbols.OPACITY
     "checkbox_system_text_keyboard" -> Symbols.ANDROID_KEYBOARD
     "onscreen_keyboard_autofit" -> Symbols.FIT_SCREEN
     "seekbar_onscreen_keyboard_height" -> Symbols.HEIGHT
@@ -201,12 +204,8 @@ fun settingIcon(key: String): String? = when (key) {
     "checkbox_ambient_remove_letterbox" -> Symbols.ASPECT_RATIO
     "checkbox_enable_pip" -> Symbols.PICTURE_IN_PICTURE
     "checkbox_window_fullscreen" -> Symbols.FULLSCREEN
-    "checkbox_show_onscreen_controls" -> Symbols.JOYSTICK
-    "checkbox_hide_osc_when_has_gamepad" -> Symbols.VISIBILITY_OFF
-    "checkbox_only_show_L3R3" -> Symbols.BUTTON_L3R3
-    "checkbox_show_guide_button" -> Symbols.GUIDE_BUTTON
-    "checkbox_enable_analog_stick_new" -> Symbols.FREE_STICK
-    "option_reset_osc_preference", "option_reset_osc" -> Symbols.RESET
+    PreferenceConfiguration.KEY_GRID_FREE_STICK -> Symbols.FREE_STICK
+    "option_reset_osc" -> Symbols.RESET
     "checkbox_enable_keyboard" -> Symbols.KEYBOARD
     "checkbox_enable_clear_default_special_button" -> Symbols.CLEAR_DEFAULTS
     "checkbox_enable_keyboard_square" -> Symbols.SQUARE_BUTTONS
@@ -241,7 +240,7 @@ class SettingsCatalog(context: Context) {
     /** Every row of the XML catalogue, in the language of the last build. */
     val all: List<SettingSpec> get() = rows.all
 
-    /** Presentation-ordered rows for settings and search, without the [PhoneOnlySettings] items. */
+    /** Presentation-ordered rows for settings and search, without the [PhoneOnlySettings] items; a setting with a second place is there twice. */
     val visible: List<SettingSpec> get() = rows.visible
 
     /** Rebuilds the rows for the language of [resources] when it differs from the one they were built for. */
@@ -251,8 +250,13 @@ class SettingsCatalog(context: Context) {
 
     private fun build(resources: ShellText): Rows {
         val all = read(resources)
+        val touch = all.first { it.key == GeranosPrefs.ENABLED }
+        // The touch controls decide whether these show and act, not what they depend on in their own section
+        val places = GeranosPrefs.PLACES.map { (row, key) ->
+            all.first { it.key == key }.copy(row = row, category = touch.category, section = touch.section, tab = touch.tab, dependency = null)
+        }
         return Rows(resources.configuration.locales, all,
-            all.filterNot { PhoneOnlySettings.isHidden(it.key) }.sortedBy { SettingsLayout.order(it.key) })
+            (all.filterNot { PhoneOnlySettings.isHidden(it.key) } + places).sortedBy { SettingsLayout.order(it.row) })
     }
 
     private fun read(resources: ShellText): List<SettingSpec> {

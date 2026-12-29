@@ -1,5 +1,6 @@
 package com.limelight.ps
 
+import com.limelight.binding.input.geranos.GeranosMigration
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.SharedPreferences
@@ -245,6 +246,7 @@ object PsPrefs {
                 .apply()
         }
         migratePacing(prefs)
+        GeranosMigration.migrate(prefs)
         return prefs
     }
 

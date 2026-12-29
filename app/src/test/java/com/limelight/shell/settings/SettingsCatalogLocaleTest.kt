@@ -36,7 +36,7 @@ class SettingsCatalogLocaleTest {
         assertSame("same German locale: retain the catalog", german, catalog.all)
         assertSame("same German locale: retain presentation rows", germanVisible, catalog.visible)
         assertEquals(catalog.all.filterNot { PhoneOnlySettings.isHidden(it.key) }
-            .sortedBy { SettingsLayout.order(it.key) }, catalog.visible)
+            .sortedBy { SettingsLayout.order(it.key) }, catalog.visible.filter { it.row == it.key })
     }
 
     @Test fun theTabsReadTheirTextFromTheGivenResources() {

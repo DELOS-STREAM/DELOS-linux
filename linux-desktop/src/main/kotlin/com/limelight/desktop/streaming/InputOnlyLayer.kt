@@ -22,7 +22,7 @@ import com.limelight.shell.ui.systemAccentHue
 
 /**
  * An input-only stream's message in place of the picture (Android: InputOnlyOverlay.android.kt): over the empty picture and under the
- * on-screen controls, which it keeps clear of. It leaves while the stream menu is open. The pointer goes past it to the stream.
+ * touch controls, which it keeps clear of. It leaves while the stream menu is open. The pointer goes past it to the stream.
  */
 @Composable
 internal fun InputOnlyLayer(stream: NativeStream) {
@@ -32,8 +32,7 @@ internal fun InputOnlyLayer(stream: NativeStream) {
     CompositionLocalProvider(LocalDelosColors provides colors, LocalReducedMotion provides appearance.reducedMotion) {
         Stage(appearance.stageSize) {
             val k = LocalStage.current.dpPerPx * LocalDensity.current.density
-            val controls = stream.virtualController?.elements.orEmpty().filter { it.visible }
-                .map { HintBox(it.left / k, it.top / k, (it.left + it.width) / k, (it.top + it.height) / k) }
+            val controls = stream.touchControls?.bounds().orEmpty().map { HintBox(it.left / k, it.top / k, it.right / k, it.bottom / k) }
             InputOnlyMessage(stream.menu?.isOpen != true, controls, streamHint(stream.resources, currentTutorialInput(), rememberTutorialDevice(prefs)))
         }
     }

@@ -1,11 +1,16 @@
 package com.limelight.shell.settings
 
+import com.limelight.binding.input.geranos.GeranosPrefs
 import com.limelight.shell.platform.Activity
 import com.limelight.shell.platform.ShellText
 import com.limelight.shell.ui.formatLaunchStreamParameters
 import com.limelight.R
 import com.limelight.binding.video.VrrMode
 import com.limelight.preferences.PreferenceConfiguration
+import com.limelight.shell.ui.text
+import com.limelight.utils.RumbleCapabilities
+import com.limelight.utils.RumblePreferences
+import com.limelight.utils.RumblePresets
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -45,6 +50,8 @@ data class SettingsCapabilities(
     val largeScreen: Boolean = false,
     // What the video decoders run: the resolution and frame rate rows leave out what they cannot
     val decoding: DecoderLimits = DecoderLimits.NONE,
+    // This device's own motor; null without one
+    val rumble: RumbleCapabilities? = null,
 ) {
     /** Whether [values] keep the picture beside a cutout this screen has (Camera cutout, [CameraCutout.BESIDE]). */
     private fun besideCutout(values: Map<String, *>): Boolean = cutoutWidth > 0 && cutoutHeight > 0 && CameraCutout.beside(values)
@@ -91,7 +98,7 @@ data class SettingsCapabilities(
      * On the rows that make up the video mode, why the mode of [values] does not run here and what a stream starts with instead
      * ([DecoderLimits.closest], from the codecs [allowed] by the host); null for every mode that may run.
      */
-    fun decoderNote(res: ShellText, key: String, values: Map<String, *>, allowed: Set<VideoCodec> = VideoCodec.entries.toSet()): String? {
+    private fun decoderNote(res: ShellText, key: String, values: Map<String, *>, allowed: Set<VideoCodec> = VideoCodec.entries.toSet()): String? {
         if (key !in VIDEO_MODE_ROWS) return null
         val request = videoRequest(values)?.copy(allowed = allowed) ?: return null
         if (decoding.runs(request) != Decoding.CANNOT) return null
@@ -99,6 +106,12 @@ data class SettingsCapabilities(
         return res.getString(R.string.help_note_decoder, formatLaunchStreamParameters(request.width, request.height,
             request.codec?.label ?: res.getString(R.string.stream_loader_codec_auto), request.fps, request.hdr), used.label())
     }
+
+    /** Why the choice of a row does not run on this device as it says: a video mode ([decoderNote]), a rumble feel the motor has no technique for. */
+    fun note(res: ShellText, key: String, values: Map<String, *>, allowed: Set<VideoCodec> = VideoCodec.entries.toSet()): String? =
+        if (key == RumblePreferences.FEEL) RumblePresets.values().firstOrNull { it.value == values[key] }?.let { rumble?.unavailableReason(it.profile.technique) }
+            ?.let { res.getString(R.string.stream_menu_rumble_problem, it.text(res)) }
+        else decoderNote(res, key, values, allowed)
 
     private fun deviceChoices(res: ShellText, spec: SettingSpec, values: Map<String, *>): List<SettingChoice> = when (spec.key) {
         "list_resolution" -> {
@@ -185,7 +198,7 @@ data class SettingsCapabilities(
             if (!device.usbHost) hidden += setOf("checkbox_usb_driver", "checkbox_usb_bind_all", "checkbox_dualsense_usb", "checkbox_sound_on_device",
                 com.limelight.ps.PsPrefs.SOUND_ON_DEVICE)
             if (!device.pictureInPicture || device.fireOs) hidden += "checkbox_enable_pip"
-            if (!device.vibrator) hidden += setOf("checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_vibrate_osc", "checkbox_vibrate_keyboard", "checkbox_enable_device_rumble", "list_rumble_feel")
+            if (!device.vibrator) hidden += setOf("checkbox_vibrate_fallback", "seekbar_vibrate_fallback_strength", "checkbox_vibrate_keyboard", "checkbox_enable_device_rumble", "list_rumble_feel", GeranosPrefs.RUMBLE)
             if (!device.amplitudeControl) hidden += "seekbar_vibrate_fallback_strength"
             val hdr10 = device.hdr10
             val main10 = device.main10
@@ -204,7 +217,7 @@ data class SettingsCapabilities(
                 pyroWave, delosOutput,
                 largest?.let { max(it.width, it.height) } ?: 0, largest?.let { min(it.width, it.height) } ?: 0,
                 device.cutoutFree?.first ?: 0, device.cutoutFree?.second ?: 0, device.largeScreen,
-                DecoderLimitsStore(activity).limits())
+                DecoderLimitsStore(activity).limits(), RumbleCapabilities.get(activity).takeIf { device.vibrator })
         }
 
         private val VIDEO_MODE_ROWS = setOf("list_resolution", "list_fps", "video_format", "checkbox_enable_hdr")

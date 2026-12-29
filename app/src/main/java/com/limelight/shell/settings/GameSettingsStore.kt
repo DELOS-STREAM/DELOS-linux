@@ -2,6 +2,7 @@ package com.limelight.shell.settings
 
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.SharedPreferences
+import com.limelight.binding.input.geranos.GeranosPrefs
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.data.ProfileStore
 import com.limelight.utils.RumblePreferences
@@ -99,23 +100,25 @@ class GameSettingsStore(private val base: SharedPreferences, pc: String, appId: 
          * swipe and Back opens the game bar, whose help depends on the buttons), the second screen of this device, actions and
          * links, and the hidden key-layout settings. "Use external display" and "Claim all USB devices" describe the device, not a
          * game, and are read where no game is known (the launch choosing a screen, the USB driver service), so they stay app-wide
-         * too. The on-screen controls' opacity is hidden in the catalog only because Controls shows it as its own row, so it stays
-         * per game.
+         * too.
          */
         val APP_WIDE: Set<String> = setOf(
             "ui_sounds", "ui_haptics", "ui_stream_menu_buttons", "ui_stream_menu_swipe", PreferenceConfiguration.BACK_GAME_BAR_PREF_STRING,
             "display_second_role", "display_main_screen", "display_companion_dim", "display_companion_dim_minutes",
             "checkbox_enable_fullexdisplay", "checkbox_usb_bind_all",
-            "link_test", "link_use_recommended", "import_special_button_file", "option_help_custom_keys", "option_reset_osc_preference",
+            "link_test", "link_use_recommended", "import_special_button_file", "option_help_custom_keys",
             "gpu_benchmark_run",
-        ) + (PhoneOnlySettings.KEYS - OscOpacity.KEY)
+        ) + PhoneOnlySettings.KEYS
 
         /** The tabs a game can override, in the order of the global settings; Appearance, Covers, Devices and About stay app-wide. */
         val TABS = listOf(SettingsTab.STREAM, SettingsTab.DISPLAY, SettingsTab.AUDIO, SettingsTab.CONTROLS)
 
         /** A tab's per-game rows: every row of it in the global settings ([SettingsLayout], same sections and order) but the [APP_WIDE] ones. */
-        fun rowKeys(tab: SettingsTab): List<String> =
+        fun rows(tab: SettingsTab): List<String> =
             SettingsLayout.sections.filter { it.tab == tab }.flatMap { it.keys }.filter { it !in APP_WIDE }
+
+        /** The settings of a tab's [rows], each once: a second place ([GeranosPrefs.PLACES]) is no setting of its own. */
+        fun rowKeys(tab: SettingsTab): List<String> = rows(tab).filter { it !in GeranosPrefs.PLACES }
 
         val STREAM_KEYS = rowKeys(SettingsTab.STREAM)
         val DISPLAY_KEYS = rowKeys(SettingsTab.DISPLAY)
@@ -148,7 +151,8 @@ class GameSettingsStore(private val base: SharedPreferences, pc: String, appId: 
         val KEYS: Set<String> = ROW_KEYS.flatMapTo(LinkedHashSet(), ::storedKeys)
         internal const val EXTRA = "com.limelight.shell.GAME_SETTINGS"
 
-        private const val GAME_PREFIX = "ui_game_"
+        /** What every per-game key of a profile's settings starts with. */
+        internal const val GAME_PREFIX = "ui_game_"
 
         /** The length of the UUID in [pcPrefix] and the underscore after it. */
         private const val UUID_PART = 36 + 1

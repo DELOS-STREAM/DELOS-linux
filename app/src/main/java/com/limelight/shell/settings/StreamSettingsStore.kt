@@ -1,5 +1,6 @@
 package com.limelight.shell.settings
 
+import com.limelight.binding.input.geranos.GeranosPrefs
 import com.limelight.shell.platform.SharedPreferences
 import com.limelight.shell.platform.ShellText
 import com.limelight.R
@@ -61,6 +62,8 @@ class StreamSettingsStore(val catalog: SettingsCatalog, private val settings: ()
             UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.SHARPEN_ONLY) return false
         if (spec.key == "pref_low_latency_frame_balance" &&
             (state.value["frame_pacing"] == "fast-vsync" || state.value["frame_pacing"] == "phase-lock")) return false
+        // The game's rumble for touch play and what shapes it there: nothing of a game vibrates while Gamepad rumble is off
+        if ((spec.key == GeranosPrefs.RUMBLE || spec.row in GeranosPrefs.PLACES) && state.value["checkbox_enable_rumble"] == false) return false
         if (spec.key == "seekbar_gyro_smoothing" && !gyroSourceEnabled(gamepadSensorSdk, state.value)) return false
         if (gpu != null) {
             val pearlMode = UpscalerMode.fromValue(state.value["list_sgsr_quality"] as? String) == UpscalerMode.PEARL

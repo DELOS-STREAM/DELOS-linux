@@ -38,7 +38,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.limelight.DelosStreamActivity;
 import com.limelight.LimeLog;
 import com.limelight.R;
-import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutController;
+import com.limelight.binding.input.keyboard.KeyBoardLayoutController;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.ui.ExternalControllerView;
 

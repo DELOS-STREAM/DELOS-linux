@@ -14,9 +14,9 @@ import android.widget.FrameLayout
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import com.limelight.binding.input.ControllerHandler
-import com.limelight.binding.input.OnScreenControls
-import com.limelight.binding.input.virtual_controller.OscStyle
+import com.limelight.binding.input.OscStyle
 import com.limelight.nvstream.input.ControllerPacket
+import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.ui.EaseOut
 import com.limelight.shell.ui.Motion
@@ -28,6 +28,9 @@ import kotlin.math.hypot
 /** Takes the camera's mouse movement, in counts. */
 fun interface GeranosMouse { fun move(dx: Short, dy: Short) }
 
+/** A finger on the console's touchpad: a `MoonBridge.LI_TOUCH_EVENT_*`, its id, and its place from 0 to 1 over the pad (`PsConnection.touchpadContact`). */
+fun interface GeranosTouchpad { fun contact(event: Byte, id: Int, x: Float, y: Float) }
+
 /** Learns where the visible controls stand, pixels of the frame they lie on; empty while they are hidden. */
 fun interface GeranosPlaces { fun changed(places: List<RectF>) }
 
@@ -38,7 +41,8 @@ fun interface GeranosPlaces { fun changed(places: List<RectF>) }
 class GeranosControls(
     private val pad: ControllerHandler?, private val frame: FrameLayout, context: Context,
     settings: GeranosSettings, private var haptics: Boolean, side: PlatformSide, opacity: Int, private val mouse: GeranosMouse?,
-) : OnScreenControls {
+    private val touchpad: GeranosTouchpad? = null,
+) {
     private val playStation = side == PlatformSide.PLAYSTATION
     // PlayStation has no mouse and a touchpad to click
     private var settings = here(settings)
@@ -71,41 +75,35 @@ class GeranosControls(
         view.layOut()
     }
 
-    override fun isShown() = wanted
-    override fun isEditing() = false
+    /** Whether the player wants them visible, unaffected by a temporary hide. */
+    val isShown get() = wanted
 
-    override fun show() {
+    fun show() {
         wanted = true
         if (view.parent == null) frame.addView(view, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
         view.visibility = View.VISIBLE
         view.findPlaces()
     }
 
-    override fun hide(temporary: Boolean) {
+    /** Hides them; a [temporary] hide (Picture-in-Picture) keeps [isShown]. */
+    fun hide(temporary: Boolean) {
         view.release()
         view.visibility = View.GONE
         view.findPlaces()
         if (!temporary) wanted = false
     }
 
-    override fun remove() {
+    /** Takes them off the stream for good. */
+    fun remove() {
         hide(false)
         frame.removeView(view)
     }
 
-    override fun toggle(): Boolean {
-        if (wanted) hide(false) else show()
-        return wanted
-    }
+    /** Lays them out on the frame they are drawn in, and again whenever its size changes. */
+    fun refreshLayout() = view.layOut()
 
-    override fun setOpacity(percent: Int) {
-        opacity = percent / 100f
-        view.invalidate()
-    }
-
-    override fun refreshLayout() = view.layOut()
-
-    override fun addBounds(out: MutableList<RectF>) = view.addBounds(out)
+    /** Adds the room each control takes to [out], in px of the frame they are drawn in; nothing while they are hidden. */
+    fun addBounds(out: MutableList<RectF>) = view.addBounds(out)
 
     @SuppressLint("ViewConstructor")
     private inner class GeranosView(context: Context) : View(context), Choreographer.FrameCallback {
@@ -132,6 +130,11 @@ class GeranosControls(
         private val sent = PadState()
         private val state = PadState()
         private var resend = 0
+
+        /** The finger the console knows on its touchpad. */
+        private var padSent = false
+        private var padX = 0f
+        private var padY = 0f
         private val main = Handler(Looper.getMainLooper())
 
         // A lost packet must not leave a stick or a button held: the last state goes out three more times
@@ -158,7 +161,10 @@ class GeranosControls(
             val room = width - insetLeft - (cutout?.right ?: 0)
             val layout = GeranosLayout(room / pxPerMm, (height - (cutout?.bottom ?: 0)) / pxPerMm, settings, topRoom / pxPerMm, leastRoom / pxPerMm)
             glided = 1f
-            val next = GeranosTouch(layout) { if (haptics) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY) }
+            val next = GeranosTouch(layout) {
+                // The motor plays one vibration at a time: a tick would end the game's rumble, which lasts until its next value
+                if (haptics && pad?.isGameRumbling != true) performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+            }
             touch = next
             visible = FloatArray(layout.controls.size) { if (next.shown(layout.controls[it])) 1f else 0f }
             findPlaces(anew = true)
@@ -310,12 +316,23 @@ class GeranosControls(
                 val dy = (touch.mouseY * COUNTS_PER_MM).toInt()
                 if (dx != 0 || dy != 0) { mouse?.move(dx.toShort(), dy.toShort()); touch.takeMouse(dx / COUNTS_PER_MM, dy / COUNTS_PER_MM) }
             }
-            if (state == sent) return
-            sent.set(state)
-            report(sent)
-            resend = RESENDS
-            main.removeCallbacks(resender)
-            main.postDelayed(resender, RESEND_MS)
+            // The finger is on the pad before its click and leaves it after
+            if (touch.padHeld && (!padSent || touch.padX != padX || touch.padY != padY)) {
+                padX = touch.padX; padY = touch.padY
+                touchpad?.contact(if (padSent) MoonBridge.LI_TOUCH_EVENT_MOVE else MoonBridge.LI_TOUCH_EVENT_DOWN, PAD_FINGER, padX, padY)
+                padSent = true
+            }
+            if (state != sent) {
+                sent.set(state)
+                report(sent)
+                resend = RESENDS
+                main.removeCallbacks(resender)
+                main.postDelayed(resender, RESEND_MS)
+            }
+            if (!touch.padHeld && padSent) {
+                padSent = false
+                touchpad?.contact(MoonBridge.LI_TOUCH_EVENT_UP, PAD_FINGER, padX, padY)
+            }
         }
 
         private fun report(state: PadState) {
@@ -359,7 +376,7 @@ class GeranosControls(
             touch.layout.controls.forEachIndexed { i, control ->
                 val shown = visible[i]
                 if (shown <= 0f) return@forEachIndexed
-                val on = touch.isDown(control.button) || (control.button == GeranosButton.MORE && touch.open)
+                val on = touch.isDown(control.button) || (control.button == GeranosButton.MORE && touch.open) || (control.button == GeranosButton.TOUCHPAD && touch.padHeld)
                 val x = onTheWay(i * 3, control.x) * pxPerMm
                 val y = onTheWay(i * 3 + 1, control.y) * pxPerMm
                 val radius = onTheWay(i * 3 + 2, control.radius) * pxPerMm * (.7f + .3f * shown) * if (on) .94f else 1f
@@ -388,8 +405,8 @@ class GeranosControls(
             val k = if (reach > 1f) 1f / reach else 1f
             val cx = (if (stick.held) stick.baseX else onTheWay(at, stick.baseX)) * pxPerMm
             val cy = (if (stick.held) stick.baseY else onTheWay(at + 1, stick.baseY)) * pxPerMm
-            OscStyle.drawStick(canvas, cx, cy, radius, 0f, cx + stick.x * k * GeranosStick.TRAVEL * pxPerMm, cy + stick.y * k * GeranosStick.TRAVEL * pxPerMm,
-                radius / 2, stick.held, false, opacity, density)
+            OscStyle.drawStick(canvas, cx, cy, radius, cx + stick.x * k * GeranosStick.TRAVEL * pxPerMm, cy + stick.y * k * GeranosStick.TRAVEL * pxPerMm,
+                radius / 2, stick.held, opacity, density)
         }
 
         /** What a button says; null for the cross, which gets an arrow. */
@@ -415,6 +432,9 @@ class GeranosControls(
 
     companion object {
         private const val RESENDS = 3
+
+        /** Away from the fingers of a pad's own touchpad, of the stream (both from 0) and of the companion screen (from 0x70). */
+        private const val PAD_FINGER = 0x60
         private const val RESEND_MS = 25L
         private const val FIRST_FRAME = .008f
 
@@ -441,7 +461,7 @@ class GeranosControls(
             GeranosButton.DOWN -> ControllerPacket.DOWN_FLAG
             GeranosButton.LEFT -> ControllerPacket.LEFT_FLAG
             GeranosButton.RIGHT -> ControllerPacket.RIGHT_FLAG
-            // As the free layout: Create is the misc button of a PlayStation stream
+            // Create is the misc button of a PlayStation stream
             GeranosButton.BACK -> if (playStation) ControllerPacket.MISC_FLAG else ControllerPacket.BACK_FLAG
             GeranosButton.START -> ControllerPacket.PLAY_FLAG
             GeranosButton.GUIDE -> ControllerPacket.SPECIAL_BUTTON_FLAG

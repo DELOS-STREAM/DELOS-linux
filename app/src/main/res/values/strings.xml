@@ -131,7 +131,7 @@
     <string name="title_checkbox_mouse_emulation">Gamepad as mouse</string>
     <string name="summary_checkbox_mouse_emulation">Long-press the Start button to toggle between gamepad and mouse mode</string>
     <string name="title_checkbox_flip_face_buttons">Swap A/B and X/Y</string>
-    <string name="summary_checkbox_flip_face_buttons">Switches the face buttons A/B and X/Y for gamepads and the on-screen controls</string>
+    <string name="summary_checkbox_flip_face_buttons">Switches the face buttons A/B and X/Y for gamepads</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Gamepad touchpad as mouse</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Forces gamepad touchpad input to control the host mouse, even when emulating a gamepad with a touchpad.</string>
     <string name="title_checkbox_gamepad_motion_sensors">External gamepad gyroscope</string>
@@ -146,7 +146,6 @@
     <string name="summary_seekbar_gyro_smoothing">Steadies the gyroscope before it is sent to the PC. 0 is off; higher values remove more jitter but add a little delay to slow aiming. Fast flicks stay responsive. Applies to the next stream; the stream menu (More) changes it live.</string>
     <string name="suffix_seekbar_gyro_smoothing">%</string>
     <string name="title_enable_rumble">Gamepad rumble</string>
-    <string name="title_rumble_feel" translatable="false">Rumble feel</string>
     <string name="summary_rumble_feel" translatable="false">How game rumble feels on this device\'s vibration motor.</string>
     <string name="summary_enable_rumble">Enable rumble feedback on supported gamepads.</string>
     <string name="category_input_settings">Input Settings</string>
@@ -155,23 +154,9 @@
     <string name="title_checkbox_mouse_nav_buttons">Mouse Back and Forward</string>
     <string name="summary_checkbox_mouse_nav_buttons">Enabling this option may break right clicking on some buggy devices</string>
 
-    <string name="category_on_screen_controls_settings">On-screen Controls Settings</string>
-    <string name="title_checkbox_show_onscreen_controls">Show on-screen controls</string>
-    <string name="summary_checkbox_show_onscreen_controls">Show virtual controller overlay on touchscreen</string>
-    <string name="title_hide_osc_when_has_gamepad">Hide with a controller</string>
-    <string name="summary_hide_osc_when_has_gamepad">Hide OSC when a physical controller is connected</string>
-    <string name="title_checkbox_vibrate_osc">Vibrate on press</string>
-    <string name="summary_checkbox_vibrate_osc">Vibrates your device to emulate rumble for the on-screen controls</string>
-    <string name="title_only_l3r3">Only L3 and R3</string>
-    <string name="summary_only_l3r3">Hide all virtual buttons except L3 and R3</string>
-    <string name="title_show_guide_button">Guide button</string>
-    <string name="summary_show_guide_button">Show the guide button on screen</string>
-    <string name="title_reset_osc">Reset on-screen controls</string>
-    <string name="summary_reset_osc">Resets all on-screen controls to their default size and position</string>
+    <string name="title_checkbox_vibrate_keyboard">Vibrate on press</string>
     <string name="dialog_title_reset_osc">Reset Layout</string>
     <string name="dialog_text_reset_osc">Are you sure you want to delete your saved on-screen controls layout?</string>
-    <string name="summary_osc_opacity">Make the on-screen controls more/less transparent</string>
-    <string name="dialog_title_osc_opacity">Change opacity</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">UI Settings</string>
@@ -339,10 +324,10 @@
     <string name="summary_import_special_button">Available in Back Menu and special keys.\nNote: Importing will overwrite current configuration, please backup accordingly.</string>
     <string name="title_special_key_layout">Special Key Layout</string>
     <string name="title_show_virtual_key">Display virtual keys on screen</string>
-    <string name="summary_show_virtual_key">Display a layer of virtual special keys on the touchscreen.\nKey opacity is shared with the virtual gamepad above.</string>
+    <string name="summary_show_virtual_key">Display a layer of virtual special keys on the touchscreen.</string>
     <string name="title_default_layout_scheme">Default layout profile</string>
     <string name="summary_default_layout_scheme">Each layout profile is initially the same (generated based on the keyboards.json file), you can delete and adjust it yourself</string>
-    <string name="summary_vibrate_keyboard">When you click the screen button, it will trigger the phone motor vibration. This option can also be used for virtual gamepad buttons.</string>
+    <string name="summary_vibrate_keyboard">When you click the screen button, it will trigger the phone motor vibration.</string>
     <string name="title_square_buttons">Normal buttons are square buttons</string>
     <string name="summary_square_buttons">Virtual button shapes are square buttons, by default they are round.</string>
     <string name="title_reset_keyboard_layout">Reset virtual keyboard layout</string>
@@ -358,10 +343,7 @@
     <string name="summary_onscreen_keyboard_autofit">Dont adjust the size and position of the keyboard automatically and allows custom size </string>
     <string name="summary_onscreen_keyboard_width">Adjust the width of the virtual full keyboard</string>
     <string name="summary_onscreen_keyboard_align_mode">How the virtual full keyboard aligns to the view port</string>
-    <string name="title_free_analog_stick">Floating sticks</string>
-    <string name="summary_free_analog_stick">Virtual gamepad left and right stick center point positions are not fixed, can be freely adjusted within a certain range of movement.</string>
-    <string name="summary_free_analog_stick_opacity">By default, only when the stick moves, the background is displayed. If you don\'t like it, you can adjust the opacity effect.</string>
-    <string name="title_free_analog_stick_opacity">Floating stick background</string>
+    <string name="title_key_grid_free_stick">Floating sticks</string>
     <string name="title_fullexdisplay_mode">External display mode</string>
     <string name="summary_fullexdisplay_mode">Allows full immersive secondary screen mode with automatically matched refresh rate and resolution. Manual settings won\'t apply in this mode. May not work with every device or display.</string>
     <string name="title_top_center_display">Align picture to top</string>

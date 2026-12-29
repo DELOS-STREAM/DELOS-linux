@@ -40,6 +40,10 @@
       "line": 97,
       "branch": 83
     },
+    "com.limelight.binding.input.keyboard": {
+      "line": 2,
+      "branch": 0
+    },
     "com.limelight.binding.input.razer": {
       "line": 74,
       "branch": 59
@@ -47,14 +51,6 @@
     "com.limelight.binding.input.touch": {
       "line": 38,
       "branch": 16
-    },
-    "com.limelight.binding.input.virtual_controller": {
-      "line": 48,
-      "branch": 37
-    },
-    "com.limelight.binding.input.virtual_controller.keyboard": {
-      "line": 2,
-      "branch": 0
     },
     "com.limelight.binding.video": {
       "line": 42,

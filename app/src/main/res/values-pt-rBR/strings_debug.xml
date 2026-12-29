@@ -135,7 +135,7 @@
     <string name="debug_reset_description">Restaura os parâmetros Original como Personalizado. A chave de ativação não muda.</string>
 
     <string name="debug_osc_label">Pré-visualizar controles na tela</string>
-    <string name="debug_osc_description">Seus controles na tela sem um stream: teste cada botão, o direcional e os analógicos, nada é enviado. A engrenagem no canto edita o layout, como em um stream.</string>
+    <string name="debug_osc_description">Seus controles na tela sem um stream: teste cada botão, o direcional e os analógicos, nada é enviado.</string>
 
     <string name="debug_no_pads_label">Nenhum controle conectado</string>
     <string name="debug_no_pads_description">Conecte um controle e ele aparece aqui na hora. Os controles integrados de um portátil contam como um.</string>

@@ -263,11 +263,11 @@ fun SettingsScreen(
     // A Pearl or Tide that is on but too slow for these settings is turned off (owner, 2026-12-14)
     LaunchedEffect(gpu) { gpu?.let { stream.turnOffWhatDoesNotFit(it) } }
     val classic = profiles.catalog.visible.filter { spec ->
-        spec.key !in (capabilities?.hidden ?: emptySet()) &&
+        spec.key !in (capabilities?.hidden ?: emptySet()) && spec.row !in (capabilities?.hidden ?: emptySet()) &&
             com.limelight.shell.settings.TouchOnlySettings.shown(spec,
                 activity?.let { hasTouchscreen(it) } != false) &&
             // PyroWave color detail only with the PyroWave codec (owner, 2026-11-29), Pearl's own rows only in its mode
-            com.limelight.shell.settings.rowShownFor(spec.key, values)
+            com.limelight.shell.settings.rowShownFor(spec.row, values)
     }.map { spec ->
         val current = values[spec.key] ?: spec.default
         val row = when (spec.kind) {
@@ -287,10 +287,10 @@ fun SettingsScreen(
         }
         val description = if (spec.key == "checkbox_enable_hdr" && capabilities?.brokenHdr == true)
             res.getString(R.string.settings_screen_hdr_firmware) else spec.description
-        SettingsItem(spec.key, spec.tab, spec.section, spec.icon, spec.label,
+        SettingsItem(spec.row, spec.tab, spec.section, spec.icon, spec.label,
             description, row, stream.enabled(spec, capabilities, gpu),
             detail = SettingsHelp.details(res, spec.copy(description = description), values, capabilities?.choices(res, spec, values) ?: spec.choices, budget,
-                capabilities?.decoderNote(res, spec.key, values)),
+                capabilities?.note(res, spec.key, values)),
             searchTerms = searchTerms.getOrPut(spec.key) { settingSearchTerms(res, spec) }, impact = impact(spec.key, values),
             gpuFit = SettingsHelp.gpuFit(res, spec.key, values, gpu))
     }

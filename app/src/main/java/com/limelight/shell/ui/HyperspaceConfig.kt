@@ -24,7 +24,8 @@ internal object HyperspaceConfig {
     const val OPENING_EDGE = .16f
 
     // Real-stream arrival only; the accepted main tunnel travel is unchanged.
-    const val STREAM_SETTLE_START = OPENS_AT
+    /** Later than [OPENS_AT]: until here the hole is closed or a dot, and the spring must play where it is seen. */
+    const val STREAM_SETTLE_START = .68f
     const val STREAM_INITIAL_ZOOM = 1.18f
     const val STREAM_DECAY = 6f
     const val STREAM_SPRING_DAMPING = 3.8f

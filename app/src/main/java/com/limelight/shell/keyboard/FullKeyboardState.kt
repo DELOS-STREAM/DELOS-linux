@@ -17,7 +17,7 @@ import com.limelight.shell.DirectionalRepeater
 import com.limelight.shell.MenuDirection
 import com.limelight.shell.ui.Motion
 
-/** What the keyboard asks of whoever hosts it ([com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutController]). */
+/** What the keyboard asks of whoever hosts it ([com.limelight.binding.input.keyboard.KeyBoardLayoutController]). */
 interface FullKeyboardHost {
     /** `checkbox_enable_sticky_modifier_key_virtual_keyboard`. */
     val stickyModifiers: Boolean

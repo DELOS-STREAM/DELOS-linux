@@ -118,7 +118,7 @@
     <string name="title_checkbox_mouse_emulation">Gamepad jako myš</string>
     <string name="summary_checkbox_mouse_emulation">Dlouhým stiskem tlačítka Start přepneš mezi režimem gamepadu a myši</string>
     <string name="title_checkbox_flip_face_buttons">Prohodit A/B a X/Y</string>
-    <string name="summary_checkbox_flip_face_buttons">Prohodí tlačítka A/B a X/Y u gamepadů i u ovládání na obrazovce</string>
+    <string name="summary_checkbox_flip_face_buttons">Prohodí tlačítka A/B a X/Y u gamepadů</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Touchpad gamepadu jako myš</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Vstup z touchpadu gamepadu vždy ovládá myš v PC, i když se emuluje gamepad s touchpadem.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Gyroskop externího gamepadu</string>
@@ -140,23 +140,9 @@
     <string name="title_checkbox_mouse_nav_buttons">Tlačítka myši Zpět a Vpřed</string>
     <string name="summary_checkbox_mouse_nav_buttons">Zapnutí může na některých vadných zařízeních rozbít pravé tlačítko myši</string>
 
-    <string name="category_on_screen_controls_settings">Nastavení ovládání na obrazovce</string>
-    <string name="title_checkbox_show_onscreen_controls">Zobrazit ovládání na obrazovce</string>
-    <string name="summary_checkbox_show_onscreen_controls">Zobrazí virtuální gamepad přes dotykovou obrazovku</string>
-    <string name="title_hide_osc_when_has_gamepad">Skrýt s gamepadem</string>
-    <string name="summary_hide_osc_when_has_gamepad">Skryje ovládání na obrazovce, když je připojený fyzický gamepad</string>
-    <string name="title_checkbox_vibrate_osc">Vibrovat při stisku</string>
-    <string name="summary_checkbox_vibrate_osc">Zařízení zavibruje jako náhrada vibrací u ovládání na obrazovce</string>
-    <string name="title_only_l3r3">Jen L3 a R3</string>
-    <string name="summary_only_l3r3">Skryje všechna virtuální tlačítka kromě L3 a R3</string>
-    <string name="title_show_guide_button">Tlačítko Guide</string>
-    <string name="summary_show_guide_button">Zobrazí tlačítko Guide na obrazovce</string>
-    <string name="title_reset_osc">Resetovat ovládání na obrazovce</string>
-    <string name="summary_reset_osc">Vrátí všechny prvky ovládání na obrazovce na výchozí velikost a pozici</string>
+    <string name="title_checkbox_vibrate_keyboard">Vibrovat při stisku</string>
     <string name="dialog_title_reset_osc">Obnovit rozložení</string>
     <string name="dialog_text_reset_osc">Opravdu chceš smazat uložené rozložení ovládání na obrazovce?</string>
-    <string name="summary_osc_opacity">Udělá ovládání na obrazovce víc nebo míň průhledné</string>
-    <string name="dialog_title_osc_opacity">Změnit neprůhlednost</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">Nastavení rozhraní</string>
@@ -316,10 +302,10 @@
     <string name="summary_import_special_button">Dostupné v menu Zpět a ve speciálních klávesách.\nPoznámka: Import přepíše aktuální konfiguraci, případně ji předtím zálohuj.</string>
     <string name="title_special_key_layout">Rozložení speciálních kláves</string>
     <string name="title_show_virtual_key">Zobrazit virtuální klávesy na obrazovce</string>
-    <string name="summary_show_virtual_key">Zobrazí vrstvu virtuálních speciálních kláves na dotykové obrazovce.\nNeprůhlednost kláves je společná s virtuálním gamepadem výše.</string>
+    <string name="summary_show_virtual_key">Zobrazí vrstvu virtuálních speciálních kláves na dotykové obrazovce.</string>
     <string name="title_default_layout_scheme">Výchozí profil rozložení</string>
     <string name="summary_default_layout_scheme">Každý profil rozložení je zpočátku stejný (vygenerovaný ze souboru keyboards.json), můžeš ho smazat a upravit podle sebe</string>
-    <string name="summary_vibrate_keyboard">Po klepnutí na tlačítko na obrazovce zavibruje motor telefonu. Tuto volbu lze použít i pro tlačítka virtuálního gamepadu.</string>
+    <string name="summary_vibrate_keyboard">Po klepnutí na tlačítko na obrazovce zavibruje motor telefonu.</string>
     <string name="title_square_buttons">Běžná tlačítka jsou čtvercová</string>
     <string name="summary_square_buttons">Virtuální tlačítka mají čtvercový tvar, ve výchozím stavu jsou kulatá.</string>
     <string name="title_reset_keyboard_layout">Obnovit rozložení virtuální klávesnice</string>
@@ -335,10 +321,7 @@
     <string name="summary_onscreen_keyboard_autofit">Nepřizpůsobovat velikost a polohu klávesnice automaticky a povolit vlastní velikost</string>
     <string name="summary_onscreen_keyboard_width">Upraví šířku plné virtuální klávesnice</string>
     <string name="summary_onscreen_keyboard_align_mode">Jak se plná virtuální klávesnice zarovná k oblasti zobrazení</string>
-    <string name="title_free_analog_stick">Plovoucí sticky</string>
-    <string name="summary_free_analog_stick">Středy levého a pravého virtuálního sticku nejsou pevně dané a lze je volně posouvat v určitém rozsahu pohybu.</string>
-    <string name="summary_free_analog_stick_opacity">Ve výchozím stavu se pozadí zobrazí jen při pohybu sticku. Pokud se ti to nelíbí, můžeš upravit neprůhlednost.</string>
-    <string name="title_free_analog_stick_opacity">Pozadí plovoucího sticku</string>
+    <string name="title_key_grid_free_stick">Plovoucí sticky</string>
     <string name="title_fullexdisplay_mode">Režim externího displeje</string>
     <string name="summary_fullexdisplay_mode">Umožní plný imerzivní režim na druhé obrazovce s automaticky přizpůsobenou obnovovací frekvencí a rozlišením. V tomto režimu se ruční nastavení neuplatní. Nemusí fungovat na každém zařízení nebo displeji.</string>
     <string name="title_top_center_display">Zarovnat obraz nahoru</string>

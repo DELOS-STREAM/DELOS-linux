@@ -16,7 +16,7 @@ shape simulator, the screen previews and the contact sheets.
 | Screens on a wider or taller stage | Controls and text input: [CONTROLS_AND_TEXT.md](CONTROLS_AND_TEXT.md) |
 | Compact stages and the compact settings family | Motion, toasts, problem report card, colors: [MOTION_AND_COLORS.md](MOTION_AND_COLORS.md) |
 | The companion screen's stage and card rules | Content per screen of the companion, its state and command flow: [DUAL_SCREEN.md](../DUAL_SCREEN.md) |
-| The stream on other shapes: on-screen controls, saved layouts, key grid, orientation, video rectangle | Stream menu at 16:9: [STREAM_MENU.md](STREAM_MENU.md); Full keyboard: [FULL_KEYBOARD.md](FULL_KEYBOARD.md) |
+| The stream on other shapes: touch controls, key grid, orientation, video rectangle | Stream menu at 16:9: [STREAM_MENU.md](STREAM_MENU.md); Full keyboard: [FULL_KEYBOARD.md](FULL_KEYBOARD.md) |
 | Shape simulator, screen previews, contact sheets | Shell structure and stream exits: [SHELL_ARCHITECTURE.md](SHELL_ARCHITECTURE.md) |
 | | The displays of the target handhelds and the class each gets: [HANDHELD_DEVICES.md](../HANDHELD_DEVICES.md) |
 
@@ -24,7 +24,7 @@ shape simulator, the screen previews and the contact sheets.
 
 1. The shell is landscape only: `sensorLandscape` on `ShellActivity` and on `ShortcutTrampoline`, which shows the
    launch scene.
-2. The stream activity keeps its own orientation logic ([Orientation](#94-orientation)).
+2. The stream activity keeps its own orientation logic ([Orientation](#93-orientation)).
 3. The shell supports windows from 1:1 up to 21:9.
 4. The 16:9 1080p look of the prototype stays pixel-identical.
 
@@ -585,87 +585,42 @@ Issue #76, [DUAL_SCREEN.md](../DUAL_SCREEN.md).
 
 ## 9. The stream on other shapes
 
-Issue #9. `OscGeometry`, `OscDefaultLayout`, `VideoFit`, `KeyBoardGeometry` and
+Issue #9. `VideoFit`, `KeyBoardGeometry` and
 `StreamWindowController.requestedOrientation` are pure.
 
-1. They are covered by `OscGeometryTest`, `KeyBoardGeometryTest`, `VideoFitTest` and `StreamWindowControllerTest` over
+1. They are covered by `KeyBoardGeometryTest`, `VideoFitTest` and `StreamWindowControllerTest` over
    1:1, 5:4, 31:27, 4:3, 3:2, 16:10, 16:9 (four resolutions), 20:9, 21:9, 32:9 and portrait.
 2. Every 16:9 output is pinned against the old arithmetic (copied into the tests), so 16:9 at any resolution is
    identical. So is every shape of 3:2 and wider.
 
-### 9.1 On-screen controls
+### 9.1 Touch controls
 
-`VirtualController`, default layout on the 128 × 72 grid. One unit is height / 72. The panel is the frame the controls
-are drawn in (their positions are margins in it), laid out again when its size changes. It is not the display metrics:
-on Android 13 they leave out a navigation bar at the side and a display cutout, which the full-screen stream and the
-edge-to-edge shell draw under.
+DELOS Geranos has sizes in millimetres and its own rules for a small panel: [GERANOS.md](GERANOS.md#layouts-geranoslayout).
 
-| Panel | Layout |
-|---|---|
-| 3:2 and wider (108 units wide or more) | The unshrunk grid: left cluster against the left edge, right cluster against the right edge, Back / Guide / Start and the trackpad centered |
-| Squarer than 3:2 (4:3, 5:4, 31:27, 1:1) | The whole layout shrinks by `width / (1.5 × height)`: 8/9 at 4:3, 2/3 at 1:1 |
-
-1. From 3:2 up, a wider panel only widens the gap in the middle. This is what `rightDisplacement` does. Without the
-   shrink, `rightDisplacement` alone goes negative and the clusters cross below 16:9.
-2. Squarer than 3:2, the shrink lets the clusters and the middle row still fit side by side.
-3. Squarer than 3:2, the upper controls (sticks, face buttons, triggers) keep to the top edge. The lower ones (D-pad,
-   right stick, L3 / R3, Back / Start, trackpad) keep to the bottom edge.
-4. Buttons keep their proportions and nothing overlaps that does not at 16:9.
-5. The smallest face button at 1:1 is 6.7 units: 67 px on a 720 px square (about 6.6 mm at the RG Cube's 257 ppi).
-6. There is no minimum size.
-
-### 9.2 Saved layouts
-
-`OscPlacement`, `OscLayoutStore`. A layout is the same on every resolution and shape (#101).
-
-1. The default layout is never stored. `OscDefaultLayout` computes it for the panel every time.
-2. Leaving the editor stores only the controls the user changed (moved, resized or turned off). A control that is on
-   and where the default puts it is not stored and follows the default.
-3. A stored control keeps to its anchor, the side the default layout keeps it to (`OscDefaultLayout.anchorX`,
-   `anchorY`, read from the 16:9 grid): the left cluster to the left edge, the right cluster to the right edge,
-   Back / Guide / Start and the trackpad to the horizontal centre; the upper half to the top edge, the lower half to
-   the bottom edge.
-4. Its offset from the anchor and its size are in layout units (`Panel.unit()`, height / 72, times the shrink below
-   3:2), so a layout made on the Odin looks the same on a phone, a tablet or 21:9, and the middle stays centred.
-5. The result is always on the panel.
-6. Storage: the profile's `OSC` preferences, one JSON document per layout under `layout.<id>`: `version` (2), `id`
-   (`global` for every game; a game's own layout gets its own id) and `elements`, by element id: `enabled`,
-   `anchorX` (`LEFT`, `CENTER`, `RIGHT`), `anchorY` (`TOP`, `BOTTOM`), `x`, `y`, `width`, `height` in units.
-7. Version 1 stored every element in absolute pixels under its element id (`LEFT`, `TOP`, `WIDTH`, `HEIGHT`,
-   `ENABLED`; `REF_W` and `REF_H`, the panel's size, since phase D). It is converted once when a layout is loaded:
-   - With its panel size: dropped when it is that panel's default, else converted against that panel.
-   - Without it: elements that are an old default of one panel (Delos' or Artemis' before it, found by
-     `OscDefaultLayout.oldDefaults`; at least two elements must agree) are dropped, the rest are converted against the
-     display metrics, which those versions laid out on.
-   - The Odin had Artemis' default of 1920 × 1025 (the metrics without the 55 px gesture bar) stored for Back, Guide,
-     Start and the trackpad: Guide's centre at 880, the trackpad's at 853, so they sat left of the centre in the stream
-     and the preview, whatever the panel.
-8. `--es preview_saved_from <W>x<H>` shows on the emulator how a layout changed on another panel comes out.
-
-### 9.3 Key grid
+### 9.2 Key grid
 
 `KeyBoardController`, the editable key overlay. It is hidden in the Delos UI; the code is kept.
 
 1. Its saved layouts are still absolute pixels with the panel's size (`REF_W`, `REF_H`), carried to another panel by
-   `OscGeometry.mapSaved`: scaled by `min(width / REF_W, height / REF_H)`, keeping the distance to the nearest edge by
+   `KeyBoardGeometry.mapSaved`: scaled by `min(width / REF_W, height / REF_H)`, keeping the distance to the nearest edge by
    thirds of the old width and height.
 2. The keys are limited to an eighteenth of the width.
 3. The D-pad is anchored to the right edge. Both it and the stick are clamped onto the panel.
 4. At 1:1 a key is 4 units, 40 px on 720 (about 4 mm): too small to use by touch.
 5. The Full keyboard (Compose, stage based; [FULL_KEYBOARD.md](FULL_KEYBOARD.md)) is the keyboard to use there.
 
-### 9.4 Orientation
+### 9.3 Orientation
 
 1. `isSquarishScreen` has the threshold long side / short side under 1.3: 1:1, 5:4, the 31:27 panels.
 2. 4:3 at 1.333 is not squarish and keeps the "lock to the current orientation" rule.
 3. A squarish panel shows a stream about as large in either orientation, so it always follows the shape of the video:
    landscape for 16:9 or square, portrait for a taller stream.
 4. A squarish panel does not use `FULL_USER` (any orientation, flipping with the accelerometer of a tilted handheld),
-   also when neither the on-screen controls nor a native resolution ask for a lock.
+   also when neither the touch controls nor a native resolution ask for a lock.
 5. A square native stream (the RG Cube's 720 × 720) locks landscape, not portrait.
-6. The on-screen controls force landscape unless the resolution is native.
+6. The touch controls force landscape unless the resolution is native.
 
-### 9.5 Video rectangle
+### 9.4 Video rectangle
 
 `VideoFit.measure`, used by `StreamContainer` and `StreamView`.
 
@@ -795,7 +750,7 @@ extra is:
 | `result` | `--es preview_state lost --ez preview_details true`: a lost connection with its details open |
 | `update` | `--es preview_state <offer\|offer_page\|permission\|downloading\|downloading_unknown\|verified\|installing\|failed_…>` |
 | `stream_stats` | Takes `--es preview_state <full\|compact>` and `--es preview_position <TOP_LEFT\|…>` |
-| `stream_osc`, `stream_video` | Draw the stream's own geometry ([section 9](#9-the-stream-on-other-shapes)) |
+| `stream_video` | Draws the stream's own geometry ([section 9](#9-the-stream-on-other-shapes)) |
 | `volume_hud` | `--es preview_state <speaker\|headphones\|bluetooth\|muted>`, `--ez preview_ps true` |
 | `stream_toast` | The stream window's toast host over the game |
 | `stream_exit_window` | `--es preview_state <quit\|disconnect>`: the background and portal the stream's exit settles on |
@@ -825,8 +780,7 @@ Other extras of the previews:
 | `--es preview_theme light` | Every preview in the light theme | — |
 | `--es preview_palette <name>` | Every preview in that palette (`iris`, `dusk`, …) | — |
 | `--es preview_picture white\|black` | The previews of what is drawn over the video over a plain picture instead of the game scene | — |
-| `--es preview_saved_from <W>x<H>` | `stream_osc` | [Saved layouts](#92-saved-layouts) |
-| `--es preview_state <fit|fill|stretch>`, `--es preview_video <W>x<H>` | `stream_video` | [Video rectangle](#95-video-rectangle) |
+| `--es preview_state <fit|fill|stretch>`, `--es preview_video <W>x<H>` | `stream_video` | [Video rectangle](#94-video-rectangle) |
 | `--es preview_shape`, `--es preview_cutout` | Every preview | [Adb extras](#103-adb-extras) |
 | `--ei preview_interface_size <80…120>` | Every preview: the interface size instead of the profile's | [Contact sheets](#12-contact-sheets) |
 | `--es preview_locale <tag>` | Every preview: the app language (`cs`, `de`, `es`, `fr`, `ja`, `ko`, `pt-BR`, `uk`, `zh-CN`, `en`) for this window only, nothing saved | [Contact sheets](#12-contact-sheets) |
@@ -889,7 +843,6 @@ tools/layout/sheets.sh compare <labelA> <labelB>
 | `DockGeometry` in `StreamMenuLayout.kt`, `DockScroller` in `StreamMenuBar.kt`, `dockScrollFor` | Compact stream menu dock |
 | `CompanionActivity`, `CompanionContent`, `CompanionTheme`, `CompanionFit`, `CompanionStage` | Companion screen and the fitting of its cards |
 | `CompanionSession.showsHelp`, `PublishCompanionHelp`, `ShellState.companionState()` | The settings description on the companion and the state the window gets |
-| `OscGeometry`, `OscDefaultLayout`, `VirtualController` | On-screen controls: default layout and saved layouts (`REF_W`, `REF_H`) |
 | `KeyBoardGeometry`, `KeyBoardController` | Key grid |
 | `StreamWindowController.requestedOrientation`, `isSquarishScreen` | Stream orientation |
 | `VideoFit` (`VideoFit.measure`), `StreamContainer`, `StreamView` | Video rectangle |
@@ -911,7 +864,7 @@ tools/layout/sheets.sh compare <labelA> <labelB>
 | `CircleRowFitTest` | The circle rows |
 | `HomeCompactLayoutTest` | Compact Home |
 | `DockGeometryTest` | The compact stream menu dock |
-| `OscGeometryTest`, `KeyBoardGeometryTest`, `VideoFitTest`, `StreamWindowControllerTest` | The stream geometry over 1:1, 5:4, 31:27, 4:3, 3:2, 16:10, 16:9 (four resolutions), 20:9, 21:9, 32:9 and portrait; every 16:9 output is pinned against the old arithmetic |
+| `KeyBoardGeometryTest`, `VideoFitTest`, `StreamWindowControllerTest` | The stream geometry over 1:1, 5:4, 31:27, 4:3, 3:2, 16:10, 16:9 (four resolutions), 20:9, 21:9, 32:9 and portrait; every 16:9 output is pinned against the old arithmetic |
 
 The debug tools that draw these layouts are the [shape simulator](#10-shape-simulator), the
 [screen previews](#11-screen-previews) and the [contact sheets](#12-contact-sheets).
@@ -929,7 +882,7 @@ The source names no date for these checks, and no device.
 The emulator cannot run a stream: the native library dies with SIGILL. Not verified:
 
 1. The stream itself on any panel.
-2. The on-screen controls touched for real (previews draw the real views without touch).
+2. The touch controls touched for real (previews draw the real views without touch).
 3. The orientation lock on a device.
 4. The cutout / grip-covered edges of a phone in a grip (the window is the display metrics; no safe-area insets are
    applied to the controls).

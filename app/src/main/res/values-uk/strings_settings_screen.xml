@@ -40,7 +40,6 @@
     <string name="settings_actions_no_shortcut_data">У файлі немає даних про комбінації клавіш</string>
     <string name="settings_actions_exported">Розкладку експортовано</string>
     <string name="settings_actions_export_failed">Не вдалося експортувати</string>
-    <string name="settings_actions_osc_reset">Екранні елементи керування скинуто</string>
     <string name="settings_actions_keyboard_reset">Розкладку клавіатури скинуто</string>
     <string name="settings_actions_no_file_picker">Немає засобу вибору файлів</string>
     <string name="settings_actions_no_app_for_link">Жоден застосунок не може відкрити це посилання</string>
@@ -103,7 +102,6 @@
     <string name="settings_native_menu_buttons_record">Записати кнопки</string>
     <string name="settings_native_menu_swipe_title">Свайп угору відкриває меню</string>
     <string name="settings_native_menu_swipe_description">Відкриває меню стріму, коли проводиш угору від нижнього краю. Дотики, що починаються в цій зоні, зарезервовано для жесту, і вони не доходять до гри. Вимкни, якщо це заважає сенсорному керуванню.</string>
-    <string name="settings_native_osc_opacity_title">Непрозорість екранних елементів керування</string>
     <string name="settings_native_stats_position_title">Розташування статистики</string>
     <string name="settings_native_stats_position_description">Вибирає кут для повної панелі статистики під час стріму. Перемісти її подалі від важливої ігрової інформації. Компактний рядок статистики завжди лишається вгорі по центру.</string>
     <string name="settings_native_stats_top_left">Угорі ліворуч</string>

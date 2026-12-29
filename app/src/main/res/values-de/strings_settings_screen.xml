@@ -46,7 +46,6 @@
     <string name="settings_actions_no_shortcut_data">Die Datei enthält keine Shortcut-Daten</string>
     <string name="settings_actions_exported">Layout exportiert</string>
     <string name="settings_actions_export_failed">Export fehlgeschlagen</string>
-    <string name="settings_actions_osc_reset">Bildschirmsteuerung zurückgesetzt</string>
     <string name="settings_actions_keyboard_reset">Tastaturlayout zurückgesetzt</string>
     <string name="settings_actions_no_file_picker">Keine Dateiauswahl verfügbar</string>
     <string name="settings_actions_no_app_for_link">Keine App kann diesen Link öffnen</string>
@@ -114,7 +113,6 @@
     <string name="settings_native_menu_buttons_record">Tasten aufzeichnen</string>
     <string name="settings_native_menu_swipe_title">Nach oben wischen öffnet das Menü</string>
     <string name="settings_native_menu_swipe_description">Öffnet das Stream-Menü, wenn du vom unteren Rand nach oben wischst. Berührungen, die in diesem Randbereich beginnen, sind für die Geste reserviert und erreichen das Spiel nicht. Deaktiviere es, falls es die Touch-Steuerung stört.</string>
-    <string name="settings_native_osc_opacity_title">Deckkraft der Bildschirmsteuerung</string>
     <string name="settings_native_stats_position_title">Position der Statistik</string>
     <string name="settings_native_stats_position_description">Wählt die Ecke für das vollständige Statistikfeld während des Streamings. Verschiebe es weg von wichtigen Spielinformationen. Die kompakte Statistikzeile bleibt immer oben in der Mitte.</string>
     <string name="settings_native_stats_top_left">Oben links</string>

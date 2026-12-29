@@ -27,9 +27,10 @@ class SettingIconsTest {
 
     /** Rows that really mean the same thing and so share one glyph (the same action on different targets). */
     private val sameMeaning = listOf(
-        setOf("option_reset_osc_preference", "option_reset_osc"),
+        // The game's rumble plays on this device
+        setOf("checkbox_vibrate_fallback", "checkbox_geranos_rumble"),
         setOf("import_keyboard_file", "import_special_button_file"),
-        setOf("seekbar_keyboard_axi_opacity", "seekbar_osc_opacity", "seekbar_osc_free_analog_stick_opacity", "seekbar_geranos_opacity"),
+        setOf("seekbar_keyboard_axi_opacity", "seekbar_key_grid_opacity", "seekbar_geranos_opacity"),
     )
 
     @Test fun everyRowHasItsOwnIconEntry() {

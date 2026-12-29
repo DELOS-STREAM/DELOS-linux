@@ -34,7 +34,7 @@ Glyph names are Phosphor 2.1.2 (Regular, with the Fill twin used on focus).
 |---|---|---|
 | `arrow-counter-clockwise` | Replay, the video player's back 10 s | turning time back |
 | `drop` (opacity) | Keyboard opacity, OSC opacity, Free stick opacity (Controls); Game background opacity (Appearance) | the same property on different targets |
-| `arrow-u-up-left` (reset) | Reset on-screen controls / Reset keyboard layout, Reset all, Reset to profile value, Reset filters, Reset metadata match, toasts | the same action |
+| `arrow-u-up-left` (reset) | Reset keyboard layout, Reset all, Reset to profile value, Reset filters, Reset metadata match, toasts | the same action |
 | `file-arrow-down` (import) | Import keyboard layout, Import special buttons | the same action |
 | `floppy-disk` (remember) | Remember mouse mode (Controls), Remember zoom/pan (Appearance) | the same behavior |
 | `arrows-down-up` (swap axes) | Invert video resolution (Display), Swap trackpad axes (Controls) | swapping two axes |
@@ -236,21 +236,14 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | Button size | `arrows-out-simple` | `GERANOS_SIZE` | DELOS Geranos |
 | Tap to hold LT, LB and L3 | `arrow-fat-line-down` | `GERANOS_TOGGLES` | DELOS Geranos |
 | Vibrate on touch | `fingerprint` | `GERANOS_HAPTICS` | DELOS Geranos |
-| Show on-screen controls | `joystick` | `JOYSTICK` | same as the stream menu row and Debug preview |
-| Hide controls when a gamepad is present | `eye-slash` | `VISIBILITY_OFF` | same meaning as Hide game |
-| On-screen controls vibration | `wave-sawtooth` | `OSC_HAPTICS` | the three tap-feedback rows each get one wave |
-| Only show L3/R3 | `radio-button` | `BUTTON_L3R3` | radio button = a stick click |
-| Show guide button | `disc` | `GUIDE_BUTTON` | the house is the Home portal; the disc is the center button |
-| Free analog stick | `arrows-out-cardinal` | `FREE_STICK` |  |
-| OSC opacity | `drop` | `OPACITY` | repeat: see Keyboard opacity |
-| Free stick opacity | `drop` | `OPACITY` | repeat: see Keyboard opacity |
-| Reset on-screen controls | `arrow-u-up-left` | `RESET` | repeat: same action as Reset keyboard layout |
+| Special keys: floating sticks | `arrows-out-cardinal` | `FREE_STICK` |  |
+| Special keys: opacity | `drop` | `OPACITY` | repeat: see Keyboard opacity |
 | Show virtual keys | `keyboard` | `KEYBOARD` | same glyph as the stream menu Keyboard tile: the Delos keyboard |
 | Clear default special buttons | `broom` | `CLEAR_DEFAULTS` | broom; the key is the SteamGridDB API key |
-| Keyboard haptics | `wave-square` | `KEYBOARD_HAPTICS` | see On-screen controls vibration |
+| Keyboard haptics | `wave-square` | `KEYBOARD_HAPTICS` | |
 | Default layout scheme | `grid-nine` | `KEY_LAYOUT` |  |
 | Square buttons | `selection` | `SQUARE_BUTTONS` | the filled square is the AYN menu-button hint |
-| Reset keyboard layout | `arrow-u-up-left` | `RESET` | repeat: see Reset on-screen controls |
+| Reset keyboard layout | `arrow-u-up-left` | `RESET` | |
 | Import keyboard layout | `file-arrow-down` | `IMPORT` | repeat: same action as Import special buttons |
 | Export keyboard layout | `file-arrow-up` | `EXPORT` |  |
 | Import special buttons | `file-arrow-down` | `IMPORT` | repeat: see above |
@@ -595,7 +588,6 @@ The header pills. The per-app settings tab pills use the same glyphs.
 | More: Task manager | `list-checks` | `TASK_MANAGER` |  |
 | More: Zoom | `magnifying-glass-plus` | `ZOOM_IN` |  |
 | More: Mouse | `mouse` | `MOUSE` |  |
-| More: On-screen controls | `joystick` | `JOYSTICK` |  |
 | More: Android keyboard | `cursor-text` | `ANDROID_KEYBOARD` | text cursor; the keyboard is the Delos keyboard tile on the bar |
 | More: Touch sensitivity | `fingerprint-simple` | `TOUCH_SENSITIVITY` | same as the setting |
 | More: Rumble | `vibrate` | `VIBRATION` |  |
@@ -807,9 +799,6 @@ that had no glyph before. An empty `Reason` means the reason is the note of the 
 | Settings > Controls: touch, mouse and trackpad | Touchpad sensitivity X | `arrows-horizontal` | `arrow-line-right` |  |
 | Settings > Controls: touch, mouse and trackpad | Touchpad sensitivity Y | `arrows-vertical` | `arrow-line-up` |  |
 | Settings > Controls: keyboard, clipboard, on-screen controls | Force QWERTY | `grid-nine` | `text-t` |  |
-| Settings > Controls: keyboard, clipboard, on-screen controls | On-screen controls vibration | `vibrate` | `wave-sawtooth` |  |
-| Settings > Controls: keyboard, clipboard, on-screen controls | Only show L3/R3 | `target` | `radio-button` |  |
-| Settings > Controls: keyboard, clipboard, on-screen controls | Show guide button | `house` | `disc` |  |
 | Settings > Controls: keyboard, clipboard, on-screen controls | Clear default special buttons | `key` | `broom` |  |
 | Settings > Controls: keyboard, clipboard, on-screen controls | Keyboard haptics | `vibrate` | `wave-square` |  |
 | Settings > Controls: keyboard, clipboard, on-screen controls | Square buttons | `square` | `selection` |  |

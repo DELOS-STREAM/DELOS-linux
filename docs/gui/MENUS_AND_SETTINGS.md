@@ -19,7 +19,7 @@ per-app settings screen layout and the link guidance rows.
 | Custom-settings badge and hidden badge on covers | Setting keys, values and impact levels: [SETTINGS.md](../SETTINGS.md) |
 | Per-app settings screen layout | PyroWave in-stream hint and Link block: [STREAM_QUALITY.md](../STREAM_QUALITY.md#pyrowave-link-guidance-18) |
 | Link guidance rows in Settings | Debug previews of all screens and screen shapes: [SCREEN_SHAPES.md](SCREEN_SHAPES.md) |
-| Side menu by touch, on-screen controls opacity row | |
+| Side menu by touch | |
 
 ## 1. Layout
 
@@ -686,7 +686,7 @@ The hero banner is `GameBanner`; its geometry is in `GameSettingsLayout`.
 
 | Element | Position or size |
 |---|---|
-| Persistent status bar: the DELOS logo at the left, cellular signal (devices with a modem, section 16) / network (Wi-Fi bars; the Ethernet glyph when the default network is a cable; Wi-Fi off without a network) / battery / clock at the right | y 0..104 |
+| Persistent status bar: the DELOS logo at the left, cellular signal (devices with a modem, section 15) / network (Wi-Fi bars; the Ethernet glyph when the default network is a cable; Wi-Fi off without a network) / battery / clock at the right | y 0..104 |
 | Header row, on the banner ([9.0](#90-header-row-and-tab-text)) | The eyebrow and the game's name, the tabs and Reset all on one row, 76 high (`GameSettingsLayout.headHeight`; 78.7 on a TV, whose eyebrow is larger) at the settings family's top |
 | Shared `SettingRowList` (gliding plate, `FocusScroller`, entrance rise) | Starts 14 px under the header row (its first row 44 px under it, as in Settings) |
 | Top fade of the list | 90 px while rows are scrolled away above it (`SettingsLayout.listFade`, compact 40 px) |
@@ -790,16 +790,12 @@ The side menu (Select) also opens and closes by a drag. `SideMenuSwipe` (pure) d
 
 Gesture navigation: Android reserves both side edges for Back. While the drag can start, the shell excludes a band of the left edge from the system gesture (`Modifier.systemGestureExclusion`, which sets `View.setSystemGestureExclusionRects`): 40 dp wide and at most 200 dp high (Android honours at most 200 dp per edge), centred vertically (`SideMenuSwipe.exclusion`). Above and below the band, an edge swipe is Back; a drag that starts just right of the system's gesture strip still opens the menu. With 3-button navigation the whole edge works.
 
-## 15. On-screen controls opacity
-
-The opacity of the on-screen controls (`seekbar_osc_opacity`, `PreferenceConfiguration.oscOpacity`, default 90 %) is a native slider row: Settings → Controls, section "Mouse and touch", 0 to 100 % in steps of 5, only on a device with a touchscreen. It writes the current profile's value through `OscOpacity`; the other on-screen gamepad settings stay hidden (`PhoneOnlySettings`). A tap on the focused row opens the slider popup ([7.3](#73-slider-popup)). The stream menu's More page has the same slider, applied live ([STREAM_MENU.md](STREAM_MENU.md#27-popover)).
-
-## 16. Network signal
+## 15. Network signal
 
 One source (`rememberNetworkSignal`, read once in `Shell`) feeds the status bar's cellular indicator and the pill
 under the bar.
 
-### 16.1 Cellular indicator
+### 15.1 Cellular indicator
 
 | Property | Value |
 |---|---|
@@ -813,7 +809,7 @@ under the bar.
 
 The name comes from the kinds of cells in the signal report, not from the data network type, so no permission is needed.
 
-### 16.2 Problem pill
+### 15.2 Problem pill
 
 | Property | Value |
 |---|---|
@@ -827,7 +823,7 @@ The name comes from the kinds of cells in the signal report, not from the data n
 | Reduced motion | Both instant |
 | Focus and layout | Never focusable; it lies over the screen, so the greeting and the circles do not move. No toast is shown or replaced |
 
-### 16.3 When a problem counts
+### 15.3 When a problem counts
 
 1. A cellular problem counts only while a stream would use cellular: the default network is cellular, or there is none. On
    Wi-Fi the bars show the modem's level uncoloured and there is no pill for it.
@@ -871,7 +867,7 @@ The name comes from the kinds of cells in the signal report, not from the data n
 | `screens/SettingsScreen.kt` | `TabPill` |
 | `ui/SelectionPill.kt` | `SelectionPillHost`, `TransientPillHost` / `TransientPill`, `PillGeometry`, `TransientPillMotion`, `HANDOVER_MS` |
 | `ui/Bars.kt` | `TopNav`, the top menu |
-| `system/NetworkSignal.kt` | Network signal ([16](#16-network-signal)): pure `cellReading`, `Debounced`, `WifiStability`, `SignalJudge`; the listeners (`rememberNetworkSignal`); the debug `NetworkPreview` |
+| `system/NetworkSignal.kt` | Network signal ([15](#15-network-signal)): pure `cellReading`, `Debounced`, `WifiStability`, `SignalJudge`; the listeners (`rememberNetworkSignal`); the debug `NetworkPreview` |
 | `ui/Bars.kt` (`CellIndicator`, `SignalPill`), `ui/Colors.kt` (`StatusColors`) | The cellular indicator, the problem pill and the three state colours |
 | `HomeScreen.kt` | `GameTile` badges, `rememberCustomGames`, `ROW_GAP` |
 | `GameSettingsStore.KEYS`, `GameSettingsStore.customAppIds` | Per-app setting keys and the set of custom app ids |
@@ -880,7 +876,6 @@ The name comes from the kinds of cells in the signal report, not from the data n
 | `Portal` | Portal that shows the link test |
 | `SideMenuSwipe.kt` | Pure: the side menu drag's start band, gesture exclusion band, claim, progress with rubber band, release decision ([14](#14-side-menu-by-touch)) |
 | `SideMenuGesture.kt` | `SideMenuDrag` (the progress while a drag owns the menu), `Modifier.sideMenuSwipe` |
-| `settings/OscOpacity.kt` | The on-screen controls' opacity value of the profile ([15](#15-on-screen-controls-opacity)) |
 
 ## Verification
 
@@ -892,7 +887,6 @@ The name comes from the kinds of cells in the signal report, not from the data n
 | `RowPickerLogicTest` | Slider stepping, snapping, typed input (units, rounding, clamping, rejection), the hold's acceleration, and the placement of the card ([7.2](#72-options-list), [7.3](#73-slider-popup)) |
 | `SideMenuSwipeTest` | The side menu drag: start band, exclusion band, claim, progress and rubber band, release by distance and fling, reduced motion ([14](#14-side-menu-by-touch)) |
 | `SideMenuHiddenRowTest` | Where the side menu offers "Show hidden apps": a loaded library with a hidden game or the switch on, never on the start screen ([11.2](#112-hidden-badge)) |
-| `OscOpacityTest` | The opacity row's value: default, range, the value the stream reads ([15](#15-on-screen-controls-opacity)) |
 
 Debug previews:
 
@@ -926,7 +920,7 @@ right, right. Then it rests.
 
 ### Not verified
 
-- Network signal (section 16) on a device with a modem: the cellular indicator, the weak and no-service states, the
+- Network signal (section 15) on a device with a modem: the cellular indicator, the weak and no-service states, the
   following of the default data SIM, and how often Android reports Wi-Fi link changes. Only the simulated preview can be
   seen on the AYN Odin.
 

@@ -3,7 +3,7 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">Controles por toque</string>
-    <string name="help_checkbox_geranos">Novos controles por toque para jogar no celular ou em um tablet. O analógico aparece sob o polegar esquerdo, um deslize no lado direito gira a câmera e um deslize sobre um botão nunca o pressiona. Eles substituem o controle na tela e ficam ocultos enquanto um controle está conectado.</string>
+    <string name="help_checkbox_geranos">Controles por toque (beta): um analógico e botões na tela para jogar sem controle. O analógico aparece sob o polegar esquerdo, um deslize no lado direito gira a câmera e um deslize sobre um botão nunca o pressiona. Eles ficam ocultos enquanto um controle está conectado; o menu do stream pode mostrá-los ou ocultá-los.</string>
     <string name="title_list_geranos_layout">Layout</string>
     <string name="help_list_geranos_layout">Quais botões ficam na tela e onde.</string>
     <string name="geranos_layout_clean">Limpo</string>
@@ -50,4 +50,6 @@
     <string name="help_checkbox_geranos_toggle">Um toque mantém o botão pressionado até você tocar de novo, então dá para mirar e girar a câmera ao mesmo tempo. Segurar funciona como sempre. Nos layouts Limpo e Todos os botões.</string>
     <string name="title_checkbox_geranos_haptics">Vibrar ao tocar</string>
     <string name="help_checkbox_geranos_haptics">Uma vibração curta quando você pressiona um botão na tela.</string>
+    <string name="title_checkbox_geranos_rumble">Vibração do jogo</string>
+    <string name="help_checkbox_geranos_rumble">Este dispositivo vibra com o jogo enquanto você joga com os controles por toque. Com um controle conectado, é o controle que vibra.</string>
 </resources>

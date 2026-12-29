@@ -44,6 +44,8 @@ class StreamMenuLayoutTest {
         assertEquals(PageExit(MenuPage.PC, null, "Commands"), pageAfterBack(MenuPage.COMMANDS))
         assertEquals(PageExit(MenuPage.INPUT, null, "Mouse mode"), pageAfterBack(MenuPage.MOUSE))
         assertEquals(PageExit(MenuPage.CONTROLLER, null, "Rumble feel"), pageAfterBack(MenuPage.RUMBLE))
+        assertEquals(PageExit(MenuPage.TOUCH, null, "list_rumble_feel"), pageAfterBack(MenuPage.TOUCH_RUMBLE))
+        assertEquals(BarItem.TOUCH, pageAfterDismiss(MenuPage.TOUCH_RUMBLE)?.focusCircle)
         for (page in listOf(MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE)) {
             assertEquals(PageExit(MenuPage.MAIN, BarItem.MORE, null), pageAfterDismiss(page))
         }
@@ -318,8 +320,8 @@ class StreamMenuLayoutTest {
             MenuPage.VISUALS to MoreRow.AMBIENT_ROWS,
             MenuPage.CONTROLLER to listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY,
                 MoreRow.GYRO, MoreRow.GYRO_DISABLED, MoreRow.GYRO_AIM, MoreRow.GYRO_AIM_H, MoreRow.GYRO_AIM_V),
-            MenuPage.INPUT to listOf(MoreRow.MOUSE, "Touch sensitivity", "On-screen controls",
-                MoreRow.OSC_OPACITY, MoreRow.ANDROID_KEYBOARD, MoreRow.KEYS),
+            MenuPage.INPUT to listOf(MoreRow.MOUSE, "Touch sensitivity",
+                MoreRow.ANDROID_KEYBOARD, MoreRow.KEYS),
             MenuPage.PC to listOf("Send clipboard", "Get clipboard", MoreRow.COMMANDS, "Task manager"),
             MenuPage.CONSOLE to listOf(MoreRow.CREATE, MoreRow.XBOX_BUTTON, MoreRow.MICROPHONE),
             // The labels of key combinations and commands come from the user and the host
@@ -334,12 +336,14 @@ class StreamMenuLayoutTest {
             MenuPage.TOUCH to listOf(MenuKey.TOUCH),
             // Rumble feel page
             MenuPage.RUMBLE to listOf("Rumble feel") + RumblePresets.values().map { StreamMenuHelp.rumbleKey(it) },
+            MenuPage.TOUCH_RUMBLE to RumblePresets.values().map { StreamMenuHelp.rumbleKey(it) },
         )
         assertEquals(MenuPage.entries.filter { it != MenuPage.MAIN }.toSet(), footerKeys.keys)
         // DELOS Geranos' rows say what Settings says of them, each choice its own
         val choices = mapOf("list_geranos_layout" to listOf("clean", "action", "gamepad"), "list_geranos_pins" to listOf("none", "shoulders", "dpad", "both"),
-            "list_geranos_main" to listOf("a", "x", "rt"), "list_geranos_camera" to listOf("stick", "mouse"))
-        for ((key, value) in com.limelight.binding.input.geranos.GeranosPrefs.DEFAULTS) for (v in choices[key] ?: listOf(value)) {
+            "list_geranos_main" to listOf("a", "x", "rt"), "list_geranos_camera" to listOf("stick", "mouse"),
+            "list_rumble_feel" to RumblePresets.values().map { it.value })
+        for ((key, value) in com.limelight.binding.input.geranos.GeranosPrefs.DEFAULTS + mapOf("list_rumble_feel" to "", "seekbar_vibrate_fallback_strength" to 100)) for (v in choices[key] ?: listOf(value)) {
             val help = touchControlHelp(res, key, v)
             // Longer than the box, it travels through it (AutoScrollingHelp)
             assertNotEquals("$key $v", "", help)

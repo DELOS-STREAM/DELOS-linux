@@ -3,7 +3,7 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">Touch-Steuerung</string>
-    <string name="help_checkbox_geranos">Neue Touch-Steuerung zum Spielen auf dem Telefon oder Tablet. Der Stick erscheint unter dem linken Daumen, ein Wisch auf der rechten Seite dreht die Kamera, und ein Wisch über eine Taste drückt sie nie. Sie ersetzen die Bildschirmsteuerung und werden ausgeblendet, solange ein Controller angeschlossen ist.</string>
+    <string name="help_checkbox_geranos">Touch-Steuerung (Beta): ein Stick und Tasten auf dem Bildschirm zum Spielen ohne Controller. Der Stick erscheint unter dem linken Daumen, ein Wisch auf der rechten Seite dreht die Kamera, und ein Wisch über eine Taste drückt sie nie. Sie wird ausgeblendet, solange ein Controller angeschlossen ist; im Stream-Menü lässt sie sich ein- und ausblenden.</string>
     <string name="title_list_geranos_layout">Layout</string>
     <string name="help_list_geranos_layout">Welche Tasten auf dem Bildschirm sind und wo.</string>
     <string name="geranos_layout_clean">Schlicht</string>
@@ -50,4 +50,6 @@
     <string name="help_checkbox_geranos_toggle">Ein Tippen hält die Taste so lange gedrückt, bis du erneut darauf tippst, sodass du zielen und dabei die Kamera drehen kannst. Halten funktioniert wie gewohnt. Gilt in den Layouts Schlicht und Alle Tasten.</string>
     <string name="title_checkbox_geranos_haptics">Bei Touch vibrieren</string>
     <string name="help_checkbox_geranos_haptics">Ein kurzes Vibrieren, wenn du eine Taste auf dem Bildschirm drückst.</string>
+    <string name="title_checkbox_geranos_rumble">Spielvibration</string>
+    <string name="help_checkbox_geranos_rumble">Dieses Gerät vibriert für das Spiel, während du per Touch spielst. Ist ein Gamepad verbunden, vibriert stattdessen das Gamepad.</string>
 </resources>

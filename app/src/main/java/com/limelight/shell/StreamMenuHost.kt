@@ -54,11 +54,8 @@ internal interface StreamMenuHost {
     /** Whether the host takes keyboard, mouse, text and commands: a PlayStation does not, so their rows are not offered. */
     val keyboardAndMouse: Boolean get() = true
 
-    /** Whether the device has a touchscreen: the on-screen controls, touch sensitivity and zoom rows need one. */
+    /** Whether the device has a touchscreen: the touch controls, touch sensitivity and zoom rows need one. */
     val touchscreen: Boolean get() = true
-
-    /** Whether the stream has on-screen controls to show (a touchscreen's, unless the platform has none). */
-    val onscreenControlsAvailable: Boolean get() = touchscreen
 
     /** Whether the picture can be zoomed and panned by touch (a touchscreen's, unless the platform's presenter cannot). */
     val zoomAvailable: Boolean get() = touchscreen
@@ -201,17 +198,17 @@ internal interface StreamMenuHost {
     fun sendTaskManager()
     val zoomOn: Boolean
     fun toggleZoom()
-    val onscreenControlsOn: Boolean
-    fun toggleOnscreenControls()
-    /** The on-screen controls' opacity in percent; [setOscOpacity] applies it to the running controls and saves it in the profile. */
-    val oscOpacity: Int
-    fun setOscOpacity(percent: Int)
     /**
      * DELOS Geranos, the touch controls: its tile and page, on a touchscreen. [touchControlValues] are its rows as the stream has them now
-     * (`GeranosPrefs.DEFAULTS`' keys, the switch on only while the controls are up); [setTouchControl] applies one at once and keeps it.
+     * (what `GeranosPrefs.rows` may list, the switch on only while the controls are up), [touchControlsHidden] those this device has no use for;
+     * [setTouchControl] applies one at once and keeps it. The rumble feel is [selectRumblePreset]'s.
      */
     val touchControlsAvailable: Boolean get() = false
     val touchControlValues: Map<String, Any> get() = com.limelight.binding.input.geranos.GeranosPrefs.DEFAULTS
+    val touchControlsHidden: Set<String> get() = emptySet()
+
+    /** Whether anything of a game vibrates (Gamepad rumble): off, the touch controls' rows for it rest. */
+    val gameRumbleOn: Boolean get() = true
     val touchControlsOn: Boolean get() = touchControlValues[com.limelight.binding.input.geranos.GeranosPrefs.ENABLED] == true
     fun setTouchControl(key: String, value: Any) {}
     val fullKeyboardOn: Boolean

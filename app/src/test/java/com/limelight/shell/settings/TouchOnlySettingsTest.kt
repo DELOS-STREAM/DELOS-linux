@@ -14,8 +14,8 @@ class TouchOnlySettingsTest {
             assertFalse(key, TouchOnlySettings.shown(spec(key), touchscreen = false))
             assertTrue(key, TouchOnlySettings.shown(spec(key), touchscreen = true))
         }
-        // Every row of the on-screen controls goes by its category
-        assertFalse(TouchOnlySettings.shown(spec("checkbox_show_onscreen_controls", "category_onscreen_controls"), touchscreen = false))
+        // Every row of the touch controls goes by its category
+        assertFalse(TouchOnlySettings.shown(spec("checkbox_geranos", "category_onscreen_controls"), touchscreen = false))
     }
 
     @Test fun rowsThatAlsoServeAMouseOrAControllerStay() {

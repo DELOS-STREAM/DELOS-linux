@@ -53,7 +53,6 @@ import com.limelight.binding.video.UpscalerStatus
 import com.limelight.preferences.PearlNet
 import com.limelight.preferences.UpscalerMode
 import com.limelight.ps.PsPrefs
-import com.limelight.shell.settings.OscOpacity
 import com.limelight.shell.settings.StreamMenuHelp
 import com.limelight.shell.ui.label
 import com.limelight.utils.RumblePresets
@@ -395,10 +394,11 @@ internal fun StreamMenuRoot(
     } else if (key == MoreRow.VIDEO_SCALE_MODE) {
         helpLineText(com.limelight.shell.settings.SettingsHelp.description(res, key, "") + "\n" +
             com.limelight.shell.settings.SettingsHelp.choice(res, key, host.videoScaleMode.name.lowercase(java.util.Locale.ROOT)))
-    } else if (key in GeranosPrefs.KEYS) {
-        helpLineText(touchControlHelp(res, key, host.touchControlValues[key]))
+    } else if (key in GeranosPrefs.KEYS || key in GeranosPrefs.PLACES.values) {
+        helpLineText(touchControlHelp(res, key, host.touchControlValues[key]) +
+            (if (key == GeranosPrefs.FEEL) host.rumblePreset?.let { host.rumbleProblemText(res, it) }?.let { "\n" + res.getString(R.string.stream_menu_rumble_problem, it) } else null).orEmpty())
     } else if (key == MenuKey.MORE && !host.touchscreen) {
-        // A device without a touchscreen has no zoom, touch or on-screen control rows in More (moreMenuSections)
+        // A device without a touchscreen has no zoom or touch rows in More (moreMenuSections)
         helpLineText(res.getString(R.string.stream_help_more_no_touch))
     } else if (key == MoreRow.ANDROID_KEYBOARD) {
         // The platform's own keyboard: Android's, or on a desktop Steam's or the Delos keyboard (SystemKeyboard)
@@ -786,9 +786,9 @@ internal fun pageFocusKeys(host: StreamMenuHost, page: MenuPage, supersamples: B
             add(MenuKey.SHARPNESS)
         }
         MenuPage.FRAME_GEN -> listOf(MenuKey.FRAME_GEN_ON, MenuKey.MULTIPLIER)
-        MenuPage.TOUCH -> GeranosPrefs.rows(host.touchControlValues)
+        MenuPage.TOUCH -> GeranosPrefs.rows(host.touchControlValues, host.touchControlsHidden)
         MenuPage.MOUSE -> listOf(MenuKey.TOUCHSCREEN_MODE, MenuKey.LOCAL_MOUSE_CURSOR)
-        MenuPage.RUMBLE -> RumblePresets.values().map { StreamMenuHelp.rumbleKey(it) }
+        MenuPage.RUMBLE, MenuPage.TOUCH_RUMBLE -> RumblePresets.values().map { StreamMenuHelp.rumbleKey(it) }
     }
 
 /** A row of a page: [key] names it for the focus order and the help lookup, [label] is the text on screen. */
@@ -849,12 +849,6 @@ private fun PageRows(
                             when (row) {
                                 MoreRow.KEYS -> KeyedRow(Symbols.KEYBOARD_COMMAND_KEY, R.string.stream_menu_row_send_keys, row, RowValue.Action { openPage(MenuPage.KEYS) }, entry(row))
                                 MoreRow.MOUSE -> KeyedRow(Symbols.MOUSE, R.string.stream_menu_row_mouse_mode, row, RowValue.Action { openPage(MenuPage.MOUSE) }, entry(row))
-                                MenuKey.ONSCREEN_CONTROLS -> KeyedRow(Symbols.JOYSTICK, R.string.stream_menu_row_onscreen_controls, row, RowValue.Toggle(host.onscreenControlsOn) { toggle { host.toggleOnscreenControls() } }, entry(row))
-                                MoreRow.OSC_OPACITY -> KeyedRow(Symbols.OPACITY, R.string.settings_native_osc_opacity_title, row,
-                                    RowValue.Slider(host.oscOpacity, OscOpacity.MIN, OscOpacity.MAX, OscOpacity.STEP, " %") {
-                                        host.setOscOpacity(it)
-                                        changesTick()
-                                    }, entry(row))
                                 MoreRow.ANDROID_KEYBOARD -> KeyedRow(Symbols.ANDROID_KEYBOARD, host.systemKeyboard.label, row, RowValue.Action { close { host.toggleSystemKeyboard() } }, entry(row))
                                 MenuKey.TOUCH_SENSITIVITY -> KeyedRow(Symbols.TOUCH_SENSITIVITY, R.string.stream_menu_row_touch_sensitivity, row, RowValue.Toggle(host.touchSensitivityOn) { toggle { host.toggleTouchSensitivity() } }, entry(row))
                                 MoreRow.RUMBLE -> KeyedRow(Symbols.VIBRATION, R.string.stream_menu_row_rumble_feel, row, RowValue.Text(host.rumblePreset?.label(res) ?: stringResource(R.string.stream_menu_rumble_custom)) { openPage(MenuPage.RUMBLE) }, entry(row))
@@ -1078,14 +1072,16 @@ private fun PageRows(
         // DELOS Geranos: the rows of Settings → Controls → Touch controls, live
         MenuPage.TOUCH -> {
             val context = com.limelight.shell.platform.LocalContext.current
-            val specs = remember(res) { com.limelight.shell.settings.SettingsCatalog(context).all.filter { it.key in GeranosPrefs.KEYS }.associateBy { it.key } }
+            val specs = remember(res) { com.limelight.shell.settings.SettingsCatalog(context).all.associateBy { it.key } }
             val values = host.touchControlValues
             fun set(key: String, value: Any) { host.setTouchControl(key, value); changesTick() }
-            GeranosPrefs.rows(values).forEach { row ->
+            val initialRow = entryRow ?: GeranosPrefs.ENABLED
+            GeranosPrefs.rows(values, host.touchControlsHidden).forEach { row ->
                 key(row) {
                     val spec = specs.getValue(row)
                     val current = values.getValue(row)
-                    val value = when (spec.kind) {
+                    val value = if (row == GeranosPrefs.FEEL) RowValue.Text(host.rumblePreset?.label(res) ?: stringResource(R.string.stream_menu_rumble_custom)) { openPage(MenuPage.TOUCH_RUMBLE) }
+                    else when (spec.kind) {
                         com.limelight.shell.settings.SettingKind.TOGGLE -> RowValue.Toggle(current == true) { set(row, it) }
                         com.limelight.shell.settings.SettingKind.SLIDER -> RowValue.Slider(current as Int, spec.min, spec.max, spec.step, spec.unit, spec.divisor) { set(row, it) }
                         else -> {
@@ -1096,7 +1092,8 @@ private fun PageRows(
                     }
                     val switch = row == GeranosPrefs.ENABLED
                     MenuRow(spec.icon, if (switch) stringResource(R.string.stream_menu_row_enabled) else spec.label, value,
-                        if (switch) Modifier.focusRequester(first) else Modifier, help = row, key = row)
+                        if (row == initialRow) Modifier.focusRequester(first) else Modifier, help = row, key = row,
+                        enabled = host.gameRumbleOn || (row != GeranosPrefs.RUMBLE && row !in GeranosPrefs.PLACES.values))
                 }
             }
         }
@@ -1128,7 +1125,7 @@ private fun PageRows(
         }
         // The laboratory's presets, switched live. A selection applies at once, plays no sample and keeps
         // the menu open so presets can be compared back to back; B returns to More.
-        MenuPage.RUMBLE -> {
+        MenuPage.RUMBLE, MenuPage.TOUCH_RUMBLE -> {
             val presets = RumblePresets.values()
             val active = host.rumblePreset
             // The focus starts on the active preset (on the first one while the preset is Custom)

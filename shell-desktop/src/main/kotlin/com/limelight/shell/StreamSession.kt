@@ -169,14 +169,12 @@ abstract class StreamSession(app: Context, val intent: Intent) : Context(app.dat
     open val screenBrightness: StreamBrightness? get() = null
 
     /**
-     * The on-screen controls (Android's VirtualController) where the host draws them over the stream (DELOS for Linux: its own
-     * controls on a touch screen); off by default, so a host without them offers no tile (Android: DelosStreamActivity's).
+     * The touch controls (DELOS Geranos) where the host lays them over the stream; off by default, so a host without them offers no tile
+     * (DelosStreamActivity.areTouchControlsShown, setTouchControl).
      */
-    open val onscreenControlsSupported: Boolean = false
-    open fun isVirtualControllerShown(): Boolean = false
-    open fun toggleVirtualController() {}
-    /** Sets the shown controls' opacity, [percent] as Settings keeps it (OscOpacity). */
-    open fun setVirtualControllerOpacity(percent: Int) {}
+    open val touchControlsSupported: Boolean get() = false
+    open fun areTouchControlsShown(): Boolean = false
+    open fun setTouchControl(key: String, value: Any) {}
 
     /** Whether the picture can be zoomed and panned by touch now (StreamPointerHandler's pan and zoom mode). */
     open val zoomAvailable: Boolean get() = false

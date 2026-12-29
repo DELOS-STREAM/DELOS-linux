@@ -147,7 +147,7 @@
 
     <!-- On-screen controls -->
     <string name="debug_osc_label">Náhled ovládání na obrazovce</string>
-    <string name="debug_osc_description">Tvoje ovládání na obrazovce bez streamu: vyzkoušej každé tlačítko, D-pad i sticky, nic se neodesílá. Ozubené kolo v rohu upravuje rozložení stejně jako ve streamu.</string>
+    <string name="debug_osc_description">Tvoje ovládání na obrazovce bez streamu: vyzkoušej každé tlačítko, D-pad i sticky, nic se neodesílá.</string>
 
     <!-- Controllers -->
     <string name="debug_no_pads_label">Není připojen žádný gamepad</string>

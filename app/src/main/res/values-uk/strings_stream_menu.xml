@@ -37,7 +37,6 @@
     <string name="stream_menu_row_task_manager">Диспетчер завдань</string>
     <string name="stream_menu_row_zoom">Масштаб</string>
     <string name="stream_menu_row_mouse_mode">Режим миші</string>
-    <string name="stream_menu_row_onscreen_controls">Екранні елементи керування</string>
     <string name="stream_menu_row_android_keyboard">Відкрити клавіатуру Android</string>
     <string name="stream_menu_row_steam_keyboard">Відкрити клавіатуру Steam</string>
     <string name="stream_menu_row_onscreen_keyboard">Відкрити екранну клавіатуру</string>

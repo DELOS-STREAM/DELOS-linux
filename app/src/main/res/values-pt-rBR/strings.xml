@@ -109,7 +109,7 @@
     <string name="title_checkbox_mouse_emulation">Controle como mouse</string>
     <string name="summary_checkbox_mouse_emulation">Mantenha o botão Start pressionado para alternar entre os modos de controle e de mouse</string>
     <string name="title_checkbox_flip_face_buttons">Trocar A/B e X/Y</string>
-    <string name="summary_checkbox_flip_face_buttons">Troca os botões de ação A/B e X/Y nos controles e nos controles na tela</string>
+    <string name="summary_checkbox_flip_face_buttons">Troca os botões de ação A/B e X/Y nos controles</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Touchpad do controle como mouse</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Força o touchpad do controle a controlar o mouse do PC, mesmo ao emular um controle com touchpad.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Giroscópio do controle externo</string>
@@ -131,23 +131,9 @@
     <string name="title_checkbox_mouse_nav_buttons">Botões Voltar e Avançar do mouse</string>
     <string name="summary_checkbox_mouse_nav_buttons">Ativar esta opção pode quebrar o clique direito em alguns dispositivos com defeito</string>
 
-    <string name="category_on_screen_controls_settings">Configurações dos controles na tela</string>
-    <string name="title_checkbox_show_onscreen_controls">Mostrar controles na tela</string>
-    <string name="summary_checkbox_show_onscreen_controls">Mostra o overlay de controle virtual na tela touch</string>
-    <string name="title_hide_osc_when_has_gamepad">Ocultar com controle conectado</string>
-    <string name="summary_hide_osc_when_has_gamepad">Oculta os controles na tela quando um controle físico está conectado</string>
-    <string name="title_checkbox_vibrate_osc">Vibrar ao pressionar</string>
-    <string name="summary_checkbox_vibrate_osc">Faz seu dispositivo vibrar para emular a vibração nos controles na tela</string>
-    <string name="title_only_l3r3">Apenas L3 e R3</string>
-    <string name="summary_only_l3r3">Oculta todos os botões virtuais, exceto L3 e R3</string>
-    <string name="title_show_guide_button">Botão Guide</string>
-    <string name="summary_show_guide_button">Mostra o botão Guide na tela</string>
-    <string name="title_reset_osc">Redefinir controles na tela</string>
-    <string name="summary_reset_osc">Redefine todos os controles na tela para o tamanho e a posição padrão</string>
+    <string name="title_checkbox_vibrate_keyboard">Vibrar ao pressionar</string>
     <string name="dialog_title_reset_osc">Redefinir layout</string>
     <string name="dialog_text_reset_osc">Tem certeza de que quer excluir o layout salvo dos controles na tela?</string>
-    <string name="summary_osc_opacity">Deixe os controles na tela mais ou menos transparentes</string>
-    <string name="dialog_title_osc_opacity">Alterar opacidade</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">Configurações da interface</string>
@@ -302,10 +288,10 @@
     <string name="summary_import_special_button">Disponível no menu Voltar e nas teclas especiais.\nObservação: a importação substitui a configuração atual; faça um backup antes.</string>
     <string name="title_special_key_layout">Layout das teclas especiais</string>
     <string name="title_show_virtual_key">Exibir teclas virtuais na tela</string>
-    <string name="summary_show_virtual_key">Exibe uma camada de teclas especiais virtuais na tela touch.\nA opacidade das teclas é compartilhada com o controle virtual acima.</string>
+    <string name="summary_show_virtual_key">Exibe uma camada de teclas especiais virtuais na tela touch.</string>
     <string name="title_default_layout_scheme">Perfil de layout padrão</string>
     <string name="summary_default_layout_scheme">Cada perfil de layout começa igual (gerado a partir do arquivo keyboards.json); você pode excluir e ajustar por conta própria</string>
-    <string name="summary_vibrate_keyboard">Ao tocar em um botão da tela, o motor de vibração do celular é acionado. Esta opção também vale para os botões do controle virtual.</string>
+    <string name="summary_vibrate_keyboard">Ao tocar em um botão da tela, o motor de vibração do celular é acionado.</string>
     <string name="title_square_buttons">Botões normais quadrados</string>
     <string name="summary_square_buttons">Os botões virtuais ficam quadrados; por padrão são redondos.</string>
     <string name="title_reset_keyboard_layout">Redefinir layout do teclado virtual</string>
@@ -321,10 +307,7 @@
     <string name="summary_onscreen_keyboard_autofit">Não ajusta o tamanho e a posição do teclado automaticamente e permite tamanho personalizado</string>
     <string name="summary_onscreen_keyboard_width">Ajusta a largura do teclado completo virtual</string>
     <string name="summary_onscreen_keyboard_align_mode">Como o teclado completo virtual se alinha à área de exibição</string>
-    <string name="title_free_analog_stick">Analógicos flutuantes</string>
-    <string name="summary_free_analog_stick">O ponto central dos analógicos esquerdo e direito do controle virtual não é fixo e pode ser ajustado livremente dentro de um certo limite de movimento.</string>
-    <string name="summary_free_analog_stick_opacity">Por padrão, o fundo só é exibido quando o analógico se move. Se não gostar, ajuste o efeito de opacidade.</string>
-    <string name="title_free_analog_stick_opacity">Fundo do analógico flutuante</string>
+    <string name="title_key_grid_free_stick">Analógicos flutuantes</string>
     <string name="title_fullexdisplay_mode">Modo de tela externa</string>
     <string name="summary_fullexdisplay_mode">Permite o modo imersivo completo em segunda tela, com taxa de atualização e resolução ajustadas automaticamente. As configurações manuais não valem neste modo. Pode não funcionar em todos os dispositivos ou telas.</string>
     <string name="title_top_center_display">Alinhar imagem no topo</string>

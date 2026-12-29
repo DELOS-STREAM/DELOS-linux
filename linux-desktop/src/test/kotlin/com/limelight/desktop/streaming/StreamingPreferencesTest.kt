@@ -14,6 +14,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class StreamingPreferencesTest {
+    // PreferenceConfiguration reads MoonBridge, whose class is lost for every later test when it is used before its library is there
+    init { com.limelight.desktop.nativeapi.NativeMoonlightCore.load() }
+
     @Test fun persistedColourRangeReachesNativeConfiguration() = withPreferences { prefs, read ->
         assertEquals(false, NativeStream.streamRequest(read(), attachedPads = 0).fullRange)
         for (enabled in listOf(true, false, true)) {

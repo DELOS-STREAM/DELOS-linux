@@ -259,4 +259,96 @@ class GeranosTouchTest {
         next.controls.first { it.button == GeranosButton.LT }.let { touch.down(3, it.x, it.y, 800) }
         assertTrue(touch.isDown(GeranosButton.LT))
     }
+
+    // ---- the touchpad of a PlayStation stream ----
+
+    private val pads = GeranosSettings(kind = GeranosKind.ACTION, touchpad = true)
+    private fun GeranosTouch.pad() = Triple(padHeld, padX, padY)
+
+    @Test fun aTapOnTheTouchpadClicksWhereItWas() {
+        val touch = touch(pads)
+        val at = touch.at(TOUCHPAD)
+        touch.down(1, at.x - at.radius / 2, at.y, 0)
+        assertEquals("the finger is there at once", Triple(true, .25f, .5f), touch.pad())
+        assertFalse(touch.isDown(TOUCHPAD))
+        touch.up(1, 100)
+        assertTrue(touch.isDown(TOUCHPAD) && touch.padHeld)
+        touch.tick(.008f, 100 + GeranosTouch.MIN_PRESS_MS - 1)
+        assertTrue("the finger stays for its click", touch.isDown(TOUCHPAD) && touch.padHeld)
+        touch.tick(.008f, 100 + GeranosTouch.MIN_PRESS_MS)
+        assertFalse(touch.isDown(TOUCHPAD) || touch.padHeld || touch.busy)
+    }
+
+    @Test fun aSwipeOnTheTouchpadMovesItsFingerAndNeverClicks() {
+        val touch = touch(pads)
+        val at = touch.at(TOUCHPAD)
+        touch.down(1, at.x - at.radius, at.y, 0)
+        for (step in 1..10) {
+            touch.move(1, at.x - at.radius + at.radius * step / 5, at.y, step * 8L)
+            touch.tick(.008f, step * 8L)
+            assertEquals(step / 10f, touch.padX, .001f)
+        }
+        touch.move(1, at.x + 30f, at.y - 30f, 90)
+        assertEquals("past its edge it stays on it", Triple(true, 1f, 0f), touch.pad())
+        touch.tick(.008f, 1_000)
+        assertFalse(touch.isDown(TOUCHPAD))
+        assertEquals("the camera is not its business", 0f, touch.rightX, 0f)
+        touch.up(1, 1_010)
+        assertFalse(touch.isDown(TOUCHPAD) || touch.padHeld)
+    }
+
+    @Test fun aRestingFingerHoldsTheClickAndACancelledOneClicksNothing() {
+        val touch = touch(pads)
+        touch.down(TOUCHPAD, 0)
+        touch.tick(.008f, GeranosTouch.PAD_TAP_MS - 1)
+        assertFalse(touch.isDown(TOUCHPAD))
+        touch.tick(.008f, GeranosTouch.PAD_TAP_MS)
+        assertTrue(touch.isDown(TOUCHPAD))
+        touch.tick(.008f, 2_000)
+        assertTrue(touch.isDown(TOUCHPAD))
+        touch.up(1, 2_000); touch.tick(.008f, 2_001)
+        assertFalse(touch.isDown(TOUCHPAD) || touch.padHeld)
+        touch.down(TOUCHPAD, 3_000); touch.up(1, 3_050, canceled = true)
+        assertFalse(touch.isDown(TOUCHPAD) || touch.padHeld)
+    }
+
+    @Test fun theStickPlaysOnWhileAFingerSwipesTheTouchpad() {
+        val touch = touch(pads)
+        touch.down(2, 20f, 45f, 0); touch.move(2, 28f, 45f, 10)
+        touch.down(TOUCHPAD, 20)
+        val at = touch.at(TOUCHPAD)
+        touch.down(3, at.x, at.y, 25)
+        touch.move(3, at.x - 3f, at.y, 30)
+        assertEquals("the pad has one finger", .5f, touch.padX, .001f)
+        touch.move(1, at.x + at.radius, at.y, 40); touch.move(2, 20f, 53f, 40)
+        assertEquals(1f, touch.padX, .001f)
+        assertTrue(touch.left.held && touch.left.y > .9f)
+        touch.up(1, 50)
+        assertTrue(!touch.padHeld && touch.left.held)
+        touch.up(3, 60); touch.tick(.008f, 60)
+        assertTrue(touch.held().isEmpty())
+    }
+
+    @Test fun theTouchpadsFingerKeepsItsPlaceWhenTheLayoutMovesAndGoesWithALostWindow() {
+        val touch = touch(pads)
+        touch.down(TOUCHPAD, 0); touch.at(TOUCHPAD).let { touch.move(1, it.x + it.radius / 2, it.y, 10) }
+        val before = touch.at(TOUCHPAD)
+        touch.moveTo(GeranosLayout(140f, 65f, pads, top = 6f))
+        assertTrue(touch.at(TOUCHPAD).y > before.y)
+        touch.move(1, before.x + before.radius / 2, before.y + .1f, 20)
+        assertEquals(.75f, touch.padX, .001f)
+        assertEquals(.5f, touch.padY, .05f)
+        touch.reset()
+        assertFalse(touch.padHeld || touch.busy || touch.isDown(TOUCHPAD))
+        touch.move(1, before.x, before.y, 30); touch.up(1, 40)
+        assertTrue("nothing comes back", !touch.padHeld && touch.held().isEmpty())
+    }
+
+    @Test fun theDrawerStaysOpenUnderAFingerOnTheTouchpad() {
+        val touch = touch(GeranosSettings(touchpad = true))
+        touch.down(MORE, 0, id = 2); touch.up(2, 50)
+        touch.down(TOUCHPAD, 100); touch.at(TOUCHPAD).let { touch.move(1, it.x + 3f, it.y, 110) }
+        touch.tick(.008f, 100 + GeranosTouch.DRAWER_MS + 1_000)
+        assertTrue(touch.open && touch.shown(touch.at(TOUCHPAD)))
+    }
 }

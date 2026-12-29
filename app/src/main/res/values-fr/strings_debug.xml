@@ -124,7 +124,7 @@
     <string name="debug_reset_label">Remettre les paramètres sur Original</string>
     <string name="debug_reset_description">Restaure les paramètres Original en Personnalisé. L’interrupteur d’activation reste inchangé.</string>
     <string name="debug_osc_label">Aperçu des commandes à l’écran</string>
-    <string name="debug_osc_description">Tes commandes à l’écran sans stream : essaie chaque bouton, la croix directionnelle et les sticks, rien n’est envoyé. L’engrenage dans le coin modifie la disposition, comme pendant un stream.</string>
+    <string name="debug_osc_description">Tes commandes à l’écran sans stream : essaie chaque bouton, la croix directionnelle et les sticks, rien n’est envoyé.</string>
     <string name="debug_no_pads_label">Aucune manette connectée</string>
     <string name="debug_no_pads_description">Connecte une manette et elle apparaît ici aussitôt. Les commandes intégrées d’une console portable comptent pour une.</string>
     <string name="debug_pad_description_vibrates">ID fabricant et produit %1$s (%2$s). Capteurs de mouvement : %3$s. Vibration : prise en charge, sélectionne pour tester.</string>

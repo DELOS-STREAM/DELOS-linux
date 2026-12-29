@@ -50,6 +50,8 @@ internal class LaunchOpening(
     private var openedAt = -1L
     private var doneAt = -1L
     private var fullAt = -1L
+    /** Why the effect did not take part; null: it did, or was not asked for. */
+    private var leftOut: String? = null
 
     /** [opening]: called once, right before the scene opens. False when the stream ended first. */
     suspend fun run(inputOnly: Boolean, opening: () -> Unit): Boolean = try {
@@ -82,9 +84,16 @@ internal class LaunchOpening(
     /** Whether the effect takes part, or null when the stream ended. */
     private suspend fun awaitStream(): Boolean? {
         var warmFrom = -1L
+        var starts = 0
         while (!door.finishing) {
             val now = door.now()
-            val state = flow.at(now, door.video())
+            val video = door.video()
+            val state = flow.at(now, video)
+            // A decoder that started again has its effect prepared anew, in a time of its own
+            if (video.starts != starts) {
+                starts = video.starts
+                if (warmFrom >= 0) warmFrom = now
+            }
             if (firstAt < 0) firstAt = flow.firstMs
             if (door.quiet && firstAt >= 0) return false
             if (effect && warmFrom < 0 && state != LaunchFlow.State.WAITING) {
@@ -98,7 +107,7 @@ internal class LaunchOpening(
                 if (runningAt < 0) runningAt = now
                 if (ready) return true
                 if (!effect || failed || now - warmFrom >= LaunchArrival.READY_WAIT_MS) {
-                    if (effect) door.arrivalFailed(door.arrivalError ?: "Arrival preparation timed out") // l10n-ignore
+                    if (effect) giveUp(door.arrivalError ?: "Arrival preparation timed out") // l10n-ignore
                     return false
                 }
             }
@@ -112,9 +121,14 @@ internal class LaunchOpening(
         door.arrival(1f)
         while (!door.finishing && !door.arrivalComplete) {
             val error = door.arrivalError ?: "Arrival handover timed out".takeIf { door.now() - doneAt >= LaunchArrival.COMPLETE_WAIT_MS } // l10n-ignore
-            if (error != null) return door.arrivalFailed(error)
+            if (error != null) return giveUp(error)
             door.pause()
         }
+    }
+
+    private fun giveUp(error: String) {
+        leftOut = error
+        door.arrivalFailed(error)
     }
 
     /** One line for the log: when each step came, in ms after the connection, which stood [sinceLaunchMs] after the launch. */
@@ -127,5 +141,6 @@ internal class LaunchOpening(
         step("opened", openedAt) // l10n-ignore
         step("done", doneAt) // l10n-ignore
         step("full sound", fullAt) // l10n-ignore
+        if (effect) append(", effect ").append(leftOut?.let { if (openedAt < 0 || doneAt < 0 || readyAt < 0) "left out: $it" else "ended with: $it" } ?: if (doneAt < 0) "never shown" else "shown") // l10n-ignore
     }
 }

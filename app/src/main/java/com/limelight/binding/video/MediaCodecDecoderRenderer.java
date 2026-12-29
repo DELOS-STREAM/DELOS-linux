@@ -251,12 +251,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private volatile boolean firstFramePresented;
     private volatile DirectLaunchArrival directLaunchArrival;
     private volatile boolean decoderStarted;
-    private volatile boolean launchArrivalRequested, launchArrivalReducedMotion, launchArrivalComplete;
+    private volatile boolean launchArrivalRequested, launchArrivalReducedMotion;
     private volatile float launchArrivalProgress = -1f;
-    private volatile String launchArrivalError;
-    // Protected by codecRecoveryMonitor; a missing backend is never marked prepared.
-    private volatile Object launchPreparedBackend;
-    private volatile long launchActivationStartedNs;
+    // A missing backend is never marked prepared
+    private final LaunchArrivalBackend launchBackend = new LaunchArrivalBackend();
     private boolean launchSurfaceChangeInProgress;
     private boolean codecRecoveryInProgress;
     private boolean firstCodecFrameRendered;
@@ -717,35 +715,36 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             if (stopping || launchArrivalRequested) return;
             launchArrivalRequested = true;
             launchArrivalReducedMotion = reducedMotion;
-            launchArrivalComplete = reducedMotion;
+            if (reducedMotion) launchBackend.complete();
             prepareLaunchArrivalBackend();
         }
     }
 
     // Called under codecRecoveryMonitor, once the selected backend exists.
     private void prepareLaunchArrivalBackend() {
-        if (!launchArrivalRequested || launchArrivalReducedMotion || launchArrivalComplete
-                || launchArrivalError != null || stopping) return;
+        if (!launchArrivalRequested || launchArrivalReducedMotion || stopping) return;
+        // One that closed before the opening, as with a decoder that starts again, comes back with the decoder
+        launchBackend.retry(decoderStarts, launchArrivalProgress > 0f);
         PyroWaveRenderer pw = pyroWave;
         DelosOutput current = output;
         // The output stage runs it whenever there is one, PyroWave's or the codec's; PyroWave on the window runs its own
         if (current != null) {
-            if (launchPreparedBackend == current) return;
-            launchPreparedBackend = current;
+            if (!launchBackend.wants(current)) return;
+            launchBackend.prepared(current, decoderStarts);
             current.prepareLaunchArrival();
             if (launchArrivalProgress >= 0f) current.setLaunchArrivalProgress(launchArrivalProgress);
         } else if (pw != null) {
-            if (launchPreparedBackend == pw) return;
-            launchPreparedBackend = pw;
+            if (!launchBackend.wants(pw)) return;
+            launchBackend.prepared(pw, decoderStarts);
             pw.prepareLaunchArrival();
             if (launchArrivalProgress >= 0f) pw.setLaunchArrivalProgress(launchArrivalProgress);
-        } else if (directLaunchArrival == null && decoderStarted
+        } else if (directLaunchArrival == null && launchBackend.isEmpty() && launchBackend.wants(this) && decoderStarted
                 && renderTarget != null && renderTarget.isValid()) {
             DirectLaunchArrival arrival = new DirectLaunchArrival(this, context, renderTarget,
                     initialWidth, initialHeight, (videoFormat & MoonBridge.VIDEO_FORMAT_MASK_10BIT) != 0,
                     outputHdrActive);
             directLaunchArrival = arrival;
-            launchPreparedBackend = arrival;
+            launchBackend.prepared(arrival, decoderStarts);
             arrival.prepare();
             if (launchArrivalProgress >= 0f) arrival.setProgress(launchArrivalProgress);
         }
@@ -754,7 +753,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     /** PyroWave when the arrival runs on its own presentation (no output stage), else null. */
     private PyroWaveRenderer arrivalPyroWave() {
         PyroWaveRenderer pw = pyroWave;
-        return pw != null && launchPreparedBackend == pw ? pw : null;
+        return pw != null && launchBackend.isPrepared(pw) ? pw : null;
     }
 
     public boolean isLaunchArrivalReady() {
@@ -769,13 +768,13 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     public void setLaunchArrivalProgress(float progress) {
-        if (stopping || !launchArrivalRequested || launchArrivalReducedMotion || launchArrivalComplete) return;
+        if (stopping || !launchArrivalRequested || launchArrivalReducedMotion || launchBackend.isComplete()) return;
         if (!Float.isFinite(progress) || progress < 0f) {
             cancelLaunchArrival(null);
             return;
         }
-        if (launchActivationStartedNs == 0L) launchActivationStartedNs = System.nanoTime();
-        if (launchPreparedBackend == null) {
+        launchBackend.asked(System.nanoTime());
+        if (launchBackend.isEmpty()) {
             synchronized (codecRecoveryMonitor) {
                 prepareLaunchArrivalBackend();
             }
@@ -791,7 +790,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
 
     public boolean isLaunchArrivalComplete() {
         if (stopping || getLaunchArrivalError() != null) return false;
-        if (launchArrivalComplete) return true;
+        if (launchBackend.isComplete()) return true;
         if (directLaunchArrival != null) return false;
         PyroWaveRenderer pw = arrivalPyroWave();
         if (pw != null) return pw.isLaunchArrivalComplete();
@@ -800,23 +799,19 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     }
 
     public String getLaunchArrivalError() {
-        if (launchArrivalError != null) return launchArrivalError;
+        String error = launchBackend.error();
+        if (error != null || launchBackend.isComplete()) return error;
         DirectLaunchArrival arrival = directLaunchArrival;
         if (arrival != null) return arrival.getError();
         PyroWaveRenderer pw = arrivalPyroWave();
         if (pw != null) return pw.getLaunchArrivalError();
         DelosOutput current = output;
-        if (current == null && launchArrivalRequested && !launchArrivalReducedMotion
-                && launchActivationStartedNs != 0L
-                && System.nanoTime() - launchActivationStartedNs >= 1_500_000_000L) {
-            launchArrivalError = "Stream arrival has no usable decoder output backend";
-            return launchArrivalError;
-        }
+        if (current == null && launchArrivalRequested && !launchArrivalReducedMotion) return launchBackend.missing(System.nanoTime());
         return current != null ? current.getLaunchArrivalError() : null;
     }
 
     private void cancelLaunchArrival(String error) {
-        if (error != null && launchArrivalRequested && !launchArrivalComplete) launchArrivalError = error;
+        if (error != null && launchArrivalRequested && !launchBackend.isComplete()) launchBackend.fail(error);
         launchArrivalRequested = false;
         launchArrivalProgress = -1f;
         DirectLaunchArrival arrival = directLaunchArrival;
@@ -903,6 +898,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                     || !arrival.isRedirected()) return;
             // Only exceptional failed handovers use the existing quiesced reset protocol.
             // Its final owner disconnects EGL outside this monitor before reconfiguration.
+            launchBackend.giveUp();
             codecRecoveryReason = "stream arrival output failed";
             codecRecoveryType.set(CR_RECOVERY_TYPE_RESET);
         }
@@ -911,8 +907,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     void onDirectLaunchArrivalClosed(DirectLaunchArrival arrival, String error, boolean complete) {
         synchronized (codecRecoveryMonitor) {
             if (directLaunchArrival != arrival) return;
-            if (error != null) launchArrivalError = error;
-            launchArrivalComplete = complete;
+            launchBackend.closed(arrival, error, complete);
             directLaunchArrival = null;
             if (decoderStarted && videoDecoder != null) updateFrameRenderedListener();
             if (pendingUpscalingAfterArrival != null && !stopping) {
@@ -921,6 +916,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 setUpscalingEnabled(enabled);
                 // Frame generation's pass-through stage may be wanted too
                 requestOutputSwitch("stream arrival finished");
+            } else {
+                // The decoder may have started again before this one was gone
+                prepareLaunchArrivalBackend();
             }
         }
     }
@@ -1078,6 +1076,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 arrival.didRestoreDirect(lastTimestampUs, System.nanoTime());
             }
             updateFrameRenderedListener();
+            launchBackend.decoderStarted(System.nanoTime());
             prepareLaunchArrivalBackend();
         }
 
@@ -1103,11 +1102,11 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             String arrivalFailure = failed != null ? failed.getLaunchArrivalError() : null;
             if (arrivalFailure != null) {
                 // The steady DELOS output path still works: cancellation restores it without a codec reset.
-                launchArrivalError = arrivalFailure;
+                launchBackend.fail(arrivalFailure);
                 return;
             }
             if (launchArrivalRequested && !launchArrivalReducedMotion) {
-                launchArrivalError = "Stream arrival DELOS output failed";
+                launchBackend.fail("Stream arrival DELOS output failed");
             }
             if (isPyroWaveFormat()) {
                 // PyroWave goes back to the window with a live switch, which closes the failed stage (it has no codec to reset)
@@ -1565,7 +1564,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 return;
             }
             if (enabled == upscalerRequested && !outputFailed && !outputMismatch()) return;
-            if (launchArrivalRequested && !launchArrivalComplete) {
+            if (launchArrivalRequested && !launchBackend.isComplete()) {
                 cancelLaunchArrival("Video output pipeline changed during stream arrival");
             }
             upscalerRequested = enabled;
@@ -1606,7 +1605,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 cancelLaunchArrival("Video output pipeline changed during stream arrival");
                 return;
             }
-            if (launchArrivalRequested && !launchArrivalComplete) cancelLaunchArrival("Video output pipeline changed during stream arrival");
+            if (launchArrivalRequested && !launchBackend.isComplete()) cancelLaunchArrival("Video output pipeline changed during stream arrival");
             requestOutputSwitch(frameGenStage() ? "frame generation on" : "frame generation off");
         }
     }

@@ -1,5 +1,6 @@
 package com.limelight.shell.settings
 
+import com.limelight.binding.input.geranos.GeranosPrefs
 import com.limelight.shell.platform.Activity
 import java.awt.DisplayMode
 import java.awt.GraphicsDevice
@@ -93,7 +94,7 @@ internal val platformSdk: Int get() = 0
  * Rows whose feature DELOS for Linux has not ported though the computer has what they need (a touch screen), hidden through
  * [SettingsCapabilities.hidden]: the touchpad's trackpad settings (a Linux touchpad is X's mouse) and drag and drop on it. The
  * touchscreen modes, the trackpad mode's sensitivity, the touch sensitivity of direct touches, the touch-driven zoom, the multi-finger
- * gestures and the on-screen controls (DELOS for Linux draws its own, with their opacity) are ported, so their rows stay.
+ * gestures and the touch controls (DELOS Geranos) are ported, so their rows stay.
  */
 private val platformUnportedRows: Set<String> = setOf(
     "seekbar_trackpad_sensitivity_x",
@@ -132,17 +133,19 @@ private val platformUnportedRows: Set<String> = setOf(
     "checkbox_enable_device_rumble",
 )
 
+/** Rows of DELOS Geranos about the device's own vibration motor, which a computer has none of. */
+private val touchControlsWithoutMotor: Set<String> = GeranosPrefs.PLACES.keys + setOf(GeranosPrefs.HAPTICS, GeranosPrefs.RUMBLE)
+
 /**
  * The rows of the stream's GPU passes while the platform's presenter cannot run them: the upscaler (DELOS Pearl, Sharpen only) without
  * [DesktopDecoders.delosOutput], frame generation (DELOS Tide) without [DesktopDecoders.frameGeneration].
  */
-internal val platformUnportedKeys: Set<String> get() = platformUnportedRows + com.limelight.binding.input.geranos.GeranosPrefs.KEYS +
+internal val platformUnportedKeys: Set<String> get() = platformUnportedRows + touchControlsWithoutMotor +
     (if (DesktopDecoders.delosOutput) emptyList() else UPSCALER_KEYS) +
     (if (DesktopDecoders.frameGeneration) emptyList() else listOf("list_frame_generation"))
 
 /**
- * Catalog categories whose every row belongs to a feature DELOS for Linux has not ported: the special keys' layout overlay. The on-screen
- * controls' category is ported (the Linux stream draws them).
+ * Catalog categories whose every row belongs to a feature DELOS for Linux has not ported: the special keys' layout overlay.
  */
 internal val platformUnportedCategories: Set<String> = setOf("category_special_key_layout")
 

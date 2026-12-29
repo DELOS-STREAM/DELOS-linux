@@ -31,6 +31,8 @@ public class DelosApplication extends Application {
         if (!profilesManager.load(this)) {
             DelosToast.show(this, R.string.profile_manager_failed_to_load, DelosToast.LONG, ToastKind.ERROR);
         }
+        // Before anything reads the settings: what was set for the old on-screen gamepad becomes DELOS Geranos'
+        com.limelight.binding.input.geranos.GeranosMigration.run(this);
     }
 
     @Override

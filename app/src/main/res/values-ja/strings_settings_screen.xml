@@ -38,7 +38,6 @@
     <string name="settings_actions_no_shortcut_data">ファイルにショートカットのデータがありません</string>
     <string name="settings_actions_exported">レイアウトをエクスポートしました</string>
     <string name="settings_actions_export_failed">エクスポートに失敗しました</string>
-    <string name="settings_actions_osc_reset">画面上のコントロールをリセットしました</string>
     <string name="settings_actions_keyboard_reset">キーボードレイアウトをリセットしました</string>
     <string name="settings_actions_no_file_picker">ファイルピッカーを利用できません</string>
     <string name="settings_actions_no_app_for_link">このリンクを開けるアプリがありません</string>
@@ -101,7 +100,6 @@
     <string name="settings_native_menu_buttons_record">ボタンを記録</string>
     <string name="settings_native_menu_swipe_title">上スワイプでメニューを開く</string>
     <string name="settings_native_menu_swipe_description">画面下端から上にスワイプするとストリームメニューが開きます。この端の領域から始まるタッチはジェスチャー用に予約され、ゲームには届きません。タッチ操作の妨げになる場合は無効にしてください。</string>
-    <string name="settings_native_osc_opacity_title">画面上のコントロールの不透明度</string>
     <string name="settings_native_stats_position_title">統計の表示位置</string>
     <string name="settings_native_stats_position_description">ストリーミング中に詳細な統計パネルを表示する隅を選びます。ゲームの重要な情報と重ならない位置に移動してください。簡易統計の行は常に上部中央に表示されます。</string>
     <string name="settings_native_stats_top_left">左上</string>

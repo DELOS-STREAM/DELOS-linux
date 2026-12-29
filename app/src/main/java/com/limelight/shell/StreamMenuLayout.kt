@@ -1,5 +1,6 @@
 package com.limelight.shell
 
+import com.limelight.binding.input.geranos.GeranosPrefs
 import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.ui.CardCaret
 import com.limelight.shell.platform.ShellText
@@ -29,7 +30,7 @@ internal enum class BarItem { RESUME, KEYBOARD, OVERLAY, BRIGHTNESS, BITRATE, UP
  * What the popover above the dock shows; [MAIN] is no popover (the dock alone).
  * Categories open from More; their nested controls reuse the same page navigation.
  */
-internal enum class MenuPage { MAIN, MORE, INPUT, CONTROLLER, DISPLAY, VISUALS, PC, CONSOLE, KEYS, COMMANDS, OVERLAY, BRIGHTNESS, BITRATE, UPSCALER, FRAME_GEN, TOUCH, MOUSE, RUMBLE }
+internal enum class MenuPage { MAIN, MORE, INPUT, CONTROLLER, DISPLAY, VISUALS, PC, CONSOLE, KEYS, COMMANDS, OVERLAY, BRIGHTNESS, BITRATE, UPSCALER, FRAME_GEN, TOUCH, MOUSE, RUMBLE, TOUCH_RUMBLE }
 
 /** B returns to the immediate parent: dock, More category list, or category controls. */
 internal fun MenuPage.parent(): MenuPage? = when (this) {
@@ -37,6 +38,7 @@ internal fun MenuPage.parent(): MenuPage? = when (this) {
     MenuPage.KEYS, MenuPage.MOUSE -> MenuPage.INPUT
     MenuPage.COMMANDS -> MenuPage.PC
     MenuPage.RUMBLE -> MenuPage.CONTROLLER
+    MenuPage.TOUCH_RUMBLE -> MenuPage.TOUCH
     MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.VISUALS, MenuPage.PC, MenuPage.CONSOLE -> MenuPage.MORE
     else -> MenuPage.MAIN
 }
@@ -45,7 +47,7 @@ internal fun MenuPage.parent(): MenuPage? = when (this) {
  * The pages whose rows change the picture itself, so the menu's blur over the stream lifts while they show: the Upscaler, and
  * Visuals with Ambient mode's bars (#174; DELOS for Apple `MenuPage.showsVideoSharp`).
  */
-internal val MenuPage.showsStreamSharp: Boolean get() = this == MenuPage.UPSCALER || this == MenuPage.VISUALS || this == MenuPage.TOUCH
+internal val MenuPage.showsStreamSharp: Boolean get() = this == MenuPage.UPSCALER || this == MenuPage.VISUALS || this == MenuPage.TOUCH || this == MenuPage.TOUCH_RUMBLE
 
 /**
  * The tile that opens this page, directly or through More. The Bitrate slot holds the Upscaler and the Upscaler slot Frame
@@ -57,7 +59,7 @@ internal fun MenuPage.barItem(): BarItem? = when (this) {
     MenuPage.MORE, MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.VISUALS, MenuPage.PC, MenuPage.CONSOLE,
     MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE -> BarItem.MORE
     MenuPage.FRAME_GEN -> BarItem.UPSCALER
-    MenuPage.TOUCH -> BarItem.TOUCH
+    MenuPage.TOUCH, MenuPage.TOUCH_RUMBLE -> BarItem.TOUCH
     MenuPage.OVERLAY -> BarItem.OVERLAY
     MenuPage.BRIGHTNESS -> BarItem.BRIGHTNESS
     MenuPage.BITRATE -> BarItem.BRIGHTNESS
@@ -102,9 +104,6 @@ internal object MoreRow {
 
     /** The help key of [GYRO] while no gyroscope source is on: it says why the row does nothing. */
     const val GYRO_DISABLED = "Gyro smoothing (disabled)"
-
-    /** The More slider row for the on-screen controls' opacity (live; the same profile value as the Settings row). */
-    const val OSC_OPACITY = "On-screen controls opacity"
 
     /**
      * Ambient mode's rows on More → Visuals (#174): its switch, then, greyed while it is off, its style, opacity, blur and Remove
@@ -153,7 +152,7 @@ private val PcMoreSections = listOf(
     MoreMenuSection(MoreSection.VISUALS, MoreRow.AMBIENT_ROWS),
     MoreMenuSection(MoreSection.CONTROLLER, listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY, MoreRow.GYRO)),
     MoreMenuSection(MoreSection.INPUT, listOf(MoreRow.MOUSE, MenuKey.TOUCH_SENSITIVITY,
-        MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY, MoreRow.ANDROID_KEYBOARD, MoreRow.KEYS)),
+        MoreRow.ANDROID_KEYBOARD, MoreRow.KEYS)),
     MoreMenuSection(MoreSection.PC, listOf(MenuKey.SEND_CLIPBOARD, MenuKey.GET_CLIPBOARD, MoreRow.COMMANDS, MenuKey.TASK_MANAGER)),
 )
 
@@ -163,7 +162,7 @@ private val ConsoleMoreSections = listOf(
     MoreMenuSection(MoreSection.VISUALS, MoreRow.AMBIENT_ROWS),
     MoreMenuSection(MoreSection.CONTROLLER, listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY,
         MoreRow.GYRO_AIM, MoreRow.GYRO_AIM_H, MoreRow.GYRO_AIM_V, MoreRow.GYRO)),
-    MoreMenuSection(MoreSection.INPUT, listOf(MenuKey.TOUCH_SENSITIVITY, MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY)),
+    MoreMenuSection(MoreSection.INPUT, listOf(MenuKey.TOUCH_SENSITIVITY)),
 )
 
 /** The same visible rows drive category visibility, rendering, entry focus and ordered navigation. */
@@ -184,13 +183,8 @@ internal fun moreMenuSections(host: StreamMenuHost): List<MoreMenuSection> =
             add(MoreRow.COMMANDS)
             add(MenuKey.TASK_MANAGER)
         }
-        // A device without a touchscreen (a TV) has no use for the on-screen controls, touch sensitivity or the touch-driven zoom
+        // A device without a touchscreen (a TV) has no use for touch sensitivity or the touch-driven zoom
         if (host.touchscreen) add(MenuKey.TOUCH_SENSITIVITY)
-        // With DELOS Geranos up they are its tile's (owner, 2026-12-22)
-        if (host.onscreenControlsAvailable && !host.touchControlsOn) {
-            add(MenuKey.ONSCREEN_CONTROLS)
-            add(MoreRow.OSC_OPACITY)
-        }
         // On a console stream a Kishi V3 Pro XL plays the DualSense haptics as Sensa HD frames, which the presets do not shape
         if (!(host.playStation && host.sensaPad)) add(MoreRow.RUMBLE)
         add(MoreRow.RUMBLE_INTENSITY)
@@ -241,7 +235,6 @@ internal object MenuKey {
     const val GET_CLIPBOARD = "Get clipboard"
     const val TASK_MANAGER = "Task manager"
     const val ZOOM = "Zoom"
-    const val ONSCREEN_CONTROLS = "On-screen controls"
     const val TOUCH_SENSITIVITY = "Touch sensitivity"
     const val OVERLAY_ON = "Overlay on"
     const val OVERLAY_MODE = "Overlay mode"
@@ -277,6 +270,7 @@ internal fun MenuPage.openedByRow(): String? = when (this) {
     MenuPage.COMMANDS -> MoreRow.COMMANDS
     MenuPage.MOUSE -> MoreRow.MOUSE
     MenuPage.RUMBLE -> MoreRow.RUMBLE
+    MenuPage.TOUCH_RUMBLE -> GeranosPrefs.FEEL
     else -> null
 }
 
@@ -727,7 +721,7 @@ internal fun popoverWidth(page: MenuPage, g: DockGeometry = DockGeometry.Standar
         MenuPage.BITRATE -> 860f
         MenuPage.UPSCALER -> 980f
         MenuPage.MORE, MenuPage.INPUT, MenuPage.CONTROLLER, MenuPage.DISPLAY, MenuPage.VISUALS, MenuPage.PC, MenuPage.CONSOLE,
-        MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE, MenuPage.TOUCH -> 920f
+        MenuPage.KEYS, MenuPage.COMMANDS, MenuPage.MOUSE, MenuPage.RUMBLE, MenuPage.TOUCH, MenuPage.TOUCH_RUMBLE -> 920f
         MenuPage.FRAME_GEN -> 860f
     }
     // A stage narrower than the card keeps its margins and the card gets what is left
@@ -1059,7 +1053,7 @@ internal fun pageTitle(res: ShellText, page: MenuPage, supersampling: Boolean): 
     MenuPage.FRAME_GEN -> res.getString(R.string.title_frame_generation)
     MenuPage.TOUCH -> res.getString(R.string.title_checkbox_geranos)
     MenuPage.MOUSE -> res.getString(R.string.stream_menu_title_mouse)
-    MenuPage.RUMBLE -> res.getString(R.string.stream_menu_title_rumble)
+    MenuPage.RUMBLE, MenuPage.TOUCH_RUMBLE -> res.getString(R.string.stream_menu_title_rumble)
 }
 
 /** The help key of the tile (or the page's first row) that shows before anything inside a page is focused. */
@@ -1081,7 +1075,7 @@ internal fun pageHelpKey(page: MenuPage): String = when (page) {
     MenuPage.FRAME_GEN -> MenuKey.FRAME_GEN_ON
     MenuPage.TOUCH -> MenuKey.TOUCH
     MenuPage.MOUSE -> MenuKey.TOUCHSCREEN_MODE
-    MenuPage.RUMBLE -> MoreRow.RUMBLE
+    MenuPage.RUMBLE, MenuPage.TOUCH_RUMBLE -> MoreRow.RUMBLE
 }
 
 /** The help key of a tile: the upscaler's tile is called Supersampling when the stream is supersampled. */
@@ -1133,7 +1127,7 @@ internal fun streamMenuHelp(
 
 /** The help of a row of DELOS Geranos' page with its [value]: the setting's own, a choice's where it has one; the switch says what the tile says. */
 internal fun touchControlHelp(res: ShellText, key: String, value: Any?): String =
-    if (key == com.limelight.binding.input.geranos.GeranosPrefs.ENABLED) StreamMenuHelp.description(res, MenuKey.TOUCH)
+    if (key == GeranosPrefs.ENABLED) StreamMenuHelp.description(res, MenuKey.TOUCH)
     else SettingsHelp.choice(res, key, value.toString()).ifEmpty { SettingsHelp.description(res, key, "") }
 
 /**

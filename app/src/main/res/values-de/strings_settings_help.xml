@@ -54,7 +54,7 @@
     <string name="help_checkbox_usb_bind_all">Lässt den DELOS-USB-Treiber unterstützte Controller auch dann übernehmen, wenn Android sie bereits verarbeitet. Erfordert den USB-Gamepad-Treiber. Nutze das als Kompatibilitätslösung, nicht wenn die normale Android-Eingabe schon richtig funktioniert.</string>
     <string name="help_checkbox_mouse_emulation">Erlaubt, im Stream Start gedrückt zu halten, um das Gamepad zwischen normaler Spielsteuerung und PC-Maussteuerung umzuschalten. Aktiviere das, wenn du Desktop-Menüs ohne physische Maus bedienen musst.</string>
     <string name="help_analog_scrolling">Legt fest, welcher Stick scrollt, während „Gamepad als Maus“ aktiv ist. Das Verhalten des anderen Sticks bleibt gleich; wähle „Keiner“, wenn das Scrollen per Stick versehentlich durch Seiten blättert.</string>
-    <string name="help_checkbox_flip_face_buttons">Tauscht A mit B und X mit Y für Spieleingaben und die Bildschirmsteuerung, passend zur Nintendo-Tastenanordnung. Die Navigation in den DELOS-Menüs bleibt unverändert.</string>
+    <string name="help_checkbox_flip_face_buttons">Tauscht A mit B und X mit Y für Spieleingaben, passend zur Nintendo-Tastenanordnung. Die Navigation in den DELOS-Menüs und die Touch-Steuerung bleiben unverändert.</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">Wandelt das Controller-Touchpad immer in PC-Mausbewegungen um. Schalte das aus, um native Touchpad-Eingaben zu senden, wenn PC und Spiel das unterstützen.</string>
     <string name="help_checkbox_gamepad_motion_sensors">Sendet die Gyroskop- und Beschleunigungswerte eines externen Gamepads an den PC. Erfordert Controller-Sensoren, die das System lesen kann. Deaktiviere das, wenn deine Spiele keine Bewegungssteuerung nutzen, um unnötigen Sensordatenverkehr zu vermeiden.</string>
     <string name="help_checkbox_gamepad_motion_other_pads">Standardmäßig aus: Nur PlayStation-Controller senden ihre Bewegungssensoren, daher behält der PC für jedes andere Gamepad einen XBOX-Controller. Schalte es ein, um das Gyroskop eines anderen Gamepads zu nutzen; der PC erkennt es dann als PlayStation-Controller mit PlayStation-Tasten.</string>
@@ -96,15 +96,8 @@
     <string name="help_checkbox_remember_zoom_pan">Stellt Zoom und Bildposition des Streams in späteren Sitzungen wieder her. Wenn deaktiviert, werden Zoom und Verschiebung am Ende des aktuellen Streams verworfen.</string>
     <string name="help_checkbox_enable_pip">Hält den Stream in einem kleinen Bild-im-Bild-Fenster sichtbar, während du andere Android-Apps nutzt. Das kleine Fenster dient nur zum Zuschauen; kehre zum vollständigen Stream zurück, um zu steuern.</string>
     <string name="help_checkbox_window_fullscreen">DELOS öffnet sich bildschirmfüllend statt in einem Fenster. F11 wechselt jederzeit zwischen Vollbild und Fenster.</string>
-    <string name="help_checkbox_show_onscreen_controls">Zeigt ein virtuelles Gamepad über dem Video für das Spielen per Touch. Über das Stream-Menü kannst du diese Steuerung auch während des Spielens ein- oder ausblenden.</string>
-    <string name="help_checkbox_hide_osc_when_has_gamepad">Blendet das virtuelle Gamepad automatisch aus, solange ein physischer Controller verbunden ist. Die Touch-Steuerung erscheint wieder, wenn der Controller getrennt wird.</string>
-    <string name="help_checkbox_vibrate_osc">Gibt beim Drücken von Tasten des virtuellen Gamepads haptisches Feedback über den Vibrationsmotor dieses Geräts. Das steuert nicht die Vibration, die das Spiel sendet.</string>
-    <string name="help_checkbox_only_show_L3R3">Ersetzt das vollständige virtuelle Gamepad durch nur L3 und R3, die Stick-Klick-Tasten. Praktisch, wenn du diese Tasten auf dem Bildschirm brauchst, dich aber anders fortbewegst.</string>
-    <string name="help_checkbox_show_guide_button">Fügt dem virtuellen Gamepad eine Guide-/Home-Taste hinzu. Was die Taste öffnet, hängt vom PC und der Plattform ab; ein bestimmtes Overlay ist damit nicht garantiert verfügbar.</string>
-    <string name="help_seekbar_osc_opacity">Legt fest, wie deckend das virtuelle Gamepad über dem Video erscheint. Niedrigere Werte zeigen mehr vom Spiel; höhere machen die Tasten leichter auffindbar. Die Deckkraft der vollständigen Tastatur ist separat einstellbar.</string>
-    <string name="help_checkbox_enable_analog_stick_new">Erlaubt, dass sich die Mitte jedes virtuellen Sticks innerhalb seines Bereichs verschiebt, statt fest zu bleiben. Nutze es, wenn dein Daumen natürlich an unterschiedlichen Stellen landet.</string>
-    <string name="help_seekbar_osc_free_analog_stick_opacity">Legt fest, wie sichtbar der Hintergrund des schwebenden Sticks ist, wenn du ihn nicht berührst. Niedrigere Werte lassen mehr vom Bild frei; höhere machen den Stick-Bereich leichter auffindbar.</string>
-    <string name="help_option_reset_osc_preference">Setzt Größe und Position der virtuellen Gamepad-Elemente dieses Profils sofort auf die Standardwerte zurück. Andere Profile bleiben unverändert. Nutze das, wenn ein angepasstes Layout schwer bedienbar geworden ist.</string>
+    <string name="help_seekbar_key_grid_opacity">Legt fest, wie deckend die Sondertasten über dem Video erscheinen. Niedrigere Werte zeigen mehr vom Spiel; höhere machen die Tasten leichter auffindbar. Die Deckkraft der vollständigen Tastatur ist separat einstellbar.</string>
+    <string name="help_checkbox_key_grid_free_stick">Erlaubt, dass sich die Mitte jedes virtuellen Sticks innerhalb seines Bereichs verschiebt, statt fest zu bleiben. Nutze es, wenn dein Daumen natürlich an unterschiedlichen Stellen landet.</string>
     <string name="help_checkbox_enable_keyboard">Zeigt deine eigenen Sondertasten im gewählten Layout über dem Stream an. Diese Shortcut-Tasten sind unabhängig von der vollständigen Bildschirmtastatur.</string>
     <string name="help_checkbox_enable_clear_default_special_button">Entfernt die integrierten Shortcuts aus der Liste „Tasten senden“ im Stream-Menü, sodass nur deine importierten Befehle bleiben. Schalte es aus, wenn du die Standard-Tastenkombinationen noch brauchst.</string>
     <string name="help_checkbox_vibrate_keyboard">Gibt beim Tippen auf Tasten der Bildschirmtastatur haptisches Feedback über den Vibrationsmotor dieses Geräts. Controller-Vibration und Eingaben über eine physische Tastatur bleiben unverändert.</string>
@@ -241,7 +234,7 @@
     <string name="stream_help_supersampling_quality">1080p: 1,33× nutzt 2560 × 1440, 2× nutzt 3840 × 2160 und mehr GPU-Zeit und Speicher.</string>
     <string name="stream_help_mode">Gilt sofort.</string>
     <string name="stream_help_sharpness">Zusätzliche Schärfe zur eigenen von Pearl; 0 fügt nichts hinzu. Bei „Nur schärfen“ zu den 50 %% des Modus. Gespeichert.</string>
-    <string name="stream_help_more">Weitere Steuerung: Zwischenablage, Host-Befehle, Tastenkürzel, Zoom, Touch, Bildschirmsteuerung. Wirkt sofort.</string>
+    <string name="stream_help_more">Weitere Steuerung: Zwischenablage, Host-Befehle, Tastenkürzel, Zoom und Touch. Wirkt sofort.</string>
     <string name="stream_help_more_no_touch">Zwischenablage, Host-Befehle und Tastenkürzel. Aktionen wirken sofort.</string>
     <string name="stream_help_disconnect">Zurück zur DELOS-Bibliothek. Die App auf dem PC läuft weiter.</string>
     <string name="stream_help_quit_game">Beendet die App auf dem Host und trennt die Verbindung. Wirkt sofort: vorher speichern.</string>
@@ -253,14 +246,12 @@
     <string name="stream_help_zoom">Zoom und Schwenken umschalten. Nur die Ansicht ändert sich; optional gespeichert.</string>
     <string name="stream_help_mouse_mode">Touch als direkte Eingabe, Trackpad oder aus. Gilt sofort und wird gespeichert.</string>
     <string name="stream_help_local_mouse_cursor">Systemzeiger für physische Maus umschalten; gespeichert. Nicht der PC-Cursor im Video.</string>
-    <string name="stream_help_on_screen_controls">Virtuelles Gamepad umschalten; gespeichert. Deckkraft und Layout unter Steuerung.</string>
     <string name="stream_help_open_android_keyboard">Schließt das Menü und schaltet die Android-Tastatur um. Nicht die DELOS-Tastatur.</string>
     <string name="stream_help_open_steam_keyboard">Öffnet nach dem Schließen dieses Menüs die Bildschirmtastatur von Steam. Was du dort tippst, geht an den PC.</string>
     <string name="stream_help_open_onscreen_keyboard">Öffnet oder schließt nach dem Schließen dieses Menüs die Bildschirmtastatur von DELOS, wie die Kachel Tastatur.</string>
     <string name="stream_help_touch_sensitivity">Eigene Touch-Empfindlichkeit umschalten; gespeichert. Einrichtung in Einstellungen.</string>
     <string name="stream_help_gyro_smoothing">Glättet Gyro-Zielen sofort; gespeichert. 0 ist aus. Mehr verzögert langsame Bewegung etwas.</string>
     <string name="stream_help_gyro_smoothing_disabled">Externes Gamepad-Gyroskop oder Geräte-Gyroskop in Einstellungen aktivieren. Gilt ab nächstem Stream.</string>
-    <string name="stream_help_on_screen_controls_opacity">Deckkraft der Bildschirmsteuerung. Gilt sofort und speichert denselben Wert wie Einstellungen.</string>
     <string name="stream_help_rumble_feel">Spielvibration sofort wählen und speichern. Erneut wählen zum Vergleichen. %1$s: zurück.</string>
     <!-- %1$s: a key combination such as Ctrl + Alt + Delete -->
     <string name="stream_help_format_keys">Sendet %1$s einmal zum PC; zurück zum Stream.</string>

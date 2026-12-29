@@ -52,13 +52,16 @@ it without changing the selection. The laboratory lists the same four presets as
 The translator is **off by default**. Off plays the game's rumble with the Original mapping (the values the legacy code
 computed, kept bit for bit by the tests); lab patterns use the Original mapping. Turning it on applies the saved tuning to Android
 single/dual/quad vibrator paths on the next stream. USB-driver and Shield-specific rumble
-remain unchanged. Existing device/OSC/fallback routing and fallback-strength scaling still
-apply before translation. This is a user-profile setting, not automatic device detection or
+remain unchanged. This device's motor plays player 1's rumble for the touch
+controls (DELOS Geranos, Game vibration) and in place of a gamepad that cannot rumble; Device rumble strength scales it
+before translation. This is a user-profile setting, not automatic device detection or
 a per-app override. It also affects external pads using those Android paths when enabled.
 
 ## Rumble feel in Settings and in the stream
 
 **Settings:** Controls > Gamepad > **Rumble feel** (see [SETTINGS.md](SETTINGS.md)).
+
+The touch controls list the same row among their own, in Settings and in the stream menu ([gui/GERANOS.md](gui/GERANOS.md)).
 
 **Stream menu:** open the stream menu (**More** tile) and choose **Rumble feel**; the row sits after
 **Touch sensitivity** and shows the active name; it is not the last row of More. Brightness on PC or the

@@ -20,7 +20,7 @@ import org.junit.Test
 class LaunchOpeningTest {
     /** A stream on a clock of its own: [pictures] are shown then, the effect's pass is ready [warm] ms after it was asked for. */
     private class Door(val pictures: (Long) -> Int, val warm: Long = 60, val source: LaunchSource = LaunchSource.PC, val end: Long = Long.MAX_VALUE,
-                       override val quiet: Boolean = false, val error: String? = null) : LaunchDoor {
+                       override val quiet: Boolean = false, val error: String? = null, val restart: Long = Long.MAX_VALUE) : LaunchDoor {
         var time = 0L
         var openedAt: Long? = null
         var asked: Long? = null
@@ -34,8 +34,8 @@ class LaunchOpeningTest {
         fun gain() = LaunchSound.gain(time * 1_000_000)
         override fun now() = time
         override val finishing get() = time >= end
-        override fun video() = pictures(time).let { LaunchVideo(it > 0, it, source) }
-        override val arrivalReady get() = asked?.let { time - it >= warm } == true
+        override fun video() = pictures(time).let { LaunchVideo(it > 0, it, source, starts = if (time < restart) 1 else 2) }
+        override val arrivalReady get() = asked?.let { time - (if (time < restart) it else maxOf(it, restart)) >= warm } == true
         override val arrivalComplete get() = arrivals.lastOrNull() == 1f && !inside
         override val arrivalError get() = error
         override fun arrival(progress: Float) { if (asked == null) asked = time; arrivals += progress }
@@ -73,7 +73,7 @@ class LaunchOpeningTest {
         assertEquals(HyperspaceConfig.OPENING_MS / 16 + 1, door.steps.size)
         door.steps.zipWithNext { a, b -> assertEquals(16L, b.first - a.first); assertTrue(b.second > a.second) }
         assertNull(door.failed)
-        assertEquals("Start: connected after 4000 ms, first picture +0, running +40, effect ready +64, opened +64, done +2272, full sound +2272", line)
+        assertEquals("Start: connected after 4000 ms, first picture +0, running +40, effect ready +64, opened +64, done +2272, full sound +2272, effect shown", line)
     }
 
     @Test fun picturesThatStopInsideDoNotStopIt() {
@@ -89,6 +89,7 @@ class LaunchOpeningTest {
         assertTrue("${slow.openedAt}", slow.openedAt!! in LaunchArrival.READY_WAIT_MS..LaunchArrival.READY_WAIT_MS + 50)
         assertEquals("Arrival preparation timed out", slow.failed)
         assertEquals("only asked for, never moved", listOf(0f), slow.arrivals)
+        assertTrue(Door(at60(0), warm = 5000).run().endsWith("effect left out: Arrival preparation timed out"))
         val broken = Door(at60(0), error = "gpu").also { it.run() }
         assertTrue(broken.openedAt!! < 50)
         assertEquals("gpu", broken.failed)
@@ -105,9 +106,20 @@ class LaunchOpeningTest {
         assertEquals(emptyList<Long>(), door.waitsInside)
     }
 
+    /** The effect was nearly ready when the decoder started again: it is waited for anew, as long as for the first one and no longer. */
+    @Test fun aDecoderThatStartsAgainKeepsTheEffect() {
+        val door = Door(at60(0), warm = 400, restart = 350)
+        val line = door.run()
+        assertTrue(line, door.openedAt!! in 750L..766L)
+        assertNull(door.failed)
+        assertTrue(line, line.endsWith("effect shown"))
+        val slow = Door(at60(0), warm = 5000, restart = 350).also { it.run() }
+        assertTrue("${slow.openedAt}", slow.openedAt!! in 850L..870L)
+    }
+
     @Test fun aStreamThatEndsOrHasNoPictureNeverOpens() {
         val none = Door({ 0 }, end = 10_000)
-        assertEquals("Start: connected after 4000 ms, first picture never, running never, effect ready never, opened never, done never, full sound never", none.run())
+        assertEquals("Start: connected after 4000 ms, first picture never, running never, effect ready never, opened never, done never, full sound never, effect never shown", none.run())
         assertNull(none.openedAt)
         val cancelled = Door(at60(9_000), end = 500).also { it.run() }
         assertNull(cancelled.openedAt)

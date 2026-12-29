@@ -38,6 +38,9 @@ The shell side:
 | PyroWave on the window (upscaler and DELOS Tide off), SDR/HDR | Arrival-only FP16 RGB conversion from the actual decoded planes, a live mip pyramid, and Vulkan arrival presentation. HDR retains existing PQ/RGB-HDR10 or GPU P010 packing/bridge, not an eight-bit conversion. | Present the original normal planar output and release transient arrival resources after their fence. |
 | PyroWave in the DELOS output stage (upscaler or DELOS Tide on), SDR/HDR | PyroWave presents into the stage's decoder surface; the stage runs the arrival exactly as in the "Upscaler enabled" row. | As in the "Upscaler enabled" row. |
 
+DELOS for Linux has the arrival on both of its outputs, with the same pose: `LaunchArrivalPass` (SkSL) in the DELOS window and the HDR stream
+window's own pass (`HdrArrival`, `hdr_presenter.cpp`). SkSL cannot choose a mip level, so the blur there is a Gaussian of the same variance.
+
 PlayStation feeds the shared MediaCodec renderer through `PsConnection`, so its arrival uses the
 MediaCodec paths above rather than a separate console renderer. With [Tide](FRAME_GENERATION.md)
 on, MediaCodec keeps the DELOS output even when upscaling is off. The combined arrival behavior for
@@ -49,7 +52,7 @@ Each live image refreshes its RGB mip source when needed. The final RGB-separati
 
 ## Timeline, activation and bounded waits
 
-The normal exit clock is 2200 ms; pose values match the approved reference: initial 118% zoom and blur 20 source-pixel units; settle starts at opening 0.36, where the picture begins to show; spring damping 3.8, frequency 15, squish 0.10, spring zoom 0.025, spatial warp 70 source pixels, and RGB split peak control 9. The endpoint is exactly identity scale with zero skew, warp, blur and split.
+The normal exit clock is 2200 ms; pose values match the approved reference: initial 118% zoom and blur 20 source-pixel units; settle starts at opening 0.68 (`HyperspaceConfig.STREAM_SETTLE_START`): the hole begins at 0.36, but it is closed or small until then, and the spring, the blur and the colour fringes must play where they are seen; spring damping 3.8, frequency 15, squish 0.10, spring zoom 0.025, spatial warp 70 source pixels, and RGB split peak control 9. The endpoint is exactly identity scale with zero skew, warp, blur and split.
 
 | Event | Exit phase / budget |
 | --- | --- |
@@ -65,7 +68,9 @@ The normal exit clock is 2200 ms; pose values match the approved reference: init
 
 The exit is one linear run of 2200 ms. It had a checkpoint at 0.60 until 2026-12-29: an XBOX stream that started its video again held it there for 1.5 s, and the tunnel stood. Pictures that stop during the exit do not hold it; it lands on the last one. Neither connection nor decoder initialization waits for an animation timer.
 
-The log has one line for each start, in ms after the connection: `Start: connected after 4210 ms, first picture +0, running +40, effect ready +64, opened +64, done +2272, full sound +2272`.
+The log has one line for each start, in ms after the connection: `Start: connected after 4210 ms, first picture +0, running +40, effect ready +64, opened +64, done +2272, full sound +2272, effect shown`. Its end says whether the effect took part: `shown`, `left out: <why>` or `ended with: <why>`. It is in logcat and in the app's own log.
+
+A decoder that starts again before the exit (HDR metadata, another size) keeps the effect: a temporary output that closed with it is prepared again, once for each start (`LaunchArrivalBackend`), and the 500 ms count from the new start. Inside the exit nothing is prepared again.
 
 On preparation/identity/direct timeout or graphics capability failure, `StreamSurfaceController.reportLaunchArrivalError()` logs the reason and requests cancellation; it does not show a long cosmetic toast or kill the live game. The native/controller paths recover direct presentation. This is an explicit failure path, not a claim that an unsupported effect combination rendered successfully. HDR is never quietly converted to SDR to make the transition work.
 

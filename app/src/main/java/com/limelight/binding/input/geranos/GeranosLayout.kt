@@ -35,7 +35,7 @@ data class GeranosSettings(
     val carry: Float = .2f,
     /** LT, LB and L3 stay down after a tap until the next one: two thumbs cannot hold them and play. */
     val toggles: Boolean = true,
-    /** A PlayStation stream: a button for the touchpad's click. */
+    /** A PlayStation stream: a button that is the touchpad, for its click and a finger's swipe. */
     val touchpad: Boolean = false,
 )
 

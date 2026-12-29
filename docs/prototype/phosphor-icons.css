@@ -251,7 +251,6 @@
 .ms[data-icon="device_force"] { --phosphor-glyph: "\e57a"; }
 .ms[data-icon="strength"] { --phosphor-glyph: "\e228"; }
 .ms[data-icon="haptics"] { --phosphor-glyph: "\e5e8"; }
-.ms[data-icon="osc_haptics"] { --phosphor-glyph: "\ea9c"; }
 .ms[data-icon="keyboard_haptics"] { --phosphor-glyph: "\ea9e"; }
 .ms[data-icon="touch_sensitivity"] { --phosphor-glyph: "\e240"; }
 .ms[data-icon="absolute_mouse"] { --phosphor-glyph: "\edd6"; }
@@ -262,10 +261,8 @@
 .ms[data-icon="touchpad_axis_y"] { --phosphor-glyph: "\e066"; }
 .ms[data-icon="force_qwerty"] { --phosphor-glyph: "\e48a"; }
 .ms[data-icon="meta_key"] { --phosphor-glyph: "\e692"; }
-.ms[data-icon="guide_button"] { --phosphor-glyph: "\e564"; }
 .ms[data-icon="clear_defaults"] { --phosphor-glyph: "\ec54"; }
 .ms[data-icon="square_buttons"] { --phosphor-glyph: "\e69a"; }
-.ms[data-icon="button_l3r3"] { --phosphor-glyph: "\eb08"; }
 .ms[data-icon="auto_sensitivity"] { --phosphor-glyph: "\e096"; }
 .ms[data-icon="cloud_download"] { --phosphor-glyph: "\e1ac"; }
 .ms[data-icon="image_choose"] { --phosphor-glyph: "\e2cc"; }

@@ -111,7 +111,7 @@ public final class StreamWindowController implements View.OnSystemUiVisibilityCh
         Display display = getActiveDisplay(activity, prefConfig);
         activity.setRequestedOrientation(requestedOrientation(
                 PreferenceConfiguration.isSquarishScreen(display),
-                prefConfig.onscreenController,
+                prefConfig.geranos,
                 PreferenceConfiguration.isNativeResolution(prefConfig.width, prefConfig.height),
                 host.videoWidth(), host.videoHeight(), currentOrientation));
     }
@@ -127,14 +127,14 @@ public final class StreamWindowController implements View.OnSystemUiVisibilityCh
      * The one exception is the on-screen controls with a stream that is not at native resolution: they do not
      * support portrait, so the stream stays landscape.
      */
-    static int requestedOrientation(boolean squarishDisplay, boolean onscreenController, boolean nativeResolution,
+    static int requestedOrientation(boolean squarishDisplay, boolean touchControls, boolean nativeResolution,
                                     int videoWidth, int videoHeight, int currentOrientation) {
         if (squarishDisplay) {
             int desiredOrientation = videoWidth >= videoHeight
                     ? Configuration.ORIENTATION_LANDSCAPE : Configuration.ORIENTATION_PORTRAIT;
 
-            // OSC doesn't properly support portrait displays, so don't use it in portrait mode unless the user chose a native resolution
-            if (onscreenController && !nativeResolution) {
+            // The touch controls don't properly support portrait displays, so don't use them in portrait mode unless the user chose a native resolution
+            if (touchControls && !nativeResolution) {
                 desiredOrientation = Configuration.ORIENTATION_LANDSCAPE;
             }
 

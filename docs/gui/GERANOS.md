@@ -2,15 +2,15 @@
 
 ## Purpose
 
-DELOS Geranos is the on-screen gamepad made for playing 3D games on a phone or a tablet. It is a **Beta** beside the free on-screen layout
-(`binding/input/virtual_controller/`) until players confirm it covers their games; then it replaces it. The name is always shown with the plain
-description "Touch controls".
+DELOS Geranos is the touch gamepad of DELOS: a stick and buttons on the screen, made for playing 3D games on a phone or a tablet. It is the only one
+(owner, 2026-12-29; it took the place of the free on-screen layout with movable buttons) and a **Beta**, tuned from players' feedback. The name is always
+shown with the plain description "Touch controls".
 
 ## Scope
 
 | Covered here | Specified elsewhere |
 |---|---|
-| Layouts, touch rules, what is sent to the PC, settings | The free on-screen layout and its editor: [CONTROLS_AND_TEXT.md](CONTROLS_AND_TEXT.md) |
+| Layouts, touch rules, what is sent to the PC, settings, what came over from the old on-screen gamepad | The special keys over the stream (key grid): [SCREEN_SHAPES.md](SCREEN_SHAPES.md#92-key-grid); the Full keyboard: [FULL_KEYBOARD.md](FULL_KEYBOARD.md) |
 | The Android overlay | The look of a control (`OscStyle`): [../DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md) |
 
 ## Design
@@ -45,7 +45,7 @@ The **Full statistics** move no control. They keep 24 stage px to every control 
 second line, on that side in the topmost free row that holds three or four pinned readings; there the sign and the running row stay where they fit, then the gaps shrink, the
 labels get short and readings leave (at least one stays). The change is a fade-through (`StatsPlacing`), so they cross no control, and a finger on them belongs to DELOS Geranos.
 
-The text and the player's size stay. Under the open stream menu, which covers the controls, the statistics have their own place. The free layout changes nothing.
+The text and the player's size stay. Under the open stream menu, which covers the controls, the statistics have their own place.
 
 | Layout | On the screen | Camera |
 |---|---|---|
@@ -55,7 +55,7 @@ The text and the player's size stay. Under the open stream menu, which covers th
 
 The face buttons keep a pad's order (Y up, A down, X left, B right) bent along the arc. One button is large and next to the thumb: A, X or RT. A
 hidden button's place belongs to the camera. A pinned button and one that is down stay out of the drawer. A PlayStation stream has the DualSense's
-glyphs and a button for the touchpad's click.
+glyphs and a button that is the touchpad.
 
 ### Touch rules (`GeranosTouch`)
 
@@ -66,7 +66,11 @@ glyphs and a button for the touchpad's click.
 3. A button that is held and then dragged stays down while its finger turns the camera.
 4. LT, LB and L3 latch: a tap keeps them down until the next tap, a hold works as usual. Two thumbs cannot hold them and play.
 5. A press lasts at least 60 ms, so no game misses it between two frames.
-6. The stick appears under the thumb, follows it lazily past 10 mm and has a dead zone of 1 mm.
+6. The touchpad's button (PlayStation) is the console's whole touchpad, as wide as the button. The finger reaches the console with the touch and moves there with it. A
+   tap (under 250 ms) clicks as it lifts, a finger that rests holds the click, one that has moved more than 2 mm never clicks. The finger leaves the pad after its click.
+   A layout that moves meanwhile does not move the finger over the pad. One finger at a time.
+7. Every finger on the stream belongs to DELOS Geranos while it is shown, so **Touchscreen as touchpad** of the PlayStation settings does nothing then.
+8. The stick appears under the thumb, follows it lazily past 10 mm and has a dead zone of 1 mm.
 
 ### Camera (`OwedTurn`)
 
@@ -87,26 +91,50 @@ hidden, `makeRoom` for the statistics), never for a touch alone.
 ### Colours (`OscStyle`)
 
 Whatever is pressed or held wears the main colour of the stream's platform: the profile's palette for a PC, PlayStation's blue, XBOX's green (a console and the
-cloud). The free layout and its keys do the same.
+cloud). The key grid does the same.
 
 ### In the stream menu (`MenuPage.TOUCH`)
 
-The **Touch** tile (touchscreens only) opens the same rows as Settings (`GeranosPrefs.rows` and `SettingsCatalog`), applied to the running controls at once and
-kept for the game, or in the PlayStation settings on a console. The stream stays sharp behind the page, so the player sees the change. With Geranos on, More
-hides the free layout's rows.
+The **Touch** tile (touchscreens only) opens the same rows as Settings (`GeranosPrefs.rows` and `SettingsCatalog`; Rumble feel opens the presets' page, `MenuPage.TOUCH_RUMBLE`), applied to the running controls at once and
+kept for the game, or in the PlayStation settings on a console. The stream stays sharp behind the page, so the player sees the change. Its switch
+shows and hides the controls of the running stream. More has no row of its own for them.
 
 ### Settings (`GeranosPrefs`, Settings → Controls → Touch controls, the first section)
 
-The switch **DELOS Geranos** hides every row of the free layout and shows its own: layout, always visible buttons (Clean), large button, camera, sensitivity,
-vertical inversion, the game's dead zone (right stick only), size, opacity (also in the stream menu), tap to hold and vibration on touch. All of them can differ per
-game. The controls are hidden while a gamepad is connected; the stream menu shows and hides them for the running stream.
+The switch **DELOS Geranos** turns the touch gamepad on and shows its rows: layout, always visible buttons (Clean), large button, camera, sensitivity,
+vertical inversion, the game's dead zone (right stick only), size, opacity (also in the stream menu), tap to hold and vibration. All of them can differ per
+game. A stream that starts with a gamepad connected starts without the controls; the stream menu shows and hides them for the running stream.
+
+**Vibration** (owner, 2026-12-29), the last rows, the same in Settings and in the stream menu: **Vibrate on touch** is the tick of a button alone, **Game
+vibration** the game's rumble on this device while no gamepad is there. While it is on, **Rumble feel** and **Device rumble strength** follow it: the settings of
+the vibration section themselves, one stored value in two places (`GeranosPrefs.PLACES`, `SettingSpec.row`). A device without a motor has none of the three, one
+without amplitude control no strength; with Gamepad rumble off they rest. `ControllerHandler.rumbleDevice` plays it through the feel (docs/RUMBLE.md) and the
+strength; a change of the switch or the strength reaches a rumble the game holds at once, a new feel the game's next value. The tick is left out while the motor plays
+the game's rumble: it would end it.
+
+The settings of a console have no
+rows for the touch controls; there the stream menu's page keeps them.
+
+### What came over from the old on-screen gamepad (`GeranosMigration`)
+
+At every start (`DelosApplication`) the default preferences, every profile and the linked stream profiles (`files/profiles`, the one place Android's backup
+brings back) are looked through for the old keys; a console's settings when they are opened. Only the old keys say that something is left to do, so a
+second run changes nothing.
+
+| Stored for the old gamepad | Becomes |
+|---|---|
+| On or off, in a profile or for one game | DELOS Geranos on or off, unless that is stored already |
+| Opacity and vibration the player had changed (a game's own always count) | DELOS Geranos' opacity, and vibration on touch and of the game, unless stored already or DELOS Geranos was on |
+| Opacity and floating sticks, which the key grid used too | The key grid's own `seekbar_key_grid_opacity`, `checkbox_key_grid_free_stick` |
+| Hide with a gamepad, only L3 and R3, Guide button, floating stick background, moved buttons | Deleted |
 
 ## Verification
 
 | What | How |
 |---|---|
-| Touch rules, camera, latches, drawer, layouts on six shapes and three sizes | `GeranosTouchTest` |
+| Touch rules, camera, latches, drawer, the touchpad's finger, layouts on six shapes and three sizes | `GeranosTouchTest` |
 | Which rows show | `GeranosPrefsTest` |
+| What came over from the old on-screen gamepad: on, off, never set, already set, per game, a second run, a backup of an older version, consoles | `GeranosMigrationTest` |
 | The statistics beside the controls: every layout, size and corner on ten screens, the room for the compact ones and its steps | `StatsPlaceTest`; `GeranosControlsTest` for what the controls tell and that a held one stays held |
 | The same on an emulator, with the real overlay | `StatsBenchActivity` with `--es overlay full\|compact --es geranos clean\|action\|gamepad` (its comment lists the rest) |
 | A pressed control wears the stream's platform: PC with its palette, PlayStation, XBOX, one after another | `OscStyleTest` |
@@ -117,8 +145,12 @@ game. The controls are hidden while a gamepad is connected; the stream menu show
 - How the camera feels in games with their own acceleration or a large dead zone.
 - The numbers above are starting values from one owner's trial and a simulated game, to be tuned from players' feedback.
 - Swapped face buttons (the setting for physical gamepads) do not apply to these controls.
+- The takeover from the old on-screen gamepad on a player's device with settings grown over many versions.
 
 ## Related
 
 - DELOS for Apple has it on iPhone and iPad: `docs/ARCHITECTURE.md` of DELOS-apple, section "DELOS Geranos, the touch controls".
-- DELOS for Linux has not ported it.
+- DELOS for Linux: the same touch rules, layouts, settings and takeover (shared files); the view is a Compose layer around the stream's picture
+  (`shell-desktop`, `GeranosControls.kt` and `OscStyle.kt`): every finger is its, the mouse goes past it to the picture. It needs a touch screen
+  and, as here, stays away while a gamepad is connected until the stream menu's Touch tile calls it, which on a Steam Deck is always: its own controls
+  are a gamepad. A computer has no vibration motor, so the rows about it are left out. `GeranosLayerTest`, `GeranosMigrationDesktopTest`.

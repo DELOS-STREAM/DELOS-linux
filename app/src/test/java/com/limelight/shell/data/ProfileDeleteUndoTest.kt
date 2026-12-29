@@ -32,7 +32,7 @@ class ProfileDeleteUndoTest {
 
     private fun ids() = store.profiles.value.all.map { it.id }
     private fun settingsOf(id: String) = context.getSharedPreferences("ui_profile_$id", Context.MODE_PRIVATE)
-    private fun layoutOf(id: String) = context.getSharedPreferences("ui_layout_${id}_OSC", Context.MODE_PRIVATE)
+    private fun layoutOf(id: String) = context.getSharedPreferences("ui_layout_${id}_OSC_Keyboard", Context.MODE_PRIVATE)
 
     /** A profile with a setting, a control layout and a per-game override of its own. */
     private fun profileWithData(name: String): Profile {

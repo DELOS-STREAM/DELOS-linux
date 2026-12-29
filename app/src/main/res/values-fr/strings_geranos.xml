@@ -3,7 +3,7 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">Commandes tactiles</string>
-    <string name="help_checkbox_geranos">Nouvelles commandes tactiles pour jouer sur un téléphone ou une tablette. Le stick apparaît sous le pouce gauche, un glissement du côté droit tourne la caméra et un glissement sur un bouton ne l’appuie jamais. Elles remplacent la manette à l’écran et se masquent tant qu’une manette est connectée.</string>
+    <string name="help_checkbox_geranos">Commandes tactiles (bêta) : un stick et des boutons à l’écran pour jouer sans manette. Le stick apparaît sous le pouce gauche, un glissement du côté droit tourne la caméra et un glissement sur un bouton ne l’appuie jamais. Elles se masquent tant qu’une manette est connectée ; le menu du stream peut les afficher ou les masquer.</string>
     <string name="title_list_geranos_layout">Disposition</string>
     <string name="help_list_geranos_layout">Quels boutons sont à l’écran et où.</string>
     <string name="geranos_layout_clean">Épuré</string>
@@ -50,4 +50,6 @@
     <string name="help_checkbox_geranos_toggle">Un appui maintient le bouton enfoncé jusqu’au prochain appui, tu peux donc viser tout en tournant la caméra. Le maintien fonctionne comme d’habitude. Dans les dispositions Épuré et Tous les boutons.</string>
     <string name="title_checkbox_geranos_haptics">Vibrer au toucher</string>
     <string name="help_checkbox_geranos_haptics">Une brève vibration quand tu appuies sur un bouton à l’écran.</string>
+    <string name="title_checkbox_geranos_rumble">Vibrations du jeu</string>
+    <string name="help_checkbox_geranos_rumble">Cet appareil vibre pour le jeu quand tu joues avec les commandes tactiles. Avec une manette connectée, c’est la manette qui vibre.</string>
 </resources>

@@ -33,15 +33,8 @@ kotlin { jvmToolchain(17) }
 // desktop too. Copies are generated build outputs, never a second maintained implementation.
 fun sharedList(name: String) = file("../shell-desktop/$name").readLines().map(String::trim)
     .filter { it.isNotEmpty() && !it.startsWith("#") }
-// Android's on-screen controls' layout (the default layout's slots and a moved control's anchor, pure Java) for DELOS for Linux's
-// on-screen controls (com.limelight.binding.input.virtual_controller in this module, with VirtualControllerElement's ids): compiled
-// as they are, until shared-sources.txt lists them for the desktop too.
-val linuxSharedSources = listOf(
-    "com/limelight/binding/input/virtual_controller/OscDefaultLayout.java",
-    "com/limelight/binding/input/virtual_controller/OscPlacement.java",
-)
 val syncDelosSources = tasks.register<Sync>("syncDelosSources") {
-    from("../app/src/main/java") { include(sharedList("shared-sources.txt") + linuxSharedSources) }
+    from("../app/src/main/java") { include(sharedList("shared-sources.txt")) }
     into(layout.buildDirectory.dir("generated/delos"))
 }
 // Desktop twins of Android-only shell files, kept in the Android repository with the list (Kotlin and the Java
@@ -133,6 +126,8 @@ val syncAndroidXboxTests = tasks.register<Sync>("syncAndroidXboxTests") {
     inputs.file(buildFile)
     from("../app/src/test/java") {
         include(listOf("Account", "Connection", "Consoles", "Library", "Servers", "Sound", "TokenStore").map { "com/limelight/xbox/Xbox${it}Test.kt" } + listOf("State", "Ways").map { "com/limelight/shell/xbox/XboxCloud${it}Test.kt" })
+        // What the settings say with the cloud, which only a debug build has
+        if (delosDebug.get()) include("com/limelight/xbox/XboxPlanPictureTest.kt")
         val androidOnly = Regex("^(import (androidx\\.test|org\\.robolectric|org\\.mockito|org\\.junit\\.runner)\\.|@RunWith|@Config).*")
         filter { line ->
             if (androidOnly.matches(line)) "" else line.replace("import android.", "import com.limelight.shell.platform.")

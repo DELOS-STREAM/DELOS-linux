@@ -10,6 +10,8 @@ import java.nio.file.Files
 
 /** A new app's context with empty folders of its own. */
 internal fun newTestContext(): Context {
+    // MoonBridge's class is lost for every later test when it is used before its library is there
+    com.limelight.desktop.nativeapi.NativeMoonlightCore.load()
     val home = Files.createTempDirectory("delos-xbox-test").toFile().apply { deleteOnExit() }
     return Context(home.resolve("data").apply { mkdirs() }, home.resolve("cache").apply { mkdirs() }, ShellText("en"))
 }

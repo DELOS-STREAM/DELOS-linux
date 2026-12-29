@@ -17,7 +17,7 @@ import android.widget.FrameLayout;
 import androidx.test.core.app.ApplicationProvider;
 
 import com.limelight.shell.side.PlatformSide;
-import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutController;
+import com.limelight.binding.input.keyboard.KeyBoardLayoutController;
 import com.limelight.nvstream.NvConnection;
 import com.limelight.nvstream.input.KeyboardPacket;
 import com.limelight.nvstream.jni.MoonBridge;

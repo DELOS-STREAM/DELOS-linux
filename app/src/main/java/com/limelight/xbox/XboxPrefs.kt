@@ -1,5 +1,6 @@
 package com.limelight.xbox
 
+import com.limelight.binding.input.geranos.GeranosMigration
 import com.limelight.ps.PsPrefs
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.SharedPreferences
@@ -64,6 +65,7 @@ internal object XboxPrefs {
         val classic = classicSize(size(prefs))
         if (prefs.getString(RESOLUTION, null) != classic) prefs.edit().putString(RESOLUTION, classic).apply()
         PsPrefs.migratePacing(prefs)
+        GeranosMigration.migrate(prefs)
         return prefs
     }
 

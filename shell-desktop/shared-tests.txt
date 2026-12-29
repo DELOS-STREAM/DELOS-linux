@@ -141,9 +141,9 @@ com/limelight/shell/ui/TunnelPaceTest.kt
 com/limelight/shell/xbox/XboxCloudTintTest.kt
 com/limelight/xbox/XboxConsoleGamesTest.kt
 com/limelight/xbox/XboxHoursTest.kt
-com/limelight/xbox/XboxPlanPictureTest.kt
 com/limelight/xbox/XboxStandstillTest.kt
 com/limelight/binding/video/LaunchArrivalHandoverTest.java
 com/limelight/binding/video/LaunchArrivalTest.java
 com/limelight/shell/ui/SheetTurnTest.kt
 com/limelight/shell/xbox/XboxCloudPicturesTest.kt
+com/limelight/binding/input/geranos/GeranosTouchTest.kt

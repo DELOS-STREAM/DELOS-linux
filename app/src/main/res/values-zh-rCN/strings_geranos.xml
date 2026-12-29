@@ -3,7 +3,7 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">触摸控制</string>
-    <string name="help_checkbox_geranos">专为在手机或平板上游玩打造的全新触摸控制。摇杆出现在左手拇指下方，在屏幕右侧滑动可转动视角，在按钮上滑动则不会按下它。它们取代屏幕手柄，并在连接控制器时隐藏。</string>
+    <string name="help_checkbox_geranos">触摸控制（测试版）：屏幕上的摇杆和按键，无需手柄即可游玩。摇杆出现在左手拇指下方，在屏幕右侧滑动可转动视角，在按钮上滑动则不会按下它。连接手柄时会隐藏；也可以在串流菜单中显示或隐藏。</string>
     <string name="title_list_geranos_layout">布局</string>
     <string name="help_list_geranos_layout">屏幕上有哪些按钮以及它们的位置。</string>
     <string name="geranos_layout_clean">简洁</string>
@@ -50,4 +50,6 @@
     <string name="help_checkbox_geranos_toggle">点按后按键会保持按下状态，直到再次点按，因此你可以在瞄准的同时转动视角。按住则像往常一样工作。适用于简洁和所有按键布局。</string>
     <string name="title_checkbox_geranos_haptics">触摸时震动</string>
     <string name="help_checkbox_geranos_haptics">按下屏幕上的按键时会短促震动。</string>
+    <string name="title_checkbox_geranos_rumble">游戏震动</string>
+    <string name="help_checkbox_geranos_rumble">使用触摸控制游玩时，此设备会随游戏震动。连接手柄后，改由手柄震动。</string>
 </resources>

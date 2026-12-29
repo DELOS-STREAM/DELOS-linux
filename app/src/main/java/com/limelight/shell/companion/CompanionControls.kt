@@ -57,7 +57,7 @@ internal enum class ControlTile {
 
 /** A page that opens from a tile, from More or from another page ([parent]; null: the tiles). A debug preview opens one by its name. */
 internal enum class ControlSheet {
-    OVERLAY, BITRATE, UPSCALER, FRAME_GEN, BRIGHTNESS, MORE, KEYS, COMMANDS, MOUSE, MAIN_TOUCH, ONSCREEN, TOUCH_CONTROLS, PICTURE_FIT, RUMBLE, GYRO_AIM, GYRO_SMOOTHING, AMBIENT;
+    OVERLAY, BITRATE, UPSCALER, FRAME_GEN, BRIGHTNESS, MORE, KEYS, COMMANDS, MOUSE, MAIN_TOUCH, TOUCH_CONTROLS, PICTURE_FIT, RUMBLE, GYRO_AIM, GYRO_SMOOTHING, AMBIENT;
 
     val parent: ControlSheet?
         get() = when (this) {
@@ -85,7 +85,6 @@ internal enum class MoreItem(val label: Int, val icon: String, val sheet: Contro
     PICTURE_FIT(R.string.title_video_scale_mode, Symbols.SCALE_MODE, ControlSheet.PICTURE_FIT),
     ZOOM(R.string.stream_menu_row_zoom, Symbols.ZOOM_IN),
     TOUCH_SENSITIVITY(R.string.stream_menu_row_touch_sensitivity, Symbols.TOUCH_SENSITIVITY),
-    ONSCREEN(R.string.stream_menu_row_onscreen_controls, Symbols.JOYSTICK, ControlSheet.ONSCREEN),
     TOUCH_CONTROLS(R.string.subtitle_geranos, Symbols.DELOS_GERANOS, ControlSheet.TOUCH_CONTROLS),
     MICROPHONE(R.string.stream_menu_row_microphone, Symbols.MICROPHONE),
     RUMBLE(R.string.companion_controls_rumble, Symbols.VIBRATION, ControlSheet.RUMBLE),
@@ -106,7 +105,6 @@ internal enum class MoreItem(val label: Int, val icon: String, val sheet: Contro
             MoreRow.VIDEO_SCALE_MODE -> PICTURE_FIT
             MenuKey.ZOOM -> ZOOM
             MenuKey.TOUCH_SENSITIVITY -> TOUCH_SENSITIVITY
-            MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY -> ONSCREEN
             MoreRow.MICROPHONE -> MICROPHONE
             MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY -> RUMBLE
             MoreRow.GYRO_AIM, MoreRow.GYRO_AIM_H, MoreRow.GYRO_AIM_V -> GYRO_AIM
@@ -201,8 +199,6 @@ internal data class ControlsState(
     val brightness: Int,
     val zoom: Boolean,
     val touchSensitivity: Boolean,
-    val onscreen: Boolean,
-    val onscreenOpacity: Int,
     val touchControls: Map<String, Any>,
     val touchControlsOn: Boolean,
     val microphone: Boolean,
@@ -262,8 +258,6 @@ internal data class ControlsState(
                 brightness = menu.brightnessPercent,
                 zoom = menu.zoomOn,
                 touchSensitivity = menu.touchSensitivityOn,
-                onscreen = menu.onscreenControlsOn,
-                onscreenOpacity = menu.oscOpacity,
                 touchControls = menu.touchControlValues,
                 touchControlsOn = menu.touchControlsOn,
                 microphone = menu.microphoneAvailable && !menu.microphoneMuted,

@@ -111,7 +111,7 @@
     <string name="title_checkbox_mouse_emulation">Manette comme souris</string>
     <string name="summary_checkbox_mouse_emulation">Appui long sur Start pour basculer entre le mode manette et le mode souris</string>
     <string name="title_checkbox_flip_face_buttons">Échanger A/B et X/Y</string>
-    <string name="summary_checkbox_flip_face_buttons">Échange les boutons A/B et X/Y des manettes et des commandes à l’écran</string>
+    <string name="summary_checkbox_flip_face_buttons">Échange les boutons A/B et X/Y des manettes</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Pavé tactile de la manette comme souris</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Force le pavé tactile de la manette à contrôler la souris du PC, même en émulant une manette avec pavé tactile.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Gyroscope de manette externe</string>
@@ -133,23 +133,9 @@
     <string name="title_checkbox_mouse_nav_buttons">Boutons Précédent et Suivant de la souris</string>
     <string name="summary_checkbox_mouse_nav_buttons">Activer cette option peut empêcher le clic droit sur certains appareils défectueux</string>
 
-    <string name="category_on_screen_controls_settings">Réglages des commandes à l’écran</string>
-    <string name="title_checkbox_show_onscreen_controls">Afficher les commandes à l’écran</string>
-    <string name="summary_checkbox_show_onscreen_controls">Affiche la manette virtuelle sur l’écran tactile</string>
-    <string name="title_hide_osc_when_has_gamepad">Masquer avec une manette</string>
-    <string name="summary_hide_osc_when_has_gamepad">Masque l’OSC quand une manette physique est connectée</string>
-    <string name="title_checkbox_vibrate_osc">Vibrer à l’appui</string>
-    <string name="summary_checkbox_vibrate_osc">Fait vibrer ton appareil pour simuler la vibration des commandes à l’écran</string>
-    <string name="title_only_l3r3">Seulement L3 et R3</string>
-    <string name="summary_only_l3r3">Masque tous les boutons virtuels sauf L3 et R3</string>
-    <string name="title_show_guide_button">Bouton Guide</string>
-    <string name="summary_show_guide_button">Affiche le bouton Guide à l’écran</string>
-    <string name="title_reset_osc">Réinitialiser les commandes à l’écran</string>
-    <string name="summary_reset_osc">Remet toutes les commandes à l’écran à leur taille et position par défaut</string>
+    <string name="title_checkbox_vibrate_keyboard">Vibrer à l’appui</string>
     <string name="dialog_title_reset_osc">Réinitialiser la disposition</string>
     <string name="dialog_text_reset_osc">Veux-tu vraiment supprimer ta disposition enregistrée des commandes à l’écran ?</string>
-    <string name="summary_osc_opacity">Rend les commandes à l’écran plus ou moins transparentes</string>
-    <string name="dialog_title_osc_opacity">Changer l’opacité</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">Réglages de l’interface</string>
@@ -306,10 +292,10 @@
     <string name="summary_import_special_button">Disponible dans le menu Retour et les touches spéciales.\nNote : l’importation écrase la configuration actuelle, pense à sauvegarder.</string>
     <string name="title_special_key_layout">Disposition des touches spéciales</string>
     <string name="title_show_virtual_key">Afficher les touches virtuelles à l’écran</string>
-    <string name="summary_show_virtual_key">Affiche une couche de touches spéciales virtuelles sur l’écran tactile.\nL’opacité des touches est partagée avec la manette virtuelle ci-dessus.</string>
+    <string name="summary_show_virtual_key">Affiche une couche de touches spéciales virtuelles sur l’écran tactile.</string>
     <string name="title_default_layout_scheme">Profil de disposition par défaut</string>
     <string name="summary_default_layout_scheme">Chaque profil de disposition est identique au départ (généré à partir du fichier keyboards.json), tu peux le supprimer et l’ajuster toi-même</string>
-    <string name="summary_vibrate_keyboard">Quand tu touches un bouton à l’écran, le moteur de vibration du téléphone se déclenche. Cette option s’applique aussi aux boutons de la manette virtuelle.</string>
+    <string name="summary_vibrate_keyboard">Quand tu touches un bouton à l’écran, le moteur de vibration du téléphone se déclenche.</string>
     <string name="title_square_buttons">Boutons normaux carrés</string>
     <string name="summary_square_buttons">Les boutons virtuels sont carrés ; ils sont ronds par défaut.</string>
     <string name="title_reset_keyboard_layout">Réinitialiser le clavier virtuel</string>
@@ -325,10 +311,7 @@
     <string name="summary_onscreen_keyboard_autofit">N’ajuste pas automatiquement la taille et la position du clavier et permet une taille personnalisée</string>
     <string name="summary_onscreen_keyboard_width">Règle la largeur du clavier complet virtuel</string>
     <string name="summary_onscreen_keyboard_align_mode">Comment le clavier complet virtuel s’aligne sur la zone d’affichage</string>
-    <string name="title_free_analog_stick">Sticks flottants</string>
-    <string name="summary_free_analog_stick">Le centre des sticks gauche et droit de la manette virtuelle n’est pas fixe ; il peut bouger librement dans une certaine plage.</string>
-    <string name="summary_free_analog_stick_opacity">Par défaut, l’arrière-plan ne s’affiche que lorsque le stick bouge. Si tu n’aimes pas ça, tu peux régler l’opacité.</string>
-    <string name="title_free_analog_stick_opacity">Fond du stick flottant</string>
+    <string name="title_key_grid_free_stick">Sticks flottants</string>
     <string name="title_fullexdisplay_mode">Mode écran externe</string>
     <string name="summary_fullexdisplay_mode">Active un mode immersif complet sur le second écran, avec fréquence et résolution ajustées automatiquement. Les réglages manuels ne s’appliquent pas dans ce mode. Peut ne pas fonctionner avec tous les appareils ou écrans.</string>
     <string name="title_top_center_display">Aligner l’image en haut</string>

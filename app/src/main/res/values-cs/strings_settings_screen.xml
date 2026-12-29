@@ -45,7 +45,6 @@
     <string name="settings_actions_no_shortcut_data">Soubor neobsahuje data zkratek</string>
     <string name="settings_actions_exported">Rozložení exportováno</string>
     <string name="settings_actions_export_failed">Export se nezdařil</string>
-    <string name="settings_actions_osc_reset">Ovládání na obrazovce obnoveno</string>
     <string name="settings_actions_keyboard_reset">Rozložení klávesnice obnoveno</string>
     <string name="settings_actions_no_file_picker">Není k dispozici výběr souborů</string>
     <string name="settings_actions_no_app_for_link">Žádná aplikace tento odkaz neotevře</string>
@@ -112,7 +111,6 @@
     <string name="settings_native_menu_buttons_record">Nahrát tlačítka</string>
     <string name="settings_native_menu_swipe_title">Přejetí nahoru otevře menu</string>
     <string name="settings_native_menu_swipe_description">Otevře menu streamu přejetím nahoru od spodního okraje. Dotyky začínající v této oblasti okraje jsou vyhrazeny pro gesto a do hry se nedostanou. Vypni to, pokud to ruší dotykové ovládání.</string>
-    <string name="settings_native_osc_opacity_title">Neprůhlednost ovládání na obrazovce</string>
     <string name="settings_native_stats_position_title">Pozice statistik</string>
     <string name="settings_native_stats_position_description">Vybere roh pro úplný panel statistik během streamování. Přesuň ho mimo důležité herní informace. Kompaktní řádek statistik zůstává vždy nahoře uprostřed.</string>
     <string name="settings_native_stats_top_left">Vlevo nahoře</string>

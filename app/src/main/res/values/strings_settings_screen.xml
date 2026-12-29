@@ -56,7 +56,6 @@
     <string name="settings_actions_no_shortcut_data">The file has no shortcut data</string>
     <string name="settings_actions_exported">Layout exported</string>
     <string name="settings_actions_export_failed">Export failed</string>
-    <string name="settings_actions_osc_reset">On-screen controls reset</string>
     <string name="settings_actions_keyboard_reset">Keyboard layout reset</string>
     <string name="settings_actions_no_file_picker">No file picker available</string>
     <string name="settings_actions_no_app_for_link">No app can open this link</string>
@@ -127,7 +126,6 @@
     <string name="settings_native_menu_buttons_record">Record buttons</string>
     <string name="settings_native_menu_swipe_title">Swipe up to open the menu</string>
     <string name="settings_native_menu_swipe_description">Opens the stream menu when you swipe up from the bottom edge. Touches that begin in this edge area are reserved for the gesture and do not reach the game. Disable it if that interferes with touch controls.</string>
-    <string name="settings_native_osc_opacity_title">On-screen controls opacity</string>
     <string name="settings_native_stats_position_title">Statistics position</string>
     <string name="settings_native_stats_position_description">Chooses the corner used by the full statistics panel during streaming. Move it away from important game information. The compact statistics line always stays at the top center.</string>
     <string name="settings_native_stats_top_left">Top left</string>

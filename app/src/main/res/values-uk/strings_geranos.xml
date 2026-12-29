@@ -3,7 +3,7 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">Сенсорне керування</string>
-    <string name="help_checkbox_geranos">Нове сенсорне керування для гри на телефоні чи планшеті. Стік з’являється під лівим великим пальцем, свайп у правій частині екрана повертає камеру, а свайп по кнопці ніколи її не натискає. Воно замінює екранний контролер і ховається, доки підключено контролер.</string>
+    <string name="help_checkbox_geranos">Сенсорне керування (бета): стік і кнопки на екрані для гри без контролера. Стік з’являється під лівим великим пальцем, свайп у правій частині екрана повертає камеру, а свайп по кнопці ніколи її не натискає. Воно ховається, доки підключено контролер; показати або сховати його можна в меню стріму.</string>
     <string name="title_list_geranos_layout">Розташування</string>
     <string name="help_list_geranos_layout">Які кнопки на екрані й де.</string>
     <string name="geranos_layout_clean">Чисте</string>
@@ -50,4 +50,6 @@
     <string name="help_checkbox_geranos_toggle">Дотик утримує кнопку натиснутою, доки ти не торкнешся її знову, тож можна прицілюватися й одночас повертати камеру. Утримання працює як завжди. У розташуваннях Чисте та Усі кнопки.</string>
     <string name="title_checkbox_geranos_haptics">Вібрація при дотику</string>
     <string name="help_checkbox_geranos_haptics">Коротка вібрація, коли ти натискаєш кнопку на екрані.</string>
+    <string name="title_checkbox_geranos_rumble">Вібрація гри</string>
+    <string name="help_checkbox_geranos_rumble">Цей пристрій вібрує за гру, поки ти граєш із сенсорним керуванням. Якщо підключено контролер, вібрує контролер.</string>
 </resources>

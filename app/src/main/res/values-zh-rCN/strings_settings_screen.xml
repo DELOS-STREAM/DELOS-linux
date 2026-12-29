@@ -38,7 +38,6 @@
     <string name="settings_actions_no_shortcut_data">文件中没有快捷键数据</string>
     <string name="settings_actions_exported">布局已导出</string>
     <string name="settings_actions_export_failed">导出失败</string>
-    <string name="settings_actions_osc_reset">屏幕按键已重置</string>
     <string name="settings_actions_keyboard_reset">键盘布局已重置</string>
     <string name="settings_actions_no_file_picker">没有可用的文件选择器</string>
     <string name="settings_actions_no_app_for_link">没有可打开此链接的应用</string>
@@ -101,7 +100,6 @@
     <string name="settings_native_menu_buttons_record">录制按键</string>
     <string name="settings_native_menu_swipe_title">上滑打开菜单</string>
     <string name="settings_native_menu_swipe_description">从底部边缘向上滑动时打开串流菜单。从该边缘区域开始的触摸会保留给手势，不会传给游戏。如果影响触控操作，请禁用此项。</string>
-    <string name="settings_native_osc_opacity_title">屏幕按键不透明度</string>
     <string name="settings_native_stats_position_title">统计信息位置</string>
     <string name="settings_native_stats_position_description">选择串流时完整统计信息面板所在的角落。请将其移离重要的游戏信息。精简统计信息行始终位于顶部中央。</string>
     <string name="settings_native_stats_top_left">左上</string>

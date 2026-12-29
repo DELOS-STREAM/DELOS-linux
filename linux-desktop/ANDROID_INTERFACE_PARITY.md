@@ -50,20 +50,13 @@ an Android SDK dependency in the desktop build.
   keyboard, the Full keyboard and the stream menu. The stream menu offers the
   mode where a touch screen is registered, and Settings find the touch screen
   by the same rule as the input (the Steam Deck's FTS3528 included).
-- The on-screen controls are Android's VirtualController ported to the stream
-  window's Compose overlay (`com.limelight.binding.input.virtual_controller`,
-  `streaming/VirtualControllerOverlay.kt`): the same elements, labels and
-  PlayStation glyphs, Android's `OscDefaultLayout`/`OscPlacement` compiled as
-  they are, the profile's saved layout (`OSC`, `layout.global`), the layout
-  editor behind the gear and player 1's input fused natively with the pad
-  that is player 1 (`sdl_controller.cpp`, ControllerHandler.reportOscState).
-  They take touches only, and appear on a computer with a touch screen.
-  Their rows and the stream menu's tile stay hidden until the shared
-  `SettingsDevice`/`StreamMenu` offer them (`NativeStream`'s
-  `toggleVirtualController`, `isVirtualControllerShown` and
-  `setVirtualControllerOpacity` are there for that). The touchpad's trackpad
-  settings, the touch sensitivity of direct touches and the zoom memory are
-  hidden through `SettingsCapabilities.hidden` (`platformUnportedKeys`).
+- The touch controls are DELOS Geranos ([docs/gui/GERANOS.md](../docs/gui/GERANOS.md)):
+  the shared touch core, layouts and settings behind a Compose layer
+  (`shell-desktop`, `com.limelight.binding.input.geranos.GeranosControls`).
+  Its fingers are player 1's input, fused natively with the pad that is
+  player 1 (`sdl_controller.cpp`, ControllerHandler.reportOscState). The
+  touchpad's trackpad settings are hidden through
+  `SettingsCapabilities.hidden` (`platformUnportedKeys`).
 
 ## Remaining parity work
 

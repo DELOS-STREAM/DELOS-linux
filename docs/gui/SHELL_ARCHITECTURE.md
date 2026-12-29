@@ -83,10 +83,9 @@ The library performance constraints are kept:
 
 ### 1.7 Virtual controls
 
-1. Virtual controls use `OscStyle`: thin glass outlines, Figtree capitals, filled pressed state, circular face/stick
-   buttons, shoulder/menu pills and a chevron D-pad.
-2. The stick-button overlap is intentional.
-3. Debug info provides a preview without starting a stream.
+1. The touch controls ([GERANOS.md](GERANOS.md)) and the key grid use `OscStyle`: thin glass outlines, Figtree capitals and a filled
+   pressed state.
+2. Debug info provides a preview without starting a stream.
 
 ## 2. Input and feedback
 
@@ -348,7 +347,7 @@ Input lives in `binding/input`.
 | `ShortcutTrampoline` | Shows the launch scene for shortcut starts, finds and wakes the PC, hands the progress to `StreamLoader`. |
 | `ShortcutSplash` | The launch scene `ShortcutTrampoline` shows; the same `LaunchOverlay` Home shows. |
 | `LaunchOverlay`, `StreamLoader` | One launch scene. |
-| `OscStyle` | The style of the virtual controls. |
+| `OscStyle` (`binding/input`) | The style of the touch controls and the key grid. |
 | `DelosStreamActivity` | The streaming activity; see [`DelosStreamActivity` structure](#6-delosstreamactivity-structure) for it and its helpers. |
 
 ## Verification

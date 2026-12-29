@@ -5,7 +5,6 @@ import com.limelight.R
 import com.limelight.shell.StatsPosition
 import com.limelight.shell.settings.FrameBudgetHistory
 import com.limelight.shell.settings.GameSettingsStore
-import com.limelight.shell.settings.OscOpacity
 import com.limelight.shell.settings.SettingChoice
 import com.limelight.shell.settings.SettingKind
 import com.limelight.shell.settings.SettingSpec
@@ -34,26 +33,23 @@ internal fun customSummary(res: ShellText, counts: List<Int>): String =
     else res.getString(R.string.settings_game_summary, counts[0], counts[1], counts[2], counts[3])
 
 /**
- * The rows of [tab] as the global settings show them: the same sections, order and kinds ([GameSettingsStore.rowKeys]), without the
- * rows this device hides ([hidden], the capability rules) and, without a touchscreen, the touch-only rows ([TouchOnlySettings]). Two rows are the global
- * screen's own rows rather than catalog rows: the on-screen controls' opacity (its native row's title and range) and the statistics corner.
+ * The rows of [tab] as the global settings show them: the same sections, order and kinds ([GameSettingsStore.rows]), without the
+ * rows this device hides ([hidden], the capability rules) and, without a touchscreen, the touch-only rows ([TouchOnlySettings]). The statistics
+ * corner is the global screen's own row rather than a catalog row.
  */
 internal fun gameSettingRows(res: ShellText, catalog: SettingsCatalog, tab: SettingsTab, hidden: Set<String>, touchscreen: Boolean,
                              values: Map<String, *> = emptyMap<String, Any>()): List<SettingSpec> =
-    GameSettingsStore.rowKeys(tab).mapNotNull { key ->
+    GameSettingsStore.rows(tab).mapNotNull { key ->
         when (key) {
             StatsPosition.KEY -> SettingSpec(key, res.getString(R.string.settings_native_stats_position_title),
                 SettingsHelp.description(res, key, res.getString(R.string.settings_native_stats_position_description)), "",
                 res.getString(R.string.settings_native_section_statistics), SettingsTab.DISPLAY, SettingKind.CHOICE, StatsPosition.TOP_LEFT.name,
                 StatsPosition.entries.map { SettingChoice(res.getString(it.labelRes), it.name) })
-            else -> catalog.all.firstOrNull { it.key == key }?.let { spec ->
-                if (key == OscOpacity.KEY) spec.copy(label = res.getString(R.string.settings_native_osc_opacity_title),
-                    min = OscOpacity.MIN, max = OscOpacity.MAX, step = OscOpacity.STEP, divisor = 1, unit = " %") else spec
-            }
+            else -> catalog.visible.firstOrNull { it.row == key }
         }
     }.filter { spec ->
         // Rows that only apply to another codec or upscaler mode are left out, as in Settings
-        spec.key !in hidden && TouchOnlySettings.shown(spec, touchscreen) && com.limelight.shell.settings.rowShownFor(spec.key, values)
+        spec.key !in hidden && TouchOnlySettings.shown(spec, touchscreen) && com.limelight.shell.settings.rowShownFor(spec.row, values)
     }
 
 /** The focused row's help: the global settings' details; the statistics corner explains its choice like its native row (its own text alone). */

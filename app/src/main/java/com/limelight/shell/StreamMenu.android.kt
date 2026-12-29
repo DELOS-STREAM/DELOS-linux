@@ -1,5 +1,6 @@
 package com.limelight.shell
 
+import com.limelight.binding.input.geranos.GeranosPrefs
 import com.limelight.shell.platform.ShellKeys
 import android.graphics.Color as AndroidColor
 import android.graphics.drawable.ColorDrawable
@@ -46,7 +47,6 @@ import com.limelight.shell.settings.StreamMenuSettings
 import com.limelight.shell.settings.MenuAutoSave
 import com.limelight.shell.settings.MenuSaveRule
 import com.limelight.shell.settings.MenuSavedSetting
-import com.limelight.shell.settings.OscOpacity
 import com.limelight.shell.settings.gyroSmoothingSaveValues
 import com.limelight.shell.settings.upscalerSaveValues
 import com.limelight.shell.settings.frameGenSaveValues
@@ -617,19 +617,20 @@ class StreamMenu(private val game: DelosStreamActivity) {
         override fun sendTaskManager() { game.keyHandler.sendKeys(shortArrayOf(KeyboardTranslator.VK_LCONTROL.toShort(), KeyboardTranslator.VK_LSHIFT.toShort(), KeyboardTranslator.VK_ESCAPE.toShort())) }
         override val zoomOn get() = game.pointerHandler.isZoomModeEnabled
         override fun toggleZoom() { game.pointerHandler.toggleZoomMode() }
-        override val onscreenControlsOn get() = game.isVirtualControllerShown
-        override fun toggleOnscreenControls() {
-            game.toggleVirtualController()
-            keepPcSetting("checkbox_show_onscreen_controls", prefs.onscreenController)
-        }
-        override val oscOpacity get() = prefs.oscOpacity
-        // Kept like the Settings row: the next layout of the controls (a rotation, the next stream) reads it from there
-        override fun setOscOpacity(percent: Int) {
-            game.setVirtualControllerOpacity(OscOpacity.write(savedIn(OscOpacity.KEY), percent))
-        }
         override val touchControlsAvailable get() = touchscreen
         override val touchControlValues: Map<String, Any> get() =
-            prefs.geranosValues + (com.limelight.binding.input.geranos.GeranosPrefs.ENABLED to (prefs.geranos && game.isVirtualControllerShown))
+            prefs.geranosValues + mapOf(GeranosPrefs.ENABLED to game.areTouchControlsShown(),
+                GeranosPrefs.FEEL to RumblePreferences.feelValue(rumbleSettings), GeranosPrefs.STRENGTH to prefs.vibrateFallbackToDeviceStrength)
+        // As Settings hides them (SettingsCapabilities)
+        override val touchControlsHidden: Set<String> by lazy {
+            val motor = game.getSystemService(android.os.Vibrator::class.java)
+            when {
+                motor?.hasVibrator() != true -> setOf(GeranosPrefs.RUMBLE, GeranosPrefs.FEEL, GeranosPrefs.STRENGTH)
+                !motor.hasAmplitudeControl() -> setOf(GeranosPrefs.STRENGTH)
+                else -> emptySet()
+            }
+        }
+        override val gameRumbleOn get() = prefs.enableRumble
         override fun setTouchControl(key: String, value: Any) {
             game.setTouchControl(key, value)
             if (console) saveConsole(mapOf(key to value)) else keepSetting(mapOf(key to value))

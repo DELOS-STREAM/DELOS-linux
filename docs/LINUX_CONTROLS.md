@@ -165,11 +165,10 @@ A one-finger swipe up that starts in the band 18 % of the height above the botto
 
 The PC's Remote Input entry makes the computer a controller of the PC, without a picture
 ([gui/START_AND_HOME.md](gui/START_AND_HOME.md#68-remote-input)). It works as on Android; what is particular to Linux:
-- The message (`InputOnlyLayer`) lies in the DELOS window under the on-screen controls. No HDR stream window opens.
+- The message (`InputOnlyLayer`) lies in the DELOS window under the touch controls. No HDR stream window opens.
 - The touch screen is a trackpad (natural) and the stream menu does not offer another mode. The mouse is captured as in every stream;
   released (Ctrl+Alt+Shift+Z), its position goes to the same place of the PC's screen.
-- The stream menu has Resume, Keyboard, More and Disconnect. The Touch tile belongs to DELOS Geranos, which Linux does not have; the
-  on-screen controls stay in More.
+- The stream menu has Resume, Keyboard, Touch (DELOS Geranos, on a touch screen), More and Disconnect.
 
 ## PC resolution scale
 

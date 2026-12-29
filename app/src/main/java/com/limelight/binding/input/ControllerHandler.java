@@ -371,7 +371,9 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
     /** Why the running rumble preset could not use its technique, or null. */
     public com.limelight.utils.RumbleProblem getRumbleProblem() {
         ActiveRumble active = activeRumble;
-        return active == null ? null : active.playback.getProblem();
+        if (active == null) return null;
+        com.limelight.utils.RumbleProblem problem = active.playback.getProblem();
+        return problem != null ? problem : active.devicePlayback.getProblem();
     }
 
     /**
@@ -660,7 +662,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             }
         }
 
-        if (PreferenceConfiguration.readPreferences(context).onscreenController) {
+        if (PreferenceConfiguration.readPreferences(context).geranos) {
             LimeLog.info("Counting OSC gamepad");
             mask |= 1;
         }
@@ -1415,7 +1417,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
     private short getActiveControllerMask() {
         if (prefConfig.multiController) {
-            return (short)(currentControllers | initialControllers | (prefConfig.onscreenController ? 1 : 0));
+            return (short)(currentControllers | initialControllers | (prefConfig.geranos ? 1 : 0));
         }
         else {
             // Only Player 1 is active with multi-controller disabled
@@ -2553,27 +2555,12 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
 
         // We may decide to rumble the device for player 1
         if (controllerNumber == 0) {
-            // If we didn't find a matching device, it must be the on-screen
-            // controls that triggered the rumble. Vibrate the device if
-            // the user has requested that behavior.
-            if (!foundMatchingDevice && prefConfig.onscreenController && !prefConfig.onlyL3R3 && prefConfig.vibrateOsc) {
-                rumbleDeviceFallback(lowFreqMotor, highFreqMotor);
-                fallbackVibrated = true;
-            }
-            else if (foundMatchingDevice && !vibrated && prefConfig.vibrateFallbackToDevice) {
-                // We found a device to vibrate but it didn't have rumble support. The user
-                // has requested us to vibrate the device in this case.
-
-                // We cast the unsigned short value to a signed int before multiplying by
-                // the preferred strength. The resulting value is capped at 65534 before
-                // we cast it back to a short so it doesn't go above 100%.
-                short lowFreqMotorAdjusted = (short)(Math.min((((lowFreqMotor & 0xffff)
-                        * prefConfig.vibrateFallbackToDeviceStrength) / 100), Short.MAX_VALUE*2));
-                short highFreqMotorAdjusted = (short)(Math.min((((highFreqMotor & 0xffff)
-                        * prefConfig.vibrateFallbackToDeviceStrength) / 100), Short.MAX_VALUE*2));
-
-                rumbleDeviceFallback(lowFreqMotorAdjusted, highFreqMotorAdjusted);
-                fallbackVibrated = true;
+            synchronized (rumbleLock) {
+                playerOneLow = lowFreqMotor;
+                playerOneHigh = highFreqMotor;
+                playerOneHasPad = foundMatchingDevice;
+                playerOnePadRumbles = vibrated;
+                fallbackVibrated = rumbleDevice();
             }
         }
 
@@ -2596,6 +2583,38 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             right |= JoyConRumble.isRight(context.vendorId, context.productId);
         }
         return left && right;
+    }
+
+    // Player 1's rumble as the host sent it last, and what it reached: the device's own motor plays it in place of a gamepad's
+    private short playerOneLow, playerOneHigh;
+    private boolean playerOneHasPad, playerOnePadRumbles;
+    private boolean deviceRumbles;
+
+    /**
+     * Plays player 1's rumble on this device where the settings ask for it: without a gamepad it belongs to the touch controls, and a
+     * gamepad that cannot rumble may have it played here. Where they no longer do, the rumble that still plays ends. Holds rumbleLock.
+     */
+    private boolean rumbleDevice() {
+        boolean plays = playerOneHasPad ? !playerOnePadRumbles && prefConfig.vibrateFallbackToDevice
+                : prefConfig.geranos && prefConfig.geranosRumble;
+        if (!plays && !deviceRumbles) return false;
+        short low = plays ? deviceStrength(playerOneLow) : 0;
+        short high = plays ? deviceStrength(playerOneHigh) : 0;
+        deviceRumbles = low != 0 || high != 0;
+        rumbleDeviceFallback(low, high);
+        return true;
+    }
+
+    /** A motor's unsigned 16-bit strength at the chosen device strength; what goes above 100 % is cut off. */
+    private short deviceStrength(short motor) {
+        return (short) Math.min((motor & 0xffff) * prefConfig.vibrateFallbackToDeviceStrength / 100, Short.MAX_VALUE * 2);
+    }
+
+    /** The stream menu changed what this device vibrates for, or how strongly: a rumble the game holds follows at once. */
+    public void refreshDeviceRumble() {
+        synchronized (rumbleLock) {
+            if (!stopped && (playerOneLow != 0 || playerOneHigh != 0)) rumbleDevice();
+        }
     }
 
     private void rumbleDeviceFallback(short low, short high) {
@@ -3534,14 +3553,6 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         defaultContext.inputMap = buttonFlags;
 
         sendControllerInputPacket(defaultContext);
-    }
-
-    /**
-     * A finger on the on-screen touchpad (a PlayStation stream's): [x] and [y] from 0 to 1 over the pad, sent as the first
-     * controller's touchpad contact ({@code MoonBridge.LI_TOUCH_EVENT_*}).
-     */
-    public void reportOscTouch(byte eventType, int pointerId, float x, float y) {
-        conn.sendControllerTouchEvent((byte) defaultContext.controllerNumber, eventType, pointerId, x, y, 1f);
     }
 
     @Override

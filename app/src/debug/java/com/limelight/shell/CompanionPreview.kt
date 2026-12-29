@@ -42,7 +42,7 @@ import kotlinx.coroutines.flow.StateFlow
  * `worst_genres` (ten genres), `shell_art` (a picture), `shell_long` (a long name), the settings help `help`, `help_long`, `help_short`, `help_game`, `help_unavailable` (with a value), `help_debug` (eight
  * lines of details), `help_palette`, `help_background` and `worst_help` (the six-sentence help), `idle` (no page: the clock), `fallback_ps`, `welcome`, `welcome_ps`, `help_ps` (a PlayStation setting), `xbox_console`, `xbox_card` and `xbox_step` (the XBOX side's pages), `stream` (statistics and
  * the tiles; its fake menu has 30 special keys and 12 commands, so the sheets page), `stream_ps` (a PlayStation stream's tiles), `typing` (the keyboard); add
- * `--es preview_sheet <name>` (a `ControlSheet`: overlay, bitrate, upscaler, frame_gen, brightness, more, keys, commands, mouse, main_touch, onscreen,
+ * `--es preview_sheet <name>` (a `ControlSheet`: overlay, bitrate, upscaler, frame_gen, brightness, more, keys, commands, mouse, main_touch,
  * touch_controls, picture_fit, rumble, gyro_aim, gyro_smoothing, ambient) to open a page of the Controls. Combine with
  * `--es preview_shape <W>x<H>@<dpi>` for the panel's own shape (the companion plans its stage from its own display; docs/DUAL_SCREEN.md).
  * Nothing reaches a PC, a game or a stream: the keys go to a list in the log (`adb logcat -s CompanionPreview`).

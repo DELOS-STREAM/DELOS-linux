@@ -92,3 +92,6 @@ dependencies {
     testImplementation(kotlin("test-junit"))
     testImplementation("junit:junit:4.13.2")
 }
+
+// The shared tests grew out of the default 512 MB
+tasks.withType<Test>().configureEach { maxHeapSize = "768m" }

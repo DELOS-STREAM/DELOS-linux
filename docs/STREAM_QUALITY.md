@@ -124,7 +124,10 @@ Not verified on a device yet.
 Phase lock is available for PC streams. Enable the frame timing timer on the Vibepollo host first. Linux reuses
 Android's `PhaseLockDriver` with the window's DRM vblank estimate (or a nominal refresh timer). It keeps the newest
 decoded picture, briefly waits for a predicted arrival when it can still make the refresh, and retries a missed
-refresh rather than queueing old pictures. PlayStation streams do not offer Phase lock.
+refresh rather than queueing old pictures. A console's stream does not offer Phase lock.
+
+A console's stream paces by the rate that arrives (`ArrivalRate`, as on Android; `ConsoleRate` feeds it from the decoder's input): Balanced's
+cadence and Fast V-Sync's clock follow a 30 fps game under a setting of 60 in both windows.
 
 ## Render-time release (#173)
 

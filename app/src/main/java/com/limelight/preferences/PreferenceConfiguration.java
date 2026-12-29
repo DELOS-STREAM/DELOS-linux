@@ -58,15 +58,10 @@ public class PreferenceConfiguration {
     private static final String DISABLE_TOASTS_PREF_STRING = "checkbox_disable_warnings";
     private static final String HOST_AUDIO_PREF_STRING = "checkbox_host_audio";
     private static final String DEADZONE_PREF_STRING = "seekbar_deadzone";
-    private static final String OSC_OPACITY_PREF_STRING = "seekbar_osc_opacity";
     private static final String MULTI_CONTROLLER_PREF_STRING = "checkbox_multi_controller";
     static final String AUDIO_CONFIG_PREF_STRING = "list_audio_config";
     private static final String USB_DRIVER_PREF_SRING = "checkbox_usb_driver";
     private static final String VIDEO_FORMAT_PREF_STRING = "video_format";
-    private static final String ONSCREEN_CONTROLLER_PREF_STRING = "checkbox_show_onscreen_controls";
-    private static final String CHECKBOX_HIDE_OSC_WHEN_HAS_GAMEPAD = "checkbox_hide_osc_when_has_gamepad";
-    private static final String ONLY_L3_R3_PREF_STRING = "checkbox_only_show_L3R3";
-    private static final String SHOW_GUIDE_BUTTON_PREF_STRING = "checkbox_show_guide_button";
     private static final String LEGACY_DISABLE_FRAME_DROP_PREF_STRING = "checkbox_disable_frame_drop";
     private static final String ENABLE_HDR_PREF_STRING = "checkbox_enable_hdr";
     private static final String ENABLE_PIP_PREF_STRING = "checkbox_enable_pip";
@@ -80,7 +75,6 @@ public class PreferenceConfiguration {
     private static final String ANALOG_SCROLLING_PREF_STRING = "analog_scrolling";
     private static final String MOUSE_NAV_BUTTONS_STRING = "checkbox_mouse_nav_buttons";
     static final String UNLOCK_FPS_STRING = "checkbox_unlock_fps";
-    private static final String VIBRATE_OSC_PREF_STRING = "checkbox_vibrate_osc";
     private static final String VIBRATE_FALLBACK_PREF_STRING = "checkbox_vibrate_fallback";
     private static final String VIBRATE_FALLBACK_STRENGTH_PREF_STRING = "seekbar_vibrate_fallback_strength";
     private static final String FLIP_FACE_BUTTONS_PREF_STRING = "checkbox_flip_face_buttons";
@@ -127,8 +121,9 @@ public class PreferenceConfiguration {
     // On-screen special keys: vibration
     private static final String CHECKBOX_ENABLE_KEYBOARD_VIBRATE = "checkbox_vibrate_keyboard";
 
-    // Automatic stick
-    private static final String CHECKBOX_CHECKBOX_ENABLE_ANALOG_STICK_NEW = "checkbox_enable_analog_stick_new";
+    // On-screen special keys: their opacity, and sticks that start where the thumb lands
+    public static final String KEY_GRID_OPACITY = "seekbar_key_grid_opacity";
+    public static final String KEY_GRID_FREE_STICK = "checkbox_key_grid_free_stick";
 
     // Touchscreen sensitivity
     private static final String SEEKBAR_TOUCH_SENSITIVITY = "seekbar_touch_sensitivity_opacity_x";
@@ -158,10 +153,6 @@ public class PreferenceConfiguration {
     private static final boolean DEFAULT_USB_DRIVER = true;
     private static final String DEFAULT_VIDEO_FORMAT = "auto";
 
-    private static final boolean DEFAULT_ONSCREEN_CONTROLLER = false;
-    private static final boolean DEFAULT_HIDE_OSC_WHEN_HAS_GAMEPAD = true;
-    private static final boolean ONLY_L3_R3_DEFAULT = false;
-    private static final boolean SHOW_GUIDE_BUTTON_DEFAULT = true;
     private static final boolean DEFAULT_ENABLE_HDR = false;
     private static final boolean DEFAULT_ENABLE_PIP = false;
     private static final boolean DEFAULT_ENABLE_PERF_OVERLAY = false;
@@ -170,7 +161,6 @@ public class PreferenceConfiguration {
     private static final String DEFAULT_ANALOG_STICK_FOR_SCROLLING = "right";
     private static final boolean DEFAULT_MOUSE_NAV_BUTTONS = false;
     private static final boolean DEFAULT_UNLOCK_FPS = false;
-    private static final boolean DEFAULT_VIBRATE_OSC = true;
     private static final boolean DEFAULT_VIBRATE_FALLBACK = false;
     private static final int DEFAULT_VIBRATE_FALLBACK_STRENGTH = 100;
     private static final boolean DEFAULT_FLIP_FACE_BUTTONS = false;
@@ -239,7 +229,7 @@ public class PreferenceConfiguration {
     public boolean pyroWaveChroma444;
     public int framePacingWarpFactor = 0;
     public int deadzonePercentage;
-    public int oscOpacity;
+    public int keyGridOpacity;
     public int oscKeyboardOpacity;
     public int onscreenKeyboardHeight;
     public boolean onscreenKeyboardAutoFitDisabled;
@@ -251,23 +241,25 @@ public class PreferenceConfiguration {
     public String vrrSetting = DEFAULT_VRR;
     public boolean multiController, usbDriver, flipFaceButtons;
     public boolean backGameBar;
-    public boolean onscreenController;
-    /** DELOS Geranos instead of the free on-screen layout; on, it counts as the on-screen controls being on. */
+    /** DELOS Geranos, the touch gamepad. */
     public boolean geranos;
     public com.limelight.binding.input.geranos.GeranosSettings geranosSettings;
     public boolean geranosHaptics;
+    /** The game's rumble on this device while playing by touch. */
+    public volatile boolean geranosRumble;
+    public int geranosOpacity;
     /** The stored rows of DELOS Geranos ({@link com.limelight.binding.input.geranos.GeranosPrefs#DEFAULTS}), as this stream has them now. */
     public java.util.Map<String, Object> geranosValues;
 
-    /** Takes the rows of DELOS Geranos: at the start of a stream, and live from its menu. On, its own opacity is the controls'. */
+    /** Takes the rows of DELOS Geranos: at the start of a stream, and live from its menu. */
     public void setGeranos(java.util.Map<String, Object> values) {
         geranosValues = values;
         geranos = Boolean.TRUE.equals(values.get(com.limelight.binding.input.geranos.GeranosPrefs.ENABLED));
         geranosSettings = com.limelight.binding.input.geranos.GeranosPrefs.read(values);
         geranosHaptics = Boolean.TRUE.equals(values.get(com.limelight.binding.input.geranos.GeranosPrefs.HAPTICS));
-        if (geranos) oscOpacity = (Integer) values.get(com.limelight.binding.input.geranos.GeranosPrefs.OPACITY);
+        geranosRumble = Boolean.TRUE.equals(values.get(com.limelight.binding.input.geranos.GeranosPrefs.RUMBLE));
+        geranosOpacity = (Integer) values.get(com.limelight.binding.input.geranos.GeranosPrefs.OPACITY);
     }
-    public boolean hideOSCWhenHasGamepad;
     public boolean enableBatteryReport;
     public boolean forceQwerty;
     public boolean rightAltAsMeta;
@@ -276,8 +268,6 @@ public class PreferenceConfiguration {
     public boolean smartClipboardSyncToast;
     public boolean hideClipboardContent;
     public boolean stickyModifierKey;
-    public boolean onlyL3R3;
-    public boolean showGuideButton;
     public boolean enableHdr;
     public boolean enablePip;
 
@@ -299,8 +289,7 @@ public class PreferenceConfiguration {
     // Fix Joy-Con D-pad
     public boolean enableJoyConFix;
 
-    // Free analog stick
-    public boolean enableNewAnalogStick;
+    public boolean keyGridFreeStick;
 
     public boolean enableFullExDisplay;
 
@@ -350,9 +339,6 @@ public class PreferenceConfiguration {
 
     // Official virtual button style
 
-    // Free analog stick background opacity
-    public int enableNewAnalogStickOpacity;
-
     public int trackpadSensitivityX;
     public int trackpadSensitivityY;
     public boolean trackpadDragDropVibration;
@@ -368,9 +354,8 @@ public class PreferenceConfiguration {
     public boolean unlockFps;
     public boolean preferLowerDelays;
 
-    public boolean vibrateOsc;
     public boolean vibrateFallbackToDevice;
-    public int vibrateFallbackToDeviceStrength;
+    public volatile int vibrateFallbackToDeviceStrength;
     public boolean touchscreenTrackpad;
     public MoonBridge.AudioConfiguration audioConfiguration;
     /** Surround is "Auto": the stream start picks the channels from the device's output (SurroundAuto). */
@@ -954,13 +939,8 @@ public class PreferenceConfiguration {
                 config.touchscreenTrackpad = false;
                 break;
         }
-        config.onscreenController = prefs.getBoolean(ONSCREEN_CONTROLLER_PREF_STRING, DEFAULT_ONSCREEN_CONTROLLER);
-        config.oscOpacity = prefs.getInt(OSC_OPACITY_PREF_STRING, DEFAULT_OPACITY);
+        config.keyGridOpacity = prefs.getInt(KEY_GRID_OPACITY, DEFAULT_OPACITY);
         config.setGeranos(com.limelight.binding.input.geranos.GeranosPrefs.values(prefs));
-        if (config.geranos) config.onscreenController = true;
-        config.hideOSCWhenHasGamepad = prefs.getBoolean(CHECKBOX_HIDE_OSC_WHEN_HAS_GAMEPAD, DEFAULT_HIDE_OSC_WHEN_HAS_GAMEPAD);
-        config.onlyL3R3 = prefs.getBoolean(ONLY_L3_R3_PREF_STRING, ONLY_L3_R3_DEFAULT);
-        config.showGuideButton = prefs.getBoolean(SHOW_GUIDE_BUTTON_PREF_STRING, SHOW_GUIDE_BUTTON_DEFAULT);
         config.enableHdr = prefs.getBoolean(ENABLE_HDR_PREF_STRING, DEFAULT_ENABLE_HDR) && !isShieldAtvFirmwareWithBrokenHdr();
         config.enablePip = prefs.getBoolean(ENABLE_PIP_PREF_STRING, DEFAULT_ENABLE_PIP);
         config.enablePerfOverlay = prefs.getBoolean(ENABLE_PERF_OVERLAY_STRING, DEFAULT_ENABLE_PERF_OVERLAY);
@@ -972,7 +952,6 @@ public class PreferenceConfiguration {
         config.mouseEmulation = prefs.getBoolean(MOUSE_EMULATION_STRING, DEFAULT_MOUSE_EMULATION);
         config.mouseNavButtons = prefs.getBoolean(MOUSE_NAV_BUTTONS_STRING, DEFAULT_MOUSE_NAV_BUTTONS);
         config.unlockFps = prefs.getBoolean(UNLOCK_FPS_STRING, DEFAULT_UNLOCK_FPS);
-        config.vibrateOsc = prefs.getBoolean(VIBRATE_OSC_PREF_STRING, DEFAULT_VIBRATE_OSC);
         config.vibrateFallbackToDevice = prefs.getBoolean(VIBRATE_FALLBACK_PREF_STRING, DEFAULT_VIBRATE_FALLBACK);
         config.vibrateFallbackToDeviceStrength = prefs.getInt(VIBRATE_FALLBACK_STRENGTH_PREF_STRING, DEFAULT_VIBRATE_FALLBACK_STRENGTH);
         config.flipFaceButtons = prefs.getBoolean(FLIP_FACE_BUTTONS_PREF_STRING, DEFAULT_FLIP_FACE_BUTTONS);
@@ -993,15 +972,12 @@ public class PreferenceConfiguration {
         // Full keyboard opacity
         config.oscKeyboardOpacity = prefs.getInt("seekbar_keyboard_axi_opacity",DEFAULT_OPACITY);
 
-
-        config.enableNewAnalogStickOpacity = prefs.getInt("seekbar_osc_free_analog_stick_opacity",20);
-
         config.onscreenKeyboardHeight = prefs.getInt("seekbar_onscreen_keyboard_height",200);
         config.onscreenKeyboardAutoFitDisabled = prefs.getBoolean("onscreen_keyboard_autofit",false);
         config.onscreenKeyboardWidth = prefs.getInt("seekbar_onscreen_keyboard_width",1000);
         config.onscreenKeyboardAlignMode = prefs.getString(LIST_ONSCREEN_KEYBOARD_ALIGN_MODE, DEFAULT_ONSCREEN_KEYBOARD_ALIGN_MODE);
 
-        config.enableNewAnalogStick=prefs.getBoolean(CHECKBOX_CHECKBOX_ENABLE_ANALOG_STICK_NEW,false);
+        config.keyGridFreeStick = prefs.getBoolean(KEY_GRID_FREE_STICK, false);
 
         config.enableFullExDisplay=prefs.getBoolean("checkbox_enable_fullexdisplay",false);
 

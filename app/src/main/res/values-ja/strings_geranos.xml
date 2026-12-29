@@ -3,7 +3,7 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">タッチコントロール</string>
-    <string name="help_checkbox_geranos">スマートフォンやタブレットでのプレイ向けの新しいタッチコントロールです。スティックは左の親指の下に現れ、右側をスワイプするとカメラが回ります。ボタンの上をスワイプしてもボタンは押されません。画面上のコントローラーを置き換え、コントローラーを接続している間は隠れます。</string>
+    <string name="help_checkbox_geranos">タッチコントロール（ベータ版）：コントローラーなしで遊ぶための画面上のスティックとボタンです。スティックは左の親指の下に現れ、右側をスワイプするとカメラが回ります。ボタンの上をスワイプしてもボタンは押されません。コントローラーを接続している間は隠れます。ストリームメニューで表示と非表示を切り替えられます。</string>
     <string name="title_list_geranos_layout">レイアウト</string>
     <string name="help_list_geranos_layout">どのボタンを画面のどこに置くか。</string>
     <string name="geranos_layout_clean">すっきり</string>
@@ -50,4 +50,6 @@
     <string name="help_checkbox_geranos_toggle">タップすると、もう一度タップするまでボタンが押されたままになり、照準を合わせながらカメラを回せます。長押しはいつものように動きます。すっきりとすべてのボタンのレイアウトで使えます。</string>
     <string name="title_checkbox_geranos_haptics">タッチで振動</string>
     <string name="help_checkbox_geranos_haptics">画面のボタンを押すと短く振動します。</string>
+    <string name="title_checkbox_geranos_rumble">ゲームの振動</string>
+    <string name="help_checkbox_geranos_rumble">タッチコントロールで遊んでいる間、ゲームの振動をこのデバイスで再現します。コントローラーを接続しているときは、コントローラーが振動します。</string>
 </resources>

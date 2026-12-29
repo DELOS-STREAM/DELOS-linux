@@ -37,7 +37,6 @@
     <string name="stream_menu_row_task_manager">작업 관리자</string>
     <string name="stream_menu_row_zoom">확대</string>
     <string name="stream_menu_row_mouse_mode">마우스 모드</string>
-    <string name="stream_menu_row_onscreen_controls">화면 컨트롤</string>
     <string name="stream_menu_row_android_keyboard">Android 키보드 열기</string>
     <string name="stream_menu_row_steam_keyboard">Steam 키보드 열기</string>
     <string name="stream_menu_row_onscreen_keyboard">화면 키보드 열기</string>

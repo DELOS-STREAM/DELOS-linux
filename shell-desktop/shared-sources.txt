@@ -82,7 +82,6 @@ com/limelight/shell/ui/RowFirst.kt
 com/limelight/shell/keyboard/FullKeyboardKeys.kt
 com/limelight/shell/keyboard/KeyboardPalette.kt
 com/limelight/shell/platform/PluralRules.kt
-com/limelight/shell/settings/OscOpacity.kt
 com/limelight/shell/settings/StartupStore.kt
 com/limelight/shell/settings/TutorialStore.kt
 com/limelight/shell/link/LinkMonitor.kt
@@ -227,8 +226,7 @@ com/limelight/binding/input/touch/TouchArea.java
 com/limelight/binding/input/touch/TouchContext.java
 com/limelight/binding/input/touch/TouchTimer.java
 com/limelight/binding/input/touch/TrackpadContext.java
-com/limelight/binding/input/virtual_controller/OscGeometry.java
-com/limelight/binding/input/virtual_controller/keyboard/KeyBoardGeometry.java
+com/limelight/binding/input/keyboard/KeyBoardGeometry.java
 com/limelight/binding/video/CrashListener.java
 com/limelight/binding/video/DisplayTimestampTracker.java
 com/limelight/binding/video/FlowGovernor.java
@@ -281,7 +279,9 @@ com/limelight/shell/CompactStatsHealth.java
 com/limelight/shell/data/AvatarImages.kt
 com/limelight/shell/settings/TutorialStart.java
 com/limelight/binding/input/geranos/GeranosLayout.kt
+com/limelight/binding/input/geranos/GeranosMigration.kt
 com/limelight/binding/input/geranos/GeranosPrefs.kt
+com/limelight/binding/input/geranos/GeranosTouch.kt
 com/limelight/shell/settings/UpscalerSave.kt
 com/limelight/ui/VideoFit.java
 com/limelight/utils/ArtFile.java

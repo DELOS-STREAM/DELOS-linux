@@ -43,16 +43,16 @@ class PhoneOnlySettingsTest {
             "checkbox_multi_controller", "seekbar_deadzone", "checkbox_enable_rumble", "checkbox_enable_device_rumble",
             "checkbox_multi_touch_gestures", "checkbox_mouse_local_cursor", "import_special_button_file",
             "checkbox_smart_clipboard_sync", "checkbox_enable_pip",
-            // Handhelds have touchscreens: the touch-mouse and on-screen gamepad settings show (issue #143)
+            // Handhelds have touchscreens: the touch-mouse and touch gamepad settings show (issue #143)
             "mouse_mode_list", "seekbar_trackpad_sensitivity_x", "checkbox_trackpad_drag_drop_vibration",
-            "checkbox_enable_touch_sensitivity", "checkbox_show_onscreen_controls", "option_reset_osc_preference",
+            "checkbox_enable_touch_sensitivity", "checkbox_geranos",
         ).forEach { assertTrue("$it must stay visible", it in visible) }
     }
 
     @Test fun keyLayoutOnlySettingsAreHiddenAndFullKeyboardSettingsStay() {
         val visible = catalog.visible.map { it.key }.toSet()
         listOf(
-            "checkbox_enable_keyboard", "keyboard_axi_list", "checkbox_enable_keyboard_square", "option_reset_osc",
+            "checkbox_enable_keyboard", "keyboard_axi_list", "checkbox_enable_keyboard_square", "option_reset_osc", "seekbar_key_grid_opacity", "checkbox_key_grid_free_stick",
             "import_keyboard_file", "export_keyboard_file",
         ).forEach { assertTrue("$it must be hidden", it !in visible) }
         // Read by KeyBoardLayoutController (the full keyboard), by the stream menu's Send keys, or by both

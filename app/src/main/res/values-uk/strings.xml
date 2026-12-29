@@ -109,7 +109,7 @@
     <string name="title_checkbox_mouse_emulation">Контролер як миша</string>
     <string name="summary_checkbox_mouse_emulation">Утримуй кнопку Start, щоб перемикатися між режимами контролера й миші</string>
     <string name="title_checkbox_flip_face_buttons">Поміняти A/B і X/Y</string>
-    <string name="summary_checkbox_flip_face_buttons">Міняє місцями основні кнопки A/B і X/Y для контролерів та екранних елементів керування</string>
+    <string name="summary_checkbox_flip_face_buttons">Міняє місцями основні кнопки A/B і X/Y для контролерів</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Тачпад контролера як миша</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Примусово спрямовує введення з тачпада контролера на мишу хоста, навіть коли емулюється контролер із тачпадом.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Гіроскоп зовнішнього контролера</string>
@@ -131,23 +131,9 @@
     <string name="title_checkbox_mouse_nav_buttons">Кнопки миші «Назад» і «Вперед»</string>
     <string name="summary_checkbox_mouse_nav_buttons">Увімкнення може зламати правий клік на деяких пристроях із помилками</string>
 
-    <string name="category_on_screen_controls_settings">Налаштування екранних елементів керування</string>
-    <string name="title_checkbox_show_onscreen_controls">Показувати екранні елементи керування</string>
-    <string name="summary_checkbox_show_onscreen_controls">Показувати віртуальний контролер поверх сенсорного екрана</string>
-    <string name="title_hide_osc_when_has_gamepad">Ховати з контролером</string>
-    <string name="summary_hide_osc_when_has_gamepad">Ховати OSC, коли підключено фізичний контролер</string>
-    <string name="title_checkbox_vibrate_osc">Вібрація під час натискання</string>
-    <string name="summary_checkbox_vibrate_osc">Вібрує пристрій, емулюючи вібрацію для екранних елементів керування</string>
-    <string name="title_only_l3r3">Лише L3 і R3</string>
-    <string name="summary_only_l3r3">Сховати всі віртуальні кнопки, крім L3 і R3</string>
-    <string name="title_show_guide_button">Кнопка Guide</string>
-    <string name="summary_show_guide_button">Показувати кнопку Guide на екрані</string>
-    <string name="title_reset_osc">Скинути екранні елементи керування</string>
-    <string name="summary_reset_osc">Скидає розмір і позицію всіх екранних елементів керування до типових</string>
+    <string name="title_checkbox_vibrate_keyboard">Вібрація під час натискання</string>
     <string name="dialog_title_reset_osc">Скинути розташування</string>
     <string name="dialog_text_reset_osc">Точно видалити збережене розташування екранних елементів керування?</string>
-    <string name="summary_osc_opacity">Зроби екранні елементи керування більш або менш прозорими</string>
-    <string name="dialog_title_osc_opacity">Змінити непрозорість</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">Налаштування інтерфейсу</string>
@@ -302,10 +288,10 @@
     <string name="summary_import_special_button">Доступні в меню «Назад» і спеціальних клавішах.\nУвага: імпорт замінить поточну конфігурацію, зроби резервну копію.</string>
     <string name="title_special_key_layout">Розкладка спеціальних клавіш</string>
     <string name="title_show_virtual_key">Показувати віртуальні клавіші на екрані</string>
-    <string name="summary_show_virtual_key">Показувати шар віртуальних спеціальних клавіш на сенсорному екрані.\nНепрозорість клавіш спільна з віртуальним контролером вище.</string>
+    <string name="summary_show_virtual_key">Показувати шар віртуальних спеціальних клавіш на сенсорному екрані.</string>
     <string name="title_default_layout_scheme">Типовий профіль розкладки</string>
     <string name="summary_default_layout_scheme">Спочатку кожен профіль розкладки однаковий (створений на основі файлу keyboards.json), ти можеш видаляти й змінювати їх самостійно</string>
-    <string name="summary_vibrate_keyboard">Натискання екранної кнопки вмикає вібромотор телефона. Цю опцію можна використовувати й для кнопок віртуального контролера.</string>
+    <string name="summary_vibrate_keyboard">Натискання екранної кнопки вмикає вібромотор телефона.</string>
     <string name="title_square_buttons">Звичайні кнопки квадратні</string>
     <string name="summary_square_buttons">Віртуальні кнопки мають квадратну форму, типово вони круглі.</string>
     <string name="title_reset_keyboard_layout">Скинути віртуальну розкладку клавіатури</string>
@@ -321,10 +307,7 @@
     <string name="summary_onscreen_keyboard_autofit">Не змінювати розмір і позицію клавіатури автоматично та дозволити власний розмір</string>
     <string name="summary_onscreen_keyboard_width">Зміни ширину віртуальної повної клавіатури</string>
     <string name="summary_onscreen_keyboard_align_mode">Як віртуальна повна клавіатура вирівнюється відносно області перегляду</string>
-    <string name="title_free_analog_stick">Плаваючі стіки</string>
-    <string name="summary_free_analog_stick">Центри лівого й правого стіків віртуального контролера не фіксовані й можуть вільно зміщуватися в певних межах.</string>
-    <string name="summary_free_analog_stick_opacity">Типово тло показується, лише коли стік рухається. Якщо тобі це не подобається, зміни непрозорість.</string>
-    <string name="title_free_analog_stick_opacity">Тло плаваючого стіка</string>
+    <string name="title_key_grid_free_stick">Плаваючі стіки</string>
     <string name="title_fullexdisplay_mode">Режим зовнішнього екрана</string>
     <string name="summary_fullexdisplay_mode">Дозволяє повністю занурений режим додаткового екрана з автоматичним підбором частоти оновлення й роздільної здатності. Ручні налаштування в цьому режимі не діють. Може працювати не на кожному пристрої чи екрані.</string>
     <string name="title_top_center_display">Вирівняти картинку вгору</string>

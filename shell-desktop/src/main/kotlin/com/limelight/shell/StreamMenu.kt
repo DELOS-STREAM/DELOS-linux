@@ -1,5 +1,6 @@
 package com.limelight.shell
 
+import com.limelight.binding.input.geranos.GeranosPrefs
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -53,7 +54,7 @@ import java.io.FileNotFoundException
  * [StreamMenuRoot] over the stream, as an overlay of its [StreamSession], with the same shortcut, key and pad handling and the same
  * answers to the menu's rows where the desktop stream has them. While it is open the stream behind it is blurred
  * ([StreamSession.videoBlur]) and the host gives every key and pad motion to [onExternalKey] / [onExternalMotion] (the menu then owns
- * them, as its focused window does on Android). The on-screen controls are not offered (Android views); touch sensitivity, zoom and
+ * them, as its focused window does on Android). The touch controls (DELOS Geranos), touch sensitivity, zoom and
  * the screen's brightness are where the platform has them ([StreamSession.screenBrightness], [StreamSession.zoomAvailable]). A PlayStation
  * or XBOX stream ([StreamSession.console]) gets the console's rows as on Android: its button, the microphone, gyro aiming, rest mode on Quit.
  */
@@ -258,11 +259,6 @@ class StreamMenu(private val game: StreamSession) {
         if (game.console != null) saveConsole(values) else MenuSaveRule.save(ProfileStore.currentSettings(game), gameStore, values)
     }
 
-    /** The same for a setting a console stream reads from the PlayStation settings and the menu did not keep there: a PC stream only. */
-    private fun keepPcSetting(key: String, value: Any) {
-        if (game.console == null) keepSetting(mapOf(key to value))
-    }
-
     private fun saveConsole(values: Map<String, Any>) {
         val editor = game.console!!.settings.edit()
         values.forEach { (key, value) ->
@@ -317,12 +313,10 @@ class StreamMenu(private val game: StreamSession) {
         override fun setGyroAimSensitivity(horizontal: Boolean, percent: Int) { game.console?.setGyroAimSensitivity(horizontal, percent) }
 
         /**
-         * Touch sensitivity, zoom and the on-screen controls where the computer has a touch screen (zoom only while the platform's
-         * presenter can zoom the picture, the on-screen controls only where the host draws them, [StreamSession.onscreenControlsSupported]).
+         * Touch sensitivity and zoom where the computer has a touch screen (zoom only while the platform's presenter can zoom the picture).
          * The touchscreen mode is ([allowChangeMouseMode]).
          */
         override val touchscreen get() = com.limelight.shell.ui.hasTouchscreen(game)
-        override val onscreenControlsAvailable get() = touchscreen && game.onscreenControlsSupported
         override val zoomAvailable get() = touchscreen && game.zoomAvailable && !inputOnly
 
         /** The screen's brightness where the platform can set it (a built-in panel's backlight). */
@@ -414,19 +408,19 @@ class StreamMenu(private val game: StreamSession) {
         // Ctrl+Shift+Escape (KeyboardTranslator's VK_LCONTROL, VK_LSHIFT, VK_ESCAPE)
         override fun sendTaskManager() { game.sendKeys(shortArrayOf(VK_LCONTROL, VK_LSHIFT, VK_ESCAPE)) }
 
-        // Touch rows: zoom and touch sensitivity as on Android (StreamMenu.android.kt:553); the on-screen controls are hidden
+        // DELOS Geranos (StreamMenu.android.kt:620), without the rows about a motor of the device's own
+        override val touchControlsAvailable get() = touchscreen && game.touchControlsSupported
+        override val touchControlValues: Map<String, Any> get() = prefs.geranosValues + (GeranosPrefs.ENABLED to game.areTouchControlsShown())
+        override val touchControlsHidden: Set<String> = setOf(GeranosPrefs.HAPTICS, GeranosPrefs.RUMBLE, GeranosPrefs.FEEL, GeranosPrefs.STRENGTH)
+        override val gameRumbleOn get() = prefs.enableRumble
+        override fun setTouchControl(key: String, value: Any) {
+            game.setTouchControl(key, value)
+            keepSetting(mapOf(key to value))
+        }
+
+        // Touch rows: zoom and touch sensitivity as on Android (StreamMenu.android.kt:553)
         override val zoomOn get() = game.zoomOn
         override fun toggleZoom() { game.toggleZoom() }
-        override val onscreenControlsOn get() = game.isVirtualControllerShown()
-        override fun toggleOnscreenControls() {
-            game.toggleVirtualController()
-            keepPcSetting("checkbox_show_onscreen_controls", prefs.onscreenController)
-        }
-        override val oscOpacity get() = prefs.oscOpacity
-        // Kept like the Settings row: the next layout of the controls (the next stream) reads it from there
-        override fun setOscOpacity(percent: Int) {
-            game.setVirtualControllerOpacity(com.limelight.shell.settings.OscOpacity.write(savedIn(com.limelight.shell.settings.OscOpacity.KEY), percent))
-        }
         // The Keyboard tile: the Delos keyboard over the stream, driven by the pad, a finger or the mouse
         override val fullKeyboardOn get() = game.isFullKeyboardShown
         override fun toggleFullKeyboard() { game.toggleFullKeyboard() }

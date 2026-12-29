@@ -33,7 +33,7 @@ class StreamMenuScaleModeTest {
         when (method.name) {
             "getPlayStation", "getConsole" -> console
             "getKeyboardAndMouse" -> !console
-            "getTouchscreen", "getOnscreenControlsAvailable", "getZoomAvailable", "getScreenBrightnessAvailable" -> true
+            "getTouchscreen", "getZoomAvailable", "getScreenBrightnessAvailable" -> true
             else -> if (method.returnType == Boolean::class.javaPrimitiveType) false else null
         }
     } as StreamMenuHost

@@ -118,7 +118,7 @@
     <string name="title_checkbox_mouse_emulation">コントローラーをマウスに</string>
     <string name="summary_checkbox_mouse_emulation">Startボタンを長押しすると、コントローラーモードとマウスモードを切り替えます</string>
     <string name="title_checkbox_flip_face_buttons">A/BとX/Yを入れ替え</string>
-    <string name="summary_checkbox_flip_face_buttons">コントローラーと画面上のコントロールで、フェイスボタンのA/BとX/Yを入れ替えます</string>
+    <string name="summary_checkbox_flip_face_buttons">コントローラーのフェイスボタンのA/BとX/Yを入れ替えます</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">コントローラーのタッチパッドをマウスに</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">タッチパッド付きコントローラーをエミュレートしている場合でも、コントローラーのタッチパッド入力でホストのマウスを操作します。</string>
     <string name="title_checkbox_gamepad_motion_sensors">外部コントローラーのジャイロ</string>
@@ -140,23 +140,9 @@
     <string name="title_checkbox_mouse_nav_buttons">マウスの戻る/進むボタン</string>
     <string name="summary_checkbox_mouse_nav_buttons">一部の不具合のある端末では、右クリックが効かなくなる場合があります</string>
 
-    <string name="category_on_screen_controls_settings">画面上のコントロール設定</string>
-    <string name="title_checkbox_show_onscreen_controls">画面上のコントロールを表示</string>
-    <string name="summary_checkbox_show_onscreen_controls">タッチスクリーンに仮想コントローラーを重ねて表示します</string>
-    <string name="title_hide_osc_when_has_gamepad">コントローラー接続中は隠す</string>
-    <string name="summary_hide_osc_when_has_gamepad">物理コントローラーが接続されているときはOSCを隠します</string>
-    <string name="title_checkbox_vibrate_osc">押したときに振動</string>
-    <string name="summary_checkbox_vibrate_osc">画面上のコントロールで、端末を振動させて振動機能をエミュレートします</string>
-    <string name="title_only_l3r3">L3とR3のみ</string>
-    <string name="summary_only_l3r3">L3とR3以外の仮想ボタンをすべて隠します</string>
-    <string name="title_show_guide_button">ガイドボタン</string>
-    <string name="summary_show_guide_button">ガイドボタンを画面に表示します</string>
-    <string name="title_reset_osc">画面上のコントロールをリセット</string>
-    <string name="summary_reset_osc">画面上のコントロールをすべて初期のサイズと位置に戻します</string>
+    <string name="title_checkbox_vibrate_keyboard">押したときに振動</string>
     <string name="dialog_title_reset_osc">レイアウトをリセット</string>
     <string name="dialog_text_reset_osc">保存した画面上のコントロールのレイアウトを削除しますか？</string>
-    <string name="summary_osc_opacity">画面上のコントロールの透明度を調整します</string>
-    <string name="dialog_title_osc_opacity">不透明度を変更</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">UI設定</string>
@@ -313,10 +299,10 @@
     <string name="summary_import_special_button">戻るメニューと特殊キーで使えます。\n注意：インポートすると現在の設定が上書きされます。必要に応じてバックアップしてください。</string>
     <string name="title_special_key_layout">特殊キーレイアウト</string>
     <string name="title_show_virtual_key">仮想キーを画面に表示</string>
-    <string name="summary_show_virtual_key">タッチスクリーンに仮想の特殊キーのレイヤーを表示します。\nキーの不透明度は、上の仮想コントローラーと共通です。</string>
+    <string name="summary_show_virtual_key">タッチスクリーンに仮想の特殊キーのレイヤーを表示します。</string>
     <string name="title_default_layout_scheme">既定のレイアウトプロフィール</string>
     <string name="summary_default_layout_scheme">各レイアウトプロフィールは最初は同じ内容です（keyboards.jsonファイルから生成）。削除や調整は自由にできます</string>
-    <string name="summary_vibrate_keyboard">画面上のボタンをタップすると、端末のモーターが振動します。このオプションは仮想コントローラーのボタンにも使えます。</string>
+    <string name="summary_vibrate_keyboard">画面上のボタンをタップすると、端末のモーターが振動します。</string>
     <string name="title_square_buttons">通常のボタンを四角にする</string>
     <string name="summary_square_buttons">仮想ボタンの形を四角にします。既定では丸です。</string>
     <string name="title_reset_keyboard_layout">仮想キーボードレイアウトをリセット</string>
@@ -332,10 +318,7 @@
     <string name="summary_onscreen_keyboard_autofit">キーボードのサイズと位置を自動で調整せず、カスタムサイズを使えるようにします</string>
     <string name="summary_onscreen_keyboard_width">仮想フルキーボードの幅を調整します</string>
     <string name="summary_onscreen_keyboard_align_mode">仮想フルキーボードをビューポートのどこに配置するかを選びます</string>
-    <string name="title_free_analog_stick">フローティングスティック</string>
-    <string name="summary_free_analog_stick">仮想コントローラーの左右スティックの中心位置が固定されず、一定の移動範囲内で自由に動かせます。</string>
-    <string name="summary_free_analog_stick_opacity">既定では、スティックを動かしたときだけ背景が表示されます。気になる場合は、不透明度を調整できます。</string>
-    <string name="title_free_analog_stick_opacity">フローティングスティックの背景</string>
+    <string name="title_key_grid_free_stick">フローティングスティック</string>
     <string name="title_fullexdisplay_mode">外部ディスプレイモード</string>
     <string name="summary_fullexdisplay_mode">リフレッシュレートと解像度を自動で合わせた、没入型のセカンダリ画面モードを使えるようにします。このモードでは手動設定は適用されません。すべての端末やディスプレイで動作するとは限りません。</string>
     <string name="title_top_center_display">映像を上に寄せる</string>

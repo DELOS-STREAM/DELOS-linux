@@ -48,7 +48,7 @@
     <string name="help_checkbox_usb_bind_all">即使Android已能处理，也让 DELOS USB驱动接管受支持的手柄。需要开启USB手柄驱动。仅作为兼容性的变通方法使用，正常的Android输入已能正确工作时不要使用。</string>
     <string name="help_checkbox_mouse_emulation">允许在串流中按住Start键，在常规游戏操作和电脑鼠标操作之间切换手柄。需要在没有实体鼠标的情况下操作桌面菜单时开启。</string>
     <string name="help_analog_scrolling">选择“手柄模拟鼠标”启用时用哪个摇杆滚动。另一个摇杆的行为不变；如果摇杆滚动导致页面误滚动，请选择“无”。</string>
-    <string name="help_checkbox_flip_face_buttons">在游戏输入和屏幕按键中交换A与B、X与Y，以符合Nintendo的按键布局。 DELOS 菜单中的导航不受影响。</string>
+    <string name="help_checkbox_flip_face_buttons">在游戏输入中交换A与B、X与Y，以符合Nintendo的按键布局。 DELOS 菜单中的导航和触摸控制不受影响。</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">始终将手柄触控板转换为电脑鼠标移动。关闭后，若电脑和游戏支持，将发送原生触控板输入。</string>
     <string name="help_checkbox_gamepad_motion_sensors">将外接手柄的陀螺仪和加速度计数据发送到电脑。需要系统可读取的手柄传感器。如果你的游戏不使用体感输入，请关闭以避免不必要的传感器数据传输。</string>
     <string name="help_checkbox_gamepad_motion_other_pads">默认关闭：只有 PlayStation 手柄会发送体感传感器数据，因此 PC 会将其他手柄保持为 XBOX 手柄。开启后可使用其他手柄的陀螺仪；PC 会将其识别为 PlayStation 手柄，并显示 PlayStation 按键。</string>
@@ -90,15 +90,8 @@
     <string name="help_checkbox_remember_zoom_pan">在之后的会话中恢复串流的缩放和画面位置。关闭时，当前串流结束后会丢弃缩放和平移调整。</string>
     <string name="help_checkbox_enable_pip">使用其他 Android 应用时，在画中画小窗口中继续显示串流。小窗口仅供观看；要进行操作，请返回完整串流。</string>
     <string name="help_checkbox_window_fullscreen">DELOS 以全屏方式打开，而不是在窗口中打开。随时可按 F11 在全屏和窗口之间切换。</string>
-    <string name="help_checkbox_show_onscreen_controls">在画面上显示虚拟手柄，用于触控游玩。游玩时也可以通过串流菜单显示或隐藏这些按键。</string>
-    <string name="help_checkbox_hide_osc_when_has_gamepad">连接实体手柄时自动隐藏虚拟手柄。该手柄断开后，触控按键会重新出现。</string>
-    <string name="help_checkbox_vibrate_osc">按下虚拟手柄按键时，通过此设备的振动马达提供触感反馈。这不控制游戏发送的震动。</string>
-    <string name="help_checkbox_only_show_L3R3">用仅含 L3 和 R3（摇杆按下键）的按键替代完整虚拟手柄。适合需要在屏幕上使用这两个键、但用其他方式控制移动的情况。</string>
-    <string name="help_checkbox_show_guide_button">在虚拟手柄上添加 Guide/Home 按键。按键打开的内容取决于电脑和平台；不保证某个特定浮层可用。</string>
-    <string name="help_seekbar_osc_opacity">设置虚拟手柄在画面上的不透明度。数值越低，越能看到游戏；越高，按键越容易找到。完整键盘的不透明度单独设置。</string>
-    <string name="help_checkbox_enable_analog_stick_new">允许每个虚拟摇杆的中心在其控制区域内移动，而不是固定不动。如果拇指落点经常不同，可以使用此项。</string>
-    <string name="help_seekbar_osc_free_analog_stick_opacity">设置未触摸时浮动摇杆背景的可见程度。数值越低，画面越清晰；越高，摇杆区域越容易找到。</string>
-    <string name="help_option_reset_osc_preference">立即将此个人资料的虚拟手柄大小和位置恢复为默认值。其他个人资料不受影响；如果自定义布局变得难以使用，可使用此项。</string>
+    <string name="help_seekbar_key_grid_opacity">设置特殊按键在画面上的不透明度。数值越低，越能看到游戏；越高，按键越容易找到。完整键盘的不透明度单独设置。</string>
+    <string name="help_checkbox_key_grid_free_stick">允许每个虚拟摇杆的中心在其控制区域内移动，而不是固定不动。如果拇指落点经常不同，可以使用此项。</string>
     <string name="help_checkbox_enable_keyboard">使用下方选定的布局，在串流画面上显示自定义特殊按键控件。这些快捷按钮与完整的屏幕键盘相互独立。</string>
     <string name="help_checkbox_enable_clear_default_special_button">从串流菜单的“发送按键”列表中移除内置快捷键，只保留导入的命令。如果仍需要标准组合键，请关闭此项。</string>
     <string name="help_checkbox_vibrate_keyboard">点按屏幕键盘按键时，通过此设备的振动马达提供触感反馈。不会改变游戏震动或实体键盘输入。</string>
@@ -229,7 +222,7 @@
     <string name="stream_help_supersampling_quality">对于 1080p：1.33× 渲染为 2560 × 1440，2× 渲染为 3840 × 2160，并占用更多 GPU 时间和显存。</string>
     <string name="stream_help_mode">实时生效。</string>
     <string name="stream_help_sharpness">在 Pearl 自带锐化之上的额外锐化；0 不添加。仅锐化模式下叠加在其 50%% 之上。会保存。</string>
-    <string name="stream_help_more">更多串流控制：剪贴板、电脑端命令、组合键、缩放、触摸和屏幕按键。操作会立即执行。</string>
+    <string name="stream_help_more">更多串流控制：剪贴板、电脑端命令、组合键、缩放和触摸。操作会立即执行。</string>
     <string name="stream_help_more_no_touch">更多串流控制：剪贴板、电脑端命令和组合键。操作会立即执行。</string>
     <string name="stream_help_disconnect">停止串流并返回 DELOS 应用库。应用会继续在 PC 上运行。</string>
     <string name="stream_help_quit_game">请求电脑端结束正在运行的应用，然后断开连接。会立即执行，请先保存。</string>
@@ -241,14 +234,12 @@
     <string name="stream_help_zoom">开启或关闭缩放和平移。仅改变你的视图；记住缩放和平移会保留它。</string>
     <string name="stream_help_mouse_mode">选择触摸如何控制 PC：直接触摸、触控板或关闭。立即生效并保存。</string>
     <string name="stream_help_local_mouse_cursor">显示或隐藏实体鼠标的系统指针，并保留设置。不是视频中的 PC 光标。</string>
-    <string name="stream_help_on_screen_controls">显示或隐藏虚拟手柄，并保留设置。不透明度和布局在控制中设置。</string>
     <string name="stream_help_open_android_keyboard">关闭此菜单后，打开或关闭 Android 系统键盘。不是 DELOS 键盘（键盘图块）。</string>
     <string name="stream_help_open_steam_keyboard">关闭此菜单后，打开 Steam 的屏幕键盘。在上面输入的内容会发送到电脑。</string>
     <string name="stream_help_open_onscreen_keyboard">关闭此菜单后，打开或关闭 DELOS 屏幕键盘，与键盘图块相同。</string>
     <string name="stream_help_touch_sensitivity">开关自定义触摸灵敏度并保留；在设置中调整。</string>
     <string name="stream_help_gyro_smoothing">立即稳定陀螺仪瞄准，并保留设置。0 表示关闭。平滑越强，缓慢移动的延迟越多。</string>
     <string name="stream_help_gyro_smoothing_disabled">需要在设置中开启外接手柄陀螺仪或内置设备陀螺仪；从下次串流起生效。</string>
-    <string name="stream_help_on_screen_controls_opacity">屏幕按键的不透明度。立即生效并保存，与设置中的数值相同。</string>
     <string name="stream_help_rumble_feel">选择电脑端震动的手感，立即生效并保存。菜单保持打开：可再次选择以对比。%1$s 返回。</string>
     <!-- %1$s: a key combination such as Ctrl + Alt + Delete -->
     <string name="stream_help_format_keys">向 PC 发送一次 %1$s，然后返回串流。</string>

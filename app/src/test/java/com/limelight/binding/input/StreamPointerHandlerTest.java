@@ -45,7 +45,6 @@ public class StreamPointerHandlerTest {
         handler = new StreamPointerHandler(context, prefs, container, mock(PanZoomHandler.class), new StreamPointerHandler.Host() {
             @Override public NvConnection conn() { return mock(NvConnection.class); }
             @Override public InputCaptureProvider inputCaptureProvider() { return null; }
-            @Override public boolean isConfiguringOnscreenControls() { return false; }
             @Override public void toggleKeyboard() { }
             @Override public void toggleFullKeyboard() { }
             @Override public void showGameMenu() { }
@@ -221,7 +220,6 @@ public class StreamPointerHandlerTest {
         StreamPointerHandler pointer = new StreamPointerHandler(context, prefs, container, mock(PanZoomHandler.class), new StreamPointerHandler.Host() {
             @Override public NvConnection conn() { return conn; }
             @Override public InputCaptureProvider inputCaptureProvider() { return null; }
-            @Override public boolean isConfiguringOnscreenControls() { return false; }
             @Override public void toggleKeyboard() { }
             @Override public void toggleFullKeyboard() { }
             @Override public void showGameMenu() { }

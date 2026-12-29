@@ -423,7 +423,7 @@ against Moonlight Qt (2026-12-04) are in [#6](https://github.com/DELOS-STREAM/DE
 | [DELOS-android#116](https://github.com/DELOS-STREAM/DELOS-android/issues/116), [#170](https://github.com/DELOS-STREAM/DELOS-android/issues/170) | Pearl research (the stream QP is plumbed, not yet used) and desktop upscaler research. |
 | [DELOS-android#176](https://github.com/DELOS-STREAM/DELOS-android/issues/176) | Parity sweep across Android, Apple and Linux. |
 
-Not wanted on Linux: on-screen touch controls, the companion screen.
+Not wanted on Linux: the companion screen.
 
 ## 8. What was taken from Lee's work
 

@@ -1,5 +1,6 @@
 package com.limelight.shell.screens
 
+import com.limelight.binding.input.geranos.GeranosPrefs
 import com.limelight.shell.settings.withAutoAudio
 import com.limelight.shell.platform.ShellKeys
 import com.limelight.shell.platform.SharedPreferences
@@ -125,7 +126,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val tab = turn.shown
     // The global settings' rows of this tab, in their sections; without a touchscreen no on-screen controls, as there
     val touchscreen = remember(activity) { activity?.let { hasTouchscreen(it) } != false }
-    val shownFor = mapOf("video_format" to values["video_format"], "list_sgsr_quality" to values["list_sgsr_quality"])
+    val shownFor = (GeranosPrefs.KEYS + setOf("video_format", "list_sgsr_quality")).associateWith { values[it] }
     val rows = remember(tab, caps, res, touchscreen, shownFor) {
         gameSettingRows(res, profiles.catalog, GameSettingsStore.TABS[tab], caps?.hidden ?: emptySet(), touchscreen, shownFor)
     }
@@ -134,7 +135,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     var focusedKey by remember(tab) { mutableStateOf<String?>(null) }
     // Focus on the Reset all pill (above the list): the panel then shows the game, not the row last focused
     var onBanner by remember { mutableStateOf(false) }
-    val focused = rows.firstOrNull { it.key == focusedKey }.takeIf { !onBanner }
+    val focused = rows.firstOrNull { it.row == focusedKey }.takeIf { !onBanner }
     // The effective values do not change when an override equals the value it replaces, so the source
     // labels follow the stored overrides instead.
     var overrideVersion by remember(game) { mutableIntStateOf(0) }
@@ -149,7 +150,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val transfer = rememberFocusTransfer()
     val window = LocalWindowInfo.current
     val scroll = remember(tab) { ScrollState(0) }
-    val navigation = key(tab, game) { rememberFocusedListNavigation(rows.map { it.key }) }
+    val navigation = key(tab, game) { rememberFocusedListNavigation(rows.map { it.row }) }
     val stage = LocalStage.current
     val k = stage.dpPerPx * LocalDensity.current.density
     val compact = stage.shape == StageShape.COMPACT
@@ -170,7 +171,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     }
     LaunchedEffect(tab, navigation, caps) {
         if (caps == null) return@LaunchedEffect
-        val first = rows.firstOrNull()?.key ?: return@LaunchedEffect
+        val first = rows.firstOrNull()?.row ?: return@LaunchedEffect
         snapshotFlow { window.isWindowFocused }.first { it }
         withFrameNanos { }
         withFrameNanos { }
@@ -190,11 +191,11 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
             game.resetAll()
             shell.showToast(res.getString(R.string.settings_game_reset_all_toast), Symbols.RESET, ToastAction(res.getString(R.string.settings_game_undo)) { game.restoreMissing(before) })
             // The pill dims now that nothing is custom: the focus goes back to the list, where it was
-            (focusedKey?.takeIf { key -> rows.any { it.key == key } } ?: rows.firstOrNull()?.key)?.let { navigation.requester(it).requestFocus() }
+            (focusedKey?.takeIf { row -> rows.any { it.row == row } } ?: rows.firstOrNull()?.row)?.let { navigation.requester(it).requestFocus() }
         }
     }
     // X resets the focused custom row (set only then: otherwise X keeps its other meaning, the context menu)
-    val focusedCustomKey = focusedKey?.takeIf { it in custom && !onBanner }
+    val focusedCustomKey = focused?.key?.takeIf { it in custom }
     DisposableEffect(shell, focusedCustomKey) {
         val key = focusedCustomKey
         val handler: (() -> Unit)? = key?.let { { feedback.play(Cue.SELECT); resetRowNow(it) } }
@@ -220,7 +221,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
         val choices = caps?.choices(res, spec, values) ?: spec.choices
         return GameRowHelp(spec, spec.key in custom, profileValueLabel(res, spec, values[spec.key] ?: spec.default, choices),
             profileValueLabel(res, spec, profileValues[spec.key] ?: spec.default, choices),
-            gameSettingDetails(res, spec, values, choices, budget, caps?.decoderNote(res, spec.key, values)) + if (spec.key == "seekbar_bitrate_kbps" && linkNote != null) "\n\n$linkNote" else "",
+            gameSettingDetails(res, spec, values, choices, budget, caps?.note(res, spec.key, values)) + if (spec.key == "seekbar_bitrate_kbps" && linkNote != null) "\n\n$linkNote" else "",
             SettingsHelp.gpuFit(res, spec.key, values, gpu), impact(spec.key, values) != null)
     }
     val focusedHelp = focused?.let(::rowHelp)
@@ -233,7 +234,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
     val helpBody = listOfNotNull(gpuFit?.text, detail?.takeIf { it.isNotBlank() } ?: res.getString(R.string.settings_game_only_this_game, screen.app.name))
         .joinToString("\n\n")
     val help = CompanionHelp(
-        identity = focused?.key ?: "game",
+        identity = focused?.row ?: "game",
         icon = focused?.icon ?: Symbols.TUNE,
         title = helpTitle,
         body = helpBody,
@@ -309,7 +310,7 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                                     key("section-${spec.section}") { SectionHeading(spec.section) }
                                     previous = spec.section
                                 }
-                                key(spec.key) {
+                                key(spec.row) {
                                     val current = values[spec.key] ?: spec.default
                                     val choices = if (spec.kind == SettingKind.CHOICE) (caps?.choices(res, spec, values) ?: spec.choices).withAutoAudio(res, spec.key, autoAudio) else spec.choices
                                     val value = when (spec.kind) {
@@ -333,14 +334,14 @@ fun GameSettingsScreen(screen: Screen.GameSettings, profiles: ProfileStore, appe
                                     val adjust = rowPopupFor(spec.label, value).takeIf { value is RowValue.Slider && enabled && picker != null }
                                         ?.let { popup -> listOf(MenuItem(Symbols.TUNE, res.getString(R.string.shell_hint_adjust)) { picker?.invoke(popup) }) }.orEmpty()
                                     val menu = if (isCustom) ContextMenu(spec.label, adjust + MenuItem(Symbols.RESET, res.getString(R.string.settings_game_reset_menu)) { resetRow(spec.key) }) else null
-                                    SettingRow(spec.icon, spec.label, value, Modifier.focusedListRow(navigation, spec.key),
+                                    SettingRow(spec.icon, spec.label, value, Modifier.focusedListRow(navigation, spec.row),
                                         // Compact: the dock under the list says where the focused value comes from, so a plain row keeps only the hint
                                         description = (if (compact) hint else dotJoin(res, res.getString(R.string.settings_game_from_profile), hint)).takeIf { !isCustom },
                                         override = if (isCustom) RowOverride(dotJoin(res, profileLine, hint), touch) { resetRow(spec.key) } else null,
                                         enabled = enabled, contextMenu = menu,
                                         impact = impact(spec.key, values), beta = isBetaSetting(spec.key),
                                         subtitle = settingSubtitle(res, spec.key), status = SettingsHelp.gpuFit(res, spec.key, values, gpu)?.takeIf { SettingsHelp.showsGpuFitDot(spec.key) }?.state?.tone(),
-                                        onFocused = { focusedKey = spec.key },
+                                        onFocused = { focusedKey = spec.row },
                                         popupReset = if (isCustom) ({ resetRow(spec.key) }) else null)
                                 }
                             }

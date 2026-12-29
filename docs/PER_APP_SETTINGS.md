@@ -70,7 +70,7 @@ The per-app keys are listed under "Settings" below. A key that is not in that li
   under "Settings" below. Text rows (custom resolution, custom refresh rate, manual bitrate) open the same dialog as in
   Settings and write this app's value. Rumble feel is one row over the stored rumble preset keys
   (`GameSettingsStore.RUMBLE_FEEL_KEYS`): picking a feel writes them all, and resetting the row removes them all. The
-  on-screen controls' opacity and the statistics corner are the global screen's own rows, with the same title and range.
+  statistics corner is the global screen's own row, with the same title and choices.
   The gyroscope rows are on Controls → Motion; Gyro smoothing is disabled while neither source is on in this app's
   effective values. The upscaler (on/off `checkbox_sgsr`, mode `list_sgsr_quality`, neural model `list_pearl_net`, sharpness `seekbar_sgsr_sharpness`,
   supersampling quality `list_sgsr_supersampling_level`, 1 = 1x, 2 = 2x) is on Display → Enhancement.
@@ -107,7 +107,7 @@ in the stream menu applies live and is kept by the save rule below (a PlayStatio
 There is no save button. Every stream-menu change of a setting applies live and is written by `MenuSaveRule` as this
 app's own value (owner, 2026-11-29: the stream menu tunes the game that is running, so the change shows as custom in this
 app's settings and the profile, main Settings, stays as it was). A key that is not per-app is written to the profile.
-It covers the touchscreen mode (`MouseModeController.setStreamMouseMode`), on-screen controls show/hide and opacity, touch
+It covers the touchscreen mode (`MouseModeController.setStreamMouseMode`), DELOS Geranos (its switch and every row), touch
 sensitivity, the local mouse cursor, the statistics overlay (`toggleHUD`: `checkbox_enable_perf_overlay` and
 `_lite`), the upscaler (on/off, mode, sharpness, supersampling), frame generation, gyro smoothing, rumble feel (the whole
 preset, `MenuSaveRule.target`) and rumble intensity. The upscaler, frame generation and gyro smoothing are debounced
@@ -116,7 +116,7 @@ stream writes at once, so the last value set wins. Opening the menu writes nothi
 without its launch identity (no snapshot, PC or app ID in the intent) has no per-app store and writes the profile.
 
 A PlayStation stream keeps writing its PlayStation settings (`PsPrefs`): upscaler, frame generation, gyro smoothing,
-rumble feel and video scale mode as before; on-screen controls, touch sensitivity and the local cursor are not saved there.
+rumble feel and video scale mode as before, and DELOS Geranos; touch sensitivity and the local cursor are not saved there.
 The bitrate's Apply stays live only (it asks the host for a runtime bitrate, which may be capped; saved defaults are
 unchanged). Screen brightness, zoom, microphone mute and screenshots are actions, not settings.
 
@@ -160,8 +160,8 @@ App-wide, never per app (`GameSettingsStore.APP_WIDE`): `ui_sounds`, `ui_haptics
 screen rows (`display_second_role`, `display_main_screen`, `display_companion_dim`, `display_companion_dim_minutes`), the
 device's screens and USB (`checkbox_enable_fullexdisplay`, `checkbox_usb_bind_all`: the launch picks the screen and the USB
 driver service claims devices where no game is known), the actions and links (`link_test`, `link_use_recommended`,
-`import_special_button_file`, `option_help_custom_keys`, `option_reset_osc_preference`) and the hidden key-layout keys
-(`PhoneOnlySettings.KEYS`, except `seekbar_osc_opacity`).
+`import_special_button_file`, `option_help_custom_keys`) and the hidden key-layout keys
+(`PhoneOnlySettings.KEYS`).
 
 | Tab | Section | Keys |
 |---|---|---|
@@ -174,11 +174,11 @@ driver service claims devices where no game is known), the actions and links (`l
 | Display | Displays | `checkbox_use_virtual_display`, `checkbox_enable_pip` |
 | Display | Statistics | `checkbox_enable_perf_overlay`, `checkbox_enable_perf_overlay_lite`, `ui_stats_position` |
 | Audio | Stream audio | `list_audio_config`, `checkbox_enable_audiofx`, `checkbox_sound_on_device`, `checkbox_host_audio` |
+| Controls | Touch controls (touchscreen only) | `checkbox_geranos`, `list_geranos_layout`, `list_geranos_pins`, `list_geranos_main`, `list_geranos_camera`, `seekbar_geranos_sensitivity`, `checkbox_geranos_invert`, `seekbar_geranos_dead_zone`, `seekbar_geranos_size`, `seekbar_geranos_opacity`, `checkbox_geranos_toggle`, `checkbox_geranos_haptics` |
 | Controls | Controllers | `checkbox_multi_controller`, `seekbar_deadzone`, `checkbox_flip_face_buttons`, `checkbox_usb_driver`, `checkbox_dualsense_usb`, `checkbox_enable_joyconfix`, `checkbox_gamepad_enable_battery_report` |
 | Controls | Rumble | `checkbox_enable_rumble`, `list_rumble_feel` (stored as `RUMBLE_FEEL_KEYS`), `controller_rumble_intensity`, `checkbox_vibrate_fallback`, `checkbox_enable_device_rumble`, `seekbar_vibrate_fallback_strength` |
 | Controls | Motion | `checkbox_gamepad_motion_sensors`, `checkbox_gamepad_motion_fallback`, `checkbox_force_device_motion`, `seekbar_gyro_smoothing` |
 | Controls | Mouse and touch | `checkbox_mouse_emulation`, `analog_scrolling`, `mouse_mode_list`, `checkbox_absolute_mouse_mode`, `seekbar_trackpad_sensitivity_x`, `seekbar_trackpad_sensitivity_y`, `checkbox_trackpad_swap_axis`, `checkbox_trackpad_drag_drop_vibration`, `seekbar_trackpad_drag_drop_threshold`, `checkbox_enable_touch_sensitivity`, `checkbox_enable_global_touch_sensitivity`, `checkbox_enable_touch_sensitivity_rotation_auto`, `seekbar_touch_sensitivity_opacity_x`, `seekbar_touch_sensitivity_opacity_y`, `seekbar_touchpad_sensitivity_opacity`, `seekbar_touchpad_sensitivity_y_opacity`, `checkbox_remember_zoom_pan`, `checkbox_gamepad_touchpad_as_mouse`, `checkbox_mouse_local_cursor`, `checkbox_mouse_nav_buttons`, `checkbox_multi_touch_gestures` |
-| Controls | On-screen controls (touchscreen only) | `checkbox_show_onscreen_controls`, `seekbar_osc_opacity`, `checkbox_hide_osc_when_has_gamepad`, `checkbox_vibrate_osc`, `checkbox_only_show_L3R3`, `checkbox_show_guide_button`, `checkbox_enable_analog_stick_new`, `seekbar_osc_free_analog_stick_opacity` |
 | Controls | Physical keyboard | `checkbox_force_qwerty`, `checkbox_right_alt_as_meta`, `checkbox_ignore_synth_events`, `checkbox_enable_commit_text` |
 | Controls | On-screen keyboard | `onscreen_keyboard_autofit`, `seekbar_onscreen_keyboard_height`, `seekbar_onscreen_keyboard_width`, `list_onscreen_keyboard_align_mode`, `seekbar_keyboard_axi_opacity`, `checkbox_vibrate_keyboard`, `checkbox_enable_sticky_modifier_key_virtual_keyboard` |
 | Controls | Send keys | `checkbox_enable_clear_default_special_button` |
@@ -205,9 +205,9 @@ driver service claims devices where no game is known), the actions and links (`l
 PC, persistence across store recreation, resetting one/all overrides, PyroWave bitrate guidance, the actual
 `PreferenceConfiguration` stream reader, wrapped contexts and external-display intent forwarding. It also
 covers the per-app key set (the four tabs, the app-wide rows left out, Rumble feel stored as its preset keys), an audio and
-controls override read by a launch (audio configuration, face buttons, on-screen controls opacity, rumble intensity, statistics
+controls override read by a launch (audio configuration, face buttons, the touch controls' opacity, rumble intensity, statistics
 corner) while another app keeps the profile's, Rumble feel as one custom row, and the stream menu's save rule
-(`MenuSaveRule`: touch mode, on-screen controls opacity, the upscaler and the overlay go to the app where it has its own
+(`MenuSaveRule`: touch mode, the touch controls' opacity, the upscaler and the overlay go to the app where it has its own
 value, else to the profile). The upscaler save values (`upscalerSaveValues`) are covered too: a later launch of the app
 (and not of another app) reads them, including supersampling level 2, resets remove them,
 an unknown stored level reads as 1x, the clamping of the saved values, and which launches can save. The

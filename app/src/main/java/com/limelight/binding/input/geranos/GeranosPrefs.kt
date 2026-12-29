@@ -1,10 +1,11 @@
 package com.limelight.binding.input.geranos
 
 import com.limelight.shell.platform.SharedPreferences
+import com.limelight.utils.RumblePreferences
 
 /** The stored choices of DELOS Geranos (Settings → Controls), kept like every other stream setting: per profile, or per game. */
 object GeranosPrefs {
-    /** The switch: DELOS Geranos instead of the free on-screen layout. */
+    /** The switch of the touch gamepad. */
     const val ENABLED = "checkbox_geranos"
     const val LAYOUT = "list_geranos_layout"
     const val MAIN = "list_geranos_main"
@@ -17,14 +18,26 @@ object GeranosPrefs {
     const val OPACITY_DEFAULT = 75
     const val TOGGLES = "checkbox_geranos_toggle"
     const val HAPTICS = "checkbox_geranos_haptics"
+    /** The game's rumble on this device while no gamepad is there. */
+    const val RUMBLE = "checkbox_geranos_rumble"
     const val PINS = "list_geranos_pins"
 
     /** Every row of DELOS Geranos in its order, with what it is when nothing is stored (as `preferences.xml`). */
     val DEFAULTS: Map<String, Any> = linkedMapOf(
         ENABLED to false, LAYOUT to "clean", PINS to "none", MAIN to "a", CAMERA to "stick", SENSITIVITY to 100, INVERT to false, DEAD_ZONE to 25,
-        SIZE to 100, OPACITY to OPACITY_DEFAULT, TOGGLES to true, HAPTICS to true,
+        SIZE to 100, OPACITY to OPACITY_DEFAULT, TOGGLES to true, HAPTICS to true, RUMBLE to true,
     )
     val KEYS: Set<String> get() = DEFAULTS.keys
+
+    /**
+     * The settings of the vibration section that shape this rumble too, listed again after [RUMBLE]: one stored value, two places. By the id
+     * of the second place in Settings (`SettingSpec.row`).
+     */
+    const val FEEL_ROW = "geranos_rumble_feel"
+    const val STRENGTH_ROW = "geranos_vibrate_strength"
+    const val FEEL = RumblePreferences.FEEL
+    const val STRENGTH = "seekbar_vibrate_fallback_strength"
+    val PLACES: Map<String, String> = linkedMapOf(FEEL_ROW to FEEL, STRENGTH_ROW to STRENGTH)
 
     /** The stored value of every row. */
     @JvmStatic
@@ -58,29 +71,21 @@ object GeranosPrefs {
         )
     }
 
-    /** The rows that show with [values], in their order: the switch alone while it is off. */
-    fun rows(values: Map<String, *>): List<String> = KEYS.filter { shows(it, values) }
+    /** The settings that show with [values], in their order and without those the device has no use for ([hidden]): the switch alone while it is off. */
+    fun rows(values: Map<String, *>, hidden: Set<String> = emptySet()): List<String> =
+        (KEYS + PLACES.keys).filter { shows(it, values) }.map { PLACES[it] ?: it }.filter { it !in hidden }
 
-    /**
-     * Whether a settings row shows while DELOS Geranos is on or off (owner, 2026-12-22): on, everything of the free layout is hidden and its own
-     * rows show; off, only its switch. What only one layout uses shows with that layout.
-     */
+    /** Whether a settings row shows while DELOS Geranos is on or off: off, only its switch. What only one layout uses shows with that layout. */
     fun shows(key: String, values: Map<String, *>): Boolean {
         val on = values[ENABLED] == true
         val layout = values[LAYOUT] ?: "clean"
         return when (key) {
-            in FREE_LAYOUT -> !on
-            LAYOUT, SIZE, OPACITY, HAPTICS -> on
+            LAYOUT, SIZE, OPACITY, HAPTICS, RUMBLE -> on
+            FEEL_ROW, STRENGTH_ROW -> on && values[RUMBLE] != false
             MAIN, CAMERA, SENSITIVITY, INVERT, TOGGLES -> on && layout != "gamepad"
             DEAD_ZONE -> on && layout != "gamepad" && values[CAMERA] != "mouse"
             PINS -> on && layout == "clean"
             else -> true
         }
     }
-
-    /** The rows of the free on-screen layout. */
-    private val FREE_LAYOUT = setOf(
-        "checkbox_show_onscreen_controls", "seekbar_osc_opacity", "checkbox_vibrate_osc", "checkbox_hide_osc_when_has_gamepad", "checkbox_only_show_L3R3", "checkbox_show_guide_button",
-        "checkbox_enable_analog_stick_new", "seekbar_osc_free_analog_stick_opacity", "option_reset_osc_preference",
-    )
 }

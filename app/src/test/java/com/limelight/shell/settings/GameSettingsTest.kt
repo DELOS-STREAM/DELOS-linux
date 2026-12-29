@@ -7,7 +7,6 @@ import android.content.Intent
 import androidx.preference.PreferenceManager
 import androidx.test.core.app.ApplicationProvider
 import com.limelight.DelosStreamActivity
-import com.limelight.binding.input.virtual_controller.VirtualControllerConfigurationLoader
 import com.limelight.preferences.PearlNet
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.preferences.UpscalerMode
@@ -455,7 +454,7 @@ class GameSettingsTest {
     @Test fun perGameKeysAreTheFourStreamTabsWithoutTheAppWideRows() {
         assertEquals(listOf(SettingsTab.STREAM, SettingsTab.DISPLAY, SettingsTab.AUDIO, SettingsTab.CONTROLS), GameSettingsStore.TABS)
         assertTrue(GameSettingsStore.AUDIO_KEYS.containsAll(listOf("list_audio_config", "checkbox_enable_audiofx", "checkbox_sound_on_device", "checkbox_host_audio")))
-        assertTrue(GameSettingsStore.CONTROLS_KEYS.containsAll(listOf("mouse_mode_list", "seekbar_osc_opacity", "checkbox_show_onscreen_controls",
+        assertTrue(GameSettingsStore.CONTROLS_KEYS.containsAll(listOf("mouse_mode_list", "seekbar_geranos_opacity", "checkbox_geranos",
             "list_rumble_feel", "controller_rumble_intensity", "seekbar_gyro_smoothing", "checkbox_flip_face_buttons")))
         assertTrue(GameSettingsStore.DISPLAY_KEYS.containsAll(listOf("checkbox_enable_perf_overlay", "checkbox_enable_perf_overlay_lite", "ui_stats_position", "checkbox_sgsr")))
         assertTrue(GameSettingsStore.STREAM_KEYS.containsAll(listOf("list_resolution", "edit_diy_w_h", "seekbar_metered_bitrate_kbps", "checkbox_prevent_packet_loss")))
@@ -463,7 +462,7 @@ class GameSettingsTest {
         assertEquals(GameSettingsStore.ROW_KEYS, GameSettingsStore.ROW_KEYS.sortedBy { SettingsLayout.order(it) })
         val appWide = listOf("ui_sounds", "ui_haptics", "ui_stream_menu_buttons", "ui_stream_menu_swipe", "checkbox_back_game_bar",
             "display_second_role", "display_main_screen", "display_companion_dim", "display_companion_dim_minutes", "link_test", "link_use_recommended",
-            "import_special_button_file", "option_help_custom_keys", "option_reset_osc_preference", "keyboard_axi_list", "checkbox_enable_keyboard",
+            "import_special_button_file", "option_help_custom_keys", "seekbar_key_grid_opacity", "keyboard_axi_list", "checkbox_enable_keyboard",
             "ui_dark", "ui_default_pc", "about_diag_logs",
             // The device's screens and USB (read by the launch and by the USB driver service, where no game is known)
             "checkbox_enable_fullexdisplay", "checkbox_usb_bind_all")
@@ -475,20 +474,20 @@ class GameSettingsTest {
 
     @Test fun aLaunchReadsAudioAndControlsOverridesThroughTheSnapshot() {
         profiles.settings().edit().putString("list_audio_config", "2").putBoolean("checkbox_flip_face_buttons", false)
-            .putInt("seekbar_osc_opacity", 90).putInt("controller_rumble_intensity", 100).putString("ui_stats_position", "TOP_LEFT").commit()
+            .putInt("seekbar_geranos_opacity", 90).putInt("controller_rumble_intensity", 100).putString("ui_stats_position", "TOP_LEFT").commit()
         game().preferences.edit().putString("list_audio_config", "51").putBoolean("checkbox_flip_face_buttons", true)
-            .putInt("seekbar_osc_opacity", 40).putInt("controller_rumble_intensity", 30).putString("ui_stats_position", "BOTTOM_RIGHT").commit()
+            .putInt("seekbar_geranos_opacity", 40).putInt("controller_rumble_intensity", 30).putString("ui_stats_position", "BOTTOM_RIGHT").commit()
         val config = PreferenceConfiguration.readPreferences(launched())
         assertEquals(com.limelight.nvstream.jni.MoonBridge.AUDIO_CONFIGURATION_51_SURROUND, config.audioConfiguration)
         assertTrue(config.flipFaceButtons)
-        assertEquals(40, config.oscOpacity)
+        assertEquals(40, config.geranosOpacity)
         assertEquals(30, config.controllerRumbleIntensity)
         assertEquals(com.limelight.shell.StatsPosition.BOTTOM_RIGHT,
             com.limelight.shell.StatsPosition.read(GameSettingsStore.overlay(launched(), profiles.settings())))
         val other = PreferenceConfiguration.readPreferences(launched(id = 2))
         assertEquals(com.limelight.nvstream.jni.MoonBridge.AUDIO_CONFIGURATION_STEREO, other.audioConfiguration)
         assertFalse(other.flipFaceButtons)
-        assertEquals(90, other.oscOpacity)
+        assertEquals(90, other.geranosOpacity)
         assertEquals(100, other.controllerRumbleIntensity)
     }
 
@@ -508,23 +507,23 @@ class GameSettingsTest {
         val profile = profiles.settings()
         val selected = game()
         val before = profile.all.toMap()
-        // Touch mode, on-screen controls opacity, the upscaler and the overlay become this game's own values
-        MenuSaveRule.save(profile, selected, mapOf("mouse_mode_list" to "2", "seekbar_osc_opacity" to 55,
+        // Touch mode, the touch controls' opacity, the upscaler and the overlay become this game's own values
+        MenuSaveRule.save(profile, selected, mapOf("mouse_mode_list" to "2", "seekbar_geranos_opacity" to 55,
             "checkbox_enable_perf_overlay" to true) + upscalerSaveValues(true, 1, 0, 70, 2))
         assertEquals("2", selected.preferences.getString("mouse_mode_list", null))
-        assertEquals(55, selected.preferences.getInt("seekbar_osc_opacity", -1))
+        assertEquals(55, selected.preferences.getInt("seekbar_geranos_opacity", -1))
         assertTrue(selected.preferences.getBoolean("checkbox_enable_perf_overlay", false))
         assertTrue(selected.preferences.getBoolean("checkbox_sgsr", false))
         assertTrue(selected.isCustom("seekbar_sgsr_sharpness") && selected.isCustom("mouse_mode_list"))
         // The profile (main Settings) keeps its values
-        for (key in listOf("mouse_mode_list", "seekbar_osc_opacity", "checkbox_enable_perf_overlay", "checkbox_sgsr", "seekbar_sgsr_sharpness"))
+        for (key in listOf("mouse_mode_list", "seekbar_geranos_opacity", "checkbox_enable_perf_overlay", "checkbox_sgsr", "seekbar_sgsr_sharpness"))
             assertEquals(key, before[key], profile.all[key])
         // Another game is untouched
         assertFalse(game(id = 2).isCustom("mouse_mode_list"))
         // Without a game store (no launch identity) everything goes to the profile; target() picks the same way
         MenuSaveRule.save(profile, null, mapOf("mouse_mode_list" to "4"))
         assertEquals("4", profile.getString("mouse_mode_list", null))
-        assertSame(selected.preferences, MenuSaveRule.target(profile, selected, "seekbar_osc_opacity"))
+        assertSame(selected.preferences, MenuSaveRule.target(profile, selected, "seekbar_geranos_opacity"))
         assertSame(selected.preferences, MenuSaveRule.target(profile, selected, "controller_rumble_intensity"))
         assertSame(profile, MenuSaveRule.target(profile, null, "controller_rumble_intensity"))
         assertSame(profile, MenuSaveRule.target(profile, selected, "ui_haptics"))
@@ -542,20 +541,6 @@ class GameSettingsTest {
         assertEquals(preset, com.limelight.utils.RumblePreferences.activePreset(selected.preferences))
         assertTrue(GameSettingsStore.RUMBLE_FEEL_KEYS.none { it in profile.all })
         assertSame(profile, MenuSaveRule.target(profile, null, com.limelight.utils.RumblePreferences.FEEL))
-    }
-
-    @Test fun aLaterLayoutOfTheControlsKeepsTheOpacitySetInTheStreamMenu() {
-        game().preferences.edit().putInt(OscOpacity.KEY, 70).commit()
-        val intent = Intent(context, DelosStreamActivity::class.java)
-        GameSettingsStore.attach(intent, game().snapshot())
-        val stream = Robolectric.buildActivity(DelosStreamActivity::class.java, intent).get()
-        // Before the stream has its settings, the launch snapshot's value
-        assertEquals(70, VirtualControllerConfigurationLoader.layoutPreferences(stream).oscOpacity)
-        // The menu's slider set 40 % live: a re-layout (rotation, controls switched on) takes the live value, not the snapshot's
-        val live = PreferenceConfiguration.readPreferences(stream).apply { oscOpacity = 40 }
-        DelosStreamActivity::class.java.getDeclaredField("prefConfig").apply { isAccessible = true }.set(stream, live)
-        assertEquals(40, VirtualControllerConfigurationLoader.layoutPreferences(stream).oscOpacity)
-        assertEquals(70, game().preferences.getInt(OscOpacity.KEY, -1))
     }
 
     @Test fun aGameModeIsScopedToTheGameAndUnknownModesFallBackToPearl() {

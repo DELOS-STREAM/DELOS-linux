@@ -4,6 +4,11 @@ package com.limelight.desktop
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.scene.ComposeScenePointer
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.Lifecycle
@@ -81,9 +86,9 @@ abstract class ShellSceneTest {
     private val console = PsRegisteredConsole(PsTarget.PS5_1, ByteArray(16), ByteArray(16), byteArrayOf(2, 0, 0, 0, 0, 1), "PS5", null)
 
     /** The window: its scene on the UI thread, 48 ms of the animations' time to a frame. */
-    protected class Window(private val size: IntSize, content: @Composable () -> Unit) {
+    protected class Window(private val size: IntSize, density: Float = 1f, content: @Composable () -> Unit) {
         private val surface = Surface.makeRasterN32Premul(size.width, size.height)
-        private val scene = onUi { InterfaceScene(size, Density(1f), Dispatchers.Swing, content) }
+        private val scene = onUi { InterfaceScene(size, Density(density), Dispatchers.Swing, content) }
         private var time = 1_000_000_000L
 
         /** [frames] frames; each also gives what waits off the UI thread and the shell's own delays a moment of real time. */
@@ -95,6 +100,13 @@ abstract class ShellSceneTest {
                 scene.render(surface.canvas, time)
             }
             Thread.sleep(12)
+        }
+
+        /** One pointer's step, of a finger or the mouse. */
+        @OptIn(androidx.compose.ui.InternalComposeUiApi::class)
+        fun pointer(event: PointerEventType, at: Offset, pressed: Boolean, type: PointerType) = onUi {
+            if (type == PointerType.Mouse) scene.sendPointerEvent(event, at)
+            else scene.sendPointerEvent(event, listOf(ComposeScenePointer(PointerId(1), at, pressed, type)), System.nanoTime() / 1_000_000)
         }
 
         fun picture(): Image = onUi { surface.makeImageSnapshot() }

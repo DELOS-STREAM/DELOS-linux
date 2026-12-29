@@ -3,7 +3,7 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">터치 컨트롤</string>
-    <string name="help_checkbox_geranos">휴대폰이나 태블릿에서 플레이하기 위한 새로운 터치 컨트롤이에요. 스틱은 왼쪽 엄지 아래에 나타나고, 화면 오른쪽을 스와이프하면 카메라가 돌아가요. 버튼 위를 스와이프해도 버튼은 눌리지 않아요. 화면 게임패드를 대신하며, 컨트롤러가 연결되어 있는 동안 숨겨져요.</string>
+    <string name="help_checkbox_geranos">터치 컨트롤(베타): 컨트롤러 없이 플레이하기 위한 화면의 스틱과 버튼이에요. 스틱은 왼쪽 엄지 아래에 나타나고, 화면 오른쪽을 스와이프하면 카메라가 돌아가요. 버튼 위를 스와이프해도 버튼은 눌리지 않아요. 컨트롤러가 연결되어 있는 동안 숨겨지며, 스트림 메뉴에서 표시하거나 숨길 수 있어요.</string>
     <string name="title_list_geranos_layout">레이아웃</string>
     <string name="help_list_geranos_layout">어떤 버튼을 화면의 어디에 놓을지.</string>
     <string name="geranos_layout_clean">깔끔하게</string>
@@ -50,4 +50,6 @@
     <string name="help_checkbox_geranos_toggle">탭하면 다시 탭할 때까지 버튼이 눌린 상태로 유지되어, 조준하면서 카메라를 돌릴 수 있어요. 길게 누르기는 평소처럼 작동해요. 깔끔한 레이아웃과 모든 버튼 레이아웃에서 사용해요.</string>
     <string name="title_checkbox_geranos_haptics">터치할 때 진동</string>
     <string name="help_checkbox_geranos_haptics">화면의 버튼을 누르면 짧게 진동해요.</string>
+    <string name="title_checkbox_geranos_rumble">게임 진동</string>
+    <string name="help_checkbox_geranos_rumble">터치 컨트롤로 플레이하는 동안 게임의 진동이 이 기기에서 울려요. 게임패드가 연결되어 있으면 게임패드가 대신 진동해요.</string>
 </resources>

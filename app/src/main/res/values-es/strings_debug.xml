@@ -135,7 +135,7 @@
     <string name="debug_reset_description">Restaura los parámetros Original como Personalizado. El interruptor de activación no cambia.</string>
 
     <string name="debug_osc_label">Vista previa de los controles en pantalla</string>
-    <string name="debug_osc_description">Tus controles en pantalla sin un stream: prueba cada botón, la cruceta y los sticks; no se envía nada. El engranaje de la esquina edita la distribución, como en un stream.</string>
+    <string name="debug_osc_description">Tus controles en pantalla sin un stream: prueba cada botón, la cruceta y los sticks; no se envía nada.</string>
 
     <string name="debug_no_pads_label">Ningún mando conectado</string>
     <string name="debug_no_pads_description">Conecta un mando y aparecerá aquí al instante. Los controles integrados de una consola portátil cuentan como uno.</string>

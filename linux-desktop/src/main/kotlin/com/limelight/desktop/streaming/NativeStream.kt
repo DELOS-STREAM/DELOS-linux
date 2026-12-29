@@ -8,6 +8,9 @@ import androidx.compose.ui.unit.IntSize
 import com.limelight.DelosStreamActivity
 import com.limelight.R
 import com.limelight.binding.audio.SurroundAuto
+import com.limelight.binding.input.geranos.GeranosControls
+import com.limelight.binding.input.geranos.GeranosPrefs
+import com.limelight.binding.input.geranos.GeranosTouchpad
 import com.limelight.binding.video.LatencyStages
 import com.limelight.binding.video.LaunchSource
 import com.limelight.binding.video.LaunchVideo
@@ -199,53 +202,50 @@ internal class NativeStream(
         private set
 
     /**
-     * The on-screen controls (DelosStreamActivity.virtualController) over the picture of a computer with a touch screen
-     * ([VirtualControllerOverlay]); null until they are switched on. UI thread state.
+     * The touch controls, DELOS Geranos (DelosStreamActivity.touchControls), over the picture of a computer with a touch screen
+     * ([StreamLayer]); null until they are switched on. UI thread state.
      */
-    var virtualController by mutableStateOf<com.limelight.binding.input.virtual_controller.VirtualController?>(null)
+    var touchControls by mutableStateOf<GeranosControls?>(null)
         private set
 
-    /** ControllerHandler.reportOscState and reportOscTouch: player 1 through the pads' forwarding, while the stream runs. */
-    private val onScreenControls = object : com.limelight.binding.input.virtual_controller.VirtualController.Sink {
-        override fun reportOscState(buttonFlags: Int, leftStickX: Int, leftStickY: Int, rightStickX: Int, rightStickY: Int,
-                                    leftTrigger: Int, rightTrigger: Int) {
-            if (!streaming || input.inputBlocked) return
-            SdlController.setOscState(virtualController?.shown == true, buttonFlags, leftTrigger, rightTrigger, leftStickX, leftStickY,
-                rightStickX, rightStickY)
-        }
+    /** Player 1 through the pads' forwarding, while the stream runs (ControllerHandler.reportOscState). */
+    private fun reportTouchControls(on: Boolean, buttons: Int, leftX: Int, leftY: Int, rightX: Int, rightY: Int, leftTrigger: Int, rightTrigger: Int) {
+        if (streaming && !input.inputBlocked) SdlController.setOscState(on, buttons, leftTrigger, rightTrigger, leftX, leftY, rightX, rightY)
+    }
 
-        override fun reportOscTouch(eventType: Int, pointerId: Int, x: Float, y: Float) {
-            if (streaming && !input.inputBlocked) SdlController.oscTouch(eventType, pointerId, x, y)
+    /** DelosStreamActivity.initTouchControls. */
+    private fun initTouchControls() {
+        touchControls = GeranosControls(
+            { buttons, leftX, leftY, rightX, rightY, leftTrigger, rightTrigger -> reportTouchControls(true, buttons, leftX, leftY, rightX, rightY, leftTrigger, rightTrigger) },
+            this, prefConfig.geranosSettings, intent.streamSide(), prefConfig.geranosOpacity,
+            { dx, dy -> if (streaming && !input.inputBlocked) liveConnection?.sendMouseMove(dx.toInt(), dy.toInt()) },
+            if (psConsoleId == null) null else GeranosTouchpad { event, id, x, y -> if (streaming && !input.inputBlocked) playStation?.touchpadContact(event, id, x, y) },
+        ).also { controls ->
+            // The full statistics keep clear of the controls, which make room for the compact ones
+            stats?.let { panel ->
+                controls.watch(panel::setControls)
+                panel.setRoomMaker(controls::makeRoom)
+            }
+            controls.show()
         }
     }
 
-    private fun initVirtualController() {
-        virtualController = com.limelight.binding.input.virtual_controller.VirtualController(onScreenControls, this, psConsoleId != null) {
-            // XBOX has the classic layout, whose letters are its own
-            prefConfig
-        }.also { it.show() }
-    }
+    override val touchControlsSupported get() = true
 
-    /** Whether the on-screen gamepad is really up (not the stored preference): the stream menu's On-screen controls tile. */
-    override val onscreenControlsSupported = true
+    override fun areTouchControlsShown(): Boolean = touchControls?.isShown == true
 
-    override fun isVirtualControllerShown(): Boolean = virtualController?.shown == true
-
-    /** The stream menu's On-screen controls tile (DelosStreamActivity.toggleVirtualController). UI thread. */
-    override fun toggleVirtualController() {
-        val controller = virtualController
-        if (controller == null) {
-            initVirtualController()
-            prefConfig.onscreenController = true
-            return
-        }
-        prefConfig.onscreenController = controller.switchShowHide() != 0
-    }
-
-    /** The stream menu's opacity slider: the running on-screen controls take [percent] at once, and so does every later layout of them. */
-    override fun setVirtualControllerOpacity(percent: Int) {
-        prefConfig.oscOpacity = percent
-        virtualController?.setOpacity(percent)
+    /**
+     * The stream menu's page of DELOS Geranos: a row's new [value], at once. Its switch puts it over the stream, also with a gamepad connected,
+     * or takes it away; a row of controls that are up lays them out again (DelosStreamActivity.setTouchControl). UI thread.
+     */
+    override fun setTouchControl(key: String, value: Any) {
+        prefConfig.setGeranos(LinkedHashMap(prefConfig.geranosValues).apply { put(key, value) })
+        val controls = touchControls
+        if (key == GeranosPrefs.ENABLED) {
+            controls?.remove()
+            touchControls = null
+            if (prefConfig.geranos) initTouchControls() else reportTouchControls(false, 0, 0, 0, 0, 0, 0, 0)
+        } else controls?.update(prefConfig.geranosSettings, prefConfig.geranosOpacity)
     }
 
     private val lock = Any()
@@ -315,9 +315,8 @@ internal class NativeStream(
         loader = StreamLoader.show(this, prefConfig)
         stats = StreamStatsPanel.attach(this, prefConfig.enablePerfOverlayLite, prefConfig.enablePerfOverlay)
         menu = StreamMenu(this)
-        // The on-screen controls (DelosStreamActivity.onCreate) on a touch screen, unless an attached gamepad hides them
-        if (prefConfig.onscreenController && com.limelight.shell.ui.hasTouchscreen(this) &&
-            (!prefConfig.hideOSCWhenHasGamepad || SdlController.connectedControllers() == 0)) initVirtualController()
+        // With a gamepad connected the touch controls stay away until the stream menu calls them (DelosStreamActivity.onCreate)
+        if (prefConfig.geranos && com.limelight.shell.ui.hasTouchscreen(this) && SdlController.connectedControllers() == 0) initTouchControls()
         Thread(::connect, "DELOS stream").apply { isDaemon = true }.start()
     }
 
@@ -783,8 +782,8 @@ internal class NativeStream(
                 // Sync the local clipboard to the PC (DelosStreamActivity.connectionStarted)
                 clipboardSync.handleFocusChange(true)
             }
-            // Player 1 is the on-screen controls' too from now on (ControllerHandler's active mask)
-            virtualController?.sendControllerInputContext()
+            // Player 1 is the touch controls' too from now on (ControllerHandler's active mask)
+            touchControls?.show()
         }
         // An HDR stream's first frame is the HDR watchdog's (watchHdr): its frames never reach the DELOS window's renderer
         if (hdrWindow == null) watchFirstFrame()
@@ -972,7 +971,7 @@ internal class NativeStream(
         if (closingHdrWindow != null) {
             DiagLog.i("Stream", "HDR: the DELOS window drew ${renderer.renderCounters().composeDrawCallbacks} stream pictures") // l10n-ignore
         }
-        virtualController?.release()
+        touchControls?.remove()
         input.stop()
         rumble.stop()
         voiceCoils.stop()
@@ -1659,8 +1658,8 @@ internal class NativeStream(
                 localAudio = prefs.playHostAudio,
                 audioChannels = channels,
                 audioChannelMask = audio?.channelMask ?: 0x3,
-                // With the on-screen controls on, player 1 is always there (DelosStreamActivity's gamepad mask)
-                controllerMask = SdlController.attachedGamepadMask(attachedPads, prefs.multiController) or (if (prefs.onscreenController) 1 else 0),
+                // With the touch controls on, player 1 is always there (DelosStreamActivity's gamepad mask)
+                controllerMask = SdlController.attachedGamepadMask(attachedPads, prefs.multiController) or (if (prefs.geranos) 1 else 0),
                 persistController = !prefs.multiController, // DelosStreamActivity.java:775
                 virtualDisplay = prefs.useVirtualDisplay,
                 hdr = hdr,

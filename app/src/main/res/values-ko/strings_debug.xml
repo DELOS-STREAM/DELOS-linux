@@ -133,7 +133,7 @@
     <string name="debug_reset_description">Original 매개변수를 사용자 지정으로 복원해요. 사용 스위치는 그대로예요.</string>
 
     <string name="debug_osc_label">화면 컨트롤 미리보기</string>
-    <string name="debug_osc_description">스트림 없이 화면 컨트롤을 써 볼 수 있어요. 모든 버튼, 방향 패드, 스틱을 시험해 보세요. 아무것도 전송되지 않아요. 모서리의 톱니바퀴로 스트림에서처럼 레이아웃을 편집해요.</string>
+    <string name="debug_osc_description">스트림 없이 화면 컨트롤을 써 볼 수 있어요. 모든 버튼, 방향 패드, 스틱을 시험해 보세요. 아무것도 전송되지 않아요.</string>
 
     <string name="debug_no_pads_label">연결된 컨트롤러가 없어요</string>
     <string name="debug_no_pads_description">컨트롤러를 연결하면 바로 여기에 표시돼요. 휴대용 기기의 내장 컨트롤은 하나로 계산해요.</string>

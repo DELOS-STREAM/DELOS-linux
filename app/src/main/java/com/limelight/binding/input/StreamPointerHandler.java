@@ -53,9 +53,6 @@ public final class StreamPointerHandler {
         /** The mouse capture (pointer capture or the device-specific provider). */
         InputCaptureProvider inputCaptureProvider();
 
-        /** Whether the on-screen controls are being moved or resized; touches then belong to them. */
-        boolean isConfiguringOnscreenControls();
-
         /** 3-finger tap: the system keyboard. */
         void toggleKeyboard();
 
@@ -892,11 +889,6 @@ public final class StreamPointerHandler {
     private boolean handleFingerEvent(View view, MotionEvent event, int eventSource) {
         if (eventSource == InputDevice.SOURCE_TOUCHPAD) {
             return handleTouchInput(event, trackpadContextMap, false);
-        }
-
-        if (host.isConfiguringOnscreenControls()) {
-            // Ignore presses when the virtual controller is being configured
-            return true;
         }
 
         if (isPanZoomMode) {

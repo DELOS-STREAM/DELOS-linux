@@ -37,7 +37,6 @@
     <string name="stream_menu_row_task_manager">任务管理器</string>
     <string name="stream_menu_row_zoom">缩放</string>
     <string name="stream_menu_row_mouse_mode">鼠标模式</string>
-    <string name="stream_menu_row_onscreen_controls">屏幕按键</string>
     <string name="stream_menu_row_android_keyboard">打开 Android 键盘</string>
     <string name="stream_menu_row_steam_keyboard">打开 Steam 键盘</string>
     <string name="stream_menu_row_onscreen_keyboard">打开屏幕键盘</string>

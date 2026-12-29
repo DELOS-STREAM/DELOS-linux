@@ -3,7 +3,7 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">Touch controls</string>
-    <string name="help_checkbox_geranos">New touch controls made for playing on a phone or a tablet. The stick appears under your left thumb, a swipe on the right turns the camera, and a swipe over a button never presses it. They replace the on-screen gamepad and hide while a controller is connected.</string>
+    <string name="help_checkbox_geranos">Touch controls (beta): a stick and buttons on the screen for playing without a gamepad. The stick appears under your left thumb, a swipe on the right turns the camera, and a swipe over a button never presses it. They hide while a controller is connected; the stream menu can show or hide them.</string>
     <string name="title_list_geranos_layout">Layout</string>
     <string name="help_list_geranos_layout">Which buttons are on the screen and where.</string>
     <string name="geranos_layout_clean">Clean</string>
@@ -50,4 +50,6 @@
     <string name="help_checkbox_geranos_toggle">A tap keeps the button down until you tap it again, so you can aim and still turn the camera. Holding it works as usual. In the Clean and All buttons layouts.</string>
     <string name="title_checkbox_geranos_haptics">Vibrate on touch</string>
     <string name="help_checkbox_geranos_haptics">A short tick when you press a button on the screen.</string>
+    <string name="title_checkbox_geranos_rumble">Game vibration</string>
+    <string name="help_checkbox_geranos_rumble">This device vibrates for the game while you play with the touch controls. With a gamepad connected, the gamepad vibrates instead.</string>
 </resources>

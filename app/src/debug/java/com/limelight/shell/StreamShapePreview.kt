@@ -1,7 +1,6 @@
 package com.limelight.shell
 
 import android.content.Intent
-import android.widget.FrameLayout
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,28 +12,15 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.viewinterop.AndroidView
-import com.limelight.shell.side.PlatformSide
-import com.limelight.binding.input.virtual_controller.OscGeometry
-import com.limelight.binding.input.virtual_controller.OscPlacement
-import com.limelight.binding.input.virtual_controller.VirtualController
-import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.ui.VideoFit
 
 /**
  * Debug builds only: the stream's own geometry on the drawn game scene, for the layout sheets (docs/GUI.md, "Screen shapes"). Started with
  * `adb shell am start -n io.github.meitoncz.delos.debug/com.limelight.shell.ShellActivity --es preview_screen <name>`:
- * - `stream_osc`: the real on-screen controls (`VirtualController`, the default layout, never the user's saved one) over the video rectangle.
- *   `--es preview_saved_from <W>x<H>` first lays the default layout out on a screen of that size and carries it over to this one the way a
- *   stored layout is loaded, as if the user had changed every control there (`OscPlacement`: anchored, in layout units). The settings are
- *   fixed (Guide shown, 90 % opacity), not read: that would load the native library,
- *   which the emulator cannot. `--es preview_state <ps|xbox>` shows a console stream's controls.
  * - `stream_video`: only the video rectangle. `--es preview_state <fit|fill|stretch>` (default fit) and `--es preview_video <W>x<H>`
  *   (the stream size, default 1920x1080); `VideoFit` does the maths, the outline is what the container measures to, bars are dark.
- * Combine with `--es preview_shape <W>x<H>@<dpi>`. The controls are laid out for the pixel size of the box they are in (the simulated panel
- * scaled by the box's factor), so proportions are the panel's.
+ * Combine with `--es preview_shape <W>x<H>@<dpi>`.
  */
 internal object StreamShapePreview {
     private val SIZE = Regex("""(\d{2,5})x(\d{2,5})""")
@@ -45,9 +31,7 @@ internal object StreamShapePreview {
     fun from(intent: Intent): (@Composable () -> Unit)? {
         val video = size(intent, "preview_video") ?: (1920 to 1080)
         val mode = intent.getStringExtra("preview_state") ?: "fit"
-        val savedFrom = size(intent, "preview_saved_from")
         return when (intent.getStringExtra("preview_screen")) {
-            "stream_osc" -> { { Controls(video, savedFrom, when (mode) { "ps" -> PlatformSide.PLAYSTATION; "xbox" -> PlatformSide.XBOX; else -> PlatformSide.PC }) } }
             "stream_video" -> { { VideoOnly(video, mode) } }
             else -> null
         }
@@ -94,49 +78,5 @@ internal object StreamShapePreview {
                 modifier = Modifier,
             )
         }
-    }
-
-    @Composable
-    private fun Controls(video: Pair<Int, Int>, savedFrom: Pair<Int, Int>?, side: PlatformSide) {
-        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
-            GameScene()
-            BoxWithConstraints(Modifier.fillMaxSize()) {
-                val width = constraints.maxWidth
-                val height = constraints.maxHeight
-                Video(width, height, video, "fit", label = false)
-                val context = LocalContext.current
-                AndroidView(
-                    modifier = Modifier.fillMaxSize(),
-                    factory = {
-                        FrameLayout(context).also { layout ->
-                            layOutControls(layout, width, height, savedFrom, side)
-                        }
-                    },
-                )
-            }
-        }
-    }
-
-    /** The default controls on [width] x [height], or those of [savedFrom] carried over to it. */
-    private fun layOutControls(layout: FrameLayout, width: Int, height: Int, savedFrom: Pair<Int, Int>?, side: PlatformSide) {
-        val context = layout.context
-        val config = PreferenceConfiguration().apply {
-            showGuideButton = true
-            oscOpacity = 90
-        }
-        val controller = VirtualController(null, layout, context, side)
-        if (savedFrom == null) {
-            controller.layOutDefault(width, height, config)
-        } else {
-            // What a layout changed on [savedFrom] stores, then loaded here
-            val saved = VirtualController(null, FrameLayout(context), context, side)
-            saved.layOutDefault(savedFrom.first, savedFrom.second, config)
-            val from = OscGeometry.Panel(savedFrom.first, savedFrom.second)
-            val stored = saved.elements.map { OscPlacement.fromRect(it.elementId, it.rect(), true, from) }
-            controller.layOutDefault(width, height, config)
-            val here = OscGeometry.Panel(width, height)
-            controller.elements.zip(stored).forEach { (element, placement) -> element.place(placement.toRect(here), placement.enabled) }
-        }
-        controller.show()
     }
 }

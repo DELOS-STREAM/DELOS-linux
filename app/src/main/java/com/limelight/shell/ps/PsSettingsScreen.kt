@@ -207,7 +207,7 @@ internal fun consoleRows(
             // The bitrate's help is its zones (the PC text points at the stream menu's bitrate, which a console stream lacks)
             val row = ConsoleRow(spec.key, spec.icon, spec.label, spec.description,
                 if (bitrate) listOfNotNull(res.getString(R.string.ps_settings_bitrate_zones), kind.bitrate.note?.let { res.getString(it, kind.bitrate.noteValue) }).joinToString("\n\n")
-                else PsSettingsLogic.details(res, spec, values, choices, budget, caps?.decoderNote(res, spec.key, decoded, kind.codecs)), value,
+                else PsSettingsLogic.details(res, spec, values, choices, budget, caps?.note(res, spec.key, decoded, kind.codecs)), value,
                 enabled = caps != null && stream.enabled(spec, caps, gpu) && !(bitrate && auto), impact = impact(spec.key, values),
                 gpuFit = SettingsHelp.gpuFit(res, spec.key, values, gpu))
             // Automatic bitrate sits right above the bitrate it replaces, the unlock and the metered bitrate below it

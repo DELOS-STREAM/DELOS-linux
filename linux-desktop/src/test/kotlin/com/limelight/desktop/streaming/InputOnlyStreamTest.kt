@@ -39,6 +39,9 @@ import kotlin.test.assertTrue
 
 /** The PC's Remote Input as a stream of the desktop: no picture, nothing that waits for one, and its own menu and message. */
 class InputOnlyStreamTest {
+    // PreferenceConfiguration reads MoonBridge, whose class is lost for every later test when it is used before its library is there
+    init { com.limelight.desktop.nativeapi.NativeMoonlightCore.load() }
+
     private fun withApp(test: (Context, CopyOnWriteArrayList<Intent>) -> Unit) {
         assumeTrue(System.getProperty("os.name") == "Linux")
         assertTrue(NativeMoonlightCore.load())

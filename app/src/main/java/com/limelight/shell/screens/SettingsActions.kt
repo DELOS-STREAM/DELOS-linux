@@ -93,10 +93,6 @@ internal fun settingsActions(profiles: ProfileStore, stream: StreamSettingsStore
     }
     return { spec ->
         when (spec.key) {
-            "option_reset_osc_preference" -> {
-                ProfileLayouts.preferences(context, oscPreferences).edit().clear().apply()
-                shell.showToast(res.getString(R.string.settings_actions_osc_reset), Symbols.RESET, kind = ToastKind.SUCCESS)
-            }
             "option_reset_osc" -> {
                 val name = profiles.settings().getString("keyboard_axi_list", "OSC_Keyboard")!!
                 ProfileLayouts.preferences(context, name).edit().clear().apply()

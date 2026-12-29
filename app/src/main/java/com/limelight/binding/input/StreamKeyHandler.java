@@ -10,7 +10,7 @@ import android.view.KeyEvent;
 
 import androidx.annotation.Nullable;
 
-import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutController;
+import com.limelight.binding.input.keyboard.KeyBoardLayoutController;
 import com.limelight.nvstream.StreamConnection;
 import com.limelight.nvstream.input.KeyboardPacket;
 import com.limelight.nvstream.input.MouseButtonPacket;

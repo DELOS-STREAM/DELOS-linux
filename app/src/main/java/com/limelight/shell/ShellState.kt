@@ -136,7 +136,7 @@ sealed interface Screen {
         override val back: Screen get() = Settings
     }
 
-    /** The on-screen controls without a stream, to look at and edit their layout (Debug info). */
+    /** The touch controls without a stream, to try them (Debug info). */
     data object OscPreview : Screen {
         override val back: Screen get() = DebugInfo
     }

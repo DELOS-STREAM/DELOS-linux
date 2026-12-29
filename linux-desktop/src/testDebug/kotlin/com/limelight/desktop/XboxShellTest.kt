@@ -93,4 +93,18 @@ class XboxShellTest : ShellSceneTest() {
             }
         }
     }
+
+    /** The cloud's servers: the row with the measured one, and the list with every server's latency after a tap on it. */
+    @Test fun theServersOpenAsAListWithTheirLatency() {
+        XboxDebug.showDemo(true)
+        for (theme in listOf(ThemeChoice.LIGHT, ThemeChoice.DARK)) {
+            val window = shellAt(Screen.XboxSettings(startRow = "xbox_server"), DECK, theme, PlatformSide.XBOX)
+            try {
+                window.run(40)
+                keep("xbox-server-row-${theme.name.lowercase()}", window)
+            } finally {
+                window.close()
+            }
+        }
+    }
 }

@@ -37,7 +37,6 @@
     <string name="stream_menu_row_task_manager">Gerenciador de tarefas</string>
     <string name="stream_menu_row_zoom">Zoom</string>
     <string name="stream_menu_row_mouse_mode">Modo do mouse</string>
-    <string name="stream_menu_row_onscreen_controls">Controles na tela</string>
     <string name="stream_menu_row_android_keyboard">Abrir teclado do Android</string>
     <string name="stream_menu_row_steam_keyboard">Abrir teclado do Steam</string>
     <string name="stream_menu_row_onscreen_keyboard">Abrir teclado na tela</string>

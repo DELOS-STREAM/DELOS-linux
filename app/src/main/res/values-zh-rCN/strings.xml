@@ -111,7 +111,7 @@
     <string name="title_checkbox_mouse_emulation">手柄用作鼠标</string>
     <string name="summary_checkbox_mouse_emulation">长按 Start 键可在手柄和鼠标模式之间切换</string>
     <string name="title_checkbox_flip_face_buttons">交换 A/B 和 X/Y</string>
-    <string name="summary_checkbox_flip_face_buttons">为手柄和屏幕按键交换面键 A/B 和 X/Y</string>
+    <string name="summary_checkbox_flip_face_buttons">为手柄交换面键 A/B 和 X/Y</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">手柄触控板用作鼠标</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">强制手柄触控板输入控制 PC 鼠标，即使在模拟带触控板的手柄时也是如此。</string>
     <string name="title_checkbox_gamepad_motion_sensors">外接手柄陀螺仪</string>
@@ -133,23 +133,9 @@
     <string name="title_checkbox_mouse_nav_buttons">鼠标后退/前进键</string>
     <string name="summary_checkbox_mouse_nav_buttons">启用此选项可能导致部分有缺陷的设备无法使用右键</string>
 
-    <string name="category_on_screen_controls_settings">屏幕按键设置</string>
-    <string name="title_checkbox_show_onscreen_controls">显示屏幕按键</string>
-    <string name="summary_checkbox_show_onscreen_controls">在触摸屏上显示虚拟手柄浮层</string>
-    <string name="title_hide_osc_when_has_gamepad">连接手柄时隐藏</string>
-    <string name="summary_hide_osc_when_has_gamepad">连接实体手柄时隐藏屏幕按键</string>
-    <string name="title_checkbox_vibrate_osc">按下时震动</string>
-    <string name="summary_checkbox_vibrate_osc">为屏幕按键通过设备震动来模拟震动</string>
-    <string name="title_only_l3r3">仅 L3 和 R3</string>
-    <string name="summary_only_l3r3">隐藏除 L3 和 R3 之外的所有虚拟按键</string>
-    <string name="title_show_guide_button">Guide 键</string>
-    <string name="summary_show_guide_button">在屏幕上显示 Guide 键</string>
-    <string name="title_reset_osc">重置屏幕按键</string>
-    <string name="summary_reset_osc">将所有屏幕按键重置为默认大小和位置</string>
+    <string name="title_checkbox_vibrate_keyboard">按下时震动</string>
     <string name="dialog_title_reset_osc">重置布局</string>
     <string name="dialog_text_reset_osc">确定要删除已保存的屏幕按键布局吗？</string>
-    <string name="summary_osc_opacity">调整屏幕按键的透明程度</string>
-    <string name="dialog_title_osc_opacity">更改不透明度</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">界面设置</string>
@@ -306,10 +292,10 @@
     <string name="summary_import_special_button">可在返回菜单和特殊按键中使用。\n注意：导入将覆盖当前配置，请提前备份。</string>
     <string name="title_special_key_layout">特殊按键布局</string>
     <string name="title_show_virtual_key">在屏幕上显示虚拟按键</string>
-    <string name="summary_show_virtual_key">在触摸屏上显示一层虚拟特殊按键。\n按键不透明度与上方的虚拟手柄共用。</string>
+    <string name="summary_show_virtual_key">在触摸屏上显示一层虚拟特殊按键。</string>
     <string name="title_default_layout_scheme">默认布局方案</string>
     <string name="summary_default_layout_scheme">每个布局方案初始时都相同（基于 keyboards.json 文件生成），你可以自行删除和调整</string>
-    <string name="summary_vibrate_keyboard">点击屏幕按键时，会触发手机马达震动。此选项也适用于虚拟手柄按键。</string>
+    <string name="summary_vibrate_keyboard">点击屏幕按键时，会触发手机马达震动。</string>
     <string name="title_square_buttons">普通按键使用方形</string>
     <string name="summary_square_buttons">虚拟按键形状为方形，默认是圆形。</string>
     <string name="title_reset_keyboard_layout">重置虚拟键盘布局</string>
@@ -325,10 +311,7 @@
     <string name="summary_onscreen_keyboard_autofit">不自动调整键盘的大小和位置，并允许自定义大小</string>
     <string name="summary_onscreen_keyboard_width">调整虚拟完整键盘的宽度</string>
     <string name="summary_onscreen_keyboard_align_mode">虚拟完整键盘如何与视口对齐</string>
-    <string name="title_free_analog_stick">浮动摇杆</string>
-    <string name="summary_free_analog_stick">虚拟手柄左右摇杆的中心点位置不固定，可在一定移动范围内自由调整。</string>
-    <string name="summary_free_analog_stick_opacity">默认仅在摇杆移动时才显示背景。如果不喜欢，可以调整不透明度效果。</string>
-    <string name="title_free_analog_stick_opacity">浮动摇杆背景</string>
+    <string name="title_key_grid_free_stick">浮动摇杆</string>
     <string name="title_fullexdisplay_mode">外接显示器模式</string>
     <string name="summary_fullexdisplay_mode">允许完全沉浸的副屏模式，自动匹配刷新率和分辨率。此模式下手动设置不会生效。可能并非在所有设备或显示器上都能工作。</string>
     <string name="title_top_center_display">画面靠上</string>

@@ -39,7 +39,6 @@
     <string name="settings_actions_no_shortcut_data">O arquivo não tem dados de atalhos</string>
     <string name="settings_actions_exported">Layout exportado</string>
     <string name="settings_actions_export_failed">Falha ao exportar</string>
-    <string name="settings_actions_osc_reset">Controles na tela redefinidos</string>
     <string name="settings_actions_keyboard_reset">Layout do teclado redefinido</string>
     <string name="settings_actions_no_file_picker">Nenhum seletor de arquivos disponível</string>
     <string name="settings_actions_no_app_for_link">Nenhum app consegue abrir este link</string>
@@ -102,7 +101,6 @@
     <string name="settings_native_menu_buttons_record">Gravar botões</string>
     <string name="settings_native_menu_swipe_title">Deslizar para cima abre o menu</string>
     <string name="settings_native_menu_swipe_description">Abre o menu do stream quando você desliza de baixo para cima a partir da borda inferior. Toques que começam nessa área da borda ficam reservados para o gesto e não chegam ao jogo. Desative se isso atrapalhar os controles de toque.</string>
-    <string name="settings_native_osc_opacity_title">Opacidade dos controles na tela</string>
     <string name="settings_native_stats_position_title">Posição das estatísticas</string>
     <string name="settings_native_stats_position_description">Escolhe o canto usado pelo painel completo de estatísticas durante o stream. Afaste-o de informações importantes do jogo. A linha compacta de estatísticas fica sempre no topo, ao centro.</string>
     <string name="settings_native_stats_top_left">Superior esquerdo</string>

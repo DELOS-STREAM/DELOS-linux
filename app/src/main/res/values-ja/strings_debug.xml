@@ -133,7 +133,7 @@
     <string name="debug_reset_description">オリジナルのパラメーターをカスタムとして復元します。有効のスイッチは変わりません。</string>
 
     <string name="debug_osc_label">画面上のコントロールをプレビュー</string>
-    <string name="debug_osc_description">ストリームなしで画面上のコントロールを試せます。すべてのボタン、十字キー、スティックを試せますが、何も送信されません。隅の歯車で、ストリーム中と同様にレイアウトを編集できます。</string>
+    <string name="debug_osc_description">ストリームなしで画面上のコントロールを試せます。すべてのボタン、十字キー、スティックを試せますが、何も送信されません。</string>
 
     <string name="debug_no_pads_label">コントローラーが接続されていません</string>
     <string name="debug_no_pads_description">コントローラーを接続すると、すぐにここに表示されます。携帯ゲーム機の内蔵コントロールは1台として扱われます。</string>

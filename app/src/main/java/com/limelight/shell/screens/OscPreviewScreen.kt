@@ -20,10 +20,8 @@ import com.limelight.shell.ui.textResources
 import com.limelight.shell.ui.tpx
 
 /**
- * The on-screen controls without a stream (Debug info → Preview on-screen controls): the profile's layout
- * over a dark backdrop like a game, every button, the D-pad and the sticks reacting to touch, nothing sent
- * anywhere. The gear in the corner edits the layout as in a stream (turn buttons on or off, move, resize),
- * and the layout is saved.
+ * DELOS Geranos without a stream (Debug info → Preview on-screen controls): the profile's layout over a dark backdrop like a game,
+ * every button and stick reacting to touch, nothing sent anywhere.
  */
 @Composable
 fun OscPreviewScreen() {

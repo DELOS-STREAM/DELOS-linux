@@ -150,7 +150,8 @@ class LinuxTunnelRendererTest {
             val posed = arrive(grey, opening, null)
             val name = "arrival-${(opening * 100).toInt()}"
             assertTrue("$name moves the picture: ${posed.differs(plain)}", posed.differs(plain) > .05)
-            if (opening < .9f) assertTrue("$name has colour fringes: ${posed.fringes()}", posed.fringes() > .05)
+            // They grow from .68 on and are nearly gone at .92
+            if (opening > .7f && opening < .9f) assertTrue("$name has colour fringes: ${posed.fringes()}", posed.fringes() > .05)
             keep("$name-lines", arrive(grey, opening, picture))
             photo?.let { keep(name, arrive(it, opening, picture)) }
         }

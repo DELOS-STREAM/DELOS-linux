@@ -25,7 +25,6 @@ class StreamMenuCategoriesTest {
         sensitivity: Boolean = console,
         smoothing: Boolean = true,
         touch: Boolean = true,
-        onscreenControls: Boolean = touch,
         zoom: Boolean = touch,
         brightness: Boolean = true,
         ambient: Boolean = true,
@@ -43,7 +42,6 @@ class StreamMenuCategoriesTest {
             "getGyroAimAvailable" -> sensitivity
             "getGyroSmoothingAvailable" -> smoothing
             "getTouchscreen" -> touch
-            "getOnscreenControlsAvailable" -> onscreenControls
             "getZoomAvailable" -> zoom
             "getScreenBrightnessAvailable" -> brightness
             "getAmbientAvailable" -> ambient
@@ -58,7 +56,7 @@ class StreamMenuCategoriesTest {
         MoreMenuSection(MoreSection.VISUALS, listOf(MoreRow.AMBIENT, MoreRow.AMBIENT_STYLE, MoreRow.AMBIENT_OPACITY, MoreRow.AMBIENT_BLUR, MoreRow.AMBIENT_REMOVE_LETTERBOX)),
         MoreMenuSection(MoreSection.CONTROLLER, listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY, MoreRow.GYRO)),
         MoreMenuSection(MoreSection.INPUT, listOf(MoreRow.MOUSE, MenuKey.TOUCH_SENSITIVITY,
-            MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY, MoreRow.ANDROID_KEYBOARD, MoreRow.KEYS)),
+            MoreRow.ANDROID_KEYBOARD, MoreRow.KEYS)),
         MoreMenuSection(MoreSection.PC, listOf(MenuKey.SEND_CLIPBOARD, MenuKey.GET_CLIPBOARD, MoreRow.COMMANDS, MenuKey.TASK_MANAGER)),
     )
     private val console = listOf(
@@ -67,7 +65,7 @@ class StreamMenuCategoriesTest {
         MoreMenuSection(MoreSection.VISUALS, listOf(MoreRow.AMBIENT, MoreRow.AMBIENT_STYLE, MoreRow.AMBIENT_OPACITY, MoreRow.AMBIENT_BLUR, MoreRow.AMBIENT_REMOVE_LETTERBOX)),
         MoreMenuSection(MoreSection.CONTROLLER, listOf(MoreRow.RUMBLE, MoreRow.RUMBLE_INTENSITY,
             MoreRow.GYRO_AIM, MoreRow.GYRO_AIM_H, MoreRow.GYRO_AIM_V, MoreRow.GYRO)),
-        MoreMenuSection(MoreSection.INPUT, listOf(MenuKey.TOUCH_SENSITIVITY, MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY)),
+        MoreMenuSection(MoreSection.INPUT, listOf(MenuKey.TOUCH_SENSITIVITY)),
     )
 
     @Test fun pcHasTheApprovedSectionsAndStableRowOrder() {
@@ -101,27 +99,25 @@ class StreamMenuCategoriesTest {
     @Test fun losingKeyboardCapabilityHidesItsRowsAndTheEmptyPcSection() {
         val sections = moreMenuSections(host(false, keyboard = false))
         assertEquals(listOf(MoreSection.DISPLAY, MoreSection.VISUALS, MoreSection.CONTROLLER, MoreSection.INPUT), sections.map { it.section })
-        assertEquals(listOf(MenuKey.TOUCH_SENSITIVITY, MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY), sections.last().rows)
+        assertEquals(listOf(MenuKey.TOUCH_SENSITIVITY), sections.last().rows)
         assertEquals(sections.map { it.section.key }, pageFocusKeys(host(false, keyboard = false), MenuPage.MORE, false))
     }
 
     @Test fun aTvWithoutTouchscreenOffersNoTouchRowsAndNoScreenBrightness() {
         val pcRows = moreMenuSections(host(false, touch = false, brightness = false))
-        val touchRows = setOf(MenuKey.ZOOM, MenuKey.TOUCH_SENSITIVITY, MenuKey.ONSCREEN_CONTROLS, MoreRow.OSC_OPACITY)
+        val touchRows = setOf(MenuKey.ZOOM, MenuKey.TOUCH_SENSITIVITY)
         assertEquals(pc.mapNotNull { g -> g.copy(rows = g.rows - touchRows - MenuKey.SCREEN_BRIGHTNESS).takeIf { it.rows.isNotEmpty() } }, pcRows)
         assertEquals(listOf(MoreSection.VISUALS, MoreSection.CONTROLLER, MoreSection.INPUT, MoreSection.PC), pcRows.map { it.section })
         val consoleRows = moreMenuSections(host(true, touch = false, brightness = false))
         assertEquals(console.mapNotNull { g -> g.copy(rows = g.rows - touchRows).takeIf { it.rows.isNotEmpty() } }, consoleRows)
     }
 
-    @Test fun aTouchscreenWithoutOnscreenControlsOrZoomKeepsTouchSensitivity() {
-        // DELOS for Linux: a touch screen, no on-screen controls, and no zoom while its presenter cannot zoom (an HDR stream)
-        val rows = moreMenuSections(host(false, onscreenControls = false, zoom = false)).flatMap { it.rows }
+    @Test fun aTouchscreenWithoutZoomKeepsTouchSensitivity() {
+        // DELOS for Linux: a touch screen, and no zoom while its presenter cannot zoom (an HDR stream)
+        val rows = moreMenuSections(host(false, zoom = false)).flatMap { it.rows }
         assertTrue(MenuKey.TOUCH_SENSITIVITY in rows)
-        assertFalse(MenuKey.ONSCREEN_CONTROLS in rows)
-        assertFalse(MoreRow.OSC_OPACITY in rows)
         assertFalse(MenuKey.ZOOM in rows)
-        assertTrue(MenuKey.ZOOM in moreMenuSections(host(false, onscreenControls = false)).flatMap { it.rows })
+        assertTrue(MenuKey.ZOOM in moreMenuSections(host(false)).flatMap { it.rows })
     }
 
     @Test fun consoleAvailabilityHidesMicrophoneAimingAndSensorsWithoutRemovingOtherRows() {
@@ -160,7 +156,7 @@ class StreamMenuCategoriesTest {
     }
 
     @Test fun theStreamShowsSharpOnlyWhileAPageChangesThePicture() {
-        assertEquals(setOf(MenuPage.UPSCALER, MenuPage.VISUALS, MenuPage.TOUCH), MenuPage.entries.filter { it.showsStreamSharp }.toSet())
+        assertEquals(setOf(MenuPage.UPSCALER, MenuPage.VISUALS, MenuPage.TOUCH, MenuPage.TOUCH_RUMBLE), MenuPage.entries.filter { it.showsStreamSharp }.toSet())
     }
 
     @Test fun everyEmptyCategoryIsHiddenAndFilteringPreservesOrder() {

@@ -11,6 +11,9 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 class SpecialKeysPersistenceTest {
+    // PreferenceConfiguration reads MoonBridge, whose class is lost for every later test when it is used before its library is there
+    init { com.limelight.desktop.nativeapi.NativeMoonlightCore.load() }
+
     @Test fun clearDefaultsSurvivesReloadAndKeepsImportedShortcuts() {
         val directory = Files.createTempDirectory("delos-special-keys").toFile()
         fun reopen() = Context(directory, directory, ShellText("en"))

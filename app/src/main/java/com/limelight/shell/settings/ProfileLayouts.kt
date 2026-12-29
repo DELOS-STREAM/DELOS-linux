@@ -9,7 +9,7 @@ import org.json.JSONArray
 
 /** Private copies of the editable control layouts; classic Artemis profiles keep their old storage. */
 object ProfileLayouts {
-    private val names = listOf("OSC", "OSC_Keyboard", "OSC_Keyboard_2", "OSC_Keyboard_3", "OSC_Keyboard_4", "OSC_Keyboard_5", "specialPrefs")
+    private val names = listOf("OSC_Keyboard", "OSC_Keyboard_2", "OSC_Keyboard_3", "OSC_Keyboard_4", "OSC_Keyboard_5", "specialPrefs")
 
     @JvmStatic fun preferences(context: Context, name: String): SharedPreferences {
         val active = ProfilesManager.getInstance().active?.uuid?.toString()

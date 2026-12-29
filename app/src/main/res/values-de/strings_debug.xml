@@ -158,7 +158,7 @@
 
     <!-- On-screen controls -->
     <string name="debug_osc_label">Bildschirmsteuerung ausprobieren</string>
-    <string name="debug_osc_description">Deine Bildschirmsteuerung ohne Stream: Probiere jede Taste, das Steuerkreuz und die Sticks aus, es wird nichts gesendet. Das Zahnrad in der Ecke bearbeitet das Layout, wie im Stream.</string>
+    <string name="debug_osc_description">Deine Bildschirmsteuerung ohne Stream: Probiere jede Taste, das Steuerkreuz und die Sticks aus, es wird nichts gesendet.</string>
 
     <!-- Controllers -->
     <string name="debug_no_pads_label">Kein Controller verbunden</string>

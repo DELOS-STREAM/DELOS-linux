@@ -12,9 +12,11 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import com.limelight.shell.data.ProfileStore
@@ -32,6 +34,9 @@ import com.limelight.shell.ui.StagePlanner
 import com.limelight.shell.ui.delosColors
 import com.limelight.shell.side.streamSide
 import com.limelight.shell.ui.zoomed
+
+/** Frees the top edge for the compact statistics: [make] takes pixels of the stream's window ([StatsRoom]), 0 for none any more. */
+fun interface StatsRoomMaker { fun make(top: Float, least: Float, glide: Boolean) }
 
 /**
  * The desktop's statistics panel ([StreamStatsContent]) over the stream, as an overlay of its [StreamSession] (Android:
@@ -73,6 +78,34 @@ class StreamStatsPanel internal constructor(
     /** Whether Full's body is wanted (the menu is closed): [Hosted] rolls it there (StreamStatsPanel.android.kt roll). */
     private var rollShown by mutableStateOf(true)
 
+    /** The visible controls of DELOS Geranos, pixels of the window: the full statistics keep clear of them (StreamStatsPanel.android.kt:137). */
+    private val controls = mutableStateOf(emptyList<Rect>())
+
+    /** Who makes room for the compact form at the top edge, what that takes (pixels of the window) and what was asked for last. */
+    private var roomMaker: StatsRoomMaker? = null
+    private var room = StatsRoom.None
+    private var askedRoom = StatsRoom.None
+    private var placedCompact = compact
+
+    fun setControls(places: List<Rect>) {
+        controls.value = places
+    }
+
+    /** [maker] makes room for the compact form at the top edge from now on (DELOS Geranos; design system, L19). */
+    fun setRoomMaker(maker: StatsRoomMaker) {
+        roomMaker = maker
+        askedRoom = StatsRoom.None
+        askForRoom()
+    }
+
+    /** Asks for the compact form's room while it shows or is about to: also under the open menu, so nothing moves behind it. */
+    private fun askForRoom() {
+        val wanted = if (content.compactState.value && (enabled.value || content.presence.visible)) room else StatsRoom.None
+        if (wanted == askedRoom) return
+        askedRoom = wanted
+        roomMaker?.make(wanted.want, wanted.least, glide = !appearance.reducedMotion)
+    }
+
     /** Counts Compact's entrances to replay (Full became Compact while shown); [Hosted] plays each once. */
     private var replays by mutableIntStateOf(0)
     private var playedReplays = 0
@@ -85,6 +118,7 @@ class StreamStatsPanel internal constructor(
 
     fun setEnabled(visible: Boolean) {
         enabled.value = visible
+        askForRoom()
     }
 
     /** The stream's picture is on screen: the launch arrival has handed over to the video (StreamLoader). The overlay fades in. */
@@ -157,12 +191,13 @@ class StreamStatsPanel internal constructor(
     fun setCompact(compact: Boolean) {
         val became = compact && !content.compactState.value
         content.setCompact(compact)
+        askForRoom()
         if (became && content.presence.shown) replays++
     }
 
     /** The panel over the stream, on the window's stage. */
     @Composable
-    private fun Hosted() {
+    internal fun Hosted() {
         // The stage the rest of the new UI is laid out on (the stream menu's Stage plans it the same way), so the panel keeps its
         // size and place relative to the menu on every window shape
         val window = LocalWindowInfo.current.containerSize
@@ -190,11 +225,31 @@ class StreamStatsPanel internal constructor(
                 if (!unroll) withFrameNanos { }
                 content.roll.to(unroll, appearance.reducedMotion)
             }
+            // Beside the controls of DELOS Geranos; under the open menu they are covered, and what stays has its own place there
+            val compact = content.compactState.value
+            val px = density * current.dpPerPx * scale
+            val taken = if (menuOpen.value && staysInMenu()) emptyList() else controls.value
+            val whole = LocalStage.current.copy(stageWidth = window.width / px, stageHeight = window.height / px)
+            val target = rememberStatsPlace(content.stats.value, compact, position,
+                remember(taken, px) { taken.map { StageBox(it.left / px, it.top / px, it.right / px, it.bottom / px) } }, whole, scale)
+            LaunchedEffect(target, compact) {
+                val switched = compact != placedCompact
+                placedCompact = compact
+                content.placing.to(target, atOnce = appearance.reducedMotion || switched || !content.presence.visible)
+            }
+            val wantedRoom = rememberCompactRoom(whole, scale) * px
+            SideEffect {
+                room = wantedRoom
+                askForRoom()
+            }
+            // The controls go back once the compact form has gone, not under it
+            LaunchedEffect(Unit) { snapshotFlow { content.presence.visible }.collect { askForRoom() } }
             // Composed while it shows and while it goes (StatsPresence)
             val visible by remember { derivedStateOf { content.presence.visible } }
             if (!visible) return@CompositionLocalProvider
             Box(Modifier.fillMaxSize(), contentAlignment = if (position.top || content.compactState.value) Alignment.TopStart else Alignment.BottomStart) {
-                if (content.compactState.value && content.stats.value != null) {
+                // Beside the controls the compact form is its plain plate
+                if (compact && content.placing.place == null && content.stats.value != null) {
                     CompactStatsGlass({ content.presence.pill.value }) { content.Content() }
                 } else {
                     content.Content()

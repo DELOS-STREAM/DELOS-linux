@@ -178,6 +178,8 @@ class LinuxShell(
         if (!ProfilesManager.getInstance().load(app)) {
             DelosToast.show(app, com.limelight.R.string.profile_manager_failed_to_load, DelosToast.LONG, ToastKind.ERROR)
         }
+        // What was set for the on-screen gamepad until 1.7 goes over to DELOS Geranos (DelosApplication)
+        com.limelight.binding.input.geranos.GeranosMigration.run(app)
         app.activityStarter = ::startActivity
         // PlayStation Remote Play: the console's stream through the same in-process stream window (shell/ps/PsPlatform.kt)
         com.limelight.desktop.streaming.PsStreams.install(app)

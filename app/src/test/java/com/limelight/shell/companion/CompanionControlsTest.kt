@@ -73,11 +73,11 @@ class CompanionControlsTest {
     @Test fun moreShowsWhatTheStreamSupports() {
         val pc = MoreItem.visible(rows(moreMenuSections(host(PlatformSide.PC))), keyboardAndMouse = true, touchControls = true)
         assertEquals(
-            "KEYS COMMANDS TASK_MANAGER SEND_CLIPBOARD GET_CLIPBOARD MOUSE SYSTEM_KEYBOARD ZOOM TOUCH_SENSITIVITY ONSCREEN TOUCH_CONTROLS RUMBLE GYRO_SMOOTHING AMBIENT",
+            "KEYS COMMANDS TASK_MANAGER SEND_CLIPBOARD GET_CLIPBOARD MOUSE SYSTEM_KEYBOARD ZOOM TOUCH_SENSITIVITY TOUCH_CONTROLS RUMBLE GYRO_SMOOTHING AMBIENT",
             pc.joinToString(" "),
         )
         val console = MoreItem.visible(rows(moreMenuSections(host(PlatformSide.PLAYSTATION))), keyboardAndMouse = false, touchControls = false)
-        assertEquals("PICTURE_FIT ZOOM TOUCH_SENSITIVITY ONSCREEN MICROPHONE RUMBLE GYRO_AIM GYRO_SMOOTHING AMBIENT", console.joinToString(" "))
+        assertEquals("PICTURE_FIT ZOOM TOUCH_SENSITIVITY MICROPHONE RUMBLE GYRO_AIM GYRO_SMOOTHING AMBIENT", console.joinToString(" "))
     }
 
     @Test fun theCompanionsOwnTouchpadIsSetWhereverAMouseWorks() {

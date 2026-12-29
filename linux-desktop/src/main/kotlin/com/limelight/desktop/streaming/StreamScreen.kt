@@ -34,6 +34,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.unit.IntSize
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import com.limelight.binding.input.geranos.GeranosFinger
+import com.limelight.binding.input.geranos.fingers
 import com.limelight.binding.video.AmbientSettings
 import com.limelight.desktop.input.VideoPointerMapper
 import com.limelight.desktop.nativeapi.FfmpegVideoRenderer
@@ -157,7 +159,10 @@ internal fun StreamLayer(stream: NativeStream, hdr: Boolean) {
     // One layer keeps the stream's books: an HDR stream's own window's (this window's layer may still run the launch under it)
     if (hdr == (stream.hdrStreamWindow != null)) {
         // The pad is at rest for the PC exactly while the menu is open, and held keys and buttons are let go as it opens, however it opened
-        LaunchedEffect(stream) { snapshotFlow { stream.menu?.isOpen == true }.collect { stream.input.menuChanged(it) } }
+        LaunchedEffect(stream) { snapshotFlow { stream.menu?.isOpen == true }.collect {
+            stream.input.menuChanged(it)
+            if (it) stream.touchControls?.release()
+        } }
         LaunchedEffect(stream) {
             while (true) {
                 delay(STATS_INTERVAL_MS)
@@ -185,16 +190,24 @@ internal fun StreamLayer(stream: NativeStream, hdr: Boolean) {
             val blur = stream.videoBlur
             renderEffect = if (blur > 0f) BlurEffect(blur, blur, TileMode.Clamp) else null
         }
-        StreamVideo(stream, video, hdr)
-        // Under the on-screen controls, which it keeps clear of
-        if (stream.showsInputOnly) InputOnlyLayer(stream)
-        // The on-screen controls over the picture, unzoomed and unblurred, in the window that keeps the stream's books
-        val controller = stream.virtualController
-        if (controller != null && hdr == (stream.hdrStreamWindow != null)) {
-            val density = LocalDensity.current.density
-            VirtualControllerOverlay(controller) { kind, x, y ->
-                stream.input.touch(kind, if (kind == StreamTouchSwipe.Kind.RELEASE) 0 else 1, x, y, controller.panelHeight, density)
+        // The touch controls over the picture, unzoomed and unblurred, in the window that keeps the stream's books: every finger is theirs
+        // before the picture sees it, the mouse goes past
+        val controls = stream.touchControls?.takeIf { hdr == (stream.hdrStreamWindow != null) }
+        var height by remember { mutableStateOf(0) }
+        val density = LocalDensity.current.density
+        Box(Modifier.fillMaxSize().onSizeChanged { height = it.height }.then(if (controls == null) Modifier else Modifier.fingers(controls) { step, down, at ->
+            val kind = when (step) {
+                GeranosFinger.DOWN -> StreamTouchSwipe.Kind.PRESS
+                GeranosFinger.MOVE -> StreamTouchSwipe.Kind.MOVE
+                GeranosFinger.UP -> StreamTouchSwipe.Kind.RELEASE
             }
+            if (step == GeranosFinger.DOWN) stream.input.pressSeen(touch = true)
+            stream.input.touch(kind, down, at.x, at.y, height, density)
+        })) {
+            StreamVideo(stream, video, hdr)
+            // Under the touch controls, which it keeps clear of
+            if (stream.showsInputOnly) InputOnlyLayer(stream)
+            controls?.Picture()
         }
         stream.Overlays()
     }
@@ -229,6 +242,8 @@ private fun StreamVideo(stream: NativeStream, modifier: Modifier, hdr: Boolean) 
                     val current = if (stream.isInputOnly) IntSize(stream.prefConfig.width, stream.prefConfig.height)
                         else if (hdr) stream.hdrStreamWindow?.pictureSize() else renderer.frame.value?.let { IntSize(it.width, it.height) }
                     val awt = event.nativeEvent as? MouseEvent
+                    // A finger the touch controls took
+                    if (change.type == PointerType.Touch && change.isConsumed) continue
                     if (change.type == PointerType.Touch) {
                         if (event.type == PointerEventType.Press) input.pressSeen(touch = true)
                         // The finger that went down or up: with two fingers down, the second one's release is not the first one's
@@ -369,7 +384,7 @@ private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawFrame(
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.panZoomFingers(stream: NativeStream) = awaitPointerEventScope {
     while (true) {
         val event = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial)
-        if (!stream.zoomOn || event.changes.none { it.type == PointerType.Touch }) continue
+        if (!stream.zoomOn || event.changes.none { it.type == PointerType.Touch && !it.isConsumed }) continue
         val held = event.changes.filter { it.type == PointerType.Touch && it.pressed && it.previousPressed }
         stream.panZoom.fingers(held.map { it.previousPosition.x to it.previousPosition.y }, held.map { it.position.x to it.position.y })
     }

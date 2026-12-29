@@ -3,7 +3,7 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">Controles táctiles</string>
-    <string name="help_checkbox_geranos">Nuevos controles táctiles para jugar en el teléfono o en una tablet. El stick aparece bajo el pulgar izquierdo, un deslizamiento en el lado derecho gira la cámara y un deslizamiento sobre un botón nunca lo pulsa. Reemplazan al mando en pantalla y se ocultan mientras hay un mando conectado.</string>
+    <string name="help_checkbox_geranos">Controles táctiles (beta): un stick y botones en la pantalla para jugar sin mando. El stick aparece bajo el pulgar izquierdo, un deslizamiento en el lado derecho gira la cámara y un deslizamiento sobre un botón nunca lo pulsa. Se ocultan mientras hay un mando conectado; el menú del stream permite mostrarlos u ocultarlos.</string>
     <string name="title_list_geranos_layout">Distribución</string>
     <string name="help_list_geranos_layout">Qué botones hay en la pantalla y dónde.</string>
     <string name="geranos_layout_clean">Limpio</string>
@@ -50,4 +50,6 @@
     <string name="help_checkbox_geranos_toggle">Un toque mantiene el botón presionado hasta que lo tocas de nuevo, así puedes apuntar y girar la cámara a la vez. Mantenerlo funciona como siempre. En las distribuciones Limpio y Todos los botones.</string>
     <string name="title_checkbox_geranos_haptics">Vibrar al tocar</string>
     <string name="help_checkbox_geranos_haptics">Una vibración corta cuando pulsas un botón en la pantalla.</string>
+    <string name="title_checkbox_geranos_rumble">Vibración del juego</string>
+    <string name="help_checkbox_geranos_rumble">Este dispositivo vibra con el juego mientras juegas con los controles táctiles. Con un mando conectado, vibra el mando.</string>
 </resources>

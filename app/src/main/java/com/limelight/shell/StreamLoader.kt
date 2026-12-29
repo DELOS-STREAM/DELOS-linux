@@ -29,7 +29,7 @@ import com.limelight.shell.data.logoSize
 import com.limelight.shell.data.imageBounds
 import com.limelight.shell.platform.StreamActivity
 import com.limelight.binding.audio.LaunchSound
-import com.limelight.diag.DiagLog
+import com.limelight.LimeLog
 import com.limelight.nvstream.jni.MoonBridge
 import com.limelight.preferences.PreferenceConfiguration
 import com.limelight.shell.data.ProfileStore
@@ -348,7 +348,8 @@ class StreamLoader private constructor(
                 try {
                     if (!last.run(loader.inputOnly) { if (!loader.inputOnly) loader.parameters.value = loader.activity.launchStreamParameters }) return@LaunchedEffect
                 } finally {
-                    DiagLog.i("Stream", last.line((connectedAt - start) / 1_000_000))
+                    // Into logcat too, not the app's own log alone
+                    LimeLog.info(last.line((connectedAt - start) / 1_000_000))
                 }
                 loader.remove()
             }

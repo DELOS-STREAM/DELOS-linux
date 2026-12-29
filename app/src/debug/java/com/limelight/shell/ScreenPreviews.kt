@@ -100,7 +100,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *   with `--ez preview_handover true` going on in a second window after two seconds, as the stream's does, and `--ei preview_slow <ms>` as on a GPU
  *   that takes so long for a frame: down to the calm scene. Each `preview_run` begins as on a device never judged; a slow one counts as one slow start.
  * - `tunnel_benchmark [--ei preview_seconds <n>]`: every tunnel at full speed on every side, one line each in the log (`adb logcat -s TunnelBenchmark`).
- * - `phone_key`: the SteamGridDB key from a phone (its QR code, a local page on this device). `osc_preview`: the on-screen controls preview.
+ * - `phone_key`: the SteamGridDB key from a phone (its QR code, a local page on this device). `osc_preview`: the touch controls preview.
  * - `filter`: the filter modal open over Home, with the genres and themes of the fake library.
  * - `dialog`: a dialog layer (title, message, Pair and Cancel) over Home; `--es preview_state field|password|alternative|search`: the rename
  *   dialog (one field), the one-time code (a PIN and a passphrase), the SteamGridDB key (a password with the phone as the alternative) and the
@@ -123,7 +123,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
  *   stream's own [StreamHintLayer]; `playstation --es preview_state both`: a first PlayStation stream's two hints together;
  *   `--es preview_input controller|keyboard|pointer|touch`: as if that input was used last (a headless emulator has no pad).
  * - `stream_stats` (`preview_state` full|compact, `preview_position` TOP_LEFT|TOP_RIGHT|BOTTOM_LEFT|BOTTOM_RIGHT): the real statistics panel over the game scene, with fixed numbers.
- * - `stream_osc`, `stream_video`: the stream's own geometry (the real on-screen controls, the video rectangle), see [StreamShapePreview].
+ * - `stream_video`: the stream's own geometry (the video rectangle), see [StreamShapePreview].
  * - `overview_viewer`: the real viewer with public Hades Steam trailers and screenshots (network required).
  * - `update`, `launch`, `volume_hud`, `stream_toast`, `stream_exit_window`: single layers over a background, see [LayerPreviews].
  * Every shell preview takes `--ez preview_menu true`: Options (Start) 3 s after the start, the focused element's context menu (a PC's, a console's),
@@ -290,7 +290,7 @@ internal object ScreenPreviews {
                 ({ ResultPreview(lost, details) })
             }
             "stream_stats" -> StatsPreview.from(intent)
-            "stream_osc", "stream_video" -> StreamShapePreview.from(intent)
+            "stream_video" -> StreamShapePreview.from(intent)
             "overview_viewer" -> { { PreviewTheme { _, _ -> OverviewViewerPreview(intent, shell) } } }
             else -> LayerPreviews.from(intent)
         }

@@ -59,6 +59,8 @@ internal fun TunnelPreview(intent: Intent) {
     val at = intent.getFloatExtra("preview_progress", .5f)
     val opening = intent.getFloatExtra("preview_opening", 0f)
     Box(Modifier.fillMaxSize().background(Color(0xFF30343A))) {
+        // `--ez preview_arrival true`: a detailed picture as the stream's, through the real arrival pass, instead of the grey ground
+        if (intent.getBooleanExtra("preview_arrival", false)) ArrivalPicture(opening)
         if (!intent.getBooleanExtra("preview_run", false)) {
             // As the prototype's still: every particle, flown at this speed since the start
             DisposableEffect(Unit) { TunnelRenderer.wholeDust = true; onDispose { TunnelRenderer.wholeDust = false } }
@@ -105,6 +107,78 @@ internal fun TunnelPreview(intent: Intent) {
             // A window of its own takes over, as the stream's does
             if (handedOver) Dialog({}, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) { scene() }
         }
+    }
+}
+
+/**
+ * The stream's picture as it arrives at [opening]: a test picture through the app's own shader (`delos/arrival.frag`) and pose. The arrival's
+ * renderer needs OpenGL ES 3.1, which an emulator on a Mac has not; the shader itself uses nothing of it.
+ */
+@Composable
+private fun ArrivalPicture(opening: Float) {
+    androidx.compose.ui.viewinterop.AndroidView({ context ->
+        android.opengl.GLSurfaceView(context).apply {
+            setEGLContextClientVersion(3)
+            setRenderer(ArrivalPass(context.assets.open("delos/arrival.frag").bufferedReader().use { it.readText() }, opening))
+            renderMode = android.opengl.GLSurfaceView.RENDERMODE_WHEN_DIRTY
+        }
+    }, Modifier.fillMaxSize())
+}
+
+private class ArrivalPass(private val shader: String, private val opening: Float) : android.opengl.GLSurfaceView.Renderer {
+    private var program = 0
+
+    override fun onSurfaceCreated(gl: javax.microedition.khronos.opengles.GL10?, config: javax.microedition.khronos.egl.EGLConfig?) {
+        fun compiled(type: Int, source: String) = GLES30.glCreateShader(type).also { GLES30.glShaderSource(it, source); GLES30.glCompileShader(it); Log.i("ArrivalPass", GLES30.glGetShaderInfoLog(it)) }
+        program = GLES30.glCreateProgram()
+        GLES30.glAttachShader(program, compiled(GLES30.GL_VERTEX_SHADER, "#version 300 es\nout highp vec2 uv;void main(){vec2 p=vec2(float(gl_VertexID&1),float(gl_VertexID>>1));gl_Position=vec4(p*2.0-1.0,0,1);uv=p;}"))
+        GLES30.glAttachShader(program, compiled(GLES30.GL_FRAGMENT_SHADER, shader.replace("#version 310 es", "#version 300 es").replace("layout(location=0) in", "in")))
+        GLES30.glLinkProgram(program)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, IntArray(1).also { GLES30.glGenTextures(1, it, 0) }[0])
+        // Its rows from below, as the pass has them
+        val picture = testPicture().let { android.graphics.Bitmap.createBitmap(it, 0, 0, WIDTH, HEIGHT, android.graphics.Matrix().apply { setScale(1f, -1f) }, false) }
+        android.opengl.GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, picture, 0)
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        for (axis in listOf(GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_TEXTURE_WRAP_T)) GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, axis, GLES30.GL_CLAMP_TO_EDGE)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+    }
+
+    override fun onSurfaceChanged(gl: javax.microedition.khronos.opengles.GL10?, width: Int, height: Int) = GLES30.glViewport(0, 0, width, height)
+
+    override fun onDrawFrame(gl: javax.microedition.khronos.opengles.GL10?) {
+        val pose = FloatArray(com.limelight.binding.video.LaunchArrival.POSE_FLOATS).also { com.limelight.binding.video.LaunchArrival.writePose(opening, it) }
+        Log.i("ArrivalPass", "opening $opening: scale ${pose[0]} x ${pose[1]}, warp ${pose[3]}, blur ${pose[4]}, colours ${pose[5]}")
+        GLES30.glUseProgram(program)
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "sourceSize"), WIDTH.toFloat(), HEIGHT.toFloat())
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "presentationSize"), WIDTH.toFloat(), HEIGHT.toFloat())
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(program, "pose"), pose[0], pose[1], pose[2], pose[3])
+        GLES30.glUniform2f(GLES30.glGetUniformLocation(program, "effects"), pose[4], pose[5])
+        GLES30.glDrawArrays(GLES30.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
+    /** Fine lines, letters and hard edges, on which zoom, warp, blur and colour fringes show. */
+    private fun testPicture() = android.graphics.Bitmap.createBitmap(WIDTH, HEIGHT, android.graphics.Bitmap.Config.ARGB_8888).also { bitmap ->
+        val canvas = android.graphics.Canvas(bitmap)
+        val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+        paint.shader = android.graphics.LinearGradient(0f, 0f, 0f, HEIGHT.toFloat(), 0xFF6FA8DC.toInt(), 0xFF274E13.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        canvas.drawRect(0f, 0f, WIDTH.toFloat(), HEIGHT.toFloat(), paint)
+        paint.shader = null
+        paint.color = android.graphics.Color.WHITE
+        paint.strokeWidth = 3f
+        for (x in 0..WIDTH step 80) canvas.drawLine(x.toFloat(), 0f, x.toFloat(), HEIGHT.toFloat(), paint)
+        for (y in 0..HEIGHT step 80) canvas.drawLine(0f, y.toFloat(), WIDTH.toFloat(), y.toFloat(), paint)
+        paint.textSize = 34f
+        paint.color = 0xFF101010.toInt()
+        for (y in 0 until 7) for (x in 0 until 8) canvas.drawText("DELOS ${y * 8 + x}", 20f + x * 240f, 130f + y * 160f, paint)
+        paint.style = android.graphics.Paint.Style.STROKE
+        paint.strokeWidth = 10f
+        paint.color = 0xFFE06666.toInt()
+        for (r in 100..500 step 100) canvas.drawCircle(WIDTH / 2f, HEIGHT / 2f, r.toFloat(), paint)
+    }
+
+    private companion object {
+        const val WIDTH = 1920
+        const val HEIGHT = 1080
     }
 }
 

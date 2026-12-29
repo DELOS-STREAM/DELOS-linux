@@ -46,7 +46,7 @@
     <string name="help_checkbox_usb_bind_all">Laisse le pilote USB DELOS prendre en charge les manettes compatibles même quand Android les gère déjà. Nécessite le pilote de manette USB. À utiliser comme solution de compatibilité, pas quand les entrées Android normales fonctionnent déjà correctement.</string>
     <string name="help_checkbox_mouse_emulation">Permet de maintenir Start pendant un stream pour faire passer la manette des commandes de jeu normales au contrôle de la souris du PC. Active-le si tu dois utiliser des menus de bureau sans souris physique.</string>
     <string name="help_analog_scrolling">Choisit le stick qui fait défiler quand Manette comme souris est actif. Le comportement de l\'autre stick ne change pas ; choisis Aucun si le défilement au stick fait changer de page par accident.</string>
-    <string name="help_checkbox_flip_face_buttons">Inverse A et B ainsi que X et Y pour les entrées de jeu et les commandes à l\'écran, selon la disposition des boutons Nintendo. La navigation dans les menus de l\'app DELOS ne change pas.</string>
+    <string name="help_checkbox_flip_face_buttons">Inverse A et B ainsi que X et Y pour les entrées de jeu, selon la disposition des boutons Nintendo. La navigation dans les menus de l\'app DELOS et les commandes tactiles ne changent pas.</string>
     <string name="help_checkbox_gamepad_touchpad_as_mouse">Convertit toujours le pavé tactile de la manette en mouvements de souris sur le PC. Désactive-le pour envoyer les entrées natives du pavé tactile quand l\'hôte et le jeu les prennent en charge.</string>
     <string name="help_checkbox_gamepad_motion_sensors">Envoie au PC les données du gyroscope et de l\'accéléromètre d\'une manette externe. Nécessite des capteurs de manette que le système peut lire. Désactive-le si tes jeux n\'utilisent pas les commandes de mouvement, pour éviter un trafic de capteurs inutile.</string>
     <string name="help_checkbox_gamepad_motion_other_pads">Désactivé par défaut : seules les manettes PlayStation envoient leurs capteurs de mouvement, le PC garde donc une manette XBOX pour toute autre manette. Active-le pour utiliser le gyroscope d’une autre manette ; le PC la voit alors comme une manette PlayStation, avec les boutons PlayStation.</string>
@@ -88,15 +88,8 @@
     <string name="help_checkbox_remember_zoom_pan">Restaure le zoom et la position de l\'image du stream lors des sessions suivantes. Si désactivé, les réglages de zoom et de déplacement sont abandonnés à la fin du stream en cours.</string>
     <string name="help_checkbox_enable_pip">Garde le stream visible dans une petite fenêtre en incrustation pendant que tu utilises d\'autres applis Android. La petite fenêtre sert uniquement à regarder ; reviens au stream en plein écran pour prendre le contrôle.</string>
     <string name="help_checkbox_window_fullscreen">DELOS s’ouvre en plein écran au lieu d’une fenêtre. F11 bascule à tout moment entre le plein écran et une fenêtre.</string>
-    <string name="help_checkbox_show_onscreen_controls">Affiche une manette virtuelle par-dessus la vidéo pour jouer au tactile. Le menu du stream permet aussi d\'afficher ou de masquer ces commandes en cours de partie.</string>
-    <string name="help_checkbox_hide_osc_when_has_gamepad">Masque automatiquement la manette virtuelle tant qu\'une manette physique est connectée. Les commandes tactiles réapparaissent une fois cette manette déconnectée.</string>
-    <string name="help_checkbox_vibrate_osc">Donne un retour tactile via le moteur de vibration de cet appareil quand tu appuies sur les boutons de la manette virtuelle. Cela ne contrôle pas les vibrations envoyées par le jeu.</string>
-    <string name="help_checkbox_only_show_L3R3">Remplace la manette virtuelle complète par seulement L3 et R3, les boutons de clic des sticks. Pratique si tu as besoin de ces boutons à l\'écran mais utilises d\'autres commandes pour te déplacer.</string>
-    <string name="help_checkbox_show_guide_button">Ajoute un bouton Guide/Accueil à la manette virtuelle. Ce que le bouton ouvre dépend de l\'hôte et de la plateforme ; il ne garantit pas qu\'un overlay particulier soit disponible.</string>
-    <string name="help_seekbar_osc_opacity">Définit l\'opacité de la manette virtuelle par-dessus la vidéo. Une valeur faible laisse mieux voir le jeu ; une valeur élevée rend les boutons plus faciles à repérer. L\'opacité du clavier complet se règle séparément.</string>
-    <string name="help_checkbox_enable_analog_stick_new">Permet au centre de chaque stick virtuel de se déplacer dans sa zone de commande au lieu de rester fixe. Utile si ton pouce ne se pose pas toujours au même endroit.</string>
-    <string name="help_seekbar_osc_free_analog_stick_opacity">Définit la visibilité du fond du stick flottant quand tu ne le touches pas. Une valeur faible dégage davantage l\'image ; une valeur élevée rend la zone du stick plus facile à repérer.</string>
-    <string name="help_option_reset_osc_preference">Réinitialise immédiatement la taille et la position des commandes de la manette virtuelle de ce profil. Les autres profils ne sont pas modifiés. Utilise cette option si une disposition personnalisée est devenue difficile à utiliser.</string>
+    <string name="help_seekbar_key_grid_opacity">Définit l\'opacité des touches spéciales par-dessus la vidéo. Une valeur faible laisse mieux voir le jeu ; une valeur élevée rend les touches plus faciles à repérer. L\'opacité du clavier complet se règle séparément.</string>
+    <string name="help_checkbox_key_grid_free_stick">Permet au centre de chaque stick virtuel de se déplacer dans sa zone de commande au lieu de rester fixe. Utile si ton pouce ne se pose pas toujours au même endroit.</string>
     <string name="help_checkbox_enable_keyboard">Affiche tes commandes de touches spéciales personnalisées par-dessus le stream, selon la disposition choisie ci-dessous. Ces boutons de raccourci sont distincts du clavier complet à l\'écran.</string>
     <string name="help_checkbox_enable_clear_default_special_button">Retire les raccourcis intégrés de la liste Envoyer des touches du menu du stream et ne garde que tes commandes importées. Désactive cette option si tu as encore besoin des combinaisons de touches standard.</string>
     <string name="help_checkbox_vibrate_keyboard">Fait vibrer cet appareil quand tu touches les touches du clavier à l\'écran. Cela ne modifie ni la vibration des manettes en jeu ni la saisie au clavier physique.</string>
@@ -220,7 +213,7 @@
     <string name="stream_help_supersampling_quality">1080p : 1,33× = 2560 × 1440 ; 2× = 3840 × 2160, plus de GPU et de mémoire.</string>
     <string name="stream_help_mode">Effet direct.</string>
     <string name="stream_help_sharpness">Netteté en plus de celle de Pearl ; 0 n’ajoute rien. En Netteté seule, s’ajoute aux 50 %% du mode. Enregistré.</string>
-    <string name="stream_help_more">Presse-papiers, commandes PC, raccourcis, zoom, tactile et commandes à l’écran. Actions immédiates.</string>
+    <string name="stream_help_more">Presse-papiers, commandes PC, raccourcis, zoom et tactile. Actions immédiates.</string>
     <string name="stream_help_more_no_touch">Presse-papiers, commandes PC et raccourcis. Actions immédiates.</string>
     <string name="stream_help_disconnect">Arrête le stream et revient à DELOS. Le jeu reste ouvert sur le PC.</string>
     <string name="stream_help_quit_game">Ferme l’appli sur le PC puis déconnecte, immédiatement. Sauvegarde avant.</string>
@@ -232,14 +225,12 @@
     <string name="stream_help_zoom">Bascule zoom et déplacement de la vue ; conservés si leur mémorisation est active.</string>
     <string name="stream_help_mouse_mode">Mode tactile du PC : direct, trackpad ou arrêt. Effet immédiat, gardé.</string>
     <string name="stream_help_local_mouse_cursor">Pointeur système de souris physique ; gardé. Pas le curseur PC dans la vidéo.</string>
-    <string name="stream_help_on_screen_controls">Bascule la manette virtuelle ; gardé. Taille et opacité dans Commandes.</string>
     <string name="stream_help_open_android_keyboard">Ferme ce menu puis bascule le clavier Android. Pas le clavier DELOS.</string>
     <string name="stream_help_open_steam_keyboard">Ouvre le clavier à l’écran de Steam après la fermeture de ce menu. Ce que tu y tapes va au PC.</string>
     <string name="stream_help_open_onscreen_keyboard">Ouvre ou ferme le clavier à l’écran de DELOS après la fermeture de ce menu, comme la tuile Clavier.</string>
     <string name="stream_help_touch_sensitivity">Bascule la sensibilité tactile personnalisée ; gardé. Voir Réglages.</string>
     <string name="stream_help_gyro_smoothing">Lisse la visée gyro ; immédiat, gardé. 0 = arrêt. Plus haut : léger retard lent.</string>
     <string name="stream_help_gyro_smoothing_disabled">Active un gyroscope externe ou intégré dans les Réglages. Effet au prochain stream.</string>
-    <string name="stream_help_on_screen_controls_opacity">Visibilité des commandes tactiles ; immédiate, gardée comme dans les Réglages.</string>
     <string name="stream_help_rumble_feel">Ressenti des vibrations PC ; immédiat, gardé. Choisis encore pour comparer. %1$s : retour.</string>
     <string name="stream_help_format_keys">Envoie %1$s au PC puis revient au stream.</string>
     <string name="stream_help_format_command">Exécute %1$s sur le PC. Défini dans Vibepollo ou Apollo.</string>

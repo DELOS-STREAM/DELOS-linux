@@ -124,7 +124,6 @@ tutorial-edge  | --es preview_screen tutorial --es preview_page lesson_edge --ez
 tutorial-nav   | --es preview_screen tutorial --es preview_page lesson_nav --ez preview_touch true | 4
 tutorial-stream-touch | --es preview_screen tutorial --es preview_page lesson_stream_touch --ez preview_touch true | 4
 tutorial-trackpad | --es preview_screen tutorial --es preview_page lesson_trackpad --ez preview_touch true | 4
-tutorial-osc   | --es preview_screen tutorial --es preview_page lesson_osc --ez preview_touch true | 4
 tutorial-leave-touch | --es preview_screen tutorial --es preview_page lesson_leave_touch --ez preview_touch true | 4
 tutorial-ps-touch | --es preview_screen tutorial --es preview_page lesson_ps_touch --ez preview_touch true | 4
 tutorial-end-benchmark | --es preview_screen tutorial --es preview_page end --ez preview_first true | 4
@@ -244,9 +243,6 @@ stream-stats-full    | --es preview_screen stream_stats --es preview_state full 
 stream-stats-compact | --es preview_screen stream_stats --es preview_state compact | 3
 stream-stats-full-br | --es preview_screen stream_stats --es preview_state full --es preview_position BOTTOM_RIGHT | 3
 stream-stats-compact-tr | --es preview_screen stream_stats --es preview_state compact --es preview_position TOP_RIGHT | 3
-stream-osc     | --es preview_screen stream_osc                     | 3
-stream-osc-ps  | --es preview_screen stream_osc --es preview_state ps | 3
-stream-osc-saved | --es preview_screen stream_osc --es preview_saved_from 1920x1080 | 3
 stream-video-fit  | --es preview_screen stream_video --es preview_state fit  | 3
 stream-video-fill | --es preview_screen stream_video --es preview_state fill | 3
 stream-video-stretch | --es preview_screen stream_video --es preview_state stretch | 3

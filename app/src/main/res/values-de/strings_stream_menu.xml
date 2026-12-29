@@ -42,7 +42,6 @@
     <string name="stream_menu_row_task_manager">Task-Manager</string>
     <string name="stream_menu_row_zoom">Zoom</string>
     <string name="stream_menu_row_mouse_mode">Mausmodus</string>
-    <string name="stream_menu_row_onscreen_controls">Bildschirmsteuerung</string>
     <string name="stream_menu_row_android_keyboard">Android-Tastatur öffnen</string>
     <string name="stream_menu_row_steam_keyboard">Steam-Tastatur öffnen</string>
     <string name="stream_menu_row_onscreen_keyboard">Bildschirmtastatur öffnen</string>

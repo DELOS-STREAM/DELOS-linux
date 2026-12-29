@@ -109,7 +109,7 @@
     <string name="title_checkbox_mouse_emulation">Mando como ratón</string>
     <string name="summary_checkbox_mouse_emulation">Mantén pulsado el botón Start para alternar entre el modo mando y el modo ratón</string>
     <string name="title_checkbox_flip_face_buttons">Intercambiar A/B y X/Y</string>
-    <string name="summary_checkbox_flip_face_buttons">Intercambia los botones frontales A/B y X/Y en los mandos y en los controles en pantalla</string>
+    <string name="summary_checkbox_flip_face_buttons">Intercambia los botones frontales A/B y X/Y en los mandos</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Panel táctil del mando como ratón</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Obliga a que el panel táctil del mando controle el ratón del host, incluso al emular un mando con panel táctil.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Giroscopio del mando externo</string>
@@ -131,23 +131,9 @@
     <string name="title_checkbox_mouse_nav_buttons">Botones Atrás y Adelante del ratón</string>
     <string name="summary_checkbox_mouse_nav_buttons">Activar esta opción puede romper el clic derecho en algunos dispositivos con errores</string>
 
-    <string name="category_on_screen_controls_settings">Ajustes de los controles en pantalla</string>
-    <string name="title_checkbox_show_onscreen_controls">Mostrar controles en pantalla</string>
-    <string name="summary_checkbox_show_onscreen_controls">Muestra el mando virtual sobre la pantalla táctil</string>
-    <string name="title_hide_osc_when_has_gamepad">Ocultar con un mando</string>
-    <string name="summary_hide_osc_when_has_gamepad">Oculta los controles en pantalla cuando hay un mando físico conectado</string>
-    <string name="title_checkbox_vibrate_osc">Vibrar al pulsar</string>
-    <string name="summary_checkbox_vibrate_osc">Hace vibrar tu dispositivo para emular la vibración en los controles en pantalla</string>
-    <string name="title_only_l3r3">Solo L3 y R3</string>
-    <string name="summary_only_l3r3">Oculta todos los botones virtuales excepto L3 y R3</string>
-    <string name="title_show_guide_button">Botón Guide</string>
-    <string name="summary_show_guide_button">Muestra el botón Guide en pantalla</string>
-    <string name="title_reset_osc">Restablecer los controles en pantalla</string>
-    <string name="summary_reset_osc">Restablece todos los controles en pantalla a su tamaño y posición predeterminados</string>
+    <string name="title_checkbox_vibrate_keyboard">Vibrar al pulsar</string>
     <string name="dialog_title_reset_osc">Restablecer distribución</string>
     <string name="dialog_text_reset_osc">¿Seguro que quieres borrar la distribución guardada de tus controles en pantalla?</string>
-    <string name="summary_osc_opacity">Hace los controles en pantalla más o menos transparentes</string>
-    <string name="dialog_title_osc_opacity">Cambiar opacidad</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">Ajustes de la interfaz</string>
@@ -302,10 +288,10 @@
     <string name="summary_import_special_button">Disponible en el menú Atrás y en las teclas especiales.\nNota: importar sobrescribirá la configuración actual; haz una copia de seguridad antes.</string>
     <string name="title_special_key_layout">Distribución de teclas especiales</string>
     <string name="title_show_virtual_key">Mostrar teclas virtuales en pantalla</string>
-    <string name="summary_show_virtual_key">Muestra una capa de teclas especiales virtuales sobre la pantalla táctil.\nLa opacidad de las teclas se comparte con el mando virtual de arriba.</string>
+    <string name="summary_show_virtual_key">Muestra una capa de teclas especiales virtuales sobre la pantalla táctil.</string>
     <string name="title_default_layout_scheme">Perfil de distribución predeterminado</string>
     <string name="summary_default_layout_scheme">Cada perfil de distribución es inicialmente igual (generado a partir del archivo keyboards.json); puedes borrarlo y ajustarlo tú mismo</string>
-    <string name="summary_vibrate_keyboard">Al tocar un botón de la pantalla, el motor del teléfono vibrará. Esta opción también sirve para los botones del mando virtual.</string>
+    <string name="summary_vibrate_keyboard">Al tocar un botón de la pantalla, el motor del teléfono vibrará.</string>
     <string name="title_square_buttons">Botones normales cuadrados</string>
     <string name="summary_square_buttons">Los botones virtuales tienen forma cuadrada; por defecto son redondos.</string>
     <string name="title_reset_keyboard_layout">Restablecer distribución del teclado virtual</string>
@@ -321,10 +307,7 @@
     <string name="summary_onscreen_keyboard_autofit">No ajusta automáticamente el tamaño y la posición del teclado y permite un tamaño personalizado</string>
     <string name="summary_onscreen_keyboard_width">Ajusta la anchura del teclado completo virtual</string>
     <string name="summary_onscreen_keyboard_align_mode">Cómo se alinea el teclado completo virtual con el área visible</string>
-    <string name="title_free_analog_stick">Sticks flotantes</string>
-    <string name="summary_free_analog_stick">Las posiciones centrales de los sticks izquierdo y derecho del mando virtual no son fijas; se pueden ajustar libremente dentro de un cierto rango de movimiento.</string>
-    <string name="summary_free_analog_stick_opacity">Por defecto, el fondo solo se muestra cuando el stick se mueve. Si no te gusta, puedes ajustar la opacidad.</string>
-    <string name="title_free_analog_stick_opacity">Fondo del stick flotante</string>
+    <string name="title_key_grid_free_stick">Sticks flotantes</string>
     <string name="title_fullexdisplay_mode">Modo de pantalla externa</string>
     <string name="summary_fullexdisplay_mode">Permite un modo inmersivo completo en la pantalla secundaria, con frecuencia de actualización y resolución ajustadas automáticamente. Los ajustes manuales no se aplican en este modo. Puede no funcionar con todos los dispositivos o pantallas.</string>
     <string name="title_top_center_display">Alinear la imagen arriba</string>

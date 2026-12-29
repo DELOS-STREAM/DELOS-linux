@@ -3,7 +3,7 @@
     <!-- DELOS Geranos, the touch controls (Settings, Controls; docs/gui/GERANOS.md) -->
     <string name="title_checkbox_geranos">DELOS Geranos</string>
     <string name="subtitle_geranos">Dotykové ovládání</string>
-    <string name="help_checkbox_geranos">Nové dotykové ovládání pro hraní na telefonu nebo tabletu. Stick se objeví pod levým palcem, tah vpravo otáčí kamerou a tah přes tlačítko ho nikdy nezmáčkne. Nahrazuje gamepad na obrazovce a schová se, když je připojený skutečný gamepad.</string>
+    <string name="help_checkbox_geranos">Dotykové ovládání (beta): stick a tlačítka na obrazovce pro hraní bez gamepadu. Stick se objeví pod levým palcem, tah vpravo otáčí kamerou a tah přes tlačítko ho nikdy nezmáčkne. Schová se, když je připojený gamepad; ukázat nebo schovat ho můžeš i v menu streamu.</string>
     <string name="title_list_geranos_layout">Rozložení</string>
     <string name="help_list_geranos_layout">Která tlačítka jsou na obrazovce a kde.</string>
     <string name="geranos_layout_clean">Čisté</string>
@@ -50,4 +50,6 @@
     <string name="help_checkbox_geranos_toggle">Po klepnutí zůstane tlačítko zmáčknuté, dokud na něj neklepneš znovu, takže můžeš mířit a přitom otáčet kamerou. Podržení funguje jako obvykle. Platí v rozloženích Čisté a Všechna tlačítka.</string>
     <string name="title_checkbox_geranos_haptics">Vibrace při dotyku</string>
     <string name="help_checkbox_geranos_haptics">Krátké ťuknutí, když zmáčkneš tlačítko na obrazovce.</string>
+    <string name="title_checkbox_geranos_rumble">Vibrace ze hry</string>
+    <string name="help_checkbox_geranos_rumble">Když hraješ dotykem, přehrává vibrace ze hry tohle zařízení. S připojeným gamepadem vibruje místo něj gamepad.</string>
 </resources>

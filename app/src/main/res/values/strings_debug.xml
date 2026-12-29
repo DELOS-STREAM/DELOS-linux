@@ -158,7 +158,7 @@
 
     <!-- On-screen controls -->
     <string name="debug_osc_label">Preview on-screen controls</string>
-    <string name="debug_osc_description">Your on-screen controls without a stream: try every button, the D-pad and the sticks, nothing is sent. The gear in the corner edits the layout, as in a stream.</string>
+    <string name="debug_osc_description">Your on-screen controls without a stream: try every button, the D-pad and the sticks, nothing is sent.</string>
 
     <!-- Controllers -->
     <string name="debug_no_pads_label">No controller connected</string>

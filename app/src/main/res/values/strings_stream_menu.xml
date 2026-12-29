@@ -43,7 +43,6 @@
     <string name="stream_menu_row_task_manager">Task manager</string>
     <string name="stream_menu_row_zoom">Zoom</string>
     <string name="stream_menu_row_mouse_mode">Mouse mode</string>
-    <string name="stream_menu_row_onscreen_controls">On-screen controls</string>
     <string name="stream_menu_row_android_keyboard">Open Android keyboard</string>
     <string name="stream_menu_row_steam_keyboard">Open Steam keyboard</string>
     <string name="stream_menu_row_onscreen_keyboard">Open on-screen keyboard</string>

@@ -14,7 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.limelight.binding.input.ControllerHandler
-import com.limelight.binding.input.virtual_controller.keyboard.KeyBoardLayoutController
+import com.limelight.binding.input.keyboard.KeyBoardLayoutController
 import com.limelight.nvstream.StreamConnection
 import com.limelight.shell.StreamMenu
 import com.limelight.shell.StreamStats

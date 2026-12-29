@@ -480,20 +480,20 @@ Categories reuse the existing action-row chevron, controller navigation and page
 | PC | Display | Zoom; Screen brightness |
 | PC | Visuals | Ambient mode; Ambient style; Ambient opacity; Ambient blur; Remove letterboxing (where the stream can draw the fill) |
 | PC | Controller | Rumble feel; Controller rumble intensity; Gyro smoothing (when available) |
-| PC | Input | Mouse mode (when allowed); Touch sensitivity; On-screen controls; On-screen controls opacity; Open Android keyboard; Send keys |
+| PC | Input | Mouse mode (when allowed); Touch sensitivity; Open Android keyboard; Send keys |
 | PC | PC | Send clipboard; Get clipboard; Commands; Task manager |
 | PlayStation | Console | Create; Microphone (when input is available) |
 | PlayStation | Display | Video scale mode; Zoom |
 | PlayStation | Visuals | Ambient mode; Ambient style; Ambient opacity; Ambient blur; Remove letterboxing |
 | PlayStation | Controller | Rumble feel; Controller rumble intensity; Gyro aiming (when available); Gyro aiming left and right; Gyro aiming up and down (both sensitivities only while aiming is available); Gyro smoothing (when available) |
-| PlayStation | Input | Touch sensitivity; On-screen controls; On-screen controls opacity |
+| PlayStation | Input | Touch sensitivity |
 
 Category and row order follow Settings: Display precedes Controls, and controller/rumble/motion controls precede
 mouse/touch, keyboard and clipboard controls. Console-specific actions remain first on PlayStation.
 
 Existing row availability and one-press actions are unchanged. A category with no visible rows is hidden.
-A device without a touchscreen (`FEATURE_TOUCHSCREEN`, a TV) has no Zoom, Touch sensitivity, On-screen controls or On-screen
-controls opacity rows, and a TV no Screen brightness row (its panel ignores a window's brightness); on a PC stream there the
+A device without a touchscreen (`FEATURE_TOUCHSCREEN`, a TV) has no Zoom or Touch sensitivity
+row and no Touch tile, and a TV no Screen brightness row (its panel ignores a window's brightness); on a PC stream there the
 Display category is hidden.
 `moreMenuSections` supplies the category list and each sub-page's ordered rows. Focus starts on the first category
 (Display on PC, Console on PlayStation), then on the category's first visible control when opened.
@@ -530,14 +530,7 @@ tile's help names only what More holds there (`stream_help_more_no_touch`).
   which is changed in Settings.
 - See [STREAM_QUALITY.md](../STREAM_QUALITY.md#gyro-smoothing-77).
 
-**On-screen controls opacity**:
-
-- A 0 to 100 % slider in steps of 5, the same value (`seekbar_osc_opacity`) as the row in Settings → Controls
-  ([MENUS_AND_SETTINGS.md](MENUS_AND_SETTINGS.md#15-on-screen-controls-opacity)).
-- It applies at once to the running on-screen controls (`DelosStreamActivity.setVirtualControllerOpacity`) and every later
-  layout of them in this stream keeps it (`VirtualControllerConfigurationLoader.layoutPreferences` takes the stream's live
-  value). It is saved at every change as this game's value, the profile only without a game (`MenuSaveRule`).
-- It shows whether the on-screen controls are on or off.
+The touch controls have their own tile and page: [GERANOS.md](GERANOS.md#in-the-stream-menu-menupagetouch).
 
 **Key layout** and **Rotate** are not offered: the key-layout overlay is hidden (its code and preferences stay) and a
 rotation re-lays out the overlays.

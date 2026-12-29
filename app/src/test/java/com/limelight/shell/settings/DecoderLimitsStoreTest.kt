@@ -113,9 +113,9 @@ class DecoderLimitsStoreTest {
         assertTrue("120" in offered("list_fps", values + ("video_format" to "pyrowave")))
         val used = "3840 × 2160 · AV1 · 60 FPS · HDR"
         val note = context.getString(R.string.help_note_decoder, "3840 × 2160 · AV1 · 120 FPS · HDR", used)
-        assertEquals(note, caps.decoderNote(res, "list_fps", values))
-        assertNull(caps.decoderNote(res, "frame_pacing", values))
-        assertNull(caps.decoderNote(res, "list_fps", values + ("list_fps" to "60")))
+        assertEquals(note, caps.note(res, "list_fps", values))
+        assertNull(caps.note(res, "frame_pacing", values))
+        assertNull(caps.note(res, "list_fps", values + ("list_fps" to "60")))
         val help = SettingsHelp.details(res, spec("list_fps"), values, caps.choices(res, spec("list_fps"), values), decoderNote = note)
         assertTrue(help.startsWith(note))
         assertFalse(res.getString(R.string.help_note_unavailable) in help)

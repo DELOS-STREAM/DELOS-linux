@@ -129,7 +129,7 @@
     <string name="title_checkbox_mouse_emulation">Gamepad als Maus</string>
     <string name="summary_checkbox_mouse_emulation">Halte die Start-Taste gedrückt, um zwischen Gamepad- und Mausmodus zu wechseln</string>
     <string name="title_checkbox_flip_face_buttons">A/B und X/Y tauschen</string>
-    <string name="summary_checkbox_flip_face_buttons">Vertauscht die Aktionstasten A/B und X/Y bei Gamepads und der Bildschirmsteuerung</string>
+    <string name="summary_checkbox_flip_face_buttons">Vertauscht die Aktionstasten A/B und X/Y bei Gamepads</string>
     <string name="title_checkbox_gamepad_touchpad_as_mouse">Gamepad-Touchpad als Maus</string>
     <string name="summary_checkbox_gamepad_touchpad_as_mouse">Erzwingt, dass die Touchpad-Eingabe des Gamepads die Host-Maus steuert, auch wenn ein Gamepad mit Touchpad emuliert wird.</string>
     <string name="title_checkbox_gamepad_motion_sensors">Gyroskop des externen Gamepads</string>
@@ -151,23 +151,9 @@
     <string name="title_checkbox_mouse_nav_buttons">Maustasten Zurück und Vor</string>
     <string name="summary_checkbox_mouse_nav_buttons">Diese Option kann auf manchen fehlerhaften Geräten den Rechtsklick stören</string>
 
-    <string name="category_on_screen_controls_settings">Einstellungen der Bildschirmsteuerung</string>
-    <string name="title_checkbox_show_onscreen_controls">Bildschirmsteuerung anzeigen</string>
-    <string name="summary_checkbox_show_onscreen_controls">Zeigt ein virtuelles Controller-Overlay auf dem Touchscreen</string>
-    <string name="title_hide_osc_when_has_gamepad">Mit Controller ausblenden</string>
-    <string name="summary_hide_osc_when_has_gamepad">Blendet die Bildschirmsteuerung aus, wenn ein physischer Controller verbunden ist</string>
-    <string name="title_checkbox_vibrate_osc">Vibration beim Drücken</string>
-    <string name="summary_checkbox_vibrate_osc">Lässt dein Gerät vibrieren, um Rumble für die Bildschirmsteuerung nachzubilden</string>
-    <string name="title_only_l3r3">Nur L3 und R3</string>
-    <string name="summary_only_l3r3">Blendet alle virtuellen Tasten außer L3 und R3 aus</string>
-    <string name="title_show_guide_button">Guide-Taste</string>
-    <string name="summary_show_guide_button">Zeigt die Guide-Taste auf dem Bildschirm</string>
-    <string name="title_reset_osc">Bildschirmsteuerung zurücksetzen</string>
-    <string name="summary_reset_osc">Setzt alle Bildschirmsteuerungen auf Standardgröße und -position zurück</string>
+    <string name="title_checkbox_vibrate_keyboard">Vibration beim Drücken</string>
     <string name="dialog_title_reset_osc">Layout zurücksetzen</string>
     <string name="dialog_text_reset_osc">Möchtest du dein gespeichertes Layout der Bildschirmsteuerung wirklich löschen?</string>
-    <string name="summary_osc_opacity">Macht die Bildschirmsteuerung mehr oder weniger transparent</string>
-    <string name="dialog_title_osc_opacity">Deckkraft ändern</string>
     <string name="suffix_osc_opacity">%</string>
 
     <string name="category_ui_settings">UI-Einstellungen</string>
@@ -331,10 +317,10 @@
     <string name="summary_import_special_button">Verfügbar im Zurück-Menü und bei Sondertasten.\nHinweis: Der Import überschreibt die aktuelle Konfiguration, bitte vorher sichern.</string>
     <string name="title_special_key_layout">Sondertasten-Layout</string>
     <string name="title_show_virtual_key">Virtuelle Tasten auf dem Bildschirm anzeigen</string>
-    <string name="summary_show_virtual_key">Zeigt eine Ebene virtueller Sondertasten auf dem Touchscreen an.\nDie Tastendeckkraft wird mit dem virtuellen Gamepad oben geteilt.</string>
+    <string name="summary_show_virtual_key">Zeigt eine Ebene virtueller Sondertasten auf dem Touchscreen an.</string>
     <string name="title_default_layout_scheme">Standard-Layoutprofil</string>
     <string name="summary_default_layout_scheme">Jedes Layoutprofil ist anfangs gleich (erzeugt aus der Datei keyboards.json), du kannst es löschen und selbst anpassen</string>
-    <string name="summary_vibrate_keyboard">Beim Tippen auf eine Bildschirmtaste vibriert der Motor des Telefons. Diese Option gilt auch für virtuelle Gamepad-Tasten.</string>
+    <string name="summary_vibrate_keyboard">Beim Tippen auf eine Bildschirmtaste vibriert der Motor des Telefons.</string>
     <string name="title_square_buttons">Normale Tasten sind quadratisch</string>
     <string name="summary_square_buttons">Virtuelle Tasten sind quadratisch statt wie standardmäßig rund.</string>
     <string name="title_reset_keyboard_layout">Virtuelles Tastaturlayout zurücksetzen</string>
@@ -350,10 +336,7 @@
     <string name="summary_onscreen_keyboard_autofit">Passt Größe und Position der Tastatur nicht automatisch an und erlaubt eine eigene Größe</string>
     <string name="summary_onscreen_keyboard_width">Passt die Breite der virtuellen Volltastatur an</string>
     <string name="summary_onscreen_keyboard_align_mode">Wie sich die virtuelle Volltastatur am Ansichtsbereich ausrichtet</string>
-    <string name="title_free_analog_stick">Schwebende Sticks</string>
-    <string name="summary_free_analog_stick">Die Mittelpunkte des linken und rechten Sticks des virtuellen Gamepads sind nicht fest, sondern lassen sich innerhalb eines gewissen Bewegungsbereichs frei verschieben.</string>
-    <string name="summary_free_analog_stick_opacity">Standardmäßig wird der Hintergrund nur angezeigt, wenn sich der Stick bewegt. Wenn dir das nicht gefällt, kannst du die Deckkraft anpassen.</string>
-    <string name="title_free_analog_stick_opacity">Hintergrund schwebender Sticks</string>
+    <string name="title_key_grid_free_stick">Schwebende Sticks</string>
     <string name="title_fullexdisplay_mode">Externer Display-Modus</string>
     <string name="summary_fullexdisplay_mode">Erlaubt einen vollständig immersiven Zweitbildschirm-Modus mit automatisch angepasster Bildwiederholrate und Auflösung. Manuelle Einstellungen gelten in diesem Modus nicht. Funktioniert evtl. nicht mit jedem Gerät oder Display.</string>
     <string name="title_top_center_display">Bild oben ausrichten</string>
