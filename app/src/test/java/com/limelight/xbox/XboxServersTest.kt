@@ -152,6 +152,24 @@ class XboxServersTest {
         assertEquals(false to false, failedMeanwhile to now.failed)
     }
 
+    /** The device slept past the login's end and wakes before its Wi-Fi: the round from before is worth nothing. */
+    @Test fun aLoginThatFailsAfterAWholeRoundIsMadeUpFor() = runBlocking {
+        for (next in listOf<suspend () -> Unit>({ servers.refresh() }, { servers.measure() })) {
+            login(names)
+            servers.measure()
+            assertEquals(names.toSet(), now.ms.keys)
+            tokensForget()
+            service.override = { _, _ -> throw java.io.IOException("offline") }
+            servers.measure()
+            assertEquals(CloudServers(failed = true), now)
+            login(names)
+            next()
+            assertEquals("the servers and all their numbers", names.toSet() to names.toSet(), now.servers.toSet() to now.ms.keys)
+            assertEquals("in their order", "WESTEUROPE", now.servers.first())
+            servers.leave()
+        }
+    }
+
     @Test fun aFaultOfOneLoginLeavesTheOthersServers() = runBlocking {
         val answers = service.override
         for (broken in listOf("free cloud login", "cloud login")) for (fault in listOf(FakeService.error(503, "Down"), FakeService.ok(json("nothing" to "in it")))) {

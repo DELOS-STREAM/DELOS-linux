@@ -139,11 +139,25 @@ internal class XboxCloud(private val http: XboxHttp, private val tokens: XboxTok
 
     /** The whole wait the service expects for [title] now, in seconds. */
     fun wait(title: XboxTitle): Long? = wait(XboxTarget(title.offering, title.id))
-    fun wait(target: XboxTarget): Long? = wait(apis.getValue(target.offering).also { it.cloudBase() }, target.id, log)
+
+    /** Where the chosen server refuses the question, the service's own is asked: a start would go there ([XboxSession.start]). */
+    fun wait(target: XboxTarget): Long? {
+        val api = apis.getValue(target.offering)
+        val bases = api.cloudBases()
+        var refused = false
+        val here = try {
+            wait(api, target.id, log, bases.first()) { refused = true }
+        } catch (e: XboxException) {
+            if (bases.size == 1 || e.failure !in XboxRegions.REFUSALS) throw e
+            refused = true
+            null
+        }
+        return if (refused && bases.size > 1) wait(api, target.id, log, bases.last()) else here
+    }
 
     /** The cloud sessions of this account that DELOS did not end, on whichever device they play. */
-    fun active(offering: XboxOffering): List<String> = left.active(offering)
-    fun activeSessions(offering: XboxOffering): List<XboxLeftSessions.Active> = left.activeSessions(offering)
+    fun active(offering: XboxOffering): List<String> = activeSessions(offering).map { it.address }
+    fun activeSessions(offering: XboxOffering): List<XboxLeftSessions.Active> = left.activeSessions(offering, lenient = true)
 
     /** Ends [sessions], which the player agreed to; false when one could not be ended. */
     fun end(offering: XboxOffering, sessions: List<String>): Boolean = sessions.map { left.end(left.left(offering, it)) }.all { it }
@@ -158,10 +172,12 @@ internal class XboxCloud(private val http: XboxHttp, private val tokens: XboxTok
         /** What the last cloud stream of this run of the app found out, for the test screen. Numbers and codes only. */
         @Volatile var lastRun: List<String> = emptyList()
 
-        fun wait(api: XboxApi, titleId: String, log: XboxLog): Long? {
+        /** Asks the host [base]; [refused] is called when it answers with a refusal. */
+        fun wait(api: XboxApi, titleId: String, log: XboxLog, base: String = api.base ?: api.cloudBase(), refused: () -> Unit = {}): Long? {
             val step = "waiting time"
             val id = java.net.URLEncoder.encode(titleId, "UTF-8").replace("+", "%20")
-            val answer: HttpsAnswer = api.send(step, "GET", "${api.base ?: api.cloudBase()}/v1/waittime/$id")
+            val answer: HttpsAnswer = api.send(step, "GET", "$base/v1/waittime/$id")
+            if (!answer.ok) refused()
             val o = if (answer.ok) parseObject(answer.body) else null
             log.line("$step: HTTP ${answer.code} ${o?.let { XboxLog.fields(it, codes = false) } ?: errorCode(answer.body).orEmpty()}")
             return o?.long("estimatedTotalWaitTimeInSeconds")

@@ -3,10 +3,10 @@ package com.limelight.xbox
 /**
  * The player's microphone in an XBOX stream (protocol 11): asked for once, with [offer], while the stream runs, and captured only while the
  * service took it, the player did not mute it and the stream is in front. [offer] says why it was refused, or null; [capture] opens the device's
- * microphone until it is closed. Any thread may call.
+ * microphone until it is closed, and says when nothing comes from it. Any thread may call.
  */
 internal class XboxMicrophone(
-    private val offer: () -> String?, private val capture: () -> AutoCloseable, private val refused: () -> Unit, private val log: XboxLog,
+    private val offer: () -> String?, private val capture: (failed: () -> Unit) -> AutoCloseable, private val refused: () -> Unit, private val log: XboxLog,
     /** Runs the offer beside the stream until it is closed. */
     private val beside: (() -> Unit) -> AutoCloseable,
 ) : AutoCloseable {
@@ -24,6 +24,7 @@ internal class XboxMicrophone(
 
     private var asking: AutoCloseable? = null
     private var capturing: AutoCloseable? = null
+    private var captures = 0
 
     /** Asks the service, once. */
     fun start() {
@@ -56,10 +57,23 @@ internal class XboxMicrophone(
         val wanted = state == State.ON && !muted && inFront
         if (wanted == (capturing != null)) return
         log.line(if (wanted) "microphone: open" else "microphone: closed")
-        if (wanted) capturing = capture() else {
+        if (wanted) {
+            val number = ++captures
+            capturing = capture { died(number) }
+        } else {
             capturing?.close()
             capturing = null
         }
+    }
+
+    /** Capture [number] gives nothing: the player learns it from the menu, in this stream it is not tried again. */
+    private fun died(number: Int) {
+        synchronized(this) {
+            if (state != State.ON || capturing == null || number != captures) return
+            state = State.UNAVAILABLE
+        }
+        log.line("microphone: the device's gives nothing")
+        follow()
     }
 
     override fun close() {

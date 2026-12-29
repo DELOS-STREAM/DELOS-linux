@@ -125,7 +125,7 @@ val syncAndroidXboxTests = tasks.register<Sync>("syncAndroidXboxTests") {
     // The filter below is no input by itself
     inputs.file(buildFile)
     from("../app/src/test/java") {
-        include(listOf("Account", "Connection", "Consoles", "Library", "Servers", "Sound", "TokenStore").map { "com/limelight/xbox/Xbox${it}Test.kt" } + listOf("State", "Ways").map { "com/limelight/shell/xbox/XboxCloud${it}Test.kt" })
+        include(listOf("Account", "Connection", "Consoles", "Library", "Servers", "Sound", "TokenStore").map { "com/limelight/xbox/Xbox${it}Test.kt" } + listOf("State", "Ways").map { "com/limelight/shell/xbox/XboxCloud${it}Test.kt" } + "com/limelight/ps/PsMicrophoneTest.kt")
         // What the settings say with the cloud, which only a debug build has
         if (delosDebug.get()) include("com/limelight/xbox/XboxPlanPictureTest.kt")
         val androidOnly = Regex("^(import (androidx\\.test|org\\.robolectric|org\\.mockito|org\\.junit\\.runner)\\.|@RunWith|@Config).*")

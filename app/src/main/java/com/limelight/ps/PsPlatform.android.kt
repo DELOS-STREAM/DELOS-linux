@@ -45,11 +45,17 @@ internal fun openPsHaptics(context: Context): PsHaptics? = DualSenseHaptics.open
 
 /** The device microphone as 16-bit mono PCM ([PsMicrophone]). */
 internal interface PsMicInput : AutoCloseable {
+    /** Begins to record; false when the device does not. */
+    fun start(): Boolean
+
+    /** Ends the recording from any thread: a [read] that waits returns. */
+    fun stop()
+
     /** Reads up to [count] samples into [pcm] from [offset]; blocks until some are there. The samples read, or 0 or less on an error. */
     fun read(pcm: ShortArray, offset: Int, count: Int): Int
 }
 
-/** The voice source (with the platform's echo cancelling) at [rate] Hz, buffering at least [minSamples]; null when it is unavailable. */
+/** The voice source (with the platform's echo cancelling) at [rate] Hz, buffering at least [minSamples], not recording yet; null when it is unavailable. */
 @SuppressLint("MissingPermission")
 internal fun openPsMicInput(rate: Int, minSamples: Int): PsMicInput? {
     val min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -58,11 +64,13 @@ internal fun openPsMicInput(rate: Int, minSamples: Int): PsMicInput? {
             maxOf(min, minSamples * 2))
     }.getOrNull()
     if (record == null || record.state != AudioRecord.STATE_INITIALIZED) { record?.release(); return null }
-    record.startRecording()
     return object : PsMicInput {
+        // Another app may hold the microphone, or the system refuse it: then it stays stopped and every read returns at once
+        override fun start() = runCatching { record.startRecording() }.isSuccess && record.recordingState == AudioRecord.RECORDSTATE_RECORDING
+        override fun stop() { runCatching { record.stop() } }
         override fun read(pcm: ShortArray, offset: Int, count: Int) = record.read(pcm, offset, count)
         override fun close() {
-            runCatching { record.stop() }
+            stop()
             record.release()
         }
     }

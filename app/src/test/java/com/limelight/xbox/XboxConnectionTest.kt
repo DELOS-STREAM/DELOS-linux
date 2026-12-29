@@ -68,7 +68,7 @@ class XboxConnectionTest {
     }
 
     /** The device's microphone: what was sent into it goes to the stream. Null: DELOS may not record. */
-    private var openMicrophone: (((ByteArray) -> Unit) -> AutoCloseable)? = { send -> voice = send; AutoCloseable { voice = null } }
+    private var openMicrophone: (((ByteArray) -> Unit, () -> Unit) -> AutoCloseable)? = { send, _ -> voice = send; AutoCloseable { voice = null } }
     private var voice: ((ByteArray) -> Unit)? = null
 
     /** The setting is on and the service answers the second offer with [answers], in this order; null: not yet. */
@@ -153,6 +153,21 @@ class XboxConnectionTest {
         assertEquals(1, heard.count { it == "displayMessage no voice" })
         assertEquals("connectionTerminated -1", heard.last())
         assertEnded()
+    }
+
+    @Test fun aMicrophoneThatDiesSaysSoInTheMenuAndTheStreamGoesOn() {
+        microphone(takes)
+        lateinit var died: () -> Unit
+        openMicrophone = { _, failed -> died = failed; AutoCloseable {} }
+        lateinit var connection: XboxConnection
+        val seen = ArrayList<Pair<Boolean, Boolean>>()
+        fun look() { seen += connection.microphoneAvailable to connection.microphoneRefused }
+        play = { clock.after(30_000) { look(); died(); look() } }
+        connection = connection()
+        untilItEnds(connection)
+        assertEquals(listOf(true to false, false to true), seen)
+        assertEquals("the service took it: no word against it", 0, heard.count { it.startsWith("displayMessage") })
+        assertEquals(180, asked)
     }
 
     @Test fun withoutThePermissionNothingIsAskedOfTheService() {

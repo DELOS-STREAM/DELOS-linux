@@ -47,12 +47,18 @@ internal fun openPsHaptics(context: Context): PsHaptics? = PsDesktopPlatform.hap
 
 /** The device microphone as 16-bit mono PCM ([PsMicrophone]). */
 internal interface PsMicInput : AutoCloseable {
+    /** Begins to record; false when the device does not. */
+    fun start(): Boolean
+
+    /** Ends the recording from any thread: a [read] that waits returns. */
+    fun stop()
+
     /** Reads up to [count] samples into [pcm] from [offset]; blocks until some are there. The samples read, or 0 or less on an error. */
     fun read(pcm: ShortArray, offset: Int, count: Int): Int
 }
 
 /**
- * The default recording device through Java Sound at [rate] Hz, 16-bit little-endian mono, buffering at least [minSamples]; null when
+ * The default recording device through Java Sound at [rate] Hz, 16-bit little-endian mono, buffering at least [minSamples], not recording yet; null when
  * there is none or it is busy.
  */
 internal fun openPsMicInput(rate: Int, minSamples: Int): PsMicInput? {
@@ -60,11 +66,13 @@ internal fun openPsMicInput(rate: Int, minSamples: Int): PsMicInput? {
     val line = runCatching {
         (AudioSystem.getTargetDataLine(format) as TargetDataLine).apply {
             open(format, minSamples * 2)
-            start()
         }
     }.getOrNull() ?: return null
     return object : PsMicInput {
         private var bytes = ByteArray(0)
+
+        override fun start(): Boolean { line.start(); return line.isOpen }
+        override fun stop() { runCatching { line.stop() } }
 
         override fun read(pcm: ShortArray, offset: Int, count: Int): Int {
             if (bytes.size < count * 2) bytes = ByteArray(count * 2)
@@ -74,7 +82,7 @@ internal fun openPsMicInput(rate: Int, minSamples: Int): PsMicInput? {
         }
 
         override fun close() {
-            runCatching { line.stop() }
+            stop()
             line.close()
         }
     }

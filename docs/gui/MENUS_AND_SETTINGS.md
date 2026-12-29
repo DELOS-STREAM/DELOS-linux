@@ -531,6 +531,7 @@ subscription can set a lower limit in the cloud (12 Mbit/s for every plan but Ul
 4. The choice is kept for each account. A server that is not offered any more stands under Automatic as unavailable, still checked, and one that refused a start rests for 30
    minutes: Automatic plays, the row's help says why, and a refusal is told in the stream too. It rests, and the player is told, only once Automatic
    started the same game: a refusal of both is the game's or the account's. A refusal of the look at the running sessions counts like one of the start.
+   The start card then asks Microsoft's own server what runs and how long the wait is, because the game would play there.
    What refused one account is forgotten when it signs out.
 5. The saved server is shown, checked and focused from the start. Until the login has told the servers, and without a network, it stands in the list
    alone under Automatic.
@@ -549,7 +550,8 @@ prefers HEVC gets H.264, also when DELOS declares that it takes HEVC on a 3840 Ã
 **Microphone** (Sound, off by default, the row and the permission as on the PlayStation side). It is asked for in the running session: three seconds after the first
 picture a second offer adds one Opus voice to the sound section (`XboxRun.offerMicrophone`, `XboxMicrophone`). The transport hears of it only once the answer took it,
 so a refusal, or no answer within 20 s, leaves the stream as it was: a toast says so once, and the stream menu's row reads "Unavailable" until the end. Muted there, with
-another app in front or in a small window, the device's microphone is closed, not only silent. While the setting is off no second offer is made.
+another app in front or in a small window, the device's microphone is closed, not only silent. A microphone of the device that cannot be opened, or
+dies, reads "Unavailable" too, without the toast; on the PlayStation side its row goes. While the setting is off no second offer is made.
 
 ### 9.1 Tabs are touch only
 

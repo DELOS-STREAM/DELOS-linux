@@ -50,7 +50,7 @@ internal class XboxConnection(
     /** What the player reads when the service did not take the microphone. */
     private val microphoneNotice: () -> String = { "" },
     /** Opens the device's microphone, whose Opus packets go to what it is given; null when DELOS may not record. */
-    private val openMicrophone: (((ByteArray) -> Unit) -> AutoCloseable)? = null,
+    private val openMicrophone: ((send: (ByteArray) -> Unit, failed: () -> Unit) -> AutoCloseable)? = null,
     /** Runs something beside the stream until it is closed. */
     private val beside: (() -> Unit) -> AutoCloseable = { work -> thread(name = "xbox-microphone", isDaemon = true) { work() }.let { AutoCloseable { it.interrupt() } } },
     /** How many pictures the decoder gave back and how many were shown since the start. */
@@ -131,6 +131,8 @@ internal class XboxConnection(
                     val stream = XboxRun(session, streamSettings, factory, media, store, clock, log, { UUID.randomUUID().toString() }, report, progress)
                     run = stream
                     microphone = microphoneOf(stream)
+                    // Again: it may have changed before there was a microphone to tell
+                    microphone?.inFront = inFront
                     stream.controllers(controllers)
                     stream.run()
                 } finally {
@@ -291,8 +293,8 @@ internal class XboxConnection(
         if (!settings.getBoolean(PsPrefs.MICROPHONE, false)) return null
         val open = openMicrophone ?: return null.also { log.line("microphone: on in the settings but not permitted") }
         val source = kotlin.random.Random.nextInt(1, Int.MAX_VALUE)
-        return XboxMicrophone({ stream.offerMicrophone(source) }, { open { stream.microphone(it, MICROPHONE_SAMPLES) } },
-            { if (running) listener.displayMessage(microphoneNotice()) }, log, beside).also { it.inFront = inFront }
+        return XboxMicrophone({ stream.offerMicrophone(source) }, { failed -> open({ stream.microphone(it, MICROPHONE_SAMPLES) }, failed) },
+            { if (running) listener.displayMessage(microphoneNotice()) }, log, beside)
     }
 
     @Volatile private var inFront = true
@@ -481,7 +483,7 @@ internal class XboxConnection(
                     String.format(Locale.getDefault(), "%.1f", PsPrefs.gigabytesPerHour(kbps))) } else null,
                 { minutes -> context.getString(R.string.xbox_cloud_wait, minutes) }, { context.getString(R.string.xbox_idle_warning) }, { XboxLeftSessions.endLater(service) }, { name -> context.getString(R.string.xbox_server_refused, com.limelight.shell.xbox.serverName(context.resources::getString, Locale.getDefault(), name)) }, { context.getString(R.string.xbox_open_refused) },
                 { context.getString(R.string.xbox_microphone_refused) },
-                if (microphonePermitted(context)) { send -> PsMicrophone(MICROPHONE_SAMPLES, send).also { it.start() } } else null,
+                if (microphonePermitted(context)) { send, failed -> PsMicrophone(MICROPHONE_SAMPLES, failed = failed, send = send).also { it.start() } } else null,
                 decodedAndShown = decodedAndShown, decodeTime = decodeTime)
         }
 

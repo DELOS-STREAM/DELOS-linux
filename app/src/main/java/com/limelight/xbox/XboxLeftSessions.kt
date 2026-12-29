@@ -145,10 +145,18 @@ internal class XboxLeftSessions(private val store: XboxStore, private val log: X
     /** A session of the service's list; [title]: what it plays, when the list says so. Personal: never logged. */
     class Active(val address: String, val title: String?)
 
-    fun activeSessions(offering: XboxOffering): List<Active> {
+    /**
+     * [active] with what plays. [lenient]: where the chosen server refuses, the list of the service's own counts alone, since a start would go there
+     * ([XboxSession.start]); else the refusal is thrown.
+     */
+    fun activeSessions(offering: XboxOffering, lenient: Boolean = false): List<Active> {
         val api = api(offering)
         val bases = api.cloudBases()
-        val here = listed(api, offering, bases.first())
+        val here = try { listed(api, offering, bases.first()) } catch (e: XboxException) {
+            if (!lenient || bases.size == 1 || e.failure !in XboxRegions.REFUSALS) throw e
+            log.line("$ACTIVE: the chosen region refused (${e.message}), the service's default counts")
+            return listed(api, offering, bases.last())
+        }
         // With a server the player chose: what a device started on the service's own is there. A look that fails keeps no start back
         val there = bases.drop(1).flatMap { base ->
             try { listed(api, offering, base) } catch (e: XboxException) {

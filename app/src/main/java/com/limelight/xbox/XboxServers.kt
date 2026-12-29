@@ -170,7 +170,9 @@ internal class XboxLiveServers(private val tokens: () -> XboxTokens, private val
             null
         }
         if (regions == null) {
+            // The numbers go, and the round that brought them is none any more
             flow.value = withChoice(CloudServers(failed = true))
+            roundAt = null
             return false
         }
         val automatic = (regions.firstOrNull { it.default } ?: regions.first()).name

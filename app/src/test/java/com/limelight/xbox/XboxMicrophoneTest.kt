@@ -13,9 +13,11 @@ class XboxMicrophoneTest {
     private var open = 0
     private var refusals = 0
     private var cancelled = false
+    /** What the microphone opened last says when it dies. */
+    private var dies = {}
     private var pending: (() -> Unit)? = null
     private var offer: () -> String? = { null }
-    private val microphone = XboxMicrophone({ offer() }, { opened++; open++; AutoCloseable { open-- } }, { refusals++ }, XboxLog { lines += it }) { work ->
+    private val microphone = XboxMicrophone({ offer() }, { failed -> opened++; open++; dies = failed; AutoCloseable { open-- } }, { refusals++ }, XboxLog { lines += it }) { work ->
         assertEquals("asked for once", null, pending)
         pending = work
         AutoCloseable { cancelled = true }
@@ -54,6 +56,29 @@ class XboxMicrophoneTest {
         microphone.muted = true
         taken()
         assertEquals(State.ON to 0, microphone.state to opened)
+    }
+
+    @Test fun aMicrophoneThatDiesIsUnavailableAndNoRefusalOfTheService() {
+        taken()
+        dies()
+        assertEquals(listOf(State.UNAVAILABLE, 0, 0), listOf(microphone.state, open, refusals))
+        microphone.muted = true
+        microphone.muted = false
+        assertEquals("not tried again in this stream", 1, opened)
+        assertTrue(lines.toString(), lines.any { "gives nothing" in it })
+    }
+
+    @Test fun oneThatWasClosedBeforeItDiedIsNoneOfTheNextOnes() {
+        taken()
+        val first = dies
+        microphone.muted = true
+        first()
+        microphone.muted = false
+        first()
+        assertEquals(State.ON to 1, microphone.state to open)
+        microphone.close()
+        dies()
+        assertEquals(State.CLOSED, microphone.state)
     }
 
     @Test fun aRefusalIsSaidOnceAndOpensNothing() {

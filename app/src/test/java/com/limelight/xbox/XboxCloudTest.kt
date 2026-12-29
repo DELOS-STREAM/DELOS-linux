@@ -198,6 +198,32 @@ class XboxCloudTest {
         assertEquals(0 to "Second", service.count("session start") to tokens.region(XboxOffering.CLOUD).name)
     }
 
+    /** The patience with a service that does not answer begins with the question, not with an old one that got no answer either. */
+    @Test fun anAnswerLostLongAgoDoesNotCostTheMicrophone() {
+        states("ReadyToConnect", "Provisioned")
+        service.override = { r, before -> when (r.step) {
+            "candidates" -> throw java.io.IOException("lost")
+            "microphone answer" -> if (before == 0) throw java.io.IOException("lost") else FakeService.ok(json("exchangeResponse" to json("sdp" to "second").toString()))
+            "microphone offer" -> FakeService.ok(json())
+            else -> null
+        } }
+        session().use {
+            it.play()
+            assertNull(it.candidates())
+            clock.sleep(XboxSession.PATIENCE_MS)
+            assertEquals("second", it.exchangeMicrophone("offer", "first").text("sdp"))
+        }
+    }
+
+    @Test fun theDefaultGetsThePatienceAChosenServerUsedUp() {
+        store.server = "Second"
+        states("ReadyToConnect", "Provisioned")
+        var lost = 0
+        service.override = { r, _ -> if (r.step == "session state" && ("second." in r.url || lost++ == 0)) FakeService.error(503, "Down") else null }
+        telling().use { it.play() }
+        assertEquals("First" to listOf("Second"), tokens.region(XboxOffering.CLOUD).name to refusals)
+    }
+
     @Test fun aRefusalOfEveryServerIsNoneOfTheChosenOnes() {
         store.server = "Second"
         for ((name, answer) in listOf("NoPlaytime" to FakeService.error(400, "NoPlaytime"), "Down" to FakeService.error(503, "Down"))) {

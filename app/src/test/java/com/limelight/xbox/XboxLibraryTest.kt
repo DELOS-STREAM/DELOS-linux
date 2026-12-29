@@ -760,6 +760,37 @@ class XboxLibraryTest {
         assertFalse("nobody knows whether one runs", library.endRunning())
     }
 
+    /** The start card must know what the stream will meet once it goes to the service's own server ([XboxSession.start]). */
+    @Test fun aChosenServerThatRefusesDoesNotHideWhatRunsOnTheDefault() = runBlocking {
+        val library = library()
+        library.shown()
+        store.server = "Second"
+        val runs = FakeService.ok(json("results" to listOf(json("sessionPath" to "v5/sessions/cloud/tv", "titleId" to "TGAME3"))))
+        fun chosen(r: XboxRequest) = "second.xboxlive.com" in r.url
+        for (status in listOf(401, 403, 500, 503)) {
+            special = { r -> if (chosen(r)) HttpsAnswer(status, "") else if (r.step == "active sessions" && "/cloud/" in r.url) runs else null }
+            assertEquals("HTTP $status", "GAME3" to 1, library.running()!!.run { game?.id to sessions })
+            assertEquals("HTTP $status: the wait where it will play", 6, library.wait("GAME1"))
+        }
+        assertTrue("and it can be ended", library.endRunning())
+        assertEquals("https://first.xboxlive.com/v5/sessions/cloud/tv", service.requests.last { it.step == "session end" }.url)
+        // Nothing runs, and the start is offered
+        special = { r -> if (chosen(r)) HttpsAnswer(500, "") else null }
+        assertEquals(0 to 6, library.running()!!.sessions to library.wait("GAME1"))
+        assertEquals("the chosen one is not blamed for a look", "Second", tokens.region(XboxOffering.CLOUD).name)
+        // Neither server answers: nobody knows
+        special = { r -> if (r.step == "active sessions" || r.step == "waiting time") HttpsAnswer(500, "") else null }
+        assertNull(library.running())
+        assertNull(library.wait("GAME1"))
+        // The stream does not go elsewhere without a network, so the card does not promise it
+        special = { r -> if (chosen(r)) throw IOException("offline") else null }
+        assertNull(library.running())
+        assertNull(library.wait("GAME1"))
+        // A chosen server that answers without a number is not corrected by another one's
+        special = { r -> if (chosen(r) && r.step == "waiting time") FakeService.ok(json()) else null }
+        assertNull(library.wait("GAME1"))
+    }
+
     @Test fun ratingsAndTimeToBeatOfTheOneGameThatIsLookedAt() = runBlocking {
         entries = listOf(MetadataCandidate(7, "GAME GAME1", 2026), MetadataCandidate(8, "Game GAME1 II", 2026))
         val library = library()

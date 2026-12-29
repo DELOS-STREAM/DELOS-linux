@@ -8,6 +8,9 @@ package com.limelight.xbox
 internal object XboxRegions {
     const val REFUSED_MS = 30 * 60_000L
 
+    /** What may only be true of a region that was chosen: the service's default gets a try. */
+    val REFUSALS = setOf(XboxFailure.REFUSED, XboxFailure.CANNOT_START, XboxFailure.SERVICE_DOWN, XboxFailure.UNREADABLE)
+
     private val refused = HashMap<String, Long>()
 
     fun of(regions: List<XboxRegion>, chosen: String?, now: Long): XboxRegion {

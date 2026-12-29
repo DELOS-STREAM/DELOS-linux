@@ -751,7 +751,8 @@ class PsConnection(context: Context, private val consoleId: String, private val 
             return
         }
         runCatching { ctrl?.send(PsCtrl.MIC_CONNECT, byteArrayOf(0, 0)) }
-        microphone = PsMicrophone { frame -> stream?.sendMicrophone(frame) }.also { it.start() }
+        // One that died is none in the stream menu either
+        PsMicrophone(failed = { microphone = null }) { frame -> stream?.sendMicrophone(frame) }.also { microphone = it }.start()
     }
 
     /** Mutes or unmutes the microphone: capture stops sending and the console shows the state (MIC_TOGGLE, 4.5). */
