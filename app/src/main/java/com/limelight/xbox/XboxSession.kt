@@ -87,7 +87,7 @@ internal class XboxQueue(val state: String, val waitSeconds: Long?)
 
 /**
  * One session on a console or in the cloud (5): play, state, connect, the offer and candidate exchange, keepalive and delete. [close] must run on every
- * way out. Blocking, from one thread; only the keepalive has its own.
+ * way out. Blocking, from one thread; only the keepalive and the microphone's offer have their own.
  */
 internal class XboxSession(private val api: XboxApi, private val tokens: XboxTokens, private val store: XboxStore, private val clock: XboxClock,
                            private val log: XboxLog, /** The service did not confirm the end: somebody has to try again. */
@@ -126,23 +126,28 @@ internal class XboxSession(private val api: XboxApi, private val tokens: XboxTok
         if (cloud) {
             title = target.id
             log.hide(title)
-            // A second one would end what plays on another device of the account: the player decides that before (XboxCloud)
-            if (left.active(api.offering).isNotEmpty()) throw XboxException(XboxFailure.REFUSED, ACTIVE, 200, "other_session")
         }
         val startedAt = clock.now()
         val limit = if (cloud) XboxStateMachine.CLOUD_LIMIT_MS else if (asleep) XboxStateMachine.WAKE_LIMIT_MS else XboxStateMachine.START_LIMIT_MS
         var attempt = 0
+        var looked = !cloud
+        var refused: XboxRegion? = null
         while (true) {
             attempt++
             try {
+                if (!looked) {
+                    // A second one would end what plays on another device of the account: the player decides that before (XboxCloud)
+                    if (left.active(api.offering).isNotEmpty()) throw XboxException(XboxFailure.REFUSED, ACTIVE, 200, OTHER_SESSION)
+                    looked = true
+                }
                 play(target, locale, timezoneOffsetMinutes)
                 provision(limit)
                 break
             } catch (e: XboxException) {
-                val refusing = api.region
-                if (cloud && e.failure in REGION_REFUSALS && api.refuseRegion()) {
+                val refusing = if (cloud && e.failure in REGION_REFUSALS && e.code != OTHER_SESSION) api.leaveRegion() else null
+                if (refusing != null) {
                     log.line("start: the chosen region refused (${e.message}), now the service's default")
-                    refusing?.let { serverRefused(it.name) }
+                    refused = refusing
                     delete()
                     continue
                 }
@@ -153,6 +158,11 @@ internal class XboxSession(private val api: XboxApi, private val tokens: XboxTok
                 delete()
                 clock.sleep(RETRY_MS)
             }
+        }
+        // Only now it is known that it was the region, not the account or the game: it rests, and the player is told
+        refused?.let {
+            tokens.refuse(it)
+            serverRefused(it.name)
         }
         startMs = clock.now() - startedAt
         startKeepalive(KEEPALIVE_MS)
@@ -297,23 +307,32 @@ internal class XboxSession(private val api: XboxApi, private val tokens: XboxTok
     }
 
     /** Sends the offer and waits for the answer; returns its `exchangeResponse`. */
-    fun exchangeOffer(sdp: String): JsonObject {
-        val sent = own(OFFER, "POST", "sdp", parseObject(XboxExchange.offerBody(sdp)))
-        if (!sent.ok) throw refusal(OFFER, sent)
-        log.line("$OFFER: HTTP ${sent.code}")
-        val until = clock.now() + ANSWER_LIMIT_MS
+    fun exchangeOffer(sdp: String): JsonObject = exchange(OFFER, ANSWER, XboxExchange.offerBody(sdp), ANSWER_LIMIT_MS)
+
+    /**
+     * The same for the second offer, the one with the microphone (11), while the stream runs: from a thread of its own, once nothing else asks.
+     * [first]: the description of the first answer, which the service may still hold.
+     */
+    fun exchangeMicrophone(sdp: String, first: String): JsonObject =
+        exchange(MICROPHONE_OFFER, MICROPHONE_ANSWER, XboxExchange.microphoneBody(sdp), MICROPHONE_LIMIT_MS, old = first)
+
+    private fun exchange(offer: String, answer: String, body: String, limitMs: Long, old: String? = null): JsonObject {
+        val sent = own(offer, "POST", "sdp", parseObject(body))
+        if (!sent.ok) throw refusal(offer, sent)
+        log.line("$offer: HTTP ${sent.code}")
+        val until = clock.now() + limitMs
         while (clock.now() < until) {
             clock.sleep(ANSWER_EVERY_MS)
-            val response = poll(ANSWER, "sdp") ?: continue
-            val exchange = parseObject(response) ?: throw XboxException(XboxFailure.UNREADABLE, ANSWER, 200)
+            val response = poll(answer, "sdp") ?: continue
+            val exchange = parseObject(response) ?: throw XboxException(XboxFailure.UNREADABLE, answer, 200)
             if (exchange.text("sdp").isNullOrBlank()) {
                 val code = errorCode(response)
-                log.line("$ANSWER: no description ${code.orEmpty()} ${XboxLog.fields(exchange)}")
-                throw XboxException(XboxFailure.REFUSED, ANSWER, 200, code ?: "no_sdp")
+                log.line("$answer: no description ${code.orEmpty()} ${XboxLog.fields(exchange)}")
+                throw XboxException(XboxFailure.REFUSED, answer, 200, code ?: "no_sdp")
             }
-            return exchange
+            if (old == null || exchange.text("sdp") != old) return exchange
         }
-        throw XboxException(XboxFailure.TIMED_OUT, ANSWER)
+        throw XboxException(XboxFailure.TIMED_OUT, answer)
     }
 
     fun sendCandidates(candidates: List<XboxCandidate>, usernameFragment: String) {
@@ -414,10 +433,14 @@ internal class XboxSession(private val api: XboxApi, private val tokens: XboxTok
         private const val CONNECT = "session connect"
         private const val OFFER = "offer"
         private const val ANSWER = "answer"
+        private const val MICROPHONE_OFFER = "microphone offer"
+        private const val MICROPHONE_ANSWER = "microphone answer"
         private const val CANDIDATES = "candidates"
         private const val CONFIGURATION = "session configuration"
         private const val KEEPALIVE = "keepalive"
         private const val ACTIVE = "active sessions"
+        /** Our own code: another device of the account plays. */
+        private const val OTHER_SESSION = "other_session"
         /** Waiting for a machine of the cloud, and one that is being made ready. */
         const val QUEUE = "WaitingForResources"
         const val MACHINE = "Provisioning"
@@ -427,6 +450,7 @@ internal class XboxSession(private val api: XboxApi, private val tokens: XboxTok
         const val STATE_EVERY_MS = 1_000L
         const val ANSWER_EVERY_MS = 500L
         const val ANSWER_LIMIT_MS = 60_000L
+        const val MICROPHONE_LIMIT_MS = 20_000L
         const val KEEPALIVE_MS = 20_000L
         /** How long the answers of a start may fail to come: a Wi-Fi that changes, a server that restarts. */
         const val PATIENCE_MS = 30_000L

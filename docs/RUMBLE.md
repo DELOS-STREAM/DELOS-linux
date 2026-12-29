@@ -129,6 +129,8 @@ ends a rumble of its own. On the device a host value plays like this:
   context (a device change) end it. Both cancel through the vibrator object that played the effect: the system compares the
   binder token of that object (`VibratorManagerService.cancelVibrate(usageFilter, token)`), so a `cancel()` through another
   vibrator object does not reach it.
+- What this device plays for player 1 (touch play, or in place of a pad that cannot rumble) also ends when player 1's last pad is
+  removed, or when a pad takes over from the touch controls, then before the pad's own value starts.
 
 `ControllerHandler.stop()` stops the playback for good: a rumble event that races it can no longer vibrate, because the playback
 checks its stopped flag under the lock that also covers the vibrate call, and `stopped` is volatile (the native rumble thread

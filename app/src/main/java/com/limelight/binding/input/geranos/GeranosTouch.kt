@@ -151,6 +151,10 @@ class GeranosTouch(layout: GeranosLayout, private val onPress: (GeranosButton) -
         var heldX = 0f
         var heldY = 0f
         var edge = false
+
+        /** Where it rested as the layout moved under it, until it moves by itself. */
+        var restX = Float.NaN
+        var restY = 0f
     }
 
     private class Press(val at: Long) { var count = 1; var upAt = NEVER }
@@ -196,7 +200,10 @@ class GeranosTouch(layout: GeranosLayout, private val onPress: (GeranosButton) -
 
     /** The same controls stand elsewhere from now on. Every finger keeps what it holds. */
     fun moveTo(next: GeranosLayout) {
-        for (finger in fingers.values) finger.control = finger.control?.let { held -> next.controls.first { it.button == held.button } }
+        for (finger in fingers.values) {
+            finger.control = finger.control?.let { held -> next.controls.first { it.button == held.button } }
+            finger.restX = finger.x; finger.restY = finger.y
+        }
         left.moveHome(next.stickX, next.stickY)
         right?.moveHome(next.rightX, next.rightY)
         layout = next
@@ -255,6 +262,9 @@ class GeranosTouch(layout: GeranosLayout, private val onPress: (GeranosButton) -
         if (finger.waiting && !settle(finger, now)) return
         val control = finger.control
         if (finger.role == Role.BUTTON && control?.slide == true) {
+            // Under a resting finger may lie another button since the layout moved: only its own way takes it there
+            if (hypot(x - finger.restX, y - finger.restY) <= HOLD_MM) return
+            finger.restX = Float.NaN
             val next = layout.at(x, y, ::shown)
             if (next != null && next !== control && next.slide) { release(control, now); finger.control = next; press(next, now) }
             return

@@ -560,13 +560,25 @@ size_t xs_rtcp_reference_time(uint8_t *out, size_t capacity, int64_t now_us) {
     return 20;
 }
 
-size_t xs_rtcp_sdes(uint8_t *out, size_t capacity, const char *cname) {
+size_t xs_rtcp_sender_report(uint8_t *out, size_t capacity, uint32_t ssrc, int64_t unix_us, uint32_t timestamp, uint32_t packets, uint32_t octets) {
+    if (capacity < 28) return 0;
+    write32(out + 4, ssrc);
+    write32(out + 8, (uint32_t)(unix_us / 1000000 + 2208988800)); // NTP counts from 1900
+    write32(out + 12, (uint32_t)(((uint64_t)(unix_us % 1000000) << 32) / 1000000));
+    write32(out + 16, timestamp);
+    write32(out + 20, packets);
+    write32(out + 24, octets);
+    rtcp_header(out, 0, 200, 28);
+    return 28;
+}
+
+size_t xs_rtcp_sdes(uint8_t *out, size_t capacity, uint32_t ssrc, const char *cname) {
     size_t length = strlen(cname);
     if (length > 255) return 0;
     size_t size = (8 + 2 + length + 1 + 3) & ~(size_t)3; // the item list ends with at least one zero byte
     if (capacity < size) return 0;
     memset(out, 0, size);
-    write32(out + 4, XS_RTCP_SENDER_SSRC);
+    write32(out + 4, ssrc);
     out[8] = 1; // CNAME
     out[9] = (uint8_t)length;
     memcpy(out + 10, cname, length);

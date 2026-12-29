@@ -304,6 +304,7 @@ class StreamMenu(private val game: StreamSession) {
         override val cloudHours get() = game.cloudHours
         override val leavingQuits get() = game.console?.leavingQuits == true
         override val microphoneAvailable get() = game.console?.microphoneAvailable == true
+        override val microphoneRefused get() = game.console?.microphoneRefused == true
         override val microphoneMuted get() = game.console?.microphoneMuted != false
         override fun setMicrophoneMuted(muted: Boolean) { game.console?.setMicrophoneMuted(muted) }
         override val gyroAimAvailable get() = game.console?.gyroAimAvailable == true

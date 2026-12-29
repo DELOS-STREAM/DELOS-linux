@@ -170,13 +170,39 @@ class XboxCloudLayoutTest {
         }
     }
 
-    @Test fun aShortListNeverLeavesThePageHalfFolded() {
-        for ((name, stage) in shapes) for (count in 1..8) {
-            val layout = XboxCloudLayout(stage, true)
+    /**
+     * With few playable games the head folds only as far as they need (final review, V6): every cover whole with its focus, the player either
+     * there or gone, at least half of the cards played last in sight, or else the tabs at the top as over a long list.
+     */
+    @Test fun aShortListFoldsTheHeadOnlyAsFarAsItNeeds() {
+        for ((name, base) in shapes) for (scale in listOf(1f, 1.2f, 1.3f)) for (recent in listOf(true, false)) for (count in 1..12) {
+            val stage = base.copy(stageWidth = max(base.stageWidth / scale, 1080f), stageHeight = max(base.stageHeight / scale, 720f))
+            val layout = XboxCloudLayout(stage, recent)
+            val at = "$name at $scale, $count games, recent $recent"
+            val ring = XboxCloudLayout.COVER.reach(layout.coverHeight)
+            val whole = layout.gridY + layout.rows(count) * layout.pitch - layout.gapY + ring - layout.bottom
             val y = layout.rest(0, 0f, count)
-            assertTrue("$name with $count games rests at $y", y == layout.opening || y == layout.fold)
-            assertEquals("$name: and can scroll there", max(y, layout.end(count)), layout.end(count), 0f)
+            if (whole <= layout.opening) assertEquals("$at: everything fits, the head stays", layout.opening, y, 0f)
+            if (y >= layout.fold) continue
+            assertTrue("$at rests at $y and needs $whole", y >= whole || y == layout.opening)
+            for (row in 0 until layout.rows(count)) if (y > layout.opening) assertEquals("$at: the page stands still under the focus", y, layout.rest(row, y, count), 0f)
+            if (y > layout.opening) {
+                assertTrue("$at: the player is gone", y >= layout.rowY)
+                assertTrue("$at: the cards are in sight", y - layout.rowY - layout.cardY <= layout.cardHeight / 2)
+                assertEquals("$at: a finger scrolls no further", y, layout.end(count), 0f)
+            }
+            assertTrue("$at: and can scroll there", layout.end(count) >= y || y == layout.opening)
         }
+        val few = shapes.mapValues { (_, stage) -> XboxCloudLayout(stage, true).run { rest(0, 0f, 3) < fold } }
+        assertEquals("three games leave the cards in sight", mapOf("16:9" to true, "square" to true, "4:3" to true, "short" to false, "phone" to false, "tablet" to true), few)
+    }
+
+    @Test fun aShortListKeepsThePlaceOfALongerOneUntilItGlidesBack() {
+        val layout = XboxCloudLayout(shapes.getValue("16:9"), true)
+        val need = layout.end(3)
+        assertTrue(need < layout.fold)
+        assertEquals("room to stand where the long list stood", layout.fold - need, layout.tail(3, layout.fold) - layout.tail(3), .01f)
+        assertEquals("and none once it is back", layout.tail(3), layout.tail(3, need), .01f)
     }
 
     /** The focused card says its game: with the app's own font, in the size the text has on the stage. */

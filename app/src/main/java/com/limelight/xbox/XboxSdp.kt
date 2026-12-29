@@ -30,12 +30,13 @@ internal object XboxOffer {
 
     fun videoSection(profile: XboxOfferProfile, bitsPerSecond: Int): String = lines(videoHead(profile, bitsPerSecond) + video(profile))
 
-    fun build(profile: XboxOfferProfile, bitsPerSecond: Int, peer: XboxLocalPeer): String {
+    /** The offer; with a [microphone], the SSRC of the player's voice, the second one of the running session (11). */
+    fun build(profile: XboxOfferProfile, bitsPerSecond: Int, peer: XboxLocalPeer, microphone: Int? = null): String {
         val transport = listOf("a=rtcp:9 IN IP4 0.0.0.0", "a=ice-ufrag:${peer.usernameFragment}", "a=ice-pwd:${peer.password}", "a=ice-options:trickle",
             "a=fingerprint:sha-256 ${peer.fingerprint}", "a=setup:active")
         return lines(
-            listOf("v=0", "o=- ${peer.sessionId} 2 IN IP4 127.0.0.1", "s=-", "t=0 0", "a=group:BUNDLE 0 1 2", "a=msid-semantic: WMS") +
-                listOf("m=audio 9 UDP/TLS/RTP/SAVPF $OPUS", "c=IN IP4 0.0.0.0") + transport + audio() +
+            listOf("v=0", "o=- ${peer.sessionId} ${if (microphone == null) 2 else 3} IN IP4 127.0.0.1", "s=-", "t=0 0", "a=group:BUNDLE 0 1 2", "a=msid-semantic: WMS") +
+                listOf("m=audio 9 UDP/TLS/RTP/SAVPF $OPUS", "c=IN IP4 0.0.0.0") + transport + audio(microphone) +
                 videoHead(profile, bitsPerSecond) + transport + video(profile) +
                 listOf("m=application 9 UDP/DTLS/SCTP webrtc-datachannel", "c=IN IP4 0.0.0.0") + transport.drop(1) +
                 listOf("a=mid:2", "a=sctp-port:5000", "a=max-message-size:262144"))
@@ -43,7 +44,9 @@ internal object XboxOffer {
 
     private fun lines(all: List<String>) = all.joinToString("") { it + EOL }
 
-    private fun audio() = listOf("a=mid:0", "a=recvonly", "a=rtcp-mux", "a=rtpmap:$OPUS opus/48000/2", "a=fmtp:$OPUS minptime=10;useinbandfec=1;stereo=1")
+    private fun audio(microphone: Int? = null) = listOf("a=mid:0", if (microphone == null) "a=recvonly" else "a=sendrecv", "a=rtcp-mux", "a=rtpmap:$OPUS opus/48000/2",
+        "a=fmtp:$OPUS minptime=10;useinbandfec=1;stereo=1") +
+        microphone?.toUInt()?.let { listOf("a=ssrc:$it cname:delos", "a=ssrc:$it msid:delos microphone") }.orEmpty() // l10n-ignore
 
     private fun videoHead(profile: XboxOfferProfile, bitsPerSecond: Int): List<String> {
         val payloads = profile.formats.flatMap { listOfNotNull(it.payload, it.retransmission) }
@@ -111,6 +114,20 @@ internal class XboxDescription private constructor(private val session: List<Str
         else -> null
     }
 
+    /** Why this answer to the second offer does not take the microphone, or would change the connection the [first] one made; null when it does. */
+    fun microphoneProblem(first: XboxDescription): String? {
+        fun changed(value: (XboxDescription) -> String?) = value(this) != null && value(this) != value(first)
+        val audio = media.firstOrNull { it.kind == "audio" }
+        return when {
+            changed { it.usernameFragment } || changed { it.password } || changed { it.fingerprint?.uppercase() } -> "another_connection"
+            media.any { it.kind != "audio" && it.refused } -> "stream_refused"
+            audio == null || audio.refused -> "audio_refused"
+            audio.direction != "recvonly" && audio.direction != "sendrecv" -> "not_received"
+            audio.formats.values.none { it.substringBefore('/').equals("opus", ignoreCase = true) } -> "no_opus"
+            else -> null
+        }
+    }
+
     companion object {
         private val SAFE = setOf("a=group", "a=mid", "a=setup", "a=rtpmap", "a=fmtp", "a=rtcp-fb", "a=rtcp-mux", "a=rtcp-rsize", "a=sendrecv", "a=sendonly",
             "a=recvonly", "a=inactive", "a=sctp-port", "a=max-message-size", "a=ice-lite", "a=ice-options", "a=extmap", "a=bundle-only", "s=-", "t=0 0", "v=0")
@@ -133,6 +150,10 @@ internal object XboxExchange {
                 "numChannels" to 1, "sampleFrequencyHz" to 24000),
             "chat" to versions(1), "control" to versions(3), "input" to versions(8), "message" to versions(1)),
     ).toString()
+
+    /** The second offer (11): [sdp] with the microphone. */
+    fun microphoneBody(sdp: String): String = json(
+        "messageType" to "offer", "sdp" to sdp, "requestId" to "2", "configuration" to json("isMediaStreamsChatRenegotiation" to true)).toString()
 
     private fun versions(newest: Int) = json("minVersion" to 1, "maxVersion" to newest)
 

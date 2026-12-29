@@ -164,4 +164,5 @@
         <item>Надсилаю твій контролер авіапоштою</item>
     </string-array>
     <string name="xbox_open_refused">Консоль не відкрила гру. Її можна запустити на самій консолі.</string>
+    <string name="xbox_microphone_refused">XBOX не прийняв мікрофон. Стрім триває без нього.</string>
 </resources>

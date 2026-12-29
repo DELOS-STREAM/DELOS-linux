@@ -17,6 +17,7 @@
 #include <functional>
 #include <map>
 #include <mutex>
+#include <random>
 #include <set>
 #include <string>
 #include <thread>
@@ -359,7 +360,7 @@ public:
             const int32_t rtt = xs_round_trip_ms(&trip, nowUs());
             auto bytes = reinterpret_cast<uint8_t *>(packet.data());
             size_t size = xs_rtcp_receiver_report(bytes, packet.size(), sources.data(), sourceCount, now);
-            size += xs_rtcp_sdes(bytes + size, packet.size() - size, "delos");
+            size += xs_rtcp_sdes(bytes + size, packet.size() - size, XS_RTCP_SENDER_SSRC, "delos");
             if (videoSsrc != 0) size += xs_rtcp_remb(bytes + size, packet.size() - size, videoSsrc, bitsAsked);
             size += xs_rtcp_reference_time(bytes + size, packet.size() - size, nowUs());
             packet.resize(size);
@@ -621,6 +622,88 @@ private:
     std::thread thread;
 };
 
+// Sends the player's microphone as RTP on the audio track, whose own direction is all that changes for it
+class Microphone {
+public:
+    explicit Microphone(std::shared_ptr<rtc::Track> track) : track(std::move(track)) {}
+
+    void start(uint8_t payloadType, uint32_t newSsrc) {
+        Lock lock(mutex);
+        auto section = track->description();
+        section.setDirection(rtc::Description::Direction::SendRecv);
+        track->setDescription(std::move(section));
+        type = payloadType;
+        ssrc = newSsrc;
+        std::random_device random;
+        sequence = uint16_t(random());
+        timestamp = random();
+        packets = octets = 0;
+        on = true;
+    }
+
+    bool send(const uint8_t *packet, size_t size, uint32_t samples) {
+        Lock lock(mutex);
+        if (!on || size == 0 || size > kMaxPacket) return false;
+        const int64_t now = nowUs(), frame = int64_t(samples) * 1000 / 48;
+        // After a pause the sound's own clock has gone on, and the first packet is marked (RFC 3551, 4.1)
+        const bool begins = packets == 0 || now - lastUs > kPauseFrames * frame;
+        if (begins && packets > 0) timestamp += uint32_t((now - lastUs - frame) * 48 / 1000);
+        lastUs = now;
+        lastTimestamp = timestamp;
+        rtc::binary data(12 + size);
+        auto out = reinterpret_cast<uint8_t *>(data.data());
+        out[0] = 0x80;
+        out[1] = uint8_t(type | (begins ? 0x80 : 0));
+        out[2] = uint8_t(sequence >> 8);
+        out[3] = uint8_t(sequence);
+        for (int i = 0; i < 4; i++) {
+            out[4 + i] = uint8_t(timestamp >> (24 - 8 * i));
+            out[8 + i] = uint8_t(ssrc >> (24 - 8 * i));
+        }
+        std::memcpy(out + 12, packet, size);
+        sequence++;
+        timestamp += samples;
+        packets++;
+        octets += uint32_t(size);
+        return sendOn(std::move(data));
+    }
+
+    // Once a second while sound goes out
+    void report() {
+        Lock lock(mutex);
+        if (!on || packets == 0 || nowUs() - lastUs > 1000000) return;
+        using namespace std::chrono;
+        rtc::binary data(64);
+        auto out = reinterpret_cast<uint8_t *>(data.data());
+        const int64_t since = nowUs() - lastUs;
+        size_t size = xs_rtcp_sender_report(out, data.size(), ssrc, duration_cast<microseconds>(system_clock::now().time_since_epoch()).count(),
+                                            lastTimestamp + uint32_t(since * 48 / 1000), packets, octets);
+        size += xs_rtcp_sdes(out + size, data.size() - size, ssrc, "delos");
+        data.resize(size);
+        sendOn(std::move(data));
+    }
+
+private:
+    static constexpr size_t kMaxPacket = 1000;
+    static constexpr int64_t kPauseFrames = 5;
+
+    bool sendOn(rtc::binary data) {
+        try {
+            return track->isOpen() && track->send(std::move(data));
+        } catch (const std::exception &) {
+            return false; // the connection is going down; its state event tells
+        }
+    }
+
+    const std::shared_ptr<rtc::Track> track;
+    std::mutex mutex;
+    bool on = false;
+    uint8_t type = 0;
+    uint16_t sequence = 0;
+    uint32_t ssrc = 0, timestamp = 0, lastTimestamp = 0, packets = 0, octets = 0;
+    int64_t lastUs = 0;
+};
+
 // Hands events to the owner one at a time, and none after [stop]
 class Events {
 public:
@@ -652,6 +735,7 @@ struct xs_transport {
     std::shared_ptr<rtc::Track> audio, video;
     std::map<std::string, std::shared_ptr<rtc::DataChannel>> channels;
     std::unique_ptr<InputLoop> input;
+    std::unique_ptr<Microphone> microphone;
     std::atomic<uint32_t> rumbles{0};
 
     std::mutex timerMutex;
@@ -684,6 +768,7 @@ struct xs_transport {
                     next = (now - next > std::chrono::seconds(1) ? now : next) + std::chrono::seconds(1);
                     xs_second second;
                     receiver->second(second);
+                    microphone->report();
                     measurePath(second);
                     second.input = input->totals();
                     second.rumbles_total = rumbles;
@@ -775,6 +860,7 @@ xs_transport *xs_create(const xs_config *config, const xs_events *events, void *
     t->audio = t->peer->addTrack(rtc::Description::Media(std::string(config->audio_section)));
     t->video = t->peer->addTrack(rtc::Description::Media(std::string(config->video_section)));
     t->receiver->setSender(t->video);
+    t->microphone = std::make_unique<Microphone>(t->audio);
     for (const auto &kind : kChannels) {
         rtc::DataChannelInit init; // ordered and reliable; the stream ids follow from this order and the DTLS role
         init.protocol = kind.protocol;
@@ -846,6 +932,29 @@ void xs_set_controller_present(xs_transport *t, int index, bool present) { t->in
 void xs_set_controller(xs_transport *t, int index, const xs_pad *pad) { t->input->set(index, *pad); }
 
 void xs_set_decode_time(xs_transport *t, uint32_t ms) { t->receiver->setDecodeTime(ms); }
+
+bool xs_start_microphone(xs_transport *t, const char *sdp, uint32_t ssrc) try {
+    rtc::Description answer(sdp, rtc::Description::Type::Answer);
+    for (int i = 0; i < answer.mediaCount(); i++) {
+        auto entry = answer.media(i);
+        auto media = std::get_if<rtc::Description::Media *>(&entry);
+        if (!media || (*media)->type() != "audio" || (*media)->isRemoved()) continue;
+        const auto direction = (*media)->direction();
+        if (direction != rtc::Description::Direction::RecvOnly && direction != rtc::Description::Direction::SendRecv) continue;
+        for (int type : (*media)->payloadTypes()) {
+            const auto map = (*media)->rtpMap(type);
+            if (!map || (map->format != "opus" && map->format != "OPUS")) continue;
+            t->receiver->setAnswer(answer);
+            t->microphone->start(uint8_t(type), ssrc);
+            return true;
+        }
+    }
+    return false;
+} catch (const std::exception &) {
+    return false;
+}
+
+bool xs_send_microphone(xs_transport *t, const uint8_t *packet, size_t size, uint32_t samples) { return t->microphone->send(packet, size, samples); }
 
 void xs_keep_awake(xs_transport *t) { t->receiver->keepAwake(); }
 

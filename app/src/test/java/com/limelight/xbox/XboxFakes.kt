@@ -218,6 +218,12 @@ internal class FakeTransport(private val clock: FakeClock, val request: XboxTran
 
     override fun setAnswer(sdp: String) = true
 
+    /** The microphone: the answer and the source it was started with, and how many samples each packet was said to have. */
+    var microphone: Pair<String, Int>? = null
+    val voice = ArrayList<Int>()
+    override fun startMicrophone(answer: String, ssrc: Int): Boolean { microphone = answer to ssrc; return true }
+    override fun microphone(packet: ByteArray, samples: Int) { voice += samples }
+
     override fun addCandidate(candidate: XboxCandidate): Boolean {
         candidates += candidate
         if (candidates.size == 1) onCandidate(this)

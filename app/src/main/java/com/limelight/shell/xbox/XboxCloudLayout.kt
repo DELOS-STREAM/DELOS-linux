@@ -167,19 +167,37 @@ internal class XboxCloudLayout(stage: StageMetrics, val hasRecent: Boolean, colu
 
     fun rows(count: Int): Int = (count + columns - 1) / columns
 
-    /** The furthest the page of [count] games scrolls: the last row stands whole above the hints, its focus included. A page that has to scroll at all scrolls until the tabs stand. */
-    fun end(count: Int): Float = whole(count).let { if (it > opening && it < fold) fold else it }
+    /** The furthest the page of [count] games scrolls: the last row stands whole above the hints, its focus included. A page that needs more than a [part] of the head's room scrolls until the tabs stand. */
+    fun end(count: Int): Float = part(count) ?: whole(count).let { if (it > opening && it < fold) fold else it }
 
-    /** The room under the last row that lets a short list scroll that far. */
-    fun tail(count: Int): Float = end(count) - whole(count)
+    /**
+     * Where a list so short that it does not need the whole head's room leaves the page, whatever has the focus: the head folds only as far as
+     * the games need, so half the screen is never empty (2026-12-29). First the player goes, then the title of the games played last;
+     * their cards may lose [CARDS_GO] of their height at the content's top. Null: the list needs more.
+     */
+    private fun part(count: Int): Float? {
+        if (searching || !hasRecent) return null
+        val need = whole(count)
+        val cards = rowY + cardY
+        return when {
+            need <= opening -> opening
+            need <= rowY -> rowY
+            need <= cards + CARDS_GO * cardHeight -> max(need, cards)
+            else -> null
+        }?.takeIf { it < fold }
+    }
+
+    /** The room under the last row that lets a short list scroll that far; [at]: where the page stands now, if further, as when it comes from a longer list. */
+    fun tail(count: Int, at: Float = 0f): Float = max(end(count), min(at, fold)) - whole(count)
     private fun whole(count: Int) = max(0f, gridY + rows(count) * pitch - gapY + COVER.reach(coverHeight) - bottom)
 
     /**
      * Where the page rests with the focus in [row], coming from [y] of a grid with [count] games: the shortest way to a place where the row
      * and its focus clear both fades, halfway between them where there is only room for one. The first row goes back to the page's
-     * top only where it fits there; below it the tabs always stand at the top, so the page never rests half folded.
+     * top only where it fits there; below it the tabs always stand at the top, except over a list that needs only a [part] of the head's room.
      */
     fun rest(row: Int, y: Float, count: Int): Float {
+        part(count)?.let { return it }
         val ring = COVER.reach(coverHeight)
         if (row == 0 && gridY - opening + coverHeight + ring <= bottom) return opening
         val top0 = gridY + row * pitch
@@ -210,6 +228,9 @@ internal class XboxCloudLayout(stage: StageMetrics, val hasRecent: Boolean, colu
         /** A row is filled by covers, not by gaps (owner, 2026-12-29): the widest gap of an offered number against the usual one's. */
         const val WIDEST_GAP = 1.35f
         private const val LEAST_COVERS = 60f
+
+        /** How much of the height of the cards played last a short list may take. */
+        private const val CARDS_GO = .4f
         private const val LEAST_COVER = 160f
         private const val LOW_CARD = 104f
 

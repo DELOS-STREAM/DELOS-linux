@@ -275,6 +275,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             releaseControllerNumber(context);
             context.destroy();
             inputDeviceContexts.remove(deviceId);
+            padRemoved(context);
         }
     }
 
@@ -2497,6 +2498,13 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             return;
         }
 
+        if (controllerNumber == 0) {
+            synchronized (rumbleLock) {
+                // A pad took over from the touch controls and may rumble with the same motor: theirs ends before its own begins, not after
+                if (deviceRumbles && !playerOneHasPad && playerOneHasPad(false)) stopDeviceRumble();
+            }
+        }
+
         boolean joyConPair = isJoyConPair(controllerNumber);
         for (int i = 0; i < inputDeviceContexts.size(); i++) {
             InputDeviceContext deviceContext = inputDeviceContexts.valueAt(i);
@@ -2603,6 +2611,37 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         deviceRumbles = low != 0 || high != 0;
         rumbleDeviceFallback(low, high);
         return true;
+    }
+
+    /** Ends what this device plays for player 1. Holds rumbleLock. */
+    private void stopDeviceRumble() {
+        deviceRumbles = false;
+        rumbleDeviceFallback((short) 0, (short) 0);
+    }
+
+    /** Whether a gamepad is player 1; {@code known}: one the host knows as that, not merely one no number was given yet. */
+    private boolean playerOneHasPad(boolean known) {
+        for (int i = 0; i < inputDeviceContexts.size(); i++) {
+            InputDeviceContext context = inputDeviceContexts.valueAt(i);
+            if (context.controllerNumber == 0 && (!known || context.assignedControllerNumber)) return true;
+        }
+        for (int i = 0; i < usbDeviceContexts.size(); i++) {
+            UsbDeviceContext context = usbDeviceContexts.valueAt(i);
+            if (context.controllerNumber == 0 && (!known || context.assignedControllerNumber)) return true;
+        }
+        return false;
+    }
+
+    /** With player 1's last gamepad goes the rumble this device played in its place: the host may never send its end. */
+    private void padRemoved(InputDeviceContext pad) {
+        if (pad.controllerNumber != 0 || !pad.assignedControllerNumber || playerOneHasPad(true)) return;
+        synchronized (rumbleLock) {
+            playerOneLow = 0;
+            playerOneHigh = 0;
+            playerOneHasPad = false;
+            playerOnePadRumbles = false;
+            if (deviceRumbles) stopDeviceRumble();
+        }
     }
 
     /** A motor's unsigned 16-bit strength at the chosen device strength; what goes above 100 % is cut off. */
@@ -3727,6 +3766,7 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
             releaseControllerNumber(context);
             context.destroy();
             usbDeviceContexts.remove(controller.getControllerId());
+            padRemoved(context);
         }
     }
 

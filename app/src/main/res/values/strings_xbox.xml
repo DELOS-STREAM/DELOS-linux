@@ -169,4 +169,5 @@
         <item>Sending your controller by air mail</item>
     </string-array>
     <string name="xbox_open_refused">The console did not open the game. You can start it there yourself.</string>
+    <string name="xbox_microphone_refused">XBOX did not take the microphone. The stream goes on without it.</string>
 </resources>

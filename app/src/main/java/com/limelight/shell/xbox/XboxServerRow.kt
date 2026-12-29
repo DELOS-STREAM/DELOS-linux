@@ -73,12 +73,15 @@ private fun reading(res: ShellText, state: CloudServers, server: String?): Readi
     return Reading(when (ms) { null -> null; CloudServers.SILENT -> silent; else -> "$ms ms" }, ms == CloudServers.SILENT, listOf(silent, "888 ms")) // l10n-ignore
 }
 
-/** The list's entries: Automatic with the server Microsoft gives, the chosen one if it is not offered any more, then every server in the order of [state]. */
+/**
+ * The list's entries: Automatic with the server Microsoft gives, the chosen one if it is not offered any more, then every server in the order of [state].
+ * While the servers are not known (the login runs, or there is no network) the chosen one stands there alone.
+ */
 internal fun serverEntries(res: ShellText, state: CloudServers): List<LiveEntry> {
     fun name(server: String) = res.server(server)
     return listOf(LiveEntry(AUTOMATIC, res.getString(R.string.xbox_settings_resolution_auto), state.automatic?.let(::name), reading(res, state, state.automatic))) +
         listOfNotNull(state.chosen?.takeIf { state.gone }?.let { LiveEntry(it, name(it), res.getString(R.string.xbox_server_unavailable), enabled = false) }) +
-        state.servers.map { LiveEntry(it, name(it), if (it in state.refused) res.getString(R.string.xbox_server_refuses) else null, reading(res, state, it)) }
+        state.servers.ifEmpty { listOfNotNull(state.chosen) }.map { LiveEntry(it, name(it), if (it in state.refused) res.getString(R.string.xbox_server_refuses) else null, reading(res, state, it)) }
 }
 
 /** What the help says besides: why the chosen server does not play. */
@@ -103,7 +106,7 @@ internal fun serverRow(servers: XboxServers): ConsoleRow {
                 val now by servers.state.collectAsStateWithLifecycle()
                 serverEntries(res, now)
             },
-            onPick = { servers.choose(it.ifEmpty { null }) }, whileOpen = servers::opened))
+            onPick = { servers.choose(it.ifEmpty { null }) }, whileOpen = { servers.opened() }))
     })
 }
 

@@ -63,6 +63,8 @@ class LaunchFlow {
     private var pictures = 0
     private var fromMs = 0L
     private var lastMs = 0L
+    /** Since when the decoder is about to start again, -1: it is not. */
+    private var restartFromMs = -1L
 
     fun at(nowMs: Long, video: LaunchVideo): State {
         if (firstMs < 0) {
@@ -77,6 +79,7 @@ class LaunchFlow {
             pictures = 0
             if (video.restarting) counted = video.shown
         }
+        restartFromMs = if (!video.restarting) -1L else if (restartFromMs < 0) nowMs else restartFromMs
         // The decoder's count is read without a lock and may be off for a moment
         counted = minOf(counted, video.shown)
         val fresh = video.shown - counted
@@ -101,7 +104,9 @@ class LaunchFlow {
         }
         // A bad network never has a long run: the game goes on behind the tunnel, so it opens on a picture that is fresh
         val longest = if (video.source == LaunchSource.XBOX) XBOX_LONGEST_MS else LONGEST_MS
-        val late = since >= longest && pictures > 0 && nowMs - lastMs <= FRESH_MS || since >= LAST_MS
+        val late = since >= longest && pictures > 0 && nowMs - lastMs <= FRESH_MS || since >= LAST_MS ||
+            // A restart happens with the next picture, and a desktop where nothing moves sends none: the picture that stands is what there is
+            video.source == LaunchSource.PC && since >= longest && restartFromMs >= 0 && nowMs - restartFromMs >= RESTART_MS
         return when {
             runs || late -> State.RUNNING
             steady && video.source != LaunchSource.XBOX -> State.STEADY
@@ -127,6 +132,9 @@ class LaunchFlow {
 
         /** The host's HDR mode comes within half a second after the first picture, if it comes. */
         const val HDR_MS = 500L
+
+        /** A restart that really happens is over by then. */
+        const val RESTART_MS = 500L
 
         /** An XBOX sends up to four pictures, then none for three seconds. */
         const val XBOX_MS = 250L

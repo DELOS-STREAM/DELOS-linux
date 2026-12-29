@@ -99,8 +99,10 @@ internal interface StreamMenuHost {
     /** Presses and releases the XBOX button on the console. */
     fun pressXboxButton() {}
 
-    /** A PlayStation stream with the microphone on (PsPrefs.MICROPHONE): whether it is sending, and muting it live. */
+    /** A console stream with the microphone on (PsPrefs.MICROPHONE): whether it is sending, and muting it live. */
     val microphoneAvailable: Boolean get() = false
+    /** The console did not take it: the row says so for this stream. */
+    val microphoneRefused: Boolean get() = false
     val microphoneMuted: Boolean get() = true
     fun setMicrophoneMuted(muted: Boolean) {}
 

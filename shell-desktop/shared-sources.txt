@@ -622,6 +622,7 @@ com/limelight/xbox/XboxLibrary.kt
 com/limelight/xbox/XboxLibraryStore.kt
 com/limelight/xbox/XboxLiveLibrary.kt
 com/limelight/xbox/XboxLog.kt
+com/limelight/xbox/XboxMicrophone.kt
 com/limelight/xbox/XboxPlanPicture.kt
 com/limelight/xbox/XboxPlayTime.kt
 com/limelight/xbox/XboxPrefs.kt

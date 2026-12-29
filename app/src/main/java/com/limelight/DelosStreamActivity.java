@@ -292,7 +292,7 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
     private final Runnable firstFrameDeadline = new Runnable() {
         @Override
         public void run() {
-            if (!StreamResultKt.noFrameEndsStream(inputOnly, connected, endedWithResult, isFinishing(), surfaceController.isLaunchFrameReady())) return;
+            if (!StreamResultKt.noFrameEndsStream(inputOnly, connected, loader != null && loader.getShowing(), endedWithResult, isFinishing(), surfaceController.isLaunchFrameReady())) return;
             endedWithResult = true;
             DiagLog.e("Stream", "No video frame was shown " + (com.limelight.shell.StreamResultKt.NO_FRAME_MS / 1000) + " s after the connection started"); // l10n-ignore
             String stage = MoonBridge.getStageName(com.limelight.shell.StreamResultKt.STAGE_VIDEO_STREAM_START);
@@ -1504,7 +1504,10 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         super.onResume();
         if (companionHost != null) companionHost.start();
         // Back in front: leaving now (the stream menu, Back) ends the console session again
-        if (conn instanceof ConsoleConnection) ((ConsoleConnection) conn).setParkOnStop(false);
+        if (conn instanceof ConsoleConnection) {
+            ((ConsoleConnection) conn).setParkOnStop(false);
+            ((ConsoleConnection) conn).setInFront(true);
+        }
     }
 
     @Override
@@ -1572,7 +1575,10 @@ public class DelosStreamActivity extends AppCompatActivity implements SurfaceHol
         }
 
         // Going to the background without the user leaving the stream: a console session is kept for a while (PsSessionPark, #121)
-        if (conn instanceof ConsoleConnection) ((ConsoleConnection) conn).setParkOnStop(!isFinishing());
+        if (conn instanceof ConsoleConnection) {
+            ((ConsoleConnection) conn).setParkOnStop(!isFinishing());
+            ((ConsoleConnection) conn).setInFront(false);
+        }
         super.onPause();
     }
 

@@ -101,7 +101,7 @@ class PlatformSideTest {
     @Test fun theLightPlayStationPaletteIsTheApprovedOne() {
         val c = playStationColors(dark = false)
         assertEquals(
-            listOf("#EDF4FD", "#D8E6F8", "#FAFCFE", "#FDFEFF", "#FBFCFE", "#0C1A32", "#2F4565", "#4E637E", "#005FCC", "#B5851A", "#07367E", "#005AC2", "#6F5111", "#FFFFFF", "#FFFFFF", "#10844A", "#9A4300", "#9C1811"),
+            listOf("#EDF4FD", "#D8E6F8", "#FAFCFE", "#FDFEFF", "#FBFCFE", "#0C1A32", "#2F4565", "#4E637E", "#005FCC", "#B5851A", "#07367E", "#005AC2", "#5D440E", "#FFFFFF", "#FFFFFF", "#10844A", "#9A4300", "#9C1811"),
             listOf(c.bg, c.bg2, c.surface, c.surface2, c.surface3, c.text, c.text2, c.text3, c.accent, c.accent2, c.accent3, c.accentText, c.accent2Text, c.onAccent, c.onAccent2,
                 c.status.online, c.status.warn, c.status.bad).map { "#%06X".format(it.copy(alpha = 1f).toArgb() and 0xFFFFFF) },
         )

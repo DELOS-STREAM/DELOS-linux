@@ -393,7 +393,8 @@ private fun CloudDashboard(state: XboxCloudState, appearance: Appearance) {
         val tabs = catalog.shelves(state.filter.everything)
         val from = tabs.indexOf(state.filter.shelf)
         leaveGrid()
-        val keep = if (scrolled() >= fold * k - 1f) (fold * k).roundToInt() else minOf(scrolled(), layout.opening * k).roundToInt()
+        val rested = abs(scrolled() - layout.end(games.size) * k) < 1f
+        val keep = if (scrolled() >= fold * k - 1f) (fold * k).roundToInt() else if (rested) scrolled().roundToInt() else minOf(scrolled(), layout.opening * k).roundToInt()
         state.focused = null
         state.filter(travel = if (tabs.indexOf(shelf) > from) 1 else -1, scroll = keep) { it.copy(shelf = shelf) }
         regain(before)
@@ -500,13 +501,15 @@ private fun CloudDashboard(state: XboxCloudState, appearance: Appearance) {
                     val shows = edgeShows(back, { if (state0.canScrollForward) layout.end(shown.games.size) * k - scrolled(state0, layout) else 0f })
                     Modifier.fadeMask(stage, vertical = true, startClear = 0f, startSolid = layout.fadeTop, endSolid = fadeEnd, endClear = 0f, startShow = shows.start, endShow = shows.end)
                 }
+                // A short list that comes in the place of a longer one stands where that one stood and glides back; it never scrolls further by itself
+                val tail by remember(shown, layout) { derivedStateOf { layout.tail(shown.games.size, scrolled(state0, layout) / k) } }
                 // Other covers a row arrive as one sheet
                 if (parts >= PARTS) EntranceScope(enabled = !shown.zooms) {
                     LazyVerticalGrid(
                         GridCells.Fixed(layout.columns), state = state0,
                         modifier = Modifier.offset(y = from.px).height((until - from).px).width(stage.stageWidth.px).smoothWheelScrolling(state0).then(fades).rowNavGrid(),
                         contentPadding = PaddingValues(start = layout.left.px, end = (stage.stageWidth - layout.left - layout.width).px, top = (layout.gridY - from).px,
-                            bottom = (reach + layout.tail(shown.games.size)).px),
+                            bottom = (reach + tail).px),
                         horizontalArrangement = Arrangement.spacedBy(layout.gapX.px), verticalArrangement = Arrangement.spacedBy(layout.gapY.px),
                     ) {
                         itemsIndexed(shown.games, key = { _, game -> game.id }) { i, game ->
@@ -529,13 +532,13 @@ private fun CloudDashboard(state: XboxCloudState, appearance: Appearance) {
                 }
             }
             if (!searching) {
-                // The strip and the box leave with the covers, each fading by itself under the bar
+                // The strip and the box leave with the covers, the strip fading by itself, the box at the content's top
                 // Not before a whole px: a page that opened one block down stands there by a rounded one, and a layer that is not whole cuts the focus off at its edge
                 fun leaving(y: Float, height: Float): Float = 1f - ((scrolled() / k - y - 1f) / (height * .7f)).coerceIn(0f, 1f)
                 Box(Modifier.offset { IntOffset(0, (layout.top * k - scrolled()).roundToInt()) }.then(vertical)) {
                     CloudPlayerStrip(player, now, catalog.library.playable.size, layout, Modifier.offset(x = layout.left.px).staggerEntrance(0).graphicsLayer { alpha = leaving(0f, layout.stripHeight) })
                     if (layout.hasRecent && recents.isNotEmpty() && parts >= 3) {
-                        CloudRecentRow(layout, row, recents.map { it.id }, Modifier.offset(y = layout.rowY.px).staggerEntrance(1).graphicsLayer { alpha = leaving(layout.rowY, layout.rowHeight) }) { i ->
+                        CloudRecentRow(layout, row, recents.map { it.id }, Modifier.offset(y = layout.rowY.px).staggerEntrance(1), gone = { scrolled() / k - layout.rowY }) { i ->
                             val game = recents[i]
                             val time = rememberPlayed(library, game.id)
                             val played = state.lastPlayed(game.id, time)?.let { LastStreamed.format(res, it) }

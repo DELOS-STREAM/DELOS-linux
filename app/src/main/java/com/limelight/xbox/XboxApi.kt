@@ -27,18 +27,24 @@ internal class XboxApi(private val http: XboxHttp, private val tokens: XboxToken
     var region: XboxRegion? = null
         private set
 
+    /** The chosen region refused this start: the service's own plays. */
+    private var home = false
+
     /** The host of the cloud's region that plays (2.4, [XboxRegions]); from now on the one in use. */
-    fun cloudBase(): String = tokens.region(offering).also { region = it; base = it.base }.base
+    fun cloudBase(): String = (if (home) tokens.home(offering) else tokens.region(offering)).also { region = it; base = it.base }.base
 
     /** [cloudBase], and the service's own region where the player chose another one: a session may stand in either. */
     fun cloudBases(): List<String> = listOf(cloudBase(), tokens.home(offering).base).distinct()
 
-    /** The region in use refused a start. True when the service's default is there to try instead, which is in use from now on. */
-    fun refuseRegion(): Boolean {
-        val refusing = region?.takeUnless { it.default } ?: return false
-        tokens.refuse(refusing)
+    /**
+     * The region in use refused a start: the service's default is in use from now on, and the one that refused is returned. Null when that was the
+     * default. Whether the refusal was the region's own shows only when the default starts ([XboxTokens.refuse]).
+     */
+    fun leaveRegion(): XboxRegion? {
+        val refusing = region?.takeUnless { it.default } ?: return null
+        home = true
         cloudBase()
-        return region?.name != refusing.name
+        return refusing.takeIf { region?.name != it.name }
     }
 
     private class Owner(val signIn: Int, val account: String?, val grant: XboxGrant)

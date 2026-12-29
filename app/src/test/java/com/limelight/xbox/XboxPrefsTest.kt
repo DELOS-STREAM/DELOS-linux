@@ -126,6 +126,11 @@ class XboxPrefsTest {
         for (key in rows) if (!key.startsWith("xbox_") && !key.startsWith("ps_") && key != "gpu_benchmark_run" && key != "ui_edge_blur") assertTrue(key, key in known)
     }
 
+    @Test fun theMicrophoneIsARowOfTheSoundAndOffByDefault() {
+        assertTrue(PsPrefs.MICROPHONE in XboxSettingsTab.AUDIO.sections.flatMap { it.keys })
+        assertFalse(XboxPrefs.prefs(context).getBoolean(PsPrefs.MICROPHONE, false))
+    }
+
     @Test fun theRowsAreThePlayStationsWithoutWhatAnXboxCannotDo() {
         fun rows(tab: PsSettingsTab) = tab.sections.flatMap { it.keys }
         for (tab in XboxSettingsTab.entries) {

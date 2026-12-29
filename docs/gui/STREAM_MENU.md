@@ -487,6 +487,9 @@ Categories reuse the existing action-row chevron, controller navigation and page
 | PlayStation | Visuals | Ambient mode; Ambient style; Ambient opacity; Ambient blur; Remove letterboxing |
 | PlayStation | Controller | Rumble feel; Controller rumble intensity; Gyro aiming (when available); Gyro aiming left and right; Gyro aiming up and down (both sensitivities only while aiming is available); Gyro smoothing (when available) |
 | PlayStation | Input | Touch sensitivity |
+| XBOX | Console | XBOX button; Microphone (once the service took it; "Unavailable" when it did not) |
+
+An XBOX stream has the PlayStation's other rows.
 
 Category and row order follow Settings: Display precedes Controls, and controller/rumble/motion controls precede
 mouse/touch, keyboard and clipboard controls. Console-specific actions remain first on PlayStation.

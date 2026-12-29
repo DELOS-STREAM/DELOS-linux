@@ -164,4 +164,5 @@
         <item>Posílám tvůj ovladač leteckou poštou</item>
     </string-array>
     <string name="xbox_open_refused">Konzole hru neotevřela. Můžeš ji spustit přímo na ní.</string>
+    <string name="xbox_microphone_refused">XBOX nepřijal mikrofon. Stream pokračuje bez něj.</string>
 </resources>

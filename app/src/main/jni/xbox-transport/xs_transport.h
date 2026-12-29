@@ -127,6 +127,12 @@ void xs_set_controller(xs_transport *transport, int index, const xs_pad *pad);
 // How long the decoder takes on average, for the times the service watches (xs_input.h).
 void xs_set_decode_time(xs_transport *transport, uint32_t ms);
 
+// Begins to send the player's microphone as [ssrc] on the audio section, inside the running connection. [answer] is the console's answer to the
+// second offer, which named [ssrc]; the connection itself is not negotiated anew, so an answer that does not take the sound (false) changes nothing.
+bool xs_start_microphone(xs_transport *transport, const char *answer, uint32_t ssrc);
+// One Opus packet of the microphone, [samples] of 48 kHz long; false when it did not go out.
+bool xs_send_microphone(xs_transport *transport, const uint8_t *packet, size_t size, uint32_t samples);
+
 // One small packet to the console: called often, it keeps a sleepy Wi-Fi radio awake.
 void xs_keep_awake(xs_transport *transport);
 

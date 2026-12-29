@@ -164,4 +164,5 @@
         <item>コントローラーを航空便で送っています</item>
     </string-array>
     <string name="xbox_open_refused">本体でゲームを開けませんでした。本体から直接起動できます。</string>
+    <string name="xbox_microphone_refused">XBOXがマイクを受け付けませんでした。ストリームはマイクなしで続きます。</string>
 </resources>

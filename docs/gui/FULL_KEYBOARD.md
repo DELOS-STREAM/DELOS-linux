@@ -85,7 +85,7 @@ Colors come from the palette, dark in both themes (the keyboard lies over the vi
 | Delos palette | Bar | The prototype's `#131c31`→`#0d1424` |
 | Delos palette | Keys | `#1f2b46` |
 | Delos palette | Function and modifier keys | `#151e35` |
-| Delos palette | Hide key | Plum-tinted |
+| Delos palette | Hide key | Plum-tinted (`tintHue`; blue on PlayStation) |
 
 ## 3. Look
 

@@ -128,6 +128,10 @@ internal interface XboxTransport : XboxChannelPort, AutoCloseable {
     /** One small packet to the console: often enough, it keeps a sleepy Wi-Fi radio awake. */
     fun keepAwake()
     fun setAnswer(sdp: String): Boolean
+    /** Begins to send the microphone as [ssrc], which the console took with its [answer] to the second offer; nothing else changes. False: it did not. */
+    fun startMicrophone(answer: String, ssrc: Int): Boolean
+    /** One Opus packet of the microphone, [samples] of 48 kHz long. */
+    fun microphone(packet: ByteArray, samples: Int)
     fun addCandidate(candidate: XboxCandidate): Boolean
     /** Our and the console's candidate of the path in use. */
     fun selectedPath(): Pair<XboxCandidate, XboxCandidate>?

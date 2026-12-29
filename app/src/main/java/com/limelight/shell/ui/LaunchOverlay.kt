@@ -113,14 +113,17 @@ object LaunchHandoff {
     /** This start shows the calm scene in the tunnel's place: the device cannot hold one. */
     @Volatile var calm: Boolean = false
 
-    /** How many starts in a row before this one had to give up their tunnel; below 0 until a tunnel's scene asked. */
-    @Volatile internal var slowStarts: Int = -1
+    /** How many starts in a row before this one had to give up their tunnel, by the pixels of the window; none until a tunnel's scene asked. */
+    internal val slowStarts = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+
+    /** The scene opens: without a tunnel to be seen the calm one stands in, so the picture is seen from the start ([launchPictureFrom]). */
+    internal fun standsIn(opening: Float, tunnelSeen: Boolean) { if (opening > 0f && !tunnelSeen) calm = true }
 
     /** The tunnel of the start under way, drawn now if there is none yet. */
     @Synchronized fun tunnel(context: com.limelight.shell.platform.Context): LaunchTunnel = tunnel ?: LaunchTunnels.take(context).also { tunnel = it }
 
     /** A new start begins: it gets a tunnel of its own. */
-    @Synchronized fun drawTunnel(context: com.limelight.shell.platform.Context): LaunchTunnel { tunnel = null; calm = false; slowStarts = -1; return tunnel(context) }
+    @Synchronized fun drawTunnel(context: com.limelight.shell.platform.Context): LaunchTunnel { tunnel = null; calm = false; slowStarts.clear(); return tunnel(context) }
 
     /** A console's start begins: the stream window shows its loader alone, so nothing of a launch before it (one cancelled halfway) may be left. */
     fun startAlone(context: com.limelight.shell.platform.Context) {
@@ -157,7 +160,7 @@ object LaunchHandoff {
         text = null
         tunnel = null
         calm = false
-        slowStarts = -1
+        slowStarts.clear()
         startedAt = 0L
         line = null
         lineAt = 0L

@@ -45,11 +45,16 @@ interface ConsoleConnection : StreamConnection {
         get() = false
         set(@Suppress("UNUSED_PARAMETER") value) {}
 
+    /** Whether the stream is in front; not while another app or a small window of it is. */
+    fun setInFront(inFront: Boolean) {}
+
     /** Whether this console's controller has a clickpad (a PlayStation's). */
     val hasClickpad: Boolean get() = false
 
     /** Whether the microphone is on for this stream (the setting and the permission). */
     val microphoneAvailable: Boolean get() = false
+    /** Whether the console did not take the microphone the settings ask for: it stays unavailable for this stream. */
+    val microphoneRefused: Boolean get() = false
     val microphoneMuted: Boolean get() = true
     fun setMicrophoneMuted(muted: Boolean) {}
 

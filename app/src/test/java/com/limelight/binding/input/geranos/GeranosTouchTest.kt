@@ -351,4 +351,21 @@ class GeranosTouchTest {
         touch.tick(.008f, 100 + GeranosTouch.DRAWER_MS + 1_000)
         assertTrue(touch.open && touch.shown(touch.at(TOUCHPAD)))
     }
+
+    @Test fun aRestingThumbKeepsItsButtonWhenTheLayoutShrinksUnderIt() {
+        val settings = GeranosSettings(kind = GeranosKind.GAMEPAD)
+        val touch = touch(settings)
+        val a = touch.at(A)
+        touch.down(A, 0); touch.tick(.008f, 1)
+        val small = GeranosLayout(140f, 65f, settings.copy(size = .8f))
+        assertEquals("the thumb now rests on another button", X, small.at(a.x, a.y, touch::shown)?.button)
+        touch.moveTo(small)
+        touch.move(1, a.x + .3f, a.y - .3f, 100); touch.tick(.008f, 200)
+        assertEquals(setOf(A), touch.held())
+        // Once it moves by itself it slides as ever
+        touch.at(Y).let { touch.move(1, it.x, it.y, 300) }; touch.tick(.008f, 400)
+        assertEquals(setOf(Y), touch.held())
+        touch.up(1, 500); touch.tick(.008f, 600)
+        assertTrue(touch.held().isEmpty())
+    }
 }

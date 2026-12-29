@@ -85,6 +85,10 @@ internal class XboxRun(
     private val pads = arrayOfNulls<XboxPad>(XboxChannels.MAX_CONTROLLERS)
     private var transport: XboxTransport? = null
 
+    /** What the first offer and answer agreed on; the second offer, with the microphone, repeats it. */
+    @Volatile private var agreed: Agreed? = null
+    private class Agreed(val peer: XboxLocalPeer, val sdp: String, val answer: XboxDescription)
+
     fun run() {
         listener.stage(XboxStage.NEGOTIATING)
         val request = XboxTransportRequest(XboxOffer.audioSection(), XboxOffer.videoSection(settings.offer, settings.bitsPerSecond), settings)
@@ -142,12 +146,31 @@ internal class XboxRun(
         report.channelVersions = XboxExchange.channelVersions(exchange)
         answer.problem()?.let { throw XboxException(XboxFailure.REFUSED, "answer", 200, it) }
         if (!transport.setAnswer(sdp)) throw XboxException(XboxFailure.UNREADABLE, "answer", 200, "not_accepted_by_transport")
+        agreed = Agreed(peer, sdp, answer)
 
         val until = clock.now() + GATHER_LIMIT_MS
         while (!localComplete && clock.now() < until) next(until)
         report.localCandidates = local.map { it.kind }
         session.sendCandidates(local, peer.usernameFragment)
     }
+
+    /**
+     * Offers the microphone to the running session as [ssrc] (11) and waits for the answer, on the caller's thread: null when [microphone] may send, else why
+     * not. The transport hears of it only once the answer took it, so that a refusal leaves the stream as it was.
+     */
+    fun offerMicrophone(ssrc: Int): String? {
+        val agreed = agreed ?: return "not_connected"
+        val offer = XboxOffer.build(settings.offer, settings.bitsPerSecond, agreed.peer, ssrc)
+        log.line("microphone offer: ${XboxDescription.read(offer).media.first().summary()}")
+        val sdp = session.exchangeMicrophone(offer, agreed.sdp).text("sdp")!!
+        val answer = XboxDescription.read(sdp)
+        log.hide(answer.usernameFragment, answer.password, answer.fingerprint?.substringAfter(' '), answer.sessionId)
+        answer.media.forEach { log.line("microphone answer: ${it.summary()}") }
+        return answer.microphoneProblem(agreed.answer)
+            ?: "not_accepted_by_transport".takeUnless { synchronized(pads) { transport }?.startMicrophone(sdp, ssrc) == true }
+    }
+
+    fun microphone(packet: ByteArray, samples: Int) { synchronized(pads) { transport }?.microphone(packet, samples) }
 
     private fun connect(transport: XboxTransport) {
         val ipv6 = local.any { XboxAddress.routedIpv6(it.address) }

@@ -21,6 +21,8 @@ import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.util.SparseArray;
+import android.view.InputDevice;
 
 import androidx.test.core.app.ApplicationProvider;
 
@@ -41,6 +43,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.RobolectricTestRunner;
 import org.robolectric.annotation.Config;
 
+import java.lang.reflect.Field;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -194,5 +197,65 @@ public class ControllerHandlerRumbleTest {
         handler.refreshDeviceRumble();
         assertNotEquals(before, device[0]);
         assertEquals(translated(RumblePresets.ORIGINAL, 0x8000, 0), device[0]);
+    }
+
+    /** A gamepad that plays as player 1, with this device's motor in it or with none. */
+    private ControllerHandler.InputDeviceContext join(int id, Vibrator motor) throws ReflectiveOperationException {
+        ControllerHandler.InputDeviceContext pad = handler.new InputDeviceContext();
+        pad.id = id;
+        pad.name = "pad " + id;
+        pad.inputDevice = mock(InputDevice.class);
+        when(pad.inputDevice.getId()).thenReturn(id);
+        pad.vibrator = motor;
+        pad.assignedControllerNumber = true;
+        Field contexts = ControllerHandler.class.getDeclaredField("inputDeviceContexts");
+        contexts.setAccessible(true);
+        @SuppressWarnings("unchecked")
+        SparseArray<ControllerHandler.InputDeviceContext> pads = (SparseArray<ControllerHandler.InputDeviceContext>) contexts.get(handler);
+        pads.put(id, pad);
+        return pad;
+    }
+
+    @Test
+    public void aRumbleInPlaceOfAPadEndsWithThatPad() throws ReflectiveOperationException {
+        touchPlay();
+        set(GeranosPrefs.ENABLED, false);
+        prefs.vibrateFallbackToDevice = true;
+        join(5, null);
+        handler.handleRumble((short) 0, (short) 0x6000, (short) 0);
+        assertEquals("the pad has no motor", translated(RumblePresets.ORIGINAL, 0x6000, 0), device[0]);
+        // The host may send no closing zero for a pad it removes
+        handler.onInputDeviceRemoved(5);
+        assertEquals(null, device[0]);
+        handler.refreshDeviceRumble();
+        assertEquals("nothing brings it back", null, device[0]);
+    }
+
+    @Test
+    public void anotherPadOfPlayerOneKeepsTheRumble() throws ReflectiveOperationException {
+        touchPlay();
+        set(GeranosPrefs.ENABLED, false);
+        prefs.vibrateFallbackToDevice = true;
+        join(5, null);
+        join(6, null);
+        handler.handleRumble((short) 0, (short) 0x6000, (short) 0);
+        handler.onInputDeviceRemoved(5);
+        assertEquals(translated(RumblePresets.ORIGINAL, 0x6000, 0), device[0]);
+        handler.onInputDeviceRemoved(6);
+        assertEquals(null, device[0]);
+    }
+
+    @Test
+    public void aPadThatJoinsATouchRumbleKeepsItsFirstValue() throws ReflectiveOperationException {
+        touchPlay();
+        handler.handleRumble((short) 0, (short) 0x6000, (short) 0);
+        Field motor = ControllerHandler.class.getDeclaredField("deviceVibrator");
+        motor.setAccessible(true);
+        // A handheld's own buttons rumble with the device's motor, the one the touch controls used
+        join(5, (Vibrator) motor.get(handler));
+        handler.handleRumble((short) 0, (short) 0x4000, (short) 0);
+        assertEquals(translated(RumblePresets.ORIGINAL, 0x4000, 0), device[0]);
+        handler.handleRumble((short) 0, (short) 0, (short) 0);
+        assertEquals(null, device[0]);
     }
 }

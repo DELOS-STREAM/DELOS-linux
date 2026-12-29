@@ -21,6 +21,7 @@ class StreamMenuCategoriesTest {
         keyboard: Boolean = !console,
         mouse: Boolean = true,
         microphone: Boolean = console,
+        refused: Boolean = false,
         aiming: Boolean = console,
         sensitivity: Boolean = console,
         smoothing: Boolean = true,
@@ -38,6 +39,7 @@ class StreamMenuCategoriesTest {
             "getKeyboardAndMouse" -> keyboard
             "getAllowChangeMouseMode" -> mouse
             "getMicrophoneAvailable" -> microphone
+            "getMicrophoneRefused" -> refused
             "getGyroAimMode" -> if (aiming) "aim" else null
             "getGyroAimAvailable" -> sensitivity
             "getGyroSmoothingAvailable" -> smoothing
@@ -125,6 +127,10 @@ class StreamMenuCategoriesTest {
         val hidden = setOf(MoreRow.MICROPHONE, MoreRow.GYRO_AIM, MoreRow.GYRO_AIM_H, MoreRow.GYRO_AIM_V, MoreRow.GYRO)
         assertEquals(console.map { group -> group.copy(rows = group.rows - hidden) }, sections)
         assertEquals(MoreRow.CREATE, sections.first().rows.first())
+    }
+
+    @Test fun aMicrophoneTheConsoleDidNotTakeKeepsItsRowToSaySo() {
+        assertEquals(moreMenuSections(host(true)), moreMenuSections(host(true, microphone = false, refused = true)))
     }
 
     @Test fun aimingModeStaysVisibleWhileItsSensitivityRowsAreUnavailable() {

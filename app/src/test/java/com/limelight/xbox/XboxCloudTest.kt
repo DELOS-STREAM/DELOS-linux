@@ -171,6 +171,49 @@ class XboxCloudTest {
         assertEquals(4, starts().size)
     }
 
+    private val refusals = ArrayList<String>()
+    private fun telling() = XboxSession(XboxApi(service, tokens, XboxIdentity.WINDOWS, log, XboxOffering.CLOUD), tokens, store, clock, log, serverRefused = { refusals += it })
+
+    /** The look at the running sessions is a server's first answer of a start, and may be its refusal. */
+    @Test fun aChosenServerThatRefusesTheListOfSessionsGivesWayToo() {
+        for (status in listOf(401, 403, 500, 503)) {
+            XboxRegions.rested()
+            refusals.clear()
+            service.requests.clear()
+            states("ReadyToConnect", "Provisioned")
+            store.server = "Second"
+            service.override = { r, _ -> if (r.step == "active sessions" && "second." in r.url) FakeService.error(status, "RegionNotAllowed") else null }
+            telling().use { it.play() }
+            assertEquals("$status", listOf("https://first.xboxlive.com/v5/sessions/cloud/play"), service.requests.filter { it.step == "session start" }.map { it.url })
+            assertEquals("it rests, and the player is told once", "First" to listOf("Second"), tokens.region(XboxOffering.CLOUD).name to refusals)
+        }
+        // What plays on another device is still asked about, now that the default's list was looked at
+        XboxRegions.rested()
+        service.requests.clear()
+        service.override = { r, _ -> if (r.step != "active sessions") null else if ("second." in r.url) FakeService.error(403, "RegionNotAllowed") else FakeService.ok(json("a" to json("path" to "v5/sessions/cloud/tv"))) }
+        assertEquals("other_session", assertThrows(XboxException::class.java) { telling().use { it.play() } }.code)
+        // And one the chosen server itself lists is no refusal of it
+        service.override = { r, _ -> if (r.step == "active sessions") FakeService.ok(json("a" to json("path" to "v5/sessions/cloud/tv"))) else null }
+        assertEquals("other_session", assertThrows(XboxException::class.java) { telling().use { it.play() } }.code)
+        assertEquals(0 to "Second", service.count("session start") to tokens.region(XboxOffering.CLOUD).name)
+    }
+
+    @Test fun aRefusalOfEveryServerIsNoneOfTheChosenOnes() {
+        store.server = "Second"
+        for ((name, answer) in listOf("NoPlaytime" to FakeService.error(400, "NoPlaytime"), "Down" to FakeService.error(503, "Down"))) {
+            service.requests.clear()
+            service.override = { r, _ -> if (r.step == "session start") answer else null }
+            assertEquals(name, assertThrows(XboxException::class.java) { telling().use { it.play() } }.code)
+            assertEquals("the default had its try", listOf("second", "first"), service.requests.filter { it.step == "session start" }.map { it.url.substringAfter("//").substringBefore('.') })
+            assertEquals("$name: the next game tries it again", "Second" to emptyList<String>(), tokens.region(XboxOffering.CLOUD).name to refusals)
+        }
+        // The default takes the start and the session then fails
+        service.override = { r, _ -> if (r.step == "session start" && "second." in r.url) FakeService.error(400, "RegionNotAllowed") else null }
+        states("Failed")
+        assertThrows(XboxException::class.java) { telling().use { it.play() } }
+        assertEquals("Second" to emptyList<String>(), tokens.region(XboxOffering.CLOUD).name to refusals)
+    }
+
     private fun failed(setUp: () -> Unit): XboxException {
         setUp()
         return assertThrows(XboxException::class.java) { session().use { it.play() } }

@@ -70,7 +70,8 @@ glyphs and a button that is the touchpad.
    tap (under 250 ms) clicks as it lifts, a finger that rests holds the click, one that has moved more than 2 mm never clicks. The finger leaves the pad after its click.
    A layout that moves meanwhile does not move the finger over the pad. One finger at a time.
 7. Every finger on the stream belongs to DELOS Geranos while it is shown, so **Touchscreen as touchpad** of the PlayStation settings does nothing then.
-8. The stick appears under the thumb, follows it lazily past 10 mm and has a dead zone of 1 mm.
+8. When the layout moves for the statistics, a resting finger keeps its button, whatever lies under it now; it slides to another only after its own 2 mm.
+9. The stick appears under the thumb, follows it lazily past 10 mm and has a dead zone of 1 mm.
 
 ### Camera (`OwedTurn`)
 

@@ -98,13 +98,28 @@ class XboxShellTest : ShellSceneTest() {
     @Test fun theServersOpenAsAListWithTheirLatency() {
         XboxDebug.showDemo(true)
         for (theme in listOf(ThemeChoice.LIGHT, ThemeChoice.DARK)) {
-            val window = shellAt(Screen.XboxSettings(startRow = "xbox_server"), DECK, theme, PlatformSide.XBOX)
+            val window = shellAt(Screen.XboxSettings("NETWORK", "xbox_server"), DECK, theme, PlatformSide.XBOX)
             try {
                 window.run(40)
                 keep("xbox-server-row-${theme.name.lowercase()}", window)
+                val closed = window.picture()
+                // The first row of the page
+                val row = androidx.compose.ui.geometry.Offset(DECK.width * .25f, DECK.height * .325f)
+                window.pointer(androidx.compose.ui.input.pointer.PointerEventType.Press, row, true, androidx.compose.ui.input.pointer.PointerType.Touch)
+                window.pointer(androidx.compose.ui.input.pointer.PointerEventType.Release, row, false, androidx.compose.ui.input.pointer.PointerType.Touch)
+                window.run(30)
+                keep("xbox-server-list-${theme.name.lowercase()}", window)
+                assertTrue("the list lies over the page", changed(closed, window.picture()) > .1f)
             } finally {
                 window.close()
             }
         }
+    }
+
+    /** The share of a grid's points that differ between two pictures of a window. */
+    private fun changed(before: org.jetbrains.skia.Image, after: org.jetbrains.skia.Image): Float {
+        val (a, b) = before.peekPixels()!! to after.peekPixels()!!
+        val points = (0 until 40 * 25).map { before.width * (it % 40) / 40 to before.height * (it / 40) / 25 }
+        return points.count { (x, y) -> a.getColor(x, y) != b.getColor(x, y) } / points.size.toFloat()
     }
 }

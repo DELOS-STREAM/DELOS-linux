@@ -72,8 +72,10 @@ internal class LaunchOpening(
         opening()
         openedAt = door.now()
         door.open {
-            sound.opening(it, pictureFrom())
-            if (effect) door.arrival(it)
+            val from = pictureFrom()
+            sound.opening(it, from)
+            // The effect rests until [LaunchArrival.DRAWN_FROM] behind a tunnel; a scene that hides nothing would show a picture that stands
+            if (effect) door.arrival(if (from > 0f) it else maxOf(it, LaunchArrival.DRAWN_FROM))
         }
         doneAt = door.now()
         full()

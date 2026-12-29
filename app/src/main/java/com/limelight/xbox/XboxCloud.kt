@@ -152,7 +152,8 @@ internal class XboxCloud(private val http: XboxHttp, private val tokens: XboxTok
         val CLOUD = listOf(XboxOffering.CLOUD, XboxOffering.CLOUD_FREE)
         /** The whole catalogue is an answer of some megabytes. */
         private const val LIST_LIMIT_MS = 40_000L
-        private val FOR_ALL = setOf(XboxFailure.NO_NETWORK, XboxFailure.SIGNED_OUT, XboxFailure.CANCELLED)
+        /** The failures of one login that are the other's as well. */
+        val FOR_ALL = setOf(XboxFailure.NO_NETWORK, XboxFailure.SIGNED_OUT, XboxFailure.CANCELLED)
 
         /** What the last cloud stream of this run of the app found out, for the test screen. Numbers and codes only. */
         @Volatile var lastRun: List<String> = emptyList()

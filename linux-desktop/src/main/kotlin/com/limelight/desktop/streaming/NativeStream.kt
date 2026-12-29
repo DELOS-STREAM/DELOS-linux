@@ -804,7 +804,7 @@ internal class NativeStream(
             Thread.sleep(noFrameMs)
             runOnUiThread {
                 val shown = renderer.hasDrawnFrame || renderer.renderCounters().delivered > 0
-                if (!noFrameEndsStream(isInputOnly, connectedFlag, endedWithResult, finishing, shown)) return@runOnUiThread
+                if (!noFrameEndsStream(isInputOnly, connectedFlag, loaderShowing, endedWithResult, finishing, shown)) return@runOnUiThread
                 DiagLog.e("Stream", "No video frame was decoded ${noFrameMs / 1000} s after the connection started") // l10n-ignore
                 failToStart(NativeMoonlightCore.stageName(STAGE_VIDEO_STREAM_START), MoonBridge.ML_ERROR_NO_VIDEO_FRAME, null)
             }
@@ -1066,7 +1066,8 @@ internal class NativeStream(
      * The stream's window lost or gained the focus (DelosStreamActivity.handleFocusChange). During an HDR stream two windows are the
      * stream: the HDR stream window has the focus while it shows, and the focus moving between it and the DELOS window is no leaving
      * of the stream. The stream has the focus while either window has it ([hdrFocusChanged]): smart clipboard sync follows that, a
-     * moment after the last change, so a focus handed from one window to the other changes nothing. UI thread.
+     * moment after the last change, so a focus handed from one window to the other changes nothing. A console hears the microphone only
+     * while the stream has it (ConsoleConnection.setInFront, DelosStreamActivity.onPause). UI thread.
      */
     fun handleFocusChange(hasFocus: Boolean): Boolean {
         if (hdrWindow != null) {
@@ -1074,6 +1075,7 @@ internal class NativeStream(
             return false
         }
         input.focusChanged(hasFocus)
+        console?.setInFront(hasFocus)
         return clipboardSync.handleFocusChange(hasFocus)
     }
 
@@ -1095,6 +1097,7 @@ internal class NativeStream(
             hdrStreamFocused = focused
             DiagLog.i("Window", if (focused) "HDR stream: focus back in DELOS" else "HDR stream: focus left DELOS") // l10n-ignore
             input.focusChanged(focused)
+            console?.setInFront(focused)
             clipboardSync.handleFocusChange(focused)
         }.apply { isRepeats = false }
     }

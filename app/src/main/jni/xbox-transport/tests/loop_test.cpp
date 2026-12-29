@@ -49,6 +49,9 @@ struct Feedback : rtc::MediaHandler {
     std::atomic<bool> silent{false};  // does not answer the reference times
     std::atomic<int> reports{0}, bitrate{0}, keyframes{0}, repeated{0}, references{0};
     std::shared_ptr<rtc::Track> track;
+    std::mutex soundMutex;
+    std::vector<std::vector<uint8_t>> sound; // the microphone's RTP packets
+    std::atomic<int> soundReports{0};
     void incoming(rtc::message_vector &messages, const rtc::message_callback &send) override;
 };
 
@@ -63,11 +66,16 @@ static rtc::binary videoPacket(uint16_t sequence, uint32_t timestamp, bool marke
 void Feedback::incoming(rtc::message_vector &messages, const rtc::message_callback &) {
     static std::atomic<uint16_t> rtxSequence{0};
     for (const auto &message : messages) {
-        if (message->type != rtc::Message::Control) continue;
         auto data = reinterpret_cast<const uint8_t *>(message->data());
+        if (message->type != rtc::Message::Control) {
+            std::lock_guard<std::mutex> lock(soundMutex);
+            sound.emplace_back(data, data + message->size());
+            continue;
+        }
         for (size_t at = 0; at + 4 <= message->size();) {
             const size_t length = 4 * (size_t(data[at + 2] << 8 | data[at + 3]) + 1);
             const int kind = data[at] & 0x1F, type = data[at + 1];
+            if (type == 200) soundReports++;
             if (type == 201 && kind > 0) reports++;
             if (type == 206 && kind == 15) bitrate = int((uint32_t(data[at + 17] & 3) << 16 | data[at + 18] << 8 | data[at + 19]) << (data[at + 17] >> 2));
             if (type == 206 && kind == 1) keyframes++;
@@ -374,6 +382,92 @@ int main() {
     for (uint16_t n = 1; n <= 20; n++) audioTrack->send(videoPacket(n, n * 960u, false, {0xFC, 1, 2}, 111, 7));
     CHECK(until([&] { std::lock_guard<std::mutex> l(client.mutex); return client.audio.size() == 20 && client.audio[19] == 20; }, 2000ms));
     xs_keep_awake(transport);
+
+    // The microphone: a second offer and answer while pictures and input go on. First the console refuses it, then it takes it
+    {
+        const uint8_t opus[] = {0xF8, 1, 2, 3};
+        const auto sounds = [&] { std::lock_guard<std::mutex> l(feedback->soundMutex); return feedback->sound; };
+        CHECK(!xs_send_microphone(transport, opus, sizeof(opus), 960));
+        { std::lock_guard<std::mutex> l(client.mutex); client.pictures.clear(); }
+        // Until the keyframe that ends what came before
+        CHECK(until([&] { send(1); std::lock_guard<std::mutex> l(client.mutex); return client.pictures.size() >= 20; }, 5000ms));
+        std::this_thread::sleep_for(1100ms);
+        { std::lock_guard<std::mutex> l(client.mutex); client.pictures.clear(); }
+        const xs_second before = newest();
+        const int asked = feedback->keyframes;
+        const size_t states = [&] { std::lock_guard<std::mutex> l(client.mutex); return client.states.size(); }();
+        size_t inputs;
+        { std::lock_guard<std::mutex> l(consoleMutex); inputs = input.size(); }
+        std::atomic<bool> negotiating{true};
+        std::atomic<int> frames{0};
+        std::thread pictures([&] { while (negotiating) { send(1); frames++; } });
+        std::thread presses([&] { for (int i = 0; negotiating; i++) { const xs_pad pad = {uint16_t(i % 2 ? 0x10 : 0), 0, 0, 0, 0, 0, 0}; xs_set_controller(transport, 0, &pad); std::this_thread::sleep_for(8ms); } });
+
+        // As XboxOffer writes it: the first offer with a source in its audio section
+        std::string second = offer;
+        const size_t direction = second.find("a=recvonly");
+        CHECK(direction != std::string::npos && direction < second.find("m=video"));
+        second.replace(direction, 10, "a=sendrecv\r\na=ssrc:77 cname:delos\r\na=ssrc:77 msid:delos microphone");
+        const auto answered = [&](rtc::Description::Direction ours) {
+            auto section = audioTrack->description();
+            section.setDirection(ours);
+            audioTrack->setDescription(section);
+            console->setRemoteDescription(rtc::Description(second, "offer"));
+            console->setLocalDescription(rtc::Description::Type::Answer);
+            return std::string(*console->localDescription());
+        };
+        std::this_thread::sleep_for(200ms);
+        CHECK(!xs_start_microphone(transport, "nonsense", 77));
+        const std::string sendsOnly = answered(rtc::Description::Direction::SendOnly);
+        CHECK(!xs_start_microphone(transport, sendsOnly.c_str(), 77));
+        std::string refused = sendsOnly;
+        refused.replace(refused.find("m=audio 9"), 9, "m=audio 0");
+        CHECK(!xs_start_microphone(transport, refused.c_str(), 77));
+        CHECK(!xs_send_microphone(transport, opus, sizeof(opus), 960));
+        std::this_thread::sleep_for(300ms);
+        CHECK(sounds().empty() && feedback->soundReports == 0);
+
+        CHECK(xs_start_microphone(transport, answered(rtc::Description::Direction::SendRecv).c_str(), 77));
+        for (int i = 0; i < 60; i++) {
+            CHECK(xs_send_microphone(transport, opus, sizeof(opus), 960));
+            std::this_thread::sleep_for(20ms);
+        }
+        std::this_thread::sleep_for(500ms); // muted
+        CHECK(xs_send_microphone(transport, opus, sizeof(opus), 960));
+        CHECK(until([&] { return sounds().size() == 61 && feedback->soundReports >= 1; }, 2000ms));
+        negotiating = false;
+        pictures.join();
+        presses.join();
+        const auto heard = sounds();
+        for (size_t i = 0; i < heard.size(); i++) {
+            const auto &p = heard[i];
+            const auto word = [&](const std::vector<uint8_t> &q, int at) { return uint32_t(q[at]) << 24 | uint32_t(q[at + 1]) << 16 | uint32_t(q[at + 2]) << 8 | q[at + 3]; };
+            CHECK(p.size() == 12 + sizeof(opus) && p[0] == 0x80 && (p[1] & 0x7F) == 111 && word(p, 8) == 77 && p[12] == 0xF8);
+            if (i == 0) { CHECK(p[1] & 0x80); continue; }
+            const auto &q = heard[i - 1];
+            CHECK(uint16_t(p[2] << 8 | p[3]) == uint16_t((q[2] << 8 | q[3]) + 1));
+            const uint32_t step = word(p, 4) - word(q, 4);
+            if (i == 60) CHECK((p[1] & 0x80) && step >= 24000 && step < 48000);
+            else if (!(p[1] & 0x80)) CHECK(step == 960);
+        }
+
+        // Nothing else noticed: every picture whole and in order, every input packet, no other state, and the console's sound still comes
+        for (uint16_t n = 21; n <= 40; n++) audioTrack->send(videoPacket(n, n * 960u, false, {0xFC, 1, 2}, 111, 7));
+        CHECK(until([&] { std::lock_guard<std::mutex> l(client.mutex); return client.audio.size() == 40 && client.pictures.size() == size_t(frames); }, 3000ms));
+        std::this_thread::sleep_for(1100ms);
+        const xs_second after = newest();
+        CHECK(after.waits_total == before.waits_total && after.behind_total == before.behind_total && after.input.failures == 0 && feedback->keyframes == asked);
+        std::lock_guard<std::mutex> l(client.mutex);
+        for (size_t i = 0; i < client.pictures.size(); i++) CHECK(client.pictures[i].number == client.pictures[0].number + i);
+        CHECK(client.states.size() == states);
+        std::lock_guard<std::mutex> c(consoleMutex);
+        CHECK(input.size() > inputs + 100);
+        for (size_t i = inputs; i < input.size(); i++) {
+            const auto a = reinterpret_cast<const uint8_t *>(input[i - 1].data()), b = reinterpret_cast<const uint8_t *>(input[i].data());
+            CHECK(uint16_t(b[2] | b[3] << 8) == uint16_t((a[2] | a[3] << 8) + 1));
+        }
+        printf("loop_test: microphone %zu packets, %d pictures and %zu input packets beside its second offer\n", heard.size(), frames.load(), input.size() - inputs);
+    }
 
     CHECK(feedback->reports >= 2);
     CHECK(feedback->bitrate == 20000000);

@@ -13,6 +13,10 @@ internal class NativeXboxTransport private constructor(private val media: XboxMe
 
     override fun setAnswer(sdp: String): Boolean = native(false) { nativeSetAnswer(it, sdp.toByteArray()) }
 
+    override fun startMicrophone(answer: String, ssrc: Int): Boolean = native(false) { nativeStartMicrophone(it, answer.toByteArray(), ssrc) }
+
+    override fun microphone(packet: ByteArray, samples: Int) { native(false) { nativeMicrophone(it, packet, samples) } }
+
     override fun addCandidate(candidate: XboxCandidate): Boolean =
         native(false) { nativeAddCandidate(it, candidate.text.toByteArray(), candidate.mid.toByteArray()) }
 
@@ -78,6 +82,8 @@ internal class NativeXboxTransport private constructor(private val media: XboxMe
                                       keyframeAtGap: Boolean, videoQueue: Int, media: Boolean): Long
     private external fun nativeDecodeTime(handle: Long, ms: Int)
     private external fun nativeKeepAwake(handle: Long)
+    private external fun nativeStartMicrophone(handle: Long, answer: ByteArray, ssrc: Int): Boolean
+    private external fun nativeMicrophone(handle: Long, packet: ByteArray, samples: Int): Boolean
     private external fun nativeOffer(handle: Long): ByteArray?
     private external fun nativeSetAnswer(handle: Long, sdp: ByteArray): Boolean
     private external fun nativeAddCandidate(handle: Long, candidate: ByteArray, mid: ByteArray): Boolean

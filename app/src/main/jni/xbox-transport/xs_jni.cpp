@@ -247,6 +247,18 @@ JNIEXPORT void JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeDecodeT
     xs_set_decode_time(from(handle)->transport, uint32_t(ms));
 }
 
+JNIEXPORT jboolean JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeStartMicrophone(JNIEnv *env, jobject, jlong handle, jbyteArray answer, jint ssrc) {
+    return xs_start_microphone(from(handle)->transport, toString(env, answer).c_str(), uint32_t(ssrc));
+}
+
+JNIEXPORT jboolean JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeMicrophone(JNIEnv *env, jobject, jlong handle, jbyteArray packet, jint samples) {
+    uint8_t bytes[512];
+    const jsize size = env->GetArrayLength(packet);
+    if (size > jsize(sizeof(bytes))) return false;
+    env->GetByteArrayRegion(packet, 0, size, reinterpret_cast<jbyte *>(bytes));
+    return xs_send_microphone(from(handle)->transport, bytes, size_t(size), uint32_t(samples));
+}
+
 JNIEXPORT void JNICALL Java_com_limelight_xbox_NativeXboxTransport_nativeKeepAwake(JNIEnv *, jobject, jlong handle) {
     xs_keep_awake(from(handle)->transport);
 }

@@ -133,6 +133,15 @@ class LaunchOpeningTest {
         assertEquals(0L, Door({ error("looked for a picture") }).also { it.run(effect = false, inputOnly = true) }.openedAt)
     }
 
+    /** The calm scene and the one before Android 13 let the picture through from the start: it must move, not rest as behind a tunnel. */
+    @Test fun thePictureMovesWhereverItIsSeen() {
+        val seen = Door(at60(0)).also { it.run(from = 0f) }
+        assertEquals("only asked for before the opening", 0f, seen.arrivals.first())
+        assertTrue(seen.arrivals.drop(1).all { it >= LaunchArrival.DRAWN_FROM })
+        val hidden = Door(at60(0)).also { it.run() }
+        assertTrue("behind a tunnel it rests", hidden.arrivals[1] < LaunchArrival.DRAWN_FROM)
+    }
+
     @Test fun theGameIsHeardFromWhereItsPictureIsSeen() {
         val door = Door(at60(0)).also { it.run() }
         door.heard.forEach { (opening, gain) -> assertEquals("$opening", opening > HyperspaceConfig.OPENS_AT, gain > 0f) }

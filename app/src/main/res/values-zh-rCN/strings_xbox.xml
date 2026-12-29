@@ -164,4 +164,5 @@
         <item>正在用航空邮件寄出你的手柄</item>
     </string-array>
     <string name="xbox_open_refused">主机未能打开游戏。你可以直接在主机上启动。</string>
+    <string name="xbox_microphone_refused">XBOX 未接受麦克风。串流将在没有麦克风的情况下继续。</string>
 </resources>

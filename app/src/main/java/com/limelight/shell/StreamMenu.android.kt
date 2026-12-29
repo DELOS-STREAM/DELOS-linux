@@ -494,6 +494,7 @@ class StreamMenu(private val game: DelosStreamActivity) {
         override val cloudHours get() = game.cloudHours
         override val leavingQuits get() = (game.conn as? ConsoleConnection)?.leavingQuits == true
         override val microphoneAvailable get() = (game.conn as? ConsoleConnection)?.microphoneAvailable == true
+        override val microphoneRefused get() = (game.conn as? ConsoleConnection)?.microphoneRefused == true
         override val microphoneMuted get() = (game.conn as? ConsoleConnection)?.microphoneMuted != false
         override fun setMicrophoneMuted(muted: Boolean) { (game.conn as? ConsoleConnection)?.setMicrophoneMuted(muted) }
         override val gyroAimAvailable get() = (game.conn as? ConsoleConnection)?.gyroAimAvailable == true

@@ -91,6 +91,15 @@ class LaunchFlowTest {
         assertWithin(500L..508L, pc(run(0, 60), awaitsHdr = { true }))
     }
 
+    /** The metadata came after the only picture: the restart waits for a next one, which a still desktop does not send. */
+    @Test fun aStillHdrDesktopIsNotWaitedForUntilTheLastBound() {
+        assertWithin(1500L..1508L, pc(listOf(0L), restart = 40L..20_000L, awaitsHdr = { it < 40 }))
+        // It is asked for late: first it may happen
+        assertWithin(1896L..1908L, opens { now -> LaunchVideo(true, 1, starts = if (now < 200) 1 else 2, restarting = now < 200 || now >= 1400) })
+        // A console's pictures come: nothing is opened on the old decoder
+        assertEquals(LaunchFlow.LAST_MS, opens { LaunchVideo(true, 1, LaunchSource.CONSOLE, starts = 1, restarting = true) })
+    }
+
     @Test fun aDecoderThatIsAboutToStartAgainCountsNothing() {
         val at = opens { now -> LaunchVideo(true, shown(run(0, 60), now), starts = if (now < 300) 1 else 2, restarting = now < 300) }
         assertWithin(300L..350L, at)

@@ -74,6 +74,8 @@ data class DelosColors(
     val restShadow: Color = Color.Transparent,
     /** The hairline just outside live glass, at its left and right ([glassHalo]). */
     val halo: Color = if (dark) GLASS_HALO else GLASS_HALO_LIGHT,
+    /** The hue of a key that is tinted apart from the others (the keyboard's Hide): beside [accent3]'s, or the side's own. */
+    val tintHue: Float = accent3Hue + 30f,
 )
 
 /**

@@ -222,7 +222,8 @@ internal data class ControlsState(
 ) {
     companion object {
         fun read(menu: StreamMenuHost, res: ShellText): ControlsState {
-            val rows = moreMenuSections(menu).flatMap { it.rows }
+            // A tile that could only say no is left out; the stream menu tells why
+            val rows = moreMenuSections(menu).flatMap { it.rows }.filter { it != MoreRow.MICROPHONE || menu.microphoneAvailable }
             val guidance = menu.linkGuidance?.recommendation
             val verdict = menu.gpuVerdict
             val status = menu.upscalerStatus

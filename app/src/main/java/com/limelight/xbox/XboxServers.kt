@@ -8,18 +8,24 @@ import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sqrt
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runInterruptible
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -33,30 +39,39 @@ internal data class CloudServers(val servers: List<String> = emptyList(), val au
                                  val refused: Set<String> = emptySet(), val failed: Boolean = false) {
     /** The chosen one is not there any more: Automatic plays. */
     val gone: Boolean get() = chosen != null && servers.isNotEmpty() && chosen !in servers
-    /** The one that would play now. */
-    val plays: String? get() = chosen?.takeIf { it in servers && it !in refused } ?: automatic
+    /** The one that would play now, as far as it is known: until the login tells its servers, the chosen one is taken to be there. */
+    val plays: String? get() = chosen?.takeIf { (servers.isEmpty() || it in servers) && it !in refused } ?: automatic
 
     companion object { const val SILENT = -1 }
 }
 
-/** The choice of the cloud's server. Nothing is measured but while a caller waits, and nothing is kept beyond [leave]. The main thread's. */
+/** The choice of the cloud's server. Nothing is measured but while [attend] runs, and nothing but the choice is kept beyond [leave]. The main thread's. */
 internal interface XboxServers {
     val state: StateFlow<CloudServers>
 
-    /** The XBOX settings are open: learns the servers and measures those without a number, the likely nearest first; once all are in the list is in their order. */
-    suspend fun measure()
+    /** The XBOX settings open: the choice is known from now on, whatever the login says later. */
+    fun enter()
+
+    /**
+     * The XBOX settings are on the screen: learns the servers and measures those without a number, the likely nearest first; once all are in the list is in
+     * their order. Then does what [opened] asks for, until its caller leaves: a list that closes cuts nothing off.
+     */
+    suspend fun attend()
 
     /** The list is about to open: it stands in the order of the numbers. */
     fun arrange()
 
-    /** The list is open: numbers older than a minute are measured again in their places. */
-    suspend fun opened()
+    /** The list is open: what is missing, and numbers older than a minute, are to be measured in their places. */
+    fun opened()
 
     /** The player chose [name]; null: Automatic. */
     fun choose(name: String?)
 
     /** The settings are gone, and the numbers with them. */
     fun leave()
+
+    /** The account is gone, and what servers refused it. */
+    fun forget()
 }
 
 internal class XboxLiveServers(private val tokens: () -> XboxTokens, private val store: XboxStore, private val clock: XboxClock, private val log: XboxLog,
@@ -67,9 +82,29 @@ internal class XboxLiveServers(private val tokens: () -> XboxTokens, private val
 
     /** When the last whole round was in; null: there was none yet. */
     private var roundAt: Long? = null
-    private var asking = false
+    /** One round at a time; the next waits, since the one before may be cut off with its screen. */
+    private val turn = Mutex()
+    private val wanted = Channel<Unit>(Channel.CONFLATED)
+    /** The settings open: while one screen follows another there may be two. */
+    private var screens = 0
 
-    override suspend fun measure() = round {
+    override fun enter() {
+        screens++
+        show()
+    }
+
+    override suspend fun attend() {
+        measure()
+        for (list in wanted) refresh()
+    }
+
+    override fun opened() { wanted.trySend(Unit) }
+
+    suspend fun measure() = turn.withLock { first() }
+
+    /** The first round, or the rest of it. */
+    private suspend fun first() {
+        flow.update { it.copy(failed = false) }
         if (learn() && roundAt == null) {
             ask(flow.value.run { (listOfNotNull(plays, automatic) + servers).distinct().filter { it !in ms } })
             if (flow.value.run { servers.all(ms::containsKey) }) {
@@ -81,19 +116,14 @@ internal class XboxLiveServers(private val tokens: () -> XboxTokens, private val
         }
     }
 
-    override suspend fun opened() {
-        // The first round goes on by itself
-        val before = roundAt ?: return measure()
-        if (clock.now() - before >= FRESH_MS) round {
+    /** The first round if there was none, else a new one once the numbers are old. */
+    suspend fun refresh() = turn.withLock {
+        val before = roundAt
+        if (before == null) first()
+        else if (clock.now() - before >= FRESH_MS) {
             ask(flow.value.run { (listOfNotNull(plays, automatic) + servers).distinct() })
             roundAt = clock.now()
         }
-    }
-
-    private suspend fun round(what: suspend () -> Unit) {
-        if (asking) return
-        asking = true
-        try { what() } finally { asking = false }
     }
 
     override fun arrange() = flow.update { now -> if (roundAt == null) return@update now
@@ -106,22 +136,41 @@ internal class XboxLiveServers(private val tokens: () -> XboxTokens, private val
     }
 
     override fun leave() {
-        flow.value = CloudServers()
+        screens = maxOf(0, screens - 1)
+        if (screens == 0) clear()
+    }
+
+    override fun forget() {
+        XboxRegions.rested()
+        clear()
+    }
+
+    private fun clear() {
+        wanted.tryReceive()
+        flow.value = withChoice(CloudServers())
         roundAt = null
     }
 
-    private fun show() = flow.update { it.copy(chosen = store.server, refused = it.servers.filterTo(HashSet()) { name -> XboxRegions.rests(name, clock.now()) }) }
+    private fun show() = flow.update(::withChoice)
+
+    private fun withChoice(now: CloudServers): CloudServers {
+        val chosen = store.server
+        return now.copy(chosen = chosen, refused = (now.servers + listOfNotNull(chosen)).filterTo(HashSet()) { XboxRegions.rests(it, clock.now()) })
+    }
 
     /** Both logins' servers, each once; false when there are none. */
     private suspend fun learn(): Boolean {
         val regions = try {
             runInterruptible(io) { if (!tokens().signedIn) null else regions() }
         } catch (e: XboxException) {
+            // The settings were left: the interrupted call says nothing about the servers
+            currentCoroutineContext().ensureActive()
+            if (e.failure == XboxFailure.CANCELLED) throw CancellationException("stopped")
             log.line("servers: not known, ${e.message}")
             null
         }
         if (regions == null) {
-            flow.value = CloudServers(chosen = store.server, failed = true)
+            flow.value = withChoice(CloudServers(failed = true))
             return false
         }
         val automatic = (regions.firstOrNull { it.default } ?: regions.first()).name
@@ -132,12 +181,13 @@ internal class XboxLiveServers(private val tokens: () -> XboxTokens, private val
         return true
     }
 
-    /** What the logins that work list; each is asked only when it is not known, and one that refuses this account says nothing. */
+    /** What the logins that work list; each is asked only when it is not known, and a refusal or a fault of one says nothing about the other. */
     private fun regions(): List<XboxRegion>? = XboxOffering.entries.filter { it.cloud }.flatMap { offering ->
         try {
             tokens().streaming(offering).regions
         } catch (e: XboxException) {
-            if (e.failure != XboxFailure.REFUSED) throw e
+            if (e.failure in XboxCloud.FOR_ALL) throw e
+            log.line("servers: ${e.message}")
             emptyList()
         }
     }.ifEmpty { null }

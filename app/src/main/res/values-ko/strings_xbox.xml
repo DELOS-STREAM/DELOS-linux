@@ -164,4 +164,5 @@
         <item>컨트롤러를 항공 우편으로 보내는 중</item>
     </string-array>
     <string name="xbox_open_refused">콘솔에서 게임을 열지 못했어요. 콘솔에서 직접 시작할 수 있어요.</string>
+    <string name="xbox_microphone_refused">XBOX가 마이크를 받지 않았어요. 스트림은 마이크 없이 계속돼요.</string>
 </resources>

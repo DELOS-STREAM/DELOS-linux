@@ -53,6 +53,17 @@ class LaunchTunnelTest {
         assertEquals("the next start is judged anew", HyperspaceConfig.OPENS_AT, launchPictureFrom(tunnel = true), 0f)
     }
 
+    @Config(sdk = [33])
+    @Test fun aCalmSceneThatStandsInForALateOrFailedTunnelSoundsFromTheStart() {
+        LaunchHandoff.drawTunnel(context)
+        LaunchHandoff.standsIn(0f, tunnelSeen = false)
+        assertEquals("not opening yet: the tunnel may still come", HyperspaceConfig.OPENS_AT, launchPictureFrom(tunnel = true), 0f)
+        LaunchHandoff.standsIn(.01f, tunnelSeen = true)
+        assertEquals(HyperspaceConfig.OPENS_AT, launchPictureFrom(tunnel = true), 0f)
+        LaunchHandoff.standsIn(.01f, tunnelSeen = false)
+        assertEquals(0f, launchPictureFrom(tunnel = true), 0f)
+    }
+
     @Test fun anUnknownNameOfAnotherVersionIsNoTunnel() {
         context.getSharedPreferences("launch_tunnel", Context.MODE_PRIVATE).edit().putString("last", "WORMHOLE").putString("next", "WORMHOLE").commit()
         assertTrue(LaunchTunnels.take(context) in LaunchTunnel.entries)

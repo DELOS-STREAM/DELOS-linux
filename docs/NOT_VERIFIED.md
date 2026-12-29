@@ -32,6 +32,7 @@ There is no recorded test with Apollo, Sunshine or a Linux host.
 | Android TV and Google TV devices other than the TCL TV | No device; low-power TV boxes (Amlogic class) not tested | The TCL TV above |
 | Android TV remotes other than TCL's | No device | TCL remote; RayNeo Pocket TV Pro reported by a contributor |
 | PlayStation streams from a PS4, keeping a home stream going when Wi-Fi drops, and the data a metered network uses | No PS4; no Wi-Fi drop or metered network test | PS5 on the local network and over the internet; unit tests with stand-ins for PSN and the network |
+| The microphone in an XBOX stream (development builds only) | Not yet tried in a real session, from a console or from the cloud | The transport against a stand-in for the console on the same computer; unit tests with a stand-in for the service |
 | Joy-Con rumble and interface haptics | No Joy-Cons | Not tested |
 | Low-latency audio (AAudio) actually lowering the delay | No device here grants a low-latency audio path; the TCL TV refuses it | On the TCL TV: the fallback to normal playback works |
 | Android 10, 11 and 12 | No device on these versions | Start, intro, profile and tutorial on an Android 10 emulator (1.6.2) |

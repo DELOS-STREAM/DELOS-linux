@@ -73,7 +73,7 @@ class XboxServersTest {
         assertEquals("the last number is read first", listOf(XboxLiveServers.SETTLED_MS), waited)
         asked.clear()
         servers.measure()
-        servers.opened()
+        servers.refresh()
         assertEquals("known numbers are not asked for again within the minute", emptyList<String>(), asked)
     }
 
@@ -85,7 +85,7 @@ class XboxServersTest {
         val seen = ArrayList<List<String>>()
         val old = way
         way = { seen += now.servers; assertEquals("the old numbers stay until the new ones come", names.toSet(), now.ms.keys); old(it) }
-        servers.opened()
+        servers.refresh()
         assertEquals(listOf(order), seen.distinct())
         assertEquals(order to 10, now.servers to now.ms["UKSOUTH"])
         servers.arrange()
@@ -95,7 +95,7 @@ class XboxServersTest {
     @Test fun signedOutAsksNobody() = runBlocking {
         val out = XboxLiveServers({ XboxTokens(service, clock, FakeStore(), log) }, FakeStore(), clock, log, { false }, Dispatchers.Unconfined, { waited += it }) { ping }
         out.measure()
-        out.opened()
+        out.refresh()
         assertEquals(0 to 0, service.requests.size to asked.size)
         assertTrue(out.state.value.failed)
     }
@@ -116,6 +116,151 @@ class XboxServersTest {
         assertTrue("at once, not after its time", gone.await(1, TimeUnit.SECONDS) && cut.await(1, TimeUnit.SECONDS))
         assertEquals("what was cut off is no answer", emptyMap<String, Int>(), slow.state.value.ms)
         scope.cancel()
+    }
+
+    @Test fun theSavedServerIsThereBeforeTheLoginAnswers() = runBlocking {
+        store.server = "UKSOUTH"
+        servers.enter()
+        assertEquals("nobody was asked", 0, service.requests.size)
+        assertEquals("UKSOUTH" to "UKSOUTH", now.chosen to now.plays)
+        val entries = serverEntries(res, now)
+        assertEquals("the list can open on it", listOf("Automatic" to true, "Southern Britain" to true), entries.map { it.label to it.enabled })
+        assertEquals("its number is on its way", null, entries[1].reading!!.text)
+        servers.choose(entries[1].id)
+        assertEquals("A on it changes nothing", "UKSOUTH", store.server)
+        servers.measure()
+        assertEquals("then it stands among the others, once", 1, serverEntries(res, now).count { it.label == "Southern Britain" })
+        servers.leave()
+        assertEquals("nothing but the choice stays", CloudServers(chosen = "UKSOUTH"), now)
+    }
+
+    @Test fun withoutANetworkTheSavedServerStaysInTheList() = runBlocking {
+        store.server = "UKSOUTH"
+        service.override = { _, _ -> throw java.io.IOException("offline") }
+        servers.enter()
+        servers.measure()
+        assertTrue(now.failed)
+        assertEquals(listOf("Automatic · no answer", "Southern Britain · no answer"), serverEntries(res, now).map { "${it.label} · ${it.reading!!.text}" })
+        assertTrue(serverEntries(res, now)[1].enabled)
+        assertNull("it is not gone", serverNote(now))
+        // The network is back: while the next try runs, there is no failure any more
+        login(names)
+        val before = service.override
+        var failedMeanwhile: Boolean? = null
+        service.override = { r, n -> if (r.step == "cloud login") failedMeanwhile = now.failed; before(r, n) }
+        servers.measure()
+        assertEquals(false to false, failedMeanwhile to now.failed)
+    }
+
+    @Test fun aFaultOfOneLoginLeavesTheOthersServers() = runBlocking {
+        val answers = service.override
+        for (broken in listOf("free cloud login", "cloud login")) for (fault in listOf(FakeService.error(503, "Down"), FakeService.ok(json("nothing" to "in it")))) {
+            tokensForget()
+            service.override = { r, n -> if (r.step == broken) fault else if (r.step.endsWith("cloud login")) answers(XboxRequest("cloud login", r.method, r.url, r.headers, r.body), n) else answers(r, n) }
+            servers.leave()
+            servers.measure()
+            assertEquals("$broken, HTTP ${fault.code}", names.toSet() to false, now.servers.toSet() to now.failed)
+        }
+        tokensForget()
+        service.override = { r, n -> if (r.step.endsWith("cloud login")) FakeService.error(503, "Down") else answers(r, n) }
+        servers.leave()
+        servers.measure()
+        assertTrue("none answered", now.failed)
+    }
+
+    /** The logins are asked anew. */
+    private fun tokensForget() { clock.sleep(15_000_000) }
+
+    @Test fun leavingDuringTheLoginIsNoAnswerOfIt() {
+        store.server = "UKSOUTH"
+        val answers = service.override
+        val asked = CountDownLatch(1)
+        service.override = { r, n ->
+            if (r.step == "cloud login") {
+                asked.countDown()
+                // As the real one ends a call that is interrupted
+                try { Thread.sleep(10_000) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); throw java.io.InterruptedIOException("interrupted") }
+            }
+            answers(r, n)
+        }
+        val slow = XboxLiveServers({ tokens }, store, clock, log, { false }, Dispatchers.IO, {}) { ping }
+        slow.enter()
+        val page = CoroutineScope(Dispatchers.Default).launch { slow.measure() }
+        assertTrue(asked.await(5, TimeUnit.SECONDS))
+        page.cancel()
+        slow.leave()
+        runBlocking { page.join() }
+        assertEquals(CloudServers(chosen = "UKSOUTH"), slow.state.value)
+    }
+
+    @Test fun thePageGoesOnWithWhatAClosedListAskedFor() {
+        val scope = CoroutineScope(Dispatchers.Unconfined)
+        val answers = service.override
+        service.override = { _, _ -> throw java.io.IOException("offline") }
+        servers.enter()
+        val page = scope.launch { servers.attend() }
+        assertTrue("the page tried and waits", now.failed && page.isActive)
+        service.override = answers
+        // The list opens, and closes at once: it only asked
+        servers.opened()
+        servers.choose("AUSTRALIAEAST")
+        assertEquals("every circle has its end", names.toSet() to 280, now.ms.keys to now.ms[now.plays])
+        asked.clear()
+        servers.opened()
+        assertEquals(emptyList<String>(), asked)
+        clock.sleep(XboxLiveServers.FRESH_MS)
+        servers.opened()
+        assertEquals("old numbers, once each", names.toSet() to names.size, asked.toSet() to asked.size)
+        page.cancel()
+        asked.clear()
+        clock.sleep(XboxLiveServers.FRESH_MS)
+        servers.opened()
+        assertEquals("nobody measures without the page", emptyList<String>(), asked)
+        scope.cancel()
+    }
+
+    @Test fun aSecondScreenOfTheSettingsFinishesWhatTheFirstLeft() {
+        val scope = CoroutineScope(Dispatchers.Default)
+        val asking = CountDownLatch(1)
+        val hanging = object : XboxPing {
+            private val cut = CountDownLatch(1)
+            override fun ms(server: String): Int? { asking.countDown(); cut.await(5, TimeUnit.SECONDS); return null }
+            override fun close() = cut.countDown()
+        }
+        val quick = object : XboxPing {
+            override fun ms(server: String) = 7
+            override fun close() = Unit
+        }
+        val pings = ArrayDeque(listOf(hanging, quick))
+        val both = XboxLiveServers({ tokens }, store, clock, log, { false }, Dispatchers.IO, {}) { pings.removeFirst() }
+        both.enter()
+        val one = scope.launch { both.measure() }
+        assertTrue(asking.await(5, TimeUnit.SECONDS))
+        both.enter()
+        val two = scope.launch { both.measure() }
+        one.cancel()
+        both.leave()
+        runBlocking { kotlinx.coroutines.withTimeout(5_000) { two.join() } }
+        assertEquals(names.associateWith { 7 }, both.state.value.ms)
+        both.leave()
+        assertEquals(CloudServers(), both.state.value)
+        scope.cancel()
+    }
+
+    @Test fun whatRefusedOneAccountIsNothingToTheNext() = runBlocking {
+        store.server = "UKSOUTH"
+        servers.measure()
+        tokens.refuse(tokens.region(XboxOffering.CLOUD))
+        servers.enter()
+        assertEquals("WESTEUROPE", now.plays)
+        // Signed out, and another one is in
+        store.server = null
+        servers.forget()
+        assertEquals(CloudServers(), now)
+        store.server = "UKSOUTH"
+        servers.enter()
+        servers.measure()
+        assertEquals("UKSOUTH" to "UKSOUTH", now.plays to tokens.region(XboxOffering.CLOUD).name)
     }
 
     @Test fun aStreamAsksNobodyAndTheRestFollowsLater() = runBlocking {

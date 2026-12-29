@@ -291,7 +291,8 @@ Approved by the owner on 2026-12-23. The code is `CompanionLook.kt`, `CompanionP
 1. **Canvas.** `CompanionStage` lays every page out on one canvas (`CompanionCanvas`): 1240 px wide like the Thor's lower panel, wider on a panel too
    flat for 900 px of height. Inside it `px` and `tpx` are canvas px. The interface size does not apply: the content fills the panel anyway.
 2. **Black.** The panel is pure black in every theme (an OLED panel's own black), with solid boxes: no glass, lines, blur or animated background.
-3. **Colours.** `CompanionFills` from the palette; a console's stream and pages (`CompanionPage.playStation`) are blue. Texts and inks read on the boxes, the
+3. **Colours.** `CompanionFills` from the palette; a console's stream and pages (`CompanionPage.playStation`) are blue: the PlayStation
+   palette's blues without its gold (`inPlayStationBlues`). Texts and inks read on the boxes, the
    tiles and the accents (`CompanionPalette.colors`; docs/DESIGN_SYSTEM.md, C1 and C2): a console's blue button has a dark label.
 4. **Page turn.** The old page shrinks a little, drifts aside and fades into the dark; the new one fades in, grows and drifts in from the side its tab
    lies on. The drift stays inside what the smaller scale leaves free: nothing is cut at the panel's edge, which must never be seen. Never a slide

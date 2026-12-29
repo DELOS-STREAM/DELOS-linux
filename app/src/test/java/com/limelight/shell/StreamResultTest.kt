@@ -72,12 +72,14 @@ class StreamFailureTextTest {
 
     @Test
     fun theFrameWatchdogEndsAStreamWithoutAPictureButNeverAnInputOnlyOne() {
-        fun ends(inputOnly: Boolean = false, connected: Boolean = true, ended: Boolean = false, finishing: Boolean = false, shown: Boolean = false) =
-            noFrameEndsStream(inputOnly, connected, ended, finishing, shown)
+        fun ends(inputOnly: Boolean = false, connected: Boolean = true, covered: Boolean = true, ended: Boolean = false, finishing: Boolean = false, shown: Boolean = false) =
+            noFrameEndsStream(inputOnly, connected, covered, ended, finishing, shown)
         assertTrue(ends())
         assertFalse(ends(inputOnly = true))
         assertFalse(ends(shown = true))
-        assertFalse(ends(connected = false))
+        assertTrue("the surface was lost behind the loader", ends(connected = false))
+        assertFalse("lost after the picture was seen", ends(connected = false, covered = false))
+        assertTrue("no loader, as on an external display", ends(covered = false))
         assertFalse(ends(ended = true))
         assertFalse(ends(finishing = true))
     }

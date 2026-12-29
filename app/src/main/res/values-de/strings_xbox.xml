@@ -164,4 +164,5 @@
         <item>Schicke deinen Controller per Luftpost</item>
     </string-array>
     <string name="xbox_open_refused">Die Konsole hat das Spiel nicht geöffnet. Du kannst es direkt auf der Konsole starten.</string>
+    <string name="xbox_microphone_refused">XBOX hat das Mikrofon nicht angenommen. Der Stream läuft ohne weiter.</string>
 </resources>

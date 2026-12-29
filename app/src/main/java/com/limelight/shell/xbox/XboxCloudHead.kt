@@ -29,10 +29,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
@@ -49,6 +56,7 @@ import com.limelight.xbox.CloudLibrary
 import com.limelight.xbox.CloudReset
 import com.limelight.xbox.CloudTime
 import com.limelight.xbox.XboxPlanPicture
+import kotlin.math.max
 
 /**
  * Who plays, on which plan and how much time is left. What the service did not give is not there. It takes no focus: A would have nothing to do
@@ -163,12 +171,12 @@ internal fun TimeRing(time: CloudTime, side: Float, low: Boolean, track: Float =
     }
 }
 
-/** The games played last ("Continue playing"), straight on the page: the title, and a row that runs on to the screen's edges, the focused card at its start. */
+/** The games played last ("Continue playing"), straight on the page: the title, and a row that runs on to the screen's edges, the focused card at its start. [gone]: how much of its top has passed the content's, stage px. */
 @Composable
-internal fun CloudRecentRow(layout: XboxCloudLayout, row: LazyListState, ids: List<String>, modifier: Modifier, card: @Composable (Int) -> Unit) {
+internal fun CloudRecentRow(layout: XboxCloudLayout, row: LazyListState, ids: List<String>, modifier: Modifier, gone: () -> Float, card: @Composable (Int) -> Unit) {
     val colors = LocalDelosColors.current
     val stage = LocalStage.current
-    Box(modifier.fillMaxWidth().height(layout.rowHeight.px)) {
+    Box(modifier.fillMaxWidth().height(layout.rowHeight.px).leavingUnder(stageUnit(), gone)) {
         Box(Modifier.offset(x = layout.left.px).height(layout.titleHeight.px), contentAlignment = Alignment.CenterStart) {
             BasicText(stringResource(R.string.xbox_cloud_continue), maxLines = 1, style = TextStyle(color = colors.text, fontFamily = Unbounded, fontWeight = FontWeight.SemiBold, fontSize = (if (layout.compact || layout.flat) 26 else 30).tpx))
         }
@@ -208,6 +216,25 @@ internal fun CloudTool(icon: String, label: String, on: Boolean, modifier: Modif
         }
     }
 }
+
+/** What has passed the content's top ([gone] stage px of this element) is not drawn; it goes within [LEAVES] above that line, in the header's air. */
+private fun Modifier.leavingUnder(k: Float, gone: () -> Float): Modifier = drawWithContent {
+    val line = gone() * k
+    if (line <= 0f) return@drawWithContent drawContent()
+    // The focus reaches over the element's own bounds
+    val out = ROOM * k
+    val from = line - LEAVES * k
+    if (from >= size.height + out) return@drawWithContent
+    val content = this
+    clipRect(-out, line, size.width + out, max(line, size.height + out)) { content.drawContent() }
+    val strip = Rect(0f, from, size.width, line)
+    drawContext.canvas.saveLayer(strip, Paint())
+    clipRect(strip.left, strip.top, strip.right, strip.bottom) { content.drawContent() }
+    drawRect(Brush.verticalGradient(listOf(Color.Transparent, Color.Black), startY = from, endY = line), strip.topLeft, strip.size, blendMode = BlendMode.DstIn)
+    drawContext.canvas.restore()
+}
+
+private const val LEAVES = 24f
 
 /** The cards' room inside the row for the focus: growth, ring and glow. */
 private const val ROOM = 30f

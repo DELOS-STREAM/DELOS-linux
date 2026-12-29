@@ -303,8 +303,10 @@ static void test_rtcp(void) {
     CHECK("nack none", xs_rtcp_nack(out, 200, 42, gaps, 0) == 0);
     CHECK("pli", same(out, xs_rtcp_pli(out, 200, 42), "81ce0002000000010000002a"));
     CHECK("fir", same(out, xs_rtcp_fir(out, 200, 42, 3), "84ce000400000001000000000000002a03000000"));
-    CHECK("sdes", same(out, xs_rtcp_sdes(out, 200, "delos"), "81ca0003000000010105" "64656c6f73" "00"));
-    CHECK("no room", xs_rtcp_remb(out, 23, 42, 1) == 0 && xs_rtcp_pli(out, 11, 42) == 0 && xs_rtcp_fir(out, 19, 42, 0) == 0 && xs_rtcp_sdes(out, 15, "delos") == 0);
+    CHECK("sdes", same(out, xs_rtcp_sdes(out, 200, XS_RTCP_SENDER_SSRC, "delos"), "81ca0003000000010105" "64656c6f73" "00"));
+    CHECK("sender report", same(out, xs_rtcp_sender_report(out, 200, 7, 1500000, 960, 3, 240), "80c80006" "00000007" "83aa7e81" "80000000" "000003c0" "00000003" "000000f0"));
+    CHECK("no room for a sender report", xs_rtcp_sender_report(out, 27, 7, 0, 0, 0, 0) == 0);
+    CHECK("no room", xs_rtcp_remb(out, 23, 42, 1) == 0 && xs_rtcp_pli(out, 11, 42) == 0 && xs_rtcp_fir(out, 19, 42, 0) == 0 && xs_rtcp_sdes(out, 15, 1, "delos") == 0);
 
     // 10 expected, 8 received: a fifth lost = 51/256; the sender report 500 ms ago = 0x8000
     xs_source s = {.ssrc = 42, .clock_rate = 90000};

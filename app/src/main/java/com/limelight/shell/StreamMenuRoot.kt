@@ -937,7 +937,9 @@ private fun PageRows(
                                 }
                                 MoreRow.CREATE -> KeyedRow(Symbols.CONSOLE_CREATE, R.string.ps_menu_create, row, RowValue.Action { close { host.pressCreateButton() } }, entry(row))
                                 MoreRow.XBOX_BUTTON -> KeyedRow(Symbols.XBOX_MARK, R.string.xbox_button, row, RowValue.Action { close { host.pressXboxButton() } }, entry(row))
-                                MoreRow.MICROPHONE -> KeyedRow(Symbols.MICROPHONE, R.string.stream_menu_row_microphone, row, RowValue.Toggle(!host.microphoneMuted) { toggle { host.setMicrophoneMuted(!it) } }, entry(row))
+                                MoreRow.MICROPHONE -> KeyedRow(Symbols.MICROPHONE, R.string.stream_menu_row_microphone, row,
+                                    if (host.microphoneRefused) RowValue.Info(res.getString(R.string.stream_menu_upscaler_unavailable))
+                                    else RowValue.Toggle(!host.microphoneMuted) { toggle { host.setMicrophoneMuted(!it) } }, entry(row), enabled = !host.microphoneRefused)
                                 MenuKey.SEND_CLIPBOARD -> KeyedRow(Symbols.SEND, R.string.stream_menu_row_send_clipboard, row, RowValue.Action { close { host.sendClipboard() } }, entry(row))
                                 MenuKey.GET_CLIPBOARD -> KeyedRow(Symbols.RECEIVE, R.string.stream_menu_row_get_clipboard, row, RowValue.Action { close { host.getClipboard() } }, entry(row))
                                 MoreRow.COMMANDS -> KeyedRow(Symbols.TERMINAL, R.string.stream_menu_row_commands, row, RowValue.Action { openPage(MenuPage.COMMANDS) }, entry(row))

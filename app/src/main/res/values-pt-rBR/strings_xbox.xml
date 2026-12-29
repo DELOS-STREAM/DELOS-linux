@@ -164,4 +164,5 @@
         <item>Mandando seu controle por correio aéreo</item>
     </string-array>
     <string name="xbox_open_refused">O console não abriu o jogo. Você pode iniciá-lo no próprio console.</string>
+    <string name="xbox_microphone_refused">O XBOX não aceitou o microfone. O stream continua sem ele.</string>
 </resources>

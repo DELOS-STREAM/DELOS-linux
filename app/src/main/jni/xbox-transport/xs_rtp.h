@@ -193,7 +193,10 @@ bool xs_rtx_unwrap(xs_rtp_packet *packet, uint8_t original_payload_type);
 size_t xs_rtcp_receiver_report(uint8_t *out, size_t capacity, xs_source *sources, size_t count, int64_t now_ms);
 // Our time, for the sender to send back with how long it kept it (RFC 3611, 4.4).
 size_t xs_rtcp_reference_time(uint8_t *out, size_t capacity, int64_t now_us);
-size_t xs_rtcp_sdes(uint8_t *out, size_t capacity, const char *cname);
+// What we sent as [ssrc] (the microphone), so that the other side can place it in time (RFC 3550, 6.4.1). [unix_us]: the wall clock.
+size_t xs_rtcp_sender_report(uint8_t *out, size_t capacity, uint32_t ssrc, int64_t unix_us, uint32_t timestamp, uint32_t packets, uint32_t octets);
+// The name [cname] of the sender [ssrc].
+size_t xs_rtcp_sdes(uint8_t *out, size_t capacity, uint32_t ssrc, const char *cname);
 size_t xs_rtcp_remb(uint8_t *out, size_t capacity, uint32_t media_ssrc, uint64_t bits_per_second);
 size_t xs_rtcp_nack(uint8_t *out, size_t capacity, uint32_t media_ssrc, const uint16_t *sequences, size_t count);
 size_t xs_rtcp_pli(uint8_t *out, size_t capacity, uint32_t media_ssrc);

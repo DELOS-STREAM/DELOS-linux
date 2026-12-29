@@ -1,5 +1,6 @@
 package com.limelight.shell.companion
 
+import com.limelight.shell.ps.inPlayStationBlues
 import com.limelight.shell.side.PlatformSide
 import com.limelight.shell.xbox.xboxColors
 import androidx.compose.runtime.LaunchedEffect
@@ -157,14 +158,7 @@ internal object CompanionPalette {
     fun colors(dark: DelosColors, side: PlatformSide): DelosColors {
         val black = (if (side == PlatformSide.XBOX) xboxColors(dark = true) else dark).copy(bg = Color.Black)
         val fills = fills(black, side)
-        val own = if (side != PlatformSide.PLAYSTATION) black else hsl(212f, 100f, 62f).let { accent ->
-            val accent2 = hsl(205f, 100f, 72f)
-            black.copy(
-                accent = accent, accent2 = accent2, accentText = accent, accent2Text = accent2, onAccent = Legibility.inkOn(accent, Color.White, PS_HUE),
-                onAccent2 = Legibility.markOn(listOf(accent, accent2), Color.White, PS_HUE),
-                fill = accent, onFill = Legibility.inkOn(accent, Color.White, PS_HUE), progress = accent2,
-            )
-        }
+        val own = if (side == PlatformSide.PLAYSTATION) black.inPlayStationBlues() else black
         return own.readableOn(listOf(fills.box, fills.tile)).let { it.copy(accentText = Legibility.lifted(it.accentText, fills.on.luminance(), lighter = true)) }
     }
 

@@ -328,7 +328,8 @@ Behind the same switches as the tab. Components: [DESIGN_SYSTEM.md](../DESIGN_SY
 
 1. From the top: the **player** (his real name, or the gamertag alone; the gamertag and Gamerscore; the plan with the number of games and
    the best picture it gives from the cloud; the hours left), **Continue playing** with the twelve games played last, the **tabs** (all, new, leaving soon, popular; one without games is not offered) with the tools, and the **grid**. The player and
-   those games scroll away, the tabs stay. They stand on the page without boxes or lines, 52 stage px between their visible edges (44 on a
+   those games scroll away, the tabs stay. With so few games that the grid does not need all that room, the head goes only as far as they
+   need (`XboxCloudLayout.part`): first the player, then the title, so the games played last stay in sight. They stand on the page without boxes or lines, 52 stage px between their visible edges (44 on a
    compact stage; `XboxCloudLayout.blockGap`), and the library has a background of its own: the start tab's wave with the focused game over it in green
    ([DESIGN_SYSTEM.md](../DESIGN_SYSTEM.md), "Game Pass library's background"), which stays while Game info opens and closes.
    On a short stage the cards get smaller, down to 104 high; where still no covers would show the page opens one block down, and Up from the cards brings the player back. A card is never too narrow for twelve letters of its game's name, so a low one gets wider than 16:9; without games played last their row is not there.
@@ -406,9 +407,11 @@ The specification of the effect is [LAUNCH_TRANSITION.md](../LAUNCH_TRANSITION.m
      about a second in a row must say it, each with frames over 36 ms on average that kept others waiting: a cold shader, one long frame, a
      busy moment, a slow display or a busy interface do not. Over 80 ms the particles are not tried first. The tunnel then fades out within
      half a second, never once the opening has begun. The next start tries its tunnel again, as the device may only have been hot or busy;
-     when two starts in a row gave up, every later one is calm at once until the app is updated (`CalmTunnel`). A start that held the pace
-     for two looks clears the count, one too short to be judged leaves it. The calm scene has the tunnel's timeline and dark colours,
-     but gives way evenly from the opening's start, and the game's sound rises from there too (`launchPictureFrom`). The log says how each
+     when two starts in a row gave up in a window of the same number of pixels, every later one there is calm at once for three days or until
+     the app is updated (`CalmTunnel`). Then one start tries again; if it is slow too, the next three days are calm. A start in power save
+     mode or at thermal status SEVERE or worse is not counted. A start that held the pace for two looks clears the count, also for what
+     comes later in it, one too short to be judged leaves it. The calm scene has the tunnel's timeline and dark colours,
+     but gives way evenly from the opening's start, and the game's sound rises from there too (`launchPictureFrom`), also where it only stands in for a tunnel that failed or is late. The log says how each
      flight ended.
    - **The hand-over**: what the shell's window compiled is ready for the stream's, and that window asks for its first frame before its
      view is on the screen.
@@ -480,13 +483,14 @@ Launch-parameter inspection is strictly read-only:
 
    | Stream | It runs when |
    |---|---|
-   | PC | the third picture, or 100 ms after the first: a desktop where nothing moves sends no more. An HDR stream first waits for the host's HDR mode (at most 500 ms) and for the decoder's restart that its metadata causes |
+   | PC | the third picture, or 100 ms after the first: a desktop where nothing moves sends no more. An HDR stream first waits for the host's HDR mode (at most 500 ms) and for the decoder's restart that its metadata causes; one still pending after 500 ms, as nothing moves, is waited for no longer than 1.5 s after the first picture |
    | PlayStation | three pictures in a row (no gap over 120 ms) |
    | XBOX | pictures without a gap for 250 ms in the size asked for, for 1 s in another one: up to four pictures come, then none for about three seconds, then the stream |
    | input only | at once |
 
    Pictures that never run without a gap (a bad network) open the tunnel on the first fresh one from 1.5 s after the first picture, 4 s for an
-   XBOX. A stream without any picture never opens; it ends with its result after 10 s (`NO_FRAME_MS`).
+   XBOX. A stream without any picture never opens; it ends with its result after 10 s (`NO_FRAME_MS`), also when
+   its surface was lost meanwhile.
    Before the exit begins, the arrival's effect has shown a picture too, or is left out after 500 ms. **Nothing waits inside the exit**: once
    begun it runs through in one go, also when the pictures stop, and the progress line fills with it.
 2. The exit is the same in all six tunnels: the flight and the zoom only ever get faster, the bends straighten, the black far end comes

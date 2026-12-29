@@ -2,6 +2,7 @@ package com.limelight.shell.ui
 
 import android.graphics.SurfaceTexture
 import android.os.Build
+import android.os.PowerManager
 import android.view.TextureView
 import android.view.WindowManager
 import androidx.annotation.RequiresApi
@@ -36,7 +37,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 /** Makes the tunnel of the next start ready while nothing else happens ([TunnelRenderer.prepare]). */
 internal fun prepareLaunchTunnel(context: Context) {
     // Not beside a stream that plays in a small window
-    if (supportsHyperspaceTunnel() && StreamActivity.instance == null && !CalmTunnel.kept(context)) TunnelRenderer.prepare(LaunchTunnels.next(context))
+    if (supportsHyperspaceTunnel() && StreamActivity.instance == null && !CalmTunnel.kept(context, windowPixels(context))) TunnelRenderer.prepare(LaunchTunnels.next(context))
 }
 
 /** The shell left the screen: a tunnel made ready and not used need not stay. */
@@ -44,40 +45,69 @@ internal fun restLaunchTunnel() {
     if (supportsHyperspaceTunnel()) TunnelRenderer.rest()
 }
 
+/** What a tunnel over the whole window has to fill. */
+@RequiresApi(Build.VERSION_CODES.TIRAMISU)
+private fun windowPixels(context: Context): Int = context.getSystemService(WindowManager::class.java).currentWindowMetrics.bounds.run { width() * height() }
+
 /**
- * How many starts in a row had to give up their tunnel ([TunnelBudget.calm]), kept on the device. After [STARTS] of them every start is calm at
- * once, until the app is updated: a new version may draw them faster. One alone may only have met a hot or busy device. A start that held the
- * pace clears the count, one too short to be judged leaves it. Main thread, but for [kept].
+ * How many starts in a row had to give up their tunnel ([TunnelBudget.calm]) in a window of so many pixels, kept on the device: a large
+ * display says nothing about a small one. After [STARTS] of them every start in such a window is calm at once, for [HOLDS_MS] or until the
+ * app is updated; then one start tries again, and one slow one is enough for the next days. One alone may only have met a busy device, and
+ * one that saves power or is hot does not count. A start that held the pace clears the count, one too short to be judged leaves it. Main
+ * thread, but for [kept].
  */
 internal object CalmTunnel {
     private const val VERSION = "too_slow_since"
-    private const val COUNT = "too_slow_starts"
+    private const val COUNT = "too_slow_starts_"
+    private const val AT = "too_slow_at_"
     private const val STARTS = 2
+    internal const val HOLDS_MS = 3 * 24 * 3_600_000L
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("launch_tunnel", Context.MODE_PRIVATE)
     private fun installed(context: Context) = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
-    private fun starts(context: Context): Int = prefs(context).run { if (getLong(VERSION, -1L) == installed(context)) getInt(COUNT, 0) else 0 }
+    private fun starts(context: Context, pixels: Int, now: Long): Int = prefs(context).run {
+        if (getLong(VERSION, -1L) != installed(context)) return 0
+        val count = getInt(COUNT + pixels, 0)
+        // Also a clock set back ends it
+        if (now - getLong(AT + pixels, 0L) in 0 until HOLDS_MS) count else minOf(count, STARTS) - 1
+    }.coerceAtLeast(0)
 
-    fun kept(context: Context): Boolean = starts(context) >= STARTS
+    fun kept(context: Context, pixels: Int, now: Long = System.currentTimeMillis()): Boolean = starts(context, pixels, now) >= STARTS
 
     /** Whether the start under way shows the calm scene; its second window shows what the first one ended with. */
-    fun shown(context: Context): Boolean {
-        if (LaunchHandoff.slowStarts < 0) LaunchHandoff.slowStarts = starts(context)
-        if (LaunchHandoff.slowStarts >= STARTS) LaunchHandoff.calm = true
+    fun shown(context: Context, pixels: Int, now: Long = System.currentTimeMillis()): Boolean {
+        if (LaunchHandoff.slowStarts.getOrPut(pixels) { starts(context, pixels, now).also { renew(context, pixels, it, now) } } >= STARTS) LaunchHandoff.calm = true
         return LaunchHandoff.calm
     }
 
-    /** The start under way gives up. Counted from the starts before it: its other window may have held the pace, or given up as well. */
-    fun gaveUp(context: Context) =
-        prefs(context).edit().putLong(VERSION, installed(context)).putInt(COUNT, LaunchHandoff.slowStarts.coerceAtLeast(0) + 1).apply()
+    /** Three days are over: what is left of the count stands from now on. */
+    private fun renew(context: Context, pixels: Int, count: Int, now: Long) {
+        val prefs = prefs(context)
+        if (count > 0 && count < prefs.getInt(COUNT + pixels, 0)) prefs.edit().putInt(COUNT + pixels, count).putLong(AT + pixels, now).apply()
+    }
 
-    /** The start under way holds the pace, unless it gave up already. */
-    fun held(context: Context) {
-        if (starts(context) in 1..LaunchHandoff.slowStarts) forget(context)
+    /** The start under way gives up. Counted from the starts before it: its other window may have given up as well. */
+    fun gaveUp(context: Context, pixels: Int, now: Long = System.currentTimeMillis()) {
+        val power = context.getSystemService(PowerManager::class.java)
+        if (power != null && (power.isPowerSaveMode || power.currentThermalStatus >= PowerManager.THERMAL_STATUS_SEVERE)) return
+        val installed = installed(context)
+        val prefs = prefs(context)
+        if (prefs.getLong(VERSION, -1L) != installed) forget(context)
+        prefs.edit().putLong(VERSION, installed).putInt(COUNT + pixels, (LaunchHandoff.slowStarts[pixels] ?: 0) + 1).putLong(AT + pixels, now).apply()
+    }
+
+    /** The start under way holds the pace, unless it gave up already: it was no slow one, and what comes later in it counts from the beginning. */
+    fun held(context: Context, pixels: Int) {
+        val before = LaunchHandoff.slowStarts[pixels] ?: 0
+        if (before == 0 || prefs(context).getInt(COUNT + pixels, 0) > before) return
+        prefs(context).edit().remove(COUNT + pixels).remove(AT + pixels).apply()
+        LaunchHandoff.slowStarts[pixels] = 0
     }
 
     /** Also for the debug tools: the device is measured again. */
-    fun forget(context: Context) = prefs(context).edit().remove(VERSION).remove(COUNT).apply()
+    fun forget(context: Context) = prefs(context).run {
+        edit().also { edit -> all.keys.filter { it.startsWith("too_slow_") }.forEach(edit::remove) }.apply()
+    }
 }
 
 /** The tunnel gives way to the calm scene in this time. */
@@ -97,7 +127,8 @@ private const val LATE_MS = 120L
 internal fun LaunchTunnelScene(tunnel: LaunchTunnel, progress: () -> Float, opening: () -> Float, clock: () -> Float, colours: TunnelColours, ground: Brush, modifier: Modifier = Modifier,
                                ink: Color = Color.White, judged: Boolean = true, text: () -> TunnelText? = { null }) {
     val context = LocalContext.current
-    val calm = remember { judged && CalmTunnel.shown(context) }
+    val pixels = remember { windowPixels(context) }
+    val calm = remember { judged && CalmTunnel.shown(context, pixels) }
     if (calm) remember { Log.i("LaunchTunnel", "the calm scene: this device does not keep up with a tunnel") }
     if (calm) return CalmScene(colours, ground, opening, modifier)
     val run = remember { TunnelRun(LaunchHandoff.travel, LaunchHandoff.speedProgress) }
@@ -117,16 +148,19 @@ internal fun LaunchTunnelScene(tunnel: LaunchTunnel, progress: () -> Float, open
     val leave = remember(output) { Animatable(1f) }
     DisposableEffect(output) {
         output.onReady = { ready = true }
-        output.onFailed = { failed = true }
+        output.onFailed = {
+            failed = true
+            LaunchHandoff.standsIn(opening(), tunnelSeen = false)
+        }
         output.onCalm = {
-            CalmTunnel.gaveUp(context)
+            CalmTunnel.gaveUp(context, pixels)
             // Once the stream opens out of it, the tunnel flies to its end
             if (opening() <= 0f) {
                 LaunchHandoff.calm = true
                 leaving = true
             }
         }
-        output.onHeld = { CalmTunnel.held(context) }
+        output.onHeld = { CalmTunnel.held(context, pixels) }
         onDispose { output.release() }
     }
     LaunchedEffect(output) {
@@ -141,6 +175,10 @@ internal fun LaunchTunnelScene(tunnel: LaunchTunnel, progress: () -> Float, open
         // The stream already opens out of the calm scene: no tunnel comes over its picture
         if (opening() > 0f) return@LaunchedEffect
         fade.animateTo(1f, tween(Motion.FADE))
+    }
+    LaunchedEffect(output) {
+        snapshotFlow { opening() }.first { it > 0f }
+        LaunchHandoff.standsIn(opening(), tunnelSeen = ready && !failed)
     }
     if (leaving) LaunchedEffect(output) { leave.animateTo(0f, tween(CALM_MS)) }
     val gone by remember(output) { derivedStateOf { leave.value <= 0f } }

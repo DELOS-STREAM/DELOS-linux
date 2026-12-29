@@ -114,11 +114,10 @@ internal enum class XboxSettingsTab(@StringRes override val label: Int, override
 
 /**
  * The PlayStation's rows an XBOX does not have: its picture has one format (the FORMAT row says which), its size row is its own, the bitrate
- * has no lock (nothing comes above the slider's end), a DualSense's motors and touchpad have nothing to play on it, and internet play is PSN's. The microphone waits for the
- * second offer the service wants for it.
+ * has no lock (nothing comes above the slider's end), a DualSense's motors and touchpad have nothing to play on it, and internet play is PSN's.
  */
 private val LEFT_OUT = setOf(XboxPrefs.RESOLUTION, "video_format", "checkbox_enable_hdr", PsPrefs.UNLOCK_BITRATE, PsPrefs.DUALSENSE_USB,
-    PsPrefs.TOUCHSCREEN_TOUCHPAD, PsPrefs.MICROPHONE, "ps_internet_play", PsPrefs.INTERNET_HANDOVER, "ps_psn_sign_out")
+    PsPrefs.TOUCHSCREEN_TOUCHPAD, "ps_internet_play", PsPrefs.INTERNET_HANDOVER, "ps_psn_sign_out")
 
 /** The XBOX settings on the console settings' screen ([ConsoleSettings]): the stream's rows and the account. */
 @Composable
@@ -156,10 +155,13 @@ internal fun XboxSettingsScreen(
         if (shell.launch == null) LaunchedEffect(servers, lifecycle) {
             lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
                 delay(ENTERED)
-                servers.measure()
+                servers.attend()
             }
         }
-        DisposableEffect(servers) { onDispose { servers.leave() } }
+        DisposableEffect(servers) {
+            servers.enter()
+            onDispose { servers.leave() }
+        }
     }
     ConsoleSettings(
         tabs, startTab, startRow, ready = caps != null, side = PlatformSide.XBOX, note = stringResource(R.string.xbox_settings_note),

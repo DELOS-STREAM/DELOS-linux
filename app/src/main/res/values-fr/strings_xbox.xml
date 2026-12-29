@@ -164,4 +164,5 @@
         <item>J’envoie ta manette par avion</item>
     </string-array>
     <string name="xbox_open_refused">La console n’a pas ouvert le jeu. Tu peux le lancer directement sur la console.</string>
+    <string name="xbox_microphone_refused">XBOX n’a pas accepté le micro. Le stream continue sans lui.</string>
 </resources>

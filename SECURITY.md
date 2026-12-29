@@ -124,7 +124,7 @@ For PC streams, Delos shows whether video, audio and control are encrypted.
 | PlayStation Senkusha network test (UDP 9297) | No encryption |
 | PlayStation discovery and wake (UDP 9302/987) | No encryption |
 | XBOX sign-in and session calls (debug builds only) | Always: HTTPS; a redirect is not followed |
-| XBOX console stream (debug builds only) | Always: DTLS, with SRTP for media; the console's certificate is checked against the fingerprint the streaming service gave over HTTPS |
+| XBOX console stream (debug builds only) | Always: DTLS, with SRTP for media, the microphone included; the console's certificate is checked against the fingerprint the streaming service gave over HTTPS |
 
 **Encryption of PC video and audio is the host's choice.** A host may leave them in clear on a local network. Delos
 cannot switch them on, does not refuse such a stream, and has no setting that forces encryption; it shows the
@@ -187,14 +187,14 @@ Outbound connections:
 | `contentaccess.exp.xboxservices.com/all/v1` (HTTPS), debug builds only | With the cloud library's check, and "The play time that is left" on the XBOX test screen | A Store token of the account, the country, a random id |
 | `catalog.gamepass.com/v3/products` and `/sigls/v2` (HTTPS), debug builds only | With the cloud library's check, its games' full records ahead, names on the XBOX test screen | Product ids of the whole catalogue or of new games, country, language, a random id; no account |
 | The addresses of pictures the catalogue names, only hosts under `s-microsoft.com` and `xboxservices.com`, redirects not followed (HTTPS), debug builds only | The covers of the whole catalogue ahead (on a network that is not metered, not during a stream), a game's pictures when it is looked at | Nothing but the address and a size; no token |
-| XBOX's cloud servers (UDP, the addresses the service gives), debug builds only | A cloud stream | As to an XBOX console |
+| XBOX's cloud servers (UDP, the addresses the service gives), debug builds only | A cloud stream | As to an XBOX console, the microphone included |
 | `xccs.xboxlive.com/lists/devices` (HTTPS), debug builds only | When the streaming service lists no console | An Xbox Live token |
 | `xccs.xboxlive.com/commands` (HTTPS), debug builds only | Sleep mode in the stream menu of an XBOX stream; "Play from the console" on a game, once its stream is connected | An Xbox Live token, the console id, the command, with it the product id of the chosen game, a random id |
 | `xccs.xboxlive.com/lists/installedApps` (HTTPS), debug builds only | When the start card or Game info of a Game Pass game opens, at most once a minute for each console; a button on the XBOX test screen. The answer stays in memory | An Xbox Live token, the console id |
 | `xccs.xboxlive.com/commands`, `/opStatus` (HTTPS), debug builds only, from the test screen | One button each ("Play from the console"), never by itself | An Xbox Live token, the console id, the product id of the chosen game, the id of the operation, a random id |
 | `profile.xboxlive.com/users/me/profile/settings` (HTTPS), debug builds only | While signed in, when the XBOX side shows, at most every five minutes, after a sign-in and on Refresh | An Xbox Live token |
 | The picture address the profile names, only hosts under `xboxlive.com` and `s-microsoft.com`, redirects not followed (HTTPS), debug builds only | With the profile, when the player has a picture | Nothing but the address; no token |
-| The XBOX console (UDP, the addresses the service gives), debug builds only | While a stream from it plays, and for the tests of the XBOX test screen | Connectivity checks, DTLS, reception reports, channel messages |
+| The XBOX console (UDP, the addresses the service gives), debug builds only | While a stream from it plays, and for the tests of the XBOX test screen | Connectivity checks, DTLS, reception reports, channel messages; when the player turned the microphone on and the session took it, his voice as Opus (with the microphone permission; not while muted or with another app in front). DELOS never stores or logs it |
 | `images.igdb.com` (HTTPS) | Game images are displayed | Image-ID and size requests |
 | `store.steampowered.com` (HTTPS) | The user opens a Steam store link | App-ID URL |
 | Steam media URLs on `*.steamstatic.com` and `*.steampowered.com` (HTTPS) | Trailers and screenshots supplied by the metadata service | Media requests; the service filters these host suffixes |

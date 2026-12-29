@@ -24,11 +24,11 @@ internal class PsOpusEncoder(sampleRate: Int, bitrate: Int) : AutoCloseable {
 }
 
 /**
- * The device microphone for the console's voice chat (spec 8.5, issue #124): 10 ms frames of 48 kHz mono from the voice
- * source (with the platform's echo cancelling), each encoded as a 40-byte Opus packet and handed to [send]. Only packets of
- * exactly that size go out (the console drops others). The caller holds the record-audio permission.
+ * The device microphone for a console's voice chat (spec 8.5, issue #124; XBOX: XboxMicrophone): frames of [frame] samples of 48 kHz mono from the voice
+ * source (with the platform's echo cancelling), 10 ms for a PlayStation, each encoded as an Opus packet and handed to [send]. Only packets of
+ * exactly the size the constant bitrate gives go out (a PlayStation drops others than its 40 bytes). The caller holds the record-audio permission.
  */
-internal class PsMicrophone(private val send: (ByteArray) -> Unit) : AutoCloseable {
+internal class PsMicrophone(private val frame: Int = FRAME, private val send: (ByteArray) -> Unit) : AutoCloseable {
     @Volatile private var active = true
     @Volatile var muted = false
     private val worker = Thread(::run, "ps-microphone")
@@ -37,24 +37,25 @@ internal class PsMicrophone(private val send: (ByteArray) -> Unit) : AutoCloseab
 
     private fun run() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
-        val record = openPsMicInput(RATE, FRAME * 4)
+        val record = openPsMicInput(RATE, frame * 4)
         if (record == null) { PsLog.w(TAG, "microphone unavailable"); return }
         val encoder = runCatching { PsOpusEncoder(RATE, BITRATE) }.getOrElse { PsLog.w(TAG, "encoder: ${it.message}"); record.close(); return }
-        val pcm = ShortArray(FRAME)
+        val pcm = ShortArray(frame)
         val packet = ByteArray(256)
+        val size = PACKET * frame / FRAME
         try {
             PsLog.i(TAG, "microphone on")
             while (active) {
                 var read = 0
-                while (read < FRAME && active) {
-                    val n = record.read(pcm, read, FRAME - read)
+                while (read < frame && active) {
+                    val n = record.read(pcm, read, frame - read)
                     if (n <= 0) break
                     read += n
                 }
-                if (read < FRAME || !active) continue
+                if (read < frame || !active) continue
                 if (muted) continue
-                val length = encoder.encode(pcm, FRAME, packet)
-                if (length == PACKET) send(packet.copyOf(PACKET))
+                val length = encoder.encode(pcm, frame, packet)
+                if (length == size) send(packet.copyOf(size))
             }
         } finally {
             record.close()

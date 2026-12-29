@@ -193,7 +193,7 @@ internal fun moreMenuSections(host: StreamMenuHost): List<MoreMenuSection> =
             add(if (host.playStation) MoreRow.CREATE else MoreRow.XBOX_BUTTON)
             add(MoreRow.VIDEO_SCALE_MODE)
         } else if (host.screenBrightnessAvailable) add(MenuKey.SCREEN_BRIGHTNESS)
-        if (host.microphoneAvailable) add(MoreRow.MICROPHONE)
+        if (host.microphoneAvailable || host.microphoneRefused) add(MoreRow.MICROPHONE)
         if (host.gyroAimMode != null) add(MoreRow.GYRO_AIM)
         if (host.gyroAimAvailable) { add(MoreRow.GYRO_AIM_H); add(MoreRow.GYRO_AIM_V) }
         if (host.gyroSmoothingAvailable) add(MoreRow.GYRO)

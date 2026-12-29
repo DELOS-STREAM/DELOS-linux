@@ -64,7 +64,104 @@ class XboxConnectionTest {
                 t.onCandidate = { it.connect(); if (picture) clock.after(1_000) { t.media!!.picture(XboxStreamPartsTest.key(1, 2560, 1440)) }; play(t) }
             }
         }
-        return XboxConnection(target, prefs, XboxPrefs.prefs(context), service, { tokens }, store, clock, log, factory.takeIf { hasTransport }, queueNotice = { "wait $it" }, idleNotice = { "still there?" }, openNotice = { "start it there" }, decodedAndShown = { if (++asked < stuckFrom) intArrayOf(asked * 45, asked * 44) else intArrayOf(stuckFrom * 45, stuckFrom * 44) }) { 6 }
+        return XboxConnection(target, prefs, XboxPrefs.prefs(context), service, { tokens }, store, clock, log, factory.takeIf { hasTransport }, queueNotice = { "wait $it" }, idleNotice = { "still there?" }, openNotice = { "start it there" }, microphoneNotice = { "no voice" }, openMicrophone = openMicrophone, beside = { it(); AutoCloseable {} }, decodedAndShown = { if (++asked < stuckFrom) intArrayOf(asked * 45, asked * 44) else intArrayOf(stuckFrom * 45, stuckFrom * 44) }) { 6 }
+    }
+
+    /** The device's microphone: what was sent into it goes to the stream. Null: DELOS may not record. */
+    private var openMicrophone: (((ByteArray) -> Unit) -> AutoCloseable)? = { send -> voice = send; AutoCloseable { voice = null } }
+    private var voice: ((ByteArray) -> Unit)? = null
+
+    /** The setting is on and the service answers the second offer with [answers], in this order; null: not yet. */
+    private fun microphone(vararg answers: String?) {
+        XboxPrefs.prefs(context).edit().putBoolean(com.limelight.ps.PsPrefs.MICROPHONE, true).commit()
+        service.override = { r, before ->
+            when (r.step) {
+                "microphone offer" -> HttpsAnswer(202, "")
+                "microphone answer" -> answers.getOrElse(before) { answers.last() }?.let { FakeService.ok(json("exchangeResponse" to json("sdp" to it, "sdpType" to "answer").toString())) } ?: HttpsAnswer(204, "")
+                else -> null
+            }
+        }
+    }
+
+    private val takes = FakeService.answerSdp().replaceFirst("a=sendonly", "a=sendrecv")
+
+    @Test fun withoutTheSettingNothingAsksForAMicrophone() {
+        val connection = untilItEnds()
+        assertTrue(service.steps().none { "microphone" in it } && lines.none { "microphone" in it })
+        assertNull(transport!!.microphone)
+        assertFalse(connection.microphoneAvailable || connection.microphoneRefused)
+        assertTrue(connection.microphoneMuted)
+        assertEnded()
+    }
+
+    @Test fun theMicrophoneIsOfferedOnceThePictureRunsAndIsHeardUntilItIsMuted() {
+        // The first answer may still be there
+        microphone(null, FakeService.answerSdp(), takes)
+        lateinit var connection: XboxConnection
+        val seen = ArrayList<Any>()
+        play = { t ->
+            clock.after(3_000) { seen += service.count("microphone offer") }
+            clock.after(20_000) {
+                seen += connection.microphoneAvailable
+                voice!!(ByteArray(80))
+                connection.setMicrophoneMuted(true)
+                seen += voice == null
+                connection.setMicrophoneMuted(false)
+                connection.setInFront(false)
+                seen += voice == null
+                connection.setInFront(true)
+                voice!!(ByteArray(80))
+            }
+        }
+        connection = connection()
+        untilItEnds(connection)
+        assertEquals(listOf<Any>(0, true, true, true), seen)
+        assertEquals(1 to 3, service.count("microphone offer") to service.count("microphone answer"))
+        assertEquals(listOf(960, 960), transport!!.voice)
+        val offer = parseObject(service.requests.single { it.step == "microphone offer" }.body!!)!!
+        assertTrue("a=ssrc:${transport!!.microphone!!.second} cname:delos" in offer.text("sdp")!!)
+        assertEquals(takes, transport!!.microphone!!.first)
+        assertNull("closed with the stream", voice)
+        assertFalse(heard.any { it.startsWith("displayMessage") })
+        assertTrue(lines.any { it.startsWith("microphone offer: audio: 111 opus/48000/2") && it.endsWith("sendrecv") })
+        assertEnded()
+    }
+
+    /** Whether the microphone was refused, and whether it was there, a minute into the stream; returns after its end. */
+    private fun refusedWhileStreaming(): Pair<Boolean, Boolean>? {
+        lateinit var connection: XboxConnection
+        var seen: Pair<Boolean, Boolean>? = null
+        play = { clock.after(60_000) { seen = connection.microphoneRefused to connection.microphoneAvailable } }
+        connection = connection()
+        untilItEnds(connection)
+        return seen
+    }
+
+    @Test fun aRefusedMicrophoneLeavesTheStreamAsItWasAndIsSaidOnce() {
+        microphone(FakeService.answerSdp().replace("m=audio 9", "m=audio 0"))
+        assertEquals("the menu's row says so", true to false, refusedWhileStreaming())
+        assertEquals(1, heard.count { it == "displayMessage no voice" })
+        assertNull("the transport never heard of it", transport!!.microphone)
+        assertEquals("the stream went on to its own end", "connectionTerminated -1", heard.last())
+        assertEquals(180, asked)
+        assertEnded()
+    }
+
+    @Test fun aMicrophoneWithoutAnAnswerIsARefusalToo() {
+        microphone(null)
+        assertEquals(true to false, refusedWhileStreaming())
+        assertEquals(1, heard.count { it == "displayMessage no voice" })
+        assertEquals("connectionTerminated -1", heard.last())
+        assertEnded()
+    }
+
+    @Test fun withoutThePermissionNothingIsAskedOfTheService() {
+        microphone(takes)
+        openMicrophone = null
+        val connection = untilItEnds()
+        assertEquals(0, service.count("microphone offer"))
+        assertFalse(connection.microphoneAvailable || connection.microphoneRefused)
+        assertTrue(lines.any { "not permitted" in it })
     }
 
     /** The stream's thread waits as it does in real time, until something interrupts it. */

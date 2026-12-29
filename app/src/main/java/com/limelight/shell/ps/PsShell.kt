@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.compositeOver
 import com.limelight.ps.PsRegisteredConsole
 import com.limelight.ps.PsTarget
 import com.limelight.shell.ui.DelosColors
+import com.limelight.shell.ui.Legibility
 import com.limelight.shell.ui.StatusInks
 import com.limelight.shell.ui.hsl
 import com.limelight.shell.ui.legible
@@ -24,10 +25,22 @@ import java.util.Base64
  */
 fun playStationColors(dark: Boolean): DelosColors = if (dark) DARK else LIGHT
 
+/** These colours in the PlayStation side's two blues, without its gold: the Companion Screen's (docs/DUAL_SCREEN.md, "Look"). */
+internal fun DelosColors.inPlayStationBlues(): DelosColors = copy(
+    accent2Hue = PALE_HUE, accent = PANEL_BLUE, accent2 = PALE_BLUE, accentText = PANEL_BLUE, accent2Text = PALE_BLUE,
+    onAccent = Legibility.inkOn(PANEL_BLUE, Color.White, PANEL_INK), onAccent2 = Legibility.markOn(listOf(PANEL_BLUE, PALE_BLUE), Color.White, PANEL_INK),
+    fill = PANEL_BLUE, onFill = Legibility.inkOn(PANEL_BLUE, Color.White, PANEL_INK), gradientEnd = PALE_BLUE, progress = PALE_BLUE,
+)
+
 /** The second colour of the palette in the dark theme, and the tunnel's glint and calm light. */
 private val GOLD = Color(0xFFF7CF78)
 
-private val PALE_BLUE = hsl(205f, 100f, 72f)
+private const val PALE_HUE = 205f
+private val PALE_BLUE = hsl(PALE_HUE, 100f, 72f)
+
+/** The palette's blue on the Companion Screen's black panel, a little lighter than on the navy. */
+private val PANEL_BLUE = hsl(212f, 100f, 62f)
+private const val PANEL_INK = 222f
 
 private val DARK = DelosColors(
     dark = true, materialYou = false, baseHue = 220f, accentHue = 212f, accent2Hue = 41f, accent3Hue = 212f,
@@ -42,6 +55,7 @@ private val DARK = DelosColors(
     status = StatusInks(warn = Color(0xFFFF9F5A)),
     // From the blue to the gold a gradient would turn grey half way
     gradientEnd = PALE_BLUE,
+    tintHue = 220f,
 ).legible()
 
 /** The launch tunnel: the theme's blues, and the shades of the scenes (owner, 2026-12-28; prototype `build/loader-proto`). */
@@ -55,7 +69,7 @@ private val LIGHT = DelosColors(
     surface = hsl(212f, 80f, 99f, .76f), surface2 = hsl(212f, 80f, 99.5f, .92f), surface3 = hsl(212f, 70f, 99f, .97f),
     line = hsl(214f, 60f, 30f, .15f), text = hsl(218f, 62f, 12f), text2 = hsl(216f, 36f, 29f), text3 = hsl(214f, 24f, 40f),
     accent = hsl(212f, 100f, 40f), accent2 = Color(0xFFB5851A), accent3 = hsl(216f, 90f, 26f),
-    accentText = hsl(212f, 100f, 38f), accent2Text = Color(0xFF6F5111),
+    accentText = hsl(212f, 100f, 38f), accent2Text = Color(0xFF5D440E),
     onAccent = Color.White,
     glow = hsl(212f, 100f, 50f, .34f),
     scrim = hsl(213f, 58f, 34f, .3f),
@@ -66,6 +80,7 @@ private val LIGHT = DelosColors(
     offEdge = hsl(214f, 24f, 40f), track = hsl(214f, 24f, 40f, .38f).compositeOver(hsl(212f, 70f, 99f)),
     restShadow = Color(0xFF0A2A55),
     gradientEnd = hsl(203f, 100f, 34f),
+    tintHue = 222f,
 ).legible()
 
 /**

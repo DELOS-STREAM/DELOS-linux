@@ -147,3 +147,4 @@ com/limelight/binding/video/LaunchArrivalTest.java
 com/limelight/shell/ui/SheetTurnTest.kt
 com/limelight/shell/xbox/XboxCloudPicturesTest.kt
 com/limelight/binding/input/geranos/GeranosTouchTest.kt
+com/limelight/xbox/XboxMicrophoneTest.kt

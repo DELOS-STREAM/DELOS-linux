@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalWindowInfo
 import com.limelight.BuildConfig
 import com.limelight.shell.platform.Context
 import com.limelight.shell.platform.LocalContext
@@ -64,40 +65,64 @@ internal val LocalClassicTunnel = staticCompositionLocalOf { false }
 
 internal fun prepareLaunchTunnel(context: Context) {
     // Not beside a stream
-    if (StreamActivity.instance == null && !CalmTunnel.kept(context)) TunnelHosts.host?.prepare(LaunchTunnels.next(context))
+    if (StreamActivity.instance == null) TunnelHosts.host?.prepare(LaunchTunnels.next(context))
 }
 
 /** Android gives up its context when the shell leaves the screen; here the tunnels live in the window's own. */
 internal fun restLaunchTunnel() = Unit
 
 /**
- * How many starts in a row had to give up their tunnel (LaunchTunnelScene.android.kt's CalmTunnel): after [STARTS] of them every start is calm
- * at once, until the app is updated.
+ * How many starts in a row had to give up their tunnel ([TunnelBudget.calm]) in a window of so many pixels (LaunchTunnelScene.android.kt's
+ * CalmTunnel): a docked handheld's TV says nothing about its own screen. After [STARTS] of them every start in such a window is calm at once,
+ * for [HOLDS_MS] or until the app is updated; then one start tries again, and one slow one is enough for the next days.
  */
 internal object CalmTunnel {
     private const val VERSION = "too_slow_since"
-    private const val COUNT = "too_slow_starts"
+    private const val COUNT = "too_slow_starts_"
+    private const val AT = "too_slow_at_"
     private const val STARTS = 2
+    internal const val HOLDS_MS = 3 * 24 * 3_600_000L
 
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("launch_tunnel", Context.MODE_PRIVATE)
-    private fun starts(context: Context): Int = prefs(context).run { if (getString(VERSION, null) == BuildConfig.VERSION_NAME) getInt(COUNT, 0) else 0 }
+    private fun starts(context: Context, pixels: Int, now: Long): Int = prefs(context).run {
+        if (getString(VERSION, null) != BuildConfig.VERSION_NAME) return 0
+        val count = getInt(COUNT + pixels, 0)
+        // Also a clock set back ends it
+        if (now - getLong(AT + pixels, 0L) in 0 until HOLDS_MS) count else minOf(count, STARTS) - 1
+    }.coerceAtLeast(0)
 
-    fun kept(context: Context): Boolean = starts(context) >= STARTS
+    fun kept(context: Context, pixels: Int, now: Long = System.currentTimeMillis()): Boolean = starts(context, pixels, now) >= STARTS
 
     /** Whether the start under way shows the calm scene; the stream's loader shows what the shell's launch ended with. */
-    fun shown(context: Context): Boolean {
-        if (LaunchHandoff.slowStarts < 0) LaunchHandoff.slowStarts = starts(context)
-        if (LaunchHandoff.slowStarts >= STARTS) LaunchHandoff.calm = true
+    fun shown(context: Context, pixels: Int, now: Long = System.currentTimeMillis()): Boolean {
+        if (LaunchHandoff.slowStarts.getOrPut(pixels) { starts(context, pixels, now).also { renew(context, pixels, it, now) } } >= STARTS) LaunchHandoff.calm = true
         return LaunchHandoff.calm
     }
 
-    /** The start under way gives up. Counted from the starts before it: its other scene may have held the pace, or given up as well. */
-    fun gaveUp(context: Context) =
-        prefs(context).edit().putString(VERSION, BuildConfig.VERSION_NAME).putInt(COUNT, LaunchHandoff.slowStarts.coerceAtLeast(0) + 1).apply()
+    /** Three days are over: what is left of the count stands from now on. */
+    private fun renew(context: Context, pixels: Int, count: Int, now: Long) {
+        val prefs = prefs(context)
+        if (count > 0 && count < prefs.getInt(COUNT + pixels, 0)) prefs.edit().putInt(COUNT + pixels, count).putLong(AT + pixels, now).apply()
+    }
 
-    /** The start under way holds the pace, unless it gave up already. */
-    fun held(context: Context) {
-        if (starts(context) in 1..LaunchHandoff.slowStarts) prefs(context).edit().remove(VERSION).remove(COUNT).apply()
+    /** The start under way gives up. Counted from the starts before it: its other scene may have given up as well. */
+    fun gaveUp(context: Context, pixels: Int, now: Long = System.currentTimeMillis()) {
+        val prefs = prefs(context)
+        if (prefs.getString(VERSION, null) != BuildConfig.VERSION_NAME) forget(context)
+        prefs.edit().putString(VERSION, BuildConfig.VERSION_NAME).putInt(COUNT + pixels, (LaunchHandoff.slowStarts[pixels] ?: 0) + 1).putLong(AT + pixels, now).apply()
+    }
+
+    /** The start under way holds the pace, unless it gave up already: it was no slow one, and what comes later in it counts from the beginning. */
+    fun held(context: Context, pixels: Int) {
+        val before = LaunchHandoff.slowStarts[pixels] ?: 0
+        if (before == 0 || prefs(context).getInt(COUNT + pixels, 0) > before) return
+        prefs(context).edit().remove(COUNT + pixels).remove(AT + pixels).apply()
+        LaunchHandoff.slowStarts[pixels] = 0
+    }
+
+    /** The computer is measured again. */
+    fun forget(context: Context) = prefs(context).run {
+        edit().also { edit -> all.keys.filter { it.startsWith("too_slow_") }.forEach(edit::remove) }.apply()
     }
 }
 
@@ -112,7 +137,9 @@ private const val CALM_MS = 500
 internal fun LaunchTunnelScene(tunnel: LaunchTunnel, progress: () -> Float, opening: () -> Float, clock: () -> Float, colours: TunnelColours, ground: Brush, modifier: Modifier = Modifier,
                                ink: Color = Color.White, text: () -> TunnelText? = { null }) {
     val context = LocalContext.current
-    val calm = remember { CalmTunnel.shown(context) }
+    val window = LocalWindowInfo.current.containerSize
+    val pixels = remember { window.width * window.height }
+    val calm = remember { CalmTunnel.shown(context, pixels) }
     if (calm) return CalmScene(colours, ground, opening, modifier)
     val classic = LocalClassicTunnel.current
     val host = remember { TunnelHosts.host?.takeUnless { classic || it.classicOnly() } }
@@ -126,13 +153,13 @@ internal fun LaunchTunnelScene(tunnel: LaunchTunnel, progress: () -> Float, open
     var leaving by remember(picture) { mutableStateOf(false) }
     val leave = remember(picture) { Animatable(1f) }
     if (picture.calm) LaunchedEffect(picture) {
-        CalmTunnel.gaveUp(context)
+        CalmTunnel.gaveUp(context, pixels)
         if (opening() > 0f) return@LaunchedEffect
         LaunchHandoff.calm = true
         leaving = true
         leave.animateTo(0f, tween(CALM_MS))
     }
-    if (picture.held) LaunchedEffect(picture) { CalmTunnel.held(context) }
+    if (picture.held) LaunchedEffect(picture) { CalmTunnel.held(context, pixels) }
     // The scene's clock, which stands still between the fewer pictures of a long wait: the canvas is drawn again only when it moves
     val shown = remember(clock, picture) {
         val pace = TunnelPace()

@@ -479,7 +479,8 @@ private fun OptionRow(label: String, current: Boolean, requester: FocusRequester
         Modifier
             .fillMaxWidth()
             .height(P.OPTION.px)
-            .then(if (live?.enabled == false) Modifier.alpha(.45f).focusProperties { canFocus = false } else Modifier)
+            // One that is turned off under the thumb keeps the focus until it is moved on, or the list would be left without any
+            .then(if (live?.enabled == false) Modifier.alpha(.45f).focusProperties { canFocus = focused } else Modifier)
             .focusEffects(
                 onClick = { if (live?.enabled != false) onClick() }, corner = 28f, focusScale = P.OPTION_LOOK.scale, ring = P.OPTION_RING, glow = null, clickCue = Cue.SELECT,
                 onFocusChange = { focused = it; if (it) onFocused() }, focusRequester = requester,

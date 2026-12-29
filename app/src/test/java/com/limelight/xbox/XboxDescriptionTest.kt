@@ -146,4 +146,33 @@ class XboxDescriptionTest {
         }
         assertNotNull(parseObject(XboxExchange.offerBody("v=0"))!!.child("configuration")!!.child("chatConfiguration"))
     }
+
+    @Test fun theSecondOfferDiffersOnlyInTheSoundItSends() {
+        val first = XboxOffer.build(XboxOfferProfile.BROWSER, 20_000_000, peer).lines()
+        val second = XboxOffer.build(XboxOfferProfile.BROWSER, 20_000_000, peer, microphone = -2).lines()
+        assertEquals(listOf("o=- ${peer.sessionId} 2 IN IP4 127.0.0.1", "a=recvonly"), first.filterIndexed { i, line -> line !in second || i == first.indexOf("a=recvonly") })
+        assertEquals(listOf("o=- ${peer.sessionId} 3 IN IP4 127.0.0.1", "a=sendrecv", "a=ssrc:4294967294 cname:delos", "a=ssrc:4294967294 msid:delos microphone"), second.filter { it !in first })
+        assertTrue("in the audio section", second.indexOf("a=sendrecv") < second.indexOfFirst { it.startsWith("m=video") })
+        assertEquals("the picture is only received", 1, second.count { it == "a=recvonly" })
+        val body = parseObject(XboxExchange.microphoneBody("v=0"))!!
+        assertEquals("2", body.text("requestId"))
+        assertTrue(body.child("configuration")!!.flag("isMediaStreamsChatRenegotiation"))
+        assertFalse("never in the first", "Renegotiation" in XboxExchange.offerBody("v=0"))
+    }
+
+    @Test fun anAnswerThatDoesNotTakeTheMicrophoneSaysWhy() {
+        val sdp = FakeService.answerSdp()
+        val first = XboxDescription.read(sdp)
+        val taken = sdp.replaceFirst("a=sendonly", "a=sendrecv")
+        fun problem(text: String) = XboxDescription.read(text).microphoneProblem(first)
+        assertNull(problem(taken))
+        assertNull(problem(sdp.replaceFirst("a=sendonly", "a=recvonly")))
+        assertNull("nothing about the connection is no change of it", problem(taken.lines().filter { !it.startsWith("a=ice") && !it.startsWith("a=fingerprint") }.joinToString("\r\n")))
+        assertEquals("not_received", problem(sdp))
+        assertEquals("audio_refused", problem(taken.replace("m=audio 9", "m=audio 0")))
+        assertEquals("audio_refused", problem("v=0\r\nm=video 9 X 127\r\n"))
+        assertEquals("no_opus", problem(taken.replace("opus/48000/2", "PCMU/8000")))
+        assertEquals("stream_refused", problem(taken.replace("m=video 9", "m=video 0")))
+        for (secret in listOf(Secrets.ITS_UFRAG, Secrets.ITS_PASSWORD, Secrets.FINGERPRINT)) assertEquals("another_connection", problem(taken.replace(secret, "CC")))
+    }
 }
