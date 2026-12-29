@@ -350,7 +350,7 @@ fun Shell(
         if (console) com.limelight.shell.side.ShellSide.set(r.side) else if (r.pcUuid.isNotEmpty()) repo.selectPc(r.pcUuid)
         if (profiles.all.isNotEmpty() && shell.screen !is Screen.Boot && shell.screen !is Screen.CreateProfile) shell.navigate(when {
             // A game that ended in its own menu, as one of a PC does: back where it was started
-            r.kind == StreamResultKind.HOST_CLOSED && com.limelight.shell.xbox.XboxHandOver.fromCloud(r) -> Screen.XboxCloud
+            com.limelight.shell.xbox.XBOX_BUILT && r.kind == StreamResultKind.HOST_CLOSED && com.limelight.shell.xbox.XboxHandOver.fromCloud(r) -> Screen.XboxCloud
             console -> Screen.Start
             else -> Screen.Home
         })
