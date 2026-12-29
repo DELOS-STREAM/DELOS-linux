@@ -158,6 +158,9 @@ class NativeMoonlightConnection(
         nativeSendKey(keyCode, if (down) 0x03 else 0x04, modifiers, if (nonNormalized) SS_KBE_FLAG_NON_NORMALIZED else 0)
     }
 
+    /** Asks the PC for a whole picture now. */
+    fun requestKeyframe() = nativeRequestKeyframe()
+
     /** Types [text] on the PC as UTF-8 (LiSendUtf8TextEvent): characters no key of the PC's keyboard has. */
     fun sendUtf8Text(text: String) {
         if (text.isNotEmpty()) nativeSendUtf8Text(text)
@@ -286,6 +289,7 @@ class NativeMoonlightConnection(
     private external fun nativeInterrupt()
     private external fun nativeStop()
     private external fun nativeSendKey(keyCode: Int, action: Int, modifiers: Int, flags: Int)
+    private external fun nativeRequestKeyframe()
     private external fun nativeSendUtf8Text(text: String)
     private external fun nativeSendMousePosition(x: Int, y: Int, referenceWidth: Int, referenceHeight: Int)
     private external fun nativeSendMouseButton(button: Int, action: Int)

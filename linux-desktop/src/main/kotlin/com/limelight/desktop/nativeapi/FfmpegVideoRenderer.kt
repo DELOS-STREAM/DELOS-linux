@@ -579,11 +579,24 @@ class FfmpegVideoRenderer(
             is Yuv420Slot -> drawYuv420(canvas, frame, picture, destination, upscaled)
         }
 
+    /** Asks the host for a whole picture; for the drawing thread. */
+    @Volatile var requestKeyframe: (() -> Unit)? = null
+    private var refusedGeneration = 0L
+
+    /** The GPU's pictures cannot be drawn here. The next one comes through the CPU, and a still desktop sends one only when asked. */
+    private fun refuseGpuFrames(generation: Long, reason: String) {
+        NativeVideoFrames.disable(reason)
+        // The refused picture may be drawn again and again
+        if (refusedGeneration == generation) return
+        refusedGeneration = generation
+        requestKeyframe?.invoke()
+    }
+
     /** A GPU slot is a texture of the window's GL: drawn as an image, no upload; through the DELOS output when [upscaled] and it runs. */
     private fun drawGpuSlot(canvas: Canvas, frame: PresentedVideoFrame, picture: GpuSlot, destination: Rect, upscaled: Boolean): Boolean {
         val context = gpuContext()
         if (context == null) {
-            NativeVideoFrames.disable("the window does not draw with GL")
+            refuseGpuFrames(picture.generation, "the window does not draw with GL")
             return false
         }
         if (picture.generation != gpuImagesGeneration || context !== gpuImagesContext) {
@@ -595,7 +608,7 @@ class FfmpegVideoRenderer(
             val texture = NativeVideoFrames.importSlot(picture.generation, picture.slot)
             // The import used the context's GL directly: Skia must not trust its cached GL state
             context.resetGLAll()
-            if (texture < 0) NativeVideoFrames.disable("the window's GL cannot read the video engine's surfaces")
+            if (texture < 0) refuseGpuFrames(picture.generation, "the window's GL cannot read the video engine's surfaces")
             if (texture <= 0) return false
             gpuTextures[picture.slot] = texture
             BackendTexture.makeGL(width = frame.width, height = frame.height, isMipmapped = false, textureId = texture,

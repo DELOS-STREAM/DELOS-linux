@@ -102,6 +102,22 @@ class LinuxTunnelRendererTest {
         }
     }
 
+    /** A window behind another one is drawn about once a second: that says nothing about the computer. */
+    @Test fun aWindowThatIsNotInFrontIsNotJudged() {
+        val colours = PlatformSide.PC.tunnelColours(PlatformSide.PC.passageColors(Appearance(), null))
+        for (front in listOf(false, true)) {
+            var now = 1L
+            val judged = LinuxTunnelRenderer({ context }, inFront = { front }, refreshHz = { 60 }, nanoTime = { now })
+            val picture = TunnelPicture(LaunchTunnel.GATES, colours, CEILING)
+            repeat(16) {
+                assertTrue(judged.draw(surface.canvas, picture, TunnelFrame(6f, 9f, .5f, 0f), WIDTH, HEIGHT))
+                now += 1_000_000_000L
+            }
+            assertEquals("in front: $front", front, picture.calm)
+            judged.release(picture)
+        }
+    }
+
     /** The stream's picture as the loader has it at [opening]: through the arrival, under the tunnel. */
     private fun arrive(game: Image, opening: Float, picture: TunnelPicture?): Bitmap {
         val arrival = LaunchArrivalPass { error(it) }

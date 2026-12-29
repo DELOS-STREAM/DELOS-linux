@@ -107,3 +107,6 @@ class LinuxWindowMode(private val window: ComposeWindow, initialFullscreen: Bool
         window.removeWindowListener(windowListener)
     }
 }
+
+/** Whether this window is minimised: nothing of it is drawn then. */
+internal val java.awt.Window.isMinimised: Boolean get() = (this as? java.awt.Frame)?.let { it.extendedState and java.awt.Frame.ICONIFIED != 0 } == true

@@ -41,6 +41,11 @@ import kotlin.math.roundToInt
 internal class LinuxTunnelRenderer(
     private val gpuContext: () -> DirectContext? = SkikoGlContext::current,
     private val hdrMayOpen: () -> Boolean = { false },
+    /** Whether the player sees the window in front: a covered or minimised one is drawn seldom, whatever the computer can do. */
+    private val inFront: () -> Boolean = { true },
+    /** The refresh rate of the window's own screen. */
+    private val refreshHz: () -> Int = { WindowPacingMode.displayRefreshHz() },
+    private val nanoTime: () -> Long = System::nanoTime,
 ) : TunnelHost {
     private class Program(vertex: String, fragment: String) {
         val id: Int = LinuxGlPrograms.program(vertex, fragment)
@@ -99,7 +104,7 @@ internal class LinuxTunnelRenderer(
     private val budget = TunnelBudget()
     private var lastDraw = 0L
     /** Longer from one draw to the next: a frame was left out. No shorter than [SMOOTH_NS], so a fast display alone costs no particles. */
-    private val lateNs by lazy { max(SMOOTH_NS, 1_500_000_000L / WindowPacingMode.displayRefreshHz()) }
+    private var lateNs = SMOOTH_NS
 
     private var world: World? = null
     private val outputs = HashSet<Output>()
@@ -135,7 +140,7 @@ internal class LinuxTunnelRenderer(
         val context = gpuContext() ?: return false
         val first = picture.resources == null
         val start = System.nanoTime()
-        judge(picture, frame, first, start)
+        judge(picture, frame, first, nanoTime())
         var image: Image? = null
         val drawn = guarded(context) {
             val output = output(context, picture, width, height)
@@ -153,6 +158,11 @@ internal class LinuxTunnelRenderer(
         if (first) {
             budget.begin()
             lastDraw = 0L
+            lateNs = max(SMOOTH_NS, 1_500_000_000L / refreshHz())
+        }
+        if (!inFront()) {
+            lastDraw = 0L
+            return
         }
         val behind = lastDraw != 0L && now - lastDraw > lateNs
         lastDraw = now
@@ -219,9 +229,13 @@ internal class LinuxTunnelRenderer(
         if (!outputs.remove(output)) return
         // The image takes its texture along
         output.image.close()
-        left += output.handle to output.framebuffer
-        val w = world ?: return
-        if (outputs.isEmpty() && w.handle == NativeVideoFrames.currentGlContext()) gpuContext()?.let { context -> guarded(context) { w.shrink() } }
+        val context = gpuContext()?.takeIf { output.handle == NativeVideoFrames.currentGlContext() }
+        // As long as its framebuffer lives, the texture keeps its memory
+        if (context == null) left += output.handle to output.framebuffer
+        else guarded(context) {
+            LinuxGl.glDeleteFramebuffer(output.framebuffer)
+            world?.takeIf { outputs.isEmpty() && it.handle == output.handle }?.shrink()
+        }
     }
 
     /** The scene, then its picture and the dust into [target] (TunnelRenderer.android.kt:295). */

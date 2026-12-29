@@ -1110,7 +1110,8 @@ void setUpCatchUp(int sampleRate, int channels) {
 
 /**
  * A decoded packet [pcm] before it plays, with [backlogMs] of sound waiting in front of it (negative: unknown): after a stall the
- * listener gives back a shorter one (the shared AudioCatchUp; Android: AndroidAudioRenderer.playDecodedAudio). Any failure leaves it as it is.
+ * listener gives back a shorter one (the shared AudioCatchUp; Android: AndroidAudioRenderer.playDecodedAudio), or the same one with other
+ * samples. Any failure leaves it as it is.
  */
 void catchUpAudio(std::vector<std::int16_t>& pcm, float backlogMs, bool ranDry) {
     if (g_listener == nullptr || g_audio_packet == nullptr || pcm.empty()) return;
@@ -1130,13 +1131,11 @@ void catchUpAudio(std::vector<std::int16_t>& pcm, float backlogMs, bool ranDry) 
     auto played = static_cast<jshortArray>(env->CallObjectMethod(g_listener, g_audio_packet, g_audio_pcm, backlogMs, ranDry ? JNI_TRUE : JNI_FALSE));
     if (env->ExceptionCheck()) { finishCallback(env); return; }
     if (played == nullptr) return;
-    // The packet itself comes back while nothing is to catch up with
-    if (!env->IsSameObject(played, g_audio_pcm)) {
-        const jsize shorter = env->GetArrayLength(played);
-        if (shorter > 0 && shorter <= size) {
-            pcm.resize(static_cast<size_t>(shorter));
-            env->GetShortArrayRegion(played, 0, shorter, pcm.data());
-        }
+    // The packet itself comes back while nothing is to catch up with, but quieter while a start's loader shows (LaunchFade)
+    const jsize length = env->GetArrayLength(played);
+    if (length > 0 && length <= size) {
+        pcm.resize(static_cast<size_t>(length));
+        env->GetShortArrayRegion(played, 0, length, pcm.data());
     }
     // This thread never returns to Java, which would free it
     env->DeleteLocalRef(played);
@@ -1385,6 +1384,7 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightCore_nativeCallbackSmoke(JNI
     std::vector<std::int16_t> sound{1, -1, 2, -2, 3, -3};
     catchUpAudio(sound, 25.5f, false);
     catchUpAudio(sound, -1.0f, true);
+    catchUpAudio(sound, 0.0f, false);
     bool ok = cbVideoSetup(VIDEO_FORMAT_H264, 1280, 720, 60, nullptr, 0) == 0;
     cbVideoStart();
     presentVideoFrame(1, 1280, 720, 7, 123456, false, COLORSPACE_REC_709, false);
@@ -1932,6 +1932,13 @@ Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeSendKey(JNI
             if (std::get<0>(*it) == code && std::get<2>(*it) == flags) it = g_pressed_keys.erase(it); else ++it;
         }
     }
+}
+
+// A whole picture: the ones so far could not be drawn, and a still desktop sends no other by itself.
+extern "C" JNIEXPORT void JNICALL
+Java_com_limelight_desktop_nativeapi_NativeMoonlightConnection_nativeRequestKeyframe(JNIEnv*, jobject) {
+    std::lock_guard<std::mutex> guard(g_input_mutex);
+    if (g_is_connected) LiRequestIdrFrame();
 }
 
 // Text without a key on the PC's keyboard, as UTF-8 (StreamKeyHandler's text fallback, LiSendUtf8TextEvent).

@@ -29,8 +29,9 @@ internal enum class WindowPacingMode {
             if (pyroWave && (preference == Prefs.FRAME_PACING_FAST_VSYNC || preference == Prefs.FRAME_PACING_PHASE_LOCK))
                 Prefs.FRAME_PACING_MIN_LATENCY else preference
 
-        fun displayRefreshHz(): Int = runCatching {
-            java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice.displayMode.refreshRate
+        /** The refresh rate of [window]'s screen, else of the default one. */
+        fun displayRefreshHz(window: java.awt.Window? = null): Int = runCatching {
+            (window?.graphicsConfiguration?.device ?: java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment().defaultScreenDevice).displayMode.refreshRate
         }.getOrDefault(0).takeIf { it > 0 } ?: 60
     }
 }

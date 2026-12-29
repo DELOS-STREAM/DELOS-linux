@@ -164,8 +164,14 @@ class LinuxShell(
     /** The launch tunnels in this window's OpenGL. A start that may move to an HDR stream's window, which has none, gets the classic one. */
     private val tunnels = com.limelight.desktop.nativeapi.LinuxTunnelRenderer(hdrMayOpen = {
         com.limelight.desktop.nativeapi.NativeHdrPresentation.mayOpen &&
-            (listOf(profiles.settings()) + listOf(true, false).map { com.limelight.ps.PsPrefs.prefs(app, it) }).any { it.getBoolean("checkbox_enable_hdr", false) }
-    })
+            (listOf(settingsToLaunch()) + listOf(true, false).map { com.limelight.ps.PsPrefs.prefs(app, it) }).any { it.getBoolean("checkbox_enable_hdr", false) }
+    }, inFront = {
+        val window = streams.window
+        window == null || !window.isMinimised && if (com.limelight.desktop.nativeapi.NativeHdrPresentation.gamescope) com.limelight.desktop.input.GamescopeFocus.focused else window.isFocused
+    }, refreshHz = { com.limelight.desktop.nativeapi.WindowPacingMode.displayRefreshHz(streams.window) })
+
+    /** The settings of the game being started, which may have its own; else the profile's. */
+    private fun settingsToLaunch() = shell.launch?.let { com.limelight.shell.settings.GameSettingsStore(profiles.settings(), it.pc.uuid, it.app.id).preferences } ?: profiles.settings()
 
     init {
         // DelosApplication.onCreate
@@ -455,7 +461,7 @@ class LinuxShell(
      */
     fun resumeParkedConsole() {
         if (streams.active != null || !com.limelight.desktop.input.GamescopeFocus.focused) return
-        if ((streams.window as? java.awt.Frame)?.let { it.extendedState and java.awt.Frame.ICONIFIED != 0 } == true) return
+        if (streams.window?.isMinimised == true) return
         val id = com.limelight.ps.PsConnection.resumableConsole(interactive = true, locked = false) ?: return
         val console = com.limelight.shell.ps.PsConsoleStore.get(app).consoles.value.firstOrNull { it.id == id } ?: return
         com.limelight.shell.ps.startPsStream(app, console.id, console.name, null, resumed = true)
